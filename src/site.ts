@@ -6,10 +6,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import type { Project } from './config.ts'
+import { fileFilter, type FileFilter } from './files.ts'
 import type { PageSource, PagesSource, StoredPage } from './define.ts'
-
-/** Folders never shown or served: what a repository keeps for its tools. */
-export const SKIP_DIRS = new Set(['node_modules', '.git'])
 
 /** A page's frontmatter: YAML between `---` lines, at the very start. */
 export const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/
@@ -86,7 +84,10 @@ export interface ServedSite {
  * The project as its server serves it, below `base`. `files()` says whether it serves the project's
  * own files (`-/…`), which the config can change while it runs.
  */
-export function servedSite(project: Project, { base, files }: { base: string; files: () => boolean }): ServedSite {
+export function servedSite(
+  project: Project,
+  { base, files, filter = () => fileFilter() }: { base: string; files: () => boolean; filter?: () => FileFilter },
+): ServedSite {
   function pagesIn(dir: string): PagesSource['pages'] {
     const out: PagesSource['pages'] = []
     const walk = (d: string) => {
@@ -109,13 +110,19 @@ export function servedSite(project: Project, { base, files }: { base: string; fi
     if (!id) return { kind: 'pages', id: '', file: project.pagesDir, mtime: null, pages: pagesIn(project.pagesDir) }
     if (isRepoId(id)) {
       const target = inside(project.dir, id.slice(2))
-      if (!target || path.relative(project.dir, target).split(path.sep).includes('.git') || !fs.existsSync(target))
-        return null
+      if (!target || !fs.existsSync(target)) return null
+      // what the config's `files` leaves out isn't there (node_modules, .git always: src/files.ts)
+      const rel = path.relative(project.dir, target).split(path.sep).join('/')
       const stat = fs.statSync(target)
+      if (rel && !(stat.isDirectory() ? filter().mayHold(rel) : filter().shows(rel))) return null
       if (stat.isDirectory()) {
         const entries = fs
           .readdirSync(target, { withFileTypes: true })
-          .filter(e => !SKIP_DIRS.has(e.name) && e.name !== '.DS_Store')
+          .filter(e => {
+            if (e.name === '.DS_Store') return false
+            const child = rel ? `${rel}/${e.name}` : e.name
+            return e.isDirectory() ? filter().mayHold(child) : filter().shows(child)
+          })
           .map(e => ({ name: e.name, dir: e.isDirectory() }))
           .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name))
         return { kind: 'folder', id, file: target, mtime: stat.mtimeMs, entries }
@@ -143,12 +150,7 @@ export function servedSite(project: Project, { base, files }: { base: string; fi
     const rel = (dir: string) => path.relative(dir, abs).split(path.sep).map(encodeURIComponent).join('/')
     if (within(abs, project.pagesDir)) return `${base}/${rel(project.pagesDir).replace(/\.md$/, '')}`
     if (files() && within(abs, project.dir)) {
-      if (
-        rel(project.dir)
-          .split('/')
-          .some(part => SKIP_DIRS.has(part))
-      )
-        return null
+      if (!filter().shows(path.relative(project.dir, abs).split(path.sep).join('/'))) return null
       return `${base}/-/${rel(project.dir)}`
     }
     return null

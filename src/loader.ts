@@ -4,6 +4,7 @@
 // the pages (how markdown is rendered with their blocks).
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileFilter, type FileFilter } from './files.ts'
 import { fileURLToPath } from 'node:url'
 import { importFresh, importOwn } from './load.ts'
 import { createPages, type Pages } from './pages/index.ts'
@@ -23,7 +24,9 @@ export interface LoadedConfig {
   forReader: Set<string>
   /** each plugin's public folder, by name: the one place its browser files are served from */
   publicDirs: Map<string, string>
+  /** whether it serves the project's own files, and which (src/files.ts) */
   files: boolean
+  fileFilter: FileFilter
   /** what `whiteboard build` makes */
   build: BuildConfig
   errors: unknown[]
@@ -161,6 +164,7 @@ export function createConfigLoader(proj: Project, { pages: withPages = true } = 
       forReader: declared('forReader'),
       publicDirs,
       files: config?.files !== false,
+      fileFilter: fileFilter(config?.files),
       build: config?.build ?? {},
     }
   }
@@ -175,6 +179,7 @@ export function createConfigLoader(proj: Project, { pages: withPages = true } = 
         forReader: new Set<string>(),
         publicDirs: new Map<string, string>(),
         files: false,
+        fileFilter: fileFilter(),
         build: {},
         errors: [error],
       }),

@@ -248,6 +248,30 @@ test('a repository file changed tells its open page, in a folder made after the 
   dep.stop()
 })
 
+test("the config's files: include and exclude say which of the project's files are listed and served", async () => {
+  const { base, dir } = await serve({
+    'config.ts': "export default { files: { include: ['docs/**', '*.md'], exclude: ['docs/private'] } }\n",
+  })
+  for (const [file, text] of Object.entries({
+    'README.md': '# Readme\n',
+    'docs/guide.md': '# Guide\n',
+    'docs/private/secret.md': '# Secret\n',
+    'src/a.ts': 'export {}\n',
+  })) {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
+    fs.writeFileSync(path.join(dir, file), text)
+  }
+  const status = async (p: string) => (await fetch(`${base}/${p}`)).status
+  assert.equal(await status('-/README.md'), 200)
+  assert.equal(await status('-/docs/guide.md'), 200)
+  assert.equal(await status('-/docs/private/secret.md'), 404, 'excluded')
+  assert.equal(await status('-/src/a.ts'), 404, 'not included')
+  const root = await (await fetch(`${base}/-`)).text()
+  assert.match(root, /README\.md/)
+  assert.match(root, />docs\/</)
+  assert.doesNotMatch(root, />src\/</, 'a folder holding nothing shown is not listed')
+})
+
 test('close ends the live connections', async () => {
   const { base, server } = await serve()
   const watch = live(`${base}/api/live?page=q`)

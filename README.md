@@ -514,6 +514,19 @@ Set `files: false` for a project whose folder is not a repository, such as
 your home folder. Then only `.whiteboard/` is served and watched.
 `whiteboard init` sets it when run in the home folder.
 
+Or say which of the project's files are shown (listed, served at `-/…`,
+linked to and watched), with globs relative to the project folder:
+
+```ts
+export default defineConfig({
+  files: { include: ['docs/**', '*.md'], exclude: ['docs/drafts'] },
+})
+```
+
+Without `include`, all files are shown but what `exclude` names.
+`node_modules` and `.git` are always left out, at any depth, and never
+watched.
+
 ## Building a site
 
 Docs can be written as pages: the agent drafts, you comment on passages, a

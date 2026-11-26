@@ -2,6 +2,7 @@
 // directives and fences handed to the plugins' blocks (markdown.ts); repository files show as highlighted
 // code, folders as listings with their README on top; around all of it goes the page's frame.
 // What the page draws itself is built with `html` (../html.ts), which escapes every value.
+import { fileFilter } from '../files.ts'
 import { FRONTMATTER } from '../site.ts'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -125,7 +126,7 @@ const MARKDOWN = /\.(md|markdown)$/i
  * built copies and dependencies stay out; elsewhere a walk that skips the usual build and
  * dependency folders. The project's own pages (.whiteboard/) are listed apart.
  */
-function documentsIn(dir: string) {
+function documentsIn(dir: string, shows: (rel: string) => boolean = rel => fileFilter().shows(rel)) {
   let files: string[]
   try {
     files = execFileSync(
@@ -153,7 +154,8 @@ function documentsIn(dir: string) {
     walk('')
   }
   const depth = (f: string) => f.split('/').length
-  return [...new Set(files)].toSorted((a, b) => depth(a) - depth(b) || a.localeCompare(b))
+  // what the config's `files` leaves out isn't listed (src/files.ts)
+  return [...new Set(files)].filter(shows).toSorted((a, b) => depth(a) - depth(b) || a.localeCompare(b))
 }
 
 /**
@@ -162,7 +164,7 @@ function documentsIn(dir: string) {
  * written here), by when last updated, or by title; each row carries what it is sorted by.
  */
 function documentList(ctx: RenderContext) {
-  return documentsOf(ctx.project.dir, ctx.base ?? '', ctx.urlFor)
+  return documentsOf(ctx.project.dir, ctx.base ?? '', ctx.urlFor, false, ctx.project.shows)
 }
 
 /**
@@ -233,8 +235,14 @@ function documentTree(files: string[], dir: string, base: string, urlFor: (abs: 
  * A project's documents, as its overview lists them: from its folder, linked where it serves them.
  * `folded`: in a fold that says how many (the shared server's overview, where each project has them).
  */
-function documentsOf(dir: string, base: string, urlFor: (abs: string) => string | null, folded = false) {
-  const files = documentsIn(dir)
+function documentsOf(
+  dir: string,
+  base: string,
+  urlFor: (abs: string) => string | null,
+  folded = false,
+  shows?: (rel: string) => boolean,
+) {
+  const files = documentsIn(dir, shows)
   if (!files.length) return ''
   const ctx = { project: { dir }, base, urlFor }
   const rows = files.map((f, i) => {

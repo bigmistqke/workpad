@@ -13,6 +13,8 @@ import type { Html } from './html.ts'
 export { html, raw, escape, Html } from './html.ts'
 export { windowFrame, type WindowOptions } from './pages/window.ts'
 export { anchorTaken, slugText } from './anchors.ts'
+export type { FilesConfig } from './files.ts'
+import type { FilesConfig } from './files.ts'
 
 // ---- config ------------------------------------------------------------------------------------
 
@@ -20,11 +22,13 @@ export interface Config {
   /** shown in page titles and the overview (default: the folder name) */
   name?: string
   /**
-   * Serve the project's other files at /-/<path> and watch them for changes (default: true).
-   * Set it to false for a project whose folder is not a repository, such as your home folder:
-   * then only `.whiteboard/` is served and watched.
+   * Serve the project's other files at /-/<path>, list them, and watch them for changes (default:
+   * true). Set it to false for a project whose folder is not a repository, such as your home
+   * folder: then only `.whiteboard/` is served and watched. Or say which: `{ include, exclude }`,
+   * globs relative to the project folder (`{ include: ['docs/**', '*.md'], exclude: ['dist'] }`).
+   * node_modules and .git are always left out.
    */
-  files?: boolean
+  files?: boolean | FilesConfig
   /**
    * Plugins, added to the built-in ones (form, chat, code, comments and the rest); one with a
    * built-in's name replaces it (`code({ themes })`). Such as the terminal drawer
@@ -429,7 +433,11 @@ export interface PagesSource extends StoredBase {
 
 /** What the core offers the pages on the server: how files are served and linked. */
 export interface RenderContext {
-  project: { name: string; dir: string; files: boolean }
+  /**
+   * `files`: whether its own files are served; `shows`: which of them (a path in the project
+   * folder, with `/`), as its `files` setting says
+   */
+  project: { name: string; dir: string; files: boolean; shows?: (rel: string) => boolean }
   /**
    * The URL the browser loads a file from: a client module, a stylesheet, an image next to a
    * block. Files are served only once asked for, and are watched from then on:

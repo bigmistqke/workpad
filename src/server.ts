@@ -31,12 +31,13 @@ import { accept, refuse } from './ws.ts'
 import { FROM_SOURCE, PACKAGE_DIR, VERSION } from './package.ts'
 import { SCROLL, agentMessagesIn, awaiting, isAgentMessage, projectStatus, type ProjectStatus } from './status.ts'
 import { formsIn, messageForms } from './pages/markdown.ts'
+import { fileFilter, type FileFilter } from './files.ts'
 import { titleOf } from './pages/render.ts'
 import { createRegistry, holdStream, listenerOf } from './listeners.ts'
 import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
 import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pluginParts, type Render, type SetUp } from './document.ts'
-import { SKIP_DIRS, isRepoId, pageSource, servedSite, within } from './site.ts'
+import { isRepoId, pageSource, servedSite, within } from './site.ts'
 import type {
   Listener,
   PageSource,
@@ -211,7 +212,7 @@ export function createServer(
   /** The loaded config. Also applies its `files` setting to what is served and watched. */
   async function config(): Promise<LoadedConfig> {
     const c = await loader.config()
-    setFiles(filesOption ?? c.files)
+    setFiles(filesOption ?? c.files, c.fileFilter)
     publicDirs = [...c.publicDirs.values()]
     return c
   }
@@ -249,7 +250,7 @@ export function createServer(
   }
 
   // ---- stored pages: the site (site.ts) --------------------------------------------------------------
-  const site = servedSite(project, { base, files: () => !!FILES })
+  const site = servedSite(project, { base, files: () => !!FILES, filter: () => FILTER })
   const stored = site.page
   const pagesIn = site.pagesIn
   const urlFor = site.urlFor
@@ -276,7 +277,7 @@ export function createServer(
   }
 
   const context = () => ({
-    project: { name: projectName(), dir: project.dir, files: !!FILES },
+    project: { name: projectName(), dir: project.dir, files: !!FILES, shows: (rel: string) => FILTER.shows(rel) },
     asset,
     urlFor,
     base,
@@ -510,7 +511,7 @@ export function createServer(
 
   /** A file in the project changed; `f` is its path relative to the project folder, with / separators. */
   function fileChanged(f: string) {
-    if (f.split('/').some(part => SKIP_DIRS.has(part))) return
+    if (!f.startsWith('.whiteboard/') && !FILTER.shows(f)) return
     if (f.startsWith('.whiteboard/')) {
       const inner = f.slice('.whiteboard/'.length)
       if (inner === 'events.ndjson') {
@@ -533,17 +534,21 @@ export function createServer(
   }
 
   // With files on, the whole project folder is watched (repository views stay live); with files off,
-  // only .whiteboard/, so a project in a large folder such as the home folder stays cheap. The folders
-  // a repository keeps for its tools (node_modules, .git: SKIP_DIRS) are never watched: an install or
-  // a checkout changes thousands of files there that nothing shows, and on Linux a recursive watch
-  // holds a watch for every folder below it. So the project folder itself is watched without
-  // recursing, and each folder in it but those recursively, one made later too. One deeper down (a
-  // package's own node_modules) is watched, its changes passed over (fileChanged).
+  // only .whiteboard/, so a project in a large folder such as the home folder stays cheap. A folder
+  // that holds nothing shown (node_modules, .git, what the config's `files` leaves out: src/files.ts)
+  // is never watched: an install or a checkout changes thousands of files there that nothing shows,
+  // and on Linux a recursive watch holds a watch for every folder below it. So the project folder
+  // itself is watched without recursing, and each folder in it that can hold something shown
+  // recursively, one made later too. One left out deeper down (a package's own node_modules) is
+  // watched, its changes passed over (fileChanged).
   let FILES: boolean | null = null
+  // which of the project's files are shown (the config's `files`, src/files.ts)
+  let FILTER: FileFilter = fileFilter()
   let projectWatchers = new Map<string, fs.FSWatcher>()
-  function setFiles(files: boolean) {
-    if (files === FILES) return
+  function setFiles(files: boolean, filter: FileFilter = fileFilter()) {
+    if (files === FILES && filter.key === FILTER.key) return
     FILES = files
+    FILTER = filter
     for (const w of projectWatchers.values()) {
       w.close()
       watchers.delete(w)
@@ -579,7 +584,8 @@ export function createServer(
       }
     }
     const watchFolder = (name: string) => {
-      if (projectWatchers.has(name) || SKIP_DIRS.has(name) || name.includes('/')) return
+      // .whiteboard always; of the rest, a folder that can hold something shown
+      if (projectWatchers.has(name) || name.includes('/') || (name !== '.whiteboard' && !FILTER.mayHold(name))) return
       const dir = path.join(project.dir, name)
       let isDir = false
       try {
