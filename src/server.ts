@@ -527,22 +527,63 @@ export function createServer(
   }
 
   // With files on, the whole project folder is watched (repository views stay live); with files off,
-  // only .whiteboard/, so a project in a large folder such as the home folder stays cheap.
+  // only .whiteboard/, so a project in a large folder such as the home folder stays cheap. The folders
+  // a repository keeps for its tools (node_modules, .git: SKIP_DIRS) are never watched: an install or
+  // a checkout changes thousands of files there that nothing shows, and on Linux a recursive watch
+  // holds a watch for every folder below it. So the project folder itself is watched without
+  // recursing, and each folder in it but those recursively, one made later too. One deeper down (a
+  // package's own node_modules) is watched, its changes passed over (fileChanged).
   let FILES: boolean | null = null
-  let watcher: fs.FSWatcher | null = null
+  let projectWatchers = new Map<string, fs.FSWatcher>()
   function setFiles(files: boolean) {
     if (files === FILES) return
     FILES = files
-    if (watcher) {
-      watcher.close()
-      watchers.delete(watcher)
+    for (const w of projectWatchers.values()) {
+      w.close()
+      watchers.delete(w)
     }
-    const base = files ? project.dir : project.wb
-    const prefix = files ? '' : '.whiteboard/'
-    watcher = fs.watch(base, { recursive: true }, (_evt, filename) => {
-      if (filename) fileChanged(prefix + filename.replace(/\\/g, '/'))
-    })
-    watchers.add(watcher)
+    projectWatchers = new Map()
+    const add = (key: string, dir: string, recursive: boolean, prefix: string) => {
+      try {
+        const w = fs.watch(dir, { recursive }, (evt, filename) => {
+          if (!filename) return
+          const name = filename.toString().replace(/\\/g, '/')
+          fileChanged(prefix + name)
+          // a folder made, removed or made again in the project folder: watched afresh, if it is there
+          if (!recursive && evt === 'rename') {
+            const old = projectWatchers.get(name)
+            if (old) {
+              old.close()
+              watchers.delete(old)
+              projectWatchers.delete(name)
+            }
+            watchFolder(name)
+          }
+        })
+        // a folder that goes: its watcher with it
+        w.on('error', () => {
+          w.close()
+          watchers.delete(w)
+          projectWatchers.delete(key)
+        })
+        projectWatchers.set(key, w)
+        watchers.add(w)
+      } catch {
+        /* gone meanwhile */
+      }
+    }
+    const watchFolder = (name: string) => {
+      if (projectWatchers.has(name) || SKIP_DIRS.has(name) || name.includes('/')) return
+      const dir = path.join(project.dir, name)
+      let isDir = false
+      try {
+        isDir = fs.statSync(dir).isDirectory()
+      } catch {}
+      if (isDir) add(name, dir, true, name + '/')
+    }
+    if (!files) return add('.whiteboard', project.wb, true, '.whiteboard/')
+    add('', project.dir, false, '')
+    for (const ent of fs.readdirSync(project.dir, { withFileTypes: true })) if (ent.isDirectory()) watchFolder(ent.name)
   }
 
   // What a plugin or the config is made of changed. A stylesheet reloads in place; a browser module

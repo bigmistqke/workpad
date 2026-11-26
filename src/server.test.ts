@@ -230,6 +230,24 @@ test('a changed page file tells the open page', async () => {
   watch.stop()
 })
 
+test('a repository file changed tells its open page, in a folder made after the start too; node_modules and .git tell nothing', async () => {
+  const { base, dir } = await serve()
+  // the config loads, and with it the watching, on the first request
+  await fetch(`${base}/q`)
+  fs.mkdirSync(path.join(dir, 'src'))
+  fs.mkdirSync(path.join(dir, 'node_modules', 'x'), { recursive: true })
+  await new Promise(r => setTimeout(r, 300))
+  const file = live(`${base}/api/live?page=-/src/a.txt`)
+  const dep = live(`${base}/api/live?page=-/node_modules/x/a.txt`)
+  await Promise.all([file.opened, dep.opened])
+  fs.writeFileSync(path.join(dir, 'node_modules', 'x', 'a.txt'), 'dependency\n')
+  fs.writeFileSync(path.join(dir, 'src', 'a.txt'), 'mine\n')
+  await until('change', () => file.seen.includes('change'))
+  assert.ok(!dep.seen.includes('change'), 'a file in node_modules is no page that changes')
+  file.stop()
+  dep.stop()
+})
+
 test('close ends the live connections', async () => {
   const { base, server } = await serve()
   const watch = live(`${base}/api/live?page=q`)
