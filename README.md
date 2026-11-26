@@ -413,8 +413,9 @@ commands answer it too.
 | `whiteboard init [name]` | make this folder a project |
 | `whiteboard root` | print the folder pages go into |
 | `whiteboard new <name>` | create a page under a name no other page has (`name`, else `name-2`, …), print its path |
-| `whiteboard show <page\|file> [<name>]` | start the project's server if needed (never the shared one), print the page's URL; with a form's or chat's name, one that opens the page at it (`#<name>`) |
-| `whiteboard url <page\|file> [<name>]` | print the page's URL, when the server runs; at a form or chat when named |
+| `whiteboard show <page\|file> [<anchor>]` | start the project's server if needed (never the shared one), print the page's URL; with an anchor, one that opens the page there |
+| `whiteboard url <page\|file> [<anchor>] [--full]` | a link to a page or a place on it, from the server's root (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; `--full` for the whole URL; checks the anchor |
+| `whiteboard anchors <page\|file>` | what a page can be linked to: `#open-questions` (a heading), `#form:logger`, `#chat:notes`, `#step:intro`, `#details:why` |
 | `whiteboard archive <page>` | a page that did its job: it leaves the pages and its events the log, kept in `.whiteboard/archive/` as markdown with what was answered on it |
 | `whiteboard destroy <page>` | a throwaway page: remove its file, and all its events from the log |
 | `whiteboard prune <page> [--type <t>] [--id <id>]` | remove a page's events from the log (all, one type, or one), keep the page |

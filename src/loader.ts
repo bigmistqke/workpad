@@ -39,6 +39,7 @@ export const BUILTIN_COMMANDS = new Set([
   'claim',
   'show',
   'url',
+  'anchors',
   'docs',
   'events',
   'wait',

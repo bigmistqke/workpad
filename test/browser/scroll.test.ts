@@ -81,6 +81,31 @@ test(
         })
     const go = (hash: string) => page.evaluate(h => (location.hash = h), hash)
 
+    // the commands that give the link: from the server root, the whole URL, and what there is
+    const fails = (...args: string[]) => {
+      try {
+        proj.cli(...args)
+        return null
+      } catch (err) {
+        return String((err as { stderr?: Buffer }).stderr ?? err)
+      }
+    }
+    assert.equal(proj.cli('url', 's', 'form:far-question').trim(), '/s#form:far-question')
+    assert.equal(proj.cli('url', 's', 'form:far-question', '--full').trim(), `${proj.url('s')}#form:far-question`)
+    assert.match(
+      fails('url', 's', 'form:no-such') ?? '',
+      /no anchor #form:no-such on s; there are:[\s\S]*#form:far-question/,
+    )
+    const listed = proj.cli('anchors', 's')
+    for (const line of [
+      /^#the-far-heading {2}heading {2}The far heading$/m,
+      /^#form:far-question {2}form$/m,
+      /^#chat:far-chat {2}chat$/m,
+      /^#step:second {2}step {2}Second$/m,
+      /^#details:why-so-far {2}details {2}Why so far\?$/m,
+    ])
+      assert.match(listed, line)
+
     await page.goto(`${proj.url('s')}#form:far-question`)
     await until('the form in view', () => inView('form[name=far-question]') || null)
     await go('#the-far-heading')
@@ -105,6 +130,7 @@ test(
       JSON.stringify({ chat: 'far-chat', text: 'here' }),
     )
     const message = proj.events().find(e => e.type === 'chat:message')!
+    assert.equal(proj.cli('url', 's', `message:${message.id}`).trim(), `/s#message:${message.id}`)
     await page.goto(`${proj.url('s')}#message:${message.id}`)
     await until('the message in view', () => inView(`[id="message:${message.id}"]`) || null)
     assert.deepEqual(errors, [])

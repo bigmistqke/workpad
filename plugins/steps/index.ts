@@ -33,10 +33,11 @@ const NEXT = svg('M6 3.5 10.5 8 6 12.5')
 const TABS = 4
 
 export async function render(ctx: DirectiveContext) {
-  // a titled step's id: #step:<its title as a slug>, a repeat numbered (src/anchors.ts)
+  // a titled step's id: #step:<its title as a slug>, a repeat numbered (src/anchors.ts); its title
+  // names it too, for a screen reader and `whiteboard anchors`, also when it shows as a tab
   const anchorOf = (item: { text: string | null }) => {
     const id = item.text ? ctx.anchor('step', slugText(item.text), { numbered: true }) : null
-    return id ? html` id="${id}"` : ''
+    return id ? html` id="${id}" aria-label="${item.text}"` : ''
   }
   // one per item (DirectiveContext.items): a heading, or a `---`, starts one
   const items = await ctx.items()

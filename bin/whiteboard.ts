@@ -27,6 +27,7 @@ import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } 
 import { commandHelp, commandList } from '../src/help.ts'
 import { archived, archiveFile } from '../src/archive.ts'
 import { thread } from '../src/thread.ts'
+import { anchorsOf, hashOf, type Anchor } from '../src/anchors.ts'
 import { projectToken } from '../src/auth.ts'
 import { PACKAGE_DIR, packagePath } from '../src/package.ts'
 import { recordedSharedPort, runningServer, sharedServer } from '../src/running.ts'
@@ -101,6 +102,7 @@ const { values: opts, positionals } =
           help: { type: 'boolean', short: 'h' },
           write: { type: 'boolean' },
           read: { type: 'boolean' },
+          full: { type: 'boolean' },
         },
       })
 
@@ -255,6 +257,48 @@ async function needServer(): Promise<string> {
     )
   }
   throw new Error('no server runs for this project; `whiteboard show <page>` starts it')
+}
+
+/**
+ * The project and page a target names: a page of this project, or a page's file in another project
+ * (a link to another board).
+ */
+function pageIn(target: string): { proj: Project; id: string } {
+  const abs = path.resolve(target)
+  const other = /\.md$/.test(target) && fs.existsSync(abs) ? projectAt(findProjectDir(path.dirname(abs))) : null
+  const proj = other ?? needProject()
+  return { proj, id: pageId(proj, target) }
+}
+
+/** Where a project is served: its running server, or an error saying how to start one. */
+async function serverOf(proj: Project): Promise<string> {
+  if (proj.dir === project?.dir) return needServer()
+  const base = await running(proj)
+  if (!base) throw new Error(`no server serves ${proj.dir}; \`whiteboard show\` there starts it`)
+  return base
+}
+
+/** The anchors of a page as its server renders it (src/anchors.ts). */
+async function anchorsAt(base: string, id: string): Promise<Anchor[]> {
+  const res = await fetch(`${base}/api/render?page=${encodeURIComponent(id)}`)
+  if (!res.ok) throw new Error(`no page ${id} at ${base}`)
+  return anchorsOf(((await res.json()) as { html?: string }).html ?? '')
+}
+
+/** Is `anchor` on the page (a chat message by its event)? Else exit 1, saying what is. */
+async function checkAnchor(proj: Project, base: string, id: string, anchor: string) {
+  const message = /^message:(.+)$/.exec(anchor)?.[1]
+  if (message) {
+    if (readEvents(proj.eventsFile).some(e => e.id === message && e.page === id)) return
+    console.error(`whiteboard: no chat message ${message} on ${id}`)
+    process.exit(1)
+  }
+  const anchors = await anchorsAt(base, id)
+  if (anchors.some(a => a.id === anchor)) return
+  console.error(
+    `whiteboard: no anchor ${hashOf(anchor)} on ${id}${anchors.length ? `; there are:\n${anchors.map(a => `  ${hashOf(a.id)}`).join('\n')}` : ''}`,
+  )
+  process.exit(1)
 }
 
 /** Is there a page (a markdown file) in this folder or below it? */
@@ -512,13 +556,36 @@ switch (cmd) {
     console.log(`claimed ${id} for this session${before ? ` (it was session ${before}'s)` : ''}`)
     break
   }
-  case 'show':
+  case 'show': {
+    if (!positionals[0]) throw new Error('usage: whiteboard show <page|file> [<anchor>]')
+    const base = await ensureServer()
+    const id = pageId(project, positionals[0])
+    const anchor = positionals.slice(1).join(' ').trim()
+    if (anchor) await checkAnchor(project!, base, id, anchor)
+    console.log(`${base}/${id}${anchor ? hashOf(anchor) : ''}`)
+    break
+  }
   case 'url': {
-    if (cmd === 'show' && !positionals[0]) throw new Error('usage: whiteboard show <page|file> [<form or chat name>]')
-    const base = cmd === 'show' ? await ensureServer() : await needServer()
-    // with a name, a link that opens the page at that form or chat (src/client/scroll.ts: findAnchor)
-    const to = positionals.slice(1).join(' ').trim()
-    console.log(`${base}/${pageId(project, positionals[0] ?? '')}${to ? `#${encodeURIComponent(to)}` : ''}`)
+    // a link to a page, or to a place on it: from the server's root by default, so it works through
+    // whatever address the board is opened at; --full for outside a board (a terminal, a review)
+    const target = positionals[0] ?? ''
+    const { proj, id } = pageIn(target)
+    const base = await serverOf(proj)
+    const anchor = positionals.slice(1).join(' ').trim()
+    if (anchor) await checkAnchor(proj, base, id, anchor)
+    const link = `${base}/${id}${anchor ? hashOf(anchor) : ''}`
+    console.log(opts.full ? link : link.slice(new URL(base).origin.length))
+    break
+  }
+  case 'anchors': {
+    // what a page can be linked to: `#<id>` and what it is
+    const target = positionals[0]
+    if (!target) throw new Error('usage: whiteboard anchors <page|file>')
+    const { proj, id } = pageIn(target)
+    const anchors = await anchorsAt(await serverOf(proj), id)
+    if (!anchors.length) console.error(`whiteboard: nothing on ${id} has an anchor`)
+    for (const a of anchors)
+      console.log(`${hashOf(a.id)}  ${a.kind}${a.label !== a.id.slice(a.kind.length + 1) ? `  ${a.label}` : ''}`)
     break
   }
   case 'archive':

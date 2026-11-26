@@ -35,14 +35,22 @@ open on it is reported to this session from now on, and a Claude Code channel fo
 the page was, when it was another session's.`,
   },
   show: {
-    usage: '<page|file> [<form or chat name>]',
+    usage: '<page|file> [<anchor>]',
     summary: "start this project's server if needed, print the page's URL",
     details:
-      "Any file of the project renders too (README.md). Under a shared server that isn't running, says so and starts nothing. With a form's or a chat's name, the URL opens the page at it (#<name>): for a reply that points the reader to a form, on this page or another.",
+      "Any file of the project renders too (README.md). Under a shared server that isn't running, says so and starts nothing. With an anchor (`form:logger`, a heading's slug: see `whiteboard anchors`), the URL opens the page there; one the page doesn't have exits 1.",
   },
   url: {
-    usage: '<page|file> [<form or chat name>]',
-    summary: "print the page's URL (as show), at a form or chat when named",
+    usage: '<page|file> [<anchor>] [--full]',
+    summary: 'a link to a page, or to a place on it, for a message or a page: from the server root',
+    details:
+      "The link leaves out the server's address (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; --full prints the whole URL, for outside a board. The page can be another project's: name its file. An anchor the page doesn't have exits 1, listing those it has.",
+  },
+  anchors: {
+    usage: '<page|file>',
+    summary: 'what a page can be linked to: each #anchor, what it is and what it says',
+    details:
+      "Headings by their slug (`#open-questions`), and `#<type>:<name>` for the rest: `#form:logger`, `#chat:notes`, `#step:intro`, `#details:why`. A chat message is `#message:<event id>`, not listed. The page can be another project's: name its file.",
   },
   archive: {
     usage: '<page|file>',
