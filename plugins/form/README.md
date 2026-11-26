@@ -1,7 +1,8 @@
 A named form, written as markdown. Submitting it appends
 `{ id, ts, page, type, action, data }` to the events log, where `type` is the
 form's `name`, `action` is the button that was pressed and `data` holds the
-inputs. The form starts from its last answer.
+inputs. The form starts from its last answer. A link to it is `#form:<name>`; a
+second form with the same name on a page gets no link and says so.
 
 The body of `:::form{name=…}` is ordinary markdown, and inputs are inline
 directives that can sit anywhere in it: in a paragraph, a list, a table

@@ -213,7 +213,8 @@ herdr pane close <id>
 ### Pointing at a place on the page
 
 `whiteboard scroll <file> <where>` scrolls every tab that has the page open
-to a heading (by its text), a form (by its name) or any text on it, opens a
+to an anchor (`form:logger`, see below), a heading (by its text), a form
+(by its name) or any text on it, opens a
 details around it, and lights it up a moment. Use it when you talk about a
 part of a long page ("see the risks section"), or to bring the user to a
 question you just added. It exits 1 when nothing on the page matches, or when
@@ -221,10 +222,28 @@ no tab of the page is connected now: then a tab that is open still scrolls
 there once it is back (a background tab connects again when it is shown);
 else `show` the page first.
 
-To point the user at a form or chat in a message (a chat reply, a page that
-links to another), link to it: `whiteboard url <file> <name>` prints the
-page's URL ending in `#<name>`, which opens the page at that form or chat,
-the way `scroll` goes there.
+### Link what you mention
+
+When a message or a page mentions another board, a form, a chat or a
+section, make it a link, never just its name: the user should not have to
+go looking for it. Every heading and block a page shows has an anchor:
+
+- a heading by its slug, as on GitHub and GitLab: `## Open questions` is
+  `#open-questions`
+- the rest as `#<type>:<name>`: `#form:logger`, `#chat:notes` (and
+  `#chat:logger` for the chat under the `logger` form), `#step:intro`,
+  `#details:why-not-mdx`, and one chat message as `#message:<event id>`
+
+`whiteboard anchors <file>` lists what a page has. `whiteboard url <file>
+<anchor>` prints the link and exits 1 for an anchor the page doesn't have,
+listing those it has. The link starts at the server's root
+(`/rg/jobs/<job>/decisions#form:logger`), so it works however the user opens
+the board: paste it into the message as `[the logger question](…)`.
+`--full` prints the whole URL, for outside a board. Within the same page,
+`[see below](#open-questions)` is enough, and within the same project a
+relative link to the page's file works too (`decisions.md#form:logger`).
+The page opens at the link and shows what hides it: a step that isn't
+showing, a closed details, a form's folded chat.
 
 ## Getting answers
 

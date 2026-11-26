@@ -11,6 +11,9 @@ and flipping doesn't move the page. ← and → step when it has the focus (a
 click in it) or fills the window. Which item shows stays when the page
 updates, even when a step is added before it.
 
+A link to a titled step, `#step:<its title as a slug>` (`#step:switch-the-reads`),
+shows that step.
+
 Attributes: `count` (count, never tabs), `wide`, `height`.
 
 ```markdown

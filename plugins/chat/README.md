@@ -18,6 +18,8 @@ Anything about the plan that isn't a decision: write it here.
 What the block says above the chat is ordinary markdown, and optional:
 `::chat{name=page}` alone is a bare chat. Give each chat on a page its own
 name, other than the page's forms' names: a form's chat has the form's name.
+A link to a chat is `#chat:<name>`, to a form's chat `#chat:<form name>`, and to one
+message `#message:<its event id>`; a folded form's chat opens for it.
 
 A message is a `chat:message` event, `{ "chat": "<name>", "text": "…" }`,
 never an answer: under a form it never makes a choice (only the reader can,

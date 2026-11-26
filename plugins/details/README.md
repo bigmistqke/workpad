@@ -4,6 +4,8 @@ Unlike a raw `<details>` tag, the body needs no blank-line care. While it
 is open, its title stays at the top as you scroll through it, and the title
 of a details inside it stacks below.
 
+A link to it, `#details:<its label as a slug>`, opens it.
+
 Attributes: `open` (start expanded).
 
 ```markdown
