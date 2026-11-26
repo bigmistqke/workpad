@@ -93,6 +93,14 @@ Write for a reader who comes back later:
 - For talk that isn't about a question, put a chat on the page:
   `:::chat{name=…}`, at the end or in a section. It is the same chat as
   under a form, without the question.
+- Your chat messages are small pages: write them as you write a page, with
+  any block. When a question comes up in a chat (a choice the reader
+  should make, an answer you settled on together), ask it right there, as
+  a form in your message: `:::form{name=scope}` in the chat `logger` is the
+  question `logger/scope`, waited on and handled like one on the page. A
+  form with a single `:button[…]` is a one-press answer. Rework a message
+  with `whiteboard edit <id> --data '{"text":"…"}'`; its form keeps its
+  answers while it keeps its name.
 - When a question changes, rework it inside its form and keep the form's
   name. The chat belongs to the form by name: replace or rename the form and
   its chat moves to the end of the page, away from the question.
