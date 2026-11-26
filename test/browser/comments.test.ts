@@ -29,6 +29,9 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
 
   await page.goto(proj.url('q'))
   await page.waitForSelector('main p')
+  // the plugin hears a selection only once it has mounted (its button is in the page then): one made
+  // before would go unnoticed
+  await page.waitForSelector('.wb-comment-start', { state: 'attached' })
   // select "some words" in the intro paragraph
   await page.evaluate(() => {
     const t = [...document.querySelectorAll('main p')].find(x => x.textContent!.includes('some words'))!

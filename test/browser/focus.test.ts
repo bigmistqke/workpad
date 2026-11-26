@@ -67,6 +67,8 @@ test('typing a comment reply while another reply arrives: focus, text and caret 
     await proj.close()
   })
   await page.goto(proj.url('f'))
+  // the comments plugin hears a selection only once it has mounted (its button is in the page then)
+  await page.waitForSelector('.wb-comment-start', { state: 'attached' })
   await page.locator('text=Some words to comment on.').scrollIntoViewIfNeeded()
   await page.evaluate(() => {
     const p = [...document.querySelectorAll('p')].find(p => p.textContent!.includes('Some words to comment on.'))!
