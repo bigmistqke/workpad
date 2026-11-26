@@ -128,13 +128,3 @@
 .wb-chat-block > :is(p, ul, ol) {
   margin: 0;
 }
-/* under an agent's message marked as an answer, apart from it: gives the form that answer */
-.wb-chat-answer {
-  margin: var(--space-sm) var(--space-xs) var(--space-xs);
-}
-.wb-chat-answer:disabled {
-  color: var(--accent);
-  border-color: transparent;
-  background: none;
-  cursor: default;
-}

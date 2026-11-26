@@ -117,12 +117,7 @@ function archiveChats(events: WbEvent[]) {
     ...[...byChat].map(
       ([chat, list]) =>
         `### ${chat}\n\n${list
-          .map(e =>
-            item(
-              `${e.from === 'cli' ? 'agent' : 'you'}, ${when(e)}${e.data.answer ? ' (an answer to give the form)' : ''}`,
-              String(e.data.text ?? ''),
-            ),
-          )
+          .map(e => item(`${e.from === 'cli' ? 'agent' : 'you'}, ${when(e)}`, String(e.data.text ?? '')))
           .join('\n')}`,
     ),
   ].join('\n\n')
