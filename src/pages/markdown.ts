@@ -255,6 +255,25 @@ export function formNames(source: string) {
   return [...new Set(names)].filter(isQuestionName)
 }
 
+/**
+ * The chats a page shows, by name: the one under every form (by the form's name, see formNames) and
+ * each `:::chat{name=…}` block. A chat message (`data.chat`) of any other name is in a chat no longer
+ * on the page.
+ */
+export function chatNames(source: string) {
+  const tree = parseMarkdown(String(source ?? ''))
+  const names: string[] = formNames(source)
+  const walk = (node: MdNode) => {
+    if (node.type === 'containerDirective' && node.name === 'chat') {
+      const attrs = node.attributes ?? {}
+      names.push(attrs.name || attrs.id || 'chat')
+    }
+    for (const child of node.children ?? []) walk(child)
+  }
+  walk(tree)
+  return [...new Set(names)]
+}
+
 export interface RenderOptions {
   page: string
   file: string

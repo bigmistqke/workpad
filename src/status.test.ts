@@ -49,7 +49,10 @@ for (const [what, events, listeners, picked, expected] of cases) {
 }
 
 test('questionState gives the latest answer', () => {
-  assert.equal(questionState('pick', [answer, newer, reply], [], { received: () => false, handled: () => false }).last?.id, 'a2')
+  assert.equal(
+    questionState('pick', [answer, newer, reply], [], { received: () => false, handled: () => false }).last?.id,
+    'a2',
+  )
 })
 
 const page = (over: Partial<PageStatus>): PageStatus => ({
@@ -131,6 +134,17 @@ test("unreadMessages: the agent's messages of a reader type, until a read names 
     unreadMessages([msg('m1')], () => false),
     [],
     'not a type for the reader',
+  )
+  const inChats = [msg('kept', { chat: 'pick' }), msg('gone', { chat: 'removed' }), msg('none')]
+  assert.deepEqual(
+    unreadMessages(inChats, isMessage, new Set(['pick'])).map(e => e.id),
+    ['kept', 'none'],
+    "a chat no longer on the page holds nothing unread; a message of no chat isn't affected",
+  )
+  assert.deepEqual(
+    unreadMessages(inChats, isMessage, null).map(e => e.id),
+    ['kept', 'gone', 'none'],
+    "the page's chats unknown: every one counts",
   )
   assert.equal(awaiting({ open: ['a'], unread: [msg('m1')] }), 2)
 })

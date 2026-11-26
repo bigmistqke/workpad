@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { formNames, renderMarkdown, parseAttrs } from './markdown.ts'
+import { chatNames, formNames, renderMarkdown, parseAttrs } from './markdown.ts'
 
 test('a code fence inside a container keeps its ::: lines, and the container stays open around it', async () => {
   const fences: string[] = []
@@ -33,6 +33,15 @@ test('a form shown in a fence inside a container asks nothing; one after it does
   assert.deepEqual(
     formNames(':::details\n````md\n:::form{name=example}\n:::\n````\n:::\n\n:::form{name=real}\n:::\n'),
     ['real'],
+  )
+})
+
+test("a page's chats: every form's, and the chat blocks, not one in a fence", () => {
+  assert.deepEqual(
+    chatNames(
+      ':::form{name=pick}\n:::\n\n:::chat{name=notes}\n:::\n\n:::chat\n:::\n\n```md\n:::chat{name=example}\n:::\n```\n',
+    ),
+    ['pick', 'notes', 'chat'],
   )
 })
 

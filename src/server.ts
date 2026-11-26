@@ -311,9 +311,13 @@ export function createServer(
   // every page's markdown on each ask was most of what a status cost.
   const asked = new Map<
     string,
-    { file: string; mtime: number; size: number; renderer: unknown; title: string; asks: string[] }
+    { file: string; mtime: number; size: number; renderer: unknown; title: string; asks: string[]; chats?: string[] }
   >()
-  function questionsOf(renderer: LoadedConfig['pages'], id: string, file: string): { title: string; asks: string[] } {
+  function questionsOf(
+    renderer: LoadedConfig['pages'],
+    id: string,
+    file: string,
+  ): { title: string; asks: string[]; chats?: string[] } {
     let stat: fs.Stats
     try {
       stat = fs.statSync(file)
@@ -330,12 +334,24 @@ export function createServer(
     )
       return kept
     let asks: string[] = []
+    // unknown (no config, or the page failed to parse): every chat's messages count
+    let chats: string[] | undefined
     try {
-      asks = renderer?.questions(pageSource(id, file)) ?? []
+      const source = pageSource(id, file)
+      asks = renderer?.questions(source) ?? []
+      chats = renderer?.chats(source)
     } catch (err) {
       console.error('questions:', err)
     }
-    const now = { file, mtime: stat.mtimeMs, size: stat.size, renderer, title: titleOf(file, path.basename(id)), asks }
+    const now = {
+      file,
+      mtime: stat.mtimeMs,
+      size: stat.size,
+      renderer,
+      title: titleOf(file, path.basename(id)),
+      asks,
+      chats,
+    }
     asked.set(id, now)
     return now
   }
@@ -718,7 +734,11 @@ export function createServer(
           200,
           all
             .filter(e => matches(e, q))
-            .map(e => ({ ...e, ...(received.has(e.id) && { received: true }), ...(handled.has(e.id) && { handled: true }) })),
+            .map(e => ({
+              ...e,
+              ...(received.has(e.id) && { received: true }),
+              ...(handled.has(e.id) && { handled: true }),
+            })),
         )
       }
       if (p === '/api/docs') return sendJson(res, 200, await docs())

@@ -931,10 +931,15 @@ interface above; in the browser, the page module (`src/client/page/`).
    chat no longer on the page (its form or block removed or renamed) is
    listed after the page's content, read-only and folded into a details
    that says how many, until one of its name is back
-   (`src/client/page/orphans.ts`). An agent that takes a question off for
-   good prunes its chat (`whiteboard chat prune <page> <name>`, the chat
-   plugin's command), so the list holds
-   only what was left behind.
+   (`src/client/page/orphans.ts`). It is a record, not something to read:
+   what the agent wrote in a chat no longer on the page is not unread,
+   neither in the page's corner nor in the server's counts (which take
+   a page's chats from its markdown, `chatNames`). An agent's last word
+   before it took a question off (an "I passed that on") would otherwise
+   wait for the reader in a folded list. An agent that takes a question
+   off for good prunes its chat (`whiteboard chat prune <page> <name>`,
+   the chat plugin's command), so the list holds only what was left
+   behind.
 7. Shows what waits for the reader: open questions and unread messages. An
    open form is outlined (without a label: one laid into the form landed on
    its content in some layouts), one an agent received folds

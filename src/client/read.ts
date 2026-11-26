@@ -2,17 +2,34 @@
 // element marked `data-wb-message="<event id>"` (a reply in an open thread, a chat bubble) reads
 // its message once it has been mostly in view (most of it on screen, or filling most of the window)
 // while the tab is visible. Reads are sent together, a
-// moment later, as one `whiteboard:read` event.
+// moment later, as one `whiteboard:read` event. A message in a chat no longer on the page (folded
+// after it, see page/orphans.ts) is not unread: it is kept there as a record.
 import type { WbEvent } from '../define.ts'
 import { READ, unreadMessages } from '../status.ts'
 
 let isMessage: (type: string) => boolean = () => false
 let getEvents: () => WbEvent[] = () => []
 let send: (ids: string[]) => void = () => {}
+let chats: () => ReadonlySet<string> | null = () => null
 // read here but not in the log yet: they don't count as unread meanwhile
 const sending = new Set<string>()
 
-export const unread = (): WbEvent[] => unreadMessages(getEvents(), isMessage).filter(e => !sending.has(e.id))
+export const unread = (): WbEvent[] => unreadMessages(getEvents(), isMessage, chats()).filter(e => !sending.has(e.id))
+
+/**
+ * The chats the page's content shows, by name: the one under every form and each chat block; null
+ * while there is no page content (a folder, raw text), when every chat's messages count.
+ */
+export function chatsShown(): Set<string> | null {
+  const main = document.getElementById('wb-main')
+  if (!main) return null
+  return new Set(
+    [
+      ...[...main.querySelectorAll('form[name]')].map(f => f.getAttribute('name')),
+      ...[...main.querySelectorAll('[data-chat]')].map(c => c.getAttribute('data-chat')),
+    ].filter((name): name is string => !!name),
+  )
+}
 
 // read, to send in the next batch
 const queued = new Set<string>()
@@ -84,6 +101,7 @@ export function trackReading(options: { messages: string[]; events: () => WbEven
   isMessage = type => types.has(type)
   getEvents = options.events
   send = options.send
+  chats = chatsShown
   new MutationObserver(observeMessages).observe(document.body, { childList: true, subtree: true })
   document.addEventListener('visibilitychange', readVisible)
   observeMessages()

@@ -3,7 +3,7 @@
 // loaded config (see loader.ts); the server renders with it.
 import { resolveBlocks, type BlockEntry } from './blocks.ts'
 import { createDocs, createMessageRender, createRender } from './render.ts'
-import { formNames } from './markdown.ts'
+import { chatNames, formNames } from './markdown.ts'
 import type { PageSource, RenderContext, Rendered, StoredPage } from '../define.ts'
 import type { Plugin, TextLink } from '../define.ts'
 
@@ -28,6 +28,8 @@ export interface Pages {
   docs(ctx: RenderContext): string
   /** the questions a page asks: its named forms, whose answers are events of their name */
   questions(page: PageSource): string[]
+  /** the chats a page shows: one under every form, and the chat blocks */
+  chats(page: PageSource): string[]
   /** a message's markdown (a comment, a chat message) as HTML, and the stylesheets it needs */
   message(text: string, ctx: RenderContext): Promise<{ html: string; styles: string[] }>
 }
@@ -40,5 +42,6 @@ export function createPages(options: PagesOptions): Pages {
     message: createMessageRender(blocks, options.links ?? []),
     docs: createDocs(blocks),
     questions: page => formNames(page.body),
+    chats: page => chatNames(page.body),
   }
 }

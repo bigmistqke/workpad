@@ -234,6 +234,8 @@ const api: Api = {
     const frontmatterChanged = JSON.stringify(nextFrontmatter) !== JSON.stringify(frontmatter)
     data = nextData
     frontmatter = nextFrontmatter
+    // a chat taken off the page or put back changes what is unread
+    unread.notify()
     for (const fn of renderedListeners) fn()
     dataValue.notify()
     if (frontmatterChanged) frontmatterValue.notify()

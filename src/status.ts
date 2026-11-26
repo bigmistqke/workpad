@@ -25,7 +25,8 @@
 // A message is an agent's event of a type a plugin declares `forReader` (a reply in a comment
 // thread, a chat message). It is unread until a `whiteboard:read` event from the reader names it,
 // which the page appends once the message has been in view; one the agent replaced (`replaces`)
-// no longer counts.
+// no longer counts, nor one in a chat no longer on the page (its form or block taken off): the page
+// keeps those folded after its content, as a record, not as something to read.
 import type { FormState, Listener, Marks, PageStatus, WbEvent } from './define.ts'
 
 /**
@@ -96,10 +97,15 @@ export const SCROLL = 'whiteboard:scroll'
 
 /**
  * The agent's messages on a page the reader hasn't read: events from the agent of a type
- * `isMessage` says is for the reader, not named by a `whiteboard:read` from the reader, and not
- * replaced by a later one (`replaces`).
+ * `isMessage` says is for the reader, not named by a `whiteboard:read` from the reader, not
+ * replaced by a later one (`replaces`), and, given the page's `chats`, not in a chat (`data.chat`)
+ * that is no longer among them.
  */
-export function unreadMessages(events: WbEvent[], isMessage: (type: string) => boolean): WbEvent[] {
+export function unreadMessages(
+  events: WbEvent[],
+  isMessage: (type: string) => boolean,
+  chats?: ReadonlySet<string> | null,
+): WbEvent[] {
   const read = new Set<string>()
   const replaced = new Set<string>()
   for (const e of events) {
@@ -107,7 +113,10 @@ export function unreadMessages(events: WbEvent[], isMessage: (type: string) => b
       for (const id of (e.data?.ids as unknown[] | undefined) ?? []) read.add(String(id))
     if (e.data?.replaces) replaced.add(String(e.data.replaces))
   }
-  return events.filter(e => !fromReader(e) && isMessage(e.type) && !read.has(e.id) && !replaced.has(e.id))
+  const offPage = (e: WbEvent) => !!chats && typeof e.data?.chat === 'string' && !chats.has(e.data.chat)
+  return events.filter(
+    e => !fromReader(e) && isMessage(e.type) && !read.has(e.id) && !replaced.has(e.id) && !offPage(e),
+  )
 }
 
 /** How many things on a page wait for the reader: its open questions and unread messages. */
@@ -184,6 +193,8 @@ export interface StatusPage {
   file: string
   title: string
   asks: string[]
+  /** the chats it shows (a form's, a chat block's); without them, every chat's messages count */
+  chats?: string[]
 }
 
 /** What a project's status is made of: no disk in it, the server reads and hands it over. */
@@ -253,7 +264,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
         questions,
         open,
         unheard: open.filter(name => !heard(name, listening)),
-        unread: unreadMessages(own, forReader),
+        unread: unreadMessages(own, forReader, p.chats ? new Set(p.chats) : null),
         // the reader's events for an agent (a form's answers, plugin events declared handOut): those
         // no agent received, and those received but not handled
         unreceived: own.filter(e => fromReader(e) && forAgent(e.type) && !received.has(e.id) && !handled.has(e.id)),
