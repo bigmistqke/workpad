@@ -350,13 +350,17 @@ test('code fences show their text: ```text is code, not a text field, and a diff
   assert.match(main, /<p>After\.<\/p>/)
 })
 
-test('a message is markdown, rendered like a page, without raw HTML or directives', async () => {
+test('a message is markdown, rendered like a page, diagrams too, without raw HTML or directives', async () => {
   const { base } = await serve()
   const res = await fetch(`${base}/api/markdown`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
-      texts: ['**bold**, `code` and <b onclick="x()">raw</b> :button[Go]{name=go}', '```ts\nconst a = 1\n```'],
+      texts: [
+        '**bold**, `code` and <b onclick="x()">raw</b> :button[Go]{name=go}',
+        '```ts\nconst a = 1\n```',
+        '```mermaid\nflowchart LR\n  A["one<br/>two"] --> B\n```',
+      ],
     }),
   })
   const { html, styles } = (await res.json()) as { html: string[]; styles: string[] }
@@ -367,6 +371,7 @@ test('a message is markdown, rendered like a page, without raw HTML or directive
   assert.doesNotMatch(html[0], /<button/)
   assert.match(html[1], /<pre class="shiki/, 'a fence goes to the code block')
   assert.ok(styles.length >= 1, "with the code block's stylesheet")
+  assert.match(html[2], /<figure class="wb-diagram[^"]*"><svg/, 'a diagram, as a forge draws one in a comment')
 })
 
 test("#n and !n link to the issues and merge requests of the project's GitLab remote", async () => {

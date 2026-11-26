@@ -315,7 +315,8 @@ export interface RenderOptions {
   textLinks?: TextLink[]
   /**
    * a message (a comment, a chat message), not a page: raw HTML shows as text, and directives as
-   * written (no buttons or forms in a message); code fences and text links work as on a page
+   * written (no buttons or forms in a message); code fences (a diagram's too) and text links work as
+   * on a page
    */
   message?: boolean
   /** the plugins that compose themselves around blocks (Plugin.compose), by name: a block names them in `compose` */
@@ -477,7 +478,8 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
 
   async function directive(node: MdNode): Promise<MdNode> {
     const { label, children } = splitLabel(node)
-    const block = resolve(node.name)
+    // a message has no directives: no buttons or forms in it, so they show as written
+    const block = message ? null : resolve(node.name)
     if (!block) {
       if (node.type === 'textDirective') return { type: 'text', value: literalDirective(node, label) }
       // an unknown directive still shows its content: a typo never breaks the page

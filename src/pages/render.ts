@@ -309,7 +309,12 @@ export function createMessageRender(
     const out = await renderMarkdown(String(text ?? ''), {
       page: '',
       file: '',
-      resolve: () => null,
+      // the blocks that take fences (a ```mermaid diagram), as on a page, the way a forge's comments
+      // draw them; directives stay as written (see message)
+      resolve: name => {
+        const block = blocks().blocks.get(name) ?? null
+        return block?.fences ? block : null
+      },
       code: blocks().code,
       textLinks: textLinks(ctx.project.dir),
       message: true,
