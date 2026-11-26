@@ -15,9 +15,9 @@ import rehypeStringify from 'rehype-stringify'
 import { toString } from 'mdast-util-to-string'
 import { html, raw, type Html } from '../html.ts'
 import { slugText } from '../anchors.ts'
-import { isQuestionName } from '../status.ts'
+import { agentMessagesIn, isQuestionName } from '../status.ts'
 import type { ResolvedBlock } from './blocks.ts'
-import type { Plugin, TextLink } from '../define.ts'
+import type { Plugin, TextLink, WbEvent } from '../define.ts'
 
 /**
  * An mdast node, loosely: the pipeline hands nodes between remark, the directive plugin and
@@ -278,16 +278,50 @@ export function formNames(source: string) {
  * The `:::form`s in a source by the name they are written with, null for one without; in order, and
  * not those shown in a code fence. For a message's forms, which are named in their chat.
  */
-export function formsIn(source: string): (string | null)[] {
-  const out: (string | null)[] = []
+export function formsIn(source: string): { name: string | null; markdown: string }[] {
+  const text = String(source ?? '')
+  const out: { name: string | null; markdown: string }[] = []
   const walk = (node: MdNode) => {
     if (node.type === 'containerDirective' && node.name === 'form') {
       const attrs = node.attributes ?? {}
-      out.push(attrs.name || attrs.id || null)
+      const [start, end] = [node.position?.start?.offset, node.position?.end?.offset]
+      out.push({
+        name: attrs.name || attrs.id || null,
+        markdown: typeof start === 'number' ? text.slice(start, end) : '',
+      })
     }
     for (const child of node.children ?? []) walk(child)
   }
-  walk(parseMarkdown(String(source ?? '')))
+  walk(parseMarkdown(text))
+  return out
+}
+
+/**
+ * The forms in the agent's messages in `chats` (a page's chats, chatNames), by their names there:
+ * `<chat>/<name>`, an unnamed one numbered in its chat (Api.message). They are questions of the
+ * page as much as its own forms are.
+ */
+export function messageForms(events: WbEvent[], page: string, chats: string[]): string[] {
+  return [...new Set(chats.flatMap(chat => chatForms(events, page, chat).map(f => f.name)))]
+}
+
+/**
+ * The forms in the agent's messages in one chat, in order: each by its name there (`<chat>/<name>`,
+ * or its number), as written, and the message it is in.
+ */
+export function chatForms(
+  events: WbEvent[],
+  page: string,
+  chat: string,
+): { name: string; markdown: string; message: WbEvent }[] {
+  const out: { name: string; markdown: string; message: WbEvent }[] = []
+  let n = 1
+  for (const message of agentMessagesIn(events, page, chat))
+    for (const form of formsIn(String(message.data.text ?? ''))) {
+      // a name the form block refuses (a colon, a slash) makes no form
+      if (form.name && (!isQuestionName(form.name) || form.name.includes('/'))) continue
+      out.push({ name: `${chat}/${form.name ?? n++}`, markdown: form.markdown, message })
+    }
   return out
 }
 

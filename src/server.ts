@@ -30,7 +30,7 @@ import { createAuth, sameSite } from './auth.ts'
 import { accept, refuse } from './ws.ts'
 import { FROM_SOURCE, PACKAGE_DIR, VERSION } from './package.ts'
 import { SCROLL, agentMessagesIn, awaiting, isAgentMessage, projectStatus, type ProjectStatus } from './status.ts'
-import { formsIn } from './pages/markdown.ts'
+import { formsIn, messageForms } from './pages/markdown.ts'
 import { titleOf } from './pages/render.ts'
 import { createRegistry, holdStream, listenerOf } from './listeners.ts'
 import { inPublic } from './public.ts'
@@ -359,10 +359,15 @@ export function createServer(
 
   async function snapshot(listed: PagesSource['pages']): Promise<ProjectStatus> {
     const { pages: renderer, handedOut, forReader } = await config()
-    const pages = listed.map(p => ({ id: p.id, file: p.file, ...questionsOf(renderer, p.id, p.file) }))
+    const events = readEvents(project.eventsFile)
+    const pages = listed.map(p => {
+      const page = { id: p.id, file: p.file, ...questionsOf(renderer, p.id, p.file) }
+      // the forms in the agent's messages in the page's chats are its questions too
+      return { ...page, asks: [...page.asks, ...messageForms(events, p.id, page.chats ?? [])] }
+    })
     return projectStatus({
       pages,
-      events: readEvents(project.eventsFile),
+      events,
       listeners: listenersFor,
       forAgent: forAgent(handedOut),
       forReader: type => forReader.has(type),
@@ -784,7 +789,7 @@ export function createServer(
               1 +
               shown
                 .slice(0, shown.indexOf(e))
-                .reduce((n, x) => n + formsIn(String(x.data.text ?? '')).filter(f => !f).length, 0)
+                .reduce((n, x) => n + formsIn(String(x.data.text ?? '')).filter(f => !f.name).length, 0)
             const file = e.page.startsWith('-/')
               ? path.join(project.dir, e.page.slice(2))
               : path.join(project.pagesDir, `${e.page}.md`)

@@ -54,3 +54,19 @@ test("thread: a chat message finds its form's thread; a form gone says so", () =
   assert.match(thread('a1', events, '# Gone\n'), /form logger: no longer on the page/)
   assert.throws(() => thread('nope', events, PAGE), /no event nope/)
 })
+
+test("thread: a form in the agent's chat message, as written there, with its chat", () => {
+  const events = [
+    ev(
+      'm1',
+      'chat:message',
+      { chat: 'talk', text: 'Which?\n\n:::form{name=way}\n:radio[A]{name=x value=a}\n:radio[B]{name=x value=b}\n:::' },
+      'cli',
+    ),
+    ev('a1', 'talk/way', { x: 'b' }),
+  ]
+  const out = thread('a1', events, '# P\n\n:::chat{name=talk}\n:::\n')
+  assert.match(out, /form talk\/way, in a message of the chat talk:/)
+  assert.match(out, /value=b\}   ← chosen/)
+  assert.match(out, /chat talk:\n  agent/)
+})

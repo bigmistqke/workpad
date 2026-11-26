@@ -24,6 +24,8 @@ test(
     const form = page.locator('[data-chat=talk] form[name="talk/way"]')
     await form.waitFor()
     assert.equal(await form.getAttribute('id'), 'form:talk/way')
+    // a question of the page: waiting for the reader, as one on the page would be
+    await until('marked open', () => form.evaluate(f => f.hasAttribute('data-wb-open') || null))
     assert.equal(await page.locator('[data-chat=talk] details[id="details:talk/why-ask"]').count(), 1)
 
     await form.locator('label', { hasText: 'Plain links' }).click()

@@ -416,6 +416,38 @@ test("an agent's chat message is a small page: every block, its forms named in i
   assert.equal(html[3], '')
 })
 
+test("status: the forms in the agent's messages are the page's questions, in a chat still on the page", async () => {
+  const msg = (id: string, chat: string, text: string) =>
+    JSON.stringify({
+      id,
+      ts: '2026-01-01T00:00:00Z',
+      page: 'talks',
+      type: 'chat:message',
+      action: null,
+      data: { chat, text },
+      from: 'cli',
+    })
+  const { dir, server } = await serve({
+    'events.ndjson':
+      [
+        msg('a1', 'talk', ':::form{name=way}\n:::\n\n:::form\n:::'),
+        msg('a2', 'gone', ':::form{name=left}\n:::'),
+        JSON.stringify({
+          id: 'r1',
+          ts: '2026-01-01T00:00:01Z',
+          page: 'talks',
+          type: 'talk/way',
+          action: 'Send',
+          data: {},
+        }),
+      ].join('\n') + '\n',
+  })
+  fs.writeFileSync(path.join(dir, '.whiteboard', 'pages', 'talks.md'), '# Talks\n\n:::chat{name=talk}\n:::\n')
+  const [p] = await server.status('talks')
+  assert.deepEqual(p!.asks, ['talk/way', 'talk/1'], 'not the one in a chat no longer on the page')
+  assert.deepEqual(p!.open, ['talk/1'], 'one answered, one open')
+})
+
 test("a form named with a slash on the page is refused: those are a chat message's", async () => {
   const { base, dir } = await serve()
   fs.writeFileSync(path.join(dir, '.whiteboard', 'pages', 'slash.md'), ':::form{name=a/b}\n:::\n')

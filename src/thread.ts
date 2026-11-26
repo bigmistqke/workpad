@@ -5,7 +5,7 @@
 // order. Read from the page's markdown and the log, so it needs no server.
 import type { WbEvent } from './define.ts'
 import { fromReader, isQuestionName } from './status.ts'
-import { formSource } from './pages/markdown.ts'
+import { chatForms, formSource } from './pages/markdown.ts'
 
 const who = (e: WbEvent) => (fromReader(e) ? 'reader' : 'agent')
 const when = (e: WbEvent) => e.ts.replace('T', ' ').slice(0, 16)
@@ -63,12 +63,16 @@ export function thread(id: string, events: WbEvent[], source: string): string {
     out.push('', `${who(event)} ${when(event)} ${event.type} (${event.id}):`, indent(JSON.stringify(d)))
     return out.join('\n')
   }
-  const form = formSource(source, name)
+  // a form in an agent's chat message (`<chat>/<name>`) is written there, not in the page; its chat is
+  // the one that message is in
+  const chat = name.includes('/') ? name.slice(0, name.indexOf('/')) : name
+  const inChat = chat !== name ? chatForms(events, event.page, chat).find(f => f.name === name) : undefined
+  const form = inChat ? { heading: null, markdown: inChat.markdown } : formSource(source, name)
   const answers = events.filter(e => e.type === name && fromReader(e))
   if (form) {
     out.push(
       '',
-      `form ${name}${form.heading ? `, under "${form.heading}"` : ''}:`,
+      `form ${name}${inChat ? `, in a message of the chat ${chat}` : form.heading ? `, under "${form.heading}"` : ''}:`,
       indent(marked(form.markdown, answers.includes(event) ? event : answers.at(-1))),
     )
   } else if (isQuestionName(event.type)) out.push('', `form ${name}: no longer on the page`)
@@ -77,7 +81,7 @@ export function thread(id: string, events: WbEvent[], source: string): string {
     for (const a of answers) out.push(`  ${when(a)}${a.id === id ? ' (this one)' : ''}: ${said(a)}`)
   }
   // the chat, a correction in place of what it replaced
-  const messages = events.filter(e => e.type === 'chat:message' && e.data?.chat === name)
+  const messages = events.filter(e => e.type === 'chat:message' && e.data?.chat === chat)
   const replaced = new Set(
     messages
       .map(m => m.data?.replaces)
@@ -86,7 +90,7 @@ export function thread(id: string, events: WbEvent[], source: string): string {
   )
   const shown = messages.filter(m => !replaced.has(m.id))
   if (shown.length) {
-    out.push('', `chat ${name}:`)
+    out.push('', `chat ${chat}:`)
     for (const m of shown)
       out.push(`  ${who(m)} ${when(m)}${m.id === id ? ' (this one)' : ''}:`, indent(indent(String(m.data?.text ?? ''))))
   }
