@@ -3,7 +3,15 @@
 // over each other, so the pane is as tall as the tallest and flipping doesn't move the page; which
 // one shows is the browser's (client.ts), kept across the page's updates.
 import fs from 'node:fs'
-import { definePlugin, html, raw, windowFrame, type DirectiveContext, type Plugin } from '@bigmistqke/whiteboard'
+import {
+  definePlugin,
+  html,
+  raw,
+  slugText,
+  windowFrame,
+  type DirectiveContext,
+  type Plugin,
+} from '@bigmistqke/whiteboard'
 import { builtinPublic } from '../../src/package.ts'
 
 /** A height in px (a bare number) or a CSS length; else none. */
@@ -25,6 +33,11 @@ const NEXT = svg('M6 3.5 10.5 8 6 12.5')
 const TABS = 4
 
 export async function render(ctx: DirectiveContext) {
+  // a titled step's id: #step:<its title as a slug>, a repeat numbered (src/anchors.ts)
+  const anchorOf = (item: { text: string | null }) => {
+    const id = item.text ? ctx.anchor('step', slugText(item.text), { numbered: true }) : null
+    return id ? html` id="${id}"` : ''
+  }
   // one per item (DirectiveContext.items): a heading, or a `---`, starts one
   const items = await ctx.items()
   const tabs = !('count' in ctx.attrs) && items.length <= TABS && items.every(i => i.title)
@@ -57,7 +70,7 @@ export async function render(ctx: DirectiveContext) {
   const body = html`<div class="wb-steps" tabindex="0">
     ${items.map(
       item =>
-        html`<section class="wb-steps-item" data-key="${item.key}">
+        html`<section class="wb-steps-item" data-key="${item.key}" ${anchorOf(item)}>
           ${!tabs && item.title ? html`<div class="wb-steps-title">${raw(item.title)}</div>` : ''} ${raw(item.html)}
         </section>`,
     )}

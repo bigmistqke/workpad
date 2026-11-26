@@ -7,7 +7,7 @@
 import fs from 'node:fs'
 import { prune } from '@bigmistqke/whiteboard/log'
 import { definePlugin, type Plugin, type WbEvent } from '@bigmistqke/whiteboard'
-import { html, raw, type Block, type DirectiveContext } from '@bigmistqke/whiteboard'
+import { anchorTaken, html, raw, type Block, type DirectiveContext } from '@bigmistqke/whiteboard'
 import { builtinPublic } from '../../src/package.ts'
 import { isQuestionName } from '../../src/status.ts'
 import { item, when } from '../../src/archive.ts'
@@ -38,10 +38,13 @@ const thread: Block<ChatProps> = {
 
 const quote = (s: string) => s.replace(/"/g, '&quot;')
 
-/** The chat thread for `chat`, as markup: for the chat block, and for the form plugin under a form. */
-export const chatThread = (c: DirectiveContext, chat: string, form?: { choices: string[] }) =>
+/**
+ * The chat thread for `chat`, as markup: for the chat block, and for the form plugin under a form,
+ * which gives it its id (`anchor`: `chat:<name>`, so `#chat:<name>` reaches a form's chat too).
+ */
+export const chatThread = (c: DirectiveContext, chat: string, form?: { choices: string[]; anchor?: string | null }) =>
   c.markdown(
-    `::chat-thread{chat="${quote(chat)}"${form ? ` form="${quote(chat)}" choices="${form.choices.join(' ')}"` : ''}}`,
+    `::chat-thread{chat="${quote(chat)}"${form ? ` form="${quote(chat)}" choices="${form.choices.join(' ')}"` : ''}${form?.anchor ? ` anchor="${quote(form.anchor)}"` : ''}}`,
   )
 
 /** `:::chat{name=…}`: a chat on its own, after whatever the block says above it. */
@@ -54,8 +57,10 @@ const chat: Block = {
     if (!isQuestionName(name))
       throw new Error(`chat name "${name}" has a colon: those names are reserved for events of whiteboard and plugins`)
     const body = c.children.length ? await c.toHtml(c.children) : ''
-    return html`<section class="wb-chat-block" data-chat="${name}">
-      ${raw(body)}${raw(await chatThread(c, name))}
+    // #chat:<name> goes to it (src/anchors.ts)
+    const id = c.anchor('chat', name)
+    return html`<section class="wb-chat-block" data-chat="${name}" ${id ? html` id="${id}"` : ''}>
+      ${!id ? anchorTaken('chat', name) : ''}${raw(body)}${raw(await chatThread(c, name))}
     </section>`
   },
 }

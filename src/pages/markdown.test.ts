@@ -138,3 +138,26 @@ test("a page's headings get anchors, inside a container too; a message's do not"
   const message = await renderMarkdown('## Tables\n', { ...opts, message: true })
   assert.match(message.html, /<h2>Tables<\/h2>/)
 })
+
+test('a block asks for its id: <type>:<name>; a written name repeated gets none, a derived one is numbered', async () => {
+  const ids: (string | null)[] = []
+  const block = {
+    name: 'probe',
+    html: (ctx: any) => {
+      ids.push(ctx.anchor(ctx.attrs.type, ctx.attrs.name, { numbered: 'numbered' in ctx.attrs }))
+      return ''
+    },
+  }
+  const resolve = (name: string) => (name === 'probe' ? (block as any) : null)
+  await renderMarkdown(
+    [
+      '::probe{type=form name=pick}',
+      '::probe{type=form name=pick}',
+      '::probe{type=chat name=pick}',
+      '::probe{type=step name=intro numbered}',
+      '::probe{type=step name=intro numbered}',
+    ].join('\n\n'),
+    { page: 'p', file: '/x/p.md', resolve },
+  )
+  assert.deepEqual(ids, ['form:pick', null, 'chat:pick', 'step:intro', 'step:intro-1'])
+})

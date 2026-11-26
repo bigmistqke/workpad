@@ -7,7 +7,7 @@
 // stands, which the page shows). The chat under the form is the chat plugin's.
 import fs from 'node:fs'
 import { definePlugin, type Plugin } from '@bigmistqke/whiteboard'
-import { html, raw, type Block, type DirectiveContext } from '@bigmistqke/whiteboard'
+import { anchorTaken, html, raw, type Block, type DirectiveContext } from '@bigmistqke/whiteboard'
 import { chatThread } from '../chat/index.ts'
 import { isQuestionName } from '../../src/status.ts'
 import { builtinPublic } from '../../src/package.ts'
@@ -49,8 +49,7 @@ function markExplained(nodes: Node[]) {
       const lead = first?.type === 'paragraph' ? (first.children ?? []) : []
       const option = lead[0]?.type === 'textDirective' && (lead[0].name === 'radio' || lead[0].name === 'check')
       const more =
-        rest.length > 0 ||
-        lead.slice(1).some(n => n.type !== 'text' || !!(n as { value?: string }).value?.trim())
+        rest.length > 0 || lead.slice(1).some(n => n.type !== 'text' || !!(n as { value?: string }).value?.trim())
       if (option && more) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, dataWbExplained: '' } }
     }
     for (const child of node.children ?? []) walk(child)
@@ -77,11 +76,14 @@ const form: Block = {
       '<button name="action"',
       '<button class="wb-primary" name="action"',
     )
+    // #form:<name> goes to it, #chat:<name> to its chat (src/anchors.ts)
+    const id = c.anchor('form', name)
     // the form's chat: talk about the question, named after the form (see ../chat)
-    const thread = await chatThread(c, name, { choices })
-    return html`<form name="${name}" class="wb-form">
-      ${raw(body)}${!hasButton && html`<p><button class="wb-primary">Send</button></p>`}${raw(thread)}
-    </form>`
+    const thread = await chatThread(c, name, { choices, anchor: c.anchor('chat', name) })
+    return html`${!id ? anchorTaken('form', name) : ''}
+      <form name="${name}" class="wb-form" ${id ? html` id="${id}"` : ''}>
+        ${raw(body)}${!hasButton && html`<p><button class="wb-primary">Send</button></p>`}${raw(thread)}
+      </form>`
   },
 }
 

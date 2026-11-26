@@ -4,13 +4,18 @@
 // that contains it. A <details> around it opens; it is scrolled to just below the header and the
 // titles of open details that stick above it, and lit up a moment, so the eye finds it.
 //
-// A link does the same with its hash: `<page>#<name>` opens the page at the form or chat of that
-// name (an element with that id, failing those, then as `scroll` finds it), which is what
-// `whiteboard url <page> <name>` prints. The page's own hashes (`#wb-waiting`) are left to theirs.
+// A link does the same with its hash: `<page>#<id>` opens the page at the element with that id
+// (src/anchors.ts: a heading by its slug, `#form:logger`, `#chat:notes`, `#step:intro`,
+// `#details:…`, `#message:<id>`), and what hides it shows it (wb-reveal: a step not showing, a
+// closed details). Something drawn after the page (a chat's messages) is waited for a moment. The
+// page's own hashes (`#wb-waiting`) are left to theirs.
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
 
 export function findTarget(root: ParentNode, where: string): HTMLElement | null {
+  // an anchor, as a link would name it (`form:logger`)
+  const exact = document.getElementById(where.trim())
+  if (exact && root.contains(exact)) return exact
   const want = norm(where)
   const headings = [...root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6, summary')]
   const heading =
@@ -21,8 +26,6 @@ export function findTarget(root: ParentNode, where: string): HTMLElement | null 
     f => f.getAttribute('name') === where.trim(),
   )
   if (byName) return byName
-  const byId = root.querySelector<HTMLElement>(`#${CSS.escape(where.trim())}`)
-  if (byId) return byId
   const walker = document.createTreeWalker(root as Node, NodeFilter.SHOW_TEXT)
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (norm(n.textContent ?? '').includes(want) && n.parentElement && !n.parentElement.closest('script, style'))
@@ -31,27 +34,28 @@ export function findTarget(root: ParentNode, where: string): HTMLElement | null 
   return null
 }
 
-/** What a link's hash names: a form or chat of that name, an element with that id, else as findTarget. */
-export function findAnchor(root: ParentNode, name: string): HTMLElement | null {
-  const main = root.querySelector('#wb-main') ?? root
-  return (
-    [...main.querySelectorAll<HTMLElement>('form[name]')].find(f => f.getAttribute('name') === name) ??
-    [...main.querySelectorAll<HTMLElement>('[data-chat]')].find(c => c.dataset.chat === name) ??
-    root.querySelector<HTMLElement>(`#${CSS.escape(name)}`) ??
-    findTarget(root, name)
-  )
-}
+/** How long a link's target is waited for when the page doesn't have it yet (a chat's messages, drawn after it). */
+const LATE = 3000
 
-/** Go to what the location's hash names, if it names something on the page (see findAnchor). */
-export function scrollToAnchor(root: ParentNode): boolean {
-  let name: string
+/** Go to the element the location's hash names (src/anchors.ts), now or once it is drawn. */
+export function scrollToAnchor(root: ParentNode) {
+  let id: string
   try {
-    name = decodeURIComponent(location.hash.slice(1))
+    id = decodeURIComponent(location.hash.slice(1))
   } catch {
-    return false
+    return
   }
-  if (!name.trim() || name.startsWith('wb-')) return false
-  return goTo(findAnchor(root, name))
+  if (!id.trim() || id.startsWith('wb-')) return
+  const find = () => {
+    const el = document.getElementById(id)
+    return el && root.contains(el) ? el : null
+  }
+  if (goTo(find())) return
+  const seen = new MutationObserver(() => {
+    if (goTo(find())) seen.disconnect()
+  })
+  seen.observe(root as Node, { childList: true, subtree: true })
+  setTimeout(() => seen.disconnect(), LATE)
 }
 
 export function scrollToTarget(root: ParentNode, where: string): boolean {
@@ -60,6 +64,8 @@ export function scrollToTarget(root: ParentNode, where: string): boolean {
 
 function goTo(target: HTMLElement | null): boolean {
   if (!target) return false
+  // what hides it shows it (a step not showing): told by an event from it, which bubbles
+  target.dispatchEvent(new CustomEvent('wb-reveal', { bubbles: true }))
   // a <details> around it opens (a summary's own details stays as it is)
   for (
     let d = (target.tagName === 'SUMMARY' ? target.parentElement?.parentElement : target)?.closest('details');

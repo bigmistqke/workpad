@@ -57,11 +57,15 @@ test(
 )
 
 test(
-  'a link to a form or a chat (#<name>, as `whiteboard url <page> <name>` prints it) opens the page at it',
+  'a link (#<id>) opens the page at a heading, a form, a chat, a step or a details, showing what hides it',
   { timeout: 60000 },
   async t => {
-    const page2 = PAGE.replace('## The far heading', '## The far heading\n\n:::chat{name=far-chat}\n:::')
-    const proj = await project({ pages: { s: page2 } })
+    const extra = [
+      ':::chat{name=far-chat}\n:::',
+      ':::steps\n## First\nOne.\n## Second\nThe second step.\n:::',
+      ':::details[Why so far?]\nBecause.\n:::',
+    ].join('\n\n')
+    const proj = await project({ pages: { s: PAGE.replace('## The far heading', `## The far heading\n\n${extra}`) } })
     const { browser: b, page, errors } = await browser()
     t.after(async () => {
       await b.close()
@@ -73,17 +77,36 @@ test(
         .first()
         .evaluate(el => {
           const r = el.getBoundingClientRect()
-          return r.top >= 0 && r.top <= innerHeight
+          return r.top >= 0 && r.top <= innerHeight && r.height > 0
         })
+    const go = (hash: string) => page.evaluate(h => (location.hash = h), hash)
 
-    const link = proj.cli('url', 's', 'far-question').trim()
-    assert.equal(link, `${proj.url('s')}#far-question`)
-    await page.goto(link)
+    await page.goto(`${proj.url('s')}#form:far-question`)
     await until('the form in view', () => inView('form[name=far-question]') || null)
-
-    // another hash on the same page goes there too
-    await page.evaluate(() => (location.hash = '#far-chat'))
+    await go('#the-far-heading')
+    await until('the heading in view', () => inView('h2#the-far-heading') || null)
+    await go('#chat:far-chat')
     await until('the chat in view', () => inView('[data-chat=far-chat]') || null)
+    await go('#step:second')
+    await until('the second step shows', () => inView('[id="step:second"]') || null)
+    await go('#details:why-so-far')
+    await until(
+      'the details opened',
+      () => page.$eval('[id="details:why-so-far"]', d => (d as HTMLDetailsElement).open) || null,
+    )
+    // a chat's messages are drawn after the page: a link to one waits for it
+    proj.cli(
+      'append',
+      '--page',
+      's',
+      '--type',
+      'chat:message',
+      '--data',
+      JSON.stringify({ chat: 'far-chat', text: 'here' }),
+    )
+    const message = proj.events().find(e => e.type === 'chat:message')!
+    await page.goto(`${proj.url('s')}#message:${message.id}`)
+    await until('the message in view', () => inView(`[id="message:${message.id}"]`) || null)
     assert.deepEqual(errors, [])
   },
 )

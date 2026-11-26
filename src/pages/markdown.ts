@@ -14,6 +14,7 @@ import remarkRehype from 'remark-rehype'
 import rehypeStringify from 'rehype-stringify'
 import { toString } from 'mdast-util-to-string'
 import { html, raw, type Html } from '../html.ts'
+import { slugText } from '../anchors.ts'
 import { isQuestionName } from '../status.ts'
 import type { ResolvedBlock } from './blocks.ts'
 import type { Plugin, TextLink } from '../define.ts'
@@ -82,11 +83,7 @@ function asText(node: MdNode) {
  * hyphens. `taken` holds those given out on the page: a repeat gets -1, -2 and on.
  */
 export function slug(text: string, taken: Map<string, number>): string {
-  const base = text
-    .toLowerCase()
-    .trim()
-    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
-    .replace(/ /g, '-')
+  const base = slugText(text)
   let id = base
   if (taken.has(base)) {
     let n = taken.get(base)!
@@ -478,7 +475,9 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
         .digest('hex')
         .slice(0, 12)
       const key = `${hash}-${(keyCount[hash] = (keyCount[hash] ?? 0) + 1)}`
-      return html`<${tag} class="wb-island" data-block="${ctx.name}" data-wb-island="${id}" data-wb-key="${key}">${body}</${tag}>`
+      // an island can carry the id a block asked for (`anchor` attribute: a form's chat), so a link reaches it
+      const anchorId = ctx.attrs?.anchor ? html` id="${ctx.attrs.anchor}"` : ''
+      return html`<${tag} class="wb-island" data-block="${ctx.name}" data-wb-island="${id}" data-wb-key="${key}"${anchorId}>${body}</${tag}>`
     } catch (err) {
       console.error(`block ${block.name}:`, err)
       return html`<pre class="wb-error">block "${block.name}" failed: ${(err as Error).message}</pre>`
@@ -507,7 +506,25 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   const markdown = async (src: string) => toHtml(parse(src).children ?? [])
   const inline = async (src: string) => (await markdown(src)).trim().replace(/^<p>([\s\S]*)<\/p>$/, '$1')
   const fileUrl = (src: string) => addressOf(src, file, linkFor)
-  const base = { page, file, dir: path.dirname(file), parseAttrs, toHtml, toString, markdown, inline, fileUrl }
+  // the ids blocks asked for (BaseContext.anchor), and for a repeat of each, the last number given
+  const anchors = new Map<string, number>()
+  const anchor = (type: string, name: string, { numbered = false } = {}): string | null => {
+    if (!name || message) return null
+    const base = `${type}:${name}`
+    if (!anchors.has(base)) {
+      anchors.set(base, 0)
+      return base
+    }
+    if (!numbered) return null
+    let n = anchors.get(base)!
+    let id: string
+    do id = `${base}-${++n}`
+    while (anchors.has(id))
+    anchors.set(base, n)
+    anchors.set(id, 0)
+    return id
+  }
+  const base = { page, file, dir: path.dirname(file), parseAttrs, toHtml, toString, markdown, inline, fileUrl, anchor }
 
   async function directive(node: MdNode): Promise<MdNode> {
     const { label, children } = splitLabel(node)

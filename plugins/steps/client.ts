@@ -59,6 +59,12 @@ const mount: PluginMount = (_el: HTMLElement, _handle: PageHandle, core: Api) =>
     const to = button.dataset.steps!
     step(win, to === 'prev' || to === 'next' ? to : Number(to))
   })
+  // a link to a step, or to something in one, that doesn't show: that step shows
+  document.addEventListener('wb-reveal', e => {
+    const item = (e.target as Element).closest?.<HTMLElement>('.wb-steps-item')
+    const win = item?.closest<HTMLElement>('.wb-steps-window')
+    if (item && win) step(win, items(win).indexOf(item))
+  })
   document.addEventListener('keydown', e => {
     if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.metaKey || e.ctrlKey || e.altKey) return
     const target = e.target as Element

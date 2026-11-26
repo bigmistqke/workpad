@@ -117,7 +117,9 @@ function Chat(props: ChatProps) {
         {m => (
           // the reader's messages on the right, the agent's on the left
           // the agent's: read once in view (the core marks it, see EventSpec.forReader)
+          // #message:<id> goes to it (src/anchors.ts); one still sending has no id in the log yet
           <div
+            id={m().sending ? undefined : `message:${m().id}`}
             class="wb-chat-message"
             data-from={m().from}
             data-sending={m().sending ? '' : undefined}

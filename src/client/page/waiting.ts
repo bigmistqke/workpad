@@ -244,6 +244,14 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     show(forms)
     form.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')?.focus({ preventScroll: true })
   })
+  // a link to a folded form's chat, or to a message in it (#chat:…, #message:…): the chat opens
+  main.addEventListener('wb-reveal', e => {
+    const target = e.target as HTMLElement
+    const form = target.closest<HTMLFormElement>('form[data-wb-folded]')
+    if (!form || !target.closest('[data-block=chat-thread]')) return
+    chatsOpen.add(form.getAttribute('name')!)
+    show(forms)
+  })
   api.forms.on(show)
   // a message read, or a new one
   api.events.on(() => show())

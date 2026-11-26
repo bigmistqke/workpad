@@ -12,6 +12,7 @@ import type { Html } from './html.ts'
 // HTML from a template literal, escaped by default: for a block, a plugin's `slots`
 export { html, raw, escape, Html } from './html.ts'
 export { windowFrame, type WindowOptions } from './pages/window.ts'
+export { anchorTaken, slugText } from './anchors.ts'
 
 // ---- config ------------------------------------------------------------------------------------
 
@@ -748,6 +749,14 @@ interface BaseContext {
    * there comes back as written.
    */
   fileUrl(src: string): string
+  /**
+   * This block's id, for links to it: `<type>:<name>` (`form:logger`, `step:intro`), so `#form:logger`
+   * goes to it. A heading's id is its slug, which never holds a colon, so the two never meet; ids
+   * starting `wb-` are the page's own. Null when the page has that id already: a name the writer
+   * chose (a form's) goes to the first, and the block shows `anchorTaken` in its place; a name derived
+   * from text (`numbered`: a step's title) gets `-1`, `-2` and on instead, as a heading does.
+   */
+  anchor(type: string, name: string, options?: { numbered?: boolean }): string | null
   name: string
   attrs: Record<string, string>
   parseAttrs(s: string): Record<string, string>
