@@ -33,6 +33,23 @@ test(
     const sent = await until('the answer in the log', () => proj.events().find(e => e.type === 'talk/way') ?? null)
     assert.deepEqual(sent.data, { cross: 'plain' })
 
+    // the agent reworks its message (an option more): it updates in place, marked new until seen,
+    // and the form, keeping its name, keeps its answer
+    const posted = proj.events().find(e => e.type === 'chat:message')!
+    proj.cli(
+      'edit',
+      posted.id,
+      '--data',
+      JSON.stringify({
+        text: 'Which way?\n\n:::form{name=way}\n:radio[Plain links]{name=cross value=plain} :radio[Full URL]{name=cross value=url} :radio[Both]{name=cross value=both}\n:::',
+      }),
+    )
+    await until('the new option shows', () => form.locator('label', { hasText: 'Both' }).count())
+    await until('marked new', () =>
+      page.evaluate(() => !!document.querySelector('[data-chat=talk] .wb-chat-bubble.wb-new') || null),
+    )
+    assert.equal(await form.locator('input[value=plain]').isChecked(), true, 'its answer still in it')
+
     // the reader's message: plain markdown, a form written in it stays text
     await page.fill('[data-chat=talk] textarea', ':::form{name=mine}\n:button[Go]\n:::')
     await page.press('[data-chat=talk] textarea', 'Enter')

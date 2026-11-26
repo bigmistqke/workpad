@@ -5,7 +5,7 @@
 import morphdom from 'morphdom'
 import type { Api, PageHandle, PluginMount } from '../../define.ts'
 import type { ClientApi, Mount } from '../../define.ts'
-import { countItems, signature, signaturesOf, trackInitial, trackUpdate } from './fresh'
+import { countItems, markChanged, signature, signaturesOf, trackInitial, trackUpdate } from './fresh'
 import { currentTheme, setThemePreference, themePreference, type ThemePreference } from './theme'
 import { trackWaiting } from './waiting'
 import { trackElsewhere } from './elsewhere'
@@ -350,6 +350,8 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   islands = (handle.data() as Data).islands
   // the islands of an agent's chat message (Api.message): mounted like the page's own once it is in
   document.addEventListener('wb-islands', e => Object.assign(islands, (e as CustomEvent).detail))
+  // what changed in place (an agent's message, edited): new until seen, as a changed block is
+  main.addEventListener('wb-changed', e => markChanged(e.target as Element))
   api = { ...core, theme: currentTheme }
   const isDir = handle.kind === 'pages' || handle.kind === 'folder'
 

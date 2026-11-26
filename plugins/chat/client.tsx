@@ -3,7 +3,7 @@
 // is a `chat:message` event, never an answer, so talking about a form's choice never makes it. But
 // under a form, an agent's message marked `answer` has a button that answers the form with its
 // text, for an answer the two settled on in the chat that is none of the form's options.
-import { createMemo, For, Loading } from 'solid-js'
+import { createEffect, createMemo, For, Loading } from 'solid-js'
 import { solid, useWhiteboard } from '@bigmistqke/whiteboard/solid'
 import type { ChatProps } from './index'
 import type { WbEvent } from '@bigmistqke/whiteboard'
@@ -139,9 +139,19 @@ function Chat(props: ChatProps) {
 function Bubble(props: { text: string; event?: WbEvent }) {
   const wb = useWhiteboard()
   const md = createMemo(() => (props.event ? wb.message(props.event) : wb.markdown(props.text)))
+  // the agent edited it (`whiteboard edit`: the same message, new text): the page marks it new until
+  // the reader has seen it, as a changed block on the page
+  let el: HTMLElement | undefined
+  createEffect(
+    () => props.text,
+    () => {
+      el?.dispatchEvent(new CustomEvent('wb-changed', { bubbles: true }))
+    },
+    { defer: true },
+  )
   return (
     <Loading fallback={<div class="wb-chat-bubble">{props.text}</div>}>
-      <div class="wb-chat-bubble" data-md="" innerHTML={md()} />
+      <div ref={e => (el = e)} class="wb-chat-bubble" data-md="" innerHTML={md()} />
     </Loading>
   )
 }

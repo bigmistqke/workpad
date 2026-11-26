@@ -14,6 +14,11 @@ its answers are events of that type, and a link to it is
 `logger/1`, `logger/2`. It has no chat of its own: the chat it is in is its
 chat. A form on the page can't have a `/` in its name.
 
+To rework a message (an option more, a typo), edit it in place:
+`whiteboard edit <its id> --data '{"text":"…"}'`. It updates in the reader's
+tab, marked new until they've seen it, and a form in it that keeps its name
+keeps its answers.
+
 ```markdown
 :::chat{name=notes}
 Anything about the plan that isn't a decision: write it here.

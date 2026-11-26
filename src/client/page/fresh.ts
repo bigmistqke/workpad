@@ -168,6 +168,15 @@ function markNew(el: Element) {
   scheduleCheck()
 }
 
+/**
+ * Something that changed in place, outside a page update (an agent's chat message, edited: it says
+ * so with `wb-changed`): new until the reader has seen it, as a changed block is.
+ */
+export function markChanged(el: Element) {
+  markNew(el)
+  update()
+}
+
 // ---- navigator ---------------------------------------------------------------------------------
 
 // the "new" toasts, in the page's corner (api.toast): one for what is new above, one for below,
