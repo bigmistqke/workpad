@@ -55,3 +55,35 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test(
+  'a link to a form or a chat (#<name>, as `whiteboard url <page> <name>` prints it) opens the page at it',
+  { timeout: 60000 },
+  async t => {
+    const page2 = PAGE.replace('## The far heading', '## The far heading\n\n:::chat{name=far-chat}\n:::')
+    const proj = await project({ pages: { s: page2 } })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    const inView = (sel: string) =>
+      page
+        .locator(sel)
+        .first()
+        .evaluate(el => {
+          const r = el.getBoundingClientRect()
+          return r.top >= 0 && r.top <= innerHeight
+        })
+
+    const link = proj.cli('url', 's', 'far-question').trim()
+    assert.equal(link, `${proj.url('s')}#far-question`)
+    await page.goto(link)
+    await until('the form in view', () => inView('form[name=far-question]') || null)
+
+    // another hash on the same page goes there too
+    await page.evaluate(() => (location.hash = '#far-chat'))
+    await until('the chat in view', () => inView('[data-chat=far-chat]') || null)
+    assert.deepEqual(errors, [])
+  },
+)

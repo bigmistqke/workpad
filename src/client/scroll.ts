@@ -3,6 +3,10 @@
 // is (or, failing that, contains), a form of that name, an element with that id, or the first text
 // that contains it. A <details> around it opens; it is scrolled to just below the header and the
 // titles of open details that stick above it, and lit up a moment, so the eye finds it.
+//
+// A link does the same with its hash: `<page>#<name>` opens the page at the form or chat of that
+// name (an element with that id, failing those, then as `scroll` finds it), which is what
+// `whiteboard url <page> <name>` prints. The page's own hashes (`#wb-waiting`) are left to theirs.
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
 
@@ -27,8 +31,34 @@ export function findTarget(root: ParentNode, where: string): HTMLElement | null 
   return null
 }
 
+/** What a link's hash names: a form or chat of that name, an element with that id, else as findTarget. */
+export function findAnchor(root: ParentNode, name: string): HTMLElement | null {
+  const main = root.querySelector('#wb-main') ?? root
+  return (
+    [...main.querySelectorAll<HTMLElement>('form[name]')].find(f => f.getAttribute('name') === name) ??
+    [...main.querySelectorAll<HTMLElement>('[data-chat]')].find(c => c.dataset.chat === name) ??
+    root.querySelector<HTMLElement>(`#${CSS.escape(name)}`) ??
+    findTarget(root, name)
+  )
+}
+
+/** Go to what the location's hash names, if it names something on the page (see findAnchor). */
+export function scrollToAnchor(root: ParentNode): boolean {
+  let name: string
+  try {
+    name = decodeURIComponent(location.hash.slice(1))
+  } catch {
+    return false
+  }
+  if (!name.trim() || name.startsWith('wb-')) return false
+  return goTo(findAnchor(root, name))
+}
+
 export function scrollToTarget(root: ParentNode, where: string): boolean {
-  const target = findTarget(root, where)
+  return goTo(findTarget(root, where))
+}
+
+function goTo(target: HTMLElement | null): boolean {
   if (!target) return false
   // a <details> around it opens (a summary's own details stays as it is)
   for (

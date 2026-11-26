@@ -513,9 +513,11 @@ switch (cmd) {
   }
   case 'show':
   case 'url': {
-    if (cmd === 'show' && !positionals[0]) throw new Error('usage: whiteboard show <page|file>')
+    if (cmd === 'show' && !positionals[0]) throw new Error('usage: whiteboard show <page|file> [<form or chat name>]')
     const base = cmd === 'show' ? await ensureServer() : await needServer()
-    console.log(`${base}/${pageId(project, positionals[0] ?? '')}`)
+    // with a name, a link that opens the page at that form or chat (src/client/scroll.ts: findAnchor)
+    const to = positionals.slice(1).join(' ').trim()
+    console.log(`${base}/${pageId(project, positionals[0] ?? '')}${to ? `#${encodeURIComponent(to)}` : ''}`)
     break
   }
   case 'archive':

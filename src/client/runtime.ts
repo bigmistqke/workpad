@@ -8,7 +8,7 @@ import { createToast } from './toast'
 import { markRead, messagesChanged, readsArrived, trackReading, unread as unreadNow } from './read'
 import { READ, SCROLL, fromReader } from '../status.ts'
 import { markdown } from './markdown'
-import { scrollToTarget } from './scroll'
+import { scrollToAnchor, scrollToTarget } from './scroll'
 import { reactive } from './reactive'
 import { url } from './base.ts'
 
@@ -450,6 +450,10 @@ if (live) {
     },
   })
 }
+// a link to a place on the page (`<page>#<form name>`): there once the page is in place, and again
+// when the hash changes
+scrollToAnchor(root)
+addEventListener('hashchange', () => scrollToAnchor(root))
 /**
  * A plugin's page handle: the page's, with its own settings, the page's frontmatter under `plugins:`
  * by its name, heard of only when they changed.

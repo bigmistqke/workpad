@@ -35,12 +35,15 @@ open on it is reported to this session from now on, and a Claude Code channel fo
 the page was, when it was another session's.`,
   },
   show: {
-    usage: '<page|file>',
+    usage: '<page|file> [<form or chat name>]',
     summary: "start this project's server if needed, print the page's URL",
     details:
-      "Any file of the project renders too (README.md). Under a shared server that isn't running, says so and starts nothing.",
+      "Any file of the project renders too (README.md). Under a shared server that isn't running, says so and starts nothing. With a form's or a chat's name, the URL opens the page at it (#<name>): for a reply that points the reader to a form, on this page or another.",
   },
-  url: { usage: '<page|file>', summary: "print the page's URL (as show)" },
+  url: {
+    usage: '<page|file> [<form or chat name>]',
+    summary: "print the page's URL (as show), at a form or chat when named",
+  },
   archive: {
     usage: '<page|file>',
     summary:

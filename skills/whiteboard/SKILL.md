@@ -221,6 +221,11 @@ no tab of the page is connected now: then a tab that is open still scrolls
 there once it is back (a background tab connects again when it is shown);
 else `show` the page first.
 
+To point the user at a form or chat in a message (a chat reply, a page that
+links to another), link to it: `whiteboard url <file> <name>` prints the
+page's URL ending in `#<name>`, which opens the page at that form or chat,
+the way `scroll` goes there.
+
 ## Getting answers
 
 Each submit of a named form appends one line to the project's
