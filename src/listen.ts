@@ -66,6 +66,9 @@ export function listen(
           return
         }
         settled()
+        // held: the connection alone does not keep the command running. Not before: until the
+        // server answers, nothing else may keep it alive, and it would exit mid-connect
+        res.socket.unref()
         let buf = ''
         res.on('data', (chunk: string) => {
           buf += chunk
@@ -83,8 +86,6 @@ export function listen(
         res.on('close', () => retry(1000))
       })
       req.on('error', () => retry(2000))
-      // the connection alone does not keep the command running
-      req.on('socket', socket => socket.unref())
     }
     void connect()
   })
