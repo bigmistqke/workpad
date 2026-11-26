@@ -80,14 +80,18 @@ export default function chatPlugin(): Plugin {
     commands: {
       prune: {
         description:
-          "remove one chat's messages from the log, the page kept: for a question taken off a page, so its talk doesn't stay behind",
+          "remove one chat's messages from the log, and the answers to the forms in them, the page kept: for a question taken off a page, so its talk doesn't stay behind",
         args: '<page|file> <chat>',
         run(ctx) {
           const [target, chat] = ctx.positionals
           if (!target || !chat) throw new Error('usage: whiteboard chat prune <page|file> <chat>')
           const page = ctx.page(target)
           const removed = prune(ctx.eventsFile, page, e => e.type === 'chat:message' && e.data?.chat === chat)
-          console.log(`pruned ${removed} message${removed === 1 ? '' : 's'} of chat ${chat} on ${page}`)
+          // the forms in the agent's messages there go with them: their answers (`<chat>/<name>`)
+          const answers = prune(ctx.eventsFile, page, e => e.type.startsWith(`${chat}/`))
+          console.log(
+            `pruned ${removed} message${removed === 1 ? '' : 's'} of chat ${chat} on ${page}${answers ? `, and ${answers} answer${answers === 1 ? '' : 's'} to the forms in them` : ''}`,
+          )
         },
       },
     },

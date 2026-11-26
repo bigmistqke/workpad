@@ -60,6 +60,12 @@ test(
       await page.locator('[data-chat=talk] form[name="mine"], [data-chat=talk] form[name="talk/mine"]').count(),
       0,
     )
+    // the chat taken off for good: its messages go, and the answers to the forms in them
+    assert.match(
+      proj.cli('chat', 'prune', 'p', 'talk'),
+      /pruned 2 messages of chat talk on p, and 1 answer to the forms in them/,
+    )
+    assert.equal(proj.events().filter(e => e.type === 'talk/way').length, 0)
     assert.deepEqual(errors, [])
   },
 )

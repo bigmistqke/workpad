@@ -17,7 +17,7 @@ export const item = (head: string, text = '') =>
 
 /** One answer to a form, in a line: its fields as given, and the button when it was another than Send. */
 function answer(e: WbEvent) {
-  // a key with a colon is no field's: where the answer came from (a chat's message), not what
+  // a key with a colon is no field's (field names have none): something whiteboard or a plugin added
   const own = Object.entries(e.data).filter(([k]) => !k.includes(':'))
   const fields = own
     .filter(([, v]) => v != null && v !== '' && v !== false && !(Array.isArray(v) && !v.length))
