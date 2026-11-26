@@ -77,6 +77,27 @@ function asText(node: MdNode) {
   node.children?.forEach(asText)
 }
 
+/**
+ * A heading's anchor as GitHub and GitLab make it: lowercased, punctuation dropped, spaces as
+ * hyphens. `taken` holds those given out on the page: a repeat gets -1, -2 and on.
+ */
+export function slug(text: string, taken: Map<string, number>): string {
+  const base = text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
+    .replace(/ /g, '-')
+  let id = base
+  if (taken.has(base)) {
+    let n = taken.get(base)!
+    do id = `${base}-${++n}`
+    while (taken.has(id))
+    taken.set(base, n)
+  }
+  taken.set(id, 0)
+  return id
+}
+
 /** Markdown → mdast: GFM and directives, with code fences safe inside containers. */
 function parseMarkdown(source: string): MdNode {
   const tree = parser.parse(hideColonsInFences(source)) as MdNode
@@ -464,9 +485,21 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     }
   }
 
+  // a page's headings get anchors (#<slug>), as on a forge; a message's don't, so they never clash
+  // with the page's own
+  const slugs = new Map<string, number>()
+  const anchorHeadings = (node: MdNode) => {
+    if (node.type === 'heading') {
+      const id = slug(toString(node as any), slugs)
+      // the page's own ids (wb-main, wb-updated) stay its own
+      if (id && !id.startsWith('wb-')) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, id } }
+    }
+    node.children?.forEach(anchorHeadings)
+  }
   const parse = (src: string) => {
     const tree = parseMarkdown(String(src ?? ''))
     if (message) asText(tree)
+    else anchorHeadings(tree)
     rewriteLinks(tree, file, linkFor)
     linkText(tree, textLinks)
     return tree

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chatNames, formNames, renderMarkdown, parseAttrs } from './markdown.ts'
+import { chatNames, formNames, renderMarkdown, parseAttrs, slug } from './markdown.ts'
 
 test('a code fence inside a container keeps its ::: lines, and the container stays open around it', async () => {
   const fences: string[] = []
@@ -97,7 +97,7 @@ test('items: a heading at the shallowest level, or a ---, starts one; content wi
     await items('Before.\n\n### One\nA.\n\n#### Deeper\nStill one.\n\n### Two\nB.\n\n---\n\nAfter a rule.'),
     [
       [null, '1', '<p>Before.</p>'],
-      ['One', 'one', '<p>A.</p> <h4>Deeper</h4> <p>Still one.</p>'],
+      ['One', 'one', '<p>A.</p> <h4 id="deeper">Deeper</h4> <p>Still one.</p>'],
       ['Two', 'two', '<p>B.</p>'],
       [null, '4', '<p>After a rule.</p>'],
     ],
@@ -117,4 +117,24 @@ test('items: a heading at the shallowest level, or a ---, starts one; content wi
     ['same', 'same-2'],
     'a --- right before a heading starts no empty item; keys stay apart',
   )
+})
+
+test("slug: a heading's anchor as a forge makes it; a repeat numbered", () => {
+  const taken = new Map<string, number>()
+  assert.equal(slug('Heading anchors', taken), 'heading-anchors')
+  assert.equal(slug('What’s next? (v2.0)', taken), 'whats-next-v20')
+  assert.equal(slug('Ünïcode  stays', taken), 'ünïcode--stays')
+  assert.equal(slug('Heading anchors', taken), 'heading-anchors-1')
+  assert.equal(slug('Heading anchors', taken), 'heading-anchors-2')
+  assert.equal(slug('heading-anchors-1', taken), 'heading-anchors-1-1')
+})
+
+test("a page's headings get anchors, inside a container too; a message's do not", async () => {
+  const opts = { page: 'p', file: '/x/p.md', resolve: () => null }
+  const { html } = await renderMarkdown('# Top\n\n## Tables\n\n## Tables\n\n## wb main\n', opts)
+  assert.match(html, /<h1 id="top">Top<\/h1>/)
+  assert.match(html, /<h2 id="tables">Tables<\/h2>\n<h2 id="tables-1">Tables<\/h2>/)
+  assert.match(html, /<h2>wb main<\/h2>/, "the page's own ids stay its own")
+  const message = await renderMarkdown('## Tables\n', { ...opts, message: true })
+  assert.match(message.html, /<h2>Tables<\/h2>/)
 })

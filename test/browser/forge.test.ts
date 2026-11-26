@@ -14,7 +14,7 @@ test('forge: a config names the repository of a folder without a remote', { time
   assert.doesNotMatch(html, /wb-error/)
   assert.match(
     html,
-    /<h2>A form answer of its own \(<a href="https:\/\/gitlab.com\/g\/p\/-\/issues\/4774"[^>]*>#4774<\/a>\)<\/h2>/,
+    /<h2 id="a-form-answer-of-its-own-4774">A form answer of its own \(<a href="https:\/\/gitlab.com\/g\/p\/-\/issues\/4774"[^>]*>#4774<\/a>\)<\/h2>/,
   )
   assert.match(html, /href="https:\/\/gitlab.com\/g\/p\/-\/merge_requests\/12"/)
 })

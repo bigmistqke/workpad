@@ -328,7 +328,7 @@ test('a page that is not there: a styled page saying so, the path in it as writt
   assert.equal(res.status, 404)
   const page = await res.text()
   assert.match(page, /<link rel="stylesheet" href="[^"]*base\.css"/, "the page's styles")
-  assert.match(page, /<h1>Not found<\/h1>/)
+  assert.match(page, /<h1 id="not-found">Not found<\/h1>/)
   assert.match(page, /nothing-here does not exist yet/)
   const crafted = await (await fetch(`${base}/x%3Cb%3Ey%3C%2Fb%3E%3A%3Abutton%5BGo%5D`)).text()
   const main = crafted.slice(crafted.indexOf('<main'), crafted.indexOf('</main>'))
