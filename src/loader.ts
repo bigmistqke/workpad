@@ -45,6 +45,7 @@ export const BUILTIN_COMMANDS = new Set([
   'watch',
   'append',
   'handled',
+  'thread',
   'status',
   'scroll',
   'archive',

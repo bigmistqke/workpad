@@ -228,6 +228,11 @@ the way `scroll` goes there.
 
 ## Getting answers
 
+What you are handed is the answer alone. `whiteboard thread <event id>`
+prints it with its question: the form as written under its heading (the
+chosen options marked), every answer it got, and its chat in order. Use it
+before acting on an answer whose question you no longer have in mind.
+
 Each submit of a named form appends one line to the project's
 `.whiteboard/events.ndjson`:
 

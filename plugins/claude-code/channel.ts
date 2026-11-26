@@ -86,7 +86,8 @@ export async function channel(ctx: CommandContext) {
     send({
       method: 'notifications/claude/channel',
       params: {
-        content: `${describe(e)}${again ? ' (received before, not handled yet)' : ''}`,
+        // its question is a command away: the form as written, its answers and its chat
+        content: `${describe(e)}${again ? ' (received before, not handled yet)' : ''} (\`whiteboard thread ${e.id}\` shows it with its question)`,
         meta: { page: e.page, id: e.id, type: e.type },
       },
     })

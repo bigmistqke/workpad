@@ -64,7 +64,7 @@ test(
       'the answer pushed',
       () => ch.sent().find(m => m.method === 'notifications/claude/channel' && m.params.meta.id === 'a1') ?? null,
     )
-    assert.equal(note.params.content, 'form q: "Pears"')
+    assert.equal(note.params.content, 'form q: "Pears" (`whiteboard thread a1` shows it with its question)')
     assert.deepEqual(note.params.meta, { page: 'mine', id: 'a1', type: 'q' })
     assert.ok(!ch.sent().some(m => m.params?.meta?.id === 'b1'), "another session's answer stays")
     const received = () => proj.events().some(e => e.type === 'whiteboard:received' && e.data.event === 'a1')

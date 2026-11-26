@@ -131,6 +131,13 @@ Without --page it is the fallback, as for wait.`,
       'you are done with these answers: handled, so no wait hands them out again and nothing reminds you of them',
     details: "Replying in an answer's chat (or to it) handles it too.",
   },
+  thread: {
+    usage: '<event id>',
+    summary:
+      'an answer or chat message with its question: the form as written, the chosen options marked, its answers and its chat',
+    details:
+      'For acting on an answer you were handed (a wait, the channel) without piecing the question together from the page and the log. Reads the page and the log: no server needed.',
+  },
   status: {
     usage: '[--page <p>]',
     summary:

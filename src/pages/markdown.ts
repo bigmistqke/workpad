@@ -274,6 +274,34 @@ export function chatNames(source: string) {
   return [...new Set(names)]
 }
 
+/**
+ * The form `name` as written on a page: its markdown (the container, fences and all) and the text of
+ * the last heading before it, for an answer shown with its question (`whiteboard thread`). Null when
+ * the page has no `:::form` of that name.
+ */
+export function formSource(source: string, name: string): { heading: string | null; markdown: string } | null {
+  const text = String(source ?? '')
+  const tree = parseMarkdown(text)
+  let heading: string | null = null
+  let found: { heading: string | null; markdown: string } | null = null
+  const walk = (node: MdNode) => {
+    if (found) return
+    if (node.type === 'heading') heading = toString(node as any)
+    if (node.type === 'containerDirective' && node.name === 'form') {
+      const attrs = node.attributes ?? {}
+      if ((attrs.name || attrs.id || 'form') === name) {
+        const start = node.position?.start?.offset
+        const end = node.position?.end?.offset
+        found = { heading, markdown: typeof start === 'number' ? text.slice(start, end) : '' }
+        return
+      }
+    }
+    for (const child of node.children ?? []) walk(child)
+  }
+  walk(tree)
+  return found
+}
+
 export interface RenderOptions {
   page: string
   file: string

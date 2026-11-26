@@ -26,6 +26,7 @@ import { BUILTIN_COMMANDS, createConfigLoader, pluginDir } from '../src/loader.t
 import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } from '../src/plugins.ts'
 import { commandHelp, commandList } from '../src/help.ts'
 import { archived, archiveFile } from '../src/archive.ts'
+import { thread } from '../src/thread.ts'
 import { projectToken } from '../src/auth.ts'
 import { PACKAGE_DIR, packagePath } from '../src/package.ts'
 import { recordedSharedPort, runningServer, sharedServer } from '../src/running.ts'
@@ -713,6 +714,25 @@ switch (cmd) {
       follow(log, end, e => {
         if (matches(e, f)) console.log(JSON.stringify(e))
       })
+    break
+  }
+  case 'thread': {
+    // an answer with its question: the form as written, the answers to it, and its chat (src/thread.ts)
+    const eventId = positionals[0]
+    if (!eventId) throw new Error('usage: whiteboard thread <event id>')
+    const proj = needProject()
+    const events = readEvents(proj.eventsFile)
+    const event = events.find(e => e.id === eventId)
+    if (!event) throw new Error(`no event ${eventId} in ${proj.eventsFile}`)
+    const file = path.join(proj.pagesDir, `${event.page}.md`)
+    const source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''
+    console.log(
+      thread(
+        eventId,
+        events.filter(e => e.page === event.page),
+        source,
+      ),
+    )
     break
   }
   case 'handled': {

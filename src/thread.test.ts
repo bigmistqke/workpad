@@ -1,0 +1,56 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import type { WbEvent } from './define.ts'
+import { thread } from './thread.ts'
+
+const ev = (
+  id: string,
+  type: string,
+  data: Record<string, unknown>,
+  from?: 'cli',
+  ts = '2026-11-26T14:30:00Z',
+): WbEvent => ({
+  id,
+  ts,
+  page: 'decisions',
+  type,
+  action: null,
+  data,
+  ...(from ? { from } : {}),
+})
+
+const PAGE = `# Decisions
+
+## Which logger
+
+Where should the shared logger live?
+
+:::form{name=logger}
+:radio[In @rg/node]{name=where value=node}
+:radio[Its own package]{name=where value=own}
+:::
+`
+
+test('thread: an answer with its form under its heading, the choice marked, and its chat in order', () => {
+  const events = [
+    ev('m1', 'chat:message', { chat: 'logger', text: 'which one is smaller?' }, undefined, '2026-11-26T14:20:00Z'),
+    ev('m2', 'chat:message', { chat: 'logger', text: 'the node package is smaller' }, 'cli', '2026-11-26T14:21:00Z'),
+    ev('a1', 'logger', { where: 'node' }),
+    ev('other', 'chat:message', { chat: 'elsewhere', text: 'not this' }),
+  ]
+  const out = thread('a1', events, PAGE)
+  assert.match(out, /^page decisions/)
+  assert.match(out, /form logger, under "Which logger":/)
+  assert.match(out, /value=node\}   ← chosen/)
+  assert.doesNotMatch(out, /value=own\}   ← chosen/)
+  assert.match(out, /answer:\n  2026-11-26 14:30 \(this one\): where: "node"/)
+  assert.ok(out.indexOf('which one is smaller?') < out.indexOf('the node package is smaller'), 'the chat in order')
+  assert.doesNotMatch(out, /not this/)
+})
+
+test("thread: a chat message finds its form's thread; a form gone says so", () => {
+  const events = [ev('m1', 'chat:message', { chat: 'logger', text: 'hm' }), ev('a1', 'logger', { where: 'own' })]
+  assert.match(thread('m1', events, PAGE), /reader 2026-11-26 14:30 \(this one\):\n    hm/)
+  assert.match(thread('a1', events, '# Gone\n'), /form logger: no longer on the page/)
+  assert.throws(() => thread('nope', events, PAGE), /no event nope/)
+})
