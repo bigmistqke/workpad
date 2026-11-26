@@ -272,6 +272,28 @@ test("the config's files: include and exclude say which of the project's files a
   assert.doesNotMatch(root, />src\/</, 'a folder holding nothing shown is not listed')
 })
 
+test('every page ends with a chat, unless it says not to or has one of that name; a repository file has none', async () => {
+  const { base, dir, server } = await serve()
+  const pages = path.join(dir, '.whiteboard', 'pages')
+  fs.writeFileSync(path.join(pages, 'plain.md'), '# Plain\n\nText.\n')
+  fs.writeFileSync(path.join(pages, 'off.md'), '---\nplugins:\n  chat: false\n---\n# Off\n')
+  fs.writeFileSync(path.join(pages, 'own.md'), '# Own\n\n:::chat{name=page}\nAsk here.\n:::\n')
+  fs.writeFileSync(path.join(dir, 'README.md'), '# Readme\n')
+  const main = async (p: string) => {
+    const page = await (await fetch(`${base}/${p}`)).text()
+    return page.slice(page.indexOf('id="wb-main"'), page.indexOf('</main>'))
+  }
+  const chats = (html: string) => [...html.matchAll(/data-chat="page"/g)].length
+  assert.equal(chats(await main('plain')), 1, 'at the bottom of a page')
+  assert.match(await main('plain'), /Text\.<\/p>[\s\S]*data-chat="page"/, 'after its content')
+  assert.equal(chats(await main('off')), 0, 'the page turns it off')
+  assert.equal(chats(await main('own')), 1, 'one of its own: not a second')
+  assert.equal(chats(await main('-/README.md')), 0, "a repository's own file")
+  // on the page as far as the rest knows: its chat is one of the page's
+  const [plain] = await server.status('plain')
+  assert.deepEqual(plain!.asks, [])
+})
+
 test('close ends the live connections', async () => {
   const { base, server } = await serve()
   const watch = live(`${base}/api/live?page=q`)

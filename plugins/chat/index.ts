@@ -10,6 +10,7 @@ import { definePlugin, type Plugin, type WbEvent } from '@bigmistqke/whiteboard'
 import { anchorTaken, html, raw, type Block, type DirectiveContext } from '@bigmistqke/whiteboard'
 import { builtinPublic } from '../../src/package.ts'
 import { isQuestionName } from '../../src/status.ts'
+import { chatNames } from '../../src/pages/markdown.ts'
 import { item, when } from '../../src/archive.ts'
 
 const style = 'style.css'
@@ -65,9 +66,26 @@ const chat: Block = {
   },
 }
 
-export default function chatPlugin(): Plugin {
+/** The chat at the bottom of every page (see `end`): for what is about none of its questions. */
+export const PAGE_CHAT = 'page'
+
+/** `page: false`: no chat at the bottom of every page. */
+export interface ChatOptions {
+  page?: boolean
+}
+
+export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}): Plugin {
   return definePlugin({
     name: 'chat',
+    // a chat at the bottom of every page, for questions that are about none of its forms: not on a
+    // repository's own files, nor on a page that turns it off (`plugins: { chat: false }` in its
+    // frontmatter) or has a chat of that name already
+    end(page) {
+      if (!pageChat || page.id.startsWith('-/')) return null
+      const own = (page.frontmatter.plugins as Record<string, unknown> | undefined)?.chat
+      if (own === false || chatNames(page.body).includes(PAGE_CHAT)) return null
+      return `:::chat{name=${PAGE_CHAT}}\nQuestions or remarks about this page:\n:::`
+    },
     public: builtinPublic('chat'),
     blocks: { chat, 'chat-thread': thread },
     events: {

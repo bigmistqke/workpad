@@ -130,6 +130,12 @@ export interface Plugin {
    */
   archive?(events: WbEvent[]): string | undefined | Promise<string | undefined>
   /**
+   * Markdown at the end of a page, as if it were written there (the chat at the bottom of every
+   * page): it renders with the page, and what is in it counts as the page's (its forms are
+   * questions, its chats are on the page). Given the page as written; null adds nothing.
+   */
+  end?(page: PageSource): string | null
+  /**
    * The agent session the command line runs in, for a plugin that knows how its agent says so
    * (Claude Code's reads `CLAUDE_CODE_SESSION_ID`); null when it doesn't run in one. `whiteboard
    * new` claims the page it makes for this session, and `whiteboard status` marks the session's

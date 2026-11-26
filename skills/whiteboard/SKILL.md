@@ -90,9 +90,11 @@ Write for a reader who comes back later:
   for that. When the user may want an answer you didn't list, add an option
   for it, `:radio[Other]{name=… other}`: it has a text box, and sends what
   they typed.
-- For talk that isn't about a question, put a chat on the page:
-  `:::chat{name=…}`, at the end or in a section. It is the same chat as
-  under a form, without the question.
+- Every page ends with a chat, `page`, where the user asks what is about
+  none of its questions: answer there as in any chat
+  (`--data '{"chat":"page","text":"…"}'`). For talk about one part of a
+  page, put a chat there: `:::chat{name=…}`, in its section. It is the same
+  chat as under a form, without the question.
 - Your chat messages are small pages: write them as you write a page, with
   any block. When a question comes up in a chat (a choice the reader
   should make, an answer you settled on together), ask it right there, as

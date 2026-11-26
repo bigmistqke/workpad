@@ -18,6 +18,8 @@ export interface PagesOptions {
   links?: ((ctx: { dir: string }) => TextLink[])[]
   /** the plugins that compose themselves around blocks (Plugin.compose), by name */
   composers?: Map<string, NonNullable<Plugin['compose']>>
+  /** what the plugins add at the end of a page (Plugin.end), in plugin order */
+  ends?: ((page: PageSource) => string | null)[]
 }
 
 /** How the core renders pages for one loaded config. */
@@ -47,12 +49,18 @@ export interface Pages {
 export function createPages(options: PagesOptions): Pages {
   const resolved = resolveBlocks(options.blocks)
   const blocks = () => resolved
+  const render = createRender(blocks, options.style, options.styles ?? [], options.links ?? [], options.composers)
+  // a page with what the plugins add at its end (Plugin.end), as if written there
+  const ended = (page: PageSource): PageSource => {
+    const added = (options.ends ?? []).map(end => end(page)).filter(Boolean)
+    return added.length ? { ...page, body: `${page.body.trimEnd()}\n\n${added.join('\n\n')}\n` } : page
+  }
   return {
-    render: createRender(blocks, options.style, options.styles ?? [], options.links ?? [], options.composers),
+    render: (page, ctx) => render(page.kind === 'page' ? ended(page) : page, ctx),
     message: createMessageRender(blocks, options.links ?? []),
     agentMessage: createAgentMessageRender(blocks, options.links ?? [], options.composers),
     docs: createDocs(blocks),
-    questions: page => formNames(page.body),
-    chats: page => chatNames(page.body),
+    questions: page => formNames(ended(page).body),
+    chats: page => chatNames(ended(page).body),
   }
 }

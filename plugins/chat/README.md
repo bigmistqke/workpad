@@ -1,7 +1,11 @@
 A chat between the reader and you: the reader types (Enter sends,
 Shift+Enter starts a new line), you answer, the reader's messages on one side
 and yours on the other. Every form has one under it, for questions about the
-question; a `chat` block puts one anywhere, for talk that isn't about a form.
+question; a `chat` block puts one anywhere, for talk that isn't about a form;
+and every page ends with one, the chat `page`, for whatever is about none of
+its questions. A page turns that one off with `plugins: { chat: false }` in
+its frontmatter, a project with `chat({ page: false })` in its config, and a
+page with a chat named `page` of its own keeps just that.
 
 Your messages are small pages: write them as you write a page, with any
 block (a form, a details, steps, a diagram). The reader's are plain markdown:

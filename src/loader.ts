@@ -148,7 +148,8 @@ export function createConfigLoader(proj: Project, { pages: withPages = true } = 
     const composers = new Map(
       plugins.flatMap(p => (typeof p.compose === 'function' ? [[p.name, p.compose.bind(p)] as const] : [])),
     )
-    const pages = withPages ? createPages({ blocks, style: config?.style, styles, links, composers }) : null
+    const ends = plugins.flatMap(p => (p.end ? [p.end.bind(p)] : []))
+    const pages = withPages ? createPages({ blocks, style: config?.style, styles, links, composers, ends }) : null
     const declared = (flag: 'handOut' | 'forReader') =>
       new Set(
         plugins.flatMap(p =>
