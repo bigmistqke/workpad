@@ -29,7 +29,8 @@ import { describeRoutes, dispatch, pluginCommands, mountRoutes, usage } from './
 import { createAuth, sameSite } from './auth.ts'
 import { accept, refuse } from './ws.ts'
 import { FROM_SOURCE, PACKAGE_DIR, VERSION } from './package.ts'
-import { SCROLL, awaiting, projectStatus, type ProjectStatus } from './status.ts'
+import { SCROLL, agentMessagesIn, awaiting, isAgentMessage, projectStatus, type ProjectStatus } from './status.ts'
+import { formsIn } from './pages/markdown.ts'
 import { titleOf } from './pages/render.ts'
 import { createRegistry, holdStream, listenerOf } from './listeners.ts'
 import { inPublic } from './public.ts'
@@ -764,6 +765,43 @@ export function createServer(
           ),
         )
         return sendJson(res, 200, { html: out.map(o => o.html), styles: [...new Set(out.flatMap(o => o.styles))] })
+      }
+      if (p === '/api/messages' && req.method === 'POST') {
+        // the agent's chat messages, by id, each as a small page (Pages.agentMessage); '' for an id
+        // that is no message of the agent's
+        const { ids } = JSON.parse(await readBody(req)) as { ids?: unknown }
+        if (!Array.isArray(ids)) return sendJson(res, 400, { error: 'ids: an array of event ids' })
+        const { pages } = await config()
+        const events = readEvents(project.eventsFile)
+        const out = await Promise.all(
+          ids.map(async raw => {
+            const e = events.find(x => x.id === String(raw))
+            if (!pages || !e || !isAgentMessage(e)) return null
+            const chat = String(e.data.chat)
+            // its unnamed forms are numbered after those of the agent's earlier messages in the chat
+            const shown = agentMessagesIn(events, e.page, chat)
+            const first =
+              1 +
+              shown
+                .slice(0, shown.indexOf(e))
+                .reduce((n, x) => n + formsIn(String(x.data.text ?? '')).filter(f => !f).length, 0)
+            const file = e.page.startsWith('-/')
+              ? path.join(project.dir, e.page.slice(2))
+              : path.join(project.pagesDir, `${e.page}.md`)
+            return pages.agentMessage(String(e.data.text ?? ''), context(), {
+              page: e.page,
+              file,
+              chat,
+              first,
+              prefix: `m${e.id}-`,
+            })
+          }),
+        )
+        return sendJson(res, 200, {
+          html: out.map(o => o?.html ?? ''),
+          islands: Object.assign({}, ...out.map(o => o?.islands ?? {})),
+          styles: [...new Set(out.flatMap(o => o?.styles ?? []))],
+        })
       }
       if (p === '/api/events') {
         const all = readEvents(project.eventsFile)

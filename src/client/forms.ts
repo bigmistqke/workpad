@@ -363,6 +363,24 @@ export function trackForms(el: HTMLElement, pageId: string, core: Api) {
   restoreLast(true)
   restoreDrafts()
   mark()
+  // a form drawn after the page (in an agent's chat message, Api.message): its answer, draft and
+  // marks too, once it is in
+  let known = new Set(forms())
+  new MutationObserver(() => {
+    const now = forms()
+    const fresh = now.filter(f => !known.has(f))
+    known = new Set(now)
+    if (!fresh.length) return
+    // only the new ones: a form being filled in elsewhere keeps what is in it
+    for (const form of fresh) {
+      const last = api.last(form.getAttribute('name')!)
+      if (!last) continue
+      form.dataset.wbSent = last.action ?? ''
+      if (!keepsOwnFields(form)) writeForm(form, last.data)
+    }
+    restoreDrafts()
+    mark()
+  }).observe(root, { childList: true, subtree: true })
 }
 
 /** For the api: every named form and where it stands, as it changes. */

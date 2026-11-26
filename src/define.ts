@@ -603,6 +603,12 @@ export interface Api {
    * code fences highlighted, text links (`#12`), but raw HTML as text and no directives. Cached.
    */
   markdown(text: string): Promise<string>
+  /**
+   * An agent's chat message as HTML: a small page, rendered by the server with every block, as on
+   * the page (its forms named in its chat, `<chat>/<name>`). Its blocks' scripts mount once it is in
+   * the page. Cached by its id and text, so an edited one renders again.
+   */
+  message(event: WbEvent): Promise<string>
   /** the agents waiting for answers on this page right now */
   listeners: Reactive<Listener[]>
   /**
@@ -757,6 +763,12 @@ interface BaseContext {
    * from text (`numbered`: a step's title) gets `-1`, `-2` and on instead, as a heading does.
    */
   anchor(type: string, name: string, options?: { numbered?: boolean }): string | null
+  /**
+   * In an agent's chat message, which renders as a small page: the chat it is in, and the number an
+   * unnamed form there takes next (`next()`: 1, 2, … in the chat). A form in it is named
+   * `<chat>/<name>`, so it never meets one of the page's. Null on the page itself.
+   */
+  chat: { name: string; next(): number } | null
   name: string
   attrs: Record<string, string>
   parseAttrs(s: string): Record<string, string>

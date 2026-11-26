@@ -18,14 +18,7 @@ async function flush() {
     })
     if (!res.ok) throw new Error(await res.text())
     const { html, styles } = (await res.json()) as { html: string[]; styles: string[] }
-    for (const href of styles) {
-      if (
-        ![...document.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].some(
-          l => new URL(l.href).pathname === new URL(href, location.href).pathname,
-        )
-      )
-        document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="${href.replace(/"/g, '&quot;')}">`)
-    }
+    linkStyles(styles)
     batch.forEach((b, i) => b.resolve(html[i] ?? ''))
   } catch (err) {
     for (const b of batch) {
@@ -43,6 +36,65 @@ export function markdown(text: string): Promise<string> {
       queue.push({ text, resolve, reject })
     })
     cache.set(text, got)
+  }
+  return got
+}
+
+// ---- the agent's chat messages, as small pages ------------------------------------------------------
+// Rendered by the server by their id (Api.message): every block, as on the page. Cached by id and
+// text, so an edited message renders again. Their islands go to the page module to mount
+// (`wb-islands`), the same way the page's own do.
+
+const messages = new Map<string, Promise<string>>()
+let pending: { id: string; resolve: (html: string) => void; reject: (err: unknown) => void; key: string }[] = []
+
+function linkStyles(styles: string[]) {
+  for (const href of styles) {
+    if (
+      ![...document.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].some(
+        l => new URL(l.href).pathname === new URL(href, location.href).pathname,
+      )
+    )
+      document.head.insertAdjacentHTML('beforeend', `<link rel="stylesheet" href="${href.replace(/"/g, '&quot;')}">`)
+  }
+}
+
+async function flushMessages() {
+  const batch = pending
+  pending = []
+  try {
+    const res = await fetch(url('/api/messages'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ids: batch.map(b => b.id) }),
+    })
+    if (!res.ok) throw new Error(await res.text())
+    const { html, islands, styles } = (await res.json()) as {
+      html: string[]
+      islands: Record<string, unknown>
+      styles: string[]
+    }
+    linkStyles(styles)
+    document.dispatchEvent(new CustomEvent('wb-islands', { detail: islands }))
+    batch.forEach((b, i) => b.resolve(html[i] ?? ''))
+  } catch (err) {
+    for (const b of batch) {
+      messages.delete(b.key)
+      b.reject(err)
+    }
+  }
+}
+
+/** An agent's chat message as HTML, rendered by the server as a small page (Api.message). */
+export function message(event: { id: string; data: Record<string, unknown> }): Promise<string> {
+  const key = `${event.id}\0${String(event.data.text ?? '')}`
+  let got = messages.get(key)
+  if (!got) {
+    got = new Promise((resolve, reject) => {
+      if (!pending.length) queueMicrotask(flushMessages)
+      pending.push({ id: event.id, resolve, reject, key })
+    })
+    messages.set(key, got)
   }
   return got
 }

@@ -2,8 +2,8 @@
 // project's plugins bring (`:::name`, `::name`, `:name`, ```` ```name ````). The loader makes one per
 // loaded config (see loader.ts); the server renders with it.
 import { resolveBlocks, type BlockEntry } from './blocks.ts'
-import { createDocs, createMessageRender, createRender } from './render.ts'
-import { chatNames, formNames } from './markdown.ts'
+import { createAgentMessageRender, createDocs, createMessageRender, createRender } from './render.ts'
+import { chatNames, formNames, type Island } from './markdown.ts'
 import type { PageSource, RenderContext, Rendered, StoredPage } from '../define.ts'
 import type { Plugin, TextLink } from '../define.ts'
 
@@ -32,6 +32,16 @@ export interface Pages {
   chats(page: PageSource): string[]
   /** a message's markdown (a comment, a chat message) as HTML, and the stylesheets it needs */
   message(text: string, ctx: RenderContext): Promise<{ html: string; styles: string[] }>
+  /**
+   * An agent's chat message as a small page: every block, as on the page, its forms named in its
+   * chat (`<chat>/<name>`, the unnamed numbered from `first`), its islands' ids starting with
+   * `prefix`. With the islands to mount and the stylesheets it needs.
+   */
+  agentMessage(
+    text: string,
+    ctx: RenderContext,
+    where: { page: string; file: string; chat: string; first: number; prefix: string },
+  ): Promise<{ html: string; islands: Record<string, Island>; styles: string[] }>
 }
 
 export function createPages(options: PagesOptions): Pages {
@@ -40,6 +50,7 @@ export function createPages(options: PagesOptions): Pages {
   return {
     render: createRender(blocks, options.style, options.styles ?? [], options.links ?? [], options.composers),
     message: createMessageRender(blocks, options.links ?? []),
+    agentMessage: createAgentMessageRender(blocks, options.links ?? [], options.composers),
     docs: createDocs(blocks),
     questions: page => formNames(page.body),
     chats: page => chatNames(page.body),

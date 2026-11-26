@@ -300,6 +300,36 @@ function textLinksOf(links: ((ctx: { dir: string }) => TextLink[])[]) {
  * A message (a comment, a chat message) as HTML: markdown as on a page, but its raw HTML as text and
  * its directives as written. Code fences go to the code block, so `styles` are what it needs linked.
  */
+/**
+ * An agent's chat message as a small page (Pages.agentMessage): every block, as on the page, in the
+ * chat it is in (RenderOptions.chat).
+ */
+export function createAgentMessageRender(
+  blocks: () => ResolvedBlocks,
+  links: ((ctx: { dir: string }) => TextLink[])[] = [],
+  composers: Map<string, NonNullable<Plugin['compose']>> = new Map(),
+) {
+  const textLinks = textLinksOf(links)
+  return async (
+    text: string,
+    ctx: RenderContext,
+    where: { page: string; file: string; chat: string; first: number; prefix: string },
+  ) => {
+    const { blocks: set, code } = blocks()
+    const out = await renderMarkdown(String(text ?? ''), {
+      page: where.page,
+      file: where.file,
+      resolve: name => set.get(name) ?? null,
+      code,
+      linkFor: ctx.urlFor,
+      textLinks: textLinks(ctx.project.dir),
+      composers,
+      chat: { name: where.chat, first: where.first, prefix: where.prefix },
+    })
+    return { html: String(out.html), islands: out.islands, styles: out.styles.map(s => ctx.asset(s)) }
+  }
+}
+
 export function createMessageRender(
   blocks: () => ResolvedBlocks,
   links: ((ctx: { dir: string }) => TextLink[])[] = [],

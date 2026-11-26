@@ -348,6 +348,8 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   page = handle.id
   main = root.querySelector<HTMLElement>('#wb-main')!
   islands = (handle.data() as Data).islands
+  // the islands of an agent's chat message (Api.message): mounted like the page's own once it is in
+  document.addEventListener('wb-islands', e => Object.assign(islands, (e as CustomEvent).detail))
   api = { ...core, theme: currentTheme }
   const isDir = handle.kind === 'pages' || handle.kind === 'folder'
 

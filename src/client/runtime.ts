@@ -7,7 +7,7 @@ import { formsApi, trackForms } from './forms'
 import { createToast } from './toast'
 import { markRead, messagesChanged, readsArrived, trackReading, unread as unreadNow } from './read'
 import { READ, SCROLL, fromReader } from '../status.ts'
-import { markdown } from './markdown'
+import { markdown, message } from './markdown'
 import { scrollToAnchor, scrollToTarget } from './scroll'
 import { reactive } from './reactive'
 import { url } from './base.ts'
@@ -226,6 +226,7 @@ const api: Api = {
     unread.notify()
   },
   markdown,
+  message,
   append,
   listeners: listenersValue,
   rendered() {

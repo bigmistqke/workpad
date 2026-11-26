@@ -270,7 +270,25 @@ export function formNames(source: string) {
     for (const child of node.children ?? []) walk(child)
   }
   walk(tree)
-  return [...new Set(names)].filter(isQuestionName)
+  // a slash is a chat message's form's (`<chat>/<name>`), never a page's
+  return [...new Set(names)].filter(n => isQuestionName(n) && !n.includes('/'))
+}
+
+/**
+ * The `:::form`s in a source by the name they are written with, null for one without; in order, and
+ * not those shown in a code fence. For a message's forms, which are named in their chat.
+ */
+export function formsIn(source: string): (string | null)[] {
+  const out: (string | null)[] = []
+  const walk = (node: MdNode) => {
+    if (node.type === 'containerDirective' && node.name === 'form') {
+      const attrs = node.attributes ?? {}
+      out.push(attrs.name || attrs.id || null)
+    }
+    for (const child of node.children ?? []) walk(child)
+  }
+  walk(parseMarkdown(String(source ?? '')))
+  return out
 }
 
 /**
@@ -339,6 +357,12 @@ export interface RenderOptions {
   message?: boolean
   /** the plugins that compose themselves around blocks (Plugin.compose), by name: a block names them in `compose` */
   composers?: Map<string, NonNullable<Plugin['compose']>>
+  /**
+   * An agent's message, rendered as a page in the chat `name` (BaseContext.chat): its headings get
+   * no ids (the page's own would clash), its islands' ids start with `prefix`, and its unnamed forms
+   * are numbered in the chat from `first`.
+   */
+  chat?: { name: string; first: number; prefix: string }
 }
 
 export interface Island {
@@ -354,7 +378,7 @@ export interface Island {
  */
 export async function renderMarkdown(
   source: string | MdNode,
-  { page, file, resolve, code = null, linkFor, textLinks = [], message = false, composers }: RenderOptions,
+  { page, file, resolve, code = null, linkFor, textLinks = [], message = false, composers, chat }: RenderOptions,
 ) {
   let nextId = 0
   const islands: Record<string, Island> = {}
@@ -466,7 +490,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
       const tag = raw(ctx.kind === 'textDirective' ? 'span' : 'div')
       if (!block.client) return own != null ? body : html`<${tag} data-block="${ctx.name}">${body}</${tag}>`
       const props = block.props ? await block.props(ctx) : await ctx.defaults()
-      const id = String(++nextId)
+      const id = `${chat?.prefix ?? ''}${++nextId}`
       islands[id] = { block: block.name, client: block.client, props }
       // stable across re-renders while block + props are unchanged, so the client keeps the mounted island
       const hash = crypto
@@ -498,7 +522,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   const parse = (src: string) => {
     const tree = parseMarkdown(String(src ?? ''))
     if (message) asText(tree)
-    else anchorHeadings(tree)
+    else if (!chat) anchorHeadings(tree)
     rewriteLinks(tree, file, linkFor)
     linkText(tree, textLinks)
     return tree
@@ -510,6 +534,8 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   const anchors = new Map<string, number>()
   const anchor = (type: string, name: string, { numbered = false } = {}): string | null => {
     if (!name || message) return null
+    // in a chat message, under its chat, as its forms are named: never one of the page's
+    if (chat && !name.startsWith(`${chat.name}/`)) name = `${chat.name}/${name}`
     const base = `${type}:${name}`
     if (!anchors.has(base)) {
       anchors.set(base, 0)
@@ -524,7 +550,22 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     anchors.set(id, 0)
     return id
   }
-  const base = { page, file, dir: path.dirname(file), parseAttrs, toHtml, toString, markdown, inline, fileUrl, anchor }
+  // in a message, the chat it is in; its unnamed forms take the next number there
+  let unnamed = chat?.first ?? 1
+  const inChat = chat ? { name: chat.name, next: () => unnamed++ } : null
+  const base = {
+    page,
+    file,
+    dir: path.dirname(file),
+    parseAttrs,
+    toHtml,
+    toString,
+    markdown,
+    inline,
+    fileUrl,
+    anchor,
+    chat: inChat,
+  }
 
   async function directive(node: MdNode): Promise<MdNode> {
     const { label, children } = splitLabel(node)

@@ -30,6 +30,8 @@ export interface Whiteboard {
   unread(): WbEvent[]
   /** a message's markdown as HTML, rendered by the server (see Api.markdown) */
   markdown: ClientApi['markdown']
+  /** an agent's chat message as a small page, rendered by the server (see Api.message) */
+  message: ClientApi['message']
   /** a short note in the page's corner (see Api.toast) */
   toast: ClientApi['toast']
 }
@@ -66,6 +68,7 @@ export function solid<Props extends object>(Component: Component<Props>): Mount<
         forms,
         unread,
         markdown: api.markdown,
+        message: api.message,
         toast: api.toast,
       }
       return (

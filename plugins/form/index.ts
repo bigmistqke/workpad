@@ -63,10 +63,16 @@ const form: Block = {
   style,
   async html(ctx) {
     const c = ctx as DirectiveContext
-    const name = c.attrs.name || c.attrs.id || 'form'
+    const written = c.attrs.name || c.attrs.id || ''
     // a colon marks the events of whiteboard or a plugin (`chat:message`), never an answer
-    if (!isQuestionName(name))
-      throw new Error(`form name "${name}" has a colon: those names are reserved for events of whiteboard and plugins`)
+    if (written && !isQuestionName(written))
+      throw new Error(
+        `form name "${written}" has a colon: those names are reserved for events of whiteboard and plugins`,
+      )
+    // a slash marks a form in a chat message: named in its chat, `<chat>/<name>` (or its number there)
+    if (written.includes('/'))
+      throw new Error(`form name "${written}" has a slash: those names are a chat message's forms, \`<chat>/<name>\``)
+    const name = c.chat ? `${c.chat.name}/${written || c.chat.next()}` : written || 'form'
     const inputs = inputsOf(c.children as Node[])
     markExplained(c.children as Node[])
     const choices = [...new Set(inputs.filter(i => CHOICES.has(i.name) && i.attrs.name).map(i => i.attrs.name))]
@@ -78,8 +84,9 @@ const form: Block = {
     )
     // #form:<name> goes to it, #chat:<name> to its chat (src/anchors.ts)
     const id = c.anchor('form', name)
-    // the form's chat: talk about the question, named after the form (see ../chat)
-    const thread = await chatThread(c, name, { choices, anchor: c.anchor('chat', name) })
+    // the form's chat: talk about the question, named after the form (see ../chat); one in a chat
+    // message has the chat it is in
+    const thread = c.chat ? '' : await chatThread(c, name, { choices, anchor: c.anchor('chat', name) })
     return html`${!id ? anchorTaken('form', name) : ''}
       <form name="${name}" class="wb-form" ${id ? html` id="${id}"` : ''}>
         ${raw(body)}${!hasButton && html`<p><button class="wb-primary">Send</button></p>`}${raw(thread)}

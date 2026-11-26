@@ -374,6 +374,55 @@ test('a message is markdown, rendered like a page, diagrams too, without raw HTM
   assert.match(html[2], /<figure class="wb-diagram[^"]*"><svg/, 'a diagram, as a forge draws one in a comment')
 })
 
+test("an agent's chat message is a small page: every block, its forms named in its chat; the reader's is not", async () => {
+  const msg = (id: string, text: string, from?: 'cli') =>
+    JSON.stringify({
+      id,
+      ts: '2026-01-01T00:00:00Z',
+      page: 'q',
+      type: 'chat:message',
+      action: null,
+      data: { chat: 'talk', text },
+      ...(from ? { from } : {}),
+    })
+  const { base } = await serve({
+    'events.ndjson':
+      [
+        msg('a1', ':::form\n:button[One]\n:::', 'cli'),
+        msg('r1', ':::form{name=mine}\n:::'),
+        msg(
+          'a2',
+          'Pick:\n\n:::form{name=pick}\n:radio[A]{name=x value=a}\n:::\n\n:::form\n:button[Two]\n:::\n\n:::details[More]\nText.\n:::',
+          'cli',
+        ),
+      ].join('\n') + '\n',
+  })
+  const res = await fetch(`${base}/api/messages`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ids: ['a1', 'r1', 'a2', 'nope'] }),
+  })
+  const { html } = (await res.json()) as { html: string[] }
+  assert.match(
+    html[0]!,
+    /<form name="talk\/1" class="wb-form"\s+id="form:talk\/1">/,
+    'an unnamed form numbered in its chat',
+  )
+  assert.equal(html[1], '', "the reader's message is no page")
+  assert.match(html[2]!, /<form name="talk\/pick"/, 'a named one under its chat')
+  assert.match(html[2]!, /<form name="talk\/2"/, "numbered after the earlier message's")
+  assert.match(html[2]!, /<details class="wb-details"\s+id="details:talk\/more"/)
+  assert.doesNotMatch(html[2]!, /data-block="chat-thread"/, 'a form in a message has the chat it is in')
+  assert.equal(html[3], '')
+})
+
+test("a form named with a slash on the page is refused: those are a chat message's", async () => {
+  const { base, dir } = await serve()
+  fs.writeFileSync(path.join(dir, '.whiteboard', 'pages', 'slash.md'), ':::form{name=a/b}\n:::\n')
+  const page = await (await fetch(`${base}/slash`)).text()
+  assert.match(page, /form name &quot;a\/b&quot; has a slash/)
+})
+
 test("#n and !n link to the issues and merge requests of the project's GitLab remote", async () => {
   const { base, dir } = await serve()
   execFileSync('git', ['init', '-q'], { cwd: dir })

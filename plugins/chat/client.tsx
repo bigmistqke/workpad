@@ -20,6 +20,8 @@ interface Message {
   sending?: boolean
   /** the agent's, marked as an answer the reader can give the form with */
   answer?: boolean
+  /** the agent's message as it is in the log: it shows as a small page (Api.message) */
+  event?: WbEvent
 }
 
 /** The key of a form's answer that names the message it came from (a colon: never a field's name). */
@@ -64,6 +66,7 @@ function Chat(props: ChatProps) {
         text: String(e.data.text ?? ''),
         sending: !!e.sending,
         answer: !!props.form && e.from === 'cli' && e.data.answer === true,
+        event: e.from === 'cli' ? e : undefined,
       })
     }
     return out
@@ -126,7 +129,7 @@ function Chat(props: ChatProps) {
             data-wb-message={m().from === 'agent' ? m().id : undefined}
           >
             <span class="wb-chat-who">{m().from}</span>
-            <Bubble text={m().text} />
+            <Bubble text={m().text} event={m().event} />
             {m().answer && (
               <button
                 type="button"
@@ -162,9 +165,10 @@ function Chat(props: ChatProps) {
 }
 
 /** A message as markdown, rendered by the server; its plain text until then. */
-function Bubble(props: { text: string }) {
+/** A message: the reader's as markdown; the agent's as a small page, every block and all (Api.message). */
+function Bubble(props: { text: string; event?: WbEvent }) {
   const wb = useWhiteboard()
-  const md = createMemo(() => wb.markdown(props.text))
+  const md = createMemo(() => (props.event ? wb.message(props.event) : wb.markdown(props.text)))
   return (
     <Loading fallback={<div class="wb-chat-bubble">{props.text}</div>}>
       <div class="wb-chat-bubble" data-md="" innerHTML={md()} />

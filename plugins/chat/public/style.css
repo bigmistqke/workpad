@@ -19,6 +19,20 @@
   align-self: flex-start;
   align-items: flex-start;
 }
+/* an agent's message holding blocks (a form, a details, a diagram: Api.message) takes the whole width a
+   message may, so they are laid out as on the page, not squeezed to its text */
+.wb-chat-message:has(> .wb-chat-bubble > :is(form, details, figure, section, .wb-window, [data-block])) {
+  width: 85%;
+}
+.wb-chat-message:has(> .wb-chat-bubble > :is(form, details, figure, section, .wb-window, [data-block]))
+  > .wb-chat-bubble {
+  align-self: stretch;
+}
+/* a form in a message: its ring inside the bubble, not out past it */
+.wb-chat-bubble form.wb-form {
+  --wb-ring-at: 6px;
+  margin-inline: 6px;
+}
 .wb-chat-message[data-from='you'] {
   align-self: flex-end;
   align-items: flex-end;

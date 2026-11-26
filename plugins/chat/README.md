@@ -1,9 +1,18 @@
 A chat between the reader and you: the reader types (Enter sends,
 Shift+Enter starts a new line), you answer, the reader's messages on one side
-and yours on the other. Messages are markdown (code, lists, links, `#12`, a
-```` ```mermaid ```` diagram); raw HTML and directives (`:::…`, `:button`) show as
-written. Every form has one under it, for questions about the
+and yours on the other. Every form has one under it, for questions about the
 question; a `chat` block puts one anywhere, for talk that isn't about a form.
+
+Your messages are small pages: write them as you write a page, with any
+block (a form, a details, steps, a diagram). The reader's are plain markdown:
+what they type as `:::…` or `:button` shows as written.
+
+A form in your message is a question like one on the page, named in its
+chat: `:::form{name=scope}` in the chat `logger` is the form `logger/scope`,
+its answers are events of that type, and a link to it is
+`#form:logger/scope`. One without a name is numbered in the chat:
+`logger/1`, `logger/2`. It has no chat of its own: the chat it is in is its
+chat. A form on the page can't have a `/` in its name.
 
 ```markdown
 :::chat{name=notes}

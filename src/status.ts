@@ -310,3 +310,25 @@ export function statusLines(p: PageStatus, file: string, { waiting = true } = {}
 /** Whose a page is, said to `session`: yours, another session's, or nobody's. */
 export const whose = (p: PageStatus, session: string | null): string =>
   p.owner && p.owner === session ? 'yours' : p.owner ? `session ${p.owner.slice(0, 8)}` : 'no session'
+
+/** The type of a chat message: `{ chat, text }` (the chat plugin's; the core shows the agent's as small pages). */
+export const CHAT_MESSAGE = 'chat:message'
+
+/** Is this a chat message of the agent's, which shows as a small page (forms and all)? */
+export const isAgentMessage = (e: WbEvent): boolean =>
+  e.type === CHAT_MESSAGE && !fromReader(e) && typeof e.data?.chat === 'string'
+
+/**
+ * The agent's messages in one chat of a page as they show, in order: those a later one replaced
+ * (`replaces`) left out.
+ */
+export function agentMessagesIn(events: WbEvent[], page: string, chat: string): WbEvent[] {
+  const own = events.filter(e => e.page === page && isAgentMessage(e) && e.data.chat === chat)
+  const replaced = new Set(
+    own
+      .map(e => e.data.replaces)
+      .filter(Boolean)
+      .map(String),
+  )
+  return own.filter(e => !replaced.has(e.id))
+}

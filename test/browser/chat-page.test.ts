@@ -1,0 +1,46 @@
+// A chat as a small whiteboard: the agent's message is a page in the chat (every block), a form in it
+// named in the chat, `<chat>/<name>`, and sent like a page's; the reader's message is plain markdown.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { browser, project, until } from './project.ts'
+
+test(
+  "chat as a page: a form in the agent's message is sent as <chat>/<name>; the reader's stays text",
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({ pages: { p: '# P\n\n:::chat{name=talk}\n:::\n' } })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    await page.goto(proj.url('p'))
+    await page.waitForSelector('[data-chat=talk] textarea')
+    const say = (text: string) =>
+      proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text }))
+    say(
+      'Which way?\n\n:::form{name=way}\n:radio[Plain links]{name=cross value=plain} :radio[Full URL]{name=cross value=url}\n:::\n\n:::details[Why ask?]\nBecause.\n:::',
+    )
+    const form = page.locator('[data-chat=talk] form[name="talk/way"]')
+    await form.waitFor()
+    assert.equal(await form.getAttribute('id'), 'form:talk/way')
+    assert.equal(await page.locator('[data-chat=talk] details[id="details:talk/why-ask"]').count(), 1)
+
+    await form.locator('label', { hasText: 'Plain links' }).click()
+    await form.locator('button').click()
+    const sent = await until('the answer in the log', () => proj.events().find(e => e.type === 'talk/way') ?? null)
+    assert.deepEqual(sent.data, { cross: 'plain' })
+
+    // the reader's message: plain markdown, a form written in it stays text
+    await page.fill('[data-chat=talk] textarea', ':::form{name=mine}\n:button[Go]\n:::')
+    await page.press('[data-chat=talk] textarea', 'Enter')
+    await until('the message shows', () =>
+      page.evaluate(() => [...document.querySelectorAll('[data-chat=talk] .wb-chat-message')].length === 2 || null),
+    )
+    assert.equal(
+      await page.locator('[data-chat=talk] form[name="mine"], [data-chat=talk] form[name="talk/mine"]').count(),
+      0,
+    )
+    assert.deepEqual(errors, [])
+  },
+)
