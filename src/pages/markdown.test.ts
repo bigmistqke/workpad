@@ -39,9 +39,9 @@ test('a form shown in a fence inside a container asks nothing; one after it does
 test("a page's chats: every form's, and the chat blocks, not one in a fence", () => {
   assert.deepEqual(
     chatNames(
-      ':::form{name=pick}\n:::\n\n:::chat{name=notes}\n:::\n\n:::chat\n:::\n\n```md\n:::chat{name=example}\n:::\n```\n',
+      ':::form{name=pick}\n:::\n\n:::chat{name=notes}\n:::\n\n:::chat\n:::\n\n::chat{name=bare}\n\n```md\n:::chat{name=example}\n:::\n```\n',
     ),
-    ['pick', 'notes', 'chat'],
+    ['pick', 'notes', 'chat', 'bare'],
   )
 })
 

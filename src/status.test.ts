@@ -1,8 +1,8 @@
 // Where a question stands: the one definition the server and the page share.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { awaiting, heard, projectStatus, questionState, statusLines, unreadMessages } from './status.ts'
-import type { Listener, PageStatus, WbEvent } from './define.ts'
+import { awaiting, closeNested, heard, projectStatus, questionState, statusLines, unreadMessages } from './status.ts'
+import type { FormState, Listener, PageStatus, WbEvent } from './define.ts'
 
 const event = (id: string, type: string, from?: 'cli'): WbEvent => ({
   id,
@@ -193,4 +193,18 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
   assert.equal(s.lastAnswered('notes'), '6', 'the reader’s last event, of any type')
   assert.equal(s.lastAnswered('plan'), '2', 'the agent’s pick and subscriptions do not count')
   assert.equal(s.lastAnswered('gone'), null)
+})
+
+test('closeNested: a form in a message under a decided form asks nothing any more', () => {
+  const q = (name: string, state: FormState) => ({ name, state })
+  assert.deepEqual(closeNested([q('ask', 'handled'), q('ask/more', 'open'), q('ask/other', 'received')]), [
+    q('ask', 'handled'),
+    q('ask/more', 'closed'),
+    q('ask/other', 'received'),
+  ])
+  assert.deepEqual(
+    closeNested([q('ask', 'received'), q('ask/more', 'open'), q('talk/more', 'open')]),
+    [q('ask', 'received'), q('ask/more', 'open'), q('talk/more', 'open')],
+    'the outer form not decided, or a chat that is no form: still open',
+  )
 })

@@ -37,7 +37,20 @@ import type { FormState, Listener, Marks, PageStatus, WbEvent } from './define.t
 export const isQuestionName = (name: string): boolean => !!name && !name.includes(':')
 
 /** The states, in the order a reader should see them: what waits on them first. */
-export const STATES: FormState[] = ['open', 'pending', 'received', 'handled']
+export const STATES: FormState[] = ['open', 'pending', 'received', 'handled', 'closed']
+
+/**
+ * The questions of a page with the nested ones closed: a form in a message in the chat under a form
+ * (`<form>/<name>`) that is still open once that form is decided (handled) asks nothing any more.
+ * The server and the page both go by it, so they never disagree.
+ */
+export function closeNested<T extends { name: string; state: FormState }>(questions: T[]): T[] {
+  const handled = new Set(questions.filter(q => q.state === 'handled').map(q => q.name))
+  return questions.map(q => {
+    const outer = q.name.includes('/') ? q.name.slice(0, q.name.indexOf('/')) : null
+    return outer && q.state === 'open' && handled.has(outer) ? { ...q, state: 'closed' as const } : q
+  })
+}
 
 /**
  * Was this event written by the reader (a form submit, a comment), not by an agent? Agents write
@@ -249,10 +262,12 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
       const own = byPage.get(p.id) ?? []
       const listening = listeners(p.id)
       // where each question stands, as the page shows it
-      const questions = p.asks.map(name => ({
-        name,
-        state: questionState(name, own, listening, marks).state,
-      }))
+      const questions = closeNested(
+        p.asks.map(name => ({
+          name,
+          state: questionState(name, own, listening, marks).state,
+        })),
+      )
       const open = questions.filter(q => q.state === 'open').map(q => q.name)
       return {
         page: p.id,

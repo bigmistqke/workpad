@@ -677,12 +677,14 @@ export interface Api {
 
 /**
  * Where a named form stands:
- * - waiting: an agent is listening and wants its answer
- * - unheard: no answer, and no agent is listening
- * - pending: answered, but no agent has picked the answer up yet
- * - handled: an agent is done with its latest answer
+ * - open: no answer yet (or an agent asks again): it waits for the reader
+ * - pending: answered, but nobody has picked the answer up yet
+ * - received: someone has its latest answer
+ * - handled: someone is done with its latest answer
+ * - closed: a form in a message in the chat under a form, never answered, and the form it is under
+ *   is decided (handled): it asks nothing any more
  */
-export type FormState = 'open' | 'pending' | 'received' | 'handled'
+export type FormState = 'open' | 'pending' | 'received' | 'handled' | 'closed'
 
 /** What became of an answer: received (a wait or watch printed it, or the agent said so), handled (the agent acted on it). */
 export interface Marks {

@@ -327,14 +327,15 @@ export function chatForms(
 
 /**
  * The chats a page shows, by name: the one under every form (by the form's name, see formNames) and
- * each `:::chat{name=…}` block. A chat message (`data.chat`) of any other name is in a chat no longer
+ * each chat block, `:::chat{name=…}` or `::chat{name=…}`. A chat message (`data.chat`) of any other name is in a chat no longer
  * on the page.
  */
 export function chatNames(source: string) {
   const tree = parseMarkdown(String(source ?? ''))
   const names: string[] = formNames(source)
   const walk = (node: MdNode) => {
-    if (node.type === 'containerDirective' && node.name === 'chat') {
+    // `:::chat{name=…}` around what it says, or `::chat{name=…}` alone: a bare chat
+    if ((node.type === 'containerDirective' || node.type === 'leafDirective') && node.name === 'chat') {
       const attrs = node.attributes ?? {}
       names.push(attrs.name || attrs.id || 'chat')
     }

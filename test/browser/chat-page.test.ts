@@ -2,6 +2,8 @@
 // named in the chat, `<chat>/<name>`, and sent like a page's; the reader's message is plain markdown.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import { browser, project, until } from './project.ts'
 
 test(
@@ -132,5 +134,37 @@ test('a chat message is new only when the agent edits it: not the reader’s, no
   proj.cli('edit', agent.id, '--data', JSON.stringify({ text: 'after' }))
   await until('the edit marked new', async () => ((await marked()).includes('after') ? true : null))
   assert.deepEqual(await marked(), ['after'])
+  assert.deepEqual(errors, [])
+})
+
+test('a form in a message under a form closes once that form is decided: no longer unanswered', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: '# P\n\n:::form{name=ask}\n:radio[Yes]{name=pick}\n:::\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  proj.cli(
+    'append',
+    '--page',
+    'p',
+    '--type',
+    'chat:message',
+    '--data',
+    JSON.stringify({ chat: 'ask', text: ':::form{name=more}\n:radio[Sure]{name=x}\n:::' }),
+  )
+  await page.goto(proj.url('p'))
+  const inner = page.locator('form[name="ask/more"]')
+  await inner.waitFor({ state: 'attached' })
+  await until('the inner form open', () => inner.evaluate(f => f.hasAttribute('data-wb-open') || null))
+  // the reader answers the outer form, and the agent decides it
+  fs.appendFileSync(
+    path.join(proj.dir, '.whiteboard', 'events.ndjson'),
+    JSON.stringify({ id: 'o1', ts: new Date().toISOString(), page: 'p', type: 'ask', action: 'Send', data: { pick: 'Yes' } }) + '\n',
+  )
+  proj.cli('handled', 'o1')
+  await until('the inner form closed', () => inner.evaluate(f => f.hasAttribute('data-wb-closed') || null))
+  assert.equal(await inner.evaluate(f => f.hasAttribute('data-wb-open')), false, 'not counted as unanswered')
+  assert.doesNotMatch(proj.cli('status', '--page', 'p'), /ask\/more/, 'the server agrees')
   assert.deepEqual(errors, [])
 })

@@ -21,7 +21,7 @@
 // marked `data-wb-self` (or inside an element that is) keeps its own fields: no drafts and no last
 // answer are written into it, for a block's component that shows them itself.
 import type { Api, FormState, FormStatus } from '../define'
-import { STATES, isQuestionName, questionState } from '../status.ts'
+import { STATES, closeNested, isQuestionName, questionState } from '../status.ts'
 import { reactive } from './reactive'
 import { storageKey } from './base.ts'
 
@@ -285,6 +285,7 @@ const ATTR: Record<FormState, string> = {
   pending: 'data-wb-pending',
   received: 'data-wb-received',
   handled: 'data-wb-handled',
+  closed: 'data-wb-closed',
 }
 
 /** One line quoting an answer: what was chosen, then what was written. */
@@ -325,9 +326,12 @@ const justSent = new WeakMap<HTMLFormElement, ReturnType<typeof setTimeout>>()
 /** Mark every form from the log and the listeners, then tell whoever follows. */
 function mark() {
   const listening = api.listeners()
-  current = forms().map(form => {
+  const found = forms().map(form => {
     const name = form.getAttribute('name')!
-    const { state, last } = questionState(name, api.events(), listening, api.marks)
+    return { form, name, ...questionState(name, api.events(), listening, api.marks) }
+  })
+  // a form in a message under a decided form asks nothing any more (closeNested, as the server says)
+  current = closeNested(found).map(({ form, name, state, last }) => {
     for (const st of STATES) form.toggleAttribute(ATTR[st], st === state)
     if (state === 'received' || state === 'handled') form.dataset.wbOutcome = outcome(last!.data, last!.action)
     else delete form.dataset.wbOutcome
