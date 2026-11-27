@@ -53,6 +53,7 @@ test(
 
     const first = JSON.parse(stop(false).stdout)
     assert.equal(first.decision, 'block')
+    assert.equal(first.systemMessage, undefined, 'the reason alone: Claude Code shows it to the reader too')
     assert.match(
       first.reason,
       /On your whiteboard page mine: nobody listens for ask\. Before ending your turn: run `whiteboard agent ping` if you haven't this session \(answers may come to you\); else run `whiteboard listen --page \S*mine\.md` in the background\./,
@@ -200,3 +201,32 @@ test(
     assert.equal(proj.run(['claim', 'board'], env('first')).status, 1)
   },
 )
+
+test('the Stop hook: an answer the channel sent that the conversation does not hold yet holds no turn up', { timeout: 60000 }, async t => {
+  const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
+  const proj = await project({ config: CONFIG })
+  t.after(() => proj.close())
+  const session = 'session-flight'
+  const file = proj.run(['new', 'mine'], { env: { CLAUDE_CODE_SESSION_ID: session } }).stdout.trim()
+  fs.writeFileSync(file, '# Mine\n\n::chat{name=talk}\n')
+  // a listen keeps the page heard, so only the reader's message is left
+  const listen = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: 'other' }, 'listen', '--page', 'mine', '--follow')
+  t.after(() => listen.kill())
+  const log = path.join(proj.dir, '.whiteboard', 'events.ndjson')
+  const transcript = path.join(proj.dir, 'transcript.jsonl')
+  fs.writeFileSync(transcript, '{"type":"user","message":"hi"}\n')
+  const now = () => new Date().toISOString()
+  // the reader writes; the session's channel sent it, and Claude Code holds it till the turn ends
+  fs.appendFileSync(log, JSON.stringify({ id: 'm1', ts: now(), page: 'mine', type: 'chat:message', action: null, data: { chat: 'talk', text: '?' } }) + '\n')
+  fs.appendFileSync(log, JSON.stringify({ id: 'r1', ts: now(), page: 'mine', type: 'whiteboard:received', action: null, data: { event: 'm1' }, from: 'cli', by: session }) + '\n')
+  const stop = () =>
+    proj.run(['claude', 'hook', 'stop'], {
+      input: JSON.stringify({ session_id: session, stop_hook_active: false, transcript_path: transcript }),
+    }).stdout.trim()
+  await until('on its way: nothing to say', async () => (stop() === '' ? true : null))
+  // it reached the conversation, and the turn ends without a reply: the turn goes on
+  fs.appendFileSync(transcript, '{"type":"user","message":"<channel source=\\"whiteboard\\" id=\\"m1\\">mine: chat talk: ?</channel>"}\n')
+  const held = JSON.parse(stop())
+  assert.equal(held.decision, 'block')
+  assert.match(held.reason, /reply in the chat talk/)
+})

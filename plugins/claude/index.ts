@@ -24,6 +24,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { CommandContext, Plugin } from '../../src/define.ts'
 import { identity, stopReminder, whiteboardCommand } from '../../src/agents.ts'
+import { read, receivedBy } from '../../src/events.ts'
 import { channel } from './channel.ts'
 import { recordSession } from './session.ts'
 
@@ -86,7 +87,7 @@ export default function claude(): Plugin {
 }
 
 /** The JSON Claude Code passes a hook on its standard input, or nothing. */
-function hookInput(): { session_id?: string; stop_hook_active?: boolean } {
+function hookInput(): { session_id?: string; stop_hook_active?: boolean; transcript_path?: string } {
   if (process.stdin.isTTY) return {}
   try {
     return JSON.parse(fs.readFileSync(0, 'utf8') || '{}')
@@ -103,10 +104,30 @@ async function hook(ctx: CommandContext, mode: Mode) {
   // A turn ends with something on the session's pages left: its turn goes on once, with that as the
   // reason; Claude Code marks a turn a hook continued (stop_hook_active), and that one ends, with
   // what is open shown to the reader instead.
-  const left = await stopReminder(ctx, identity(input.session_id ?? process.env.CLAUDE_CODE_SESSION_ID ?? null))
+  const agent = identity(input.session_id ?? process.env.CLAUDE_CODE_SESSION_ID ?? null)
+  const left = await stopReminder(ctx, agent, inFlight(ctx, agent, input.transcript_path))
   if (!left) return
   if (input.stop_hook_active) return void console.log(JSON.stringify({ systemMessage: left.shown }))
-  console.log(JSON.stringify({ decision: 'block', reason: left.reason, systemMessage: left.shown }))
+  // the reason alone: Claude Code shows it to the reader too, so a systemMessage beside it said it twice
+  console.log(JSON.stringify({ decision: 'block', reason: left.reason }))
+}
+
+/**
+ * The answers this agent received that its conversation doesn't hold yet: its channel sent them
+ * (marked received as it does), and Claude Code keeps a channel's message until the turn ends. Told
+ * apart by the transcript: an answer that reached the agent is in it, by its id (the channel's
+ * message names it). Without a transcript, none: better a reminder too many than one missed.
+ */
+function inFlight(ctx: CommandContext, agent: string | null, transcript: string | undefined): Set<string> {
+  if (!agent || !transcript) return new Set()
+  let text: string
+  try {
+    text = fs.readFileSync(transcript, 'utf8')
+  } catch {
+    return new Set()
+  }
+  const received = receivedBy(read(ctx.eventsFile).events, agent)
+  return new Set([...received].filter(id => !text.includes(id)))
 }
 
 /** A JSON file of Claude Code's settings ({} when there is none). */

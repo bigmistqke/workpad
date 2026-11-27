@@ -71,4 +71,6 @@ answer the agent didn't handle, a chat waiting for its reply), the turn
 goes on once, telling the agent what to do about it (agents forget). A turn
 the hook already continued ends, and you see what is open. It is the safety
 net for a session started without the channel, and for an answer the agent
-received and then forgot.
+received and then forgot. An answer the channel sent that hasn't reached
+the conversation yet (Claude Code holds a channel's message until the turn
+ends) doesn't count: it comes as a turn of its own.

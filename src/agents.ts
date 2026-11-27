@@ -7,7 +7,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import type { CommandContext, PageStatus, WbEvent } from './define.ts'
-import { CHAT_MESSAGE, statusLines } from './status.ts'
+import { CHAT_MESSAGE, fromReader, statusLines } from './status.ts'
+import { read } from './events.ts'
 
 const relFile = (file: string) => path.relative(process.cwd(), file) || file
 
@@ -34,9 +35,30 @@ const PING = 'run `whiteboard agent ping` if you haven\'t this session (answers 
 export async function stopReminder(
   ctx: CommandContext,
   session: string | null,
+  /**
+   * answers the session's channel sent that haven't reached it yet: Claude Code holds a channel's
+   * message while a turn runs, and gives it to the agent once the turn ends, which starts a turn of
+   * its own. Holding this one up for them would send it on about an answer it is about to get.
+   */
+  inFlight: Set<string> = new Set(),
 ): Promise<{ reason: string; shown: string } | null> {
   if (!session) return null
-  const mine = (await ctx.status()).filter(p => p.subscribers.includes(session))
+  // what is on its way to the session is no reason to hold the turn up (see `inFlight`)
+  const events = inFlight.size ? read(ctx.eventsFile).events : []
+  const mine = (await ctx.status())
+    .filter(p => p.subscribers.includes(session))
+    .map(p => {
+      if (!inFlight.size) return p
+      // the chats whose last message from the reader is on its way
+      const lastFromReader = new Map<string, string>()
+      for (const e of events)
+        if (e.page === p.page && e.type === CHAT_MESSAGE && fromReader(e)) lastFromReader.set(String(e.data?.chat), e.id)
+      return {
+        ...p,
+        unhandled: p.unhandled.filter(e => !inFlight.has(e.id)),
+        awaitingReply: p.awaitingReply.filter(chat => !inFlight.has(lastFromReader.get(chat) ?? '')),
+      }
+    })
   const loose = mine.filter(p => p.unheard.length || p.unreceived.length || p.unhandled.length || p.awaitingReply.length)
   if (!loose.length) return null
   // what is left, without the command line: the reason says what to do
