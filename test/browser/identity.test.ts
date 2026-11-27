@@ -87,7 +87,8 @@ test('the list of who listens shows a name once the agent gives itself one, the 
   await row.hover()
   assert.equal(await copy.isVisible(), true)
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
-  await copy.click()
+  // a click anywhere on the row copies it too
+  await row.locator('.wb-listeners-who').click()
   await until('a check for a moment', () => copy.evaluate(b => b.hasAttribute('data-copied') || null))
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'abc-123')
   assert.deepEqual(errors, [])

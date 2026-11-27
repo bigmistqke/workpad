@@ -88,7 +88,13 @@ function listenersPopup(dot: HTMLElement, api: Api) {
       // its id on hover (whole, also one cut short); one that said nothing about itself: how it would
       li.title = l.agent ?? 'listening without --agent, WHITEBOARD_AGENT or an agent plugin naming it'
       li.append(name)
-      if (l.agent) li.append(copyButton(l.agent))
+      if (l.agent) {
+        // the whole row copies it; the button shows that it does, and is the keyboard's way
+        const button = copyButton(l.agent)
+        li.append(button)
+        li.dataset.copy = ''
+        li.addEventListener('click', () => button.click())
+      }
       list.append(li)
     }
     box.append(list)

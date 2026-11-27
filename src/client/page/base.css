@@ -620,6 +620,16 @@ details[open] > :last-child {
   border-radius: 50%;
   background: var(--ok);
 }
+/* a row with an id copies it on a click anywhere on it */
+.wb-listeners li[data-copy] {
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  margin-inline: calc(-1 * var(--space-xs));
+  padding-inline: var(--space-xs);
+}
+.wb-listeners li[data-copy]:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
 /* the button that copies an agent's id: with a mouse, only on the row pointed at (or focused), so
    a long list isn't a column of icons; on a touchscreen, which has no hover, always */
 .wb-listeners-copy {
