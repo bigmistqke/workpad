@@ -1,6 +1,6 @@
-// Claude Code, as a whiteboard plugin: the pages an agent session makes are claimed for that
-// session, a channel pushes the reader's answers on them into it (channel.ts), and a turn that ends
-// with something left on them goes on once. In a config:
+// Claude Code, as a whiteboard plugin: an agent session is subscribed to the pages it makes, a
+// channel pushes the reader's answers on them into it (channel.ts), and a turn that ends with
+// something left on them goes on once. In a config:
 //
 //   import claude from '@bigmistqke/whiteboard/claude'
 //   export default defineConfig({ plugins: [claude()] })
@@ -17,12 +17,13 @@
 //     open.
 //
 // Claude Code gives each conversation an id, in the environment of the commands it runs
-// (`CLAUDE_CODE_SESSION_ID`) and on the standard input of a hook (`session_id`). That id is the
-// session the core records when `whiteboard new` claims a page.
+// (`CLAUDE_CODE_SESSION_ID`) and on the standard input of a hook (`session_id`). That id is who the
+// session is on the boards, unless `WHITEBOARD_AS` names it otherwise: `whiteboard new` subscribes
+// it to the page it makes.
 import fs from 'node:fs'
 import path from 'node:path'
 import type { CommandContext, Plugin } from '../../src/define.ts'
-import { stopReminder, whiteboardCommand } from '../../src/agents.ts'
+import { identity, stopReminder, whiteboardCommand } from '../../src/agents.ts'
 import { channel } from './channel.ts'
 import { recordSession } from './session.ts'
 
@@ -102,7 +103,7 @@ async function hook(ctx: CommandContext, mode: Mode) {
   // A turn ends with something on the session's pages left: its turn goes on once, with that as the
   // reason; Claude Code marks a turn a hook continued (stop_hook_active), and that one ends, with
   // what is open shown to the reader instead.
-  const left = await stopReminder(ctx, input.session_id ?? process.env.CLAUDE_CODE_SESSION_ID ?? null)
+  const left = await stopReminder(ctx, identity(input.session_id ?? process.env.CLAUDE_CODE_SESSION_ID ?? null))
   if (!left) return
   if (input.stop_hook_active) return void console.log(JSON.stringify({ systemMessage: left.shown }))
   console.log(JSON.stringify({ decision: 'block', reason: left.reason, systemMessage: left.shown }))

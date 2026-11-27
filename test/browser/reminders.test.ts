@@ -175,26 +175,28 @@ test('hook session: records the session for the channel and says nothing', { tim
 })
 
 test(
-  'claim: an existing page made this session’s; again, or by another session, says so',
+  'subscriptions: new and a listen on a page subscribe who runs them, once; status names them',
   { timeout: 60000 },
   async t => {
     const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
     const proj = await project({ config: CONFIG, pages: { board: `# Board\n\n${FORM('ask')}` } })
     t.after(() => proj.close())
-    const claim = (session: string | null, page = 'board') =>
-      proj.run(['claim', page], { env: session ? { CLAUDE_CODE_SESSION_ID: session } : { CLAUDE_CODE_SESSION_ID: '' } })
-
-    assert.match(claim('first').stdout, /^claimed board for this session\n$/)
-    assert.match(proj.run(['status'], { env: { CLAUDE_CODE_SESSION_ID: 'first' } }).stdout, /board \(yours\)/)
-    assert.match(claim('first').stdout, /board is this session's already/)
-    assert.match(claim('second').stdout, /claimed board for this session \(it was session first's\)/)
-    assert.match(proj.run(['status'], { env: { CLAUDE_CODE_SESSION_ID: 'second' } }).stdout, /board \(yours\)/)
-
-    const none = claim('second', 'nothing')
-    assert.equal(none.status, 1)
-    assert.match(none.stderr, /there is no page nothing/)
-    const outside = claim(null)
-    assert.equal(outside.status, 1)
-    assert.match(outside.stderr, /no session to claim it for/)
+    const env = (session: string) => ({ env: { CLAUDE_CODE_SESSION_ID: session, WHITEBOARD_AS: '' } })
+    proj.run(['new', 'mine'], env('first'))
+    // a listen on a page subscribes who listens; again, it subscribes no one twice
+    proj.run(['listen', '--page', 'board', '--timeout', '1'], env('first'))
+    proj.run(['listen', '--page', 'board', '--timeout', '1'], env('first'))
+    proj.run(['listen', '--page', 'board', '--timeout', '1', '--as', 'lead'], env('second'))
+    const subscribed = proj.events().filter(e => e.type === 'whiteboard:subscribe')
+    assert.deepEqual(
+      subscribed.map(e => `${e.page}:${e.by}`),
+      ['mine:first', 'board:first', 'board:lead'],
+    )
+    assert.match(proj.run(['status'], env('first')).stdout, /board \(you, lead\)/)
+    // an unnamed process subscribes no one
+    proj.run(['listen', '--page', 'board', '--timeout', '1'], { env: { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AS: '' } })
+    assert.equal(proj.events().filter(e => e.type === 'whiteboard:subscribe').length, 3)
+    // claim is gone
+    assert.equal(proj.run(['claim', 'board'], env('first')).status, 1)
   },
 )

@@ -6,7 +6,7 @@
 //
 // For each, it is a channel of the core's (`ctx.channel`): `whiteboard ping` in the session makes
 // it say a pong, which the plugin brings into the session; once the agent confirmed it, the
-// channel listens on the session's pages (those it claimed with `whiteboard new`, also later
+// channel listens on the session's pages (those it is subscribed to, also later
 // ones), as a `listen` does, and says each answer there. On its standard output, one JSON line each:
 //
 //   {"session":"ses_…","pong":true,"text":"whiteboard: pong. …"}
@@ -24,7 +24,7 @@ import path from 'node:path'
 import readline from 'node:readline'
 import type { CommandContext, WbEvent } from '../../src/define.ts'
 import { read, receive, receivedBy } from '../../src/events.ts'
-import { answerLine, pong } from '../../src/agents.ts'
+import { answerLine, identity, pong } from '../../src/agents.ts'
 
 export async function channel(ctx: CommandContext) {
   const problem = (what: string, data?: unknown) => {
@@ -40,7 +40,7 @@ export async function channel(ctx: CommandContext) {
   const sessions = new Map<string, boolean>()
   const hold = (session: string) => {
     sessions.set(session, false)
-    ctx.channel(session, {
+    ctx.channel(identity(session)!, {
       onPing: code => say({ session, pong: true, text: pong(code) }),
       onConfirmed: () => {
         sessions.set(session, true)
@@ -51,33 +51,39 @@ export async function channel(ctx: CommandContext) {
   // each page followed on its own, so another session's answers are never handed out here
   const followed = new Set<string>()
   const follow = async () => {
-    if (![...sessions.values()].some(Boolean)) return
-    const pages = (await ctx.status()).filter(p => p.owner && sessions.get(p.owner))
-    for (const { page, owner } of pages) {
-      if (followed.has(page)) continue
+    // who each confirmed session is on the boards, and the session to bring its pages' answers to
+    const who = new Map<string, string>()
+    for (const [session, confirmed] of sessions) if (confirmed) who.set(identity(session)!, session)
+    if (!who.size) return
+    for (const p of await ctx.status()) {
+      const as = p.subscribers.find(s => who.has(s))
+      if (!as || followed.has(p.page)) continue
+      const page = p.page
+      const session = who.get(as)!
       followed.add(page)
-      await ctx.listen(page, { as: owner })
+      await ctx.listen(page, { as })
       const push = (e: WbEvent, again: boolean) =>
         say({
-          session: owner,
+          session,
           id: e.id,
           page: e.page,
           type: e.type,
           text: answerLine(e, again),
         })
       void ctx
-        .handOut({ page, exact: true }, push, { mark: false, as: owner })
+        .handOut({ page, exact: true }, push, { mark: false, as })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
     }
   }
 
   /** The plugin brought these answers into their session. */
   const received = (ids: string[], session: string) => {
+    const as = identity(session)
     const { events } = read(ctx.eventsFile)
-    const had = receivedBy(events, session)
+    const had = receivedBy(events, as)
     for (const id of ids) {
       const e = events.find(x => x.id === id)
-      if (e && !had.has(id)) receive(ctx.eventsFile, e, session)
+      if (e && !had.has(id)) receive(ctx.eventsFile, e, as)
     }
   }
 

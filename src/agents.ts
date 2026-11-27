@@ -14,6 +14,12 @@ const relFile = (file: string) => path.relative(process.cwd(), file) || file
 /** What is open on a page, in short phrases; the command that picks it up comes last, once. */
 const openOn = (p: PageStatus, options?: { waiting?: boolean }) => statusLines(p, relFile(p.file), options)
 
+/**
+ * Who an agent session is on the boards: `WHITEBOARD_AS` when set (any harness can set it), else the
+ * session its plugin knows. The command line resolves it the same way (after `--as`).
+ */
+export const identity = (session: string | null): string | null => process.env.WHITEBOARD_AS || session
+
 /** The one listen for these pages: a --page each. */
 const waitOn = (pages: PageStatus[]) => `whiteboard listen ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
 
@@ -30,7 +36,7 @@ export async function stopReminder(
   session: string | null,
 ): Promise<{ reason: string; shown: string } | null> {
   if (!session) return null
-  const mine = (await ctx.status()).filter(p => p.owner === session)
+  const mine = (await ctx.status()).filter(p => p.subscribers.includes(session))
   const loose = mine.filter(p => p.unheard.length || p.unreceived.length || p.unhandled.length || p.awaitingReply.length)
   if (!loose.length) return null
   // what is left, without the command line: the reason says what to do

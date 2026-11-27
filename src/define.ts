@@ -138,8 +138,8 @@ export interface Plugin {
   /**
    * The agent session the command line runs in, for a plugin that knows how its agent says so
    * (Claude Code's reads `CLAUDE_CODE_SESSION_ID`); null when it doesn't run in one. `whiteboard
-   * new` claims the page it makes for this session, and `whiteboard status` marks the session's
-   * pages. The first plugin that names a session wins.
+   * new` subscribes the session to the page it makes, and `whiteboard status` marks the session's
+   * pages. The first plugin that names a session wins; `--as` and `WHITEBOARD_AS` come before any.
    */
   session?(): string | null | undefined | Promise<string | null | undefined>
 }
@@ -353,8 +353,8 @@ export interface PageStatus {
   title: string
   /** the page's file */
   file: string
-  /** the session that claimed the page with `whiteboard new`, if one did */
-  owner: string | null
+  /** who subscribed to the page (`whiteboard new`, `whiteboard listen --page`), in the order they did */
+  subscribers: string[]
   /** the event types the page waits on the reader for: its named forms */
   asks: string[]
   /** where each of them stands, as the page shows it: open, pending, received or handled */

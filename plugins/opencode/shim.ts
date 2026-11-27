@@ -3,7 +3,7 @@
 // holds no whiteboard of its own: it runs the project's whiteboard, as `command`, and only carries
 // between the two what opencode tells a plugin and what it lets one do:
 // - `shell.env`: each command the agent runs gets its session in `OPENCODE_SESSION_ID`, so
-//   `whiteboard new` claims the page for it; that session is followed from then on;
+//   `whiteboard new` subscribes it to the page; that session is followed from then on;
 // - the channel (`whiteboard opencode channel`, one for the opencode process): told the sessions
 //   to follow, it says the pong for a `whiteboard ping` in one, and once the agent confirmed it
 //   each answer on its pages; these go into their session as a message once it is idle

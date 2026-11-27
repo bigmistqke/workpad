@@ -1,4 +1,4 @@
-// opencode, as a whiteboard plugin: the pages an agent session makes are claimed for that session,
+// opencode, as a whiteboard plugin: an agent session is subscribed to the pages it makes,
 // the reader's answers on them are brought into it, and a turn that ends with something left on
 // them goes on once. In a config:
 //
@@ -14,11 +14,11 @@
 //
 // The plugin opencode loads puts the session in the environment of each command the agent runs,
 // and of the hooks: `OPENCODE_SESSION_ID`, the session the core records when `whiteboard new`
-// claims a page.
+// subscribes it to a page.
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Plugin } from '../../src/define.ts'
-import { stopReminder, whiteboardCommand } from '../../src/agents.ts'
+import { identity, stopReminder, whiteboardCommand } from '../../src/agents.ts'
 import { channel } from './channel.ts'
 import { shimSource } from './shim.ts'
 
@@ -37,7 +37,7 @@ export default function opencode(): Plugin {
           if (ctx.positionals[0] !== 'stop') throw new Error('usage: whiteboard opencode hook stop')
           // a hook that fails must not get in the way of the session it runs in: say why, and exit cleanly
           try {
-            const left = await stopReminder(ctx, session())
+            const left = await stopReminder(ctx, identity(session()))
             if (left) console.log(JSON.stringify(left))
           } catch (err) {
             console.error(`whiteboard opencode hook stop: ${(err as Error).message}`)

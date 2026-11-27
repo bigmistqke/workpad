@@ -11,8 +11,9 @@
 // Claude Code starts the server without the flag too, and then drops what it sends without a word,
 // so the channel is a channel of the core's (`ctx.channel`): it listens on nothing until the agent
 // ran `whiteboard ping` and confirmed the pong it pushed. From then on its pages are those the
-// session claimed with `whiteboard new`, also later ones; for each it holds a listener at the
-// server, as a `listen` does, and hands out the reader's answers there, as received.
+// session is subscribed to (`whiteboard new`, `listen --page`), also later ones; for each it holds
+// a listener at the server, as a `listen` does, and hands out the reader's answers there, as
+// received.
 //
 // The session is the one the hooks last recorded for this claude process (session.ts), else
 // `CLAUDE_CODE_SESSION_ID`, read again every round: a resume switches it after start. Problems (a
@@ -22,7 +23,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
 import type { CommandContext, WbEvent } from '../../src/define.ts'
-import { ANSWERS_NOTE, answerLine, pong } from '../../src/agents.ts'
+import { ANSWERS_NOTE, answerLine, identity, pong } from '../../src/agents.ts'
 import { claudeProcess, recordedSession } from './session.ts'
 
 const INSTRUCTIONS = [
@@ -45,7 +46,7 @@ export async function channel(ctx: CommandContext) {
   let session: string | null = null
   /** The conversation now, and a line in the log when it changed after start (a resume). */
   const current = () => {
-    const now = recordedSession(ctx.dataDir, claude) ?? started
+    const now = identity(recordedSession(ctx.dataDir, claude) ?? started)
     if (now !== session) {
       if (!now) problem('no CLAUDE_CODE_SESSION_ID: no pages to follow')
       else if (now !== started || session) problem('following another session than at start', { started, now })
@@ -84,7 +85,7 @@ export async function channel(ctx: CommandContext) {
     const session = current()
     hold(session)
     if (!confirmed || !session) return
-    const pages = (await ctx.status()).filter(p => p.owner === session).map(p => p.page)
+    const pages = (await ctx.status()).filter(p => p.subscribers.includes(session)).map(p => p.page)
     for (const page of pages) {
       if (followed.has(page)) continue
       followed.add(page)

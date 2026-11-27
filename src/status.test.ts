@@ -54,7 +54,7 @@ const page = (over: Partial<PageStatus>): PageStatus => ({
   page: 'p',
   title: 'p',
   file: '/x/p.md',
-  owner: null,
+  subscribers: [],
   asks: [],
   questions: [],
   open: [],
@@ -151,7 +151,9 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
     ...extra,
   })
   const events = [
-    at('c1', 'plan', 'whiteboard:claim', '1', { from: 'cli', data: { session: 's1' } }),
+    at('c1', 'plan', 'whiteboard:subscribe', '1', { from: 'cli', by: 's1' }),
+    at('c2', 'plan', 'whiteboard:subscribe', '1', { from: 'cli', by: 'lead' }),
+    at('c3', 'plan', 'whiteboard:subscribe', '1', { from: 'cli', by: 's1' }),
     at('a1', 'plan', 'pick', '2'),
     at('p1', 'plan', 'whiteboard:handled', '3', { from: 'cli', data: { event: 'a1' } }),
     at('a2', 'notes', 'pick', '4'),
@@ -170,9 +172,9 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
   })
   const [plan, notes] = s.pages
   assert.deepEqual(
-    [plan!.owner, plan!.questions, plan!.open, plan!.unheard, plan!.unreceived.length],
+    [plan!.subscribers, plan!.questions, plan!.open, plan!.unheard, plan!.unreceived.length],
     [
-      's1',
+      ['s1', 'lead'],
       [
         { name: 'pick', state: 'handled' },
         { name: 'other', state: 'open' },
@@ -183,12 +185,12 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
     ],
   )
   assert.deepEqual(
-    [notes!.owner, notes!.open, notes!.unreceived.map(e => e.id), notes!.unread.map(e => e.id), awaiting(notes!)],
-    [null, [], ['a2'], ['m1'], 1],
+    [notes!.subscribers, notes!.open, notes!.unreceived.map(e => e.id), notes!.unread.map(e => e.id), awaiting(notes!)],
+    [[], [], ['a2'], ['m1'], 1],
     "notes: answered, not received (comments:new isn't for an agent), one unread message",
   )
   assert.deepEqual([...s.handled], ['a1'])
   assert.equal(s.lastAnswered('notes'), '6', 'the reader’s last event, of any type')
-  assert.equal(s.lastAnswered('plan'), '2', 'the agent’s pick and claim do not count')
+  assert.equal(s.lastAnswered('plan'), '2', 'the agent’s pick and subscriptions do not count')
   assert.equal(s.lastAnswered('gone'), null)
 })

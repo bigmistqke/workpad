@@ -18,7 +18,7 @@ import {
   prune,
   editEvent,
   handOut,
-  CLAIM,
+  SUBSCRIBE,
   type EventFilter,
   forAgent,
 } from '../src/events.ts'
@@ -407,6 +407,13 @@ const projectConfig = (proj: Project) => {
  * when none says (a bare process). Any harness, a shell or a script can name itself with the first
  * two: a plugin only fills it in for the agent programs it knows.
  */
+/** Subscribe `as` to `page`, unless it is already (or nobody says who it is). */
+function subscribe(proj: Project, page: string, as: string | null) {
+  if (!as) return
+  const already = readEvents(proj.eventsFile).some(e => e.page === page && e.type === SUBSCRIBE && e.by === as)
+  if (!already) appendEvent(proj.eventsFile, { page, type: SUBSCRIBE }, 'cli', as)
+}
+
 async function whoAmI(proj: Project): Promise<string | null> {
   return (opts.as as string | undefined) || process.env.WHITEBOARD_AS || (await currentSession(proj))
 }
@@ -429,9 +436,9 @@ async function currentSession(proj: Project): Promise<string | null> {
 
 async function status() {
   const proj = needProject()
-  const [pages, session]: [PageStatus[], string | null] = await Promise.all([
+  const [pages, me]: [PageStatus[], string | null] = await Promise.all([
     api(`/api/status${pageOpt ? `?page=${encodeURIComponent(pageId(proj, pageOpt))}` : ''}`),
-    currentSession(proj),
+    whoAmI(proj),
   ])
   const busy = pages.filter(p => p.unreceived.length || p.open.length)
   if (!busy.length) {
@@ -439,7 +446,7 @@ async function status() {
     return
   }
   for (const p of busy) {
-    console.log(`${p.page} (${whose(p, session)})`)
+    console.log(`${p.page} (${whose(p, me)})`)
     for (const l of statusLines(p, relFile(p.file))) console.log(`  ${l}`)
   }
 }
@@ -507,7 +514,7 @@ switch (cmd) {
     break
   }
   case 'new': {
-    // claim a page: the exclusive create fails when the file exists, so two agents asking at once
+    // a page of its own: the exclusive create fails when the file exists, so two agents asking at once
     // never get the same page; the second gets name-2
     const name = (positionals[0] ?? '')
       .replace(/\\/g, '/')
@@ -526,9 +533,8 @@ switch (cmd) {
       fs.mkdirSync(path.dirname(file), { recursive: true })
       try {
         fs.writeFileSync(file, '', { flag: 'wx' })
-        // the session that made the page: what is open on it is reported to that session
-        const session = await currentSession(proj)
-        if (session) appendEvent(proj.eventsFile, { page: id, type: CLAIM, data: { session } }, 'cli')
+        // who made the page is subscribed to it: what is left on it is theirs to see to
+        subscribe(proj, id, await whoAmI(proj))
         console.log(file)
         break
       } catch (err) {
@@ -537,40 +543,16 @@ switch (cmd) {
     }
     break
   }
-  case 'claim': {
-    // an existing page made this session's, as `new` does for one it creates: one an earlier
-    // session made (a session taking over), or one written by hand. The last claim is the owner.
-    const target = positionals[0]
-    if (!target) throw new Error('usage: whiteboard claim <page|file>')
-    const proj = needProject()
-    const id = pageId(proj, target)
-    const file = path.join(proj.pagesDir, `${id}.md`)
-    if (!fs.existsSync(file) && !fs.existsSync(path.join(proj.pagesDir, id, 'index.md')))
-      throw new Error(`there is no page ${id}: \`whiteboard new ${id}\` makes one`)
-    const session = await currentSession(proj)
-    if (!session)
-      throw new Error(
-        'no session to claim it for: claim runs in an agent session a plugin names (claude() and CLAUDE_CODE_SESSION_ID)',
-      )
-    let before: string | null = null
-    for (const e of readEvents(proj.eventsFile))
-      if (e.page === id && e.type === CLAIM) before = (e.data?.session as string | undefined) ?? null
-    if (before === session) {
-      console.log(`${id} is this session's already`)
-      break
-    }
-    appendEvent(proj.eventsFile, { page: id, type: CLAIM, data: { session } }, 'cli')
-    console.log(`claimed ${id} for this session${before ? ` (it was session ${before}'s)` : ''}`)
-    break
-  }
   case 'ping': {
     // Does what a plugin pushes reach this session? Without a code: ping the session's channels,
     // which push a pong with a code into it; with the code from the pong: confirm it came
     const proj = needProject()
     const code = positionals[0]
-    const session = code ? null : await currentSession(proj)
+    const session = code ? null : await whoAmI(proj)
     if (!code && !session)
-      throw new Error('no agent session here: a plugin of the config names it (claude(), opencode())')
+      throw new Error(
+        'nobody here: say who with --as or WHITEBOARD_AS (or a plugin of the config names the session: claude(), opencode())',
+      )
     const base = await ensureServer()
     const res = await fetch(`${base}/api/ping`, {
       method: 'POST',
@@ -871,8 +853,10 @@ switch (cmd) {
       break
     }
     const { handedOut } = await projectConfig(proj)
-    // the pages it listens on: each --page, so an agent with several pages needs one listen
+    // the pages it listens on: each --page, so an agent with several pages needs one listen; who
+    // listens on a page is subscribed to it (once), so it outlasts this listen
     const pages = [...new Set(pagesGiven.map(p => pageId(proj, p)))]
+    for (const page of pages) subscribe(proj, page, as)
     const queryFor = (page?: string) => ({
       ...(page ? { page } : {}),
       ...(f.type ? { type: f.type } : {}),

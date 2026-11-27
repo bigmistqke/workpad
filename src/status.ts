@@ -125,10 +125,13 @@ export const HANDLED = 'whiteboard:handled'
 export const RECEIVED = 'whiteboard:received'
 
 /**
- * The type of the event `whiteboard new` appends when an agent session creates a page:
- * `{ session }`. The colon keeps it apart from form names, which are event types too.
+ * The type of the event that subscribes an identity to a page (its `by`): `whiteboard new` for the
+ * page it makes, `whiteboard listen --page` for the pages it listens on, when it is someone (`--as`,
+ * `WHITEBOARD_AS`, a plugin's session). A subscription outlasts the command: what is left on the page
+ * is the subscriber's to see to (the turn-end check), and a channel follows it. The colon keeps it
+ * apart from form names, which are event types too.
  */
-export const CLAIM = 'whiteboard:claim'
+export const SUBSCRIBE = 'whiteboard:subscribe'
 
 /** The ids of the answers a wait or watch printed. Only the command line's marks count. */
 export function receivedIds(events: WbEvent[]): Set<string> {
@@ -226,14 +229,17 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
   const handled = handledIds(events)
   const marks: Marks = { received: id => received.has(id), handled: id => handled.has(id) }
   const byPage = new Map<string, WbEvent[]>()
-  const owner = new Map<string, string | null>()
+  const subscribers = new Map<string, string[]>()
   const last = new Map<string, string>()
   for (const e of events) {
     let list = byPage.get(e.page)
     if (!list) byPage.set(e.page, (list = []))
     list.push(e)
     if (fromReader(e)) last.set(e.page, e.ts)
-    else if (e.type === CLAIM) owner.set(e.page, (e.data?.session as string | undefined) ?? null)
+    else if (e.type === SUBSCRIBE && e.by) {
+      const now = subscribers.get(e.page) ?? []
+      if (!now.includes(e.by)) subscribers.set(e.page, [...now, e.by])
+    }
   }
   return {
     received,
@@ -252,7 +258,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
         page: p.id,
         title: p.title,
         file: p.file,
-        owner: owner.get(p.id) ?? null,
+        subscribers: subscribers.get(p.id) ?? [],
         asks: p.asks,
         questions,
         open,
@@ -294,9 +300,11 @@ export function statusLines(p: PageStatus, file: string, { waiting = true } = {}
   return lines
 }
 
-/** Whose a page is, said to `session`: yours, another session's, or nobody's. */
-export const whose = (p: PageStatus, session: string | null): string =>
-  p.owner && p.owner === session ? 'yours' : p.owner ? `session ${p.owner.slice(0, 8)}` : 'no session'
+/** Who is subscribed to a page, said to `me`: `you` among them, a long id (a session's) cut short. */
+export const whose = (p: PageStatus, me: string | null): string =>
+  p.subscribers.length
+    ? p.subscribers.map(s => (s === me ? 'you' : s.length > 16 ? s.slice(0, 8) : s)).join(', ')
+    : 'no one subscribed'
 
 /** The type of a chat message: `{ chat, text }` (the chat plugin's; the core shows the agent's as small pages). */
 export const CHAT_MESSAGE = 'chat:message'
