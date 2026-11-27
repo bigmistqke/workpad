@@ -261,178 +261,24 @@ The same pieces are a module, `@bigmistqke/whiteboard/log`: `read`,
 
 ## A terminal on every page
 
-The terminal is a plugin: add it to the config.
-
-```ts
-import terminal from '@bigmistqke/whiteboard/terminal'
-
-export default defineConfig({
-  plugins: [terminal()],
-})
-```
-
-`whiteboard terminal` prints a link that unlocks a terminal drawer at the
-bottom of every page of the project, in that browser. Collapsed it's a bar;
-open, it shows a terminal with tabs. Each tab is a session in a
-pseudo-terminal, in a small host process of its own that the server starts.
-So the sessions outlive the browser tab (switching pages, reloading or
-opening a second browser tab shows the same ones) and the server: a
-restarted server finds them where they were. The browser morphs the drawer
-from one page into the next (a view transition across the page load), and
-the server writes the current screens into each page, so it never shows
-empty. Ctrl+\` opens and closes it.
-
-Several browser windows can show the same tab. A tab has one size, the
-size of the window you used last (opened the drawer, clicked or typed in
-it); the others show it at that size, with a margin or cut off at the right,
-until you use them.
-
-Every tab is your shell. The tabs sit at the bar's right, "+" at its end
-opens one, and "×" closes a tab and ends what runs in it. A tab started with
-a program runs it inside your shell, and the shell takes over when it exits:
-leaving `claude` leaves a prompt in the same tab, not a dead one. A tab whose
-shell exited offers to start it again, as it was.
-
-```sh
-whiteboard terminal [page]             # the link that opens the drawer in this browser
-whiteboard terminal --new              # a new tab with the shell
-whiteboard terminal -- <program> …     # run a program in a new tab: -- claude --resume <id>
-whiteboard terminal open <page>        # show a page where the drawer you used last is
-whiteboard terminal stop               # end every tab and their host
-```
-
-An agent can show you a page: `whiteboard terminal open <page>` takes the
-browser tab whose drawer you used last to that page, and the drawer comes
-along. A program in a tab knows which tab it runs in (`WHITEBOARD_TERMINAL`)
-and opens it where that tab's drawer is; without it, where you were last.
-
-The terminal runs code, so it needs the project's token: `.whiteboard/token`,
-made on first use and gitignored. The link (`/_/auth`) sets it as a cookie
-that is only sent from the project's own pages, and requests from another
-origin are refused. Any plugin can ask the core whether a request has it.
-
-It needs `node-pty`, an optional dependency; without it the drawer says what
-to install. The host listens on `.whiteboard/terminal/host.sock`, readable
-by its owner only, and leaves ten minutes after the last tab's program ended.
-
-The token keeps other websites out, not agents: it is in the project, and so
-is the config the server runs. **whiteboard runs with the rights of whoever
-started its server, and adds none**, so start the server where your agents
-run. If they run in a sandbox, start it from inside that sandbox (an agent
-running `whiteboard show` does); the terminal and everything else it starts
-are then boxed in the same way. A server started outside the sandbox lets an
-agent reach past it, through the terminal or simply by editing `config.ts`.
+The terminal plugin (`@bigmistqke/whiteboard/terminal`) puts a terminal
+drawer at the bottom of every page, with tabs whose sessions outlive the
+browser tab and the server; an agent can show you a page where your
+drawer is. See [its README](plugins/terminal/README.md).
 
 ## Claude Code
 
-The Claude Code plugin brings your answers to an agent session without the
-agent having to wait for them, and tells it what is open on its pages:
-
-```ts
-import claudeCode from '@bigmistqke/whiteboard/claude-code'
-
-export default defineConfig({
-  plugins: [claudeCode()],
-})
-```
-
-With it, `whiteboard new` claims the page it makes for the Claude Code
-session that ran it, and `whiteboard status` marks that session's pages.
-It gets your answers to the agent in two ways, and `whiteboard claude-code
-install` sets up both: the channel, which pushes them into the session, and
-the reminders, which remind the agent of them as its turns end and with your
-messages. `install channel` or `install reminders` sets up only one, and
-`uninstall` (with the same choice) takes them out again, leaving other
-servers, hooks and settings as they are. What they write runs the project's
-own copy of whiteboard when it depends on one, so the files can be
-committed for everyone who works on it.
-
-### The channel
-
-An MCP server, `whiteboard claude-code channel`, that Claude Code starts
-with each session. It listens on the pages that session claimed (also ones
-it claims later), as a `watch` does, and pushes each answer you give there
-into the session, as a message:
-
-```text
-<channel source="whiteboard" page="plan" id="mwv…" type="scope">form scope: "Smaller"</channel>
-```
-
-The agent needs no `wait`, and gets your answer while it works. It calls
-the channel's `received` tool as it starts on it: only then does the answer
-count as received, and the form folds. Until then the page shows it as not
-received, since Claude Code doesn't tell the server whether a message
-arrived.
-
-Channels are a research preview of Claude Code: a session loads one only
-when started with
-
-```sh
-claude --dangerously-load-development-channels server:whiteboard
-```
-
-(an alias saves typing it). It works with Claude Code only: the push is
-Claude Code's own extension of MCP. With many projects under one shared
-server, registering it once for your user covers them all:
-`claude mcp add --scope user whiteboard -- whiteboard claude-code channel`.
-Problems (a page another wait holds, say) are written to
-`.whiteboard/claude-code/channel.log`.
-
-It is two parts: the server in the project's `.mcp.json`, and a silent
-SessionStart hook in its `.claude/settings.json` that tells it which
-session it serves (on a resume, Claude Code starts it with an id the
-conversation then leaves).
-
-### The reminders
-
-Hooks in the project's `.claude/settings.json`:
-
-
-- when a turn ends with something on the session's pages nobody listens for,
-  the turn goes on once, telling the agent to start its wait (agents forget);
-  a turn the hook already continued ends, and you see what is open;
-- when you send a message, answers on the session's pages that no agent
-  received come with it, and count as received from then on; answers it was given
-  and hasn't handled, and chats waiting for its reply, are named;
-- a new session starts with the same, plus what is open on other sessions'
-  pages (not handed over: those answers stay for whoever waits on them).
-
-With the channel, the reminders are the safety net: for a session started
-without the flag, or an answer the agent received and then forgot.
+The Claude Code plugin (`@bigmistqke/whiteboard/claude-code`) brings your
+answers to an agent session without the agent having to wait for them,
+through a channel that pushes them into the session, and reminds it of
+what is open on its pages, through hooks. See
+[its README](plugins/claude-code/README.md).
 
 ## opencode
 
-The opencode plugin does the same for an [opencode](https://opencode.ai)
-session:
-
-```ts
-import opencode from '@bigmistqke/whiteboard/opencode'
-
-export default defineConfig({
-  plugins: [opencode()],
-})
-```
-
-`whiteboard opencode install` writes the plugin opencode loads,
-`.opencode/plugins/whiteboard.js` (`uninstall` removes it again). It runs
-the project's own copy of whiteboard when it depends on one, so it can be
-committed. opencode loads it when it starts in the project, with no flag:
-
-- each command the agent runs is told its session (`OPENCODE_SESSION_ID`),
-  so `whiteboard new` claims the page for it, and `whiteboard status` marks
-  its pages;
-- your answers on its pages come into the session as a message as soon as
-  it is idle, and count as received once they are in; the agent needs no
-  `wait`;
-- when a turn ends with something left on its pages, it goes on once, told
-  what to do about it; a turn the plugin already sent on ends, and you see
-  what is open;
-- your messages carry, as context you don't see, the answers on its pages
-  no agent received, and what it was given and hasn't handled; the first
-  one of a session also what is open on other sessions' pages.
-
-Problems (a page another wait holds, say) are written to
-`.whiteboard/opencode/channel.log`.
+The opencode plugin (`@bigmistqke/whiteboard/opencode`) does the same for
+an [opencode](https://opencode.ai) session, with a plugin opencode loads,
+and needs no flag. See [its README](plugins/opencode/README.md).
 
 ## Commands
 
@@ -538,7 +384,7 @@ forge, form, grid, iframe, lightbox, mermaid, quiet, steps, timeline, toc and wi
 project has them, and `whiteboard docs` shows how to write each. A config's `plugins` add to
 them, and one with a built-in's name replaces it. The table of contents (`toc`) shows on a page
 that asks for it in its frontmatter (`plugins: { toc: true }`), or on every page with
-`toc({ always: true })` in the config. The terminal and the Claude Code plugin are opt-in, since
+`toc({ always: true })` in the config. The terminal and the agent plugins (Claude Code, opencode) are opt-in, since
 they run code or are about one agent.
 
 Named forms need nothing in the config: the core sends a submit of any

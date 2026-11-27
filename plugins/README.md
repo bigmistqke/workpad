@@ -1,8 +1,9 @@
 # Writing a plugin
 
 How to extend whiteboard. The plugins in this folder are the built-in ones,
-and the best examples: each one's `README.md` is what `whiteboard docs` tells
-an agent writing pages; this file is for writing a plugin of your own.
+and the best examples. Each one has a `README.md` that says what it does and
+how to use it; for those that add to pages it is what `whiteboard docs` tells
+an agent writing them. This file is for writing a plugin of your own.
 
 Everything that extends whiteboard is a plugin: syntax for pages,
 behaviour on every page, commands, events. A plugin is an object with a
