@@ -11,8 +11,9 @@ export default defineConfig({
 })
 ```
 
-With it, `whiteboard new` claims the page it makes for the Claude Code
-session that ran it, and `whiteboard status` marks that session's pages.
+With it, the Claude Code session is who runs whiteboard's commands (unless
+`WHITEBOARD_AS` names it otherwise): `whiteboard new` subscribes it to the
+page it makes, and `whiteboard status` marks that session's pages.
 `whiteboard claude install` sets it up for the project: the channel, which
 pushes your answers into the session, and the turn-end check, which sends a
 turn on once when it ends with something left on its pages. `uninstall`
@@ -24,15 +25,15 @@ depends on one, so the files can be committed for everyone who works on it.
 
 An MCP server, `whiteboard claude channel`, that Claude Code starts
 with each session. Once the agent has checked that it works (below), it
-listens on the pages that session claimed (also ones it claims later), as a
-`watch` does, and pushes each answer you give there into the session, as a
+listens on the pages that session is subscribed to (also ones it subscribes
+to later), as a `listen` does, and pushes each answer you give there into the session, as a
 message:
 
 ```text
 <channel source="whiteboard" page="plan" id="mwv…" type="scope">plan: form scope: "Smaller" (id mwv…; …)</channel>
 ```
 
-The agent needs no `wait`, and gets your answer while it works; the answer
+The agent needs no `listen`, and gets your answer while it works; the answer
 counts as received once it is sent, and the form folds.
 
 Claude Code starts the server also when the session was started without
@@ -41,7 +42,7 @@ policy turns channels off), and then drops what it sends without a word.
 So the channel listens on nothing until the agent has run `whiteboard
 ping`: the channel pushes a pong into the session, with a code, and the
 agent confirms it with `whiteboard ping <code>`. Until then your pages say
-nobody listens, and a `wait` can take them.
+nobody listens.
 
 Channels are a research preview of Claude Code: a session loads one only
 when started with
@@ -54,7 +55,7 @@ claude --dangerously-load-development-channels server:whiteboard
 Claude Code's own extension of MCP. With many projects under one shared
 server, registering it once for your user covers them all:
 `claude mcp add --scope user whiteboard -- whiteboard claude channel`.
-Problems (a page another wait holds, say) are written to
+Problems (a hand-out that failed, say) are written to
 `.whiteboard/claude/channel.log`.
 
 It is two parts: the server in the project's `.mcp.json`, and a silent

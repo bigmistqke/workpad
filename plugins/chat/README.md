@@ -60,9 +60,10 @@ put it to the reader as a form in your message: one with a single
 `:button[…]` is a choice they can make with one press, and it is a question
 of the page like any other.
 
-Your messages show as the agent's, and `wait` and `watch` skip what you
-append. A wait on the whole page (no `--type`) hands out chat messages too;
-a wait with `--type <form name>` does not. So don't add a free-text field
+Your messages show as the agent's, and your own `listen` skips what you
+append, while other agents listening on the page get it. A listen on the
+whole page (no `--type`) hands out chat messages too; one with `--type
+<form name>` does not. So don't add a free-text field
 for questions or remarks to a decision form: its chat is for that, and a
 submit stays a choice.
 

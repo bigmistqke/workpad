@@ -68,20 +68,23 @@ EOF
 npx whiteboard show plan           # starts the server, prints http://localhost:4777/plan
 ````
 
-Open the URL, then wait for the answer in another terminal:
+Open the URL, then listen for the answer in another terminal:
 
 ```sh
-npx whiteboard wait --page plan --type ship
+npx whiteboard listen --page plan --type ship
 # {"id":"…","ts":"…","page":"plan","type":"ship","action":"Decide","data":{"when":"this week"}}
 ```
 
 That round trip is the whole idea. In practice the agent writes the page and
-runs `wait`; you read and answer.
+runs `listen`; you read and answer.
 
-Agents claim their pages with `whiteboard new <name>`, which creates the file
-under a name no other page has: `plan`, else `plan-2`, and so on. Several
-agents can work in one project without writing into each other's pages or
-waking on each other's answers.
+Agents make their pages with `whiteboard new <name>`, which creates the file
+under a name no other page has: `plan`, else `plan-2`, and so on, and
+subscribes whoever runs it (`--as`, `WHITEBOARD_AS`, or the session an
+agent plugin names) to it. Several agents can work in one project without
+writing into each other's pages, or on one page together: any number listen
+on a page, and each hears the reader's answers and the other agents'
+messages there.
 
 ## How it works
 
@@ -156,18 +159,17 @@ restart.
 - **Every page's menu of what waits elsewhere** (the inbox in its header)
   lists the other projects of its entry too, under each project's name.
 - **Commands work as before,** in the project's folder: `show`, `url`,
-  `wait`, `append`, `events`, `status` act on their own project and find the
+  `listen`, `append`, `events`, `status` act on their own project and find the
   shared server. Events stay in each project's own `.whiteboard/events.ndjson`.
   A project outside every include runs its own server, as without the config.
-- **The fallback covers the whole entry.** A `wait` or `watch` without
-  `--page` in a project of an entry takes what no other wait or watch in any
-  of the entry's projects would take, from each project's own log, and says
-  where each answer is from (`project`, its folder, and the page's `url`). So
-  an agent overseeing the others runs `whiteboard watch` once, and an answer
-  on a page whose agent stopped listening still reaches it. One runs per
-  entry; a second exits 1.
+- **A listen without a page covers the whole entry.** `whiteboard listen`
+  without `--page` in a project of an entry listens on every page of each of
+  the entry's projects, from each project's own log, and says where each
+  answer is from (`project`, its folder, and the page's `url`). So an agent
+  overseeing the others runs `whiteboard listen --follow` once and hears
+  everything, also what the others hear.
 - **Commands never start the shared server.** `show` without it says so; a
-  `wait` waits for it to appear, and the answers in the log reach it either
+  `listen` waits for it to appear, and the answers in the log reach it either
   way; `status` and `docs` answer without it. A project outside every include
   still starts its own, with `show`.
 - **You start it, outside the agents' sandboxes:** `whiteboard serve` outside
@@ -223,31 +225,32 @@ events again and the promise `api.append` returned reject. The built-in
 hand-written `<form name="…">` works without it.
 
 A plugin says which of its events are for an agent (`handOut: true`): chat
-messages and comments are, so a `wait` on the page hands them out like
+messages and comments are, so a `listen` on the page hands them out like
 answers. Others, such as a vote, stay in the log, for `whiteboard events`
-or a `wait --type` that asks for them.
+or a `listen --type` that asks for them.
 
 Reading answers:
 
 ```sh
-whiteboard wait --page plan --type ship     # the next answer to that form
-whiteboard watch --page plan                # streams submits, never exits
+whiteboard listen --page plan --type ship   # the next answer to that form
+whiteboard listen --page plan --follow      # streams them, never exits
 whiteboard events --page plan --last 1      # what was already submitted
 ```
 
-`wait` never loses an answer. An answer goes through three states: *not
-received* (no agent has it yet), *received* (an agent has it: a wait printed
-it, `whiteboard:received` in the log, so no other wait takes it too) and
-*handled* (the agent is done with it: it replied in its chat or thread, or ran
-`whiteboard handled <id>`, `whiteboard:handled` in the log). A log from 0.10
-or older, with `whiteboard:taken` and `whiteboard:picked`, is converted once,
-the first time it is read. A wait prints every answer on its page not
-handled yet, including ones given before it started and ones handed out
-before (marked `"again": true`), so an answer an agent saw and forgot comes
-back. So an agent can ask, do other work, and wait later. One wait or watch
-holds a page; a second is refused unless `--force`, which stops the first.
+`listen` never loses an answer. An answer goes through three states: *not
+received* (nobody has it yet), *received* (someone has it: a listen printed
+it, `whiteboard:received` in the log, saying by whom) and *handled* (someone
+is done with it: replied in its chat or thread, or ran `whiteboard handled
+<id>`, `whiteboard:handled` in the log). A log from 0.10 or older, with
+`whiteboard:taken` and `whiteboard:picked`, is converted once, the first
+time it is read. A listen prints everything on its page not handled yet,
+including what came before it started and what it was handed before (marked
+`"again": true`), so an answer an agent saw and forgot comes back. So an
+agent can ask, do other work, and listen later. Any number listen on a
+page, and each hears everything there but its own events; the page's green
+dot lists who listens.
 
-`wait` is built from smaller pieces that are commands too, for a script that
+`listen` is built from smaller pieces that are commands too, for a script that
 wants to use the log its own way:
 
 ```sh
@@ -257,7 +260,7 @@ whiteboard append --page plan --type <t>    # write one
 ```
 
 The same pieces are a module, `@bigmistqke/whiteboard/log`: `read`,
-`follow`, `appendEvent`, `receive`, `handle`, and `handOut`, which is `wait` itself.
+`follow`, `appendEvent`, `receive`, `handle`, and `handOut`, which is `listen` itself.
 
 ## A terminal on every page
 
@@ -269,7 +272,7 @@ drawer is. See [its README](plugins/terminal/README.md).
 ## Claude Code
 
 The Claude Code plugin (`@bigmistqke/whiteboard/claude`) brings your
-answers to an agent session without the agent having to wait for them,
+answers to an agent session without the agent having to listen for them,
 through a channel that pushes them into the session, and sends a turn that
 ends with something left on its pages on once, through a hook. See
 [its README](plugins/claude/README.md).
@@ -304,19 +307,19 @@ commands answer it too.
 | `whiteboard scroll <page\|file> <where>` | scroll the tabs that have the page open to a heading's text, a form's name or any text on it; exits 1 when nothing matches or no tab has it open |
 | `whiteboard docs [name]` | print how to write pages in this project: the blocks, then each plugin's docs; with a name, only that plugin's |
 | `whiteboard events [filters] [--follow]` | print recorded events; with `--follow`, then each new one as it comes, marking nothing |
-| `whiteboard wait [filters] [--force]` | print every matching answer the agent hasn't handled (one handed out before with `"again": true`), or wait for the next; one wait a page (`--force` takes it over); without `--page`, only what no other wait or watch would take (the fallback: one per project, or, in a project of the machine config's entries, one for the whole entry, each event with its `project` and `url`) |
-| `whiteboard watch [filters] [--force]` | like `wait`, but never exits: print each answer as it comes |
+| `whiteboard listen [filters] [--follow] [--as <who>]` | print everything matching you haven't handled (the reader's answers, other agents' messages; one handed out before with `"again": true`), or wait for the next; with `--follow`, never exit; any number listen on a page; with `--page`, subscribes you to it; without, every page (in a project of the machine config's entries, every page of the entry, each event with its `project` and `url`) |
 | `whiteboard append --page <p> --type <t> [--data <json>]` | add an event to a page's log, such as a reply to a comment |
-| `whiteboard handled <event id…>` | the agent handled these answers (a reply in their chat does it too): no wait hands them out again |
+| `whiteboard handled <event id…>` | you handled these answers (a reply in their chat does it too): no listen hands them out again |
 | `whiteboard ping [<code>]` | does what an agent plugin pushes reach this session? Pings its channel, which pushes a pong with a code into the session; with the code, confirms it, and the channel then brings the answers on the session's pages, as received |
-| `whiteboard status [--page <p>]` | per page: questions without an answer, answers no agent received, answers received and not handled, chats waiting for a reply, who is listening |
+| `whiteboard status [--page <p>]` | per page: who is subscribed, questions without an answer, answers nobody received, answers received and not handled, chats waiting for a reply, who is listening |
 | `whiteboard build [globs…] [--out <dir>] [--skip <a,b>]` | pages as a static site (see [Building a site](#building-a-site)) |
 | `whiteboard serve` | run the server in the foreground; for a project of the machine config's entries, or outside any project, the shared server |
 | `whiteboard skill [dir]` | print where the agent skill is, or link it into a skills folder |
 | `whiteboard paths [--write\|--read]` | the folders the shared server needs, `:` between them, for a sandbox wrapper to grant (see [Many projects, one server](#many-projects-one-server)) |
 
 Filters: `--page <page|file>` (includes pages below it), `--type <type>` (a form's type is its name).
-`wait` also takes `--timeout <seconds>` (exits 2 on timeout);
+`listen` also takes `--timeout <seconds>` (exits 2 on timeout);
+commands that act as someone take `--as <who>` (else `WHITEBOARD_AS`, else the session an agent plugin names);
 `events` takes `--since <time or event id>` and `--last <n>`.
 
 ## Configuration
@@ -516,12 +519,13 @@ Not started.
   writes there, or stays open while you are writing in it. The corner's
   toasts go to the next question ("→ unanswered (n)") and the next
   unread message ("→ unread (n)", whose ✕ puts it away until another
-  comes), and the tab title gets a `(!n)` prefix. An answer sent while no agent
-  listens says so in a toast; it stays in the log for the next agent that
-  checks.
-- **Whether an agent listens.** The dot at the end of the header is green
-  while the page is live and an agent takes its answers, grey when nobody
-  listens (answers wait in the log), and a ring while the page reconnects.
+  comes), and the tab title gets a `(!n)` prefix. An answer sent while nobody
+  listens says so in a toast; it stays in the log for whoever listens next.
+- **Who listens.** The dot at the end of the header is green while the page
+  is live and someone listens for its answers, grey when nobody does
+  (answers wait in the log), and a ring while the page reconnects. A click
+  on it lists who listens, each by name (`--as`, `WHITEBOARD_AS`, or an
+  agent's session).
 - **What waits on other pages.** The header shows an inbox with how much
   waits for you on other pages; it opens a list of those pages, and a page
   in it opens at the first thing. The overview marks the same pages with

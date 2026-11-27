@@ -156,23 +156,18 @@ config only says what the server serves, and so what boxes it may be given
   project is one of the entries (`matchesEntries`: the globs against its
   folder, no disk walk), the shared server is its server, at its path, and
   every command acts on its project there. Events stay in the project's log. A project outside every include runs its own server, as before. A config that is there but can't be read (a sandbox without a grant for it) is an error that says so, not no config: taken for none, a command started a server of the project's own beside the shared one that serves it, and nobody learned why.
-- **The fallback covers the whole entry.** A `wait` or `watch` without
-  `--page` in a project of an entry is the entry's fallback, not the
-  project's: one agent overseeing the others (the reason for entries) runs
-  one, and an answer on any page of any of the projects whose own agent isn't
-  listening reaches it. The command reads each project's log and hands out
-  what no listener of that project would take, as a project's fallback does
-  (see Listeners), with `project` (the folder) and the page's `url` added, so
-  the agent knows where to answer; picking up is recorded in that project's
-  log. The shared server holds it as one listener per entry
-  (`/api/listen?entry=`), through the registry of every project of the entry,
-  also ones that appear later, so their pages say an agent listens; a second,
-  or one while a project has a fallback of its own, is refused. Its stream is
-  told each project of the entry with who listens there, also when projects
-  come or go, so the command follows them without asking. It was
-  first a flag (`--entry`), to keep what a page-less wait means; but agents
-  wait with `--page` on their own pages, and the one that doesn't is the one
-  overseeing them all.
+- **A listen without a page covers the whole entry.** `whiteboard listen`
+  without `--page` in a project of an entry listens on every page of every
+  project of the entry: one agent overseeing the others (the reason for
+  entries) runs one and hears everything. The command reads each project's
+  log, with `project` (the folder) and the page's `url` added to each event,
+  so the agent knows where to answer; its received marks go to that
+  project's log. The shared server holds it as a listener in the registry of
+  every project of the entry (`/api/listen?entry=`), also ones that appear
+  later, so their pages say who listens; any number run. Its stream is told
+  the entry's projects, also when they come or go. It was once the entry's
+  *fallback*, taking only what no other listener would, one per entry; with
+  any number of listeners on a page (see Listeners) that rule went.
 - **Commands never start the shared server.** It serves every project of
   the entries and runs their plugins, so where it runs is a boundary (see
   One trust domain below), and an agent's command runs inside that agent's
@@ -180,9 +175,9 @@ config only says what the server serves, and so what boxes it may be given
   folders. So `show` in a project of the entries finds the server or says it
   isn't running; only `serve`, run by the person outside any project (in a
   terminal, or as a login service), starts it. A project outside every
-  include starts its own with `show`, as before. A `wait` or `watch` with no
-  server reads the log as always and connects its listener once one appears,
-  so a stray wait never brings an old server back. `status`, `docs` and the
+  include starts its own with `show`, as before. A `listen` with no server
+  reads the log as always and connects its listener once one appears, so a
+  stray listen never brings an old server back. `status`, `docs` and the
   hooks behind them, which run on every prompt, ask a server made in the
   command's own process for that one question when none runs; it has no
   listeners, since nothing could have registered one. `url` and `scroll` say
@@ -240,37 +235,38 @@ their own, since commands find the nearest project upward. A config that
 fails to load serves no files either.
 
 Several agents can work in one project at once, and a page and its forms
-are addressed by name only. So an agent claims a page with `whiteboard new
+are addressed by name only. So an agent makes a page with `whiteboard new
 <name>` instead of picking a file: it creates `pages/<name>.md`, or
 `<name>-2.md`, `<name>-3.md` and so on when that exists, with an exclusive
 create, so two agents asking at the same moment never get the same page.
-The skill tells agents to write only pages they claimed and to wait with
-their page's path, so they never write into each other's pages or wake on
-each other's answers. A person can still write a page file directly. A name
+The skill tells agents to write only pages they made and to listen with
+their page's path, so they never write into each other's pages by accident;
+working on one page together is a choice (see Listeners). A person can still write a page file directly. A name
 that has submits in the log stays taken after its page is deleted, so a new
 page never inherits the answers of an old one.
 
-`whiteboard wait` and `watch` hand out the reader's events without the agent
-keeping track, and an event isn't done because it was printed. An event
-an agent is handed is *not received*, then *received* once an agent has it (a
-`whiteboard:received` event naming it: a wait or watch that printed it, or
-the agent saying so), so no other wait or watch takes it too, and *handled*
-once the agent is done with it: it said so (`whiteboard handled`, a
-`whiteboard:handled` naming it), or replied to it after it: an event of the agent's whose `replyTo` is the event or its thread, or
-whose `chat` is its chat or, for a form's answer, the form's name
-(`handledIds` in `src/status.ts`). The log is the only record. The marks
-were once called taken and picked (`whiteboard:taken`, `whiteboard:picked`);
-"acknowledge" read as received while it meant handled, so they were renamed,
-and a log with the old names is converted once, the first time it is read
-(`read` in `src/events.ts`). A wait on a
-page returns every matching event not handled, also those from before it
-started and those received before (marked `again`), at once, or with none,
-the first to come; then it says what is left on the page: answers to
-handle, chats whose last message is the reader's, questions unanswered.
-This came from an agent that lost answers: printed meant done, so a wait
-that died, a second wait that raced it, or a skimmed batch dropped an
-answer for good. A `watch` follows the log and prints each new one as it
-comes.
+`whiteboard listen` hands out the reader's events, and other agents', without
+the agent keeping track, and an event isn't done because it was printed. An
+event an agent is handed is *not received*, then *received* once someone has
+it (a `whiteboard:received` event naming it, saying `by` whom: a listen that
+printed it, or a channel that delivered it), and *handled* once someone is
+done with it: said so (`whiteboard handled`, a `whiteboard:handled` naming
+it, also with `by`), or replied to it after it: an event of an agent's whose
+`replyTo` is the event or its thread, or whose `chat` is its chat or, for a
+form's answer, the form's name (`handledIds` in `src/status.ts`). Handled is
+one for everyone; received is per listener, so each identity is handed what
+it hasn't had, and what it had before comes again, marked `again`. The log is
+the only record. The marks were once called taken and picked
+(`whiteboard:taken`, `whiteboard:picked`); "acknowledge" read as received
+while it meant handled, so they were renamed, and a log with the old names is
+converted once, the first time it is read (`read` in `src/events.ts`). A listen
+on a page returns every matching event not handled, also those from before it
+started, at once, or with none, the first to come; then it says what is left
+on the page: answers to handle, chats whose last message is the reader's,
+questions unanswered. This came from an agent that lost answers: printed
+meant done, so a wait that died, a second wait that raced it, or a skimmed
+batch dropped an answer for good. `listen --follow` follows the log and
+prints each new one as it comes.
 The backlog and the following split the log at one line boundary, so no
 event falls between them, not even one being written as the command starts.
 
@@ -595,8 +591,8 @@ protocol and half of the page's look, so it was split between the two.
 The core appends `{ id, ts, page, type, action, data }` to
 `.whiteboard/events.ndjson` when the browser calls `api.append`. A form's
 submit is one: its `type` is the form's name, `action` the button that sent
-it. `whiteboard wait` and `watch` filter by page and type, and hand out each
-event once (see Projects): `watch` is `wait` that never exits.
+it. `whiteboard listen` filters by page and type, and hands out each event
+to each listener once (see Projects); `--follow` keeps it going.
 
 The log only grows, with three exceptions, all through one rewrite
 (`rewrite` in `src/events.ts`): `whiteboard archive <page>` and `destroy`
@@ -611,7 +607,7 @@ what refers to it still does. What the reader sent is never edited: it
 stands as they said it. Agents had taken to editing the log by hand, which
 loses an answer that arrives meanwhile. The log is written anew and put in place in one rename;
 if an event was appended meanwhile, it starts over, so none is lost. A
-`follow` running across it (a wait, a watch) sees the log replaced or
+`follow` running across it (a listen) sees the log replaced or
 shorter, reads it again and goes on after the last event it passed on, so
 it hands nothing out twice. A tab on a page archived or destroyed reloads to the "Not
 found" page, which becomes the page again if it is written back.
@@ -622,7 +618,7 @@ own events, and the page and plugins can tell the two sides apart.
 
 Event types share one namespace, so a colon is reserved: a form's name
 has none, and every other type is named after its owner, `<owner>:<what>`.
-That is whiteboard itself (`whiteboard:claim`, `whiteboard:handled`) or a
+That is whiteboard itself (`whiteboard:subscribe`, `whiteboard:handled`) or a
 plugin (`chat:message`, `comments:new`, `comments:reply`,
 `comments:resolve`), so a form's answers never mix with their events.
 A form whose name has a colon is not a question: the form block shows
@@ -653,10 +649,10 @@ plain text.
 Which events reach an agent unasked is stated, not guessed. A form's
 answers (types without a colon) always do. Of a plugin's events, only
 those it declares `handOut: true` do (`forAgent` in `src/events.ts`): a
-`wait` or `watch` on the page hands them out, `ctx.handOut` in a plugin's
-command does, `whiteboard status` counts them, and so the Claude Code
-hooks deliver them. The others stay in the log, for `whiteboard events` or
-a `wait --type` that asks for them by name. Of the built-ins,
+`listen` on the page hands them out, `ctx.handOut` in a plugin's command
+does, `whiteboard status` counts them, and so the channels deliver them. The
+others stay in the log, for `whiteboard events` or a `listen --type` that
+asks for them by name. Of the built-ins,
 `chat:message`, `comments:new` and `comments:reply` are handed out;
 `comments:resolve` is not: the reader closing a thread asks nothing of the
 agent.
@@ -676,47 +672,52 @@ command line.
 
 ### Listeners
 
-While `whiteboard wait` or `watch` runs, it holds a connection to the
-server's `/api/listen` with its filter: that connection is a listener, and
-it is gone when the command is (it reconnects when the server restarts). The
-server tells pages when listeners come and go (`listeners` on the live
-channel), and `api.listeners()` gives the ones covering the page. So what an
-agent waits for is a fact the command line knows, not something the agent
-has to mark. The page shows it in one place, small, for when something seems
-off: the dot at the end of its header is green while it is live and a wait
-or watch covers it (its own, or the project-wide one), grey while live with
-nobody listening, and a ring while it is not connected; its title says
-which.
+While `whiteboard listen` runs, it holds a connection to the server's
+`/api/listen` with its filter and who it is (`as`): that connection is a
+listener, and it is gone when the command is (it reconnects when the server
+restarts). A plugin's channel holds one the same way. The server tells pages
+when listeners come and go (`listeners` on the live channel), and
+`api.listeners()` gives the ones covering the page. So who listens is a fact
+the command line knows, not something the agent has to mark. The page shows
+it in one place, small, for when something seems off: the dot at the end of
+its header is green while it is live and someone listens on the page, grey
+while live with nobody listening, and a ring while it is not connected; a
+click on it lists who listens, each by identity, with how far it listens
+when that is more than the page.
 
-One wait or watch holds a page: a second on the same page (with the same
-type, or either without one) is refused with what holds it and since when,
-unless `--force`, which takes the page over: the server tells the older one
-on its stream (`event: replaced`), and it says so and exits 3. Two waits on
-one page split its answers between them; an agent that restarted often had
-an old wait still running.
+Any number listen on a page, and each hears everything there: the reader's
+answers, and the other agents' events, never its own (an agent's event says
+who wrote it, `by`; one that doesn't reaches no one). A page is a topic, as
+in MQTT, and a board a place where agents work together, talking in the same
+chats the reader uses. Who acts on an answer isn't enforced: handled is one
+for everyone and says by whom, so an agent seeing "handled by A" leaves it.
+It used to be one listener a page, refusing a second unless `--force` took
+the page over (the older one exiting 3), with a project-wide *fallback* that
+took only what no other listener would. That kept two agents from acting on
+one answer, but a stale background wait, or a wait beside the agent's own
+channel, got in the way, and it ruled out agents sharing a board; the rule
+went, and `listen` without a page is now just one more listener, on every
+page.
 
-A `wait` or `watch` without `--page` is the project's fallback: it takes
-only what no other listener would take, by page and type, on any page,
-also answers left from sessions that ended, and an event another listener
-would have taken once that one stops. It asks no question again. One runs
-per project: the server refuses a second (`409`), which exits 1. Without
-this, a page-less listener competed with every page's own agent and was
-rarely what anyone meant. Reading the log never depends on the
-connection, so no answer is missed while the server is away.
+Who listens is an identity: `--as`, else `WHITEBOARD_AS`, else the session
+an agent plugin names, else nobody (an unnamed process). The first two work
+from any harness, a shell or a script; a plugin only fills it in for the
+agent programs it knows. An identity's received marks are its own, so what
+it was handed before and hasn't handled comes again, marked `again`.
 
-A server keeps its listeners in a registry (`src/listeners.ts`): it holds
-them, refuses a second fallback, and says when they change. A fallback's
-own listen stream is told who listens (`event: listeners`: each project it
-covers, with its listeners), at once and on every change; the command side
-(`src/listen.ts`) leaves to them what they would take, and takes the rest
-as it comes. A project's fallback and an entry's run the same loop: a
-project's server names its one project. For the list to be right when an
-answer arrives, a `wait` or `watch` on a page registers before it reads the
+Who is *subscribed* to a page is kept in the log: `whiteboard new` and
+`listen --page` subscribe who runs them (`whiteboard:subscribe`, `by` the
+identity), once. A subscription outlasts the command: the turn-end check
+looks at the session's subscriptions, a channel follows them, and `status`
+names each page's subscribers. They replaced claims (`whiteboard claim`, a
+page's one owner), which said whose answers they were; with broadcast, who
+gets an answer is whoever listens, and a subscription only says what is
+yours to see to.
+
+Reading the log never depends on the connection, so no answer is missed
+while the server is away. A listen on a page registers before it reads the
 log (when a server runs; without one it reads at once, and registers when
-one appears). So the fallback needs no delay before it takes an answer: it
-once held each answer half a second, for a list that lagged behind a wait
-that had just started; the list no longer lags, and a starting wait is
-known before it takes anything.
+one appears), so from its first answer on, the page says someone listens.
 
 ### Pointing at a place
 
@@ -738,26 +739,26 @@ does a page no tab is connected to now (it still scrolls once one is).
 ### Status and hooks
 
 What is open is a fact the core can state without asking the agent, so the
-agent forgetting a wait is caught from outside it:
+agent forgetting to listen is caught from outside it:
 
 - **Questions.** A question is a named form, so the pages say which a page
   asks: `questions(page)` returns their event types. Where each stands
   (open, pending, received, handled; see Named forms) is one function,
   `questionState` in `src/status.ts`, which the server and the page both
   use, so `whiteboard status` and the page never disagree. A question is
-  open while it waits for the reader: it has no answer, or a running wait
-  asks for it by name (the agent wants a new answer). Only the reader's
+  open while it waits for the reader: it has no answer, or a running
+  listen asks for it by name (the agent wants a new answer). Only the reader's
   events answer it.
-- **Claims.** `whiteboard new` appends a `whiteboard:claim` event with the
-  agent session that made the page; the colon keeps it apart from form
-  names. Which session runs a command is something only the agent's tooling
-  knows, so the core asks the project's plugins (`session()`), and
-  records no claim when none names one.
+- **Subscriptions.** `whiteboard new` and `listen --page` append a
+  `whiteboard:subscribe` event, `by` who runs them; the colon keeps it apart
+  from form names. Who that is comes from `--as` or `WHITEBOARD_AS` first;
+  else the session, which only the agent's tooling knows, so the core asks
+  the project's plugins (`session()`); with none, nobody is subscribed.
 - **Status.** `/api/status` and `whiteboard status` give, per page: its open
   questions, those no listener covers (unheard), the agent's messages the
-  reader hasn't read, the reader's events for an agent (see Events) no wait
+  reader hasn't read, the reader's events for an agent (see Events) nobody
   received, those received and not handled, the chats whose last message
-  is the reader's, its listeners and its claim. Across pages it is the
+  is the reader's, its listeners and its subscribers. Across pages it is the
   agent's inbox. What waits for the
   reader on a page (`awaiting`) is its open questions and unread messages.
 - **The turn-end check.** Reporting the status to an agent is a plugin,
@@ -772,9 +773,9 @@ agent forgetting a wait is caught from outside it:
   goes on once, with that as the reason; a turn a hook already continued
   (`stop_hook_active`) ends, and the reader sees what is open. An earlier
   version only showed the reader, and agents kept forgetting to wait again:
-  the reader saw the warning, the agent didn't. `wait` itself also says, on
-  stderr with the answer it hands out, what is still unanswered on the page
-  and the command to wait again. Hooks on the reader's messages and at a
+  the reader saw the warning, the agent didn't. `listen` itself also says,
+  on stderr with the answer it hands out, what is still unanswered on the
+  page and the command to listen again. Hooks on the reader's messages and at a
   session's start once gave the agent, as context, the answers on its pages
   no agent received, and what was open on other sessions' pages; with the
   channel and the ping they mostly repeated what the agent already had, so
@@ -786,12 +787,12 @@ agent forgetting a wait is caught from outside it:
   Claude Code plugin also pushes: `whiteboard claude channel` is an MCP
   server Claude Code starts with each session (`plugins/claude/
   channel.ts`), declaring Claude Code's `claude/channel` capability. It
-  follows the pages the session claimed (which session: the one its silent
+  follows the pages the session is subscribed to (which session: the one its silent
   SessionStart hook, `hook session`, or the Stop one last recorded for
   their claude process, read every round, since on a
   resume the server starts with a provisional `CLAUDE_CODE_SESSION_ID`
   that it keeps), each with a listener at the server
-  (`ctx.listen`, as a watch holds one), and sends each answer as a
+  (`ctx.listen`, as a listen holds one), and sends each answer as a
   `notifications/claude/channel` message: one line in words (what was chosen
   or written), the page, id and type as attributes, received as it is sent
   (see the ping, below). Tried first: `watch --send
@@ -800,7 +801,7 @@ agent forgetting a wait is caught from outside it:
   another Claude session, and the agent had to start a watch per page.
   Pushing into a session is particular to each agent program (MCP has no
   standard for it), so it stays in this plugin; the log, the states and
-  `wait` work with any agent.
+  `listen` work with any agent.
 - **opencode.** The opencode plugin (`plugins/opencode/`) does both with what
   opencode gives a plugin, and needs no MCP server and no flag. opencode
   loads plugins into its own process (under Bun), so `whiteboard opencode
@@ -828,7 +829,7 @@ agent forgetting a wait is caught from outside it:
   at `/api/channel`: `ctx.channel`), the channel pushes it into the session
   as a pong, and the agent confirms with `whiteboard ping <code>`. Until
   then a channel listens on no page, so the pages and `status` say nobody
-  listens and a `wait` can take them; once confirmed, it listens, and what
+  listens; once confirmed, it listens, and what
   it sends counts as received, for both plugins alike: the Claude Code
   channel marks on sending (a `received` tool the agent called for each
   answer is gone), the opencode one once the message is in. The confirmation
@@ -1154,7 +1155,7 @@ plugins/<name>/   the built-in plugins (./plugins), and the opt-in ones: termina
 bin/              the `whiteboard` command
 solid/            ./solid: write block clients as Solid 2 components
 build.ts          builds dist/: what the package ships as JavaScript (`npm run dev` watches)
-skills/whiteboard the agent skill: where to write pages, how to wait for input
+skills/whiteboard the agent skill: where to write pages, how to listen for input
 .whiteboard/      this repository as a whiteboard project (dogfooding)
 ```
 

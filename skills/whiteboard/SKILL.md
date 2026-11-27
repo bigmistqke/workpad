@@ -1,6 +1,6 @@
 ---
 name: whiteboard
-description: Show the user a live HTML page written in markdown, and get answers back through forms on it. Use when an explanation, plan, comparison, status overview or set of open questions would read better as a page than as terminal text; when the user has to re-ask about something explained earlier (put it on a page they can keep open); when work is long-running and the user needs an overview of what is pending, running and done; or when you need decisions from the user that you can wait on while they read.
+description: Show the user a live HTML page written in markdown, and get answers back through forms on it. Use when an explanation, plan, comparison, status overview or set of open questions would read better as a page than as terminal text; when the user has to re-ask about something explained earlier (put it on a page they can keep open); when work is long-running and the user needs an overview of what is pending, running and done; or when you need decisions from the user that you can wait on while they read; or when several agents should work on one board together.
 ---
 
 # whiteboard
@@ -37,7 +37,7 @@ them all.
    prints the URL. Give the user the URL the first time; after that, just
    keep editing the file — the open page follows. When the project is served
    by the user's shared server and that isn't running, `show` says so and
-   starts nothing: tell the user, don't try to start it yourself (it is started outside your sandbox). Should a command say it `cannot read` whiteboard's config, your sandbox lacks a grant for it: tell the user, rather than working around it. A `wait` meanwhile still works: it waits
+   starts nothing: tell the user, don't try to start it yourself (it is started outside your sandbox). Should a command say it `cannot read` whiteboard's config, your sandbox lacks a grant for it: tell the user, rather than working around it. A `listen` meanwhile still works: it waits
    for the server, and answers in the log reach it either way.
 5. A page that has done its job, once you've acted on its answers:
    `whiteboard archive <file>`. It leaves the pages and its events leave the
@@ -50,7 +50,7 @@ them all.
    when unsure.
 
 Never edit `.whiteboard/events.ndjson` yourself: an answer arriving while you
-write it is lost, and running waits stumble over it. To change what you wrote
+write it is lost, and running listens stumble over it. To change what you wrote
 (a chat message, a reply), use `whiteboard edit <event id> --data <json>`: it
 merges into the event's data, keeps its id, and the open page shows the new
 version. To clear a page's history and keep the page, `whiteboard prune
@@ -99,7 +99,7 @@ Write for a reader who comes back later:
   any block. When a question comes up in a chat (a choice the reader
   should make, an answer you settled on together), ask it right there, as
   a form in your message: `:::form{name=scope}` in the chat `logger` is the
-  question `logger/scope`, waited on and handled like one on the page. A
+  question `logger/scope`, listened for and handled like one on the page. A
   form with a single `:button[…]` is a one-press answer. Rework a message
   with `whiteboard edit <id> --data '{"text":"…"}'`; its form keeps its
   answers while it keeps its name.
@@ -276,25 +276,39 @@ received, not done: you are reminded of it, it is handed to you again
 (marked `"again": true`), and the page shows "received" instead of
 decided.
 
+### Who you are, and your pages
+
+Commands that need to know who runs them take it from `--as <name>`, else
+`WHITEBOARD_AS` in the environment, else the session a plugin for your
+agent program names (Claude Code, opencode). With none of these you are an
+unnamed process: you can listen, but nothing is kept for you. What you
+append records who you are, and the pages show it.
+
+You are **subscribed** to a page you make with `whiteboard new`, and to one
+you listen on with `whiteboard listen --page`. A subscription outlasts the
+command: the page is yours to see to (a plugin reminds you of what is left
+on it), and a plugin's channel brings you its answers. When the user hands
+you a page that already exists, listen on it once and it is yours too. Never
+make a copy of it with `whiteboard new` instead.
+
 ### Answers come to you
 
 A project can have a plugin for your agent program (Claude Code, opencode)
-that brings the user's answers into your session by itself: a message for
-the answers on the pages your session made with `whiteboard new` or took
-with `whiteboard claim`. Whether it does, only a round trip can tell. Once
-a session, before you first need answers, run
+that brings the answers on your pages into your session by itself, as a
+message. Whether it does, only a round trip can tell. Once a session,
+before you first need answers, run
 
 ```sh
 whiteboard ping
 ```
 
-- It says nothing brings answers to this session (exit 1): wait for them,
-  below.
+- It says nothing brings answers to this session (exit 1): listen for
+  them, below.
 - It pinged this session's channel: a message `whiteboard: pong` comes to
   you the way answers will (in Claude Code at once, in opencode once your
   turn has ended). Run the `whiteboard ping <code>` it names: from then on
-  the answers come to you, received already, and you need no `wait`. No
-  pong: wait for them, below.
+  the answers come to you, received already, and you need no `listen`. No
+  pong: listen for them, below.
 
 The answers come as one line each: the page, what the user did, its id:
 `plan: form scope: "Smaller" (id mwv…; …)`. Act on each, handle it, then
@@ -303,98 +317,96 @@ you of what is left: when your turn ends with answers you haven't handled,
 a chat waiting for your reply, or a question nobody listens for, it goes
 on once to tell you.
 
-`whiteboard status` says `nobody listens for …` on a page of yours that
-nothing covers.
-
-### Waiting for answers
+### Listening for answers
 
 When nothing brings the answers to you (`whiteboard ping` says so, or no
-pong came), wait for them.
+pong came), listen for them.
 
 Pass your page's file path as `--page`, so you only hear about your own
 page (`--page plan` also works, and includes the pages below `plan/`).
-With several pages, give `--page` once for each, in one wait
-(`whiteboard wait --page a.md --page b.md`): it listens on all of them and
-exits with the answers of any. Never watch pages by polling `whiteboard
-events` in a loop: that reads the log without listening, so the pages
-tell the user that no agent is listening and their answers wait.
+With several pages, give `--page` once for each, in one listen
+(`whiteboard listen --page a.md --page b.md`): it listens on all of them
+and exits with what came on any. Never watch pages by polling `whiteboard
+events` in a loop: that reads the log without listening, so the pages tell
+the user that nobody is listening and their answers wait.
 
-- `whiteboard wait --page <file>` prints every answer on the page you
-  haven't handled yet, one line each, and exits; with none, it blocks until
-  the next one comes (`--type <name>` for one form only, `--timeout <s>`
-  exits 2). Answers given before you started waiting are there too, so you
-  never miss one. Run it in the background and keep working; you are
-  notified when it exits.
-- **Run the wait again** for as long as the page has questions or chats
-  waiting: when it exits it lists, on stderr, the answers still to handle
-  (with `whiteboard handled`), the chats waiting for your reply, and the
+- `whiteboard listen --page <file>` prints everything on the page you
+  haven't handled yet, one line each, and exits; with nothing there, it
+  blocks until the next one comes (`--type <name>` for one form only,
+  `--timeout <s>` exits 2). What came before you started listening is there
+  too, so you never miss one. Run it in the background and keep working;
+  you are notified when it exits.
+- **Run it again** for as long as the page has questions or chats waiting:
+  when it exits it lists, on stderr, the answers still to handle (with
+  `whiteboard handled`), the chats waiting for your reply, and the
   questions still unanswered. When nothing is left, stop: nothing keeps
-  running. When you add a question later, start a wait again. Background
+  running. When you add a question later, listen again. Background
   commands have no time limit, unlike a monitor tool, which expires.
-- **One wait per page.** A second wait or watch on a page that already has
-  one is refused (exit 1). Check you don't have one running already (an
-  earlier background task); if it is stale, `--force` takes the page over,
-  and the old one exits 3, saying a newer wait took it over. A wait of
-  yours that exits 3 no longer listens.
-- `whiteboard watch --page <file>` is `wait` that never exits: it prints
-  every answer on the page once, also those given while no watch ran. Use it
-  only with something that reports each printed line as it comes (a
+- `whiteboard listen --follow` never exits: it prints each one as it comes.
+  Use it only with something that reports each printed line as it comes (a
   monitor), and restart it when that expires.
-- Without `--page`, `wait` and `watch` are the fallback: they hand out only
-  what no other wait or watch would take, on any page (also answers left
-  from sessions that ended). In a project of the user's shared server it
-  covers every project served with it (all their worktrees and job folders),
-  and each answer says where it is from: `project` (its folder) and `url`;
-  act on it in that folder. One runs at a time (per project, or per shared
-  group); a second exits 1. Use it only when asked to look after the whole
-  board; for your own pages, always pass `--page`.
+- Without `--page`, `listen` listens on every page; in a project of the
+  user's shared server, on every project served with it (all their
+  worktrees and job folders), each line saying where it is from: `project`
+  (its folder) and `url`; act on it in that folder. Use it only when asked
+  to look after the whole board.
 - `whiteboard events --page <file> [--type <name>] [--last 1]` lists what was
   submitted so far, for when you need the history rather than the next
   answer. With `--follow` it then prints each new event as it comes, without
-  taking anything. Use these only for something `wait` doesn't do, never
+  taking anything. Use these only for something `listen` doesn't do, never
   to watch for answers.
 
 The page shows the user what waits for them: every question without an
 answer is outlined as waiting for them, and so is a message from you they
 haven't read (a reply in a comment thread, a chat message). Labels in the
 page's corner ("→ unanswered (n)", "→ unread (n)") go from one to the next,
-and the tab title and the header count them. Whether
-your wait runs doesn't change that, so answers given while none runs wait in
-the log for you. So:
+and the tab title and the header count them. Whether you listen doesn't
+change that, so answers given while nobody listens wait in the log. So:
 
-- An answer goes through three states: not received (no agent has it
-  yet: the form waits, ringed grey), received (it was brought to you, or
-  your `wait` or `watch` handed it to you: the form folds into a card showing the answer, marked
-  "received", with its chat folded into "💬 n messages"; your messages
-  there still open it for the user), and handled (you replied in its chat
-  or ran `whiteboard handled <id>`: the card says "decided"). Waiting on a
-  handled form by name (`--type`) asks the user again: it is open again.
-- Without a plugin bringing them to you, keep a `wait` or `watch` running for
-  as long as you want answers, and only then. Don't poll `whiteboard events` in a loop instead: it marks nothing
-  received, so the user's answers never show as received, and the reminders and
-  `whiteboard status` keep reporting them. When an answer arrives while no
-  wait runs, the user is told nobody is listening right now.
+- An answer goes through three states: not received (nobody has it yet: the
+  form waits, ringed grey), received (it was brought to someone, or a
+  listen handed it to someone: the form folds into a card showing the
+  answer, marked "received", with its chat folded into "💬 n messages";
+  your messages there still open it for the user), and handled (someone
+  replied in its chat or ran `whiteboard handled <id>`: the card says
+  "decided", and by whom). Listening on a handled form by name (`--type`)
+  asks the user again: it is open again.
+- Without a plugin bringing them to you, keep a `listen` running for as long
+  as you want answers, and only then. Don't poll `whiteboard events` in a
+  loop instead: it marks nothing received, so the user's answers never show
+  as received, and the reminders and `whiteboard status` keep reporting
+  them. When an answer arrives while nobody listens, the user is told so.
 - When you need the user to read something before you go on, put a form with
   just a button in it (`:button[Read it]`), and go on once its answer comes. Then
   everything you wait for is a form the page can point to.
 
+### Other agents on a board
+
+Any number listen on a page, and each hears everything there: the user's
+answers, and other agents' messages, never your own. So agents can work on
+one board together, talking in its chats as the user does. The green dot
+in the page's header lists who listens (click it), and `whiteboard status`
+names who is subscribed to each page.
+
+Anyone listening may act on an answer. Before you do, check it isn't
+handled already (`whiteboard thread <id>` shows who handled it, the page
+says "decided"); leave one someone else handled, unless you have
+something to add.
+
 ### Status
 
-`whiteboard status` lists, per page, the questions waiting for the user (no
-answer yet, or a wait asks for a new one), the answers no agent received, the
-answers received and not handled (with `whiteboard handled`), the chats
-waiting for a reply, and who is listening, with the `wait` command that
-takes them. It covers every page: it is your inbox. Pages are claimed by the session that ran
-`whiteboard new` for them, and `status` marks yours. Run it when you resume
-work, or when you're unsure what is still open. When the user hands you a
-page that already exists (an earlier session's, or one you take over), run
-`whiteboard claim <file>`: it becomes yours, as if you had made it, and the
-plugin for your agent program brings its answers to you. Never make a copy of it with `whiteboard new` instead.
+`whiteboard status` lists, per page, who is subscribed to it, the questions
+waiting for the user (no answer yet, or a listen asks for a new one), the
+answers nobody received, the answers received and not handled (with
+`whiteboard handled`), the chats waiting for a reply, and who is listening,
+with the `listen` command that takes them. It covers every page: it is
+your inbox. Run it when you resume work, or when you're unsure what is
+still open.
 
-When `wait` hands you answers, it also says (on stderr) what is left on the
-page: answers to handle, chats waiting for your reply, questions still
-unanswered, with the command to wait again: run it once you've acted on the
-answers.
+When `listen` hands you answers, it also says (on stderr) what is left on
+the page: answers to handle, chats waiting for your reply, questions still
+unanswered, with the command to listen again: run it once you've acted on
+the answers.
 
 The user can also select text on a page and comment on it, or comment on
 lines of a code block: those come to you as `comments:new` events, as
@@ -425,7 +437,7 @@ git add -N .   # new files show in the diff too
 } > .whiteboard/pages/review.md
 ```
 
-Then `whiteboard wait --page review`: it hands you the line comments
+Then `whiteboard listen --page review`: it hands you the line comments
 (`comments:new`), the messages about a file (`chat:message`, with the file
 as `chat`) and the verdict. For a comment or message, change the code or
 reply in its thread; after changing code, write the page again the same

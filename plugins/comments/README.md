@@ -23,7 +23,7 @@ page until the reader closes it. Answer a comment the way it asks:
 - **It asks a question:** reply in the thread:
   `whiteboard append --page <file> --type comments:reply --data '{"replyTo":"<comment id>","text":"…"}'`
 
-Your replies show as the agent's, and `wait` and `watch` skip what you
+Your replies show as the agent's, and your own `listen` skips what you
 append, so you don't hear your own replies. Comments and replies are
 markdown: code in backticks or fences, lists, links, `#12`, a
 ```mermaid diagram; raw HTML and directives (`:::…`, `:button`) show as

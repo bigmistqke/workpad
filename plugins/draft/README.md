@@ -5,10 +5,10 @@ build's `skip` by default). The label is optional.
 
 ```markdown
 :::draft[Check with the API]
-Is `wait` really the only way to get answers?
+Is `listen` really the only way to get answers?
 :::
 ```
 
 :::draft[Check with the API]
-Is `wait` really the only way to get answers?
+Is `listen` really the only way to get answers?
 :::

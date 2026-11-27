@@ -9,7 +9,7 @@ column in place of the diagram.
 flowchart LR
   agent[agent writes .md] --> page[page in browser]
   page -- form submit --> log[(events.ndjson)]
-  log -- whiteboard wait --> agent
+  log -- whiteboard listen --> agent
 ```
 ````
 
@@ -17,5 +17,5 @@ flowchart LR
 flowchart LR
   agent[agent writes .md] --> page[page in browser]
   page -- form submit --> log[(events.ndjson)]
-  log -- whiteboard wait --> agent
+  log -- whiteboard listen --> agent
 ```
