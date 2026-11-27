@@ -1,7 +1,7 @@
 // Where a question stands: the one definition the server and the page share.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { awaiting, heard, projectStatus, questionState, statusLines, takenByOther, unreadMessages } from './status.ts'
+import { awaiting, heard, projectStatus, questionState, statusLines, unreadMessages } from './status.ts'
 import type { Listener, PageStatus, WbEvent } from './define.ts'
 
 const event = (id: string, type: string, from?: 'cli'): WbEvent => ({
@@ -13,7 +13,8 @@ const event = (id: string, type: string, from?: 'cli'): WbEvent => ({
   data: {},
   ...(from ? { from } : {}),
 })
-const wait = (type: string | null): Listener => ({ page: 'p', type, command: 'wait' })
+const wait = (type: string | null): Listener => ({ page: 'p', type, as: null })
+const everyPage = (type: string | null): Listener => ({ page: '', type, as: 'lead' })
 
 const answer = event('a1', 'pick')
 const newer = event('a2', 'pick')
@@ -23,19 +24,13 @@ const reply = event('r1', 'pick', 'cli')
 const cases: [string, WbEvent[], Listener[], string[], string][] = [
   ['no answer, nobody listening: it waits for the reader', [], [], [], 'open'],
   ['no answer, a wait for it', [], [wait('pick')], [], 'open'],
-  ['no answer, only the fallback', [], [{ page: '', type: null, command: 'watch', fallback: true }], [], 'open'],
+  ['no answer, a listen on every page', [], [everyPage(null)], [], 'open'],
   ['answered, not received', [answer], [], [], 'pending'],
   ['answered, a wait for any answer about to pick it up', [answer], [wait(null)], [], 'pending'],
   ['answered and received', [answer], [], ['a1'], 'handled'],
   ['received, and a wait asks for it again: the agent wants a new answer', [answer], [wait('pick')], ['a1'], 'open'],
   ['received, a wait for any answer: not asked again', [answer], [wait(null)], ['a1'], 'handled'],
-  [
-    'received, the fallback asks for it by name: it asks nobody again',
-    [answer],
-    [{ page: '', type: 'pick', command: 'watch', fallback: true }],
-    ['a1'],
-    'handled',
-  ],
+  ['received, a listen on every page asks for it by name: asked again', [answer], [everyPage('pick')], ['a1'], 'open'],
   ['a newer answer, not received yet', [answer, newer], [], ['a1'], 'pending'],
   ["an agent's event of its name is no answer", [reply], [], [], 'open'],
   ["an agent's event after the answer does not hide it", [answer, reply], [], ['a1'], 'handled'],
@@ -77,24 +72,14 @@ test('statusLines: what is open, the command once, then what an agent waits on',
   assert.deepEqual(statusLines(p, 'p.md'), [
     '2 answers no agent received (pick)',
     'nobody listens for a',
-    '→ whiteboard wait --page p.md',
+    '→ whiteboard listen --page p.md',
     'waiting for the reader: b',
   ])
-  assert.deepEqual(statusLines(p, 'p.md', { waiting: false }).at(-1), '→ whiteboard wait --page p.md')
+  assert.deepEqual(statusLines(p, 'p.md', { waiting: false }).at(-1), '→ whiteboard listen --page p.md')
 })
 
 test('statusLines: nothing open says nothing', () => {
   assert.deepEqual(statusLines(page({}), 'p.md'), [])
-})
-
-test('takenByOther: what another listener would take, by page and type; never what only the fallback would', () => {
-  const at = (page: string, type: string): WbEvent => ({ id: 'x', ts: '', page, type, action: null, data: {} })
-  const fallback: Listener = { page: '', type: null, command: 'watch', fallback: true }
-  assert.equal(takenByOther([fallback], at('p', 'pick')), false)
-  assert.equal(takenByOther([fallback, wait(null)], at('p', 'pick')), true, 'any type on its page')
-  assert.equal(takenByOther([fallback, wait(null)], at('p/sub', 'pick')), true, 'a page below it')
-  assert.equal(takenByOther([fallback, wait(null)], at('q', 'pick')), false, 'another page')
-  assert.equal(takenByOther([fallback, wait('other')], at('p', 'pick')), false, 'another type')
 })
 
 test("unreadMessages: the agent's messages of a reader type, until a read names them or a later one replaces them", () => {
@@ -149,10 +134,10 @@ test("unreadMessages: the agent's messages of a reader type, until a read names 
   assert.equal(awaiting({ open: ['a'], unread: [msg('m1')] }), 2)
 })
 
-test('heard: a wait or watch takes the answer; the fallback does not count', () => {
+test('heard: a listen takes the answer, also one on every page', () => {
   assert.equal(heard('pick', [wait(null)]), true)
   assert.equal(heard('pick', [wait('other')]), false)
-  assert.equal(heard('pick', [{ page: '', type: null, command: 'watch', fallback: true }]), false)
+  assert.equal(heard('pick', [everyPage(null)]), true)
 })
 
 test('projectStatus: per page from the log and who listens; picked marks and when each was last answered', () => {
@@ -179,7 +164,7 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
       { id: 'notes', file: '/p/notes.md', title: 'Notes', asks: ['pick'] },
     ],
     events,
-    listeners: page => (page === 'plan' ? [{ page: 'plan', type: null, command: 'wait' }] : []),
+    listeners: page => (page === 'plan' ? [{ page: 'plan', type: null, as: null }] : []),
     forAgent: type => !type.includes(':'),
     forReader: type => type === 'chat:message',
   })

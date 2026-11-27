@@ -12,7 +12,7 @@
 // so the channel is a channel of the core's (`ctx.channel`): it listens on nothing until the agent
 // ran `whiteboard ping` and confirmed the pong it pushed. From then on its pages are those the
 // session claimed with `whiteboard new`, also later ones; for each it holds a listener at the
-// server, as a `watch` does, and hands out the reader's answers there, as received.
+// server, as a `listen` does, and hands out the reader's answers there, as received.
 //
 // The session is the one the hooks last recorded for this claude process (session.ts), else
 // `CLAUDE_CODE_SESSION_ID`, read again every round: a resume switches it after start. Problems (a
@@ -78,10 +78,8 @@ export async function channel(ctx: CommandContext) {
     })
   }
 
-  // Each page followed on its own, so another session's answers are never handed out here. A page
-  // another wait holds is left to it, and tried again on the next round.
+  // Each page followed on its own, so another session's answers are never handed out here.
   const followed = new Set<string>()
-  const refused = new Set<string>()
   const follow = async () => {
     const session = current()
     hold(session)
@@ -90,25 +88,11 @@ export async function channel(ctx: CommandContext) {
     for (const page of pages) {
       if (followed.has(page)) continue
       followed.add(page)
-      const stop = new AbortController()
-      const held = await ctx.listen(page, {
-        onReplaced: () => {
-          problem('a wait --force took the page over', { page })
-          stop.abort()
-          followed.delete(page)
-        },
-      })
-      if (held.refused) {
-        if (!refused.has(page)) problem('another wait holds the page', { page, reason: held.refused })
-        refused.add(page)
-        followed.delete(page)
-        continue
-      }
-      refused.delete(page)
+      await ctx.listen(page, { as: session })
       // received as it is sent: the agent confirmed that what this sends reaches it
       const push = (e: WbEvent, again: boolean) => notify(answerLine(e, again), { page: e.page, id: e.id, type: e.type })
       void ctx
-        .handOut({ page, exact: true }, push, { signal: stop.signal })
+        .handOut({ page, exact: true }, push, { as: session })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
     }
   }

@@ -4,7 +4,7 @@
 // Two layers. The primitives work on the log and nothing else: read it, follow it, append to it,
 // record that an agent received or handled an event. Handing out (`handOut`) is built from them alone: it gives
 // each answer to an agent once, also one given before it started, and never the agent's own. The
-// command line offers both (`events`, `events --follow`, `append`, `handled`; `wait`, `watch`), and a
+// command line offers both (`events`, `events --follow`, `append`, `handled`; `listen`), and a
 // script can import them (`@bigmistqke/whiteboard/log`) to use the log in ways of its own.
 import fs from 'node:fs'
 import crypto from 'node:crypto'
@@ -23,7 +23,7 @@ export interface EventInput {
   data?: Record<string, unknown>
 }
 
-/** Which events: `page` (and the pages below it) and `type`, as `whiteboard wait` takes them. */
+/** Which events: `page` (and the pages below it) and `type`, as `whiteboard listen` takes them. */
 export interface EventFilter {
   page?: string | null
   /** several pages: an event on any of them (each with the pages below it, unless `exact`) */
@@ -320,8 +320,8 @@ export interface HandOutOptions {
   /** stop after this many (default: no limit) */
   count?: number
   /**
-   * `whiteboard wait`: everything there is now at once, and with nothing there, the first that
-   * comes (and any that come with it), then stop
+   * `whiteboard listen` (without --follow): everything there is now at once, and with nothing there,
+   * the first that comes (and any that come with it), then stop
    */
   batch?: boolean
   /** after the backlog, follow the log for new events (default true) */
@@ -331,34 +331,25 @@ export interface HandOutOptions {
   /** stops following */
   signal?: AbortSignal
   /**
-   * Leave an event for now (the fallback: another listener would take it). A left event is looked
-   * at again each time `recheck` calls back, and handed out then if nobody received it meanwhile
-   * and it is no longer left.
+   * who it hands out to: an identity, or null for an unnamed process. Its own events are never
+   * handed to it, other agents' are; its received marks say it; `again` is what it received before.
    */
-  skip?: (event: WbEvent) => boolean
-  recheck?: (again: () => void) => void
-  /**
-   * Hand out only what nobody received by the time it is offered (the fallback: an answer another
-   * listener received is not its, even when it sees it only after that one stopped listening). Without
-   * it (a wait or watch on a page), an answer received before and not handled is handed out again.
-   */
-  unreceived?: boolean
-  /** who it hands out to (an identity), recorded with each received mark */
-  by?: string | null
+  as?: string | null
   /**
    * Mark each as received once handed out (default true). Without, the receiver marks it itself
-   * once it has it (a channel: when the agent confirms it got the message).
+   * once it has it (a channel: once its message is in the session).
    */
   mark?: boolean
 }
 
 /**
- * Hand the reader's events that match `filter` to `onEvent`, each marked received once it is
- * handed out. First the backlog: those the agent hasn't handled, also from before this started,
- * and also those received before (`again` says so), unless `unreceived`. Then, with `follow`, every new
- * one as it comes. The backlog and the following split the log at one line
- * boundary, so no event falls between them. Events an agent wrote are never handed out, and of the
- * plugins' events only those for an agent (`forAgent`), unless the filter asks for a type by name.
+ * Hand the events that match `filter` to `onEvent`, for identity `as`: the reader's, and other
+ * agents' (an agent's event says who wrote it, `by`; one that doesn't is handed to no one). Each is
+ * marked received by `as` once handed out. First the backlog: what is not handled, also from before
+ * this started, those `as` received before saying so (`again`). Then, with `follow`, every new one as
+ * it comes. The backlog and the following split the log at one line boundary, so no event falls
+ * between them. Any number hand out from one log at once: each gets every event. Of the plugins'
+ * events only those for an agent (`forAgent`), unless the filter asks for a type by name.
  *
  * Resolves with how many were handed out: once `count` is reached, after the backlog without
  * `follow`, or when `signal` aborts.
@@ -375,12 +366,9 @@ export function handOut(
     interval,
     signal,
     forAgent: isForAgent = forAgent(),
-    skip,
-    recheck,
-    unreceived = false,
     batch = false,
     mark = true,
-    by = null,
+    as = null,
   } = options
   return new Promise(resolve => {
     let got = 0
@@ -390,67 +378,48 @@ export function handOut(
       signal?.removeEventListener('abort', finish)
       resolve(got)
     }
-    // the reader's events, and of those, the ones for an agent, unless the filter names a type
-    const wanted = (e: WbEvent) => fromReader(e) && matches(e, filter) && (!!filter.type || isForAgent(e.type))
-    // what was received before, by id: handed out again, it says so
+    // whose events: the reader's, and another agent's that says who it is
+    const fromOthers = (e: WbEvent) => fromReader(e) || (!!e.by && e.by !== as)
+    // of those, the ones for an agent, unless the filter names a type
+    const wanted = (e: WbEvent) => fromOthers(e) && matches(e, filter) && (!!filter.type || isForAgent(e.type))
+    // what this identity received before, by id: handed out again, it says so
     let before = new Set<string>()
     // false once enough were handed out
     const hand = (e: WbEvent) => {
       onEvent(e, before.has(e.id))
-      if (mark) receive(file, e, by)
+      if (mark) receive(file, e, as)
       // onEvent may have aborted it (a hand-out over several logs that has enough)
       return ++got < count && !signal?.aborted
-    }
-    // the events left for now (skip), by id
-    const left = new Map<string, WbEvent>()
-    // false once enough were handed out; a left event is kept to look at again
-    const offer = (e: WbEvent) => {
-      // the log as it is now: a mark is appended right after the event it names
-      if (unreceived) {
-        const now = read(file).events
-        if (receivedIds(now).has(e.id) || handledIds(now).has(e.id)) return true
-      }
-      if (skip?.(e)) {
-        left.set(e.id, e)
-        return true
-      }
-      return hand(e)
     }
     if (count <= 0 || signal?.aborted) return finish()
     const { events, end } = read(file)
     const handled = handledIds(events)
-    before = receivedIds(events)
+    before = receivedBy(events, as)
     for (const e of events) {
-      if (wanted(e) && !handled.has(e.id) && !(unreceived && before.has(e.id)) && !offer(e)) return finish()
+      if (wanted(e) && !handled.has(e.id) && !hand(e)) return finish()
     }
     // a batch: what there was, if anything; else it goes on for the first to come
     if (batch && got) return finish()
     if (!following) return finish()
     signal?.addEventListener('abort', finish)
-    recheck?.(() => {
-      if (!left.size || got >= count) return
-      const now = read(file).events
-      const gone = new Set([...receivedIds(now), ...handledIds(now)])
-      for (const [id, e] of left) {
-        if (gone.has(id)) {
-          left.delete(id)
-          continue
-        }
-        if (skip?.(e)) continue
-        left.delete(id)
-        if (!hand(e)) return finish()
-      }
-      if (batch && got) finish()
-    })
     stop = follow(
       file,
       end,
       e => {
-        if (got < count && wanted(e) && !offer(e)) return finish()
+        if (got < count && wanted(e) && !hand(e)) return finish()
         // a batch ends with the first that came, once the events read with it are handed out too
         if (batch && got) queueMicrotask(finish)
       },
       { interval },
     )
   })
+}
+
+/** The ids of the events identity `as` received (null: an unnamed process, whose marks say no one). */
+export function receivedBy(events: WbEvent[], as: string | null): Set<string> {
+  const ids = new Set<string>()
+  for (const e of events)
+    if (e.type === RECEIVED && e.from === 'cli' && (e.by ?? null) === as && typeof e.data?.event === 'string')
+      ids.add(e.data.event)
+  return ids
 }

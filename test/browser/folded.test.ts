@@ -17,7 +17,7 @@ test(
       await proj.close()
     })
     await page.goto(proj.url('f'))
-    const wait = proj.spawn('watch', '--page', 'f')
+    const wait = proj.spawn('listen', '--follow', '--page', 'f')
     await until(
       'a watch listens',
       async () => (await (await fetch(proj.url('api/listeners?page=f'))).json()).length === 1 || null,
@@ -91,7 +91,7 @@ test(
       await proj.close()
     })
     await page.goto(proj.url('m'))
-    const wait = proj.spawn('wait', '--page', 'm')
+    const wait = proj.spawn('listen', '--page', 'm')
     await until(
       'a wait listens',
       async () => (await (await fetch(proj.url('api/listeners?page=m'))).json()).length === 1 || null,
@@ -129,7 +129,7 @@ test("folded: a chat being written in doesn't fold when its form is decided", { 
   await box.click()
   await page.keyboard.type('one more thing')
   // the agent picks the answer up: the form folds, the chat being written in doesn't
-  const wait = proj.spawn('wait', '--page', 'w')
+  const wait = proj.spawn('listen', '--page', 'w')
   await proj.handle('ask')
   await page.waitForSelector('form[name=ask][data-wb-folded] .wb-folded')
   await page.waitForTimeout(300)

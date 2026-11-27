@@ -103,10 +103,10 @@ async function serve(m: Awaited<ReturnType<typeof machine>>) {
   return child
 }
 
-test('a wait with no server waits for one, starts none, and gets the answer once one is served', async () => {
+test('a listen with no server waits for one, starts none, and gets the answer once one is served', async () => {
   const m = await machine()
   const a = m.make('jobs/a')
-  const wait = m.run(a, 'wait', '--page', 'plan')
+  const wait = m.run(a, 'listen', '--page', 'plan')
   await new Promise(r => setTimeout(r, 2500))
   assert.equal(wait.exitCode, null, 'still waiting')
   assert.equal(await health(m.port), null, 'no server started')
@@ -206,7 +206,7 @@ test('an older whiteboard never replaces a newer shared server: it uses it', asy
   assert.equal((await health(m.port))?.version, '999.0.0')
 })
 
-test("a wait without --page in a project of an entry is the whole entry's fallback", async () => {
+test('a listen without --page in a project of an entry listens on every page of the entry', async () => {
   const m = await machine()
   const a = m.make('jobs/a')
   const b = m.make('jobs/b')
@@ -219,35 +219,37 @@ test("a wait without --page in a project of an entry is the whole entry's fallba
     })
   const listeners = async (job: string) =>
     (await (await fetch(`http://127.0.0.1:${m.port}/rg/jobs/${job}/api/listeners?page=plan`)).json()) as {
-      fallback?: boolean
+      as: string | null
     }[]
-  // a's own agent waits on its page; the coordinator runs the fallback from a
-  const own = m.run(a, 'wait', '--page', 'plan')
-  const coordinator = m.run(a, 'watch')
+  // a's own agent listens on its page; the coordinator listens on everything, from a
+  const own = m.run(a, 'listen', '--page', 'plan', '--as', 'a-agent')
+  const coordinator = m.run(a, 'listen', '--follow', '--as', 'lead')
   await until('both to listen', async () => (await listeners('a')).length === 2)
-  // the fallback is held on every project of the entry, so b's page says someone listens
+  // held on every project of the entry, so b's page says who listens
   assert.deepEqual(
-    (await listeners('b')).map(l => !!l.fallback),
-    [true],
+    (await listeners('b')).map(l => l.as),
+    ['lead'],
   )
-  // a second fallback in the entry is refused
-  const second = m.run(b, 'wait')
-  await until('the second to exit', () => second.exitCode != null)
-  assert.equal(second.exitCode, 1)
-  // a's answer is its own agent's; b's, which nobody else listens for, reaches the coordinator
+  // a's answer reaches both; b's reaches the coordinator
   await answer('a', 'A')
-  await until("a's wait", () => own.exitCode != null)
+  await until("a's listen", () => own.exitCode != null)
   assert.equal(JSON.parse(own.output()).data.x, 'A')
   await answer('b', 'B')
-  const got = await until('the fallback to hand it out', () => coordinator.output().trim())
+  const got = await until('the coordinator to have both', () =>
+    coordinator.output().trim().split('\n').length === 2 ? coordinator.output().trim() : null,
+  )
   const lines = got.split('\n').map(l => JSON.parse(l))
-  assert.equal(lines.length, 1, 'only what no other listener takes')
-  assert.equal(lines[0].data.x, 'B')
-  assert.equal(lines[0].project, b)
-  assert.equal(lines[0].url, `http://localhost:${m.port}/rg/jobs/b/plan`)
-  // and it is taken, in b's own log (the watch may print it before it writes the mark)
+  assert.deepEqual(
+    lines.map(l => l.data.x).sort(),
+    ['A', 'B'],
+    "everything, also what a's own agent took",
+  )
+  const fromB = lines.find(l => l.data.x === 'B')
+  assert.equal(fromB.project, b)
+  assert.equal(fromB.url, `http://localhost:${m.port}/rg/jobs/b/plan`)
+  // received in b's own log, by the coordinator
   await until("the mark in b's log", () =>
-    fs.readFileSync(path.join(b, '.whiteboard', 'events.ndjson'), 'utf8').includes(`"type":"whiteboard:received"`),
+    fs.readFileSync(path.join(b, '.whiteboard', 'events.ndjson'), 'utf8').includes(`"by":"lead"`),
   )
 })
 

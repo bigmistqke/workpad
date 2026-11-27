@@ -50,13 +50,6 @@ export const covers = (l: Listener, page: string): boolean =>
   !l.page || page === l.page || page.startsWith(l.page + '/')
 
 /**
- * Would a listener other than the fallback take this event, by its page and type? What the
- * fallback leaves to it.
- */
-export const takenByOther = (listeners: Listener[], event: WbEvent): boolean =>
-  listeners.some(l => !l.fallback && covers(l, event.page) && (l.type === null || l.type === event.type))
-
-/**
  * Where the question `name` stands. `events` are the page's, `listeners` the running waits and
  * watches that cover the page (only one asking for it by name counts: it asks again), `marks`
  * what became of each answer. `last` is its latest answer: the reader's latest event of its name.
@@ -68,7 +61,7 @@ export function questionState(
   marks: Marks,
 ): { state: FormState; last: WbEvent | undefined } {
   const last = events.findLast(e => e.type === name && fromReader(e))
-  const askedAgain = listeners.some(l => !l.fallback && l.type === name)
+  const askedAgain = listeners.some(l => l.type === name)
   const state: FormState = !last
     ? 'open'
     : marks.handled(last.id)
@@ -81,9 +74,9 @@ export function questionState(
   return { state, last }
 }
 
-/** Does a wait or watch take the answer to question `name`? Not: it is unheard. */
+/** Does anyone listen for the answer to question `name`? Not: it is unheard. */
 export const heard = (name: string, listeners: Listener[]): boolean =>
-  listeners.some(l => !l.fallback && (l.type === null || l.type === name))
+  listeners.some(l => l.type === null || l.type === name)
 
 /** The type of the event the page appends once messages were in view: `{ ids }`. */
 export const READ = 'whiteboard:read'
@@ -287,14 +280,8 @@ export function statusLines(p: PageStatus, file: string, { waiting = true } = {}
     lines.push(
       `${p.unreceived.length} answer${p.unreceived.length > 1 ? 's' : ''} no agent received (${[...new Set(p.unreceived.map(e => e.type))].join(', ')})`,
     )
-  const fallback = p.listeners.some(l => l.fallback)
-  if (p.unheard.length)
-    lines.push(
-      fallback
-        ? `no agent waits for ${p.unheard.join(', ')}; the fallback receives the answers`
-        : `nobody listens for ${p.unheard.join(', ')}`,
-    )
-  if (lines.length && !(fallback && !p.unreceived.length)) lines.push(`→ whiteboard wait --page ${file}`)
+  if (p.unheard.length) lines.push(`nobody listens for ${p.unheard.join(', ')}`)
+  if (lines.length) lines.push(`→ whiteboard listen --page ${file}`)
   // handed out, not yet acted on: the agent replies, or acks them; a wait hands them out again
   if (p.unhandled.length)
     lines.push(

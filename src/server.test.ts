@@ -138,19 +138,19 @@ test('events go into the log and come back filtered, picked ones marked', async 
   assert.equal(listed[0].pickedUp, undefined)
 })
 
-test('status: an unanswered question is open whoever listens; unheard says whether a wait takes it', async () => {
+test('status: an unanswered question is open whoever listens; unheard says whether a listen takes it', async () => {
   const status = async () => (await server.status('q'))[0]!
   assert.equal((await status()).questions.find(q => q.name === 'pick')!.state, 'open')
   assert.deepEqual((await status()).unheard, ['pick'])
   const watch = live(`${base}/api/live?page=q`)
-  const listen = stream(`${base}/api/listen?page=q&type=pick&command=wait`)
+  const listen = stream(`${base}/api/listen?page=q&type=pick&as=lead`)
   await until('heard', async () => !(await status()).unheard.length)
   assert.equal(
     (await status()).questions.find(q => q.name === 'pick')!.state,
     'open',
     'still open: it waits for the reader',
   )
-  assert.deepEqual((await status()).listeners, [{ page: 'q', type: 'pick', command: 'wait' }])
+  assert.deepEqual((await status()).listeners, [{ page: 'q', type: 'pick', as: 'lead' }])
   // an open page is told that someone listens
   await until('the page heard of the listener', () => watch.seen.includes('listeners'))
   listen.stop()
@@ -158,35 +158,23 @@ test('status: an unanswered question is open whoever listens; unheard says wheth
   watch.stop()
 })
 
-test("a fallback's listen stream is told who listens, at once and on every change; a second is refused", async () => {
-  const controller = new AbortController()
-  const told: { projects: { dir: string; base: string; listeners: { page: string; fallback?: boolean }[] }[] }[] = []
-  void fetch(`${base}/api/listen?fallback&command=watch`, { signal: controller.signal })
-    .then(async res => {
-      const reader = res.body!.getReader()
-      const decoder = new TextDecoder()
-      let buf = ''
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) return
-        buf += decoder.decode(value)
-        for (const m of buf.matchAll(/^event: listeners\ndata: (.*)$/gm)) told.push(JSON.parse(m[1]!))
-        buf = buf.slice(buf.lastIndexOf('\n\n') + 2)
-      }
-    })
-    .catch(() => {})
-  await until('told at once', () => told.length > 0)
-  assert.equal(told[0]!.projects[0]!.dir, dir)
+test('any number listen on a page, the same identity too; each is held until it goes', async () => {
+  const listeners = async () => (await server.status('q'))[0]!.listeners
+  const a = stream(`${base}/api/listen?page=q&as=a`)
+  const b = stream(`${base}/api/listen?page=q&as=b`)
+  const again = stream(`${base}/api/listen?page=q&as=a`)
+  const all = stream(`${base}/api/listen`)
+  await until('all four held', async () => (await listeners()).length === 4 || null)
   assert.deepEqual(
-    told[0]!.projects[0]!.listeners.map(l => !!l.fallback),
-    [true],
+    (await listeners()).map(l => `${l.page}:${l.as}`).sort(),
+    [':null', 'q:a', 'q:a', 'q:b'],
   )
-  assert.equal((await fetch(`${base}/api/listen?fallback&command=watch`)).status, 409)
-  const wait = stream(`${base}/api/listen?page=q&command=wait`)
-  await until('told of the wait', () => told.at(-1)!.projects[0]!.listeners.some(l => l.page === 'q'))
-  wait.stop()
-  await until('told it is gone', () => !told.at(-1)!.projects[0]!.listeners.some(l => l.page === 'q'))
-  controller.abort()
+  a.stop()
+  await until('one gone', async () => (await listeners()).length === 3 || null)
+  b.stop()
+  again.stop()
+  all.stop()
+  await until('none left', async () => (await listeners()).length === 0 || null)
 })
 
 test("status: a page's questions are kept until its file changes, then read again", async () => {

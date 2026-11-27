@@ -6,7 +6,7 @@ import readline from 'node:readline'
 
 const WHITEBOARD = ["whiteboard"]
 const MARK = '[whiteboard]'
-const ANSWERS_NOTE = "Act on each as on an answer from `whiteboard wait`. Then handle it: reply in its chat (`whiteboard append`), or `whiteboard handled <id>`."
+const ANSWERS_NOTE = "Act on each as on an answer from `whiteboard listen`. Then handle it: reply in its chat (`whiteboard append`), or `whiteboard handled <id>`."
 
 export const Whiteboard = async ({ client, directory }) => {
   const env = session => ({ ...process.env, ...(session ? { OPENCODE_SESSION_ID: session } : {}) })
@@ -90,7 +90,7 @@ export const Whiteboard = async ({ client, directory }) => {
         : []),
     ].join('\n')
     if (await send(session, text)) {
-      if (real.length) tell({ received: real.map(a => a.id) })
+      if (real.length) tell({ session, received: real.map(a => a.id) })
     } else held.set(session, [...answers, ...(held.get(session) ?? [])])
     return true
   }

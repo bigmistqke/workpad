@@ -90,14 +90,14 @@ export interface WhiteboardServer {
   /** a static site of some pages (`whiteboard build`); options over the config's `build` */
   build(options?: BuildConfig): Promise<BuildResult>
   /**
-   * Hold a listener that is not a connection to this server: the shared server's fallback for a
+   * Hold a listener that is not a connection to this server: the shared server's listen over a
    * whole entry, which covers every page of each of its projects. Pages are told, as for any
-   * listener. @returns what removes it; null when refused (the project has a fallback already)
+   * listener. @returns what removes it
    */
-  addListener(l: Listener): (() => void) | null
+  addListener(l: Listener): () => void
   /** call `fn` whenever a listener comes or goes; returns what stops it */
   onListeners(fn: () => void): () => void
-  /** who listens now: the running waits and watches, and a fallback held for it */
+  /** who listens now: the running listens and channels, and an entry's listens held for it */
   listeners(): Listener[]
   /** the project's pages as its overview lists them, newest first, with what waits on each; whether it serves its files */
   overview(): Promise<{ pages: PagesSource['pages']; files: boolean }>
@@ -853,31 +853,12 @@ export function createServer(
       if (p === '/api/listeners') return sendJson(res, 200, listenersFor(q.page ?? null))
       if (p === '/api/stamps') return sendJson(res, 200, stamps())
       if (p === '/api/listen') {
-        const l = listenerOf(url.searchParams)
-        // one wait or watch a page: a second is refused, unless it takes the page over (--force)
-        const holder = registry.holder(l)
-        if (holder && !('force' in q)) {
-          const since = new Date(holder.since).toTimeString().slice(0, 5)
-          return sendJson(res, 409, {
-            error: `another ${holder.listener.command} has waited on ${l.page}${holder.listener.type ? ` for ${holder.listener.type}` : ''} since ${since}; --force takes it over (that one then stops)`,
-          })
-        }
-        if (holder) registry.evict(l)
-        const remove = registry.add(l, () => {
-          stream.send('replaced', { page: l.page })
-          stream.end()
-        })
-        if (!remove) return sendJson(res, 409, { error: 'another agent is the fallback already' })
-        // a fallback is told who else listens, at once and on every change
-        const off = 'fallback' in q ? registry.onChange(() => tell()) : () => {}
+        // any number listen on a page; each is a listener for as long as its connection is open
+        const remove = registry.add(listenerOf(url.searchParams))
         const stream = holdStream(req, res, () => {
-          off()
           remove()
           streams.delete(stream.end)
         })
-        const tell = () =>
-          stream.send('listeners', { projects: [{ dir: project.dir, base, listeners: registry.list() }] })
-        if ('fallback' in q) tell()
         streams.add(stream.end)
         return
       }

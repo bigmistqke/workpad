@@ -55,10 +55,10 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
 
   // the header's dot: live, and whether an agent listens
   const dot = () => page.$eval('.wb-live', d => [d.hasAttribute('data-agent'), d.getAttribute('title') ?? ''] as const)
-  await until('live, nobody listening', async () => (await dot())[1].startsWith('Live · no agent') || null)
+  await until('live, nobody listening', async () => (await dot())[1].startsWith('Live · nobody') || null)
   assert.equal((await dot())[0], false)
 
-  const wait = proj.spawn('wait', '--page', 'q')
+  const wait = proj.spawn('listen', '--page', 'q')
   await until(
     'the wait listens',
     async () => (await (await fetch(proj.url('api/listeners?page=q'))).json()).length === 1 || null,
@@ -66,8 +66,13 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   assert.ok((await state()).attrs.includes('data-wb-open'), 'a wait changes nothing for the reader')
   await until('the dot says an agent listens', async () => {
     const [agent, title] = await dot()
-    return (agent && title === 'Live · an agent is listening on this page') || null
+    return (agent && title === 'Live · one listens on this page') || null
   })
+  // a click on the dot lists who listens
+  await page.click('.wb-live')
+  await page.waitForSelector('.wb-listeners:popover-open')
+  assert.deepEqual(await page.$$eval('.wb-listeners li', lis => lis.map(li => li.textContent)), ['an unnamed process'])
+  await page.keyboard.press('Escape')
 
   // a draft survives a reload
   await page.fill('input[name=why]', 'because')
@@ -236,7 +241,7 @@ test(
     assert.match((await page.textContent('[data-chat=notes]')) ?? '', /Anything that is not a decision/)
     assert.equal(await page.getAttribute('[data-chat=notes] textarea', 'placeholder'), 'Write a message')
 
-    const wait = proj.spawn('wait', '--page', 'q')
+    const wait = proj.spawn('listen', '--page', 'q')
     await page.fill('[data-chat=notes] textarea', 'a thought')
     await page.keyboard.press('Enter')
     const got = JSON.parse(await until('the wait got the message', () => wait.output()))
@@ -396,11 +401,11 @@ test(
     const toast = page.locator('[data-toast=sent]')
     await toast.waitFor({ state: 'visible' })
     // short, with the why folded away under a ▸
-    assert.equal(await toast.locator('.wb-toast-text').textContent(), 'Sent · no agent listening')
+    assert.equal(await toast.locator('.wb-toast-text').textContent(), 'Sent · nobody listening')
     const details = toast.locator('.wb-toast-details')
     assert.equal(await details.isVisible(), false)
     await toast.locator('.wb-toast-more').click()
-    assert.match((await details.textContent())!, /stays in the log until an agent checks this page/)
+    assert.match((await details.textContent())!, /stays in the log until someone listens on this page/)
     assert.equal(await details.isVisible(), true)
     // unfolded, it stays while it is read: past the 7 s it would have had
     await page.waitForTimeout(7500)
@@ -408,14 +413,14 @@ test(
     await toast.locator('.wb-toast-text').click()
     await toast.waitFor({ state: 'detached' })
 
-    // a wait first hands out the answer nobody received yet; the next one waits for a new one
-    const first = proj.spawn('wait', '--page', 'q', '--type', 'ask')
+    // a listen first hands out the answer nobody received yet; the next one waits for a new one
+    const first = proj.spawn('listen', '--page', 'q', '--type', 'ask')
     const old = JSON.parse(await until('the first wait got the old answer', () => first.output()))
     assert.equal(old.data.why, 'nobody hears this')
     // acted on, and the first wait gone: the next one asks for a new answer
     proj.cli('handled', old.id)
     await until('the first wait ended', () => (first.exitCode != null ? true : null))
-    const wait = proj.spawn('wait', '--page', 'q', '--type', 'ask')
+    const wait = proj.spawn('listen', '--page', 'q', '--type', 'ask')
     // asked again by name, the decided question is open again
     await page.waitForSelector('form[name=ask][data-wb-open]')
     await page.fill('input[name=why]', 'heard')

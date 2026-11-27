@@ -41,7 +41,7 @@ import {
 } from '../src/entries.ts'
 import { compareVersions, VERSION } from '../src/package.ts'
 import { statusLines, whose } from '../src/status.ts'
-import { fallback as fallbackLoop, holdChannel, listen } from '../src/listen.ts'
+import { everyProject, holdChannel, listen } from '../src/listen.ts'
 import type { Listener, PageStatus, WbEvent } from '../src/define.ts'
 
 // a failing command prints its message, not a stack trace
@@ -87,12 +87,11 @@ const { values: opts, positionals } =
         args: rest,
         allowPositionals: true,
         options: {
-          // more than once for wait and watch only: several pages at a time
+          // more than once for listen only: several pages at a time
           page: { type: 'string', multiple: true },
           type: { type: 'string' },
           data: { type: 'string' },
           timeout: { type: 'string' },
-          force: { type: 'boolean' },
           since: { type: 'string' },
           last: { type: 'string' },
           follow: { type: 'boolean' },
@@ -117,10 +116,10 @@ if (cmd && cmd !== 'help' && BUILTIN_COMMANDS.has(cmd) && opts.help) {
 
 const project = projectAt(findProjectDir())
 
-/** Every --page given; only wait and watch take more than one. */
+/** Every --page given; only listen takes more than one. */
 const pagesGiven: string[] = (opts.page as string[] | undefined) ?? []
-if (pagesGiven.length > 1 && cmd !== 'wait' && cmd !== 'watch') {
-  console.error(`whiteboard: ${cmd} takes --page once; only wait and watch take several`)
+if (pagesGiven.length > 1 && cmd !== 'listen') {
+  console.error(`whiteboard: ${cmd} takes --page once; only listen takes several`)
   process.exit(1)
 }
 /** The one --page of a command that takes one. */
@@ -435,8 +434,6 @@ async function status() {
     currentSession(proj),
   ])
   const busy = pages.filter(p => p.unreceived.length || p.open.length)
-  if (pages.some(p => p.listeners.some(l => l.fallback)))
-    console.log('a fallback listens: it takes what no other wait or watch would\n')
   if (!busy.length) {
     console.log('nothing open: every question is answered, and every answer received')
     return
@@ -582,15 +579,15 @@ switch (cmd) {
     })
     const body = (await res.json()) as { sent?: number; confirmed?: boolean; error?: string }
     if (!res.ok) throw new Error(`${body.error ?? res.statusText}: \`whiteboard ping\` sends a new one`)
-    if (code) console.log('confirmed: answers on your pages come to you now, as the pong did; you need no wait')
+    if (code) console.log('confirmed: answers on your pages come to you now, as the pong did; you need no listen')
     else if (body.confirmed) console.log('answers on your pages come to you already, through this session’s channel')
     else if (body.sent)
       console.log(
-        'pinged this session’s channel: a pong comes to you as a message, the way answers will, with the command that confirms it. If none comes, nothing brings answers here: wait for them',
+        'pinged this session’s channel: a pong comes to you as a message, the way answers will, with the command that confirms it. If none comes, nothing brings answers here: listen for them',
       )
     else {
       console.log(
-        'nothing brings answers to this session: wait for them (`whiteboard wait --page <file>` in the background)',
+        'nothing brings answers to this session: listen for them (`whiteboard listen --page <file>` in the background)',
       )
       process.exit(1)
     }
@@ -655,10 +652,10 @@ switch (cmd) {
       try {
         const listening = (
           (await (await fetch(`${base}/api/listeners?page=${encodeURIComponent(id)}`)).json()) as Listener[]
-        ).filter(l => !l.fallback && l.page === id)
+        ).filter(l => l.page === id)
         if (listening.length)
           console.error(
-            `whiteboard: ${listening.length} wait or watch still listens on ${id}; stop it, it will hear nothing more`,
+            `whiteboard: ${listening.length} still listen${listening.length > 1 ? '' : 's'} on ${id}; stop ${listening.length > 1 ? 'them' : 'it'}, ${listening.length > 1 ? 'they' : 'it'} will hear nothing more`,
           )
       } catch {
         /* the server is going: nothing to say */
@@ -778,7 +775,7 @@ switch (cmd) {
       if (e.docs) console.log(`${e.docs.trim()}\n`)
       if (e.events?.length) {
         console.log(
-          'Events it writes (handed out: a `wait` or `watch` on the page gets them, and `status` counts them; the others only when asked for by type):\n',
+          'Events it writes (handed out: a `listen` on the page gets them, and `status` counts them; the others only when asked for by type):\n',
         )
         for (const v of e.events)
           console.log(`- \`${v.type}\`${v.handOut ? ' (handed out)' : ''}${v.description ? `: ${v.description}` : ''}`)
@@ -857,49 +854,35 @@ switch (cmd) {
     }
     break
   }
-  case 'wait':
-  case 'watch': {
-    // The answers the agent hasn't handled, also those given before the command started, never the
-    // agent's own; of the plugins' events, those they declare for an agent (see handOut). One received
-    // before and still not handled comes again, marked `"again": true`. `wait` prints all there are
-    // and stops, or with none, the first to come; `watch` never stops. One wait or watch a page:
-    // a second is refused, unless --force, which stops the first (it exits 3).
+  case 'listen': {
+    // What happens on the pages for this identity (who runs it: --as, WHITEBOARD_AS, a plugin's
+    // session): the reader's answers and other agents' events, never its own; also those from
+    // before; of the plugins' events, those they declare for an agent (see handOut). One it received
+    // before and still not handled comes again, marked `"again": true`. It prints all there are and
+    // stops, or with none, the first to come; with --follow it never stops. Any number listen on a
+    // page, each hearing everything. Without --page: every page (in a project of the machine's
+    // entries, every page of the entry).
     const proj = needProject()
     const f = filter()
-    // without --page in a project of the machine's entries: the fallback of the whole entry
+    const as = await whoAmI(proj)
     const entry = !f.page && isShared(proj) ? matchesEntries(readMachineConfig()!, proj.dir) : null
     if (entry) {
-      await entryFallback(entry, f, cmd)
+      await entryListen(entry, f, as)
       break
     }
     const { handedOut } = await projectConfig(proj)
-    // the pages it waits on: each --page, so an agent with several pages needs one wait, not a wait
-    // each or a loop reading the log (which no page sees as listening)
+    // the pages it listens on: each --page, so an agent with several pages needs one listen
     const pages = [...new Set(pagesGiven.map(p => pageId(proj, p)))]
     const queryFor = (page?: string) => ({
-      command: cmd,
       ...(page ? { page } : {}),
       ...(f.type ? { type: f.type } : {}),
-      ...(opts.force ? { force: '' } : {}),
+      ...(as ? { as } : {}),
     })
-    const query = queryFor(f.page ?? undefined)
-    const refused = (reason: string) => {
-      console.error(
-        f.page
-          ? `whiteboard: ${reason}`
-          : `whiteboard: ${reason}: another agent already takes what no other listener does (a wait or watch without --page; one per project). Add --page to wait on a page of your own.`,
-      )
-      process.exit(1)
-    }
-    const replaced = (page: string) => {
-      console.error(`whiteboard: stopped waiting on ${page}: a newer wait took it over`)
-      process.exit(3)
-    }
     // one line each; one handed out before and still not handled says so
     const print = (e: WbEvent, again: boolean) => console.log(JSON.stringify(again ? { ...e, again: true } : e))
     const at = () => needServer().catch(() => null)
-    const options = { batch: cmd === 'wait', forAgent: forAgent(handedOut) }
-    if (opts.timeout && cmd === 'wait')
+    const options = { batch: !opts.follow, forAgent: forAgent(handedOut), as }
+    if (opts.timeout && !opts.follow)
       setTimeout(
         () => {
           console.error('timeout')
@@ -907,55 +890,42 @@ switch (cmd) {
         },
         Number(opts.timeout) * 1000,
       )
-    // without --page, the fallback: only what no other listener would take, on any page, as it comes
-    // and once they stop listening (an answer left in the log, too)
-    const fallback = !f.page
-    if (fallback) {
-      const update = fallbackLoop((_, handing) => {
-        void handOut(proj.eventsFile, f, print, { ...options, ...handing }).then(() => process.exit(0))
-      })
-      await listen({ at, query: { ...query, fallback: '' }, onSnapshot: update, onRefused: refused })
-    } else {
-      // registered on each page before it reads the log, so a fallback leaves their answers to it
-      // from the first one
-      await Promise.all(
-        pages.map(page =>
-          listen({ at, query: queryFor(page), onRefused: refused, onReplaced: replaced }, { orNone: true }),
-        ),
-      )
-      // several pages: what is on any of them (each with the pages below it, as one --page)
-      const given = pages.length > 1 ? { ...f, page: null, pages } : f
-      void handOut(proj.eventsFile, given, print, options).then(async () => {
-        // a wait on a page ends with answers, and the agent acts on them. What is left needs it
-        // again, which is easily forgotten: say so, right with the answers: the answers to handle
-        // (reply, or whiteboard handled), the chats waiting for a reply, the questions still unanswered
-        if (cmd === 'wait') {
-          try {
-            const statuses = (
-              await Promise.all(pages.map(page => api(`/api/status?page=${encodeURIComponent(page)}`)))
-            ).flat() as PageStatus[]
-            for (const p of statuses) {
-              const again = `\`whiteboard wait --page ${relFile(p.file)}\``
-              if (p.unhandled.length)
-                console.error(
-                  `whiteboard: handle these on ${p.page} once you acted on them: reply in their chat, or \`whiteboard handled ${p.unhandled.map(e => e.id).join(' ')}\`; until then each wait hands them out again`,
-                )
-              if (p.awaitingReply.length)
-                console.error(
-                  `whiteboard: waiting for your reply on ${p.page}: the chat${p.awaitingReply.length > 1 ? 's' : ''} ${p.awaitingReply.join(', ')}`,
-                )
-              if (p.open.length)
-                console.error(
-                  `whiteboard: still unanswered on ${p.page}: ${p.open.join(', ')} → run ${again} again, in the background, once you've acted on this`,
-                )
-            }
-          } catch {
-            /* no status: the answers are what matters */
+    // registered on each page (or on every page) before it reads the log
+    await Promise.all(
+      (pages.length ? pages : [undefined]).map(page => listen({ at, query: queryFor(page) }, { orNone: true })),
+    )
+    // several pages: what is on any of them (each with the pages below it, as one --page)
+    const given = pages.length > 1 ? { ...f, page: null, pages } : f
+    void handOut(proj.eventsFile, given, print, options).then(async () => {
+      // a listen ends with answers, and the agent acts on them. What is left needs it again, which
+      // is easily forgotten: say so, right with the answers: the answers to handle (reply, or
+      // whiteboard handled), the chats waiting for a reply, the questions still unanswered
+      if (!opts.follow && pages.length) {
+        try {
+          const statuses = (
+            await Promise.all(pages.map(page => api(`/api/status?page=${encodeURIComponent(page)}`)))
+          ).flat() as PageStatus[]
+          for (const p of statuses) {
+            const again = `\`whiteboard listen --page ${relFile(p.file)}\``
+            if (p.unhandled.length)
+              console.error(
+                `whiteboard: handle these on ${p.page} once you acted on them: reply in their chat, or \`whiteboard handled ${p.unhandled.map(e => e.id).join(' ')}\`; until then each listen hands them out again`,
+              )
+            if (p.awaitingReply.length)
+              console.error(
+                `whiteboard: waiting for your reply on ${p.page}: the chat${p.awaitingReply.length > 1 ? 's' : ''} ${p.awaitingReply.join(', ')}`,
+              )
+            if (p.open.length)
+              console.error(
+                `whiteboard: still unanswered on ${p.page}: ${p.open.join(', ')} → run ${again} again, in the background, once you've acted on this`,
+              )
           }
+        } catch {
+          /* no status: the answers are what matters */
         }
-        process.exit(0)
-      })
-    }
+      }
+      process.exit(0)
+    })
     break
   }
   case 'append': {
@@ -1071,14 +1041,10 @@ switch (cmd) {
             ...options,
             forAgent: forAgent((await projectConfig(project)).handedOut),
           }),
-        listen: (page, { onReplaced } = {}) =>
-          new Promise(resolve => {
-            void listen({
-              at: () => ensureServer().catch(() => null),
-              query: { command: 'watch', page: pageId(project, page) },
-              onRefused: refused => resolve({ refused }),
-              onReplaced: () => onReplaced?.(),
-            }).then(() => resolve({}))
+        listen: (page, { as = null } = {}) =>
+          listen({
+            at: () => ensureServer().catch(() => null),
+            query: { page: pageId(project, page), ...(as ? { as } : {}) },
           }),
         channel: (session, handlers) => holdChannel(() => ensureServer().catch(() => null), session, handlers),
         authLink: async to =>
@@ -1101,21 +1067,20 @@ switch (cmd) {
 }
 
 /**
- * The fallback of a whole entry: what no other wait or watch in any of its projects would take, on
- * any page, also once they stop, from each project's own log, each event with the project it is
- * from (`project`, its folder) and its page's `url`. One per entry: the shared server holds it, and
- * refuses a second (exit 1). Without a shared server running it waits for one, as any wait does: who
- * else listens is the server's to say. Projects that appear meanwhile are followed too.
+ * A listen over a whole entry: every page of each of its projects, from each project's own log, each
+ * event with the project it is from (`project`, its folder) and its page's `url`. Any number run.
+ * Without a shared server running it waits for one, as any listen does. Projects that appear
+ * meanwhile are followed too.
  */
-async function entryFallback(entry: string, f: EventFilter, command: 'wait' | 'watch') {
+async function entryListen(entry: string, f: EventFilter, as: string | null) {
   const file = machineServerFile()
-  // an entry's fallback hands out across projects as they come: a wait stops at the first
-  const count = command === 'wait' ? 1 : Infinity
+  // across projects as they come: without --follow it stops at the first
+  const count = opts.follow ? Infinity : 1
   const done = new AbortController()
   let total = 0
   // after the last event is recorded as received, which follows handing it out
   done.signal.addEventListener('abort', () => setImmediate(() => process.exit(0)))
-  if (opts.timeout && command === 'wait')
+  if (opts.timeout && !opts.follow)
     setTimeout(
       () => {
         console.error('timeout')
@@ -1127,7 +1092,7 @@ async function entryFallback(entry: string, f: EventFilter, command: 'wait' | 'w
   const page = (id: string) => id.split('/').map(encodeURIComponent).join('/')
   // a hand-out per project of the entry, as the shared server names them, each event with its
   // project and its page's address
-  const update = fallbackLoop((p, handing) => {
+  const update = everyProject((p, signal) => {
     const proj = projectAt(p.dir)
     if (!proj) return
     void projectConfig(proj).then(({ handedOut }) =>
@@ -1138,23 +1103,18 @@ async function entryFallback(entry: string, f: EventFilter, command: 'wait' | 'w
           console.log(JSON.stringify({ ...e, project: p.dir, url: `${origin}${p.base}/${page(e.page)}` }))
           if (++total >= count) done.abort()
         },
-        { forAgent: forAgent(handedOut), ...handing, signal: AbortSignal.any([handing.signal, done.signal]) },
+        { forAgent: forAgent(handedOut), as, signal: AbortSignal.any([signal, done.signal]) },
       ),
     )
   })
-  // held at the shared server for as long as this runs (again after a restart); without one running
-  // it waits for one, as any wait does: who else listens is the server's to say
+  // held at the shared server for as long as this runs (again after a restart)
   await listen({
     at: async () => {
       origin = (await sharedServer(file))?.origin ?? ''
       return origin || null
     },
-    query: { entry, command, ...(f.type ? { type: f.type } : {}) },
+    query: { entry, ...(f.type ? { type: f.type } : {}), ...(as ? { as } : {}) },
     onSnapshot: update,
-    onRefused: reason => {
-      console.error(`whiteboard: ${reason}. Add --page to wait on a page of your own.`)
-      process.exit(1)
-    },
   })
   // keeps the command running: the connection does not
   setInterval(() => {}, 1 << 30)

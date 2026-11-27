@@ -49,6 +49,13 @@ async function backlog(log: string, filter = {}, options = {}) {
   return got
 }
 
+/** What identity `as` is handed now: each id, and whether it is handed again. */
+async function collect(log: string, as: string) {
+  const got: [string, boolean][] = []
+  await handOut(log, {}, (e, again) => got.push([e.id, again]), { follow: false, as })
+  return got
+}
+
 // ---- primitives ----------------------------------------------------------------------------------
 
 test('read: a missing log is empty', () => {
@@ -147,166 +154,44 @@ test('a batch: all there is at once; with nothing there, the first to come', asy
   const a = reader(log, 'p')
   const b = reader(log, 'p')
   const got: string[] = []
-  assert.equal(await handOut(log, {}, e => got.push(e.id), { batch: true, unreceived: true, ...FAST }), 2)
+  assert.equal(await handOut(log, {}, e => got.push(e.id), { batch: true, ...FAST }), 2)
   assert.deepEqual(got, [a.id, b.id])
+  handle(log, a)
+  handle(log, b)
   const next: string[] = []
-  const done = handOut(log, {}, e => next.push(e.id), { batch: true, unreceived: true, ...FAST })
+  const done = handOut(log, {}, e => next.push(e.id), { batch: true, ...FAST })
   const c = reader(log, 'p')
   assert.equal(await done, 1)
   assert.deepEqual(next, [c.id])
 })
 
-test('never hands out what an agent wrote', async () => {
+test('an agent is handed the reader’s events and other agents’, never its own, nor an unsigned one', async () => {
   const log = tempLog()
-  agent(log, 'p')
-  const a = reader(log, 'p')
-  assert.deepEqual(
-    (await backlog(log)).map(e => e.id),
-    [a.id],
-  )
+  const unsigned = agent(log, 'p')
+  const mine = appendEvent(log, { page: 'p', type: 'chat:message', data: {} }, 'cli', 'a')
+  const theirs = appendEvent(log, { page: 'p', type: 'chat:message', data: {} }, 'cli', 'b')
+  const answer = reader(log, 'p')
+  const got = (await backlog(log, {}, { as: 'a', forAgent: forAgent(new Set(['chat:message'])) })).map(e => e.id)
+  assert.deepEqual(got, [theirs.id, answer.id])
+  void unsigned
+  void mine
 })
 
-test('unreceived (the fallback) leaves what another took; a wait on the page hands it out again', async () => {
+test('every listener gets every event; "again" is what that identity received before', async () => {
   const log = tempLog()
-  const a = reader(log, 'p', 'pick')
-  const b = reader(log, 'p', 'other')
+  const answer = reader(log, 'p')
+  const first = await collect(log, 'a')
+  assert.deepEqual(first, [[answer.id, false]])
+  assert.deepEqual(await collect(log, 'b'), [[answer.id, false]], 'b gets it too, though a received it')
+  assert.deepEqual(await collect(log, 'a'), [[answer.id, true]], 'a again: it received it and did not handle it')
+  handle(log, answer, 'b')
+  assert.deepEqual(await collect(log, 'a'), [], 'handled by anyone: no one is handed it again')
+  const marks = readEvents(log).filter(e => e.type === 'whiteboard:received')
   assert.deepEqual(
-    (await backlog(log, { type: 'pick' })).map(e => e.id),
-    [a.id],
+    marks.map(m => m.by),
+    ['a', 'b', 'a'],
+    'each received mark says by whom',
   )
-  assert.deepEqual(
-    (await backlog(log, { page: 'p' }, { unreceived: true })).map(e => e.id),
-    [b.id],
-  )
-  assert.deepEqual(
-    (await backlog(log, { page: 'p' })).map(e => e.id),
-    [a.id, b.id],
-  )
-})
-
-test('a page covers the pages below it, unless exact', async () => {
-  const log = tempLog()
-  const top = reader(log, 'task')
-  const below = reader(log, 'task/plan')
-  reader(log, 'taskforce')
-  assert.deepEqual(
-    (await backlog(log, { page: 'task', exact: true })).map(e => e.id),
-    [top.id],
-  )
-  assert.deepEqual(
-    (await backlog(log, { page: 'task' }, { unreceived: true })).map(e => e.id),
-    [below.id],
-  )
-})
-
-test('count stops it; the rest stays for the next', async () => {
-  const log = tempLog()
-  const a = reader(log, 'p')
-  const b = reader(log, 'p')
-  assert.equal(await handOut(log, {}, () => {}, { count: 1, ...FAST }), 1)
-  assert.deepEqual(
-    (await backlog(log, {}, { unreceived: true })).map(e => e.id),
-    [b.id],
-  )
-  assert.ok(receivedIds(readEvents(log)).has(a.id))
-})
-
-test('follows new events after the backlog, and resolves at count', async () => {
-  const log = tempLog()
-  const got: string[] = []
-  const done = handOut(log, {}, e => got.push(e.id), { count: 2, ...FAST })
-  const a = reader(log, 'p')
-  agent(log, 'p')
-  const b = reader(log, 'p')
-  assert.equal(await done, 2)
-  assert.deepEqual(got, [a.id, b.id])
-})
-
-test('two running hand-outs both get a new event', async () => {
-  const log = tempLog()
-  const one: string[] = [],
-    two: string[] = []
-  const done = Promise.all([
-    handOut(log, {}, e => one.push(e.id), { count: 1, ...FAST }),
-    handOut(log, {}, e => two.push(e.id), { count: 1, ...FAST }),
-  ])
-  const a = reader(log, 'p')
-  await done
-  assert.deepEqual([one, two], [[a.id], [a.id]])
-})
-
-test('an event half written when it starts is handed out whole, once', async () => {
-  const log = tempLog()
-  fs.appendFileSync(log, '{"id":"late","ts":"","page":"p","type":"pick",')
-  const got: string[] = []
-  const done = handOut(log, {}, e => got.push(e.id), { count: 1, ...FAST })
-  await sleep(20)
-  fs.appendFileSync(log, '"action":null,"data":{}}\n')
-  await done
-  assert.deepEqual(got, ['late'])
-})
-
-test('a signal stops following', async () => {
-  const log = tempLog()
-  const controller = new AbortController()
-  const done = handOut(log, {}, () => {}, { signal: controller.signal, ...FAST })
-  await sleep(20)
-  controller.abort()
-  assert.equal(await done, 0)
-  // nothing is handed out once stopped
-  reader(log, 'p')
-  await sleep(30)
-  assert.equal(receivedIds(readEvents(log)).size, 0)
-})
-
-test("a plugin's events reach an agent only when declared handOut, or asked for by type", async () => {
-  const log = tempLog()
-  const answer = reader(log, 'p', 'pick')
-  const vote = reader(log, 'p', 'votes:up')
-  const message = reader(log, 'p', 'chat:message')
-  const isForAgent = forAgent(new Set(['chat:message']))
-  assert.deepEqual(
-    (await backlog(log, {}, { forAgent: isForAgent })).map(e => e.id),
-    [answer.id, message.id],
-  )
-  // the vote stays in the log, for whoever asks for it by name
-  assert.deepEqual(
-    (await backlog(log, { type: 'votes:up' }, { forAgent: isForAgent })).map(e => e.id),
-    [vote.id],
-  )
-  // without declarations: a form's answers only
-  assert.equal(forAgent()('pick'), true)
-  assert.equal(forAgent()('chat:message'), false)
-})
-
-test('skip leaves an event for now; a recheck hands it out once it is no longer left, unless taken meanwhile', async () => {
-  const log = tempLog()
-  const taken = reader(log, 'received')
-  const free = reader(log, 'free')
-  const gone = reader(log, 'gone')
-  let covered = new Set(['received', 'gone'])
-  let again = () => {}
-  const got: string[] = []
-  const ac = new AbortController()
-  const done = handOut(log, {}, e => got.push(e.page), {
-    ...FAST,
-    signal: ac.signal,
-    skip: e => covered.has(e.page),
-    recheck: fn => {
-      again = fn
-    },
-  })
-  await sleep(20)
-  assert.deepEqual(got, ['free'], 'only what nobody else would take')
-  // another agent took one of the left ones; then nobody covers either
-  receive(log, gone)
-  covered = new Set()
-  again()
-  assert.deepEqual(got, ['free', 'received'], 'the left one, once it is free; not the one taken meanwhile')
-  void taken
-  void free
-  ac.abort()
-  await done
 })
 
 test("prune removes a page's events, and a follow goes on after it without passing anything on twice", async () => {

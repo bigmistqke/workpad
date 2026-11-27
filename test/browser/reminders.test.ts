@@ -18,7 +18,7 @@ test(
       await b.close()
       await proj.close()
     })
-    const wait = proj.spawn('wait', '--page', 'p')
+    const wait = proj.spawn('listen', '--page', 'p')
     let stderr = ''
     wait.stderr!.on('data', d => {
       stderr += d
@@ -30,7 +30,7 @@ test(
     assert.equal(JSON.parse(out).type, 'first')
     // it may have exited already by the time the answer is read
     if (wait.exitCode === null) await new Promise(r => wait.on('exit', r))
-    assert.match(stderr, /still unanswered on p: second → run `whiteboard wait --page \S*p\.md` again/)
+    assert.match(stderr, /still unanswered on p: second → run `whiteboard listen --page \S*p\.md` again/)
     assert.deepEqual(errors, [])
   },
 )
@@ -55,14 +55,14 @@ test(
     assert.equal(first.decision, 'block')
     assert.match(
       first.reason,
-      /On your whiteboard page mine: nobody listens for ask\. Before ending your turn: run `whiteboard ping` if you haven't this session \(answers may come to you\); else run `whiteboard wait --page \S*mine\.md` in the background\./,
+      /On your whiteboard page mine: nobody listens for ask\. Before ending your turn: run `whiteboard ping` if you haven't this session \(answers may come to you\); else run `whiteboard listen --page \S*mine\.md` in the background\./,
     )
     const again = JSON.parse(stop(true).stdout)
     assert.equal(again.decision, undefined, 'a turn the hook continued ends')
     assert.match(again.systemMessage, /mine: nobody listens for ask/)
 
     // with a wait on the page, nothing to say
-    const wait = proj.spawn('wait', '--page', 'mine')
+    const wait = proj.spawn('listen', '--page', 'mine')
     await until('the wait listens', async () => !stop(false).stdout.trim() || null)
 
     // a chat where the reader wrote last: the turn goes on, to reply there
@@ -96,7 +96,7 @@ test('the Stop hook: several pages nobody listens on get one wait for all of the
     input: JSON.stringify({ session_id: session, stop_hook_active: false }),
   })
   const { reason } = JSON.parse(stop.stdout)
-  const one = reason.match(/run one wait for these pages in the background: `whiteboard wait ((?:--page \S+ ?)+)`/)
+  const one = reason.match(/run one listen for these pages in the background: `whiteboard listen ((?:--page \S+ ?)+)`/)
   assert.ok(one, reason)
   assert.deepEqual(
     one[1]
@@ -106,7 +106,7 @@ test('the Stop hook: several pages nobody listens on get one wait for all of the
       .sort(),
     ['one.md', 'two.md'],
   )
-  assert.doesNotMatch(reason, /run `whiteboard wait --page \S*\.md` in the background/, 'not a wait each')
+  assert.doesNotMatch(reason, /run `whiteboard listen --page \S*\.md` in the background/, 'not a listen each')
 })
 
 test('claude install and uninstall: the channel and its two hooks; nothing else', { timeout: 60000 }, async t => {

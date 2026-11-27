@@ -120,19 +120,17 @@ test(
   },
 )
 
-test('the channel leaves a page another wait holds to it, and says so in its log', { timeout: 60000 }, async t => {
+test('a listen beside the channel on the same page: both hear the answer', { timeout: 60000 }, async t => {
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
   const file = pageOf(proj, 's1', 'mine')
-  const wait = proj.spawn('wait', '--page', file)
-  await until('the wait listens', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
+  const listen = proj.spawn('listen', '--page', file, '--as', 'other')
+  await until('the listen listens', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
   const ch = await channel(proj, 's1')
   await pingpong(proj, ch, 's1')
-  const log = path.join(proj.dir, '.whiteboard', 'claude', 'channel.log')
-  await until('the refusal logged', () =>
-    fs.existsSync(log) && fs.readFileSync(log, 'utf8').includes('another wait holds the page') ? true : null,
-  )
+  await until('the channel listens too', async () => ((await listeners(proj, 'mine')).length === 2 ? true : null))
   answer(proj.dir, 'mine', 'a1')
-  const out = await until('the wait got it', () => wait.output() || null)
+  const out = await until('the listen got it', () => listen.output() || null)
   assert.equal(JSON.parse(out).id, 'a1')
+  await until('the channel pushed it', () => (pushed(ch).some(m => m.meta.id === 'a1') ? true : null))
 })

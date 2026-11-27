@@ -22,7 +22,7 @@ test('--help on any command prints its help and runs nothing', { timeout: 60000 
     if (name === 'help') continue
     assert.match(proj.cli(name, '--help'), new RegExp(`^usage: whiteboard ${name}\\b`), name)
   }
-  assert.match(proj.cli('wait', '--page', 'p', '-h'), /^usage: whiteboard wait/)
+  assert.match(proj.cli('listen', '--page', 'p', '-h'), /^usage: whiteboard listen/)
   assert.ok(!proj.events().some(e => e.type === 'whiteboard:handled'), 'nothing received: the answer still waits')
 
   // a plugin's command, and all of a plugin's commands

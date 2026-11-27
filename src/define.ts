@@ -100,8 +100,8 @@ export interface Plugin {
   links?(ctx: { dir: string }): TextLink[]
   /**
    * The event types it writes to the log, named `<plugin name>:<what>`, and who they're for.
-   * `whiteboard docs` lists them. Only those with `handOut: true` reach an agent unasked: a `wait`
-   * or `watch` on a page hands them out, `whiteboard status` counts them, and the hooks deliver them.
+   * `whiteboard docs` lists them. Only those with `handOut: true` reach an agent unasked: a `listen`
+   * on a page hands them out, `whiteboard status` counts them, and the channels deliver them.
    * Others stay in the log, for `whiteboard events` or a `wait --type` that asks for them by name.
    */
   events?: Record<string, EventSpec>
@@ -317,24 +317,23 @@ export interface CommandContext {
   /** what is open on each page (or on `page` and the pages below it), as `whiteboard status` reports it */
   status(page?: string): Promise<PageStatus[]>
   /**
-   * Hand the reader's events on `page` (and below it, unless `exact`) or of `type` to `onEvent`, as `whiteboard
-   * wait` does: also those from before, never an agent's own, each counted as received from then on;
-   * one received before and not handled again (`again`), unless `unreceived`. With `follow: false` only
-   * those there are now. Resolves with how many.
+   * Hand the events on `page` (and below it, unless `exact`) or of `type` to `onEvent`, as `whiteboard
+   * listen` does, for identity `as`: the reader's and other agents', never its own; also those from
+   * before, each counted as received (by `as`) from then on; one it received before and not handled
+   * again (`again`). With `follow: false` only those there are now. Resolves with how many.
    * For the log's other primitives, import `@bigmistqke/whiteboard/log`.
    */
   handOut(
     filter: { page?: string | null; type?: string | null; exact?: boolean },
     onEvent: (event: WbEvent, again: boolean) => void,
-    options?: { count?: number; follow?: boolean; signal?: AbortSignal; unreceived?: boolean; mark?: boolean },
+    options?: { count?: number; follow?: boolean; signal?: AbortSignal; mark?: boolean; as?: string | null },
   ): Promise<number>
   /**
-   * Listen on `page` at the project's server, as a `watch` does, for as long as the command runs: the
-   * page and `whiteboard status` show that someone listens. One listener a page: resolves once the
-   * server holds it, or with the reason it refused (another wait holds the page). `onReplaced`: a
-   * `wait --force` took the page over, and this no longer listens.
+   * Listen on `page` at the project's server as identity `as`, as `whiteboard listen` does, for as
+   * long as the command runs: the page and `whiteboard status` show who listens. Any number listen on
+   * a page; resolves once the server holds it.
    */
-  listen(page: string, options?: { onReplaced?: () => void }): Promise<{ refused?: string }>
+  listen(page: string, options?: { as?: string | null }): Promise<void>
   /**
    * Be the channel of agent `session`, a plugin's command that pushes answers into it, for as long
    * as the command runs. Whether its messages reach the agent only the agent can say: `whiteboard
@@ -548,19 +547,16 @@ export interface WbEvent {
 }
 
 /**
- * An agent waiting for answers right now: a running `whiteboard wait` or `watch`. `page` is its
- * page filter ("" for every page; a page also covers the pages below it), `type` the event type it
- * waits for, null for any.
+ * Someone listening for answers right now: a running `whiteboard listen`, or a plugin's channel.
+ * Any number listen on a page, and each hears everything there.
  */
 export interface Listener {
+  /** the page it listens on, with the pages below it; '' for every page */
   page: string
+  /** only this event type (a form's name), or null for all */
   type: string | null
-  command: 'wait' | 'watch'
-  /**
-   * a `wait` or `watch` without `--page`: it takes only what no other listener would, and asks no
-   * question again. At most one runs per project.
-   */
-  fallback?: boolean
+  /** who listens: its identity (`--as`, `WHITEBOARD_AS`, a plugin's session); null for an unnamed process */
+  as: string | null
 }
 
 /** How a toast looks and acts (Api.toast). */

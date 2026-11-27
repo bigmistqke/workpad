@@ -236,7 +236,7 @@ for (const [name, engine] of [
           data: { x: 'Yes' },
         }) + '\n',
       )
-      const watch = proj.spawn('watch', '--page', 'p')
+      const watch = proj.spawn('listen', '--follow', '--page', 'p')
       await until('the answer received', () => watch.output().includes('"a1"') || null)
       await proj.handle('a')
       await page.waitForSelector('form[name=a][data-wb-folded]')

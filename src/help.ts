@@ -41,7 +41,7 @@ the page was, when it was another session's.`,
 this once a session to know. It pings the session's channel, which pushes a pong into the session, the
 way answers will come, with the code to run \`whiteboard ping <code>\` with. Once confirmed, the channel
 listens on the session's pages, and the answers it brings count as received. No channel (exit 1), or no
-pong: nothing brings answers here, so wait for them.`,
+pong: nothing brings answers here, so listen for them.`,
   },
   show: {
     usage: '<page|file> [<anchor>]',
@@ -111,32 +111,24 @@ One chat's messages: whiteboard chat prune <page|file> <chat>.`,
   --last <n>           only the last n
   --follow             then print each new one as it comes`,
   },
-  wait: {
-    usage: '[--page <p>…] [--type <t>] [--timeout <s>] [--force]',
-    summary: "print every answer you haven't handled, or block for the next; each counts as received",
+  listen: {
+    usage: '[--page <p>…] [--type <t>] [--follow] [--timeout <s>] [--as <who>]',
+    summary: "print what you haven't handled on the pages (the reader's answers, other agents' messages), or block for the next",
     details: `${FILTERS}
-  --page again         several pages in one wait: it listens on each, and takes the answers of any
+  --page again         several pages in one listen: it listens on each, and takes what comes on any
+  --follow             never exit: print each as it comes
   --timeout <seconds>  exit 2 when nothing came
-  --force              take the page over from another wait or watch on it (that one exits 3)
+  --as <who>           who listens (else WHITEBOARD_AS, else the session an agent plugin names)
 
-It prints, one line each, every answer on the page you haven't handled, also from before it started,
-and exits; with none, it blocks until the next comes. An answer printed before and still not
-handled comes again, with "again": true. You handle one by replying in its chat (or to it), or with
-whiteboard handled <id>. Then it lists what is left: answers to handle, chats waiting for your reply,
-questions still unanswered.
+It prints, one line each, everything on the page you haven't handled, also from before it started,
+and exits; with none, it blocks until the next comes. Each counts as received by you. One you
+received before and still haven't handled comes again, with "again": true. You handle one by
+replying in its chat (or to it), or with whiteboard handled <id>. Then it lists what is left:
+answers to handle, chats waiting for your reply, questions still unanswered.
 
-One wait or watch a page: a second is refused (exit 1) unless --force. Without --page it is the
-fallback: only what no other wait or watch would take, on any page; one runs per project (a second
-exits 1), or, in a project of the machine's entries, one for the whole entry.`,
-  },
-  watch: {
-    usage: '[--page <p>…] [--type <t>] [--force]',
-    summary: 'like wait, but never exits: print each answer as it comes',
-    details: `${FILTERS}
-  --page again         several pages in one watch, as for wait
-  --force              take the page over from another wait or watch on it
-
-Without --page it is the fallback, as for wait.`,
+Any number listen on a page, and each hears everything there but its own events: agents can talk
+to each other in the same chats. Without --page it listens on every page (in a project of the
+machine's entries, every page of the entry).`,
   },
   append: {
     usage: '--page <p> --type <t> [--data <json>]',
@@ -145,7 +137,7 @@ Without --page it is the fallback, as for wait.`,
   handled: {
     usage: '<event id> [<event id>…]',
     summary:
-      'you are done with these answers: handled, so no wait hands them out again and nothing reminds you of them',
+      'you are done with these answers: handled, so no listen hands them out again and nothing reminds you of them',
     details: "Replying in an answer's chat (or to it) handles it too.",
   },
   thread: {
@@ -153,7 +145,7 @@ Without --page it is the fallback, as for wait.`,
     summary:
       'an answer or chat message with its question: the form as written, the chosen options marked, its answers and its chat',
     details:
-      'For acting on an answer you were handed (a wait, the channel) without piecing the question together from the page and the log. Reads the page and the log: no server needed.',
+      'For acting on an answer you were handed (a listen, the channel) without piecing the question together from the page and the log. Reads the page and the log: no server needed.',
   },
   status: {
     usage: '[--page <p>]',

@@ -10,10 +10,10 @@
 //   /api/index         every project's pages and what is open on them, as JSON (?entry=: one entry's),
 //                      for a page's menu of what waits elsewhere
 //   /api/shutdown      POST { version }: a newer whiteboard takes over; an older one is refused
-//   /api/listen?entry=<name>&command=wait|watch
-//                      the fallback of a whole entry, for as long as the connection is open: one per
-//                      entry, held on every page of its projects, also those that appear meanwhile;
-//                      its stream is told each project with who listens there (listeners.ts)
+//   /api/listen?entry=<name>[&as=<who>]
+//                      a listen over a whole entry, for as long as the connection is open: held on
+//                      every page of its projects, also those that appear meanwhile; its stream is
+//                      told the entry's projects (listeners.ts). Any number run
 //
 // A project's server is made when the project is found and closed when it goes, so a project
 // appears and disappears without a restart. Each keeps its own state, config and log, as it would
@@ -48,8 +48,6 @@ export interface HubOptions {
 interface Served extends EntryProject {
   project: Project
   server: WhiteboardServer
-  /** removes the entry's fallback from this project, while it holds one */
-  fallback?: () => void
 }
 
 /** A page, as /api/index gives it. */
@@ -103,19 +101,23 @@ export function createHub({
   version = VERSION,
 }: HubOptions = {}): Hub {
   const served = new Map<string, Served>()
-  // each entry's fallback, while one runs: the listener its projects hold, and what tells its stream
-  const fallbacks = new Map<string, { listener: Listener; tell: () => void }>()
-  /** An entry's fallback held on one of its projects, followed there; false when the project refuses it. */
-  function hold(s: Served, fb: { listener: Listener; tell: () => void }): boolean {
-    const off = s.server.addListener(fb.listener)
-    if (!off) return false
-    const unfollow = s.server.onListeners(() => fb.tell())
-    s.fallback = () => {
-      unfollow()
-      off()
-      delete s.fallback
-    }
-    return true
+  // the listens over a whole entry (`whiteboard listen` without a page in one of its projects): each
+  // held as a listener on every project of its entry, and what tells its stream the projects
+  interface EntryListen {
+    entry: string
+    listener: Listener
+    held: Map<Served, () => void>
+    tell: () => void
+  }
+  const entryListens = new Set<EntryListen>()
+  /** An entry listen held on one of its projects, so the project's pages say it listens. */
+  function hold(s: Served, el: EntryListen) {
+    if (!el.held.has(s)) el.held.set(s, s.server.addListener(el.listener))
+  }
+  /** Let go of a project (gone, or the listen ended). */
+  function release(s: Served, el: EntryListen) {
+    el.held.get(s)?.()
+    el.held.delete(s)
   }
 
   function sync(projects: EntryProject[]) {
@@ -124,7 +126,7 @@ export function createHub({
     const wanted = new Map(projects.map(p => [`${p.base}\n${p.dir}`, p]))
     for (const [key, s] of served)
       if (!wanted.has(key)) {
-        s.fallback?.()
+        for (const el of entryListens) release(s, el)
         s.server.close()
         served.delete(key)
         console.log(`whiteboard: ${s.base} is gone (${s.dir})`)
@@ -141,12 +143,11 @@ export function createHub({
       })
       const s: Served = { ...p, project, server }
       served.set(key, s)
-      const fb = fallbacks.get(p.entry)
-      if (fb) hold(s, fb)
+      for (const el of entryListens) if (el.entry === p.entry) hold(s, el)
       console.log(`whiteboard: ${p.base} → ${p.dir}`)
     }
-    // an entry's fallback follows its projects coming and going
-    for (const fb of fallbacks.values()) fb.tell()
+    // an entry listen follows its projects coming and going
+    for (const el of entryListens) el.tell()
   }
 
   // the overview at /: a project of the shared server's own, in the machine folder, whose overview
@@ -336,40 +337,24 @@ export function createHub({
   }
 
   /**
-   * The fallback of a whole entry (a `wait` or `watch` without --page in one of its projects): one
-   * per entry, refused (409) while another runs, or while a project of it has a fallback of its own
-   * (from a whiteboard before entries). Each project holds it as a listener, so its pages say an
-   * agent listens; its stream is told each project of the entry with who listens there, at once and
-   * whenever that or the projects change. The command itself reads the projects' logs.
+   * A listen over a whole entry (`whiteboard listen` without a page in one of its projects): any
+   * number run. Each project holds it as a listener, so its pages say who listens; its stream is
+   * told the entry's projects, at once and whenever they change. The command itself reads their logs.
    */
   function listenEntry(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
     const entry = q.get('entry')!
-    if (fallbacks.has(entry)) return sendJson(res, 409, { error: `another agent is the fallback of ${entry} already` })
     const mine = () => [...served.values()].filter(s => s.entry === entry)
-    const fb = { listener: listenerOf(q, true), tell: () => {} }
-    const held: Served[] = []
-    for (const s of mine()) {
-      if (!hold(s, fb)) {
-        for (const h of held) h.fallback?.()
-        return sendJson(res, 409, {
-          error: `${s.base} has a fallback of its own already (a wait or watch without --page)`,
-        })
-      }
-      held.push(s)
-    }
-    fallbacks.set(entry, fb)
+    const el: EntryListen = { entry, listener: listenerOf(q), held: new Map(), tell: () => {} }
+    for (const s of mine()) hold(s, el)
+    entryListens.add(el)
     const stream = holdStream(req, res, () => {
       closers.delete(stream.end)
-      if (fallbacks.get(entry) !== fb) return
-      fallbacks.delete(entry)
-      for (const s of mine()) s.fallback?.()
+      entryListens.delete(el)
+      for (const s of [...el.held.keys()]) release(s, el)
     })
-    fb.tell = () =>
-      stream.send('listeners', {
-        projects: mine().map(s => ({ dir: s.dir, base: s.base, listeners: s.server.listeners() })),
-      })
+    el.tell = () => stream.send('projects', { projects: mine().map(s => ({ dir: s.dir, base: s.base })) })
     closers.add(stream.end)
-    fb.tell()
+    el.tell()
   }
   const closers = new Set<() => void>()
 

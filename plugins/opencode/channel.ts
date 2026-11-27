@@ -7,7 +7,7 @@
 // For each, it is a channel of the core's (`ctx.channel`): `whiteboard ping` in the session makes
 // it say a pong, which the plugin brings into the session; once the agent confirmed it, the
 // channel listens on the session's pages (those it claimed with `whiteboard new`, also later
-// ones), as a `watch` does, and says each answer there. On its standard output, one JSON line each:
+// ones), as a `listen` does, and says each answer there. On its standard output, one JSON line each:
 //
 //   {"session":"ses_…","pong":true,"text":"whiteboard: pong. …"}
 //   {"session":"ses_…","id":"mwv…","page":"plan","type":"q","text":"plan: form q: \"Pears\" (id mwv…; …)"}
@@ -15,15 +15,15 @@
 // It hands the answers out without marking them: the plugin brings them in once their session is
 // idle, and then says
 //
-//   {"received":["mwv…"]}
+//   {"session":"ses_…","received":["mwv…"]}
 //
-// and the channel marks them received. Problems (a page another wait holds, a hand-out that
-// failed) go to `.whiteboard/opencode/channel.log`.
+// and the channel marks them received by that session. Problems (a hand-out that failed) go to
+// `.whiteboard/opencode/channel.log`.
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
 import type { CommandContext, WbEvent } from '../../src/define.ts'
-import { read, receive, receivedIds } from '../../src/events.ts'
+import { read, receive, receivedBy } from '../../src/events.ts'
 import { answerLine, pong } from '../../src/agents.ts'
 
 export async function channel(ctx: CommandContext) {
@@ -48,31 +48,15 @@ export async function channel(ctx: CommandContext) {
       },
     })
   }
-  // each page followed on its own, so another session's answers are never handed out here; a page
-  // another wait holds is left to it, and tried again on the next round
+  // each page followed on its own, so another session's answers are never handed out here
   const followed = new Set<string>()
-  const refused = new Set<string>()
   const follow = async () => {
     if (![...sessions.values()].some(Boolean)) return
     const pages = (await ctx.status()).filter(p => p.owner && sessions.get(p.owner))
     for (const { page, owner } of pages) {
       if (followed.has(page)) continue
       followed.add(page)
-      const stop = new AbortController()
-      const held = await ctx.listen(page, {
-        onReplaced: () => {
-          problem('a wait --force took the page over', { page })
-          stop.abort()
-          followed.delete(page)
-        },
-      })
-      if (held.refused) {
-        if (!refused.has(page)) problem('another wait holds the page', { page, reason: held.refused })
-        refused.add(page)
-        followed.delete(page)
-        continue
-      }
-      refused.delete(page)
+      await ctx.listen(page, { as: owner })
       const push = (e: WbEvent, again: boolean) =>
         say({
           session: owner,
@@ -82,25 +66,25 @@ export async function channel(ctx: CommandContext) {
           text: answerLine(e, again),
         })
       void ctx
-        .handOut({ page, exact: true }, push, { mark: false, signal: stop.signal })
+        .handOut({ page, exact: true }, push, { mark: false, as: owner })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
     }
   }
 
   /** The plugin brought these answers into their session. */
-  const received = (ids: string[]) => {
+  const received = (ids: string[], session: string) => {
     const { events } = read(ctx.eventsFile)
-    const had = receivedIds(events)
+    const had = receivedBy(events, session)
     for (const id of ids) {
       const e = events.find(x => x.id === id)
-      if (e && !had.has(id)) receive(ctx.eventsFile, e)
+      if (e && !had.has(id)) receive(ctx.eventsFile, e, session)
     }
   }
 
   const round = () => follow().catch(err => problem('finding the sessions’ pages failed', String(err)))
   const rl = readline.createInterface({ input: process.stdin })
   rl.on('line', line => {
-    let msg: { follow?: unknown; received?: unknown }
+    let msg: { follow?: unknown; received?: unknown; session?: unknown }
     try {
       msg = JSON.parse(line)
     } catch {
@@ -110,7 +94,7 @@ export async function channel(ctx: CommandContext) {
       if (!sessions.has(msg.follow)) hold(msg.follow)
       void round()
     }
-    if (Array.isArray(msg.received)) received(msg.received.map(String))
+    if (Array.isArray(msg.received) && typeof msg.session === 'string') received(msg.received.map(String), msg.session)
   })
   // opencode ended
   rl.on('close', () => process.exit(0))

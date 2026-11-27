@@ -14,8 +14,8 @@ const relFile = (file: string) => path.relative(process.cwd(), file) || file
 /** What is open on a page, in short phrases; the command that picks it up comes last, once. */
 const openOn = (p: PageStatus, options?: { waiting?: boolean }) => statusLines(p, relFile(p.file), options)
 
-/** The one wait for these pages: a --page each. */
-const waitOn = (pages: PageStatus[]) => `whiteboard wait ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
+/** The one listen for these pages: a --page each. */
+const waitOn = (pages: PageStatus[]) => `whiteboard listen ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
 
 /** For a page nobody listens on: a channel the session has may bring the answers instead. */
 const PING = 'run `whiteboard ping` if you haven\'t this session (answers may come to you); else'
@@ -46,7 +46,7 @@ export async function stopReminder(
     .map(p => {
       const todo: string[] = []
       if (toWait.length === 1 && toWait[0] === p)
-        todo.push(`${PING} run \`whiteboard wait --page ${relFile(p.file)}\` in the background`)
+        todo.push(`${PING} run \`whiteboard listen --page ${relFile(p.file)}\` in the background`)
       if (p.unhandled.length)
         todo.push(
           `act on the answers you were given and reply in their chat, or \`whiteboard handled ${p.unhandled.map(e => e.id).join(' ')}\``,
@@ -57,7 +57,7 @@ export async function stopReminder(
     })
     .concat(
       toWait.length > 1
-        ? [`Before ending your turn, ${PING} run one wait for these pages in the background: \`${waitOn(toWait)}\`.`]
+        ? [`Before ending your turn, ${PING} run one listen for these pages in the background: \`${waitOn(toWait)}\`.`]
         : [],
     )
     .join('\n')
@@ -94,7 +94,7 @@ const NPX = ['npx', '@bigmistqke/whiteboard']
 
 /** The pong a channel pushes into its session for `whiteboard ping`: what it means, and how to confirm it. */
 export const pong = (code: string) =>
-  `whiteboard: pong. Answers on your whiteboard pages will reach you like this message did, and count as received once they do: you need no \`whiteboard wait\`. Run \`whiteboard ping ${code}\` to confirm.`
+  `whiteboard: pong. Answers on your whiteboard pages will reach you like this message did, and count as received once they do: you need no \`whiteboard listen\`. Run \`whiteboard ping ${code}\` to confirm.`
 
 /** An answer a channel pushes into its session, in one line: the page, what the reader did, how to see its question. */
 export const answerLine = (e: WbEvent, again = false) =>
@@ -102,4 +102,4 @@ export const answerLine = (e: WbEvent, again = false) =>
 
 /** What to do about answers a channel brought: the same for every agent. */
 export const ANSWERS_NOTE =
-  'Act on each as on an answer from `whiteboard wait`. Then handle it: reply in its chat (`whiteboard append`), or `whiteboard handled <id>`.'
+  'Act on each as on an answer from `whiteboard listen`. Then handle it: reply in its chat (`whiteboard append`), or `whiteboard handled <id>`.'

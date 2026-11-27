@@ -260,26 +260,17 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     const form = e.target as HTMLFormElement
     const name = form.getAttribute('name')
     if (!name || !main.contains(form) || !forms.some(f => f.form === form)) return
-    // who listens as it is sent: an agent that takes it ends its wait right after
-    const takes = (fallback: boolean) =>
-      api.listeners().some(l => !!l.fallback === fallback && (l.type === name || l.type === null))
-    if (takes(false)) return
-    const fallback = takes(true)
+    // who listens as it is sent: one that takes it ends its listen right after
+    if (api.listeners().some(l => l.type === name || l.type === null)) return
     const sent = new MutationObserver(() => {
       if (form.dataset.wbState === 'sending') return
       sent.disconnect()
       if (form.dataset.wbState !== 'sent') return
-      if (fallback)
-        api.toast('Sent · to the fallback agent', {
-          name: 'sent',
-          details: 'No agent waits on this page, so the fallback agent receives it.',
-        })
-      else
-        api.toast('Sent · no agent listening', {
-          kind: 'warn',
-          name: 'sent',
-          details: 'Your answer stays in the log until an agent checks this page.',
-        })
+      api.toast('Sent · nobody listening', {
+        kind: 'warn',
+        name: 'sent',
+        details: 'Your answer stays in the log until someone listens on this page.',
+      })
     })
     sent.observe(form, { attributes: true, attributeFilter: ['data-wb-state'] })
     // going down, as the core's own (forms.ts): a form in a form doesn't bubble up to here

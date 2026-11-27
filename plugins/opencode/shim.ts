@@ -110,7 +110,7 @@ export const Whiteboard = async ({ client, directory }) => {
         : []),
     ].join('\\n')
     if (await send(session, text)) {
-      if (real.length) tell({ received: real.map(a => a.id) })
+      if (real.length) tell({ session, received: real.map(a => a.id) })
     } else held.set(session, [...answers, ...(held.get(session) ?? [])])
     return true
   }
