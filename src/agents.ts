@@ -130,4 +130,4 @@ export const answerLine = (e: WbEvent, again = false) =>
 
 /** What to do about answers a channel brought: the same for every agent. */
 export const ANSWERS_NOTE =
-  'Act on each as on an answer from `whiteboard listen`. Then handle it: reply in its chat (`whiteboard append`), or `whiteboard handled <id>`.'
+  'Act on each as on an answer from `whiteboard listen`. Then handle it with one of: a reply in its chat (`whiteboard append`), when you have something to say; else `whiteboard handled <id>`. Nothing more is needed.'

@@ -269,12 +269,18 @@ Each submit of a named form appends one line to the project's
 {"id":"…","ts":"2026-…","page":"plan","type":"deploy-review","action":"Approve","data":{"notes":"…"}}
 ```
 
-**Handle every answer you're given,** however it reached you. Once you
-acted on an answer, reply in its chat (that handles it) or run `whiteboard
-handled <id>`; a comment by replying in its thread. Until then it counts as
-received, not done: you are reminded of it, it is handed to you again
-(marked `"again": true`), and the page shows "received" instead of
-decided.
+**Handle every answer you're given,** however it reached you, with **one**
+of these, once you acted on it:
+
+- you have something to say about it: **reply in its chat** (a comment: in
+  its thread). The reply handles it; nothing more is needed.
+- you have nothing to say: **`whiteboard handled <id>`**.
+
+Until then it counts as received, not done: you are reminded of it, it is
+handed to you again (marked `"again": true`), and the page shows
+"received" instead of decided. Neither needs the page changed: change it
+only when what you did changes what it says (a plan step done, a
+question taken off).
 
 ### Who you are, and your pages
 
@@ -425,7 +431,8 @@ lines of a code block: those come to you as `comments:new` events, as
 answers do. `whiteboard docs` says how to reply (by editing the
 page, or in the thread with `whiteboard append`).
 
-After acting on an answer, update the page to say what you did with it.
+When acting on an answer changes what a page says (a step done, a decision
+made), update the page: the reader keeps it, not the chat.
 
 ## Putting changes up for review
 
