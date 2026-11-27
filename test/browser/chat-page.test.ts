@@ -106,3 +106,31 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test('a chat message is new only when the agent edits it: not the reader’s, not on load', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: '# P\n\n:::chat{name=talk}\n:::\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'before' }))
+  await page.goto(proj.url('p'))
+  await page.waitForSelector('[data-chat=talk] .wb-chat-message[data-from=agent] .wb-chat-bubble[data-md]')
+  await page.fill('[data-chat=talk] textarea', 'mine')
+  await page.press('[data-chat=talk] textarea', 'Enter')
+  await until('the reader’s message in the log', () =>
+    proj.events().some(e => e.type === 'chat:message' && e.data.text === 'mine') || null,
+  )
+  await page.waitForTimeout(500)
+  const marked = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('[data-chat=talk] .wb-chat-bubble.wb-new')].map(b => b.textContent!.trim()),
+    )
+  assert.deepEqual(await marked(), [], 'neither is new')
+  const agent = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'before')!
+  proj.cli('edit', agent.id, '--data', JSON.stringify({ text: 'after' }))
+  await until('the edit marked new', async () => ((await marked()).includes('after') ? true : null))
+  assert.deepEqual(await marked(), ['after'])
+  assert.deepEqual(errors, [])
+})

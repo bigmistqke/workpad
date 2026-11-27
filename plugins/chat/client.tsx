@@ -140,14 +140,17 @@ function Bubble(props: { text: string; event?: WbEvent }) {
   const wb = useWhiteboard()
   const md = createMemo(() => (props.event ? wb.message(props.event) : wb.markdown(props.text)))
   // the agent edited it (`whiteboard edit`: the same message, new text): the page marks it new until
-  // the reader has seen it, as a changed block on the page
+  // the reader has seen it, as a changed block on the page. Compared with the text it showed, not
+  // `defer`: the effect runs again as what it reads settles after mount, with the same text, and
+  // that is no edit (it marked every message new, the reader's own too)
   let el: HTMLElement | undefined
+  let shown: string | undefined
   createEffect(
     () => props.text,
-    () => {
-      el?.dispatchEvent(new CustomEvent('wb-changed', { bubbles: true }))
+    text => {
+      if (shown !== undefined && text !== shown) el?.dispatchEvent(new CustomEvent('wb-changed', { bubbles: true }))
+      shown = text
     },
-    { defer: true },
   )
   return (
     <Loading fallback={<div class="wb-chat-bubble">{props.text}</div>}>
