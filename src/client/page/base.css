@@ -620,6 +620,35 @@ details[open] > :last-child {
   border-radius: 50%;
   background: var(--ok);
 }
+/* the button that copies an agent's id: with a mouse, only on the row pointed at (or focused), so
+   a long list isn't a column of icons; on a touchscreen, which has no hover, always */
+.wb-listeners-copy {
+  margin-left: auto;
+  flex: none;
+  display: inline-flex;
+  padding: 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  visibility: hidden;
+}
+.wb-listeners li:is(:hover, :focus-within) .wb-listeners-copy,
+.wb-listeners-copy[data-copied] {
+  visibility: visible;
+}
+.wb-listeners-copy:hover {
+  color: var(--text);
+}
+.wb-listeners-copy[data-copied] {
+  color: var(--ok);
+}
+@media (pointer: coarse) {
+  .wb-listeners-copy {
+    visibility: visible;
+  }
+}
 /* one line each: a long name (a session's id) is cut short, whole on hover */
 .wb-listeners-who {
   min-width: 0;

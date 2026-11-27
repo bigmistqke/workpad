@@ -82,5 +82,13 @@ test('the list of who listens shows a name once the agent gives itself one, the 
   proj.run(['agent', 'name', 'reviewer'], { env: { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: 'abc-123' } })
   await until('the name, as it is given', async () => ((await row.textContent()) === 'reviewer' ? true : null))
   assert.equal(await row.getAttribute('title'), 'abc-123')
+  // its button copies the id; with a mouse it shows on the row pointed at
+  const copy = row.locator('.wb-listeners-copy')
+  await row.hover()
+  assert.equal(await copy.isVisible(), true)
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await copy.click()
+  await until('a check for a moment', () => copy.evaluate(b => b.hasAttribute('data-copied') || null))
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'abc-123')
   assert.deepEqual(errors, [])
 })

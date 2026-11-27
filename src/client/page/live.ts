@@ -3,9 +3,36 @@
 // page). Grey: live, but nobody listens, so answers wait in the log. A ring: not connected, the
 // page may be out of date (the core reconnects and catches up). What it says on hover tells them
 // apart. Only the overview and folders have no answers: there it says only whether the page is live.
-// On a page, a click on the dot lists who listens: each by its identity (`--agent`, `WHITEBOARD_AGENT`, a
-// plugin's session).
+// On a page, a click on the dot lists who listens: each by its name, else its id (`--agent`,
+// `WHITEBOARD_AGENT`, a plugin's session), with a button that copies the id (what reopens its
+// session: `claude --resume <id>`).
 import type { Api, PageHandle } from '../../define.ts'
+import { CHECK_ICON, COPY_ICON } from '../../icons.ts'
+
+/** A button that copies an agent's id, a check for a moment once it did. */
+function copyButton(id: string): HTMLButtonElement {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'wb-listeners-copy'
+  button.title = 'copy id'
+  button.setAttribute('aria-label', `copy id ${id}`)
+  button.innerHTML = COPY_ICON
+  button.addEventListener('click', async e => {
+    e.stopPropagation()
+    try {
+      await navigator.clipboard.writeText(id)
+      button.innerHTML = CHECK_ICON
+      button.dataset.copied = ''
+      setTimeout(() => {
+        button.innerHTML = COPY_ICON
+        delete button.dataset.copied
+      }, 1200)
+    } catch {
+      button.title = 'could not copy'
+    }
+  })
+  return button
+}
 
 export function trackLive(root: HTMLElement, handle: PageHandle, api: Api) {
   const dot = root.querySelector<HTMLElement>('.wb-live')
@@ -58,9 +85,10 @@ function listenersPopup(dot: HTMLElement, api: Api) {
       const name = document.createElement('span')
       name.className = 'wb-listeners-who'
       name.textContent = l.name ?? l.agent ?? 'unnamed'
-      // its id (whole, also one cut short); one that said nothing about itself: how it would
+      // its id on hover (whole, also one cut short); one that said nothing about itself: how it would
       li.title = l.agent ?? 'listening without --agent, WHITEBOARD_AGENT or an agent plugin naming it'
       li.append(name)
+      if (l.agent) li.append(copyButton(l.agent))
       list.append(li)
     }
     box.append(list)
