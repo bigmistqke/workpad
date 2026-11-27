@@ -353,7 +353,9 @@ export function trackForms(el: HTMLElement, pageId: string, core: Api) {
   document.addEventListener('input', onOtherInput)
   document.addEventListener('input', saveDraft)
   document.addEventListener('change', saveDraft)
-  document.addEventListener('submit', onSubmit)
+  // as it goes down, not up: a submit from a form inside another (one in an agent's message, in
+  // the chat under a form) bubbles no further than that form, so the document never hears it
+  document.addEventListener('submit', onSubmit, { capture: true })
   api.onRendered(refresh)
   api.listeners.on(mark)
   api.events.on(() => {

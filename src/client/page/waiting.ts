@@ -282,5 +282,6 @@ export function trackWaiting(root: HTMLElement, core: Api) {
         })
     })
     sent.observe(form, { attributes: true, attributeFilter: ['data-wb-state'] })
-  })
+    // going down, as the core's own (forms.ts): a form in a form doesn't bubble up to here
+  }, { capture: true })
 }

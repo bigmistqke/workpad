@@ -69,3 +69,40 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test(
+  "chat as a page under a form: a form in the agent's message is sent, not submitted by the browser",
+  { timeout: 60000 },
+  async t => {
+    // the chat under a form is inside that form, so a form in its message is a form in a form
+    const proj = await project({ pages: { p: '# P\n\n:::form{name=ask}\n:radio[Yes]{name=pick}\n:::\n' } })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    proj.cli(
+      'append',
+      '--page',
+      'p',
+      '--type',
+      'chat:message',
+      '--data',
+      JSON.stringify({ chat: 'ask', text: ':::form{name=seam}\n:radio[Agnostic]{name=pick}\n:::' }),
+    )
+    await page.goto(proj.url('p'))
+    const form = page.locator('form[name="ask/seam"]')
+    await form.waitFor({ state: 'attached' })
+    const at = page.url()
+    // as its button sends it: the browser's own submit, unless the page takes it
+    await form.evaluate((f: HTMLFormElement) => {
+      f.querySelector<HTMLInputElement>('input[value=Agnostic]')!.checked = true
+      f.requestSubmit(f.querySelector('button'))
+    })
+    const sent = await until('the answer in the log', () => proj.events().find(e => e.type === 'ask/seam') ?? null)
+    assert.deepEqual(sent.data, { pick: 'Agnostic' })
+    assert.equal(page.url(), at, 'the page did not go anywhere')
+    assert.equal(proj.events().filter(e => e.type === 'ask').length, 0, 'the form around it was not sent')
+    assert.deepEqual(errors, [])
+  },
+)
