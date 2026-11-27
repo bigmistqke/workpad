@@ -21,6 +21,7 @@ import path from 'node:path'
 import readline from 'node:readline'
 import type { CommandContext, WbEvent } from '../../src/define.ts'
 import { read, receive, receivedIds } from '../../src/events.ts'
+import { describe } from '../../src/agents.ts'
 import { claudeProcess, recordedSession } from './session.ts'
 
 const INSTRUCTIONS = [
@@ -40,18 +41,6 @@ const RECEIVED = {
     properties: { ids: { type: 'array', items: { type: 'string' }, description: 'the ids from the messages' } },
     required: ['ids'],
   },
-}
-
-/** One line per answer: what the reader did, in words. */
-export function describe(e: WbEvent): string {
-  const d = (e.data ?? {}) as Record<string, unknown>
-  if (e.type === 'chat:message') return `chat ${d.chat}: "${d.text}"`
-  if (e.type === 'comments:new') return `comment on "${d.quote ?? d.at ?? ''}": "${d.text}"`
-  // what was chosen or written; the button only when it is the answer itself (no fields)
-  const fields = Object.entries(d).filter(([, v]) => v !== '' && v != null && !(Array.isArray(v) && !v.length))
-  const said = fields.map(([k, v]) => (fields.length === 1 ? JSON.stringify(v) : `${k}: ${JSON.stringify(v)}`))
-  if (said.length) return `form ${e.type}: ${said.join(', ')}`
-  return `form ${e.type}: clicked ${e.action ?? 'send'}`
 }
 
 export async function channel(ctx: CommandContext) {

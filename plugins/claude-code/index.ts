@@ -29,19 +29,12 @@
 // session the core records when `whiteboard new` claims a page.
 import fs from 'node:fs'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
-import type { CommandContext, PageStatus, Plugin, WbEvent } from '../../src/define.ts'
-import { statusLines, whose } from '../../src/status.ts'
+import type { CommandContext, Plugin } from '../../src/define.ts'
+import { contextReminder, stopReminder, whiteboardCommand } from '../../src/agents.ts'
 import { channel } from './channel.ts'
 import { recordSession } from './session.ts'
 
-/** What is open on a page, in short phrases; the command that picks it up comes last, once. */
-const openOn = (p: PageStatus, options?: { waiting?: boolean }) => statusLines(p, relFile(p.file), options)
-
 type Mode = 'stop' | 'prompt' | 'session' | 'channel'
-
-/** The one wait for these pages: a --page each. */
-const waitOn = (pages: PageStatus[]) => `whiteboard wait ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
 
 /** Claude Code's settings file, as far as hooks go. */
 interface Settings {
@@ -128,101 +121,26 @@ function hookInput(): { session_id?: string; stop_hook_active?: boolean } {
   }
 }
 
-const relFile = (file: string) => path.relative(process.cwd(), file) || file
 async function hook(ctx: CommandContext, mode: Mode) {
   const input = hookInput()
   const session = input.session_id ?? process.env.CLAUDE_CODE_SESSION_ID ?? null
   // the channel's environment can hold an id the conversation left (a resume): tell it the current one
   if (input.session_id) recordSession(ctx.dataDir, input.session_id)
   if (mode === 'channel') return
-  const pages = await ctx.status()
-  const busy = pages.filter(p => p.unreceived.length || p.open.length || p.unhandled.length || p.awaitingReply.length)
-  const mine = busy.filter(p => session && p.owner === session)
 
   if (mode === 'stop') {
-    // A turn ends with something on the session's pages left: questions nobody listens for or
-    // answers no agent received (the agent forgot to wait again), answers it was given and didn't
-    // handle, chats where the reader wrote last. Its turn goes on once, with that as the reason;
-    // Claude Code marks a turn a hook continued (stop_hook_active), and that one ends, with what
-    // is open shown to the reader instead.
-    const loose = mine.filter(
-      p => p.unheard.length || p.unreceived.length || p.unhandled.length || p.awaitingReply.length,
-    )
-    if (!loose.length) return
-    // what is left, without the command line: the reason says what to do
-    const said = (p: PageStatus) =>
-      openOn(p, { waiting: false })
-        .filter(l => !l.startsWith('→'))
-        .join('; ')
-    const shown = `whiteboard: ${loose.map(p => `${p.page}: ${said(p)}`).join(' · ')}`
-    if (input.stop_hook_active) {
-      console.log(JSON.stringify({ systemMessage: shown }))
-      return
-    }
-    // what to do about each: wait for what nobody listens for, handle what it was given, reply in
-    // the chats waiting for it. Pages to wait on: one wait for all of them, said once at the end
-    const toWait = loose.filter(p => p.unheard.length || p.unreceived.length)
-    const reason = loose
-      .map(p => {
-        const todo: string[] = []
-        if (toWait.length === 1 && toWait[0] === p)
-          todo.push(`run \`whiteboard wait --page ${relFile(p.file)}\` in the background`)
-        if (p.unhandled.length)
-          todo.push(
-            `act on the answers you were given and reply in their chat, or \`whiteboard handled ${p.unhandled.map(e => e.id).join(' ')}\``,
-          )
-        if (p.awaitingReply.length)
-          todo.push(`reply in the chat${p.awaitingReply.length > 1 ? 's' : ''} ${p.awaitingReply.join(', ')}`)
-        return `On your whiteboard page ${p.page}: ${said(p)}.${todo.length ? ` Before ending your turn: ${todo.join('; ')}.` : ''}`
-      })
-      .concat(
-        toWait.length > 1
-          ? [`Before ending your turn, run one wait for these pages in the background: \`${waitOn(toWait)}\`.`]
-          : [],
-      )
-      .join('\n')
-    console.log(JSON.stringify({ decision: 'block', reason, systemMessage: shown }))
+    // A turn ends with something on the session's pages left: its turn goes on once, with that as
+    // the reason; Claude Code marks a turn a hook continued (stop_hook_active), and that one ends,
+    // with what is open shown to the reader instead.
+    const left = await stopReminder(ctx, session)
+    if (!left) return
+    if (input.stop_hook_active) return void console.log(JSON.stringify({ systemMessage: left.shown }))
+    console.log(JSON.stringify({ decision: 'block', reason: left.reason, systemMessage: left.shown }))
     return
   }
-
-  // prompt and session: what is printed becomes context for the agent. Answers on its own pages
-  // that no agent received are handed over here, as a wait would, and count as received from then on; the
-  // agent still handles each (replies, or marks it handled). Those received before and not handled are named,
-  // not repeated in full. Only the page itself: a page below it may be another session's.
-  const out: string[] = []
-  for (const p of mine) {
-    const handed: WbEvent[] = []
-    await ctx.handOut({ page: p.page, exact: true }, e => handed.push(e), { follow: false, unreceived: true })
-    if (handed.length) {
-      out.push(
-        `Answers on your page ${p.page} (${relFile(p.file)}) that no agent received yet; they are yours now: reply in their chat, or \`whiteboard handled <id>\` once you acted on one:`,
-      )
-      for (const e of handed) out.push(JSON.stringify(e))
-    }
-    if (p.unhandled.length)
-      out.push(
-        `Answers on your page ${p.page} you were handed and haven't handled: ${p.unhandled.map(e => `${e.type} ${e.id}`).join(', ')}. Reply in their chat, or \`whiteboard handled <id>\` once you acted on one.`,
-      )
-    if (p.awaitingReply.length)
-      out.push(
-        `Waiting for your reply on ${p.page}: the chat${p.awaitingReply.length > 1 ? 's' : ''} ${p.awaitingReply.join(', ')}.`,
-      )
-    if (p.unheard.length) out.push(`Nobody listens for ${p.unheard.join(', ')} on your page ${p.page}.`)
-  }
-  // one wait for every page nobody listens on
-  const unheard = mine.filter(p => p.unheard.length)
-  if (unheard.length) out.push(`Run \`${waitOn(unheard)}\` in the background: one wait for all of them.`)
-  if (mode === 'session') {
-    // a new session may carry on work another one started: say what is open elsewhere, without handing it over
-    const others = busy.filter(p => !mine.includes(p))
-    if (others.length) {
-      out.push(
-        "Other pages in this whiteboard project with something open (not this session's; their answers stay for whoever waits on them):",
-      )
-      for (const p of others) out.push(`- ${p.page} (${whose(p, session)}): ${openOn(p).join(' ')}`)
-    }
-  }
-  if (out.length) console.log(out.join('\n'))
+  // prompt and session: what is printed becomes context for the agent
+  const context = await contextReminder(ctx, session, mode)
+  if (context) console.log(context)
 }
 
 /** A JSON file of Claude Code's settings ({} when there is none). */
@@ -243,21 +161,6 @@ function writeJson(file: string, value: object) {
   fs.renameSync(`${file}.tmp`, file)
 }
 
-/**
- * How Claude Code runs whiteboard here: the project's own copy when it depends on it (the version
- * it pins, for everyone who clones it), else the one on the PATH, else from npm. Claude Code runs
- * these outside any node_modules/.bin; npx finds the project's copy, and names the package, since
- * `npx whiteboard` alone would fetch another one.
- */
-function whiteboardCommand(dir: string): string[] {
-  for (let d = dir; ; d = path.dirname(d)) {
-    if (fs.existsSync(path.join(d, 'node_modules', '@bigmistqke', 'whiteboard'))) return NPX
-    if (path.dirname(d) === d) break
-  }
-  const onPath = spawnSync('sh', ['-c', 'command -v whiteboard'], { encoding: 'utf8' }).status === 0
-  return onPath ? ['whiteboard'] : NPX
-}
-const NPX = ['npx', '@bigmistqke/whiteboard']
 
 /** What install and uninstall act on: both, or the one named. */
 function parts(positionals: string[], command: string): Part[] {
