@@ -44,7 +44,12 @@ export const isEventId = (id: unknown): id is string =>
  * is set only for events the command line writes ('cli'), so that waits skip them and pages can
  * tell them apart; what the browser appends has none.
  */
-export function appendEvent(file: string, input: EventInput, from: 'cli' | null = null): WbEvent {
+export function appendEvent(
+  file: string,
+  input: EventInput,
+  from: 'cli' | null = null,
+  by: string | null = null,
+): WbEvent {
   const event: WbEvent = {
     id: isEventId(input.id) ? input.id : `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
     ts: new Date().toISOString(),
@@ -53,6 +58,7 @@ export function appendEvent(file: string, input: EventInput, from: 'cli' | null 
     action: input.action ?? null,
     data: input.data ?? {},
     ...(from ? { from } : {}),
+    ...(by ? { by } : {}),
   }
   fs.appendFileSync(file, JSON.stringify(event) + '\n')
   return event
@@ -287,14 +293,14 @@ export function matches(event: WbEvent, { page, pages, type, exact }: EventFilte
 // agent is done with it, a `whiteboard:handled` (status.ts says what else counts as handled). The
 // log is the only record: pages and `status` read the same marks.
 
-/** Record that an agent received `event`, so no other wait takes it too. */
-export function receive(file: string, event: WbEvent): WbEvent {
-  return appendEvent(file, { page: event.page, type: RECEIVED, data: { event: event.id } }, 'cli')
+/** Record that an agent (`by`, when it is known) received `event`. */
+export function receive(file: string, event: WbEvent, by: string | null = null): WbEvent {
+  return appendEvent(file, { page: event.page, type: RECEIVED, data: { event: event.id } }, 'cli', by)
 }
 
-/** Record that the agent handled `event` (`whiteboard handled`): it is no longer handed out. */
-export function handle(file: string, event: WbEvent): WbEvent {
-  return appendEvent(file, { page: event.page, type: HANDLED, data: { event: event.id } }, 'cli')
+/** Record that an agent (`by`) handled `event` (`whiteboard handled`): it is no longer handed out. */
+export function handle(file: string, event: WbEvent, by: string | null = null): WbEvent {
+  return appendEvent(file, { page: event.page, type: HANDLED, data: { event: event.id } }, 'cli', by)
 }
 
 // ---- handing out ---------------------------------------------------------------------------------
@@ -337,6 +343,8 @@ export interface HandOutOptions {
    * it (a wait or watch on a page), an answer received before and not handled is handed out again.
    */
   unreceived?: boolean
+  /** who it hands out to (an identity), recorded with each received mark */
+  by?: string | null
   /**
    * Mark each as received once handed out (default true). Without, the receiver marks it itself
    * once it has it (a channel: when the agent confirms it got the message).
@@ -372,6 +380,7 @@ export function handOut(
     unreceived = false,
     batch = false,
     mark = true,
+    by = null,
   } = options
   return new Promise(resolve => {
     let got = 0
@@ -388,7 +397,7 @@ export function handOut(
     // false once enough were handed out
     const hand = (e: WbEvent) => {
       onEvent(e, before.has(e.id))
-      if (mark) receive(file, e)
+      if (mark) receive(file, e, by)
       // onEvent may have aborted it (a hand-out over several logs that has enough)
       return ++got < count && !signal?.aborted
     }

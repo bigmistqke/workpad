@@ -103,6 +103,7 @@ const { values: opts, positionals } =
           write: { type: 'boolean' },
           read: { type: 'boolean' },
           full: { type: 'boolean' },
+          as: { type: 'string' },
         },
       })
 
@@ -400,6 +401,15 @@ const loaded = new Map<string, ReturnType<ReturnType<typeof createConfigLoader>[
 const projectConfig = (proj: Project) => {
   if (!loaded.has(proj.dir)) loaded.set(proj.dir, createConfigLoader(proj, { pages: false }).config())
   return loaded.get(proj.dir)!
+}
+
+/**
+ * Who runs this command: `--as`, else `WHITEBOARD_AS`, else the agent session a plugin names; null
+ * when none says (a bare process). Any harness, a shell or a script can name itself with the first
+ * two: a plugin only fills it in for the agent programs it knows.
+ */
+async function whoAmI(proj: Project): Promise<string | null> {
+  return (opts.as as string | undefined) || process.env.WHITEBOARD_AS || (await currentSession(proj))
 }
 
 /**
@@ -838,11 +848,12 @@ switch (cmd) {
     if (!positionals.length) throw new Error('usage: whiteboard handled <event id> [<event id>…]')
     const events = readEvents(proj.eventsFile)
     const handled = handledIds(events)
+    const me = await whoAmI(proj)
     for (const id of positionals) {
       const event = events.find(e => e.id === id)
       if (!event) throw new Error(`no event ${id} in ${proj.eventsFile}`)
       if (handled.has(id)) console.error(`whiteboard: ${id} was handled already`)
-      else console.log(JSON.stringify(handle(proj.eventsFile, event)))
+      else console.log(JSON.stringify(handle(proj.eventsFile, event, me)))
     }
     break
   }
@@ -962,7 +973,9 @@ switch (cmd) {
       }
     }
     console.log(
-      JSON.stringify(appendEvent(proj.eventsFile, { page: pageId(proj, pageOpt), type: opts.type, data }, 'cli')),
+      JSON.stringify(
+        appendEvent(proj.eventsFile, { page: pageId(proj, pageOpt), type: opts.type, data }, 'cli', await whoAmI(proj)),
+      ),
     )
     break
   }

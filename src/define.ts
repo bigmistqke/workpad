@@ -531,6 +531,11 @@ export interface WbEvent {
   data: Record<string, unknown>
   /** 'cli' for events the command line appended (`whiteboard append`), such as an agent's reply */
   from?: 'cli'
+  /**
+   * who appended it, when the command line knows: `--as`, else `WHITEBOARD_AS`, else the agent
+   * session a plugin names. An agent's events reach every listener but this identity.
+   */
+  by?: string
   /** in the browser: a wait or watch handed this event to an agent */
   received?: true
   /** in the browser: the agent handled this event (acknowledged it, or replied to it) */
