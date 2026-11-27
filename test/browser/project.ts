@@ -148,6 +148,21 @@ export async function project({
 }
 
 /** A browser page that records console errors. */
+/**
+ * Skip the WebKit tests (node:test's `skip`, with why): `WHITEBOARD_SKIP_WEBKIT` set.
+ *
+ * Added because of sandboxing: once agents ran the suite inside a sandbox wrapper (Agent Safehouse,
+ * on macOS's sandbox-exec), every WebKit test timed out. WebKit runs its pages in processes it
+ * sandboxes itself, handing each extensions to system services, and macOS allows neither inside
+ * another sandbox: its log says "Could not create a '…' sandbox extension", the page closes at
+ * once, and the test waits out its timeout. No rule in the outer sandbox fixes that. Chromium has a
+ * switch for it (`--no-sandbox`, which Playwright passes), WebKit has none. So an agent in a sandbox
+ * sets this and the WebKit tests show as skipped; run them outside one.
+ */
+export const SKIP_WEBKIT: string | false = process.env.WHITEBOARD_SKIP_WEBKIT
+  ? 'WHITEBOARD_SKIP_WEBKIT is set: WebKit cannot run inside a sandbox'
+  : false
+
 export async function browser(): Promise<{ browser: Browser; page: Page; errors: string[]; newPage(): Promise<Page> }> {
   const b = await chromium.launch()
   // one context for all pages: they share cookies (the project's token), like windows of one browser

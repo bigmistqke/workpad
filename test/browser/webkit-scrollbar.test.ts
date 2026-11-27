@@ -10,7 +10,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { webkit } from 'playwright'
-import { project, until } from './project.ts'
+import { SKIP_WEBKIT, project, until } from './project.ts'
 
 const SCROLLBARS = `* { scrollbar-width: auto !important; scrollbar-color: auto !important; }
 ::-webkit-scrollbar { width: 12px; height: 12px; }
@@ -25,7 +25,7 @@ const MESSAGE = ['Short:', '', '```ts', 'const x = 1', '```', '', 'Long:', '', '
 
 test(
   'WebKit: a code block in a chat message has its scrollbar inside its height; one that fits has none',
-  { timeout: 60000 },
+  { timeout: 60000, skip: SKIP_WEBKIT },
   async t => {
     const proj = await project({ pages: { c: PAGE } })
     const b = await webkit.launch()

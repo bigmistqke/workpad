@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium, webkit, type Page } from 'playwright'
-import { project, until } from './project.ts'
+import { SKIP_WEBKIT, project, until } from './project.ts'
 
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
 const list = (n: number) => Array.from({ length: n }, (_, i) => `- Item ${i}.`).join('\n')
@@ -57,7 +57,7 @@ for (const [name, engine] of [
 ] as const) {
   test(
     `${name}: what the reader reads stays where it is while the page changes above and around it`,
-    { timeout: 90000 },
+    { timeout: 90000, skip: name === 'WebKit' && SKIP_WEBKIT },
     async t => {
       const proj = await project({
         pages: {
@@ -177,7 +177,7 @@ for (const [name, engine] of [
 ] as const) {
   test(
     `${name}: the form the reader answers stays where it is while a form above it changes`,
-    { timeout: 60000 },
+    { timeout: 60000, skip: name === 'WebKit' && SKIP_WEBKIT },
     async t => {
       const proj = await project({
         pages: {
