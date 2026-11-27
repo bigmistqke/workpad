@@ -1,6 +1,6 @@
 // Installed by `whiteboard opencode install`, which writes it again; `whiteboard opencode uninstall` removes it.
-// It brings the reader's answers on this opencode session's whiteboard pages into it, and reminds
-// the agent of what is open on them. See the opencode plugin of @bigmistqke/whiteboard.
+// It brings the reader's answers on this opencode session's whiteboard pages into it, and sends a
+// turn that ends with something left on them on once. See the opencode plugin of @bigmistqke/whiteboard.
 import { spawn } from 'node:child_process'
 import readline from 'node:readline'
 
@@ -109,22 +109,10 @@ export const Whiteboard = async ({ client, directory }) => {
     'chat.message': async (input, output) => {
       const session = input.sessionID
       if (input.agent || input.model) last.set(session, { agent: input.agent, model: input.model })
-      const ours = output.parts.some(p => p.type === 'text' && p.text?.startsWith(MARK))
       busy.add(session)
-      if (ours) return
+      if (output.parts.some(p => p.type === 'text' && p.text?.startsWith(MARK))) return
       sentOn.delete(session)
-      const first = !known.has(session)
       follow(session)
-      const context = await run(['hook', first ? 'session' : 'prompt'], session)
-      if (!context) return
-      output.parts.push({
-        id: 'prt_' + Date.now().toString(16).padStart(12, '0') + Math.random().toString(36).slice(2, 16),
-        sessionID: session,
-        messageID: output.message.id,
-        type: 'text',
-        text: context,
-        synthetic: true,
-      })
     },
 
     event: async ({ event }) => {
