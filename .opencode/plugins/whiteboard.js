@@ -6,6 +6,7 @@ import readline from 'node:readline'
 
 const WHITEBOARD = ["whiteboard"]
 const MARK = '[whiteboard]'
+const ANSWERS_NOTE = "Act on each as on an answer from `whiteboard wait`. Then handle it: reply in its chat (`whiteboard append`), or `whiteboard handled <id>`."
 
 export const Whiteboard = async ({ client, directory }) => {
   const env = session => ({ ...process.env, ...(session ? { OPENCODE_SESSION_ID: session } : {}) })
@@ -80,13 +81,17 @@ export const Whiteboard = async ({ client, directory }) => {
     if (!answers?.length) return false
     held.delete(session)
     busy.add(session)
+    const pongs = answers.filter(a => a.pong)
+    const real = answers.filter(a => !a.pong)
     const text = [
-      'The reader answered on your whiteboard pages:',
-      ...answers.map(a => '- ' + a.text),
-      'Act on each as on an answer from `whiteboard wait`: they count as received. Then handle it: reply in its chat (`whiteboard append`), or `whiteboard handled <id>`.',
+      ...pongs.map(a => a.text),
+      ...(real.length
+        ? ['The reader answered on your whiteboard pages (received already):', ...real.map(a => '- ' + a.text), ANSWERS_NOTE]
+        : []),
     ].join('\n')
-    if (await send(session, text)) tell({ received: answers.map(a => a.id) })
-    else held.set(session, [...answers, ...(held.get(session) ?? [])])
+    if (await send(session, text)) {
+      if (real.length) tell({ received: real.map(a => a.id) })
+    } else held.set(session, [...answers, ...(held.get(session) ?? [])])
     return true
   }
 
@@ -132,6 +137,8 @@ export const Whiteboard = async ({ client, directory }) => {
       if (!idle || !busy.has(session)) return
       busy.delete(session)
       if (!known.has(session)) return
+      // pages it made this turn: the channel looks for them now, not at its next round
+      tell({ follow: session })
       if (await bring(session)) return
       const left = await run(['hook', 'stop'], session)
       if (!left || busy.has(session)) return

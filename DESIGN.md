@@ -793,12 +793,8 @@ agent forgetting a wait is caught from outside it:
   that it keeps), each with a listener at the server
   (`ctx.listen`, as a watch holds one), and sends each answer as a
   `notifications/claude/channel` message: one line in words (what was chosen
-  or written), the page, id and type as attributes. It marks nothing when it
-  sends (`ctx.handOut` with `mark: false`): Claude Code doesn't tell a server
-  whether it loaded it as a channel (a session without the development
-  flag starts the server all the same and drops its messages), so a send
-  proves nothing. The agent marks an answer received with the channel's
-  `received` tool as it starts on it. Tried first: `watch --send
+  or written), the page, id and type as attributes, received as it is sent
+  (see the ping, below). Tried first: `watch --send
   claude-code`, posting into Claude Code's cross-session socket; it worked,
   but the format was undocumented, every message came framed as one from
   another Claude session, and the agent had to start a watch per page.
@@ -823,6 +819,26 @@ agent forgetting a wait is caught from outside it:
   `hook prompt`'s context (`hook session` for a session's first) as a
   synthetic part. The reminders' wording is shared with Claude Code's
   (`src/agents.ts`).
+- **The ping.** Whether what a channel pushes reaches the agent, the
+  channel can't know: Claude Code starts the server also when the session
+  didn't load it as a channel (no flag, `-p`, an organisation's policy, an
+  account channels don't work with), drops what it sends without a word, and
+  its handshake is the same either way (measured, and the docs say so). Its
+  command line names the flag, but one present doesn't mean it loaded. So
+  the agent closes the loop: `whiteboard ping` (the core's) sends each of the
+  session's channels a ping with a code (`/api/ping`, over the line each holds
+  at `/api/channel`: `ctx.channel`), the channel pushes it into the session
+  as a pong, and the agent confirms with `whiteboard ping <code>`. Until
+  then a channel listens on no page, so the pages and `status` say nobody
+  listens and a `wait` can take them; once confirmed, it listens, and what
+  it sends counts as received, for both plugins alike: the Claude Code
+  channel marks on sending (a `received` tool the agent called for each
+  answer is gone), the opencode one once the message is in. The confirmation
+  is the channel process's, not the session's: a resume started without the
+  flag starts a new, unconfirmed one; a channel confirmed before a server
+  restart says so when it connects again. One command for every agent
+  program, so the skill names it once; a plugin for another agent only
+  pushes the pong and the answers.
 
 ### Loading and reloading
 

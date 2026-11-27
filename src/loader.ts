@@ -40,6 +40,7 @@ export const BUILTIN_COMMANDS = new Set([
   'root',
   'new',
   'claim',
+  'ping',
   'show',
   'url',
   'anchors',

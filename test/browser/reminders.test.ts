@@ -55,7 +55,7 @@ test(
     assert.equal(first.decision, 'block')
     assert.match(
       first.reason,
-      /On your whiteboard page mine: nobody listens for ask\. Before ending your turn: run `whiteboard wait --page \S*mine\.md` in the background\./,
+      /On your whiteboard page mine: nobody listens for ask\. Before ending your turn: run `whiteboard ping` if you haven't this session \(answers may come to you\); else run `whiteboard wait --page \S*mine\.md` in the background\./,
     )
     const again = JSON.parse(stop(true).stdout)
     assert.equal(again.decision, undefined, 'a turn the hook continued ends')

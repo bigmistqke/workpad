@@ -25,19 +25,25 @@ committed for everyone who works on it.
 ## The channel
 
 An MCP server, `whiteboard claude-code channel`, that Claude Code starts
-with each session. It listens on the pages that session claimed (also ones
-it claims later), as a `watch` does, and pushes each answer you give there
-into the session, as a message:
+with each session. Once the agent has checked that it works (below), it
+listens on the pages that session claimed (also ones it claims later), as a
+`watch` does, and pushes each answer you give there into the session, as a
+message:
 
 ```text
-<channel source="whiteboard" page="plan" id="mwv…" type="scope">form scope: "Smaller"</channel>
+<channel source="whiteboard" page="plan" id="mwv…" type="scope">plan: form scope: "Smaller" (id mwv…; …)</channel>
 ```
 
-The agent needs no `wait`, and gets your answer while it works. It calls
-the channel's `received` tool as it starts on it: only then does the answer
-count as received, and the form folds. Until then the page shows it as not
-received, since Claude Code doesn't tell the server whether a message
-arrived.
+The agent needs no `wait`, and gets your answer while it works; the answer
+counts as received once it is sent, and the form folds.
+
+Claude Code starts the server also when the session was started without
+the channel (without the flag below, with `-p`, or when an organisation's
+policy turns channels off), and then drops what it sends without a word.
+So the channel listens on nothing until the agent has run `whiteboard
+ping`: the channel pushes a pong into the session, with a code, and the
+agent confirms it with `whiteboard ping <code>`. Until then your pages say
+nobody listens, and a `wait` can take them.
 
 Channels are a research preview of Claude Code: a session loads one only
 when started with

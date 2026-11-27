@@ -31,8 +31,17 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
     usage: '<page|file>',
     summary: "make an existing page this session's, as new does for a page it creates",
     details: `For a page that was there before (one an earlier session made, or one made by hand): what is
-open on it is reported to this session from now on, and a Claude Code channel follows it. It says whose
+open on it is reported to this session from now on, and its channel follows it. It says whose
 the page was, when it was another session's.`,
+  },
+  ping: {
+    usage: '[<code>]',
+    summary: 'does what a plugin pushes reach this session? ping its channel; with the code from the pong, confirm it',
+    details: `An agent plugin (claudeCode(), opencode()) can push the reader's answers into the session: run
+this once a session to know. It pings the session's channel, which pushes a pong into the session, the
+way answers will come, with the code to run \`whiteboard ping <code>\` with. Once confirmed, the channel
+listens on the session's pages, and the answers it brings count as received. No channel (exit 1), or no
+pong: nothing brings answers here, so wait for them.`,
   },
   show: {
     usage: '<page|file> [<anchor>]',

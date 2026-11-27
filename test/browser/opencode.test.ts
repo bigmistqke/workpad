@@ -1,6 +1,7 @@
 // The opencode plugin: `whiteboard opencode install` writes the plugin opencode loads, which is
 // loaded here as opencode would, with a stand-in for opencode's client, and driven through the
-// hooks opencode calls: a command's environment, the reader's message, a turn's end.
+// hooks opencode calls: a command's environment, the reader's message, a turn's end; the agent
+// pings its channel and confirms the pong before answers come to it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -65,13 +66,27 @@ test(
     pageOf(proj, 's1', 'mine')
     pageOf(proj, 's2', 'theirs')
 
+    // the agent pings: the pong comes in once its turn ends, and it confirms
+    const env1 = { OPENCODE_SESSION_ID: 's1' }
+    await until(
+      'the channel answers a ping',
+      () => (proj.run(['ping'], { env: env1 }).status === 0 ? true : null),
+      10000,
+    )
+    await oc.idle('s1')
+    const pong = await until('the pong brought in', () => oc.prompts[0])
+    assert.equal(pong.id, 's1')
+    const code = pong.body.parts[0].text.match(/^\[whiteboard\] whiteboard: pong\..*`whiteboard ping (\w+)`/)![1]
+    assert.match(proj.run(['ping', code], { env: env1 }).stdout, /^confirmed/)
+    await oc.message('s1', pong.body.parts[0].text)
+
     // while the session works, an answer waits; at its end, it comes in as one message
     answer(proj.dir, 'theirs', 'b1')
     answer(proj.dir, 'mine', 'a1')
-    await new Promise(r => setTimeout(r, 6000)) // a round of the channel finds the page
-    assert.equal(oc.prompts.length, 0, 'nothing while the session is busy')
+    await new Promise(r => setTimeout(r, 3000)) // the channel listens on the page once confirmed
+    assert.equal(oc.prompts.length, 1, 'nothing while the session is busy')
     await oc.idle('s1')
-    const brought = await until('the answer brought in', () => oc.prompts[0])
+    const brought = await until('the answer brought in', () => oc.prompts[1])
     assert.equal(brought.id, 's1')
     const text = brought.body.parts[0].text as string
     assert.match(text, /^\[whiteboard\] The reader answered/)
@@ -84,13 +99,13 @@ test(
     // its own message doesn't count as the reader's; a turn ending with the answer unhandled goes on once
     await oc.message('s1', text)
     await oc.idle('s1')
-    const sent = await until('sent on', () => oc.prompts[1])
+    const sent = await until('sent on', () => oc.prompts[2])
     assert.match(sent.body.parts[0].text, /^\[whiteboard\] On your whiteboard page mine: .*whiteboard handled a1/)
     assert.equal(sent.body.agent, 'build')
     assert.deepEqual(sent.body.model, { providerID: 'p', modelID: 'm' })
     await oc.idle('s1')
     await until('then the reader is shown it', () => oc.toasts[0])
-    assert.equal(oc.prompts.length, 2)
+    assert.equal(oc.prompts.length, 3)
 
     // the reader's message gets what is open as context, the reader doesn't see
     const parts = await oc.message('s1', 'hi')

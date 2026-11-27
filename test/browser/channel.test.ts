@@ -1,6 +1,7 @@
-// The Claude Code channel (`whiteboard claude-code channel`): an MCP server a session starts, which
-// pushes the reader's answers on the session's own pages into it, listens on those pages as a watch
-// does, and marks an answer received only when the agent says so with its `received` tool.
+// The Claude Code channel (`whiteboard claude-code channel`): an MCP server a session starts. It
+// listens on nothing until the agent pinged it (`whiteboard ping`) and confirmed the pong it pushed;
+// then it listens on the session's own pages as a watch does, and pushes their answers into the
+// session, as received.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -45,8 +46,29 @@ async function channel(proj: Project, session: string) {
 const listeners = async (proj: Project, page: string) =>
   (await (await fetch(proj.url(`api/listeners?page=${page}`))).json()) as { command: string }[]
 
+/** What the channel pushed into the session, its content and meta each. */
+const pushed = (ch: Awaited<ReturnType<typeof channel>>) =>
+  ch
+    .sent()
+    .filter(m => m.method === 'notifications/claude/channel')
+    .map(m => m.params as { content: string; meta: Record<string, string> })
+
+/** The agent pings its channel, gets the pong, and confirms it. */
+async function pingpong(proj: Project, ch: Awaited<ReturnType<typeof channel>>, session: string) {
+  const env = { CLAUDE_CODE_SESSION_ID: session }
+  const ping = await until('the channel answers a ping', () => {
+    const r = proj.run(['ping'], { env })
+    return r.status === 0 ? r : null
+  }, 10000)
+  assert.match(ping.stdout, /^pinged this session’s channel/)
+  const p = await until('the pong pushed', () => pushed(ch).find(m => m.meta.type === 'pong'))
+  const code = p.content.match(/`whiteboard ping (\w+)`/)![1]!
+  assert.match(proj.run(['ping', code], { env }).stdout, /^confirmed/)
+  assert.match(proj.run(['ping'], { env }).stdout, /^answers on your pages come to you already/)
+}
+
 test(
-  "the channel: listens on the session's pages, pushes their answers, marks one received when told",
+  "the channel: listens on nothing until pinged and confirmed, then on the session's pages, pushing their answers as received",
   { timeout: 60000 },
   async t => {
     const proj = await project({ config: CONFIG })
@@ -54,32 +76,26 @@ test(
     pageOf(proj, 's1', 'mine')
     pageOf(proj, 's2', 'theirs')
     const ch = await channel(proj, 's1')
+    const nobody = proj.run(['ping'], { env: { CLAUDE_CODE_SESSION_ID: 's2' } })
+    assert.equal(nobody.status, 1, 'a session without a channel')
+    assert.match(nobody.stdout, /nothing brings answers to this session/)
+    assert.equal(proj.run(['ping', 'nope']).status, 1, 'a code no ping has')
 
+    await new Promise(r => setTimeout(r, 1500))
+    assert.equal((await listeners(proj, 'mine')).length, 0, 'unconfirmed, it listens on nothing')
+    await pingpong(proj, ch, 's1')
     await until('it listens on its page', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
     assert.equal((await listeners(proj, 'theirs')).length, 0, "not on another session's page")
 
     answer(proj.dir, 'theirs', 'b1')
     answer(proj.dir, 'mine', 'a1')
-    const note = await until(
-      'the answer pushed',
-      () => ch.sent().find(m => m.method === 'notifications/claude/channel' && m.params.meta.id === 'a1') ?? null,
+    const note = await until('the answer pushed', () => pushed(ch).find(m => m.meta.id === 'a1'))
+    assert.equal(note.content, 'mine: form q: "Pears" (id a1; `whiteboard thread a1` shows it with its question)')
+    assert.deepEqual(note.meta, { page: 'mine', id: 'a1', type: 'q' })
+    assert.ok(!pushed(ch).some(m => m.meta.id === 'b1'), "another session's answer stays")
+    await until('received as it is sent', () =>
+      proj.events().some(e => e.type === 'whiteboard:received' && e.data.event === 'a1'),
     )
-    assert.equal(note.params.content, 'form q: "Pears" (`whiteboard thread a1` shows it with its question)')
-    assert.deepEqual(note.params.meta, { page: 'mine', id: 'a1', type: 'q' })
-    assert.ok(!ch.sent().some(m => m.params?.meta?.id === 'b1'), "another session's answer stays")
-    const received = () => proj.events().some(e => e.type === 'whiteboard:received' && e.data.event === 'a1')
-    assert.equal(received(), false, 'sending marks nothing')
-
-    ch.call({ id: 2, method: 'tools/list' })
-    const tools = await until('its tools', () => ch.sent().find(m => m.id === 2) ?? null)
-    assert.deepEqual(
-      tools.result.tools.map((x: { name: string }) => x.name),
-      ['received'],
-    )
-    ch.call({ id: 3, method: 'tools/call', params: { name: 'received', arguments: { ids: ['a1'] } } })
-    const reply = await until('the tool answers', () => ch.sent().find(m => m.id === 3) ?? null)
-    assert.equal(reply.result.content[0].text, 'a1: received')
-    assert.ok(received(), 'the agent said it has it')
   },
 )
 
@@ -90,13 +106,12 @@ test(
     const proj = await project({ config: CONFIG })
     t.after(() => proj.close())
     pageOf(proj, 'resumed', 'mine')
-    await channel(proj, 'provisional')
-    await new Promise(r => setTimeout(r, 1000))
-    assert.equal((await listeners(proj, 'mine')).length, 0, 'the provisional id has no pages')
+    const ch = await channel(proj, 'provisional')
     proj.run(['claude-code', 'hook', 'prompt'], {
       input: JSON.stringify({ session_id: 'resumed' }),
       env: { CLAUDE_CODE_SESSION_ID: 'provisional' },
     })
+    await pingpong(proj, ch, 'resumed')
     await until('it listens on the resumed session’s page', async () =>
       (await listeners(proj, 'mine')).length === 1 ? true : null,
     )
@@ -111,7 +126,8 @@ test('the channel leaves a page another wait holds to it, and says so in its log
   const file = pageOf(proj, 's1', 'mine')
   const wait = proj.spawn('wait', '--page', file)
   await until('the wait listens', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
-  await channel(proj, 's1')
+  const ch = await channel(proj, 's1')
+  await pingpong(proj, ch, 's1')
   const log = path.join(proj.dir, '.whiteboard', 'claude-code', 'channel.log')
   await until('the refusal logged', () =>
     fs.existsSync(log) && fs.readFileSync(log, 'utf8').includes('another wait holds the page') ? true : null,

@@ -5,15 +5,17 @@
 // - `shell.env`: each command the agent runs gets its session in `OPENCODE_SESSION_ID`, so
 //   `whiteboard new` claims the page for it; that session is followed from then on;
 // - the channel (`whiteboard opencode channel`, one for the opencode process): told the sessions
-//   to follow, it says each answer on their pages; the answers go into their session as a message
-//   once it is idle (`session.promptAsync`), with the agent and model its reader last used, and the
-//   channel marks them received once the message is in;
+//   to follow, it says the pong for a `whiteboard ping` in one, and once the agent confirmed it
+//   each answer on its pages; these go into their session as a message once it is idle
+//   (`session.promptAsync`), with the agent and model its reader last used, and the channel marks
+//   the answers received once the message is in. At a turn's end it looks for new pages at once;
 // - `session.idle`, with no answers to bring: `hook stop`; when something is left on its pages,
 //   the session goes on once with what to do about it, and a session already sent on shows the
 //   reader what is open (a toast) instead;
 // - `chat.message`, a message from the reader: `hook prompt` (`hook session` for the first one of
 //   a session this process sees) adds what it says to the message, as text the reader doesn't see.
 // What the plugin sends itself starts with its marker, so it is told apart from the reader's.
+import { ANSWERS_NOTE } from '../../src/agents.ts'
 
 /** The plugin's source, running whiteboard as `command` (`['npx', '@bigmistqke/whiteboard']`). */
 export const shimSource = (command: string[]) => `// Installed by \`whiteboard opencode install\`, which writes it again; \`whiteboard opencode uninstall\` removes it.
@@ -24,6 +26,7 @@ import readline from 'node:readline'
 
 const WHITEBOARD = ${JSON.stringify(command)}
 const MARK = '[whiteboard]'
+const ANSWERS_NOTE = ${JSON.stringify(ANSWERS_NOTE)}
 
 export const Whiteboard = async ({ client, directory }) => {
   const env = session => ({ ...process.env, ...(session ? { OPENCODE_SESSION_ID: session } : {}) })
@@ -98,13 +101,17 @@ export const Whiteboard = async ({ client, directory }) => {
     if (!answers?.length) return false
     held.delete(session)
     busy.add(session)
+    const pongs = answers.filter(a => a.pong)
+    const real = answers.filter(a => !a.pong)
     const text = [
-      'The reader answered on your whiteboard pages:',
-      ...answers.map(a => '- ' + a.text),
-      'Act on each as on an answer from \`whiteboard wait\`: they count as received. Then handle it: reply in its chat (\`whiteboard append\`), or \`whiteboard handled <id>\`.',
+      ...pongs.map(a => a.text),
+      ...(real.length
+        ? ['The reader answered on your whiteboard pages (received already):', ...real.map(a => '- ' + a.text), ANSWERS_NOTE]
+        : []),
     ].join('\\n')
-    if (await send(session, text)) tell({ received: answers.map(a => a.id) })
-    else held.set(session, [...answers, ...(held.get(session) ?? [])])
+    if (await send(session, text)) {
+      if (real.length) tell({ received: real.map(a => a.id) })
+    } else held.set(session, [...answers, ...(held.get(session) ?? [])])
     return true
   }
 
@@ -150,6 +157,8 @@ export const Whiteboard = async ({ client, directory }) => {
       if (!idle || !busy.has(session)) return
       busy.delete(session)
       if (!known.has(session)) return
+      // pages it made this turn: the channel looks for them now, not at its next round
+      tell({ follow: session })
       if (await bring(session)) return
       const left = await run(['hook', 'stop'], session)
       if (!left || busy.has(session)) return

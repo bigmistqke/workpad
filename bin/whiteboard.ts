@@ -41,7 +41,7 @@ import {
 } from '../src/entries.ts'
 import { compareVersions, VERSION } from '../src/package.ts'
 import { statusLines, whose } from '../src/status.ts'
-import { fallback as fallbackLoop, listen } from '../src/listen.ts'
+import { fallback as fallbackLoop, holdChannel, listen } from '../src/listen.ts'
 import type { Listener, PageStatus, WbEvent } from '../src/define.ts'
 
 // a failing command prints its message, not a stack trace
@@ -556,6 +556,36 @@ switch (cmd) {
     console.log(`claimed ${id} for this session${before ? ` (it was session ${before}'s)` : ''}`)
     break
   }
+  case 'ping': {
+    // Does what a plugin pushes reach this session? Without a code: ping the session's channels,
+    // which push a pong with a code into it; with the code from the pong: confirm it came
+    const proj = needProject()
+    const code = positionals[0]
+    const session = code ? null : await currentSession(proj)
+    if (!code && !session)
+      throw new Error('no agent session here: a plugin of the config names it (claudeCode(), opencode())')
+    const base = await ensureServer()
+    const res = await fetch(`${base}/api/ping`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(code ? { code } : { session }),
+    })
+    const body = (await res.json()) as { sent?: number; confirmed?: boolean; error?: string }
+    if (!res.ok) throw new Error(`${body.error ?? res.statusText}: \`whiteboard ping\` sends a new one`)
+    if (code) console.log('confirmed: answers on your pages come to you now, as the pong did; you need no wait')
+    else if (body.confirmed) console.log('answers on your pages come to you already, through this session’s channel')
+    else if (body.sent)
+      console.log(
+        'pinged this session’s channel: a pong comes to you as a message, the way answers will, with the command that confirms it. If none comes, nothing brings answers here: wait for them',
+      )
+    else {
+      console.log(
+        'nothing brings answers to this session: wait for them (`whiteboard wait --page <file>` in the background)',
+      )
+      process.exit(1)
+    }
+    break
+  }
   case 'show': {
     if (!positionals[0]) throw new Error('usage: whiteboard show <page|file> [<anchor>]')
     const base = await ensureServer()
@@ -1037,6 +1067,7 @@ switch (cmd) {
               onReplaced: () => onReplaced?.(),
             }).then(() => resolve({}))
           }),
+        channel: (session, handlers) => holdChannel(() => ensureServer().catch(() => null), session, handlers),
         authLink: async to =>
           `${await ensureServer()}/_/auth?token=${encodeURIComponent(projectToken(project.wb))}&to=${encodeURIComponent(to)}`,
       })

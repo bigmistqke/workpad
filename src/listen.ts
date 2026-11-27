@@ -130,3 +130,75 @@ export function fallback(start: (project: Followed, handOut: FallbackHandOut) =>
       }
   }
 }
+
+/** What a channel's line does with what the server sends it (`CommandContext.channel`). */
+export interface ChannelHandlers {
+  /** `whiteboard ping` in the session: push the pong, with this code, into it */
+  onPing(code: string): void
+  /** the agent confirmed a pong: its messages reach it */
+  onConfirmed(): void
+}
+
+/**
+ * Hold an agent channel's line at the server (/api/channel) for as long as the process runs, and
+ * again after the server restarts, then saying it was confirmed: the server forgets that. `move`:
+ * the session it serves changed (a resume); it was confirmed for the process, not the session, so
+ * that stays.
+ */
+export function holdChannel(
+  at: () => Promise<string | null>,
+  first: string,
+  { onPing, onConfirmed }: ChannelHandlers,
+): { move(session: string): void } {
+  const id = Math.random().toString(36).slice(2) + Date.now().toString(36)
+  let session = first
+  let confirmed = false
+  let current: http.ClientRequest | null = null
+  const connect = async () => {
+    let base: string | null = null
+    try {
+      base = await at()
+    } catch {
+      /* none runs */
+    }
+    if (!base) return void setTimeout(connect, 2000).unref()
+    let again = false
+    const retry = (ms: number) => {
+      if (again) return
+      again = true
+      setTimeout(connect, ms).unref()
+    }
+    const query = new URLSearchParams({ id, session, ...(confirmed && { confirmed: '1' }) })
+    const req = (current = http.get(`${base}/api/channel?${query}`, res => {
+      res.setEncoding('utf8')
+      res.socket.unref()
+      let buf = ''
+      res.on('data', (chunk: string) => {
+        buf += chunk
+        let end
+        while ((end = buf.indexOf('\n\n')) >= 0) {
+          const block = buf.slice(0, end)
+          buf = buf.slice(end + 2)
+          const event = /^event: (.*)$/m.exec(block)?.[1]
+          const data = /^data: (.*)$/m.exec(block)?.[1]
+          if (event === 'ping' && data) onPing((JSON.parse(data) as { code: string }).code)
+          if (event === 'confirmed' && !confirmed) {
+            confirmed = true
+            onConfirmed()
+          }
+        }
+      })
+      res.on('close', () => retry(1000))
+    }))
+    req.on('error', () => retry(2000))
+  }
+  void connect()
+  return {
+    move(next) {
+      if (next === session) return
+      session = next
+      // its close connects again, with the new session
+      current?.destroy()
+    },
+  }
+}

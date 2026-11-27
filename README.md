@@ -308,6 +308,7 @@ commands answer it too.
 | `whiteboard watch [filters] [--force]` | like `wait`, but never exits: print each answer as it comes |
 | `whiteboard append --page <p> --type <t> [--data <json>]` | add an event to a page's log, such as a reply to a comment |
 | `whiteboard handled <event id…>` | the agent handled these answers (a reply in their chat does it too): no wait hands them out again |
+| `whiteboard ping [<code>]` | does what an agent plugin pushes reach this session? Pings its channel, which pushes a pong with a code into the session; with the code, confirms it, and the channel then brings the answers on the session's pages, as received |
 | `whiteboard status [--page <p>]` | per page: questions without an answer, answers no agent received, answers received and not handled, chats waiting for a reply, who is listening |
 | `whiteboard build [globs…] [--out <dir>] [--skip <a,b>]` | pages as a static site (see [Building a site](#building-a-site)) |
 | `whiteboard serve` | run the server in the foreground; for a project of the machine config's entries, or outside any project, the shared server |

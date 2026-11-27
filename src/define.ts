@@ -335,6 +335,16 @@ export interface CommandContext {
    * `wait --force` took the page over, and this no longer listens.
    */
   listen(page: string, options?: { onReplaced?: () => void }): Promise<{ refused?: string }>
+  /**
+   * Be the channel of agent `session`, a plugin's command that pushes answers into it, for as long
+   * as the command runs. Whether its messages reach the agent only the agent can say: `whiteboard
+   * ping` in the session calls `onPing` with a code, which the channel pushes into the session as a
+   * pong (`pong()` of src/agents.ts says it); the agent confirms with `whiteboard ping <code>`, and
+   * `onConfirmed` is called. Until then a channel listens on nothing (`listen`), so the pages say
+   * nobody listens and a wait can take them; once confirmed, its messages count as delivered.
+   * `move`: the session changed (a resume).
+   */
+  channel(session: string, handlers: { onPing(code: string): void; onConfirmed(): void }): { move(session: string): void }
 }
 
 /** What is open on one page. */

@@ -278,36 +278,42 @@ decided.
 
 ### Answers come to you
 
-Your agent program brings the user's answers into your session by itself
-when the project has whiteboard's plugin for it in its config: one message
-per answer (or a few at once) on the pages your session made with
-`whiteboard new` or took with `whiteboard claim`. You then need no `wait`:
+A project can have a plugin for your agent program (Claude Code, opencode)
+that brings the user's answers into your session by itself: a message for
+the answers on the pages your session made with `whiteboard new` or took
+with `whiteboard claim`. Whether it does, only a round trip can tell. Once
+a session, before you first need answers, run
 
-- **Claude Code** (the channel): messages `<channel source="whiteboard"
-  page="…" id="…">`, even while you work. Call the channel's `received`
-  tool with the ids as you start on them (the user's form folds, and they
-  see you have it).
-- **opencode**: a message starting `[whiteboard] The reader answered on
-  your whiteboard pages:`, as soon as your turn has ended. Those answers
-  are received already.
+```sh
+whiteboard ping
+```
 
-Act on each, then handle it. Then end your turn; the next answers come the
-same way. The same plugins remind you of what is left: when your turn ends with answers
-you haven't handled or a chat waiting for your reply, it goes on once to
-tell you, and a message from the user carries, as context, answers on your
-pages no agent received yet (they count as received from then on; handle
-them as any others) and what you were given and haven't handled. A new
-session starts with the same, plus what is open on other sessions' pages
-(not handed over: those answers stay for whoever takes them).
+- It says nothing brings answers to this session (exit 1): wait for them,
+  below.
+- It pinged this session's channel: a message `whiteboard: pong` comes to
+  you the way answers will (in Claude Code at once, in opencode once your
+  turn has ended). Run the `whiteboard ping <code>` it names: from then on
+  the answers come to you, received already, and you need no `wait`. No
+  pong: wait for them, below.
 
-Whether something listens on your pages: `whiteboard status` says
-`nobody listens for …` on a page of yours that nothing covers. Then wait for
-the answers yourself.
+The answers come as one line each: the page, what the user did, its id:
+`plan: form scope: "Smaller" (id mwv…; …)`. Act on each, handle it, then
+end your turn; the next answers come the same way. The same plugins remind
+you of what is left: when your turn ends with answers you haven't handled
+or a chat waiting for your reply, it goes on once to tell you, and a
+message from the user carries, as context, answers on your pages no agent
+received yet (they count as received from then on; handle them as any
+others) and what you were given and haven't handled. A new session starts
+with the same, plus what is open on other sessions' pages (not handed
+over: those answers stay for whoever takes them).
+
+`whiteboard status` says `nobody listens for …` on a page of yours that
+nothing covers.
 
 ### Waiting for answers
 
-When nothing brings the answers to you (no plugin for your agent program,
-or Claude Code started without the channel), wait for them.
+When nothing brings the answers to you (`whiteboard ping` says so, or no
+pong came), wait for them.
 
 Pass your page's file path as `--page`, so you only hear about your own
 page (`--page plan` also works, and includes the pages below `plan/`).

@@ -462,6 +462,23 @@ export function createServer(
   const registry = createRegistry()
   const listenersFor = (page: string | null): Listener[] => registry.list(page)
 
+  // ---- channels ----------------------------------------------------------------------------------
+  // A plugin that pushes answers into an agent session (a channel) holds a line to /api/channel for
+  // it. Whether its messages reach the agent only the agent can say: `whiteboard ping` sends the
+  // session's channels a ping with a code each (/api/ping { session }), the channel pushes it into
+  // the session as a pong, and the agent confirms with the code (/api/ping { code }). Until then a
+  // channel listens on no page (it registers its page listeners once confirmed), so the pages and
+  // `whiteboard status` say nobody listens, and a wait can take them.
+  interface Channel {
+    session: string
+    confirmed: boolean
+    send(event: string, data?: unknown): void
+  }
+  const channels = new Map<string, Channel>()
+  /** the codes of pings sent and not confirmed yet: the channel each went to */
+  const pings = new Map<string, string>()
+  const pingCode = () => crypto.randomBytes(3).toString('hex')
+
   // ---- live changes ------------------------------------------------------------------------------
   // The browser listens on a WebSocket at /api/live, each message `{ event, data }`. `change`: its
   // page changed; `events`: the log grew; `listeners`: an agent started or stopped waiting; `style`:
@@ -863,6 +880,42 @@ export function createServer(
         if ('fallback' in q) tell()
         streams.add(stream.end)
         return
+      }
+      if (p === '/api/channel') {
+        const id = q.id
+        if (!id || !q.session) return sendJson(res, 400, { error: 'id and session required' })
+        const stream = holdStream(req, res, () => {
+          if (channels.get(id) === channel) channels.delete(id)
+          streams.delete(stream.end)
+        })
+        // one that was confirmed before (this server restarted) says so
+        const channel: Channel = { session: q.session, confirmed: 'confirmed' in q, send: stream.send }
+        channels.set(id, channel)
+        streams.add(stream.end)
+        return
+      }
+      // { session }: ping its channels → { sent } or { confirmed } (one is already); { code }: the
+      // agent got the pong → { confirmed }
+      if (p === '/api/ping' && req.method === 'POST') {
+        const body = JSON.parse(await readBody(req)) as { session?: unknown; code?: unknown }
+        if (typeof body.code === 'string') {
+          const id = pings.get(body.code)
+          const channel = id ? channels.get(id) : undefined
+          if (!channel) return sendJson(res, 404, { error: `no ping with code ${body.code} waits` })
+          for (const [code, to] of pings) if (to === id) pings.delete(code)
+          channel.confirmed = true
+          channel.send('confirmed', {})
+          return sendJson(res, 200, { confirmed: true })
+        }
+        if (typeof body.session !== 'string') return sendJson(res, 400, { error: 'session or code required' })
+        const theirs = [...channels].filter(([, c]) => c.session === body.session)
+        if (theirs.some(([, c]) => c.confirmed)) return sendJson(res, 200, { confirmed: true })
+        for (const [id, c] of theirs) {
+          const code = pingCode()
+          pings.set(code, id)
+          c.send('ping', { code })
+        }
+        return sendJson(res, 200, { sent: theirs.length })
       }
       if (p === '/api/page' || p === '/api/render') {
         const r = await resolve(q.page ?? '', '/')

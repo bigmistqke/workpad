@@ -20,9 +20,10 @@ committed. opencode loads it when it starts in the project, with no flag:
 - each command the agent runs is told its session (`OPENCODE_SESSION_ID`),
   so `whiteboard new` claims the page for it, and `whiteboard status` marks
   its pages;
-- your answers on its pages come into the session as a message as soon as
-  it is idle, and count as received once they are in; the agent needs no
-  `wait`;
+- once the agent has run `whiteboard ping` and confirmed the pong that
+  comes in (`whiteboard ping <code>`), your answers on its pages come into
+  the session as a message as soon as it is idle, and count as received
+  once they are in; the agent needs no `wait`;
 - when a turn ends with something left on its pages, it goes on once, told
   what to do about it; a turn the plugin already sent on ends, and you see
   what is open;
@@ -38,9 +39,11 @@ Problems (a page another wait holds, say) are written to
 opencode loads plugins into its own process, so the file `install` writes
 holds no whiteboard of its own: it runs the project's. Its `shell.env` hook
 sets the session; one `whiteboard opencode channel` per opencode process
-listens on the sessions' pages, as a `watch` does, and says each answer,
-which the plugin sends into its session once the session is idle, with the
-agent and model you last used there. At a turn's end it runs `whiteboard
+answers each session's `whiteboard ping` with a pong, and once that is
+confirmed listens on the session's pages, as a `watch` does, and says each
+answer. The plugin sends these into their session once it is idle, with
+the agent and model you last used there. At a turn's end it has the
+channel look for the session's new pages at once and runs `whiteboard
 opencode hook stop`, and with each of your messages `hook prompt` (`hook
 session` for a session's first); the reminders say the same as the Claude
 Code plugin's. The messages the plugin sends start with `[whiteboard]`, so

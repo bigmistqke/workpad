@@ -1,6 +1,6 @@
 // What the plugins of coding agents (claude-code, opencode) share: how the agent runs whiteboard,
-// how an answer pushed into a session reads, and what a session is reminded of about its pages, at
-// two moments:
+// what their channels push into a session (the pong for `whiteboard ping`, an answer in one line),
+// and what a session is reminded of about its pages, at two moments:
 // - a turn ends (`stopReminder`): what is left on the session's pages that the agent should see to
 //   before it ends its turn: questions nobody listens for, answers no agent received or that it was
 //   given and didn't handle, chats where the reader wrote last;
@@ -21,6 +21,9 @@ const openOn = (p: PageStatus, options?: { waiting?: boolean }) => statusLines(p
 
 /** The one wait for these pages: a --page each. */
 const waitOn = (pages: PageStatus[]) => `whiteboard wait ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
+
+/** For a page nobody listens on: a channel the session has may bring the answers instead. */
+const PING = 'run `whiteboard ping` if you haven\'t this session (answers may come to you); else'
 
 /** The pages with something open, and of those the session's own. */
 async function pagesOf(ctx: CommandContext, session: string | null) {
@@ -53,7 +56,7 @@ export async function stopReminder(
     .map(p => {
       const todo: string[] = []
       if (toWait.length === 1 && toWait[0] === p)
-        todo.push(`run \`whiteboard wait --page ${relFile(p.file)}\` in the background`)
+        todo.push(`${PING} run \`whiteboard wait --page ${relFile(p.file)}\` in the background`)
       if (p.unhandled.length)
         todo.push(
           `act on the answers you were given and reply in their chat, or \`whiteboard handled ${p.unhandled.map(e => e.id).join(' ')}\``,
@@ -64,7 +67,7 @@ export async function stopReminder(
     })
     .concat(
       toWait.length > 1
-        ? [`Before ending your turn, run one wait for these pages in the background: \`${waitOn(toWait)}\`.`]
+        ? [`Before ending your turn, ${PING} run one wait for these pages in the background: \`${waitOn(toWait)}\`.`]
         : [],
     )
     .join('\n')
@@ -106,7 +109,7 @@ export async function contextReminder(
   }
   // one wait for every page nobody listens on
   const unheard = mine.filter(p => p.unheard.length)
-  if (unheard.length) out.push(`Run \`${waitOn(unheard)}\` in the background: one wait for all of them.`)
+  if (unheard.length) out.push(`To get their answers, ${PING} run \`${waitOn(unheard)}\` in the background: one wait for all of them.`)
   if (moment === 'session') {
     // a new session may carry on work another one started: say what is open elsewhere, without handing it over
     const others = busy.filter(p => !mine.includes(p))
@@ -147,3 +150,15 @@ export function whiteboardCommand(dir: string): string[] {
   return onPath ? ['whiteboard'] : NPX
 }
 const NPX = ['npx', '@bigmistqke/whiteboard']
+
+/** The pong a channel pushes into its session for `whiteboard ping`: what it means, and how to confirm it. */
+export const pong = (code: string) =>
+  `whiteboard: pong. Answers on your whiteboard pages will reach you like this message did, and count as received once they do: you need no \`whiteboard wait\`. Run \`whiteboard ping ${code}\` to confirm.`
+
+/** An answer a channel pushes into its session, in one line: the page, what the reader did, how to see its question. */
+export const answerLine = (e: WbEvent, again = false) =>
+  `${e.page}: ${describe(e)}${again ? ' (received before, not handled yet)' : ''} (id ${e.id}; \`whiteboard thread ${e.id}\` shows it with its question)`
+
+/** What to do about answers a channel brought: the same for every agent. */
+export const ANSWERS_NOTE =
+  'Act on each as on an answer from `whiteboard wait`. Then handle it: reply in its chat (`whiteboard append`), or `whiteboard handled <id>`.'

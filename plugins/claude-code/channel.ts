@@ -8,40 +8,27 @@
 // and the server registered in `.mcp.json` (`whiteboard claude-code install`) or for the user
 // (`claude mcp add --scope user whiteboard -- whiteboard claude-code channel`).
 //
+// Claude Code starts the server without the flag too, and then drops what it sends without a word,
+// so the channel is a channel of the core's (`ctx.channel`): it listens on nothing until the agent
+// ran `whiteboard ping` and confirmed the pong it pushed. From then on its pages are those the
+// session claimed with `whiteboard new`, also later ones; for each it holds a listener at the
+// server, as a `watch` does, and hands out the reader's answers there, as received.
+//
 // The session is the one the hooks last recorded for this claude process (session.ts), else
-// `CLAUDE_CODE_SESSION_ID`, read again every round: a resume switches it after start. Its pages are those it claimed with `whiteboard new`,
-// also later ones. For each, the channel holds a listener at the server, as a `watch` does, and
-// hands out the reader's answers there without marking them: Claude Code doesn't tell a server
-// whether it loaded it as a channel, so a send proves nothing. The agent marks an answer received
-// with the channel's `received` tool as it starts on it; until then the page and the hooks show it
-// as not received. Problems (a page another wait holds, a hand-out that failed) go to
-// `.whiteboard/claude-code/channel.log`; normal work leaves no trace.
+// `CLAUDE_CODE_SESSION_ID`, read again every round: a resume switches it after start. Problems (a
+// page another wait holds, a hand-out that failed) go to `.whiteboard/claude-code/channel.log`;
+// normal work leaves no trace.
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
 import type { CommandContext, WbEvent } from '../../src/define.ts'
-import { read, receive, receivedIds } from '../../src/events.ts'
-import { describe } from '../../src/agents.ts'
+import { ANSWERS_NOTE, answerLine, pong } from '../../src/agents.ts'
 import { claudeProcess, recordedSession } from './session.ts'
 
 const INSTRUCTIONS = [
-  'Messages from whiteboard arrive as <channel source="whiteboard" page="…" id="…">: the reader answered on one of your whiteboard pages (a form, a chat message, a comment).',
-  'When you start on one, call the `received` tool with its id: that tells the reader you have it, and their form folds (a message can get lost on the way, so until then the page shows it as not received).',
-  'Act on it as on an answer from `whiteboard wait`. Then handle it: reply in its chat (`whiteboard append`), or `whiteboard handled <id>`.',
-  'You do not need to run `whiteboard wait` on pages this channel covers.',
+  'Messages from whiteboard arrive as <channel source="whiteboard">: a pong for `whiteboard ping`, which says how to confirm it, and once confirmed the reader\'s answers on your whiteboard pages (a form, a chat message, a comment), received already.',
+  ANSWERS_NOTE,
 ].join(' ')
-
-/** The tool the agent confirms with that a message reached it. */
-const RECEIVED = {
-  name: 'received',
-  description:
-    'Tell the reader you received whiteboard answers and are on them: marks each as received. Call it as you start on a <channel source="whiteboard"> message.',
-  inputSchema: {
-    type: 'object',
-    properties: { ids: { type: 'array', items: { type: 'string' }, description: 'the ids from the messages' } },
-    required: ['ids'],
-  },
-}
 
 export async function channel(ctx: CommandContext) {
   const problem = (what: string, data?: unknown) => {
@@ -69,15 +56,24 @@ export async function channel(ctx: CommandContext) {
 
   // what came before Claude Code said it is ready waits for it
   let ready = false
-  const queue: [WbEvent, boolean][] = []
-  const push = (e: WbEvent, again: boolean) => {
-    if (!ready) return void queue.push([e, again])
-    send({
-      method: 'notifications/claude/channel',
-      params: {
-        // its question is a command away: the form as written, its answers and its chat
-        content: `${describe(e)}${again ? ' (received before, not handled yet)' : ''} (\`whiteboard thread ${e.id}\` shows it with its question)`,
-        meta: { page: e.page, id: e.id, type: e.type },
+  const queue: object[] = []
+  const notify = (content: string, meta: Record<string, string>) => {
+    const msg = { method: 'notifications/claude/channel', params: { content, meta } }
+    if (!ready) return void queue.push(msg)
+    send(msg)
+  }
+
+  // the line to the server, for `whiteboard ping`; the pages are followed once the agent confirmed
+  let confirmed = false
+  let line: { move(session: string): void } | null = null
+  const hold = (session: string | null) => {
+    if (!session) return
+    if (line) return line.move(session)
+    line = ctx.channel(session, {
+      onPing: code => notify(pong(code), { type: 'pong' }),
+      onConfirmed: () => {
+        confirmed = true
+        void round()
       },
     })
   }
@@ -88,7 +84,9 @@ export async function channel(ctx: CommandContext) {
   const refused = new Set<string>()
   const follow = async () => {
     const session = current()
-    const pages = session ? (await ctx.status()).filter(p => p.owner === session).map(p => p.page) : []
+    hold(session)
+    if (!confirmed || !session) return
+    const pages = (await ctx.status()).filter(p => p.owner === session).map(p => p.page)
     for (const page of pages) {
       if (followed.has(page)) continue
       followed.add(page)
@@ -107,23 +105,12 @@ export async function channel(ctx: CommandContext) {
         continue
       }
       refused.delete(page)
+      // received as it is sent: the agent confirmed that what this sends reaches it
+      const push = (e: WbEvent, again: boolean) => notify(answerLine(e, again), { page: e.page, id: e.id, type: e.type })
       void ctx
-        .handOut({ page, exact: true }, push, { mark: false, signal: stop.signal })
+        .handOut({ page, exact: true }, push, { signal: stop.signal })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
     }
-  }
-
-  /** The `received` tool: the agent has these answers. */
-  const receiveIds = (ids: string[]) => {
-    const { events } = read(ctx.eventsFile)
-    const received = receivedIds(events)
-    return ids.map(id => {
-      const e = events.find(x => x.id === id)
-      if (!e) return `${id}: no such event`
-      if (received.has(id)) return `${id}: received already`
-      receive(ctx.eventsFile, e)
-      return `${id}: received`
-    })
   }
 
   const rl = readline.createInterface({ input: process.stdin })
@@ -139,23 +126,15 @@ export async function channel(ctx: CommandContext) {
         id: msg.id,
         result: {
           protocolVersion: (msg.params?.protocolVersion as string) ?? '2025-06-18',
-          capabilities: { experimental: { 'claude/channel': {} }, tools: {} },
+          capabilities: { experimental: { 'claude/channel': {} } },
           serverInfo: { name: 'whiteboard', version: '1' },
           instructions: INSTRUCTIONS,
         },
       })
     else if (msg.method === 'notifications/initialized') {
       ready = true
-      for (const [e, again] of queue.splice(0)) push(e, again)
+      for (const m of queue.splice(0)) send(m)
     } else if (msg.method === 'ping') send({ id: msg.id, result: {} })
-    else if (msg.method === 'tools/list') send({ id: msg.id, result: { tools: [RECEIVED] } })
-    else if (msg.method === 'tools/call') {
-      const params = msg.params as { name?: string; arguments?: { ids?: unknown } } | undefined
-      const ids = Array.isArray(params?.arguments?.ids) ? params.arguments.ids.map(String) : []
-      if (params?.name !== 'received' || !ids.length)
-        send({ id: msg.id, result: { isError: true, content: [{ type: 'text', text: 'received needs ids' }] } })
-      else send({ id: msg.id, result: { content: [{ type: 'text', text: receiveIds(ids).join('\n') }] } })
-    }
     // anything else asked (Claude Code probes with methods of its own): not offered here
     else if (msg.id !== undefined) send({ id: msg.id, error: { code: -32601, message: `no method ${msg.method}` } })
   })
