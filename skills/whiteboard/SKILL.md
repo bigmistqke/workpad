@@ -11,7 +11,7 @@ Pages are markdown files. In a repository set up for whiteboard they live in
 many projects (their worktrees and job folders), under the project's path. The user keeps them open in a browser; every save
 of the file updates the open page in place, and the blocks that changed are
 marked until the user has seen them. Forms on a page write the user's answers
-to an ndjson log you can wait on.
+to an ndjson log, from where they come to you.
 
 The commands below are written as `whiteboard …`. When that is not on the
 PATH, the project has it installed locally: run them as `npx whiteboard …`.
@@ -269,15 +269,45 @@ Each submit of a named form appends one line to the project's
 {"id":"…","ts":"2026-…","page":"plan","type":"deploy-review","action":"Approve","data":{"notes":"…"}}
 ```
 
-**In Claude Code with the whiteboard channel,** answers come to you by
-themselves: messages `<channel source="whiteboard" page="…" id="…">`, one
-per answer on the pages your session made with `whiteboard new`, even
-while you work. You then need no `wait` on those pages. For each message:
-call the channel's `received` tool with its id as you start on it (the
-user's form folds, and they see you have it), act on it, then handle it
-(reply in its chat, or `whiteboard handled <id>`). The channel is there
-when the session's tools include whiteboard's `received`; the page shows
-it as listening. Without it, wait as below.
+**Handle every answer you're given,** however it reached you. Once you
+acted on an answer, reply in its chat (that handles it) or run `whiteboard
+handled <id>`; a comment by replying in its thread. Until then it counts as
+received, not done: you are reminded of it, it is handed to you again
+(marked `"again": true`), and the page shows "received" instead of
+decided.
+
+### Answers come to you
+
+Your agent program brings the user's answers into your session by itself
+when the project has whiteboard's plugin for it in its config: one message
+per answer (or a few at once) on the pages your session made with
+`whiteboard new` or took with `whiteboard claim`. You then need no `wait`:
+
+- **Claude Code** (the channel): messages `<channel source="whiteboard"
+  page="…" id="…">`, even while you work. Call the channel's `received`
+  tool with the ids as you start on them (the user's form folds, and they
+  see you have it).
+- **opencode**: a message starting `[whiteboard] The reader answered on
+  your whiteboard pages:`, as soon as your turn has ended. Those answers
+  are received already.
+
+Act on each, then handle it. Then end your turn; the next answers come the
+same way. The same plugins remind you of what is left: when your turn ends with answers
+you haven't handled or a chat waiting for your reply, it goes on once to
+tell you, and a message from the user carries, as context, answers on your
+pages no agent received yet (they count as received from then on; handle
+them as any others) and what you were given and haven't handled. A new
+session starts with the same, plus what is open on other sessions' pages
+(not handed over: those answers stay for whoever takes them).
+
+Whether something listens on your pages: `whiteboard status` says
+`nobody listens for …` on a page of yours that nothing covers. Then wait for
+the answers yourself.
+
+### Waiting for answers
+
+When nothing brings the answers to you (no plugin for your agent program,
+or Claude Code started without the channel), wait for them.
 
 Pass your page's file path as `--page`, so you only hear about your own
 page (`--page plan` also works, and includes the pages below `plan/`).
@@ -293,11 +323,6 @@ tell the user that no agent is listening and their answers wait.
   exits 2). Answers given before you started waiting are there too, so you
   never miss one. Run it in the background and keep working; you are
   notified when it exits.
-- **Handle every answer you're given.** Once you acted on an answer, reply
-  in its chat (that handles it) or run `whiteboard handled <id>`. Until then it
-  counts as received, not done: the next wait hands it to you again, marked
-  `"again": true`, and the page shows "received" instead of decided. A chat message is handled by replying in that chat, a comment
-  by replying in its thread.
 - **Run the wait again** for as long as the page has questions or chats
   waiting: when it exits it lists, on stderr, the answers still to handle
   (with `whiteboard handled`), the chats waiting for your reply, and the
@@ -336,22 +361,22 @@ your wait runs doesn't change that, so answers given while none runs wait in
 the log for you. So:
 
 - An answer goes through three states: not received (no agent has it
-  yet: the form waits, ringed grey), received (your `wait` or `watch`
-  handed it to you: the form folds into a card showing the answer, marked
+  yet: the form waits, ringed grey), received (it was brought to you, or
+  your `wait` or `watch` handed it to you: the form folds into a card showing the answer, marked
   "received", with its chat folded into "💬 n messages"; your messages
   there still open it for the user), and handled (you replied in its chat
   or ran `whiteboard handled <id>`: the card says "decided"). Waiting on a
   handled form by name (`--type`) asks the user again: it is open again.
-- Keep a `wait` or `watch` running for as long as you want answers, and only
-  then. Don't poll `whiteboard events` in a loop instead: it marks nothing
-  received, so the user's answers never show as received, and the hooks and
+- Without a plugin bringing them to you, keep a `wait` or `watch` running for
+  as long as you want answers, and only then. Don't poll `whiteboard events` in a loop instead: it marks nothing
+  received, so the user's answers never show as received, and the reminders and
   `whiteboard status` keep reporting them. When an answer arrives while no
   wait runs, the user is told nobody is listening right now.
 - When you need the user to read something before you go on, put a form with
-  just a button in it (`:button[Read it]`) and wait for it. Then
+  just a button in it (`:button[Read it]`), and go on once its answer comes. Then
   everything you wait for is a form the page can point to.
 
-### Status and hooks
+### Status
 
 `whiteboard status` lists, per page, the questions waiting for the user (no
 answer yet, or a wait asks for a new one), the answers no agent received, the
@@ -361,34 +386,17 @@ takes them. It covers every page: it is your inbox. Pages are claimed by the ses
 `whiteboard new` for them, and `status` marks yours. Run it when you resume
 work, or when you're unsure what is still open. When the user hands you a
 page that already exists (an earlier session's, or one you take over), run
-`whiteboard claim <file>`: it becomes yours, as if you had made it, and a
-channel follows it. Never make a copy of it with `whiteboard new` instead.
+`whiteboard claim <file>`: it becomes yours, as if you had made it, and the
+plugin for your agent program brings its answers to you. Never make a copy of it with `whiteboard new` instead.
 
 When `wait` hands you answers, it also says (on stderr) what is left on the
 page: answers to handle, chats waiting for your reply, questions still
 unanswered, with the command to wait again: run it once you've acted on the
 answers.
 
-A project can have Claude Code hooks for this: the Claude Code plugin in
-its config, and `whiteboard claude-code install` (which sets up the channel
-too; `install hooks` for only the hooks):
-
-- when your turn ends with something on your pages nobody listens for, your
-  turn goes on once, telling you to start the wait: start it in the
-  background and end your turn;
-- when the user sends a message, answers on your pages that no agent received
-  come with it, and count as received from then on (handle them as any
-  others); answers you were given and haven't handled, and chats waiting
-  for your reply, are named;
-- a new session starts with the same, plus what is open on other sessions'
-  pages (not handed over: those answers stay for whoever waits on them).
-
-So when a message arrives with answers from the hook, act on them as on
-answers from a wait, and start a wait when it says nobody listens.
-
 The user can also select text on a page and comment on it, or comment on
-lines of a code block: a `wait` or `watch` on the whole page hands you those
-as `comments:new` events. `whiteboard docs` says how to reply (by editing the
+lines of a code block: those come to you as `comments:new` events, as
+answers do. `whiteboard docs` says how to reply (by editing the
 page, or in the thread with `whiteboard append`).
 
 After acting on an answer, update the page to say what you did with it.
