@@ -139,12 +139,26 @@ export const RECEIVED = 'whiteboard:received'
 
 /**
  * The type of the event that subscribes an identity to a page (its `by`): `whiteboard new` for the
- * page it makes, `whiteboard listen --page` for the pages it listens on, when it is someone (`--as`,
- * `WHITEBOARD_AS`, a plugin's session). A subscription outlasts the command: what is left on the page
+ * page it makes, `whiteboard listen --page` for the pages it listens on, when it is someone (`--agent`,
+ * `WHITEBOARD_AGENT`, a plugin's session). A subscription outlasts the command: what is left on the page
  * is the subscriber's to see to (the turn-end check), and a channel follows it. The colon keeps it
  * apart from form names, which are event types too.
  */
 export const SUBSCRIBE = 'whiteboard:subscribe'
+
+/**
+ * The type of the event that names an agent (its `by`): `{ name }`, on no page, so a page deleted
+ * keeps it. `whiteboard agent name` keeps one per agent: setting one drops the one before.
+ */
+export const NAME = 'whiteboard:name'
+
+/** Each agent's name, by its id: the latest each gave itself. */
+export function namesOf(events: WbEvent[]): Map<string, string> {
+  const names = new Map<string, string>()
+  for (const e of events)
+    if (e.type === NAME && e.from === 'cli' && e.by && typeof e.data?.name === 'string') names.set(e.by, e.data.name)
+  return names
+}
 
 /** The ids of the answers a wait or watch printed. Only the command line's marks count. */
 export function receivedIds(events: WbEvent[]): Set<string> {
@@ -315,10 +329,13 @@ export function statusLines(p: PageStatus, file: string, { waiting = true } = {}
   return lines
 }
 
-/** Who is subscribed to a page, said to `me`: `you` among them, a long id (a session's) cut short. */
-export const whose = (p: PageStatus, me: string | null): string =>
+/**
+ * Who is subscribed to a page, said to `me`: `you` among them, the others by the name they gave
+ * themselves (`names`), else their id, a long one (a session's) cut short.
+ */
+export const whose = (p: PageStatus, me: string | null, names: Map<string, string> = new Map()): string =>
   p.subscribers.length
-    ? p.subscribers.map(s => (s === me ? 'you' : s.length > 16 ? s.slice(0, 8) : s)).join(', ')
+    ? p.subscribers.map(s => (s === me ? 'you' : (names.get(s) ?? (s.length > 16 ? s.slice(0, 8) : s)))).join(', ')
     : 'no one subscribed'
 
 /** The type of a chat message: `{ chat, text }` (the chat plugin's; the core shows the agent's as small pages). */

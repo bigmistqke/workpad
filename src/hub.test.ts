@@ -186,7 +186,7 @@ test('a listen over an entry is told its projects, held on each, and follows the
   type Told = { projects: { base: string }[] }
   const told: Told[] = []
   const controller = new AbortController()
-  void fetch(`${base}/api/listen?entry=rg&as=lead`, { signal: controller.signal })
+  void fetch(`${base}/api/listen?entry=rg&agent=lead`, { signal: controller.signal })
     .then(async res => {
       const reader = res.body!.getReader()
       const decoder = new TextDecoder()
@@ -206,8 +206,8 @@ test('a listen over an entry is told its projects, held on each, and follows the
   }
   const last = () => told.at(-1)?.projects ?? []
   const leads = async (project: string) =>
-    ((await (await fetch(`${base}${project}/api/listeners`)).json()) as { as: string | null }[]).filter(
-      l => l.as === 'lead',
+    ((await (await fetch(`${base}${project}/api/listeners`)).json()) as { agent: string | null }[]).filter(
+      l => l.agent === 'lead',
     ).length
   await until('told at once', () => told.length > 0)
   assert.deepEqual(
@@ -219,7 +219,7 @@ test('a listen over an entry is told its projects, held on each, and follows the
   await until('held on each project', async () => (await leads('/rg/develop')) === 1 && (await leads('/rg/worktrees/cmux')) === 1)
   // a second over the same entry is held too
   const second = new AbortController()
-  void fetch(`${base}/api/listen?entry=rg&as=lead`, { signal: second.signal }).catch(() => {})
+  void fetch(`${base}/api/listen?entry=rg&agent=lead`, { signal: second.signal }).catch(() => {})
   await until('both held', async () => (await leads('/rg/develop')) === 2)
   second.abort()
   await until('the second let go', async () => (await leads('/rg/develop')) === 1)

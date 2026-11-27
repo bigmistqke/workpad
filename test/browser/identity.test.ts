@@ -1,26 +1,86 @@
-// Who runs a command: `--as`, else `WHITEBOARD_AS`, else the session an agent plugin names, else
+// Who runs a command: `--agent`, else `WHITEBOARD_AGENT`, else the session an agent plugin names, else
 // nobody. What an agent appends records it (`by`), from any harness, a shell or a script.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { project } from './project.ts'
+import fs from 'node:fs'
+import { browser, project, until } from './project.ts'
 
 const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
 
-test('identity: --as, then WHITEBOARD_AS, then a plugin’s session, else none', { timeout: 60000 }, async t => {
+test('identity: --agent, then WHITEBOARD_AGENT, then a plugin’s session, else none', { timeout: 60000 }, async t => {
   const proj = await project({ config: CONFIG, pages: { p: '# P\n' } })
   t.after(() => proj.close())
   const append = (args: string[], env: Record<string, string> = {}) =>
     JSON.parse(
       proj.run(['append', '--page', 'p', '--type', 'chat:message', '--data', '{"chat":"c","text":"hi"}', ...args], {
-        env: { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AS: '', ...env },
+        env: { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: '', ...env },
       }).stdout,
     )
-  assert.equal(append(['--as', 'reviewer'], { WHITEBOARD_AS: 'other', CLAUDE_CODE_SESSION_ID: 's1' }).by, 'reviewer')
-  assert.equal(append([], { WHITEBOARD_AS: 'other', CLAUDE_CODE_SESSION_ID: 's1' }).by, 'other')
+  assert.equal(append(['--agent', 'reviewer'], { WHITEBOARD_AGENT: 'other', CLAUDE_CODE_SESSION_ID: 's1' }).by, 'reviewer')
+  assert.equal(append([], { WHITEBOARD_AGENT: 'other', CLAUDE_CODE_SESSION_ID: 's1' }).by, 'other')
   assert.equal(append([], { CLAUDE_CODE_SESSION_ID: 's1' }).by, 's1')
   assert.equal(append([]).by, undefined, 'nobody said who')
 
-  const answer = append(['--as', 'reviewer'])
-  const handled = JSON.parse(proj.run(['handled', answer.id], { env: { WHITEBOARD_AS: 'lead' } }).stdout)
+  const answer = append(['--agent', 'reviewer'])
+  const handled = JSON.parse(proj.run(['handled', answer.id], { env: { WHITEBOARD_AGENT: 'lead' } }).stdout)
   assert.equal(handled.by, 'lead', 'handled says by whom')
+})
+
+test('whiteboard agent: who you are, one name each that replaces the last, everyone on the board', { timeout: 60000 }, async t => {
+  const proj = await project({ config: CONFIG, pages: { p: '# P\n' } })
+  t.after(() => proj.close())
+  const as = (id: string) => ({ env: { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: id } })
+  assert.match(proj.run(['agent'], as('s1')).stdout, /^s1 \(no name: whiteboard agent name <name>\)/)
+  assert.equal(proj.run(['agent'], { env: { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: '' } }).status, 1, 'nobody')
+
+  proj.run(['agent', 'name', 'logger fix'], as('s1'))
+  proj.run(['agent', 'name', 'reviewer'], as('s1'))
+  proj.run(['agent', 'name', 'lead'], as('s2'))
+  const names = () => proj.events().filter(e => e.type === 'whiteboard:name')
+  assert.deepEqual(
+    names().map(e => [e.by, e.data.name, e.page]),
+    [
+      ['s1', 'reviewer', ''],
+      ['s2', 'lead', ''],
+    ],
+    'one each, on no page: the newer took the older one’s place',
+  )
+  assert.match(proj.run(['agent'], as('s1')).stdout, /^reviewer \(s1\)/)
+
+  // the list: everyone, by name, what each is subscribed to
+  proj.run(['new', 'mine'], as('s1'))
+  const list = proj.run(['agent', 'list'], as('s1')).stdout
+  assert.match(list, /^reviewer \(s1\) · you\n  subscribed: mine/m)
+  assert.match(list, /^lead \(s2\)$/m)
+  // status names the subscribers
+  fs.writeFileSync(proj.run(['new', 'shared'], as('s2')).stdout.trim(), '# S\n\n:::form{name=q}\n:button[Go]\n:::\n')
+  proj.run(['listen', '--page', 'shared', '--timeout', '1'], as('s1'))
+  assert.match(proj.run(['status'], as('s1')).stdout, /shared \(lead, you\)/)
+
+  proj.run(['agent', 'name', '--clear'], as('s1'))
+  assert.deepEqual(
+    names().map(e => e.by),
+    ['s2'],
+    'cleared: gone from the log',
+  )
+})
+
+test('the list of who listens shows a name once the agent gives itself one, the id on hover', { timeout: 60000 }, async t => {
+  const proj = await project({ config: CONFIG, pages: { p: '# P\n\n:::form{name=q}\n:button[Go]\n:::\n' } })
+  const { browser: b, page, errors } = await browser()
+  const listen = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: 'abc-123' }, 'listen', '--page', 'p', '--follow')
+  t.after(async () => {
+    listen.kill()
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('p'))
+  await page.waitForSelector('.wb-live[data-agent]')
+  await page.click('.wb-live')
+  const row = page.locator('.wb-listeners li')
+  await until('the id, unnamed', async () => ((await row.textContent()) === 'abc-123' ? true : null))
+  proj.run(['agent', 'name', 'reviewer'], { env: { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: 'abc-123' } })
+  await until('the name, as it is given', async () => ((await row.textContent()) === 'reviewer' ? true : null))
+  assert.equal(await row.getAttribute('title'), 'abc-123')
+  assert.deepEqual(errors, [])
 })

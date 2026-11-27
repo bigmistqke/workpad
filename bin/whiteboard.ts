@@ -19,6 +19,9 @@ import {
   editEvent,
   handOut,
   SUBSCRIBE,
+  NAME,
+  namesOf,
+  rewrite,
   type EventFilter,
   forAgent,
 } from '../src/events.ts'
@@ -102,7 +105,8 @@ const { values: opts, positionals } =
           write: { type: 'boolean' },
           read: { type: 'boolean' },
           full: { type: 'boolean' },
-          as: { type: 'string' },
+          agent: { type: 'string' },
+          clear: { type: 'boolean' },
         },
       })
 
@@ -403,19 +407,19 @@ const projectConfig = (proj: Project) => {
 }
 
 /**
- * Who runs this command: `--as`, else `WHITEBOARD_AS`, else the agent session a plugin names; null
+ * Who runs this command: `--agent`, else `WHITEBOARD_AGENT`, else the agent session a plugin names; null
  * when none says (a bare process). Any harness, a shell or a script can name itself with the first
  * two: a plugin only fills it in for the agent programs it knows.
  */
-/** Subscribe `as` to `page`, unless it is already (or nobody says who it is). */
-function subscribe(proj: Project, page: string, as: string | null) {
-  if (!as) return
-  const already = readEvents(proj.eventsFile).some(e => e.page === page && e.type === SUBSCRIBE && e.by === as)
-  if (!already) appendEvent(proj.eventsFile, { page, type: SUBSCRIBE }, 'cli', as)
+/** Subscribe `agent` to `page`, unless it is already (or nobody says who it is). */
+function subscribe(proj: Project, page: string, agent: string | null) {
+  if (!agent) return
+  const already = readEvents(proj.eventsFile).some(e => e.page === page && e.type === SUBSCRIBE && e.by === agent)
+  if (!already) appendEvent(proj.eventsFile, { page, type: SUBSCRIBE }, 'cli', agent)
 }
 
 async function whoAmI(proj: Project): Promise<string | null> {
-  return (opts.as as string | undefined) || process.env.WHITEBOARD_AS || (await currentSession(proj))
+  return (opts.agent as string | undefined) || process.env.WHITEBOARD_AGENT || (await currentSession(proj))
 }
 
 /**
@@ -440,13 +444,14 @@ async function status() {
     api(`/api/status${pageOpt ? `?page=${encodeURIComponent(pageId(proj, pageOpt))}` : ''}`),
     whoAmI(proj),
   ])
+  const names = namesOf(readEvents(proj.eventsFile))
   const busy = pages.filter(p => p.unreceived.length || p.open.length)
   if (!busy.length) {
     console.log('nothing open: every question is answered, and every answer received')
     return
   }
   for (const p of busy) {
-    console.log(`${p.page} (${whose(p, me)})`)
+    console.log(`${p.page} (${whose(p, me, names)})`)
     for (const l of statusLines(p, relFile(p.file))) console.log(`  ${l}`)
   }
 }
@@ -543,37 +548,96 @@ switch (cmd) {
     }
     break
   }
-  case 'ping': {
-    // Does what a plugin pushes reach this session? Without a code: ping the session's channels,
-    // which push a pong with a code into it; with the code from the pong: confirm it came
+  case 'agent': {
+    // Who you are on the boards (your id: --agent, WHITEBOARD_AGENT, or the session a plugin names),
+    // and what goes with it: the name you give yourself, who else is around, and whether a plugin's
+    // channel reaches you.
     const proj = needProject()
-    const code = positionals[0]
-    const session = code ? null : await whoAmI(proj)
-    if (!code && !session)
-      throw new Error(
-        'nobody here: say who with --as or WHITEBOARD_AS (or a plugin of the config names the session: claude(), opencode())',
+    const [sub, arg] = positionals
+    const me = await whoAmI(proj)
+    const nobody = () =>
+      new Error(
+        'nobody here: say who with --agent or WHITEBOARD_AGENT (or a plugin of the config names the session: claude(), opencode())',
       )
-    const base = await ensureServer()
-    const res = await fetch(`${base}/api/ping`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(code ? { code } : { session }),
-    })
-    const body = (await res.json()) as { sent?: number; confirmed?: boolean; error?: string }
-    if (!res.ok) throw new Error(`${body.error ?? res.statusText}: \`whiteboard ping\` sends a new one`)
-    if (code) console.log('confirmed: answers on your pages come to you now, as the pong did; you need no listen')
-    else if (body.confirmed) console.log('answers on your pages come to you already, through this session’s channel')
-    else if (body.sent)
-      console.log(
-        'pinged this session’s channel: a pong comes to you as a message, the way answers will, with the command that confirms it. If none comes, nothing brings answers here: listen for them',
-      )
-    else {
-      console.log(
-        'nothing brings answers to this session: listen for them (`whiteboard listen --page <file>` in the background)',
-      )
-      process.exit(1)
+    if (!sub) {
+      // who you are
+      if (!me) throw nobody()
+      const name = namesOf(readEvents(proj.eventsFile)).get(me)
+      console.log(name ? `${name} (${me})` : `${me} (no name: whiteboard agent name <name>)`)
+      break
     }
-    break
+    if (sub === 'name') {
+      // One name per agent, on no page: the one before goes, so they don't pile up; --clear drops it
+      if (!me) throw nobody()
+      if (!arg && !opts.clear) throw new Error('usage: whiteboard agent name <name> | --clear')
+      rewrite(proj.eventsFile, e => (e.type === NAME && e.by === me ? null : e))
+      if (opts.clear) console.log(`${me} has no name now`)
+      else {
+        appendEvent(proj.eventsFile, { page: '', type: NAME, data: { name: arg } }, 'cli', me)
+        console.log(`${me} is ${arg} now`)
+      }
+      break
+    }
+    if (sub === 'list') {
+      // everyone the board knows: who named itself, is subscribed to a page, wrote something, or
+      // listens now
+      const events = readEvents(proj.eventsFile)
+      const names = namesOf(events)
+      const subscribed = new Map<string, string[]>()
+      const seen = new Set<string>()
+      for (const e of events) {
+        if (!e.by) continue
+        seen.add(e.by)
+        if (e.type === SUBSCRIBE) subscribed.set(e.by, [...(subscribed.get(e.by) ?? []), e.page])
+      }
+      const listening = new Map<string, string[]>()
+      const base = await running(proj)
+      if (base)
+        for (const l of (await (await fetch(`${base}/api/listeners`)).json()) as Listener[])
+          if (l.agent) {
+            seen.add(l.agent)
+            listening.set(l.agent, [...(listening.get(l.agent) ?? []), l.page || 'every page'])
+          }
+      if (!seen.size) {
+        console.log('no agents on this board yet')
+        break
+      }
+      for (const id of seen) {
+        const who = `${names.get(id) ?? id}${names.has(id) ? ` (${id})` : ''}${id === me ? ' · you' : ''}`
+        console.log(who)
+        if (subscribed.has(id)) console.log(`  subscribed: ${[...new Set(subscribed.get(id))].join(', ')}`)
+        if (listening.has(id)) console.log(`  listening: ${[...new Set(listening.get(id))].join(', ')}`)
+      }
+      break
+    }
+    if (sub === 'ping') {
+      // Does what a plugin pushes reach you? Without a code: ping your channels, which push a pong
+      // with a code into the session; with the code from the pong: confirm it came
+      const code = arg
+      if (!code && !me) throw nobody()
+      const base = await ensureServer()
+      const res = await fetch(`${base}/api/ping`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(code ? { code } : { session: me }),
+      })
+      const body = (await res.json()) as { sent?: number; confirmed?: boolean; error?: string }
+      if (!res.ok) throw new Error(`${body.error ?? res.statusText}: \`whiteboard agent ping\` sends a new one`)
+      if (code) console.log('confirmed: answers on your pages come to you now, as the pong did; you need no listen')
+      else if (body.confirmed) console.log('answers on your pages come to you already, through this session’s channel')
+      else if (body.sent)
+        console.log(
+          'pinged this session’s channel: a pong comes to you as a message, the way answers will, with the command that confirms it. If none comes, nothing brings answers here: listen for them',
+        )
+      else {
+        console.log(
+          'nothing brings answers to this session: listen for them (`whiteboard listen --page <file>` in the background)',
+        )
+        process.exit(1)
+      }
+      break
+    }
+    throw new Error('usage: whiteboard agent [name <name> | name --clear | list | ping [<code>]]')
   }
   case 'show': {
     if (!positionals[0]) throw new Error('usage: whiteboard show <page|file> [<anchor>]')
@@ -837,7 +901,7 @@ switch (cmd) {
     break
   }
   case 'listen': {
-    // What happens on the pages for this identity (who runs it: --as, WHITEBOARD_AS, a plugin's
+    // What happens on the pages for this identity (who runs it: --agent, WHITEBOARD_AGENT, a plugin's
     // session): the reader's answers and other agents' events, never its own; also those from
     // before; of the plugins' events, those they declare for an agent (see handOut). One it received
     // before and still not handled comes again, marked `"again": true`. It prints all there are and
@@ -846,26 +910,26 @@ switch (cmd) {
     // entries, every page of the entry).
     const proj = needProject()
     const f = filter()
-    const as = await whoAmI(proj)
+    const agent = await whoAmI(proj)
     const entry = !f.page && isShared(proj) ? matchesEntries(readMachineConfig()!, proj.dir) : null
     if (entry) {
-      await entryListen(entry, f, as)
+      await entryListen(entry, f, agent)
       break
     }
     const { handedOut } = await projectConfig(proj)
     // the pages it listens on: each --page, so an agent with several pages needs one listen; who
     // listens on a page is subscribed to it (once), so it outlasts this listen
     const pages = [...new Set(pagesGiven.map(p => pageId(proj, p)))]
-    for (const page of pages) subscribe(proj, page, as)
+    for (const page of pages) subscribe(proj, page, agent)
     const queryFor = (page?: string) => ({
       ...(page ? { page } : {}),
       ...(f.type ? { type: f.type } : {}),
-      ...(as ? { as } : {}),
+      ...(agent ? { agent } : {}),
     })
     // one line each; one handed out before and still not handled says so
     const print = (e: WbEvent, again: boolean) => console.log(JSON.stringify(again ? { ...e, again: true } : e))
     const at = () => needServer().catch(() => null)
-    const options = { batch: !opts.follow, forAgent: forAgent(handedOut), as }
+    const options = { batch: !opts.follow, forAgent: forAgent(handedOut), agent }
     if (opts.timeout && !opts.follow)
       setTimeout(
         () => {
@@ -1025,10 +1089,10 @@ switch (cmd) {
             ...options,
             forAgent: forAgent((await projectConfig(project)).handedOut),
           }),
-        listen: (page, { as = null } = {}) =>
+        listen: (page, { agent = null } = {}) =>
           listen({
             at: () => ensureServer().catch(() => null),
-            query: { page: pageId(project, page), ...(as ? { as } : {}) },
+            query: { page: pageId(project, page), ...(agent ? { agent } : {}) },
           }),
         channel: (session, handlers) => holdChannel(() => ensureServer().catch(() => null), session, handlers),
         authLink: async to =>
@@ -1056,7 +1120,7 @@ switch (cmd) {
  * Without a shared server running it waits for one, as any listen does. Projects that appear
  * meanwhile are followed too.
  */
-async function entryListen(entry: string, f: EventFilter, as: string | null) {
+async function entryListen(entry: string, f: EventFilter, agent: string | null) {
   const file = machineServerFile()
   // across projects as they come: without --follow it stops at the first
   const count = opts.follow ? Infinity : 1
@@ -1087,7 +1151,7 @@ async function entryListen(entry: string, f: EventFilter, as: string | null) {
           console.log(JSON.stringify({ ...e, project: p.dir, url: `${origin}${p.base}/${page(e.page)}` }))
           if (++total >= count) done.abort()
         },
-        { forAgent: forAgent(handedOut), as, signal: AbortSignal.any([signal, done.signal]) },
+        { forAgent: forAgent(handedOut), agent, signal: AbortSignal.any([signal, done.signal]) },
       ),
     )
   })
@@ -1097,7 +1161,7 @@ async function entryListen(entry: string, f: EventFilter, as: string | null) {
       origin = (await sharedServer(file))?.origin ?? ''
       return origin || null
     },
-    query: { entry, ...(f.type ? { type: f.type } : {}), ...(as ? { as } : {}) },
+    query: { entry, ...(f.type ? { type: f.type } : {}), ...(agent ? { agent } : {}) },
     onSnapshot: update,
   })
   // keeps the command running: the connection does not

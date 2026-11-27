@@ -39,7 +39,7 @@ export const BUILTIN_COMMANDS = new Set([
   'init',
   'root',
   'new',
-  'ping',
+  'agent',
   'show',
   'url',
   'anchors',

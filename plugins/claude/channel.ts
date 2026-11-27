@@ -10,7 +10,7 @@
 //
 // Claude Code starts the server without the flag too, and then drops what it sends without a word,
 // so the channel is a channel of the core's (`ctx.channel`): it listens on nothing until the agent
-// ran `whiteboard ping` and confirmed the pong it pushed. From then on its pages are those the
+// ran `whiteboard agent ping` and confirmed the pong it pushed. From then on its pages are those the
 // session is subscribed to (`whiteboard new`, `listen --page`), also later ones; for each it holds
 // a listener at the server, as a `listen` does, and hands out the reader's answers there, as
 // received.
@@ -27,7 +27,7 @@ import { ANSWERS_NOTE, answerLine, identity, pong } from '../../src/agents.ts'
 import { claudeProcess, recordedSession } from './session.ts'
 
 const INSTRUCTIONS = [
-  'Messages from whiteboard arrive as <channel source="whiteboard">: a pong for `whiteboard ping`, which says how to confirm it, and once confirmed the reader\'s answers on your whiteboard pages (a form, a chat message, a comment), received already.',
+  'Messages from whiteboard arrive as <channel source="whiteboard">: a pong for `whiteboard agent ping`, which says how to confirm it, and once confirmed the reader\'s answers on your whiteboard pages (a form, a chat message, a comment), received already.',
   ANSWERS_NOTE,
 ].join(' ')
 
@@ -64,7 +64,7 @@ export async function channel(ctx: CommandContext) {
     send(msg)
   }
 
-  // the line to the server, for `whiteboard ping`; the pages are followed once the agent confirmed
+  // the line to the server, for `whiteboard agent ping`; the pages are followed once the agent confirmed
   let confirmed = false
   let line: { move(session: string): void } | null = null
   const hold = (session: string | null) => {
@@ -89,11 +89,11 @@ export async function channel(ctx: CommandContext) {
     for (const page of pages) {
       if (followed.has(page)) continue
       followed.add(page)
-      await ctx.listen(page, { as: session })
+      await ctx.listen(page, { agent: session })
       // received as it is sent: the agent confirmed that what this sends reaches it
       const push = (e: WbEvent, again: boolean) => notify(answerLine(e, again), { page: e.page, id: e.id, type: e.type })
       void ctx
-        .handOut({ page, exact: true }, push, { as: session })
+        .handOut({ page, exact: true }, push, { agent: session })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
     }
   }

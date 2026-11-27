@@ -22,7 +22,7 @@ import crypto from 'node:crypto'
 import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
 import type { Project } from './config.ts'
-import { appendEvent, isEventId, readEvents, matches, receivedIds, handledIds, forAgent } from './events.ts'
+import { appendEvent, isEventId, readEvents, matches, receivedIds, handledIds, forAgent, namesOf } from './events.ts'
 import { html, raw } from './html.ts'
 import { createConfigLoader, pluginDir, toPath, type LoadedConfig } from './loader.ts'
 import { describeRoutes, dispatch, pluginCommands, mountRoutes, usage } from './plugins.ts'
@@ -460,11 +460,15 @@ export function createServer(
   // An agent waiting for answers holds a connection to /api/listen (listeners.ts). Pages show what an
   // agent is waiting for from these, so nothing depends on the agent marking it.
   const registry = createRegistry()
-  const listenersFor = (page: string | null): Listener[] => registry.list(page)
+  /** The agents' names (`whiteboard agent name`), as the log says now; told to the pages when they change. */
+  let names = namesOf(readEvents(project.eventsFile))
+  // each with the name its agent gave itself, for the page's list of who listens
+  const listenersFor = (page: string | null): Listener[] =>
+    registry.list(page).map(l => (l.agent && names.has(l.agent) ? { ...l, name: names.get(l.agent) } : l))
 
   // ---- channels ----------------------------------------------------------------------------------
   // A plugin that pushes answers into an agent session (a channel) holds a line to /api/channel for
-  // it. Whether its messages reach the agent only the agent can say: `whiteboard ping` sends the
+  // it. Whether its messages reach the agent only the agent can say: `whiteboard agent ping` sends the
   // session's channels a ping with a code each (/api/ping { session }), the channel pushes it into
   // the session as a pong, and the agent confirms with the code (/api/ping { code }). Until then a
   // channel listens on no page (it registers its page listeners once confirmed), so the pages and
@@ -533,6 +537,12 @@ export function createServer(
       const inner = f.slice('.whiteboard/'.length)
       if (inner === 'events.ndjson') {
         onChange?.()
+        // an agent named itself: the pages' lists of who listens say so
+        const now = namesOf(readEvents(project.eventsFile))
+        if (JSON.stringify([...now]) !== JSON.stringify([...names])) {
+          names = now
+          notifyAll('listeners')
+        }
         return notifyAll('events')
       }
       if (inner.startsWith('pages/')) {

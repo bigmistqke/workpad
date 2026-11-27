@@ -219,15 +219,15 @@ test('a listen without --page in a project of an entry listens on every page of 
     })
   const listeners = async (job: string) =>
     (await (await fetch(`http://127.0.0.1:${m.port}/rg/jobs/${job}/api/listeners?page=plan`)).json()) as {
-      as: string | null
+      agent: string | null
     }[]
   // a's own agent listens on its page; the coordinator listens on everything, from a
-  const own = m.run(a, 'listen', '--page', 'plan', '--as', 'a-agent')
-  const coordinator = m.run(a, 'listen', '--follow', '--as', 'lead')
+  const own = m.run(a, 'listen', '--page', 'plan', '--agent', 'a-agent')
+  const coordinator = m.run(a, 'listen', '--follow', '--agent', 'lead')
   await until('both to listen', async () => (await listeners('a')).length === 2)
   // held on every project of the entry, so b's page says who listens
   assert.deepEqual(
-    (await listeners('b')).map(l => l.as),
+    (await listeners('b')).map(l => l.agent),
     ['lead'],
   )
   // a's answer reaches both; b's reaches the coordinator

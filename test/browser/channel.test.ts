@@ -1,5 +1,5 @@
 // The Claude Code channel (`whiteboard claude channel`): an MCP server a session starts. It
-// listens on nothing until the agent pinged it (`whiteboard ping`) and confirmed the pong it pushed;
+// listens on nothing until the agent pinged it (`whiteboard agent ping`) and confirmed the pong it pushed;
 // then it listens on the session's own pages as a watch does, and pushes their answers into the
 // session, as received.
 import { test } from 'node:test'
@@ -57,14 +57,14 @@ const pushed = (ch: Awaited<ReturnType<typeof channel>>) =>
 async function pingpong(proj: Project, ch: Awaited<ReturnType<typeof channel>>, session: string) {
   const env = { CLAUDE_CODE_SESSION_ID: session }
   const ping = await until('the channel answers a ping', () => {
-    const r = proj.run(['ping'], { env })
+    const r = proj.run(['agent', 'ping'], { env })
     return r.status === 0 ? r : null
   }, 10000)
   assert.match(ping.stdout, /^pinged this session’s channel/)
   const p = await until('the pong pushed', () => pushed(ch).find(m => m.meta.type === 'pong'))
-  const code = p.content.match(/`whiteboard ping (\w+)`/)![1]!
-  assert.match(proj.run(['ping', code], { env }).stdout, /^confirmed/)
-  assert.match(proj.run(['ping'], { env }).stdout, /^answers on your pages come to you already/)
+  const code = p.content.match(/`whiteboard agent ping (\w+)`/)![1]!
+  assert.match(proj.run(['agent', 'ping', code], { env }).stdout, /^confirmed/)
+  assert.match(proj.run(['agent', 'ping'], { env }).stdout, /^answers on your pages come to you already/)
 }
 
 test(
@@ -76,10 +76,10 @@ test(
     pageOf(proj, 's1', 'mine')
     pageOf(proj, 's2', 'theirs')
     const ch = await channel(proj, 's1')
-    const nobody = proj.run(['ping'], { env: { CLAUDE_CODE_SESSION_ID: 's2' } })
+    const nobody = proj.run(['agent', 'ping'], { env: { CLAUDE_CODE_SESSION_ID: 's2' } })
     assert.equal(nobody.status, 1, 'a session without a channel')
     assert.match(nobody.stdout, /nothing brings answers to this session/)
-    assert.equal(proj.run(['ping', 'nope']).status, 1, 'a code no ping has')
+    assert.equal(proj.run(['agent', 'ping', 'nope']).status, 1, 'a code no ping has')
 
     await new Promise(r => setTimeout(r, 1500))
     assert.equal((await listeners(proj, 'mine')).length, 0, 'unconfirmed, it listens on nothing')
@@ -124,7 +124,7 @@ test('a listen beside the channel on the same page: both hear the answer', { tim
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
   const file = pageOf(proj, 's1', 'mine')
-  const listen = proj.spawn('listen', '--page', file, '--as', 'other')
+  const listen = proj.spawn('listen', '--page', file, '--agent', 'other')
   await until('the listen listens', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
   const ch = await channel(proj, 's1')
   await pingpong(proj, ch, 's1')

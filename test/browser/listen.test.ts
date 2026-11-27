@@ -70,12 +70,12 @@ test('listen: any number on a page, each hears every answer, and agents hear eac
       .split('\n')
       .filter(Boolean)
       .map(l => JSON.parse(l))
-  const a = proj.spawn('listen', '--page', 'p', '--follow', '--as', 'a')
-  const b = proj.spawn('listen', '--page', 'p', '--follow', '--as', 'b')
-  const listening = async () => (await (await fetch(proj.url('api/listeners?page=p'))).json()) as { as: string }[]
+  const a = proj.spawn('listen', '--page', 'p', '--follow', '--agent', 'a')
+  const b = proj.spawn('listen', '--page', 'p', '--follow', '--agent', 'b')
+  const listening = async () => (await (await fetch(proj.url('api/listeners?page=p'))).json()) as { agent: string }[]
   await until('both listen', async () => (await listening()).length === 2 || null)
   assert.deepEqual(
-    (await listening()).map(l => l.as).sort(),
+    (await listening()).map(l => l.agent).sort(),
     ['a', 'b'],
   )
   // the reader answers: both hear it
@@ -84,7 +84,7 @@ test('listen: any number on a page, each hears every answer, and agents hear eac
     JSON.stringify({ id: 'r1', ts: new Date().toISOString(), page: 'p', type: 'q', action: 'Go', data: {} }) + '\n',
   )
   // a writes in a chat: b hears it, a does not
-  proj.cli('append', '--as', 'a', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'b?' }))
+  proj.cli('append', '--agent', 'a', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'b?' }))
   await until('b has both', () => (lines(b.output()).length === 2 ? true : null))
   assert.deepEqual(
     lines(b.output()).map(e => e.type),

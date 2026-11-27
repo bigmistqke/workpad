@@ -7,7 +7,7 @@
 //
 // `whiteboard opencode install` writes the plugin opencode loads, `.opencode/plugins/whiteboard.js`
 // (shim.ts), and `uninstall` removes it. It runs this plugin's commands:
-// - `channel`: one for the opencode process, which answers each session's `whiteboard ping` with a
+// - `channel`: one for the opencode process, which answers each session's `whiteboard agent ping` with a
 //   pong, and once the agent confirmed it says each answer on the session's pages (channel.ts);
 // - `hook stop` (a turn ends): what is left on the session's pages, as JSON, for the plugin to send
 //   the session on once with, or show the reader.

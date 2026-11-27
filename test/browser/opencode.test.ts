@@ -70,14 +70,14 @@ test(
     const env1 = { OPENCODE_SESSION_ID: 's1' }
     await until(
       'the channel answers a ping',
-      () => (proj.run(['ping'], { env: env1 }).status === 0 ? true : null),
+      () => (proj.run(['agent', 'ping'], { env: env1 }).status === 0 ? true : null),
       10000,
     )
     await oc.idle('s1')
     const pong = await until('the pong brought in', () => oc.prompts[0])
     assert.equal(pong.id, 's1')
-    const code = pong.body.parts[0].text.match(/^\[whiteboard\] whiteboard: pong\..*`whiteboard ping (\w+)`/)![1]
-    assert.match(proj.run(['ping', code], { env: env1 }).stdout, /^confirmed/)
+    const code = pong.body.parts[0].text.match(/^\[whiteboard\] whiteboard: pong\..*`whiteboard agent ping (\w+)`/)![1]
+    assert.match(proj.run(['agent', 'ping', code], { env: env1 }).stdout, /^confirmed/)
     await oc.message('s1', pong.body.parts[0].text)
 
     // while the session works, an answer waits; at its end, it comes in as one message

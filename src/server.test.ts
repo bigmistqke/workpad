@@ -143,14 +143,14 @@ test('status: an unanswered question is open whoever listens; unheard says wheth
   assert.equal((await status()).questions.find(q => q.name === 'pick')!.state, 'open')
   assert.deepEqual((await status()).unheard, ['pick'])
   const watch = live(`${base}/api/live?page=q`)
-  const listen = stream(`${base}/api/listen?page=q&type=pick&as=lead`)
+  const listen = stream(`${base}/api/listen?page=q&type=pick&agent=lead`)
   await until('heard', async () => !(await status()).unheard.length)
   assert.equal(
     (await status()).questions.find(q => q.name === 'pick')!.state,
     'open',
     'still open: it waits for the reader',
   )
-  assert.deepEqual((await status()).listeners, [{ page: 'q', type: 'pick', as: 'lead' }])
+  assert.deepEqual((await status()).listeners, [{ page: 'q', type: 'pick', agent: 'lead' }])
   // an open page is told that someone listens
   await until('the page heard of the listener', () => watch.seen.includes('listeners'))
   listen.stop()
@@ -160,13 +160,13 @@ test('status: an unanswered question is open whoever listens; unheard says wheth
 
 test('any number listen on a page, the same identity too; each is held until it goes', async () => {
   const listeners = async () => (await server.status('q'))[0]!.listeners
-  const a = stream(`${base}/api/listen?page=q&as=a`)
-  const b = stream(`${base}/api/listen?page=q&as=b`)
-  const again = stream(`${base}/api/listen?page=q&as=a`)
+  const a = stream(`${base}/api/listen?page=q&agent=a`)
+  const b = stream(`${base}/api/listen?page=q&agent=b`)
+  const again = stream(`${base}/api/listen?page=q&agent=a`)
   const all = stream(`${base}/api/listen`)
   await until('all four held', async () => (await listeners()).length === 4 || null)
   assert.deepEqual(
-    (await listeners()).map(l => `${l.page}:${l.as}`).sort(),
+    (await listeners()).map(l => `${l.page}:${l.agent}`).sort(),
     [':null', 'q:a', 'q:a', 'q:b'],
   )
   a.stop()

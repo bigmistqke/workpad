@@ -12,7 +12,7 @@ export default defineConfig({
 ```
 
 With it, the Claude Code session is who runs whiteboard's commands (unless
-`WHITEBOARD_AS` names it otherwise): `whiteboard new` subscribes it to the
+`WHITEBOARD_AGENT` names it otherwise): `whiteboard new` subscribes it to the
 page it makes, and `whiteboard status` marks that session's pages.
 `whiteboard claude install` sets it up for the project: the channel, which
 pushes your answers into the session, and the turn-end check, which sends a
@@ -41,7 +41,7 @@ the channel (without the flag below, with `-p`, or when an organisation's
 policy turns channels off), and then drops what it sends without a word.
 So the channel listens on nothing until the agent has run `whiteboard
 ping`: the channel pushes a pong into the session, with a code, and the
-agent confirms it with `whiteboard ping <code>`. Until then your pages say
+agent confirms it with `whiteboard agent ping <code>`. Until then your pages say
 nobody listens.
 
 Channels are a research preview of Claude Code: a session loads one only

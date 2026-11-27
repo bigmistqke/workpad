@@ -699,11 +699,21 @@ channel, got in the way, and it ruled out agents sharing a board; the rule
 went, and `listen` without a page is now just one more listener, on every
 page.
 
-Who listens is an identity: `--as`, else `WHITEBOARD_AS`, else the session
+Who listens is an identity: `--agent`, else `WHITEBOARD_AGENT`, else the session
 an agent plugin names, else nobody (an unnamed process). The first two work
 from any harness, a shell or a script; a plugin only fills it in for the
 agent programs it knows. An identity's received marks are its own, so what
 it was handed before and hasn't handled comes again, marked `again`.
+
+An id is made to be stable (a session's, so it can be reopened), not read,
+so a name is separate: something an agent says about itself (`whiteboard
+agent name`, a `whiteboard:name` event `by` its id), shown wherever the id
+would be. A name given per command (an earlier `--as <name>`) let one id
+show under several names; kept in the log instead, it is one per id. It is on
+no page, so deleting a page keeps it, and setting one drops the one before
+(through the log's rewrite), so names don't pile up. Everything about who
+you are is under one command, `whiteboard agent` (`name`, `list`, `ping`),
+so nothing reads as naming a board.
 
 Who is *subscribed* to a page is kept in the log: `whiteboard new` and
 `listen --page` subscribe who runs them (`whiteboard:subscribe`, `by` the
@@ -751,7 +761,7 @@ agent forgetting to listen is caught from outside it:
   events answer it.
 - **Subscriptions.** `whiteboard new` and `listen --page` append a
   `whiteboard:subscribe` event, `by` who runs them; the colon keeps it apart
-  from form names. Who that is comes from `--as` or `WHITEBOARD_AS` first;
+  from form names. Who that is comes from `--agent` or `WHITEBOARD_AGENT` first;
   else the session, which only the agent's tooling knows, so the core asks
   the project's plugins (`session()`); with none, nobody is subscribed.
 - **Status.** `/api/status` and `whiteboard status` give, per page: its open
@@ -824,10 +834,10 @@ agent forgetting to listen is caught from outside it:
   account channels don't work with), drops what it sends without a word, and
   its handshake is the same either way (measured, and the docs say so). Its
   command line names the flag, but one present doesn't mean it loaded. So
-  the agent closes the loop: `whiteboard ping` (the core's) sends each of the
+  the agent closes the loop: `whiteboard agent ping` (the core's) sends each of the
   session's channels a ping with a code (`/api/ping`, over the line each holds
   at `/api/channel`: `ctx.channel`), the channel pushes it into the session
-  as a pong, and the agent confirms with `whiteboard ping <code>`. Until
+  as a pong, and the agent confirms with `whiteboard agent ping <code>`. Until
   then a channel listens on no page, so the pages and `status` say nobody
   listens; once confirmed, it listens, and what
   it sends counts as received, for both plugins alike: the Claude Code

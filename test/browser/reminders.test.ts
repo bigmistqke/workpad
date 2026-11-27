@@ -55,7 +55,7 @@ test(
     assert.equal(first.decision, 'block')
     assert.match(
       first.reason,
-      /On your whiteboard page mine: nobody listens for ask\. Before ending your turn: run `whiteboard ping` if you haven't this session \(answers may come to you\); else run `whiteboard listen --page \S*mine\.md` in the background\./,
+      /On your whiteboard page mine: nobody listens for ask\. Before ending your turn: run `whiteboard agent ping` if you haven't this session \(answers may come to you\); else run `whiteboard listen --page \S*mine\.md` in the background\./,
     )
     const again = JSON.parse(stop(true).stdout)
     assert.equal(again.decision, undefined, 'a turn the hook continued ends')
@@ -181,12 +181,12 @@ test(
     const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
     const proj = await project({ config: CONFIG, pages: { board: `# Board\n\n${FORM('ask')}` } })
     t.after(() => proj.close())
-    const env = (session: string) => ({ env: { CLAUDE_CODE_SESSION_ID: session, WHITEBOARD_AS: '' } })
+    const env = (session: string) => ({ env: { CLAUDE_CODE_SESSION_ID: session, WHITEBOARD_AGENT: '' } })
     proj.run(['new', 'mine'], env('first'))
     // a listen on a page subscribes who listens; again, it subscribes no one twice
     proj.run(['listen', '--page', 'board', '--timeout', '1'], env('first'))
     proj.run(['listen', '--page', 'board', '--timeout', '1'], env('first'))
-    proj.run(['listen', '--page', 'board', '--timeout', '1', '--as', 'lead'], env('second'))
+    proj.run(['listen', '--page', 'board', '--timeout', '1', '--agent', 'lead'], env('second'))
     const subscribed = proj.events().filter(e => e.type === 'whiteboard:subscribe')
     assert.deepEqual(
       subscribed.map(e => `${e.page}:${e.by}`),
@@ -194,7 +194,7 @@ test(
     )
     assert.match(proj.run(['status'], env('first')).stdout, /board \(you, lead\)/)
     // an unnamed process subscribes no one
-    proj.run(['listen', '--page', 'board', '--timeout', '1'], { env: { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AS: '' } })
+    proj.run(['listen', '--page', 'board', '--timeout', '1'], { env: { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: '' } })
     assert.equal(proj.events().filter(e => e.type === 'whiteboard:subscribe').length, 3)
     // claim is gone
     assert.equal(proj.run(['claim', 'board'], env('first')).status, 1)

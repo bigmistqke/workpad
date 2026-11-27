@@ -1,7 +1,7 @@
 // Who listens, as a server holds it. Anyone listening for answers (`whiteboard listen`, a plugin's
 // channel) holds a connection to /api/listen for as long as it runs: that connection is the
 // listener, gone when it is. Any number listen on a page, and each hears every answer there: who
-// they are (`as`) is for the page and `status` to show. A project's server keeps its listeners in a
+// they are (`agent`) is for the page and `status` to show. A project's server keeps its listeners in a
 // registry; the shared server adds a `listen` without a page in one of an entry's projects to the
 // registry of each project of the entry.
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -26,7 +26,7 @@ export function createRegistry(): Registry {
   }
   return {
     list: (page = null) =>
-      [...listeners].filter(l => page == null || covers(l, page)).map(({ page, type, as }) => ({ page, type, as })),
+      [...listeners].filter(l => page == null || covers(l, page)).map(({ page, type, agent }) => ({ page, type, agent })),
     add(l) {
       listeners.add(l)
       changed()
@@ -58,7 +58,7 @@ export interface Snapshot {
 export const listenerOf = (q: URLSearchParams): Listener => ({
   page: q.get('page') || '',
   type: q.get('type') || null,
-  as: q.get('as') || null,
+  agent: q.get('agent') || null,
 })
 
 /**

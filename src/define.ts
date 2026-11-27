@@ -139,7 +139,7 @@ export interface Plugin {
    * The agent session the command line runs in, for a plugin that knows how its agent says so
    * (Claude Code's reads `CLAUDE_CODE_SESSION_ID`); null when it doesn't run in one. `whiteboard
    * new` subscribes the session to the page it makes, and `whiteboard status` marks the session's
-   * pages. The first plugin that names a session wins; `--as` and `WHITEBOARD_AS` come before any.
+   * pages. The first plugin that names a session wins; `--agent` and `WHITEBOARD_AGENT` come before any.
    */
   session?(): string | null | undefined | Promise<string | null | undefined>
 }
@@ -318,27 +318,27 @@ export interface CommandContext {
   status(page?: string): Promise<PageStatus[]>
   /**
    * Hand the events on `page` (and below it, unless `exact`) or of `type` to `onEvent`, as `whiteboard
-   * listen` does, for identity `as`: the reader's and other agents', never its own; also those from
-   * before, each counted as received (by `as`) from then on; one it received before and not handled
+   * listen` does, for agent `agent`: the reader's and other agents', never its own; also those from
+   * before, each counted as received (by `agent`) from then on; one it received before and not handled
    * again (`again`). With `follow: false` only those there are now. Resolves with how many.
    * For the log's other primitives, import `@bigmistqke/whiteboard/log`.
    */
   handOut(
     filter: { page?: string | null; type?: string | null; exact?: boolean },
     onEvent: (event: WbEvent, again: boolean) => void,
-    options?: { count?: number; follow?: boolean; signal?: AbortSignal; mark?: boolean; as?: string | null },
+    options?: { count?: number; follow?: boolean; signal?: AbortSignal; mark?: boolean; agent?: string | null },
   ): Promise<number>
   /**
-   * Listen on `page` at the project's server as identity `as`, as `whiteboard listen` does, for as
+   * Listen on `page` at the project's server as `agent`, as `whiteboard listen` does, for as
    * long as the command runs: the page and `whiteboard status` show who listens. Any number listen on
    * a page; resolves once the server holds it.
    */
-  listen(page: string, options?: { as?: string | null }): Promise<void>
+  listen(page: string, options?: { agent?: string | null }): Promise<void>
   /**
    * Be the channel of agent `session`, a plugin's command that pushes answers into it, for as long
    * as the command runs. Whether its messages reach the agent only the agent can say: `whiteboard
    * ping` in the session calls `onPing` with a code, which the channel pushes into the session as a
-   * pong (`pong()` of src/agents.ts says it); the agent confirms with `whiteboard ping <code>`, and
+   * pong (`pong()` of src/agents.ts says it); the agent confirms with `whiteboard agent ping <code>`, and
    * `onConfirmed` is called. Until then a channel listens on nothing (`listen`), so the pages say
    * nobody listens and a wait can take them; once confirmed, its messages count as delivered.
    * `move`: the session changed (a resume).
@@ -531,7 +531,7 @@ export interface WbEvent {
   /** 'cli' for events the command line appended (`whiteboard append`), such as an agent's reply */
   from?: 'cli'
   /**
-   * who appended it, when the command line knows: `--as`, else `WHITEBOARD_AS`, else the agent
+   * who appended it, when the command line knows: `--agent`, else `WHITEBOARD_AGENT`, else the agent
    * session a plugin names. An agent's events reach every listener but this identity.
    */
   by?: string
@@ -555,8 +555,10 @@ export interface Listener {
   page: string
   /** only this event type (a form's name), or null for all */
   type: string | null
-  /** who listens: its identity (`--as`, `WHITEBOARD_AS`, a plugin's session); null for an unnamed process */
-  as: string | null
+  /** who listens: the agent's id (`--agent`, `WHITEBOARD_AGENT`, a plugin's session); null for an unnamed one */
+  agent: string | null
+  /** the name the agent gave itself (`whiteboard agent name`), when it did: as the server lists it */
+  name?: string
 }
 
 /** How a toast looks and acts (Api.toast). */

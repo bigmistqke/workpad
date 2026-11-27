@@ -50,9 +50,9 @@ async function backlog(log: string, filter = {}, options = {}) {
 }
 
 /** What identity `as` is handed now: each id, and whether it is handed again. */
-async function collect(log: string, as: string) {
+async function collect(log: string, agent: string) {
   const got: [string, boolean][] = []
-  await handOut(log, {}, (e, again) => got.push([e.id, again]), { follow: false, as })
+  await handOut(log, {}, (e, again) => got.push([e.id, again]), { follow: false, agent })
   return got
 }
 
@@ -171,7 +171,7 @@ test('an agent is handed the reader’s events and other agents’, never its ow
   const mine = appendEvent(log, { page: 'p', type: 'chat:message', data: {} }, 'cli', 'a')
   const theirs = appendEvent(log, { page: 'p', type: 'chat:message', data: {} }, 'cli', 'b')
   const answer = reader(log, 'p')
-  const got = (await backlog(log, {}, { as: 'a', forAgent: forAgent(new Set(['chat:message'])) })).map(e => e.id)
+  const got = (await backlog(log, {}, { agent: 'a', forAgent: forAgent(new Set(['chat:message'])) })).map(e => e.id)
   assert.deepEqual(got, [theirs.id, answer.id])
   void unsigned
   void mine

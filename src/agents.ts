@@ -1,5 +1,5 @@
 // What the plugins of coding agents (claude, opencode) share: how the agent runs whiteboard,
-// what their channels push into a session (the pong for `whiteboard ping`, an answer in one line),
+// what their channels push into a session (the pong for `whiteboard agent ping`, an answer in one line),
 // and what is left on the session's pages when a turn ends (`stopReminder`): questions nobody
 // listens for, answers no agent received or that it was given and didn't handle, chats where the
 // reader wrote last. The plugin continues the turn once with it.
@@ -15,16 +15,16 @@ const relFile = (file: string) => path.relative(process.cwd(), file) || file
 const openOn = (p: PageStatus, options?: { waiting?: boolean }) => statusLines(p, relFile(p.file), options)
 
 /**
- * Who an agent session is on the boards: `WHITEBOARD_AS` when set (any harness can set it), else the
- * session its plugin knows. The command line resolves it the same way (after `--as`).
+ * Who an agent session is on the boards: `WHITEBOARD_AGENT` when set (any harness can set it), else the
+ * session its plugin knows. The command line resolves it the same way (after `--agent`).
  */
-export const identity = (session: string | null): string | null => process.env.WHITEBOARD_AS || session
+export const identity = (session: string | null): string | null => process.env.WHITEBOARD_AGENT || session
 
 /** The one listen for these pages: a --page each. */
 const waitOn = (pages: PageStatus[]) => `whiteboard listen ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
 
 /** For a page nobody listens on: a channel the session has may bring the answers instead. */
-const PING = 'run `whiteboard ping` if you haven\'t this session (answers may come to you); else'
+const PING = 'run `whiteboard agent ping` if you haven\'t this session (answers may come to you); else'
 
 
 /**
@@ -98,9 +98,9 @@ export function whiteboardCommand(dir: string): string[] {
 }
 const NPX = ['npx', '@bigmistqke/whiteboard']
 
-/** The pong a channel pushes into its session for `whiteboard ping`: what it means, and how to confirm it. */
+/** The pong a channel pushes into its session for `whiteboard agent ping`: what it means, and how to confirm it. */
 export const pong = (code: string) =>
-  `whiteboard: pong. Answers on your whiteboard pages will reach you like this message did, and count as received once they do: you need no \`whiteboard listen\`. Run \`whiteboard ping ${code}\` to confirm.`
+  `whiteboard: pong. Answers on your whiteboard pages will reach you like this message did, and count as received once they do: you need no \`whiteboard listen\`. Run \`whiteboard agent ping ${code}\` to confirm.`
 
 /** An answer a channel pushes into its session, in one line: the page, what the reader did, how to see its question. */
 export const answerLine = (e: WbEvent, again = false) =>

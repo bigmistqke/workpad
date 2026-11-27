@@ -3,7 +3,7 @@
 // page). Grey: live, but nobody listens, so answers wait in the log. A ring: not connected, the
 // page may be out of date (the core reconnects and catches up). What it says on hover tells them
 // apart. Only the overview and folders have no answers: there it says only whether the page is live.
-// On a page, a click on the dot lists who listens: each by its identity (`--as`, `WHITEBOARD_AS`, a
+// On a page, a click on the dot lists who listens: each by its identity (`--agent`, `WHITEBOARD_AGENT`, a
 // plugin's session).
 import type { Api, PageHandle } from '../../define.ts'
 
@@ -57,9 +57,9 @@ function listenersPopup(dot: HTMLElement, api: Api) {
       const li = document.createElement('li')
       const name = document.createElement('span')
       name.className = 'wb-listeners-who'
-      name.textContent = l.as ?? 'unnamed'
-      // the whole of a name cut short; one that said nothing about itself: how it would
-      li.title = l.as ?? 'listening without --as, WHITEBOARD_AS or an agent plugin naming it'
+      name.textContent = l.name ?? l.agent ?? 'unnamed'
+      // its id (whole, also one cut short); one that said nothing about itself: how it would
+      li.title = l.agent ?? 'listening without --agent, WHITEBOARD_AGENT or an agent plugin naming it'
       li.append(name)
       list.append(li)
     }

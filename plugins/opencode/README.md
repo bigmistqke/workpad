@@ -21,8 +21,8 @@ committed. opencode loads it when it starts in the project, with no flag:
 - each command the agent runs is told its session (`OPENCODE_SESSION_ID`),
   so `whiteboard new` subscribes it to the page, and `whiteboard status` marks
   its pages;
-- once the agent has run `whiteboard ping` and confirmed the pong that
-  comes in (`whiteboard ping <code>`), your answers on its pages come into
+- once the agent has run `whiteboard agent ping` and confirmed the pong that
+  comes in (`whiteboard agent ping <code>`), your answers on its pages come into
   the session as a message as soon as it is idle, and count as received
   once they are in; the agent needs no `listen`;
 - when a turn ends with something left on its pages, it goes on once, told
@@ -37,7 +37,7 @@ Problems (a hand-out that failed, say) are written to
 opencode loads plugins into its own process, so the file `install` writes
 holds no whiteboard of its own: it runs the project's. Its `shell.env` hook
 sets the session; one `whiteboard opencode channel` per opencode process
-answers each session's `whiteboard ping` with a pong, and once that is
+answers each session's `whiteboard agent ping` with a pong, and once that is
 confirmed listens on the session's pages, as a `listen` does, and says each
 answer. The plugin sends these into their session once it is idle, with
 the agent and model you last used there. At a turn's end it has the

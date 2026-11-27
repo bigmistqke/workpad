@@ -9,7 +9,7 @@ import type { Followed, Snapshot } from './listeners.ts'
 export interface ListenOptions {
   /** the server's base URL; null (or a throw) while none runs, tried again */
   at: () => Promise<string | null>
-  /** what to ask /api/listen for: page, type, as, or `entry` */
+  /** what to ask /api/listen for: page, type, agent, or `entry` */
   query: Record<string, string>
   /** a listen over a whole entry: the projects it covers, at once and on every change */
   onSnapshot?: (snapshot: Snapshot) => void
@@ -91,7 +91,7 @@ export function everyProject(start: (project: Followed, signal: AbortSignal) => 
 
 /** What a channel's line does with what the server sends it (`CommandContext.channel`). */
 export interface ChannelHandlers {
-  /** `whiteboard ping` in the session: push the pong, with this code, into it */
+  /** `whiteboard agent ping` in the session: push the pong, with this code, into it */
   onPing(code: string): void
   /** the agent confirmed a pong: its messages reach it */
   onConfirmed(): void

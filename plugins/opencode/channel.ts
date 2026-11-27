@@ -4,7 +4,7 @@
 //
 //   {"follow":"ses_…"}
 //
-// For each, it is a channel of the core's (`ctx.channel`): `whiteboard ping` in the session makes
+// For each, it is a channel of the core's (`ctx.channel`): `whiteboard agent ping` in the session makes
 // it say a pong, which the plugin brings into the session; once the agent confirmed it, the
 // channel listens on the session's pages (those it is subscribed to, also later
 // ones), as a `listen` does, and says each answer there. On its standard output, one JSON line each:
@@ -56,12 +56,12 @@ export async function channel(ctx: CommandContext) {
     for (const [session, confirmed] of sessions) if (confirmed) who.set(identity(session)!, session)
     if (!who.size) return
     for (const p of await ctx.status()) {
-      const as = p.subscribers.find(s => who.has(s))
-      if (!as || followed.has(p.page)) continue
+      const agent = p.subscribers.find(s => who.has(s))
+      if (!agent || followed.has(p.page)) continue
       const page = p.page
-      const session = who.get(as)!
+      const session = who.get(agent)!
       followed.add(page)
-      await ctx.listen(page, { as })
+      await ctx.listen(page, { agent })
       const push = (e: WbEvent, again: boolean) =>
         say({
           session,
@@ -71,19 +71,19 @@ export async function channel(ctx: CommandContext) {
           text: answerLine(e, again),
         })
       void ctx
-        .handOut({ page, exact: true }, push, { mark: false, as })
+        .handOut({ page, exact: true }, push, { mark: false, agent })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
     }
   }
 
   /** The plugin brought these answers into their session. */
   const received = (ids: string[], session: string) => {
-    const as = identity(session)
+    const agent = identity(session)
     const { events } = read(ctx.eventsFile)
-    const had = receivedBy(events, as)
+    const had = receivedBy(events, agent)
     for (const id of ids) {
       const e = events.find(x => x.id === id)
-      if (e && !had.has(id)) receive(ctx.eventsFile, e, as)
+      if (e && !had.has(id)) receive(ctx.eventsFile, e, agent)
     }
   }
 

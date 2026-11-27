@@ -80,7 +80,7 @@ runs `listen`; you read and answer.
 
 Agents make their pages with `whiteboard new <name>`, which creates the file
 under a name no other page has: `plan`, else `plan-2`, and so on, and
-subscribes whoever runs it (`--as`, `WHITEBOARD_AS`, or the session an
+subscribes whoever runs it (`--agent`, `WHITEBOARD_AGENT`, or the session an
 agent plugin names) to it. Several agents can work in one project without
 writing into each other's pages, or on one page together: any number listen
 on a page, and each hears the reader's answers and the other agents'
@@ -307,10 +307,10 @@ commands answer it too.
 | `whiteboard scroll <page\|file> <where>` | scroll the tabs that have the page open to a heading's text, a form's name or any text on it; exits 1 when nothing matches or no tab has it open |
 | `whiteboard docs [name]` | print how to write pages in this project: the blocks, then each plugin's docs; with a name, only that plugin's |
 | `whiteboard events [filters] [--follow]` | print recorded events; with `--follow`, then each new one as it comes, marking nothing |
-| `whiteboard listen [filters] [--follow] [--as <who>]` | print everything matching you haven't handled (the reader's answers, other agents' messages; one handed out before with `"again": true`), or wait for the next; with `--follow`, never exit; any number listen on a page; with `--page`, subscribes you to it; without, every page (in a project of the machine config's entries, every page of the entry, each event with its `project` and `url`) |
+| `whiteboard listen [filters] [--follow] [--agent <who>]` | print everything matching you haven't handled (the reader's answers, other agents' messages; one handed out before with `"again": true`), or wait for the next; with `--follow`, never exit; any number listen on a page; with `--page`, subscribes you to it; without, every page (in a project of the machine config's entries, every page of the entry, each event with its `project` and `url`) |
 | `whiteboard append --page <p> --type <t> [--data <json>]` | add an event to a page's log, such as a reply to a comment |
 | `whiteboard handled <event id…>` | you handled these answers (a reply in their chat does it too): no listen hands them out again |
-| `whiteboard ping [<code>]` | does what an agent plugin pushes reach this session? Pings its channel, which pushes a pong with a code into the session; with the code, confirms it, and the channel then brings the answers on the session's pages, as received |
+| `whiteboard agent [name <n> \| name --clear \| list \| ping [<code>]]` | who you are (your id, `--agent`): alone, your id and name; `name` names you (one per agent, shown in the list of who listens and in `status`); `list` everyone on the board; `ping` checks that an agent plugin's channel reaches you (it pushes a pong with a code; with the code, confirms it, and the channel then brings the answers on your pages, as received) |
 | `whiteboard status [--page <p>]` | per page: who is subscribed, questions without an answer, answers nobody received, answers received and not handled, chats waiting for a reply, who is listening |
 | `whiteboard build [globs…] [--out <dir>] [--skip <a,b>]` | pages as a static site (see [Building a site](#building-a-site)) |
 | `whiteboard serve` | run the server in the foreground; for a project of the machine config's entries, or outside any project, the shared server |
@@ -319,7 +319,7 @@ commands answer it too.
 
 Filters: `--page <page|file>` (includes pages below it), `--type <type>` (a form's type is its name).
 `listen` also takes `--timeout <seconds>` (exits 2 on timeout);
-commands that act as someone take `--as <who>` (else `WHITEBOARD_AS`, else the session an agent plugin names);
+commands that act as someone take `--agent <who>` (else `WHITEBOARD_AGENT`, else the session an agent plugin names);
 `events` takes `--since <time or event id>` and `--last <n>`.
 
 ## Configuration
@@ -524,7 +524,7 @@ Not started.
 - **Who listens.** The dot at the end of the header is green while the page
   is live and someone listens for its answers, grey when nobody does
   (answers wait in the log), and a ring while the page reconnects. A click
-  on it lists who listens, each by name (`--as`, `WHITEBOARD_AS`, or an
+  on it lists who listens, each by name (`--agent`, `WHITEBOARD_AGENT`, or an
   agent's session).
 - **What waits on other pages.** The header shows an inbox with how much
   waits for you on other pages; it opens a list of those pages, and a page

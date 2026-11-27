@@ -278,11 +278,23 @@ decided.
 
 ### Who you are, and your pages
 
-Commands that need to know who runs them take it from `--as <name>`, else
-`WHITEBOARD_AS` in the environment, else the session a plugin for your
-agent program names (Claude Code, opencode). With none of these you are an
-unnamed process: you can listen, but nothing is kept for you. What you
-append records who you are, and the pages show it.
+You are an **agent** of the board, with an id: `--agent <id>`, else
+`WHITEBOARD_AGENT` in the environment, else the session a plugin for your
+agent program names (Claude Code, opencode). With none of these you are
+unnamed: you can listen, but nothing is kept for you. What you append
+records your id. `whiteboard agent` says who you are.
+
+An id is made to be stable, not read (a session's is a long uuid). So once a
+session, give yourself a name for what you are doing there, short, the way
+a colleague would say it:
+
+```sh
+whiteboard agent name "logger fix"
+```
+
+The user sees it in the list of who listens on a page (the green dot in its
+header) and in `whiteboard status`. Name yourself again when your work
+changes; `whiteboard agent list` shows who else is on the board.
 
 You are **subscribed** to a page you make with `whiteboard new`, and to one
 you listen on with `whiteboard listen --page`. A subscription outlasts the
@@ -299,14 +311,14 @@ message. Whether it does, only a round trip can tell. Once a session,
 before you first need answers, run
 
 ```sh
-whiteboard ping
+whiteboard agent ping
 ```
 
 - It says nothing brings answers to this session (exit 1): listen for
   them, below.
 - It pinged this session's channel: a message `whiteboard: pong` comes to
   you the way answers will (in Claude Code at once, in opencode once your
-  turn has ended). Run the `whiteboard ping <code>` it names: from then on
+  turn has ended). Run the `whiteboard agent ping <code>` it names: from then on
   the answers come to you, received already, and you need no `listen`. No
   pong: listen for them, below.
 
@@ -319,7 +331,7 @@ on once to tell you.
 
 ### Listening for answers
 
-When nothing brings the answers to you (`whiteboard ping` says so, or no
+When nothing brings the answers to you (`whiteboard agent ping` says so, or no
 pong came), listen for them.
 
 Pass your page's file path as `--page`, so you only hear about your own

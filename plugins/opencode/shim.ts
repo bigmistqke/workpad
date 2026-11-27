@@ -5,7 +5,7 @@
 // - `shell.env`: each command the agent runs gets its session in `OPENCODE_SESSION_ID`, so
 //   `whiteboard new` subscribes it to the page; that session is followed from then on;
 // - the channel (`whiteboard opencode channel`, one for the opencode process): told the sessions
-//   to follow, it says the pong for a `whiteboard ping` in one, and once the agent confirmed it
+//   to follow, it says the pong for a `whiteboard agent ping` in one, and once the agent confirmed it
 //   each answer on its pages; these go into their session as a message once it is idle
 //   (`session.promptAsync`), with the agent and model its reader last used, and the channel marks
 //   the answers received once the message is in. At a turn's end it looks for new pages at once;

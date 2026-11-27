@@ -25,18 +25,27 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
   new: {
     usage: '<name>',
     summary: 'create a page under a name no other page has (name, name-2, …), print its path',
-    details: 'Subfolders are fine (task/plan). Whoever runs it (--as, WHITEBOARD_AS, a plugin\'s session) is subscribed to the page.',
+    details: 'Subfolders are fine (task/plan). Whoever runs it (--agent, WHITEBOARD_AGENT, a plugin\'s session) is subscribed to the page.',
   },
 
-  ping: {
-    usage: '[<code>]',
-    summary: 'does what a plugin pushes reach this session? ping its channel; with the code from the pong, confirm it',
-    details: `An agent plugin (claude(), opencode()) can push the reader's answers into the session: run
-this once a session to know. It pings the session's channel, which pushes a pong into the session, the
-way answers will come, with the code to run \`whiteboard ping <code>\` with. Once confirmed, the channel
-listens on the session's pages, and the answers it brings count as received. No channel (exit 1), or no
-pong: nothing brings answers here, so listen for them.`,
+  agent: {
+    usage: '[name <name> | name --clear | list | ping [<code>]]',
+    summary: 'who you are on the boards: your id and name; name yourself, see who else is around, check a channel reaches you',
+    details: `Your id is --agent, else WHITEBOARD_AGENT, else the session an agent plugin names (claude(),
+opencode()). Alone, it says your id and your name.
+
+  name <name>          the name you show as (the list on a page's dot, status), one per agent: a new
+                       one takes the old one's place; --clear drops it. Kept on no page, so deleting a
+                       page keeps it
+  list                 everyone on this board: their name and id, what each is subscribed to, what
+                       each listens on now
+  ping [<code>]        does what a plugin pushes reach you? It pings your channel, which pushes a pong
+                       into the session, the way answers will, with the code to confirm with. Once
+                       confirmed, the channel listens on your pages, and the answers it brings count
+                       as received. No channel (exit 1), or no pong: nothing brings answers here, so
+                       listen for them.`,
   },
+
   show: {
     usage: '<page|file> [<anchor>]',
     summary: "start this project's server if needed, print the page's URL",
@@ -106,13 +115,13 @@ One chat's messages: whiteboard chat prune <page|file> <chat>.`,
   --follow             then print each new one as it comes`,
   },
   listen: {
-    usage: '[--page <p>…] [--type <t>] [--follow] [--timeout <s>] [--as <who>]',
+    usage: '[--page <p>…] [--type <t>] [--follow] [--timeout <s>] [--agent <who>]',
     summary: "print what you haven't handled on the pages (the reader's answers, other agents' messages), or block for the next",
     details: `${FILTERS}
   --page again         several pages in one listen: it listens on each, and takes what comes on any
   --follow             never exit: print each as it comes
   --timeout <seconds>  exit 2 when nothing came
-  --as <who>           who listens (else WHITEBOARD_AS, else the session an agent plugin names)
+  --agent <who>           who listens (else WHITEBOARD_AGENT, else the session an agent plugin names)
 
 It prints, one line each, everything on the page you haven't handled, also from before it started,
 and exits; with none, it blocks until the next comes. Each counts as received by you. One you

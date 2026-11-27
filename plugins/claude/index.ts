@@ -18,7 +18,7 @@
 //
 // Claude Code gives each conversation an id, in the environment of the commands it runs
 // (`CLAUDE_CODE_SESSION_ID`) and on the standard input of a hook (`session_id`). That id is who the
-// session is on the boards, unless `WHITEBOARD_AS` names it otherwise: `whiteboard new` subscribes
+// session is on the boards, unless `WHITEBOARD_AGENT` names it otherwise: `whiteboard new` subscribes
 // it to the page it makes.
 import fs from 'node:fs'
 import path from 'node:path'

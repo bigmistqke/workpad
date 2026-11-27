@@ -9,9 +9,9 @@
 import fs from 'node:fs'
 import crypto from 'node:crypto'
 import type { WbEvent } from './define.ts'
-import { HANDLED, RECEIVED, SUBSCRIBE, fromReader, handledIds, receivedIds } from './status.ts'
+import { HANDLED, NAME, RECEIVED, SUBSCRIBE, fromReader, handledIds, namesOf, receivedIds } from './status.ts'
 
-export { HANDLED, RECEIVED, SUBSCRIBE, fromReader, handledIds, receivedIds }
+export { HANDLED, NAME, RECEIVED, SUBSCRIBE, fromReader, handledIds, namesOf, receivedIds }
 
 /** What is appended: the id and time are added. */
 export interface EventInput {
@@ -334,7 +334,7 @@ export interface HandOutOptions {
    * who it hands out to: an identity, or null for an unnamed process. Its own events are never
    * handed to it, other agents' are; its received marks say it; `again` is what it received before.
    */
-  as?: string | null
+  agent?: string | null
   /**
    * Mark each as received once handed out (default true). Without, the receiver marks it itself
    * once it has it (a channel: once its message is in the session).
@@ -343,10 +343,10 @@ export interface HandOutOptions {
 }
 
 /**
- * Hand the events that match `filter` to `onEvent`, for identity `as`: the reader's, and other
+ * Hand the events that match `filter` to `onEvent`, for agent `agent`: the reader's, and other
  * agents' (an agent's event says who wrote it, `by`; one that doesn't is handed to no one). Each is
- * marked received by `as` once handed out. First the backlog: what is not handled, also from before
- * this started, those `as` received before saying so (`again`). Then, with `follow`, every new one as
+ * marked received by `agent` once handed out. First the backlog: what is not handled, also from before
+ * this started, those `agent` received before saying so (`again`). Then, with `follow`, every new one as
  * it comes. The backlog and the following split the log at one line boundary, so no event falls
  * between them. Any number hand out from one log at once: each gets every event. Of the plugins'
  * events only those for an agent (`forAgent`), unless the filter asks for a type by name.
@@ -368,7 +368,7 @@ export function handOut(
     forAgent: isForAgent = forAgent(),
     batch = false,
     mark = true,
-    as = null,
+    agent = null,
   } = options
   return new Promise(resolve => {
     let got = 0
@@ -379,7 +379,7 @@ export function handOut(
       resolve(got)
     }
     // whose events: the reader's, and another agent's that says who it is
-    const fromOthers = (e: WbEvent) => fromReader(e) || (!!e.by && e.by !== as)
+    const fromOthers = (e: WbEvent) => fromReader(e) || (!!e.by && e.by !== agent)
     // of those, the ones for an agent, unless the filter names a type
     const wanted = (e: WbEvent) => fromOthers(e) && matches(e, filter) && (!!filter.type || isForAgent(e.type))
     // what this identity received before, by id: handed out again, it says so
@@ -387,14 +387,14 @@ export function handOut(
     // false once enough were handed out
     const hand = (e: WbEvent) => {
       onEvent(e, before.has(e.id))
-      if (mark) receive(file, e, as)
+      if (mark) receive(file, e, agent)
       // onEvent may have aborted it (a hand-out over several logs that has enough)
       return ++got < count && !signal?.aborted
     }
     if (count <= 0 || signal?.aborted) return finish()
     const { events, end } = read(file)
     const handled = handledIds(events)
-    before = receivedBy(events, as)
+    before = receivedBy(events, agent)
     for (const e of events) {
       if (wanted(e) && !handled.has(e.id) && !hand(e)) return finish()
     }
@@ -415,11 +415,11 @@ export function handOut(
   })
 }
 
-/** The ids of the events identity `as` received (null: an unnamed process, whose marks say no one). */
-export function receivedBy(events: WbEvent[], as: string | null): Set<string> {
+/** The ids of the events `agent` received (null: an unnamed process, whose marks say no one). */
+export function receivedBy(events: WbEvent[], agent: string | null): Set<string> {
   const ids = new Set<string>()
   for (const e of events)
-    if (e.type === RECEIVED && e.from === 'cli' && (e.by ?? null) === as && typeof e.data?.event === 'string')
+    if (e.type === RECEIVED && e.from === 'cli' && (e.by ?? null) === agent && typeof e.data?.event === 'string')
       ids.add(e.data.event)
   return ids
 }

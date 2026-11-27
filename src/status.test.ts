@@ -13,8 +13,8 @@ const event = (id: string, type: string, from?: 'cli'): WbEvent => ({
   data: {},
   ...(from ? { from } : {}),
 })
-const wait = (type: string | null): Listener => ({ page: 'p', type, as: null })
-const everyPage = (type: string | null): Listener => ({ page: '', type, as: 'lead' })
+const wait = (type: string | null): Listener => ({ page: 'p', type, agent: null })
+const everyPage = (type: string | null): Listener => ({ page: '', type, agent: 'lead' })
 
 const answer = event('a1', 'pick')
 const newer = event('a2', 'pick')
@@ -166,7 +166,7 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
       { id: 'notes', file: '/p/notes.md', title: 'Notes', asks: ['pick'] },
     ],
     events,
-    listeners: page => (page === 'plan' ? [{ page: 'plan', type: null, as: null }] : []),
+    listeners: page => (page === 'plan' ? [{ page: 'plan', type: null, agent: null }] : []),
     forAgent: type => !type.includes(':'),
     forReader: type => type === 'chat:message',
   })

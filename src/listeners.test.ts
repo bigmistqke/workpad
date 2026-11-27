@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRegistry, listenerOf } from './listeners.ts'
 
-const on = (page: string, as: string | null = null, type: string | null = null) => ({ page, type, as })
+const on = (page: string, agent: string | null = null, type: string | null = null) => ({ page, type, agent })
 
 test('registry: holds listeners until removed, and lists those covering a page', () => {
   const r = createRegistry()
@@ -22,7 +22,7 @@ test('registry: any number on one page, also the same identity twice', () => {
   r.add(on('plan', 'b'))
   r.add(on('plan', 'a'))
   assert.deepEqual(
-    r.list('plan').map(l => l.as),
+    r.list('plan').map(l => l.agent),
     ['a', 'b', 'a'],
   )
 })
@@ -41,6 +41,6 @@ test('registry: tells whoever follows it of each change, until they stop', () =>
 })
 
 test('the listener a /api/listen request asks for', () => {
-  assert.deepEqual(listenerOf(new URLSearchParams('page=plan&type=pick&as=lead')), on('plan', 'lead', 'pick'))
+  assert.deepEqual(listenerOf(new URLSearchParams('page=plan&type=pick&agent=lead')), on('plan', 'lead', 'pick'))
   assert.deepEqual(listenerOf(new URLSearchParams('')), on(''), 'no page: every page, an unnamed process')
 })
