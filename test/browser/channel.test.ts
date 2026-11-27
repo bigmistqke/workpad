@@ -107,7 +107,7 @@ test(
     t.after(() => proj.close())
     pageOf(proj, 'resumed', 'mine')
     const ch = await channel(proj, 'provisional')
-    proj.run(['claude', 'hook', 'prompt'], {
+    proj.run(['claude', 'hook', 'session'], {
       input: JSON.stringify({ session_id: 'resumed' }),
       env: { CLAUDE_CODE_SESSION_ID: 'provisional' },
     })

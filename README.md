@@ -270,8 +270,8 @@ drawer is. See [its README](plugins/terminal/README.md).
 
 The Claude Code plugin (`@bigmistqke/whiteboard/claude`) brings your
 answers to an agent session without the agent having to wait for them,
-through a channel that pushes them into the session, and reminds it of
-what is open on its pages, through hooks. See
+through a channel that pushes them into the session, and sends a turn that
+ends with something left on its pages on once, through a hook. See
 [its README](plugins/claude/README.md).
 
 ## opencode

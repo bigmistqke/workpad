@@ -760,34 +760,34 @@ agent forgetting a wait is caught from outside it:
   is the reader's, its listeners and its claim. Across pages it is the
   agent's inbox. What waits for the
   reader on a page (`awaiting`) is its open questions and unread messages.
-- **Reminders.** Reporting the status to an agent is a plugin, since how is
-  particular to each agent, and the core has no agent-specific code. The
-  Claude Code plugin (`plugins/claude/`) names the session from
-  `CLAUDE_CODE_SESSION_ID`, and adds `whiteboard claude hook
-  stop|prompt|session`, which Claude Code runs (`whiteboard claude
-  install reminders` adds them; the name says what they are for, the other
-  way than the channel to get answers to the agent). `stop`: when a turn ends with questions on the
-  session's pages nobody listens for (or answers no agent received), the
-  turn goes on once, with that as the reason, so the agent starts its wait;
-  a turn a hook already continued (`stop_hook_active`) ends, and the reader
-  sees what is open. An earlier version only showed the reader, and agents
-  kept forgetting to wait again: the reader saw the warning, the agent
-  didn't. `wait` itself also says, on stderr with the answer it hands out,
-  what is still unanswered on the page and the command to wait again. `prompt` and `session` give the agent,
-  as context, the answers on its pages no agent received, and count them as
-  received (a `whiteboard:received` event each), and name those received and
-  not handled and the chats waiting for its reply; `session` also lists what is
-  open on other sessions' pages, without handing it over. A plugin's
-  command gets the status and handing out from the core (`ctx.status()`,
-  `ctx.handOut()`); the hooks hand out only the session's own pages, not
+- **The turn-end check.** Reporting the status to an agent is a plugin,
+  since how is particular to each agent, and the core has no
+  agent-specific code. The Claude Code plugin (`plugins/claude/`) names the
+  session from `CLAUDE_CODE_SESSION_ID`, and adds `whiteboard claude hook
+  session|stop`, which Claude Code runs (`whiteboard claude install` adds
+  them, with the channel: they only make sense together). `stop`: when a
+  turn ends with something on the session's pages left for the agent (a
+  question nobody listens for, an answer no agent received or that it was
+  given and didn't handle, a chat where the reader wrote last), the turn
+  goes on once, with that as the reason; a turn a hook already continued
+  (`stop_hook_active`) ends, and the reader sees what is open. An earlier
+  version only showed the reader, and agents kept forgetting to wait again:
+  the reader saw the warning, the agent didn't. `wait` itself also says, on
+  stderr with the answer it hands out, what is still unanswered on the page
+  and the command to wait again. Hooks on the reader's messages and at a
+  session's start once gave the agent, as context, the answers on its pages
+  no agent received, and what was open on other sessions' pages; with the
+  channel and the ping they mostly repeated what the agent already had, so
+  they went. A plugin's command gets the status from the core
+  (`ctx.status()`); the check looks at the session's own pages only, not
   the pages below them, which can be another session's.
 - **The channel.** Pulling kept leaving gaps: an agent forgets to start its
-  wait again, and the hooks only remind it at the end of a turn. So the
+  wait again, and the check only reminds it at the end of a turn. So the
   Claude Code plugin also pushes: `whiteboard claude channel` is an MCP
   server Claude Code starts with each session (`plugins/claude/
   channel.ts`), declaring Claude Code's `claude/channel` capability. It
   follows the pages the session claimed (which session: the one its silent
-  SessionStart hook, `hook channel`, or any other of ours last recorded for
+  SessionStart hook, `hook session`, or the Stop one last recorded for
   their claude process, read every round, since on a
   resume the server starts with a provisional `CLAUDE_CODE_SESSION_ID`
   that it keeps), each with a listener at the server
@@ -815,10 +815,8 @@ agent forgetting a wait is caught from outside it:
   then marks them received: no `received` tool. At a turn's end
   (`session.idle`) with nothing to bring, `hook stop` says what is left, and
   the session goes on once with it (the shim's own messages start with a
-  marker, so a message from the reader resets that); `chat.message` adds
-  `hook prompt`'s context (`hook session` for a session's first) as a
-  synthetic part. The reminders' wording is shared with Claude Code's
-  (`src/agents.ts`).
+  marker, so a message from the reader resets that). The wording is shared
+  with Claude Code's (`src/agents.ts`).
 - **The ping.** Whether what a channel pushes reaches the agent, the
   channel can't know: Claude Code starts the server also when the session
   didn't load it as a channel (no flag, `-p`, an organisation's policy, an

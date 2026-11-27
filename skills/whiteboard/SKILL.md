@@ -299,13 +299,9 @@ whiteboard ping
 The answers come as one line each: the page, what the user did, its id:
 `plan: form scope: "Smaller" (id mwv…; …)`. Act on each, handle it, then
 end your turn; the next answers come the same way. The same plugins remind
-you of what is left: when your turn ends with answers you haven't handled
-or a chat waiting for your reply, it goes on once to tell you, and a
-message from the user carries, as context, answers on your pages no agent
-received yet (they count as received from then on; handle them as any
-others) and what you were given and haven't handled. A new session starts
-with the same, plus what is open on other sessions' pages (not handed
-over: those answers stay for whoever takes them).
+you of what is left: when your turn ends with answers you haven't handled,
+a chat waiting for your reply, or a question nobody listens for, it goes
+on once to tell you.
 
 `whiteboard status` says `nobody listens for …` on a page of yours that
 nothing covers.

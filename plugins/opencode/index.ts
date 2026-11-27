@@ -1,6 +1,6 @@
 // opencode, as a whiteboard plugin: the pages an agent session makes are claimed for that session,
-// the reader's answers on them are brought into it, and it is reminded of what is open on them. In
-// a config:
+// the reader's answers on them are brought into it, and a turn that ends with something left on
+// them goes on once. In a config:
 //
 //   import opencode from '@bigmistqke/whiteboard/opencode'
 //   export default defineConfig({ plugins: [opencode()] })
@@ -10,23 +10,17 @@
 // - `channel`: one for the opencode process, which answers each session's `whiteboard ping` with a
 //   pong, and once the agent confirmed it says each answer on the session's pages (channel.ts);
 // - `hook stop` (a turn ends): what is left on the session's pages, as JSON, for the plugin to send
-//   the session on once with, or show the reader;
-// - `hook prompt` (the reader sends a message), `hook session` (the first one of a session): the
-//   context the plugin adds to the message: the answers on its pages no agent received, which count
-//   as received from then on, and at a start what is open on other sessions' pages.
+//   the session on once with, or show the reader.
 //
 // The plugin opencode loads puts the session in the environment of each command the agent runs,
 // and of the hooks: `OPENCODE_SESSION_ID`, the session the core records when `whiteboard new`
 // claims a page.
 import fs from 'node:fs'
 import path from 'node:path'
-import type { CommandContext, Plugin } from '../../src/define.ts'
-import { contextReminder, stopReminder, whiteboardCommand } from '../../src/agents.ts'
+import type { Plugin } from '../../src/define.ts'
+import { stopReminder, whiteboardCommand } from '../../src/agents.ts'
 import { channel } from './channel.ts'
 import { shimSource } from './shim.ts'
-
-type Mode = 'stop' | 'prompt' | 'session'
-const MODES: Mode[] = ['stop', 'prompt', 'session']
 
 const session = () => process.env.OPENCODE_SESSION_ID || null
 
@@ -37,16 +31,16 @@ export default function opencode(): Plugin {
     commands: {
       hook: {
         description:
-          "what the opencode plugin runs on an event: stop prints what is left on the session's pages (JSON, nothing when nothing is), prompt and session the context for the reader's message",
-        args: '<stop|prompt|session>',
+          "what the opencode plugin runs when a turn ends: what is left on the session's pages (JSON, nothing when nothing is)",
+        args: 'stop',
         async run(ctx) {
-          const mode = ctx.positionals[0] as Mode
-          if (!MODES.includes(mode)) throw new Error(`usage: whiteboard opencode hook <${MODES.join('|')}>`)
+          if (ctx.positionals[0] !== 'stop') throw new Error('usage: whiteboard opencode hook stop')
           // a hook that fails must not get in the way of the session it runs in: say why, and exit cleanly
           try {
-            await hook(ctx, mode)
+            const left = await stopReminder(ctx, session())
+            if (left) console.log(JSON.stringify(left))
           } catch (err) {
-            console.error(`whiteboard opencode hook ${mode}: ${(err as Error).message}`)
+            console.error(`whiteboard opencode hook stop: ${(err as Error).message}`)
           }
         },
       },
@@ -65,16 +59,6 @@ export default function opencode(): Plugin {
       },
     },
   }
-}
-
-async function hook(ctx: CommandContext, mode: Mode) {
-  if (mode === 'stop') {
-    const left = await stopReminder(ctx, session())
-    if (left) console.log(JSON.stringify(left))
-    return
-  }
-  const context = await contextReminder(ctx, session(), mode)
-  if (context) console.log(context)
 }
 
 const shimFile = (dir: string) => path.join(dir, '.opencode', 'plugins', 'whiteboard.js')

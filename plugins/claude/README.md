@@ -13,14 +13,12 @@ export default defineConfig({
 
 With it, `whiteboard new` claims the page it makes for the Claude Code
 session that ran it, and `whiteboard status` marks that session's pages.
-It gets your answers to the agent in two ways, and `whiteboard claude
-install` sets up both: the channel, which pushes them into the session, and
-the reminders, which remind the agent of them as its turns end and with your
-messages. `install channel` or `install reminders` sets up only one, and
-`uninstall` (with the same choice) takes them out again, leaving other
-servers, hooks and settings as they are. What they write runs the project's
-own copy of whiteboard when it depends on one, so the files can be
-committed for everyone who works on it.
+`whiteboard claude install` sets it up for the project: the channel, which
+pushes your answers into the session, and the turn-end check, which sends a
+turn on once when it ends with something left on its pages. `uninstall`
+takes them out again, leaving other servers, hooks and settings as they
+are. What they write runs the project's own copy of whiteboard when it
+depends on one, so the files can be committed for everyone who works on it.
 
 ## The channel
 
@@ -64,19 +62,12 @@ SessionStart hook in its `.claude/settings.json` that tells it which
 session it serves (on a resume, Claude Code starts it with an id the
 conversation then leaves).
 
-## The reminders
+## The turn-end check
 
-Hooks in the project's `.claude/settings.json`:
-
-
-- when a turn ends with something on the session's pages nobody listens for,
-  the turn goes on once, telling the agent to start its wait (agents forget);
-  a turn the hook already continued ends, and you see what is open;
-- when you send a message, answers on the session's pages that no agent
-  received come with it, and count as received from then on; answers it was given
-  and hasn't handled, and chats waiting for its reply, are named;
-- a new session starts with the same, plus what is open on other sessions'
-  pages (not handed over: those answers stay for whoever waits on them).
-
-With the channel, the reminders are the safety net: for a session started
-without the flag, or an answer the agent received and then forgot.
+A Stop hook in the project's `.claude/settings.json`: when a turn ends with
+something left on the session's pages (a question nobody listens for, an
+answer the agent didn't handle, a chat waiting for its reply), the turn
+goes on once, telling the agent what to do about it (agents forget). A turn
+the hook already continued ends, and you see what is open. It is the safety
+net for a session started without the channel, and for an answer the agent
+received and then forgot.

@@ -107,11 +107,12 @@ test(
     await until('then the reader is shown it', () => oc.toasts[0])
     assert.equal(oc.prompts.length, 3)
 
-    // the reader's message gets what is open as context, the reader doesn't see
+    // the reader's message adds nothing to it, and lets the session be sent on again
     const parts = await oc.message('s1', 'hi')
-    assert.equal(parts.length, 2)
-    assert.equal(parts[1].synthetic, true)
-    assert.match(parts[1].text, /haven't handled: q a1/)
+    assert.equal(parts.length, 1)
+    await oc.idle('s1')
+    const again = await until('sent on again', () => oc.prompts[3])
+    assert.match(again.body.parts[0].text, /whiteboard handled a1/)
   },
 )
 

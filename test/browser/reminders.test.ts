@@ -109,75 +109,62 @@ test('the Stop hook: several pages nobody listens on get one wait for all of the
   assert.doesNotMatch(reason, /run `whiteboard wait --page \S*\.md` in the background/, 'not a wait each')
 })
 
-test(
-  'claude install and uninstall: the channel and the reminders, or one of them; nothing else',
-  { timeout: 60000 },
-  async t => {
-    const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
-    const proj = await project({ config: CONFIG })
-    t.after(() => proj.close())
-    const settingsFile = path.join(proj.dir, '.claude', 'settings.json')
-    const mcpFile = path.join(proj.dir, '.mcp.json')
-    const read = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'))
-    /** Our hooks' modes, per event. */
-    const ourHooks = () =>
-      Object.fromEntries(
-        Object.entries(read(settingsFile).hooks ?? {}).map(([event, groups]) => [
-          event,
-          (groups as { hooks: { command: string }[] }[])
-            .flatMap(g => g.hooks.map(h => h.command))
-            .filter(c => c.includes('claude hook'))
-            .map(c => c.split(' ').at(-1)),
-        ]),
-      )
-
-    proj.run(['claude', 'install'])
-    assert.deepEqual(ourHooks(), { SessionStart: ['channel', 'session'], Stop: ['stop'], UserPromptSubmit: ['prompt'] })
-    assert.deepEqual(read(mcpFile).mcpServers.whiteboard.args.slice(-2), ['claude', 'channel'])
-    assert.match(
-      proj.run(['claude', 'uninstall', 'reminders']).stdout,
-      /reminders hooks removed from .*: SessionStart, Stop, UserPromptSubmit/,
+test('claude install and uninstall: the channel and its two hooks; nothing else', { timeout: 60000 }, async t => {
+  const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
+  const proj = await project({ config: CONFIG })
+  t.after(() => proj.close())
+  const settingsFile = path.join(proj.dir, '.claude', 'settings.json')
+  const mcpFile = path.join(proj.dir, '.mcp.json')
+  const read = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'))
+  /** Our hooks' modes, per event. */
+  const ourHooks = () =>
+    Object.fromEntries(
+      Object.entries(read(settingsFile).hooks ?? {}).map(([event, groups]) => [
+        event,
+        (groups as { hooks: { command: string }[] }[])
+          .flatMap(g => g.hooks.map(h => h.command))
+          .filter(c => c.includes('claude hook'))
+          .map(c => c.split(' ').at(-1)),
+      ]),
     )
-    assert.deepEqual(ourHooks(), { SessionStart: ['channel'] }, "the channel's hook stays")
-    assert.match(proj.run(['claude', 'uninstall', 'channel']).stdout, /channel removed from/)
-    assert.equal(fs.existsSync(mcpFile), false)
-    assert.equal(fs.existsSync(settingsFile), false, 'nothing else was in it')
 
-    // the channel alone: its server and its one silent hook
-    proj.run(['claude', 'install', 'channel'])
-    assert.deepEqual(ourHooks(), { SessionStart: ['channel'] })
-    assert.match(proj.run(['claude', 'install', 'channel']).stdout, /channel hooks already installed/)
-    proj.run(['claude', 'uninstall'])
+  proj.run(['claude', 'install'])
+  assert.deepEqual(ourHooks(), { SessionStart: ['session'], Stop: ['stop'] })
+  assert.deepEqual(read(mcpFile).mcpServers.whiteboard.args.slice(-2), ['claude', 'channel'])
+  assert.match(proj.run(['claude', 'install']).stdout, /channel already installed.*\nhooks already installed/)
+  assert.match(proj.run(['claude', 'uninstall']).stdout, /channel removed from .*\nhooks removed from .*: SessionStart, Stop/)
+  assert.equal(fs.existsSync(mcpFile), false)
+  assert.equal(fs.existsSync(settingsFile), false, 'nothing else was in it')
 
-    // with a hook, a setting and a server of the project's own: those stay
-    const own = { model: 'opus', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo done' }] }] } }
-    const servers = { mcpServers: { other: { command: 'other-server' } } }
-    fs.mkdirSync(path.dirname(settingsFile), { recursive: true })
-    fs.writeFileSync(settingsFile, JSON.stringify(own))
-    fs.writeFileSync(mcpFile, JSON.stringify(servers))
-    proj.run(['claude', 'install', 'reminders'])
-    assert.ok(!read(mcpFile).mcpServers.whiteboard, 'install reminders leaves the servers alone')
-    proj.run(['claude', 'install'])
-    proj.run(['claude', 'uninstall'])
-    assert.deepEqual(read(settingsFile), own)
-    assert.deepEqual(read(mcpFile), servers)
-    assert.match(
-      proj.run(['claude', 'uninstall']).stdout,
-      /no whiteboard channel in .*\nno whiteboard channel hooks in .*\nno whiteboard reminders hooks in/,
-    )
-    assert.equal(proj.run(['claude', 'install', 'hooks']).status, 1)
-  },
-)
+  // with a hook, a setting and a server of the project's own, and one of ours on an event install
+  // doesn't use any more: ours go, the rest stay
+  const own = { model: 'opus', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo done' }] }] } }
+  const servers = { mcpServers: { other: { command: 'other-server' } } }
+  fs.mkdirSync(path.dirname(settingsFile), { recursive: true })
+  fs.writeFileSync(
+    settingsFile,
+    JSON.stringify({
+      ...own,
+      hooks: { ...own.hooks, UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'whiteboard claude hook prompt' }] }] },
+    }),
+  )
+  fs.writeFileSync(mcpFile, JSON.stringify(servers))
+  proj.run(['claude', 'install'])
+  assert.deepEqual(ourHooks(), { Stop: ['stop'], SessionStart: ['session'] })
+  assert.equal(read(settingsFile).hooks.Stop[0].hooks[0].command, 'echo done')
+  proj.run(['claude', 'uninstall'])
+  assert.deepEqual(read(settingsFile), own)
+  assert.deepEqual(read(mcpFile), servers)
+  assert.match(proj.run(['claude', 'uninstall']).stdout, /no whiteboard channel in .*\nno whiteboard hooks in/)
+})
 
-test('hook channel: records the session for the channel and says nothing', { timeout: 60000 }, async t => {
+test('hook session: records the session for the channel and says nothing', { timeout: 60000 }, async t => {
   const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
   const file = proj.run(['new', 'mine'], { env: { CLAUDE_CODE_SESSION_ID: 's1' } }).stdout.trim()
   fs.writeFileSync(file, '# P\n\n:::form{name=q}\n:radio[Pears]{name=fruit}\n:::\n')
-  const input = JSON.stringify({ session_id: 's1' })
-  assert.notEqual(proj.run(['claude', 'hook', 'session'], { input }).stdout, '', 'session reports the open form')
-  const r = proj.run(['claude', 'hook', 'channel'], { input })
+  const r = proj.run(['claude', 'hook', 'session'], { input: JSON.stringify({ session_id: 's1' }) })
   assert.equal(r.status, 0)
   assert.equal(r.stdout + r.stderr, '')
   const dir = path.join(proj.dir, '.whiteboard', 'claude', 'sessions')

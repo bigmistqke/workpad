@@ -2,7 +2,8 @@
 
 The opencode plugin brings your answers to an
 [opencode](https://opencode.ai) session without the agent having to wait
-for them, and tells it what is open on its pages:
+for them, and sends a turn that ends with something left on its pages on
+once:
 
 ```ts
 import opencode from '@bigmistqke/whiteboard/opencode'
@@ -26,10 +27,7 @@ committed. opencode loads it when it starts in the project, with no flag:
   once they are in; the agent needs no `wait`;
 - when a turn ends with something left on its pages, it goes on once, told
   what to do about it; a turn the plugin already sent on ends, and you see
-  what is open;
-- your messages carry, as context you don't see, the answers on its pages
-  no agent received, and what it was given and hasn't handled; the first
-  one of a session also what is open on other sessions' pages.
+  what is open (the Claude Code plugin's check does the same).
 
 Problems (a page another wait holds, say) are written to
 `.whiteboard/opencode/channel.log`.
@@ -44,7 +42,6 @@ confirmed listens on the session's pages, as a `watch` does, and says each
 answer. The plugin sends these into their session once it is idle, with
 the agent and model you last used there. At a turn's end it has the
 channel look for the session's new pages at once and runs `whiteboard
-opencode hook stop`, and with each of your messages `hook prompt` (`hook
-session` for a session's first); the reminders say the same as the Claude
-Code plugin's. The messages the plugin sends start with `[whiteboard]`, so
+opencode hook stop`, which says the same as the Claude Code plugin's. The
+messages the plugin sends start with `[whiteboard]`, so
 they are told apart from yours.

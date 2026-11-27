@@ -1,28 +1,20 @@
 // Claude Code, as a whiteboard plugin: the pages an agent session makes are claimed for that
-// session, a channel pushes the reader's answers on them into it (channel.ts), and reminders
-// (Claude Code hooks) report to it what is open on them. In a config:
+// session, a channel pushes the reader's answers on them into it (channel.ts), and a turn that ends
+// with something left on them goes on once. In a config:
 //
 //   import claude from '@bigmistqke/whiteboard/claude'
 //   export default defineConfig({ plugins: [claude()] })
 //
-// Two ways to get the reader's answers to the agent, installed by `whiteboard claude install`
-// (both, or `install channel` or `install reminders` only one; `uninstall` takes them out again):
-// - channel: the MCP server in the project's .mcp.json, which pushes each answer into the session
-//   (channel.ts), and one silent SessionStart hook (`hook channel`) that tells it which session it
-//   is on, since a resume leaves it with another id (session.ts);
-// - reminders: hooks in its .claude/settings.json that remind the agent of what is open, at the
-//   ends of its turns and with the reader's messages.
-//
-// Each hook runs `whiteboard claude hook <mode>`, and every mode first records the session
-// for the channel. Then, and none of them ever blocks but once:
-// - stop (a turn ends): when the session's pages have questions nobody listens for, the agent's turn
-//   goes on once, told to start its wait (it forgot); a turn a hook already continued ends, and the
-//   reader sees what is open;
-// - prompt (the reader sends a message): the agent gets, as context, the answers on its pages that
-//   no agent received yet, which count as received from then on;
-// - session (a session starts): the same, plus what is open on other sessions' pages, without
-//   handing it over;
-// - channel (a session starts): nothing more.
+// `whiteboard claude install` sets it up for the project, in one (`uninstall` takes it out again):
+// - the channel: the MCP server in its .mcp.json, which pushes each answer into the session;
+// - two hooks in its .claude/settings.json, each running `whiteboard claude hook <mode>`, and each
+//   first recording the session for the channel, since a resume leaves it with another id
+//   (session.ts). Then:
+//   - session (a session starts): nothing more;
+//   - stop (a turn ends): when the session's pages have something left for the agent (a question
+//     nobody listens for, an answer it didn't handle, a chat waiting for its reply), its turn goes
+//     on once, told what to do; a turn a hook already continued ends, and the reader sees what is
+//     open.
 //
 // Claude Code gives each conversation an id, in the environment of the commands it runs
 // (`CLAUDE_CODE_SESSION_ID`) and on the standard input of a hook (`session_id`). That id is the
@@ -30,34 +22,23 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { CommandContext, Plugin } from '../../src/define.ts'
-import { contextReminder, stopReminder, whiteboardCommand } from '../../src/agents.ts'
+import { stopReminder, whiteboardCommand } from '../../src/agents.ts'
 import { channel } from './channel.ts'
 import { recordSession } from './session.ts'
 
-type Mode = 'stop' | 'prompt' | 'session' | 'channel'
+type Mode = 'session' | 'stop'
 
 /** Claude Code's settings file, as far as hooks go. */
 interface Settings {
   hooks?: Record<string, { hooks?: { type?: string; command?: string }[] }[]>
 }
 
-const MODES: Record<Mode, string> = {
-  stop: 'Stop',
-  prompt: 'UserPromptSubmit',
-  session: 'SessionStart',
-  channel: 'SessionStart',
-}
+/** The hooks install adds: each mode, and the event it runs on. */
+const MODES: Record<Mode, string> = { session: 'SessionStart', stop: 'Stop' }
 
-/** What install and uninstall act on, and the hooks each brings. */
-type Part = 'channel' | 'reminders'
-const HOOKS: Record<Part, Mode[]> = { channel: ['channel'], reminders: ['stop', 'prompt', 'session'] }
-
-/**
- * A hook command this plugin installs, also one that runs whiteboard another way (`node …/whiteboard.ts`),
- * and its mode.
- */
-const OURS = /\bwhiteboard(?:\.ts"?)? claude hook (\w+)/
-const modeOf = (command = '') => command.match(OURS)?.[1]
+/** A hook command of this plugin's, also one that runs whiteboard another way (`node …/whiteboard.ts`). */
+const OURS = /\bwhiteboard(?:\.ts"?)? claude hook \w+/
+const ours = (command = '') => OURS.test(command)
 
 export default function claude(): Plugin {
   return {
@@ -66,8 +47,8 @@ export default function claude(): Plugin {
     commands: {
       hook: {
         description:
-          "what Claude Code runs on an event: record the session for the channel; then stop, prompt or session report what is open on the session's pages (a stop with questions nobody listens for continues the turn once, to start a wait), and channel says nothing",
-        args: '<stop|prompt|session|channel>',
+          "what Claude Code runs on an event: record the session for the channel; then session says nothing, and stop, when the session's pages have something left for the agent, continues the turn once",
+        args: '<session|stop>',
         async run(ctx) {
           const mode = ctx.positionals[0] as Mode
           if (!mode || !(mode in MODES))
@@ -86,25 +67,17 @@ export default function claude(): Plugin {
         run: channel,
       },
       install: {
-        description:
-          "add the channel (its server to this project's .mcp.json, its hook to .claude/settings.json) and the reminders (hooks in .claude/settings.json); `channel` or `reminders` for only one",
-        args: '[channel|reminders]',
+        description: "add the channel to this project's .mcp.json and its hooks to .claude/settings.json",
         run: ctx => {
-          for (const part of parts(ctx.positionals, 'install')) {
-            if (part === 'channel') installChannel(ctx.project.dir)
-            installHooks(ctx.project.dir, part)
-          }
+          installChannel(ctx.project.dir)
+          installHooks(ctx.project.dir)
         },
       },
       uninstall: {
-        description:
-          "take the channel and the reminders out of this project's settings again, or only `channel` or `reminders`; other hooks, servers and settings stay",
-        args: '[channel|reminders]',
+        description: "take the channel and its hooks out of this project's settings again; other hooks, servers and settings stay",
         run: ctx => {
-          for (const part of parts(ctx.positionals, 'uninstall')) {
-            if (part === 'channel') uninstallChannel(ctx.project.dir)
-            uninstallHooks(ctx.project.dir, part)
-          }
+          uninstallChannel(ctx.project.dir)
+          uninstallHooks(ctx.project.dir)
         },
       },
     },
@@ -123,24 +96,16 @@ function hookInput(): { session_id?: string; stop_hook_active?: boolean } {
 
 async function hook(ctx: CommandContext, mode: Mode) {
   const input = hookInput()
-  const session = input.session_id ?? process.env.CLAUDE_CODE_SESSION_ID ?? null
   // the channel's environment can hold an id the conversation left (a resume): tell it the current one
   if (input.session_id) recordSession(ctx.dataDir, input.session_id)
-  if (mode === 'channel') return
-
-  if (mode === 'stop') {
-    // A turn ends with something on the session's pages left: its turn goes on once, with that as
-    // the reason; Claude Code marks a turn a hook continued (stop_hook_active), and that one ends,
-    // with what is open shown to the reader instead.
-    const left = await stopReminder(ctx, session)
-    if (!left) return
-    if (input.stop_hook_active) return void console.log(JSON.stringify({ systemMessage: left.shown }))
-    console.log(JSON.stringify({ decision: 'block', reason: left.reason, systemMessage: left.shown }))
-    return
-  }
-  // prompt and session: what is printed becomes context for the agent
-  const context = await contextReminder(ctx, session, mode)
-  if (context) console.log(context)
+  if (mode === 'session') return
+  // A turn ends with something on the session's pages left: its turn goes on once, with that as the
+  // reason; Claude Code marks a turn a hook continued (stop_hook_active), and that one ends, with
+  // what is open shown to the reader instead.
+  const left = await stopReminder(ctx, input.session_id ?? process.env.CLAUDE_CODE_SESSION_ID ?? null)
+  if (!left) return
+  if (input.stop_hook_active) return void console.log(JSON.stringify({ systemMessage: left.shown }))
+  console.log(JSON.stringify({ decision: 'block', reason: left.reason, systemMessage: left.shown }))
 }
 
 /** A JSON file of Claude Code's settings ({} when there is none). */
@@ -162,63 +127,59 @@ function writeJson(file: string, value: object) {
 }
 
 
-/** What install and uninstall act on: both, or the one named. */
-function parts(positionals: string[], command: string): Part[] {
-  const named = positionals[0]
-  if (!named) return ['channel', 'reminders']
-  if (named in HOOKS) return [named as Part]
-  throw new Error(`usage: whiteboard claude ${command} [${Object.keys(HOOKS).join('|')}]`)
-}
-
-/** The hook groups of one event without ours of these modes, and without the groups that leaves empty. */
-const without = (groups: NonNullable<Settings['hooks']>[string], modes: Mode[]) =>
-  groups
-    .map(g => ({ ...g, hooks: (g.hooks ?? []).filter(h => !modes.includes(modeOf(h.command) as Mode)) }))
-    .filter(g => g.hooks.length)
+/** The hook groups of one event without ours, and without the groups that leaves empty. */
+const without = (groups: NonNullable<Settings['hooks']>[string]) =>
+  groups.map(g => ({ ...g, hooks: (g.hooks ?? []).filter(h => !ours(h.command)) })).filter(g => g.hooks.length)
 
 const settingsFile = (dir: string) => path.join(dir, '.claude', 'settings.json')
 
-/** Add a part's hooks to the project's .claude/settings.json, replacing ours that run another command. */
-function installHooks(dir: string, part: Part) {
+/** Add the hooks to the project's .claude/settings.json, in place of ours that run another command. */
+function installHooks(dir: string) {
   const file = settingsFile(dir)
   const settings = readJson<Settings>(file)
   const bin = whiteboardCommand(dir).join(' ')
-  const changed: string[] = []
   const hooks = (settings.hooks ??= {})
-  for (const mode of HOOKS[part]) {
-    const event = MODES[mode]
+  const changed: string[] = []
+  for (const [mode, event] of Object.entries(MODES)) {
     const command = `${bin} claude hook ${mode}`
     const groups = hooks[event] ?? []
-    if (groups.some(g => g.hooks?.some(h => h.command === command))) continue
-    // ours of this mode that run another command go
-    hooks[event] = [...without(groups, [mode]), { hooks: [{ type: 'command', command }] }]
+    const now = groups.flatMap(g => g.hooks ?? []).filter(h => ours(h.command))
+    if (now.length === 1 && now[0].command === command) continue
+    hooks[event] = [...without(groups), { hooks: [{ type: 'command', command }] }]
     changed.push(event)
   }
-  if (!changed.length) return console.log(`${part} hooks already installed: ${file}`)
+  // ours on an event install doesn't use any more
+  for (const [event, groups] of Object.entries(hooks))
+    if (!(Object.values(MODES) as string[]).includes(event) && groups.some(g => g.hooks?.some(h => ours(h.command)))) {
+      const kept = without(groups)
+      if (kept.length) hooks[event] = kept
+      else delete hooks[event]
+      changed.push(event)
+    }
+  if (!changed.length) return console.log(`hooks already installed: ${file}`)
   writeJson(file, settings)
-  console.log(`${part} hooks added to ${file}: ${changed.join(', ')}`)
+  console.log(`hooks set in ${file}: ${changed.join(', ')}`)
 }
 
 /**
- * Take a part's hooks out of the project's .claude/settings.json, and nothing else: other hooks and
+ * Take our hooks out of the project's .claude/settings.json, and nothing else: other hooks and
  * settings stay. A file that held only ours goes.
  */
-function uninstallHooks(dir: string, part: Part) {
+function uninstallHooks(dir: string) {
   const file = settingsFile(dir)
   const settings = readJson<Settings>(file)
-  const modes = HOOKS[part]
   const removed: string[] = []
   for (const [event, groups] of Object.entries(settings.hooks ?? {})) {
-    if (!groups.some(g => g.hooks?.some(h => modes.includes(modeOf(h.command) as Mode)))) continue
-    const kept = without(groups, modes)
+    if (!groups.some(g => g.hooks?.some(h => ours(h.command)))) continue
+    const kept = without(groups)
     removed.push(event)
     if (kept.length) settings.hooks![event] = kept
     else delete settings.hooks![event]
   }
-  if (!removed.length) return console.log(`no whiteboard ${part} hooks in ${file}`)
+  if (!removed.length) return console.log(`no whiteboard hooks in ${file}`)
   if (settings.hooks && !Object.keys(settings.hooks).length) delete settings.hooks
   writeJson(file, settings)
-  console.log(`${part} hooks removed from ${file}: ${removed.join(', ')}`)
+  console.log(`hooks removed from ${file}: ${removed.join(', ')}`)
 }
 
 /** The project's MCP servers, as far as the channel goes. */
