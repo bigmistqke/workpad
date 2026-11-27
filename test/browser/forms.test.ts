@@ -71,7 +71,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   // a click on the dot lists who listens
   await page.click('.wb-live')
   await page.waitForSelector('.wb-listeners:popover-open')
-  assert.deepEqual(await page.$$eval('.wb-listeners li', lis => lis.map(li => li.textContent)), ['an unnamed process'])
+  assert.deepEqual(await page.$$eval('.wb-listeners li', lis => lis.map(li => li.textContent)), ['unnamed'])
   await page.keyboard.press('Escape')
 
   // a draft survives a reload

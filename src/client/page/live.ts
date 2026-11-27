@@ -33,7 +33,7 @@ export function trackLive(root: HTMLElement, handle: PageHandle, api: Api) {
 
 /** One listener, as the list says it: who, and how far it listens beyond this page. */
 function describe(l: Listener, page: string): { who: string; scope: string } {
-  const who = l.as ?? 'an unnamed process'
+  const who = l.as ?? 'unnamed'
   const scope = [
     !l.page ? 'on every page' : l.page !== page ? `on ${l.page} and below` : '',
     l.type ? `for ${l.type} only` : '',
@@ -71,6 +71,8 @@ function listenersPopup(dot: HTMLElement, handle: PageHandle, api: Api) {
       const name = document.createElement('span')
       name.className = 'wb-listeners-who'
       name.textContent = who
+      // one that said nothing about itself: how it would
+      if (!l.as) name.title = 'listening without --as, WHITEBOARD_AS or an agent plugin naming it'
       li.append(name)
       if (scope) {
         const more = document.createElement('span')
@@ -82,10 +84,12 @@ function listenersPopup(dot: HTMLElement, handle: PageHandle, api: Api) {
     }
     box.append(list)
   }
+  // under the header with room to spare, and clear of the window's edge (and its scrollbar)
   const place = () => {
     const r = dot.getBoundingClientRect()
-    box.style.top = `${r.bottom + 8}px`
-    box.style.left = `${Math.max(8, Math.min(r.left - 12, innerWidth - box.offsetWidth - 8))}px`
+    const edge = 16 + (innerWidth - document.documentElement.clientWidth)
+    box.style.top = `${r.bottom + 14}px`
+    box.style.left = `${Math.max(edge, Math.min(r.right - box.offsetWidth + 12, innerWidth - box.offsetWidth - edge))}px`
   }
   const toggle = () => {
     if (box.matches(':popover-open')) return box.hidePopover()
