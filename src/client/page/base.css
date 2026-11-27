@@ -606,23 +606,26 @@ details[open] > :last-child {
 }
 .wb-listeners li {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-sm);
+  align-items: center;
+  gap: var(--space-sm);
   padding: 2px 0;
+  min-width: 0;
+  white-space: nowrap;
 }
 .wb-listeners li::before {
   content: '';
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--ok);
-  align-self: center;
 }
+/* one line each: a long name (a session's id) is cut short, whole on hover */
 .wb-listeners-who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: var(--weight-strong);
-}
-.wb-listeners-scope {
-  color: var(--muted);
 }
 .wb-listeners p {
   margin: 0;

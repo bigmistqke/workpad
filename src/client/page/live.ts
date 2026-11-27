@@ -4,8 +4,8 @@
 // page may be out of date (the core reconnects and catches up). What it says on hover tells them
 // apart. Only the overview and folders have no answers: there it says only whether the page is live.
 // On a page, a click on the dot lists who listens: each by its identity (`--as`, `WHITEBOARD_AS`, a
-// plugin's session), and how far it listens when that is more than this page.
-import type { Api, Listener, PageHandle } from '../../define.ts'
+// plugin's session).
+import type { Api, PageHandle } from '../../define.ts'
 
 export function trackLive(root: HTMLElement, handle: PageHandle, api: Api) {
   const dot = root.querySelector<HTMLElement>('.wb-live')
@@ -28,23 +28,11 @@ export function trackLive(root: HTMLElement, handle: PageHandle, api: Api) {
   api.listeners.on(show)
   new MutationObserver(show).observe(document.documentElement, { attributes: true, attributeFilter: ['data-wb-live'] })
   show()
-  if (hasAnswers) listenersPopup(dot, handle, api)
-}
-
-/** One listener, as the list says it: who, and how far it listens beyond this page. */
-function describe(l: Listener, page: string): { who: string; scope: string } {
-  const who = l.as ?? 'unnamed'
-  const scope = [
-    !l.page ? 'on every page' : l.page !== page ? `on ${l.page} and below` : '',
-    l.type ? `for ${l.type} only` : '',
-  ]
-    .filter(Boolean)
-    .join(', ')
-  return { who, scope }
+  if (hasAnswers) listenersPopup(dot, api)
 }
 
 /** The dot as a button: a click opens the list of who listens on the page, kept up to date while open. */
-function listenersPopup(dot: HTMLElement, handle: PageHandle, api: Api) {
+function listenersPopup(dot: HTMLElement, api: Api) {
   dot.setAttribute('role', 'button')
   dot.tabIndex = 0
   const box = document.createElement('div')
@@ -66,20 +54,13 @@ function listenersPopup(dot: HTMLElement, handle: PageHandle, api: Api) {
     }
     const list = document.createElement('ul')
     for (const l of listeners) {
-      const { who, scope } = describe(l, handle.id)
       const li = document.createElement('li')
       const name = document.createElement('span')
       name.className = 'wb-listeners-who'
-      name.textContent = who
-      // one that said nothing about itself: how it would
-      if (!l.as) name.title = 'listening without --as, WHITEBOARD_AS or an agent plugin naming it'
+      name.textContent = l.as ?? 'unnamed'
+      // the whole of a name cut short; one that said nothing about itself: how it would
+      li.title = l.as ?? 'listening without --as, WHITEBOARD_AS or an agent plugin naming it'
       li.append(name)
-      if (scope) {
-        const more = document.createElement('span')
-        more.className = 'wb-listeners-scope'
-        more.textContent = scope
-        li.append(more)
-      }
       list.append(li)
     }
     box.append(list)
