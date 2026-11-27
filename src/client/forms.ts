@@ -10,7 +10,7 @@
 //   re-renders and reloads;
 // - puts the last answer back into the form, and its button in `data-wb-sent`;
 // - marks where the form stands, from the log and the listeners, with one of these attributes:
-//     data-wb-open      no answer yet, or the agent asks again (a wait asks for it by name after
+//     data-wb-open      no answer yet, or the agent asks again (a listen asks for it by name after
 //                       its answer was handled)
 //     data-wb-pending   answered, but no agent has received the answer yet
 //     data-wb-received  an agent received the answer, and hasn't handled it yet

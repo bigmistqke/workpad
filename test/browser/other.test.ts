@@ -17,6 +17,8 @@ test(
       await proj.close()
     })
     await page.goto(proj.url('o'))
+    // once the core looks after the form (it marks it): typing before that picks nothing
+    await page.waitForSelector('form[name=where][data-wb-open]')
     const box = page.locator('[data-wb-other-text][placeholder="where?"]')
     await box.fill('on the moon')
     assert.ok(await page.locator('input[name=place][data-wb-other]').isChecked(), 'typing picked it')
