@@ -1,4 +1,4 @@
-// What the plugins of coding agents (claude-code, opencode) share: how the agent runs whiteboard,
+// What the plugins of coding agents (claude, opencode) share: how the agent runs whiteboard,
 // what their channels push into a session (the pong for `whiteboard ping`, an answer in one line),
 // and what a session is reminded of about its pages, at two moments:
 // - a turn ends (`stopReminder`): what is left on the session's pages that the agent should see to

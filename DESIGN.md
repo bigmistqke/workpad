@@ -508,7 +508,7 @@ lightbox, mermaid, quiet, steps and window. Every project has them (`builtins()`
 config's `plugins` add to them, and one with a built-in's name replaces it
 in its place, so options are given by replacing (`code({ themes })`, from
 `@bigmistqke/whiteboard/code`). The terminal (`/terminal`) and the Claude
-Code and opencode plugins (`/claude-code`, `/opencode`) are opt-in, since they run code or are about
+Code and opencode plugins (`/claude`, `/opencode`) are opt-in, since they run code or are about
 one agent. The loader imports the built-ins afresh with every load of the
 config, like what a config imports itself.
 
@@ -762,9 +762,9 @@ agent forgetting a wait is caught from outside it:
   reader on a page (`awaiting`) is its open questions and unread messages.
 - **Reminders.** Reporting the status to an agent is a plugin, since how is
   particular to each agent, and the core has no agent-specific code. The
-  Claude Code plugin (`plugins/claude-code/`) names the session from
-  `CLAUDE_CODE_SESSION_ID`, and adds `whiteboard claude-code hook
-  stop|prompt|session`, which Claude Code runs (`whiteboard claude-code
+  Claude Code plugin (`plugins/claude/`) names the session from
+  `CLAUDE_CODE_SESSION_ID`, and adds `whiteboard claude hook
+  stop|prompt|session`, which Claude Code runs (`whiteboard claude
   install reminders` adds them; the name says what they are for, the other
   way than the channel to get answers to the agent). `stop`: when a turn ends with questions on the
   session's pages nobody listens for (or answers no agent received), the
@@ -783,8 +783,8 @@ agent forgetting a wait is caught from outside it:
   the pages below them, which can be another session's.
 - **The channel.** Pulling kept leaving gaps: an agent forgets to start its
   wait again, and the hooks only remind it at the end of a turn. So the
-  Claude Code plugin also pushes: `whiteboard claude-code channel` is an MCP
-  server Claude Code starts with each session (`plugins/claude-code/
+  Claude Code plugin also pushes: `whiteboard claude channel` is an MCP
+  server Claude Code starts with each session (`plugins/claude/
   channel.ts`), declaring Claude Code's `claude/channel` capability. It
   follows the pages the session claimed (which session: the one its silent
   SessionStart hook, `hook channel`, or any other of ours last recorded for
@@ -795,7 +795,7 @@ agent forgetting a wait is caught from outside it:
   `notifications/claude/channel` message: one line in words (what was chosen
   or written), the page, id and type as attributes, received as it is sent
   (see the ping, below). Tried first: `watch --send
-  claude-code`, posting into Claude Code's cross-session socket; it worked,
+  claude`, posting into Claude Code's cross-session socket; it worked,
   but the format was undocumented, every message came framed as one from
   another Claude session, and the agent had to start a watch per page.
   Pushing into a session is particular to each agent program (MCP has no
@@ -1152,7 +1152,7 @@ src/client/       the core in the browser: the runtime, named forms
 src/client/page/  the page in the browser: morphing, islands, new-content marks, theme, waiting and folding, orphaned chats
 src/loader.ts     the config loader: the plugins, checked, and the pages made from their blocks
 src/entries.ts    the machine config and its entries' projects; src/hub.ts the shared server
-plugins/<name>/   the built-in plugins (./plugins), and the opt-in ones: terminal, claude-code, opencode
+plugins/<name>/   the built-in plugins (./plugins), and the opt-in ones: terminal, claude, opencode
 bin/              the `whiteboard` command
 solid/            ./solid: write block clients as Solid 2 components
 build.ts          builds dist/: what the package ships as JavaScript (`npm run dev` watches)
@@ -1162,7 +1162,7 @@ skills/whiteboard the agent skill: where to write pages, how to wait for input
 
 It is one package, `@bigmistqke/whiteboard`, with a subpath export per
 part: `.`, `./log`, `./plugins`, `./code`, `./comments`, `./terminal`,
-`./claude-code`, `./opencode` and `./solid`. The server resolves the package's own
+`./claude`, `./opencode` and `./solid`. The server resolves the package's own
 exports itself, so a config in a repository without npm can import
 `@bigmistqke/whiteboard/terminal`.
 

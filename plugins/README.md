@@ -256,4 +256,4 @@ named like a built-in command or a folder of the core.
 | things over the page, placed in document coordinates (`overlay`) | `comments/` |
 | a browser module that works on every page's content | `code/` (measures code blocks), `lightbox/` |
 | events an agent gets, answered in place | `chat/`, `comments/` |
-| commands and routes | `terminal/` (both), `claude-code/`, `opencode/` (commands) |
+| commands and routes | `terminal/` (both), `claude/`, `opencode/` (commands) |

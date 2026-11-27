@@ -41,10 +41,10 @@
       "types": "./plugins/terminal/index.ts",
       "default": "./dist/plugins/terminal/index.js"
     },
-    "./claude-code": {
-      "source": "./plugins/claude-code/index.ts",
-      "types": "./plugins/claude-code/index.ts",
-      "default": "./dist/plugins/claude-code/index.js"
+    "./claude": {
+      "source": "./plugins/claude/index.ts",
+      "types": "./plugins/claude/index.ts",
+      "default": "./dist/plugins/claude/index.js"
     },
     "./opencode": {
       "source": "./plugins/opencode/index.ts",

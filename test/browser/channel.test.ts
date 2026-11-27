@@ -1,4 +1,4 @@
-// The Claude Code channel (`whiteboard claude-code channel`): an MCP server a session starts. It
+// The Claude Code channel (`whiteboard claude channel`): an MCP server a session starts. It
 // listens on nothing until the agent pinged it (`whiteboard ping`) and confirmed the pong it pushed;
 // then it listens on the session's own pages as a watch does, and pushes their answers into the
 // session, as received.
@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { project, until, type Project } from './project.ts'
 
-const CONFIG = `import claudeCode from '@bigmistqke/whiteboard/claude-code'\nexport default { plugins: [claudeCode()] }\n`
+const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
 const FORM = '# P\n\n:::form{name=q}\n:radio[Pears]{name=fruit} :radio[Apples]{name=fruit}\n:::\n'
 
 /** A page made by `session`, so it is that session's. */
@@ -28,7 +28,7 @@ function answer(dir: string, page: string, id: string) {
 
 /** Start the channel for `session`, past the handshake; what it sends, line by line. */
 async function channel(proj: Project, session: string) {
-  const child = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: session }, 'claude-code', 'channel')
+  const child = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: session }, 'claude', 'channel')
   const sent = () =>
     child
       .output()
@@ -107,7 +107,7 @@ test(
     t.after(() => proj.close())
     pageOf(proj, 'resumed', 'mine')
     const ch = await channel(proj, 'provisional')
-    proj.run(['claude-code', 'hook', 'prompt'], {
+    proj.run(['claude', 'hook', 'prompt'], {
       input: JSON.stringify({ session_id: 'resumed' }),
       env: { CLAUDE_CODE_SESSION_ID: 'provisional' },
     })
@@ -115,7 +115,7 @@ test(
     await until('it listens on the resumed session’s page', async () =>
       (await listeners(proj, 'mine')).length === 1 ? true : null,
     )
-    const log = fs.readFileSync(path.join(proj.dir, '.whiteboard', 'claude-code', 'channel.log'), 'utf8')
+    const log = fs.readFileSync(path.join(proj.dir, '.whiteboard', 'claude', 'channel.log'), 'utf8')
     assert.match(log, /following another session than at start.*"now":"resumed"/)
   },
 )
@@ -128,7 +128,7 @@ test('the channel leaves a page another wait holds to it, and says so in its log
   await until('the wait listens', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
   const ch = await channel(proj, 's1')
   await pingpong(proj, ch, 's1')
-  const log = path.join(proj.dir, '.whiteboard', 'claude-code', 'channel.log')
+  const log = path.join(proj.dir, '.whiteboard', 'claude', 'channel.log')
   await until('the refusal logged', () =>
     fs.existsSync(log) && fs.readFileSync(log, 'utf8').includes('another wait holds the page') ? true : null,
   )

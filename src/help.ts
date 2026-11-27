@@ -37,7 +37,7 @@ the page was, when it was another session's.`,
   ping: {
     usage: '[<code>]',
     summary: 'does what a plugin pushes reach this session? ping its channel; with the code from the pong, confirm it',
-    details: `An agent plugin (claudeCode(), opencode()) can push the reader's answers into the session: run
+    details: `An agent plugin (claude(), opencode()) can push the reader's answers into the session: run
 this once a session to know. It pings the session's channel, which pushes a pong into the session, the
 way answers will come, with the code to run \`whiteboard ping <code>\` with. Once confirmed, the channel
 listens on the session's pages, and the answers it brings count as received. No channel (exit 1), or no

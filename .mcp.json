@@ -2,7 +2,7 @@
   "mcpServers": {
     "whiteboard": {
       "command": "whiteboard",
-      "args": ["claude-code", "channel"]
+      "args": ["claude", "channel"]
     }
   }
 }

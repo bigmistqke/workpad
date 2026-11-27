@@ -4,16 +4,16 @@ The Claude Code plugin brings your answers to an agent session without the
 agent having to wait for them, and tells it what is open on its pages:
 
 ```ts
-import claudeCode from '@bigmistqke/whiteboard/claude-code'
+import claude from '@bigmistqke/whiteboard/claude'
 
 export default defineConfig({
-  plugins: [claudeCode()],
+  plugins: [claude()],
 })
 ```
 
 With it, `whiteboard new` claims the page it makes for the Claude Code
 session that ran it, and `whiteboard status` marks that session's pages.
-It gets your answers to the agent in two ways, and `whiteboard claude-code
+It gets your answers to the agent in two ways, and `whiteboard claude
 install` sets up both: the channel, which pushes them into the session, and
 the reminders, which remind the agent of them as its turns end and with your
 messages. `install channel` or `install reminders` sets up only one, and
@@ -24,7 +24,7 @@ committed for everyone who works on it.
 
 ## The channel
 
-An MCP server, `whiteboard claude-code channel`, that Claude Code starts
+An MCP server, `whiteboard claude channel`, that Claude Code starts
 with each session. Once the agent has checked that it works (below), it
 listens on the pages that session claimed (also ones it claims later), as a
 `watch` does, and pushes each answer you give there into the session, as a
@@ -55,9 +55,9 @@ claude --dangerously-load-development-channels server:whiteboard
 (an alias saves typing it). It works with Claude Code only: the push is
 Claude Code's own extension of MCP. With many projects under one shared
 server, registering it once for your user covers them all:
-`claude mcp add --scope user whiteboard -- whiteboard claude-code channel`.
+`claude mcp add --scope user whiteboard -- whiteboard claude channel`.
 Problems (a page another wait holds, say) are written to
-`.whiteboard/claude-code/channel.log`.
+`.whiteboard/claude/channel.log`.
 
 It is two parts: the server in the project's `.mcp.json`, and a silent
 SessionStart hook in its `.claude/settings.json` that tells it which

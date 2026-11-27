@@ -39,7 +39,7 @@ test(
   'the Stop hook: a turn ending with nobody listening goes on once, to start a wait; a continued one ends',
   { timeout: 60000 },
   async t => {
-    const CONFIG = `import claudeCode from '@bigmistqke/whiteboard/claude-code'\nexport default { plugins: [claudeCode()] }\n`
+    const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
     const proj = await project({ config: CONFIG })
     t.after(() => proj.close())
     const session = 'session-1234'
@@ -47,7 +47,7 @@ test(
     assert.ok(file.endsWith('mine.md'), file)
     fs.writeFileSync(file, `# Mine\n\n${FORM('ask')}`)
     const stop = (active: boolean) =>
-      proj.run(['claude-code', 'hook', 'stop'], {
+      proj.run(['claude', 'hook', 'stop'], {
         input: JSON.stringify({ session_id: session, stop_hook_active: active }),
       })
 
@@ -84,7 +84,7 @@ test(
 )
 
 test('the Stop hook: several pages nobody listens on get one wait for all of them', { timeout: 60000 }, async t => {
-  const CONFIG = `import claudeCode from '@bigmistqke/whiteboard/claude-code'\nexport default { plugins: [claudeCode()] }\n`
+  const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
   const session = 'session-5678'
@@ -92,7 +92,7 @@ test('the Stop hook: several pages nobody listens on get one wait for all of the
     const file = proj.run(['new', name], { env: { CLAUDE_CODE_SESSION_ID: session } }).stdout.trim()
     fs.writeFileSync(file, `# ${name}\n\n${FORM('ask')}`)
   }
-  const stop = proj.run(['claude-code', 'hook', 'stop'], {
+  const stop = proj.run(['claude', 'hook', 'stop'], {
     input: JSON.stringify({ session_id: session, stop_hook_active: false }),
   })
   const { reason } = JSON.parse(stop.stdout)
@@ -110,10 +110,10 @@ test('the Stop hook: several pages nobody listens on get one wait for all of the
 })
 
 test(
-  'claude-code install and uninstall: the channel and the reminders, or one of them; nothing else',
+  'claude install and uninstall: the channel and the reminders, or one of them; nothing else',
   { timeout: 60000 },
   async t => {
-    const CONFIG = `import claudeCode from '@bigmistqke/whiteboard/claude-code'\nexport default { plugins: [claudeCode()] }\n`
+    const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
     const proj = await project({ config: CONFIG })
     t.after(() => proj.close())
     const settingsFile = path.join(proj.dir, '.claude', 'settings.json')
@@ -126,28 +126,28 @@ test(
           event,
           (groups as { hooks: { command: string }[] }[])
             .flatMap(g => g.hooks.map(h => h.command))
-            .filter(c => c.includes('claude-code hook'))
+            .filter(c => c.includes('claude hook'))
             .map(c => c.split(' ').at(-1)),
         ]),
       )
 
-    proj.run(['claude-code', 'install'])
+    proj.run(['claude', 'install'])
     assert.deepEqual(ourHooks(), { SessionStart: ['channel', 'session'], Stop: ['stop'], UserPromptSubmit: ['prompt'] })
-    assert.deepEqual(read(mcpFile).mcpServers.whiteboard.args.slice(-2), ['claude-code', 'channel'])
+    assert.deepEqual(read(mcpFile).mcpServers.whiteboard.args.slice(-2), ['claude', 'channel'])
     assert.match(
-      proj.run(['claude-code', 'uninstall', 'reminders']).stdout,
+      proj.run(['claude', 'uninstall', 'reminders']).stdout,
       /reminders hooks removed from .*: SessionStart, Stop, UserPromptSubmit/,
     )
     assert.deepEqual(ourHooks(), { SessionStart: ['channel'] }, "the channel's hook stays")
-    assert.match(proj.run(['claude-code', 'uninstall', 'channel']).stdout, /channel removed from/)
+    assert.match(proj.run(['claude', 'uninstall', 'channel']).stdout, /channel removed from/)
     assert.equal(fs.existsSync(mcpFile), false)
     assert.equal(fs.existsSync(settingsFile), false, 'nothing else was in it')
 
     // the channel alone: its server and its one silent hook
-    proj.run(['claude-code', 'install', 'channel'])
+    proj.run(['claude', 'install', 'channel'])
     assert.deepEqual(ourHooks(), { SessionStart: ['channel'] })
-    assert.match(proj.run(['claude-code', 'install', 'channel']).stdout, /channel hooks already installed/)
-    proj.run(['claude-code', 'uninstall'])
+    assert.match(proj.run(['claude', 'install', 'channel']).stdout, /channel hooks already installed/)
+    proj.run(['claude', 'uninstall'])
 
     // with a hook, a setting and a server of the project's own: those stay
     const own = { model: 'opus', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'echo done' }] }] } }
@@ -155,32 +155,32 @@ test(
     fs.mkdirSync(path.dirname(settingsFile), { recursive: true })
     fs.writeFileSync(settingsFile, JSON.stringify(own))
     fs.writeFileSync(mcpFile, JSON.stringify(servers))
-    proj.run(['claude-code', 'install', 'reminders'])
+    proj.run(['claude', 'install', 'reminders'])
     assert.ok(!read(mcpFile).mcpServers.whiteboard, 'install reminders leaves the servers alone')
-    proj.run(['claude-code', 'install'])
-    proj.run(['claude-code', 'uninstall'])
+    proj.run(['claude', 'install'])
+    proj.run(['claude', 'uninstall'])
     assert.deepEqual(read(settingsFile), own)
     assert.deepEqual(read(mcpFile), servers)
     assert.match(
-      proj.run(['claude-code', 'uninstall']).stdout,
+      proj.run(['claude', 'uninstall']).stdout,
       /no whiteboard channel in .*\nno whiteboard channel hooks in .*\nno whiteboard reminders hooks in/,
     )
-    assert.equal(proj.run(['claude-code', 'install', 'hooks']).status, 1)
+    assert.equal(proj.run(['claude', 'install', 'hooks']).status, 1)
   },
 )
 
 test('hook channel: records the session for the channel and says nothing', { timeout: 60000 }, async t => {
-  const CONFIG = `import claudeCode from '@bigmistqke/whiteboard/claude-code'\nexport default { plugins: [claudeCode()] }\n`
+  const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
   const file = proj.run(['new', 'mine'], { env: { CLAUDE_CODE_SESSION_ID: 's1' } }).stdout.trim()
   fs.writeFileSync(file, '# P\n\n:::form{name=q}\n:radio[Pears]{name=fruit}\n:::\n')
   const input = JSON.stringify({ session_id: 's1' })
-  assert.notEqual(proj.run(['claude-code', 'hook', 'session'], { input }).stdout, '', 'session reports the open form')
-  const r = proj.run(['claude-code', 'hook', 'channel'], { input })
+  assert.notEqual(proj.run(['claude', 'hook', 'session'], { input }).stdout, '', 'session reports the open form')
+  const r = proj.run(['claude', 'hook', 'channel'], { input })
   assert.equal(r.status, 0)
   assert.equal(r.stdout + r.stderr, '')
-  const dir = path.join(proj.dir, '.whiteboard', 'claude-code', 'sessions')
+  const dir = path.join(proj.dir, '.whiteboard', 'claude', 'sessions')
   assert.deepEqual(
     fs.readdirSync(dir).map(f => fs.readFileSync(path.join(dir, f), 'utf8')),
     ['s1'],
@@ -191,7 +191,7 @@ test(
   'claim: an existing page made this session’s; again, or by another session, says so',
   { timeout: 60000 },
   async t => {
-    const CONFIG = `import claudeCode from '@bigmistqke/whiteboard/claude-code'\nexport default { plugins: [claudeCode()] }\n`
+    const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
     const proj = await project({ config: CONFIG, pages: { board: `# Board\n\n${FORM('ask')}` } })
     t.after(() => proj.close())
     const claim = (session: string | null, page = 'board') =>

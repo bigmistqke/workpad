@@ -543,7 +543,7 @@ switch (cmd) {
     const session = await currentSession(proj)
     if (!session)
       throw new Error(
-        'no session to claim it for: claim runs in an agent session a plugin names (claudeCode() and CLAUDE_CODE_SESSION_ID)',
+        'no session to claim it for: claim runs in an agent session a plugin names (claude() and CLAUDE_CODE_SESSION_ID)',
       )
     let before: string | null = null
     for (const e of readEvents(proj.eventsFile))
@@ -563,7 +563,7 @@ switch (cmd) {
     const code = positionals[0]
     const session = code ? null : await currentSession(proj)
     if (!code && !session)
-      throw new Error('no agent session here: a plugin of the config names it (claudeCode(), opencode())')
+      throw new Error('no agent session here: a plugin of the config names it (claude(), opencode())')
     const base = await ensureServer()
     const res = await fetch(`${base}/api/ping`, {
       method: 'POST',

@@ -2,10 +2,10 @@
 // session, a channel pushes the reader's answers on them into it (channel.ts), and reminders
 // (Claude Code hooks) report to it what is open on them. In a config:
 //
-//   import claudeCode from '@bigmistqke/whiteboard/claude-code'
-//   export default defineConfig({ plugins: [claudeCode()] })
+//   import claude from '@bigmistqke/whiteboard/claude'
+//   export default defineConfig({ plugins: [claude()] })
 //
-// Two ways to get the reader's answers to the agent, installed by `whiteboard claude-code install`
+// Two ways to get the reader's answers to the agent, installed by `whiteboard claude install`
 // (both, or `install channel` or `install reminders` only one; `uninstall` takes them out again):
 // - channel: the MCP server in the project's .mcp.json, which pushes each answer into the session
 //   (channel.ts), and one silent SessionStart hook (`hook channel`) that tells it which session it
@@ -13,7 +13,7 @@
 // - reminders: hooks in its .claude/settings.json that remind the agent of what is open, at the
 //   ends of its turns and with the reader's messages.
 //
-// Each hook runs `whiteboard claude-code hook <mode>`, and every mode first records the session
+// Each hook runs `whiteboard claude hook <mode>`, and every mode first records the session
 // for the channel. Then, and none of them ever blocks but once:
 // - stop (a turn ends): when the session's pages have questions nobody listens for, the agent's turn
 //   goes on once, told to start its wait (it forgot); a turn a hook already continued ends, and the
@@ -56,12 +56,12 @@ const HOOKS: Record<Part, Mode[]> = { channel: ['channel'], reminders: ['stop', 
  * A hook command this plugin installs, also one that runs whiteboard another way (`node …/whiteboard.ts`),
  * and its mode.
  */
-const OURS = /\bwhiteboard(?:\.ts"?)? claude-code hook (\w+)/
+const OURS = /\bwhiteboard(?:\.ts"?)? claude hook (\w+)/
 const modeOf = (command = '') => command.match(OURS)?.[1]
 
-export default function claudeCode(): Plugin {
+export default function claude(): Plugin {
   return {
-    name: 'claude-code',
+    name: 'claude',
     session: () => process.env.CLAUDE_CODE_SESSION_ID || null,
     commands: {
       hook: {
@@ -71,12 +71,12 @@ export default function claudeCode(): Plugin {
         async run(ctx) {
           const mode = ctx.positionals[0] as Mode
           if (!mode || !(mode in MODES))
-            throw new Error(`usage: whiteboard claude-code hook <${Object.keys(MODES).join('|')}>`)
+            throw new Error(`usage: whiteboard claude hook <${Object.keys(MODES).join('|')}>`)
           // a hook that fails must not get in the way of the session it runs in: say why, and exit cleanly
           try {
             await hook(ctx, mode)
           } catch (err) {
-            console.error(`whiteboard claude-code hook ${mode}: ${(err as Error).message}`)
+            console.error(`whiteboard claude hook ${mode}: ${(err as Error).message}`)
           }
         },
       },
@@ -167,7 +167,7 @@ function parts(positionals: string[], command: string): Part[] {
   const named = positionals[0]
   if (!named) return ['channel', 'reminders']
   if (named in HOOKS) return [named as Part]
-  throw new Error(`usage: whiteboard claude-code ${command} [${Object.keys(HOOKS).join('|')}]`)
+  throw new Error(`usage: whiteboard claude ${command} [${Object.keys(HOOKS).join('|')}]`)
 }
 
 /** The hook groups of one event without ours of these modes, and without the groups that leaves empty. */
@@ -187,7 +187,7 @@ function installHooks(dir: string, part: Part) {
   const hooks = (settings.hooks ??= {})
   for (const mode of HOOKS[part]) {
     const event = MODES[mode]
-    const command = `${bin} claude-code hook ${mode}`
+    const command = `${bin} claude hook ${mode}`
     const groups = hooks[event] ?? []
     if (groups.some(g => g.hooks?.some(h => h.command === command))) continue
     // ours of this mode that run another command go
@@ -231,7 +231,7 @@ const mcpFile = (dir: string) => path.join(dir, '.mcp.json')
 function installChannel(dir: string) {
   const file = mcpFile(dir)
   const config = readJson<McpConfig>(file)
-  const [command, ...args] = [...whiteboardCommand(dir), 'claude-code', 'channel']
+  const [command, ...args] = [...whiteboardCommand(dir), 'claude', 'channel']
   const servers = (config.mcpServers ??= {})
   const now = servers.whiteboard
   if (now?.command === command && JSON.stringify(now.args) === JSON.stringify(args))
