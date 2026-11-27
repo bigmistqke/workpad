@@ -190,7 +190,9 @@ export function handledIds(events: WbEvent[]): Set<string> {
       file(`id:${e.id}`, e.id)
       if (d.replyTo) file(`id:${d.replyTo}`, e.id)
       if (typeof d.chat === 'string') file(`chat:${d.chat}`, e.id)
-      else file(`chat:${e.type}`, e.id)
+      // a form's answer: its chat is the form's name; a form in a message (`<chat>/<name>`) has no
+      // chat of its own, the chat it is in is its chat
+      else file(`chat:${e.type.includes('/') ? e.type.slice(0, e.type.indexOf('/')) : e.type}`, e.id)
       continue
     }
     if (d.replyTo) take(`id:${d.replyTo}`)
