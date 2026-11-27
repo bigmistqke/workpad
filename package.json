@@ -46,6 +46,11 @@
       "types": "./plugins/claude-code/index.ts",
       "default": "./dist/plugins/claude-code/index.js"
     },
+    "./opencode": {
+      "source": "./plugins/opencode/index.ts",
+      "types": "./plugins/opencode/index.ts",
+      "default": "./dist/plugins/opencode/index.js"
+    },
     "./comments": {
       "source": "./plugins/comments/index.ts",
       "types": "./plugins/comments/index.ts",

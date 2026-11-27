@@ -508,7 +508,7 @@ lightbox, mermaid, quiet, steps and window. Every project has them (`builtins()`
 config's `plugins` add to them, and one with a built-in's name replaces it
 in its place, so options are given by replacing (`code({ themes })`, from
 `@bigmistqke/whiteboard/code`). The terminal (`/terminal`) and the Claude
-Code plugin (`/claude-code`) are opt-in, since they run code or are about
+Code and opencode plugins (`/claude-code`, `/opencode`) are opt-in, since they run code or are about
 one agent. The loader imports the built-ins afresh with every load of the
 config, like what a config imports itself.
 
@@ -805,6 +805,24 @@ agent forgetting a wait is caught from outside it:
   Pushing into a session is particular to each agent program (MCP has no
   standard for it), so it stays in this plugin; the log, the states and
   `wait` work with any agent.
+- **opencode.** The opencode plugin (`plugins/opencode/`) does both with what
+  opencode gives a plugin, and needs no MCP server and no flag. opencode
+  loads plugins into its own process (under Bun), so `whiteboard opencode
+  install` writes a small one to `.opencode/plugins/whiteboard.js`
+  (`shim.ts`) that holds no whiteboard and runs the project's: its
+  `shell.env` hook puts the session in each command's environment
+  (`OPENCODE_SESSION_ID`, what `session()` reads); one `whiteboard opencode
+  channel` per opencode process is told the sessions to follow and says
+  each answer on their pages; the shim brings them in as one message once
+  the session is idle (`session.promptAsync`, with the agent and model the
+  reader last used), and since that proves the message is in, the channel
+  then marks them received: no `received` tool. At a turn's end
+  (`session.idle`) with nothing to bring, `hook stop` says what is left, and
+  the session goes on once with it (the shim's own messages start with a
+  marker, so a message from the reader resets that); `chat.message` adds
+  `hook prompt`'s context (`hook session` for a session's first) as a
+  synthetic part. The reminders' wording is shared with Claude Code's
+  (`src/agents.ts`).
 
 ### Loading and reloading
 
@@ -1118,7 +1136,7 @@ src/client/       the core in the browser: the runtime, named forms
 src/client/page/  the page in the browser: morphing, islands, new-content marks, theme, waiting and folding, orphaned chats
 src/loader.ts     the config loader: the plugins, checked, and the pages made from their blocks
 src/entries.ts    the machine config and its entries' projects; src/hub.ts the shared server
-plugins/<name>/   the built-in plugins (./plugins), and the opt-in ones: terminal, claude-code
+plugins/<name>/   the built-in plugins (./plugins), and the opt-in ones: terminal, claude-code, opencode
 bin/              the `whiteboard` command
 solid/            ./solid: write block clients as Solid 2 components
 build.ts          builds dist/: what the package ships as JavaScript (`npm run dev` watches)
@@ -1128,7 +1146,7 @@ skills/whiteboard the agent skill: where to write pages, how to wait for input
 
 It is one package, `@bigmistqke/whiteboard`, with a subpath export per
 part: `.`, `./log`, `./plugins`, `./code`, `./comments`, `./terminal`,
-`./claude-code` and `./solid`. The server resolves the package's own
+`./claude-code`, `./opencode` and `./solid`. The server resolves the package's own
 exports itself, so a config in a repository without npm can import
 `@bigmistqke/whiteboard/terminal`.
 

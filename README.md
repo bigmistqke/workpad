@@ -400,6 +400,40 @@ Hooks in the project's `.claude/settings.json`:
 With the channel, the reminders are the safety net: for a session started
 without the flag, or an answer the agent received and then forgot.
 
+## opencode
+
+The opencode plugin does the same for an [opencode](https://opencode.ai)
+session:
+
+```ts
+import opencode from '@bigmistqke/whiteboard/opencode'
+
+export default defineConfig({
+  plugins: [opencode()],
+})
+```
+
+`whiteboard opencode install` writes the plugin opencode loads,
+`.opencode/plugins/whiteboard.js` (`uninstall` removes it again). It runs
+the project's own copy of whiteboard when it depends on one, so it can be
+committed. opencode loads it when it starts in the project, with no flag:
+
+- each command the agent runs is told its session (`OPENCODE_SESSION_ID`),
+  so `whiteboard new` claims the page for it, and `whiteboard status` marks
+  its pages;
+- your answers on its pages come into the session as a message as soon as
+  it is idle, and count as received once they are in; the agent needs no
+  `wait`;
+- when a turn ends with something left on its pages, it goes on once, told
+  what to do about it; a turn the plugin already sent on ends, and you see
+  what is open;
+- your messages carry, as context you don't see, the answers on its pages
+  no agent received, and what it was given and hasn't handled; the first
+  one of a session also what is open on other sessions' pages.
+
+Problems (a page another wait holds, say) are written to
+`.whiteboard/opencode/channel.log`.
+
 ## Commands
 
 Every command works on the project of the current folder: the nearest folder

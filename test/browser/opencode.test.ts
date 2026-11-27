@@ -1,0 +1,118 @@
+// The opencode plugin: `whiteboard opencode install` writes the plugin opencode loads, which is
+// loaded here as opencode would, with a stand-in for opencode's client, and driven through the
+// hooks opencode calls: a command's environment, the reader's message, a turn's end.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { shimSource } from '../../plugins/opencode/shim.ts'
+import { project, until, type Project } from './project.ts'
+
+const CLI = fileURLToPath(new URL('../../bin/whiteboard.ts', import.meta.url))
+const CONFIG = `import opencode from '@bigmistqke/whiteboard/opencode'\nexport default { plugins: [opencode()] }\n`
+const FORM = '# P\n\n:::form{name=q}\n:radio[Pears]{name=fruit} :radio[Apples]{name=fruit}\n:::\n'
+
+function pageOf(proj: Project, session: string, name: string) {
+  const file = proj.run(['new', name], { env: { OPENCODE_SESSION_ID: session } }).stdout.trim()
+  fs.writeFileSync(file, FORM)
+  return file
+}
+
+function answer(dir: string, page: string, id: string) {
+  fs.appendFileSync(
+    path.join(dir, '.whiteboard', 'events.ndjson'),
+    JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Send', data: { fruit: 'Pears' } }) +
+      '\n',
+  )
+}
+
+/** The plugin as opencode loads it, running whiteboard from source, with a client that records what it is asked. */
+async function loaded(proj: Project) {
+  const file = path.join(proj.dir, '.opencode', 'plugins', 'whiteboard.test.js')
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, shimSource([process.execPath, CLI]))
+  const prompts: { id: string; body: any }[] = []
+  const toasts: string[] = []
+  const client = {
+    session: { promptAsync: async ({ path: p, body }: any) => (prompts.push({ id: p.id, body }), {}) },
+    tui: { showToast: async ({ body }: any) => (toasts.push(body.message), {}) },
+  }
+  const { Whiteboard } = await import(pathToFileURL(file).href)
+  const hooks = await Whiteboard({ client, directory: proj.dir })
+  const message = async (session: string, text: string) => {
+    const output = { message: { id: 'msg_1' }, parts: [{ type: 'text', text }] as any[] }
+    await hooks['chat.message']({ sessionID: session, agent: 'build', model: { providerID: 'p', modelID: 'm' } }, output)
+    return output.parts
+  }
+  const idle = (session: string) => hooks.event({ event: { type: 'session.idle', properties: { sessionID: session } } })
+  return { hooks, prompts, toasts, message, idle }
+}
+
+test(
+  'opencode: commands get the session, answers come in once it is idle, a turn with something left goes on once',
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({ config: CONFIG })
+    process.env.WHITEBOARD_PORT = new URL(proj.url('')).port
+    const oc = await loaded(proj)
+    t.after(() => proj.close())
+
+    // a command the agent runs is told its session
+    const env: Record<string, string> = {}
+    await oc.hooks['shell.env']({ cwd: proj.dir, sessionID: 's1' }, { env })
+    assert.deepEqual(env, { OPENCODE_SESSION_ID: 's1' })
+    pageOf(proj, 's1', 'mine')
+    pageOf(proj, 's2', 'theirs')
+
+    // while the session works, an answer waits; at its end, it comes in as one message
+    answer(proj.dir, 'theirs', 'b1')
+    answer(proj.dir, 'mine', 'a1')
+    await new Promise(r => setTimeout(r, 6000)) // a round of the channel finds the page
+    assert.equal(oc.prompts.length, 0, 'nothing while the session is busy')
+    await oc.idle('s1')
+    const brought = await until('the answer brought in', () => oc.prompts[0])
+    assert.equal(brought.id, 's1')
+    const text = brought.body.parts[0].text as string
+    assert.match(text, /^\[whiteboard\] The reader answered/)
+    assert.match(text, /- mine: form q: "Pears" \(id a1;/)
+    assert.doesNotMatch(text, /b1/, "another session's answer stays")
+    await until('marked received once it is in', () =>
+      proj.events().some(e => e.type === 'whiteboard:received' && e.data.event === 'a1'),
+    )
+
+    // its own message doesn't count as the reader's; a turn ending with the answer unhandled goes on once
+    await oc.message('s1', text)
+    await oc.idle('s1')
+    const sent = await until('sent on', () => oc.prompts[1])
+    assert.match(sent.body.parts[0].text, /^\[whiteboard\] On your whiteboard page mine: .*whiteboard handled a1/)
+    assert.equal(sent.body.agent, 'build')
+    assert.deepEqual(sent.body.model, { providerID: 'p', modelID: 'm' })
+    await oc.idle('s1')
+    await until('then the reader is shown it', () => oc.toasts[0])
+    assert.equal(oc.prompts.length, 2)
+
+    // the reader's message gets what is open as context, the reader doesn't see
+    const parts = await oc.message('s1', 'hi')
+    assert.equal(parts.length, 2)
+    assert.equal(parts[1].synthetic, true)
+    assert.match(parts[1].text, /haven't handled: q a1/)
+  },
+)
+
+test('opencode install writes the plugin, uninstall removes only its own', { timeout: 60000 }, async t => {
+  const proj = await project({ config: CONFIG })
+  t.after(() => proj.close())
+  const file = path.join(proj.dir, '.opencode', 'plugins', 'whiteboard.js')
+  assert.match(proj.run(['opencode', 'install']).stdout, /opencode plugin written to/)
+  assert.match(fs.readFileSync(file, 'utf8'), /^\/\/ Installed by `whiteboard opencode install`/)
+  assert.match(proj.run(['opencode', 'install']).stdout, /already installed/)
+  assert.match(proj.run(['opencode', 'uninstall']).stdout, /removed/)
+  assert.equal(fs.existsSync(path.join(proj.dir, '.opencode')), false, 'the folders it made go too')
+
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, '// mine\n')
+  assert.equal(proj.run(['opencode', 'install']).status, 1)
+  assert.match(proj.run(['opencode', 'uninstall']).stdout, /no whiteboard opencode plugin/)
+  assert.equal(fs.readFileSync(file, 'utf8'), '// mine\n')
+})

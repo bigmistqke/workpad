@@ -62,6 +62,7 @@ export async function project({
   const port = await freePort()
   const env: NodeJS.ProcessEnv = { ...process.env, WHITEBOARD_PORT: String(port) }
   delete env.CLAUDE_CODE_SESSION_ID
+  delete env.OPENCODE_SESSION_ID
   const children: ChildProcess[] = []
   const cli = (...args: string[]) => execFileSync(process.execPath, [CLI, ...args], { cwd: dir, env, encoding: 'utf8' })
   cli('init')
