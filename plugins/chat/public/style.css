@@ -33,6 +33,19 @@
   --wb-ring-at: 6px;
   margin-inline: 6px;
 }
+/* one that starts or ends the message: as far in from the bubble's edge there as from its sides
+   (the bubble is padded less above and below than beside) */
+.wb-chat-bubble[data-md] > form.wb-form:first-child {
+  margin-top: calc(var(--space-xl) - var(--space-md) + 6px);
+}
+.wb-chat-bubble[data-md] > form.wb-form:last-child {
+  margin-bottom: calc(var(--space-xl) - var(--space-md) + 6px);
+}
+/* inside the form, its last line (the buttons) as close to its ring as its sides are: the bubble's
+   paragraph spacing stops before it, as the bubble's own last child's does */
+.wb-chat-bubble[data-md] form.wb-form > :last-child {
+  margin-bottom: 0;
+}
 .wb-chat-message[data-from='you'] {
   align-self: flex-end;
   align-items: flex-end;
