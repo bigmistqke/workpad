@@ -299,6 +299,8 @@ export function createServer(
       out = rawRender(page)
       rendered = false
     }
+    // what is wrong on the page (Rendered.problems): told above it, as a config error is
+    for (const p of out.problems ?? []) notices.push(p)
     // HTML built with `html`: from here on it is a string, for the shell and for /api/render's JSON alike
     const strings = { ...out, html: String(out.html ?? ''), ...(out.head != null ? { head: String(out.head) } : {}) }
     return { page: rendered, out: strings, notices }

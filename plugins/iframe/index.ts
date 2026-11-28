@@ -41,6 +41,7 @@ export default function iframe(): Plugin {
     public: builtinPublic('iframe'),
     blocks: {
       iframe: {
+        attrs: ['src', 'height', 'title', 'wide'],
         html: render,
         open,
         style: 'style.css',

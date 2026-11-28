@@ -58,6 +58,12 @@ opencode()). Alone, it says your id and your name.
     details:
       "The link leaves out the server's address (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; --full prints the whole URL, for outside a board. The page can be another project's: name its file. An anchor the page doesn't have exits 1, listing those it has.",
   },
+  check: {
+    usage: '[<page|file>…]',
+    summary: "what is wrong on pages, as they render: a block nobody brings, an input outside its form, a block's error",
+    details:
+      "Every page of the project, or those named. Per page, one line for each problem: a config or frontmatter that doesn't parse, a block that reports an error (a diagram that doesn't parse, a form's name used twice), a block nobody brings (`:::tabz`), a form's input or button outside any form (a block inside the form one colon short), an attribute a block doesn't read, a link to an anchor the page doesn't have. The page shows the same above it. Exits 1 when there is any. Run it after writing a page.",
+  },
   anchors: {
     usage: '<page|file>',
     summary: 'what a page can be linked to: each #anchor, what it is and what it says',

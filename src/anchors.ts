@@ -22,7 +22,7 @@ export const anchorTaken = (type: string, name: string): Html =>
 export interface Anchor {
   /** the id, the `#…` that goes to it */
   id: string
-  /** its type (`form`, `chat`, `step`, `details`, a plugin's own), or `heading` */
+  /** its type (`form`, `chat`, `tab`, `details`, a plugin's own), or `heading` */
   kind: string
   /** what the reader sees of it, short: a heading's text, a details' label; the name when nothing else */
   label: string

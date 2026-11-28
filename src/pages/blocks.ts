@@ -26,6 +26,8 @@ export interface ResolvedBlock {
   fences: boolean
   /** it renders `> [!TYPE]` alerts, and is no directive (Block.alert) */
   alerts: boolean
+  /** the attributes it reads, when it says (Block.attrs) */
+  attrs: string[] | null
   props: ((ctx: any) => unknown) | null
   html: ((ctx: any) => string | Html | null | Promise<string | Html | null>) | null
   /** what it shows on its own, for the ↗ of a window around it (Block.open) */
@@ -59,6 +61,7 @@ function normalize({ name, block: b, plugin, public: dir }: BlockEntry): Resolve
     code: b.fence === 'any',
     fences: b.fence === true || b.fence === 'any',
     alerts: b.alert === true,
+    attrs: Array.isArray(b.attrs) ? b.attrs.map(String) : null,
     props: typeof b.props === 'function' ? b.props.bind(b) : null,
     html: typeof b.html === 'function' ? b.html.bind(b) : null,
     open: typeof b.open === 'function' ? b.open.bind(b) : null,

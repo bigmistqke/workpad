@@ -38,6 +38,7 @@ export default function alert(): Plugin {
     public: builtinPublic('alert'),
     blocks: {
       alert: {
+        attrs: ['type'],
         alert: true,
         html: render,
         style: 'style.css',

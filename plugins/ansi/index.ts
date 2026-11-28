@@ -83,6 +83,7 @@ export default function ansi(): Plugin {
     public: builtinPublic('ansi'),
     blocks: {
       ansi: {
+        attrs: [],
         fence: true,
         html: render,
         style: 'style.css',

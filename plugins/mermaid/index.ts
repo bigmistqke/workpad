@@ -34,6 +34,7 @@ export default function mermaid(): Plugin {
     public: builtinPublic('mermaid'),
     blocks: {
       mermaid: {
+        attrs: [],
         fence: true,
         html: render,
         style: 'style.css',

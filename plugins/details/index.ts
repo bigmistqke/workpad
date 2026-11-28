@@ -19,6 +19,7 @@ export default function details(): Plugin {
     public: builtinPublic('details'),
     blocks: {
       details: {
+        attrs: ['open'],
         html: render,
         style: 'style.css',
       },

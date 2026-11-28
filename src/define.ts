@@ -385,6 +385,11 @@ export interface Rendered {
   head?: string | Html
   /** JSON handed to the client with the HTML, e.g. what to mount where */
   data?: unknown
+  /**
+   * What is wrong on the page, for whoever wrote it, one sentence each: a block nobody brings, a
+   * form's input outside any form. Shown above the page, and listed by `whiteboard check`.
+   */
+  problems?: string[]
 }
 
 /** A render as the browser gets it: the core has turned its HTML into strings. */
@@ -729,6 +734,12 @@ export interface Block<Props = unknown> {
    * set it, the last plugin's wins; without one, an alert is a quote like any other.
    */
   alert?: boolean
+  /**
+   * The attributes it reads (`{cols=2}`, ```` ```ansi {wrap} ````). When it says, any other is
+   * reported as doing nothing there (`whiteboard check`, and above the page), besides those every
+   * block takes: `compose` and the composers' names, `title`, `id`, `class`. Without it, none is.
+   */
+  attrs?: string[]
   /** props for the client; JSON-serialisable. Without it a client gets the defaults (see DirectiveProps / FenceProps). */
   props?(ctx: ServerContext): Props | Promise<Props>
   /**

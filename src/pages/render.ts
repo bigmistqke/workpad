@@ -22,6 +22,7 @@ interface Content {
   title?: string | null
   islands: Record<string, Island>
   styles: string[]
+  problems?: string[]
 }
 
 const BASE_CSS = new URL('../client/page/base.css', import.meta.url)
@@ -368,6 +369,7 @@ const skipped = (name: string): ResolvedBlock => ({
   code: false,
   fences: true,
   alerts: false,
+  attrs: null,
   props: null,
   html: () => '',
   open: null,
@@ -570,6 +572,7 @@ export function createRender(
         <div class="wb-body"><main id="wb-main">${raw(out.html)}</main></div>`,
       // the client mounts `islands` and links `styles`
       data: { islands, styles, mtime: page.mtime },
+      problems: out.problems ?? [],
     }
   }
 }

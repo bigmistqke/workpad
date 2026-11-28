@@ -660,6 +660,53 @@ switch (cmd) {
     console.log(opts.full ? link : link.slice(new URL(base).origin.length))
     break
   }
+  case 'check': {
+    // what is wrong on pages, as their server renders them: the notices above a page (Rendered.problems,
+    // a config or its frontmatter) and the errors blocks show in place (a diagram that doesn't parse)
+    const proj = needProject()
+    const base = await serverOf(proj)
+    const all = (dir: string, rel = ''): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
+        e.isDirectory()
+          ? all(path.join(dir, e.name), `${rel}${e.name}/`)
+          : e.name.endsWith('.md')
+            ? [`${rel}${e.name.slice(0, -3)}`]
+            : [],
+      )
+    const ids = positionals.length ? positionals.map(p => pageIn(p).id) : all(proj.pagesDir).sort()
+    const text = (s: string) =>
+      s
+        .replace(/<[^>]+>/g, '')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&amp;/g, '&')
+        .trim()
+    let found = 0
+    const config = new Set<string>()
+    for (const id of ids) {
+      const res = await fetch(`${base}/api/render?page=${encodeURIComponent(id)}`)
+      if (!res.ok) {
+        console.log(`${id}\n  no such page`)
+        found++
+        continue
+      }
+      const { html: body = '', notices = [] } = (await res.json()) as { html?: string; notices?: string[] }
+      const errors = [...body.matchAll(/<(\w+) class="wb-error"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => text(m[2]))
+      // the config's errors are every page's: said once, at the end
+      for (const n of notices) if (n.startsWith('config: ')) config.add(n)
+      const problems = [...new Set([...notices.filter(n => !n.startsWith('config: ')), ...errors])]
+      if (!problems.length) continue
+      found += problems.length
+      console.log(`${id}\n${problems.map(p => `  ${p.replace(/\n/g, '\n    ')}`).join('\n')}`)
+    }
+    for (const n of config) console.log(n)
+    found += config.size
+    if (!found) console.log(`nothing wrong on ${ids.length === 1 ? ids[0] : `${ids.length} pages`}`)
+    else process.exit(1)
+    break
+  }
   case 'anchors': {
     // what a page can be linked to: `#<id>` and what it is
     const target = positionals[0]

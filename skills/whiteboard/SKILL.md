@@ -39,7 +39,13 @@ them all.
    by the user's shared server and that isn't running, `show` says so and
    starts nothing: tell the user, don't try to start it yourself (it is started outside your sandbox). Should a command say it `cannot read` whiteboard's config, your sandbox lacks a grant for it: tell the user, rather than working around it. A `listen` meanwhile still works: it waits
    for the server, and answers in the log reach it either way.
-5. A page that has done its job, once you've acted on its answers:
+5. Run `whiteboard check <file>` after each round of writing: it lists what
+   is wrong as the page renders (a block nobody brings, a form's input
+   outside its form because a block inside it is one colon short, a
+   diagram that doesn't parse, an attribute a block doesn't read, a link to
+   an anchor that isn't there) and exits 1. Fix what it says before telling
+   the user the page is ready; the page shows the same above it.
+6. A page that has done its job, once you've acted on its answers:
    `whiteboard archive <file>`. It leaves the pages and its events leave the
    log, so it doesn't linger in the overview or in `whiteboard status`, but
    it is kept in `.whiteboard/archive/` as markdown with what was answered on

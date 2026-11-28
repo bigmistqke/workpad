@@ -399,6 +399,66 @@ test("alerts: a quote that starts with its type, GitHub's and Obsidian's; anothe
   assert.match(page, /class="wb-unknown" data-directive="alert"/, ':::alert is no block: one way to write it')
 })
 
+test("what is wrong on a page is told above it: a block nobody brings, an input outside its form, an attribute not read, a missing anchor; a right page, nothing", async () => {
+  const { base, dir } = await serve()
+  const write = (name: string, text: string) => fs.writeFileSync(path.join(dir, '.whiteboard', 'pages', `${name}.md`), text)
+  write(
+    'wrong',
+    [
+      '# Wrong',
+      '',
+      ':::tabz[Typo]',
+      'a',
+      ':::',
+      '',
+      ':::form{name=q}',
+      ':::details[Why]',
+      'Because.',
+      ':::',
+      ':radio[Yes]{name=a}',
+      ':::',
+      '',
+      ':::grid{wide cols=2}',
+      '### A',
+      'a',
+      ':::',
+      '',
+      '[a link](#nowhere), [one that works](#wrong), at 10:30.',
+      '',
+    ].join('\n'),
+  )
+  write(
+    'right',
+    [
+      '# Right',
+      '',
+      '::::form{name=q}',
+      ':::details[Why]',
+      'Because.',
+      ':::',
+      ':radio[Yes]{name=a}',
+      '::::',
+      '',
+      ':::grid{cols=2 compose=window wide}',
+      '### A',
+      'a',
+      ':::',
+      '',
+      '[to the form](#form:q), at 10:30.',
+      '',
+    ].join('\n'),
+  )
+  const notices = async (page: string) =>
+    ((await (await fetch(`${base}/api/render?page=${page}`)).json()) as { notices: string[] }).notices
+  const wrong = await notices('wrong')
+  assert.equal(wrong.length, 4, wrong.join('\n'))
+  assert.ok(wrong.some(n => /^`:radio` is outside any form/.test(n)))
+  assert.ok(wrong.some(n => /^no block `:::tabz` here/.test(n)))
+  assert.ok(wrong.some(n => /^`:::grid` doesn't read `wide`/.test(n)))
+  assert.ok(wrong.some(n => /^a link to `#nowhere`/.test(n)))
+  assert.deepEqual(await notices('right'), [], 'nothing, also for 10:30, a composed block, a working link')
+})
+
 test('a page that is not there: a styled page saying so, the path in it as written, never markup', async () => {
   const { base } = await serve()
   const res = await fetch(`${base}/nothing-here`)

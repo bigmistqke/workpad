@@ -26,6 +26,7 @@ export default function grid(): Plugin {
     public: builtinPublic('grid'),
     blocks: {
       grid: {
+        attrs: ['cols', 'narrow'],
         html: render,
         style: 'style.css',
       },

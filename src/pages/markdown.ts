@@ -14,7 +14,7 @@ import remarkRehype from 'remark-rehype'
 import rehypeStringify from 'rehype-stringify'
 import { toString } from 'mdast-util-to-string'
 import { html, raw, type Html } from '../html.ts'
-import { slugText } from '../anchors.ts'
+import { anchorsOf, slugText } from '../anchors.ts'
 import { agentMessagesIn, isQuestionName } from '../status.ts'
 import type { ResolvedBlock } from './blocks.ts'
 import type { Plugin, TextLink, WbEvent } from '../define.ts'
@@ -453,6 +453,12 @@ export async function renderMarkdown(
 ) {
   let nextId = 0
   const islands: Record<string, Island> = {}
+  // what is wrong on the page, for whoever wrote it (Rendered.problems): shown above the page, and
+  // listed by `whiteboard check`. Not in a message: nobody there can fix it
+  const problems: string[] = []
+  const problem = (text: string) => {
+    if (!message && !problems.includes(text)) problems.push(text)
+  }
   const keyCount: Record<string, number> = {}
   const used = new Map<string, ResolvedBlock>()
 
@@ -638,6 +644,43 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     chat: inChat,
   }
 
+  /**
+   * Attributes a block doesn't read (Block.attrs), when it says which it does: a typo, or one from
+   * another block (`wide` on a grid). Those every block takes: `compose` and the composers' own names
+   * (and `title`, a window's label), `id`, `class`. A block composed is left be: its composers read
+   * attributes of their own (`wide`, `height`).
+   */
+  function unread(block: ResolvedBlock, attrs: Record<string, unknown> | undefined, written: string) {
+    // composed (a window around it): the composers read what they read
+    if (!block.attrs || (attrs && 'compose' in attrs)) return
+    const unknown = Object.keys(attrs ?? {}).filter(
+      k => !block.attrs!.includes(k) && !['compose', 'title', 'id', 'class'].includes(k) && !composers?.has(k),
+    )
+    for (const k of unknown) problem(`\`${written}\` doesn't read \`${k}\`: it does nothing there`)
+  }
+
+  /**
+   * Before rendering, what only the whole tree shows: a form's input outside any form (a container
+   * inside the form one colon short closes it early: what follows shows, and sends nothing), and the
+   * links to an anchor on this page (checked once the page is rendered).
+   */
+  const links: string[] = []
+  function survey(node: MdNode, inForm: boolean) {
+    const form = resolve('form')
+    for (const child of node.children ?? []) {
+      if (child.type === 'link' && typeof child.url === 'string' && child.url.startsWith('#')) links.push(child.url)
+      const within = inForm || (child.type === 'containerDirective' && child.name === 'form')
+      if (child.type === 'textDirective' && !within && form && child.name !== 'form') {
+        const block = resolve(child.name)
+        if (block && block.source === form.source)
+          problem(
+            `\`:${child.name}\` is outside any form: it shows, and sends nothing. A block inside the form needs fewer colons than the form (\`::::form\` around \`:::details\`)`,
+          )
+      }
+      survey(child, within)
+    }
+  }
+
   async function directive(node: MdNode, quoted = false): Promise<MdNode> {
     const { label, children } = splitLabel(node)
     // a message has no directives: no buttons or forms in it, so they show as written; the alerts'
@@ -645,6 +688,12 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     const found = message ? null : resolve(node.name)
     const block = found && !!found.alerts !== quoted ? null : found
     if (!block) {
+      // written as a block (a container, a line, or inline with a label or attributes): a block
+      // nobody brings. Not `10:30` or `e.g.:x`, which only look like one
+      if (node.type !== 'textDirective' || label || Object.keys(node.attributes ?? {}).length)
+        problem(
+          `no block \`${MARKER[node.type]}${node.name}\` here: it shows its content as it is. \`whiteboard docs\` lists the blocks`,
+        )
       if (node.type === 'textDirective') return { type: 'text', value: literalDirective(node, label) }
       // an unknown directive still shows its content: a typo never breaks the page
       const labelHtml = label && html`<p class="wb-label"><strong>${raw(await toHtml(label))}</strong></p>`
@@ -652,6 +701,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
         html`<div class="wb-unknown" data-directive="${node.name}">${labelHtml}${raw(await toHtml(children))}</div>`,
       )
     }
+    unread(block, node.attributes, `${MARKER[node.type]}${node.name}`)
     const labelHtml = label ? await toHtml(label) : null
     let defaults: Promise<Record<string, unknown>> | undefined
     const ctx = {
@@ -689,6 +739,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     if (!block) return htmlNode(await plain())
     const name = code && block === code && lang !== code.name ? code.name : lang
     const attrs = parseAttrs(node.meta)
+    if (named?.fences) unread(block, attrs, `\`\`\`${lang}`)
     const ctx = {
       ...base,
       kind: 'fence',
@@ -717,9 +768,24 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   const tree = typeof source === 'string' ? parse(source) : source
   const h1 = tree.children?.find(n => n.type === 'heading' && n.depth === 1)
   const title = h1 ? toString(h1 as any) : null
+  if (!message && !chat) survey(tree, false)
   await transform(tree)
   const out = stringify(tree.children ?? [])
+  // a link to a place on this page that isn't there; a chat message's (#message:) are drawn later
+  if (links.length) {
+    const ids = new Set(anchorsOf(String(out)).map(a => a.id))
+    for (const url of links) {
+      let id = url.slice(1)
+      try {
+        id = decodeURIComponent(id)
+      } catch {
+        /* as written */
+      }
+      if (id && !id.startsWith('message:') && !ids.has(id))
+        problem(`a link to \`${url}\`, which this page doesn't have: \`whiteboard anchors\` lists what it has`)
+    }
+  }
   // blocks of one plugin can share a stylesheet (the form and its fields): linked once
   const styles = [...new Set([...used.values()].map(t => t.style).filter((s): s is string => !!s))]
-  return { html: out, title, islands, styles }
+  return { html: out, title, islands, styles, problems }
 }

@@ -83,7 +83,7 @@ export default function windows(): Plugin {
     compose: ({ children, label, open, attrs }) =>
       windowFrame({ label: attrs.title ? html`${attrs.title}` : label, open, wide: 'wide' in attrs, body: children }),
     blocks: {
-      window: { html: render },
+      window: { attrs: ['wide', 'height', 'title'], html: render },
       image: { html: media('image'), open: mediaOpen },
       video: { html: media('video'), open: mediaOpen },
     },
