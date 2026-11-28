@@ -98,3 +98,28 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test('a grid in a step keeps to the pane, as in any container, not to the page', { timeout: 60000 }, async t => {
+  const page_ = `# Grid in steps\n\n::::steps[Views]\n### Side by side\n:::grid{cols=3}\n#### One\nA.\n\n#### Two\nB.\n\n#### Three\nC.\n:::\n\n### Other\nText.\n::::\n`
+  const proj = await project({ pages: { p: page_ } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.setViewportSize({ width: 1300, height: 900 })
+  await page.goto(proj.url('p'))
+  await page.waitForSelector('.wb-steps-item .wb-grid')
+  const { pane, cards } = await page.evaluate(() => {
+    const r = (e: Element) => e.getBoundingClientRect()
+    const item = document.querySelector('.wb-steps-item')!
+    return {
+      pane: { left: r(item).left, right: r(item).right },
+      cards: [...document.querySelectorAll('.wb-steps-item .wb-card')].map(c => ({ left: r(c).left, right: r(c).right })),
+    }
+  })
+  assert.equal(cards.length, 3)
+  for (const c of cards) assert.ok(c.left >= pane.left - 1 && c.right <= pane.right + 1, `a card ${JSON.stringify(c)} outside the pane ${JSON.stringify(pane)}`)
+  assert.equal(new Set(cards.map(c => Math.round(c.left))).size, 3, 'three columns, side by side')
+  assert.deepEqual(errors, [])
+})
