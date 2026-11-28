@@ -596,10 +596,35 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     }
     node.children?.forEach(anchorHeadings)
   }
+  /**
+   * An inline block that ends a heading (a badge: `### Parser :badge[done]`) sits at the title's
+   * right, on its first line, the title wrapping beside it: it moves to the heading's start, where a
+   * float rises to the first line (at the end it floats on the last, under a title that fills its
+   * first). After the ids, which keep the heading's words in their order. Wrapped as it renders
+   * (`wb-title-end`, see `directive`).
+   */
+  const endTitles = (node: MdNode) => {
+    if (node.type === 'heading' && node.children?.length) {
+      const kids = node.children
+      let at = kids.length - 1
+      while (at > 0 && kids[at].type === 'text' && !kids[at].value?.trim()) at--
+      const end = kids[at]
+      if (at > 0 && end.type === 'textDirective' && resolve(end.name)) {
+        end.data = { ...end.data, titleEnd: true }
+        kids.splice(at, 1)
+        kids.unshift(end)
+        // the space it ended after goes with it
+        const last = kids[kids.length - 1]
+        if (last?.type === 'text' && last.value) last.value = last.value.replace(/\s+$/, '')
+      }
+    }
+    node.children?.forEach(endTitles)
+  }
   const parse = (src: string) => {
     const tree = parseMarkdown(String(src ?? ''))
     if (message) asText(tree)
     else if (!chat) anchorHeadings(tree)
+    if (!message) endTitles(tree)
     rewriteLinks(tree, file, linkFor)
     linkText(tree, textLinks)
     return tree
@@ -726,7 +751,9 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
           }
         })()),
     }
-    return htmlNode(await run(block, ctx, () => toHtml(children)))
+    const out = await run(block, ctx, () => toHtml(children))
+    // one that ended a heading: at its right (endTitles)
+    return htmlNode(node.data?.titleEnd ? html`<span class="wb-title-end">${raw(String(out))}</span>` : out)
   }
 
   async function fence(node: MdNode): Promise<MdNode> {

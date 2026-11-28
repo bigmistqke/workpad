@@ -1461,3 +1461,24 @@ main:has(+ .wb-orphans:not([hidden])) {
     transition: none;
   }
 }
+
+/* an inline block that ends a title (a badge) sits at its right, centred on its first line, the
+   title wrapping beside it: the renderer moves it to the title's start in a .wb-title-end, where a
+   float rises to the first line. In any heading, and in what a block marks as a title
+   (data-wb-title: a timeline's step). --wb-title-line is the title's line height in px (registered,
+   so 1lh resolves on the title) */
+@property --wb-title-line {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+:is(h1, h2, h3, h4, h5, h6, [data-wb-title]):has(> .wb-title-end) {
+  --wb-title-line: 1lh;
+}
+.wb-title-end {
+  float: right;
+  display: flex;
+  align-items: center;
+  height: var(--wb-title-line);
+  margin-left: var(--space-lg);
+}
