@@ -8,7 +8,7 @@ its frontmatter, a project with `chat({ page: false })` in its config, and a
 page with a chat named `page` of its own keeps just that.
 
 Your messages are small pages: write them as you write a page, with any
-block (a form, a details, steps, a diagram). The reader's are plain markdown:
+block (a form, a details, tabs, a diagram). The reader's are plain markdown:
 what they type as `:::…` or `:button` shows as written.
 
 A form in your message is a question like one on the page, named in its

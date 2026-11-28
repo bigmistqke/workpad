@@ -16,7 +16,7 @@ import iframe from './iframe/index.ts'
 import mermaid from './mermaid/index.ts'
 import quiet from './quiet/index.ts'
 import windows from './window/index.ts'
-import steps from './steps/index.ts'
+import tabs from './tabs/index.ts'
 import draft from './draft/index.ts'
 import lightbox from './lightbox/index.ts'
 import badge from './badge/index.ts'
@@ -38,7 +38,7 @@ export function builtins(): Plugin[] {
     mermaid(),
     quiet(),
     windows(),
-    steps(),
+    tabs(),
     draft(),
     lightbox(),
     badge(),

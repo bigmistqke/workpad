@@ -17,6 +17,6 @@ Option B: more contrast.
 ```
 
 That is a gallery: a grid, and a lightbox around it. It goes around any
-container (a window, steps, a list of pictures), and with other parts:
+container (a window, tabs, a list of pictures), and with other parts:
 `compose=lightbox,window`. A picture's caption in the lightbox is its alt
 text (an `::image`'s label).

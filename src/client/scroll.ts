@@ -5,7 +5,7 @@
 // titles of open details that stick above it, and lit up a moment, so the eye finds it.
 //
 // A link does the same with its hash: `<page>#<id>` opens the page at the element with that id
-// (src/anchors.ts: a heading by its slug, `#form:logger`, `#chat:notes`, `#step:intro`,
+// (src/anchors.ts: a heading by its slug, `#form:logger`, `#chat:notes`, `#tab:intro`,
 // `#details:…`, `#message:<id>`), and what hides it shows it (wb-reveal: a step not showing, a
 // closed details). Something drawn after the page (a chat's messages) is waited for a moment. The
 // page's own hashes (`#wb-waiting`) are left to theirs.

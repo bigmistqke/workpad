@@ -45,6 +45,11 @@ export function signature(el: Element): string {
   for (const n of [clone, ...clone.querySelectorAll('*')]) {
     for (const { name } of [...n.attributes])
       if (name.startsWith('data-wb-') && !SERVER_MARKS.has(name)) n.removeAttribute(name)
+    // a tab's state, which the browser sets as tabs switch (plugins/tabs): which shows, which takes the focus
+    if (n.getAttribute('role') === 'tab') {
+      n.removeAttribute('aria-selected')
+      n.removeAttribute('tabindex')
+    }
     n.classList.remove('wb-new', 'wb-new-seen')
     if (!n.classList.length) n.removeAttribute('class')
   }

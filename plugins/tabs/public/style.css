@@ -1,0 +1,79 @@
+/* Tabs (index.ts): the items over each other in one grid cell, so the pane is as tall as the
+   tallest; one shows. Before the browser marks one (data-wb-tab), the first. */
+.wb-tabs {
+  display: grid;
+  outline: none;
+}
+.wb-tabs:focus-visible {
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) var(--tint-strong), transparent);
+}
+.wb-tabs > .wb-tabs-item {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.wb-tabs > .wb-tabs-item > :first-child {
+  margin-top: 0;
+}
+.wb-tabs > .wb-tabs-item > :last-child {
+  margin-bottom: 0;
+}
+.wb-tabs-window:not([data-wb-tab]) > .wb-window-body > .wb-tabs > .wb-tabs-item:not(:first-child),
+.wb-tabs-window[data-wb-tab] > .wb-window-body > .wb-tabs > .wb-tabs-item:not([data-wb-current]) {
+  visibility: hidden;
+}
+
+/* the header: ‹ A B C › ; the tabs share the bar with the label, and a row too long scrolls
+   sideways between ‹ and ›, its scrollbar hidden (the arrows and ← → step through it) */
+.wb-tabs-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.wb-tabs-list {
+  /* positioned: its tabs' offsetLeft is measured from it (client.ts scrolls the one showing in) */
+  position: relative;
+  display: flex;
+  gap: var(--space-2xs);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.wb-tabs-list::-webkit-scrollbar {
+  display: none;
+}
+.wb-tabs-tab {
+  flex: none;
+  font: var(--ui-tiny) / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  background: none;
+  border: var(--hairline) solid transparent;
+  border-radius: var(--radius-pill);
+  padding: var(--space-xs) var(--space-md);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wb-tabs-tab > * {
+  margin: 0;
+}
+.wb-tabs-tab:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) var(--tint-faint), transparent);
+}
+.wb-tabs-tab:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) var(--tint-strong), transparent);
+  outline-offset: -2px;
+}
+.wb-tabs-tab[aria-selected='true'] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) var(--tint-strong), transparent);
+  background: color-mix(in srgb, var(--accent) var(--tint-faint), transparent);
+}
+.wb-tabs-window:not([data-wb-tab]) > .wb-window-bar .wb-tabs-prev,
+.wb-tabs-window[data-wb-first] > .wb-window-bar .wb-tabs-prev,
+.wb-tabs-window[data-wb-last] > .wb-window-bar .wb-tabs-next {
+  opacity: 0.35;
+  pointer-events: none;
+}

@@ -241,7 +241,7 @@ go looking for it. Every heading and block a page shows has an anchor:
 - a heading by its slug, as on GitHub and GitLab: `## Open questions` is
   `#open-questions`
 - the rest as `#<type>:<name>`: `#form:logger`, `#chat:notes` (and
-  `#chat:logger` for the chat under the `logger` form), `#step:intro`,
+  `#chat:logger` for the chat under the `logger` form), `#tab:intro`,
   `#details:why-not-mdx`, and one chat message as `#message:<event id>`
 
 `whiteboard anchors <file>` lists what a page has. `whiteboard url <file>

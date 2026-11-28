@@ -62,7 +62,7 @@ test(
   async t => {
     const extra = [
       ':::chat{name=far-chat}\n:::',
-      ':::steps\n## First\nOne.\n## Second\nThe second step.\n:::',
+      ':::tabs\n## First\nOne.\n## Second\nThe second step.\n:::',
       ':::details[Why so far?]\nBecause.\n:::',
     ].join('\n\n')
     const proj = await project({ pages: { s: PAGE.replace('## The far heading', `## The far heading\n\n${extra}`) } })
@@ -101,7 +101,7 @@ test(
       /^#the-far-heading {2}heading {2}The far heading$/m,
       /^#form:far-question {2}form$/m,
       /^#chat:far-chat {2}chat$/m,
-      /^#step:second {2}step {2}Second$/m,
+      /^#tab:second {2}tab {2}Second$/m,
       /^#details:why-so-far {2}details {2}Why so far\?$/m,
     ])
       assert.match(listed, line)
@@ -112,8 +112,8 @@ test(
     await until('the heading in view', () => inView('h2#the-far-heading') || null)
     await go('#chat:far-chat')
     await until('the chat in view', () => inView('[data-chat=far-chat]') || null)
-    await go('#step:second')
-    await until('the second step shows', () => inView('[id="step:second"]') || null)
+    await go('#tab:second')
+    await until('the second tab shows', () => inView('[id="tab:second"]') || null)
     await go('#details:why-so-far')
     await until(
       'the details opened',

@@ -44,7 +44,7 @@ export interface Config {
 /**
  * `whiteboard build`: pages rendered once, as plain HTML files with their images and styles, links
  * between them relative. What is for writing them is left out: the live channel, the event log,
- * and the plugins and blocks in `skip`. What is for reading stays (steps, ⤢, the theme, contents).
+ * and the plugins and blocks in `skip`. What is for reading stays (tabs, ⤢, the theme, contents).
  */
 export interface BuildConfig {
   /**
@@ -755,7 +755,7 @@ export type Mount<Props = unknown> = (
 // ---- server context ----------------------------------------------------------------------------
 
 /**
- * One of a block's items (DirectiveContext.items): what a grid makes a card of, steps a step. A
+ * One of a block's items (DirectiveContext.items): what a grid makes a card of, tabs a tab. A
  * heading at the block's shallowest heading level starts one, titled by it; so does a `---`, without
  * a title; content with neither is one item.
  */
@@ -785,7 +785,7 @@ interface BaseContext {
    */
   fileUrl(src: string): string
   /**
-   * This block's id, for links to it: `<type>:<name>` (`form:logger`, `step:intro`), so `#form:logger`
+   * This block's id, for links to it: `<type>:<name>` (`form:logger`, `tab:intro`), so `#form:logger`
    * goes to it. A heading's id is its slug, which never holds a colon, so the two never meet; ids
    * starting `wb-` are the page's own. Null when the page has that id already: a name the writer
    * chose (a form's) goes to the first, and the block shows `anchorTaken` in its place; a name derived

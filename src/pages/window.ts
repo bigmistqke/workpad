@@ -28,7 +28,7 @@ export interface WindowOptions {
   height?: string
   /** a class for the window itself, for a block's styles and browser code to find it by */
   className?: string
-  /** more in the header, after the label: a block's own controls (the steps' ‹ › ) */
+  /** more in the header, after the label: a block's own controls (the tabs' ‹ › ) */
   controls?: Html | string
 }
 

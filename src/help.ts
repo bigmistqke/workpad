@@ -62,7 +62,7 @@ opencode()). Alone, it says your id and your name.
     usage: '<page|file>',
     summary: 'what a page can be linked to: each #anchor, what it is and what it says',
     details:
-      "Headings by their slug (`#open-questions`), and `#<type>:<name>` for the rest: `#form:logger`, `#chat:notes`, `#step:intro`, `#details:why`. A chat message is `#message:<event id>`, not listed. The page can be another project's: name its file.",
+      "Headings by their slug (`#open-questions`), and `#<type>:<name>` for the rest: `#form:logger`, `#chat:notes`, `#tab:intro`, `#details:why`. A chat message is `#message:<event id>`, not listed. The page can be another project's: name its file.",
   },
   archive: {
     usage: '<page|file>',

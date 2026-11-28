@@ -249,7 +249,7 @@ named like a built-in command or a folder of the core.
 
 | want | look at |
 | --- | --- |
-| a block with a browser part | `checklist` above; `steps/` |
+| a block with a browser part | `checklist` above; `tabs/` |
 | a block around other blocks (`compose`) | `window/`, `lightbox/` |
 | markup there on the first paint, a drawer the page makes room for (`bottom`) | `terminal/` |
 | a button in the header bar and a panel beside the text (`header`, `aside`) | `toc/` |

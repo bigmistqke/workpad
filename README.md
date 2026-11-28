@@ -298,7 +298,7 @@ commands answer it too.
 | `whiteboard new <name>` | create a page under a name no other page has (`name`, else `name-2`, …), print its path |
 | `whiteboard show <page\|file> [<anchor>]` | start the project's server if needed (never the shared one), print the page's URL; with an anchor, one that opens the page there |
 | `whiteboard url <page\|file> [<anchor>] [--full]` | a link to a page or a place on it, from the server's root (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; `--full` for the whole URL; checks the anchor |
-| `whiteboard anchors <page\|file>` | what a page can be linked to: `#open-questions` (a heading), `#form:logger`, `#chat:notes`, `#step:intro`, `#details:why` |
+| `whiteboard anchors <page\|file>` | what a page can be linked to: `#open-questions` (a heading), `#form:logger`, `#chat:notes`, `#tab:intro`, `#details:why` |
 | `whiteboard archive <page>` | a page that did its job: it leaves the pages and its events the log, kept in `.whiteboard/archive/` as markdown with what was answered on it |
 | `whiteboard destroy <page>` | a throwaway page: remove its file, and all its events from the log |
 | `whiteboard prune <page> [--type <t>] [--id <id>]` | remove a page's events from the log (all, one type, or one), keep the page |
@@ -384,7 +384,7 @@ Every colour is a `light-dark()` pair, so one line sets it for both themes:
 ```
 
 The built-in plugins are ansi, badge, callout, chat, code, comments, details, draft,
-forge, form, grid, iframe, lightbox, mermaid, quiet, steps, timeline, toc and window: every
+forge, form, grid, iframe, lightbox, mermaid, quiet, tabs, timeline, toc and window: every
 project has them, and `whiteboard docs` shows how to write each. A config's `plugins` add to
 them, and one with a built-in's name replaces it. The table of contents (`toc`) shows on a page
 that asks for it in its frontmatter (`plugins: { toc: true }`), or on every page with
@@ -443,7 +443,7 @@ whiteboard build 'docs/guide/*.md' --out preview   # or what is given, over the 
   page: the terminal's drawer, which is only for the project's own browser,
   isn't there. Files a page names (its images, an iframe's page) are copied
   beside it.
-- **What is for reading stays:** steps, the lightbox, ⤢ on
+- **What is for reading stays:** tabs, the lightbox, ⤢ on
   windows, the theme toggle, the contents, details. Code and diagrams were
   rendered on the server, so the site loads no highlighter.
 - **`:::draft`** is for what is there while you write and not after: a note
@@ -458,7 +458,7 @@ whiteboard build 'docs/guide/*.md' --out preview   # or what is given, over the 
 
 Open the site through a web server (`npx serve site`) rather than as files:
 browsers don't run JavaScript modules from `file://`. The pages read either
-way, but steps, the lightbox and the theme toggle need the server.
+way, but tabs, the lightbox and the theme toggle need the server.
 
 ## Writing a plugin
 

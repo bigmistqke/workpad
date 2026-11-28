@@ -154,10 +154,10 @@ test('a block asks for its id: <type>:<name>; a written name repeated gets none,
       '::probe{type=form name=pick}',
       '::probe{type=form name=pick}',
       '::probe{type=chat name=pick}',
-      '::probe{type=step name=intro numbered}',
-      '::probe{type=step name=intro numbered}',
+      '::probe{type=tab name=intro numbered}',
+      '::probe{type=tab name=intro numbered}',
     ].join('\n\n'),
     { page: 'p', file: '/x/p.md', resolve },
   )
-  assert.deepEqual(ids, ['form:pick', null, 'chat:pick', 'step:intro', 'step:intro-1'])
+  assert.deepEqual(ids, ['form:pick', null, 'chat:pick', 'tab:intro', 'tab:intro-1'])
 })

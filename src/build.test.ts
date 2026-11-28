@@ -52,7 +52,7 @@ function docsProject(config = '') {
       'Not for the site.',
       ':::',
       '',
-      ':::steps[Two]',
+      ':::tabs[Two]',
       '### A',
       'a',
       '### B',
@@ -124,7 +124,7 @@ test('build: what is for writing is left out, what is for reading stays; the pag
   await server.build({ pages: ['docs/*.md'], out: 'site' })
   const guide = read('site/guide.html')
   assert.doesNotMatch(guide, /wb-form|wb-chat|wb-draft|Not for the site/, 'form, chat and draft left out')
-  assert.match(guide, /wb-steps/, 'steps stay')
+  assert.match(guide, /wb-tabs/, 'tabs stay')
   assert.match(guide, /<img src="shot.png"/)
   // files a block or the page's own HTML names beside it: copied, at the same place
   assert.match(guide, /<img src="media\/raw.png" alt="raw HTML"/)
@@ -146,8 +146,8 @@ test("build: skip is the config's, or what is given; a folder the build didn't w
   await server.build()
   assert.match(read('public/guide.html'), /wb-form/, 'the config keeps forms')
   assert.doesNotMatch(read('public/guide.html'), /wb-draft/)
-  await server.build({ skip: ['steps'] })
-  assert.doesNotMatch(read('public/guide.html'), /wb-steps/, 'given over the config')
+  await server.build({ skip: ['tabs'] })
+  assert.doesNotMatch(read('public/guide.html'), /wb-tabs/, 'given over the config')
   fs.mkdirSync(path.join(dir, 'mine'))
   fs.writeFileSync(path.join(dir, 'mine', 'keep.txt'), 'mine')
   await assert.rejects(server.build({ out: 'mine' }), /files a build didn't write/)

@@ -418,7 +418,7 @@ that: `src/client/page/window.ts`, kept by the window's place across
 updates; Esc puts it back). It was the iframe block's own; it is the page's
 now, so `::image`, `::video`, `:::window` around any markdown, and any
 plugin's block share it. A block can put its own controls in the header:
-`:::steps` puts ‹ › and its tabs there.
+`:::tabs` puts ‹ › and its tabs there.
 
 Any block goes in a window with `compose=window`: the window plugin's
 `compose`. A plugin composes itself around other blocks: a block whose
@@ -500,7 +500,7 @@ that name, so two plugins can't collide:
 
 The built-in plugins are in `plugins/<name>/`: ansi, callout, chat, code,
 comments, details, draft, form (with its input blocks), grid, iframe,
-lightbox, mermaid, quiet, steps and window. Every project has them (`builtins()` in `plugins/index.ts`); a
+lightbox, mermaid, quiet, tabs and window. Every project has them (`builtins()` in `plugins/index.ts`); a
 config's `plugins` add to them, and one with a built-in's name replaces it
 in its place, so options are given by replacing (`code({ themes })`, from
 `@bigmistqke/whiteboard/code`). The terminal (`/terminal`) and the Claude
@@ -1056,10 +1056,10 @@ export default () => definePlugin({
   `items()`, `toHtml(nodes)`, `markdown(src)`, `inline(src)`, `page`,
   `file`, `dir` and more.
 - `items()` is what a block of several parts makes them of (the grid's
-  cards, steps), one rule for all: a heading at the block's shallowest
+  cards, tabs), one rule for all: a heading at the block's shallowest
   heading level starts an item, titled by it, and so does a `---`, untitled;
   content with neither is one item. Each has a `key` (its heading's slug,
-  else its place), so a block remembers an item across updates: steps keep
+  else its place), so a block remembers an item across updates: tabs keep
   showing the step you were on when one is added before it. Two separators,
   both plain markdown (on GitHub a `---` between the parts is a rule, as it
   should be); the grid's "a card per paragraph" and steps' "an intro is a

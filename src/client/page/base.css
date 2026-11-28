@@ -273,7 +273,7 @@ li > :is(ul, ol) {
 }
 /* a tab's item and a window's body keep their spacing, but a wide block (a grid) in them keeps to
    them too, not to the page: else it is as wide as the page, from the pane's left edge */
-:is(.wb-steps-item, .wb-window-body) > * {
+:is(.wb-tabs-item, .wb-window-body) > * {
   --wb-room: 100%;
   --wb-wide-width: auto;
   --wb-wide-left: auto;
