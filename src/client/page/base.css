@@ -994,9 +994,10 @@ form:is([data-wb-state='sending'], [data-wb-pending]) {
 form[data-wb-received] {
   --wb-ring: color-mix(in srgb, var(--ok) 40%, var(--bg));
 }
-/* closed: a question in a message under a form decided before it was answered; it asks nothing,
+/* settled: answered elsewhere (`whiteboard settle`), or a question in a message under a form decided
+   before it was answered; it asks nothing,
    so no ring, and it steps back */
-form[data-wb-closed] {
+form[data-wb-settled] {
   opacity: 0.55;
 }
 form[data-wb-state='failed'] {

@@ -163,7 +163,7 @@ test('a form in a message under a form closes once that form is decided: no long
     JSON.stringify({ id: 'o1', ts: new Date().toISOString(), page: 'p', type: 'ask', action: 'Send', data: { pick: 'Yes' } }) + '\n',
   )
   proj.cli('handled', 'o1')
-  await until('the inner form closed', () => inner.evaluate(f => f.hasAttribute('data-wb-closed') || null))
+  await until('the inner form settled', () => inner.evaluate(f => f.hasAttribute('data-wb-settled') || null))
   assert.equal(await inner.evaluate(f => f.hasAttribute('data-wb-open')), false, 'not counted as unanswered')
   assert.doesNotMatch(proj.cli('status', '--page', 'p'), /ask\/more/, 'the server agrees')
   assert.deepEqual(errors, [])

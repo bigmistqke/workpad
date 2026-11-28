@@ -688,10 +688,10 @@ export interface Api {
  * - pending: answered, but nobody has picked the answer up yet
  * - received: someone has its latest answer
  * - handled: someone is done with its latest answer
- * - closed: a form in a message in the chat under a form, never answered, and the form it is under
- *   is decided (handled): it asks nothing any more
+ * - settled: answered elsewhere, not by the form: an agent settled it (`whiteboard settle`), or it is
+ *   a form in a message in the chat under a form that is decided (handled); it asks nothing any more
  */
-export type FormState = 'open' | 'pending' | 'received' | 'handled' | 'closed'
+export type FormState = 'open' | 'pending' | 'received' | 'handled' | 'settled'
 
 /** What became of an answer: received (a wait or watch printed it, or the agent said so), handled (the agent acted on it). */
 export interface Marks {

@@ -37,18 +37,18 @@ import type { FormState, Listener, Marks, PageStatus, WbEvent } from './define.t
 export const isQuestionName = (name: string): boolean => !!name && !name.includes(':')
 
 /** The states, in the order a reader should see them: what waits on them first. */
-export const STATES: FormState[] = ['open', 'pending', 'received', 'handled', 'closed']
+export const STATES: FormState[] = ['open', 'pending', 'received', 'handled', 'settled']
 
 /**
- * The questions of a page with the nested ones closed: a form in a message in the chat under a form
+ * The questions of a page with the nested ones settled: a form in a message in the chat under a form
  * (`<form>/<name>`) that is still open once that form is decided (handled) asks nothing any more.
  * The server and the page both go by it, so they never disagree.
  */
-export function closeNested<T extends { name: string; state: FormState }>(questions: T[]): T[] {
+export function settleNested<T extends { name: string; state: FormState }>(questions: T[]): T[] {
   const handled = new Set(questions.filter(q => q.state === 'handled').map(q => q.name))
   return questions.map(q => {
     const outer = q.name.includes('/') ? q.name.slice(0, q.name.indexOf('/')) : null
-    return outer && q.state === 'open' && handled.has(outer) ? { ...q, state: 'closed' as const } : q
+    return outer && q.state === 'open' && handled.has(outer) ? { ...q, state: 'settled' as const } : q
   })
 }
 
@@ -66,7 +66,7 @@ export const covers = (l: Listener, page: string): boolean =>
  * Where the question `name` stands. `events` are the page's, `listeners` the running waits and
  * watches that cover the page (only one asking for it by name counts: it asks again), `marks`
  * what became of each answer. `last` is its latest answer: the reader's latest event of its name.
- * Open, and closed (CLOSE) since that answer or without one: closed.
+ * Open, and settled (SETTLE) since that answer or without one: settled.
  */
 export function questionState(
   name: string,
@@ -76,11 +76,11 @@ export function questionState(
 ): { state: FormState; last: WbEvent | undefined } {
   const last = events.findLast(e => e.type === name && fromReader(e))
   const askedAgain = listeners.some(l => l.type === name)
-  // closed by an agent (`whiteboard close`) since its last answer: an answer after it opens it again
-  const closed = events.findLastIndex(
-    e => e.type === CLOSE && !fromReader(e) && Array.isArray(e.data?.forms) && (e.data.forms as unknown[]).includes(name),
+  // settled by an agent (`whiteboard settle`) since its last answer: an answer after it opens it again
+  const settled = events.findLastIndex(
+    e => e.type === SETTLE && !fromReader(e) && Array.isArray(e.data?.forms) && (e.data.forms as unknown[]).includes(name),
   )
-  const shut = closed >= 0 && closed > (last ? events.lastIndexOf(last) : -1)
+  const shut = settled >= 0 && settled > (last ? events.lastIndexOf(last) : -1)
   const state: FormState = !last
     ? 'open'
     : marks.handled(last.id)
@@ -90,8 +90,8 @@ export function questionState(
       : marks.received(last.id)
         ? 'received'
         : 'pending'
-  // only a question that waits for the reader closes: an answer in stays the agent's to see to
-  return { state: shut && state === 'open' ? 'closed' : state, last }
+  // only a question that waits for the reader settles: an answer in stays the agent's to see to
+  return { state: shut && state === 'open' ? 'settled' : state, last }
 }
 
 /** Does anyone listen for the answer to question `name`? Not: it is unheard. */
@@ -142,11 +142,11 @@ export const awaiting = (p: Pick<PageStatus, 'open' | 'unread'>): number => p.op
 export const HANDLED = 'whiteboard:handled'
 
 /**
- * The type of the event that closes questions (`whiteboard close`): `{ forms: [<name>…] }`. An
- * agent closes those a conclusion reached elsewhere (in a chat, the design moving on) made moot:
+ * The type of the event that settles questions (`whiteboard settle`): `{ forms: [<name>…] }`. An
+ * agent settles those a conclusion reached elsewhere (in a chat, the design moving on) answered:
  * open, they'd stay "unanswered" for good. Only the command line's count, as with RECEIVED.
  */
-export const CLOSE = 'whiteboard:close'
+export const SETTLE = 'whiteboard:settle'
 
 /** The type of the event a wait or watch appends when it prints an answer: `{ event: <its id> }`. */
 export const RECEIVED = 'whiteboard:received'
@@ -292,7 +292,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
       const own = byPage.get(p.id) ?? []
       const listening = listeners(p.id)
       // where each question stands, as the page shows it
-      const questions = closeNested(
+      const questions = settleNested(
         p.asks.map(name => ({
           name,
           state: questionState(name, own, listening, marks).state,

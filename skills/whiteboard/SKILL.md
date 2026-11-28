@@ -110,11 +110,11 @@ Write for a reader who comes back later:
   with `whiteboard edit <id> --data '{"text":"…"}'`; its form keeps its
   answers while it keeps its name.
 - When a question is settled without its form (a chat reached the answer,
-  the design moved past it), close it, so it doesn't stay "unanswered" for
-  good: say in its chat what settled it, then `whiteboard close <file>
-  <form>`. `whiteboard close <file>` closes every open question on the
-  page. A closed form shows dimmed and counts nowhere; if the user answers
-  it after all, it is open again.
+  the design moved past it), settle it, so it doesn't stay "unanswered" for
+  good: say in its chat what settled it, then `whiteboard settle <file>
+  <form>`. `whiteboard settle <file>` settles every open question on the
+  page. A settled form counts nowhere; if the user answers it after all, it
+  is open again.
 - When a question changes, rework it inside its form and keep the form's
   name. The chat belongs to the form by name: replace or rename the form and
   its chat moves to the end of the page, away from the question.

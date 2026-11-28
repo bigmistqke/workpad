@@ -1,7 +1,7 @@
 // Where a question stands: the one definition the server and the page share.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { awaiting, closeNested, heard, projectStatus, questionState, statusLines, unreadMessages } from './status.ts'
+import { awaiting, settleNested, heard, projectStatus, questionState, statusLines, unreadMessages } from './status.ts'
 import type { FormState, Listener, PageStatus, WbEvent } from './define.ts'
 
 const event = (id: string, type: string, from?: 'cli'): WbEvent => ({
@@ -16,9 +16,9 @@ const event = (id: string, type: string, from?: 'cli'): WbEvent => ({
 const wait = (type: string | null): Listener => ({ page: 'p', type, agent: null })
 const everyPage = (type: string | null): Listener => ({ page: '', type, agent: 'lead' })
 
-/** `whiteboard close` closing `forms`, by an agent, or (not counting) as the reader might append it. */
-const close = (id: string, forms: string[], byAgent = true): WbEvent => ({
-  ...event(id, 'whiteboard:close', byAgent ? 'cli' : undefined),
+/** `whiteboard settle` settling `forms`, by an agent, or (not counting) as the reader might append it. */
+const settle = (id: string, forms: string[], byAgent = true): WbEvent => ({
+  ...event(id, 'whiteboard:settle', byAgent ? 'cli' : undefined),
   data: { forms },
 })
 
@@ -40,14 +40,14 @@ const cases: [string, WbEvent[], Listener[], string[], string][] = [
   ['a newer answer, not received yet', [answer, newer], [], ['a1'], 'pending'],
   ["an agent's event of its name is no answer", [reply], [], [], 'open'],
   ["an agent's event after the answer does not hide it", [answer, reply], [], ['a1'], 'handled'],
-  ['no answer, closed by an agent: settled elsewhere', [close('c1', ['pick'])], [], [], 'closed'],
-  ['closed, then a wait asks for it: still closed', [close('c1', ['pick'])], [wait('pick')], [], 'closed'],
-  ['closed, another form named: open', [close('c1', ['other'])], [], [], 'open'],
-  ['closed, then answered after all: the answer counts', [close('c1', ['pick']), answer], [], [], 'pending'],
-  ['answered, not received, then closed: the answer stays to see to', [answer, close('c1', ['pick'])], [], [], 'pending'],
-  ['handled, then closed: handled', [answer, close('c1', ['pick'])], [], ['a1'], 'handled'],
-  ['received and asked again, then closed: closed', [answer, close('c1', ['pick'])], [wait('pick')], ['a1'], 'closed'],
-  ["a close the reader's page appended: no close", [close('c1', ['pick'], false)], [], [], 'open'],
+  ['no answer, settled by an agent: answered elsewhere', [settle('c1', ['pick'])], [], [], 'settled'],
+  ['settled, then a wait asks for it: still settled', [settle('c1', ['pick'])], [wait('pick')], [], 'settled'],
+  ['settled, another form named: open', [settle('c1', ['other'])], [], [], 'open'],
+  ['settled, then answered after all: the answer counts', [settle('c1', ['pick']), answer], [], [], 'pending'],
+  ['answered, not received, then settled: the answer stays to see to', [answer, settle('c1', ['pick'])], [], [], 'pending'],
+  ['handled, then settled: handled', [answer, settle('c1', ['pick'])], [], ['a1'], 'handled'],
+  ['received and asked again, then settled: settled', [answer, settle('c1', ['pick'])], [wait('pick')], ['a1'], 'settled'],
+  ["a settle the reader's page appended: not settled", [settle('c1', ['pick'], false)], [], [], 'open'],
 ]
 
 for (const [what, events, listeners, picked, expected] of cases) {
@@ -209,15 +209,15 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
   assert.equal(s.lastAnswered('gone'), null)
 })
 
-test('closeNested: a form in a message under a decided form asks nothing any more', () => {
+test('settleNested: a form in a message under a decided form asks nothing any more', () => {
   const q = (name: string, state: FormState) => ({ name, state })
-  assert.deepEqual(closeNested([q('ask', 'handled'), q('ask/more', 'open'), q('ask/other', 'received')]), [
+  assert.deepEqual(settleNested([q('ask', 'handled'), q('ask/more', 'open'), q('ask/other', 'received')]), [
     q('ask', 'handled'),
-    q('ask/more', 'closed'),
+    q('ask/more', 'settled'),
     q('ask/other', 'received'),
   ])
   assert.deepEqual(
-    closeNested([q('ask', 'received'), q('ask/more', 'open'), q('talk/more', 'open')]),
+    settleNested([q('ask', 'received'), q('ask/more', 'open'), q('talk/more', 'open')]),
     [q('ask', 'received'), q('ask/more', 'open'), q('talk/more', 'open')],
     'the outer form not decided, or a chat that is no form: still open',
   )

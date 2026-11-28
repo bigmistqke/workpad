@@ -42,7 +42,7 @@ export const BUILTIN_COMMANDS = new Set([
   'agent',
   'show',
   'check',
-  'close',
+  'settle',
   'url',
   'anchors',
   'docs',

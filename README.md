@@ -298,7 +298,7 @@ commands answer it too.
 | `whiteboard new <name>` | create a page under a name no other page has (`name`, else `name-2`, …), print its path |
 | `whiteboard show <page\|file> [<anchor>]` | start the project's server if needed (never the shared one), print the page's URL; with an anchor, one that opens the page there |
 | `whiteboard url <page\|file> [<anchor>] [--full]` | a link to a page or a place on it, from the server's root (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; `--full` for the whole URL; checks the anchor |
-| `whiteboard close <page\|file> [<form>…]` | close questions settled elsewhere (a chat, the design moving on): no longer unanswered; an answer opens one again |
+| `whiteboard settle <page\|file> [<form>…]` | settle questions answered elsewhere (a chat, the design moving on): no longer unanswered; an answer opens one again |
 | `whiteboard check [<page\|file>…]` | what is wrong on pages as they render, a line each; exits 1 when there is any |
 | `whiteboard anchors <page\|file>` | what a page can be linked to: `#open-questions` (a heading), `#form:logger`, `#chat:notes`, `#tab:intro`, `#details:why` |
 | `whiteboard archive <page>` | a page that did its job: it leaves the pages and its events the log, kept in `.whiteboard/archive/` as markdown with what was answered on it |
