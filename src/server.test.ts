@@ -349,11 +349,54 @@ test('the built-in plugins bring their blocks without any config', async () => {
   const { base, dir } = await serve()
   fs.writeFileSync(
     path.join(dir, '.whiteboard', 'pages', 'blocks.md'),
-    ':::callout[Hi]\nThere.\n:::\n\n:::chat{name=talk}\n:::\n',
+    '> [!TIP] Hi\n> There.\n\n:::chat{name=talk}\n:::\n',
   )
   const page = await (await fetch(`${base}/blocks`)).text()
-  assert.match(page, /class="wb-callout"/)
+  assert.match(page, /class="wb-alert"/)
   assert.match(page, /data-chat="talk"/)
+})
+
+test("alerts: a quote that starts with its type, GitHub's and Obsidian's; another type, or none, a quote", async () => {
+  const { base, dir } = await serve()
+  fs.writeFileSync(
+    path.join(dir, '.whiteboard', 'pages', 'alerts.md'),
+    [
+      '> [!WARNING] Heads *up*',
+      '> Solid 2 is a release candidate.',
+      '>',
+      '> - a list too',
+      '',
+      '> [!tip]',
+      '> No title of its own.',
+      '',
+      '> [!NOTE]- Folded, as Obsidian writes it',
+      '',
+      '> [!FOO] Not a type',
+      '> Stays a quote.',
+      '',
+      '> Just a quote.',
+      '',
+      ':::alert{type=note}',
+      'Not a directive.',
+      ':::',
+      '',
+    ].join('\n'),
+  )
+  const page = await (await fetch(`${base}/alerts`)).text()
+  const boxes = [...page.matchAll(/<aside class="wb-alert" data-type="(\w+)"><div class="wb-alert-title">([\s\S]*?)<\/div>([\s\S]*?)<\/aside>/g)]
+  assert.deepEqual(
+    boxes.map(m => [m[1], m[2]]),
+    [
+      ['warning', 'Heads <em>up</em>'],
+      ['tip', 'Tip'],
+      ['note', 'Folded, as Obsidian writes it'],
+    ],
+    'its type; the title after it, else the type named; a fold marker dropped',
+  )
+  assert.match(boxes[0][3], /<p>Solid 2 is a release candidate.<\/p>[\s\S]*<li>a list too<\/li>/, 'the rest of the quote, any markdown')
+  assert.match(page, /<blockquote>\s*<p>\[!FOO\] Not a type<\/p>[\s\S]*Stays a quote/, 'an unknown type: the quote as written')
+  assert.match(page, /<blockquote>\s*<p>Just a quote.<\/p>/)
+  assert.match(page, /class="wb-unknown" data-directive="alert"/, ':::alert is no block: one way to write it')
 })
 
 test('a page that is not there: a styled page saying so, the path in it as written, never markup', async () => {
@@ -520,13 +563,13 @@ test('an iframe shows an HTML file next to the pages, as it is; a script src is 
 
 test("a config plugin with a built-in's name replaces it; a plugin's style is on every page", async () => {
   const { base, dir } = await serve({
-    'config.ts': `export default { plugins: [{ name: 'callout', style: 'every.css', blocks: { callout: { html: () => '<p class="mine">mine</p>' } } }] }\n`,
+    'config.ts': `export default { plugins: [{ name: 'details', style: 'every.css', blocks: { details: { html: () => '<p class="mine">mine</p>' } } }] }\n`,
     'public/every.css': 'p { color: red }\n',
   })
-  fs.writeFileSync(path.join(dir, '.whiteboard', 'pages', 'c.md'), ':::callout\nThere.\n:::\n')
+  fs.writeFileSync(path.join(dir, '.whiteboard', 'pages', 'c.md'), ':::details[Why]\nThere.\n:::\n')
   const page = await (await fetch(`${base}/c`)).text()
   assert.match(page, /class="mine"/)
-  assert.doesNotMatch(page, /class="wb-callout"/)
+  assert.doesNotMatch(page, /<details/)
   assert.match(page, /every\.css/)
 })
 
@@ -574,7 +617,7 @@ test('compose: a block goes in what the plugins its compose attribute names comp
       '',
       '::image{src="shot.png" compose=inner,outer title="the title"}',
       '',
-      ':::callout{compose=outer}',
+      ':::grid{compose=outer}',
       'Inside.',
       ':::',
       '',
@@ -594,7 +637,7 @@ test('compose: a block goes in what the plugins its compose attribute names comp
     page,
     /<section class="outer" data-title="the title"><div class="inner" data-block="image" data-open="shot.png"><img src="shot.png"/,
   )
-  assert.match(page, /<section class="outer" data-title="">[\s\S]*?wb-callout/)
+  assert.match(page, /<section class="outer" data-title="">[\s\S]*?wb-grid/)
   assert.match(page, /<div class="inner" data-block="code" data-open="null">/, 'fences too, nothing to open')
   assert.doesNotMatch(
     page,

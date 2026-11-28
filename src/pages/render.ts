@@ -323,12 +323,13 @@ export function createAgentMessageRender(
     ctx: RenderContext,
     where: { page: string; file: string; chat: string; first: number; prefix: string },
   ) => {
-    const { blocks: set, code } = blocks()
+    const { blocks: set, code, alert } = blocks()
     const out = await renderMarkdown(String(text ?? ''), {
       page: where.page,
       file: where.file,
       resolve: name => set.get(name) ?? null,
       code,
+      alert: alert?.name ?? null,
       linkFor: ctx.urlFor,
       textLinks: textLinks(ctx.project.dir),
       composers,
@@ -366,6 +367,7 @@ const skipped = (name: string): ResolvedBlock => ({
   name,
   code: false,
   fences: true,
+  alerts: false,
   props: null,
   html: () => '',
   open: null,
@@ -388,17 +390,19 @@ export function createRender(
     .filter((s): s is { plugin: string; file: string } => !!s.file)
   /** `content`: the markdown without its frontmatter. */
   async function markdown(content: string, page: string, file: string, ctx: RenderContext) {
-    const { blocks: set, code } = blocks()
+    const { blocks: set, code, alert } = blocks()
     const skip = ctx.skip
     return renderMarkdown(content, {
       page,
       file,
       resolve: name => {
         const block = set.get(name) ?? null
-        if (skip && (skip.has(name) || (block && skip.has(block.source)))) return skipped(name)
+        if (skip && (skip.has(name) || (block && skip.has(block.source))))
+          return { ...skipped(name), alerts: block?.alerts ?? false }
         return block
       },
       code,
+      alert: alert?.name ?? null,
       linkFor: ctx.urlFor,
       textLinks: textLinks(ctx.project.dir),
       // a build leaves out a skipped plugin's composing too: the block as it is

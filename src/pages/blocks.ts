@@ -24,6 +24,8 @@ export interface ResolvedBlock {
   code: boolean
   /** it renders the code fences of its name (`fence: true` or `'any'`) */
   fences: boolean
+  /** it renders `> [!TYPE]` alerts, and is no directive (Block.alert) */
+  alerts: boolean
   props: ((ctx: any) => unknown) | null
   html: ((ctx: any) => string | Html | null | Promise<string | Html | null>) | null
   /** what it shows on its own, for the ↗ of a window around it (Block.open) */
@@ -37,6 +39,8 @@ export interface ResolvedBlock {
 export interface ResolvedBlocks {
   blocks: Map<string, ResolvedBlock>
   code: ResolvedBlock | null
+  /** the block for `> [!TYPE]` alerts: the last with `alert: true` */
+  alert: ResolvedBlock | null
 }
 
 /** Check and resolve one block into what the engine uses: its files in its plugin's public folder. */
@@ -54,6 +58,7 @@ function normalize({ name, block: b, plugin, public: dir }: BlockEntry): Resolve
     name,
     code: b.fence === 'any',
     fences: b.fence === true || b.fence === 'any',
+    alerts: b.alert === true,
     props: typeof b.props === 'function' ? b.props.bind(b) : null,
     html: typeof b.html === 'function' ? b.html.bind(b) : null,
     open: typeof b.open === 'function' ? b.open.bind(b) : null,
@@ -75,5 +80,9 @@ export function resolveBlocks(entries: BlockEntry[]): ResolvedBlocks {
     if (other) throw new Error(`block "${n.name}" comes from two plugins: ${other.source} and ${n.source}`)
     blocks.set(n.name, n)
   }
-  return { blocks, code: [...blocks.values()].findLast(t => t.code) ?? null }
+  return {
+    blocks,
+    code: [...blocks.values()].findLast(t => t.code) ?? null,
+    alert: [...blocks.values()].findLast(t => t.alerts) ?? null,
+  }
 }

@@ -721,6 +721,14 @@ export interface Block<Props = unknown> {
    * Without it, a fence of its name is code like any other: ```` ```text ```` is no text field.
    */
   fence?: boolean | 'any'
+  /**
+   * It renders the alerts markdown writes as a quote that starts with its type, as GitHub, Obsidian
+   * and most markdown tools read them: `> [!WARNING] A title` and the quote's lines below. Such a
+   * block is no directive: `:::name` stays unknown. Its context has the type in `attrs.type`
+   * (lowercase), the title after it as `label`, and the rest of the quote as `children`. When several
+   * set it, the last plugin's wins; without one, an alert is a quote like any other.
+   */
+  alert?: boolean
   /** props for the client; JSON-serialisable. Without it a client gets the defaults (see DirectiveProps / FenceProps). */
   props?(ctx: ServerContext): Props | Promise<Props>
   /**

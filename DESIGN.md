@@ -498,7 +498,7 @@ that name, so two plugins can't collide:
   every page. It names its files (`client`, `style`) and never writes an
   address: the site makes them. Its data goes in `.whiteboard/<name>/`.
 
-The built-in plugins are in `plugins/<name>/`: ansi, callout, chat, code,
+The built-in plugins are in `plugins/<name>/`: ansi, alert, chat, code,
 comments, details, draft, form (with its input blocks), grid, iframe,
 lightbox, mermaid, quiet, tabs and window. Every project has them (`builtins()` in `plugins/index.ts`); a
 config's `plugins` add to them, and one with a built-in's name replaces it
@@ -1113,7 +1113,7 @@ block or plugin stylesheet follows them by using the variables in
    them.** Equal things sit closer than different things: paragraph to
    paragraph (`--gap-paragraph`, 14px) is less than a paragraph to a
    list, code or a table (`--gap-prose`, 22.5px), which is less than
-   around a set-off block such as a callout or a form (`--gap-block`,
+   around a set-off block such as an alert or a form (`--gap-block`,
    31.5px).
 2. **A heading belongs to what follows it.** The space before a heading
    is more than the space from it to its first item, which is at least
@@ -1128,7 +1128,7 @@ block or plugin stylesheet follows them by using the variables in
    since inside it headings have more space above them than a block
    would get.
 4. **The same rules at every level.** Inside a container (a form, a list
-   item, a card, a details, a callout, a timeline step) the same steps
+   item, a card, a details, an alert, a timeline step) the same steps
    apply at half the rhythm: the steps are declared for the article and
    again for each container's children, where `--rhythm` is halved. A
    container repeats the order; it doesn't flatten it to one gap. Only

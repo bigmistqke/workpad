@@ -1,5 +1,5 @@
-/* a margin note: a coloured rule and a light tint, set in the body face */
-.wb-callout {
+/* an alert (index.ts): a coloured rule and a light tint, set in the body face */
+.wb-alert {
   --c: var(--info);
   margin: var(--gap-block) 0;
   padding: 1em 1.3em;
@@ -7,31 +7,34 @@
   background: color-mix(in srgb, var(--c) var(--tint-faint), var(--bg));
   border-radius: 0 var(--radius) var(--radius) 0;
 }
-/* callouts in a row read as a group */
-.wb-callout:has(+ .wb-callout) {
+/* alerts in a row read as a group */
+.wb-alert:has(+ .wb-alert) {
   margin-bottom: var(--gap-group);
 }
-.wb-callout + .wb-callout {
+.wb-alert + .wb-alert {
   margin-top: var(--gap-group);
 }
-.wb-callout > :first-child {
+.wb-alert > :first-child {
   margin-top: 0;
 }
-.wb-callout > :last-child {
+.wb-alert > :last-child {
   margin-bottom: 0;
 }
-.wb-callout-title {
+.wb-alert-title {
   font: var(--weight-strong) var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--c);
   margin-bottom: var(--gap-attach);
   letter-spacing: 0.01em;
 }
-.wb-callout:is([data-type='tip'], [data-type='success']) {
+.wb-alert:is([data-type='tip'], [data-type='success']) {
   --c: var(--ok);
 }
-.wb-callout:is([data-type='warning'], [data-type='question']) {
+.wb-alert[data-type='important'] {
+  --c: var(--accent);
+}
+.wb-alert:is([data-type='warning'], [data-type='question']) {
   --c: var(--warn);
 }
-.wb-callout[data-type='danger'] {
+.wb-alert:is([data-type='caution'], [data-type='danger']) {
   --c: var(--bad);
 }

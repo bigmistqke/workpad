@@ -229,6 +229,40 @@ function rewriteLinks(tree: MdNode, file: string, linkFor?: LinkFor) {
   walk(tree)
 }
 
+/**
+ * A quote that is an alert, `> [!WARNING] A title` and its lines below (GitHub's, and Obsidian's
+ * title and fold marker): as the container directive its block renders, `[!TYPE]` its `type`, the
+ * title its label, the rest its content. Else null: a quote like any other.
+ */
+function alertOf(quote: MdNode): ((name: string) => MdNode) | null {
+  const [first, ...rest] = quote.children ?? []
+  const head = first?.type === 'paragraph' ? first.children?.[0] : null
+  const text = head?.type === 'text' ? (head.value ?? '') : ''
+  const m = /^\[!([A-Za-z]+)\][+-]?[ \t]*/.exec(text)
+  if (!m) return null
+  // the paragraph's nodes after [!TYPE]: up to its first line break the title, the rest content
+  const after = [{ ...head!, value: text.slice(m[0].length) }, ...(first!.children ?? []).slice(1)]
+  const title: MdNode[] = []
+  const body: MdNode[] = []
+  for (const node of after) {
+    if (body.length) body.push(node)
+    else if (node.type === 'break') body.push({ type: 'text', value: '' })
+    else if (node.type === 'text' && node.value?.includes('\n')) {
+      const at = node.value.indexOf('\n')
+      if (at > 0) title.push({ ...node, value: node.value.slice(0, at) })
+      body.push({ ...node, value: node.value.slice(at + 1) })
+    } else title.push(node)
+  }
+  const label = title.filter(n => n.type !== 'text' || n.value?.trim())
+  const content = body.filter(n => n.type !== 'text' || n.value !== '')
+  const children = [
+    ...(label.length ? [{ type: 'paragraph', data: { directiveLabel: true }, children: label }] : []),
+    ...(content.length ? [{ type: 'paragraph', children: content }] : []),
+    ...rest,
+  ]
+  return name => ({ type: 'containerDirective', name, attributes: { type: m[1].toLowerCase() }, children })
+}
+
 /** Separate a directive's `[label]` (remark-directive stores it as a flagged first paragraph). */
 function splitLabel(node: MdNode): { label: MdNode[] | null; children: MdNode[] } {
   const [head, ...rest] = node.children ?? []
@@ -380,6 +414,8 @@ export interface RenderOptions {
   resolve: (name: string) => ResolvedBlock | null
   /** the block for fences no block claims by name; without one they render as plain code */
   code?: ResolvedBlock | null
+  /** the name of the block for `> [!TYPE]` alerts (Block.alert), resolved as any; without one they are quotes */
+  alert?: string | null
   /** the URL that serves a file on disk, for relative links */
   linkFor?: LinkFor
   /** the plugins' text links (`#12` → an issue), applied to plain text */
@@ -413,7 +449,7 @@ export interface Island {
  */
 export async function renderMarkdown(
   source: string | MdNode,
-  { page, file, resolve, code = null, linkFor, textLinks = [], message = false, composers, chat }: RenderOptions,
+  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat }: RenderOptions,
 ) {
   let nextId = 0
   const islands: Record<string, Island> = {}
@@ -602,10 +638,12 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     chat: inChat,
   }
 
-  async function directive(node: MdNode): Promise<MdNode> {
+  async function directive(node: MdNode, quoted = false): Promise<MdNode> {
     const { label, children } = splitLabel(node)
-    // a message has no directives: no buttons or forms in it, so they show as written
-    const block = message ? null : resolve(node.name)
+    // a message has no directives: no buttons or forms in it, so they show as written; the alerts'
+    // block takes quotes, never a directive of its name
+    const found = message ? null : resolve(node.name)
+    const block = found && !!found.alerts !== quoted ? null : found
     if (!block) {
       if (node.type === 'textDirective') return { type: 'text', value: literalDirective(node, label) }
       // an unknown directive still shows its content: a typo never breaks the page
@@ -671,6 +709,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
       const node = kids[i]
       if (DIRECTIVES.has(node.type)) kids[i] = await directive(node)
       else if (node.type === 'code') kids[i] = await fence(node)
+      else if (node.type === 'blockquote' && alert && !message && alertOf(node)) kids[i] = await directive(alertOf(node)!(alert), true)
       else await transform(node)
     }
   }

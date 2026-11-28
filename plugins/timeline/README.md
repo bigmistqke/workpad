@@ -4,8 +4,8 @@ Each step has room for full sentences, unlike a diagram's boxes.
 A heading starts a step, titled by it: the shallowest headings in the block are
 its steps, whatever their level. Deeper headings are the step's own and stay
 headings in its body ("What it does", "Result"). A step's body is any markdown,
-blocks too: a takeaway that should stand out can be a `:::callout` (the
-timeline around it then takes four colons, `::::timeline`). A `---` starts an
+blocks too: a takeaway that should stand out can be an alert,
+`> [!TIP] The takeaway`. A `---` starts an
 untitled step. A badge ending a step's heading sits at its right. A
 `:when[2026-11-21 10:43]` in a step's heading is when it happened: shown above
 the title, as written. It works in any other heading too, on the page or in a

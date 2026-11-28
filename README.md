@@ -360,11 +360,11 @@ used by every built-in plugin, which a project's stylesheet overrides:
 - space: the article's `--rhythm` (1.2 × `--text-size`) and the steps made
   of it, from far to close: `--gap-section` (above a section's heading),
   `--gap-subsection` (above a subsection's), `--gap-heading` (under a
-  heading), `--gap-block` (a set-off block: a callout, a form, a grid),
+  heading), `--gap-block` (a set-off block: an alert, a form, a grid),
   `--gap-prose` (around a list, code, a table among paragraphs),
   `--gap-paragraph` (paragraph to paragraph),
   `--gap-group` (things side by side) and `--gap-attach` (a part attached to
-  what is above it); inside a form, list item, card, details, callout or
+  what is above it); inside a form, list item, card, details, alert or
   timeline step, the block and prose steps are the attach step; the interface's `--space-2xs` … `--space-3xl` (2, 4,
   6, 8, 10, 12, 16, 24px);
 - shape: `--radius-sm`, `--radius`, `--radius-lg`, `--radius-pill`,
@@ -383,7 +383,7 @@ Every colour is a `light-dark()` pair, so one line sets it for both themes:
 :root { --text-size: 14px; --rhythm: 1em; }
 ```
 
-The built-in plugins are ansi, badge, callout, chat, code, comments, details, draft,
+The built-in plugins are alert, ansi, badge, chat, code, comments, details, draft,
 forge, form, grid, iframe, lightbox, mermaid, quiet, tabs, timeline, toc and window: every
 project has them, and `whiteboard docs` shows how to write each. A config's `plugins` add to
 them, and one with a built-in's name replaces it. The table of contents (`toc`) shows on a page
@@ -480,9 +480,8 @@ page that shows at a glance what waits on whom.
 ````markdown
 # Release plan
 
-:::callout[Status: one question open]{.note}
-The parser is done; the docs wait on the question below.
-:::
+> [!NOTE] Status: one question open
+> The parser is done; the docs wait on the question below.
 
 :::grid{cols=2}
 ### Parser :badge[done]
