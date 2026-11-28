@@ -1,5 +1,5 @@
 // :::form{name=…} — a named form whose body is ordinary markdown, with inputs written inline anywhere in
-// it: `:radio[This **week**]{name=when}`, `:check[…]`, `:text[…]`, `:button[Send]` and so on. See
+// it: `:radio[This **week**]{name=when}`, `:checkbox[…]`, `:text[…]`, `:button[Send]` and so on. See
 // README.md.
 //
 // Everything here renders on the server as plain HTML: a `<form name>` the core looks after (it
@@ -14,7 +14,7 @@ import { builtinPublic } from '../../src/package.ts'
 
 const style = 'style.css'
 
-const CHOICES = new Set(['radio', 'check', 'select', 'hidden'])
+const CHOICES = new Set(['radio', 'checkbox', 'select', 'hidden'])
 
 interface Node {
   type: string
@@ -47,7 +47,7 @@ function markExplained(nodes: Node[]) {
     if (node.type === 'listItem') {
       const [first, ...rest] = node.children ?? []
       const lead = first?.type === 'paragraph' ? (first.children ?? []) : []
-      const option = lead[0]?.type === 'textDirective' && (lead[0].name === 'radio' || lead[0].name === 'check')
+      const option = lead[0]?.type === 'textDirective' && (lead[0].name === 'radio' || lead[0].name === 'checkbox')
       const more =
         rest.length > 0 || lead.slice(1).some(n => n.type !== 'text' || !!(n as { value?: string }).value?.trim())
       if (option && more) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, dataWbExplained: '' } }
@@ -98,7 +98,7 @@ const form: Block = {
 const labelOf = (c: DirectiveContext, fallback = '') => (c.label ? raw(c.label) : fallback)
 
 /**
- * :radio[label]{name=… value=… recommended checked} and :check[…]{…}. With `other`, an answer not on
+ * :radio[label]{name=… value=… recommended checked} and :checkbox[…]{…}. With `other`, an answer not on
  * the list: the option has a text box, typing in it picks the option, and it sends what was typed
  * (the core's forms.ts, `data-wb-other`).
  */
@@ -145,7 +145,7 @@ const input = (name: string, render: Block['html']): [string, Block] => [name, {
 
 const inputs: [string, Block][] = [
   input('radio', option('radio')),
-  input('check', option('checkbox')),
+  input('checkbox', option('checkbox')),
   input('text', field('text')),
   input('number', field('number')),
   input('date', field('date')),

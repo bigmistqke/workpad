@@ -14,9 +14,9 @@ explains it.
 | input | written as | sends |
 | --- | --- | --- |
 | one choice | `:radio[This week]{name=when}` per option | the picked label's text, or `null` |
-| an answer not on the list | `:radio[Other]{name=when other}` (or `:check[…]{… other}`) | what the reader typed in its box |
-| several choices | `:check[Android]{name=phones}` per option | an array of the checked labels |
-| one checkbox | `:check[I read it]{name=read}` | `true` or `false` |
+| an answer not on the list | `:radio[Other]{name=when other}` (or `:checkbox[…]{… other}`) | what the reader typed in its box |
+| several choices | `:checkbox[Android]{name=phones}` per option | an array of the checked labels |
+| one checkbox | `:checkbox[I read it]{name=read}` | `true` or `false` |
 | text | `:text[Title]{name=title placeholder="a short name"}` | the text |
 | more text | `:textarea[Notes]{name=notes}` | the text |
 | number, date, range | `:number[Count]{name=count min=0 max=10}`, `:date[Due]{name=due}`, `:range[…]{name=… min=0 max=100}` | the value |

@@ -30,7 +30,7 @@
   line-height: 1.3;
 }
 
-/* an inline option, :radio[…] or :check[…]: the input and its label read as one */
+/* an inline option, :radio[…] or :checkbox[…]: the input and its label read as one */
 .wb-form-option {
   display: inline-flex;
   gap: var(--space-md);

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, project, until } from './project.ts'
 
-const PAGE = `# Other\n\n:::form{name=where}\n- :radio[Here]{name=place}\n- :radio[There]{name=place}\n- :radio[Somewhere else]{name=place other placeholder="where?"}\n\n:check[Red]{name=colors} :check[Blue]{name=colors} :check[Another]{name=colors other}\n:::\n`
+const PAGE = `# Other\n\n:::form{name=where}\n- :radio[Here]{name=place}\n- :radio[There]{name=place}\n- :radio[Somewhere else]{name=place other placeholder="where?"}\n\n:checkbox[Red]{name=colors} :checkbox[Blue]{name=colors} :checkbox[Another]{name=colors other}\n:::\n`
 
 test(
   'other: typing picks the option, it sends the text, and the last answer comes back into the box',
