@@ -58,6 +58,12 @@ opencode()). Alone, it says your id and your name.
     details:
       "The link leaves out the server's address (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; --full prints the whole URL, for outside a board. The page can be another project's: name its file. An anchor the page doesn't have exits 1, listing those it has.",
   },
+  close: {
+    usage: '<page|file> [<form>…]',
+    summary: 'close questions a conclusion reached elsewhere made moot: no longer unanswered',
+    details:
+      "A form a chat settled, or the design moved past, would otherwise stay \"unanswered\" for good: in `whiteboard status`, the page's counter, the turn-end check. Closed, it shows dimmed and counts as answered by nobody. Without forms, every open question on the page; a form with an answer in is left as it is. If the reader answers a closed form after all, it is open again. Say what settled it in its chat first, so the reader sees why.",
+  },
   check: {
     usage: '[<page|file>…]',
     summary: "what is wrong on pages, as they render: a block nobody brings, an input outside its form, a block's error",

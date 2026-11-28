@@ -19,6 +19,7 @@ import {
   editEvent,
   handOut,
   SUBSCRIBE,
+  CLOSE,
   NAME,
   namesOf,
   rewrite,
@@ -930,6 +931,32 @@ switch (cmd) {
         source,
       ),
     )
+    break
+  }
+  case 'close': {
+    // questions a conclusion reached elsewhere made moot (in a chat, the design moving on): closed,
+    // they stop counting as unanswered (status, the page's counter, the turn-end check). The page's
+    // open ones, or those named; an answer after it opens one again (status.ts, CLOSE)
+    const proj = needProject()
+    const target = positionals[0]
+    if (!target) throw new Error('usage: whiteboard close <page|file> [<form>…]')
+    const id = pageId(proj, target)
+    const p = ((await api(`/api/status?page=${encodeURIComponent(id)}`)) as PageStatus[]).find(s => s.page === id)
+    if (!p) throw new Error(`no page ${id}`)
+    const named = positionals.slice(1)
+    for (const name of named)
+      if (!p.asks.includes(name))
+        throw new Error(`no form ${name} on ${id}: its questions are ${p.asks.join(', ') || 'none'}`)
+    // only what waits for the reader closes: an answer in stays to see to
+    const answered = named.filter(name => !p.open.includes(name))
+    for (const name of answered) console.error(`whiteboard: ${name} isn't open (${p.questions.find(q => q.name === name)?.state}): left as it is`)
+    const forms = named.length ? named.filter(name => p.open.includes(name)) : p.open
+    if (!forms.length) {
+      console.log(`nothing to close on ${id}`)
+      break
+    }
+    appendEvent(proj.eventsFile, { page: id, type: CLOSE, data: { forms } }, 'cli', await whoAmI(proj))
+    console.log(`closed on ${id}: ${forms.join(', ')}`)
     break
   }
   case 'handled': {

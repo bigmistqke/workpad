@@ -66,6 +66,7 @@ export const covers = (l: Listener, page: string): boolean =>
  * Where the question `name` stands. `events` are the page's, `listeners` the running waits and
  * watches that cover the page (only one asking for it by name counts: it asks again), `marks`
  * what became of each answer. `last` is its latest answer: the reader's latest event of its name.
+ * Open, and closed (CLOSE) since that answer or without one: closed.
  */
 export function questionState(
   name: string,
@@ -75,6 +76,11 @@ export function questionState(
 ): { state: FormState; last: WbEvent | undefined } {
   const last = events.findLast(e => e.type === name && fromReader(e))
   const askedAgain = listeners.some(l => l.type === name)
+  // closed by an agent (`whiteboard close`) since its last answer: an answer after it opens it again
+  const closed = events.findLastIndex(
+    e => e.type === CLOSE && !fromReader(e) && Array.isArray(e.data?.forms) && (e.data.forms as unknown[]).includes(name),
+  )
+  const shut = closed >= 0 && closed > (last ? events.lastIndexOf(last) : -1)
   const state: FormState = !last
     ? 'open'
     : marks.handled(last.id)
@@ -84,7 +90,8 @@ export function questionState(
       : marks.received(last.id)
         ? 'received'
         : 'pending'
-  return { state, last }
+  // only a question that waits for the reader closes: an answer in stays the agent's to see to
+  return { state: shut && state === 'open' ? 'closed' : state, last }
 }
 
 /** Does anyone listen for the answer to question `name`? Not: it is unheard. */
@@ -133,6 +140,13 @@ export const awaiting = (p: Pick<PageStatus, 'open' | 'unread'>): number => p.op
  * Named for picking an answer up; older logs wrote it when a wait printed one, so those stay handled.
  */
 export const HANDLED = 'whiteboard:handled'
+
+/**
+ * The type of the event that closes questions (`whiteboard close`): `{ forms: [<name>…] }`. An
+ * agent closes those a conclusion reached elsewhere (in a chat, the design moving on) made moot:
+ * open, they'd stay "unanswered" for good. Only the command line's count, as with RECEIVED.
+ */
+export const CLOSE = 'whiteboard:close'
 
 /** The type of the event a wait or watch appends when it prints an answer: `{ event: <its id> }`. */
 export const RECEIVED = 'whiteboard:received'

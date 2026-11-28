@@ -16,6 +16,12 @@ const event = (id: string, type: string, from?: 'cli'): WbEvent => ({
 const wait = (type: string | null): Listener => ({ page: 'p', type, agent: null })
 const everyPage = (type: string | null): Listener => ({ page: '', type, agent: 'lead' })
 
+/** `whiteboard close` closing `forms`, by an agent, or (not counting) as the reader might append it. */
+const close = (id: string, forms: string[], byAgent = true): WbEvent => ({
+  ...event(id, 'whiteboard:close', byAgent ? 'cli' : undefined),
+  data: { forms },
+})
+
 const answer = event('a1', 'pick')
 const newer = event('a2', 'pick')
 const reply = event('r1', 'pick', 'cli')
@@ -34,6 +40,14 @@ const cases: [string, WbEvent[], Listener[], string[], string][] = [
   ['a newer answer, not received yet', [answer, newer], [], ['a1'], 'pending'],
   ["an agent's event of its name is no answer", [reply], [], [], 'open'],
   ["an agent's event after the answer does not hide it", [answer, reply], [], ['a1'], 'handled'],
+  ['no answer, closed by an agent: settled elsewhere', [close('c1', ['pick'])], [], [], 'closed'],
+  ['closed, then a wait asks for it: still closed', [close('c1', ['pick'])], [wait('pick')], [], 'closed'],
+  ['closed, another form named: open', [close('c1', ['other'])], [], [], 'open'],
+  ['closed, then answered after all: the answer counts', [close('c1', ['pick']), answer], [], [], 'pending'],
+  ['answered, not received, then closed: the answer stays to see to', [answer, close('c1', ['pick'])], [], [], 'pending'],
+  ['handled, then closed: handled', [answer, close('c1', ['pick'])], [], ['a1'], 'handled'],
+  ['received and asked again, then closed: closed', [answer, close('c1', ['pick'])], [wait('pick')], ['a1'], 'closed'],
+  ["a close the reader's page appended: no close", [close('c1', ['pick'], false)], [], [], 'open'],
 ]
 
 for (const [what, events, listeners, picked, expected] of cases) {

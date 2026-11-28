@@ -9,9 +9,9 @@
 import fs from 'node:fs'
 import crypto from 'node:crypto'
 import type { WbEvent } from './define.ts'
-import { HANDLED, NAME, RECEIVED, SUBSCRIBE, fromReader, handledIds, namesOf, receivedIds } from './status.ts'
+import { CLOSE, HANDLED, NAME, RECEIVED, SUBSCRIBE, fromReader, handledIds, namesOf, receivedIds } from './status.ts'
 
-export { HANDLED, NAME, RECEIVED, SUBSCRIBE, fromReader, handledIds, namesOf, receivedIds }
+export { CLOSE, HANDLED, NAME, RECEIVED, SUBSCRIBE, fromReader, handledIds, namesOf, receivedIds }
 
 /** What is appended: the id and time are added. */
 export interface EventInput {
