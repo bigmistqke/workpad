@@ -96,10 +96,13 @@ function inView(el: Element) {
   return r.bottom > viewTop() && r.top < innerHeight
 }
 
-/** What the reader is on: the field they type in, else the control they last used, while in view. */
+/**
+ * What the reader is on: the field they type in, else the control they last used, each while in
+ * view. Scrolled away from it (a chat box keeps the focus), they read elsewhere: the middle then.
+ */
 function onNow(): Element | null {
   const focused = document.activeElement
-  if (typing(focused)) return focused
+  if (typing(focused) && shown(focused) && inView(focused)) return focused
   for (const el of [focused, used])
     if (el instanceof HTMLElement && el !== document.body && main.contains(el) && shown(el) && inView(el)) return el
   return null
@@ -160,9 +163,11 @@ function indexOf(sigs: Sigs, sig: string, nth: number) {
  * find it if the update replaces it. Call what it returns once the update is in.
  */
 export function beforeUpdate(from: Sigs, to: Sigs): () => void {
-  // a focused element the update takes (a button clicked, a field) stays where it is too
+  // a focused element the update takes (a button clicked, a field) stays where it is too, while in
+  // view: scrolled away from it, the reader reads elsewhere (the focus stays long after)
   const focused = document.activeElement
-  if (focused instanceof HTMLElement && focused !== document.body && main.contains(focused)) place = placeAt(focused)
+  if (focused instanceof HTMLElement && focused !== document.body && main.contains(focused) && shown(focused) && inView(focused))
+    place = placeAt(focused)
   else pick()
   const before = place
   const at = before && main.contains(before.el) ? pathOf(before.el) : null

@@ -273,3 +273,24 @@ for (const [name, engine] of [
     },
   )
 }
+
+test('Chromium: a chat box that keeps the focus, scrolled out of view, is not the place: the middle of the view is', { timeout: 60000 }, async t => {
+  const source = (extra: string) => `# Focus\n\n:::chat{name=talk}\n:::\n\n${filler(30, 'Para')}\n\n${extra}${filler(30, 'More')}\n`
+  const proj = await project({ pages: { p: source('') } })
+  const b = await chromium.launch()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  const page = await b.newPage({ viewport: { width: 1000, height: 800 } })
+  await page.goto(proj.url('p'))
+  const box = page.locator('[data-chat=talk] textarea')
+  await box.click()
+  await box.type('half a thought')
+  // the reader scrolls on to read, the box keeping the focus
+  await scrollTo(page, 'More 3.', 400)
+  assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'TEXTAREA')
+  proj.page('p', source(`${filler(1, 'An inserted paragraph, long enough to wrap: ' + 'words '.repeat(40))}\n\n`))
+  await until('the update', () => page.evaluate(() => document.body.textContent?.includes('An inserted') || null))
+  stayed(await settledTop(page, 'More 3.'), 400, 'what the reader reads, the focus elsewhere and out of view')
+})
