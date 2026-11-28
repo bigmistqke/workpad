@@ -323,10 +323,11 @@ whiteboard agent ping
 - It says nothing brings answers to this session (exit 1): listen for
   them, below.
 - It pinged this session's channel: a message `whiteboard: pong` comes to
-  you the way answers will (in Claude Code at once, in opencode once your
-  turn has ended). Run the `whiteboard agent ping <code>` it names: from then on
-  the answers come to you, received already, and you need no `listen`. No
-  pong: listen for them, below.
+  you the way answers will. It may only come once your turn has ended (in
+  opencode it does), so don't start a `listen` yet: end your turn if you
+  have nothing else to do. Run the `whiteboard agent ping <code>` it names:
+  from then on the answers come to you, received already, and you need no
+  `listen`. No pong by your next turn: listen for them, below.
 
 The answers come as one line each: the page, what the user did, its id:
 `plan: form scope: "Smaller" (id mwv…; …)`. Act on each, handle it, then

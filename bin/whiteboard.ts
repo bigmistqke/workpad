@@ -627,7 +627,7 @@ switch (cmd) {
       else if (body.confirmed) console.log('answers on your pages come to you already, through this session’s channel')
       else if (body.sent)
         console.log(
-          'pinged this session’s channel: a pong comes to you as a message, the way answers will, with the command that confirms it. If none comes, nothing brings answers here: listen for them',
+          'pinged this session’s channel: a pong comes to you as a message, the way answers will, with the command that confirms it. It may only come once your turn has ended, so start no listen yet; if none has come by your next turn, nothing brings answers here: listen for them then',
         )
       else {
         console.log(
