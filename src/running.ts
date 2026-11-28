@@ -19,6 +19,25 @@ export function recordedPort(project: Project): number | null {
   }
 }
 
+/** The process server.json names for this project, if it names one. */
+export function recordedPid(project: Project): number | null {
+  try {
+    return Number(JSON.parse(fs.readFileSync(project.serverFile, 'utf8')).pid) || null
+  } catch {
+    return null
+  }
+}
+
+/** Does process `pid` run? One of another user's (EPERM) does too. */
+export function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
 /** The base URL of this project's running server, or null. `except`: a process to not count (the asking server itself). */
 export async function runningServer(project: Project, { except }: { except?: number } = {}): Promise<string | null> {
   const port = recordedPort(project)

@@ -34,7 +34,7 @@ import { thread } from '../src/thread.ts'
 import { anchorsOf, hashOf, type Anchor } from '../src/anchors.ts'
 import { projectToken } from '../src/auth.ts'
 import { PACKAGE_DIR, packagePath } from '../src/package.ts'
-import { recordedSharedPort, runningServer, sharedServer } from '../src/running.ts'
+import { alive, recordedPid, recordedSharedPort, runningServer, sharedServer } from '../src/running.ts'
 import {
   machineDir,
   machineServerFile,
@@ -193,6 +193,21 @@ async function ensureServer(): Promise<string> {
     )
   }
   if (base) return base
+  // A server whose process is alive but doesn't answer yet is starting, or busy (just started, every
+  // client reconnecting at once): it is waited for, never a second one started beside it. A second
+  // would take another port and record it, and the first would leave for it: the port changes, and
+  // whatever was connected follows it around
+  const recorded = recordedPid(proj)
+  if (recorded && recorded !== process.pid && alive(recorded)) {
+    for (let i = 0; i < 75; i++) {
+      await new Promise(r => setTimeout(r, 200))
+      const base = await running(proj)
+      if (base) return base
+      if (!alive(recorded)) break
+    }
+    if (alive(recorded))
+      throw new Error(`the server (pid ${recorded}) runs but doesn't answer; see ${proj.logFile}`)
+  }
   // Several commands may get here at once (an agent starting three watches, say): the one that
   // creates the lock file starts the server, the others wait for it. A lock whose command is gone
   // is left over, and taken over. (Should two servers still start, the server lets one survive.)

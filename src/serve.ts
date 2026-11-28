@@ -6,7 +6,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { DEFAULT_PORT, type Project } from './config.ts'
 import { createServer } from './server.ts'
-import { recordedPort, recordedSharedPort, runningServer, sharedServer, type SharedServer } from './running.ts'
+import { alive, recordedPid, recordedPort, recordedSharedPort, runningServer, sharedServer, type SharedServer } from './running.ts'
 import { machineConfigFile, machineDir, machineServerFile, readMachineConfig, stateDir } from './entries.ts'
 import { createHub } from './hub.ts'
 import { compareVersions, VERSION } from './package.ts'
@@ -17,6 +17,13 @@ export async function start(project: Project): Promise<number> {
   const other = await runningServer(project, { except: process.pid })
   if (other) {
     console.log(`whiteboard: ${project.name} is already served at ${other}`)
+    process.exit(0)
+  }
+  // one that runs but doesn't answer yet (starting, or busy as every client reconnects to it) is
+  // serving too: a second would take another port, and the first would leave for it
+  const recorded = recordedPid(project)
+  if (recorded && recorded !== process.pid && alive(recorded)) {
+    console.log(`whiteboard: ${project.name} is already served by pid ${recorded}, which doesn't answer yet`)
     process.exit(0)
   }
   fs.mkdirSync(project.pagesDir, { recursive: true })
