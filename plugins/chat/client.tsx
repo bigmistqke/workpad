@@ -66,6 +66,31 @@ function Chat(props: ChatProps) {
     return out
   })
   let box: HTMLTextAreaElement | undefined
+  // what the reader is typing, kept until it is sent: a reload, the page's tab sent elsewhere or the
+  // chat drawn again loses nothing; per page and chat, as forms keep theirs (the path tells pages,
+  // and on a shared server projects, apart)
+  const draftKey = `wb-chat-draft:${location.pathname}|${props.chat}`
+  const keep = (text: string) => {
+    try {
+      if (text.trim()) localStorage.setItem(draftKey, text)
+      else localStorage.removeItem(draftKey)
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  // on the element itself: sending empties the box with an input event that doesn't bubble
+  const restore = (el: HTMLTextAreaElement) => {
+    el.addEventListener('input', () => keep(el.value))
+    try {
+      const text = localStorage.getItem(draftKey)
+      if (text && !el.value) {
+        el.value = text
+        queueMicrotask(() => el.dispatchEvent(new Event('input')))
+      }
+    } catch {
+      /* storage unavailable */
+    }
+  }
   const post = async () => {
     const text = box?.value.trim()
     if (!text) return
@@ -115,7 +140,7 @@ function Chat(props: ChatProps) {
       </For>
       <div class="wb-chat-new">
         <textarea
-          ref={[el => (box = el), autosize({ maxRows: 10 })]}
+          ref={[el => (box = el), autosize({ maxRows: 10 }), restore]}
           rows={1}
           placeholder={props.form ? "Ask about this question (doesn't choose anything)" : 'Write a message'}
           // Enter sends, Shift+Enter starts a new line; not while an input method is composing

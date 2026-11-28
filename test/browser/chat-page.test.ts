@@ -168,3 +168,34 @@ test('a form in a message under a form closes once that form is decided: no long
   assert.doesNotMatch(proj.cli('status', '--page', 'p'), /ask\/more/, 'the server agrees')
   assert.deepEqual(errors, [])
 })
+
+test('what the reader types in a chat stays until sent: across a reload, a change to the page and going elsewhere', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: '# P\n\n:::chat{name=talk}\n:::\n', q: '# Q\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  const box = page.locator('[data-chat=talk] textarea')
+  await page.goto(proj.url('p'))
+  await box.fill('half a thought')
+  const kept = (what: string) => until(what, async () => (await box.inputValue()) === 'half a thought' || null)
+  await page.reload()
+  await kept('back after a reload')
+
+  // the agent rewrites the page while the reader types
+  proj.page('p', '# P, again\n\nMore now.\n\n:::chat{name=talk}\n:::\n')
+  await until('the page updated', async () => (await page.textContent('h1'))?.includes('again') || null)
+  await kept('kept through a change to the page')
+
+  await page.goto(proj.url('q'))
+  await page.goto(proj.url('p'))
+  await kept('back after going elsewhere')
+
+  await box.press('Enter')
+  await until('sent', () => proj.events().find(e => e.type === 'chat:message') ?? null)
+  await page.reload()
+  await page.waitForSelector('[data-chat=talk] textarea')
+  assert.equal(await box.inputValue(), '', 'sent: no longer kept')
+  assert.deepEqual(errors, [])
+})
