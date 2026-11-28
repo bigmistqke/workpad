@@ -85,8 +85,9 @@ const form: Block = {
     // #form:<name> goes to it, #chat:<name> to its chat (src/anchors.ts)
     const id = c.anchor('form', name)
     // the form's chat: talk about the question, named after the form (see ../chat); one in a chat
-    // message has the chat it is in
-    const thread = c.chat ? '' : await chatThread(c, name, { choices, anchor: c.anchor('chat', name) })
+    // message has the chat it is in, and `chat=false` has none (a button that only starts something)
+    const thread =
+      c.chat || c.attrs.chat === 'false' ? '' : await chatThread(c, name, { choices, anchor: c.anchor('chat', name) })
     return html`${!id ? anchorTaken('form', name) : ''}
       <form name="${name}" class="wb-form" ${id ? html` id="${id}"` : ''}>
         ${raw(body)}${!hasButton && html`<p><button class="wb-primary">Send</button></p>`}${raw(thread)}

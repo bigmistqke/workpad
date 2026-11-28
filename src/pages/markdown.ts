@@ -367,7 +367,11 @@ export function chatForms(
 export function chatNames(source: string) {
   const tree = parseMarkdown(String(source ?? ''))
   const names: string[] = formNames(source)
+  // a form without its chat (`chat=false`): no chat of that name
+  const without = new Set<string>()
   const walk = (node: MdNode) => {
+    if (node.type === 'containerDirective' && node.name === 'form' && node.attributes?.chat === 'false')
+      without.add(node.attributes.name ?? '')
     // `:::chat{name=…}` around what it says, or `::chat{name=…}` alone: a bare chat
     if ((node.type === 'containerDirective' || node.type === 'leafDirective') && node.name === 'chat') {
       const attrs = node.attributes ?? {}
@@ -376,7 +380,7 @@ export function chatNames(source: string) {
     for (const child of node.children ?? []) walk(child)
   }
   walk(tree)
-  return [...new Set(names)]
+  return [...new Set(names)].filter(name => !without.has(name))
 }
 
 /**

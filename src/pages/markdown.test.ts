@@ -161,3 +161,10 @@ test('a block asks for its id: <type>:<name>; a written name repeated gets none,
   )
   assert.deepEqual(ids, ['form:pick', null, 'chat:pick', 'tab:intro', 'tab:intro-1'])
 })
+
+test("chatNames: a form's chat, unless the form leaves it out (chat=false)", () => {
+  assert.deepEqual(
+    chatNames(':::form{name=ask}\n:radio[A]{name=x}\n:::\n\n:::form{name=go chat=false}\n:button[Start]\n:::\n'),
+    ['ask'],
+  )
+})

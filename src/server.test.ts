@@ -356,6 +356,19 @@ test('the built-in plugins bring their blocks without any config', async () => {
   assert.match(page, /data-chat="talk"/)
 })
 
+test('a form has its chat under it, unless it says chat=false', async () => {
+  const { base, dir } = await serve()
+  fs.writeFileSync(
+    path.join(dir, '.whiteboard', 'pages', 'f.md'),
+    ':::form{name=ask}\n:radio[A]{name=x}\n:::\n\n:::form{name=go chat=false}\n:button[Start it]\n:::\n',
+  )
+  const page = await (await fetch(`${base}/f`)).text()
+  const form = (name: string) => new RegExp(`<form name="${name}"[^]*?<\\/form>`).exec(page)?.[0] ?? ''
+  assert.match(form('ask'), /data-block="chat-thread"[^>]*id="chat:ask"/, 'ask has its chat')
+  assert.ok(form('go'), 'the form go')
+  assert.doesNotMatch(form('go'), /chat-thread|id="chat:/, 'go has none')
+})
+
 test("alerts: a quote that starts with its type, GitHub's and Obsidian's; another type, or none, a quote", async () => {
   const { base, dir } = await serve()
   fs.writeFileSync(
