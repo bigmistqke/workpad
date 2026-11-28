@@ -244,3 +244,32 @@ for (const [name, engine] of [
     },
   )
 }
+
+for (const [name, engine] of [
+  ['Chromium', chromium],
+  ['WebKit', webkit],
+] as const) {
+  test(
+    `${name}: what is in the middle of the view stays there when the page grows between it and the top of the view`,
+    { timeout: 60000, skip: name === 'WebKit' && SKIP_WEBKIT },
+    async t => {
+      const source = (extra: string) => `# Middle\n\n${filler(30, 'Para')}\n\n${extra}${filler(30, 'More')}\n`
+      const proj = await project({ pages: { p: source('') } })
+      const b = await engine.launch()
+      t.after(async () => {
+        await b.close()
+        await proj.close()
+      })
+      const page = await b.newPage({ viewport: { width: 1000, height: 800 } })
+      await page.goto(proj.url('p'))
+      await page.waitForSelector('#wb-main p')
+      // "Para 29." just below the top of the view, "More 3." in its middle: the reader reads there
+      await scrollTo(page, 'More 3.', 400)
+      assert.ok((await settledTop(page, 'Para 29.'))! < 400, 'what changes is between the top of the view and the middle')
+      // the agent adds a paragraph after "Para 29.": above the middle, below the top of the view
+      proj.page('p', source(`${filler(1, 'An inserted paragraph, long enough to wrap: ' + 'words '.repeat(40))}\n\n`))
+      await until('the update', () => page.evaluate(() => document.body.textContent?.includes('An inserted') || null))
+      stayed(await settledTop(page, 'More 3.'), 400, 'the middle of the view, with the page grown above it')
+    },
+  )
+}

@@ -1,7 +1,8 @@
 // The reader's place stays where it is on screen, whatever changes around it: a page update, a chat
 // message drawn by its island above them, a block's markdown or diagram drawn after it showed. The
 // place is one element: the field the reader is typing in, if any, else the innermost element at the
-// top of the view, below the header. Whenever anything on the page changes or resizes and it moved
+// middle of the view (below the header), where the reader reads: a change between the top of the view
+// and there moves the top instead, never what they are reading. Whenever anything on the page changes or resizes and it moved
 // without the reader scrolling, the page scrolls by as much. The reader's own scrolling sets the
 // new place. At the very top of the page there is no place to keep: what comes in above shows.
 //
@@ -54,9 +55,11 @@ const stuck = (el: Element) => {
   return position === 'sticky' || position === 'fixed'
 }
 
-/** The innermost element at the top of the view: the first one reaching below it, and inside it, the same. */
-function atTop(): Element | null {
-  const y = viewTop()
+/** The middle of the view, below the header: where the reader reads. */
+const viewMiddle = () => (viewTop() + innerHeight) / 2
+
+/** The innermost element at height `y` of the view: the first one reaching below it, and inside it, the same. */
+function atLine(y: number): Element | null {
   let found: Element | null = null
   for (let parent: Element = main; ;) {
     const next = [...parent.children].find(c => {
@@ -66,7 +69,7 @@ function atTop(): Element | null {
     })
     if (!next) return found
     found = next
-    // below the top already: it is the first thing in view
+    // starts below the line already (the line is in a gap): the first thing after it
     if (next.getBoundingClientRect().top >= y) return found
     parent = next
   }
@@ -103,7 +106,7 @@ function onNow(): Element | null {
 }
 
 function pick() {
-  const el = onNow() ?? (scrollY > 0 ? atTop() : null)
+  const el = onNow() ?? (scrollY > 0 ? atLine(viewMiddle()) : null)
   place = el ? placeAt(el) : null
 }
 
