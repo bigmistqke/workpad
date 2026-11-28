@@ -194,6 +194,8 @@ test('what the reader types in a chat stays until sent: across a reload, a chang
 
   await box.press('Enter')
   await until('sent', () => proj.events().find(e => e.type === 'chat:message') ?? null)
+  // drawn as markdown: nothing of it still being fetched when the page reloads
+  await page.waitForSelector('[data-chat=talk] .wb-chat-bubble[data-md]')
   await page.reload()
   await page.waitForSelector('[data-chat=talk] textarea')
   assert.equal(await box.inputValue(), '', 'sent: no longer kept')
