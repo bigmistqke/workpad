@@ -199,3 +199,30 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test('toc: docked, a figure wider than the text stays clear of it', { timeout: 60000 }, async t => {
+  // long titles: the panel at its widest, so a figure centred on the page would run under it
+  const long = (n: number) => `## A section with a rather long title, number ${n}\n\n${filler(5, 'Text')}`
+  const figure = `<figure><div style="width: 3000px; height: 40px"></div></figure>`
+  const proj = await project({ config: CONFIG, pages: { p: `# Figures\n\n${long(1)}\n\n${figure}\n\n${long(2)}\n` } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.setViewportSize({ width: 1400, height: 800 })
+  await page.goto(proj.url('p'))
+  await until('the contents', async () => (await page.$$('.wb-toc a')).length === 2 || null)
+  let docked = 0
+  for (let width = 900; width <= 1500; width += 50) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.waitForTimeout(100)
+    if (await page.locator('.wb-toc').isHidden()) continue
+    docked++
+    const toc = await page.$eval('.wb-toc', e => e.getBoundingClientRect().right)
+    const fig = await page.$eval('figure', e => e.getBoundingClientRect().left)
+    assert.ok(fig >= toc, `at ${width}px the figure starts at ${fig}, under the panel (to ${toc})`)
+  }
+  assert.ok(docked > 0, 'docked at some width')
+  assert.deepEqual(errors, [])
+})

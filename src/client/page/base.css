@@ -498,9 +498,10 @@ details[open] > :last-child {
 
 /* figures: an image alone in its paragraph, an HTML <figure>, or anything with .wb-figure (blocks
    opt in) may run wider than the text, up to --figure, centred on the column. Images keep their
-   natural size within that. */
+   natural size within that. Never into a panel docked beside the page (--wb-aside: the table of
+   contents), as .wb-wide doesn't either. */
 #wb-main > :is(figure, .wb-figure, p:has(> img:only-child), p:has(> a:only-child > img:only-child)) {
-  width: min(var(--figure), 100vw - 32px);
+  width: min(var(--figure), 100vw - 32px - var(--wb-aside, 0px));
   position: relative;
   left: 50%;
   transform: translateX(-50%);
