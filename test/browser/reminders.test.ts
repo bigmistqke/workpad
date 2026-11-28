@@ -52,10 +52,11 @@ test(
       })
 
     const first = JSON.parse(stop(false).stdout)
-    assert.equal(first.decision, 'block')
+    assert.equal(first.decision, undefined, 'context for the turn, not a block (no hook error, no list of every hook)')
+    assert.equal(first.hookSpecificOutput.hookEventName, 'Stop')
     assert.equal(first.systemMessage, undefined, 'the reason alone: Claude Code shows it to the reader too')
     assert.match(
-      first.reason,
+      first.hookSpecificOutput.additionalContext,
       /On your whiteboard page mine: nobody listens for ask\. Before ending your turn: run `whiteboard agent ping` if you haven't this session \(answers may come to you\); else run `whiteboard listen --page \S*mine\.md` in the background\./,
     )
     const again = JSON.parse(stop(true).stdout)
@@ -79,7 +80,7 @@ test(
       }) + '\n',
     )
     const asked = JSON.parse(await until('the hook sees the chat', () => stop(false).stdout.trim() || null))
-    assert.match(asked.reason, /reply in the chat talk/)
+    assert.match(asked.hookSpecificOutput.additionalContext, /reply in the chat talk/)
     wait.kill()
   },
 )
@@ -96,7 +97,7 @@ test('the Stop hook: several pages nobody listens on get one wait for all of the
   const stop = proj.run(['claude', 'hook', 'stop'], {
     input: JSON.stringify({ session_id: session, stop_hook_active: false }),
   })
-  const { reason } = JSON.parse(stop.stdout)
+  const reason: string = JSON.parse(stop.stdout).hookSpecificOutput.additionalContext
   const one = reason.match(/run one listen for these pages in the background: `whiteboard listen ((?:--page \S+ ?)+)`/)
   assert.ok(one, reason)
   assert.deepEqual(
@@ -227,6 +228,5 @@ test('the Stop hook: an answer the channel sent that the conversation does not h
   // it reached the conversation, and the turn ends without a reply: the turn goes on
   fs.appendFileSync(transcript, '{"type":"user","message":"<channel source=\\"whiteboard\\" id=\\"m1\\">mine: chat talk: ?</channel>"}\n')
   const held = JSON.parse(stop())
-  assert.equal(held.decision, 'block')
-  assert.match(held.reason, /reply in the chat talk/)
+  assert.match(held.hookSpecificOutput.additionalContext, /reply in the chat talk/)
 })

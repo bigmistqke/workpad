@@ -108,8 +108,11 @@ async function hook(ctx: CommandContext, mode: Mode) {
   const left = await stopReminder(ctx, agent, inFlight(ctx, agent, input.transcript_path))
   if (!left) return
   if (input.stop_hook_active) return void console.log(JSON.stringify({ systemMessage: left.shown }))
-  // the reason alone: Claude Code shows it to the reader too, so a systemMessage beside it said it twice
-  console.log(JSON.stringify({ decision: 'block', reason: left.reason }))
+  // As context for the turn, not a block: the turn goes on all the same (with the same guard,
+  // stop_hook_active), but Claude Code shows it as "Stop hook feedback", not as a hook error with
+  // every Stop hook's command listed above it (other tools' hooks can be long scripts). The reason
+  // alone: Claude Code shows it to the reader too, so a systemMessage beside it said it twice.
+  console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'Stop', additionalContext: left.reason } }))
 }
 
 /**
