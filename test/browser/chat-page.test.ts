@@ -199,3 +199,22 @@ test('what the reader types in a chat stays until sent: across a reload, a chang
   assert.equal(await box.inputValue(), '', 'sent: no longer kept')
   assert.deepEqual(errors, [])
 })
+
+test('the chat box shows a scrollbar only once it is as tall as it may be', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: '# P\n\n:::chat{name=talk}\n:::\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('p'))
+  const box = page.locator('[data-chat=talk] textarea')
+  await box.waitFor()
+  const overflow = () => box.evaluate(el => getComputedStyle(el).overflowY)
+  await until('measured', async () => (await overflow()) === 'hidden' || null)
+  await box.fill(Array.from({ length: 4 }, (_, i) => `line ${i}`).join('\n'))
+  assert.equal(await overflow(), 'hidden', 'a few lines fit: no scrollbar')
+  await box.fill(Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n'))
+  await until('scrolls when full', async () => (await overflow()) === 'auto' || null)
+  assert.deepEqual(errors, [])
+})

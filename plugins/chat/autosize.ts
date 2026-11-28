@@ -77,7 +77,7 @@ function sizingOf(node: HTMLElement): Sizing | null {
 
 let hidden: HTMLTextAreaElement | null = null
 
-/** The height the textarea needs for `value`, within the rows allowed. */
+/** The height the textarea needs for `value`, within the rows allowed, and whether that is the most it may have. */
 function heightFor(sizing: Sizing, value: string, minRows: number, maxRows: number) {
   if (!hidden) {
     hidden = document.createElement('textarea')
@@ -95,7 +95,8 @@ function heightFor(sizing: Sizing, value: string, minRows: number, maxRows: numb
   const height = borderBox ? hidden.scrollHeight + sizing.border : hidden.scrollHeight - sizing.padding
   hidden.value = 'x'
   const row = hidden.scrollHeight - sizing.padding
-  return Math.min(outer(row * maxRows), Math.max(outer(row * minRows), height))
+  const most = outer(row * maxRows)
+  return { height: Math.min(most, Math.max(outer(row * minRows), height)), full: height >= most }
 }
 
 /** A ref directive that keeps a textarea as tall as its text. */
@@ -106,12 +107,15 @@ export function autosize(options: AutosizeOptions = {}) {
     if (!node) return
     const sizing = sizingOf(node)
     if (!sizing) return
-    const height = heightFor(
+    const { height, full } = heightFor(
       sizing,
       node.value || node.placeholder || 'x',
       options.minRows ?? 1,
       options.maxRows ?? Infinity,
     )
+    // a scrollbar only once it is as tall as it may be: below that its text fits, and a height a
+    // fraction short of the text (rounding) would show one for nothing
+    node.style.setProperty('overflow-y', full ? 'auto' : 'hidden', 'important')
     if (height === last) return
     last = height
     node.style.setProperty('height', `${height}px`, 'important')
