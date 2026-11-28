@@ -2,11 +2,22 @@
   display: grid;
   gap: var(--space-3xl);
   margin: var(--gap-block) 0;
-  /* columns for the room it has: the wide column in the article, its container's width in one
-     (--wb-room, see base.css's containers), as many as asked for while each is at least 200px */
+  /* columns for the room it has: in the article, as wide as a wide block is there (narrower beside
+     a docked table of contents, --wb-aside), in a container its width (--wb-room, see base.css's
+     containers); as many as asked for, the gaps between them taken off, while each is at least 200px */
+  --wb-grid-room: var(--wb-room, min(var(--wide, 1040px), 100vw - 32px - var(--wb-aside, 0px)));
   grid-template-columns: repeat(
     auto-fill,
-    minmax(min(100%, max(200px, var(--wb-room, var(--wide, 1040px)) / var(--wb-grid-cols, 3) - 16px)), 1fr)
+    minmax(
+      min(
+        100%,
+        max(
+          200px,
+          (var(--wb-grid-room) - (var(--wb-grid-cols, 3) - 1) * var(--space-3xl)) / var(--wb-grid-cols, 3) - 1px
+        )
+      ),
+      1fr
+    )
   );
 }
 .wb-grid:not(.wb-wide) {

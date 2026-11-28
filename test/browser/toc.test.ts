@@ -226,3 +226,35 @@ test('toc: docked, a figure wider than the text stays clear of it', { timeout: 6
   assert.ok(docked > 0, 'docked at some width')
   assert.deepEqual(errors, [])
 })
+
+test('toc: docked, a grid keeps the columns it asks for in the room left', { timeout: 60000 }, async t => {
+  const card = (n: number) => `### Card ${n}\nSome text.`
+  const proj = await project({
+    config: CONFIG,
+    pages: { p: `# Grid\n\n## One\n\n${filler(3, 'Text')}\n\n:::grid{cols=2}\n${[1, 2, 3, 4].map(card).join('\n\n')}\n:::\n\n## Two\n\nMore.\n` },
+  })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.setViewportSize({ width: 1400, height: 800 })
+  await page.goto(proj.url('p'))
+  await until('the contents', async () => (await page.$$('.wb-toc a')).length === 2 || null)
+  let checked = 0
+  for (let width = 1000; width <= 1500; width += 50) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.waitForTimeout(100)
+    if (await page.locator('.wb-toc').isHidden()) continue
+    const { grid, columns } = await page.$eval('.wb-grid', g => ({
+      grid: g.getBoundingClientRect().width,
+      columns: new Set([...g.children].map(c => Math.round(c.getBoundingClientRect().left))).size,
+    }))
+    // room for two of at least 200px: two, as asked
+    if (grid < 500) continue
+    checked++
+    assert.equal(columns, 2, `at ${width}px the grid (${grid}px wide) has ${columns} columns`)
+  }
+  assert.ok(checked > 0, 'docked with room for two at some width')
+  assert.deepEqual(errors, [])
+})
