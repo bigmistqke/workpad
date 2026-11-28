@@ -93,3 +93,31 @@ test('the list of who listens shows a name once the agent gives itself one, the 
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'abc-123')
   assert.deepEqual(errors, [])
 })
+
+test('an agent listening several ways is one row in the list of who listens; each unnamed process is one of its own', { timeout: 60000 }, async t => {
+  const proj = await project({ config: CONFIG, pages: { p: '# P\n\n:::form{name=q}\n:button[Go]\n:::\n' } })
+  const { browser: b, page, errors } = await browser()
+  const as = (agent: string) => ({ CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: agent })
+  const anon = { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: '' }
+  const listens = [
+    proj.spawnWith(as('abc-123'), 'listen', '--page', 'p', '--follow'),
+    proj.spawnWith(as('abc-123'), 'listen', '--page', 'p', '--follow'),
+    proj.spawnWith(anon, 'listen', '--page', 'p', '--follow'),
+    proj.spawnWith(anon, 'listen', '--page', 'p', '--follow'),
+  ]
+  t.after(async () => {
+    for (const l of listens) l.kill()
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('p'))
+  await until('all four listen', async () =>
+    (await (await fetch(proj.url('api/listeners?page=p'))).json()).length === 4 || null,
+  )
+  await page.click('.wb-live')
+  const rows = () => page.locator('.wb-listeners li').allTextContents()
+  await until('three rows', async () => ((await rows()).length === 3 ? true : null))
+  assert.deepEqual((await rows()).sort(), ['abc-123', 'unnamed', 'unnamed'])
+  assert.match((await page.getAttribute('.wb-live', 'title'))!, /3 listen on this page/)
+  assert.deepEqual(errors, [])
+})

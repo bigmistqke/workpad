@@ -6,7 +6,7 @@
 // On a page, a click on the dot lists who listens: each by its name, else its id (`--agent`,
 // `WHITEBOARD_AGENT`, a plugin's session), with a button that copies the id (what reopens its
 // session: `claude --resume <id>`).
-import type { Api, PageHandle } from '../../define.ts'
+import type { Api, Listener, PageHandle } from '../../define.ts'
 import { CHECK_ICON, COPY_ICON } from '../../icons.ts'
 
 /** A button that copies an agent's id, a check for a moment once it did. */
@@ -40,7 +40,7 @@ export function trackLive(root: HTMLElement, handle: PageHandle, api: Api) {
   const hasAnswers = handle.kind === 'page' || handle.kind === 'file'
   const show = () => {
     const live = document.documentElement.hasAttribute('data-wb-live')
-    const listeners = hasAnswers ? api.listeners() : []
+    const listeners = hasAnswers ? whoListens(api.listeners()) : []
     const agent = live && listeners.length > 0
     dot.toggleAttribute('data-agent', agent)
     dot.title = !live
@@ -58,6 +58,15 @@ export function trackLive(root: HTMLElement, handle: PageHandle, api: Api) {
   if (hasAnswers) listenersPopup(dot, api)
 }
 
+/**
+ * Who listens, one each: an agent listening several ways (its channel, a `listen` it ran besides)
+ * is one agent; an unnamed process is one of its own.
+ */
+const whoListens = (listeners: Listener[]): Listener[] => {
+  const seen = new Set<string>()
+  return listeners.filter(l => !l.agent || (!seen.has(l.agent) && !!seen.add(l.agent)))
+}
+
 /** The dot as a button: a click opens the list of who listens on the page, kept up to date while open. */
 function listenersPopup(dot: HTMLElement, api: Api) {
   dot.setAttribute('role', 'button')
@@ -67,7 +76,7 @@ function listenersPopup(dot: HTMLElement, api: Api) {
   box.popover = 'auto'
   document.body.append(box)
   const render = () => {
-    const listeners = api.listeners()
+    const listeners = whoListens(api.listeners())
     box.replaceChildren()
     const title = document.createElement('div')
     title.className = 'wb-listeners-title'
