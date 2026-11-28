@@ -26,11 +26,11 @@ likely a path (`C:\repo`). To capture a command's colours, have it colour
 output that isn't a terminal (`--color=always`, `FORCE_COLOR=1`) and paste
 what it printed.
 
-`title` puts it in a window with that label, whose button fills the browser
-window with it:
+In a window, as any block: `compose=window`, with `title` its label; its
+button fills the browser window with it:
 
 ````markdown
-```ansi {title="npm test"}
+```ansi {compose=window title="npm test"}
 …
 ```
 ````

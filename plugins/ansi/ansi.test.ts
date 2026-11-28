@@ -45,12 +45,12 @@ test('ansi: 256 and true colour; a progress line \\r writes over shows as it end
   assert.deepEqual(out.split('\n').map(text), ['orange true', 'loading 100%'], 'blank rows at the end left out')
 })
 
-test('ansi: a fence on a page; with a title, in a window', async () => {
+test('ansi: a fence on a page; in a window as any block, a title its label', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-ansi-'))
   fs.mkdirSync(path.join(dir, '.whiteboard', 'pages'), { recursive: true })
   fs.writeFileSync(
     path.join(dir, '.whiteboard', 'pages', 'out.md'),
-    '# Out\n\n```ansi\n\\e[32mpass\\e[0m\n```\n\n```ansi {title="npm test"}\n\\e[31mfail\\e[0m\n```\n',
+    '# Out\n\n```ansi\n\\e[32mpass\\e[0m\n```\n\n```ansi {compose=window title="npm test"}\n\\e[31mfail\\e[0m\n```\n',
   )
   const server = createServer(projectAt(dir)!)
   const listener = http.createServer((req, res) => void server.handle(req, res))

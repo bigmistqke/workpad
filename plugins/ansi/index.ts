@@ -4,7 +4,7 @@
 // colours (16, 256 and true colour), bold, a progress line `\r` writes over, the cursor moving.
 // Rendered on the server to plain HTML, so nothing runs on the page and a built site has it too.
 import fs from 'node:fs'
-import { definePlugin, html, raw, windowFrame, type FenceContext, type Plugin } from '@bigmistqke/whiteboard'
+import { definePlugin, html, raw, type FenceContext, type Plugin } from '@bigmistqke/whiteboard'
 import xtermHeadless from '@xterm/headless'
 import xtermSerialize from '@xterm/addon-serialize'
 import { builtinPublic } from '../../src/package.ts'
@@ -73,10 +73,8 @@ export async function toHtml(text: string): Promise<string> {
 }
 
 export async function render(ctx: FenceContext) {
-  const body = html`<pre class="wb-ansi"><code>${raw(await toHtml(ctx.text))}</code></pre>`
-  // a title makes it a terminal window with that label, as `compose=window` would
-  const title = ctx.attrs.title
-  return title ? windowFrame({ body, label: String(html`${title}`), className: 'wb-ansi-window' }) : body
+  // a window around it, as around any block, is `compose=window` (with `title=` its label)
+  return html`<pre class="wb-ansi"><code>${raw(await toHtml(ctx.text))}</code></pre>`
 }
 
 export default function ansi(): Plugin {
