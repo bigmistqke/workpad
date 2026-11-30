@@ -55,7 +55,10 @@ test('stuck: accepts connections and never answers; not a closed port, nor a ser
     silent.close()
     answering.close()
   })
-  assert.equal(await stuckAt(silentPort), true)
-  assert.equal(await stuckAt(answeringPort), false)
-  assert.equal(await stuckAt(closedPort), false)
+  assert.equal(await stuckAt(`http://localhost:${silentPort}`), true)
+  assert.equal(await stuckAt(`http://localhost:${answeringPort}`), false)
+  assert.equal(await stuckAt(`http://localhost:${closedPort}`), false)
+  // a server reached at a URL of its own (see serverUrl): asked at its host and port
+  assert.equal(await stuckAt(`http://127.0.0.1:${silentPort}`), true)
+  assert.equal(await stuckAt(`http://127.0.0.1:${answeringPort}`), false)
 })

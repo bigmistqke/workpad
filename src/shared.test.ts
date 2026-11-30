@@ -40,15 +40,18 @@ const health = async (port: number) => {
   }
 }
 
-/** A machine folder with one entry over `root/rg/*`, two projects in it, and one outside. */
-async function machine() {
+/**
+ * A machine folder with one entry over `root/rg/*`, two projects in it, and one outside. `more`: other
+ * fields of its config, from its port (the shared server's).
+ */
+async function machine(more: (port: number) => Record<string, unknown> = () => ({})) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wb-shared-')))
   const home = path.join(root, 'machine')
   const port = await freePort()
   fs.mkdirSync(home)
   fs.writeFileSync(
     path.join(home, 'config.json'),
-    JSON.stringify({ port, entries: { rg: { include: [`${root}/jobs/*`] } } }),
+    JSON.stringify({ port, ...more(port), entries: { rg: { include: [`${root}/jobs/*`] } } }),
   )
   const env: NodeJS.ProcessEnv = { ...process.env, WHITEBOARD_HOME: home, WHITEBOARD_PORT: String(await freePort()) }
   delete env.CLAUDE_CODE_SESSION_ID
@@ -147,6 +150,28 @@ test('two projects of an entry share one server; one outside the includes runs i
   assert.match(own, /^http:\/\/localhost:\d+\/plan$/)
   assert.notEqual(new URL(own).port, String(m.port))
   assert.ok(fs.existsSync(path.join(outside, '.whiteboard', 'server.json')))
+})
+
+test("with the config's url the shared server records it, and the commands reach it there and print it", async () => {
+  // 127.0.0.1 is where the server listens, but not what a command would say without the url
+  const m = await machine(port => ({ url: `http://127.0.0.1:${port}` }))
+  const a = m.make('jobs/a')
+  await serve(m)
+  const record = JSON.parse(fs.readFileSync(path.join(m.home, 'state', 'server.json'), 'utf8'))
+  assert.equal(record.url, `http://127.0.0.1:${m.port}`)
+  assert.equal(m.cli(a, 'show', 'plan'), `http://127.0.0.1:${m.port}/rg/jobs/a/plan`)
+  assert.equal(m.cli(a, 'url', 'plan', '--full'), `http://127.0.0.1:${m.port}/rg/jobs/a/plan`)
+  assert.equal(m.cli(a, 'url', 'plan'), '/rg/jobs/a/plan')
+})
+
+test("$WHITEBOARD_URL: a project's own server records it, and its commands print it", async () => {
+  const m = await machine()
+  const outside = m.make('elsewhere/c')
+  m.env.WHITEBOARD_URL = `http://127.0.0.1:${m.env.WHITEBOARD_PORT}`
+  assert.equal(m.cli(outside, 'show', 'plan'), `http://127.0.0.1:${m.env.WHITEBOARD_PORT}/plan`)
+  const record = JSON.parse(fs.readFileSync(path.join(outside, '.whiteboard', 'server.json'), 'utf8'))
+  assert.equal(record.url, m.env.WHITEBOARD_URL)
+  assert.equal(record.port, Number(m.env.WHITEBOARD_PORT))
 })
 
 /** A stand-in for a shared server of another version: its health, and /api/shutdown as an older one has it. */

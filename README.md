@@ -207,6 +207,12 @@ restart.
     open, to follow its changes and use the project's token (the terminal).
     By default only a page at `http://localhost` or `http://127.0.0.1` may;
     one of any other site never can.
+  - `"url": "https://whiteboard.local"` (or `$WHITEBOARD_URL`): where the
+    shared server is reached, when not at `http://localhost:<port>`: a
+    scheme, a host and a port, no path. The server records it in its
+    `server.json`, and the commands reach it there and print it (`show`,
+    `url --full`). `$WHITEBOARD_URL` does the same for a project's own server
+    started with it. By default `http://localhost:<port>`.
 - **A project per checkout.** A folder is a project once it has a
   `.whiteboard/`: have whatever makes worktrees and job folders run
   `whiteboard init` in each, and every one appears on the index by itself, its

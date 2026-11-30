@@ -11,6 +11,7 @@ import {
   listenHost,
   matchesEntries,
   readMachineConfig,
+  serverUrl,
   type MachineConfig,
 } from './entries.ts'
 
@@ -172,5 +173,23 @@ test('origins: a list of origins, kept as a browser sends them', () => {
   for (const bad of ['https://whiteboard.local', ['https://whiteboard.local/path'], ['whiteboard.local'], [7]]) {
     write(bad)
     assert.throws(() => readMachineConfig(dir), /origins must be a list of origins/, JSON.stringify(bad))
+  }
+})
+
+test("url: where the shared server is reached, from $WHITEBOARD_URL, else the config's url, else at localhost", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-machine-'))
+  after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const write = (url: unknown) => fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ url, entries: {} }))
+  write('https://whiteboard.local/')
+  const config = readMachineConfig(dir)
+  assert.deepEqual(config, { url: 'https://whiteboard.local', entries: {} })
+  assert.equal(serverUrl(null, {}), null)
+  assert.equal(serverUrl({ entries: {} }, {}), null)
+  assert.equal(serverUrl(config, {}), 'https://whiteboard.local')
+  assert.equal(serverUrl(config, { WHITEBOARD_URL: 'http://box.local:8080' }), 'http://box.local:8080')
+  assert.throws(() => serverUrl(null, { WHITEBOARD_URL: 'https://whiteboard.local/rg' }), /WHITEBOARD_URL must be/)
+  for (const bad of ['https://whiteboard.local/rg', 'whiteboard.local', 'ftp://whiteboard.local', 7]) {
+    write(bad)
+    assert.throws(() => readMachineConfig(dir), /url must be an http or https address/, JSON.stringify(bad))
   }
 })

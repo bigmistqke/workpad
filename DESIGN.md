@@ -50,7 +50,7 @@ one shared server serves, and that server's state folder (see Entries):
   pages/        the project's pages, served at /<page>
   events.ndjson the project's events: form submits, threads, comments, and what agents received and handled
   token         the secret for what runs code (the terminal)
-  server.json   the port and process of the project's running server
+  server.json   the port and process of the project's running server (and its URL, with $WHITEBOARD_URL)
   server.log    that server's output
   .gitignore    everything but config.ts: remove a line to keep it in git
 ```
@@ -1220,3 +1220,6 @@ module in `dist/` sits at another depth than its source.
   and the shared server when its config names none.
 - `$WHITEBOARD_HOST` (else the machine config's `host`, else 127.0.0.1): the
   address the servers listen on; a server in a container takes 0.0.0.0.
+- `$WHITEBOARD_URL` (else, for the shared server, the machine config's `url`):
+  where a server is reached when not at `http://localhost:<port>`, recorded
+  in its `server.json` (as `url`, beside `port`) for the command line.

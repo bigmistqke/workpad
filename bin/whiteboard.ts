@@ -40,7 +40,7 @@ import { markdownFiles, migrate } from '../src/migrate.ts'
 import { anchorsOf, hashOf, type Anchor } from '../src/anchors.ts'
 import { projectToken } from '../src/auth.ts'
 import { PACKAGE_DIR, packagePath } from '../src/package.ts'
-import { alive, recordedPid, recordedPort, recordedSharedPort, runningServer, sharedServer, stuck, stuckAt } from '../src/running.ts'
+import { alive, recordedOrigin, recordedPid, runningServer, sharedServer, stuck, stuckAt } from '../src/running.ts'
 import {
   machineDir,
   machineServerFile,
@@ -160,7 +160,8 @@ function isShared(proj: Project): boolean {
 
 /**
  * The running server of this project: the URL it is served at (`http://localhost:4777`, or
- * `http://localhost:4777/rg/develop` under the shared server), or null.
+ * `http://localhost:4777/rg/develop` under the shared server; at the URL the server recorded when
+ * it has one, `https://whiteboard.local/rg/develop`), or null.
  */
 async function running(proj: Project): Promise<string | null> {
   if (!isShared(proj)) return runningServer(proj)
@@ -195,8 +196,8 @@ async function ensureServer(): Promise<string> {
         )
       return base
     }
-    const port = recordedSharedPort(machineServerFile())
-    if (!server && port && (await stuckAt(port))) throw new Error(stuck(port, 'its login service log'))
+    const at = recordedOrigin(machineServerFile())
+    if (!server && at && (await stuckAt(at))) throw new Error(stuck(at, 'its login service log'))
     throw new Error(
       server
         ? `the shared server at ${server.origin} does not serve ${proj.dir}; is it in an include of ${machineDir()}/config.json?`
@@ -280,10 +281,10 @@ async function needServer(): Promise<string> {
   const base = await running(proj)
   if (base) return base
   if (isShared(proj)) {
-    const port = recordedSharedPort(machineServerFile())
+    const at = recordedOrigin(machineServerFile())
     throw new Error(
-      port
-        ? `the shared server recorded on port ${port} did not answer, or does not serve ${proj.dir}`
+      at
+        ? `the shared server recorded at ${at} did not answer, or does not serve ${proj.dir}`
         : "the shared server is not running. It is started outside the agents' sandboxes: as a login service, or with `whiteboard serve` in a terminal, outside any project",
     )
   }
@@ -1277,8 +1278,8 @@ switch (cmd) {
           if (!base) {
             // not running, or running and stuck: the second is said, not taken for the first
             const shared = isShared(project)
-            const port = shared ? recordedSharedPort(machineServerFile()) : recordedPort(project)
-            if (port && (await stuckAt(port))) throw new Error(stuck(port, shared ? 'its login service log' : project.logFile))
+            const at = recordedOrigin(shared ? machineServerFile() : project.serverFile)
+            if (at && (await stuckAt(at))) throw new Error(stuck(at, shared ? 'its login service log' : project.logFile))
             return null
           }
           const health = isShared(project)

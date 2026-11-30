@@ -1,6 +1,7 @@
-// Finding a project's running server: the port in .whiteboard/server.json, checked by asking the
-// server which project it serves (the port may since have been taken by another project's). The
-// command line uses it to reach the server, and a starting server to see whether one runs already.
+// Finding a project's running server: where .whiteboard/server.json says it is (its URL when one is
+// configured, else its port at localhost), checked by asking the server which project it serves (the
+// port may since have been taken by another project's). The command line uses it to reach the
+// server, and a starting server to see whether one runs already.
 import fs from 'node:fs'
 import net from 'node:net'
 import type { Project } from './config.ts'
@@ -15,6 +16,20 @@ const HEALTH_TIMEOUT = 5000
 export function recordedPort(project: Project): number | null {
   try {
     return Number(JSON.parse(fs.readFileSync(project.serverFile, 'utf8')).port) || null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Where the server a record (a server.json) names is reached: the URL it recorded (a server in a
+ * container, see serverUrl in entries.ts), else its port at localhost; null without a record.
+ */
+export function recordedOrigin(file: string): string | null {
+  try {
+    const record = JSON.parse(fs.readFileSync(file, 'utf8'))
+    if (typeof record.url === 'string' && record.url) return record.url
+    return Number(record.port) ? `http://localhost:${Number(record.port)}` : null
   } catch {
     return null
   }
@@ -41,9 +56,8 @@ export function alive(pid: number): boolean {
 
 /** The base URL of this project's running server, or null. `except`: a process to not count (the asking server itself). */
 export async function runningServer(project: Project, { except }: { except?: number } = {}): Promise<string | null> {
-  const port = recordedPort(project)
-  if (!port) return null
-  const base = `http://localhost:${port}`
+  const base = recordedOrigin(project.serverFile)
+  if (!base) return null
   try {
     const res = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(HEALTH_TIMEOUT) })
     const health = res.ok ? await res.json() : null
@@ -71,16 +85,15 @@ export function recordedSharedPort(file: string): number | null {
 }
 
 /**
- * The machine's running shared server, or null: the port in its record, checked by asking it.
+ * The machine's running shared server, or null: where its record says it is, checked by asking it.
  * `rescan`: have it look for projects first (one just made, say). `except`: a process not to count.
  */
 export async function sharedServer(
   file: string,
   { rescan = false, except }: { rescan?: boolean; except?: number } = {},
 ): Promise<SharedServer | null> {
-  const port = recordedSharedPort(file)
-  if (!port) return null
-  const origin = `http://localhost:${port}`
+  const origin = recordedOrigin(file)
+  if (!origin) return null
   try {
     const res = await fetch(`${origin}/api/health${rescan ? '?rescan' : ''}`, {
       signal: AbortSignal.timeout(HEALTH_TIMEOUT),
@@ -94,13 +107,17 @@ export async function sharedServer(
 }
 
 /**
- * Does something accept connections on `port`? For a server whose health check got no answer: one
- * that accepts but doesn't answer is stuck (its event loop blocked, or out of file descriptors),
- * which is not the same as one that isn't running, and is said otherwise.
+ * Does something accept connections at `origin` (a server's, as recordedOrigin gives it)? For a
+ * server whose health check got no answer: one that accepts but doesn't answer is stuck (its event
+ * loop blocked, or out of file descriptors), which is not the same as one that isn't running, and is
+ * said otherwise. Localhost is asked at 127.0.0.1, where the servers listen by default.
  */
-export function accepts(port: number, timeout = 1000): Promise<boolean> {
+export function accepts(origin: string, timeout = 1000): Promise<boolean> {
+  const url = new URL(origin)
+  const host = url.hostname === 'localhost' ? '127.0.0.1' : url.hostname.replace(/^\[|\]$/g, '')
+  const port = Number(url.port) || (url.protocol === 'https:' ? 443 : 80)
   return new Promise(resolve => {
-    const socket = net.connect({ port, host: '127.0.0.1' })
+    const socket = net.connect({ port, host })
     const done = (ok: boolean) => {
       socket.destroy()
       resolve(ok)
@@ -111,17 +128,17 @@ export function accepts(port: number, timeout = 1000): Promise<boolean> {
   })
 }
 
-/** A server on `port` that accepts connections and gives its health check no answer at all. */
-export async function stuckAt(port: number): Promise<boolean> {
-  if (!(await accepts(port))) return false
+/** A server at `origin` that accepts connections and gives its health check no answer at all. */
+export async function stuckAt(origin: string): Promise<boolean> {
+  if (!(await accepts(origin))) return false
   try {
-    await fetch(`http://localhost:${port}/api/health`, { signal: AbortSignal.timeout(2000) })
+    await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(2000) })
     return false
   } catch {
     return true
   }
 }
 
-/** What to say about a server on `port` that accepts connections but didn't answer its health check. */
-export const stuck = (port: number, log: string) =>
-  `the server at http://localhost:${port} accepts connections but doesn't answer: it is stuck (its event loop blocked, or out of file descriptors). Restart it; ${log} may say why`
+/** What to say about a server at `origin` that accepts connections but didn't answer its health check. */
+export const stuck = (origin: string, log: string) =>
+  `the server at ${origin} accepts connections but doesn't answer: it is stuck (its event loop blocked, or out of file descriptors). Restart it; ${log} may say why`

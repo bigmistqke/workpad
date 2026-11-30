@@ -1,14 +1,31 @@
 // Running a project's server as a process of its own (`whiteboard serve`, which `whiteboard show`
 // starts in the background): one server per project, on the port it had last time, else the
-// default, else the next free one, recorded in .whiteboard/server.json so the command line finds it.
+// default, else the next free one, recorded in .whiteboard/server.json so the command line finds it
+// (with $WHITEBOARD_URL, where it is reached instead of at localhost: see serverUrl in entries.ts).
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { DEFAULT_PORT, type Project } from './config.ts'
 import { createServer } from './server.ts'
 import { watchServer, watchStalls } from './watchdog.ts'
-import { alive, recordedPid, recordedPort, recordedSharedPort, runningServer, sharedServer, type SharedServer } from './running.ts'
-import { listenHost, machineConfigFile, machineDir, machineServerFile, readMachineConfig, stateDir } from './entries.ts'
+import {
+  alive,
+  recordedPid,
+  recordedPort,
+  recordedSharedPort,
+  runningServer,
+  sharedServer,
+  type SharedServer,
+} from './running.ts'
+import {
+  listenHost,
+  machineConfigFile,
+  machineDir,
+  machineServerFile,
+  readMachineConfig,
+  serverUrl,
+  stateDir,
+} from './entries.ts'
 import { createHub } from './hub.ts'
 import { compareVersions, VERSION } from './package.ts'
 
@@ -31,6 +48,8 @@ export async function start(project: Project): Promise<number> {
   const machine = readMachineConfig()
   const host = listenHost(machine)
   const origins = machine?.origins ?? []
+  // the machine config's url is the shared server's: a project's own takes $WHITEBOARD_URL alone
+  const url = serverUrl(null)
   const wb = createServer(project, { origins: () => origins })
   await wb.config()
   const server = http.createServer((req, res) => {
@@ -47,7 +66,10 @@ export async function start(project: Project): Promise<number> {
   for (const port of candidates) {
     const ok = await listenOn(server, port, host)
     if (!ok) continue
-    fs.writeFileSync(project.serverFile, JSON.stringify({ port, pid: process.pid }, null, 2) + '\n')
+    fs.writeFileSync(
+      project.serverFile,
+      JSON.stringify({ port, pid: process.pid, ...(url && { url }) }, null, 2) + '\n',
+    )
     // listening: from now on its stalls, slow requests and socket errors go to its log
     watchServer(server)
     watchStalls()
@@ -73,7 +95,7 @@ export async function start(project: Project): Promise<number> {
     setTimeout(yieldToOther, 1500).unref()
     setInterval(yieldToOther, 30000).unref()
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit(0))
-    console.log(`whiteboard: ${project.name} (${project.dir}) at http://localhost:${port}`)
+    console.log(`whiteboard: ${project.name} (${project.dir}) at ${url ?? `http://localhost:${port}`}`)
     return port
   }
   throw new Error(`no free port from ${DEFAULT_PORT} to ${DEFAULT_PORT + 50}`)
@@ -81,7 +103,8 @@ export async function start(project: Project): Promise<number> {
 
 // ---- the shared server ---------------------------------------------------------------------------
 // One per machine (see entries.ts and hub.ts): on the machine config's port, else the default, else
-// the next free one, recorded in the machine folder's server.json with its version. A newer
+// the next free one, recorded in the machine folder's server.json with its version, and its URL
+// when the machine config or $WHITEBOARD_URL gives one (see serverUrl in entries.ts). A newer
 // whiteboard takes over from an older one: it asks it to exit, then listens in its place. An older
 // one, or one as new, leaves a running one be.
 
@@ -98,6 +121,7 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
   }
   const config = readMachineConfig(dir)
   if (!config) throw new Error(`no machine config: ${machineConfigFile(dir)}`)
+  const url = serverUrl(config)
   fs.mkdirSync(state, { recursive: true })
   const hub = createHub({ dir, state, onShutdown: () => process.exit(0) })
   const server = http.createServer((req, res) => {
@@ -117,7 +141,10 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
   ]
   for (const port of candidates) {
     if (!(await listenOn(server, port, listenHost(config)))) continue
-    fs.writeFileSync(file, JSON.stringify({ port, pid: process.pid, version: VERSION }, null, 2) + '\n')
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ port, pid: process.pid, version: VERSION, ...(url && { url }) }, null, 2) + '\n',
+    )
     watchServer(server)
     watchStalls()
     try {
@@ -139,8 +166,9 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
     setTimeout(yieldToOther, 1500).unref()
     setInterval(yieldToOther, 30000).unref()
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit(0))
-    console.log(`whiteboard ${VERSION}: the shared server at http://localhost:${port}`)
-    for (const p of hub.projects()) console.log(`  http://localhost:${port}${p.base}/  ${p.dir}`)
+    const origin = url ?? `http://localhost:${port}`
+    console.log(`whiteboard ${VERSION}: the shared server at ${origin}`)
+    for (const p of hub.projects()) console.log(`  ${origin}${p.base}/  ${p.dir}`)
     return port
   }
   throw new Error(`no free port from ${first} to ${first + 50}`)

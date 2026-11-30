@@ -28,6 +28,8 @@ export interface MachineConfig {
   host?: string
   /** the origins besides localhost a page may be at, to open its live channel and use its token */
   origins?: string[]
+  /** where the shared server is reached, when not at http://localhost:<port> (see serverUrl) */
+  url?: string
   entries: Record<string, EntryConfig>
 }
 
@@ -73,6 +75,14 @@ export const machineServerFile = (dir = stateDir()) => path.join(dir, 'server.js
 export const machineLogFile = (dir = stateDir()) => path.join(dir, 'server.log')
 
 const NAME = /^[a-z0-9][a-z0-9._-]*$/i
+
+/** An origin as a browser sends it (a scheme, a host, a port: no path), or null. A trailing / is let pass. */
+function asOrigin(value: unknown): string | null {
+  if (typeof value !== 'string' || !URL.canParse(value)) return null
+  const { origin, protocol } = new URL(value)
+  return origin !== 'null' && /^https?:$/.test(protocol) && value.replace(/\/$/, '') === origin ? origin : null
+}
+
 // a served path's first part is an entry's name: these are the server's own
 const RESERVED = new Set(['api', '_', '-'])
 
@@ -124,18 +134,21 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
   if (raw.origins != null) {
     const bad = () => new Error(`${file}: origins must be a list of origins, such as ["https://whiteboard.local"]`)
     if (!Array.isArray(raw.origins)) throw bad()
-    origins = raw.origins.map((o: unknown) => {
-      if (typeof o !== 'string' || !URL.canParse(o)) throw bad()
-      const origin = new URL(o).origin
-      // an origin is a scheme, a host and a port: no path, as a browser's Origin header has none
-      if (origin === 'null' || o.replace(/\/$/, '') !== origin) throw bad()
-      return origin
-    })
+    origins = []
+    for (const o of raw.origins as unknown[]) {
+      const origin = asOrigin(o)
+      if (!origin) throw bad()
+      origins.push(origin)
+    }
   }
+  const url = raw.url == null ? undefined : asOrigin(raw.url)
+  if (url === null)
+    throw new Error(`${file}: url must be an http or https address without a path, such as https://whiteboard.local`)
   return {
     ...(port !== undefined && { port }),
     ...(raw.host != null && { host: raw.host as string }),
     ...(origins && { origins }),
+    ...(url && { url }),
     entries,
   }
 }
@@ -147,6 +160,25 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
  */
 export const listenHost = (config: MachineConfig | null, env: NodeJS.ProcessEnv = process.env): string =>
   env.WHITEBOARD_HOST || config?.host || '127.0.0.1'
+
+/**
+ * Where a server is reached, when not at http://localhost:<port>: `$WHITEBOARD_URL`, else the
+ * machine config's `url` (pass the config for the shared server alone: a project's own server has a
+ * port of its own, so one URL for all of them can't be). A server in a container, with no port on
+ * this machine, is at an address of its own (`https://whiteboard.local`). The server records it,
+ * and the command line reaches it there. Null: at localhost, the default.
+ */
+export function serverUrl(config: MachineConfig | null, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (env.WHITEBOARD_URL) {
+    const url = asOrigin(env.WHITEBOARD_URL)
+    if (!url)
+      throw new Error(
+        `$WHITEBOARD_URL must be an http or https address without a path, such as https://whiteboard.local`,
+      )
+    return url
+  }
+  return config?.url ?? null
+}
 
 /** `~` and `~/…` as the home folder; the rest resolved, with / separators. */
 export const expandHome = (p: string, home = os.homedir()): string =>
