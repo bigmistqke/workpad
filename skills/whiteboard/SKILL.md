@@ -76,7 +76,44 @@ sets `files: false`, as a project in the home folder does). Link to existing
 documents and code from your pages with relative paths instead of copying
 them.
 
-Write for a reader who comes back later:
+### Show, don't tell
+
+Prose is good at what only prose does: a reason, a trade-off, a nuance,
+the thread that ties a page together. It turns into noise when it carries
+what a picture or a structure would show at a glance: an order, a
+relation, a state, a comparison. So notice what a passage is really
+carrying, and take the first form that carries that:
+
+1. **How something looks**: an image, a screenshot.
+2. **A change**, where it comes from and where it goes: two pictures,
+   before → after.
+3. **A choice between versions**: a picture each, side by side or in
+   `tabs`.
+4. **What happens after what**: a sequence diagram, a `timeline`.
+5. **What something can be, and what moves it on**: a state diagram.
+   Many problems hide one: "once", "until", "while", "again" are its
+   transitions.
+6. **What holds, calls, depends on or flows into what**, a choice
+   between paths: a flowchart.
+7. **Several items with the same parts**: a table, a `grid`.
+8. **A reason, a trade-off, a nuance**: prose.
+
+Prose is also the glue: it makes the pictures a story. A line before a
+diagram or a table says what to look for in it; a line after says what it
+means, and leads to the next. Without that, a page is a stack of figures.
+
+Put depth the first view doesn't need in `:::details`, but only depth:
+a page that is all folds hides as much as one that is all prose.
+
+Content of one kind gets one form, the problems included: the names that
+don't fit go in the same table as those that do, with a column that marks
+them.
+
+When you rework a page into this shape, keep every fact; change only
+where it sits. And in a message (a chat reply, your summary in the
+terminal), link to the section or form instead of retelling it.
+
+### Write for a reader who comes back later
 
 - Lead with the state of things; put depth in `:::details[…]` blocks so the
   page stays scannable.
