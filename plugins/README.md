@@ -249,6 +249,42 @@ Something that covers the bottom of the window says how much in
 `--wb-inset-bottom`, and the page keeps clear of it. A plugin can't be
 named like a built-in command or a folder of the core.
 
+## Looking like the rest of the page
+
+A block that draws its own interface looks like whiteboard when it leaves
+the page's styles alone:
+
+- **Plain elements are styled already.** `button`, `input`, `textarea` and
+  `select` get the page's look (font, padding, border, focus ring, light
+  and dark) from the base stylesheet. Use them bare: a block that sets their
+  background, border or font looks home-made next to the forms around it.
+  The same goes for `kbd`, `code`, tables and lists in markdown it renders.
+- **Colours and sizes are variables on `:root`:** `--text`, `--muted`,
+  `--bg`, `--surface`, `--tint` (a subtle fill), `--border`, `--accent` (and
+  `--accent-text` on it), `--ok`, `--warn`, `--bad`, `--wb-sending` (what
+  is on its way), the type sizes `--text-size` and `--ui-tiny`, the spacing
+  steps `--space-xs` … `--space-2xl`, and `--radius-sm`. Each one is right
+  in both themes, so a block needs no dark mode of its own. A canvas reads
+  them with `getComputedStyle`, and draws again when `api.theme` changes.
+- **Don't build what whiteboard has.** A thread of messages is a chat:
+  `::chat{name=…}` in the block's markdown, or through `api.blocks()` for
+  things the reader makes in the browser (a note under each of them). It
+  brings drafts, sending, unread marks and the agent's replies as small
+  pages; one of the block's own has none of that.
+
+## Keys and files
+
+- **Keys.** The page has its own keys, and space scrolls it. A block that
+  takes keys (play, switch) listens on its own element, made focusable
+  (`tabIndex = 0`) and focused when the reader clicks in it, never on
+  `window`; and it leaves keys alone while the target is a text field.
+  Give each key a visible button too, so nothing depends on focus.
+- **Files.** A file in the repository is served at `/-/<path>` as it is,
+  any type (an image, a WAV, a PDF): `ctx.fileUrl(src)` gives its address
+  from a path relative to the page, and a link in the block's markdown is
+  rewritten to it already. Files the repository ignores in git are served
+  too; the config's `files` setting is what leaves things out.
+
 ## Patterns in the built-in plugins
 
 | want | look at |

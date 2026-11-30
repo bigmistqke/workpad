@@ -617,6 +617,13 @@ own for this. What a change takes:
 | browser code (a plugin's `client.ts`/`client.tsx`, `src/client/`) | `npm run dev` running; open pages reload |
 | the core (`src/`, `bin/`, the markdown engine in `src/pages/`) | restart the project's server; commands pick it up on their next run |
 
+Restarting a project's server: stop the process in
+`.whiteboard/server.json` (`kill $(node -p "require('./.whiteboard/server.json').pid")`),
+and the next `whiteboard show` starts it again from the current source.
+Running commands that started before a change (a `listen`, the Claude
+channel) keep the code they started with until they are started again;
+they do pick up changes to the project's config and its local plugins.
+
 Don't use `npm link` for this: it links `whiteboard` to the build, which
 changes only when you run `npm run build`. Without a global command,
 `node bin/whiteboard.ts <command>` works from inside the clone.

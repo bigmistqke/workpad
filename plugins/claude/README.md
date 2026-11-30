@@ -21,6 +21,25 @@ takes them out again, leaving other servers, hooks and settings as they
 are. What they write runs the project's own copy of whiteboard when it
 depends on one, so the files can be committed for everyone who works on it.
 
+## Setting it up, in order
+
+In a project where an agent should get your answers without waiting for
+them:
+
+1. `whiteboard init`, then add `claude()` to the plugins in
+   `.whiteboard/config.ts` (example above).
+2. `whiteboard claude install`: the channel in `.mcp.json`, the hooks in
+   `.claude/settings.json`.
+3. Start Claude Code with the channel:
+   `claude --dangerously-load-development-channels server:whiteboard`. A
+   session started before step 2 has no channel to load: start it again.
+   At "New MCP server found", choose to use it; Esc disables it.
+4. In the session, the agent runs `whiteboard agent ping`, and confirms the
+   pong with `whiteboard agent ping <code>`.
+5. The channel then follows the session's pages: those it makes with
+   `whiteboard new`, also later ones. `whiteboard claude doctor` says what
+   is missing when answers don't arrive.
+
 ## The channel
 
 An MCP server, `whiteboard claude channel`, that Claude Code starts
