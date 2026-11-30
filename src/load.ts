@@ -18,15 +18,21 @@ import { FROM_SOURCE, PACKAGE_DIR } from './package.ts'
 const ENGINE_DIR = PACKAGE_DIR
 const PACKAGE = '@bigmistqke/whiteboard'
 
+type Exports = Record<string, string | { source?: string; default?: string }>
+
+/** The package's `exports`, read afresh; undefined when its package.json can't be read. */
+function ownExports(): Exports | undefined {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(ENGINE_DIR, 'package.json'), 'utf8')).exports
+  } catch {
+    return undefined
+  }
+}
+
 /** The file `@bigmistqke/whiteboard` or one of its parts is, by the package's `exports`; null for none. */
 function ownFile(specifier: string): string | null {
   if (specifier !== PACKAGE && !specifier.startsWith(PACKAGE + '/')) return null
-  let exports: Record<string, string | { source?: string; default?: string }> | undefined
-  try {
-    exports = JSON.parse(fs.readFileSync(path.join(ENGINE_DIR, 'package.json'), 'utf8')).exports
-  } catch {
-    return null
-  }
+  const exports = ownExports()
   const target = exports?.[specifier === PACKAGE ? '.' : `./${specifier.slice(PACKAGE.length + 1)}`]
   const file = typeof target === 'string' ? target : (FROM_SOURCE && target?.source) || target?.default
   return file ? path.join(ENGINE_DIR, file) : null
@@ -50,6 +56,16 @@ export function installHooks() {
         const v = context.parentURL && versionOf(context.parentURL)
         return { url: v ? `${url}?wb-v=${v}` : url, shortCircuit: true, format: moduleFormat(own) ?? 'module' }
       }
+      // a part the package doesn't have (renamed, say): say so, and which it has. Handed on to Node,
+      // it would look for the package in node_modules and, without one, say the whole package is missing
+      const exports = specifier.startsWith(PACKAGE + '/') && ownExports()
+      if (exports)
+        throw new Error(
+          `${PACKAGE} has no part "${specifier.slice(PACKAGE.length + 1)}"; its parts: ${Object.keys(exports)
+            .filter(k => k !== '.' && !k.endsWith('.json'))
+            .map(k => k.slice(2))
+            .join(', ')}`,
+        )
       const resolved = next(specifier, context)
       if (!resolved.url.startsWith('file:') || resolved.url.includes('/node_modules/')) return resolved
       const v = versionOf(resolved.url) ?? (context.parentURL?.startsWith('file:') && versionOf(context.parentURL))

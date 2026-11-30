@@ -108,8 +108,15 @@ function checkPlugin(e: Plugin, where: string | null) {
  * replaces it. Their blocks make the pages. `pages: false` leaves the pages out, for the command
  * line, which only needs the plugins (their commands, the session, their events).
  */
+/**
+ * How long a config that failed to load is kept before it is tried again: what failed may lie
+ * outside its file (a package installed, a link made), and no change to the file would reload it.
+ */
+const RETRY_FAILED_MS = 5000
+
 export function createConfigLoader(proj: Project, { pages: withPages = true } = {}) {
   let cached: Promise<LoadedConfig> | null = null
+  let failedAt: number | null = null
 
   async function load(): Promise<Omit<LoadedConfig, 'errors'>> {
     // no config file: the defaults, the same as an empty config
@@ -172,9 +179,15 @@ export function createConfigLoader(proj: Project, { pages: withPages = true } = 
   }
 
   function config(): Promise<LoadedConfig> {
+    if (failedAt !== null && Date.now() - failedAt > RETRY_FAILED_MS) cached = null
     cached ??= load().then(
-      value => ({ ...value, errors: [] }),
-      error => ({
+      value => {
+        failedAt = null
+        return { ...value, errors: [] }
+      },
+      error => (
+        (failedAt = Date.now()),
+        {
         pages: null,
         plugins: [],
         handedOut: new Set<string>(),
@@ -184,7 +197,8 @@ export function createConfigLoader(proj: Project, { pages: withPages = true } = 
         fileFilter: fileFilter(),
         build: {},
         errors: [error],
-      }),
+      }
+      ),
     )
     return cached
   }
@@ -193,6 +207,7 @@ export function createConfigLoader(proj: Project, { pages: withPages = true } = 
     config,
     invalidate: () => {
       cached = null
+      failedAt = null
     },
   }
 }
