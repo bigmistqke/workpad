@@ -9,6 +9,9 @@
   /* one column, as wide as the form: wide content (a code block) scrolls inside it, not past it */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2xl);
+  /* taller than its content (a card a grid's row stretches): the content packs at the top, the
+     room is left below it, instead of spread between its parts */
+  align-content: start;
 }
 .wb-form-pending {
   min-height: 72px;
