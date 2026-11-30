@@ -28,6 +28,8 @@ import {
   fromReader,
   receivedIds,
   channelSince,
+  subscriptions,
+  UNSUBSCRIBE,
 } from '../src/events.ts'
 import { BUILTIN_COMMANDS, createConfigLoader, pluginDir } from '../src/loader.ts'
 import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } from '../src/plugins.ts'
@@ -438,7 +440,7 @@ const projectConfig = (proj: Project) => {
 /** Subscribe `agent` to `page`, unless it is already (or nobody says who it is). */
 function subscribe(proj: Project, page: string, agent: string | null, data?: Record<string, unknown>) {
   if (!agent) return
-  const already = readEvents(proj.eventsFile).some(e => e.page === page && e.type === SUBSCRIBE && e.by === agent)
+  const already = subscriptions(readEvents(proj.eventsFile)).some(e => e.page === page && e.by === agent)
   if (!already) appendEvent(proj.eventsFile, { page, type: SUBSCRIBE, ...(data ? { data } : {}) }, 'cli', agent)
 }
 
@@ -609,11 +611,8 @@ switch (cmd) {
       const names = namesOf(events)
       const subscribed = new Map<string, string[]>()
       const seen = new Set<string>()
-      for (const e of events) {
-        if (!e.by) continue
-        seen.add(e.by)
-        if (e.type === SUBSCRIBE) subscribed.set(e.by, [...(subscribed.get(e.by) ?? []), e.page])
-      }
+      for (const e of events) if (e.by) seen.add(e.by)
+      for (const e of subscriptions(events)) subscribed.set(e.by!, [...(subscribed.get(e.by!) ?? []), e.page || 'every page'])
       const listening = new Map<string, string[]>()
       const base = await running(proj)
       if (base)
@@ -631,7 +630,30 @@ switch (cmd) {
         console.log(who)
         if (subscribed.has(id)) console.log(`  subscribed: ${[...new Set(subscribed.get(id))].join(', ')}`)
         if (listening.has(id)) console.log(`  listening: ${[...new Set(listening.get(id))].join(', ')}`)
+        // subscribed and not listening: gone, or between turns; one that is gone is taken off with unsubscribe
+        else if (subscribed.has(id) && base)
+          console.log(`  not listening now (gone? \`whiteboard agent unsubscribe ${id}\` takes it off its pages)`)
       }
+      break
+    }
+    if (sub === 'unsubscribe') {
+      // An agent's subscriptions, taken off: one gone for good (a relay that stopped) stays a
+      // subscriber of its pages otherwise. By its id or its name; the pages named, else all
+      if (!arg) throw new Error('usage: whiteboard agent unsubscribe <agent> [--page <page>…]')
+      const events = readEvents(proj.eventsFile)
+      const byName = [...namesOf(events)].find(([, name]) => name === arg)?.[0]
+      const agent = subscriptions(events).some(e => e.by === arg) ? arg : (byName ?? arg)
+      const mine = subscriptions(events).filter(e => e.by === agent)
+      if (!mine.length) throw new Error(`${arg} is subscribed to no page here`)
+      const pages = [...new Set(pagesGiven.map(p => pageId(proj, p)))]
+      for (const page of pages)
+        if (!mine.some(e => e.page === page))
+          throw new Error(`${arg} isn't subscribed to ${page}: its pages are ${mine.map(e => e.page || 'every page').join(', ')}`)
+      if (pages.length)
+        for (const page of pages) appendEvent(proj.eventsFile, { page: '', type: UNSUBSCRIBE, data: { agent, page } }, 'cli', me)
+      else appendEvent(proj.eventsFile, { page: '', type: UNSUBSCRIBE, data: { agent } }, 'cli', me)
+      const off = pages.length ? pages : [...new Set(mine.map(e => e.page || 'every page'))]
+      console.log(`${arg} is off ${off.length === 1 ? off[0] : `${off.length} pages: ${off.join(', ')}`}`)
       break
     }
     if (sub === 'ping') {
@@ -677,7 +699,9 @@ switch (cmd) {
       }
       break
     }
-    throw new Error('usage: whiteboard agent [name <name> | name --clear | list | ping [<code>]]')
+    throw new Error(
+      'usage: whiteboard agent [name <name> | name --clear | list | unsubscribe <agent> [--page <p>…] | ping [<code>]]',
+    )
   }
   case 'show': {
     if (!positionals[0]) throw new Error('usage: whiteboard show <page|file> [<anchor>]')

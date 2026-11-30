@@ -29,7 +29,7 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
   },
 
   agent: {
-    usage: '[name <name> | name --clear | list | ping [<code>]]',
+    usage: '[name <name> | name --clear | list | unsubscribe <agent> [--page <p>…] | ping [<code>]]',
     summary: 'who you are on the boards: your id and name; name yourself, see who else is around, check a channel reaches you',
     details: `Your id is --agent, else WHITEBOARD_AGENT, else the session an agent plugin names (claude(),
 opencode()). Alone, it says your id and your name.
@@ -38,7 +38,9 @@ opencode()). Alone, it says your id and your name.
                        one takes the old one's place; --clear drops it. Kept on no page, so deleting a
                        page keeps it
   list                 everyone on this board: their name and id, what each is subscribed to, what
-                       each listens on now
+                       each listens on now; subscribed and not listening is said
+  unsubscribe <agent>  take an agent (its id or name) off the pages named with --page, else off all
+                       of them: one that is gone (a relay that stopped) stays a subscriber otherwise
   ping [<code>]        does what a plugin pushes reach you? It pings your channel, which pushes a pong
                        into the session, the way answers will, with the code to confirm with. Once
                        confirmed, the channel listens on your pages, and the answers it brings count

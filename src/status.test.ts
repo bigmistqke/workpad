@@ -1,7 +1,7 @@
 // Where a question stands: the one definition the server and the page share.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { awaiting, settleNested, heard, projectStatus, questionState, statusLines, unreadMessages } from './status.ts'
+import { awaiting, settleNested, heard, projectStatus, questionState, statusLines, unreadMessages, subscriptions } from './status.ts'
 import type { FormState, Listener, PageStatus, WbEvent } from './define.ts'
 
 const event = (id: string, type: string, from?: 'cli'): WbEvent => ({
@@ -250,4 +250,24 @@ test('projectStatus: a subscription covers the pages below it, and one on every 
       notes: ['all', 'lead'],
     },
   )
+})
+
+test('subscriptions: an unsubscribe takes an agent off one page, or off all of them; subscribing again counts', () => {
+  const ev = (id: string, page: string, type: string, by: string, data: Record<string, unknown> = {}): WbEvent => ({
+    id,
+    ts: '1',
+    page,
+    type,
+    action: null,
+    data,
+    from: 'cli',
+    by,
+  })
+  const sub = (id: string, page: string, by: string) => ev(id, page, 'whiteboard:subscribe', by)
+  const unsub = (id: string, data: Record<string, unknown>) => ev(id, '', 'whiteboard:unsubscribe', 'lead', data)
+  const live = (events: WbEvent[]) => subscriptions(events).map(e => `${e.by}@${e.page}`)
+  const base = [sub('1', 'a', 'relay'), sub('2', 'b', 'relay'), sub('3', 'a', 'me')]
+  assert.deepEqual(live([...base, unsub('4', { agent: 'relay', page: 'a' })]), ['relay@b', 'me@a'])
+  assert.deepEqual(live([...base, unsub('4', { agent: 'relay' })]), ['me@a'])
+  assert.deepEqual(live([...base, unsub('4', { agent: 'relay' }), sub('5', 'a', 'relay')]), ['me@a', 'relay@a'])
 })

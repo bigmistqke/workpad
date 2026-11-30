@@ -600,7 +600,7 @@ export function createDocs(blocks: () => ResolvedBlocks) {
     }).filter(Boolean)
     return `# Pages
 
-A page is markdown: GFM tables, \`<details>\`, raw HTML and a hand-written \`<form name="…">\` work as they are. Blocks: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). What the reader answers comes back as events. A block nobody brings renders its content, so a typo never breaks a page.
+A page is markdown: GFM tables, \`<details>\`, raw HTML and a hand-written \`<form name="…">\` work as they are. Blocks: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). What the reader answers comes back as events: through your session's channel once \`whiteboard agent ping\` confirmed it (once a session), else with \`whiteboard listen\`. A block nobody brings renders its content, so a typo never breaks a page.
 
 \`\`\`\`text
 ${groups.join('\n\n')}

@@ -162,6 +162,25 @@ export const RECEIVED = 'whiteboard:received'
 export const SUBSCRIBE = 'whiteboard:subscribe'
 
 /**
+ * The type of the event that takes an agent's subscriptions off (`whiteboard agent unsubscribe`):
+ * `{ agent, page? }`, on no page; without a page, all of them. Its `by` is whoever ran it.
+ */
+export const UNSUBSCRIBE = 'whiteboard:unsubscribe'
+
+/** The subscriptions in force, in the order they were made: each not taken off by a later UNSUBSCRIBE. */
+export function subscriptions(events: WbEvent[]): WbEvent[] {
+  let live: WbEvent[] = []
+  for (const e of events) {
+    if (e.type === SUBSCRIBE && e.by) live.push(e)
+    else if (e.type === UNSUBSCRIBE && typeof e.data?.agent === 'string') {
+      const { agent, page } = e.data as { agent: string; page?: string }
+      live = live.filter(s => s.by !== agent || (page !== undefined && s.page !== page))
+    }
+  }
+  return live
+}
+
+/**
  * The type of the event that names an agent (its `by`): `{ name }`, on no page, so a page deleted
  * keeps it. `whiteboard agent name` keeps one per agent: setting one drops the one before.
  */
@@ -189,8 +208,8 @@ export function receivedIds(events: WbEvent[]): Set<string> {
  */
 export function channelSince(events: WbEvent[], agent: string, page: string): string | null {
   let since: string | null = null
-  for (const e of events) {
-    if (e.type !== SUBSCRIBE || e.by !== agent) continue
+  for (const e of subscriptions(events)) {
+    if (e.by !== agent) continue
     if (!(e.page === '' || e.page === page || page.startsWith(`${e.page}/`))) continue
     if (!e.data?.channel) return null
     since ??= e.id
@@ -309,10 +328,10 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
     if (!list) byPage.set(e.page, (list = []))
     list.push(e)
     if (fromReader(e)) last.set(e.page, e.ts)
-    else if (e.type === SUBSCRIBE && e.by) {
-      const now = subscribers.get(e.page) ?? []
-      if (!now.includes(e.by)) subscribers.set(e.page, [...now, e.by])
-    }
+  }
+  for (const e of subscriptions(events)) {
+    const now = subscribers.get(e.page) ?? []
+    if (!now.includes(e.by!)) subscribers.set(e.page, [...now, e.by!])
   }
   return {
     received,
