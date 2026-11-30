@@ -324,3 +324,34 @@ test("a machine config that can't be read stops a command, rather than it starti
   )
   assert.ok(!fs.existsSync(path.join(a, '.whiteboard', 'server.json')), 'no server of its own')
 })
+
+test('a listen that runs for long hears the events of a plugin added to the config after it started', async () => {
+  const m = await machine()
+  const a = m.make('jobs/a')
+  await serve(m)
+  const listen = m.run(a, 'listen', '--page', 'plan')
+  await until('the listen to listen', async () => {
+    const listeners = (await (
+      await fetch(`http://127.0.0.1:${m.port}/rg/jobs/a/api/listeners?page=plan`)
+    ).json()) as unknown[]
+    return listeners.length > 0
+  })
+  // a local plugin whose event reaches an agent, added while the listen runs (the channel is one)
+  fs.mkdirSync(path.join(a, '.whiteboard', 'plugins'), { recursive: true })
+  fs.writeFileSync(
+    path.join(a, '.whiteboard', 'plugins', 'notes.ts'),
+    "export default { name: 'notes', events: { 'notes:new': { handOut: true } } }\n",
+  )
+  fs.writeFileSync(
+    path.join(a, '.whiteboard', 'config.ts'),
+    "import notes from './plugins/notes.ts'\nexport default { plugins: [notes] }\n",
+  )
+  await new Promise(r => setTimeout(r, 3000))
+  await fetch(`http://127.0.0.1:${m.port}/rg/jobs/a/api/events`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ page: 'plan', type: 'notes:new', data: { text: 'here' } }),
+  })
+  const line = await until('the note to be handed out', () => listen.output().trim())
+  assert.equal(JSON.parse(line.split('\n')[0]!).type, 'notes:new')
+})

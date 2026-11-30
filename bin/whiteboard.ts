@@ -435,6 +435,56 @@ const projectConfig = (proj: Project) => {
 }
 
 /**
+ * What the config is made of, as modification times: the config file and the local plugins in
+ * `.whiteboard/plugins/`. A different stamp means a command that runs for long (the channel) has an
+ * old config.
+ */
+function configStamp(proj: Project): string {
+  const dir = path.join(proj.wb, 'plugins')
+  let local: string[] = []
+  try {
+    local = (fs.readdirSync(dir, { recursive: true }) as string[])
+      .filter(f => /\.(ts|js|mjs|mts)$/.test(f))
+      .map(f => path.join(dir, f))
+  } catch {
+    /* no local plugins */
+  }
+  return [proj.configFile, ...local]
+    .filter((f): f is string => !!f)
+    .map(f => {
+      try {
+        return `${f}@${fs.statSync(f).mtimeMs}`
+      } catch {
+        return ''
+      }
+    })
+    .join('|')
+}
+
+/**
+ * Which event types reach an agent, kept up to date for as long as `signal` doesn't abort: a hand-out
+ * that runs for long (the channel, a `listen` without --wait) hears of a plugin added to the config
+ * after it started, rather than leaving that plugin's events for nobody.
+ */
+async function liveForAgent(proj: Project, signal?: AbortSignal): Promise<(type: string) => boolean> {
+  let handed = (await projectConfig(proj)).handedOut
+  let stamp = configStamp(proj)
+  const timer = setInterval(() => {
+    const now = configStamp(proj)
+    if (now === stamp) return
+    stamp = now
+    loaded.set(proj.dir, createConfigLoader(proj, { pages: false }).config())
+    void projectConfig(proj).then(c => {
+      // a config that fails to load while it is being written keeps the types from before
+      if (!c.errors.length) handed = c.handedOut
+    })
+  }, 2000)
+  timer.unref()
+  signal?.addEventListener('abort', () => clearInterval(timer))
+  return type => forAgent(handed)(type)
+}
+
+/**
  * Who runs this command: `--agent`, else `WHITEBOARD_AGENT`, else the agent session a plugin names; null
  * when none says (a bare process). Any harness, a shell or a script can name itself with the first
  * two: a plugin only fills it in for the agent programs it knows.
@@ -1108,7 +1158,7 @@ switch (cmd) {
       await entryListen(entry, f, agent)
       break
     }
-    const { handedOut } = await projectConfig(proj)
+    const isForAgent = await liveForAgent(proj)
     // the pages it listens on: each --page, so an agent with several pages needs one listen; who
     // listens on a page is subscribed to it (once), so it outlasts this listen
     const pages = [...new Set(pagesGiven.map(p => pageId(proj, p)))]
@@ -1121,7 +1171,7 @@ switch (cmd) {
     // one line each; one handed out before and still not handled says so
     const print = (e: WbEvent, again: boolean) => console.log(JSON.stringify(again ? { ...e, again: true } : e))
     const at = () => needServer().catch(() => null)
-    const options = { batch: !!opts.wait, forAgent: forAgent(handedOut), agent }
+    const options = { batch: !!opts.wait, forAgent: isForAgent, agent }
     if (opts.timeout && opts.wait)
       setTimeout(
         () => {
@@ -1296,7 +1346,7 @@ switch (cmd) {
         handOut: async (filter, onEvent, options) =>
           handOut(project.eventsFile, { ...filter, page: filter.page ? pageId(project, filter.page) : null }, onEvent, {
             ...options,
-            forAgent: forAgent((await projectConfig(project)).handedOut),
+            forAgent: await liveForAgent(project, options?.signal),
           }),
         listen: (page, { agent = null } = {}) =>
           listen({
