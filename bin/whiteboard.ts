@@ -34,7 +34,7 @@ import { thread } from '../src/thread.ts'
 import { anchorsOf, hashOf, type Anchor } from '../src/anchors.ts'
 import { projectToken } from '../src/auth.ts'
 import { PACKAGE_DIR, packagePath } from '../src/package.ts'
-import { alive, recordedPid, recordedSharedPort, runningServer, sharedServer } from '../src/running.ts'
+import { alive, recordedPid, recordedPort, recordedSharedPort, runningServer, sharedServer, stuck, stuckAt } from '../src/running.ts'
 import {
   machineDir,
   machineServerFile,
@@ -189,6 +189,8 @@ async function ensureServer(): Promise<string> {
         )
       return base
     }
+    const port = recordedSharedPort(machineServerFile())
+    if (!server && port && (await stuckAt(port))) throw new Error(stuck(port, 'its login service log'))
     throw new Error(
       server
         ? `the shared server at ${server.origin} does not serve ${proj.dir}; is it in an include of ${machineDir()}/config.json?`
@@ -1217,7 +1219,13 @@ switch (cmd) {
         server: ensureServer,
         running: async () => {
           const base = await running(project)
-          if (!base) return null
+          if (!base) {
+            // not running, or running and stuck: the second is said, not taken for the first
+            const shared = isShared(project)
+            const port = shared ? recordedSharedPort(machineServerFile()) : recordedPort(project)
+            if (port && (await stuckAt(port))) throw new Error(stuck(port, shared ? 'its login service log' : project.logFile))
+            return null
+          }
           const health = isShared(project)
             ? await sharedServer(machineServerFile())
             : await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(5000) })

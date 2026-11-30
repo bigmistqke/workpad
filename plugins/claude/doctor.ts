@@ -212,9 +212,12 @@ export async function doctor(ctx: CommandContext) {
   }
 
   // 4. the server, its version, and a channel for this session; 5. its ping confirmed
-  const server = await ctx.running()
+  // a server that accepts connections but doesn't answer is said as stuck, not as not running
+  let stuckWhy: string | null = null
+  const server = await ctx.running().catch(err => ((stuckWhy = (err as Error).message), null))
   const { pin, installed } = pinned(dir)
-  if (!server) lines.push({ mark: 'fail', text: "the project's server isn't running", fix: 'whiteboard show <page> starts it; a shared server is started outside the sandboxes (whiteboard serve)' })
+  if (stuckWhy) lines.push({ mark: 'fail', text: stuckWhy, fix: 'restart the server' })
+  else if (!server) lines.push({ mark: 'fail', text: "the project's server isn't running", fix: 'whiteboard show <page> starts it; a shared server is started outside the sandboxes (whiteboard serve)' })
   else {
     const expected = installed ?? ctx.version
     lines.push(

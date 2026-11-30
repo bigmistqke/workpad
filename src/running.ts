@@ -2,6 +2,7 @@
 // server which project it serves (the port may since have been taken by another project's). The
 // command line uses it to reach the server, and a starting server to see whether one runs already.
 import fs from 'node:fs'
+import net from 'node:net'
 import type { Project } from './config.ts'
 
 /**
@@ -91,3 +92,36 @@ export async function sharedServer(
     return null
   }
 }
+
+/**
+ * Does something accept connections on `port`? For a server whose health check got no answer: one
+ * that accepts but doesn't answer is stuck (its event loop blocked, or out of file descriptors),
+ * which is not the same as one that isn't running, and is said otherwise.
+ */
+export function accepts(port: number, timeout = 1000): Promise<boolean> {
+  return new Promise(resolve => {
+    const socket = net.connect({ port, host: '127.0.0.1' })
+    const done = (ok: boolean) => {
+      socket.destroy()
+      resolve(ok)
+    }
+    socket.setTimeout(timeout, () => done(false))
+    socket.once('connect', () => done(true))
+    socket.once('error', () => done(false))
+  })
+}
+
+/** A server on `port` that accepts connections and gives its health check no answer at all. */
+export async function stuckAt(port: number): Promise<boolean> {
+  if (!(await accepts(port))) return false
+  try {
+    await fetch(`http://localhost:${port}/api/health`, { signal: AbortSignal.timeout(2000) })
+    return false
+  } catch {
+    return true
+  }
+}
+
+/** What to say about a server on `port` that accepts connections but didn't answer its health check. */
+export const stuck = (port: number, log: string) =>
+  `the server at http://localhost:${port} accepts connections but doesn't answer: it is stuck (its event loop blocked, or out of file descriptors). Restart it; ${log} may say why`

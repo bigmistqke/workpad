@@ -308,7 +308,10 @@ export interface CommandContext {
   token: string
   /** the base URL of the project's server, started when it isn't running */
   server(): Promise<string>
-  /** the project's server if it runs, never started: its base URL and the version it runs; null when it doesn't */
+  /**
+   * the project's server if it runs, never started: its base URL and the version it runs; null when
+   * it doesn't. One that accepts connections but doesn't answer (stuck) is an error that says so.
+   */
   running(): Promise<{ base: string; version: string } | null>
   /** the version of whiteboard this command runs */
   version: string

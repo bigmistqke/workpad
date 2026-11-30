@@ -6,6 +6,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { DEFAULT_PORT, type Project } from './config.ts'
 import { createServer } from './server.ts'
+import { watchServer, watchStalls } from './watchdog.ts'
 import { alive, recordedPid, recordedPort, recordedSharedPort, runningServer, sharedServer, type SharedServer } from './running.ts'
 import { machineConfigFile, machineDir, machineServerFile, readMachineConfig, stateDir } from './entries.ts'
 import { createHub } from './hub.ts'
@@ -56,6 +57,9 @@ export async function start(project: Project): Promise<number> {
     })
     if (!ok) continue
     fs.writeFileSync(project.serverFile, JSON.stringify({ port, pid: process.pid }, null, 2) + '\n')
+    // listening: from now on its stalls, slow requests and socket errors go to its log
+    watchServer(server)
+    watchStalls()
     // the command that started this server waits for it; others can now find it
     try {
       fs.unlinkSync(path.join(project.wb, 'server.lock'))
@@ -123,6 +127,8 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
   for (const port of candidates) {
     if (!(await listenOn(server, port))) continue
     fs.writeFileSync(file, JSON.stringify({ port, pid: process.pid, version: VERSION }, null, 2) + '\n')
+    watchServer(server)
+    watchStalls()
     try {
       fs.unlinkSync(path.join(state, 'server.lock'))
     } catch {}
