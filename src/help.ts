@@ -142,7 +142,9 @@ It prints, one line each, everything on the page you haven't handled, also from 
 then each new one as it comes, and runs on: run it in the background. To get the next answer and
 your turn back, --wait. In a session whose channel is confirmed (whiteboard agent ping), --channel
 makes the pages yours (without --page, every page, also those made later) and exits: the channel
-brings what waits and what comes. Each counts as received by you. One you
+brings the reader's answers waiting there and what comes; other agents' messages from before that
+someone already received are skipped, and it says how many (listen --wait hands them out). Each
+counts as received by you. One you
 received before and still haven't handled comes again, with "again": true. You handle one by
 replying in its chat (or to it), or with whiteboard handled <id>. Then it lists what is left:
 answers to handle, chats waiting for your reply, questions still unanswered.

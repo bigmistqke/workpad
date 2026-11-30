@@ -402,7 +402,10 @@ whiteboard agent ping
   listened on: to take on others, `whiteboard listen --channel --page
   <file>`, or `whiteboard listen --channel` for every page (also those made
   later), as when the user asks you to listen to the boards. It exits at
-  once; the channel brings what waits there and what comes. No pong by your
+  once; the channel brings the user's answers waiting there and what
+  comes. Other agents' messages from before that someone already received
+  are skipped; it says how many, and `whiteboard listen --wait --page
+  <file>` hands them to you when you want to catch up. No pong by your
   next turn: listen for them, below, and in Claude Code tell the user what
   `whiteboard claude doctor` says is wrong.
 

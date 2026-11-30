@@ -18,6 +18,8 @@ import {
   prune,
   read,
   readEvents,
+  channelSince,
+  SUBSCRIBE,
 } from './events.ts'
 import type { WbEvent } from './define.ts'
 
@@ -274,4 +276,36 @@ test('an old log: its taken and picked marks become received and handled, once, 
   assert.ok(receivedIds(events).has('a') && handledIds(events).has('a'))
   assert.deepEqual(events[1], { ...lines[1], type: 'whiteboard:received' }, 'only the type changes')
   assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /whiteboard:(taken|picked)/, 'written back')
+})
+
+test('a channel catching up skips the past someone received, never the reader’s; what it never had comes', async () => {
+  const log = tempLog()
+  const chat = forAgent(new Set(['chat:message']))
+  const said = (by: string) => appendEvent(log, { page: 'p', type: 'chat:message', data: {} }, 'cli', by)
+  const old = said('b') // other agents' talk from before, received by one of them
+  receive(log, old, 'c')
+  const unread = said('b') // from before, received by nobody
+  const answer = reader(log, 'p') // the reader's, received, not handled
+  receive(log, answer, 'c')
+  const sub = appendEvent(log, { page: '', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'a')
+  const fresh = said('b')
+  const since = channelSince(readEvents(log), 'a', 'p')
+  assert.equal(since, sub.id)
+  const got = (await backlog(log, {}, { agent: 'a', forAgent: chat, skipReceivedBefore: since! })).map(e => e.id)
+  assert.deepEqual(got, [unread.id, answer.id, fresh.id])
+  // without it (listen --wait), the past comes too
+  const all = (await backlog(log, {}, { agent: 'z', forAgent: chat })).map(e => e.id)
+  assert.ok(all.includes(old.id))
+})
+
+test('channelSince: a subscription through the channel, on the page, above it or on every page; none when the page is also the agent’s otherwise', () => {
+  const log = tempLog()
+  const sub = (page: string, data: Record<string, unknown> = {}) => appendEvent(log, { page, type: SUBSCRIBE, data }, 'cli', 'a')
+  assert.equal(channelSince(readEvents(log), 'a', 'design/x'), null, 'not subscribed')
+  const above = sub('design', { channel: true })
+  assert.equal(channelSince(readEvents(log), 'a', 'design/x'), above.id)
+  assert.equal(channelSince(readEvents(log), 'a', 'designer'), null, 'design does not cover designer')
+  sub('design/x')
+  assert.equal(channelSince(readEvents(log), 'a', 'design/x'), null, 'made or listened on by name: all of it')
+  assert.equal(channelSince(readEvents(log), 'b', 'design'), null, 'another agent')
 })

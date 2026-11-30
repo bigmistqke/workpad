@@ -25,6 +25,9 @@ import {
   rewrite,
   type EventFilter,
   forAgent,
+  fromReader,
+  receivedIds,
+  channelSince,
 } from '../src/events.ts'
 import { BUILTIN_COMMANDS, createConfigLoader, pluginDir } from '../src/loader.ts'
 import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } from '../src/plugins.ts'
@@ -433,10 +436,10 @@ const projectConfig = (proj: Project) => {
  * two: a plugin only fills it in for the agent programs it knows.
  */
 /** Subscribe `agent` to `page`, unless it is already (or nobody says who it is). */
-function subscribe(proj: Project, page: string, agent: string | null) {
+function subscribe(proj: Project, page: string, agent: string | null, data?: Record<string, unknown>) {
   if (!agent) return
   const already = readEvents(proj.eventsFile).some(e => e.page === page && e.type === SUBSCRIBE && e.by === agent)
-  if (!already) appendEvent(proj.eventsFile, { page, type: SUBSCRIBE }, 'cli', agent)
+  if (!already) appendEvent(proj.eventsFile, { page, type: SUBSCRIBE, ...(data ? { data } : {}) }, 'cli', agent)
 }
 
 async function whoAmI(proj: Project): Promise<string | null> {
@@ -1283,10 +1286,29 @@ async function channelListen(proj: Project, agent: string | null) {
     process.exit(1)
   }
   const pages = [...new Set(pagesGiven.map(p => pageId(proj, p)))]
-  for (const page of pages.length ? pages : ['']) subscribe(proj, page, agent)
-  console.log(
-    `the channel brings the answers on ${pages.length ? pages.join(', ') : 'every page, also those made later'}: those waiting now first, then each as it comes`,
-  )
+  // taken on through the channel: it brings what is new, and the reader's answers still waiting;
+  // what other agents said before that someone already received is skipped (channelSince)
+  for (const page of pages.length ? pages : ['']) subscribe(proj, page, agent, { channel: true })
+  const { events } = read(proj.eventsFile)
+  const { handedOut } = await projectConfig(proj)
+  const isForAgent = forAgent(handedOut)
+  const handled = handledIds(events)
+  const received = receivedIds(events)
+  const skipped = events.filter(e => {
+    if (fromReader(e) || !e.by || e.by === agent || !isForAgent(e.type) || handled.has(e.id)) return false
+    if (!received.has(e.id)) return false
+    const since = channelSince(events, agent, e.page)
+    if (!since) return false
+    return events.findIndex(x => x.id === e.id) < events.findIndex(x => x.id === since)
+  })
+  const where = pages.length ? pages.join(', ') : 'every page, also those made later'
+  console.log(`the channel brings the answers on ${where}: your answers waiting there first, then each as it comes`)
+  if (skipped.length) {
+    const on = [...new Set(skipped.map(e => e.page))]
+    console.log(
+      `${skipped.length} earlier message${skipped.length === 1 ? '' : 's'} from other agents, received before, skipped (on ${on.join(', ')}): \`whiteboard listen --wait --page <page>\` hands them to you`,
+    )
+  }
 }
 
 /**

@@ -333,7 +333,15 @@ export interface CommandContext {
   handOut(
     filter: { page?: string | null; type?: string | null; exact?: boolean },
     onEvent: (event: WbEvent, again: boolean) => void,
-    options?: { count?: number; follow?: boolean; signal?: AbortSignal; mark?: boolean; agent?: string | null },
+    options?: {
+      count?: number
+      follow?: boolean
+      signal?: AbortSignal
+      mark?: boolean
+      agent?: string | null
+      /** an event id: of the backlog before it, what someone received is skipped, the reader's aside (channelSince) */
+      skipReceivedBefore?: string
+    },
   ): Promise<number>
   /**
    * Listen on `page` at the project's server as `agent`, as `whiteboard listen` does, for as

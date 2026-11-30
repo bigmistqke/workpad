@@ -153,9 +153,22 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   const before = proj.run(['agent', 'ping'], { env }).stdout
   assert.match(before, /follows 0 pages/)
   assert.match(before, /Not yours, with questions waiting: theirs\. `whiteboard listen --channel --page <page>`/)
+  // the past on their page: another session's message, which a third one received; and the
+  // reader's answer, still waiting
+  proj.run(['append', '--page', 'theirs', '--type', 'chat:message', '--data', '{"chat":"page","text":"old"}'], {
+    env: { CLAUDE_CODE_SESSION_ID: 's2' },
+  })
+  proj.run(['listen', '--wait', '--page', 'theirs', '--timeout', '3'], { env: { CLAUDE_CODE_SESSION_ID: 's3' } })
+  const old = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'old')!
+  answer(proj.dir, 'theirs', 'b0')
   const handed = proj.run(['listen', '--channel'], { env })
   assert.equal(handed.status, 0, handed.stderr)
   assert.match(handed.stdout, /every page, also those made later/)
+  assert.match(handed.stdout, /1 earlier message from other agents, received before, skipped \(on theirs\): `whiteboard listen --wait --page <page>`/)
+  // the reader's answer comes; the past someone received doesn't
+  await until('the waiting answer pushed', () => pushed(ch).find(m => m.meta.id === 'b0'))
+  await new Promise(r => setTimeout(r, 1500))
+  assert.ok(!pushed(ch).some(m => m.meta.id === old.id), 'the old message is skipped')
   const after = proj.run(['agent', 'ping'], { env }).stdout
   assert.match(after, /follows 1 page, those you made or listened on: theirs\./)
   assert.doesNotMatch(after, /Not yours/)

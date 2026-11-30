@@ -24,6 +24,7 @@ import path from 'node:path'
 import readline from 'node:readline'
 import type { CommandContext, WbEvent } from '../../src/define.ts'
 import { ANSWERS_NOTE, answerLine, identity, pong } from '../../src/agents.ts'
+import { channelSince, read } from '../../src/events.ts'
 import { claudeProcess, recordedSession } from './session.ts'
 
 const INSTRUCTIONS = [
@@ -92,8 +93,10 @@ export async function channel(ctx: CommandContext) {
       await ctx.listen(page, { agent: session })
       // received as it is sent: the agent confirmed that what this sends reaches it
       const push = (e: WbEvent, again: boolean) => notify(answerLine(e, again), { page: e.page, id: e.id, type: e.type })
+      // a page taken on through the channel: what is new, not the past someone already received
+      const since = channelSince(read(ctx.eventsFile).events, session, page) ?? undefined
       void ctx
-        .handOut({ page, exact: true }, push, { agent: session })
+        .handOut({ page, exact: true }, push, { agent: session, skipReceivedBefore: since })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
     }
   }

@@ -9,9 +9,9 @@
 import fs from 'node:fs'
 import crypto from 'node:crypto'
 import type { WbEvent } from './define.ts'
-import { SETTLE, HANDLED, NAME, RECEIVED, SUBSCRIBE, fromReader, handledIds, namesOf, receivedIds } from './status.ts'
+import { SETTLE, HANDLED, NAME, RECEIVED, SUBSCRIBE, channelSince, fromReader, handledIds, namesOf, receivedIds } from './status.ts'
 
-export { SETTLE, HANDLED, NAME, RECEIVED, SUBSCRIBE, fromReader, handledIds, namesOf, receivedIds }
+export { SETTLE, HANDLED, NAME, RECEIVED, SUBSCRIBE, channelSince, fromReader, handledIds, namesOf, receivedIds }
 
 /** What is appended: the id and time are added. */
 export interface EventInput {
@@ -340,6 +340,12 @@ export interface HandOutOptions {
    * once it has it (a channel: once its message is in the session).
    */
   mark?: boolean
+  /**
+   * An event's id (a channel's subscription, see channelSince): of the backlog before it, what
+   * someone already received is skipped, unless it is the reader's. A session that takes pages on
+   * gets what is new, not other agents' talk from before; `listen --wait` still hands it all out.
+   */
+  skipReceivedBefore?: string
 }
 
 /**
@@ -369,6 +375,7 @@ export function handOut(
     batch = false,
     mark = true,
     agent = null,
+    skipReceivedBefore,
   } = options
   return new Promise(resolve => {
     let got = 0
@@ -395,7 +402,12 @@ export function handOut(
     const { events, end } = read(file)
     const handled = handledIds(events)
     before = receivedBy(events, agent)
+    // the past before a channel's subscription: what someone received, unless it is the reader's
+    let skipping = !!skipReceivedBefore
+    const receivedAny = skipping ? receivedIds(events) : new Set<string>()
     for (const e of events) {
+      if (skipping && e.id === skipReceivedBefore) skipping = false
+      if (skipping && !fromReader(e) && receivedAny.has(e.id)) continue
       if (wanted(e) && !handled.has(e.id) && !hand(e)) return finish()
     }
     // a batch: what there was, if anything; else it goes on for the first to come

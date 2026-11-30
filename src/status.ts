@@ -181,6 +181,24 @@ export function receivedIds(events: WbEvent[]): Set<string> {
 }
 
 /**
+ * Where a channel catches up from, for `agent` on `page`: the subscription it took the page on with
+ * through its channel (`whiteboard listen --channel`, data `{ channel: true }`, on the page, one above
+ * it, or every page `''`). Before it, what someone already received is the past, and is skipped
+ * (handOut's skipReceivedBefore); the reader's answers never are. Null when the page is the agent's
+ * otherwise too (it made it, or listened on it by name): then it has all of it.
+ */
+export function channelSince(events: WbEvent[], agent: string, page: string): string | null {
+  let since: string | null = null
+  for (const e of events) {
+    if (e.type !== SUBSCRIBE || e.by !== agent) continue
+    if (!(e.page === '' || e.page === page || page.startsWith(`${e.page}/`))) continue
+    if (!e.data?.channel) return null
+    since ??= e.id
+  }
+  return since
+}
+
+/**
  * The ids of the reader's events the agent handled: acknowledged (`whiteboard:handled`), or replied
  * to after them (see the top of this file). The log is gone through once: each of the reader's
  * events is filed under what a reply would name (its id, its thread, its chat, its form), and an

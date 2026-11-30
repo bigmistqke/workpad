@@ -23,7 +23,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
 import type { CommandContext, WbEvent } from '../../src/define.ts'
-import { read, receive, receivedBy } from '../../src/events.ts'
+import { channelSince, read, receive, receivedBy } from '../../src/events.ts'
 import { answerLine, identity, pong } from '../../src/agents.ts'
 
 export async function channel(ctx: CommandContext) {
@@ -70,8 +70,10 @@ export async function channel(ctx: CommandContext) {
           type: e.type,
           text: answerLine(e, again),
         })
+      // a page taken on through the channel: what is new, not the past someone already received
+      const since = channelSince(read(ctx.eventsFile).events, agent, page) ?? undefined
       void ctx
-        .handOut({ page, exact: true }, push, { mark: false, agent })
+        .handOut({ page, exact: true }, push, { mark: false, agent, skipReceivedBefore: since })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
     }
   }
