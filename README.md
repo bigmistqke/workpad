@@ -197,6 +197,12 @@ restart.
   server over: it asks it to exit and starts in its place. A command from a
   newer whiteboard uses an older server and says to restart it; an older one
   never replaces a newer one.
+- **In a container.** A shared server in a container (Docker, OrbStack),
+  with every folder mounted at its own path, is reached from outside it.
+  These fields of the config say how; each one left out keeps the default:
+  - `"host": "0.0.0.0"` (or `$WHITEBOARD_HOST`): the address the servers
+    listen on, the shared one and a project's own. By default `127.0.0.1`:
+    this machine alone.
 - **A project per checkout.** A folder is a project once it has a
   `.whiteboard/`: have whatever makes worktrees and job folders run
   `whiteboard init` in each, and every one appears on the index by itself, its

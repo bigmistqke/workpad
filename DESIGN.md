@@ -1218,3 +1218,5 @@ module in `dist/` sits at another depth than its source.
   project. There are no other files.
 - `$WHITEBOARD_PORT` (default 4777): the port a project's server tries first,
   and the shared server when its config names none.
+- `$WHITEBOARD_HOST` (else the machine config's `host`, else 127.0.0.1): the
+  address the servers listen on; a server in a container takes 0.0.0.0.

@@ -8,6 +8,7 @@ import {
   discover,
   entryFolders,
   followEntries,
+  listenHost,
   matchesEntries,
   readMachineConfig,
   type MachineConfig,
@@ -139,4 +140,21 @@ test('a machine config that is there but cannot be read is an error, not no conf
   // as root everything is readable: nothing to check then
   if (process.getuid?.() === 0) return
   assert.throws(() => readMachineConfig(dir), /cannot read .*config\.json \(EACCES\): .*read grant for/)
+})
+
+test('host: where the servers listen, from $WHITEBOARD_HOST, else the config, else this machine alone', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-machine-'))
+  after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ host: '0.0.0.0', entries: {} }))
+  const config = readMachineConfig(dir)
+  assert.deepEqual(config, { host: '0.0.0.0', entries: {} })
+  assert.equal(listenHost(null, {}), '127.0.0.1')
+  assert.equal(listenHost({ entries: {} }, {}), '127.0.0.1')
+  assert.equal(listenHost(config, {}), '0.0.0.0')
+  assert.equal(listenHost(config, { WHITEBOARD_HOST: '::' }), '::')
+  assert.equal(listenHost(null, { WHITEBOARD_HOST: '0.0.0.0' }), '0.0.0.0')
+  for (const host of ['', 4777]) {
+    fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ host, entries: {} }))
+    assert.throws(() => readMachineConfig(dir), /host must be an address/)
+  }
 })

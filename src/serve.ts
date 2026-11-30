@@ -8,7 +8,7 @@ import { DEFAULT_PORT, type Project } from './config.ts'
 import { createServer } from './server.ts'
 import { watchServer, watchStalls } from './watchdog.ts'
 import { alive, recordedPid, recordedPort, recordedSharedPort, runningServer, sharedServer, type SharedServer } from './running.ts'
-import { machineConfigFile, machineDir, machineServerFile, readMachineConfig, stateDir } from './entries.ts'
+import { listenHost, machineConfigFile, machineDir, machineServerFile, readMachineConfig, stateDir } from './entries.ts'
 import { createHub } from './hub.ts'
 import { compareVersions, VERSION } from './package.ts'
 
@@ -28,6 +28,7 @@ export async function start(project: Project): Promise<number> {
     process.exit(0)
   }
   fs.mkdirSync(project.pagesDir, { recursive: true })
+  const host = listenHost(readMachineConfig())
   const wb = createServer(project)
   await wb.config()
   const server = http.createServer((req, res) => {
@@ -42,19 +43,7 @@ export async function start(project: Project): Promise<number> {
     ),
   ]
   for (const port of candidates) {
-    const ok = await new Promise<boolean>((resolve, reject) => {
-      const onError = (err: NodeJS.ErrnoException) => {
-        server.off('listening', onListening)
-        err.code === 'EADDRINUSE' ? resolve(false) : reject(err)
-      }
-      const onListening = () => {
-        server.off('error', onError)
-        resolve(true)
-      }
-      server.once('error', onError)
-      server.once('listening', onListening)
-      server.listen(port, '127.0.0.1')
-    })
+    const ok = await listenOn(server, port, host)
     if (!ok) continue
     fs.writeFileSync(project.serverFile, JSON.stringify({ port, pid: process.pid }, null, 2) + '\n')
     // listening: from now on its stalls, slow requests and socket errors go to its log
@@ -125,7 +114,7 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
     ),
   ]
   for (const port of candidates) {
-    if (!(await listenOn(server, port))) continue
+    if (!(await listenOn(server, port, listenHost(config)))) continue
     fs.writeFileSync(file, JSON.stringify({ port, pid: process.pid, version: VERSION }, null, 2) + '\n')
     watchServer(server)
     watchStalls()
@@ -185,7 +174,7 @@ async function takeOver(other: SharedServer) {
   for (let i = 0; i < 25 && !(await gone()); i++) await new Promise(r => setTimeout(r, 200))
 }
 
-function listenOn(server: http.Server, port: number): Promise<boolean> {
+function listenOn(server: http.Server, port: number, host: string): Promise<boolean> {
   return new Promise((resolve, reject) => {
     const onError = (err: NodeJS.ErrnoException) => {
       server.off('listening', onListening)
@@ -197,6 +186,6 @@ function listenOn(server: http.Server, port: number): Promise<boolean> {
     }
     server.once('error', onError)
     server.once('listening', onListening)
-    server.listen(port, '127.0.0.1')
+    server.listen(port, host)
   })
 }

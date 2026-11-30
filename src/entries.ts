@@ -24,6 +24,8 @@ export interface EntryConfig {
 /** The machine config: the shared server's port and its entries. */
 export interface MachineConfig {
   port?: number
+  /** the address the servers listen on (see listenHost) */
+  host?: string
   entries: Record<string, EntryConfig>
 }
 
@@ -114,8 +116,18 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
   const port = raw.port == null ? undefined : Number(raw.port)
   if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536))
     throw new Error(`${file}: port must be a port number`)
-  return { ...(port !== undefined && { port }), entries }
+  if (raw.host != null && (typeof raw.host !== 'string' || !raw.host))
+    throw new Error(`${file}: host must be an address to listen on, such as 0.0.0.0`)
+  return { ...(port !== undefined && { port }), ...(raw.host != null && { host: raw.host as string }), entries }
 }
+
+/**
+ * The address a server listens on, the shared one and a project's own: `$WHITEBOARD_HOST`, else the
+ * machine config's `host`, else 127.0.0.1, this machine alone. A server in a container listens on
+ * 0.0.0.0, for the container's own network to reach it.
+ */
+export const listenHost = (config: MachineConfig | null, env: NodeJS.ProcessEnv = process.env): string =>
+  env.WHITEBOARD_HOST || config?.host || '127.0.0.1'
 
 /** `~` and `~/…` as the home folder; the rest resolved, with / separators. */
 export const expandHome = (p: string, home = os.homedir()): string =>
