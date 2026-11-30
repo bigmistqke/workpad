@@ -118,6 +118,24 @@ test('the machine config is checked', () => {
   assert.throws(() => readMachineConfig(dir), /list of globs/)
 })
 
+test("an entry's files: checked, and carried to each of its projects; left out, it isn't there", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-machine-'))
+  after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const write = (files: unknown) =>
+    fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ entries: { rg: { include: ['~/rg/*'], files } } }))
+  write(false)
+  assert.deepEqual(readMachineConfig(dir), { entries: { rg: { include: ['~/rg/*'], exclude: [], files: false } } })
+  write('no')
+  assert.throws(() => readMachineConfig(dir), /entries\.rg\.files must be true or false/)
+  const off = discover({ entries: { rg: { include: ['~/rg/develop'], files: false } } }, { home })
+  assert.deepEqual(
+    off.map(p => [p.base, p.files]),
+    [['/rg/develop', false]],
+  )
+  const plain = discover({ entries: { rg: { include: ['~/rg/develop'] } } }, { home })
+  assert.ok(!('files' in plain[0]!))
+})
+
 test("the entries' folders: each include up to its wildcard, none inside another", () => {
   assert.deepEqual(entryFolders(config, { home }), [
     path.join(home, 'rg/develop'),

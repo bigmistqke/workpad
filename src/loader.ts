@@ -115,7 +115,14 @@ function checkPlugin(e: Plugin, where: string | null) {
  */
 const RETRY_FAILED_MS = 5000
 
-export function createConfigLoader(proj: Project, { pages: withPages = true } = {}) {
+/**
+ * `files`: whether the project serves its own files when its config doesn't say (a machine config's
+ * entry can say false for all of its projects; see EntryConfig).
+ */
+export function createConfigLoader(
+  proj: Project,
+  { pages: withPages = true, files: filesDefault = true }: { pages?: boolean; files?: boolean } = {},
+) {
   let cached: Promise<LoadedConfig> | null = null
   let failedAt: number | null = null
 
@@ -173,7 +180,7 @@ export function createConfigLoader(proj: Project, { pages: withPages = true } = 
       handedOut: declared('handOut'),
       forReader: declared('forReader'),
       publicDirs,
-      files: config?.files !== false,
+      files: config?.files == null ? filesDefault : config.files !== false,
       fileFilter: fileFilter(config?.files),
       build: config?.build ?? {},
     }

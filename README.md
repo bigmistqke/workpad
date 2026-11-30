@@ -152,6 +152,12 @@ gets `-2`. The server looks for projects again every few seconds, so a new
 worktree with a `.whiteboard/` shows up, and a removed one goes, without a
 restart.
 
+An entry's `"files": false` makes each of its projects serve none of its own
+files and watch only its `.whiteboard/`, as `files: false` in a project's
+config does, for projects with a config and without; a project's config that
+sets `files` still has its way. Left out, a project serves its files, as
+without the machine config.
+
 - **`/` is the overview of every project,** as a project's own overview is of
   its pages, and it looks and updates the same: each project under its name
     (`develop`, `worktrees › cmux`), its pages as its overview lists them, with
@@ -364,7 +370,7 @@ export default defineConfig({
     code({ themes: { light: 'github-light', dark: 'github-dark' } }),   // same name: replaces the built-in
   ],
   style: new URL('./site.css', import.meta.url),   // a stylesheet on every page, after the others
-  files: true,                   // serve and watch the rest of the project at /-/ (default: true)
+  files: true,                   // serve and watch the rest of the project at /-/ (default: true, or its machine config entry's files)
   build: { pages: ['docs/**/*.md'] },   // what `whiteboard build` makes (see Building a site)
 })
 ```

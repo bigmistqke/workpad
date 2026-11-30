@@ -259,6 +259,32 @@ test("a page at one of the config's origins opens its live channel; another site
   assert.equal(await opens('https://example.com'), false)
 })
 
+test("an entry's files: false: its projects serve none of their files, unless a project's config says otherwise", async t => {
+  const plain = project('box/plain')
+  fs.writeFileSync(path.join(plain, 'README.md'), '# Plain\n')
+  const own = project('box/own')
+  fs.writeFileSync(path.join(own, 'README.md'), '# Own\n')
+  fs.writeFileSync(path.join(own, '.whiteboard', 'config.ts'), 'export default { files: true }\n')
+  const machine = path.join(root, 'machine-box')
+  fs.mkdirSync(machine)
+  fs.writeFileSync(
+    path.join(machine, 'config.json'),
+    JSON.stringify({ entries: { box: { include: ['~/box/*'], files: false } } }),
+  )
+  const hub = createHub({ dir: machine, state: path.join(machine, 'state'), home: root, interval: 60_000 })
+  const server = http.createServer((req, res) => void hub.handle(req, res))
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+  t.after(() => {
+    hub.close()
+    server.closeAllConnections()
+    server.close()
+  })
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  assert.equal((await fetch(`${at}/box/box/plain/-/README.md`)).status, 404)
+  assert.equal((await fetch(`${at}/box/box/plain/plan`)).status, 200, 'its pages are served')
+  assert.equal((await fetch(`${at}/box/box/own/-/README.md`)).status, 200, "the project's config wins")
+})
+
 test('only a newer whiteboard makes it exit; an older one, one as new, or a page cannot', async () => {
   const ask = (version: string, headers: Record<string, string> = {}) =>
     fetch(`${base}/api/shutdown`, {

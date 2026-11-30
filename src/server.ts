@@ -121,6 +121,8 @@ export interface ServerOptions {
   name?: string
   /** serve and watch the project's files, over the config's `files` */
   files?: boolean
+  /** serve and watch the project's files when its config doesn't say (its entry's `files`); default true */
+  filesDefault?: boolean
   /** the overview at / lists these instead of the project's pages (the shared server's own project) */
   overview?: () => Promise<Pick<PagesSource, 'groups' | 'empty' | 'note'>>
   /** a page of the project changed, or its log grew: the shared server's overview follows it */
@@ -131,10 +133,20 @@ export interface ServerOptions {
 
 export function createServer(
   project: Project,
-  { base = '', entry, label, name, files: filesOption, overview, onChange, origins = () => [] }: ServerOptions = {},
+  {
+    base = '',
+    entry,
+    label,
+    name,
+    files: filesOption,
+    filesDefault,
+    overview,
+    onChange,
+    origins = () => [],
+  }: ServerOptions = {},
 ): WhiteboardServer {
   const projectName = () => name ?? project.name
-  const loader = createConfigLoader(project)
+  const loader = createConfigLoader(project, { files: filesDefault })
   const auth = createAuth(project.wb, base, origins)
   // what close() stops: watchers, and the live connections' pings and responses
   const watchers = new Set<fs.FSWatcher>()

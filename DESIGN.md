@@ -100,7 +100,10 @@ else `~/.config/whiteboard`. In it, `config.json` names the server's port and
 its entries: a name, with include and exclude globs (`~` is the home folder).
 Every folder an include matches, that no exclude matches (nor a folder above
 it) and that has a `.whiteboard/` folder, is a project of that entry; a
-folder two includes match is the first one's. Finding them is one function of
+folder two includes match is the first one's. An entry's `files: false` is the default
+`files` of its projects (`createServer(project, { filesDefault })`), which a
+project's own config overrides: in a large folder, or on a mount whose file
+events cost, its projects watch only `.whiteboard/`. Finding them is one function of
 the config and the disk (`discover` in `src/entries.ts`). What the shared
 server writes is apart from it, in its state folder (`$WHITEBOARD_STATE`, else
 `$XDG_STATE_HOME/whiteboard`, else `~/.local/state/whiteboard`): its record

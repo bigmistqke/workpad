@@ -19,6 +19,11 @@ import path from 'node:path'
 export interface EntryConfig {
   include: string[]
   exclude?: string[]
+  /**
+   * whether its projects serve and watch their own files, when a project's config doesn't say:
+   * false watches only `.whiteboard/` (default: true, as a project's config has it)
+   */
+  files?: boolean
 }
 
 /** The machine config: the shared server's port and its entries. */
@@ -43,6 +48,8 @@ export interface EntryProject {
   dir: string
   /** the URL path it is served under, without a trailing slash: /<entry>/<path> */
   base: string
+  /** its entry's `files`, when the entry sets it */
+  files?: boolean
 }
 
 /**
@@ -123,7 +130,13 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
         throw new Error(`${file}: entries.${name}.${what} must be a list of globs`)
       return v
     }
-    entries[name] = { include: list(e?.include, 'include'), exclude: list(e?.exclude, 'exclude') }
+    if (e?.files != null && typeof e.files !== 'boolean')
+      throw new Error(`${file}: entries.${name}.files must be true or false`)
+    entries[name] = {
+      include: list(e?.include, 'include'),
+      exclude: list(e?.exclude, 'exclude'),
+      ...(e?.files != null && { files: e.files as boolean }),
+    }
   }
   const port = raw.port == null ? undefined : Number(raw.port)
   if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536))
@@ -228,7 +241,7 @@ export function discover(config: MachineConfig, { home = os.homedir() }: { home?
   const out: EntryProject[] = []
   const seen = new Set<string>()
   const taken = new Set<string>()
-  for (const [entry, { include, exclude = [] }] of Object.entries(config.entries)) {
+  for (const [entry, { include, exclude = [], files }] of Object.entries(config.entries)) {
     const excludes = exclude.map(g => expandHome(g, home))
     for (const glob of include.map(g => expandHome(g, home))) {
       const dirs = glob.split('/').some(isGlobPart)
@@ -249,7 +262,14 @@ export function discover(config: MachineConfig, { home = os.homedir() }: { home?
         taken.add(base)
         // a second one wanting the same path is named apart the same way
         const name = n > 1 ? (place.name ? `${place.name}-${n}` : '') : place.name
-        out.push({ entry, group: n > 1 && !place.name ? `${place.group}-${n}` : place.group, name, dir, base })
+        out.push({
+          entry,
+          group: n > 1 && !place.name ? `${place.group}-${n}` : place.group,
+          name,
+          dir,
+          base,
+          ...(files !== undefined && { files }),
+        })
       }
     }
   }

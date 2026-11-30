@@ -126,7 +126,8 @@ export function createHub({
   function sync(projects: EntryProject[]) {
     // projects come and go: the overview lists them
     setImmediate(() => touch())
-    const wanted = new Map(projects.map(p => [`${p.base}\n${p.dir}`, p]))
+    // a project whose entry's files changed is made again with it
+    const wanted = new Map(projects.map(p => [`${p.base}\n${p.dir}\n${p.files ?? ''}`, p]))
     for (const [key, s] of served)
       if (!wanted.has(key)) {
         for (const el of entryListens) release(s, el)
@@ -144,6 +145,7 @@ export function createHub({
         label: [p.group, p.name].filter(Boolean).join(' › '),
         onChange: () => changed(p.base),
         origins: allowed,
+        filesDefault: p.files,
       })
       const s: Served = { ...p, project, server }
       served.set(key, s)
