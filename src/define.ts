@@ -686,6 +686,13 @@ export interface Api {
    * the page. Cached by its id and text, so an edited one renders again.
    */
   message(event: WbEvent): Promise<string>
+  /**
+   * Markdown with every block, as HTML, rendered by the server as if it were written on this page:
+   * for what a plugin's client draws itself, with whiteboard's blocks in it (a chat under each of
+   * its own notes: `::chat{name=…}`). Its blocks' scripts mount once the HTML is in the page's
+   * content. Cached by text.
+   */
+  blocks(markdown: string): Promise<string>
   /** the agents waiting for answers on this page right now */
   listeners: Reactive<Listener[]>
   /**

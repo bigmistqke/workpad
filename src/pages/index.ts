@@ -2,7 +2,7 @@
 // project's plugins bring (`:::name`, `::name`, `:name`, ```` ```name ````). The loader makes one per
 // loaded config (see loader.ts); the server renders with it.
 import { resolveBlocks, type BlockEntry } from './blocks.ts'
-import { createAgentMessageRender, createDocs, createMessageRender, createRender } from './render.ts'
+import { createAgentMessageRender, createBlocksRender, createDocs, createMessageRender, createRender } from './render.ts'
 import { chatNames, formNames, type Island } from './markdown.ts'
 import type { PageSource, RenderContext, Rendered, StoredPage } from '../define.ts'
 import type { Plugin, TextLink } from '../define.ts'
@@ -44,6 +44,15 @@ export interface Pages {
     ctx: RenderContext,
     where: { page: string; file: string; chat: string; first: number; prefix: string },
   ): Promise<{ html: string; islands: Record<string, Island>; styles: string[] }>
+  /**
+   * Markdown a plugin's client asks for (Api.blocks), as on the page `where.page`: every block, its
+   * islands' ids starting with `prefix`. With the islands to mount and the stylesheets it needs.
+   */
+  blocks(
+    text: string,
+    ctx: RenderContext,
+    where: { page: string; file: string; prefix: string },
+  ): Promise<{ html: string; islands: Record<string, Island>; styles: string[] }>
 }
 
 export function createPages(options: PagesOptions): Pages {
@@ -59,6 +68,7 @@ export function createPages(options: PagesOptions): Pages {
     render: (page, ctx) => render(page.kind === 'page' ? ended(page) : page, ctx),
     message: createMessageRender(blocks, options.links ?? []),
     agentMessage: createAgentMessageRender(blocks, options.links ?? [], options.composers),
+    blocks: createBlocksRender(blocks, options.links ?? [], options.composers),
     docs: createDocs(blocks),
     questions: page => formNames(ended(page).body),
     chats: page => chatNames(ended(page).body),

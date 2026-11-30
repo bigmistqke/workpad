@@ -602,6 +602,28 @@ test("an agent's chat message is a small page: every block, its forms named in i
   assert.equal(html[3], '')
 })
 
+test("blocks a plugin's client asks for: every block as on the page, islands named apart, never outside the project", async () => {
+  const { base } = await serve()
+  const ask = (page: string, texts: string[]) =>
+    fetch(`${base}/api/blocks`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ page, texts }),
+    })
+  const res = await ask('notes', ['::chat{name=note-1}', '::chat{name=note-2}'])
+  const { html, islands } = (await res.json()) as { html: string[]; islands: Record<string, { block: string; props: any }> }
+  assert.match(html[0]!, /data-chat="note-1"/, 'a chat block')
+  assert.match(html[0]!, /data-wb-island="(b[0-9a-f]{10}-1)"/, 'its island, named by its text')
+  const ids = Object.keys(islands)
+  assert.equal(ids.length, 2, 'one island per chat, apart')
+  assert.deepEqual(
+    ids.map(id => islands[id]!.props.chat).sort(),
+    ['note-1', 'note-2'],
+  )
+  assert.equal((await ask('../../etc/passwd', ['x'])).status, 200, 'resolved inside the pages')
+  assert.equal((await ask('', 'x' as any)).status, 400)
+})
+
 test("status: the forms in the agent's messages are the page's questions, in a chat still on the page", async () => {
   const msg = (id: string, chat: string, text: string) =>
     JSON.stringify({

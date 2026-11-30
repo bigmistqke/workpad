@@ -466,6 +466,8 @@ export interface RenderOptions {
    * are numbered in the chat from `first`.
    */
   chat?: { name: string; first: number; prefix: string }
+  /** blocks rendered for a plugin's client (Api.blocks), not a page: its islands' ids start with this */
+  prefix?: string
 }
 
 export interface Island {
@@ -481,7 +483,7 @@ export interface Island {
  */
 export async function renderMarkdown(
   source: string | MdNode,
-  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat }: RenderOptions,
+  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat, prefix }: RenderOptions,
 ) {
   let nextId = 0
   const islands: Record<string, Island> = {}
@@ -617,7 +619,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
       const tag = raw(ctx.kind === 'textDirective' ? 'span' : 'div')
       if (!block.client) return own != null ? body : html`<${tag} data-block="${ctx.name}">${body}</${tag}>`
       const props = block.props ? await block.props(ctx) : await ctx.defaults()
-      const id = `${chat?.prefix ?? ''}${++nextId}`
+      const id = `${chat?.prefix ?? prefix ?? ''}${++nextId}`
       islands[id] = { block: block.name, client: block.client, props }
       // stable across re-renders while block + props are unchanged, so the client keeps the mounted island
       const hash = crypto

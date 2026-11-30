@@ -442,6 +442,33 @@ export function createAgentMessageRender(
   }
 }
 
+/**
+ * Markdown a plugin's client asks for (Api.blocks): every block, as on the page `where.page`, files
+ * resolved from it, its islands' ids starting with `where.prefix`.
+ */
+export function createBlocksRender(
+  blocks: () => ResolvedBlocks,
+  links: ((ctx: { dir: string }) => TextLink[])[] = [],
+  composers: Map<string, NonNullable<Plugin['compose']>> = new Map(),
+) {
+  const textLinks = textLinksOf(links)
+  return async (text: string, ctx: RenderContext, where: { page: string; file: string; prefix: string }) => {
+    const { blocks: set, code, alert } = blocks()
+    const out = await renderMarkdown(String(text ?? ''), {
+      page: where.page,
+      file: where.file,
+      resolve: name => set.get(name) ?? null,
+      code,
+      alert: alert?.name ?? null,
+      linkFor: ctx.urlFor,
+      textLinks: textLinks(ctx.project.dir),
+      composers,
+      prefix: where.prefix,
+    })
+    return { html: String(out.html), islands: out.islands, styles: out.styles.map(s => ctx.asset(s)) }
+  }
+}
+
 export function createMessageRender(
   blocks: () => ResolvedBlocks,
   links: ((ctx: { dir: string }) => TextLink[])[] = [],

@@ -98,3 +98,50 @@ export function message(event: { id: string; data: Record<string, unknown> }): P
   }
   return got
 }
+
+// ---- markdown a plugin's client puts in what it draws ----------------------------------------------
+// Rendered by the server with every block, as on the page (Api.blocks): a chat in a plugin's own
+// thread, say. Cached by text. Their islands go to the page module to mount (`wb-islands`), as a
+// message's do, once the HTML is in the page.
+
+const rendered = new Map<string, Promise<string>>()
+let asked: { text: string; resolve: (html: string) => void; reject: (err: unknown) => void }[] = []
+
+async function flushBlocks(page: string) {
+  const batch = asked
+  asked = []
+  try {
+    const res = await fetch(url('/api/blocks'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ page, texts: batch.map(b => b.text) }),
+    })
+    if (!res.ok) throw new Error(await res.text())
+    const { html, islands, styles } = (await res.json()) as {
+      html: string[]
+      islands: Record<string, unknown>
+      styles: string[]
+    }
+    linkStyles(styles)
+    document.dispatchEvent(new CustomEvent('wb-islands', { detail: islands }))
+    batch.forEach((b, i) => b.resolve(html[i] ?? ''))
+  } catch (err) {
+    for (const b of batch) {
+      rendered.delete(b.text)
+      b.reject(err)
+    }
+  }
+}
+
+/** Markdown with every block, as on page `page`, as HTML (Api.blocks). */
+export function blocks(page: string, text: string): Promise<string> {
+  let got = rendered.get(text)
+  if (!got) {
+    got = new Promise((resolve, reject) => {
+      if (!asked.length) queueMicrotask(() => flushBlocks(page))
+      asked.push({ text, resolve, reject })
+    })
+    rendered.set(text, got)
+  }
+  return got
+}

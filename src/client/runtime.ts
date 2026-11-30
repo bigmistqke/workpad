@@ -7,7 +7,7 @@ import { formsApi, trackForms } from './forms'
 import { createToast } from './toast'
 import { markRead, messagesChanged, readsArrived, trackReading, unread as unreadNow } from './read'
 import { READ, SCROLL, fromReader } from '../status.ts'
-import { markdown, message } from './markdown'
+import { blocks, markdown, message } from './markdown'
 import { scrollToAnchor, scrollToTarget } from './scroll'
 import { reactive } from './reactive'
 import { url } from './base.ts'
@@ -227,6 +227,7 @@ const api: Api = {
   },
   markdown,
   message,
+  blocks: text => blocks(page, text),
   append,
   listeners: listenersValue,
   rendered() {
