@@ -54,7 +54,7 @@ test('whiteboard agent: who you are, one name each that replaces the last, every
   assert.match(list, /^lead \(s2\)$/m)
   // status names the subscribers
   fs.writeFileSync(proj.run(['new', 'shared'], as('s2')).stdout.trim(), '# S\n\n:::form{name=q}\n:button[Go]\n:::\n')
-  proj.run(['listen', '--page', 'shared', '--timeout', '1'], as('s1'))
+  proj.run(['listen', '--wait', '--page', 'shared', '--timeout', '1'], as('s1'))
   assert.match(proj.run(['status'], as('s1')).stdout, /shared \(lead, you\)/)
 
   proj.run(['agent', 'name', '--clear'], as('s1'))
@@ -68,7 +68,7 @@ test('whiteboard agent: who you are, one name each that replaces the last, every
 test('the list of who listens shows a name once the agent gives itself one, the id on hover', { timeout: 60000 }, async t => {
   const proj = await project({ config: CONFIG, pages: { p: '# P\n\n:::form{name=q}\n:button[Go]\n:::\n' } })
   const { browser: b, page, errors } = await browser()
-  const listen = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: 'abc-123' }, 'listen', '--page', 'p', '--follow')
+  const listen = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: 'abc-123' }, 'listen', '--page', 'p')
   t.after(async () => {
     listen.kill()
     await b.close()
@@ -100,10 +100,10 @@ test('an agent listening several ways is one row in the list of who listens; eac
   const as = (agent: string) => ({ CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: agent })
   const anon = { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: '' }
   const listens = [
-    proj.spawnWith(as('abc-123'), 'listen', '--page', 'p', '--follow'),
-    proj.spawnWith(as('abc-123'), 'listen', '--page', 'p', '--follow'),
-    proj.spawnWith(anon, 'listen', '--page', 'p', '--follow'),
-    proj.spawnWith(anon, 'listen', '--page', 'p', '--follow'),
+    proj.spawnWith(as('abc-123'), 'listen', '--page', 'p'),
+    proj.spawnWith(as('abc-123'), 'listen', '--page', 'p'),
+    proj.spawnWith(anon, 'listen', '--page', 'p'),
+    proj.spawnWith(anon, 'listen', '--page', 'p'),
   ]
   t.after(async () => {
     for (const l of listens) l.kill()

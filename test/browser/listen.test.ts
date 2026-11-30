@@ -26,7 +26,7 @@ test('listen: a batch, again until handled', { timeout: 60000 }, async t => {
       .split('\n')
       .filter(Boolean)
       .map(l => JSON.parse(l))
-  const first = proj.run(['listen', '--page', 'p'])
+  const first = proj.run(['listen', '--wait', '--page', 'p'])
   assert.equal(first.status, 0)
   assert.deepEqual(
     lines(first.stdout).map(e => [e.id, !!e.again]),
@@ -42,7 +42,7 @@ test('listen: a batch, again until handled', { timeout: 60000 }, async t => {
 
   // not handled: they come again, marked; a reply in the chat handles its question, `handled` the others
   assert.deepEqual(
-    lines(proj.cli('listen', '--page', 'p')).map(e => [e.id, e.again]),
+    lines(proj.cli('listen', '--wait', '--page', 'p')).map(e => [e.id, e.again]),
     [
       ['a1', true],
       ['a2', true],
@@ -51,7 +51,7 @@ test('listen: a batch, again until handled', { timeout: 60000 }, async t => {
   )
   proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'yes' }))
   proj.cli('handled', 'a1')
-  const third = proj.run(['listen', '--page', 'p'])
+  const third = proj.run(['listen', '--wait', '--page', 'p'])
   assert.deepEqual(
     lines(third.stdout).map(e => e.id),
     ['a2'],
@@ -70,8 +70,8 @@ test('listen: any number on a page, each hears every answer, and agents hear eac
       .split('\n')
       .filter(Boolean)
       .map(l => JSON.parse(l))
-  const a = proj.spawn('listen', '--page', 'p', '--follow', '--agent', 'a')
-  const b = proj.spawn('listen', '--page', 'p', '--follow', '--agent', 'b')
+  const a = proj.spawn('listen', '--page', 'p', '--agent', 'a')
+  const b = proj.spawn('listen', '--page', 'p', '--agent', 'b')
   const listening = async () => (await (await fetch(proj.url('api/listeners?page=p'))).json()) as { agent: string }[]
   await until('both listen', async () => (await listening()).length === 2 || null)
   assert.deepEqual(
@@ -113,7 +113,7 @@ test(
       const res = await fetch(proj.url(`api/listeners?page=${page}`), { headers: { cookie: `wb-token=${token}` } })
       return ((await res.json()) as unknown[]).length > 0
     }
-    const wait = proj.spawn('listen', '--page', 'a', '--page', '.whiteboard/pages/b.md')
+    const wait = proj.spawn('listen', '--wait', '--page', 'a', '--page', '.whiteboard/pages/b.md')
     await until('listening on a and b', async () => ((await listening('a')) && (await listening('b'))) || null)
     assert.equal(await listening('c'), false, 'not on a page it was not given')
 
@@ -143,3 +143,24 @@ test(
     assert.match(other.stderr, /--page once/)
   },
 )
+
+test('listen runs on, printing each as it comes; --follow and a --timeout without --wait are refused', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: '# P\n\n:::form{name=q}\n:button[Go]\n:::\n' } })
+  t.after(() => proj.close())
+  const log = path.join(proj.dir, '.whiteboard', 'events.ndjson')
+  const answer = (id: string) =>
+    fs.appendFileSync(log, JSON.stringify({ id, ts: new Date().toISOString(), page: 'p', type: 'q', action: 'Go', data: {} }) + '\n')
+
+  const follow = proj.run(['listen', '--page', 'p', '--follow'])
+  assert.equal(follow.status, 1)
+  assert.match(follow.stderr, /runs on by itself: --wait stops at the first answer/)
+  assert.equal(proj.run(['listen', '--page', 'p', '--timeout', '1']).status, 1, '--timeout goes with --wait')
+
+  const run = proj.spawn('listen', '--page', 'p')
+  t.after(() => run.kill())
+  answer('a1')
+  await until('the first printed', () => (run.output().includes('"a1"') ? true : null))
+  answer('a2')
+  await until('the second printed, by the same listen', () => (run.output().includes('"a2"') ? true : null))
+  assert.equal(run.exitCode, null, 'still running')
+})

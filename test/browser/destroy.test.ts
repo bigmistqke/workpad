@@ -20,7 +20,7 @@ test(
       await b.close()
       await proj.close()
     })
-    const watch = proj.spawn('listen', '--follow')
+    const watch = proj.spawn('listen')
     for (const [p, q] of [
       ['stays', 'lasting'],
       ['temp', 'quick'],

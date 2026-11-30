@@ -33,8 +33,11 @@ message:
 <channel source="whiteboard" page="plan" id="mwv…" type="scope">plan: form scope: "Smaller" (id mwv…; …)</channel>
 ```
 
-The agent needs no `listen`, and gets your answer while it works; the answer
-counts as received once it is sent, and the form folds.
+No `listen` needs to run for the agent, and it gets your answer while it
+works; the answer counts as received once it is sent, and the form folds.
+The session's pages are those it made or listened on; `whiteboard listen
+--channel` makes more its own (every page without `--page`, also later
+ones) and exits at once.
 
 Claude Code starts the server also when the session was started without
 the channel (without the flag below, with `-p`, or when an organisation's

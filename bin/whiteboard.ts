@@ -108,6 +108,8 @@ const { values: opts, positionals } =
           full: { type: 'boolean' },
           agent: { type: 'string' },
           clear: { type: 'boolean' },
+          wait: { type: 'boolean' },
+          channel: { type: 'boolean' },
           all: { type: 'boolean' },
         },
       })
@@ -640,15 +642,31 @@ switch (cmd) {
       })
       const body = (await res.json()) as { sent?: number; confirmed?: boolean; error?: string }
       if (!res.ok) throw new Error(`${body.error ?? res.statusText}: \`whiteboard agent ping\` sends a new one`)
-      if (code) console.log('confirmed: answers on your pages come to you now, as the pong did; you need no listen')
-      else if (body.confirmed) console.log('answers on your pages come to you already, through this session’s channel')
+      // which pages that covers: the session's own, and those with something waiting that aren't,
+      // so "your pages" isn't taken for every page
+      const covers = async () => {
+        if (!me) return ''
+        const pages = (await api('/api/status')) as PageStatus[]
+        const mine = pages.filter(p => p.subscribers.includes(me)).map(p => p.page)
+        const others = pages
+          .filter(p => !p.subscribers.includes(me) && (p.open.length || p.unreceived.length))
+          .map(p => p.page)
+        return [
+          ` The channel follows ${mine.length} page${mine.length === 1 ? '' : 's'}, those you made or listened on${mine.length ? `: ${mine.join(', ')}` : ''}.`,
+          others.length
+            ? ` Not yours, with questions waiting: ${others.join(', ')}. \`whiteboard listen --channel --page <page>\` takes one on; \`whiteboard listen --channel\` every page, also those made later.`
+            : '',
+        ].join('')
+      }
+      if (code) console.log(`confirmed: answers on your pages come to you now, as the pong did.${await covers()}`)
+      else if (body.confirmed) console.log(`answers on your pages come to you already, through this session’s channel.${await covers()}`)
       else if (body.sent)
         console.log(
           'pinged this session’s channel: a pong comes to you as a message, the way answers will, with the command that confirms it. It may only come once your turn has ended, so start no listen yet; if none has come by your next turn, nothing brings answers here: listen for them then',
         )
       else {
         console.log(
-          'nothing brings answers to this session: listen for them (`whiteboard listen --page <file>` in the background)',
+          'nothing brings answers to this session: listen for them (`whiteboard listen --wait --page <file>` in the background)',
         )
         process.exit(1)
       }
@@ -1012,13 +1030,21 @@ switch (cmd) {
     // What happens on the pages for this identity (who runs it: --agent, WHITEBOARD_AGENT, a plugin's
     // session): the reader's answers and other agents' events, never its own; also those from
     // before; of the plugins' events, those they declare for an agent (see handOut). One it received
-    // before and still not handled comes again, marked `"again": true`. It prints all there are and
-    // stops, or with none, the first to come; with --follow it never stops. Any number listen on a
-    // page, each hearing everything. Without --page: every page (in a project of the machine's
+    // before and still not handled comes again, marked `"again": true`. It prints each as it comes
+    // and runs on; with --wait it prints all there are and stops, or with none, the first to come;
+    // with --channel it hands the pages over to the session's channel and stops. Any number listen
+    // on a page, each hearing everything. Without --page: every page (in a project of the machine's
     // entries, every page of the entry).
     const proj = needProject()
     const f = filter()
     const agent = await whoAmI(proj)
+    if (opts.follow) throw new Error('listen runs on by itself: --wait stops at the first answer, --channel hands over to the channel')
+    if (opts.wait && opts.channel) throw new Error('listen takes --wait or --channel, not both')
+    if (opts.timeout && !opts.wait) throw new Error('--timeout goes with --wait')
+    if (opts.channel) {
+      await channelListen(proj, agent)
+      break
+    }
     const entry = !f.page && isShared(proj) ? matchesEntries(readMachineConfig()!, proj.dir) : null
     if (entry) {
       await entryListen(entry, f, agent)
@@ -1037,8 +1063,8 @@ switch (cmd) {
     // one line each; one handed out before and still not handled says so
     const print = (e: WbEvent, again: boolean) => console.log(JSON.stringify(again ? { ...e, again: true } : e))
     const at = () => needServer().catch(() => null)
-    const options = { batch: !opts.follow, forAgent: forAgent(handedOut), agent }
-    if (opts.timeout && !opts.follow)
+    const options = { batch: !!opts.wait, forAgent: forAgent(handedOut), agent }
+    if (opts.timeout && opts.wait)
       setTimeout(
         () => {
           console.error('timeout')
@@ -1056,13 +1082,13 @@ switch (cmd) {
       // a listen ends with answers, and the agent acts on them. What is left needs it again, which
       // is easily forgotten: say so, right with the answers: the answers to handle (reply, or
       // whiteboard handled), the chats waiting for a reply, the questions still unanswered
-      if (!opts.follow && pages.length) {
+      if (opts.wait && pages.length) {
         try {
           const statuses = (
             await Promise.all(pages.map(page => api(`/api/status?page=${encodeURIComponent(page)}`)))
           ).flat() as PageStatus[]
           for (const p of statuses) {
-            const again = `\`whiteboard listen --page ${relFile(p.file)}\``
+            const again = `\`whiteboard listen --wait --page ${relFile(p.file)}\``
             if (p.unhandled.length)
               console.error(
                 `whiteboard: handle these on ${p.page} once you acted on them: reply in their chat, or \`whiteboard handled ${p.unhandled.map(e => e.id).join(' ')}\`; until then each listen hands them out again`,
@@ -1234,6 +1260,28 @@ switch (cmd) {
 }
 
 /**
+ * `whiteboard listen --channel`: the pages (each --page, else every page of the project, also those
+ * made later) become this session's, and its channel brings their answers from its next round, also
+ * those waiting now: so nothing is printed here, which would hand them out twice. Only for a session
+ * whose channel is confirmed (`whiteboard agent ping`); else nothing is taken on.
+ */
+async function channelListen(proj: Project, agent: string | null) {
+  if (!agent) throw new Error('--channel needs a session: no --agent, WHITEBOARD_AGENT or plugin session names one')
+  const channels = (await api('/api/channels')) as { session: string; confirmed: boolean }[]
+  if (!channels.some(c => c.session === agent && c.confirmed)) {
+    console.error(
+      'whiteboard: no confirmed channel brings answers to this session: run `whiteboard agent ping` and confirm its pong, or listen without --channel',
+    )
+    process.exit(1)
+  }
+  const pages = [...new Set(pagesGiven.map(p => pageId(proj, p)))]
+  for (const page of pages.length ? pages : ['']) subscribe(proj, page, agent)
+  console.log(
+    `the channel brings the answers on ${pages.length ? pages.join(', ') : 'every page, also those made later'}: those waiting now first, then each as it comes`,
+  )
+}
+
+/**
  * A listen over a whole entry: every page of each of its projects, from each project's own log, each
  * event with the project it is from (`project`, its folder) and its page's `url`. Any number run.
  * Without a shared server running it waits for one, as any listen does. Projects that appear
@@ -1241,13 +1289,13 @@ switch (cmd) {
  */
 async function entryListen(entry: string, f: EventFilter, agent: string | null) {
   const file = machineServerFile()
-  // across projects as they come: without --follow it stops at the first
-  const count = opts.follow ? Infinity : 1
+  // across projects as they come: with --wait it stops at the first
+  const count = opts.wait ? 1 : Infinity
   const done = new AbortController()
   let total = 0
   // after the last event is recorded as received, which follows handing it out
   done.signal.addEventListener('abort', () => setImmediate(() => process.exit(0)))
-  if (opts.timeout && !opts.follow)
+  if (opts.timeout && opts.wait)
     setTimeout(
       () => {
         console.error('timeout')

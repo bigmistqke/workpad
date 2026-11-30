@@ -106,7 +106,7 @@ async function serve(m: Awaited<ReturnType<typeof machine>>) {
 test('a listen with no server waits for one, starts none, and gets the answer once one is served', async () => {
   const m = await machine()
   const a = m.make('jobs/a')
-  const wait = m.run(a, 'listen', '--page', 'plan')
+  const wait = m.run(a, 'listen', '--wait', '--page', 'plan')
   await new Promise(r => setTimeout(r, 2500))
   assert.equal(wait.exitCode, null, 'still waiting')
   assert.equal(await health(m.port), null, 'no server started')
@@ -222,8 +222,8 @@ test('a listen without --page in a project of an entry listens on every page of 
       agent: string | null
     }[]
   // a's own agent listens on its page; the coordinator listens on everything, from a
-  const own = m.run(a, 'listen', '--page', 'plan', '--agent', 'a-agent')
-  const coordinator = m.run(a, 'listen', '--follow', '--agent', 'lead')
+  const own = m.run(a, 'listen', '--wait', '--page', 'plan', '--agent', 'a-agent')
+  const coordinator = m.run(a, 'listen', '--agent', 'lead')
   await until('both to listen', async () => (await listeners('a')).length === 2)
   // held on every project of the entry, so b's page says who listens
   assert.deepEqual(

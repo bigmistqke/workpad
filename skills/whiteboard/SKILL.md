@@ -376,8 +376,9 @@ You are **subscribed** to a page you make with `whiteboard new`, and to one
 you listen on with `whiteboard listen --page`. A subscription outlasts the
 command: the page is yours to see to (a plugin reminds you of what is left
 on it), and a plugin's channel brings you its answers. When the user hands
-you a page that already exists, listen on it once and it is yours too. Never
-make a copy of it with `whiteboard new` instead.
+you a page that already exists, listen on it once and it is yours too (with
+a confirmed channel, `whiteboard listen --channel --page <file>`, which
+exits at once). Never make a copy of it with `whiteboard new` instead.
 
 ### Answers come to you
 
@@ -396,9 +397,14 @@ whiteboard agent ping
   you the way answers will. It may only come once your turn has ended (in
   opencode it does), so don't start a `listen` yet: end your turn if you
   have nothing else to do. Run the `whiteboard agent ping <code>` it names:
-  from then on the answers come to you, received already, and you need no
-  `listen`. No pong by your next turn: listen for them, below, and in
-  Claude Code tell the user what `whiteboard claude doctor` says is wrong.
+  from then on the answers on your pages come to you, received already, and
+  no `listen` needs to run for them. Your pages are those you made or
+  listened on: to take on others, `whiteboard listen --channel --page
+  <file>`, or `whiteboard listen --channel` for every page (also those made
+  later), as when the user asks you to listen to the boards. It exits at
+  once; the channel brings what waits there and what comes. No pong by your
+  next turn: listen for them, below, and in Claude Code tell the user what
+  `whiteboard claude doctor` says is wrong.
 
 The answers come as one line each: the page, what the user did, its id:
 `plan: form scope: "Smaller" (id mwv…; …)`. Act on each, handle it, then
@@ -415,13 +421,13 @@ pong came), listen for them.
 Pass your page's file path as `--page`, so you only hear about your own
 page (`--page plan` also works, and includes the pages below `plan/`).
 With several pages, give `--page` once for each, in one listen
-(`whiteboard listen --page a.md --page b.md`): it listens on all of them
-and exits with what came on any. Never watch pages by polling `whiteboard
+(`whiteboard listen --wait --page a.md --page b.md`): it listens on all of
+them and exits with what came on any. Never watch pages by polling `whiteboard
 events` in a loop: that reads the log without listening, so the pages tell
 the user that nobody is listening and their answers wait.
 
-- `whiteboard listen --page <file>` prints everything on the page you
-  haven't handled yet, one line each, and exits; with nothing there, it
+- `whiteboard listen --wait --page <file>` prints everything on the page
+  you haven't handled yet, one line each, and exits; with nothing there, it
   blocks until the next one comes (`--type <name>` for one form only,
   `--timeout <s>` exits 2). What came before you started listening is there
   too, so you never miss one. Run it in the background and keep working;
@@ -432,14 +438,16 @@ the user that nobody is listening and their answers wait.
   questions still unanswered. When nothing is left, stop: nothing keeps
   running. When you add a question later, listen again. Background
   commands have no time limit, unlike a monitor tool, which expires.
-- `whiteboard listen --follow` never exits: it prints each one as it comes.
-  Use it only with something that reports each printed line as it comes (a
-  monitor), and restart it when that expires.
+- `whiteboard listen` without `--wait` never exits: it prints each one as
+  it comes. Never run it in the foreground, where it holds your turn for
+  good; use it only with something that reports each printed line as it
+  comes (a monitor), and restart that when it expires.
 - Without `--page`, `listen` listens on every page; in a project of the
   user's shared server, on every project served with it (all their
   worktrees and job folders), each line saying where it is from: `project`
   (its folder) and `url`; act on it in that folder. Use it only when asked
-  to look after the whole board.
+  to look after the whole board, and with a confirmed channel, take
+  `whiteboard listen --channel` instead.
 - `whiteboard events --page <file> [--type <name>] [--last 1]` lists what was
   submitted so far, for when you need the history rather than the next
   answer. With `--follow` it then prints each new event as it comes, without
@@ -461,8 +469,8 @@ change that, so answers given while nobody listens wait in the log. So:
   replied in its chat or ran `whiteboard handled <id>`: the card says
   "decided", and by whom). Listening on a handled form by name (`--type`)
   asks the user again: it is open again.
-- Without a plugin bringing them to you, keep a `listen` running for as long
-  as you want answers, and only then. Don't poll `whiteboard events` in a
+- Without a plugin bringing them to you, keep a `listen --wait` going (run
+  again after each answer) for as long as you want answers, and only then. Don't poll `whiteboard events` in a
   loop instead: it marks nothing received, so the user's answers never show
   as received, and the reminders and `whiteboard status` keep reporting
   them. When an answer arrives while nobody listens, the user is told so.
@@ -528,7 +536,7 @@ git add -N .   # new files show in the diff too
 } > .whiteboard/pages/review.md
 ```
 
-Then `whiteboard listen --page review`: it hands you the line comments
+Then `whiteboard listen --wait --page review`: it hands you the line comments
 (`comments:new`), the messages about a file (`chat:message`, with the file
 as `chat`) and the verdict. For a comment or message, change the code or
 reply in its thread; after changing code, write the page again the same

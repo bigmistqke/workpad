@@ -58,7 +58,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   await until('live, nobody listening', async () => (await dot())[1].startsWith('Live · nobody') || null)
   assert.equal((await dot())[0], false)
 
-  const wait = proj.spawn('listen', '--page', 'q')
+  const wait = proj.spawn('listen', '--wait', '--page', 'q')
   await until(
     'the wait listens',
     async () => (await (await fetch(proj.url('api/listeners?page=q'))).json()).length === 1 || null,
@@ -241,7 +241,7 @@ test(
     assert.match((await page.textContent('[data-chat=notes]')) ?? '', /Anything that is not a decision/)
     assert.equal(await page.getAttribute('[data-chat=notes] textarea', 'placeholder'), 'Write a message')
 
-    const wait = proj.spawn('listen', '--page', 'q')
+    const wait = proj.spawn('listen', '--wait', '--page', 'q')
     await page.fill('[data-chat=notes] textarea', 'a thought')
     await page.keyboard.press('Enter')
     const got = JSON.parse(await until('the wait got the message', () => wait.output()))
@@ -414,13 +414,13 @@ test(
     await toast.waitFor({ state: 'detached' })
 
     // a listen first hands out the answer nobody received yet; the next one waits for a new one
-    const first = proj.spawn('listen', '--page', 'q', '--type', 'ask')
+    const first = proj.spawn('listen', '--wait', '--page', 'q', '--type', 'ask')
     const old = JSON.parse(await until('the first wait got the old answer', () => first.output()))
     assert.equal(old.data.why, 'nobody hears this')
     // acted on, and the first wait gone: the next one asks for a new answer
     proj.cli('handled', old.id)
     await until('the first wait ended', () => (first.exitCode != null ? true : null))
-    const wait = proj.spawn('listen', '--page', 'q', '--type', 'ask')
+    const wait = proj.spawn('listen', '--wait', '--page', 'q', '--type', 'ask')
     // asked again by name, the decided question is open again
     await page.waitForSelector('form[name=ask][data-wb-open]')
     await page.fill('input[name=why]', 'heard')

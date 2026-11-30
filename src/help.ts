@@ -128,16 +128,21 @@ One chat's messages: whiteboard chat prune <page|file> <chat>.`,
   --follow             then print each new one as it comes`,
   },
   listen: {
-    usage: '[--page <p>…] [--type <t>] [--follow] [--timeout <s>] [--agent <who>]',
-    summary: "print what you haven't handled on the pages (the reader's answers, other agents' messages), or block for the next",
+    usage: '[--page <p>…] [--type <t>] [--wait [--timeout <s>] | --channel] [--agent <who>]',
+    summary:
+      "print what you haven't handled on the pages (the reader's answers, other agents' messages) and each as it comes; --wait stops at the first, --channel hands over to your channel",
     details: `${FILTERS}
   --page again         several pages in one listen: it listens on each, and takes what comes on any
-  --follow             never exit: print each as it comes
-  --timeout <seconds>  exit 2 when nothing came
+  --wait               stop once it printed: all there are, or with none, the first to come
+  --timeout <seconds>  with --wait: exit 2 when nothing came
+  --channel            make the pages yours and exit: your session's channel brings their answers
   --agent <who>           who listens (else WHITEBOARD_AGENT, else the session an agent plugin names)
 
 It prints, one line each, everything on the page you haven't handled, also from before it started,
-and exits; with none, it blocks until the next comes. Each counts as received by you. One you
+then each new one as it comes, and runs on: run it in the background. To get the next answer and
+your turn back, --wait. In a session whose channel is confirmed (whiteboard agent ping), --channel
+makes the pages yours (without --page, every page, also those made later) and exits: the channel
+brings what waits and what comes. Each counts as received by you. One you
 received before and still haven't handled comes again, with "again": true. You handle one by
 replying in its chat (or to it), or with whiteboard handled <id>. Then it lists what is left:
 answers to handle, chats waiting for your reply, questions still unanswered.

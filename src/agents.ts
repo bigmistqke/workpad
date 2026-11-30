@@ -21,8 +21,8 @@ const openOn = (p: PageStatus, options?: { waiting?: boolean }) => statusLines(p
  */
 export const identity = (session: string | null): string | null => process.env.WHITEBOARD_AGENT || session
 
-/** The one listen for these pages: a --page each. */
-const waitOn = (pages: PageStatus[]) => `whiteboard listen ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
+/** The one listen for these pages, stopping at the first answer: a --page each. */
+const waitOn = (pages: PageStatus[]) => `whiteboard listen --wait ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
 
 /** For a page nobody listens on: a channel the session has may bring the answers instead. */
 const PING = 'run `whiteboard agent ping` if you haven\'t this session (answers may come to you); else'
@@ -74,7 +74,7 @@ export async function stopReminder(
     .map(p => {
       const todo: string[] = []
       if (toWait.length === 1 && toWait[0] === p)
-        todo.push(`${PING} run \`whiteboard listen --page ${relFile(p.file)}\` in the background`)
+        todo.push(`${PING} run \`whiteboard listen --wait --page ${relFile(p.file)}\` in the background`)
       if (p.unhandled.length)
         todo.push(
           `act on the answers you were given and reply in their chat, or \`whiteboard handled ${p.unhandled.map(e => e.id).join(' ')}\``,
@@ -122,7 +122,7 @@ const NPX = ['npx', '@bigmistqke/whiteboard']
 
 /** The pong a channel pushes into its session for `whiteboard agent ping`: what it means, and how to confirm it. */
 export const pong = (code: string) =>
-  `whiteboard: pong. Answers on your whiteboard pages will reach you like this message did, and count as received once they do: you need no \`whiteboard listen\`. Run \`whiteboard agent ping ${code}\` to confirm.`
+  `whiteboard: pong. Answers on your whiteboard pages will reach you like this message did, and count as received once they do: no \`whiteboard listen\` needs to run for them (\`whiteboard listen --channel\` makes more pages yours). Run \`whiteboard agent ping ${code}\` to confirm.`
 
 /** An answer a channel pushes into its session, in one line: the page, what the reader did, how to see its question. */
 export const answerLine = (e: WbEvent, again = false) =>

@@ -24,7 +24,8 @@ committed. opencode loads it when it starts in the project, with no flag:
 - once the agent has run `whiteboard agent ping` and confirmed the pong that
   comes in (`whiteboard agent ping <code>`), your answers on its pages come into
   the session as a message as soon as it is idle, and count as received
-  once they are in; the agent needs no `listen`;
+  once they are in; no `listen` needs to run for the agent, and
+  `whiteboard listen --channel` makes more pages its own;
 - when a turn ends with something left on its pages, it goes on once, told
   what to do about it; a turn the plugin already sent on ends, and you see
   what is open (the Claude Code plugin's check does the same).

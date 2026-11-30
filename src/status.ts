@@ -153,7 +153,8 @@ export const RECEIVED = 'whiteboard:received'
 
 /**
  * The type of the event that subscribes an identity to a page (its `by`): `whiteboard new` for the
- * page it makes, `whiteboard listen --page` for the pages it listens on, when it is someone (`--agent`,
+ * page it makes, `whiteboard listen --page` for the pages it listens on (and `listen --channel` without
+ * a page for every page, on the page `''`; a subscription covers the pages below it), when it is someone (`--agent`,
  * `WHITEBOARD_AGENT`, a plugin's session). A subscription outlasts the command: what is left on the page
  * is the subscriber's to see to (the turn-end check), and a channel follows it. The colon keeps it
  * apart from form names, which are event types too.
@@ -267,6 +268,17 @@ export interface ProjectStatus {
  * and who listens; which events were received; when each page was last answered. The log is
  * gone through once.
  */
+/**
+ * Who is subscribed to page `id`: to it, to a page above it (`design` covers `design/items`, as a
+ * listen on it does), or to every page (`''`, `whiteboard listen --channel` without a page), each once.
+ */
+function subscribersOf(subscribers: Map<string, string[]>, id: string): string[] {
+  const all = new Set<string>()
+  for (const [page, who] of subscribers)
+    if (page === '' || page === id || id.startsWith(`${page}/`)) for (const s of who) all.add(s)
+  return [...all]
+}
+
 export function projectStatus({ pages, events, listeners, forAgent, forReader }: StatusInput): ProjectStatus {
   const received = receivedIds(events)
   const handled = handledIds(events)
@@ -303,7 +315,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
         page: p.id,
         title: p.title,
         file: p.file,
-        subscribers: subscribers.get(p.id) ?? [],
+        subscribers: subscribersOf(subscribers, p.id),
         asks: p.asks,
         questions,
         open,
@@ -332,7 +344,7 @@ export function statusLines(p: PageStatus, file: string, { waiting = true } = {}
       `${p.unreceived.length} answer${p.unreceived.length > 1 ? 's' : ''} no agent received (${[...new Set(p.unreceived.map(e => e.type))].join(', ')})`,
     )
   if (p.unheard.length) lines.push(`nobody listens for ${p.unheard.join(', ')}`)
-  if (lines.length) lines.push(`→ whiteboard listen --page ${file}`)
+  if (lines.length) lines.push(`→ whiteboard listen --wait --page ${file}`)
   // handed out, not yet acted on: the agent replies, or acks them; a wait hands them out again
   if (p.unhandled.length)
     lines.push(

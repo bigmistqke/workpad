@@ -86,10 +86,10 @@ test('statusLines: what is open, the command once, then what an agent waits on',
   assert.deepEqual(statusLines(p, 'p.md'), [
     '2 answers no agent received (pick)',
     'nobody listens for a',
-    '→ whiteboard listen --page p.md',
+    '→ whiteboard listen --wait --page p.md',
     'waiting for the reader: b',
   ])
-  assert.deepEqual(statusLines(p, 'p.md', { waiting: false }).at(-1), '→ whiteboard listen --page p.md')
+  assert.deepEqual(statusLines(p, 'p.md', { waiting: false }).at(-1), '→ whiteboard listen --wait --page p.md')
 })
 
 test('statusLines: nothing open says nothing', () => {
@@ -220,5 +220,34 @@ test('settleNested: a form in a message under a decided form asks nothing any mo
     settleNested([q('ask', 'received'), q('ask/more', 'open'), q('talk/more', 'open')]),
     [q('ask', 'received'), q('ask/more', 'open'), q('talk/more', 'open')],
     'the outer form not decided, or a chat that is no form: still open',
+  )
+})
+
+test('projectStatus: a subscription covers the pages below it, and one on every page (`\'\'`) covers all', () => {
+  const sub = (id: string, page: string, by: string): WbEvent => ({
+    id,
+    ts: '1',
+    page,
+    type: 'whiteboard:subscribe',
+    action: null,
+    data: {},
+    from: 'cli',
+    by,
+  })
+  const s = projectStatus({
+    pages: ['design', 'design/items', 'designer', 'notes'].map(id => ({ id, file: `/p/${id}.md`, title: id, asks: [] })),
+    events: [sub('a', 'design', 'lead'), sub('b', '', 'all'), sub('c', 'notes', 'lead')],
+    listeners: () => [],
+    forAgent: () => true,
+    forReader: () => false,
+  })
+  assert.deepEqual(
+    Object.fromEntries(s.pages.map(p => [p.page, p.subscribers.toSorted()])),
+    {
+      design: ['all', 'lead'],
+      'design/items': ['all', 'lead'],
+      designer: ['all'],
+      notes: ['all', 'lead'],
+    },
   )
 })

@@ -320,7 +320,7 @@ export interface HandOutOptions {
   /** stop after this many (default: no limit) */
   count?: number
   /**
-   * `whiteboard listen` (without --follow): everything there is now at once, and with nothing there,
+   * `whiteboard listen --wait`: everything there is now at once, and with nothing there,
    * the first that comes (and any that come with it), then stop
    */
   batch?: boolean

@@ -18,7 +18,7 @@ test(
       await b.close()
       await proj.close()
     })
-    const wait = proj.spawn('listen', '--page', 'p')
+    const wait = proj.spawn('listen', '--wait', '--page', 'p')
     let stderr = ''
     wait.stderr!.on('data', d => {
       stderr += d
@@ -30,7 +30,7 @@ test(
     assert.equal(JSON.parse(out).type, 'first')
     // it may have exited already by the time the answer is read
     if (wait.exitCode === null) await new Promise(r => wait.on('exit', r))
-    assert.match(stderr, /still unanswered on p: second → run `whiteboard listen --page \S*p\.md` again/)
+    assert.match(stderr, /still unanswered on p: second → run `whiteboard listen --wait --page \S*p\.md` again/)
     assert.deepEqual(errors, [])
   },
 )
@@ -57,14 +57,14 @@ test(
     assert.equal(first.systemMessage, undefined, 'the reason alone: Claude Code shows it to the reader too')
     assert.match(
       first.hookSpecificOutput.additionalContext,
-      /On your whiteboard page mine: nobody listens for ask\. Before ending your turn: run `whiteboard agent ping` if you haven't this session \(answers may come to you\); else run `whiteboard listen --page \S*mine\.md` in the background\./,
+      /On your whiteboard page mine: nobody listens for ask\. Before ending your turn: run `whiteboard agent ping` if you haven't this session \(answers may come to you\); else run `whiteboard listen --wait --page \S*mine\.md` in the background\./,
     )
     const again = JSON.parse(stop(true).stdout)
     assert.equal(again.decision, undefined, 'a turn the hook continued ends')
     assert.match(again.systemMessage, /mine: nobody listens for ask/)
 
     // with a wait on the page, nothing to say
-    const wait = proj.spawn('listen', '--page', 'mine')
+    const wait = proj.spawn('listen', '--wait', '--page', 'mine')
     await until('the wait listens', async () => !stop(false).stdout.trim() || null)
 
     // a chat where the reader wrote last: the turn goes on, to reply there
@@ -98,7 +98,7 @@ test('the Stop hook: several pages nobody listens on get one wait for all of the
     input: JSON.stringify({ session_id: session, stop_hook_active: false }),
   })
   const reason: string = JSON.parse(stop.stdout).hookSpecificOutput.additionalContext
-  const one = reason.match(/run one listen for these pages in the background: `whiteboard listen ((?:--page \S+ ?)+)`/)
+  const one = reason.match(/run one listen for these pages in the background: `whiteboard listen --wait ((?:--page \S+ ?)+)`/)
   assert.ok(one, reason)
   assert.deepEqual(
     one[1]
@@ -108,7 +108,7 @@ test('the Stop hook: several pages nobody listens on get one wait for all of the
       .sort(),
     ['one.md', 'two.md'],
   )
-  assert.doesNotMatch(reason, /run `whiteboard listen --page \S*\.md` in the background/, 'not a listen each')
+  assert.doesNotMatch(reason, /run `whiteboard listen --wait --page \S*\.md` in the background/, 'not a listen each')
 })
 
 test('claude install and uninstall: the channel and its two hooks; nothing else', { timeout: 60000 }, async t => {
@@ -186,9 +186,9 @@ test(
     const env = (session: string) => ({ env: { CLAUDE_CODE_SESSION_ID: session, WHITEBOARD_AGENT: '' } })
     proj.run(['new', 'mine'], env('first'))
     // a listen on a page subscribes who listens; again, it subscribes no one twice
-    proj.run(['listen', '--page', 'board', '--timeout', '1'], env('first'))
-    proj.run(['listen', '--page', 'board', '--timeout', '1'], env('first'))
-    proj.run(['listen', '--page', 'board', '--timeout', '1', '--agent', 'lead'], env('second'))
+    proj.run(['listen', '--wait', '--page', 'board', '--timeout', '1'], env('first'))
+    proj.run(['listen', '--wait', '--page', 'board', '--timeout', '1'], env('first'))
+    proj.run(['listen', '--wait', '--page', 'board', '--timeout', '1', '--agent', 'lead'], env('second'))
     const subscribed = proj.events().filter(e => e.type === 'whiteboard:subscribe')
     assert.deepEqual(
       subscribed.map(e => `${e.page}:${e.by}`),
@@ -196,7 +196,7 @@ test(
     )
     assert.match(proj.run(['status'], env('first')).stdout, /board \(you, lead\)/)
     // an unnamed process subscribes no one
-    proj.run(['listen', '--page', 'board', '--timeout', '1'], { env: { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: '' } })
+    proj.run(['listen', '--wait', '--page', 'board', '--timeout', '1'], { env: { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: '' } })
     assert.equal(proj.events().filter(e => e.type === 'whiteboard:subscribe').length, 3)
     // claim is gone
     assert.equal(proj.run(['claim', 'board'], env('first')).status, 1)
@@ -211,7 +211,7 @@ test('the Stop hook: an answer the channel sent that the conversation does not h
   const file = proj.run(['new', 'mine'], { env: { CLAUDE_CODE_SESSION_ID: session } }).stdout.trim()
   fs.writeFileSync(file, '# Mine\n\n::chat{name=talk}\n')
   // a listen keeps the page heard, so only the reader's message is left
-  const listen = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: 'other' }, 'listen', '--page', 'mine', '--follow')
+  const listen = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: 'other' }, 'listen', '--page', 'mine')
   t.after(() => listen.kill())
   const log = path.join(proj.dir, '.whiteboard', 'events.ndjson')
   const transcript = path.join(proj.dir, 'transcript.jsonl')

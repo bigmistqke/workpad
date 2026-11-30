@@ -124,7 +124,7 @@ test('a listen beside the channel on the same page: both hear the answer', { tim
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
   const file = pageOf(proj, 's1', 'mine')
-  const listen = proj.spawn('listen', '--page', file, '--agent', 'other')
+  const listen = proj.spawn('listen', '--wait', '--page', file, '--agent', 'other')
   await until('the listen listens', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
   const ch = await channel(proj, 's1')
   await pingpong(proj, ch, 's1')
@@ -133,4 +133,41 @@ test('a listen beside the channel on the same page: both hear the answer', { tim
   const out = await until('the listen got it', () => listen.output() || null)
   assert.equal(JSON.parse(out).id, 'a1')
   await until('the channel pushed it', () => (pushed(ch).some(m => m.meta.id === 'a1') ? true : null))
+})
+
+test('listen --channel: refused without a confirmed channel; with one, every page is the session’s, also later ones', { timeout: 60000 }, async t => {
+  const proj = await project({ config: CONFIG })
+  t.after(() => proj.close())
+  pageOf(proj, 's2', 'theirs')
+  const env = { CLAUDE_CODE_SESSION_ID: 's1' }
+  const ch = await channel(proj, 's1')
+
+  // unconfirmed: nothing taken on, and it says what to do
+  const early = proj.run(['listen', '--channel'], { env })
+  assert.equal(early.status, 1)
+  assert.match(early.stderr, /no confirmed channel .*whiteboard agent ping/)
+  assert.ok(!proj.events().some(e => e.type === 'whiteboard:subscribe' && e.by === 's1'), 'nothing taken on')
+
+  await pingpong(proj, ch, 's1')
+  // the ping says what the channel covers: none of the pages yet, and which wait elsewhere
+  const before = proj.run(['agent', 'ping'], { env }).stdout
+  assert.match(before, /follows 0 pages/)
+  assert.match(before, /Not yours, with questions waiting: theirs\. `whiteboard listen --channel --page <page>`/)
+  const handed = proj.run(['listen', '--channel'], { env })
+  assert.equal(handed.status, 0, handed.stderr)
+  assert.match(handed.stdout, /every page, also those made later/)
+  const after = proj.run(['agent', 'ping'], { env }).stdout
+  assert.match(after, /follows 1 page, those you made or listened on: theirs\./)
+  assert.doesNotMatch(after, /Not yours/)
+
+  // another session's page, and one made after it: the channel brings their answers
+  await until('it listens on their page', async () => ((await listeners(proj, 'theirs')).length >= 1 ? true : null))
+  answer(proj.dir, 'theirs', 'b1')
+  await until('an answer on their page pushed', () => pushed(ch).find(m => m.meta.id === 'b1'))
+  pageOf(proj, 's2', 'later')
+  answer(proj.dir, 'later', 'c1')
+  await until('an answer on a page made later pushed', () => pushed(ch).find(m => m.meta.id === 'c1'))
+
+  // with --wait it is refused, and so is the --follow that listen no longer takes
+  assert.equal(proj.run(['listen', '--channel', '--wait'], { env }).status, 1)
 })

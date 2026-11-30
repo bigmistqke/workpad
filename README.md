@@ -73,7 +73,7 @@ npx whiteboard show plan           # starts the server, prints http://localhost:
 Open the URL, then listen for the answer in another terminal:
 
 ```sh
-npx whiteboard listen --page plan --type ship
+npx whiteboard listen --wait --page plan --type ship
 # {"id":"…","ts":"…","page":"plan","type":"ship","action":"Decide","data":{"when":"this week"}}
 ```
 
@@ -168,7 +168,7 @@ restart.
   without `--page` in a project of an entry listens on every page of each of
   the entry's projects, from each project's own log, and says where each
   answer is from (`project`, its folder, and the page's `url`). So an agent
-  overseeing the others runs `whiteboard listen --follow` once and hears
+  overseeing the others runs `whiteboard listen` once (it runs on) and hears
   everything, also what the others hear.
 - **Commands never start the shared server.** `show` without it says so; a
   `listen` waits for it to appear, and the answers in the log reach it either
@@ -234,8 +234,9 @@ or a `listen --type` that asks for them.
 Reading answers:
 
 ```sh
-whiteboard listen --page plan --type ship   # the next answer to that form
-whiteboard listen --page plan --follow      # streams them, never exits
+whiteboard listen --wait --page plan --type ship  # the next answer to that form, then exits
+whiteboard listen --page plan                     # streams them, never exits
+whiteboard listen --channel --page plan           # your session's channel brings them; exits at once
 whiteboard events --page plan --last 1      # what was already submitted
 ```
 
@@ -311,7 +312,7 @@ commands answer it too.
 | `whiteboard scroll <page\|file> <where>` | scroll the tabs that have the page open to a heading's text, a form's name or any text on it; exits 1 when nothing matches or no tab has it open |
 | `whiteboard docs [<block\|plugin> \| --all]` | print how to write pages in this project: a line per block, grouped by what it is for (ask, show, arrange, mark); with a block's or plugin's name, that plugin's docs; with `--all`, every plugin's |
 | `whiteboard events [filters] [--follow]` | print recorded events; with `--follow`, then each new one as it comes, marking nothing |
-| `whiteboard listen [filters] [--follow] [--agent <who>]` | print everything matching you haven't handled (the reader's answers, other agents' messages; one handed out before with `"again": true`), or wait for the next; with `--follow`, never exit; any number listen on a page; with `--page`, subscribes you to it; without, every page (in a project of the machine config's entries, every page of the entry, each event with its `project` and `url`) |
+| `whiteboard listen [filters] [--wait \| --channel] [--agent <who>]` | print everything matching you haven't handled (the reader's answers, other agents' messages; one handed out before with `"again": true`), then each as it comes, never exiting; with `--wait`, exit once it printed what there is, or with nothing there the next; with `--channel`, make the pages yours and exit, your session's confirmed channel bringing their answers (without `--page`, every page, also later ones); any number listen on a page; with `--page`, subscribes you to it; without, every page (in a project of the machine config's entries, every page of the entry, each event with its `project` and `url`) |
 | `whiteboard append --page <p> --type <t> [--data <json>]` | add an event to a page's log, such as a reply to a comment |
 | `whiteboard handled <event id…>` | you handled these answers (a reply in their chat does it too): no listen hands them out again |
 | `whiteboard agent [name <n> \| name --clear \| list \| ping [<code>]]` | who you are (your id, `--agent`): alone, your id and name; `name` names you (one per agent, shown in the list of who listens and in `status`); `list` everyone on the board; `ping` checks that an agent plugin's channel reaches you (it pushes a pong with a code; with the code, confirms it, and the channel then brings the answers on your pages, as received) |
@@ -322,7 +323,7 @@ commands answer it too.
 | `whiteboard paths [--write\|--read]` | the folders the shared server needs, `:` between them, for a sandbox wrapper to grant (see [Many projects, one server](#many-projects-one-server)) |
 
 Filters: `--page <page|file>` (includes pages below it), `--type <type>` (a form's type is its name).
-`listen` also takes `--timeout <seconds>` (exits 2 on timeout);
+`listen --wait` also takes `--timeout <seconds>` (exits 2 on timeout);
 commands that act as someone take `--agent <who>` (else `WHITEBOARD_AGENT`, else the session an agent plugin names);
 `events` takes `--since <time or event id>` and `--last <n>`.
 
