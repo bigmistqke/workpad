@@ -308,6 +308,10 @@ export interface CommandContext {
   token: string
   /** the base URL of the project's server, started when it isn't running */
   server(): Promise<string>
+  /** the project's server if it runs, never started: its base URL and the version it runs; null when it doesn't */
+  running(): Promise<{ base: string; version: string } | null>
+  /** the version of whiteboard this command runs */
+  version: string
   /** the id of a page given as its name or its file (`plan`, `.whiteboard/pages/plan.md`): `plan` */
   page(page: string): string
   /** the path of a page or file of the project, as the server serves it: `/plan` */

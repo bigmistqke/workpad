@@ -10,25 +10,28 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 
 /**
+ * The pid of the claude process this one runs under: the nearest ancestor named `claude`, or null
+ * when there is none (a claude run through node, a test, a terminal). One wrapper in between
+ * (`npx whiteboard`) is looked past by name.
+ */
+export function claudePid(): number | null {
+  const ps = spawnSync('ps', ['-A', '-o', 'pid=,ppid=,comm='], { encoding: 'utf8' })
+  if (ps.status !== 0) return null
+  const parent = new Map<number, [number, string]>()
+  for (const line of ps.stdout.split('\n')) {
+    const m = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)
+    if (m) parent.set(Number(m[1]), [Number(m[2]), path.basename(m[3])])
+  }
+  for (let p = process.ppid; p > 1 && parent.has(p); p = parent.get(p)![0]) if (parent.get(p)![1] === 'claude') return p
+  return null
+}
+
+/**
  * The claude process this one runs under, as `<pid>-<start time>` (a pid is reused, its start time
- * tells the two apart): the nearest ancestor named `claude`, or the parent when there is none (a
- * claude run through node, a test). One wrapper in between (`npx whiteboard`) is looked past by name.
+ * tells the two apart): claudePid, or the parent when there is none.
  */
 export function claudeProcess(): string {
-  let pid = process.ppid
-  const ps = spawnSync('ps', ['-A', '-o', 'pid=,ppid=,comm='], { encoding: 'utf8' })
-  if (ps.status === 0) {
-    const parent = new Map<number, [number, string]>()
-    for (const line of ps.stdout.split('\n')) {
-      const m = line.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)
-      if (m) parent.set(Number(m[1]), [Number(m[2]), path.basename(m[3])])
-    }
-    for (let p = process.ppid; p > 1 && parent.has(p); p = parent.get(p)![0])
-      if (parent.get(p)![1] === 'claude') {
-        pid = p
-        break
-      }
-  }
+  const pid = claudePid() ?? process.ppid
   const started = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' })
   const at = started.status === 0 ? Date.parse(started.stdout.trim()) : NaN
   return Number.isNaN(at) ? String(pid) : `${pid}-${at / 1000}`

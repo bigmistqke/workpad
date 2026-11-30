@@ -877,6 +877,13 @@ export function createServer(
         streams.add(stream.end)
         return
       }
+      // the channels open now, for `whiteboard claude doctor`: whose session, and whether a ping confirmed it
+      if (p === '/api/channels')
+        return sendJson(
+          res,
+          200,
+          [...channels.values()].map(c => ({ session: c.session, confirmed: c.confirmed })),
+        )
       if (p === '/api/channel') {
         const id = q.id
         if (!id || !q.session) return sendJson(res, 400, { error: 'id and session required' })

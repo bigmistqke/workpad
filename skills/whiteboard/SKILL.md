@@ -397,7 +397,8 @@ whiteboard agent ping
   opencode it does), so don't start a `listen` yet: end your turn if you
   have nothing else to do. Run the `whiteboard agent ping <code>` it names:
   from then on the answers come to you, received already, and you need no
-  `listen`. No pong by your next turn: listen for them, below.
+  `listen`. No pong by your next turn: listen for them, below, and in
+  Claude Code tell the user what `whiteboard claude doctor` says is wrong.
 
 The answers come as one line each: the page, what the user did, its id:
 `plan: form scope: "Smaller" (id mwv…; …)`. Act on each, handle it, then

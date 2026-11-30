@@ -26,6 +26,7 @@ import type { CommandContext, Plugin } from '../../src/define.ts'
 import { identity, stopReminder, whiteboardCommand } from '../../src/agents.ts'
 import { read, receivedBy } from '../../src/events.ts'
 import { channel } from './channel.ts'
+import { doctor } from './doctor.ts'
 import { recordSession } from './session.ts'
 
 type Mode = 'session' | 'stop'
@@ -67,6 +68,11 @@ export default function claude(): Plugin {
         description:
           "the MCP channel Claude Code starts with each session (with the development-channels flag): pushes the reader's answers on the session's pages into it",
         run: channel,
+      },
+      doctor: {
+        description:
+          "check what the channel needs, a line each with what to do: the .mcp.json entry and its command, the server approved and disabled in no settings file, the session started with the channels flag in the project's folder, the server up at the project's version, a channel for this session, its ping confirmed",
+        run: doctor,
       },
       install: {
         description: "add the channel to this project's .mcp.json and its hooks to .claude/settings.json",

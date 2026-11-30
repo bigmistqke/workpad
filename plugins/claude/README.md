@@ -63,6 +63,24 @@ SessionStart hook in its `.claude/settings.json` that tells it which
 session it serves (on a resume, Claude Code starts it with an id the
 conversation then leaves).
 
+### When answers don't arrive
+
+```sh
+whiteboard claude doctor
+```
+
+checks, in the session, everything the channel needs, a line each with
+what to do about one that fails: the channel in `.mcp.json` and that its
+command answers; the server approved and disabled in no settings file
+(`.claude/settings.json`, `settings.local.json`, `~/.claude/settings.json`,
+the project in `~/.claude.json`, and in a git worktree without its own
+`settings.local.json`, the main checkout's, where Claude Code writes an Esc
+on "New MCP server found"); the session started with the flag above, in
+the project's folder; the server up at the project's version; a channel
+for this session; and its ping confirmed. `/mcp` doesn't list a disabled
+server at all, so this is where to look. It changes nothing, and exits 1
+when something is to fix.
+
 ## The turn-end check
 
 A Stop hook in the project's `.claude/settings.json`: when a turn ends with
