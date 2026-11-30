@@ -14,6 +14,7 @@ import { html, raw, type Html } from '../html.ts'
 import { INBOX_ICON, awaitingLabel } from '../icons.ts'
 import type { BlockGroup, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
+import { ACTIVE_FOR, byProject, byState, total, withoutPages, type Card, type ProjectColumn, type Waiting } from './board.ts'
 
 type PagesPage = Extract<StoredPage, { kind: 'pages' }>
 type FolderPage = Extract<StoredPage, { kind: 'folder' }>
@@ -27,11 +28,12 @@ interface Content {
 
 const BASE_CSS = new URL('../client/page/base.css', import.meta.url)
 
-// before the stylesheets, so the page never flashes the wrong theme. A plain string, not part of an
+// before the stylesheets, so the page never flashes the wrong theme, nor the shared server's
+// overview the wrong columns (client/page/board.ts). A plain string, not part of an
 // `html` template: the bundler writes `</script` in strings as `<\/script`, which in a tagged
 // template would change the raw text the tag gets, so it rewrites the template into a helper call
 const THEME_SCRIPT = raw(
-  `<script>try{const t=localStorage.getItem('wb-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch{}</script>`,
+  `<script>try{const t=localStorage.getItem('wb-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;const b=new URLSearchParams(location.search).get('columns')||localStorage.getItem('wb-board');if(b==='project')document.documentElement.dataset.wbBoard=b}catch{}</script>`,
 )
 
 const CODE_LANG: Record<string, string> = {
@@ -285,6 +287,106 @@ function documentsOf(
   </section>`
 }
 
+type BoardProject = NonNullable<PagesPage['projects']>[number]
+
+/** What waits on a page or a project, as small badges; nothing when nothing waits. */
+function counts(w: Waiting, href: string | null) {
+  const badge = (kind: string, n: number, text: string, title: string) =>
+    n > 0 &&
+    (href
+      ? html`<a class="wb-count wb-count-${kind}" href="${href}" title="${title}">${n} ${text}</a>`
+      : html`<span class="wb-count wb-count-${kind}" title="${title}">${n} ${text}</span>`)
+  if (!total(w)) return ''
+  return html`<span class="wb-counts"
+    >${badge('open', w.open, 'open', w.open === 1 ? '1 question waiting for you' : `${w.open} questions waiting for you`)}${badge(
+      'unread',
+      w.unread,
+      'unread',
+      w.unread === 1 ? '1 message you haven’t read' : `${w.unread} messages you haven’t read`,
+    )}${badge(
+      'unreceived',
+      w.unreceived,
+      'not received',
+      w.unreceived === 1 ? '1 answer no agent received' : `${w.unreceived} answers no agent received`,
+    )}</span
+  >`
+}
+
+/** A page on the board: its title, what waits on it, and (in a column of states) its project. */
+function card(c: Card<BoardProject>, withProject: boolean) {
+  return html`<li class="wb-board-card${total(c.waiting) > 0 ? ' wb-board-waits' : ''}">
+    <a class="wb-board-title" href="${c.page.url}">${c.page.title}</a>
+    ${counts(c.waiting, `${c.page.url}#wb-waiting`)}
+    <span class="wb-meta">${withProject && html`<span class="wb-board-project">${c.project.label}</span> · `}edited
+      ${time(c.page.mtime)}</span
+    >
+  </li>`
+}
+
+function cards(list: Card<BoardProject>[], withProject: boolean) {
+  return list.length
+    ? html`<ul class="wb-board-cards">
+        ${list.map(c => card(c, withProject))}
+      </ul>`
+    : html`<p class="wb-meta wb-board-none">Nothing here.</p>`
+}
+
+const pagesCount = (n: number) => (n === 1 ? '1 page' : `${n} pages`)
+
+/** The projects without pages, folded into one column at the end. */
+function emptyColumn(projects: BoardProject[]) {
+  if (!projects.length) return ''
+  return html`<details class="wb-board-column wb-board-empty">
+    <summary>${projects.length} without pages</summary>
+    <ul>
+      ${projects.map(p => html`<li><a href="${p.base}/" title="${p.error ?? p.dir}">${p.label}</a></li>`)}
+    </ul>
+  </details>`
+}
+
+/**
+ * The shared server's overview: its projects' pages as columns you scroll sideways, a column per
+ * state (what waits for you, what changed lately, the rest) or a column per project; the reader
+ * switches between them (board.ts in the page), both are here. Projects without pages are folded
+ * at the end of either.
+ */
+function board(projects: BoardProject[], now: number) {
+  const states = byState(projects, now)
+  const empty = withoutPages(projects)
+  const hours = ACTIVE_FOR / 3_600_000
+  const stateColumn = (key: keyof typeof states, title: string, note: string) =>
+    html`<section class="wb-board-column wb-board-${key}${key === 'waiting' && states.waiting.length ? ' wb-board-waits' : ''}">
+      <header class="wb-board-head">
+        <h2>${title}</h2>
+        <span class="wb-meta">${pagesCount(states[key].length)}${note && ` · ${note}`}</span>
+      </header>
+      ${cards(states[key], true)}
+    </section>`
+  const projectColumn = (col: ProjectColumn<BoardProject>) => {
+    const p = col.project
+    return html`<section class="wb-board-column${total(col.waiting) > 0 ? ' wb-board-waits' : ''}">
+      <header class="wb-board-head" title="${p.dir.replace(os.homedir(), '~')}">
+        <h2>${p.label}</h2>
+        <span class="wb-meta">edited ${time(p.active)} · ${pagesCount(col.cards.length)}</span>
+        ${counts(col.waiting, null)}
+      </header>
+      ${cards(col.cards, false)} ${p.files && documentsOf(p.dir, p.base, () => null, true)}
+    </section>`
+  }
+  return html`<div class="wb-board-switch" role="group" aria-label="Columns">
+      <button type="button" data-wb-board="state">By state</button
+      ><button type="button" data-wb-board="project">By project</button>
+    </div>
+    <div class="wb-board" data-board="state">
+      ${stateColumn('waiting', 'Waiting for you', '')}
+      ${stateColumn('active', 'Active', `changed in the last ${hours} hours`)}
+      ${stateColumn('quiet', 'Quiet', '')} ${emptyColumn(empty)}
+    </div>
+    <div class="wb-board" data-board="project">
+      ${byProject(projects).map(projectColumn)} ${emptyColumn(empty)}
+    </div>`
+}
+
 /** The plugins' text links for a project folder, asked once per folder. */
 function textLinksOf(links: ((ctx: { dir: string }) => TextLink[])[]) {
   const linksFor = new Map<string, TextLink[]>()
@@ -425,36 +527,10 @@ export function createRender(
       case 'page':
         return markdown(page.body, page.id, page.file, ctx)
       case 'pages': {
-        // the shared server's overview: every project's pages, by project, the projects with
-        // something waiting first, and in each the pages waiting first
-        if (page.groups) {
-          const waiting = (ps: PagesPage['pages']) => ps.reduce((n, p) => n + p.awaiting, 0)
-          const first = (ps: PagesPage['pages']) =>
-            ps.toSorted((a, b) => Number(b.awaiting > 0) - Number(a.awaiting > 0))
-          const groups = page.groups.toSorted((a, b) => Number(waiting(b.pages) > 0) - Number(waiting(a.pages) > 0))
+        // the shared server's overview: every project's pages as columns side by side
+        if (page.projects) {
           const view = html`<h1>${project.name}</h1>
-            ${groups.map(
-              g =>
-                html`<section class="wb-project">
-                  <h2>${g.title}</h2>
-                  <p class="wb-meta">
-                    <code>${g.dir.replace(os.homedir(), '~')}</code>
-                  </p>
-                  ${pageList(first(g.pages), g.base)} ${g.files && documentsOf(g.dir, g.base, () => null, true)}
-                </section>`,
-            )}
-            ${!groups.length && html`<p class="wb-meta">No pages yet.</p>`}
-            ${
-              page.empty?.length
-                ? html`<details class="wb-empty-projects">
-                    <summary>${page.empty.length} without pages</summary>
-                    <ul>
-                      ${page.empty.map(e => html`<li><a href="${e.base}/">${e.title}</a></li>`)}
-                    </ul>
-                  </details>`
-                : ''
-            }
-            ${page.note && html`<p class="wb-meta">${page.note}</p>`}`
+            ${board(page.projects, Date.now())} ${page.note && html`<p class="wb-meta">${page.note}</p>`}`
           return { html: view, title: project.name, islands: {}, styles: [] }
         }
         const list = page.pages.length

@@ -11,6 +11,7 @@ import { trackWaiting } from './waiting'
 import { trackElsewhere } from './elsewhere'
 import { trackLive } from './live'
 import { applySorts, trackSorts } from './sort'
+import { applyBoard, trackBoard } from './board'
 import { trackSticky } from './sticky'
 import { beforeUpdate, trackPlace } from './place'
 import { trackWindows } from './window'
@@ -328,6 +329,7 @@ async function refresh() {
   // a list the reader sorted comes back in the server's order: sorted again at once, before the
   // rest of the update, so it never shows unsorted
   applySorts()
+  applyBoard()
   restorePlace()
   const updated = document.getElementById('wb-updated')
   if (updated && data.mtime) updated.dataset.ts = String(data.mtime)
@@ -381,6 +383,7 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   if (isDir) {
     trackSorts()
     core.onRendered(applySorts)
+    trackBoard()
   }
   trackSticky(main, fn => core.onRendered(fn))
   trackPlace(main)

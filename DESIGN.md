@@ -135,18 +135,32 @@ config only says what the server serves, and so what boxes it may be given
   once when a command asks for a project it doesn't have (`/api/health?rescan`,
   for a worktree made a moment ago). A project that goes has its server closed.
 - **The overview at `/`** is where the reader starts: every project's pages,
-  by project, as a project's own overview lists its pages, so it is read the
-  same way. It is a project's overview, of a project of the shared server's
+  as columns side by side that scroll sideways, the page as wide as the
+  window, laid out like a kanban board (but nothing is dragged). It is a
+  project's overview, of a project of the shared server's
   own (`overview/` in its state folder, `createServer` with `overview`):
   rendered by the same core, in the same page around them, live through the same
   channel, which each project's server tells when its pages or log change
   (`onChange`). A project is named by its group, the include it came from
   (`develop`, `worktrees`, `jobs`), and what the wildcards matched, so it says
-  what kind of checkout each is without a setting. What waits for the reader
-    comes first: the projects with something waiting, and in each the pages
-  waiting, with the inbox badge. A project's name is a heading, not a link,
-  so the links under it are its pages and documents; its folder is said under it, as text. Its documents (the markdown files of its folder, as its overview lists them) are folded under its pages, by the folder each is in, a fold per folder with how many it holds (one holding only a folder is shown as one, `docs/adr/`): in a repository there are many, a flat list of them buried the projects below, and the overview is first of all what waits. Projects without pages are folded at the end,
-  since with a `.whiteboard/` in every checkout most have none. A first
+  what kind of checkout each is without a setting. With many worktrees and
+  jobs one long list buried what waits for the reader, so by default there is
+  a **column per state**: *Waiting for you* (a page with an open question, an
+  unread message, or an answer no agent received), *Active* (nothing waiting,
+  changed in the last three hours) and *Quiet* (the rest), each a card per
+  page, newest first, saying its project and what waits on it as small
+  badges (`2 open`, `1 unread`, `1 not received`). A switch shows a **column
+  per project** instead: the project changed last first, its pages under it,
+  what waits on them in its header, a column with something waiting marked;
+  its documents (the markdown files of its folder, as its overview lists
+  them) folded at its foot, by the folder each is in. The grouping is
+  `src/pages/board.ts`, a pure function of the index's projects; both layouts
+  are on the page, and the switch (`src/client/page/board.ts`) shows one, kept
+  in the address (`?columns=project`) and in the browser. Projects without
+  pages fold into one last column in either, since with a `.whiteboard/` in
+  every checkout most have none. Which column a page is in is decided when
+  the overview renders, so a page goes quiet at the next update after its
+  three hours, not on the minute. A first
   version was a page of its own, with a list of every open question by name:
   it looked like nothing else in whiteboard, and repeated the projects'
   overviews worse.

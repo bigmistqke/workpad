@@ -451,18 +451,48 @@ export interface FolderSource extends StoredBase {
   entries: { name: string; dir: boolean }[]
 }
 
+/** A page, as the shared server's index gives it (/api/index, the overview). */
+export interface IndexPage {
+  page: string
+  title: string
+  url: string
+  /** when its file last changed, in ms */
+  mtime: number
+  /** its questions waiting for the reader */
+  open: string[]
+  /** the agent's messages on it the reader hasn't read */
+  unread: number
+  /** the reader's answers no agent received */
+  unreceived: number
+}
+
+/** A project, as the shared server's index gives it (/api/index, the overview). */
+export interface IndexProject {
+  entry: string
+  group: string
+  name: string
+  /** how the reader knows it: `develop`, `worktrees › cmux` */
+  label: string
+  dir: string
+  base: string
+  /** its pages, the latest changed first */
+  pages: IndexPage[]
+  /** when one of its pages last changed; 0 without pages */
+  active: number
+  error?: string
+}
+
 /** The overview, or a folder of pages without an index.md. */
 export interface PagesSource extends StoredBase {
   kind: 'pages'
   /** `awaiting`: how many things on the page wait for the reader: open questions, unread messages */
   pages: { id: string; file: string; mtime: number; lastEvent: string | null; awaiting: number }[]
   /**
-   * The shared server's overview at `/` (see Entries in DESIGN.md): every project's pages, by
-   * project, those waiting for the reader first; `note` is said under them (the server's version).
+   * The shared server's overview at `/` (see Entries in DESIGN.md): every project of its entries,
+   * with its pages, laid out as columns (src/pages/board.ts); `note` is said under them (the
+   * server's version).
    */
-  groups?: { title: string; base: string; dir: string; files: boolean; pages: PagesSource['pages'] }[]
-  /** projects without pages, folded under the groups: their name and where they are served */
-  empty?: { title: string; base: string }[]
+  projects?: (IndexProject & { files: boolean })[]
   note?: string
 }
 

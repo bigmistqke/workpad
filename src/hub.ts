@@ -2,7 +2,7 @@
 // under its own path (see entries.ts). A request handler like a project's server, so tests make one
 // for a throwaway machine folder and send it requests; listening and its record are serve.ts.
 //
-//   /                  the overview: every project's pages, by project, what waits for the reader first;
+//   /                  the overview: every project's pages as columns, by state or by project (pages/board.ts);
 //                      a project of the server's own (overview/ in the machine folder), rendered and
 //                      live like any project's overview
 //   /<entry>/<path>/…  a project, as its own server serves it at / (createServer with a base)
@@ -26,7 +26,7 @@ import { project as projectAt, type Project } from './config.ts'
 import { followEntries, machineDir, readMachineConfig, stateDir, type EntryProject } from './entries.ts'
 import { compareVersions, VERSION } from './package.ts'
 import { createServer, type WhiteboardServer } from './server.ts'
-import type { Listener, PageStatus } from './define.ts'
+import type { IndexPage, IndexProject, Listener, PageStatus } from './define.ts'
 import { holdStream, listenerOf } from './listeners.ts'
 
 export interface HubOptions {
@@ -48,37 +48,6 @@ export interface HubOptions {
 interface Served extends EntryProject {
   project: Project
   server: WhiteboardServer
-}
-
-/** A page, as /api/index gives it. */
-export interface IndexPage {
-  page: string
-  title: string
-  url: string
-  /** when its file last changed, in ms */
-  mtime: number
-  /** its questions waiting for the reader */
-  open: string[]
-  /** the agent's messages on it the reader hasn't read */
-  unread: number
-  /** the reader's answers no agent received */
-  unreceived: number
-}
-
-/** A project, as /api/index gives it. */
-export interface IndexProject {
-  entry: string
-  group: string
-  name: string
-  /** how the reader knows it: `develop`, `worktrees › cmux` */
-  label: string
-  dir: string
-  base: string
-  /** its pages, the latest changed first */
-  pages: IndexPage[]
-  /** when one of its pages last changed; 0 without pages */
-  active: number
-  error?: string
 }
 
 export interface Hub {
@@ -165,18 +134,15 @@ export function createHub({
     files: false,
     origins: allowed,
     overview: async () => {
-      const all = await Promise.all(
+      const projects = await Promise.all(
         [...served.values()].map(async s => ({
-          title: [s.group, s.name].filter(Boolean).join(' › '),
-          base: s.base,
-          dir: s.dir,
-          ...(await s.server.overview().catch(() => ({ pages: [], files: false }))),
+          ...(await indexOf(s)),
+          files: await s.server.files().catch(() => false),
         })),
       )
       const boxed = (process.env.WHITEBOARD_SANDBOX ?? '').split(':').filter(Boolean)
       return {
-        groups: all.filter(g => g.pages.length).toSorted((a, b) => (b.pages[0]?.mtime ?? 0) - (a.pages[0]?.mtime ?? 0)),
-        empty: all.filter(g => !g.pages.length).map(({ title, base }) => ({ title, base })),
+        projects,
         note: `whiteboard ${version} · ${boxed.length ? `boxed: ${boxed.join(', ')}` : 'not boxed'} · ${dir}/config.json`,
       }
     },
@@ -218,38 +184,36 @@ export function createHub({
     return best
   }
 
-  async function index(): Promise<IndexProject[]> {
-    return Promise.all(
-      [...served.values()].map(async (s): Promise<IndexProject> => {
-        const at = {
-          entry: s.entry,
-          group: s.group,
-          name: s.name,
-          label: [s.group, s.name].filter(Boolean).join(' › '),
-          dir: s.dir,
-          base: s.base,
-        }
-        let statuses: PageStatus[]
-        try {
-          statuses = await s.server.status()
-        } catch (err) {
-          return { ...at, pages: [], active: 0, error: (err as Error).message }
-        }
-        const pages = statuses
-          .map((p): IndexPage => ({
-            page: p.page,
-            title: p.title,
-            url: `${s.base}/${p.page.split('/').map(encodeURIComponent).join('/')}`,
-            mtime: mtimeOf(p.file),
-            open: p.open,
-            unread: p.unread.length,
-            unreceived: p.unreceived.length,
-          }))
-          .toSorted((a, b) => b.mtime - a.mtime)
-        return { ...at, pages, active: pages[0]?.mtime ?? 0 }
-      }),
-    )
+  /** A project's pages and what waits on each, as the index and the overview give them. */
+  async function indexOf(s: Served): Promise<IndexProject> {
+    const at = {
+      entry: s.entry,
+      group: s.group,
+      name: s.name,
+      label: [s.group, s.name].filter(Boolean).join(' › '),
+      dir: s.dir,
+      base: s.base,
+    }
+    let statuses: PageStatus[]
+    try {
+      statuses = await s.server.status()
+    } catch (err) {
+      return { ...at, pages: [], active: 0, error: (err as Error).message }
+    }
+    const pages = statuses
+      .map((p): IndexPage => ({
+        page: p.page,
+        title: p.title,
+        url: `${s.base}/${p.page.split('/').map(encodeURIComponent).join('/')}`,
+        mtime: mtimeOf(p.file),
+        open: p.open,
+        unread: p.unread.length,
+        unreceived: p.unreceived.length,
+      }))
+      .toSorted((a, b) => b.mtime - a.mtime)
+    return { ...at, pages, active: pages[0]?.mtime ?? 0 }
   }
+  const index = () => Promise.all([...served.values()].map(indexOf))
 
   const send = (res: ServerResponse, status: number, body: string, type = 'text/html; charset=utf-8') => {
     res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' })

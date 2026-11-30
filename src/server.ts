@@ -99,8 +99,8 @@ export interface WhiteboardServer {
   onListeners(fn: () => void): () => void
   /** who listens now: the running listens and channels, and an entry's listens held for it */
   listeners(): Listener[]
-  /** the project's pages as its overview lists them, newest first, with what waits on each; whether it serves its files */
-  overview(): Promise<{ pages: PagesSource['pages']; files: boolean }>
+  /** whether it serves its files (its config read first) */
+  files(): Promise<boolean>
   /** tell the open overviews (`/`) that what they list changed */
   touch(): void
   /** tell the open pages that what waits in another project of the shared server changed */
@@ -124,7 +124,7 @@ export interface ServerOptions {
   /** serve and watch the project's files when its config doesn't say (its entry's `files`); default true */
   filesDefault?: boolean
   /** the overview at / lists these instead of the project's pages (the shared server's own project) */
-  overview?: () => Promise<Pick<PagesSource, 'groups' | 'empty' | 'note'>>
+  overview?: () => Promise<Pick<PagesSource, 'projects' | 'note'>>
   /** a page of the project changed, or its log grew: the shared server's overview follows it */
   onChange?: () => void
   /** the origins besides localhost its pages may be at (the machine config's `origins`), asked each time */
@@ -1086,10 +1086,9 @@ export function createServer(
     handle,
     upgrade,
     listeners: () => listenersFor(null),
-    async overview() {
+    async files() {
       await config()
-      const pages = await withStatus(pagesIn(project.pagesDir))
-      return { pages, files: !!FILES }
+      return !!FILES
     },
     touch() {
       for (const c of clients) if (c.isDir && !c.page) notify(c, 'change')

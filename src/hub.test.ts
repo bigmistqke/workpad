@@ -78,7 +78,7 @@ test('each project is served under its path, its URLs starting with it', async (
   assert.equal(bare.headers.get('location'), '/rg/develop/')
 })
 
-test("the overview at /: every project's pages by project, what waits first, projects without pages folded", async () => {
+test("the overview at /: every project's pages as columns, by state and by project, projects without pages folded", async () => {
   const empty = project('rg/develop/.claude/worktrees/bare', {})
   hub.rescan()
   try {
@@ -88,29 +88,36 @@ test("the overview at /: every project's pages by project, what waits first, pro
     // rendered as any page is: the page's own runtime and styles, from the overview's own project
     assert.match(index, /src="\/_\/runtime\.js"/)
     assert.match(index, /<title>whiteboard<\/title>/)
-    // each project under its name, linking to its own overview, its pages as its overview lists them
-    const sections = [...index.matchAll(/<section class="wb-project">([\s\S]*?)<\/section>/g)].map(m => m[1]!)
-    assert.equal(sections.length, 2)
-    // the project with something waiting first
-    // a project's name heads its pages, as text: the links are its pages and documents
-    assert.match(sections[0]!, /<h2>develop<\/h2>/)
-    // its folder, as text: its documents are the way into its files
-    assert.match(sections[0]!, /<p class="wb-meta">\s*<code>[^<]*rg\/develop<\/code>\s*<\/p>/)
+    const board = (view: string) =>
+      new RegExp(`<div class="wb-board" data-board="${view}">([\\s\\S]*?)</div>\\s*(<div|<p)`).exec(index)?.[1] ?? ''
+    const columns = (html: string) =>
+      [...html.matchAll(/<section class="wb-board-column[^"]*">([\s\S]*?)<\/section>/g)].map(m => m[1]!)
+    // by state: the page with a question waiting first, the rest changed just now
+    const states = columns(board('state'))
+    assert.equal(states.length, 3)
+    assert.match(states[0]!, /<h2>Waiting for you<\/h2>[\s\S]*href="\/rg\/develop\/plan"[\s\S]*1 open/)
+    assert.match(states[0]!, /href="\/rg\/develop\/plan#wb-waiting"/)
+    assert.match(states[1]!, /<h2>Active<\/h2>[\s\S]*href="\/rg\/worktrees\/cmux\/notes"[\s\S]*worktrees › cmux/)
+    assert.match(states[2]!, /<h2>Quiet<\/h2>[\s\S]*Nothing here/)
+    // by project: a column each, named as text; its folder said when hovered
+    const projects = columns(board('project'))
+    assert.equal(projects.length, 2)
+    const develop = projects.find(p => /<h2>develop<\/h2>/.test(p))!
+    assert.match(develop, /title="[^"]*rg\/develop"/)
     // its documents, folded, linked where the project serves them
-    assert.match(
-      sections[0]!,
-      /<details class="wb-documents wb-folded-documents">[\s\S]*href="\/rg\/develop\/-\/README\.md"/,
-    )
+    assert.match(develop, /<details class="wb-documents wb-folded-documents">[\s\S]*href="\/rg\/develop\/-\/README\.md"/)
     // by folder: one holding only a folder is shown as one, with how many it holds
     assert.match(
-      sections[0]!,
+      develop,
       /<details class="wb-folder">\s*<summary>docs\/adr\/ <span class="wb-meta">1<\/span><\/summary>[\s\S]*href="\/rg\/develop\/-\/docs\/adr\/0001-entries\.md"/,
     )
-    assert.match(sections[0]!, /href="\/rg\/develop\/plan#wb-waiting"/)
-    assert.match(sections[1]!, /worktrees › cmux/)
-    assert.match(sections[1]!, /href="\/rg\/worktrees\/cmux\/notes"/)
-    // a project without pages, folded away
-    assert.match(index, /<details class="wb-empty-projects">[\s\S]*1 without pages[\s\S]*worktrees › bare/)
+    assert.match(projects.find(p => /<h2>worktrees › cmux<\/h2>/.test(p))!, /href="\/rg\/worktrees\/cmux\/notes"/)
+    // a project without pages, folded away at the end of both
+    for (const view of ['state', 'project'])
+      assert.match(
+        board(view),
+        /<details class="wb-board-column wb-board-empty">\s*<summary>1 without pages<\/summary>[\s\S]*worktrees › bare/,
+      )
     // the version, and whether it is boxed
     assert.match(index, /whiteboard 1\.2\.0 · not boxed/)
     // and it is live: the overview's own channel answers at the root

@@ -1,0 +1,89 @@
+// The shared server's overview as columns, side by side (see the overview in DESIGN.md): what goes
+// in which column, with nothing of HTML or the disk in it. Two ways to lay the same projects out:
+// a column per state (what waits for the reader, what changed lately, the rest), the pages of every
+// project mixed; or a column per project, its pages under it. Projects without pages go in neither:
+// they are folded apart, at the end.
+import type { IndexPage, IndexProject } from '../define.ts'
+
+/** A page changed this recently, with nothing waiting on it, is active; older, quiet. */
+export const ACTIVE_FOR = 3 * 60 * 60 * 1000
+
+/** What waits for the reader on a page: open questions, unread messages, answers no agent received. */
+export interface Waiting {
+  open: number
+  unread: number
+  unreceived: number
+}
+
+export const waitingOn = (p: IndexPage): Waiting => ({
+  open: p.open.length,
+  unread: p.unread,
+  unreceived: p.unreceived,
+})
+
+export const total = (w: Waiting): number => w.open + w.unread + w.unreceived
+
+/** A page on the board, with the project it is in. */
+export interface Card<P extends IndexProject = IndexProject> {
+  page: IndexPage
+  project: P
+  waiting: Waiting
+}
+
+export interface StateColumns<P extends IndexProject = IndexProject> {
+  /** something on it waits for the reader */
+  waiting: Card<P>[]
+  /** nothing waits, and it changed within `activeFor` */
+  active: Card<P>[]
+  quiet: Card<P>[]
+}
+
+/** Every project's pages by state, each column newest first. */
+export function byState<P extends IndexProject>(
+  projects: readonly P[],
+  now: number,
+  activeFor: number = ACTIVE_FOR,
+): StateColumns<P> {
+  const columns: StateColumns<P> = { waiting: [], active: [], quiet: [] }
+  for (const project of projects)
+    for (const page of project.pages) {
+      const card = { page, project, waiting: waitingOn(page) }
+      const column = total(card.waiting) > 0 ? 'waiting' : now - page.mtime <= activeFor ? 'active' : 'quiet'
+      columns[column].push(card)
+    }
+  for (const cards of [columns.waiting, columns.active, columns.quiet]) cards.sort((a, b) => b.page.mtime - a.page.mtime)
+  return columns
+}
+
+/** A project's column: its pages, newest first, and what waits on them all. */
+export interface ProjectColumn<P extends IndexProject = IndexProject> {
+  project: P
+  cards: Card<P>[]
+  waiting: Waiting
+}
+
+/** The projects with pages, a column each, the one changed last first. */
+export function byProject<P extends IndexProject>(projects: readonly P[]): ProjectColumn<P>[] {
+  return projects
+    .filter(p => p.pages.length)
+    .toSorted((a, b) => b.active - a.active)
+    .map(project => {
+      const cards = project.pages
+        .map(page => ({ page, project, waiting: waitingOn(page) }))
+        .sort((a, b) => b.page.mtime - a.page.mtime)
+      const waiting = cards.reduce(
+        (sum, c) => ({
+          open: sum.open + c.waiting.open,
+          unread: sum.unread + c.waiting.unread,
+          unreceived: sum.unreceived + c.waiting.unreceived,
+        }),
+        { open: 0, unread: 0, unreceived: 0 },
+      )
+      return { project, cards, waiting }
+    })
+}
+
+/** The projects without pages, folded at the end of either layout: by name. */
+export function withoutPages<P extends IndexProject>(projects: readonly P[]): P[] {
+  return projects.filter(p => !p.pages.length).toSorted((a, b) => a.label.localeCompare(b.label))
+}
