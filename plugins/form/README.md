@@ -72,35 +72,43 @@ write the form as `::::form` around a `:::details`.
 **Inputs anywhere.** Since an input is a word-sized element, any layout
 can hold one: a card per option in a grid, a checkbox per row of a table.
 
-````markdown
-::::form{name=deploy-review}
+`````markdown
+:::::form{name=deploy-review}
 Ship **v2.3** to production?
 
-:::grid{cols=2}
-### :radio[Staging]{name=env}
+::::grid{cols=2}
+:::item[:radio[Staging]{name=env}]
 Runs the migration on a copy first.
-
-### :radio[Production]{name=env recommended}
-The migration is reversible.
 :::
 
-:button[Approve] :button[Hold]
+:::item[:radio[Production]{name=env recommended}]
+The migration is reversible.
+:::
 ::::
-````
 
-::::form{name=deploy-review}
+:button[Approve] :button[Hold]
+:::::
+`````
+
+:::::form{name=deploy-review}
 Ship **v2.3** to production?
 
-:::grid{cols=2}
-### :radio[Staging]{name=env}
+::::grid{cols=2}
+:::item[:radio[Staging]{name=env}]
 Runs the migration on a copy first.
-
-### :radio[Production]{name=env recommended}
-The migration is reversible.
 :::
 
-:button[Approve] :button[Hold]
+:::item[:radio[Production]{name=env recommended}]
+The migration is reversible.
+:::
 ::::
+
+:button[Approve] :button[Hold]
+:::::
+
+**A form as a card.** A form's label is its title, `:::form[Title]{name=…}`.
+Directly in a grid, tabs or a timeline, a form is an item as it is, the
+label its title: in a grid the form is the card, not a card around a form.
 
 Forms don't nest, and inputs belong inside a form: outside one they show
 but send nothing.

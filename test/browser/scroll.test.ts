@@ -62,7 +62,7 @@ test(
   async t => {
     const extra = [
       ':::chat{name=far-chat}\n:::',
-      ':::tabs\n## First\nOne.\n## Second\nThe second step.\n:::',
+      '::::tabs\n:::item[First]\nOne.\n:::\n:::item[Second]\nThe second step.\n:::\n::::',
       ':::details[Why so far?]\nBecause.\n:::',
     ].join('\n\n')
     const proj = await project({ pages: { s: PAGE.replace('## The far heading', `## The far heading\n\n${extra}`) } })

@@ -22,7 +22,7 @@ test(
       '::video[The video]{src="clip.mp4" loop muted compose=window}',
       '::image{src="shot.png"}',
       '```mermaid {compose=window}\ngraph LR\n  a --> b\n```',
-      ':::grid{cols=2 compose=window title="Two cards"}\n### One\n1\n### Two\n2\n:::',
+      '::::grid{cols=2 compose=window title="Two cards"}\n:::item[One]\n1\n:::\n:::item[Two]\n2\n:::\n::::',
       '::image{src="javascript:alert(1)" compose=window}',
       '',
     ].join('\n\n')

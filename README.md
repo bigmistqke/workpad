@@ -51,13 +51,15 @@ Write a page:
 cat > .whiteboard/pages/plan.md <<'EOF'
 # Release plan
 
-:::grid{cols=2}
-### Parser :badge[done]
+::::grid{cols=2}
+:::item[Parser :badge[done]]
 Rewritten, all tests pass.
+:::
 
-### Docs :badge[todo]
+:::item[Docs :badge[todo]]
 Not started.
 :::
+::::
 
 :::form{name=ship}
 Ship it this week? :radio[this week]{name=when} :radio[next week]{name=when}
@@ -485,13 +487,15 @@ page that shows at a glance what waits on whom.
 > [!NOTE] Status: one question open
 > The parser is done; the docs wait on the question below.
 
-:::grid{cols=2}
-### Parser :badge[done]
+::::grid{cols=2}
+:::item[Parser :badge[done]]
 Rewritten, all tests pass.
+:::
 
-### Docs :badge[todo]
+:::item[Docs :badge[todo]]
 Not started.
 :::
+::::
 
 :::form{name=ship}
 **When do we ship?**

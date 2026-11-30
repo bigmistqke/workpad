@@ -72,7 +72,7 @@ test('parseAttrs: a fence attributes, in braces too; an unquoted value ends at t
   assert.deepEqual(parseAttrs('{compose=lightbox,window title="A b"}'), { compose: 'lightbox,window', title: 'A b' })
 })
 
-test('items: a heading at the shallowest level, or a ---, starts one; content with neither is one', async () => {
+test('items: each :::item is one, its label the title; headings in it are content; a form or a details is one as it is', async () => {
   let got: any[] = []
   const block = (name: string) =>
     ({
@@ -81,8 +81,18 @@ test('items: a heading at the shallowest level, or a ---, starts one; content wi
       fences: false,
       props: null,
       html: async (ctx: any) => {
-        got = (await ctx.items()).map((i: any) => [i.text, i.key, i.html.replace(/\s+/g, ' ').trim()])
-        return '<i></i>'
+        if (name === 'list') {
+          got = (await ctx.items()).map((i: any) => [
+            i.text,
+            i.key,
+            i.title,
+            i.block,
+            i.html.replace(/\s+/g, ' ').trim(),
+          ])
+          return '<i></i>'
+        }
+        if (ctx.kind === 'textDirective') return `<b>${ctx.labelText}</b>`
+        return `<${name}>${ctx.label}|${await ctx.toHtml(ctx.children)}</${name}>`
       },
       open: null,
       client: null,
@@ -90,33 +100,63 @@ test('items: a heading at the shallowest level, or a ---, starts one; content wi
       source: 'test',
     }) as any
   const items = async (body: string) => {
-    await renderMarkdown(`:::list\n${body}\n:::\n`, { page: 'p', file: '', resolve: block })
-    return got
+    const { problems } = await renderMarkdown(`::::list\n${body}\n::::\n`, { page: 'p', file: '', resolve: block })
+    return { items: got, problems }
   }
-  assert.deepEqual(
-    await items('Before.\n\n### One\nA.\n\n#### Deeper\nStill one.\n\n### Two\nB.\n\n---\n\nAfter a rule.'),
-    [
-      [null, '1', '<p>Before.</p>'],
-      ['One', 'one', '<p>A.</p> <h4 id="deeper">Deeper</h4> <p>Still one.</p>'],
-      ['Two', 'two', '<p>B.</p>'],
-      [null, '4', '<p>After a rule.</p>'],
-    ],
-    'what comes before the first heading is an untitled item; deeper headings stay inside',
+  const one = await items(
+    ':::item[One]\nA.\n\n## Any level\nStill one.\n\n---\n\nAnd this.\n:::\n\n:::item\nUntitled.\n:::',
   )
-  assert.deepEqual(await items('One.\n\n---\n\nTwo.\n\nStill two.'), [
-    [null, '1', '<p>One.</p>'],
-    [null, '2', '<p>Two.</p> <p>Still two.</p>'],
+  assert.deepEqual(one.items, [
+    ['One', 'one', 'One', null, '<p>A.</p> <h2 id="any-level">Any level</h2> <p>Still one.</p> <hr> <p>And this.</p>'],
+    [null, '2', null, null, '<p>Untitled.</p>'],
   ])
+  assert.deepEqual(one.problems, [], 'only items: nothing wrong')
+
+  const badge = await items(':::item[Parser :badge[done]]\nRewritten.\n:::')
+  assert.equal(badge.items[0][0], 'Parser', 'a badge ending the label is not in its text, nor in its key')
+  assert.equal(badge.items[0][1], 'parser')
+  assert.equal(badge.items[0][2], '<span class="wb-title-end"><b>done</b></span>Parser', 'the badge sits at the title end')
+
+  const blocks = await items(':::form[Docs :badge[todo]]{name=docs}\nStart?\n:::\n\n:::details[More]\nHidden.\n:::')
   assert.deepEqual(
-    await items('Just this.\n\nAnd this.'),
-    [[null, '1', '<p>Just this.</p> <p>And this.</p>']],
-    'neither: one item',
+    blocks.items.map(i => [i[0], i[1], i[3]]),
+    [
+      ['Docs', 'docs', 'form'],
+      ['More', 'more', 'details'],
+    ],
+    'a form and a details directly in the block are items as they are, titled by their labels',
   )
+  assert.match(
+    blocks.items[0][4],
+    /^<form><span class="wb-title-end"><b>todo<\/b><\/span>Docs\|<p>Start\?<\/p><\/form>$/,
+    'the item is the form itself, its label too',
+  )
+
+  const loose = await items('### Old heading\nText.\n\n---\n\n:::item[New]\nB.\n:::')
   assert.deepEqual(
-    (await items('### Same\na\n\n---\n\n### Same\nb')).map(i => i[1]),
+    loose.items.map(i => [i[0], i[4]]),
+    [
+      [null, '<h3 id="old-heading">Old heading</h3> <p>Text.</p> <hr>'],
+      ['New', '<p>B.</p>'],
+    ],
+    'what is outside an item shows as one untitled item: a heading or a --- starts none',
+  )
+  assert.equal(loose.problems.length, 1)
+  assert.match(loose.problems[0], /`:::list` takes its items as `:::item\[Title\]` containers/)
+
+  assert.deepEqual(
+    (await items(':::item[Same]\na\n:::\n\n:::item[Same]\nb\n:::')).items.map(i => i[1]),
     ['same', 'same-2'],
-    'a --- right before a heading starts no empty item; keys stay apart',
+    'keys stay apart',
   )
+
+  const outside = await renderMarkdown(':::item[Alone]\nText.\n:::\n', {
+    page: 'p',
+    file: '',
+    resolve: name => (name === 'item' ? null : block(name)),
+  })
+  assert.match(outside.html, /Text\./, 'an item outside a block that takes items shows its content')
+  assert.match(outside.problems[0], /`:::item` is an item of a grid, tabs or a timeline, directly inside one/)
 })
 
 test("slug: a heading's anchor as a forge makes it; a repeat numbered", () => {

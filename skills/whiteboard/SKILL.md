@@ -169,8 +169,28 @@ Plain markdown, GFM tables, `<details>` and a raw `<form name="…">` work
 without any block. An unknown `:::name` block still renders its content, so
 a typo never breaks the page.
 
+**Items:** a grid, tabs and a timeline take their items (cards, tabs,
+steps) as containers, `:::item[Title]`, the title its label
+(`:::item[Parser :badge[done]]`, a badge ending it sits at its right); an
+item without a label is untitled. Headings and `---` don't start an item:
+inside one they are its content, at any level. A `:::form[Title]` or a
+`:::details[Title]` directly in the block is an item as it is, never wrapped
+in `:::item`. The block takes one colon more than its items:
+
+```markdown
+::::grid{cols=2}
+:::item[Parser :badge[done]]
+Rewritten, all tests pass.
+:::
+
+:::form[Docs :badge[todo]]{name=docs chat=false}
+Start on them? :button[Start it]
+:::
+::::
+```
+
 **Nesting containers:** the outer fence needs more colons than anything
-inside it, `::::grid` around `:::details`. A `:::` closes the first open
+inside it, `::::grid` around `:::item`. A `:::` closes the first open
 container whose fence is no longer than its own, so with equal colons the
 inner close ends the outer block too. This also counts lines of colons inside
 a code block within a container: a code example containing `::::` needs a

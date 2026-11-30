@@ -228,10 +228,10 @@ test('toc: docked, a figure wider than the text stays clear of it', { timeout: 6
 })
 
 test('toc: docked, a grid keeps the columns it asks for in the room left', { timeout: 60000 }, async t => {
-  const card = (n: number) => `### Card ${n}\nSome text.`
+  const card = (n: number) => `:::item[Card ${n}]\nSome text.\n:::`
   const proj = await project({
     config: CONFIG,
-    pages: { p: `# Grid\n\n## One\n\n${filler(3, 'Text')}\n\n:::grid{cols=2}\n${[1, 2, 3, 4].map(card).join('\n\n')}\n:::\n\n## Two\n\nMore.\n` },
+    pages: { p: `# Grid\n\n## One\n\n${filler(3, 'Text')}\n\n::::grid{cols=2}\n${[1, 2, 3, 4].map(card).join('\n\n')}\n::::\n\n## Two\n\nMore.\n` },
   })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {

@@ -1,22 +1,16 @@
 // Timeline: steps in order down a line, a dot per step, each with room for full sentences: what was
-// done and what it showed. The shallowest headings in it are its steps; deeper headings are a
-// step's own. A `:when[…]` in a step's heading is when it happened, and in any other heading too. A timeline inside a step is
-// that step's sub steps, drawn a level in (style.css). Rendered on the server; no script.
+// done and what it showed. Its items are its steps (`:::item[Title]`); headings in a step are its
+// own. A `:when[…]` in a step's label is when it happened, and in any heading too. A timeline inside
+// a step is that step's sub steps, drawn a level in (style.css). Rendered on the server; no script.
 import fs from 'node:fs'
-import { definePlugin, html, raw, type DirectiveContext, type Plugin } from '@bigmistqke/whiteboard'
+import { definePlugin, html, raw, type DirectiveContext, type Item, type Plugin } from '@bigmistqke/whiteboard'
 import { builtinPublic } from '../../src/package.ts'
 
 type Node = {
   type: string
   name?: string
   value?: string
-  depth?: number
   children?: Node[]
-}
-
-interface Step {
-  title: Node[] | null
-  body: Node[]
 }
 
 const text = (node: Node): string => node.value ?? (node.children ?? []).map(text).join('')
@@ -41,33 +35,19 @@ export function when(title: Node[]): { when: string | null; title: Node[] } {
 }
 
 /**
- * Splits the block's content into steps: a heading at the shallowest level in it starts one, titled
- * by it, and so does a `---`, untitled. Deeper headings are part of a step's body. Content before
- * the first heading is an untitled step.
+ * A step (an item, DirectiveContext.items): when, title and body. Its label, as written, is its title,
+ * a `:when` in it taken out. A form or a details that is an item is the step's body as it is, its
+ * label its own title, never shown twice. A timeline in the body (its sub steps) renders as its own
+ * block.
  */
-export function parse(children: Node[]): Step[] {
-  const depth = Math.min(...children.filter(n => n.type === 'heading').map(n => n.depth!))
-  const steps: Step[] = []
-  for (const node of children) {
-    if (node.type === 'heading' && node.depth === depth) steps.push({ title: node.children ?? [], body: [] })
-    else if (node.type === 'thematicBreak') steps.push({ title: null, body: [] })
-    else {
-      if (!steps.length) steps.push({ title: null, body: [] })
-      steps[steps.length - 1].body.push(node)
-    }
-  }
-  return steps
-}
-
-/** A step: when, title and body; a timeline in its body (its sub steps) renders as its own block. */
-async function renderStep(ctx: DirectiveContext, step: Step) {
-  const split = step.title ? when(step.title) : { when: null, title: null }
-  const title = split.title && (await ctx.toHtml(split.title))
-  const body = await ctx.toHtml(step.body)
+async function renderStep(ctx: DirectiveContext, item: Item) {
+  const label = item.block ? null : (item.label as Node[] | null)
+  const split = label ? when(label) : { when: null, title: null }
+  const title = split.title?.length ? await ctx.toHtml(split.title) : null
   return html`<li class="wb-tl-step">
     ${split.when && html`<time class="wb-tl-when">${split.when}</time>`}
-    ${title && html`<div class="wb-tl-title" data-wb-title>${raw(title)}</div>`}
-    ${body.trim() && html`<div class="wb-tl-body">${raw(body)}</div>`}
+    ${title?.trim() && html`<div class="wb-tl-title" data-wb-title>${raw(title)}</div>`}
+    ${item.html.trim() && html`<div class="wb-tl-body">${raw(item.html)}</div>`}
   </li>`
 }
 
@@ -79,7 +59,7 @@ export function renderWhen(ctx: DirectiveContext) {
 }
 
 async function render(ctx: DirectiveContext) {
-  const steps = await Promise.all(parse(ctx.children as Node[]).map(step => renderStep(ctx, step)))
+  const steps = await Promise.all((await ctx.items()).map(item => renderStep(ctx, item)))
   return html`<div class="wb-timeline">
     ${ctx.label && html`<div class="wb-tl-caption">${raw(ctx.label)}</div>`}
     <ol class="wb-tl-steps">

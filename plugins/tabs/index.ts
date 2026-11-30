@@ -32,7 +32,7 @@ const PREV = svg('M10 3.5 5.5 8l4.5 4.5')
 const NEXT = svg('M6 3.5 10.5 8 6 12.5')
 
 export async function render(ctx: DirectiveContext) {
-  // one per item (DirectiveContext.items): a heading, or a `---`, starts one
+  // one per item (DirectiveContext.items): an `:::item[Title]`, or a form or a details as it is
   const items = await ctx.items()
   // each item's panel has an id: #tab:<its title as a slug> (a repeat numbered, src/anchors.ts), an
   // untitled one #tab:<its number>; its tab's is the panel's after wb- (not a place to link to)

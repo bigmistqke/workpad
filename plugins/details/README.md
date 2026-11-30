@@ -6,6 +6,9 @@ of a details inside it stacks below.
 
 A link to it, `#details:<its label as a slug>`, opens it.
 
+Directly in a grid, tabs or a timeline, a details is an item as it is, its
+label the title: in a grid it is the card, collapsed until opened.
+
 Attributes: `open` (start expanded).
 
 ```markdown

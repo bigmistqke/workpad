@@ -1,41 +1,48 @@
 Steps in order down a line, a dot per step: what was done and what it showed.
 Each step has room for full sentences, unlike a diagram's boxes.
 
-A heading starts a step, titled by it: the shallowest headings in the block are
-its steps, whatever their level. Deeper headings are the step's own and stay
-headings in its body ("What it does", "Result"). A step's body is any markdown,
-blocks too: a takeaway that should stand out can be an alert,
-`> [!TIP] The takeaway`. A `---` starts an
-untitled step. A badge ending a step's heading sits at its right. A
-`:when[2026-11-21 10:43]` in a step's heading is when it happened: shown above
-the title, as written. It works in any other heading too, on the page or in a
-step's body: wherever it is written in the heading, it shows above it.
+Each step is an `:::item[Title]` container, titled by its label; without a
+label it is untitled. The timeline takes one colon more than its steps:
+`::::timeline` around `:::item`. Headings in a step are the step's own, at
+any level, and stay headings in its body ("What it does", "Result"). A
+step's body is any markdown, blocks too: a takeaway that should stand out
+can be an alert, `> [!TIP] The takeaway`. A badge ending a step's label sits
+at its right. A `:when[2026-11-21 10:43]` in a step's label is when it
+happened: shown above the title, as written. It works in any heading too,
+on the page or in a step's body: wherever it is written in the heading, it
+shows above it. A `:::form` or a `:::details` directly in the timeline is a
+step as it is, its own label its title.
 
 **Sub steps.** A timeline inside a step is that step's sub steps: drawn a level
 in, on a thinner line, and a timeline inside one of those again a level
-further, to any depth. The outer timeline then needs more colons than the inner
-one (`::::timeline` around `:::timeline`). That is also how steps are grouped:
-a step for the group, its steps in a timeline inside it.
+further, to any depth. Each container takes one colon more than what it
+holds: the step around a timeline five, the timeline around that step six.
+That is also how steps are grouped: a step for the group, its steps in a
+timeline inside it.
 
 ````markdown
-::::timeline[Steps so far]
-### :when[2026-11-21 10:43] Made a minimal repro :badge[done]
+::::::timeline[Steps so far]
+:::item[:when[2026-11-21 10:43] Made a minimal repro :badge[done]]
 A chain of 6,400 closures overflows the stack: the crash is the chain, not
 Solid.
+:::
 
-### Counted the visits
+:::::item[Counted the visits]
 5,150 visits for 100 links: each link walks the whole chain again.
 
-:::timeline
-### With the probe off
+::::timeline
+:::item[With the probe off]
 #### What it does
 Runs the same chain with the probe switched off.
 
 #### Result
 The same 5,150: the probe isn't what walks it.
+:::
 
-### With the cache on
+:::item[With the cache on]
 100 visits: one per link.
 :::
 ::::
+:::::
+::::::
 ````

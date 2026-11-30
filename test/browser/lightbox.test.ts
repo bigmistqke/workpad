@@ -11,11 +11,11 @@ const PNG = Buffer.from(
 
 const PAGE = [
   '# Pictures',
-  ':::grid{cols=3 compose=lightbox}',
-  '### One\n::image[The first]{src="a.png"}',
-  '### Two\n![the second](b.png)',
-  '### Three\n::video[A clip]{src="clip.mp4"}',
-  ':::',
+  '::::grid{cols=3 compose=lightbox}',
+  ':::item[One]\n::image[The first]{src="a.png"}\n:::',
+  ':::item[Two]\n![the second](b.png)\n:::',
+  ':::item[Three]\n::video[A clip]{src="clip.mp4"}\n:::',
+  '::::',
   '::image[Outside]{src="a.png"}',
   '',
 ].join('\n\n')

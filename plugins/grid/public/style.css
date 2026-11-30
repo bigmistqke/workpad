@@ -49,3 +49,39 @@
   margin-bottom: 0;
 }
 
+
+/* a form or a details that is an item is the card itself, never a frame in a frame: framed as a
+   card. A form's ring (base.css) is its border, not around it: no room for one in the gaps; its
+   states keep the card's padding and place */
+.wb-grid > :is(form.wb-form, details.wb-details) {
+  background: var(--surface);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-2xl);
+  margin: 0;
+  min-width: 0;
+  --wb-ring-at: 0px;
+}
+.wb-grid > form.wb-form:is([data-wb-open], [data-wb-pending], [data-wb-received], [data-wb-state], [data-wb-folded]) {
+  border-color: var(--border);
+  padding: var(--space-2xl);
+  margin: 0;
+}
+.wb-grid > form.wb-form::before {
+  border-radius: var(--radius);
+}
+.wb-grid > form.wb-form > .wb-form-title {
+  font-size: 1.02rem;
+}
+.wb-grid > details.wb-details > summary {
+  padding: 0;
+}
+.wb-grid > details.wb-details[open] > summary {
+  margin-bottom: var(--gap-attach);
+}
+.wb-grid > details.wb-details > :not(summary) {
+  margin-left: 0;
+}
+.wb-grid > details.wb-details[open] > :last-child {
+  margin-bottom: 0;
+}

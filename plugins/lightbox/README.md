@@ -5,15 +5,17 @@ video is not opened by a click (that plays it), but takes part in the
 stepping.
 
 ```markdown
-:::grid{min=200px compose=lightbox}
-### Dunes
+::::grid{min=200px compose=lightbox}
+:::item[Dunes]
 ::image{src="dunes.jpg" alt="Dunes at dusk"}
 Option A: warm, quiet.
+:::
 
-### Coast
+:::item[Coast]
 ::image{src="coast.jpg"}
 Option B: more contrast.
 :::
+::::
 ```
 
 That is a gallery: a grid, and a lightbox around it. It goes around any

@@ -787,20 +787,26 @@ export type Mount<Props = unknown> = (
 // ---- server context ----------------------------------------------------------------------------
 
 /**
- * One of a block's items (DirectiveContext.items): what a grid makes a card of, tabs a tab. A
- * heading at the block's shallowest heading level starts one, titled by it; so does a `---`, without
- * a title; content with neither is one item.
+ * One of a block's items (DirectiveContext.items): what a grid makes a card of, tabs a tab. Each is
+ * a container directly in the block, `:::item[Title]` … `:::`, the block one colon more than its
+ * items (`::::grid`). A `:::form` or a `:::details` directly in the block is an item as it is: the
+ * block itself its content, its label the title. What is outside any item shows as an untitled item
+ * of its own, and is a problem: a heading or a `---` starts none.
  */
 export interface Item {
-  /** the heading's content as HTML (no <h*> around it); null for an item a `---` started */
+  /** the label as HTML; null for an item without one */
   title: string | null
-  /** the heading as plain text */
+  /** the label as plain text, without an inline block that ends it (a badge); null without one */
   text: string | null
-  /** the item's content as HTML */
+  /** the label as mdast nodes, as written (before it rendered), for a block that takes it apart (a `:when` in it) */
+  label: unknown[] | null
+  /** the item's content as HTML: for a form or a details, the whole block, its label too */
   html: string
   /** the same as mdast nodes, for a block that takes it apart (its first picture, say) */
   nodes: unknown[]
-  /** stays the same while its heading does (its slug), else its place: to remember an item across updates */
+  /** the block the item is as it is (`form`, `details`); null for an `:::item` */
+  block: string | null
+  /** stays the same while its title does (its slug), else its place: to remember an item across updates */
   key: string
 }
 
@@ -852,7 +858,7 @@ export interface DirectiveContext extends BaseContext {
   labelText: string | null
   /** the block's content as mdast nodes */
   children: unknown[]
-  /** the content as items: a heading at its shallowest heading level, or a `---`, starts one (Item) */
+  /** the content as items: its `:::item[Title]` containers, and a form or a details directly in it (Item) */
   items(): Promise<Item[]>
 }
 
@@ -887,7 +893,7 @@ export interface DirectiveProps {
   label: string | null
   html: string
   /** its items (Item), without their mdast nodes */
-  items: Omit<Item, 'nodes'>[]
+  items: Omit<Item, 'nodes' | 'label'>[]
 }
 
 /** Default props of a fence without props(). */

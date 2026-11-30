@@ -1,5 +1,6 @@
 // A badge that ends a title sits at the title's right, on its first line, and a long title wraps
-// beside it: in a page's heading, a grid card's and a timeline step's. The heading's id is as before.
+// beside it: in a page's heading, a grid card's (an item's label), a form's label and a timeline
+// step's. The heading's id is as before.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, project } from './project.ts'
@@ -9,7 +10,7 @@ const LONG = 'A rather long title that cannot fit on one line in a narrow card a
 test('a badge ending a title: on its first line at the right, the title wrapping beside it, the id as it was', { timeout: 60000 }, async t => {
   const proj = await project({
     pages: {
-      p: `# Titles\n\n## ${LONG} :badge[done]\n\nText.\n\n:::grid{cols=2}\n### ${LONG} :badge[parked]\nThe card's text.\n\n### Short :badge[ok]\nMore.\n:::\n\n:::timeline\n### ${LONG} :badge[waiting]\nThe step's text.\n:::\n`,
+      p: `# Titles\n\n## ${LONG} :badge[done]\n\nText.\n\n::::grid{cols=2}\n:::item[${LONG} :badge[parked]]\nThe card's text.\n:::\n\n:::item[Short :badge[ok]]\nMore.\n:::\n\n:::form[${LONG} :badge[asked]]{name=q chat=false}\nThe form's text. :button[Go]\n:::\n::::\n\n::::timeline\n:::item[${LONG} :badge[waiting]]\nThe step's text.\n:::\n::::\n`,
     },
   })
   const { browser: b, page, errors } = await browser()
@@ -26,7 +27,7 @@ test('a badge ending a title: on its first line at the right, the title wrapping
       const t = title.getBoundingClientRect()
       const e = end.getBoundingClientRect()
       const line = parseFloat(getComputedStyle(title).lineHeight)
-      const next = title.closest('header, .wb-tl-title, h2')!.nextElementSibling ?? title.parentElement!.nextElementSibling
+      const next = title.closest('header, .wb-tl-title, .wb-form-title, h2')!.nextElementSibling ?? title.parentElement!.nextElementSibling
       return {
         text: end.textContent!.trim(),
         // on the first line: its middle within the title's first line
@@ -41,7 +42,7 @@ test('a badge ending a title: on its first line at the right, the title wrapping
   const long = places.filter(p => p.text !== 'ok')
   assert.deepEqual(
     long.map(p => p.text),
-    ['done', 'parked', 'waiting'],
+    ['done', 'parked', 'asked', 'waiting'],
   )
   for (const p of places) {
     assert.ok(p.firstLine, `${p.text}: on the title's first line`)

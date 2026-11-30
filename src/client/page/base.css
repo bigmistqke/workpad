@@ -1018,7 +1018,7 @@ form[data-wb-state='failed'] {
 form[data-wb-folded] {
   cursor: pointer;
 }
-form[data-wb-folded] > :not([data-block='chat-thread'], .wb-folded) {
+form[data-wb-folded] > :not([data-block='chat-thread'], .wb-folded, .wb-form-title) {
   display: none !important;
 }
 /* the chat of a handled form folds into "💬 n messages", until opened (waiting.ts) */

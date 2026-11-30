@@ -7,32 +7,37 @@ import { browser, project } from './project.ts'
 
 const PAGE = (extra = '') => `# Tabs
 
-:::tabs[A or B]
-### A
+::::tabs[A or B]
+:::item[A]
 Short.
+:::
 
-### B
+:::item[B]
 Much longer.
 
 With a second paragraph.
 
 And a third.
 :::
+::::
 
-:::tabs[Five]
-### One
+::::tabs[Five]
+:::item[One]
 1
-### Two
+:::
+:::item[Two]
 2
-### Three
+:::
+:::item[Three]
 3
-
----
-
+:::
+:::item
 4
-### Five
+:::
+:::item[Five]
 5
 :::
+::::
 ${extra}`
 
 test(
@@ -107,7 +112,7 @@ test(
     assert.equal(await page.locator('.wb-tabs-window.wb-new, .wb-new .wb-tabs-window').count(), 0)
 
     // an item added before it: the same item still shows (by its title), not the same place
-    proj.page('s', PAGE('\nA new paragraph.\n').replace('### One\n1', '### Zero\n0\n### One\n1'))
+    proj.page('s', PAGE('\nA new paragraph.\n').replace(':::item[One]\n1', ':::item[Zero]\n0\n:::\n:::item[One]\n1'))
     await page.waitForSelector('text=Zero', { state: 'attached' })
     assert.equal(await selected(five), 5)
     assert.deepEqual(await showing(five), ['5'])
@@ -116,9 +121,9 @@ test(
 )
 
 test('tabs: a row too long for the header scrolls sideways, to the tab showing; the page stays', { timeout: 60000 }, async t => {
-  const many = Array.from({ length: 14 }, (_, i) => `### Version number ${i + 1}\nText ${i + 1}.`).join('\n\n')
+  const many = Array.from({ length: 14 }, (_, i) => `:::item[Version number ${i + 1}]\nText ${i + 1}.\n:::`).join('\n\n')
   const filler = Array.from({ length: 40 }, (_, i) => `Para ${i}.`).join('\n\n')
-  const proj = await project({ pages: { p: `# Many\n\n:::tabs[Versions]\n${many}\n:::\n\n${filler}\n` } })
+  const proj = await project({ pages: { p: `# Many\n\n::::tabs[Versions]\n${many}\n::::\n\n${filler}\n` } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()
@@ -148,7 +153,7 @@ test('tabs: a row too long for the header scrolls sideways, to the tab showing; 
 })
 
 test('a grid in a tab keeps to the pane, as in any container, not to the page', { timeout: 60000 }, async t => {
-  const page_ = `# Grid in tabs\n\n::::tabs[Views]\n### Side by side\n:::grid{cols=3}\n#### One\nA.\n\n#### Two\nB.\n\n#### Three\nC.\n:::\n\n### Other\nText.\n::::\n`
+  const page_ = `# Grid in tabs\n\n::::::tabs[Views]\n:::::item[Side by side]\n::::grid{cols=3}\n:::item[One]\nA.\n:::\n\n:::item[Two]\nB.\n:::\n\n:::item[Three]\nC.\n:::\n::::\n:::::\n\n:::item[Other]\nText.\n:::\n::::::\n`
   const proj = await project({ pages: { p: page_ } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {

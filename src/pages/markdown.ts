@@ -125,6 +125,11 @@ const slugOf = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-|-$/g, '')
 
+/** The blocks that, directly inside a block that takes items (a grid), are an item as they are: their label its title. */
+const ITEM_BLOCKS = new Set(['form', 'details'])
+/** The containers whose label is a title, where an inline block ending it (a badge) sits at its right (endTitles). */
+const TITLED = new Set(['item', 'form'])
+
 const DIRECTIVES = new Set(['containerDirective', 'leafDirective', 'textDirective'])
 const PHRASING = new Set([
   'text',
@@ -466,10 +471,10 @@ export async function renderMarkdown(
   const keyCount: Record<string, number> = {}
   const used = new Map<string, ResolvedBlock>()
 
-  const stringify = (nodes: MdNode[]): string => {
+  const stringify = (nodes: MdNode[], inline = nodes.length > 0 && nodes.every(n => PHRASING.has(n.type))): string => {
     // inline content (a label, say) is one line: as children of the root, each node would be a block
     // of its own, separated by newlines, which show as spaces
-    if (nodes.length && nodes.every(n => PHRASING.has(n.type))) {
+    if (inline) {
       const out = toHast.stringify(
         toHast.runSync({ type: 'root', children: [{ type: 'paragraph', children: nodes }] } as any),
       )
@@ -479,47 +484,67 @@ export async function renderMarkdown(
   }
   /** Render mdast nodes to HTML. Transforms nested directives first; safe to call twice on the same nodes. */
   const toHtml = async (nodes: MdNode[]) => {
+    // inline as written: its directives render as HTML, which is no longer seen as inline (a label's badge)
+    const inline = nodes.length > 0 && nodes.every(n => PHRASING.has(n.type))
     await transform({ type: 'root', children: nodes })
-    return stringify(nodes)
+    return stringify(nodes, inline)
   }
 
   /**
-   * A block's items (DirectiveContext.items): a heading at the block's shallowest heading level, or a
-   * `---`, starts one; what comes before the first is one too, untitled; content with neither is one
-   * item. Deeper headings stay inside their item. An untitled item with nothing in it (a `---` right
-   * before a heading) is none.
+   * A block's items (DirectiveContext.items): each `:::item[Title]` container directly in it, its
+   * label the title (none: untitled), its content any markdown, headings too. A `:::form` or a
+   * `:::details` directly in it is an item as it is: its label the title, the block itself the
+   * content. Anything else directly in it shows as an untitled item of its own, and is a problem: a
+   * heading or a `---` starts no item. Renders the items once; afterwards the block's children are
+   * the items' HTML, so rendering them as they are (Block.html's fallback, defaults()) shows the same.
    */
   async function itemsOf(children: MdNode[]) {
-    await transform({ type: 'root', children })
-    const content = children.filter(n => !(n.type === 'text' && !String(n.value ?? '').trim()))
-    const heads = content.filter(n => n.type === 'heading')
-    const depth = heads.length ? Math.min(...heads.map(h => h.depth)) : null
-    const groups: { heading: MdNode | null; body: MdNode[] }[] = []
-    let current: { heading: MdNode | null; body: MdNode[] } | null = null
-    for (const n of content) {
-      if (n.type === 'heading' && n.depth === depth) groups.push((current = { heading: n, body: [] }))
-      else if (n.type === 'thematicBreak') groups.push((current = { heading: null, body: [] }))
-      else {
-        if (!current) groups.push((current = { heading: null, body: [] }))
-        current.body.push(n)
+    type Group = { label: MdNode[] | null; body: MdNode[]; block: string | null; loose?: true }
+    const groups: Group[] = []
+    let loose: Group | null = null
+    for (const n of children) {
+      if (n.type === 'text' && !String(n.value ?? '').trim()) continue
+      // a comment shows nothing: no item of its own
+      if (n.type === 'html' && /^\s*<!--[\s\S]*-->\s*$/.test(String(n.value ?? ''))) continue
+      if (n.type === 'containerDirective' && n.name === 'item') {
+        const { label, children: body } = splitLabel(n)
+        groups.push({ label, body, block: null })
+        loose = null
+      } else if (n.type === 'containerDirective' && ITEM_BLOCKS.has(n.name) && resolve(n.name)) {
+        groups.push({ label: splitLabel(n).label, body: [n], block: n.name })
+        loose = null
+      } else {
+        if (!loose) groups.push((loose = { label: null, body: [], block: null, loose: true }))
+        loose.body.push(n)
       }
     }
     const taken = new Map<string, number>()
-    return groups
-      .filter(g => g.heading || g.body.length)
-      .map((g, i) => {
-        const text = g.heading ? toString(g.heading as any) : null
-        const base = (text && slugOf(text)) || String(i + 1)
-        const n = (taken.get(base) ?? 0) + 1
-        taken.set(base, n)
-        return {
-          title: g.heading ? stringify(g.heading.children ?? []) : null,
-          text,
-          html: stringify(g.body),
-          nodes: g.body,
-          key: n > 1 ? `${base}-${n}` : base,
-        }
+    const items = []
+    for (const [i, g] of groups.entries()) {
+      // as written, before it renders: for a block that takes it apart (a timeline's `:when`)
+      const label = g.label && structuredClone(g.label)
+      // without the inline block that ends it (a badge, endTitles): the key stays while a status changes
+      const text = g.label
+        ? toString({ type: 'root', children: g.label.filter(n => !n.data?.titleEnd) } as any).trim()
+        : null
+      // a block's own label renders with it too: the title from a copy
+      const title = g.label && (await toHtml(g.block ? structuredClone(g.label) : g.label))
+      const base = (text && slugOf(text)) || String(i + 1)
+      const n = (taken.get(base) ?? 0) + 1
+      taken.set(base, n)
+      const html = await toHtml(g.body)
+      items.push({
+        title,
+        text: text || null,
+        label,
+        html,
+        nodes: g.body,
+        block: g.block,
+        key: n > 1 ? `${base}-${n}` : base,
       })
+    }
+    children.splice(0, children.length, ...items.map(item => htmlNode(item.html)))
+    return { items, loose: groups.some(g => g.loose) }
   }
 
   /** HTML into the markdown tree, where the rest of the pipeline takes it as it is: the one place it becomes a string. */
@@ -601,15 +626,23 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     node.children?.forEach(anchorHeadings)
   }
   /**
-   * An inline block that ends a heading (a badge: `### Parser :badge[done]`) sits at the title's
+   * An inline block that ends a heading (a badge: `### Parser :badge[done]`), or the label of an item
+   * or a form (`:::item[Parser :badge[done]]`, TITLED), sits at the title's
    * right, on its first line, the title wrapping beside it: it moves to the heading's start, where a
    * float rises to the first line (at the end it floats on the last, under a title that fills its
    * first). After the ids, which keep the heading's words in their order. Wrapped as it renders
    * (`wb-title-end`, see `directive`).
    */
   const endTitles = (node: MdNode) => {
-    if (node.type === 'heading' && node.children?.length) {
-      const kids = node.children
+    // a heading, and the label of a container whose label is a title: an item's, a form's
+    const title =
+      node.type === 'heading'
+        ? node
+        : node.type === 'containerDirective' && TITLED.has(node.name) && node.children?.[0]?.data?.directiveLabel
+          ? node.children[0]
+          : null
+    if (title?.children?.length) {
+      const kids = title.children
       let at = kids.length - 1
       while (at > 0 && kids[at].type === 'text' && !kids[at].value?.trim()) at--
       const end = kids[at]
@@ -719,7 +752,11 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     if (!block) {
       // written as a block (a container, a line, or inline with a label or attributes): a block
       // nobody brings. Not `10:30` or `e.g.:x`, which only look like one
-      if (node.type !== 'textDirective' || label || Object.keys(node.attributes ?? {}).length)
+      if (node.type === 'containerDirective' && node.name === 'item')
+        problem(
+          '`:::item` is an item of a grid, tabs or a timeline, directly inside one: it shows its content as it is here. The block around items takes one colon more than they do (`::::grid` around `:::item`)',
+        )
+      else if (node.type !== 'textDirective' || label || Object.keys(node.attributes ?? {}).length)
         problem(
           `no block \`${MARKER[node.type]}${node.name}\` here: it shows its content as it is. \`whiteboard docs\` lists the blocks`,
         )
@@ -733,6 +770,9 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     unread(block, node.attributes, `${MARKER[node.type]}${node.name}`)
     const labelHtml = label ? await toHtml(label) : null
     let defaults: Promise<Record<string, unknown>> | undefined
+    // rendered once: afterwards the children are the items' HTML (itemsOf)
+    let split: ReturnType<typeof itemsOf> | undefined
+    const itemsOnce = async () => (await (split ??= itemsOf(children))).items
     const ctx = {
       ...base,
       kind: node.type,
@@ -742,16 +782,26 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
       labelText: label ? toString({ type: 'root', children: label } as any) : null,
       children,
       node,
-      items: () => itemsOf(children),
+      // what is outside an item is a problem for a block that takes items, not for one whose
+      // client gets them only by default (defaults())
+      items: async () => {
+        const { items, loose } = await (split ??= itemsOf(children))
+        if (loose)
+          problem(
+            `\`:::${node.name}\` takes its items as \`:::item[Title]\` containers (the block one colon more: \`::::${node.name}\`): what is outside one shows as an untitled item, and a heading or a \`---\` starts none`,
+          )
+        return items
+      },
       defaults: () =>
         (defaults ??= (async () => {
-          const content = await toHtml(children)
+          // the items before the content: rendering them makes the children their HTML (itemsOf)
+          const list = (await itemsOnce()).map(({ nodes: _, label: _label, ...item }) => item)
           return {
             name: node.name,
             attrs: { ...node.attributes },
             label: labelHtml,
-            html: content,
-            items: (await itemsOf(children)).map(({ nodes: _, ...item }) => item),
+            html: await toHtml(children),
+            items: list,
           }
         })()),
     }

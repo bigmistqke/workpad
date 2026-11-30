@@ -1009,7 +1009,7 @@ interface above; in the browser, the page module (`src/client/page/`).
 
 Containers are parsed as written: a `:::` closes the first open container
 whose fence is no longer than its own, so a container around another needs
-more colons (`::::grid` around `:::details`).
+more colons (`::::grid` around `:::item`).
 
 ## Blocks
 
@@ -1056,16 +1056,23 @@ export default () => definePlugin({
   `items()`, `toHtml(nodes)`, `markdown(src)`, `inline(src)`, `page`,
   `file`, `dir` and more.
 - `items()` is what a block of several parts makes them of (the grid's
-  cards, tabs), one rule for all: a heading at the block's shallowest
-  heading level starts an item, titled by it, and so does a `---`, untitled;
-  content with neither is one item. Each has a `key` (its heading's slug,
-  else its place), so a block remembers an item across updates: tabs keep
-  showing the step you were on when one is added before it. Two separators,
-  both plain markdown (on GitHub a `---` between the parts is a rule, as it
-  should be); the grid's "a card per paragraph" and steps' "an intro is a
-  step" were each block's own and went.
+  cards, tabs, a timeline's steps), one rule for all: each is a container
+  directly in the block, `:::item[Title]`, its label the title (a badge
+  ending it at its right), without a label untitled. A `:::form` or a
+  `:::details` directly in the block is an item as it is, its label the
+  title: in a grid the form is the card, not a frame in a frame. The block
+  takes one colon more than its items (`::::grid`). Each item says where it
+  begins and ends, so headings in it are just content, at any level; it is
+  what agents know from MyST (`tab-item`, `grid-item-card`) and MDX
+  (`<TabItem>`). Before, a heading at the block's shallowest level or a
+  `---` started an item; that went entirely (no second way, nothing read
+  the old way): what is outside an item shows as an untitled item of its
+  own, and the page says what is wrong. Each item has a `key` (its title's
+  slug without a badge that ends it, so a status change keeps it; else its
+  place), so a block remembers an item across updates: tabs keep showing
+  the one you were on when one is added before it.
 - Without `props`, a directive client gets
-  `{ name, attrs, label, html, items: [{ title, text, html, key }] }`;
+  `{ name, attrs, label, html, items: [{ title, text, html, block, key }] }`;
   a fence client gets `{ name, attrs, text }`.
 - A block with only `html` is static: no JavaScript on the page.
 - A block gets the code fences of its name (```` ```mermaid ````) only when

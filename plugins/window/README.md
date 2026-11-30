@@ -15,9 +15,11 @@ than the text column.
 graph LR; file --> server --> browser
 ```
 
-:::grid{cols=2 compose=window title="Two options"}
+::::grid{cols=2 compose=window title="Two options"}
+:::item[A]
 …
 :::
+::::
 ````
 
 **One image or video**, without it, is just itself:

@@ -1,33 +1,45 @@
-Cards in a responsive grid, one per item: a heading at the block's
-shallowest heading level starts one, titled by it, and so does a `---`,
-untitled; everything up to the next is the card body (any markdown,
-including other blocks). Content with neither is one card.
+Cards in a responsive grid, one per item: an `:::item[Title]` container,
+titled by its label (without one, an untitled card). The card's body is any
+markdown, other blocks and headings of any level included. The grid takes
+one colon more than its items: `::::grid` around `:::item`.
 
-A heading that ends in a badge (`:badge[done]`) shows it at the card's
-right edge.
+A label that ends in a badge (`:::item[Parser :badge[done]]`) shows it at
+the card's right edge.
 
-Attributes: `cols` (target column count on a wide screen, default 3).
+A `:::form` or a `:::details` directly in the grid is a card as it is, not
+wrapped in a card of its own: `:::form[Docs]{name=docs}` is the card,
+titled `Docs`, with the question in it. Write it without an `:::item`
+around it.
+
+Attributes: `cols` (target column count on a wide screen, default 3),
+`narrow`.
 
 ```markdown
-:::grid{cols=3}
-### Parser :badge[done]
+::::grid{cols=3}
+:::item[Parser :badge[done]]
 remark + remark-directive.
-
-### Islands :badge[active]
-Solid components mounted per block.
-
-### Docs :badge[todo]
-Live examples on `/_/docs`.
 :::
+
+:::item[Islands :badge[active]]
+Solid components mounted per block.
+:::
+
+:::form[Docs :badge[todo]]{name=docs chat=false}
+Start on them? :button[Start it]
+:::
+::::
 ```
 
-:::grid{cols=3}
-### Parser :badge[done]
+::::grid{cols=3}
+:::item[Parser :badge[done]]
 remark + remark-directive.
-
-### Islands :badge[active]
-Solid components mounted per block.
-
-### Docs :badge[todo]
-Live examples on `/_/docs`.
 :::
+
+:::item[Islands :badge[active]]
+Solid components mounted per block.
+:::
+
+:::form[Docs :badge[todo]]{name=docs chat=false}
+Start on them? :button[Start it]
+:::
+::::

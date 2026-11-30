@@ -24,6 +24,15 @@
   margin-top: 0;
   margin-bottom: 0;
 }
+/* its label, `:::form[Title]`: its title, as a heading of the page's third level (base.css) */
+.wb-form-title {
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: calc(var(--text-size) * 1.4);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
 /* the question: a first paragraph all in bold, as the form's docs write it, reads as its title */
 .wb-form > p:first-child:has(> strong:only-child) {
   font-size: 1.3em;

@@ -135,7 +135,8 @@ export default function mount(root, page, api) {
 
 - **`blocks`**, by name. A block has `html(ctx)` (the server's HTML; `ctx`
   has the block's attributes, label, content as mdast nodes, `toHtml`,
-  `items()`, `fileUrl(src)` for the address of a file beside the page, and
+  `items()` (its `:::item[Title]` containers, as a grid's cards and tabs
+  are), `fileUrl(src)` for the address of a file beside the page, and
   more), `props(ctx)` (JSON for its client), `client` (a
   browser module, mounted per block), `style` (linked on pages that use it),
   `fence: true` to also take the code fences of its name (```` ```mermaid ````),

@@ -77,3 +77,22 @@
   opacity: 0.35;
   pointer-events: none;
 }
+
+/* a badge ending a tab's label: after it, on its line (the renderer puts it first, for a title's
+   float, base.css: a tab is one line, never wrapping) */
+.wb-tabs-tab:has(> .wb-title-end) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.wb-tabs-tab > .wb-title-end {
+  float: none;
+  order: 1;
+  height: auto;
+  margin: 0;
+}
+
+/* a form that is an item: its tab is its title, not shown again over it */
+.wb-tabs-item > form.wb-form > .wb-form-title {
+  display: none;
+}

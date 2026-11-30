@@ -88,9 +88,12 @@ const form: Block = {
     // message has the chat it is in, and `chat=false` has none (a button that only starts something)
     const thread =
       c.chat || c.attrs.chat === 'false' ? '' : await chatThread(c, name, { choices, anchor: c.anchor('chat', name) })
+    // its label is its title (a grid's card, when the form is an item of one); a badge ending it at
+    // its right (data-wb-title, base.css)
+    const title = c.label && html`<div class="wb-form-title" data-wb-title>${raw(c.label)}</div>`
     return html`${!id ? anchorTaken('form', name) : ''}
       <form name="${name}" class="wb-form" ${id ? html` id="${id}"` : ''}>
-        ${raw(body)}${!hasButton && html`<p><button class="wb-primary">Send</button></p>`}${raw(thread)}
+        ${title}${raw(body)}${!hasButton && html`<p><button class="wb-primary">Send</button></p>`}${raw(thread)}
       </form>`
   },
 }
