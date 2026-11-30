@@ -59,10 +59,10 @@ opencode()). Alone, it says your id and your name.
       "The link leaves out the server's address (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; --full prints the whole URL, for outside a board. The page can be another project's: name its file. An anchor the page doesn't have exits 1, listing those it has.",
   },
   settle: {
-    usage: '<page|file> [<form>…]',
+    usage: '<page|file> <form>… | --all',
     summary: 'settle questions answered elsewhere (a chat, the design moving on): no longer unanswered',
     details:
-      "A form a chat settled, or the design moved past, would otherwise stay \"unanswered\" for good: in `whiteboard status`, the page's counter, the turn-end check. Settled, it counts as answered elsewhere. Without forms, every open question on the page; a form with an answer in is left as it is. If the reader answers a settled form after all, it is open again. Say what settled it in its chat first, so the reader sees why.",
+      "A form a chat settled, or the design moved past, would otherwise stay \"unanswered\" for good: in `whiteboard status`, the page's counter, the turn-end check. Settled, it counts as answered elsewhere. With `--all`, every open question on the page; without forms or `--all` it settles nothing and says which are open. A form with an answer in is left as it is. If the reader answers a settled form after all, it is open again. Say what settled it in its chat first, so the reader sees why.",
   },
   check: {
     usage: '[<page|file>…]',

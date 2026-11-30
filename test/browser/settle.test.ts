@@ -26,12 +26,18 @@ test('settle: the open questions, or those named; dimmed, uncounted, out of stat
   await until('one dimmed', () => page.locator('form[name=one][data-wb-settled]').count().then(n => n === 1 || null))
   await until('two counted', async () => ((await toast.textContent())?.includes('(2)') ? true : null))
 
+  // no forms named: nothing settles, it asks for --all and says which are open
+  const bare = proj.run(['settle', 'p'])
+  assert.equal(bare.status, 1)
+  assert.match(bare.stderr, /--all for every open one: open on p are two, three/)
+  assert.equal(proj.run(['settle', 'p', 'two', '--all']).status, 1)
+
   // the rest: all that are open
-  assert.equal(proj.run(['settle', 'p']).stdout.trim(), 'settled on p: two, three')
+  assert.equal(proj.run(['settle', 'p', '--all']).stdout.trim(), 'settled on p: two, three')
   await until('none counted', () => toast.isHidden().then(h => h || null))
   assert.equal(await page.locator('form[data-wb-settled]').count(), 3)
   assert.match(proj.cli('status', '--page', 'p'), /nothing open/)
-  assert.equal(proj.run(['settle', 'p']).stdout.trim(), 'nothing to settle on p')
+  assert.equal(proj.run(['settle', 'p', '--all']).stdout.trim(), 'nothing to settle on p')
 
   // the reader answers one after all: it counts again, as an answer
   await page.locator('form[name=two] label', { hasText: 'Yes' }).click()

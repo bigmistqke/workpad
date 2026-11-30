@@ -112,7 +112,7 @@ Write for a reader who comes back later:
 - When a question is settled without its form (a chat reached the answer,
   the design moved past it), settle it, so it doesn't stay "unanswered" for
   good: say in its chat what settled it, then `whiteboard settle <file>
-  <form>`. `whiteboard settle <file>` settles every open question on the
+  <form>`. `whiteboard settle <file> --all` settles every open question on the
   page. A settled form counts nowhere; if the user answers it after all, it
   is open again.
 - When a question changes, rework it inside its form and keep the form's

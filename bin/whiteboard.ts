@@ -108,6 +108,7 @@ const { values: opts, positionals } =
           full: { type: 'boolean' },
           agent: { type: 'string' },
           clear: { type: 'boolean' },
+          all: { type: 'boolean' },
         },
       })
 
@@ -951,14 +952,20 @@ switch (cmd) {
   case 'settle': {
     // questions a conclusion reached elsewhere answered (in a chat, the design moving on): settled,
     // they stop counting as unanswered (status, the page's counter, the turn-end check). The page's
-    // open ones, or those named; an answer after it opens one again (status.ts, SETTLE)
+    // forms named, or with --all every open one (asked for, so it's never run by mistake); an
+    // answer after it opens one again (status.ts, SETTLE)
     const proj = needProject()
     const target = positionals[0]
-    if (!target) throw new Error('usage: whiteboard settle <page|file> [<form>…]')
+    if (!target) throw new Error('usage: whiteboard settle <page|file> <form>… | --all')
     const id = pageId(proj, target)
     const p = ((await api(`/api/status?page=${encodeURIComponent(id)}`)) as PageStatus[]).find(s => s.page === id)
     if (!p) throw new Error(`no page ${id}`)
     const named = positionals.slice(1)
+    if (named.length && opts.all) throw new Error('settle takes forms or --all, not both')
+    if (!named.length && !opts.all)
+      throw new Error(
+        `name the forms to settle, or --all for every open one: open on ${id} ${p.open.length ? `are ${p.open.join(', ')}` : 'is none'}`,
+      )
     for (const name of named)
       if (!p.asks.includes(name))
         throw new Error(`no form ${name} on ${id}: its questions are ${p.asks.join(', ') || 'none'}`)
