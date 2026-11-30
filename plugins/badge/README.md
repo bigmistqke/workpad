@@ -17,7 +17,9 @@ The release is :badge[blocked] on review.
 
 A badge that ends a heading sits at its right edge: a page's heading, a grid
 card's, a timeline step's. A block of your own can have the same for a title
-that isn't a heading, with a `data-wb-title` attribute on it.
+that isn't a heading, with a `data-wb-title` attribute on it. A badge is not
+in a heading's anchor, nor in an item's: `### Parser :badge[done]` is
+`#parser`, so a link to it holds while the badge changes.
 
 ### Parser :badge[done]
 

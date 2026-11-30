@@ -16,7 +16,7 @@ and switching doesn't move the page. Which item shows stays when the page
 updates, even when an item is added before it.
 
 A link to an item, `#tab:<its title as a slug>` (`#tab:switch-the-reads`;
-a badge ending the title is not in it), or `#tab:<its number>` for an
+a badge or a `:when` in the title is not in it), or `#tab:<its number>` for an
 untitled one, shows that item.
 
 Attributes: `wide`, `height`.

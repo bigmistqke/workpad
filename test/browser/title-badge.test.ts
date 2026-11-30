@@ -1,13 +1,13 @@
 // A badge that ends a title sits at the title's right, on its first line, and a long title wraps
 // beside it: in a page's heading, a grid card's (an item's label), a form's label and a timeline
-// step's. The heading's id is as before.
+// step's. The heading's id is its own words, the badge not among them.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, project } from './project.ts'
 
 const LONG = 'A rather long title that cannot fit on one line in a narrow card at all, nor in a timeline step, nor in a heading of the page'
 
-test('a badge ending a title: on its first line at the right, the title wrapping beside it, the id as it was', { timeout: 60000 }, async t => {
+test('a badge ending a title: on its first line at the right, the title wrapping beside it, the id without it', { timeout: 60000 }, async t => {
   const proj = await project({
     pages: {
       p: `# Titles\n\n## ${LONG} :badge[done]\n\nText.\n\n::::grid{cols=2}\n:::item[${LONG} :badge[parked]]\nThe card's text.\n:::\n\n:::item[Short :badge[ok]]\nMore.\n:::\n\n:::form[${LONG} :badge[asked]]{name=q chat=false}\nThe form's text. :button[Go]\n:::\n::::\n\n::::timeline\n:::item[${LONG} :badge[waiting]]\nThe step's text.\n:::\n::::\n`,
@@ -50,7 +50,7 @@ test('a badge ending a title: on its first line at the right, the title wrapping
     assert.ok(p.clear, `${p.text}: nothing under the title before it ends`)
   }
   for (const p of long) assert.ok(p.wraps, `${p.text}: the long title wraps`)
-  // the heading's id: its words in their order, as before the badge moved
-  assert.equal(await page.$eval('h2', h => h.id), 'a-rather-long-title-that-cannot-fit-on-one-line-in-a-narrow-card-at-all-nor-in-a-timeline-step-nor-in-a-heading-of-the-page-done')
+  // the heading's id: its own words, without the badge, so a link to it holds while the badge changes
+  assert.equal(await page.$eval('h2', h => h.id), 'a-rather-long-title-that-cannot-fit-on-one-line-in-a-narrow-card-at-all-nor-in-a-timeline-step-nor-in-a-heading-of-the-page')
   assert.deepEqual(errors, [])
 })

@@ -1077,8 +1077,8 @@ export default () => definePlugin({
   `---` started an item; that went entirely (no second way, nothing read
   the old way): what is outside an item shows as an untitled item of its
   own, and the page says what is wrong. Each item has a `key` (its title's
-  slug without a badge that ends it, so a status change keeps it; else its
-  place), so a block remembers an item across updates: tabs keep showing
+  slug without the inline blocks in it, a badge or a `:when`, so a status
+  change keeps it; else its place), so a block remembers an item across updates: tabs keep showing
   the one you were on when one is added before it.
 - Without `props`, a directive client gets
   `{ name, attrs, label, html, items: [{ title, text, html, block, key }] }`;

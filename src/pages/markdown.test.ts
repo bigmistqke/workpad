@@ -117,6 +117,9 @@ test('items: each :::item is one, its label the title; headings in it are conten
   assert.equal(badge.items[0][1], 'parser')
   assert.equal(badge.items[0][2], '<span class="wb-title-end"><b>done</b></span>Parser', 'the badge sits at the title end')
 
+  const marked = await items(':::item[:when[2026-11-30] The :badge[new] parser]\nB.\n:::')
+  assert.deepEqual(marked.items[0].slice(0, 2), ['The parser', 'the-parser'], 'no inline block in it is in its text or key: its own words')
+
   const blocks = await items(':::form[Docs :badge[todo]]{name=docs}\nStart?\n:::\n\n:::details[More]\nHidden.\n:::')
   assert.deepEqual(
     blocks.items.map(i => [i[0], i[1], i[3]]),
@@ -177,6 +180,33 @@ test("a page's headings get anchors, inside a container too; a message's do not"
   assert.match(html, /<h2>wb main<\/h2>/, "the page's own ids stay its own")
   const message = await renderMarkdown('## Tables\n', { ...opts, message: true })
   assert.match(message.html, /<h2>Tables<\/h2>/)
+})
+
+test("a heading's anchor is its own words: the inline blocks in it (a badge, a when) are left out", async () => {
+  const mark = (name: string) => ({ name, html: (ctx: any) => `<span class="${name}">${ctx.labelText}</span>` })
+  const blocks: Record<string, any> = { badge: mark('badge'), when: mark('when') }
+  const opts = { page: 'p', file: '/x/p.md', resolve: (name: string) => blocks[name] ?? null }
+  const ids = async (src: string) =>
+    [...(await renderMarkdown(src, opts)).html.matchAll(/<h\d id="([^"]*)"/g)].map(m => m[1])
+  assert.deepEqual(
+    await ids(
+      [
+        '## Slice 4, the bucket :badge[done]',
+        '## :when[2026-11-30] Release',
+        '## :when[19:59] Parser :badge[waiting]',
+        '## The :badge[new] parser',
+        '## Meeting at 19:59',
+        '## Slice 4, the bucket :badge[parked]',
+      ].join('\n\n'),
+    ),
+    ['slice-4-the-bucket', 'release', 'parser', 'the-parser', 'meeting-at-1959', 'slice-4-the-bucket-1'],
+  )
+  // a heading of a badge alone has no words: no anchor
+  assert.match((await renderMarkdown('## :badge[done]\n', opts)).html, /<h2>/)
+  // a link to it by its words holds; one with the badge in it goes nowhere, and the page says so
+  const { problems } = await renderMarkdown('## Parser :badge[done]\n\n[it](#parser), [it](#parser-done)\n', opts)
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /a link to `#parser-done`, which this page doesn't have/)
 })
 
 test('a block asks for its id: <type>:<name>; a written name repeated gets none, a derived one is numbered', async () => {

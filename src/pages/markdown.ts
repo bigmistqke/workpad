@@ -288,6 +288,29 @@ function literalDirective(node: MdNode, label: MdNode[] | null) {
 }
 
 /**
+ * A title's own words, as plain text: a heading's, an item's label. The inline blocks in it (a
+ * badge, a `:when`) are left out: they mark the title rather than say it, so what is made of its
+ * words (a heading's anchor, an item's key) stays while a status or a date changes. An inline
+ * directive no block brings (the `:59` in `19:59`) is words, as written.
+ */
+export function titleWords(nodes: MdNode[], resolve: (name: string) => unknown): string {
+  // where a block was, a mark: the spaces around it become one
+  const GONE = '\u0000'
+  const words = (node: MdNode): string => {
+    if (node.type === 'textDirective')
+      return resolve(node.name) ? GONE : literalDirective(node, node.children?.length ? node.children : null)
+    if (typeof node.value === 'string') return node.value
+    if (typeof node.alt === 'string') return node.alt
+    return (node.children ?? []).map(words).join('')
+  }
+  return nodes
+    .map(words)
+    .join('')
+    .replace(/\s*\u0000[\s\u0000]*/g, ' ')
+    .trim()
+}
+
+/**
  * The forms a page asks the reader to answer, by name: `:::form{name=…}` containers and
  * hand-written <form name="…"> without an action. Parsed, so a form shown as an example inside a
  * code block doesn't count.
@@ -523,10 +546,8 @@ export async function renderMarkdown(
     for (const [i, g] of groups.entries()) {
       // as written, before it renders: for a block that takes it apart (a timeline's `:when`)
       const label = g.label && structuredClone(g.label)
-      // without the inline block that ends it (a badge, endTitles): the key stays while a status changes
-      const text = g.label
-        ? toString({ type: 'root', children: g.label.filter(n => !n.data?.titleEnd) } as any).trim()
-        : null
+      // its own words, without the inline blocks in it (a badge, a `:when`): the key stays while a status changes
+      const text = g.label ? titleWords(g.label, resolve) : null
       // a block's own label renders with it too: the title from a copy
       const title = g.label && (await toHtml(g.block ? structuredClone(g.label) : g.label))
       const base = (text && slugOf(text)) || String(i + 1)
@@ -615,11 +636,12 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   }
 
   // a page's headings get anchors (#<slug>), as on a forge; a message's don't, so they never clash
-  // with the page's own
+  // with the page's own. The slug is the heading's own words (titleWords): a badge or a `:when` in
+  // it is not, so a link to it holds while its status changes
   const slugs = new Map<string, number>()
   const anchorHeadings = (node: MdNode) => {
     if (node.type === 'heading') {
-      const id = slug(toString(node as any), slugs)
+      const id = slug(titleWords(node.children ?? [], resolve), slugs)
       // the page's own ids (wb-main, wb-updated) stay its own
       if (id && !id.startsWith('wb-')) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, id } }
     }
@@ -630,7 +652,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
    * or a form (`:::item[Parser :badge[done]]`, TITLED), sits at the title's
    * right, on its first line, the title wrapping beside it: it moves to the heading's start, where a
    * float rises to the first line (at the end it floats on the last, under a title that fills its
-   * first). After the ids, which keep the heading's words in their order. Wrapped as it renders
+   * first). Wrapped as it renders
    * (`wb-title-end`, see `directive`).
    */
   const endTitles = (node: MdNode) => {

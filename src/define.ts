@@ -811,7 +811,7 @@ export type Mount<Props = unknown> = (
 export interface Item {
   /** the label as HTML; null for an item without one */
   title: string | null
-  /** the label as plain text, without an inline block that ends it (a badge); null without one */
+  /** the label's own words as plain text, without the inline blocks in it (a badge, a `:when`); null without one */
   text: string | null
   /** the label as mdast nodes, as written (before it rendered), for a block that takes it apart (a `:when` in it) */
   label: unknown[] | null
