@@ -96,7 +96,7 @@ export function slug(text: string, taken: Map<string, number>): string {
 }
 
 /** Markdown → mdast: GFM and directives, with code fences safe inside containers. */
-function parseMarkdown(source: string): MdNode {
+export function parseMarkdown(source: string): MdNode {
   const tree = parser.parse(hideColonsInFences(source)) as MdNode
   showColons(tree)
   return tree

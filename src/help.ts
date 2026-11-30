@@ -2,6 +2,7 @@
 // (which prints it and exits before the command does anything), and the overview `whiteboard help`
 // lists from the same entries, so the two never drift. A plugin's commands have theirs from what
 // they declare (src/plugins.ts, commandHelp).
+import { MIGRATIONS } from './migrate.ts'
 
 export interface CommandHelp {
   /** what follows the command's name: `<page|file> [--type <type>]` */
@@ -77,6 +78,17 @@ opencode()). Alone, it says your id and your name.
     summary: 'what a page can be linked to: each #anchor, what it is and what it says',
     details:
       "Headings by their slug (`#open-questions`), and `#<type>:<name>` for the rest: `#form:logger`, `#chat:notes`, `#tab:intro`, `#details:why`. A chat message is `#message:<event id>`, not listed. The page can be another project's: name its file.",
+  },
+  migrate: {
+    usage: '[<folder|file>…] [--write]',
+    summary: "after updating whiteboard: rewrite pages written in an older syntax in the current one",
+    details: `Without --write, a dry run: each page that would change, and what would. --write rewrites them
+in place. Without paths, this project's pages (.whiteboard/pages); a folder is searched for .md files.
+Code fences and inline code are left as they are, and a page already in the current syntax doesn't
+change: running it again changes nothing. A dry run that finds pages to change exits 1 (for CI);
+otherwise it exits 0.
+
+${MIGRATIONS.map(m => `  ${m.name.padEnd(20)} ${m.description}`).join('\n')}`,
   },
   archive: {
     usage: '<page|file>',

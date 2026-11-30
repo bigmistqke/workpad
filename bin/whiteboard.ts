@@ -36,6 +36,7 @@ import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } 
 import { commandHelp, commandList } from '../src/help.ts'
 import { archived, archiveFile } from '../src/archive.ts'
 import { thread } from '../src/thread.ts'
+import { markdownFiles, migrate } from '../src/migrate.ts'
 import { anchorsOf, hashOf, type Anchor } from '../src/anchors.ts'
 import { projectToken } from '../src/auth.ts'
 import { PACKAGE_DIR, packagePath } from '../src/package.ts'
@@ -769,6 +770,33 @@ switch (cmd) {
     found += config.size
     if (!found) console.log(`nothing wrong on ${ids.length === 1 ? ids[0] : `${ids.length} pages`}`)
     else process.exit(1)
+    break
+  }
+  case 'migrate': {
+    // pages in an older syntax, rewritten in the current one: a dry run unless --write
+    const targets = positionals.length ? positionals : [needProject().pagesDir]
+    const files = targets.flatMap(t => {
+      if (!fs.existsSync(t)) throw new Error(`no such file or folder: ${t}`)
+      return markdownFiles(t)
+    })
+    let changed = 0
+    for (const file of files) {
+      const before = fs.readFileSync(file, 'utf8')
+      const { source, applied } = migrate(before)
+      if (!applied.length) continue
+      changed++
+      if (opts.write) fs.writeFileSync(file, source)
+      const what = applied.map(a => `${a.migration.name}${a.changes > 1 ? ` ×${a.changes}` : ''}`).join(', ')
+      const rel = path.relative(process.cwd(), file)
+      console.log(`${rel.startsWith('..') ? path.resolve(file) : rel}\n  ${what}`)
+    }
+    const pages = (n: number) => `${n} page${n === 1 ? '' : 's'}`
+    if (!changed) console.log(`nothing to migrate: ${pages(files.length)} in the current syntax`)
+    else if (opts.write) console.log(`migrated ${pages(changed)}`)
+    else {
+      console.log(`${pages(changed)} to migrate; whiteboard migrate --write rewrites ${changed === 1 ? 'it' : 'them'}`)
+      process.exit(1)
+    }
     break
   }
   case 'anchors': {

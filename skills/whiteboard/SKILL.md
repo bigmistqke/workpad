@@ -45,7 +45,10 @@ them all.
    outside its form because a block inside it is one colon short, a
    diagram that doesn't parse, an attribute a block doesn't read, a link to
    an anchor that isn't there) and exits 1. Fix what it says before telling
-   the user the page is ready; the page shows the same above it.
+   the user the page is ready; the page shows the same above it. After
+   whiteboard is updated to a release that changed the syntax, `whiteboard
+   migrate` lists the pages written the old way and `whiteboard migrate
+   --write` rewrites them; then `whiteboard check`.
 6. A page that has done its job, once you've acted on its answers:
    `whiteboard archive <file>`. It leaves the pages and its events leave the
    log, so it doesn't linger in the overview or in `whiteboard status`, but

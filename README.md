@@ -303,6 +303,7 @@ commands answer it too.
 | `whiteboard url <page\|file> [<anchor>] [--full]` | a link to a page or a place on it, from the server's root (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; `--full` for the whole URL; checks the anchor |
 | `whiteboard settle <page\|file> <form>… \| --all` | settle questions answered elsewhere (a chat, the design moving on): no longer unanswered; an answer opens one again |
 | `whiteboard check [<page\|file>…]` | what is wrong on pages as they render, a line each; exits 1 when there is any |
+| `whiteboard migrate [<folder\|file>…] [--write]` | after updating whiteboard, pages written in an older syntax in the current one (0.15: items as `:::item`, `steps` → `tabs`, callouts → alerts, `:check` → `:checkbox`, an ansi fence's title window); code is left alone, a second run changes nothing. A dry run lists each page and what would change, exiting 1 when any would; `--write` rewrites them. Default: `.whiteboard/pages` |
 | `whiteboard anchors <page\|file>` | what a page can be linked to: `#open-questions` (a heading), `#form:logger`, `#chat:notes`, `#tab:intro`, `#details:why` |
 | `whiteboard archive <page>` | a page that did its job: it leaves the pages and its events the log, kept in `.whiteboard/archive/` as markdown with what was answered on it |
 | `whiteboard destroy <page>` | a throwaway page: remove its file, and all its events from the log |
