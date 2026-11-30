@@ -4,7 +4,16 @@
 // the whole entry: the shared server names its projects (listeners.ts), at once and on every change,
 // and the listen hands out from each project's log.
 import http from 'node:http'
+import https from 'node:https'
 import type { Followed, Snapshot } from './listeners.ts'
+
+/**
+ * A held GET to the server, over http or https as its address says: a server reached at an https
+ * URL (a container behind a proxy, see serverUrl) is held the same way, its certificate checked as
+ * Node checks any (a private CA: NODE_EXTRA_CA_CERTS).
+ */
+const get = (url: string, onResponse: (res: http.IncomingMessage) => void): http.ClientRequest =>
+  (url.startsWith('https:') ? https : http).get(url, onResponse)
 
 export interface ListenOptions {
   /** the server's base URL; null (or a throw) while none runs, tried again */
@@ -40,7 +49,7 @@ export function listen({ at, query, onSnapshot }: ListenOptions, { orNone = fals
           setTimeout(connect, ms).unref()
         }
       }
-      const req = http.get(`${base}/api/listen?${new URLSearchParams(query)}`, res => {
+      const req = get(`${base}/api/listen?${new URLSearchParams(query)}`, res => {
         res.setEncoding('utf8')
         settled()
         // held: the connection alone does not keep the command running. Not before: until the
@@ -127,7 +136,7 @@ export function holdChannel(
       setTimeout(connect, ms).unref()
     }
     const query = new URLSearchParams({ id, session, ...(confirmed && { confirmed: '1' }) })
-    const req = (current = http.get(`${base}/api/channel?${query}`, res => {
+    const req = (current = get(`${base}/api/channel?${query}`, res => {
       res.setEncoding('utf8')
       res.socket.unref()
       let buf = ''

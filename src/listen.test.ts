@@ -2,7 +2,13 @@
 // server would send is given by hand.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { everyProject } from './listen.ts'
+import fs from 'node:fs'
+import https from 'node:https'
+import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { everyProject, holdChannel, listen } from './listen.ts'
 
 test('a listen over an entry starts on each project as it appears, and stops one that goes', () => {
   const started: string[] = []
@@ -18,4 +24,38 @@ test('a listen over an entry starts on each project as it appears, and stops one
   assert.deepEqual(stopped, ['a'])
   update({ projects: [{ dir: 'a', base: '/x/a' }, { dir: 'b', base: '/x/b' }] })
   assert.deepEqual(started, ['a', 'b', 'a'], 'one that comes back is started again')
+})
+
+test('listen and a channel hold their line to a server at an https address', { timeout: 20000 }, async t => {
+  // a self-signed certificate for localhost, trusted for this test alone
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-https-'))
+  const made = spawnSync('openssl', [
+    'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
+    '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1',
+    '-keyout', path.join(dir, 'key.pem'), '-out', path.join(dir, 'cert.pem'),
+  ])
+  if (made.status !== 0) return t.skip('no openssl to make a certificate with')
+  const before = process.env.NODE_TLS_REJECT_UNAUTHORIZED
+  process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
+  const held: string[] = []
+  const server = https.createServer(
+    { key: fs.readFileSync(path.join(dir, 'key.pem')), cert: fs.readFileSync(path.join(dir, 'cert.pem')) },
+    (req, res) => {
+      held.push(new URL(req.url!, 'https://x').pathname)
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.write(':\n\n')
+    },
+  )
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+  const base = `https://localhost:${(server.address() as net.AddressInfo).port}`
+  t.after(() => {
+    server.closeAllConnections()
+    server.close()
+    if (before === undefined) delete process.env.NODE_TLS_REJECT_UNAUTHORIZED
+    else process.env.NODE_TLS_REJECT_UNAUTHORIZED = before
+  })
+  await listen({ at: async () => base, query: { page: 'p' } })
+  holdChannel(async () => base, 's1', { onPing() {}, onConfirmed() {} })
+  for (let i = 0; i < 100 && !held.includes('/api/channel'); i++) await new Promise(r => setTimeout(r, 20))
+  assert.deepEqual(held.toSorted(), ['/api/channel', '/api/listen'])
 })
