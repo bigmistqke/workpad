@@ -616,6 +616,7 @@ test("blocks a plugin's client asks for: every block as on the page, islands nam
   assert.match(html[0]!, /data-wb-island="(b[0-9a-f]{10}-1)"/, 'its island, named by its text')
   const ids = Object.keys(islands)
   assert.equal(ids.length, 2, 'one island per chat, apart')
+  for (const id of ids) assert.match((islands[id] as any).client, /^\/_\//, 'its client at an address the server serves')
   assert.deepEqual(
     ids.map(id => islands[id]!.props.chat).sort(),
     ['note-1', 'note-2'],

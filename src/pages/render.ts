@@ -415,6 +415,10 @@ function textLinksOf(links: ((ctx: { dir: string }) => TextLink[])[]) {
  * An agent's chat message as a small page (Pages.agentMessage): every block, as on the page, in the
  * chat it is in (RenderOptions.chat).
  */
+/** Islands as the browser loads them: each client module at the address the server serves it from. */
+const served = (islands: Record<string, Island>, ctx: RenderContext) =>
+  Object.fromEntries(Object.entries(islands).map(([id, island]) => [id, { ...island, client: ctx.asset(island.client) }]))
+
 export function createAgentMessageRender(
   blocks: () => ResolvedBlocks,
   links: ((ctx: { dir: string }) => TextLink[])[] = [],
@@ -438,7 +442,7 @@ export function createAgentMessageRender(
       composers,
       chat: { name: where.chat, first: where.first, prefix: where.prefix },
     })
-    return { html: String(out.html), islands: out.islands, styles: out.styles.map(s => ctx.asset(s)) }
+    return { html: String(out.html), islands: served(out.islands, ctx), styles: out.styles.map(s => ctx.asset(s)) }
   }
 }
 
@@ -465,7 +469,7 @@ export function createBlocksRender(
       composers,
       prefix: where.prefix,
     })
-    return { html: String(out.html), islands: out.islands, styles: out.styles.map(s => ctx.asset(s)) }
+    return { html: String(out.html), islands: served(out.islands, ctx), styles: out.styles.map(s => ctx.asset(s)) }
   }
 }
 
