@@ -422,6 +422,16 @@ hr::after {
   text-transform: none;
   white-space: nowrap;
 }
+/* a click on the number copies the heading's link (heading-link.ts); it shows for a moment */
+#wb-main > :is(h2, h3, h4, h5, h6)[id]::before {
+  cursor: pointer;
+}
+#wb-main > :is(h2, h3, h4, h5, h6)[id]:hover::before {
+  color: var(--text);
+}
+#wb-main > :is(h2, h3, h4, h5, h6)[data-wb-copied]::before {
+  color: var(--accent);
+}
 #wb-main > h2::before {
   content: counter(h2);
   font-size: 0.82em;

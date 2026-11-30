@@ -14,6 +14,7 @@ import { applySorts, trackSorts } from './sort'
 import { trackSticky } from './sticky'
 import { beforeUpdate, trackPlace } from './place'
 import { trackWindows } from './window'
+import { trackHeadingLinks } from './heading-link'
 import { trackOrphanThreads } from './orphans'
 import { html } from '../../html.ts'
 
@@ -383,6 +384,7 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   }
   trackSticky(main, fn => core.onRendered(fn))
   trackPlace(main)
+  trackHeadingLinks(main)
   trackWindows(core)
   if (!isDir && handle.live) trackOrphanThreads(main, core)
   await mountIslands()
