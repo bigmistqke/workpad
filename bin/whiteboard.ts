@@ -867,18 +867,30 @@ switch (cmd) {
     break
   }
   case 'docs': {
-    // how pages are written and which plugin brings which block, then each plugin's docs (the
-    // syntax of its blocks, its events, its commands); `whiteboard docs <plugin>` prints only that one
+    // how pages are written and the menu: a line per block, grouped by what an agent wants to do.
+    // `whiteboard docs <block|plugin>`: the docs of the plugin that brings it; --all: every plugin's
     const info = await api('/api/docs')
     for (const e of info.errors) console.error(`config error: ${e}`)
-    const only = positionals[0]
-    const names = (info.plugins ?? []).map((x: { name: string }) => x.name)
-    if (only && !names.includes(only)) throw new Error(`no plugin named "${only}" here: ${names.join(', ')}`)
-    const shown = (x: { name: string }) => !only || x.name === only
+    const plugins: { name: string; blocks?: string[]; menu?: boolean }[] = info.plugins ?? []
+    const asked = positionals[0]
+    if (asked && opts.all) throw new Error('docs takes a block or plugin, or --all, not both')
+    const only = asked && (plugins.find(x => x.name === asked) ?? plugins.find(x => x.blocks?.includes(asked)))
+    if (asked && !only)
+      throw new Error(
+        `no block or plugin named "${asked}" here: the blocks are on the menu (whiteboard docs), the plugins are ${plugins.map(x => x.name).join(', ')}`,
+      )
+    const shown = (x: { name: string }) => (only ? x.name === only.name : !!opts.all)
     if (!only)
       console.log(
         info.pages ? `${info.pages.trim()}\n` : 'The config failed to load, so pages show as their raw text.\n',
       )
+    if (!only && !opts.all) {
+      const rest = plugins.filter(x => !x.menu).map(x => x.name)
+      if (rest.length) console.log(`Plugins with nothing on the menu: ${rest.join(', ')}.\n`)
+      console.log(
+        'How to write a block: whiteboard docs <block>, the docs of the plugin that brings it (a plugin by its name too). Everything at once: whiteboard docs --all.',
+      )
+    }
     for (const e of (info.plugins ?? []).filter(shown)) {
       console.log(`<!-- plugin: ${e.name} -->\n# Plugin: ${e.name}\n`)
       if (e.error) console.log(`It failed to load: ${e.error}\n`)

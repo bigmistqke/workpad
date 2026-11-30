@@ -21,10 +21,11 @@ them all.
 
 ## Writing a page
 
-1. Run `whiteboard docs` once per session and read it: it is how pages are
-   written in this project: the syntax of every block its plugins bring, and
-   what their events mean. Do not rely on memory for block syntax; the set
-   differs per project. If it says there is no
+1. Run `whiteboard docs` once per session and read it: how pages are written
+   in this project, and a line per block under what you'd want it for (ask,
+   show, arrange, mark). Then `whiteboard docs <block>` for each block you
+   will use: its syntax, and what its events mean. Do not rely on memory for
+   block syntax; the set differs per project. If it says there is no
    project, ask the user before running `whiteboard init`: it adds a folder
    to their repository.
 2. Run `whiteboard new <topic>` (subfolders are fine: `task/plan`). It

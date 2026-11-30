@@ -307,7 +307,7 @@ commands answer it too.
 | `whiteboard edit <event id> --data <json>` | change an agent's own event in place: merged into its data, its id kept |
 | `whiteboard thread <event id>` | an answer or chat message with its question: the form as written (chosen options marked), its answers and its chat, in order |
 | `whiteboard scroll <page\|file> <where>` | scroll the tabs that have the page open to a heading's text, a form's name or any text on it; exits 1 when nothing matches or no tab has it open |
-| `whiteboard docs [name]` | print how to write pages in this project: the blocks, then each plugin's docs; with a name, only that plugin's |
+| `whiteboard docs [<block\|plugin> \| --all]` | print how to write pages in this project: a line per block, grouped by what it is for (ask, show, arrange, mark); with a block's or plugin's name, that plugin's docs; with `--all`, every plugin's |
 | `whiteboard events [filters] [--follow]` | print recorded events; with `--follow`, then each new one as it comes, marking nothing |
 | `whiteboard listen [filters] [--follow] [--agent <who>]` | print everything matching you haven't handled (the reader's answers, other agents' messages; one handed out before with `"again": true`), or wait for the next; with `--follow`, never exit; any number listen on a page; with `--page`, subscribes you to it; without, every page (in a project of the machine config's entries, every page of the entry, each event with its `project` and `url`) |
 | `whiteboard append --page <p> --type <t> [--data <json>]` | add an event to a page's log, such as a reply to a comment |

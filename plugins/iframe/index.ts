@@ -41,6 +41,7 @@ export default function iframe(): Plugin {
     public: builtinPublic('iframe'),
     blocks: {
       iframe: {
+        menu: { group: 'show', summary: 'another page, live: the running app' },
         attrs: ['src', 'height', 'title', 'wide'],
         html: render,
         open,

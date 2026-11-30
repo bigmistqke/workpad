@@ -26,6 +26,7 @@ export default function grid(): Plugin {
     public: builtinPublic('grid'),
     blocks: {
       grid: {
+        menu: { group: 'arrange', summary: 'side by side: options compared, cards' },
         attrs: ['cols', 'narrow'],
         html: render,
         style: 'style.css',

@@ -38,6 +38,7 @@ export default function alert(): Plugin {
     public: builtinPublic('alert'),
     blocks: {
       alert: {
+        menu: { group: 'mark', summary: 'a box that stands out: > [!NOTE], [!TIP], [!WARNING]' },
         attrs: ['type'],
         alert: true,
         html: render,

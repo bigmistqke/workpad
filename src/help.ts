@@ -114,9 +114,10 @@ One chat's messages: whiteboard chat prune <page|file> <chat>.`,
       'Opens details around it and lights it up. Exits 1 when nothing matches or no tab of the page is connected.',
   },
   docs: {
-    usage: '[plugin]',
-    summary: "how to write pages here: markdown, and each plugin's blocks; read it before writing one",
-    details: "With a plugin's name, only its docs.",
+    usage: '[<block|plugin> | --all]',
+    summary: 'how to write pages here: markdown, and a line per block by what it is for; read it before writing one',
+    details:
+      "Without arguments, the menu: how pages are written, and each block's line under what an agent wants to do (ask, show, arrange, mark). With a block's name, the docs of the plugin that brings it (`whiteboard docs tabs`); a plugin's name works too. With `--all`, every plugin's docs.",
   },
   events: {
     usage: '[--page <p>] [--type <t>] [--since <time|id>] [--last <n>] [--follow]',

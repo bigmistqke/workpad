@@ -124,6 +124,7 @@ export default function code(options: Options = {}): Plugin {
     setup: () => ({ client: 'client.js' }),
     blocks: {
       code: {
+        menu: { group: 'show', summary: 'code, highlighted: any fence no other block claims; diff for a change' },
         // every code fence no other block claims by name, and the code view of repository files
         fence: 'any',
         html: ctx => highlight((ctx as FenceContext).text, (ctx as FenceContext).lang, 'wrap' in ctx.attrs),

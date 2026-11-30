@@ -87,7 +87,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
       return `:::chat{name=${PAGE_CHAT}}\nQuestions or remarks about this page:\n:::`
     },
     public: builtinPublic('chat'),
-    blocks: { chat, 'chat-thread': thread },
+    blocks: { chat: { ...chat, menu: { group: 'ask', summary: 'a conversation, on the page or under a form' } }, 'chat-thread': thread },
     events: {
       'chat:message': {
         handOut: true,

@@ -187,7 +187,10 @@ export default function formPlugin(): Plugin {
   return definePlugin({
     name: 'form',
     public: builtinPublic('form'),
-    blocks: { form, ...Object.fromEntries(inputs) },
+    blocks: {
+      form: { ...form, menu: { group: 'ask', summary: 'questions: radios, checkboxes, text, buttons; one form per decision' } },
+      ...Object.fromEntries(inputs),
+    },
     docs: () => fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8'),
   })
 }

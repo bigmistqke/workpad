@@ -26,6 +26,7 @@ export default function badge(): Plugin {
     public: builtinPublic('badge'),
     blocks: {
       badge: {
+        menu: { group: 'mark', summary: 'a status in a word: done, todo, waiting' },
         html: render,
         style: 'style.css',
       },

@@ -19,6 +19,7 @@ export default function quiet(): Plugin {
     name: 'quiet',
     blocks: {
       quiet: {
+        menu: { group: 'mark', summary: 'not news: an echo of an answer, a timestamp' },
         html: render,
       },
     },

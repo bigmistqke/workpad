@@ -83,6 +83,7 @@ export default function ansi(): Plugin {
     public: builtinPublic('ansi'),
     blocks: {
       ansi: {
+        menu: { group: 'show', summary: 'a program\'s output, in its colours' },
         attrs: [],
         fence: true,
         html: render,

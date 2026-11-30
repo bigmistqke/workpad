@@ -19,6 +19,7 @@ export default function details(): Plugin {
     public: builtinPublic('details'),
     blocks: {
       details: {
+        menu: { group: 'arrange', summary: 'folded shut: depth the first view doesn\'t need' },
         attrs: ['open'],
         html: render,
         style: 'style.css',

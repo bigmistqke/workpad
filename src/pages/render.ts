@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process'
 import { renderMarkdown, type Island, type MdNode } from './markdown.ts'
 import { html, raw, type Html } from '../html.ts'
 import { INBOX_ICON, awaitingLabel } from '../icons.ts'
-import type { Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
+import type { BlockGroup, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
 
 type PagesPage = Extract<StoredPage, { kind: 'pages' }>
@@ -370,6 +370,7 @@ const skipped = (name: string): ResolvedBlock => ({
   fences: true,
   alerts: false,
   attrs: null,
+  menu: null,
   props: null,
   html: () => '',
   open: null,
@@ -577,28 +578,33 @@ export function createRender(
   }
 }
 
+/** The menu's groups, in order: what an agent writing a page is trying to do. */
+const GROUPS: [BlockGroup, string][] = [
+  ['ask', 'Ask: get something back from the reader'],
+  ['show', 'Show: put something in front of the reader'],
+  ['arrange', 'Arrange: several things, or one out of the way'],
+  ['mark', 'Mark: how something stands, or how much it counts'],
+]
+
 /**
- * What `whiteboard docs` prints first: how pages are written, and which blocks the project's plugins
- * bring. Each plugin's own docs, printed after it, say how to write its blocks.
+ * What `whiteboard docs` prints first: how pages are written, then the menu: a line per block that
+ * has one (Block.menu), under what it is for. How to write each is in its plugin's docs.
  */
 export function createDocs(blocks: () => ResolvedBlocks) {
   return function docs(_ctx: RenderContext) {
-    const byPlugin = new Map<string, string[]>()
-    for (const t of blocks().blocks.values())
-      byPlugin.set(t.source, [
-        ...(byPlugin.get(t.source) ?? []),
-        t.code ? `${t.name} (every other code fence)` : t.name,
-      ])
-    const list = [...byPlugin]
-      .toSorted(([a], [b]) => a.localeCompare(b))
-      .map(([plugin, blocks]) => `- **${plugin}**: ${blocks.map(b => `\`${b}\``).join(', ')}`)
+    const all = [...blocks().blocks.values()].filter(t => t.menu)
+    const width = Math.max(0, ...all.map(t => t.name.length)) + 3
+    const groups = GROUPS.map(([group, title]) => {
+      const lines = all.filter(t => t.menu!.group === group).map(t => `  ${t.name.padEnd(width)}${t.menu!.summary}`)
+      return lines.length ? `${title}\n${lines.join('\n')}` : ''
+    }).filter(Boolean)
     return `# Pages
 
-A page is markdown: GFM tables, \`<details>\`, raw HTML and a hand-written \`<form name="…">\` work as they are. Plugins add blocks to it: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). A block nobody brings renders its content, so a typo never breaks a page.
+A page is markdown: GFM tables, \`<details>\`, raw HTML and a hand-written \`<form name="…">\` work as they are. Blocks: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). What the reader answers comes back as events. A block nobody brings renders its content, so a typo never breaks a page.
 
-The blocks here, by the plugin that brings them (each plugin's section below says how to write them):
-
-${list.join('\n')}
+\`\`\`\`text
+${groups.join('\n\n')}
+\`\`\`\`
 `
   }
 }

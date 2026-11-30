@@ -17,7 +17,7 @@ export default function draft(): Plugin {
     name: 'draft',
     public: builtinPublic('draft'),
     style: 'style.css',
-    blocks: { draft: { html: render } },
+    blocks: { draft: { html: render, menu: { group: 'mark', summary: 'not built yet: a proposal' } } },
     docs: () => fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8'),
   })
 }

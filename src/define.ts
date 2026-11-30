@@ -718,7 +718,20 @@ export interface FormStatus {
  * Its files are in its plugin's public folder, named within it, so they work wherever it is
  * installed: `client: 'chart.js'`, `style: 'chart.css'`.
  */
+/**
+ * What an agent writing a page is trying to do, the menu `whiteboard docs` groups blocks by: ask the
+ * reader something, show them something, arrange several things (or one out of the way), mark how
+ * something stands or how much it counts.
+ */
+export type BlockGroup = 'ask' | 'show' | 'arrange' | 'mark'
+
 export interface Block<Props = unknown> {
+  /**
+   * Its line on the menu `whiteboard docs` prints: the group it is under, and what it is for in a
+   * few words (`'side by side'`). Without it, it is only in its plugin's docs: a form's inputs, a
+   * block the core writes itself.
+   */
+  menu?: { group: BlockGroup; summary: string }
   /**
    * Which code fences it renders. `true`: those of its name (```` ```mermaid ````). `'any'`: those
    * too, and every fence no block claims by name, and the code view of repository files: the block

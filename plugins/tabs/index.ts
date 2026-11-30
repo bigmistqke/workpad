@@ -95,7 +95,9 @@ export default function tabs(): Plugin {
     public: builtinPublic('tabs'),
     style: 'style.css',
     setup: () => ({ client: 'client.js' }),
-    blocks: { tabs: { attrs: ['wide', 'height'], html: render } },
+    blocks: {
+      tabs: { attrs: ['wide', 'height'], html: render, menu: { group: 'arrange', summary: 'one at a time: versions, A/B, per harness' } },
+    },
     docs: () => fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8'),
   })
 }

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Html } from '../html.ts'
-import type { Block } from '../define.ts'
+import type { Block, BlockGroup } from '../define.ts'
 import { inPublic } from '../public.ts'
 
 /** A block as the plugins bring it: its name, and the plugin it comes from. */
@@ -28,6 +28,8 @@ export interface ResolvedBlock {
   alerts: boolean
   /** the attributes it reads, when it says (Block.attrs) */
   attrs: string[] | null
+  /** its line on the docs menu (Block.menu) */
+  menu: { group: BlockGroup; summary: string } | null
   props: ((ctx: any) => unknown) | null
   html: ((ctx: any) => string | Html | null | Promise<string | Html | null>) | null
   /** what it shows on its own, for the ↗ of a window around it (Block.open) */
@@ -43,6 +45,18 @@ export interface ResolvedBlocks {
   code: ResolvedBlock | null
   /** the block for `> [!TYPE]` alerts: the last with `alert: true` */
   alert: ResolvedBlock | null
+}
+
+const GROUPS: readonly BlockGroup[] = ['ask', 'show', 'arrange', 'mark']
+
+/** A block's line on the docs menu, checked: a group of the four, and a summary. */
+function menuOf(menu: unknown, where: string): { group: BlockGroup; summary: string } | null {
+  if (menu == null) return null
+  const m = menu as { group?: unknown; summary?: unknown }
+  if (!GROUPS.includes(m.group as BlockGroup))
+    throw new Error(`${where}: menu.group is ${JSON.stringify(m.group)}, one of ${GROUPS.join(', ')}`)
+  if (typeof m.summary !== 'string' || !m.summary.trim()) throw new Error(`${where}: menu.summary is empty`)
+  return { group: m.group as BlockGroup, summary: m.summary.trim() }
 }
 
 /** Check and resolve one block into what the engine uses: its files in its plugin's public folder. */
@@ -62,6 +76,7 @@ function normalize({ name, block: b, plugin, public: dir }: BlockEntry): Resolve
     fences: b.fence === true || b.fence === 'any',
     alerts: b.alert === true,
     attrs: Array.isArray(b.attrs) ? b.attrs.map(String) : null,
+    menu: menuOf(b.menu, `plugin ${plugin}, block "${name}"`),
     props: typeof b.props === 'function' ? b.props.bind(b) : null,
     html: typeof b.html === 'function' ? b.html.bind(b) : null,
     open: typeof b.open === 'function' ? b.open.bind(b) : null,

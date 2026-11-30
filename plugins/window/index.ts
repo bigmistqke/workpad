@@ -83,9 +83,9 @@ export default function windows(): Plugin {
     compose: ({ children, label, open, attrs }) =>
       windowFrame({ label: attrs.title ? html`${attrs.title}` : label, open, wide: 'wide' in attrs, body: children }),
     blocks: {
-      window: { attrs: ['wide', 'height', 'title'], html: render },
-      image: { html: media('image'), open: mediaOpen },
-      video: { html: media('video'), open: mediaOpen },
+      window: { attrs: ['wide', 'height', 'title'], html: render, menu: { group: 'arrange', summary: 'in a frame, full-screen on a click; or compose=window around any block' } },
+      image: { html: media('image'), open: mediaOpen, menu: { group: 'show', summary: 'a picture, a screenshot' } },
+      video: { html: media('video'), open: mediaOpen, menu: { group: 'show', summary: 'a clip, a screen recording' } },
     },
     docs: () => fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8'),
   })

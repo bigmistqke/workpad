@@ -400,6 +400,9 @@ export function createServer(
         name: h.name,
         error: h.error?.message ?? null,
         docs: h.plugin.docs ? await h.plugin.docs() : null,
+        // the blocks it brings, and whether any is on the menu: `whiteboard docs <block>` finds it by them
+        blocks: Object.keys(h.plugin.blocks ?? {}),
+        menu: Object.values(h.plugin.blocks ?? {}).some(b => b?.menu),
         routes: describeRoutes(h.table),
         commands: pluginCommands(h.plugin).map(c => ({
           name: c.name,

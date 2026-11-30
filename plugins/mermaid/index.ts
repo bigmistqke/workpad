@@ -34,6 +34,7 @@ export default function mermaid(): Plugin {
     public: builtinPublic('mermaid'),
     blocks: {
       mermaid: {
+        menu: { group: 'show', summary: 'a diagram: flowchart, sequence, state' },
         attrs: [],
         fence: true,
         html: render,

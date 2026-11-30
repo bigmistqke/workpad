@@ -93,7 +93,10 @@ export default function timeline(): Plugin {
     name: 'timeline',
     public: builtinPublic('timeline'),
     style: 'style.css',
-    blocks: { timeline: { attrs: [], html: render }, when: { html: renderWhen } },
+    blocks: {
+      timeline: { attrs: [], html: render, menu: { group: 'arrange', summary: 'in order, down a line: what happened when' } },
+      when: { html: renderWhen, menu: { group: 'mark', summary: 'a date or time, on a heading' } },
+    },
     docs: () => fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8'),
   })
 }
