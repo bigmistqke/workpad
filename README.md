@@ -219,6 +219,10 @@ without the machine config.
     `server.json`, and the commands reach it there and print it (`show`,
     `url --full`). `$WHITEBOARD_URL` does the same for a project's own server
     started with it. By default `http://localhost:<port>`.
+  - `"files": false` on an entry (see above) keeps its projects from
+    watching more than their `.whiteboard/`. A page's own folder is watched
+    besides, once it is opened, so a page in a folder made and written into
+    at once (which a container's mount may say nothing of) still goes live.
 - **A project per checkout.** A folder is a project once it has a
   `.whiteboard/`: have whatever makes worktrees and job folders run
   `whiteboard init` in each, and every one appears on the index by itself, its

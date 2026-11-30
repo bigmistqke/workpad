@@ -282,6 +282,40 @@ test('every page ends with a chat, unless it says not to or has one of that name
   assert.deepEqual(plain!.asks, [])
 })
 
+test("a served page's folder is watched on its own: a change there that the watch over .whiteboard/ misses goes live", async () => {
+  // a folder linked in from outside the project: the watch over .whiteboard/ hears nothing in it, as
+  // on a mount that passes no events for a folder made and written into at once
+  const { base, dir } = await serve()
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-outside-'))
+  after(() => fs.rmSync(outside, { recursive: true, force: true }))
+  fs.writeFileSync(path.join(outside, 'a.md'), '# A\n')
+  fs.symlinkSync(outside, path.join(dir, '.whiteboard', 'pages', 'linked'))
+  assert.match(await (await fetch(`${base}/linked/a`)).text(), /<h1[^>]*>A<\/h1>/)
+  const watch = live(`${base}/api/live?page=linked/a`)
+  assert.equal(await watch.opened, true)
+  await new Promise(r => setTimeout(r, 100))
+  fs.writeFileSync(path.join(outside, 'a.md'), '# A, again\n')
+  await until('the change', () => watch.seen.includes('change'))
+  watch.stop()
+})
+
+test('a page opened before its folder is made goes live once the folder is made and written into at once', async () => {
+  // in a folder linked in from outside, as above: only the watch of the served page's folder hears it
+  const { base, dir } = await serve()
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-outside-'))
+  after(() => fs.rmSync(outside, { recursive: true, force: true }))
+  fs.symlinkSync(outside, path.join(dir, '.whiteboard', 'pages', 'linked'))
+  assert.equal((await fetch(`${base}/linked/later/plan`)).status, 404)
+  const watch = live(`${base}/api/live?page=linked/later/plan`)
+  assert.equal(await watch.opened, true)
+  await new Promise(r => setTimeout(r, 100))
+  fs.mkdirSync(path.join(outside, 'later'))
+  fs.writeFileSync(path.join(outside, 'later', 'plan.md'), '# Later\n')
+  await until('the change', () => watch.seen.includes('change'))
+  watch.stop()
+  assert.equal((await fetch(`${base}/linked/later/plan`)).status, 200)
+})
+
 test('close ends the live connections', async () => {
   const { base, server } = await serve()
   const watch = live(`${base}/api/live?page=q`)

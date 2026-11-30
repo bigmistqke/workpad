@@ -37,7 +37,7 @@ import { createRegistry, holdStream, listenerOf } from './listeners.ts'
 import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
 import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pluginParts, type Render, type SetUp } from './document.ts'
-import { isRepoId, pageSource, servedSite, within } from './site.ts'
+import { inside, isRepoId, pageSource, servedSite, within } from './site.ts'
 import type {
   Listener,
   PageSource,
@@ -644,6 +644,68 @@ export function createServer(
     for (const ent of fs.readdirSync(project.dir, { withFileTypes: true })) if (ent.isDirectory()) watchFolder(ent.name)
   }
 
+  // A served page's folder is watched on its own too, once the page is served (opened, or followed
+  // over its live channel), besides the watch over .whiteboard/ as a whole: on some file systems (a
+  // container's mount, as OrbStack's) that watch hears nothing of a folder made and written into at
+  // once, so a page there would never go live. A folder not there yet is watched through the nearest
+  // one above it in the pages folder, and itself once it is made, its pages then told they changed
+  // (what was written before its watch began). Twice told is once: notify gathers what it tells.
+  const pageFolders = new Map<string, fs.FSWatcher>()
+  // a folder watched → the folders below it that served pages wait for
+  const awaitedIn = new Map<string, Set<string>>()
+  const isFolder = (dir: string) => {
+    try {
+      return fs.statSync(dir).isDirectory()
+    } catch {
+      return false
+    }
+  }
+  /** Watch the folder of page `id` (and the folder `id` names, when it is one). */
+  function watchPage(id: string) {
+    const target = inside(project.pagesDir, id)
+    if (!target) return
+    watchPageFolder(target === project.pagesDir ? target : path.dirname(target))
+    if (target !== project.pagesDir && isFolder(target)) watchPageFolder(target)
+  }
+  function watchPageFolder(folder: string, made = false) {
+    let at = folder
+    while (at !== project.pagesDir && within(at, project.pagesDir) && !isFolder(at)) at = path.dirname(at)
+    if (!within(at, project.pagesDir)) return
+    if (at !== folder) {
+      if (!awaitedIn.has(at)) awaitedIn.set(at, new Set())
+      awaitedIn.get(at)!.add(folder)
+    }
+    if (pageFolders.has(at)) return
+    const rel = (name: string) => path.relative(project.dir, path.join(at, name)).split(path.sep).join('/')
+    let w: fs.FSWatcher
+    try {
+      w = fs.watch(at, {}, (_evt, name) => {
+        if (name) fileChanged(rel(String(name)))
+        // gone: watched again once a page in it is served
+        if (!isFolder(at)) return drop()
+        // a folder a served page waits for may be there now
+        const awaited = awaitedIn.get(at)
+        if (awaited) {
+          awaitedIn.delete(at)
+          for (const f of awaited) watchPageFolder(f, true)
+        }
+      })
+    } catch {
+      return
+    }
+    const drop = () => {
+      w.close()
+      watchers.delete(w)
+      if (pageFolders.get(at) === w) pageFolders.delete(at)
+    }
+    w.on('error', drop)
+    pageFolders.set(at, w)
+    watchers.add(w)
+    // made a moment ago: what was written in it before its watch began
+    if (made)
+      for (const name of fs.readdirSync(at)) if (name.endsWith('.md')) fileChanged(rel(name))
+  }
+
   // What a plugin or the config is made of changed. A stylesheet reloads in place; a browser module
   // reloads the pages; anything else loads the config afresh and re-renders open pages.
   let reloadTimer: ReturnType<typeof setTimeout> | undefined
@@ -701,6 +763,7 @@ export function createServer(
 
   async function resolve(id: string, requested: string): Promise<Resolved> {
     await config()
+    if (!isRepoId(id) && !id.startsWith('_/')) watchPage(id)
     if (isRepoId(id) && !FILES)
       return { notFound: 'This project does not serve its files: its config sets files: false.' }
     if (id === '_/docs') {
@@ -1009,6 +1072,7 @@ export function createServer(
       page: url.searchParams.get('page') ?? '',
       isDir: url.searchParams.has('dir'),
     }
+    if (!isRepoId(client.page) && !client.page.startsWith('_/')) watchPage(client.page)
     clients.add(client)
     const stop = () => socket.close()
     streams.add(stop)

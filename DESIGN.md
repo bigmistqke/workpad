@@ -886,6 +886,12 @@ in place. Nothing about the tabs is kept on the server for this.
 tells it to reload, onto the WebSocket. The config, `.whiteboard/` and the
 folders of served files are watched; any other change in them loads the
 config afresh and re-renders open pages.
+A served page's own folder is watched as well, once the page is opened or
+followed: a container's mount (OrbStack's) passes no events for a folder made
+and written into at once, so the watch over `.whiteboard/` alone would leave
+such a page dead. A folder not there yet is watched through the nearest one
+above it until it is made; then its pages are told they changed, for what was
+written before its watch began.
 
 Appending from the browser is optimistic: the event is in the page's events
 at once, marked `sending` (shown as on its way, not as done), with an id the
