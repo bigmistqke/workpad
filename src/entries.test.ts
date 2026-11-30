@@ -158,3 +158,19 @@ test('host: where the servers listen, from $WHITEBOARD_HOST, else the config, el
     assert.throws(() => readMachineConfig(dir), /host must be an address/)
   }
 })
+
+test('origins: a list of origins, kept as a browser sends them', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-machine-'))
+  after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const write = (origins: unknown) =>
+    fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({ origins, entries: {} }))
+  write(['https://whiteboard.local/', 'http://box.local:8080'])
+  assert.deepEqual(readMachineConfig(dir), {
+    origins: ['https://whiteboard.local', 'http://box.local:8080'],
+    entries: {},
+  })
+  for (const bad of ['https://whiteboard.local', ['https://whiteboard.local/path'], ['whiteboard.local'], [7]]) {
+    write(bad)
+    assert.throws(() => readMachineConfig(dir), /origins must be a list of origins/, JSON.stringify(bad))
+  }
+})

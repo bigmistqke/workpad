@@ -203,6 +203,10 @@ restart.
   - `"host": "0.0.0.0"` (or `$WHITEBOARD_HOST`): the address the servers
     listen on, the shared one and a project's own. By default `127.0.0.1`:
     this machine alone.
+  - `"origins": ["https://whiteboard.local"]`: where else a page may be
+    open, to follow its changes and use the project's token (the terminal).
+    By default only a page at `http://localhost` or `http://127.0.0.1` may;
+    one of any other site never can.
 - **A project per checkout.** A folder is a project once it has a
   `.whiteboard/`: have whatever makes worktrees and job folders run
   `whiteboard init` in each, and every one appears on the index by itself, its

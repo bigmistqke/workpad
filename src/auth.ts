@@ -32,14 +32,21 @@ export function projectToken(wb: string): string {
   return token
 }
 
-/** From a page of a whiteboard server on this machine, or from no page at all (the command line)? */
-export const sameSite = (req: IncomingMessage): boolean => {
+/**
+ * From a page of a whiteboard server on this machine, or from no page at all (the command line)?
+ * `origins`: the others a page may be at, as the machine config names them (a server in a
+ * container, reached at an address of its own: `https://whiteboard.local`).
+ */
+export const sameSite = (req: IncomingMessage, origins: readonly string[] = []): boolean => {
   const origin = req.headers.origin
-  return !origin || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+  return !origin || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || origins.includes(origin)
 }
 
-/** `base`: the path the project is served under (see ServerOptions), which its cookie is kept to. */
-export function createAuth(wb: string, base = '') {
+/**
+ * `base`: the path the project is served under (see ServerOptions), which its cookie is kept to.
+ * `origins`: the other origins its pages may be at (see sameSite), asked for each request.
+ */
+export function createAuth(wb: string, base = '', origins: () => readonly string[] = () => []) {
   const token = projectToken(wb)
   const same = (a: unknown, b: string): boolean =>
     typeof a === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b))
@@ -57,7 +64,7 @@ export function createAuth(wb: string, base = '') {
     const jar = cookies(req)
     const has = same(jar[COOKIE], token) || same(req.headers['x-whiteboard-token'], token)
     if (!has) return false
-    if (!sameSite(req)) return false
+    if (!sameSite(req, origins())) return false
     const site = req.headers['sec-fetch-site']
     if (site && site !== 'same-origin' && site !== 'none' && !opensPage(req)) return false
     return true

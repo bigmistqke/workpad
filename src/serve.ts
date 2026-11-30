@@ -28,8 +28,10 @@ export async function start(project: Project): Promise<number> {
     process.exit(0)
   }
   fs.mkdirSync(project.pagesDir, { recursive: true })
-  const host = listenHost(readMachineConfig())
-  const wb = createServer(project)
+  const machine = readMachineConfig()
+  const host = listenHost(machine)
+  const origins = machine?.origins ?? []
+  const wb = createServer(project, { origins: () => origins })
   await wb.config()
   const server = http.createServer((req, res) => {
     void wb.handle(req, res)

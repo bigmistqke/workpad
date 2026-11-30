@@ -31,7 +31,10 @@ const machine = path.join(root, 'machine')
 fs.mkdirSync(machine)
 fs.writeFileSync(
   path.join(machine, 'config.json'),
-  JSON.stringify({ entries: { rg: { include: ['~/rg/develop', '~/rg/develop/.claude/worktrees/*'] } } }),
+  JSON.stringify({
+    origins: ['https://whiteboard.local'],
+    entries: { rg: { include: ['~/rg/develop', '~/rg/develop/.claude/worktrees/*'] } },
+  }),
 )
 
 let shutdowns = 0
@@ -241,6 +244,19 @@ test("a plugin's browser module that writes /api/… itself reaches its project,
   assert.equal(((await res.json()) as unknown[]).length, 1)
   // without a project's page asking, it is the overview's own (which has no pages)
   assert.deepEqual(await (await fetch(`${base}/api/status`)).json(), [])
+})
+
+test("a page at one of the config's origins opens its live channel; another site does not", async () => {
+  const opens = (origin: string) =>
+    new Promise<boolean>(resolve => {
+      const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/rg/develop/api/live?page=plan`, {
+        headers: { origin },
+      } as unknown as string[])
+      ws.onopen = () => (ws.close(), resolve(true))
+      ws.onerror = () => resolve(false)
+    })
+  assert.equal(await opens('https://whiteboard.local'), true)
+  assert.equal(await opens('https://example.com'), false)
 })
 
 test('only a newer whiteboard makes it exit; an older one, one as new, or a page cannot', async () => {

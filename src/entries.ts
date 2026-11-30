@@ -26,6 +26,8 @@ export interface MachineConfig {
   port?: number
   /** the address the servers listen on (see listenHost) */
   host?: string
+  /** the origins besides localhost a page may be at, to open its live channel and use its token */
+  origins?: string[]
   entries: Record<string, EntryConfig>
 }
 
@@ -118,7 +120,24 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
     throw new Error(`${file}: port must be a port number`)
   if (raw.host != null && (typeof raw.host !== 'string' || !raw.host))
     throw new Error(`${file}: host must be an address to listen on, such as 0.0.0.0`)
-  return { ...(port !== undefined && { port }), ...(raw.host != null && { host: raw.host as string }), entries }
+  let origins: string[] | undefined
+  if (raw.origins != null) {
+    const bad = () => new Error(`${file}: origins must be a list of origins, such as ["https://whiteboard.local"]`)
+    if (!Array.isArray(raw.origins)) throw bad()
+    origins = raw.origins.map((o: unknown) => {
+      if (typeof o !== 'string' || !URL.canParse(o)) throw bad()
+      const origin = new URL(o).origin
+      // an origin is a scheme, a host and a port: no path, as a browser's Origin header has none
+      if (origin === 'null' || o.replace(/\/$/, '') !== origin) throw bad()
+      return origin
+    })
+  }
+  return {
+    ...(port !== undefined && { port }),
+    ...(raw.host != null && { host: raw.host as string }),
+    ...(origins && { origins }),
+    entries,
+  }
 }
 
 /**

@@ -101,6 +101,9 @@ export function createHub({
   version = VERSION,
 }: HubOptions = {}): Hub {
   const served = new Map<string, Served>()
+  // the machine config's origins, as last read: the projects' servers ask for them on each request
+  let origins: readonly string[] = []
+  const allowed = () => origins
   // the listens over a whole entry (`whiteboard listen` without a page in one of its projects): each
   // held as a listener on every project of its entry, and what tells its stream the projects
   interface EntryListen {
@@ -140,6 +143,7 @@ export function createHub({
         entry: p.entry,
         label: [p.group, p.name].filter(Boolean).join(' › '),
         onChange: () => changed(p.base),
+        origins: allowed,
       })
       const s: Served = { ...p, project, server }
       served.set(key, s)
@@ -157,6 +161,7 @@ export function createHub({
   const root = createServer(projectAt(overviewDir)!, {
     name: 'whiteboard',
     files: false,
+    origins: allowed,
     overview: async () => {
       const all = await Promise.all(
         [...served.values()].map(async s => ({
@@ -193,7 +198,15 @@ export function createHub({
     touch()
   }
 
-  const entries = followEntries(() => readMachineConfig(dir), sync, { interval, home })
+  const entries = followEntries(
+    () => {
+      const config = readMachineConfig(dir)
+      origins = config?.origins ?? []
+      return config
+    },
+    sync,
+    { interval, home },
+  )
 
   /** The project a path is under: the longest base that is the path or a folder above it. */
   const owner = (p: string): Served | null => {

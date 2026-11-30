@@ -125,15 +125,17 @@ export interface ServerOptions {
   overview?: () => Promise<Pick<PagesSource, 'groups' | 'empty' | 'note'>>
   /** a page of the project changed, or its log grew: the shared server's overview follows it */
   onChange?: () => void
+  /** the origins besides localhost its pages may be at (the machine config's `origins`), asked each time */
+  origins?: () => readonly string[]
 }
 
 export function createServer(
   project: Project,
-  { base = '', entry, label, name, files: filesOption, overview, onChange }: ServerOptions = {},
+  { base = '', entry, label, name, files: filesOption, overview, onChange, origins = () => [] }: ServerOptions = {},
 ): WhiteboardServer {
   const projectName = () => name ?? project.name
   const loader = createConfigLoader(project)
-  const auth = createAuth(project.wb, base)
+  const auth = createAuth(project.wb, base, origins)
   // what close() stops: watchers, and the live connections' pings and responses
   const watchers = new Set<fs.FSWatcher>()
   const streams = new Set<() => void>()
@@ -987,7 +989,7 @@ export function createServer(
     const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')
     if (decodeURIComponent(url.pathname) !== '/api/live') return refuse(conn, 404, 'Not Found')
     // no CORS for a WebSocket: any site could open one to localhost, so the origin is checked here
-    if (!sameSite(req)) return refuse(conn, 403, 'Forbidden')
+    if (!sameSite(req, origins())) return refuse(conn, 403, 'Forbidden')
     const socket = accept(req, conn)
     if (!socket) return
     const client: WatchClient = {
