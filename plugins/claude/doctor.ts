@@ -1,19 +1,23 @@
 // `workpad claude doctor`: everything the channel needs to push the reader's answers into this
 // session, checked one by one, with what to do about each that fails. Each of these broke a channel
 // without a word once: Claude Code drops a server's messages when the session wasn't started with the
-// channels flag, a session started from another folder never sees the project's .mcp.json, and an Esc
-// on "New MCP server found" disables the server in a settings file `/mcp` then doesn't list at all
-// (in a git worktree without its own settings.local.json, in the main checkout's).
+// channels flag, a session reads .mcp.json from the folder it runs in only, and an Esc on "New MCP
+// server found" disables the server in a settings file `/mcp` then doesn't list at all (in a git
+// worktree without its own settings.local.json, in the main checkout's).
+//
+// The folder Claude Code runs in is not always the pages' project: a wrapper can hand a session in
+// one folder (a git worktree) the pages of another (a job's folder). .mcp.json and the approval are
+// read from Claude's folder (claudeFolder), and both are named when they differ.
 //
 // It reads, and changes nothing: the files, the claude process it runs under (its command line and
 // folder, with ps and lsof), and what the project's server says (never started for it). The
-// channel's command is started once, asked to initialize, and stopped.
+// channel's command is started once, in Claude's folder, asked to initialize, and stopped.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import type { CommandContext } from '../../src/define.ts'
-import { claudePid, claudeProcess, recordedSession } from './session.ts'
+import { claudeFolder, claudePid, claudeProcess, real, recordedSession } from './session.ts'
 
 const SERVER = 'workpad'
 const FLAG = '--dangerously-load-development-channels'
@@ -136,12 +140,58 @@ export function approvals(dir: string, home = os.homedir()): Line[] {
   return lines
 }
 
-/** The claude process's command line and folder. */
-function claudeLaunch(pid: number): { args: string | null; cwd: string | null } {
+/** The claude process's command line. */
+function claudeArgs(pid: number): string | null {
   const ps = spawnSync('ps', ['-o', 'args=', '-p', String(pid)], { encoding: 'utf8' })
-  const lsof = spawnSync('lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], { encoding: 'utf8' })
-  const cwd = lsof.status === 0 ? (lsof.stdout.split('\n').find(l => l.startsWith('n'))?.slice(1) ?? null) : null
-  return { args: ps.status === 0 ? ps.stdout.trim() : null, cwd }
+  return ps.status === 0 ? ps.stdout.trim() : null
+}
+
+/**
+ * The checks of what Claude Code reads where it runs (`claude`, see claudeFolder): which folder
+ * that is, beside the pages' project (`pages`), when the two differ; the channel in its .mcp.json,
+ * and that its command answers, started there as Claude Code starts it; and the server approved and
+ * disabled nowhere in its settings. Each fix points at the folder it is for.
+ */
+export async function channelChecks(
+  pages: string,
+  claude: { dir: string; from: string | null },
+  home = os.homedir(),
+): Promise<Line[]> {
+  const dir = claude.dir
+  const apart = real(pages) !== dir
+  const lines: Line[] = []
+  if (apart)
+    lines.push({
+      mark: 'skip',
+      text: `pages: ${pages}; Claude's project: ${dir} (${claude.from ?? 'no Claude Code session found'}). The channel and its approval are read from Claude's`,
+    })
+  else if (claude.from)
+    lines.push({ mark: 'ok', text: `Claude Code runs in the project's folder (${dir})` })
+  const install = apart ? `workpad claude install --claude-dir ${dir}` : 'workpad claude install'
+
+  // the channel in .mcp.json, and its command starts
+  const mcpFile = path.join(dir, '.mcp.json')
+  const mcp = readJson(mcpFile)
+  const entry = mcp?.value?.mcpServers?.[SERVER]
+  if (!mcp) lines.push({ mark: 'fail', text: `no ${mcpFile}`, fix: install })
+  else if (mcp.value === undefined) lines.push({ mark: 'fail', text: `${mcpFile}: ${mcp.why}`, fix: 'fix the file' })
+  else if (!entry?.command) lines.push({ mark: 'fail', text: `${mcpFile} has no "${SERVER}" server`, fix: install })
+  else {
+    const env = { ...process.env, CLAUDE_PROJECT_DIR: dir, ...(entry.env ?? {}) }
+    const command = expand(entry.command, env)
+    const args = ((entry.args ?? []) as string[]).map(a => expand(a, env))
+    const why = await probe(command, args, dir, env)
+    const shown = [entry.command, ...(entry.args ?? [])].join(' ')
+    lines.push(
+      why
+        ? { mark: 'fail', text: `the channel's command in ${mcpFile} doesn't answer: ${why}`, fix: `run it by hand in ${dir} to see why: ${shown}` }
+        : { mark: 'ok', text: `${mcpFile} has the channel, and its command answers (${shown})` },
+    )
+  }
+
+  // enabled, and disabled in no settings scope
+  lines.push(...approvals(dir, home))
+  return lines
 }
 
 /** The workpad version a project pins (its package.json), and the one installed there, when it has them. */
@@ -154,44 +204,21 @@ function pinned(dir: string): { pin: string | null; installed: string | null } {
 
 export async function doctor(ctx: CommandContext) {
   const dir = ctx.project.dir
-  const lines: Line[] = []
+  // 1. where Claude Code runs; the channel in its .mcp.json; 2. approved, and disabled in no settings scope
+  const lines = await channelChecks(dir, claudeFolder(dir))
 
-  // 1. the channel in .mcp.json, and its command starts
-  const mcpFile = path.join(dir, '.mcp.json')
-  const mcp = readJson(mcpFile)
-  const entry = mcp?.value?.mcpServers?.[SERVER]
-  if (!mcp) lines.push({ mark: 'fail', text: `no ${mcpFile}`, fix: 'workpad claude install' })
-  else if (mcp.value === undefined) lines.push({ mark: 'fail', text: `${mcpFile}: ${mcp.why}`, fix: 'fix the file' })
-  else if (!entry?.command)
-    lines.push({ mark: 'fail', text: `${mcpFile} has no "${SERVER}" server`, fix: 'workpad claude install' })
-  else {
-    const env = { ...process.env, CLAUDE_PROJECT_DIR: process.env.CLAUDE_PROJECT_DIR ?? dir, ...(entry.env ?? {}) }
-    const command = expand(entry.command, env)
-    const args = ((entry.args ?? []) as string[]).map(a => expand(a, env))
-    const why = await probe(command, args, dir, env)
-    const shown = [entry.command, ...(entry.args ?? [])].join(' ')
-    lines.push(
-      why
-        ? { mark: 'fail', text: `the channel's command in ${mcpFile} doesn't answer: ${why}`, fix: `run it by hand to see why: ${shown}` }
-        : { mark: 'ok', text: `${mcpFile} has the channel, and its command answers (${shown})` },
-    )
-  }
-
-  // 2. enabled, and disabled in no settings scope
-  lines.push(...approvals(dir))
-
-  // 3. the session: started with the flag, from the project's folder
+  // 3. the session: started with the flag
   const pid = claudePid()
   const envSession = process.env.CLAUDE_CODE_SESSION_ID || null
   if (!pid)
     lines.push({
       mark: 'skip',
       text: envSession
-        ? "couldn't find the claude process (is ps permitted here?): its launch flag and folder are not checked"
+        ? "couldn't find the claude process (is ps permitted here?): its launch flag is not checked"
         : 'not run from a Claude Code session: its launch and channel are not checked',
     })
   else {
-    const { args, cwd } = claudeLaunch(pid)
+    const args = claudeArgs(pid)
     if (args == null) lines.push({ mark: 'skip', text: `couldn't read the command line of claude (pid ${pid})` })
     else if (new RegExp(`${FLAG}(=|\\s+)\\S*server:${SERVER}\\b`).test(args))
       lines.push({ mark: 'ok', text: `the session was started with ${FLAG} server:${SERVER}` })
@@ -200,14 +227,6 @@ export async function doctor(ctx: CommandContext) {
         mark: 'fail',
         text: `the session was started without ${FLAG} server:${SERVER}: Claude Code drops what the channel sends`,
         fix: `restart it with: claude ${FLAG} server:${SERVER} (a resume or a restore keeps no flag it wasn't given)`,
-      })
-    if (cwd == null) lines.push({ mark: 'skip', text: `couldn't read the folder claude (pid ${pid}) runs in` })
-    else if (path.resolve(cwd) === dir) lines.push({ mark: 'ok', text: `the session runs in the project's folder` })
-    else
-      lines.push({
-        mark: 'fail',
-        text: `the session runs in ${cwd}, not the project's folder: it doesn't see ${mcpFile}`,
-        fix: `start claude in ${dir}`,
       })
   }
 

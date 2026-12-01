@@ -37,6 +37,38 @@ export function claudeProcess(): string {
   return Number.isNaN(at) ? String(pid) : `${pid}-${at / 1000}`
 }
 
+/** The folder a process runs in (with lsof), or null when it can't be read. */
+function processCwd(pid: number): string | null {
+  const lsof = spawnSync('lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn'], { encoding: 'utf8' })
+  if (lsof.status !== 0) return null
+  return lsof.stdout.split('\n').find(l => l.startsWith('n'))?.slice(1) || null
+}
+
+/** A folder as the file system names it, symbolic links resolved (as given when it isn't there). */
+export function real(dir: string): string {
+  try {
+    return fs.realpathSync(dir)
+  } catch {
+    return path.resolve(dir)
+  }
+}
+
+/**
+ * The folder Claude Code runs in, where it reads .mcp.json and its project settings: not always the
+ * pages' project (a wrapper can hand a session another folder's pages). CLAUDE_PROJECT_DIR when set
+ * (Claude Code gives it to hooks and MCP servers, not to an agent's commands); else the folder of
+ * the claude process this one runs under (found with ps, else by the CLAUDE_PID Claude Code gives an
+ * agent's commands); else, outside a session, `fallback`. With how it was found, for the doctor
+ * (null: no session was found, and it is `fallback`).
+ */
+export function claudeFolder(fallback: string, env: NodeJS.ProcessEnv = process.env): { dir: string; from: string | null } {
+  if (env.CLAUDE_PROJECT_DIR) return { dir: real(env.CLAUDE_PROJECT_DIR), from: 'CLAUDE_PROJECT_DIR' }
+  const pid = claudePid() ?? (Number(env.CLAUDE_PID) || null)
+  const cwd = pid ? processCwd(pid) : null
+  if (cwd) return { dir: real(cwd), from: `the folder claude (pid ${pid}) runs in` }
+  return { dir: real(fallback), from: null }
+}
+
 const sessionsDir = (dataDir: string) => path.join(dataDir, 'sessions')
 
 /** The conversation a hook says this claude process is on; records of processes that ended go. */

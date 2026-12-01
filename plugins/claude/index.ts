@@ -72,26 +72,43 @@ export default function claude(): Plugin {
       },
       doctor: {
         description:
-          "check what the channel needs, a line each with what to do: the .mcp.json entry and its command, the server approved and disabled in no settings file, the session started with the channels flag in the project's folder, the server up at the project's version, a channel for this session, its ping confirmed",
+          "check what the channel needs, a line each with what to do: the .mcp.json entry and its command, the server approved and disabled in no settings file (both where Claude Code runs, named beside the pages' project when it is another folder), the session started with the channels flag, the server up at the project's version, a channel for this session, its ping confirmed",
         run: doctor,
       },
       install: {
-        description: "add the channel to this project's .mcp.json and its hooks to .claude/settings.json",
+        description:
+          "add the channel to the .mcp.json and its hooks to the .claude/settings.json of the folder Claude Code runs in: this project's, or --claude-dir",
+        options: { 'claude-dir': CLAUDE_DIR },
         run: ctx => {
-          installChannel(ctx.project.dir)
-          installHooks(ctx.project.dir)
+          const dir = claudeDir(ctx)
+          installChannel(dir)
+          installHooks(dir)
         },
       },
       uninstall: {
-        description: "take the channel and its hooks out of this project's settings again; other hooks, servers and settings stay",
+        description:
+          "take the channel and its hooks out of the settings again (this project's, or --claude-dir's); other hooks, servers and settings stay",
+        options: { 'claude-dir': CLAUDE_DIR },
         run: ctx => {
-          uninstallChannel(ctx.project.dir)
-          uninstallHooks(ctx.project.dir)
+          const dir = claudeDir(ctx)
+          uninstallChannel(dir)
+          uninstallHooks(dir)
         },
       },
     },
   }
 }
+
+/**
+ * The folder Claude Code runs in, when it isn't the pages' project: a session a wrapper hands
+ * another folder's pages reads .mcp.json and its settings from its own folder.
+ */
+const CLAUDE_DIR = {
+  type: 'string?',
+  value: 'folder',
+  description: "the folder Claude Code runs in, when not this project's (`workpad claude doctor` names it)",
+} as const
+const claudeDir = (ctx: CommandContext) => path.resolve((ctx.options['claude-dir'] as string | undefined) ?? ctx.project.dir)
 
 /** The JSON Claude Code passes a hook on its standard input, or nothing. */
 function hookInput(): { session_id?: string; stop_hook_active?: boolean; transcript_path?: string } {

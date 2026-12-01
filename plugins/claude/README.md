@@ -97,11 +97,19 @@ command answers; the server approved and disabled in no settings file
 (`.claude/settings.json`, `settings.local.json`, `~/.claude/settings.json`,
 the project in `~/.claude.json`, and in a git worktree without its own
 `settings.local.json`, the main checkout's, where Claude Code writes an Esc
-on "New MCP server found"); the session started with the flag above, in
-the project's folder; the server up at the project's version; a channel
-for this session; and its ping confirmed. `/mcp` doesn't list a disabled
-server at all, so this is where to look. It changes nothing, and exits 1
-when something is to fix.
+on "New MCP server found"); the session started with the flag above; the
+server up at the project's version; a channel for this session; and its
+ping confirmed. `/mcp` doesn't list a disabled server at all, so this is
+where to look. It changes nothing, and exits 1 when something is to fix.
+
+`.mcp.json` and the settings are read where Claude Code runs, which need
+not be the pages' project: a wrapper can start a session in one folder (a
+git worktree) with the pages of another. That folder is
+`CLAUDE_PROJECT_DIR` when set, else the one the session's claude process
+runs in, else the project's. When it differs, the doctor names both
+(`pages: …; Claude's project: …`), and its fixes point at Claude's:
+`workpad claude install --claude-dir <folder>` writes `.mcp.json` and the
+hooks there.
 
 ## The turn-end check
 
