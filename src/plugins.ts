@@ -17,9 +17,12 @@ export interface MountedRoute {
   plugin: string
 }
 
-/** A plugin's command as the command line offers it: `whiteboard <plugin> [sub]`. */
+/** A plugin's command as the command line offers it: `whiteboard <plugin> [sub]`; or the config's, `whiteboard <name>`. */
 export interface PluginCommand {
+  /** the plugin's name, or the config's command's */
   plugin: string
+  /** where it is from: a plugin, or the config's own `commands` */
+  from: 'plugin' | 'config'
   sub: string
   command: Command
   /** `<plugin> <sub>`, as typed */
@@ -203,9 +206,40 @@ export function pluginCommands(plugin: Plugin): PluginCommand[] {
   return Object.entries(plugin.commands ?? {}).map(([sub, command]) => {
     const where = `plugin ${plugin.name}, command "${sub}"`
     if (sub && !/^[\w-]+$/.test(sub)) throw new Error(`${where}: use letters, digits, - and _`)
-    if (typeof command?.run !== 'function') throw new Error(`${where} has no run function`)
-    for (const [name, o] of Object.entries(command.options ?? {})) parseType(o.type, `${where}, option ${name}`)
-    return { plugin: plugin.name, sub, command, name: [plugin.name, sub].filter(Boolean).join(' ') }
+    checkCommand(command, where)
+    return {
+      plugin: plugin.name,
+      from: 'plugin' as const,
+      sub,
+      command,
+      name: [plugin.name, sub].filter(Boolean).join(' '),
+    }
+  })
+}
+
+function checkCommand(command: Command, where: string) {
+  if (typeof command?.run !== 'function') throw new Error(`${where} has no run function`)
+  if (command.live !== undefined && typeof command.live !== 'boolean') throw new Error(`${where}: live is true or false`)
+  for (const [name, o] of Object.entries(command.options ?? {})) parseType(o.type, `${where}, option ${name}`)
+}
+
+/**
+ * The config's own commands (`commands` in defineConfig), as `whiteboard <name>`, checked: a name is
+ * letters, digits, - and _, and is none of `taken` (the built-in commands, the core's folders) nor a
+ * plugin's name, which would be two commands under one name.
+ */
+export function configCommands(
+  commands: Record<string, Command> | undefined,
+  { taken, plugins, where }: { taken: ReadonlySet<string>; plugins: readonly string[]; where: string | null },
+): PluginCommand[] {
+  return Object.entries(commands ?? {}).map(([name, command]) => {
+    const at = `command "${name}" in ${where}`
+    if (!/^[\w-]+$/.test(name)) throw new Error(`${at}: name it with letters, digits, - and _`)
+    if (taken.has(name)) throw new Error(`${at}: \`whiteboard ${name}\` is whiteboard's own (a built-in command or a folder of the core); name it otherwise`)
+    if (plugins.includes(name))
+      throw new Error(`${at}: the plugin ${name} has that name, and its commands are \`whiteboard ${name}\`; name it otherwise`)
+    checkCommand(command, at)
+    return { plugin: name, from: 'config' as const, sub: '', command, name }
   })
 }
 

@@ -1329,6 +1329,7 @@ switch (cmd) {
         rest: after,
         project: { name: project.name, dir: project.dir, wb: project.wb },
         eventsFile: project.eventsFile,
+        // a plugin's folder, or the config's command's: `.whiteboard/<name>/`
         dataDir: pluginDir(project.wb, found.plugin),
         token: projectToken(project.wb),
         server: ensureServer,
@@ -1374,9 +1375,14 @@ switch (cmd) {
     const asked = !cmd || cmd === 'help' || opts.help
     const print = asked ? console.log : console.error
     print(HELP)
-    if (commands.length) {
-      print(`\nfrom this project's plugins:\n`)
-      for (const c of commands)
+    for (const [from, heading] of [
+      ['config', "from this project's config"],
+      ['plugin', "from this project's plugins"],
+    ] as const) {
+      const theirs = commands.filter(c => c.from === from)
+      if (!theirs.length) continue
+      print(`\n${heading}:\n`)
+      for (const c of theirs)
         print(`  whiteboard ${[c.name, usage(c.command)].filter(Boolean).join(' ')}\n      ${c.command.description}`)
     }
     if (mine.length) console.error(`\nwhiteboard: ${cmd} has no command ${JSON.stringify(rest[0] ?? '')}`)
@@ -1479,9 +1485,9 @@ async function entryListen(entry: string, f: EventFilter, agent: string | null) 
   setInterval(() => {}, 1 << 30)
 }
 
-/** The commands the project's plugins add: `whiteboard <plugin> [sub]`. */
+/** The commands the project's config and plugins add: `whiteboard <name>`, `whiteboard <plugin> [sub]`. */
 async function projectCommands(proj: Project) {
-  const { plugins, errors } = await projectConfig(proj)
+  const { plugins, commands, errors } = await projectConfig(proj)
   for (const e of errors) console.error(`whiteboard: config error: ${(e as Error).message}`)
-  return plugins.flatMap(pluginCommands)
+  return [...commands, ...plugins.flatMap(pluginCommands)]
 }

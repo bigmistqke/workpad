@@ -155,7 +155,12 @@ export default function mount(root, page, api) {
   declared options that the core parses and checks. A command gets the
   project, its event log (`ctx.eventsFile`, for
   `@bigmistqke/whiteboard/log`), its token and server, what is open on each
-  page (`ctx.status`), and handing out (`ctx.handOut`, what `wait` does).
+  page (`ctx.status`), handing out (`ctx.handOut`, what `wait` does), and
+  the project's state as data through its server (`ctx.wb`, the client of
+  `@bigmistqke/whiteboard/api`: forms, chats, agents, a live stream, hold
+  and release). A config can declare commands of its own the same way,
+  without a plugin (`commands` in the config). `live: true` on a command is
+  reserved for a feature to come (a page's inline scripts calling it).
 - **`session()`**: the agent session a command runs in, for a plugin that
   knows how its agent says so.
 - **`setup(ctx)`**, which runs once per loaded config on the server and

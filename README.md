@@ -478,8 +478,29 @@ export default defineConfig({
   style: new URL('./site.css', import.meta.url),   // a stylesheet on every page, after the others
   files: true,                   // serve and watch the rest of the project at /-/ (default: true, or its machine config entry's files)
   build: { pages: ['docs/**/*.md'] },   // what `whiteboard build` makes (see Building a site)
+  commands: {                    // commands of the project's own: `whiteboard mr`
+    mr: {
+      description: 'the merge forms waiting for me',
+      async run(ctx) {
+        for (const f of await ctx.wb.forms({ state: 'open' })) console.log(f.url, f.question)
+      },
+    },
+  },
 })
 ```
+
+`commands` are the project's own commands, without writing a plugin around
+them: `whiteboard mr` runs `mr`. Each is declared as a plugin's command is
+(`description`, `args`, `options`, `rest`, `run`; see
+[plugins/README.md](plugins/README.md)) and gets the same context: its
+options and arguments, the project, its folder `.whiteboard/<name>/`, and
+`ctx.wb`, [the API](#the-api-whiteboards-state-as-data) at the project's
+server. `whiteboard help` lists them, and `whiteboard mr --help` says what
+one takes. A name is letters, digits, `-` and `_`; one that is a built-in
+command's (`status`), a folder of the core's (`pages`) or a plugin's
+(`chat`) is refused, and the config with it, saying which. A command may
+say `live: true`: reserved for a feature to come, where a page's own
+inline scripts call such commands; it is accepted, and does nothing yet.
 
 The page's look is CSS custom properties, set in the base stylesheet and
 used by every built-in plugin, which a project's stylesheet overrides:

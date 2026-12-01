@@ -40,6 +40,14 @@ export interface Config {
   style?: URL | string
   /** what `whiteboard build` makes: a static site of some pages, without what is only for writing them */
   build?: BuildConfig
+  /**
+   * Commands of the project's own, by name, without a plugin around them: `commands: { mr: { description,
+   * run: ctx => … } }` is `whiteboard mr`. Each gets the same context as a plugin's command (its
+   * folder is `.whiteboard/<name>/`, and `ctx.wb` reaches the project's state). A name is letters,
+   * digits, - and _, and can't be a built-in command's, a folder of the core's, or a plugin's: the
+   * config is refused with one that is.
+   */
+  commands?: Record<string, Command>
 }
 
 /**
@@ -291,6 +299,11 @@ export interface Command {
   options?: Record<string, { type: FieldType; description?: string; value?: string; short?: string }>
   /** takes arguments after `--`, passed on untouched (`ctx.rest`); for the help, what they are */
   rest?: string
+  /**
+   * Reserved, for a feature to come: a page's own inline scripts may call a command marked live.
+   * Accepted and checked (a boolean), and does nothing yet.
+   */
+  live?: boolean
   run(ctx: CommandContext): void | Promise<void>
 }
 
@@ -303,7 +316,7 @@ export interface CommandContext {
   project: Project
   /** the project's event log, for `@bigmistqke/whiteboard/log` (`read(ctx.eventsFile)`, …) */
   eventsFile: string
-  /** the plugin's own folder, `.whiteboard/<name>/` */
+  /** the plugin's own folder, `.whiteboard/<name>/` (a config's command: `.whiteboard/<command>/`) */
   dataDir: string
   /** the project's token, for the requests the command sends (header `x-whiteboard-token`) */
   token: string

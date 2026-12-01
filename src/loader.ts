@@ -8,7 +8,7 @@ import { fileFilter, type FileFilter } from './files.ts'
 import { fileURLToPath } from 'node:url'
 import { importFresh, importOwn } from './load.ts'
 import { createPages, type Pages } from './pages/index.ts'
-import { pluginCommands } from './plugins.ts'
+import { configCommands, pluginCommands, type PluginCommand } from './plugins.ts'
 import { inPublic, publicDirOf } from './public.ts'
 import type { BuildConfig, Config, Plugin } from './define.ts'
 import type { Project } from './config.ts'
@@ -29,6 +29,8 @@ export interface LoadedConfig {
   fileFilter: FileFilter
   /** what `whiteboard build` makes */
   build: BuildConfig
+  /** the config's own commands (`commands`), checked: `whiteboard <name>` */
+  commands: PluginCommand[]
   errors: unknown[]
 }
 
@@ -185,6 +187,7 @@ export function createConfigLoader(
       files: config?.files == null ? filesDefault : config.files !== false,
       fileFilter: fileFilter(config?.files),
       build: config?.build ?? {},
+      commands: configCommands(config?.commands, { taken: RESERVED, plugins: plugins.map(p => p.name), where: configFile }),
     }
   }
 
@@ -206,6 +209,7 @@ export function createConfigLoader(
         files: false,
         fileFilter: fileFilter(),
         build: {},
+        commands: [],
         errors: [error],
       }
       ),
