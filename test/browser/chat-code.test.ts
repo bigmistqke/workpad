@@ -235,6 +235,13 @@ test(
         .count()
         .then(n => n === 2 || null),
     )
+    // measured by a ResizeObserver once the bubble is laid out: read once both blocks are measured
+    await until('both blocks measured', () =>
+      page
+        .locator('.wp-chat-bubble pre code[data-overflow="true"]')
+        .count()
+        .then(n => n === 1 || null),
+    )
     const blocks = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('.wp-chat-bubble pre')].map(p => {
         const code = p.querySelector('code')!
