@@ -70,6 +70,7 @@ import {
   isAgentMessage,
   projectStatus,
   receivers,
+  refusal,
   type ProjectStatus,
 } from './status.ts'
 import { formsIn, messageForms } from './pages/markdown.ts'
@@ -1155,6 +1156,9 @@ export function createServer(
         // the browser sends it again when it heard nothing back: appended once, the same answer twice
         const again = isEventId(body.id) ? appended.get(body.id) : undefined
         if (again) return sendJson(res, 200, again)
+        // an event without the data its type requires shows nowhere (a chat message with no text)
+        const refused = refusal(body.type, body.data, (await config()).requires)
+        if (refused) return sendJson(res, 400, { error: refused })
         const event = appendEvent(project.eventsFile, body)
         appended.set(event.id, event)
         if (appended.size > APPENDED_KEPT) appended.delete(appended.keys().next().value!)

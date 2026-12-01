@@ -147,7 +147,9 @@ export default function mount(root, page, api) {
   `compose` attribute, that block's HTML as `ctx.children` (see below).
 - **`events`**, by type (`<plugin>:<what>`): a description each, and
   `handOut: true` for those an agent should get unasked, like a chat
-  message. `workpad docs` lists them.
+  message, and `requires: ['chat', 'text']` for the `data` fields one can't
+  be without (each a non-empty string): `workpad append` and the API refuse
+  an event that lacks one. `workpad docs` lists them.
 - **`style`**: a stylesheet on every page.
 - **`docs`**: markdown for agents: how to write its blocks, what its events
   mean, how to answer.

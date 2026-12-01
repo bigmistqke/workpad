@@ -100,6 +100,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
       'chat:message': {
         handOut: true,
         forReader: true,
+        requires: ['chat', 'text'],
         description: 'a message in a chat: `{ chat, text }`, and `replaces` or `replyTo` (see below)',
       },
     },

@@ -9,6 +9,7 @@ import {
   heard,
   projectStatus,
   questionState,
+  refusal,
   statusLines,
   unreadMessages,
   subscriptions,
@@ -376,4 +377,15 @@ test('deliveryOf: where an answer went, from its marks, who listens and how long
   )
   // received late is received
   assert.equal(said(answer({ received: true }), [], at + 2 * NOT_RECEIVED_AFTER), 'received: received')
+})
+
+test('refusal: what an event lacks of the data its type requires, and the shape it needs', () => {
+  const requires = new Map([['chat:message', ['chat', 'text']]])
+  assert.equal(refusal('chat:message', { chat: 'c', text: 'hi' }, requires), null)
+  assert.equal(refusal('other:thing', {}, requires), null, 'a type that requires nothing')
+  assert.equal(
+    refusal('chat:message', {}, requires),
+    'a chat:message needs chat and text in its data, each a non-empty string; chat and text are missing or empty. Its data: {"chat":"…","text":"…"}',
+  )
+  assert.match(refusal('chat:message', { chat: 'c', text: '' }, requires)!, /; text is missing or empty\./)
 })

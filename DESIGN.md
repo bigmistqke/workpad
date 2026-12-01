@@ -673,6 +673,14 @@ and an agent can see what was read. A message the agent replaced
 (`replaces`) no longer counts, and closing a comment thread reads its
 replies.
 
+An event type can say which fields of its `data` it can't be without
+(`requires`, each a non-empty string: a chat message's `chat` and `text`, a
+reply's `replyTo` and `text`). `workpad append` and `POST /api/events`
+refuse one that lacks any, saying what is missing and the shape it needs:
+an agent's `--data` lost to the shell's quoting once put a chat message
+with no chat and no text in the log, counted unread with nothing on the
+page to show it, so the toast went nowhere.
+
 A message (a comment, a reply, a chat message) is markdown, rendered by the
 server like a page (`/api/markdown`, `api.markdown` in the browser: batched,
 cached), so code fences are highlighted and text links work as on a page,

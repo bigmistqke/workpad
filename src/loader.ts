@@ -22,6 +22,8 @@ export interface LoadedConfig {
   handedOut: Set<string>
   /** the plugins' event types declared `forReader: true`: from the agent, a message for the reader */
   forReader: Set<string>
+  /** the plugins' event types that require `data` fields (EventSpec.requires), with those fields */
+  requires: Map<string, string[]>
   /** each plugin's public folder, by name: the one place its browser files are served from */
   publicDirs: Map<string, string>
   /** whether it serves the project's own files, and which (src/files.ts) */
@@ -184,6 +186,13 @@ export function createConfigLoader(
       plugins,
       handedOut: declared('handOut'),
       forReader: declared('forReader'),
+      requires: new Map(
+        plugins.flatMap(p =>
+          Object.entries(p.events ?? {}).flatMap(([type, spec]) =>
+            spec?.requires?.length ? [[type, spec.requires] as const] : [],
+          ),
+        ),
+      ),
       publicDirs,
       files: config?.files == null ? filesDefault : config.files !== false,
       fileFilter: fileFilter(config?.files),
@@ -206,6 +215,7 @@ export function createConfigLoader(
         plugins: [],
         handedOut: new Set<string>(),
         forReader: new Set<string>(),
+        requires: new Map<string, string[]>(),
         publicDirs: new Map<string, string>(),
         files: false,
         fileFilter: fileFilter(),

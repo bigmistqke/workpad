@@ -178,6 +178,33 @@ export const READ = 'workpad:read'
 export const SCROLL = 'workpad:scroll'
 
 /**
+ * The fields of an event's `data` its type requires (EventSpec.requires) that it lacks: each must
+ * be a non-empty string.
+ */
+export const missingData = (data: Record<string, unknown> | null | undefined, requires: readonly string[]): string[] =>
+  requires.filter(field => {
+    const value = data?.[field]
+    return typeof value !== 'string' || !value.trim()
+  })
+
+/**
+ * Why an event of `type` with this `data` can't go in the log, given the types that require data
+ * fields: what it lacks, and the shape it needs; null when nothing is missing.
+ */
+export function refusal(
+  type: string,
+  data: Record<string, unknown> | null | undefined,
+  requires: ReadonlyMap<string, readonly string[]>,
+): string | null {
+  const fields = requires.get(type) ?? []
+  const missing = missingData(data, fields)
+  if (!missing.length) return null
+  const list = (names: readonly string[]) => names.join(names.length > 2 ? ', ' : ' and ').replace(/, (?=[^,]*$)/, ' and ')
+  const shape = JSON.stringify(Object.fromEntries(fields.map(f => [f, '…'])))
+  return `a ${type} needs ${list(fields)} in its data, each a non-empty string; ${list(missing)} ${missing.length > 1 ? 'are' : 'is'} missing or empty. Its data: ${shape}`
+}
+
+/**
  * The agent's messages on a page the reader hasn't read: events from the agent of a type
  * `isMessage` says is for the reader, not named by a `workpad:read` from the reader, not
  * replaced by a later one (`replaces`), and, given the page's `chats`, not in a chat (`data.chat`)

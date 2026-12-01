@@ -16,10 +16,16 @@ export default function comments(): Plugin {
     events: {
       'comments:new': {
         handOut: true,
+        requires: ['text'],
         description:
           "a comment on a passage or lines of code: `{ quote, before, after, block, at?, text }`; its id is the thread's",
       },
-      'comments:reply': { handOut: true, forReader: true, description: 'a reply in a thread: `{ replyTo, text }`' },
+      'comments:reply': {
+        handOut: true,
+        forReader: true,
+        requires: ['replyTo', 'text'],
+        description: 'a reply in a thread: `{ replyTo, text }`',
+      },
       'comments:resolve': { description: 'the reader closed a thread: `{ replyTo }`' },
     },
     public: builtinPublic('comments'),

@@ -195,6 +195,12 @@ export interface EventSpec {
    * event's id) has been in view; default false
    */
   forReader?: boolean
+  /**
+   * the fields of its `data` it can't be without, each a non-empty string (`['chat', 'text']`):
+   * `workpad append` and the API refuse one that lacks any, and one in the log that lacks any is
+   * no message for the reader, since nothing on the page can show it
+   */
+  requires?: string[]
 }
 
 export interface Project {

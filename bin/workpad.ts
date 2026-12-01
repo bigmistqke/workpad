@@ -61,7 +61,7 @@ import {
   stateDir,
 } from '../src/entries.ts'
 import { compareVersions, VERSION } from '../src/package.ts'
-import { statusLines, whose } from '../src/status.ts'
+import { refusal, statusLines, whose } from '../src/status.ts'
 import { holdForms, releaseForms, settleForms } from '../src/formstate.ts'
 import { client, probe } from '../src/api.ts'
 import { everyPage, everyProject, holdChannel, listen } from '../src/listen.ts'
@@ -1466,6 +1466,13 @@ switch (cmd) {
         "usage: workpad append --page <page|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->]",
       )
     const data = (eventData() ?? {}) as Record<string, unknown>
+    // an event without the data its type requires shows nowhere (a chat message with no text):
+    // most often its JSON was lost to the shell's quoting
+    const refused = refusal(opts.type, data as Record<string, unknown>, (await projectConfig(proj)).requires)
+    if (refused)
+      throw new Error(
+        `${refused}\nNothing was appended. Pass it so the shell's quoting can't lose it: the JSON in a file with --file message.json, or the text on standard input with --text-file -`,
+      )
     const { me, session } = await whoAmIWithSession(proj)
     console.log(
       JSON.stringify(appendEvent(proj.eventsFile, { page: pageId(proj, pageOpt), type: opts.type, data }, 'cli', me, session)),
