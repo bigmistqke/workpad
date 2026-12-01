@@ -1221,18 +1221,28 @@ form[data-wb-just-sent] .wb-folded-change {
   border-color: color-mix(in srgb, var(--accent) var(--tint-strong), var(--border));
   box-shadow: inset 0 3px 0 var(--accent);
 }
+/* a column's head as a card is laid out: the name, what waits at the right of it, the line under */
 .wb-board-head {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: var(--space-xs) var(--space-sm);
   margin-bottom: var(--space-md);
 }
 .wb-board-head h2 {
-  flex: 1 1 100%;
+  grid-column: 1;
+  grid-row: 1;
   font: var(--weight-strong) var(--ui-text)/1.3 var(--sans);
   margin: 0;
   overflow-wrap: anywhere;
+}
+.wb-board-head > .wb-counts {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+}
+.wb-board-head > .wb-meta {
+  grid-column: 1 / -1;
 }
 .wb-board-cards {
   list-style: none;
@@ -1296,43 +1306,103 @@ form[data-wb-just-sent] .wb-folded-change {
 a.wb-count:hover {
   background: color-mix(in srgb, var(--wb-count) var(--tint-strong), transparent);
 }
-.wb-board-column .wb-folded-documents {
-  margin-top: var(--space-lg);
-}
 /* the projects without pages: one folded column at the end */
 .wb-board-empty {
   color: var(--muted);
 }
-.wb-board-empty > summary {
+/* opened: no details' band, bullets or indent; each project a small card as the pages are */
+.wb-board-empty > summary,
+.wb-body .wb-board-empty[open] > summary {
   cursor: pointer;
-  font-weight: var(--weight-strong);
+  position: static;
   background: none;
+  padding: 0;
+  font: var(--weight-strong) var(--ui-text)/1.3 var(--sans);
+  color: var(--text);
 }
 .wb-board-empty > ul {
-  margin: var(--space-sm) 0 0;
-  padding-left: var(--space-xl);
+  list-style: none;
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.wb-board-empty > ul > li {
+  background: var(--surface);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-sm) var(--space-lg);
+}
+.wb-board-empty > ul a {
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.wb-board-empty > ul a:hover {
+  text-decoration: underline;
+}
+.wb-board-empty > :not(summary) {
+  margin-left: 0;
 }
 .wb-board-empty[open] > :last-child {
   margin-bottom: 0;
 }
-.wb-folded-documents {
-  margin-top: var(--rhythm);
+/* a project's files in its column (the shared server's overview): cards like its pages above them,
+   the fold and its folders a quiet line each, none of a details' band, rules or indent */
+.wb-folded-documents,
+.wb-folded-documents .wb-folder {
+  margin: var(--space-md) 0 0;
+  border: 0;
 }
-.wb-folded-documents > summary {
-  cursor: pointer;
+.wb-folded-documents > summary,
+.wb-folded-documents .wb-folder > summary,
+.wb-body .wb-folded-documents[open] > summary,
+.wb-body .wb-folded-documents .wb-folder[open] > summary {
+  position: static;
+  background: none;
+  padding: var(--space-xs) 0;
   font: var(--weight-strong) var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
-.wb-folded-documents .wb-folder {
-  margin: var(--space-xs) 0 0 var(--space-xl);
-}
 .wb-folded-documents .wb-folder > summary {
-  cursor: pointer;
-  font: var(--ui-small)/var(--ui-line-height) var(--mono);
-  color: var(--muted);
+  font-weight: 400;
+}
+.wb-folded-documents > summary:hover,
+.wb-folded-documents .wb-folder > summary:hover {
+  color: var(--text);
+}
+.wb-folded-documents > :not(summary),
+.wb-folded-documents .wb-folder > :not(summary) {
+  margin-left: 0;
+}
+.wb-folded-documents[open] > :last-child,
+.wb-folded-documents .wb-folder[open] > :last-child {
+  margin-bottom: 0;
+}
+.wb-folded-documents .wb-index {
+  margin: var(--space-sm) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
 }
 .wb-folded-documents .wb-index li {
-  padding: var(--space-md) 0;
+  background: var(--surface);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-md) var(--space-lg);
+}
+.wb-folded-documents .wb-index a {
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.wb-folded-documents .wb-index a:hover {
+  text-decoration: underline;
+}
+.wb-folded-documents .wb-meta code {
+  background: none;
+  padding: 0;
+  font-size: 0.88em;
+  color: inherit;
 }
 /* a list's heading with its sort control at the right (sort.ts) */
 .wb-list-head {
@@ -1625,4 +1695,12 @@ main:has(+ .wb-orphans:not([hidden])) {
   align-items: center;
   height: var(--wb-title-line);
   margin-left: var(--space-lg);
+}
+/* a project's name in its column's head, where it links (a project with files and no pages) */
+.wb-board-head h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+.wb-board-head h2 a:hover {
+  text-decoration: underline;
 }

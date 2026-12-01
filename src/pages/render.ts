@@ -176,7 +176,13 @@ function documentList(ctx: RenderContext) {
  * documents would otherwise be one long list. A folder holding only one folder is shown as one
  * (`docs/adr/`), so the tree is no deeper than what tells folders apart.
  */
-function documentTree(files: string[], dir: string, base: string, urlFor: (abs: string) => string | null) {
+function documentTree(
+  files: string[],
+  dir: string,
+  base: string,
+  urlFor: (abs: string) => string | null,
+  open = false,
+) {
   interface Folder {
     files: string[]
     folders: Map<string, Folder>
@@ -228,7 +234,7 @@ function documentTree(files: string[], dir: string, base: string, urlFor: (abs: 
         ${f.files.map(row)}
       </ul>`
     }${[...f.folders].toSorted(([a], [b]) => a.localeCompare(b)).map(([name, sub]) => folder(name, sub))}`
-  return html`<details class="wb-documents wb-folded-documents">
+  return html`<details class="wb-documents wb-folded-documents"${raw(open ? ' open' : '')}>
     <summary>Files <span class="wb-meta">${files.length}</span></summary>
     ${contents(root)}
   </details>`
@@ -244,6 +250,7 @@ function documentsOf(
   urlFor: (abs: string) => string | null,
   folded = false,
   shows?: (rel: string) => boolean,
+  open = false,
 ) {
   const files = documentsIn(dir, shows)
   if (!files.length) return ''
@@ -267,7 +274,7 @@ function documentsOf(
       >
     </li>`
   })
-  if (folded) return documentTree(files, dir, base, urlFor)
+  if (folded) return documentTree(files, dir, base, urlFor, open)
   // in a section, so the heading isn't numbered like the page's own sections
   return html`<section class="wb-documents">
     <div class="wb-list-head">
@@ -352,7 +359,12 @@ function emptyColumn(projects: BoardProject[]) {
  */
 function board(projects: BoardProject[], now: number) {
   const states = byState(projects, now)
+  // of the projects without pages, those with documents to read get a column of their own in the
+  // per-project view (a worktree's README and docs), and only the truly empty fold at the end
+  const docsOf = new Map(withoutPages(projects).map(p => [p, p.files ? documentsIn(p.dir).length : 0]))
   const empty = withoutPages(projects)
+  const withDocs = [...docsOf].filter(([, n]) => n > 0).map(([p]) => p)
+  const bare = empty.filter(p => !docsOf.get(p))
   const hours = ACTIVE_FOR / 3_600_000
   const stateColumn = (key: keyof typeof states, title: string, note: string) =>
     html`<section class="wb-board-column wb-board-${key}${key === 'waiting' && states.waiting.length ? ' wb-board-waits' : ''}">
@@ -373,6 +385,15 @@ function board(projects: BoardProject[], now: number) {
       ${cards(col.cards, false)} ${p.files && documentsOf(p.dir, p.base, () => null, true)}
     </section>`
   }
+  // a project with documents and no pages: its column holds its files, open
+  const docsColumn = (p: BoardProject) =>
+    html`<section class="wb-board-column wb-board-docs">
+      <header class="wb-board-head" title="${p.dir.replace(os.homedir(), '~')}">
+        <h2><a href="${p.base}/">${p.label}</a></h2>
+        <span class="wb-meta">no pages · ${docsOf.get(p)} file${docsOf.get(p) === 1 ? '' : 's'}</span>
+      </header>
+      ${documentsOf(p.dir, p.base, () => null, true, undefined, true)}
+    </section>`
   return html`<div class="wb-board-switch" role="group" aria-label="Columns">
       <button type="button" data-wb-board="state">By state</button
       ><button type="button" data-wb-board="project">By project</button>
@@ -383,7 +404,7 @@ function board(projects: BoardProject[], now: number) {
       ${stateColumn('quiet', 'Quiet', '')} ${emptyColumn(empty)}
     </div>
     <div class="wb-board" data-board="project">
-      ${byProject(projects).map(projectColumn)} ${emptyColumn(empty)}
+      ${byProject(projects).map(projectColumn)} ${withDocs.map(docsColumn)} ${emptyColumn(bare)}
     </div>`
 }
 

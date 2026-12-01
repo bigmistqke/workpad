@@ -36,6 +36,9 @@ test(
     for (const n of [1, 2, 3, 4, 5, 6]) page(`jobs/more-${n}`, 'page', `# More ${n}\n`, 6 + n)
     bare('worktrees/empty-a')
     bare('worktrees/empty-b')
+    // no pages, but documents to read: a column of its own by project, folded with the rest by state
+    bare('worktrees/docs-only')
+    fs.writeFileSync(path.join(root, 'worktrees/docs-only/README.md'), '# Docs only\n')
     const machine = path.join(root, 'machine')
     fs.mkdirSync(machine)
     fs.writeFileSync(
@@ -74,7 +77,7 @@ test(
     let state = await columns('state')
     assert.deepEqual(
       state.map(c => c.title),
-      ['Waiting for you', 'Active', 'Quiet', '2 without pages'],
+      ['Waiting for you', 'Active', 'Quiet', '3 without pages'],
     )
     assert.ok(state.every(c => c.visible), 'the columns by state show first')
     assert.deepEqual(state[0]!.cards, ['Plan @ jobs › asks'])
@@ -93,7 +96,7 @@ test(
     await tab.click('.wb-board[data-board=state] .wb-board-empty summary')
     assert.deepEqual(
       await tab.$$eval('.wb-board[data-board=state] .wb-board-empty li', lis => lis.map(l => l.textContent)),
-      ['worktrees › empty-a', 'worktrees › empty-b'],
+      ['worktrees › docs-only', 'worktrees › empty-a', 'worktrees › empty-b'],
     )
 
     // the switch: a column per project, the one changed last first, what waits in its header
@@ -110,8 +113,16 @@ test(
         'jobs › asks',
         'jobs › old',
         ...[1, 2, 3, 4, 5, 6].map(n => `jobs › more-${n}`),
+        'worktrees › docs-only',
         '2 without pages',
       ],
+    )
+    // the column of a project with only documents: its files open, each a link to it
+    assert.deepEqual(
+      await tab.$$eval('.wb-board[data-board=project] .wb-board-docs .wb-folded-documents[open] .wb-index a', as =>
+        as.map(a => a.textContent),
+      ),
+      ['Docs only'],
     )
     assert.deepEqual(projects[1]!.cards, ['Plan @ ', 'Asks notes @ '])
     assert.deepEqual(projects[1]!.counts, ['1 open'])
