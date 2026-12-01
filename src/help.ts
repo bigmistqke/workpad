@@ -66,10 +66,10 @@ opencode()). Alone, it says your id and your name.
       "The link leaves out the server's address (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; --full prints the whole URL, for outside a board. The page can be another project's: name its file. An anchor the page doesn't have exits 1, listing those it has.",
   },
   settle: {
-    usage: '<page|file> <form>… | --all',
+    usage: '<page|file> <form>… | --all | <form> --replace-with <file|->',
     summary: 'settle questions answered elsewhere (a chat, the design moving on): no longer unanswered',
     details:
-      "A form a chat settled, or the design moved past, would otherwise stay \"unanswered\" for good: in `workpad status`, the page's counter, the turn-end check. Settled, it counts as answered elsewhere. With `--all`, every open (or held) question on the page; without forms or `--all` it settles nothing and says which are open. A form with an answer in is left as it is. If the reader answers a settled form after all, it is open again. Say what settled it in its chat first, so the reader sees why.",
+      "A form a chat settled, or the design moved past, would otherwise stay \"unanswered\" for good: in `workpad status`, the page's counter, the turn-end check. Settled, it counts as answered elsewhere. With `--all`, every open (or held) question on the page; without forms or `--all` it settles nothing and says which are open. A form with an answer in is left as it is. If the reader answers a settled form after all, it is open again. Say what settled it in its chat first, so the reader sees why.\n\n  --replace-with <file|->  also replace the form on the page with this markdown (a file, or - for\n                           standard input), such as a line saying what was decided: one form, named.\n                           The form is found as `workpad set` finds it; one the page lacks settles\n                           nothing. Its chat goes to the page's folded list of chats no longer on it\n                           (`workpad chat prune` removes it).\n\n  workpad settle plan logger --replace-with - <<'EOF'\n  **Decided:** pino, for its speed.\n  EOF",
   },
   hold: {
     usage: '<page|file> <form>… "<reason>"',
@@ -92,6 +92,31 @@ opencode()). Alone, it says your id and your name.
     summary: 'what a page can be linked to: each #anchor, what it is and what it says',
     details:
       "Headings by their slug (`#open-questions`), and `#<type>:<name>` for the rest: `#form:logger`, `#chat:notes`, `#tab:intro`, `#details:why`. A chat message is `#message:<event id>`, not listed. The page can be another project's: name its file.",
+  },
+  set: {
+    usage: '<page|file> <anchor|form> --file <file|->',
+    summary: "replace one block of a page by its name: a form, a heading's section, a chat or other named block",
+    details: `The markdown comes from a file, or with - from standard input (a heredoc with a quoted
+delimiter: nothing in it passes through the shell's quoting). The block is found by parsing the
+page, as a link names it (\`workpad anchors\`):
+
+  #form:logger         the :::form{name=logger} container
+  #open-questions      a heading's section: the heading and what follows, up to the next heading
+                       of the same or a higher level (a deeper one is inside it)
+  #chat:notes          a :::chat{name=notes}; any block with a name: #<type>:<name>, or with a
+                       label: #details:why-not-mdx, #item:parser
+  logger               a bare name: the block whose anchor it is, or whose name it is (form:logger);
+                       when it fits two (a heading and a form), name it by its anchor, with its #
+
+Everything else on the page stays as it was, byte for byte; a form in a code fence is never touched.
+A name the page doesn't have exits 1, listing the blocks it has. To settle a form and put what was
+decided in its place in one step: workpad settle <page> <form> --replace-with <file|->.
+
+  workpad set plan '#open-questions' --file - <<'EOF'
+  ## Open questions
+
+  None left.
+  EOF`,
   },
   migrate: {
     usage: '[<folder|file>…] [--write]',

@@ -40,7 +40,22 @@ them all.
    script file rather than quoting markdown inline.
 4. Run `workpad show <file>`: it starts the project's server if needed and
    prints the URL. Give the user the URL the first time; after that, just
-   keep editing the file — the open page follows. When the project is served
+   keep editing the file — the open page follows. To replace one block
+   (a form, a heading's section, a chat), don't match its text with
+   `sed`, `perl` or a script: `workpad set <file> <anchor> --file -`
+   replaces the block that anchor names (`form:logger`, `open-questions`,
+   `chat:notes`) with the markdown on standard input, found by parsing the
+   page, and leaves the rest as it was:
+
+   ```sh
+   workpad set <file> '#open-questions' --file - <<'EOF'
+   ## Open questions
+
+   None left.
+   EOF
+   ```
+
+   A name the page doesn't have exits 1, listing those it has. When the project is served
    by the user's shared server and that isn't running, `show` says so and
    starts nothing: tell the user, don't try to start it yourself (it is started outside your sandbox). Should a command say it `cannot read` workpad's config, your sandbox lacks a grant for it: tell the user, rather than working around it. A `listen` meanwhile still works: it waits
    for the server, and answers in the log reach it either way.
@@ -173,8 +188,11 @@ same turn, before you end it:
   version: the reader would have to work out which one holds.
 - **Close the questions it made moot**: say in its chat what settled it,
   then `workpad settle <file> <form>`; or, when it waits on something
-  else, `workpad hold <file> <form> "<what it waits for>"`. Take a form
-  off the page for good with its chat (`workpad chat prune`).
+  else, `workpad hold <file> <form> "<what it waits for>"`. To settle it
+  and put the decision in the form's place in one step:
+  `workpad settle <file> <form> --replace-with -`, the decided line
+  (`**Decided:** …`) on standard input. Take a form's chat off the page for
+  good with `workpad chat prune`.
 - **Re-cut the outline** to the design as it is now: decided things read as
   decisions, open ones as questions, and sections that argue with each
   other become one. A page whose shape is the order of the conversation

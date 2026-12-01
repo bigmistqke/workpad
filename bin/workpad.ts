@@ -39,6 +39,7 @@ import { thread } from '../src/thread.ts'
 import { markdownFiles, migrate } from '../src/migrate.ts'
 import { OLD, machineSteps, oldProjectDir, projectSteps } from '../src/rename.ts'
 import { anchorsOf, hashOf, nearest, type Anchor } from '../src/anchors.ts'
+import { findBlock, setBlock } from '../src/set.ts'
 import { projectToken } from '../src/auth.ts'
 import { PACKAGE_DIR, packagePath } from '../src/package.ts'
 import {
@@ -133,6 +134,7 @@ const { values: opts, positionals } =
           all: { type: 'boolean' },
           file: { type: 'string' },
           'text-file': { type: 'string' },
+          'replace-with': { type: 'string' },
         },
       })
 
@@ -296,6 +298,13 @@ function pageIn(target: string): { proj: Project; id: string } {
   const other = /\.md$/.test(target) && fs.existsSync(abs) ? projectAt(findProjectDir(path.dirname(abs))) : null
   const proj = other ?? needProject()
   return { proj, id: pageId(proj, target) }
+}
+
+/** The file a page or repository file of the project is: `README.md`, `plan`, `.workpad/pages/plan.md`. */
+function fileOf(proj: Project, target: string): string {
+  const id = pageId(proj, target)
+  if (!id) throw new Error(`no page ${target}`)
+  return id === '-' || id.startsWith('-/') ? path.join(proj.dir, id.slice(2)) : path.join(proj.pagesDir, `${id}.md`)
 }
 
 /**
@@ -1033,6 +1042,21 @@ switch (cmd) {
       console.log(`${hashOf(a.id)}  ${a.kind}${a.label !== a.id.slice(a.kind.length + 1) ? `  ${a.label}` : ''}`)
     break
   }
+  case 'set': {
+    // a block of a page replaced by name (a form, a heading's section, a named block), with markdown
+    // from a file or standard input: found by parsing the page, never by matching its text
+    const [target, name] = positionals
+    if (!target || !name || opts.file === undefined)
+      throw new Error('usage: workpad set <page|file> <anchor|form> --file <file|->')
+    const proj = needProject()
+    const file = fileOf(proj, target)
+    if (!fs.existsSync(file)) throw new Error(`no page ${target} (${relFile(file)})`)
+    const source = fs.readFileSync(file, 'utf8')
+    const block = findBlock(source, name)
+    fs.writeFileSync(file, setBlock(source, name, readInput(opts.file, '--file')))
+    console.log(`replaced ${hashOf(block.id)} (${block.kind === 'heading' ? 'its section' : block.kind}) in ${relFile(file)}`)
+    break
+  }
   case 'archive':
   case 'destroy': {
     // a page that has done its job: its file leaves the pages, and its events leave the log (answers,
@@ -1271,9 +1295,21 @@ switch (cmd) {
       throw new Error(
         `name the forms to settle, or --all for every open one: open on ${p.page} ${p.open.length ? `are ${p.open.join(', ')}` : 'is none'}`,
       )
+    // --replace-with: the form on the page becomes what was decided, in the same step. Made first,
+    // so a form the page doesn't have settles nothing
+    let replaced: string | null = null
+    if (opts['replace-with'] !== undefined) {
+      if (opts.all || named.length !== 1) throw new Error('--replace-with replaces one form: name it, without --all')
+      const source = fs.readFileSync(p.file, 'utf8')
+      replaced = setBlock(source, `form:${named[0]}`, readInput(opts['replace-with'], '--replace-with'))
+    }
     const { forms, skipped } = settleForms(proj.eventsFile, p, opts.all ? 'all' : named, await whoAmI(proj))
     for (const { name, state } of skipped) console.error(`workpad: ${name} isn't open (${state}): left as it is`)
     console.log(forms.length ? `settled on ${p.page}: ${forms.join(', ')}` : `nothing to settle on ${p.page}`)
+    if (replaced !== null) {
+      fs.writeFileSync(p.file, replaced)
+      console.log(`replaced the form ${named[0]} on ${p.page}`)
+    }
     break
   }
   case 'hold': {

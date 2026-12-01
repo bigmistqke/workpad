@@ -37,7 +37,7 @@ interface Edit {
 }
 
 /** `source` with the edits made (they don't overlap). */
-function edit(source: string, edits: Edit[]): string {
+export function edit(source: string, edits: Edit[]): string {
   let out = source
   for (const e of [...edits].sort((a, b) => b.from - a.from)) out = out.slice(0, e.from) + e.text + out.slice(e.to)
   return out
