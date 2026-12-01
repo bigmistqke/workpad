@@ -346,6 +346,20 @@ project's folder when the machine has it, else given, `connect({ token })`
 `WhiteboardError` with the server's `status` and message. Every type is
 exported (`FormInfo`, `PageInfo`, `LiveEvent`, `FormState`, …).
 
+A command gets the same client as `ctx.wb`, connected to its project's
+server (started at its first call) and writing as whoever runs it:
+
+```ts
+commands: {
+  '': {
+    description: 'what waits for the reader here',
+    async run(ctx) {
+      for (const f of await ctx.wb.forms({ state: 'open' })) console.log(`${f.page}#${f.name}: ${f.question}`)
+    },
+  },
+},
+```
+
 ### Over HTTP
 
 The client is a thin layer on the server's endpoints, which any language

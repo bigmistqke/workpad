@@ -8,6 +8,7 @@
 // argument; they exist for types.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Html } from './html.ts'
+import type { Whiteboard } from './api.ts'
 
 // HTML from a template literal, escaped by default: for a block, a plugin's `slots`
 export { html, raw, escape, Html } from './html.ts'
@@ -315,6 +316,13 @@ export interface CommandContext {
   running(): Promise<{ base: string; version: string } | null>
   /** the version of whiteboard this command runs */
   version: string
+  /**
+   * The project's state as data, and what an agent changes of it: the client of
+   * `@bigmistqke/whiteboard/api`, connected to the project's server (started at its first call when
+   * it isn't running), writing as whoever runs the command (`--agent`, `WHITEBOARD_AGENT`, the
+   * session a plugin names). `await ctx.wb.forms({ state: 'open' })`, `ctx.wb.hold(form, reason)`.
+   */
+  wb: Whiteboard
   /** the id of a page given as its name or its file (`plan`, `.whiteboard/pages/plan.md`): `plan` */
   page(page: string): string
   /** the path of a page or file of the project, as the server serves it: `/plan` */

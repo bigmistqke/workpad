@@ -11,6 +11,8 @@
 //   await wb.hold({ page: 'awaiting-you', name: 'merge-2152' }, 'waits for !2145')
 //   for await (const e of wb.live({ kind: ['answer', 'chat'] })) console.log(e.project, e.page, e.type, e.data)
 //
+// A command gets the same client as `ctx.wb` (CommandContext), connected to its project.
+//
 // It sits on the server's HTTP API (the README's API section), which any language can call:
 //   GET  /api/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
 //   GET  /api/status, /api/events, /api/listeners, /api/anchors            per project
@@ -205,7 +207,7 @@ async function locate(options: ConnectOptions): Promise<Target> {
 }
 
 /** What a server at `url` is: the shared one (all its projects), or a project's, at its path. */
-async function probe(url: string): Promise<Target> {
+export async function probe(url: string): Promise<Target> {
   const clean = url.replace(/\/+$/, '')
   let health: { hub?: boolean; base?: string }
   try {

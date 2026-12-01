@@ -60,6 +60,7 @@ import {
 import { compareVersions, VERSION } from '../src/package.ts'
 import { statusLines, whose } from '../src/status.ts'
 import { holdForms, releaseForms, settleForms } from '../src/formstate.ts'
+import { client, probe } from '../src/api.ts'
 import { everyProject, holdChannel, listen } from '../src/listen.ts'
 import type { Listener, PageStatus, WbEvent } from '../src/define.ts'
 
@@ -1321,6 +1322,7 @@ switch (cmd) {
     if (found && project) {
       const args = found.sub ? rest.slice(1) : rest
       const { options, positionals, rest: after } = parseCommandArgs(found.command, args, found.name)
+      const me = await whoAmI(project)
       await found.command.run({
         options,
         positionals,
@@ -1347,6 +1349,8 @@ switch (cmd) {
           return { base, version: String(health?.version ?? 'unknown') }
         },
         version: VERSION,
+        // the API, at the project's server, started at its first call
+        wb: client(async () => probe(await ensureServer()), { token: projectToken(project.wb), agent: me }),
         page: page => pageId(project, page),
         pagePath: page => `/${pageId(project, page ?? '')}`,
         status: async page => api(`/api/status${page ? `?page=${encodeURIComponent(pageId(project, page))}` : ''}`),
