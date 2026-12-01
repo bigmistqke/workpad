@@ -949,8 +949,8 @@ form button[data-wp-send='failed'] {
 form[data-wp-just-sent] {
   animation: wp-sent 1.4s ease-out;
 }
-/* what a sent answer came to, beside the form's last send button (forms.ts): waiting for the agent
-   (muted), couldn't send (red) */
+/* what a sent answer came to, beside the form's last send button (forms.ts): where it went (muted),
+   not received for long (the warning colour), couldn't send (red) */
 .wp-form-status {
   margin-left: var(--space-md);
   color: var(--muted);
@@ -958,6 +958,10 @@ form[data-wp-just-sent] {
 }
 .wp-form-status[data-kind='bad'] {
   color: var(--bad);
+  font-weight: var(--weight-strong);
+}
+.wp-form-status[data-kind='warn'] {
+  color: var(--warn);
   font-weight: var(--weight-strong);
 }
 

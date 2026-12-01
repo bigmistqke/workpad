@@ -45,6 +45,8 @@ export interface PageParts {
   clients: { name: string; client: string }[]
   /** the event types that, from the agent, are messages for the reader (EventSpec.forReader) */
   messages: string[]
+  /** the plugins' event types that, from the reader, go to an agent (EventSpec.handOut) */
+  handedOut: string[]
 }
 
 /**
@@ -58,11 +60,14 @@ export async function pluginParts(
   {
     asset,
     messages,
+    handedOut = [],
     leaveOut = new Set(),
     failed,
   }: {
     asset(ref: string | URL): string
     messages: string[]
+    /** none on a built page: nothing it sends goes anywhere */
+    handedOut?: string[]
     leaveOut?: ReadonlySet<string>
     failed(message: string): void
   },
@@ -95,6 +100,7 @@ export async function pluginParts(
     },
     clients: working.filter(h => h.client).map(h => ({ name: h.name, client: asset(h.client!) })),
     messages,
+    handedOut,
   }
 }
 
@@ -161,6 +167,7 @@ export function pageDocument(
     frontmatter: frontmatterOf(page),
     plugins: parts.clients,
     messages: parts.messages,
+    handedOut: parts.handedOut,
     ...(o.stamps && { stamps: o.stamps }),
   }
   // the page's head and html are HTML already; the handoff is JSON made safe for a script tag

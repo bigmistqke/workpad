@@ -3,10 +3,10 @@
 // is a `chat:message` event, never an answer, so talking about a form's choice never makes it. But
 // under a form, an agent's message marked `answer` has a button that answers the form with its
 // text, for an answer the two settled on in the chat that is none of the form's options.
-import { createEffect, createMemo, For, Loading } from 'solid-js'
+import { createEffect, createMemo, For, Loading, Show } from 'solid-js'
 import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from './index'
-import type { WpEvent } from '@bigmistqke/workpad'
+import type { Delivery, WpEvent } from '@bigmistqke/workpad'
 import { autosize } from './autosize'
 
 /** A message in a chat: the chat block's own event type. */
@@ -20,6 +20,8 @@ interface Message {
   sending?: boolean
   /** the agent's message as it is in the log: it shows as a small page (Api.message) */
   event?: WpEvent
+  /** the reader's message: where it went, said under it (see `messages`) */
+  delivery?: Delivery
 }
 
 /**
@@ -63,7 +65,15 @@ function Chat(props: ChatProps) {
         event: e.from === 'cli' ? e : undefined,
       })
     }
-    return out
+    // Where the reader's messages went, said quietly under the one it is about: their latest, while
+    // the agent hasn't answered after it (an answer says it all), and any no agent received for long
+    const delivery = wp.delivery()
+    const lastAgent = out.findLastIndex(m => m.from === 'agent')
+    const lastOwn = out.findLastIndex(m => m.from === 'you' && !m.sending)
+    return out.map((m, i) => {
+      const d = m.from === 'you' && !m.sending ? delivery.get(m.id) : undefined
+      return d && (d.state === 'late' || (i === lastOwn && i > lastAgent)) ? { ...m, delivery: d } : m
+    })
   })
   let box: HTMLTextAreaElement | undefined
   // what the reader is typing, kept until it is sent: a reload, the page's tab sent elsewhere or the
@@ -135,6 +145,13 @@ function Chat(props: ChatProps) {
           >
             <span class="wp-chat-who">{m().from}</span>
             <Bubble text={m().text} event={m().event} />
+            <Show when={m().delivery}>
+              {d => (
+                <span class="wp-chat-delivery" role="status" data-wp-delivery={d().state}>
+                  {d().text}
+                </span>
+              )}
+            </Show>
           </div>
         )}
       </For>

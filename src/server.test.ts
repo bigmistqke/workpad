@@ -147,6 +147,54 @@ test('a send retried after the server restarted is appended once: the server kno
   assert.equal(lines.length, 1, 'not appended again')
 })
 
+test('events say who received them: the name the agent gave itself, else its id cut short', async () => {
+  const line = (e: Record<string, unknown>) => JSON.stringify({ action: null, data: {}, ...e }) + '\n'
+  const { base } = await serve({
+    'events.ndjson':
+      line({ id: 'm0abc12-00000000000a', ts: '2026-12-01T10:00:00.000Z', page: 'q', type: 'pick' }) +
+      line({ id: 'm0abc12-00000000000b', ts: '2026-12-01T10:00:01.000Z', page: 'q', type: 'pick' }) +
+      line({ id: 'm0abc12-00000000000c', ts: '2026-12-01T10:00:02.000Z', page: 'q', type: 'pick' }) +
+      line({
+        id: 'm0abc12-00000000000d',
+        ts: '2026-12-01T10:00:03.000Z',
+        page: '',
+        type: 'workpad:name',
+        data: { name: 'Helper' },
+        from: 'cli',
+        by: 'h1',
+      }) +
+      line({
+        id: 'm0abc12-00000000000e',
+        ts: '2026-12-01T10:00:04.000Z',
+        page: 'q',
+        type: 'workpad:received',
+        data: { event: 'm0abc12-00000000000a' },
+        from: 'cli',
+        by: 'h1',
+      }) +
+      line({
+        id: 'm0abc12-00000000000f',
+        ts: '2026-12-01T10:00:05.000Z',
+        page: 'q',
+        type: 'workpad:received',
+        data: { event: 'm0abc12-00000000000b' },
+        from: 'cli',
+        by: '0123456789abcdef-session',
+      }),
+  })
+  const listed: { id: string; received?: true; receivedBy?: string }[] = await (
+    await fetch(`${base}/api/events?page=q&type=pick`)
+  ).json()
+  assert.deepEqual(
+    listed.map(e => [e.received ?? null, e.receivedBy ?? null]),
+    [
+      [true, 'Helper'],
+      [true, '01234567'],
+      [null, null],
+    ],
+  )
+})
+
 test('events go into the log and come back filtered, picked ones marked', async () => {
   const posted = await (
     await fetch(`${base}/api/events`, {

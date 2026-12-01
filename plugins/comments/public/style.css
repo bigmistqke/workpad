@@ -103,6 +103,15 @@
 .wp-thread-message[data-from='agent'] .wp-thread-who {
   color: var(--accent, #1d5bbf);
 }
+/* where the reader's message went (api.delivery), quietly under it; not received for long: the warning colour */
+.wp-thread-delivery {
+  font-size: var(--ui-tiny);
+  color: var(--muted, #696e76);
+}
+.wp-thread-delivery[data-wp-delivery='late'] {
+  color: var(--warn, #6b4fc0);
+  font-weight: var(--weight-strong);
+}
 .wp-thread-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

@@ -629,6 +629,11 @@ export interface WpEvent {
   by?: string
   /** in the browser: a wait or watch handed this event to an agent */
   received?: true
+  /**
+   * in the browser: who received it first, as the page names them: the name the agent gave itself
+   * (`workpad agent name`), else its id (a long one cut short); absent when it gave neither
+   */
+  receivedBy?: string
   /** in the browser: the agent handled this event (acknowledged it, or replied to it) */
   handled?: true
   /**
@@ -780,6 +785,32 @@ export interface Api {
    * count). It changes when the forms are marked again: the log, the listeners or the page changed.
    */
   forms: Reactive<FormStatus[]>
+  /**
+   * Where each of the reader's events for an agent went (a form's answer, a chat message, a
+   * comment), by its id: on its way, waiting for an agent (or for anyone to follow the page at
+   * all), late, received by whom, handled. For a line beside what was sent. It changes with the
+   * log, with who listens, and as an answer waits long enough to be late (NOT_RECEIVED_AFTER).
+   */
+  delivery: Reactive<ReadonlyMap<string, Delivery>>
+}
+
+/**
+ * Where one of the reader's events for an agent went (Api.delivery):
+ * - sending: on its way to the server (retried while it doesn't answer)
+ * - waiting: in the log, and someone listens on the page: an agent will receive it
+ * - unfollowed: in the log, and no one listens on the page: it waits until an agent does
+ * - late: no agent received it for NOT_RECEIVED_AFTER (`nobody`: and no one listens now)
+ * - received: an agent has it (`by` says who, when it said)
+ * - handled: an agent is done with it: it said so, or replied
+ */
+export interface Delivery {
+  state: 'sending' | 'waiting' | 'unfollowed' | 'late' | 'received' | 'handled'
+  /** a few words saying so, for beside what was sent */
+  text: string
+  /** received: who received it (WpEvent.receivedBy) */
+  by?: string
+  /** late: and no one listens on the page now */
+  nobody?: boolean
 }
 
 /**

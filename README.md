@@ -678,13 +678,20 @@ Not started.
   recorded in the log, so it holds in every browser. An answered form waits
   for an agent to receive it; once one has it, the form folds into a card:
   what you chose (several answers each on a line, under the button you
-  pressed), what you wrote, and "received · change" while the agent is on
+  pressed), what you wrote, and "received by <agent> · change" while the agent is on
   it, "decided · change" once it handled it; a click opens it again. Its chat folds into "💬 n messages", and opens when the agent
   writes there, or stays open while you are writing in it. The corner's
   toasts go to the next question ("→ unanswered (n)") and the next
   unread message ("→ unread (n)", whose ✕ puts it away until another
-  comes), and the tab title gets a `(!n)` prefix. An answer sent while nobody
-  listens says so in a toast; it stays in the log for whoever listens next.
+  comes), and the tab title gets a `(!n)` prefix.
+- **Where what you sent went.** Beside an answer, a chat message or a
+  comment, in a small line: "no one follows this page — it waits until an
+  agent listens" (it stays in the log for whoever listens next), "waiting
+  for an agent to receive it", "received by <agent>", "handled". One no
+  agent received after 10 minutes says "not received after 10 min" in the
+  warning colour, and the corner counts them ("→ not received (n)"). A send
+  the server doesn't answer is tried again a few times (never appended
+  twice); one that never gets through says so, with a button to try again.
 - **Who listens.** The dot at the end of the header is green while the page
   is live and someone listens for its answers, grey when nobody does
   (answers wait in the log), and a ring while the page reconnects. A click

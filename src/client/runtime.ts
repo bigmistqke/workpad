@@ -4,6 +4,7 @@
 import type { Api, PluginMount, Listener, PageHandle, RenderedPage, SlotName, StoredPage, WpEvent } from '../define'
 import { html } from '../html.ts'
 import { formsApi, trackForms } from './forms'
+import { trackDelivery } from './delivery'
 import { createToast } from './toast'
 import { markRead, messagesChanged, readsArrived, trackReading, unread as unreadNow } from './read'
 import { READ, SCROLL, fromReader } from '../status.ts'
@@ -22,6 +23,8 @@ interface Handoff {
   plugins: { name: string; client: string }[]
   /** the event types that, from the agent, are messages for the reader */
   messages: string[]
+  /** the plugins' event types that, from the reader, go to an agent */
+  handedOut?: string[]
   /** the page's frontmatter (PageHandle.frontmatter) */
   frontmatter: Record<string, unknown>
   /** false on a built page (`workpad build`): a file, no server behind it */
@@ -259,6 +262,7 @@ const api: Api = {
   },
   toast: createToast(cornerOfPage),
   ...formsApi,
+  delivery: trackDelivery(eventsValue, listenersValue, new Set(handoff.handedOut ?? [])),
 }
 
 // ---- the page ----------------------------------------------------------------------------------

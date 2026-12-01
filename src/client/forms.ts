@@ -254,33 +254,36 @@ async function onSubmit(e: SubmitEvent) {
 
 // What a sent answer came to, said beside the form's last send button, where the eye is when it is
 // pressed (a line over the form was out of view below a long list of options): `.wp-form-status`,
-// "waiting for an agent to receive it", or `data-kind="bad"` "couldn't send it". Never what the
-// button says already (sendState): nothing while sending, no "sent".
+// where its answer went (api.delivery: waiting for an agent to receive it, no one follows the page,
+// not received after 10 min, received by whom), with the delivery's state in `data-wp-delivery`; or
+// `data-kind="bad"` "couldn't send it". Never what the button says already (sendState): nothing while
+// sending, no "sent". A late answer's line is in the warning colour (`data-kind="warn"`).
 const sendButtons = (form: HTMLFormElement) =>
   [...form.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input[type=submit]')].filter(
     b => (b instanceof HTMLInputElement || (b.type !== 'button' && b.type !== 'reset')) && b.form === form,
   )
 
 function showStatus(form: HTMLFormElement) {
+  const last = api.last(form.getAttribute('name')!)
+  const delivery = last ? api.delivery().get(last.id) : undefined
+  const answered = form.hasAttribute('data-wp-pending') || form.hasAttribute('data-wp-received')
   const text =
     form.dataset.wpState === 'failed'
       ? (["couldn't send it", 'bad'] as const)
-      : form.dataset.wpState === 'sending'
+      : form.dataset.wpState === 'sending' || !answered || !delivery || delivery.state === 'sending'
         ? null
-        : form.hasAttribute('data-wp-pending')
-          ? (['waiting for an agent to receive it', null] as const)
-          : form.hasAttribute('data-wp-received')
-            ? (['the agent has it', null] as const)
-            : null
+        : ([delivery.text, delivery.state === 'late' ? 'warn' : null] as const)
   let el = form.querySelector<HTMLElement>('.wp-form-status')
-  const last = sendButtons(form).at(-1)
-  if (!text || !last) return void el?.remove()
+  const button = sendButtons(form).at(-1)
+  if (!text || !button) return void el?.remove()
   if (!el) el = Object.assign(document.createElement('span'), { className: 'wp-form-status' })
   el.setAttribute('role', 'status')
-  if (el.previousElementSibling !== last) last.after(el)
+  if (el.previousElementSibling !== button) button.after(el)
   el.textContent = text[0]
   if (text[1]) el.dataset.kind = text[1]
   else delete el.dataset.kind
+  if (text[1] === 'bad') delete el.dataset.wpDelivery
+  else el.dataset.wpDelivery = delivery!.state
 }
 
 const ATTR: Record<FormState, string> = {
@@ -388,6 +391,10 @@ export function trackForms(el: HTMLElement, pageId: string, core: Api) {
   document.addEventListener('submit', onSubmit, { capture: true })
   api.onRendered(refresh)
   api.listeners.on(mark)
+  // an answer waiting turned late, or who received it is known
+  api.delivery.on(() => {
+    for (const form of forms()) showStatus(form)
+  })
   api.events.on(() => {
     restoreLast(false)
     mark()

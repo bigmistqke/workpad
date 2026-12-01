@@ -6,9 +6,12 @@
 // until another message comes. A message is found on the page by its
 // element (`data-wp-message`), or, when it isn't shown, by the element that holds it
 // (`data-wp-holds`: a comment's badge), which is sent `wp-reveal` to show it. Arriving by a link that
-// ends in `#wp-waiting` (the header's menu, the overview), the page goes to the first. An answer no
-// agent is listening for says so once it is sent, in a toast: the form's own mark may be out of view.
+// ends in `#wp-waiting` (the header's menu, the overview), the page goes to the first. Where an
+// answer went is said beside it (api.delivery: forms.ts, the chat, the comments); one no agent
+// received for long (late) is counted in a third toast, "→ not received (n)", in the warning colour,
+// which goes to each: an element marked `data-wp-delivery="late"`.
 import type { Api, FormState, FormStatus, Toast, WpEvent } from '../../define.ts'
+import { isQuestionName } from '../../status.ts'
 import { answerParts } from '../forms'
 import { viewBottom } from './view'
 import { WAITING_HASH } from './elsewhere'
@@ -49,9 +52,11 @@ function targets(kind: 'all' | 'messages' = 'all'): HTMLElement[] {
   return list.sort((a, b) => top(a) - top(b))
 }
 
-// the corner's toasts: the questions waiting, and the agent's messages unread; each goes to the next
+// the corner's toasts: the questions waiting, the agent's messages unread, and the reader's answers
+// no agent received for long; each goes to the next
 let waitingToast: Toast
 let unreadToast: Toast
+let lateToast: Toast
 let toastTimer = 0
 let unreadShown = false
 // closed by its ✕: the messages unread then, by id. The toast stays away until one more comes; they
@@ -85,7 +90,9 @@ function card(form: HTMLFormElement, name: string, last: WpEvent, state: FormSta
   const choices = el.querySelector<HTMLElement>('.wp-folded-choices')!
   choices.replaceChildren(...list.map(c => Object.assign(document.createElement('li'), { textContent: c })))
   choices.hidden = !list.length
-  el.querySelector('.wp-folded-change')!.textContent = state === 'received' ? 'received · change' : 'decided · change'
+  // who has it, when it said ("received by …")
+  const received = api.delivery().get(last.id)?.text ?? 'received'
+  el.querySelector('.wp-folded-change')!.textContent = `${state === 'received' ? received : 'decided'} · change`
   const text = el.querySelector<HTMLElement>('.wp-folded-text')!
   text.textContent = written.join('\n\n')
   text.hidden = !written.length
@@ -135,6 +142,11 @@ function show(list: FormStatus[] = forms) {
     waitingToast.show()
   } else waitingToast.hide()
   api.badge('waiting', n ? `!${n}` : null, -1)
+  const late = lateAnswers().length
+  if (late) {
+    lateToast.update(`→ not received (${late})`)
+    lateToast.show()
+  } else lateToast.hide()
   // the agent's messages: a toast while there are any. It comes a moment late: a message that
   // arrives in view (an open thread) is read before it would show.
   clearTimeout(toastTimer)
@@ -163,6 +175,29 @@ function show(list: FormStatus[] = forms) {
   }
 }
 
+/**
+ * The reader's answers no agent received for long (late): each of a form only its latest (an older
+ * answer was overtaken by it), every chat message and comment.
+ */
+function lateAnswers(): WpEvent[] {
+  const delivery = api.delivery()
+  return api
+    .events()
+    .filter(e => delivery.get(e.id)?.state === 'late' && (!isQuestionName(e.type) || api.last(e.type)?.id === e.id))
+}
+
+/** Where the late answers are on the page, top to bottom: a form's line goes to its form. */
+function lateTargets(): HTMLElement[] {
+  const top = (el: HTMLElement) => el.getBoundingClientRect().top
+  return [
+    ...new Set(
+      [...document.querySelectorAll<HTMLElement>('[data-wp-delivery=late]')]
+        .filter(el => el.getClientRects().length)
+        .map(el => el.closest<HTMLElement>('form') ?? el),
+    ),
+  ].sort((a, b) => top(a) - top(b))
+}
+
 let arriving = location.hash === WAITING_HASH
 // a page whose questions were answered meanwhile has none left to go to
 setTimeout(() => {
@@ -181,8 +216,8 @@ function next(list: HTMLElement[]) {
   return list.find(f => f.getBoundingClientRect().top > viewBottom() / 2) ?? list[0]
 }
 
-function jump(what: 'open' | 'messages') {
-  const list = what === 'messages' ? targets('messages') : inState('open')
+function jump(what: 'open' | 'messages' | 'late') {
+  const list = what === 'messages' ? targets('messages') : what === 'late' ? lateTargets() : inState('open')
   const target = next(list)
   if (target) jumpTo(target)
 }
@@ -219,8 +254,10 @@ export function trackWaiting(root: HTMLElement, core: Api) {
       unreadShown = false
     },
   })
+  lateToast = api.toast('', { ms: 0, kind: 'warn', name: 'not-received', order: -1, onClick: () => jump('late') })
   waitingToast.hide()
   unreadToast.hide()
+  lateToast.hide()
   // a folded form opens again on a click, to change the answer; not on one in its thread, which
   // stays open under it
   main.addEventListener('click', e => {
@@ -255,24 +292,7 @@ export function trackWaiting(root: HTMLElement, core: Api) {
   api.forms.on(show)
   // a message read, or a new one
   api.events.on(() => show())
+  // an answer turned late, or who received it is known
+  api.delivery.on(() => show())
   show(api.forms())
-  document.addEventListener('submit', e => {
-    const form = e.target as HTMLFormElement
-    const name = form.getAttribute('name')
-    if (!name || !main.contains(form) || !forms.some(f => f.form === form)) return
-    // who listens as it is sent: one that takes it ends its listen right after
-    if (api.listeners().some(l => l.type === name || l.type === null)) return
-    const sent = new MutationObserver(() => {
-      if (form.dataset.wpState === 'sending') return
-      sent.disconnect()
-      if (form.dataset.wpState !== 'sent') return
-      api.toast('Sent · nobody listening', {
-        kind: 'warn',
-        name: 'sent',
-        details: 'Your answer stays in the log until someone listens on this page.',
-      })
-    })
-    sent.observe(form, { attributes: true, attributeFilter: ['data-wp-state'] })
-    // going down, as the core's own (forms.ts): a form in a form doesn't bubble up to here
-  }, { capture: true })
 }

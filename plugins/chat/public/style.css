@@ -69,6 +69,16 @@
 .wp-chat-message[data-from='agent'] .wp-chat-who {
   color: var(--accent);
 }
+/* where the reader's message went (api.delivery), quietly under it; not received for long: the warning colour */
+.wp-chat-delivery {
+  padding: 0 var(--space-xs);
+  font: var(--ui-tiny)/1.3 var(--sans);
+  color: var(--muted);
+}
+.wp-chat-delivery[data-wp-delivery='late'] {
+  color: var(--warn);
+  font-weight: var(--weight-strong);
+}
 .wp-chat-bubble {
   max-width: 100%;
   min-width: 0;

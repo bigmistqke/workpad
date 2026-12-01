@@ -9,7 +9,7 @@
 // the api's events and theme as signals through context.
 import { createContext, createSignal, onSettled, useContext, type Component } from 'solid-js'
 import { render } from '@solidjs/web'
-import type { ClientApi, FormStatus, Listener, Mount, Reactive, Theme, WpEvent } from '@bigmistqke/workpad'
+import type { ClientApi, Delivery, FormStatus, Listener, Mount, Reactive, Theme, WpEvent } from '@bigmistqke/workpad'
 
 export interface Workpad {
   /** this page's id */
@@ -28,6 +28,8 @@ export interface Workpad {
   forms(): FormStatus[]
   /** the agent's messages the reader hasn't read. Reactive. */
   unread(): WpEvent[]
+  /** where each of the reader's events for an agent went, by its id (see Api.delivery). Reactive. */
+  delivery(): ReadonlyMap<string, Delivery>
   /** a message's markdown as HTML, rendered by the server (see Api.markdown) */
   markdown: ClientApi['markdown']
   /** an agent's chat message as a small page, rendered by the server (see Api.message) */
@@ -38,7 +40,7 @@ export interface Workpad {
 
 const WorkpadContext = createContext<Workpad>()
 
-/** The page's events, theme, listeners, forms and unread messages, as signals. Use inside a component passed to solid(). */
+/** The page's events, theme, listeners, forms, unread messages and deliveries, as signals. Use inside a component passed to solid(). */
 export const useWorkpad = (): Workpad => useContext(WorkpadContext)
 
 /** Turn a Solid component into a template client: `export default solid(MyComponent)`. */
@@ -58,6 +60,7 @@ export function solid<Props extends object>(Component: Component<Props>): Mount<
       const listeners = signal(api.listeners)
       const forms = signal(api.forms)
       const unread = signal(api.unread)
+      const delivery = signal(api.delivery)
       const value: Workpad = {
         page: api.page,
         events,
@@ -67,6 +70,7 @@ export function solid<Props extends object>(Component: Component<Props>): Mount<
         listeners,
         forms,
         unread,
+        delivery,
         markdown: api.markdown,
         message: api.message,
         toast: api.toast,

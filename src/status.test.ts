@@ -1,7 +1,18 @@
 // Where a question stands: the one definition the server and the page share.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { awaiting, settleNested, heard, projectStatus, questionState, statusLines, unreadMessages, subscriptions } from './status.ts'
+import {
+  NOT_RECEIVED_AFTER,
+  awaiting,
+  deliveryOf,
+  settleNested,
+  heard,
+  projectStatus,
+  questionState,
+  statusLines,
+  unreadMessages,
+  subscriptions,
+} from './status.ts'
 import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
 
 const event = (id: string, type: string, from?: 'cli'): WpEvent => ({
@@ -322,4 +333,47 @@ test('subscriptions: an unsubscribe takes an agent off one page, or off all of t
   assert.deepEqual(live([...base, unsub('4', { agent: 'relay', page: 'a' })]), ['relay@b', 'me@a'])
   assert.deepEqual(live([...base, unsub('4', { agent: 'relay' })]), ['me@a'])
   assert.deepEqual(live([...base, unsub('4', { agent: 'relay' }), sub('5', 'a', 'relay')]), ['me@a', 'relay@a'])
+})
+
+test('deliveryOf: where an answer went, from its marks, who listens and how long it waited', () => {
+  const ts = '2026-12-01T10:00:00.000Z'
+  const at = Date.parse(ts)
+  const answer = (extra: Partial<WpEvent> = {}): WpEvent => ({
+    id: 'a',
+    ts,
+    page: 'q',
+    type: 'pick',
+    action: null,
+    data: {},
+    ...extra,
+  })
+  const all: Listener = { page: '', type: null, agent: null }
+  const other: Listener = { page: '', type: 'other', agent: null }
+  const said = (e: WpEvent, listeners: Listener[], now = at) => {
+    const d = deliveryOf(e, listeners, now)
+    return `${d.state}: ${d.text}`
+  }
+  assert.equal(said(answer({ sending: true }), []), 'sending: sending…')
+  assert.equal(said(answer(), [all]), 'waiting: waiting for an agent to receive it')
+  assert.equal(
+    said(answer(), [other]),
+    'unfollowed: no one follows this page — it waits until an agent listens',
+    'a listen for another form takes none of it',
+  )
+  assert.equal(said(answer({ received: true, receivedBy: 'Helper' }), []), 'received: received by Helper')
+  assert.equal(said(answer({ received: true }), []), 'received: received')
+  assert.equal(said(answer({ received: true, handled: true }), []), 'handled: handled')
+  // waiting long enough: late, whoever listens
+  assert.equal(said(answer(), [all], at + NOT_RECEIVED_AFTER - 1), 'waiting: waiting for an agent to receive it')
+  assert.equal(said(answer(), [all], at + NOT_RECEIVED_AFTER), 'late: not received after 10 min')
+  assert.equal(
+    said(answer(), [], at + NOT_RECEIVED_AFTER),
+    'late: not received after 10 min · no one follows this page',
+  )
+  assert.equal(
+    deliveryOf(answer(), [], at + 60_000, 60_000).text,
+    'not received after 1 min · no one follows this page',
+  )
+  // received late is received
+  assert.equal(said(answer({ received: true }), [], at + 2 * NOT_RECEIVED_AFTER), 'received: received')
 })

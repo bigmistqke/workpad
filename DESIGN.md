@@ -582,8 +582,8 @@ Workpad's one interaction primitive, so the core's, on every page
   log: `data-wp-open` when it has no answer, or when a listener asks for it
   by name after its answer was handled (the agent wants a new answer);
   `data-wp-pending` when it is answered but no agent received the answer;
-  `data-wp-received` once one did and hasn't handled it ("the agent has
-  it"); `data-wp-handled` once it did; with either of the last two,
+  `data-wp-received` once one did and hasn't handled it; `data-wp-handled`
+  once it did; with either of the last two,
   `data-wp-outcome` quotes the answer in one line (the core marks events
   `received` and `handled` as the log says). The states are
   marked again when the log, the listeners or the page change, and
@@ -594,8 +594,26 @@ Workpad's one interaction primitive, so the core's, on every page
   covered it, and "nobody listening" otherwise: that told the reader about
   the agent's process, not about their to-do, and a catch-all watch made
   every question look urgent. Whether an agent listens is told where it
-  helps when something goes wrong: the toast after a submit, and
+  helps when something goes wrong: beside what was sent, and
   `workpad status` (`unheard`).
+- **Where a send went is said beside it.** Answers sent to a page whose
+  session was gone, whose channel was down, or while the server was under
+  load reached no one, and the reader could not tell. So the core works
+  out, for each of the reader's events for an agent (a form's answer, a
+  chat message, a comment), where it went (`api.delivery`, one rule in
+  `status.ts`, `deliveryOf`): waiting for an agent; "no one follows this
+  page — it waits until an agent listens" when no listener on the page
+  hears its type (the same rule as `unheard`, so a coordinator's listen on
+  the unfollowed pages counts: it does receive it); "received by <name>"
+  (the server marks each event with who received it first, by the name the
+  agent gave itself); handled. One no agent received after ten minutes
+  (`NOT_RECEIVED_AFTER`) is late: said in the warning colour, and counted
+  in the corner ("→ not received (n)"). Forms say it in their line beside
+  the send button (and the folded card, "received by … · change"); a chat
+  and a comment thread under the reader's latest message, while the agent
+  hasn't answered after it, and under any late one. A small muted line,
+  not a toast: the toast after a send that nobody listened for went after
+  seconds, and said nothing of what came after.
 - **Which forms a page asks** is read from its markdown (`questions`):
   `:::form{name=…}` blocks and hand-written `<form name>` without an action,
   parsed, so a form shown as an example in a code block doesn't count.

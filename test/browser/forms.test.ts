@@ -384,7 +384,7 @@ test(
 )
 
 test(
-  'an answer no agent is listening for says so in a toast; one an agent waits for does not',
+  'an answer no agent is listening for says so beside it; one an agent waits for does not',
   { timeout: 60000 },
   async t => {
     const proj = await project({ pages: { q: '# Q\n\n:::form{name=ask}\n:text[Why]{name=why}\n:::\n' } })
@@ -393,25 +393,17 @@ test(
       await b.close()
       await proj.close()
     })
+    const line = () =>
+      page.evaluate(() => document.querySelector('form[name=ask] .wp-form-status')?.textContent ?? null)
 
     await page.goto(proj.url('q'))
     await page.waitForSelector('form[name=ask][data-wp-open]')
     await page.fill('input[name=why]', 'nobody hears this')
     await page.click('form[name=ask] button')
-    const toast = page.locator('[data-toast=sent]')
-    await toast.waitFor({ state: 'visible' })
-    // short, with the why folded away under a ▸
-    assert.equal(await toast.locator('.wp-toast-text').textContent(), 'Sent · nobody listening')
-    const details = toast.locator('.wp-toast-details')
-    assert.equal(await details.isVisible(), false)
-    await toast.locator('.wp-toast-more').click()
-    assert.match((await details.textContent())!, /stays in the log until someone listens on this page/)
-    assert.equal(await details.isVisible(), true)
-    // unfolded, it stays while it is read: past the 7 s it would have had
-    await page.waitForTimeout(7500)
-    assert.equal(await toast.isVisible(), true, 'unfolded, it stays')
-    await toast.locator('.wp-toast-text').click()
-    await toast.waitFor({ state: 'detached' })
+    await until(
+      'says nobody follows',
+      async () => (await line()) === 'no one follows this page — it waits until an agent listens' || null,
+    )
 
     // a listen first hands out the answer nobody received yet; the next one waits for a new one
     const first = proj.spawn('listen', '--wait', '--page', 'q', '--type', 'ask')
@@ -426,8 +418,8 @@ test(
     await page.fill('input[name=why]', 'heard')
     await page.click('form[name=ask] button')
     await until('the wait got it', () => wait.output())
-    await page.waitForTimeout(500)
-    assert.equal(await page.locator('[data-toast=sent]').count(), 0, 'no toast when an agent took it')
+    await until('received', async () => (await page.$('form[name=ask][data-wp-received]')) || null)
+    assert.notEqual(await line(), 'no one follows this page — it waits until an agent listens')
     assert.deepEqual(errors, [])
   },
 )

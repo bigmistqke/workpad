@@ -50,7 +50,7 @@ test('pageDocument: the render, the parts and a handoff saying how the page is p
     pageDocument(
       page,
       { page: true, out: { html: '<h1>Plan</h1>', title: 'Plan' }, notices: ['a notice'] },
-      { head: [], clients: [], messages: [], slots: { aside: [], bottom: [], overlay: [], corner: [] } },
+      { head: [], clients: [], messages: [], handedOut: [], slots: { aside: [], bottom: [], overlay: [], corner: [] } },
       {
         live,
         base: live ? '/rg' : '',

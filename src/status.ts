@@ -31,7 +31,7 @@
 // which the page appends once the message has been in view; one the agent replaced (`replaces`)
 // no longer counts, nor one in a chat no longer on the page (its form or block taken off): the page
 // keeps those folded after its content, as a record, not as something to read.
-import type { FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
+import type { Delivery, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
 
 /**
  * Can this be a question's name, the type of its answers? Not with a colon: types with one belong
@@ -128,6 +128,44 @@ export function questionState(
 /** Does anyone listen for the answer to question `name`? Not: it is unheard. */
 export const heard = (name: string, listeners: Listener[]): boolean =>
   listeners.some(l => l.type === null || l.type === name)
+
+/**
+ * After how long an answer no agent received is late, in ms: the page flags it ("not received after
+ * 10 min") and counts it, as something went wrong on the agent's side (a session gone, a channel
+ * down, a server under load).
+ */
+export const NOT_RECEIVED_AFTER = 10 * 60_000
+
+/**
+ * Where one of the reader's events for an agent went (Delivery), at time `now` (ms): from its marks
+ * (received, handled; `receivedBy`), whether it is still on its way (`sending`), and who listens on
+ * its page (`listeners`, those covering it). Someone takes it when a listener hears its type
+ * (heard): a listen on the page, a confirmed channel, also a coordinator's listen on the unfollowed
+ * pages, which follows the page for no one but does receive what is sent there.
+ */
+export function deliveryOf(
+  e: WpEvent,
+  listeners: Listener[],
+  now: number,
+  after: number = NOT_RECEIVED_AFTER,
+): Delivery {
+  if (e.sending) return { state: 'sending', text: 'sending…' }
+  if (e.handled) return { state: 'handled', text: 'handled' }
+  if (e.received)
+    return e.receivedBy
+      ? { state: 'received', text: `received by ${e.receivedBy}`, by: e.receivedBy }
+      : { state: 'received', text: 'received' }
+  const nobody = !heard(e.type, listeners)
+  if (now - Date.parse(e.ts) >= after)
+    return {
+      state: 'late',
+      text: `not received after ${Math.round(after / 60_000)} min${nobody ? ' · no one follows this page' : ''}`,
+      nobody,
+    }
+  return nobody
+    ? { state: 'unfollowed', text: 'no one follows this page — it waits until an agent listens' }
+    : { state: 'waiting', text: 'waiting for an agent to receive it' }
+}
 
 /** The type of the event the page appends once messages were in view: `{ ids }`. */
 export const READ = 'workpad:read'
@@ -235,6 +273,24 @@ export function namesOf(events: WpEvent[]): Map<string, string> {
     if (e.type === NAME && e.from === 'cli' && e.by && typeof e.data?.name === 'string') names.set(e.by, e.data.name)
   return names
 }
+
+/**
+ * Who received each answer first, by its id: the `by` of the first RECEIVED naming it (null when
+ * the command line knew no one). Only the command line's marks count.
+ */
+export function receivers(events: WpEvent[]): Map<string, string | null> {
+  const by = new Map<string, string | null>()
+  for (const e of events)
+    if (e.type === RECEIVED && !fromReader(e)) {
+      const id = String(e.data?.event)
+      if (!by.has(id)) by.set(id, e.by ?? null)
+    }
+  return by
+}
+
+/** An agent as a page names it: the name it gave itself (`names`), else its id, a long one (a session's) cut short. */
+export const agentLabel = (id: string, names: Map<string, string> = new Map()): string =>
+  names.get(id) ?? (id.length > 16 ? id.slice(0, 8) : id)
 
 /** The ids of the answers a wait or watch printed. Only the command line's marks count. */
 export function receivedIds(events: WpEvent[]): Set<string> {
@@ -454,7 +510,7 @@ export function statusLines(p: PageStatus, file: string, { waiting = true } = {}
  */
 export const whose = (p: PageStatus, me: string | null, names: Map<string, string> = new Map()): string =>
   p.subscribers.length
-    ? p.subscribers.map(s => (s === me ? 'you' : (names.get(s) ?? (s.length > 16 ? s.slice(0, 8) : s)))).join(', ')
+    ? p.subscribers.map(s => (s === me ? 'you' : agentLabel(s, names))).join(', ')
     : 'no one subscribed'
 
 /** The type of a chat message: `{ chat, text }` (the chat plugin's; the core shows the agent's as small pages). */

@@ -32,7 +32,6 @@ import {
   follow,
   handle as handleEvent,
   matches,
-  receivedIds,
   handledIds,
   forAgent,
   namesOf,
@@ -63,7 +62,16 @@ import { describeRoutes, dispatch, pluginCommands, mountRoutes, usage } from './
 import { createAuth, sameSite } from './auth.ts'
 import { accept, refuse } from './ws.ts'
 import { FROM_SOURCE, PACKAGE_DIR, VERSION } from './package.ts'
-import { SCROLL, agentMessagesIn, awaiting, isAgentMessage, projectStatus, type ProjectStatus } from './status.ts'
+import {
+  SCROLL,
+  agentLabel,
+  agentMessagesIn,
+  awaiting,
+  isAgentMessage,
+  projectStatus,
+  receivers,
+  type ProjectStatus,
+} from './status.ts'
 import { formsIn, messageForms } from './pages/markdown.ts'
 import { fileFilter, type FileFilter } from './files.ts'
 import { titleOf } from './pages/render.ts'
@@ -267,6 +275,7 @@ export function createServer(
     const parts = await pluginParts(await pluginHooks(), req, {
       asset,
       messages: [...(await config()).forReader],
+      handedOut: [...(await config()).handedOut],
       failed: message => {
         console.error(message)
         notices.push(message)
@@ -1276,7 +1285,7 @@ export function createServer(
       if (p === '/api/events') {
         const all = after(readEvents(project.eventsFile), q.since)
         // what became of each: received by a wait, handled by the agent (status.ts)
-        const received = receivedIds(all)
+        const received = receivers(all)
         const handled = handledIds(all)
         return sendJson(
           res,
@@ -1284,11 +1293,16 @@ export function createServer(
           all
             // `type` and `kind` may be several, comma-separated (state.ts); `page` and `exact` as ever
             .filter(e => matches(e, { ...q, type: null }) && matchesQuery(e, q))
-            .map(e => ({
-              ...e,
-              ...(received.has(e.id) && { received: true }),
-              ...(handled.has(e.id) && { handled: true }),
-            })),
+            .map(e => {
+              const by = received.get(e.id)
+              return {
+                ...e,
+                ...(received.has(e.id) && { received: true }),
+                // who, as the page says it ("received by …")
+                ...(by && { receivedBy: agentLabel(by, names) }),
+                ...(handled.has(e.id) && { handled: true }),
+              }
+            }),
         )
       }
       if (p === '/api/docs') return sendJson(res, 200, await docs())

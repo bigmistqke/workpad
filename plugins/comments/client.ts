@@ -231,6 +231,8 @@ function draw() {
       badge.toggleAttribute('data-unread', unread)
       badge.title = unread ? 'the agent replied: unread' : lastFromAgent(t) ? 'the agent replied' : 'comment'
       badge.textContent = String(1 + t.replies.length)
+      // the reader's comment or reply no agent received for long: the page counts it and goes here
+      if (late(t)) badge.dataset.wpDelivery = 'late'
       const rect = t.range?.getClientRects()[0]
       // a passage that is gone from the page: its badge stays where the passage was (at the top, if
       // nothing of there is left), still open until closed
@@ -307,15 +309,29 @@ function refreshComments() {
 // messages as markdown, rendered by the server, by their text
 const rendered = new Map<string, string>()
 
+/** Does a thread hold a message of the reader's no agent received for long (api.delivery)? */
+const late = (t: Thread) => [t.comment, ...t.replies].some(e => api.delivery().get(e.id)?.state === 'late')
+
 function renderPopover() {
   const t = threads.find(x => x.id === openThread)
   if (!t) return
   const who = (e: WpEvent) => (e.from === 'cli' ? 'agent' : 'you')
+  // Where the reader's messages went, said quietly under the one it is about: their latest, while
+  // the agent hasn't replied after it (a reply says it all), and any no agent received for long
+  const all = [t.comment, ...t.replies]
+  const lastAgent = all.findLastIndex(e => e.from === 'cli')
+  const lastOwn = all.findLastIndex(e => e.from !== 'cli' && !e.sending)
+  const deliveryOf = (e: WpEvent) => {
+    const i = all.indexOf(e)
+    const d = e.from !== 'cli' && !e.sending ? api.delivery().get(e.id) : undefined
+    return d && (d.state === 'late' || (i === lastOwn && i > lastAgent)) ? d : undefined
+  }
   // the quote and every message are text from the reader or the agent: `html` escapes them
   // a message is markdown: as rendered, once the server has (api.markdown), as plain text till then
   const message = (e: WpEvent) => {
     const text = String(e.data.text ?? '')
     const md = rendered.get(text)
+    const d = deliveryOf(e)
     // shown at once, not yet confirmed by the server
     return html`<div
       class="wp-thread-message"
@@ -325,6 +341,7 @@ function renderPopover() {
     >
       <span class="wp-thread-who">${who(e)}</span>
       <div class="wp-thread-text" ${md != null ? raw(' data-md') : ''}>${md != null ? raw(md) : text}</div>
+      ${d && html`<span class="wp-thread-delivery" role="status" data-wp-delivery="${d.state}">${d.text}</span>`}
     </div>`
   }
   // the reply being typed: its text, and its focus and caret, which a redraw would take
@@ -714,6 +731,8 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
   })
 
   api.events.on(refreshComments)
+  // where the reader's messages went: who received them, one turned late
+  api.delivery.on(refreshComments)
   api.onRendered(refreshComments)
   new ResizeObserver(() => draw()).observe(root)
   addEventListener('resize', () => draw())
