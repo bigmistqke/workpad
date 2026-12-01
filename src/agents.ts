@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process'
 import type { CommandContext, PageStatus, WpEvent } from './define.ts'
 import { CHAT_MESSAGE, fromReader, statusLines } from './status.ts'
 import { read } from './events.ts'
+import { isStale, line, running } from '../plugins/progress/state.ts'
 
 const relFile = (file: string) => path.relative(process.cwd(), file) || file
 
@@ -61,13 +62,19 @@ export async function stopReminder(
       }
     })
   const loose = mine.filter(p => p.unheard.length || p.unreceived.length || p.unhandled.length || p.awaitingReply.length)
-  if (!loose.length) return null
+  // the session's progress gone stale (plugins/progress), on any page: it moved it last
+  const now = Date.now()
+  const stale = running(read(ctx.eventsFile).events).filter(p => p.by === session && isStale(p, now))
+  if (!loose.length && !stale.length) return null
   // what is left, without the command line: the reason says what to do
   const said = (p: PageStatus) =>
     openOn(p, { waiting: false })
       .filter(l => !l.startsWith('→'))
       .join('; ')
-  const shown = `workpad: ${loose.map(p => `${p.page}: ${said(p)}`).join(' · ')}`
+  const shown = `workpad: ${[
+    ...loose.map(p => `${p.page}: ${said(p)}`),
+    ...stale.map(p => `${p.page}: ${line(p, now)}`),
+  ].join(' · ')}`
   // what to do about each: wait for what nobody listens for, handle what it was given, reply in
   // the chats waiting for it. Pages to wait on: one wait for all of them, said once at the end
   const toWait = loose.filter(p => p.unheard.length || p.unreceived.length)
@@ -89,6 +96,12 @@ export async function stopReminder(
         ? [`Before ending your turn, ${PING} run one listen for these pages in the background: \`${waitOn(toWait)}\`.`]
         : [],
     )
+    .concat(
+      stale.map(
+        p =>
+          `Your progress ${p.id} on workpad page ${p.page} is stale (${line(p, now)}): move it (\`workpad progress ${p.page} ${p.id} <n>/<total> "<note>"\`), or end it with \`done\` or \`failed\`.`,
+      ),
+    )
     .join('\n')
   return { reason, shown }
 }
@@ -97,6 +110,8 @@ export async function stopReminder(
 export function describe(e: WpEvent): string {
   const d = (e.data ?? {}) as Record<string, unknown>
   if (e.type === CHAT_MESSAGE) return `chat ${d.chat}: "${d.text}"`
+  // a nudge (a stale progress): it says itself what to do
+  if (typeof d.nudge === 'string') return d.nudge
   if (e.type === 'comments:new') return `comment on "${d.quote ?? d.at ?? ''}": "${d.text}"`
   // what was chosen or written; the button only when it is the answer itself (no fields)
   const fields = Object.entries(d).filter(([, v]) => v !== '' && v != null && !(Array.isArray(v) && !v.length))

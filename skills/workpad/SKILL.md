@@ -204,6 +204,25 @@ same turn, before you end it:
 Keep every fact, as above: only where it sits changes. In your reply in the
 chat, link the section you changed instead of retelling it.
 
+### While long work runs
+
+When work takes more than a few minutes (a test run, a build, a batch),
+put a `:progress{id=…}` where the page talks about it, and move it as the
+work goes, without editing the page:
+
+```sh
+workpad progress <file> probe 287/1413 "captures 3 and 4" --eta 20m
+workpad progress <file> probe "building the stack"     # no count
+workpad progress <file> probe done "all 287 checked"   # or n = total
+workpad progress <file> probe failed "Docker ran out of disk"
+```
+
+The user sees it live on the page and in its corner, so they don't have to
+ask how far it is. End it, `done` or `failed`, when the work ends. One
+without an update for 15 minutes, or past its `--eta`, goes stale, and you
+get a nudge (through your channel, or from `listen --wait`): move it, or
+end it. `workpad status` lists what runs.
+
 ### Write for a reader who comes back later
 
 - Start with a TL;DR: two or three lines saying where things stand and what
@@ -653,8 +672,8 @@ reach the reader.
 waiting for the user (no answer yet, or a listen asks for a new one), the
 answers nobody received, the answers received and not handled (with
 `workpad handled`), the chats waiting for a reply, and who is listening,
-with the `listen` command that takes them. It covers every page: it is
-your inbox. Run it when you resume work, or when you're unsure what is
+with the `listen` command that takes them, and the `:progress` running. It
+covers every page: it is your inbox. Run it when you resume work, or when you're unsure what is
 still open.
 
 When `listen` hands you answers, it also says (on stderr) what is left on

@@ -66,6 +66,7 @@ import { holdForms, releaseForms, settleForms } from '../src/formstate.ts'
 import { client, probe } from '../src/api.ts'
 import { everyPage, everyProject, holdChannel, listen } from '../src/listen.ts'
 import { lastTurnEnd } from '../src/turns.ts'
+import { line as progressLine, running as runningProgress } from '../plugins/progress/state.ts'
 import type { Listener, PageStatus, WpEvent } from '../src/define.ts'
 
 // a failing command prints its message, not a stack trace
@@ -603,15 +604,23 @@ async function status() {
     api(`/api/status${pageOpt ? `?page=${encodeURIComponent(pageId(proj, pageOpt))}` : ''}`),
     whoAmI(proj),
   ])
-  const names = namesOf(readEvents(proj.eventsFile))
+  const events = readEvents(proj.eventsFile)
+  const names = namesOf(events)
   const busy = pages.filter(p => p.unreceived.length || p.open.length)
-  if (!busy.length) {
-    console.log('nothing open: every question is answered, and every answer received')
-    return
-  }
+  // the progress running on the pages asked about (plugins/progress), the latest moved first
+  const now = Date.now()
+  const runs = runningProgress(events).filter(r => pages.some(p => p.page === r.page))
+  if (!busy.length) console.log('nothing open: every question is answered, and every answer received')
   for (const p of busy) {
     console.log(`${p.page} (${whose(p, me, names)})`)
     for (const l of statusLines(p, relFile(p.file))) console.log(`  ${l}`)
+  }
+  if (runs.length) {
+    console.log('running:')
+    for (const r of runs)
+      console.log(
+        `  ${r.page}: ${progressLine(r, now)}${r.by ? ` (${r.by === me ? 'you' : (names.get(r.by) ?? r.by)})` : ''}`,
+      )
   }
 }
 

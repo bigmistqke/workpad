@@ -89,6 +89,11 @@
       "source": "./plugins/badge/index.ts",
       "types": "./plugins/badge/index.ts",
       "default": "./dist/plugins/badge/index.js"
+    },
+    "./progress": {
+      "source": "./plugins/progress/index.ts",
+      "types": "./plugins/progress/index.ts",
+      "default": "./dist/plugins/progress/index.js"
     }
   },
   "files": [
