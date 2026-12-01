@@ -66,6 +66,9 @@ test('pageDocument: the render, the parts and a handoff saying how the page is p
   assert.match(served, /<title>Plan<\/title>/)
   assert.match(served, /<pre class="wp-error" role="alert">a notice<\/pre>/)
   assert.match(served, /<script type="module" src="\/rg\/_\/runtime.js">/)
+  // the page's own style is written as it is: a `>` stays a combinator, not `&gt;`
+  assert.match(served, /\[data-wp-slot\]>\[data-plugin\]\{display:contents\}/)
+  assert.doesNotMatch(/<style>([\s\S]*?)<\/style>/.exec(served)![1]!, /&gt;/)
   assert.deepEqual((({ live, base, frontmatter, stamps }) => ({ live, base, frontmatter, stamps }))(handoff(served)), {
     live: true,
     base: '/rg',

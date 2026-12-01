@@ -131,7 +131,6 @@ const DOCK_STYLE =
   '.wp-toast{max-width:min(24rem,calc(100vw - 32px));text-align:left}.wp-toast-more{margin:0 -4px 0 -2px;padding:0 4px;opacity:.75}.wp-toast-more:hover{opacity:1}' +
   '.wp-toast[data-open]{flex-wrap:wrap;border-radius:12px}.wp-toast-details{flex-basis:100%;padding:2px 0 3px;font-weight:400;cursor:text}.wp-toast-details[hidden]{display:none}' +
   // a quiet toast (kind quiet): a card in the page's colours, its time at the right, a thin bar under
-  // (no `>` in these: the style is escaped into the page, and `&gt;` is no combinator)
   '.wp-toast[data-kind=quiet]{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:4px 12px;width:230px;max-width:calc(100vw - 32px);padding:8px 12px 9px;border-radius:10px;background:var(--surface,#fff);color:var(--text,#1b1c1e);border:1px solid var(--border,#e3e5e9);box-shadow:0 4px 16px rgb(0 0 0/.14);font-weight:500}' +
   '.wp-toast-meta{color:var(--muted,#696e76);font-weight:400;white-space:nowrap;text-align:right}.wp-toast[data-kind=quiet]:not(:has(.wp-toast-meta)) .wp-toast-text{grid-column:1/-1}' +
   '.wp-toast-bar{grid-column:1/-1;position:relative;height:3px;margin-top:3px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--muted,#696e76) 28%,transparent)}' +
@@ -187,7 +186,7 @@ export function pageDocument(
           <meta name="viewport" content="width=device-width,initial-scale=1" />
           <title>${out.title || page.id || o.title}</title>
           <style>
-            ${DOCK_STYLE}
+            ${raw(DOCK_STYLE)}
           </style>
           ${raw(String(out.head ?? ''))}${parts.head}
         </head>
