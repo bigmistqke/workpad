@@ -29,7 +29,7 @@ test('append refuses a chat message or a comment without its text, and nothing i
     assert.match(r.stderr, missing)
     assert.match(r.stderr, new RegExp(`a ${type} needs`))
     assert.match(r.stderr, /Its data: \{/, 'the shape it needs')
-    assert.match(r.stderr, /Build the JSON in a file/)
+    assert.match(r.stderr, /the JSON in a file with --file message\.json, or the text on standard input with --text-file -/)
   }
   assert.deepEqual(
     proj.events().filter(e => e.type.includes(':message') || e.type.startsWith('comments:')),
