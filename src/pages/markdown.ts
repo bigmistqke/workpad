@@ -316,7 +316,11 @@ export function titleWords(nodes: MdNode[], resolve: (name: string) => unknown):
  * code block doesn't count.
  */
 export function formNames(source: string) {
-  const tree = parseMarkdown(String(source ?? ''))
+  return formNamesIn(parseMarkdown(String(source ?? '')))
+}
+
+/** formNames of a source parsed already. */
+function formNamesIn(tree: MdNode) {
   const names: string[] = []
   const walk = (node: MdNode) => {
     if (node.type === 'containerDirective' && node.name === 'form') {
@@ -429,13 +433,31 @@ function describeForm(node: MdNode): FormDetail {
 
 /** What each `:::form` in a source asks, in order (not those shown in a code fence). */
 export function formDetails(source: string): FormDetail[] {
+  return formDetailsIn(parseMarkdown(String(source ?? '')))
+}
+
+/** formDetails of a source parsed already. */
+function formDetailsIn(tree: MdNode): FormDetail[] {
   const out: FormDetail[] = []
   const walk = (node: MdNode) => {
     if (node.type === 'containerDirective' && node.name === 'form') out.push(describeForm(node))
     for (const child of node.children ?? []) walk(child)
   }
-  walk(parseMarkdown(String(source ?? '')))
+  walk(tree)
   return out
+}
+
+/** What a page asks: its questions (formNames), its chats (chatNames), what each form asks (formDetails). */
+export interface PageAsks {
+  questions: string[]
+  chats: string[]
+  forms: FormDetail[]
+}
+
+/** A page's questions, chats and forms, from one parse of its source. */
+export function pageAsks(source: string): PageAsks {
+  const tree = parseMarkdown(String(source ?? ''))
+  return { questions: formNamesIn(tree), chats: chatNamesIn(tree), forms: formDetailsIn(tree) }
 }
 
 /**
@@ -473,8 +495,12 @@ export function chatForms(
  * on the page.
  */
 export function chatNames(source: string) {
-  const tree = parseMarkdown(String(source ?? ''))
-  const names: string[] = formNames(source)
+  return chatNamesIn(parseMarkdown(String(source ?? '')))
+}
+
+/** chatNames of a source parsed already. */
+function chatNamesIn(tree: MdNode) {
+  const names: string[] = formNamesIn(tree)
   // a form without its chat (`chat=false`): no chat of that name
   const without = new Set<string>()
   const walk = (node: MdNode) => {

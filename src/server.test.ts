@@ -192,6 +192,20 @@ test("status: a page's questions are kept until its file changes, then read agai
   fs.rmSync(file)
 })
 
+test("status: a page's questions, chats and forms come from one reading of it", async () => {
+  // a plugin's `end` runs each time the page is made whole for reading: counted, per page
+  const { server } = await serve({
+    'config.ts':
+      "export default { plugins: [{ name: 'count', end(page) { const n = globalThis.wpEnds ??= {}; n[page.id] = (n[page.id] ?? 0) + 1; return null } }] }\n",
+  })
+  const ends = () => (globalThis as { wpEnds?: Record<string, number> }).wpEnds?.q ?? 0
+  const status = (await server.status('q'))[0]!
+  assert.deepEqual(status.asks, ['pick'])
+  assert.equal(ends(), 1, 'read once for its questions, chats and forms together')
+  await server.status('q')
+  assert.equal(ends(), 1, 'asked again, unchanged: not read again')
+})
+
 test("files a block or the page's HTML names beside the page get the server's address for them", async () => {
   const pics = path.join(dir, '.workpad', 'pages', 'pics')
   fs.mkdirSync(pics, { recursive: true })

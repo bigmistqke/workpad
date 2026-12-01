@@ -3,7 +3,7 @@
 // loaded config (see loader.ts); the server renders with it.
 import { resolveBlocks, type BlockEntry } from './blocks.ts'
 import { createAgentMessageRender, createBlocksRender, createDocs, createMessageRender, createRender } from './render.ts'
-import { chatNames, formDetails, formNames, type FormDetail, type Island } from './markdown.ts'
+import { pageAsks, type Island, type PageAsks } from './markdown.ts'
 import type { PageSource, RenderContext, Rendered, StoredPage } from '../define.ts'
 import type { Plugin, TextLink } from '../define.ts'
 
@@ -28,12 +28,12 @@ export interface Pages {
   render(page: StoredPage, ctx: RenderContext): Promise<Rendered>
   /** how pages are written, and which blocks the plugins bring: what `workpad docs` prints first */
   docs(ctx: RenderContext): string
-  /** the questions a page asks: its named forms, whose answers are events of their name */
-  questions(page: PageSource): string[]
-  /** the chats a page shows: one under every form, and the chat blocks */
-  chats(page: PageSource): string[]
-  /** what each of a page's `:::form`s asks: its question, options and buttons */
-  forms(page: PageSource): FormDetail[]
+  /**
+   * What a page asks, with what the plugins add at its end: its questions (its named forms, whose
+   * answers are events of their name), its chats (one under every form, and the chat blocks) and
+   * what each of its `:::form`s asks (its question, options and buttons). One parse for all three.
+   */
+  asks(page: PageSource): PageAsks
   /** a message's markdown (a comment, a chat message) as HTML, and the stylesheets it needs */
   message(text: string, ctx: RenderContext): Promise<{ html: string; styles: string[] }>
   /**
@@ -72,8 +72,6 @@ export function createPages(options: PagesOptions): Pages {
     agentMessage: createAgentMessageRender(blocks, options.links ?? [], options.composers),
     blocks: createBlocksRender(blocks, options.links ?? [], options.composers),
     docs: createDocs(blocks),
-    questions: page => formNames(ended(page).body),
-    chats: page => chatNames(ended(page).body),
-    forms: page => formDetails(ended(page).body),
+    asks: page => pageAsks(ended(page).body),
   }
 }

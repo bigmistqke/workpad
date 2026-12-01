@@ -416,10 +416,8 @@ export function createServer(
     // what each form asks, for the API
     let details: FormDetail[] = []
     try {
-      const source = pageSource(id, file)
-      asks = renderer?.questions(source) ?? []
-      chats = renderer?.chats(source)
-      details = renderer?.forms(source) ?? []
+      const said = renderer?.asks(pageSource(id, file))
+      if (said) ({ questions: asks, chats, forms: details } = said)
     } catch (err) {
       console.error('questions:', err)
     }
