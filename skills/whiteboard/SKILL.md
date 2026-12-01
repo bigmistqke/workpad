@@ -117,6 +117,30 @@ When you rework a page into this shape, keep every fact; change only
 where it sits. And in a message (a chat reply, your summary in the
 terminal), link to the section or form instead of retelling it.
 
+### The page is the Now
+
+A page shows where things stand, not how they got there. When something
+supersedes part of a page (a chat reply settles a question, a comment
+changes the plan, the user decides in the terminal), rework the page in the
+same turn, before you end it:
+
+- **Replace** the text it supersedes. Don't append "Update:" under the old
+  version: the reader would have to work out which one holds.
+- **Close the questions it made moot**: say in its chat what settled it,
+  then `whiteboard settle <file> <form>`; or, when it waits on something
+  else, `whiteboard hold <file> <form> "<what it waits for>"`. Take a form
+  off the page for good with its chat (`whiteboard chat prune`).
+- **Re-cut the outline** to the design as it is now: decided things read as
+  decisions, open ones as questions, and sections that argue with each
+  other become one. A page whose shape is the order of the conversation
+  (settled questions on top, the current idea at the bottom) tells the
+  reader the wrong thing first.
+- **Fold the path** into one `:::details[How we got here]` at the end: the
+  options weighed and why each went, in a few lines, not the transcript.
+
+Keep every fact, as above: only where it sits changes. In your reply in the
+chat, link the section you changed instead of retelling it.
+
 ### Write for a reader who comes back later
 
 - Lead with the state of things; put depth in `:::details[…]` blocks so the
