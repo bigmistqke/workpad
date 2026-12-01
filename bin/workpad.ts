@@ -63,6 +63,7 @@ import { statusLines, whose } from '../src/status.ts'
 import { holdForms, releaseForms, settleForms } from '../src/formstate.ts'
 import { client, probe } from '../src/api.ts'
 import { everyProject, holdChannel, listen } from '../src/listen.ts'
+import { lastTurnEnd } from '../src/turns.ts'
 import type { Listener, PageStatus, WpEvent } from '../src/define.ts'
 
 // a failing command prints its message, not a stack trace
@@ -159,6 +160,9 @@ Run \`workpad init\` in the folder that should become one.`)
 }
 
 const filter = (): EventFilter => ({ page: pageOpt ? pageId(needProject(), pageOpt) : undefined, type: opts.type })
+
+/** The longest `workpad agent ping --wait` waits, turn or no turn: a background process never lingers. */
+const MAX_WAIT = 30 * 60_000
 
 /** The running server of this project: the URL it is served at, or null (see projectServer). */
 const running = (proj: Project): Promise<string | null> => projectServer(proj)
@@ -710,6 +714,7 @@ switch (cmd) {
       const code = arg
       if (!code && !me) throw nobody()
       const base = await ensureServer()
+      const pinged = Date.now()
       const res = await fetch(`${base}/api/ping`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -737,21 +742,41 @@ switch (cmd) {
       else if (body.confirmed) console.log(`answers on your pages come to you already, through this session’s channel.${await covers()}`)
       else if (body.sent && opts.wait) {
         // run in the background: it ends, and so wakes the agent, when the pong it pushed is confirmed,
-        // or when none came in time: then nothing brings answers here, and the agent listens instead
+        // or when none came in time: then nothing brings answers here, and the agent listens instead.
+        // The pong can't come before the session's turn ends, and the agent works on meanwhile: so
+        // the timeout counts from the first turn end after the ping, as its plugin's hook records it
+        // (turns.ts). A session whose turn ends aren't recorded counts from the ping. Either way it
+        // gives up after MAX_WAIT, so it never lingers.
         console.log('pinged this session’s channel: a pong comes to you as a message; confirm it with the command it names')
-        const limit = Date.now() + (opts.timeout ? Number(opts.timeout) * 1000 : 120_000)
-        while (Date.now() < limit) {
+        const timeout = opts.timeout ? Number(opts.timeout) * 1000 : 120_000
+        const giveUp = pinged + MAX_WAIT
+        const secs = `${Math.round(timeout / 1000)} s`
+        /** the first turn end after the ping, once seen: the one a pong would have come at */
+        let ended: number | null = null
+        for (;;) {
           await new Promise(r => setTimeout(r, 1000))
           const channels = (await api('/api/channels')) as { session: string | null; confirmed: boolean }[]
           if (channels.some(c => c.session === me && c.confirmed)) {
             console.log(`confirmed: answers on your pages come to you now.${await covers()}`)
             process.exit(0)
           }
+          const turns = lastTurnEnd(proj.wp, me!)
+          if (ended === null && turns?.ended != null && turns.ended >= pinged) ended = turns.ended
+          const why =
+            Date.now() >= giveUp
+              ? `no pong came within ${MAX_WAIT / 60_000} minutes`
+              : ended !== null && Date.now() >= ended + timeout
+                ? `no pong came within ${secs} after your turn ended`
+                : !turns && Date.now() >= pinged + timeout
+                  ? `no pong came within ${secs}`
+                  : null
+          if (why) {
+            console.log(
+              `${why}: nothing brings answers here. Listen for them (\`workpad listen --wait --page <file>\` in the background), and in Claude Code tell the user what \`workpad claude doctor\` says is wrong`,
+            )
+            process.exit(1)
+          }
         }
-        console.log(
-          'no pong was confirmed in time: nothing brings answers here. Listen for them (`workpad listen --wait --page <file>` in the background), and in Claude Code tell the user what `workpad claude doctor` says is wrong',
-        )
-        process.exit(1)
       } else if (body.sent)
         console.log(
           'pinged this session’s channel: a pong comes to you as a message, the way answers will, with the command that confirms it. It may only come once your turn has ended, so start no listen yet. Run `workpad agent ping --wait` in the background instead, and it ends when you confirmed the pong or when none came: then listen',

@@ -19,6 +19,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Plugin } from '../../src/define.ts'
 import { identity, stopReminder, workpadCommand } from '../../src/agents.ts'
+import { recordTurn } from '../../src/turns.ts'
 import { channel } from './channel.ts'
 import { shimSource } from './shim.ts'
 
@@ -37,6 +38,9 @@ export default function opencode(): Plugin {
           if (ctx.positionals[0] !== 'stop') throw new Error('usage: workpad opencode hook stop')
           // a hook that fails must not get in the way of the session it runs in: say why, and exit cleanly
           try {
+            // the turn ended, for `workpad agent ping --wait` (turns.ts); one the plugin then sends on
+            // with what is left counts as ended a little early, since this can't tell
+            recordTurn(ctx.project.wp, identity(session()), true)
             const left = await stopReminder(ctx, identity(session()))
             if (left) console.log(JSON.stringify(left))
           } catch (err) {

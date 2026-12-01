@@ -25,6 +25,7 @@ import readline from 'node:readline'
 import type { CommandContext, WpEvent } from '../../src/define.ts'
 import { channelSince, read, receive, receivedBy } from '../../src/events.ts'
 import { answerLine, identity, pong } from '../../src/agents.ts'
+import { recordTurn } from '../../src/turns.ts'
 
 export async function channel(ctx: CommandContext) {
   const problem = (what: string, data?: unknown) => {
@@ -40,6 +41,8 @@ export async function channel(ctx: CommandContext) {
   const sessions = new Map<string, boolean>()
   const hold = (session: string) => {
     sessions.set(session, false)
+    // its turn ends are recorded from now on (`hook stop`), for `workpad agent ping --wait` (turns.ts)
+    recordTurn(ctx.project.wp, identity(session), false)
     ctx.channel(identity(session)!, {
       onPing: code => say({ session, pong: true, text: pong(code) }),
       onConfirmed: () => {

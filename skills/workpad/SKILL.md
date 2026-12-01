@@ -455,9 +455,11 @@ ping and then just wait for a pong that may not come.
   comes. Other agents' messages from before that someone already received
   are skipped; it says how many, and `workpad listen --wait --page
   <file>` hands them to you when you want to catch up. Once you confirmed,
-  the background ping ends (exit 0). No pong confirmed within two minutes:
-  it ends with exit 1, and that wakes you: listen for them, below, and in
-  Claude Code tell the user what `workpad claude doctor` says is wrong.
+  the background ping ends (exit 0). It keeps waiting while your turn
+  runs, so work on as long as you need; no pong confirmed within two
+  minutes after your turn ended: it ends with exit 1, and that wakes you:
+  listen for them, below, and in Claude Code tell the user what `workpad
+  claude doctor` says is wrong.
 
 The answers come as one line each: the page, what the user did, its id:
 `plan: form scope: "Smaller" (id mwv…; …)`. Act on each, handle it, then

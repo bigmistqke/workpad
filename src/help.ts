@@ -47,8 +47,10 @@ opencode()). Alone, it says your id and your name.
                        confirmed, the channel listens on your pages, and the answers it brings count
                        as received. No channel (exit 1), or no pong: nothing brings answers here, so
                        listen for them. --wait: run it in the background; it pings and ends when
-                       the pong is confirmed (exit 0), or after --timeout seconds (120) without one
-                       (exit 1): then listen.`,
+                       the pong is confirmed (exit 0), or --timeout seconds (120) after the
+                       session's turn ended without one (exit 1): then listen. A pong comes only
+                       once the turn ends, so it waits while the turn runs, 30 minutes at most;
+                       where its plugin records no turn ends, it counts from the ping.`,
   },
 
   show: {

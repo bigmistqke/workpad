@@ -28,6 +28,7 @@ import { read, receivedBy } from '../../src/events.ts'
 import { channel } from './channel.ts'
 import { doctor } from './doctor.ts'
 import { recordSession } from './session.ts'
+import { recordTurn } from '../../src/turns.ts'
 
 type Mode = 'session' | 'stop'
 
@@ -106,12 +107,16 @@ async function hook(ctx: CommandContext, mode: Mode) {
   const input = hookInput()
   // the channel's environment can hold an id the conversation left (a resume): tell it the current one
   if (input.session_id) recordSession(ctx.dataDir, input.session_id)
-  if (mode === 'session') return
+  // `workpad agent ping --wait` counts from a turn's end (turns.ts): from here on they are recorded
+  if (mode === 'session')
+    return recordTurn(ctx.project.wp, identity(input.session_id ?? process.env.CLAUDE_CODE_SESSION_ID ?? null), false)
   // A turn ends with something on the session's pages left: its turn goes on once, with that as the
   // reason; Claude Code marks a turn a hook continued (stop_hook_active), and that one ends, with
   // what is open shown to the reader instead.
   const agent = identity(input.session_id ?? process.env.CLAUDE_CODE_SESSION_ID ?? null)
   const left = await stopReminder(ctx, agent, inFlight(ctx, agent, input.transcript_path))
+  // the turn ends, unless the reminder below sends it on: then its next end is the one (turns.ts)
+  if (!left || input.stop_hook_active) recordTurn(ctx.project.wp, agent, true)
   if (!left) return
   if (input.stop_hook_active) return void console.log(JSON.stringify({ systemMessage: left.shown }))
   // As context for the turn, not a block: the turn goes on all the same (with the same guard,

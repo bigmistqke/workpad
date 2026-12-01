@@ -185,22 +185,43 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   assert.equal(proj.run(['listen', '--channel', '--wait'], { env }).status, 1)
 })
 
-test('ping --wait: ends when the pong is confirmed, or after its timeout without one', { timeout: 60000 }, async t => {
+test('ping --wait: ends when the pong is confirmed, or its timeout after the turn ended without one', { timeout: 60000 }, async t => {
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
   pageOf(proj, 's1', 'mine')
   const ch = await channel(proj, 's1')
   const exited = (child: ReturnType<Project['spawn']>) =>
     new Promise<number | null>(r => (child.exitCode !== null ? r(child.exitCode) : child.on('exit', code => r(code))))
+  const hook = (mode: string, input: object) =>
+    proj.run(['claude', 'hook', mode], { input: JSON.stringify({ session_id: 's1', ...input }) })
 
-  // nobody confirms: it gives up after its timeout, and says to listen
+  // a session whose turn ends nothing records: it gives up its timeout after the ping, and says to listen
   await until('the channel answers a ping', () => {
     const r = proj.run(['agent', 'ping'], { env: { CLAUDE_CODE_SESSION_ID: 's1' } })
     return r.status === 0 ? r : null
   }, 10000)
+  const unrecorded = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: 's1' }, 'agent', 'ping', '--wait', '--timeout', '2')
+  assert.equal(await exited(unrecorded), 1)
+  assert.match(unrecorded.output(), /no pong came within 2 s: nothing brings answers here\. Listen/)
+
+  // the session started under the hooks: its turn ends are recorded. While its turn runs, the
+  // timeout doesn't count: the pong can't come before the turn ends
+  hook('session', {})
   const late = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: 's1' }, 'agent', 'ping', '--wait', '--timeout', '2')
+  t.after(() => late.kill())
+  await new Promise(r => setTimeout(r, 4000))
+  assert.equal(late.exitCode, null, 'it waits while the turn runs')
+  // a turn the Stop hook sends on with a reminder (an answer nobody received) hasn't ended
+  answer(proj.dir, 'mine', 'a1')
+  assert.match(hook('stop', {}).stdout, /additionalContext/)
+  await new Promise(r => setTimeout(r, 3000))
+  assert.equal(late.exitCode, null, 'a turn sent on is still running')
+  // the turn ends: no pong came in the 2 s after it, so it gives up
+  const ended = Date.now()
+  hook('stop', { stop_hook_active: true })
   assert.equal(await exited(late), 1)
-  assert.match(late.output(), /no pong was confirmed in time: nothing brings answers here\. Listen/)
+  assert.ok(Date.now() - ended >= 1900, 'it counted from the turn end')
+  assert.match(late.output(), /no pong came within 2 s after your turn ended: nothing brings answers here\. Listen/)
 
   // the agent confirms the pong it pushed: the wait ends at once, confirmed
   const waiting = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: 's1' }, 'agent', 'ping', '--wait')
