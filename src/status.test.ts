@@ -22,6 +22,13 @@ const settle = (id: string, forms: string[], byAgent = true): WbEvent => ({
   data: { forms },
 })
 
+/** `whiteboard hold` holding `forms` with a reason, and `whiteboard release`. */
+const hold = (id: string, forms: string[], reason = 'waits for !2145', byAgent = true): WbEvent => ({
+  ...event(id, 'whiteboard:hold', byAgent ? 'cli' : undefined),
+  data: { forms, reason },
+})
+const release = (id: string, forms: string[]): WbEvent => ({ ...event(id, 'whiteboard:release', 'cli'), data: { forms } })
+
 const answer = event('a1', 'pick')
 const newer = event('a2', 'pick')
 const reply = event('r1', 'pick', 'cli')
@@ -48,6 +55,18 @@ const cases: [string, WbEvent[], Listener[], string[], string][] = [
   ['handled, then settled: handled', [answer, settle('c1', ['pick'])], [], ['a1'], 'handled'],
   ['received and asked again, then settled: settled', [answer, settle('c1', ['pick'])], [wait('pick')], ['a1'], 'settled'],
   ["a settle the reader's page appended: not settled", [settle('c1', ['pick'], false)], [], [], 'open'],
+  ['no answer, held by an agent: held', [hold('h1', ['pick'])], [], [], 'held'],
+  ['held, a wait asks for it: still held', [hold('h1', ['pick'])], [wait('pick')], [], 'held'],
+  ['held, another form named: open', [hold('h1', ['other'])], [], [], 'open'],
+  ['held, then released: open again', [hold('h1', ['pick']), release('r1', ['pick'])], [], [], 'open'],
+  ['released, then held again: held', [release('r1', ['pick']), hold('h1', ['pick'])], [], [], 'held'],
+  ['held, then settled: settled', [hold('h1', ['pick']), settle('c1', ['pick'])], [], [], 'settled'],
+  ['settled, then held: held', [settle('c1', ['pick']), hold('h1', ['pick'])], [], [], 'held'],
+  ['settled, held, released: settled as before', [settle('c1', ['pick']), hold('h1', ['pick']), release('r1', ['pick'])], [], [], 'settled'],
+  ['held, then answered after all: the answer counts', [hold('h1', ['pick']), answer], [], [], 'pending'],
+  ['held, answered, handled, asked again: open, the hold ended with the answer', [hold('h1', ['pick']), answer], [wait('pick')], ['a1'], 'open'],
+  ['answered, handled, asked again, then held: held', [answer, hold('h1', ['pick'])], [wait('pick')], ['a1'], 'held'],
+  ["a hold the reader's page appended: not held", [hold('h1', ['pick'], 'x', false)], [], [], 'open'],
 ]
 
 for (const [what, events, listeners, picked, expected] of cases) {
@@ -56,6 +75,37 @@ for (const [what, events, listeners, picked, expected] of cases) {
     assert.equal(questionState('pick', events, listeners, marks).state, expected)
   })
 }
+
+test('questionState says why a question is held, and who held it when', () => {
+  const marks = { received: () => false, handled: () => false }
+  const h = { ...hold('h1', ['pick'], 'waits for !2145'), ts: '2026-12-01T10:00:00.000Z', by: 'lead' }
+  assert.deepEqual(questionState('pick', [h], [], marks).hold, {
+    reason: 'waits for !2145',
+    since: '2026-12-01T10:00:00.000Z',
+    by: 'lead',
+  })
+  assert.equal(questionState('pick', [h, release('r1', ['pick'])], [], marks).hold, null)
+})
+
+test('projectStatus: a held question is not open, unheard or awaiting; it is listed with its reason', () => {
+  const s = projectStatus({
+    pages: [{ id: 'p', file: '/x/p.md', title: 'P', asks: ['pick', 'other'] }],
+    events: [{ ...hold('h1', ['pick'], 'waits for !2145'), ts: 't1', by: 'lead' }],
+    listeners: () => [],
+    forAgent: () => true,
+    forReader: () => false,
+  }).pages[0]!
+  assert.deepEqual(s.open, ['other'])
+  assert.deepEqual(s.unheard, ['other'])
+  assert.deepEqual(s.held, [{ name: 'pick', reason: 'waits for !2145', since: 't1', by: 'lead' }])
+  assert.deepEqual(
+    s.questions.map(q => q.state),
+    ['held', 'open'],
+  )
+  assert.equal(awaiting(s), 1)
+  // the turn-end reminders and status say nothing of it
+  assert.ok(!statusLines(s, 'p.md').join('\n').includes('pick'))
+})
 
 test('questionState gives the latest answer', () => {
   assert.equal(
@@ -72,6 +122,7 @@ const page = (over: Partial<PageStatus>): PageStatus => ({
   asks: [],
   questions: [],
   open: [],
+  held: [],
   unheard: [],
   unread: [],
   unreceived: [],

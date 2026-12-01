@@ -11,6 +11,10 @@
 //   pending   answered, but no agent has received the answer yet
 //   received  an agent has the answer, and hasn't handled it yet
 //   handled   an agent is done with its latest answer
+//   held      an agent put it on hold, with a reason ("waits for !2145"): it doesn't wait for the
+//             reader now, and it isn't settled either: released, it is open again (HOLD, RELEASE);
+//             an answer after all ends the hold, as it does a settle
+//   settled   answered elsewhere: an agent settled it (SETTLE)
 //
 // An answer (any event of the reader's an agent is handed) is received once a wait or watch printed
 // it, or the agent said it has it (`whiteboard:received`), so no other one takes it too; it is
@@ -37,7 +41,33 @@ import type { FormState, Listener, Marks, PageStatus, WbEvent } from './define.t
 export const isQuestionName = (name: string): boolean => !!name && !name.includes(':')
 
 /** The states, in the order a reader should see them: what waits on them first. */
-export const STATES: FormState[] = ['open', 'pending', 'received', 'handled', 'settled']
+export const STATES: FormState[] = ['open', 'pending', 'received', 'handled', 'held', 'settled']
+
+/** Why a question is held, who held it and when (HOLD). */
+export interface Hold {
+  reason: string
+  /** when it was held: the hold's time */
+  since: string
+  /** who held it, when the command line knew */
+  by: string | null
+}
+
+/** Does this event of an agent's name `name` among its `forms`? (SETTLE, HOLD, RELEASE) */
+const names = (e: WbEvent, type: string, name: string): boolean =>
+  e.type === type && !fromReader(e) && Array.isArray(e.data?.forms) && (e.data.forms as unknown[]).includes(name)
+
+/**
+ * The hold on question `name` in force, or null: the latest HOLD naming it, unless a RELEASE or a
+ * SETTLE came after it. Only the command line's count, as with SETTLE.
+ */
+export function holdOf(name: string, events: WbEvent[]): Hold | null {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]!
+    if (names(e, RELEASE, name) || names(e, SETTLE, name)) return null
+    if (names(e, HOLD, name)) return { reason: String(e.data.reason ?? ''), since: e.ts, by: e.by ?? null }
+  }
+  return null
+}
 
 /**
  * The questions of a page with the nested ones settled: a form in a message in the chat under a form
@@ -73,13 +103,11 @@ export function questionState(
   events: WbEvent[],
   listeners: Listener[],
   marks: Marks,
-): { state: FormState; last: WbEvent | undefined } {
+): { state: FormState; last: WbEvent | undefined; hold: Hold | null } {
   const last = events.findLast(e => e.type === name && fromReader(e))
   const askedAgain = listeners.some(l => l.type === name)
   // settled by an agent (`whiteboard settle`) since its last answer: an answer after it opens it again
-  const settled = events.findLastIndex(
-    e => e.type === SETTLE && !fromReader(e) && Array.isArray(e.data?.forms) && (e.data.forms as unknown[]).includes(name),
-  )
+  const settled = events.findLastIndex(e => names(e, SETTLE, name))
   const shut = settled >= 0 && settled > (last ? events.lastIndexOf(last) : -1)
   const state: FormState = !last
     ? 'open'
@@ -90,8 +118,11 @@ export function questionState(
       : marks.received(last.id)
         ? 'received'
         : 'pending'
-  // only a question that waits for the reader settles: an answer in stays the agent's to see to
-  return { state: shut && state === 'open' ? 'settled' : state, last }
+  // held by an agent since its last answer, and not released: an answer after it ends it, as it
+  // does a settle
+  const hold = holdOf(name, last ? events.slice(events.lastIndexOf(last) + 1) : events)
+  // only a question that waits for the reader settles or is held: an answer in stays the agent's to see to
+  return { state: state !== 'open' ? state : hold ? 'held' : shut ? 'settled' : 'open', last, hold }
 }
 
 /** Does anyone listen for the answer to question `name`? Not: it is unheard. */
@@ -147,6 +178,17 @@ export const HANDLED = 'whiteboard:handled'
  * open, they'd stay "unanswered" for good. Only the command line's count, as with RECEIVED.
  */
 export const SETTLE = 'whiteboard:settle'
+
+/**
+ * The type of the event that holds questions (`whiteboard hold`): `{ forms: [<name>…], reason }`. A
+ * held question waits on something other than the reader (another merge request, a decision
+ * elsewhere): it doesn't count as waiting for them, and it isn't settled: once released (RELEASE)
+ * it is open again. The page shows it held, with the reason. Only the command line's count.
+ */
+export const HOLD = 'whiteboard:hold'
+
+/** The type of the event that releases held questions (`whiteboard release`): `{ forms: [<name>…] }`. */
+export const RELEASE = 'whiteboard:release'
 
 /** The type of the event a wait or watch appends when it prints an answer: `{ event: <its id> }`. */
 export const RECEIVED = 'whiteboard:received'
@@ -341,13 +383,10 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
       const own = byPage.get(p.id) ?? []
       const listening = listeners(p.id)
       // where each question stands, as the page shows it
-      const questions = settleNested(
-        p.asks.map(name => ({
-          name,
-          state: questionState(name, own, listening, marks).state,
-        })),
-      )
+      const states = p.asks.map(name => ({ name, ...questionState(name, own, listening, marks) }))
+      const questions = settleNested(states.map(({ name, state }) => ({ name, state })))
       const open = questions.filter(q => q.state === 'open').map(q => q.name)
+      const held = states.flatMap(q => (q.state === 'held' && q.hold ? [{ name: q.name, ...q.hold }] : []))
       return {
         page: p.id,
         title: p.title,
@@ -356,6 +395,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
         asks: p.asks,
         questions,
         open,
+        held,
         unheard: open.filter(name => !heard(name, listening)),
         unread: unreadMessages(own, forReader, p.chats ? new Set(p.chats) : null),
         // the reader's events for an agent (a form's answers, plugin events declared handOut): those

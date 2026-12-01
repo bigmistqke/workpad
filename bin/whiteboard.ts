@@ -19,7 +19,6 @@ import {
   editEvent,
   handOut,
   SUBSCRIBE,
-  SETTLE,
   NAME,
   namesOf,
   rewrite,
@@ -51,6 +50,7 @@ import {
 } from '../src/entries.ts'
 import { compareVersions, VERSION } from '../src/package.ts'
 import { statusLines, whose } from '../src/status.ts'
+import { holdForms, releaseForms, settleForms } from '../src/formstate.ts'
 import { everyProject, holdChannel, listen } from '../src/listen.ts'
 import type { Listener, PageStatus, WbEvent } from '../src/define.ts'
 
@@ -514,6 +514,14 @@ async function currentSession(proj: Project): Promise<string | null> {
     console.error(`whiteboard: which session runs this: ${(err as Error).message}`)
   }
   return null
+}
+
+/** The status of one page, as the server says it; an error when there is no such page. */
+async function pageStatus(proj: Project, target: string): Promise<PageStatus> {
+  const id = pageId(proj, target)
+  const p = ((await api(`/api/status?page=${encodeURIComponent(id)}`)) as PageStatus[]).find(s => s.page === id)
+  if (!p) throw new Error(`no page ${id}`)
+  return p
 }
 
 async function status() {
@@ -1090,33 +1098,46 @@ switch (cmd) {
   case 'settle': {
     // questions a conclusion reached elsewhere answered (in a chat, the design moving on): settled,
     // they stop counting as unanswered (status, the page's counter, the turn-end check). The page's
-    // forms named, or with --all every open one (asked for, so it's never run by mistake); an
-    // answer after it opens one again (status.ts, SETTLE)
+    // forms named, or with --all every open (and held) one (asked for, so it's never run by
+    // mistake); an answer after it opens one again (status.ts, SETTLE)
     const proj = needProject()
     const target = positionals[0]
     if (!target) throw new Error('usage: whiteboard settle <page|file> <form>… | --all')
-    const id = pageId(proj, target)
-    const p = ((await api(`/api/status?page=${encodeURIComponent(id)}`)) as PageStatus[]).find(s => s.page === id)
-    if (!p) throw new Error(`no page ${id}`)
+    const p = await pageStatus(proj, target)
     const named = positionals.slice(1)
     if (named.length && opts.all) throw new Error('settle takes forms or --all, not both')
     if (!named.length && !opts.all)
       throw new Error(
-        `name the forms to settle, or --all for every open one: open on ${id} ${p.open.length ? `are ${p.open.join(', ')}` : 'is none'}`,
+        `name the forms to settle, or --all for every open one: open on ${p.page} ${p.open.length ? `are ${p.open.join(', ')}` : 'is none'}`,
       )
-    for (const name of named)
-      if (!p.asks.includes(name))
-        throw new Error(`no form ${name} on ${id}: its questions are ${p.asks.join(', ') || 'none'}`)
-    // only what waits for the reader settles: an answer in stays to see to
-    const answered = named.filter(name => !p.open.includes(name))
-    for (const name of answered) console.error(`whiteboard: ${name} isn't open (${p.questions.find(q => q.name === name)?.state}): left as it is`)
-    const forms = named.length ? named.filter(name => p.open.includes(name)) : p.open
-    if (!forms.length) {
-      console.log(`nothing to settle on ${id}`)
-      break
-    }
-    appendEvent(proj.eventsFile, { page: id, type: SETTLE, data: { forms } }, 'cli', await whoAmI(proj))
-    console.log(`settled on ${id}: ${forms.join(', ')}`)
+    const { forms, skipped } = settleForms(proj.eventsFile, p, opts.all ? 'all' : named, await whoAmI(proj))
+    for (const { name, state } of skipped) console.error(`whiteboard: ${name} isn't open (${state}): left as it is`)
+    console.log(forms.length ? `settled on ${p.page}: ${forms.join(', ')}` : `nothing to settle on ${p.page}`)
+    break
+  }
+  case 'hold': {
+    // a question that waits on something else than the reader (another merge, a decision
+    // elsewhere): held, with why, it stops counting as waiting for them, and is open again once
+    // released (status.ts, HOLD)
+    const proj = needProject()
+    const [target, ...rest] = positionals
+    const reason = rest.length > 1 ? rest.at(-1)! : ''
+    const forms = rest.slice(0, -1)
+    if (!target || !forms.length || !reason.trim())
+      throw new Error('usage: whiteboard hold <page|file> <form>… "<reason>"')
+    const p = await pageStatus(proj, target)
+    holdForms(proj.eventsFile, p, forms, reason, await whoAmI(proj))
+    console.log(`held on ${p.page}: ${forms.join(', ')} (${reason.trim()})`)
+    break
+  }
+  case 'release': {
+    // held questions, open again
+    const proj = needProject()
+    const [target, ...forms] = positionals
+    if (!target || !forms.length) throw new Error('usage: whiteboard release <page|file> <form>…')
+    const p = await pageStatus(proj, target)
+    releaseForms(proj.eventsFile, p, forms, await whoAmI(proj))
+    console.log(`released on ${p.page}: ${forms.join(', ')}`)
     break
   }
   case 'handled': {

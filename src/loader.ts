@@ -44,6 +44,8 @@ export const BUILTIN_COMMANDS = new Set([
   'check',
   'migrate',
   'settle',
+  'hold',
+  'release',
   'url',
   'anchors',
   'docs',

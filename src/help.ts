@@ -65,7 +65,17 @@ opencode()). Alone, it says your id and your name.
     usage: '<page|file> <form>… | --all',
     summary: 'settle questions answered elsewhere (a chat, the design moving on): no longer unanswered',
     details:
-      "A form a chat settled, or the design moved past, would otherwise stay \"unanswered\" for good: in `whiteboard status`, the page's counter, the turn-end check. Settled, it counts as answered elsewhere. With `--all`, every open question on the page; without forms or `--all` it settles nothing and says which are open. A form with an answer in is left as it is. If the reader answers a settled form after all, it is open again. Say what settled it in its chat first, so the reader sees why.",
+      "A form a chat settled, or the design moved past, would otherwise stay \"unanswered\" for good: in `whiteboard status`, the page's counter, the turn-end check. Settled, it counts as answered elsewhere. With `--all`, every open (or held) question on the page; without forms or `--all` it settles nothing and says which are open. A form with an answer in is left as it is. If the reader answers a settled form after all, it is open again. Say what settled it in its chat first, so the reader sees why.",
+  },
+  hold: {
+    usage: '<page|file> <form>… "<reason>"',
+    summary: 'hold questions that wait on something else ("waits for !2145"): not waiting for the reader, not settled',
+    details:
+      "A held form shows on the page with its reason, and counts nowhere as waiting for the reader: not in `whiteboard status`, the page's counter, the turn-end check or the overview's waiting column. It isn't settled either: `whiteboard release` opens it again. Only a question that waits for the reader is held (one held already takes the new reason). If the reader answers it after all, the answer counts and the hold ends.",
+  },
+  release: {
+    usage: '<page|file> <form>…',
+    summary: 'release held questions: they wait for the reader again',
   },
   check: {
     usage: '[<page|file>…]',

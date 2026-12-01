@@ -372,10 +372,15 @@ export interface PageStatus {
   subscribers: string[]
   /** the event types the page waits on the reader for: its named forms */
   asks: string[]
-  /** where each of them stands, as the page shows it: open, pending, received or handled */
+  /** where each of them stands, as the page shows it: open, pending, received, handled, held or settled */
   questions: { name: string; state: FormState }[]
   /** those waiting for the reader: no answer yet, or a running wait asks for a new one */
   open: string[]
+  /**
+   * those an agent put on hold (`whiteboard hold`), with why, when and by whom: they wait on
+   * something else, not on the reader, so they are not among `open`
+   */
+  held: { name: string; reason: string; since: string; by: string | null }[]
   /** the open ones no running wait or watch (but the fallback) takes */
   unheard: string[]
   /** the agent's messages on the page the reader hasn't read (see EventSpec.forReader) */
@@ -727,7 +732,8 @@ export interface Api {
   /**
    * The page's named forms and where each stands. The core looks after every `<form name>` without
    * an `action`: it sends a submit as an event, keeps drafts, puts the last answer back, and marks
-   * each form with its state (`data-wb-open`, `-pending`, `-received`, `-handled`). How that
+   * each form with its state (`data-wb-open`, `-pending`, `-received`, `-handled`, `-held`, `-settled`;
+   * a held form shows why in `data-wb-held`). How that
    * looks is the page's styles'; this is for drawing more than the attributes allow (a summary, a
    * count). It changes when the forms are marked again: the log, the listeners or the page changed.
    */
@@ -740,10 +746,12 @@ export interface Api {
  * - pending: answered, but nobody has picked the answer up yet
  * - received: someone has its latest answer
  * - handled: someone is done with its latest answer
+ * - held: an agent put it on hold, with a reason (`whiteboard hold`, "waits for !2145"): it waits on
+ *   something else, not on the reader; released (`whiteboard release`), it is open again
  * - settled: answered elsewhere, not by the form: an agent settled it (`whiteboard settle`), or it is
  *   a form in a message in the chat under a form that is decided (handled); it asks nothing any more
  */
-export type FormState = 'open' | 'pending' | 'received' | 'handled' | 'settled'
+export type FormState = 'open' | 'pending' | 'received' | 'handled' | 'held' | 'settled'
 
 /** What became of an answer: received (a wait or watch printed it, or the agent said so), handled (the agent acted on it). */
 export interface Marks {
@@ -758,6 +766,8 @@ export interface FormStatus {
   state: FormState
   /** its latest answer */
   last: WbEvent | undefined
+  /** why it is held, when it is (state `held`) */
+  hold: { reason: string; since: string; by: string | null } | null
 }
 
 // ---- blocks ------------------------------------------------------------------------------------

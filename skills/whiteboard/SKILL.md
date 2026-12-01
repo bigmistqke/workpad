@@ -156,6 +156,14 @@ terminal), link to the section or form instead of retelling it.
   <form>`. `whiteboard settle <file> --all` settles every open question on the
   page. A settled form counts nowhere; if the user answers it after all, it
   is open again.
+- When a question can't be answered yet because it waits on something else
+  (another merge request, a decision elsewhere), hold it rather than
+  settle it: `whiteboard hold <file> <form> "waits for !2145"`. The form
+  shows held, with the reason; it counts nowhere as waiting for the user
+  (status, the page's counter, the turn-end check, the overview), and it
+  isn't settled: once what it waits for is there, `whiteboard release
+  <file> <form>` opens it again. An answer the user gives after all ends
+  the hold.
 - When a question changes, rework it inside its form and keep the form's
   name. The chat belongs to the form by name: replace or rename the form and
   its chat moves to the end of the page, away from the question.

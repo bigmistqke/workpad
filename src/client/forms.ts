@@ -15,6 +15,9 @@
 //     data-wb-pending   answered, but no agent has received the answer yet
 //     data-wb-received  an agent received the answer, and hasn't handled it yet
 //     data-wb-handled   the agent handled its latest answer; data-wb-outcome quotes it in one line
+//     data-wb-held      an agent put it on hold (`whiteboard hold`): the attribute is the reason,
+//                       said on the form too (`.wb-form-held`), as it doesn't wait for the reader now
+//     data-wb-settled   answered elsewhere (`whiteboard settle`)
 // and, for a few seconds after a send went through, `data-wb-just-sent`, to confirm it
 //
 // How that looks is the page's: it styles the attributes, and can follow `api.forms.on`. A form
@@ -285,7 +288,25 @@ const ATTR: Record<FormState, string> = {
   pending: 'data-wb-pending',
   received: 'data-wb-received',
   handled: 'data-wb-handled',
+  held: 'data-wb-held',
   settled: 'data-wb-settled',
+}
+
+/**
+ * A held form says why at its top, under its title: "⏸ on hold: waits for !2145". The line is the
+ * page's, put back after each update; it goes once the form is released.
+ */
+function showHold(form: HTMLFormElement, reason: string | null) {
+  let el = form.querySelector<HTMLElement>(':scope > .wb-form-held')
+  if (reason == null) return void el?.remove()
+  if (!el) {
+    el = Object.assign(document.createElement('p'), { className: 'wb-form-held' })
+    el.setAttribute('role', 'note')
+    const title = form.querySelector(':scope > .wb-form-title')
+    if (title) title.after(el)
+    else form.prepend(el)
+  }
+  el.textContent = reason ? `⏸ on hold: ${reason}` : '⏸ on hold'
 }
 
 /** One line quoting an answer: what was chosen, then what was written. */
@@ -331,12 +352,17 @@ function mark() {
     return { form, name, ...questionState(name, api.events(), listening, api.marks) }
   })
   // a form in a message under a decided form asks nothing any more (settleNested, as the server says)
+  const holds = new Map(found.map(f => [f.form, f.hold]))
   current = settleNested(found).map(({ form, name, state, last }) => {
     for (const st of STATES) form.toggleAttribute(ATTR[st], st === state)
+    const hold = state === 'held' ? (holds.get(form) ?? null) : null
+    // held: the attribute says why
+    if (hold) form.setAttribute(ATTR.held, hold.reason)
+    showHold(form, hold ? hold.reason : null)
     if (state === 'received' || state === 'handled') form.dataset.wbOutcome = outcome(last!.data, last!.action)
     else delete form.dataset.wbOutcome
     showStatus(form)
-    return { form, name, state, last }
+    return { form, name, state, last, hold }
   })
   forms_.notify()
 }

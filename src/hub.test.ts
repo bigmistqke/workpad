@@ -144,6 +144,32 @@ test("the overview at /: every project's pages as columns, by state and by proje
   )
 })
 
+test('a held question waits for no one: not open in the index, its page not in the overview\'s waiting column', async () => {
+  const log = path.join(root, 'rg/develop/.whiteboard/events.ndjson')
+  const append = (type: string, data: Record<string, unknown>) =>
+    fs.appendFileSync(
+      log,
+      JSON.stringify({ id: `${Date.now().toString(36)}-${type.length}abcdef`, ts: new Date().toISOString(), page: 'plan', type, action: null, data, from: 'cli' }) + '\n',
+    )
+  const plan = async () =>
+    ((await (await fetch(`${base}/api/index`)).json()) as { base: string; pages: { page: string; open: string[] }[] }[])
+      .find(p => p.base === '/rg/develop')!
+      .pages.find(p => p.page === 'plan')!
+  const waiting = async () =>
+    /<h2>Waiting for you<\/h2>[\s\S]*?href="\/rg\/develop\/plan"/.test(
+      /data-board="state">([\s\S]*?)<\/section>/.exec(await (await fetch(`${base}/`)).text())?.[1] ?? '',
+    )
+  append('whiteboard:hold', { forms: ['pick'], reason: 'waits for !2145' })
+  try {
+    assert.deepEqual((await plan()).open, [])
+    assert.equal(await waiting(), false)
+  } finally {
+    append('whiteboard:release', { forms: ['pick'] })
+  }
+  assert.deepEqual((await plan()).open, ['pick'])
+  assert.equal(await waiting(), true)
+})
+
 test("an entry's projects, as a page's menu of what waits elsewhere asks for them", async () => {
   const projects = (await (await fetch(`${base}/api/index?entry=rg`)).json()) as {
     label: string

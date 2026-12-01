@@ -1010,6 +1010,16 @@ form[data-wb-received] {
 form[data-wb-settled] {
   opacity: 0.55;
 }
+/* held: an agent put it on hold (`whiteboard hold`); it waits on something else, not on the reader,
+   so no ring; it steps back, and says why at its top */
+form[data-wb-held] > :not(.wb-form-held, .wb-form-title, [data-block='chat-thread']) {
+  opacity: 0.55;
+}
+.wb-form-held {
+  margin: 0 0 var(--space-sm);
+  font: var(--ui-text)/var(--ui-line-height) var(--sans);
+  color: var(--muted);
+}
 form[data-wb-state='failed'] {
   --wb-ring: var(--bad);
 }
