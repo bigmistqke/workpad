@@ -849,11 +849,12 @@ switch (cmd) {
     }
     const pages = (n: number) => `${n} page${n === 1 ? '' : 's'}`
     const folders = renames.filter(r => !r.what.startsWith(' ')).length
-    const moved = folders ? `${folders} folder${folders === 1 ? '' : 's'} moved to the new name` : ''
+    const moved = folders ? `${folders} folder${folders === 1 ? '' : 's'}` : ''
     if (!changed && !moved) console.log(`nothing to migrate: ${pages(files.length)} in the current syntax`)
-    else if (opts.write) console.log(`migrated ${[moved, changed && pages(changed)].filter(Boolean).join(' and ')}`)
+    else if (opts.write)
+      console.log([moved && `moved ${moved} to the new name`, changed && `migrated ${pages(changed)}`].filter(Boolean).join('; '))
     else {
-      const todo = [moved && moved.replace('moved', 'to move'), changed && `${pages(changed)} to migrate`]
+      const todo = [moved && `${moved} to move to the new name`, changed && `${pages(changed)} to migrate`]
       const how = moved ? 'does it' : `rewrites ${changed === 1 ? 'it' : 'them'}`
       console.log(`${todo.filter(Boolean).join(' and ')}; workpad migrate --write ${how}`)
       process.exit(1)
