@@ -23,6 +23,13 @@ export const waitingOn = (p: IndexPage): Waiting => ({
 
 export const total = (w: Waiting): number => w.open + w.unread + w.unreceived
 
+/**
+ * How much a card needs the reader: something waiting on it first, then the newest update (its file,
+ * or an agent's message or question on it) first.
+ */
+export const byAttention = (a: Card, b: Card): number =>
+  Number(total(b.waiting) > 0) - Number(total(a.waiting) > 0) || b.page.updated - a.page.updated
+
 /** A page on the board, with the project it is in. */
 export interface Card<P extends IndexProject = IndexProject> {
   page: IndexPage
@@ -48,10 +55,10 @@ export function byState<P extends IndexProject>(
   for (const project of projects)
     for (const page of project.pages) {
       const card = { page, project, waiting: waitingOn(page) }
-      const column = total(card.waiting) > 0 ? 'waiting' : now - page.mtime <= activeFor ? 'active' : 'quiet'
+      const column = total(card.waiting) > 0 ? 'waiting' : now - page.updated <= activeFor ? 'active' : 'quiet'
       columns[column].push(card)
     }
-  for (const cards of [columns.waiting, columns.active, columns.quiet]) cards.sort((a, b) => b.page.mtime - a.page.mtime)
+  for (const cards of [columns.waiting, columns.active, columns.quiet]) cards.sort(byAttention)
   return columns
 }
 
@@ -70,7 +77,7 @@ export function byProject<P extends IndexProject>(projects: readonly P[]): Proje
     .map(project => {
       const cards = project.pages
         .map(page => ({ page, project, waiting: waitingOn(page) }))
-        .sort((a, b) => b.page.mtime - a.page.mtime)
+        .sort(byAttention)
       const waiting = cards.reduce(
         (sum, c) => ({
           open: sum.open + c.waiting.open,

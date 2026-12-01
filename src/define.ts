@@ -412,6 +412,8 @@ export interface PageStatus {
   unhandled: WpEvent[]
   /** the chats on the page whose latest message is the reader's: waiting for the agent's reply */
   awaitingReply: string[]
+  /** when an agent last added to the page's log (a message, a question in a chat), or null */
+  updated: string | null
   /** the running waits and watches that cover the page */
   listeners: Listener[]
 }
@@ -484,6 +486,8 @@ export interface IndexPage {
   url: string
   /** when its file last changed, in ms */
   mtime: number
+  /** when it last changed for the reader, in ms: its file, or an agent's message or question on it */
+  updated: number
   /** its questions waiting for the reader */
   open: string[]
   /** the agent's messages on it the reader hasn't read */
@@ -503,7 +507,7 @@ export interface IndexProject {
   base: string
   /** its pages, the latest changed first */
   pages: IndexPage[]
-  /** when one of its pages last changed; 0 without pages */
+  /** when one of its pages was last updated (IndexPage.updated); 0 without pages */
   active: number
   error?: string
 }

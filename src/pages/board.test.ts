@@ -6,12 +6,19 @@ import { ACTIVE_FOR, byProject, byState, withoutPages } from './board.ts'
 const NOW = Date.parse('2026-11-30T16:40:00Z')
 const MIN = 60_000
 
-function page(name: string, minutesAgo: number, waits: Partial<Pick<IndexPage, 'open' | 'unread' | 'unreceived'>> = {}) {
+/** A page whose file changed `minutesAgo`; `updatedAgo`: an agent's message or question on it since. */
+function page(
+  name: string,
+  minutesAgo: number,
+  waits: Partial<Pick<IndexPage, 'open' | 'unread' | 'unreceived'>> = {},
+  updatedAgo = minutesAgo,
+) {
   return {
     page: name,
     title: name,
     url: `/x/${name}`,
     mtime: NOW - minutesAgo * MIN,
+    updated: NOW - Math.min(minutesAgo, updatedAgo) * MIN,
     open: [],
     unread: 0,
     unreceived: 0,
@@ -20,7 +27,7 @@ function page(name: string, minutesAgo: number, waits: Partial<Pick<IndexPage, '
 }
 
 function project(label: string, pages: IndexPage[]): IndexProject {
-  const sorted = pages.toSorted((a, b) => b.mtime - a.mtime)
+  const sorted = pages.toSorted((a, b) => b.updated - a.updated)
   return {
     entry: 'rg',
     group: label,
@@ -29,7 +36,7 @@ function project(label: string, pages: IndexPage[]): IndexProject {
     dir: `/rg/${label}`,
     base: `/rg/${label}`,
     pages: sorted,
-    active: sorted[0]?.mtime ?? 0,
+    active: sorted[0]?.updated ?? 0,
   }
 }
 
@@ -84,6 +91,11 @@ test('by project: the projects with pages, newest first, with what waits on all 
     columns[0]!.cards.map(c => c.page.page),
     ['awaiting-you', 'sessions', 'old'],
   )
+  // in a column, what waits for the reader first, however old, then the newest
+  assert.deepEqual(
+    columns[1]!.cards.map(c => c.page.page),
+    ['retry-requests', 'handed-in', 'retry-state'],
+  )
   assert.deepEqual(columns[0]!.waiting, { open: 2, unread: 4, unreceived: 0 })
   assert.deepEqual(columns[1]!.waiting, { open: 0, unread: 1, unreceived: 1 })
   assert.deepEqual(columns[2]!.waiting, { open: 0, unread: 0, unreceived: 0 })
@@ -98,4 +110,18 @@ test('projects without pages are in neither layout, but folded apart by name', (
   const all = [...columns.waiting, ...columns.active, ...columns.quiet]
   assert.ok(all.every(c => c.project.pages.length))
   assert.equal(all.length, 7)
+})
+
+test("a message or question on a page counts as its update, not only its file's change", () => {
+  // its file a day old, an agent's message on it five minutes ago: active, and before a page edited ten minutes ago
+  const p = project('p', [page('edited', 10), page('talked-on', 60 * 24, {}, 5)])
+  const columns = byState([p], NOW)
+  assert.deepEqual(
+    columns.active.map(c => c.page.page),
+    ['talked-on', 'edited'],
+  )
+  assert.deepEqual(
+    byProject([p])[0]!.cards.map(c => c.page.page),
+    ['talked-on', 'edited'],
+  )
 })

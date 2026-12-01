@@ -403,6 +403,9 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
         unreceived: own.filter(e => fromReader(e) && forAgent(e.type) && !received.has(e.id) && !handled.has(e.id)),
         unhandled: own.filter(e => fromReader(e) && forAgent(e.type) && received.has(e.id) && !handled.has(e.id)),
         awaitingReply: awaitingReply(own),
+        // what an agent last did on the page besides editing it (a message, a question in a chat):
+        // the reader's own events and the log's bookkeeping (received, handled, read…) aren't news
+        updated: own.findLast(e => !fromReader(e) && !e.type.startsWith('workpad:'))?.ts ?? null,
         listeners: listening,
       }
     }),

@@ -418,7 +418,7 @@ function card(c: Card<BoardProject>, withProject: boolean) {
     <a class="wp-board-title" href="${c.page.url}">${c.page.title}</a>
     ${counts(c.waiting, `${c.page.url}#wp-waiting`)}
     ${withProject && html`<span class="wp-board-project">${c.project.label}</span>`}
-    <span class="wp-meta wp-board-when">edited ${time(c.page.mtime)}</span>
+    <span class="wp-meta wp-board-when">updated ${time(c.page.updated)}</span>
   </li>`
 }
 

@@ -128,6 +128,7 @@ const page = (over: Partial<PageStatus>): PageStatus => ({
   unreceived: [],
   unhandled: [],
   awaitingReply: [],
+  updated: null,
   listeners: [],
   ...over,
 })

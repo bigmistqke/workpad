@@ -231,12 +231,13 @@ export function createHub({
         title: p.title,
         url: `${s.base}/${p.page.split('/').map(encodeURIComponent).join('/')}`,
         mtime: mtimeOf(p.file),
+        updated: Math.max(mtimeOf(p.file), p.updated ? Date.parse(p.updated) : 0),
         open: p.open,
         unread: p.unread.length,
         unreceived: p.unreceived.length,
       }))
-      .toSorted((a, b) => b.mtime - a.mtime)
-    return { ...at, pages, active: pages[0]?.mtime ?? 0 }
+      .toSorted((a, b) => b.updated - a.updated)
+    return { ...at, pages, active: pages[0]?.updated ?? 0 }
   }
   const index = () => Promise.all([...served.values()].map(indexOf))
 
