@@ -30,6 +30,91 @@ export function applyBoard(view: View = (document.documentElement.dataset.wbBoar
     b.setAttribute('aria-pressed', String(b.dataset.wbBoard === view))
 }
 
+// ---- search -----------------------------------------------------------------------------------
+// A query narrows both layouts to what matches every word of it: a page by its title and its
+// project, a file by its title and name, a project by its name (then all of it stays). Columns
+// left empty go; folds with a match open while it lasts. The query is the address's `?q=`, and
+// lives here, not in the input a live update writes again, so it is applied again after each.
+
+let query = new URLSearchParams(location.search).get('q') ?? ''
+
+const ITEMS = '.wb-board-card, .wb-folded-documents .wb-index li, .wb-board-empty li'
+
+/** Narrow the overview to `query` (all of it with none); asked again after each live update. */
+export function applySearch() {
+  const input = document.querySelector<HTMLInputElement>('.wb-board-search')
+  if (!input) return
+  if (input.value !== query && document.activeElement !== input) input.value = query
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const hit = (text: string) => words.every(w => text.includes(w))
+  document.documentElement.toggleAttribute('data-wb-searching', words.length > 0)
+  for (const board of document.querySelectorAll<HTMLElement>('.wb-board')) {
+    let columns = 0
+    for (const col of board.querySelectorAll<HTMLElement>(':scope > .wb-board-column')) {
+      const head = (col.querySelector('.wb-board-head, :scope > summary')?.textContent ?? '').toLowerCase()
+      const whole = words.length > 0 && hit(head)
+      let shown = 0
+      for (const item of col.querySelectorAll<HTMLElement>(ITEMS)) {
+        const show = !words.length || whole || hit(`${item.textContent ?? ''} ${head}`.toLowerCase())
+        item.hidden = !show
+        if (show) shown++
+      }
+      // a fold with a match opens while searching, and closes again after, as it was
+      const folds = [...col.querySelectorAll<HTMLDetailsElement>('details')]
+      // the column of projects without pages is a fold itself
+      if (col instanceof HTMLDetailsElement) folds.unshift(col)
+      for (const d of folds) {
+        const has = [...d.querySelectorAll<HTMLElement>(ITEMS)].some(i => !i.hidden)
+        if (words.length && has && !d.open) {
+          d.open = true
+          d.dataset.wbSearchOpened = ''
+        } else if ((!words.length || !has) && 'wbSearchOpened' in d.dataset) {
+          d.open = false
+          delete d.dataset.wbSearchOpened
+        }
+      }
+      col.hidden = words.length > 0 && !whole && shown === 0
+      if (!col.hidden) columns++
+    }
+    board.dataset.wbMatches = String(columns)
+  }
+  const none = document.querySelector<HTMLElement>('.wb-board-nomatch')
+  const current = document.querySelector<HTMLElement>(`.wb-board[data-board="${document.documentElement.dataset.wbBoard ?? 'state'}"]`)
+  if (none) none.hidden = !words.length || current?.dataset.wbMatches !== '0'
+}
+
+function setQuery(q: string) {
+  query = q
+  const url = new URL(location.href)
+  if (q) url.searchParams.set('q', q)
+  else url.searchParams.delete('q')
+  history.replaceState(history.state, '', url)
+  applySearch()
+}
+
+function trackSearch() {
+  document.addEventListener('input', e => {
+    const input = e.target as HTMLInputElement
+    if (input.matches?.('.wb-board-search')) setQuery(input.value)
+  })
+  document.addEventListener('keydown', e => {
+    const input = document.querySelector<HTMLInputElement>('.wb-board-search')
+    if (!input) return
+    const typing = (e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')
+    // `/` anywhere but in a field: to the search
+    if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault()
+      input.focus()
+      input.select()
+    } else if (e.key === 'Escape' && e.target === input) {
+      input.value = ''
+      setQuery('')
+      input.blur()
+    }
+  })
+  applySearch()
+}
+
 export function trackBoard() {
   document.addEventListener('click', e => {
     const button = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wb-board]')
@@ -45,6 +130,8 @@ export function trackBoard() {
     else url.searchParams.set('columns', view)
     history.replaceState(history.state, '', url)
     applyBoard(view)
+    applySearch()
   })
   applyBoard(chosen())
+  trackSearch()
 }

@@ -324,9 +324,8 @@ function card(c: Card<BoardProject>, withProject: boolean) {
   return html`<li class="wb-board-card${total(c.waiting) > 0 ? ' wb-board-waits' : ''}">
     <a class="wb-board-title" href="${c.page.url}">${c.page.title}</a>
     ${counts(c.waiting, `${c.page.url}#wb-waiting`)}
-    <span class="wb-meta">${withProject && html`<span class="wb-board-project">${c.project.label}</span> · `}edited
-      ${time(c.page.mtime)}</span
-    >
+    ${withProject && html`<span class="wb-board-project">${c.project.label}</span>`}
+    <span class="wb-meta wb-board-when">edited ${time(c.page.mtime)}</span>
   </li>`
 }
 
@@ -394,10 +393,21 @@ function board(projects: BoardProject[], now: number) {
       </header>
       ${documentsOf(p.dir, p.base, () => null, true, undefined, true)}
     </section>`
-  return html`<div class="wb-board-switch" role="group" aria-label="Columns">
-      <button type="button" data-wb-board="state">By state</button
-      ><button type="button" data-wb-board="project">By project</button>
+  return html`<div class="wb-board-bar">
+      <div class="wb-board-switch" role="group" aria-label="Columns">
+        <button type="button" data-wb-board="state">By state</button
+        ><button type="button" data-wb-board="project">By project</button>
+      </div>
+      <input
+        type="search"
+        class="wb-board-search"
+        placeholder="Search pages, projects, files  /"
+        aria-label="Search the overview"
+        autocomplete="off"
+        spellcheck="false"
+      />
     </div>
+    <p class="wb-board-nomatch" hidden>Nothing here matches.</p>
     <div class="wb-board" data-board="state">
       ${stateColumn('waiting', 'Waiting for you', '')}
       ${stateColumn('active', 'Active', `changed in the last ${hours} hours`)}

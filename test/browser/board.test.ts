@@ -131,6 +131,34 @@ test(
       projects.map((_, i) => i === 1),
       'only the column with something waiting is marked',
     )
+    // the search: what matches every word stays, by page, project or file; empty columns go;
+    // a fold with a match opens; the query is in the address; Esc clears it
+    await tab.fill('.wb-board-search', 'docs')
+    assert.match(tab.url(), /[?&]q=docs/)
+    projects = await columns('project')
+    assert.deepEqual(
+      projects.filter(c => c.visible).map(c => c.title),
+      ['worktrees › docs-only'],
+      'only the project whose name or files match',
+    )
+    await tab.fill('.wb-board-search', 'asks plan')
+    projects = await columns('project')
+    assert.deepEqual(projects.filter(c => c.visible).map(c => c.title), ['jobs › asks'])
+    assert.deepEqual(
+      await tab.$$eval('.wb-board[data-board=project] .wb-board-card:not([hidden]) .wb-board-title', as => as.map(a => a.textContent)),
+      ['Plan'],
+    )
+    await tab.fill('.wb-board-search', 'empty-b')
+    assert.equal(await tab.isVisible('.wb-board[data-board=project] .wb-board-empty li:not([hidden])'), true, 'the fold opened')
+    await tab.fill('.wb-board-search', 'nothing like this')
+    assert.equal(await tab.isVisible('.wb-board-nomatch'), true)
+    await tab.press('.wb-board-search', 'Escape')
+    assert.doesNotMatch(tab.url(), /[?&]q=/)
+    assert.equal(await tab.isVisible('.wb-board-nomatch'), false)
+    projects = await columns('project')
+    assert.ok(projects.every(c => c.visible), 'all back')
+    assert.equal(await tab.isVisible('.wb-board[data-board=project] .wb-board-empty li'), false, 'the fold closed again')
+
     // the columns scroll sideways, the page itself does not
     const widths = await tab.$eval('.wb-board[data-board=project]', el => ({
       board: el.scrollWidth,

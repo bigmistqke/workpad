@@ -1167,6 +1167,42 @@ form[data-wb-just-sent] .wb-folded-change {
   left: 0;
   padding-top: 64px;
 }
+/* above the columns: the switch, and the search beside it */
+.wb-board-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-md) var(--space-xl);
+}
+input.wb-board-search {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 0;
+  height: auto;
+  flex: 0 1 22rem;
+  min-width: 12rem;
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  color: var(--text);
+  background: var(--surface);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: var(--space-xs) var(--space-xl);
+}
+input.wb-board-search:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+input.wb-board-search::placeholder {
+  color: var(--muted);
+}
+/* what a search leaves out goes, whatever display its kind has */
+.wb-board [hidden] {
+  display: none !important;
+}
+.wb-board-nomatch {
+  color: var(--muted);
+  font: var(--ui-text)/var(--ui-line-height) var(--sans);
+}
 .wb-board-switch {
   display: inline-flex;
   border: var(--hairline) solid var(--border);
@@ -1273,9 +1309,19 @@ form[data-wb-just-sent] .wb-folded-change {
 .wb-board-title:hover {
   text-decoration: underline;
 }
-.wb-board-card > .wb-meta {
+.wb-board-card > .wb-meta,
+.wb-board-card > .wb-board-project {
   flex: 1 1 100%;
   overflow-wrap: anywhere;
+}
+/* under a card's title: the project it is in, read before when it changed, which steps back */
+.wb-board-card > .wb-board-project {
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  color: color-mix(in srgb, var(--text) 72%, var(--muted));
+}
+.wb-board-card > .wb-board-when {
+  color: color-mix(in srgb, var(--muted) 72%, var(--surface));
+  margin-top: calc(var(--space-xs) * -1);
 }
 .wb-board-none {
   margin: 0;

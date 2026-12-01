@@ -11,7 +11,7 @@ import { trackWaiting } from './waiting'
 import { trackElsewhere } from './elsewhere'
 import { trackLive } from './live'
 import { applySorts, trackSorts } from './sort'
-import { applyBoard, trackBoard } from './board'
+import { applyBoard, applySearch, trackBoard } from './board'
 import { trackSticky } from './sticky'
 import { beforeUpdate, trackPlace } from './place'
 import { trackWindows } from './window'
@@ -330,6 +330,7 @@ async function refresh() {
   // rest of the update, so it never shows unsorted
   applySorts()
   applyBoard()
+  applySearch()
   restorePlace()
   const updated = document.getElementById('wb-updated')
   if (updated && data.mtime) updated.dataset.ts = String(data.mtime)
