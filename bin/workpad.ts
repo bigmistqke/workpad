@@ -38,7 +38,7 @@ import { archived, archiveFile } from '../src/archive.ts'
 import { thread } from '../src/thread.ts'
 import { markdownFiles, migrate } from '../src/migrate.ts'
 import { OLD, machineSteps, oldProjectDir, projectSteps } from '../src/rename.ts'
-import { anchorsOf, hashOf, type Anchor } from '../src/anchors.ts'
+import { anchorsOf, hashOf, nearest, type Anchor } from '../src/anchors.ts'
 import { projectToken } from '../src/auth.ts'
 import { PACKAGE_DIR, packagePath } from '../src/package.ts'
 import {
@@ -866,6 +866,58 @@ switch (cmd) {
         .replace(/&#39;/g, "'")
         .replace(/&amp;/g, '&')
         .trim()
+    // the anchors of each page a link goes to, rendered once (null: there is no such page)
+    const anchorsOfPage = new Map<string, Promise<string[] | null>>()
+    const anchorsFor = (page: string) => {
+      if (!anchorsOfPage.has(page))
+        anchorsOfPage.set(
+          page,
+          anchorsAt(base, page).then(
+            as => as.map(a => a.id),
+            () => null,
+          ),
+        )
+      return anchorsOfPage.get(page)!
+    }
+    const served = new URL(base)
+    const root = served.pathname.replace(/\/$/, '')
+    /**
+     * The links of a rendered page to a place on another page of this project (`decisions.md#form:x`,
+     * or its own page by its file) whose anchor that page doesn't have. A link to `#…` alone is the
+     * render's own notice; one to another project, server or site isn't checked.
+     */
+    const brokenLinks = async (id: string, body: string): Promise<string[]> => {
+      const out: string[] = []
+      for (const m of body.matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)) {
+        const href = text(m[1])
+        if (!href || href.startsWith('#')) continue
+        let url: URL
+        try {
+          url = new URL(href, `${base}/${id.split('/').map(encodeURIComponent).join('/')}`)
+        } catch {
+          continue
+        }
+        if (url.origin !== served.origin || !url.pathname.startsWith(`${root}/`) || url.hash.length < 2) continue
+        let page: string
+        let anchor: string
+        try {
+          page = decodeURIComponent(url.pathname.slice(root.length + 1)).replace(/\/$/, '')
+          anchor = decodeURIComponent(url.hash.slice(1))
+        } catch {
+          continue
+        }
+        // a chat message is drawn later, and a file of the repository other than markdown has none
+        if (anchor.startsWith('message:')) continue
+        const repo = page === '-' || page.startsWith('-/')
+        if (repo ? !/\.(md|markdown)$/i.test(page) : path.extname(page) && !/\.md$/i.test(page)) continue
+        if (!repo) page = page.replace(/\.md$/i, '')
+        const has = await anchorsFor(page)
+        if (!has) out.push(`a link to \`${page}${hashOf(anchor)}\`: there is no page ${page}`)
+        else if (!has.includes(anchor))
+          out.push(`a link to \`${page}${hashOf(anchor)}\`, which ${page} doesn't have${nearest(anchor, has)}`)
+      }
+      return out
+    }
     let found = 0
     const config = new Set<string>()
     for (const id of ids) {
@@ -876,10 +928,13 @@ switch (cmd) {
         continue
       }
       const { html: body = '', notices = [] } = (await res.json()) as { html?: string; notices?: string[] }
+      anchorsOfPage.set(id, Promise.resolve(anchorsOf(body).map(a => a.id)))
       const errors = [...body.matchAll(/<(\w+) class="wp-error"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => text(m[2]))
       // the config's errors are every page's: said once, at the end
       for (const n of notices) if (n.startsWith('config: ')) config.add(n)
-      const problems = [...new Set([...notices.filter(n => !n.startsWith('config: ')), ...errors])]
+      const problems = [
+        ...new Set([...notices.filter(n => !n.startsWith('config: ')), ...errors, ...(await brokenLinks(id, body))]),
+      ]
       if (!problems.length) continue
       found += problems.length
       console.log(`${id}\n${problems.map(p => `  ${p.replace(/\n/g, '\n    ')}`).join('\n')}`)

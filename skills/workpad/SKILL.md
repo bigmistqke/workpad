@@ -48,7 +48,8 @@ them all.
    is wrong as the page renders (a block nobody brings, a form's input
    outside its form because a block inside it is one colon short, a
    diagram that doesn't parse, an attribute a block doesn't read, a link to
-   an anchor that isn't there) and exits 1. Fix what it says before telling
+   an anchor that isn't there, on the page or on another page of the
+   project, with the nearest it has) and exits 1. Fix what it says before telling
    the user the page is ready; the page shows the same above it. After
    workpad is updated to a release that changed the syntax, `workpad
    migrate` lists the pages written the old way and `workpad migrate

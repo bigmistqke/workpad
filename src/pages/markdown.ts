@@ -14,7 +14,7 @@ import remarkRehype from 'remark-rehype'
 import rehypeStringify from 'rehype-stringify'
 import { toString } from 'mdast-util-to-string'
 import { html, raw, type Html } from '../html.ts'
-import { anchorsOf, slugText } from '../anchors.ts'
+import { anchorsOf, nearest, slugText } from '../anchors.ts'
 import { agentMessagesIn, isQuestionName } from '../status.ts'
 import type { ResolvedBlock } from './blocks.ts'
 import type { Plugin, TextLink, WpEvent } from '../define.ts'
@@ -1005,7 +1005,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   const out = stringify(tree.children ?? [])
   // a link to a place on this page that isn't there; a chat message's (#message:) are drawn later
   if (links.length) {
-    const ids = new Set(anchorsOf(String(out)).map(a => a.id))
+    const ids = anchorsOf(String(out)).map(a => a.id)
     for (const url of links) {
       let id = url.slice(1)
       try {
@@ -1013,8 +1013,8 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
       } catch {
         /* as written */
       }
-      if (id && !id.startsWith('message:') && !ids.has(id))
-        problem(`a link to \`${url}\`, which this page doesn't have: \`workpad anchors\` lists what it has`)
+      if (id && !id.startsWith('message:') && !ids.includes(id))
+        problem(`a link to \`${url}\`, which this page doesn't have${nearest(id, ids)}`)
     }
   }
   // blocks of one plugin can share a stylesheet (the form and its fields): linked once

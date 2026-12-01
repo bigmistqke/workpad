@@ -83,3 +83,35 @@ export function anchorsOf(html: string): Anchor[] {
 
 /** A hash as a link writes it: escaped where it must be, the colon and slash of an id left readable. */
 export const hashOf = (id: string): string => '#' + encodeURIComponent(id).replace(/%3A/gi, ':').replace(/%2F/gi, '/')
+
+/** How many single-character edits turn `a` into `b`. */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    row = next
+  }
+  return row[b.length]
+}
+
+/**
+ * Of a page's anchors, the `n` whose ids are nearest `id` by name, nearest first: what a link to a
+ * missing anchor most likely meant. One of its own kind (`form:` for `form:…`) comes before one of
+ * another at the same distance.
+ */
+export function closest(id: string, ids: string[], n = 3): string[] {
+  const kind = id.includes(':') ? id.slice(0, id.indexOf(':') + 1) : ''
+  return ids
+    .map(other => ({ other, d: distance(id, other) - (kind && other.startsWith(kind) ? 0.5 : 0) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, n)
+    .map(c => c.other)
+}
+
+/** For a message about a missing anchor: `; nearest: #a, #b` of those a page has, or how to list them. */
+export const nearest = (id: string, ids: string[]): string =>
+  ids.length
+    ? `; nearest: ${closest(id, ids).map(hashOf).join(', ')} (\`workpad anchors\` lists all)`
+    : '; it has no anchors'
