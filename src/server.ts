@@ -106,6 +106,9 @@ const MIME: Record<string, string> = {
   '.csv': 'text/csv; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
 }
+/** How many of the browser's latest events the server knows by id, to answer a retried send with the first. */
+const APPENDED_KEPT = 1000
+
 // files in .workpad/ that are the server's own bookkeeping, not content
 const OWN_FILES = new Set(['events.ndjson', 'server.json', 'server.log', 'server.lock', 'token'])
 
@@ -799,8 +802,17 @@ export function createServer(
   }
 
   const clients = new Set<WatchClient>()
-  /** what the browser appended lately, by id: a send it retries is answered with what it got */
-  const appended = new Map<string, WpEvent>()
+  /**
+   * what the browser appended lately, by id: a send it retries is answered with what it got. From
+   * the log at the start, so a retry that comes after a restart (the first try got in, its answer
+   * didn't get out) is no second answer either.
+   */
+  const appended = new Map<string, WpEvent>(
+    readEvents(project.eventsFile)
+      .filter(e => !e.from)
+      .slice(-APPENDED_KEPT)
+      .map(e => [e.id, e]),
+  )
   function notify(client: WatchClient, kind: string) {
     client.pending ??= new Set()
     if (client.pending.size === 0)
@@ -1136,7 +1148,7 @@ export function createServer(
         if (again) return sendJson(res, 200, again)
         const event = appendEvent(project.eventsFile, body)
         appended.set(event.id, event)
-        if (appended.size > 1000) appended.delete(appended.keys().next().value!)
+        if (appended.size > APPENDED_KEPT) appended.delete(appended.keys().next().value!)
         return sendJson(res, 200, event)
       }
       // an agent shows the reader a place on a page: every tab with it open scrolls there

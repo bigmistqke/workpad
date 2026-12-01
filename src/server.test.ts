@@ -122,6 +122,31 @@ test("the browser's id is kept, and the same send again is appended once", async
   assert.notEqual((await send('../x')).id, '../x')
 })
 
+test('a send retried after the server restarted is appended once: the server knows the log’s ids', async () => {
+  // the first try got into the log before the server went; its answer never got out
+  const first = {
+    id: 'm0abc12-00000000000a',
+    ts: '2026-12-01T10:00:00.000Z',
+    page: 'q',
+    type: 'pick',
+    action: null,
+    data: { x: 'A' },
+  }
+  const { base, dir } = await serve({ 'events.ndjson': JSON.stringify(first) + '\n' })
+  const again = await (
+    await fetch(`${base}/api/events`, {
+      method: 'POST',
+      body: JSON.stringify({ id: first.id, page: 'q', type: 'pick', data: { x: 'A' } }),
+    })
+  ).json()
+  assert.deepEqual(again, first, 'answered with what the log has')
+  const lines = fs
+    .readFileSync(path.join(dir, '.workpad', 'events.ndjson'), 'utf8')
+    .trim()
+    .split('\n')
+  assert.equal(lines.length, 1, 'not appended again')
+})
+
 test('events go into the log and come back filtered, picked ones marked', async () => {
   const posted = await (
     await fetch(`${base}/api/events`, {

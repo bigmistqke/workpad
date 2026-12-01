@@ -911,7 +911,10 @@ Appending from the browser is optimistic: the event is in the page's events
 at once, marked `sending` (shown as on its way, not as done), with an id the
 browser made. The server keeps that id and answers a repeat of it with what it
 appended, so a send that heard nothing back is retried without appending it
-twice; only when no try gets through does the event leave the page again.
+twice; only when no try gets through does the event leave the page again. It
+knows the ids of the browser's latest events from the log when it starts, so a
+retry that comes after a restart (the first try got in, its answer didn't get
+out) is no second event either.
 
 ## Pages (`src/pages/`, `src/client/page/`)
 
