@@ -33,7 +33,11 @@ them all.
    `<topic>-2` and so on, and prints its path. That file is yours: other
    agents may be writing pages in the same project, so never write a page you
    did not get from `workpad new`, and never pick a page name yourself.
-3. Write the page into that file.
+3. Write the page into that file with your file tools (Write, then Edit
+   for changes), never with a shell regex (`sed`, `perl`, `python -c`): a
+   pattern that misses leaves the page half-changed, and shell quoting
+   breaks markdown. For a message you `append`, build its JSON in a small
+   script file rather than quoting markdown inline.
 4. Run `workpad show <file>`: it starts the project's server if needed and
    prints the URL. Give the user the URL the first time; after that, just
    keep editing the file — the open page follows. When the project is served
@@ -79,6 +83,45 @@ relative links in it lead to the other files they name (unless the config
 sets `files: false`, as a project in the home folder does). Link to existing
 documents and code from your pages with relative paths instead of copying
 them.
+
+### The syntax that is easy to get wrong
+
+Blocks nest by colons: the outer block has one more than what it holds.
+There is no block named after an attribute (`compose`, `cols`): put the
+attribute on the block it changes. `workpad docs <block>` has the rest, and
+`workpad check` names a block that doesn't exist.
+
+````md
+:::form{name=deploy}                one decision, a distinct name
+- :radio[Ship it]{name=go value=yes}
+- :radio[Other]{name=go other}      a text box for an answer you didn't list
+- :checkbox[Android]{name=phones}   several choices
+:::
+
+:::chat{name=notes}                 talk about one part of the page
+:::
+
+::::grid{cols=2}                    cards: each an :::item (or a :::form)
+:::item[Parser :badge[done]]
+…
+:::
+::::
+
+::::grid{cols=2 compose=window title="Light and dark"}   two images side by side, in a window
+:::item[Light]
+![Light](light.png)
+:::
+:::item[Dark]
+![Dark](dark.png)
+:::
+::::
+
+::image[The flow]{src="flow.png" compose=window}
+```mermaid {compose=window title="How it's served"}
+:::details[Why not MDX?]            depth, folded
+:::
+:badge[you]{background=red}  :badge[busy]{color=green live}
+````
 
 ### Show, don't tell
 
@@ -143,8 +186,16 @@ chat, link the section you changed instead of retelling it.
 
 ### Write for a reader who comes back later
 
-- Lead with the state of things; put depth in `:::details[…]` blocks so the
-  page stays scannable.
+- Start with a TL;DR: two or three lines saying where things stand and what
+  you need from the reader, each need linked to its form. Then the state of
+  things; put depth in `:::details[…]` blocks so the page stays scannable.
+- Keep a page short enough to read in one go. Past about 1,000 words, split
+  it: a short page with the state and the questions, linking to pages for
+  the depth. A reader who calls a page "unreadable" or "too much noise"
+  doesn't come back to it.
+- Every question for the reader goes in a form on a page, never only in the
+  terminal or a chat message, so it shows where the reader looks for what
+  waits on them.
 - Update your page rather than starting a new one for the same topic; changed
   blocks are highlighted for the user, unchanged ones stay quiet.
 - Put the things you need from the user in forms, one form per decision, each
@@ -426,6 +477,12 @@ you a page that already exists, listen on it once and it is yours too (with
 a confirmed channel, `workpad listen --channel --page <file>`, which
 exits at once). Never make a copy of it with `workpad new` instead.
 
+A page someone else writes for you (a helper agent, a script that exits)
+must have a follower before its link goes to the reader: an answer on a
+page nobody follows reaches nobody. Take it on yourself (`workpad listen
+--channel --page <file>`), or make sure a coordinator's `workpad listen
+--unfollowed` covers it.
+
 ### Answers come to you
 
 A project can have a plugin for your agent program (Claude Code, opencode)
@@ -554,6 +611,12 @@ Anyone listening may act on an answer. Before you do, check it isn't
 handled already (`workpad thread <id>` shows who handled it, the page
 says "decided"); leave one someone else handled, unless you have
 something to add.
+
+When you pass the reader's words to another agent, quote them as they
+wrote them, with a link to where (`workpad url <page> <anchor>`), not your
+summary: a paraphrase turns "min padding" into "grow toward the edges".
+Going the other way, put another agent's terms in plain words before they
+reach the reader.
 
 ### Status
 
