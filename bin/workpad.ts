@@ -735,9 +735,26 @@ switch (cmd) {
       }
       if (code) console.log(`confirmed: answers on your pages come to you now, as the pong did.${await covers()}`)
       else if (body.confirmed) console.log(`answers on your pages come to you already, through this session’s channel.${await covers()}`)
-      else if (body.sent)
+      else if (body.sent && opts.wait) {
+        // run in the background: it ends, and so wakes the agent, when the pong it pushed is confirmed,
+        // or when none came in time: then nothing brings answers here, and the agent listens instead
+        console.log('pinged this session’s channel: a pong comes to you as a message; confirm it with the command it names')
+        const limit = Date.now() + (opts.timeout ? Number(opts.timeout) * 1000 : 120_000)
+        while (Date.now() < limit) {
+          await new Promise(r => setTimeout(r, 1000))
+          const channels = (await api('/api/channels')) as { session: string | null; confirmed: boolean }[]
+          if (channels.some(c => c.session === me && c.confirmed)) {
+            console.log(`confirmed: answers on your pages come to you now.${await covers()}`)
+            process.exit(0)
+          }
+        }
         console.log(
-          'pinged this session’s channel: a pong comes to you as a message, the way answers will, with the command that confirms it. It may only come once your turn has ended, so start no listen yet; if none has come by your next turn, nothing brings answers here: listen for them then',
+          'no pong was confirmed in time: nothing brings answers here. Listen for them (`workpad listen --wait --page <file>` in the background), and in Claude Code tell the user what `workpad claude doctor` says is wrong',
+        )
+        process.exit(1)
+      } else if (body.sent)
+        console.log(
+          'pinged this session’s channel: a pong comes to you as a message, the way answers will, with the command that confirms it. It may only come once your turn has ended, so start no listen yet. Run `workpad agent ping --wait` in the background instead, and it ends when you confirmed the pong or when none came: then listen',
         )
       else {
         console.log(
@@ -748,7 +765,7 @@ switch (cmd) {
       break
     }
     throw new Error(
-      'usage: workpad agent [name <name> | name --clear | list | unsubscribe <agent> [--page <p>…] | ping [<code>]]',
+      'usage: workpad agent [name <name> | name --clear | list | unsubscribe <agent> [--page <p>…] | ping [<code> | --wait [--timeout <s>]]]',
     )
   }
   case 'show': {

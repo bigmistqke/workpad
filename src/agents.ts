@@ -25,7 +25,8 @@ export const identity = (session: string | null): string | null => process.env.W
 const waitOn = (pages: PageStatus[]) => `workpad listen --wait ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
 
 /** For a page nobody listens on: a channel the session has may bring the answers instead. */
-const PING = 'run `workpad agent ping` if you haven\'t this session (answers may come to you); else'
+const PING =
+  'run `workpad agent ping --wait` in the background if you haven\'t this session (answers may come to you; it ends when you confirmed the pong, or when none came); else'
 
 
 /**

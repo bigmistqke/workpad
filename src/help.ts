@@ -30,7 +30,7 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
   },
 
   agent: {
-    usage: '[name <name> | name --clear | list | unsubscribe <agent> [--page <p>…] | ping [<code>]]',
+    usage: '[name <name> | name --clear | list | unsubscribe <agent> [--page <p>…] | ping [<code> | --wait [--timeout <s>]]]',
     summary: 'who you are on the boards: your id and name; name yourself, see who else is around, check a channel reaches you',
     details: `Your id is --agent, else WORKPAD_AGENT, else the session an agent plugin names (claude(),
 opencode()). Alone, it says your id and your name.
@@ -46,7 +46,9 @@ opencode()). Alone, it says your id and your name.
                        into the session, the way answers will, with the code to confirm with. Once
                        confirmed, the channel listens on your pages, and the answers it brings count
                        as received. No channel (exit 1), or no pong: nothing brings answers here, so
-                       listen for them.`,
+                       listen for them. --wait: run it in the background; it pings and ends when
+                       the pong is confirmed (exit 0), or after --timeout seconds (120) without one
+                       (exit 1): then listen.`,
   },
 
   show: {

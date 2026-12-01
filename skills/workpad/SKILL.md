@@ -425,11 +425,14 @@ message. Whether it does, only a round trip can tell. Once a session,
 before you first need answers, run
 
 ```sh
-workpad agent ping
+workpad agent ping --wait     # in the background
 ```
 
-- It says nothing brings answers to this session (exit 1): listen for
-  them, below.
+Run it in the background, so its end wakes you whatever happens; never
+ping and then just wait for a pong that may not come.
+
+- It says nothing brings answers to this session (exit 1 at once): listen
+  for them, below.
 - It pinged this session's channel: a message `workpad: pong` comes to
   you the way answers will. It may only come once your turn has ended (in
   opencode it does), so don't start a `listen` yet: end your turn if you
@@ -442,9 +445,10 @@ workpad agent ping
   once; the channel brings the user's answers waiting there and what
   comes. Other agents' messages from before that someone already received
   are skipped; it says how many, and `workpad listen --wait --page
-  <file>` hands them to you when you want to catch up. No pong by your
-  next turn: listen for them, below, and in Claude Code tell the user what
-  `workpad claude doctor` says is wrong.
+  <file>` hands them to you when you want to catch up. Once you confirmed,
+  the background ping ends (exit 0). No pong confirmed within two minutes:
+  it ends with exit 1, and that wakes you: listen for them, below, and in
+  Claude Code tell the user what `workpad claude doctor` says is wrong.
 
 The answers come as one line each: the page, what the user did, its id:
 `plan: form scope: "Smaller" (id mwv…; …)`. Act on each, handle it, then

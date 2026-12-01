@@ -184,3 +184,30 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   // with --wait it is refused, and so is the --follow that listen no longer takes
   assert.equal(proj.run(['listen', '--channel', '--wait'], { env }).status, 1)
 })
+
+test('ping --wait: ends when the pong is confirmed, or after its timeout without one', { timeout: 60000 }, async t => {
+  const proj = await project({ config: CONFIG })
+  t.after(() => proj.close())
+  pageOf(proj, 's1', 'mine')
+  const ch = await channel(proj, 's1')
+  const exited = (child: ReturnType<Project['spawn']>) =>
+    new Promise<number | null>(r => (child.exitCode !== null ? r(child.exitCode) : child.on('exit', code => r(code))))
+
+  // nobody confirms: it gives up after its timeout, and says to listen
+  await until('the channel answers a ping', () => {
+    const r = proj.run(['agent', 'ping'], { env: { CLAUDE_CODE_SESSION_ID: 's1' } })
+    return r.status === 0 ? r : null
+  }, 10000)
+  const late = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: 's1' }, 'agent', 'ping', '--wait', '--timeout', '2')
+  assert.equal(await exited(late), 1)
+  assert.match(late.output(), /no pong was confirmed in time: nothing brings answers here\. Listen/)
+
+  // the agent confirms the pong it pushed: the wait ends at once, confirmed
+  const waiting = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: 's1' }, 'agent', 'ping', '--wait')
+  const before = pushed(ch).filter(m => m.meta.type === 'pong').length
+  const p = await until('a new pong pushed', () => pushed(ch).filter(m => m.meta.type === 'pong')[before])
+  const code = p.content.match(/`workpad agent ping (\w+)`/)![1]!
+  assert.equal(proj.run(['agent', 'ping', code], { env: { CLAUDE_CODE_SESSION_ID: 's1' } }).status, 0)
+  assert.equal(await exited(waiting), 0)
+  assert.match(waiting.output(), /confirmed: answers on your pages come to you now/)
+})

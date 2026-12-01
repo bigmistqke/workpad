@@ -57,7 +57,7 @@ test(
     assert.equal(first.systemMessage, undefined, 'the reason alone: Claude Code shows it to the reader too')
     assert.match(
       first.hookSpecificOutput.additionalContext,
-      /On your workpad page mine: nobody listens for ask\. Before ending your turn: run `workpad agent ping` if you haven't this session \(answers may come to you\); else run `workpad listen --wait --page \S*mine\.md` in the background\./,
+      /On your workpad page mine: nobody listens for ask\. Before ending your turn: run `workpad agent ping --wait` in the background if you haven't this session \(answers may come to you; it ends when you confirmed the pong, or when none came\); else run `workpad listen --wait --page \S*mine\.md` in the background\./,
     )
     const again = JSON.parse(stop(true).stdout)
     assert.equal(again.decision, undefined, 'a turn the hook continued ends')
