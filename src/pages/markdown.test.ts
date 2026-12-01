@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chatNames, formDetails, formNames, pageAsks, renderMarkdown, parseAttrs, slug } from './markdown.ts'
+import { chatNames, formDetails, formNames, formsIn, pageAsks, renderMarkdown, parseAttrs, slug } from './markdown.ts'
 
 test('a code fence inside a container keeps its ::: lines, and the container stays open around it', async () => {
   const fences: string[] = []
@@ -50,6 +50,14 @@ test("a page's asks, from one parse, are its form names, chats and form details"
     ':::form{name=pick}\nWhich one?\n:radio[A]{name=x}\n:::\n\n:::form{name=quiet chat=false}\n:button[Go]\n:::\n\n:::chat{name=notes}\n:::\n'
   assert.deepEqual(pageAsks(page), { questions: formNames(page), chats: chatNames(page), forms: formDetails(page) })
   assert.deepEqual(pageAsks(page).chats, ['pick', 'notes'])
+})
+
+test('a page or message asked about again is not parsed again', () => {
+  // a status asks about every page and every agent message, again after the config reloads
+  const page = ':::form{name=again}\n:button[Go]\n:::\n'
+  assert.equal(pageAsks(page), pageAsks(page.slice()), 'the answer kept for the same text')
+  assert.equal(formsIn(page), formsIn(page))
+  assert.notEqual(pageAsks(page), pageAsks(page + '\n'), 'not for another')
 })
 
 test('blocks that share a stylesheet link it once', async () => {

@@ -342,10 +342,10 @@ function formNamesIn(tree: MdNode) {
 
 /**
  * The `:::form`s in a source by the name they are written with, null for one without; in order, and
- * not those shown in a code fence. For a message's forms, which are named in their chat.
+ * not those shown in a code fence. For a message's forms, which are named in their chat. Kept: a
+ * status asks it of every agent message in every chat, and a message's text never changes.
  */
-export function formsIn(source: string): { name: string | null; markdown: string }[] {
-  const text = String(source ?? '')
+export const formsIn = byText(5000, (text): readonly { readonly name: string | null; readonly markdown: string }[] => {
   const out: { name: string | null; markdown: string }[] = []
   const walk = (node: MdNode) => {
     if (node.type === 'containerDirective' && node.name === 'form') {
@@ -360,7 +360,7 @@ export function formsIn(source: string): { name: string | null; markdown: string
   }
   walk(parseMarkdown(text))
   return out
-}
+})
 
 /** One option of a form's question, as written: `:radio[Label]{name=field value=… recommended other}`. */
 export interface FormOption {
@@ -454,10 +454,30 @@ export interface PageAsks {
   forms: FormDetail[]
 }
 
-/** A page's questions, chats and forms, from one parse of its source. */
-export function pageAsks(source: string): PageAsks {
-  const tree = parseMarkdown(String(source ?? ''))
+/**
+ * A page's questions, chats and forms, from one parse of its source. The same source is asked again
+ * after the config reloads, which a change to a plugin does: its answer is kept.
+ */
+export const pageAsks = byText(1000, (source): Readonly<PageAsks> => {
+  const tree = parseMarkdown(source)
   return { questions: formNamesIn(tree), chats: chatNamesIn(tree), forms: formDetailsIn(tree) }
+})
+
+/**
+ * `fn` with its answers kept by the text it was asked about, the oldest dropped past `limit`: for
+ * what is read from a parse, asked again and again of the same pages and messages. What it answers
+ * is shared, never to be changed.
+ */
+function byText<T>(limit: number, fn: (text: string) => T): (source: string) => T {
+  const kept = new Map<string, T>()
+  return source => {
+    const text = String(source ?? '')
+    if (kept.has(text)) return kept.get(text)!
+    const value = fn(text)
+    if (kept.size >= limit) kept.delete(kept.keys().next().value!)
+    kept.set(text, value)
+    return value
+  }
 }
 
 /**
