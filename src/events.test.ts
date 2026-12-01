@@ -181,6 +181,44 @@ test('an agent is handed the reader’s events and other agents’, never its ow
   void mine
 })
 
+test('its own is also what it wrote under another id: named by WORKPAD_AGENT in its session, or a session it had before', async () => {
+  const log = tempLog()
+  const chat = forAgent(new Set(['chat:message']))
+  const say = (by: string, session: string | null = null) =>
+    appendEvent(log, { page: 'p', type: 'chat:message', data: { chat: 'c', text: 'on it' } }, 'cli', by, session)
+  // WORKPAD_AGENT=coord in session s1: both ids written down
+  const named = say('coord', 's1')
+  assert.equal(named.by, 'coord')
+  assert.equal(named.session, 's1')
+  assert.equal(say('s1', 's1').session, undefined, 'the session only when it is another id')
+  const before = say('s0') // the conversation before a resume or a clear
+  const theirs = say('worker')
+  // nothing marked received, so each asks afresh
+  const ids = async (options: object) => (await backlog(log, {}, { forAgent: chat, mark: false, ...options })).map(e => e.id)
+  assert.deepEqual(await ids({ agent: 's1' }), [before.id, theirs.id], 'a channel that knows it by its session')
+  // `workpad listen` with WORKPAD_AGENT=coord in session s1: its session is an alias
+  assert.deepEqual(await ids({ agent: 'coord', aliases: new Set(['s1']) }), [before.id, theirs.id], 'a listen by its WORKPAD_AGENT')
+  assert.deepEqual(await ids({ agent: 's1', aliases: new Set(['s0']) }), [theirs.id], 'nor what it wrote as s0')
+})
+
+test('a reply settles what it answers: no listen hands it out again', async () => {
+  const log = tempLog()
+  const chat = forAgent(new Set(['chat:message', 'comments:new']))
+  const said = (type: string, data: Record<string, unknown>) => appendEvent(log, { page: 'p', type, data })
+  const reply = (type: string, data: Record<string, unknown>) => appendEvent(log, { page: 'p', type, data }, 'cli', 'a')
+  const inChat = said('chat:message', { chat: 'c', text: 'go?' })
+  const comment = said('comments:new', { text: 'odd' })
+  const form = said('pick', { choice: 'A' })
+  const ids = async () => (await backlog(log, {}, { agent: 'a', forAgent: chat })).map(e => e.id)
+  assert.deepEqual(await ids(), [inChat.id, comment.id, form.id])
+  reply('chat:message', { chat: 'c', text: 'going' }) // in its chat, naming nothing
+  reply('comments:reply', { replyTo: comment.id, text: 'fixed' }) // to it, by id
+  reply('chat:message', { chat: 'other', replyTo: form.id, text: 'on it' }) // by id, from another chat
+  assert.deepEqual(await ids(), [], 'all three handled')
+  const forB = await backlog(log, {}, { agent: 'b', forAgent: chat })
+  assert.deepEqual(forB.filter(fromReader), [], 'for any agent: only the replies come to b')
+})
+
 test('every listener gets every event; "again" is what that identity received before', async () => {
   const log = tempLog()
   const answer = reader(log, 'p')

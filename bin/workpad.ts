@@ -562,6 +562,18 @@ async function whoAmI(proj: Project): Promise<string | null> {
 }
 
 /**
+ * Who runs this command, and the other id it goes by: the agent session a plugin names, when
+ * `--agent` or `WORKPAD_AGENT` named it otherwise. What it writes records both (appendEvent), and a
+ * listen leaves out what either wrote: a channel that knows the agent by its session, and the
+ * agent's commands that name it, are the same agent.
+ */
+async function whoAmIWithSession(proj: Project): Promise<{ me: string | null; session: string | null }> {
+  const session = await currentSession(proj)
+  const me = (opts.agent as string | undefined) || process.env.WORKPAD_AGENT || session
+  return { me, session: session !== me ? session : null }
+}
+
+/**
  * The agent session this command runs in, as the project's plugins know it (Claude Code's
  * plugin reads it from the environment): the first one that names one. Null without any.
  */
@@ -1364,7 +1376,9 @@ switch (cmd) {
     // coordinator (holdUnfollowed).
     const proj = needProject()
     const f = filter()
-    const agent = await whoAmI(proj)
+    const { me: agent, session } = await whoAmIWithSession(proj)
+    // what it wrote in its session, when WORKPAD_AGENT or --agent names it, is its own too
+    const aliases = new Set(session ? [session] : [])
     if (opts.follow) throw new Error('listen runs on by itself: --wait stops at the first answer, --channel hands over to the channel')
     if (opts.wait && opts.channel) throw new Error('listen takes --wait or --channel, not both')
     if (opts.timeout && !opts.wait) throw new Error('--timeout goes with --wait')
@@ -1380,7 +1394,7 @@ switch (cmd) {
     }
     const entry = !f.page && isShared(proj) ? matchesEntries(readMachineConfig()!, proj.dir) : null
     if (entry) {
-      await entryListen(entry, f, agent)
+      await entryListen(entry, f, agent, aliases)
       break
     }
     const isForAgent = await liveForAgent(proj)
@@ -1396,7 +1410,7 @@ switch (cmd) {
     // one line each; one handed out before and still not handled says so
     const print = (e: WpEvent, again: boolean) => console.log(JSON.stringify(again ? { ...e, again: true } : e))
     const at = () => needServer().catch(() => null)
-    const options = { batch: !!opts.wait, forAgent: isForAgent, agent }
+    const options = { batch: !!opts.wait, forAgent: isForAgent, agent, aliases }
     if (opts.timeout && opts.wait)
       setTimeout(
         () => {
@@ -1452,10 +1466,9 @@ switch (cmd) {
         "usage: workpad append --page <page|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->]",
       )
     const data = (eventData() ?? {}) as Record<string, unknown>
+    const { me, session } = await whoAmIWithSession(proj)
     console.log(
-      JSON.stringify(
-        appendEvent(proj.eventsFile, { page: pageId(proj, pageOpt), type: opts.type, data }, 'cli', await whoAmI(proj)),
-      ),
+      JSON.stringify(appendEvent(proj.eventsFile, { page: pageId(proj, pageOpt), type: opts.type, data }, 'cli', me, session)),
     )
     break
   }
@@ -1572,10 +1585,11 @@ switch (cmd) {
             ...options,
             forAgent: await liveForAgent(project, options?.signal),
           }),
-        listen: (page, { agent = null } = {}) =>
+        listen: (page, { agent = null, signal } = {}) =>
           listen({
             at: () => ensureServer().catch(() => null),
             query: { page: pageId(project, page), ...(agent ? { agent } : {}) },
+            signal,
           }),
         unfollowed: (onEvent, { agent = null, mark, signal } = {}) =>
           holdUnfollowed(project, { at: () => ensureServer().catch(() => null), agent, mark, signal, onEvent }),
@@ -1622,7 +1636,8 @@ async function channelListen(proj: Project, who: string | null) {
   const handled = handledIds(events)
   const received = receivedIds(events)
   const skipped = events.filter(e => {
-    if (fromReader(e) || !e.by || e.by === agent || !isForAgent(e.type) || handled.has(e.id)) return false
+    if (fromReader(e) || !e.by || e.by === agent || e.session === agent || !isForAgent(e.type) || handled.has(e.id))
+      return false
     if (!received.has(e.id)) return false
     const since = channelSince(events, agent, e.page)
     if (!since) return false
@@ -1792,7 +1807,7 @@ async function channelUnfollowed(proj: Project, agent: string | null) {
  * Without a shared server running it waits for one, as any listen does. Projects that appear
  * meanwhile are followed too.
  */
-async function entryListen(entry: string, f: EventFilter, agent: string | null) {
+async function entryListen(entry: string, f: EventFilter, agent: string | null, aliases: ReadonlySet<string>) {
   const file = machineServerFile()
   // across projects as they come: with --wait it stops at the first
   const count = opts.wait ? 1 : Infinity
@@ -1823,7 +1838,7 @@ async function entryListen(entry: string, f: EventFilter, agent: string | null) 
           console.log(JSON.stringify({ ...e, project: p.dir, url: `${origin}${p.base}/${page(e.page)}` }))
           if (++total >= count) done.abort()
         },
-        { forAgent: forAgent(handedOut), agent, signal: AbortSignal.any([signal, done.signal]) },
+        { forAgent: forAgent(handedOut), agent, aliases, signal: AbortSignal.any([signal, done.signal]) },
       ),
     )
   })

@@ -103,7 +103,8 @@ export async function channel(ctx: CommandContext) {
       // a page taken on through the channel: what is new, not the past someone already received
       const since = channelSince(read(ctx.eventsFile).events, agent, page) ?? undefined
       void ctx
-        .handOut({ page, exact: true }, push, { mark: false, agent, skipReceivedBefore: since })
+        // what it wrote in its session, when WORKPAD_AGENT names it, is its own too
+        .handOut({ page, exact: true }, push, { mark: false, agent, aliases: new Set([session]), skipReceivedBefore: since })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
     }
   }

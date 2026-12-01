@@ -346,9 +346,10 @@ export interface CommandContext {
   status(page?: string): Promise<PageStatus[]>
   /**
    * Hand the events on `page` (and below it, unless `exact`) or of `type` to `onEvent`, as `workpad
-   * listen` does, for agent `agent`: the reader's and other agents', never its own; also those from
-   * before, each counted as received (by `agent`) from then on; one it received before and not handled
-   * again (`again`). With `follow: false` only those there are now. Resolves with how many.
+   * listen` does, for agent `agent`: the reader's and other agents', never its own (nor those of its
+   * `aliases`); also those from before, each counted as received (by `agent`) from then on; one it
+   * received before and not handled again (`again`). With `follow: false` only those there are now.
+   * Resolves with how many.
    * For the log's other primitives, import `@bigmistqke/workpad/log`.
    */
   handOut(
@@ -360,6 +361,8 @@ export interface CommandContext {
       signal?: AbortSignal
       mark?: boolean
       agent?: string | null
+      /** the other ids the agent goes by (its sessions before, the session beside WORKPAD_AGENT), read as events come */
+      aliases?: ReadonlySet<string>
       /** an event id: of the backlog before it, what someone received is skipped, the reader's aside (channelSince) */
       skipReceivedBefore?: string
     },
@@ -367,9 +370,9 @@ export interface CommandContext {
   /**
    * Listen on `page` at the project's server as `agent`, as `workpad listen` does, for as
    * long as the command runs: the page and `workpad status` show who listens. Any number listen on
-   * a page; resolves once the server holds it.
+   * a page; resolves once the server holds it. `signal` lets go of it (the session moved on).
    */
-  listen(page: string, options?: { agent?: string | null }): Promise<void>
+  listen(page: string, options?: { agent?: string | null; signal?: AbortSignal }): Promise<void>
   /**
    * Take the pages no one follows (`workpad listen --unfollowed`), as `agent`, until `signal`
    * aborts: listen on each, and hand the reader's answers there that no other agent received to
@@ -627,6 +630,12 @@ export interface WpEvent {
    * session a plugin names. An agent's events reach every listener but this identity.
    */
   by?: string
+  /**
+   * the agent session it was written in, when the command line knew one and it isn't `by` (the
+   * writer was named by `--agent` or `WORKPAD_AGENT`): a listener known by that session doesn't
+   * get it either, it is its own
+   */
+  session?: string
   /** in the browser: a wait or watch handed this event to an agent */
   received?: true
   /**

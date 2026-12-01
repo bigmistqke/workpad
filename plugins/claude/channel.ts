@@ -45,9 +45,14 @@ export async function channel(ctx: CommandContext) {
   const claude = claudeProcess()
   const started = process.env.CLAUDE_CODE_SESSION_ID || null
   let session: string | null = null
+  // every id the process's conversation went by: the sessions before a resume or a clear, and the
+  // session beside WORKPAD_AGENT. What any of them wrote is the agent's own, never pushed to it
+  const selves = new Set<string>()
   /** The conversation now, and a line in the log when it changed after start (a resume). */
   const current = () => {
-    const now = identity(recordedSession(ctx.dataDir, claude) ?? started)
+    const raw = recordedSession(ctx.dataDir, claude) ?? started
+    const now = identity(raw)
+    for (const id of [raw, now]) if (id) selves.add(id)
     if (now !== session) {
       if (!now) problem('no CLAUDE_CODE_SESSION_ID: no pages to follow')
       else if (now !== started || session) problem('following another session than at start', { started, now })
@@ -80,8 +85,11 @@ export async function channel(ctx: CommandContext) {
     })
   }
 
-  // Each page followed on its own, so another session's answers are never handed out here.
+  // Each page followed on its own, so another session's answers are never handed out here; as the
+  // session it is followed for, until that moves on (a resume, a clear): then its pages are let go,
+  // and the new session's followed as its own
   const followed = new Set<string>()
+  let followedFor: { session: string; stop: AbortController } | null = null
   // the pages no one follows, when the session took them on (`workpad listen --unfollowed --channel`)
   let unfollowed: { session: string; stop: AbortController } | null = null
   const takeUnfollowed = (session: string) => {
@@ -110,17 +118,23 @@ export async function channel(ctx: CommandContext) {
     hold(session)
     if (!confirmed || !session) return
     takeUnfollowed(session)
+    if (followedFor?.session !== session) {
+      followedFor?.stop.abort()
+      followed.clear()
+      followedFor = { session, stop: new AbortController() }
+    }
+    const { signal } = followedFor.stop
     const pages = (await ctx.status()).filter(p => p.subscribers.includes(session)).map(p => p.page)
     for (const page of pages) {
-      if (followed.has(page)) continue
+      if (followed.has(page) || signal.aborted) continue
       followed.add(page)
-      await ctx.listen(page, { agent: session })
+      await ctx.listen(page, { agent: session, signal })
       // received as it is sent: the agent confirmed that what this sends reaches it
       const push = (e: WpEvent, again: boolean) => notify(answerLine(e, again), { page: e.page, id: e.id, type: e.type })
       // a page taken on through the channel: what is new, not the past someone already received
       const since = channelSince(read(ctx.eventsFile).events, session, page) ?? undefined
       void ctx
-        .handOut({ page, exact: true }, push, { agent: session, skipReceivedBefore: since })
+        .handOut({ page, exact: true }, push, { agent: session, aliases: selves, skipReceivedBefore: since, signal })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
     }
   }

@@ -40,7 +40,7 @@ async function channel(proj: Project, session: string) {
   const init = await until('initialized', () => sent().find(m => m.id === 1) ?? null)
   assert.deepEqual(init.result.capabilities.experimental, { 'claude/channel': {} })
   call({ method: 'notifications/initialized' })
-  return { sent, call }
+  return { sent, call, child }
 }
 
 const listeners = async (proj: Project, page: string) =>
@@ -338,5 +338,107 @@ test(
     assert.equal(stderr, '')
     assert.doesNotMatch(hook.output(), /nobody listens/)
     assert.equal(hook.output(), '', 'nothing left: both listen')
+  },
+)
+
+/** An agent's chat message on `page`, appended with `env` (its session, its WORKPAD_AGENT). */
+function say(proj: Project, page: string, text: string, env: Record<string, string>) {
+  const r = proj.run(['append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat: 'page', text })], {
+    env,
+  })
+  assert.equal(r.status, 0, r.stderr)
+  return JSON.parse(r.stdout) as { id: string; by?: string; session?: string }
+}
+
+test(
+  "an agent's own messages never come back to its channel, also those written under its WORKPAD_AGENT; another agent's do, once",
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({ config: CONFIG })
+    t.after(() => proj.close())
+    pageOf(proj, 's1', 'mine')
+    const ch = await channel(proj, 's1')
+    await pingpong(proj, ch, 's1')
+    await until('it listens on its page', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
+    const own = say(proj, 'mine', 'On it', { CLAUDE_CODE_SESSION_ID: 's1' })
+    const named = say(proj, 'mine', 'Doing it', { CLAUDE_CODE_SESSION_ID: 's1', WORKPAD_AGENT: 'coord' })
+    assert.equal(named.by, 'coord')
+    assert.equal(named.session, 's1', 'the session it ran in, beside the name')
+    const theirs = say(proj, 'mine', 'Done', { CLAUDE_CODE_SESSION_ID: 's2' })
+    await until("the other agent's message pushed", () => pushed(ch).find(m => m.meta.id === theirs.id))
+    await new Promise(r => setTimeout(r, 1500))
+    const ids = pushed(ch).map(m => m.meta.id)
+    assert.ok(!ids.includes(own.id), 'its own, by its session')
+    assert.ok(!ids.includes(named.id), 'its own, by its WORKPAD_AGENT')
+    assert.equal(ids.filter(id => id === theirs.id).length, 1, 'once')
+  },
+)
+
+test(
+  "listen --wait never hands an agent its own messages, by its session or its WORKPAD_AGENT; another agent's it does",
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({ config: CONFIG })
+    t.after(() => proj.close())
+    const file = pageOf(proj, 's1', 'mine')
+    say(proj, 'mine', 'On it', { CLAUDE_CODE_SESSION_ID: 's1' })
+    say(proj, 'mine', 'Doing it', { CLAUDE_CODE_SESSION_ID: 's1', WORKPAD_AGENT: 'coord' })
+    const theirs = say(proj, 'mine', 'Done', { CLAUDE_CODE_SESSION_ID: 's2' })
+    const envs: Record<string, string>[] = [{ CLAUDE_CODE_SESSION_ID: 's1', WORKPAD_AGENT: 'coord' }, { CLAUDE_CODE_SESSION_ID: 's1' }]
+    for (const env of envs) {
+      const r = proj.run(['listen', '--wait', '--page', file, '--timeout', '5'], { env })
+      assert.equal(r.status, 0, r.stderr)
+      const got = r.stdout
+        .trim()
+        .split('\n')
+        .map(l => JSON.parse(l).id)
+      assert.deepEqual(got, [theirs.id], JSON.stringify(env))
+    }
+  },
+)
+
+test(
+  'a session that moves on (a clear) in a running channel: what it writes now is its own, and so is what it wrote before',
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({ config: CONFIG })
+    t.after(() => proj.close())
+    pageOf(proj, 's1', 'mine')
+    const hook = (session: string) =>
+      proj.run(['claude', 'hook', 'session'], {
+        input: JSON.stringify({ session_id: session }),
+        env: { CLAUDE_CODE_SESSION_ID: 's1' },
+      })
+    hook('s1')
+    const ch = await channel(proj, 's1')
+    await pingpong(proj, ch, 's1')
+    await until('it listens on its page', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
+    const before = say(proj, 'mine', 'On it', { CLAUDE_CODE_SESSION_ID: 's1' })
+    // the conversation is cleared: a new session in the same claude process, which takes the page on
+    hook('s1b')
+    const env = { CLAUDE_CODE_SESSION_ID: 's1b' }
+    await until(
+      'the channel serves the new session',
+      () => {
+        const r = proj.run(['listen', '--channel', '--page', 'mine'], { env })
+        return r.status === 0 ? r : null
+      },
+      15000,
+    )
+    await until(
+      'it listens on the page as the new session alone',
+      async () => {
+        const l = (await listeners(proj, 'mine')) as unknown as { agent: string }[]
+        return l.length === 1 && l[0]!.agent === 's1b' ? true : null
+      },
+      15000,
+    )
+    const now = say(proj, 'mine', 'Doing it', env)
+    const theirs = say(proj, 'mine', 'Done', { CLAUDE_CODE_SESSION_ID: 's2' })
+    await until("the other agent's message pushed", () => pushed(ch).find(m => m.meta.id === theirs.id), 10000)
+    await new Promise(r => setTimeout(r, 1500))
+    const ids = pushed(ch).map(m => m.meta.id)
+    assert.ok(!ids.includes(now.id), 'what it writes as the new session')
+    assert.ok(!ids.includes(before.id), 'what it wrote as the session before')
   },
 )

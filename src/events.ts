@@ -70,13 +70,16 @@ export const isEventId = (id: unknown): id is string =>
 /**
  * Append one event; `action` is the button that submitted a form, null for anything else. `from`
  * is set only for events the command line writes ('cli'), so that waits skip them and pages can
- * tell them apart; what the browser appends has none.
+ * tell them apart; what the browser appends has none. `by` is who wrote it; `session`, the agent
+ * session it was written in, when that is another id than `by` (`WORKPAD_AGENT` named the writer):
+ * a channel that knows the agent by its session still knows the event for its own.
  */
 export function appendEvent(
   file: string,
   input: EventInput,
   from: 'cli' | null = null,
   by: string | null = null,
+  session: string | null = null,
 ): WpEvent {
   const event: WpEvent = {
     id: isEventId(input.id) ? input.id : `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
@@ -87,6 +90,7 @@ export function appendEvent(
     data: input.data ?? {},
     ...(from ? { from } : {}),
     ...(by ? { by } : {}),
+    ...(session && session !== by ? { session } : {}),
   }
   fs.appendFileSync(file, JSON.stringify(event) + '\n')
   return event
@@ -364,6 +368,13 @@ export interface HandOutOptions {
    */
   agent?: string | null
   /**
+   * The other ids `agent` goes by, read as each event comes (a channel adds to it): the sessions
+   * its conversation had before (a resume, a clear), the session beside its `WORKPAD_AGENT`. An
+   * event any of them wrote (`by`, or the `session` it was written in) is its own too, and what
+   * they received it received before.
+   */
+  aliases?: ReadonlySet<string>
+  /**
    * Mark each as received once handed out (default true). Without, the receiver marks it itself
    * once it has it (a channel: once its message is in the session).
    */
@@ -388,9 +399,10 @@ export interface HandOutOptions {
 
 /**
  * Hand the events that match `filter` to `onEvent`, for agent `agent`: the reader's, and other
- * agents' (an agent's event says who wrote it, `by`; one that doesn't is handed to no one). Each is
- * marked received by `agent` once handed out. First the backlog: what is not handled, also from before
- * this started, those `agent` received before saying so (`again`). Then, with `follow`, every new one as
+ * agents' (an agent's event says who wrote it, `by`; one that doesn't is handed to no one), never
+ * its own (written by `agent` or one of its `aliases`). Each is marked received by `agent` once
+ * handed out. First the backlog: what is not handled, also from before this started, those `agent`
+ * received before saying so (`again`). Then, with `follow`, every new one as
  * it comes. The backlog and the following split the log at one line boundary, so no event falls
  * between them. Any number hand out from one log at once: each gets every event. Of the plugins'
  * events only those for an agent (`forAgent`), unless the filter asks for a type by name.
@@ -413,6 +425,7 @@ export function handOut(
     batch = false,
     mark = true,
     agent = null,
+    aliases = new Set<string>(),
     skipReceivedBefore,
     readerOnly = false,
     notReceivedByOthers = false,
@@ -426,7 +439,9 @@ export function handOut(
       resolve(got)
     }
     // whose events: the reader's, and another agent's that says who it is
-    const fromOthers = (e: WpEvent) => fromReader(e) || (!readerOnly && !!e.by && e.by !== agent)
+    const me = (id: string | undefined) => !!id && (id === agent || aliases.has(id))
+    const own = (e: WpEvent) => me(e.by) || me(e.session)
+    const fromOthers = (e: WpEvent) => fromReader(e) || (!readerOnly && !!e.by && !own(e))
     // of those, the ones for an agent, unless the filter names a type
     const wanted = (e: WpEvent) => fromOthers(e) && matches(e, filter) && (!!filter.type || isForAgent(e.type))
     // what this identity received before, by id: handed out again, it says so
@@ -442,10 +457,11 @@ export function handOut(
     const { events, end } = read(file)
     const handled = handledIds(events)
     before = receivedBy(events, agent)
+    for (const alias of aliases) for (const id of receivedBy(events, alias)) before.add(id)
     const others = notReceivedByOthers
       ? new Set(
           events
-            .filter(e => e.type === RECEIVED && !fromReader(e) && (e.by ?? null) !== agent)
+            .filter(e => e.type === RECEIVED && !fromReader(e) && !me(e.by) && (e.by ?? null) !== agent)
             .map(e => String(e.data?.event)),
         )
       : new Set<string>()
