@@ -280,6 +280,8 @@ test('every page ends with a chat, unless it says not to or has one of that name
   fs.writeFileSync(path.join(pages, 'plain.md'), '# Plain\n\nText.\n')
   fs.writeFileSync(path.join(pages, 'off.md'), '---\nplugins:\n  chat: false\n---\n# Off\n')
   fs.writeFileSync(path.join(pages, 'own.md'), '# Own\n\n:::chat{name=page}\nAsk here.\n:::\n')
+  fs.writeFileSync(path.join(pages, 'id.md'), '# Id\n\n::chat{#page}\n')
+  fs.writeFileSync(path.join(pages, 'shown.md'), '# Shown\n\n```md\n:::chat{name=page}\n:::\n```\n')
   fs.writeFileSync(path.join(dir, 'README.md'), '# Readme\n')
   const main = async (p: string) => {
     const page = await (await fetch(`${base}/${p}`)).text()
@@ -290,6 +292,8 @@ test('every page ends with a chat, unless it says not to or has one of that name
   assert.match(await main('plain'), /Text\.<\/p>[\s\S]*data-chat="page"/, 'after its content')
   assert.equal(chats(await main('off')), 0, 'the page turns it off')
   assert.equal(chats(await main('own')), 1, 'one of its own: not a second')
+  assert.equal(chats(await main('id')), 1, 'one named by its id: not a second')
+  assert.equal(chats(await main('shown')), 1, 'one shown as an example in a fence is none: the page gets its own')
   assert.equal(chats(await main('-/README.md')), 0, "a repository's own file")
   // on the page as far as the rest knows: its chat is one of the page's
   const [plain] = await server.status('plain')

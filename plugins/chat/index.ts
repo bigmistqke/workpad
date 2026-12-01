@@ -69,6 +69,14 @@ const chat: Block = {
 /** The chat at the bottom of every page (see `end`): for what is about none of its questions. */
 export const PAGE_CHAT = 'page'
 
+/**
+ * Whether a page's text could name a chat (or a form, whose chat it is) `name`: a `name=` or `id=`
+ * of it, or `#name`. Without one it names none, and the page needs no parse to say so: most pages,
+ * whose status asks this for every page.
+ */
+const mayName = (body: string, name: string) =>
+  new RegExp(`(?:\\bname|\\bid)\\s*=\\s*["']?${name}(?![\\w-])|#${name}(?![\\w-])`).test(body)
+
 /** `page: false`: no chat at the bottom of every page. */
 export interface ChatOptions {
   page?: boolean
@@ -83,7 +91,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
     end(page) {
       if (!pageChat || page.id.startsWith('-/')) return null
       const own = (page.frontmatter.plugins as Record<string, unknown> | undefined)?.chat
-      if (own === false || chatNames(page.body).includes(PAGE_CHAT)) return null
+      if (own === false || (mayName(page.body, PAGE_CHAT) && chatNames(page.body).includes(PAGE_CHAT))) return null
       return `:::chat{name=${PAGE_CHAT}}\nQuestions or remarks about this page:\n:::`
     },
     public: builtinPublic('chat'),
