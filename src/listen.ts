@@ -5,7 +5,7 @@
 // and the listen hands out from each project's log.
 import http from 'node:http'
 import https from 'node:https'
-import type { Followed, Snapshot } from './listeners.ts'
+import type { Followed, Snapshot, Unfollowed } from './listeners.ts'
 
 /**
  * A held GET to the server, over http or https as its address says: a server reached at an https
@@ -22,6 +22,10 @@ export interface ListenOptions {
   query: Record<string, string>
   /** a listen over a whole entry: the projects it covers, at once and on every change */
   onSnapshot?: (snapshot: Snapshot) => void
+  /** a listen on the unfollowed pages (`unfollowed` in the query): which they are, at once and on every change */
+  onPages?: (unfollowed: Unfollowed) => void
+  /** let go of the server, and don't connect again */
+  signal?: AbortSignal
 }
 
 /**
@@ -29,15 +33,22 @@ export interface ListenOptions {
  * Resolves once the server holds it; with `orNone`, also after a first try that found no server
  * running (a listen reads the log all the same, and registers once one appears).
  */
-export function listen({ at, query, onSnapshot }: ListenOptions, { orNone = false } = {}): Promise<void> {
+export function listen(
+  { at, query, onSnapshot, onPages, signal }: ListenOptions,
+  { orNone = false } = {},
+): Promise<void> {
   return new Promise(settled => {
+    let current: http.ClientRequest | null = null
+    signal?.addEventListener('abort', () => current?.destroy())
     const connect = async () => {
+      if (signal?.aborted) return settled()
       let base: string | null = null
       try {
         base = await at()
       } catch {
         /* none runs */
       }
+      if (signal?.aborted) return settled()
       if (!base) {
         if (orNone) settled()
         return setTimeout(connect, 2000).unref()
@@ -49,7 +60,7 @@ export function listen({ at, query, onSnapshot }: ListenOptions, { orNone = fals
           setTimeout(connect, ms).unref()
         }
       }
-      const req = get(`${base}/api/listen?${new URLSearchParams(query)}`, res => {
+      const req = (current = get(`${base}/api/listen?${new URLSearchParams(query)}`, res => {
         res.setEncoding('utf8')
         settled()
         // held: the connection alone does not keep the command running. Not before: until the
@@ -66,10 +77,11 @@ export function listen({ at, query, onSnapshot }: ListenOptions, { orNone = fals
             const event = /^event: (.*)$/m.exec(block)?.[1]
             const data = /^data: (.*)$/m.exec(block)?.[1]
             if (event === 'projects' && data && onSnapshot) onSnapshot(JSON.parse(data) as Snapshot)
+            if (event === 'pages' && data && onPages) onPages(JSON.parse(data) as Unfollowed)
           }
         })
         res.on('close', () => retry(1000))
-      })
+      }))
       req.on('error', () => retry(2000))
     }
     void connect()
@@ -94,6 +106,37 @@ export function everyProject(start: (project: Followed, signal: AbortSignal) => 
       if (!projects.some(p => p.dir === dir)) {
         stop.abort()
         followed.delete(dir)
+      }
+  }
+}
+
+/** A page of a project a listen on the unfollowed pages takes. */
+export interface PageOf extends Followed {
+  page: string
+}
+
+/**
+ * A listen on the unfollowed pages: `start` is called once for each page as it joins, to hand out
+ * from its project's log; a page that drops out (someone follows it now) is stopped (`signal`).
+ * @returns what takes each list of pages the server sends
+ */
+export function everyPage(start: (page: PageOf, signal: AbortSignal) => void): (unfollowed: Unfollowed) => void {
+  const taken = new Map<string, AbortController>()
+  return ({ projects }) => {
+    const now = new Set<string>()
+    for (const p of projects)
+      for (const page of p.pages) {
+        const key = `${p.dir}\n${page}`
+        now.add(key)
+        if (taken.has(key)) continue
+        const stop = new AbortController()
+        taken.set(key, stop)
+        start({ dir: p.dir, base: p.base, page }, stop.signal)
+      }
+    for (const [key, stop] of taken)
+      if (!now.has(key)) {
+        stop.abort()
+        taken.delete(key)
       }
   }
 }

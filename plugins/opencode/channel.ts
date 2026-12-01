@@ -23,8 +23,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
 import type { CommandContext, WpEvent } from '../../src/define.ts'
-import { channelSince, read, receive, receivedBy } from '../../src/events.ts'
-import { answerLine, identity, pong } from '../../src/agents.ts'
+import { channelSince, read, receive, receivedBy, takesUnfollowed } from '../../src/events.ts'
+import { answerLine, identity, pong, unfollowedLine } from '../../src/agents.ts'
+import { project as projectAt } from '../../src/config.ts'
 import { recordTurn } from '../../src/turns.ts'
 
 export async function channel(ctx: CommandContext) {
@@ -53,11 +54,37 @@ export async function channel(ctx: CommandContext) {
   }
   // each page followed on its own, so another session's answers are never handed out here
   const followed = new Set<string>()
+  // the sessions that took the pages no one follows on (`workpad listen --unfollowed --channel`),
+  // and the log each answer they were given from another project is in, to mark it received there
+  const unfollowed = new Map<string, AbortController>()
+  const logOf = new Map<string, string>()
+  const takeUnfollowed = (agent: string, session: string) => {
+    const wanted = takesUnfollowed(read(ctx.eventsFile).events, agent)
+    if (!wanted) {
+      unfollowed.get(session)?.abort()
+      unfollowed.delete(session)
+      return
+    }
+    if (unfollowed.has(session)) return
+    const stop = new AbortController()
+    unfollowed.set(session, stop)
+    void ctx
+      .unfollowed(
+        (e, again, from) => {
+          const log = from ? projectAt(from.project)?.eventsFile : null
+          if (log) logOf.set(e.id, log)
+          say({ session, id: e.id, page: e.page, type: e.type, text: unfollowedLine(e, again, from) })
+        },
+        { agent, mark: false, signal: stop.signal },
+      )
+      .catch(err => problem('taking the unfollowed pages failed', String(err)))
+  }
   const follow = async () => {
     // who each confirmed session is on the boards, and the session to bring its pages' answers to
     const who = new Map<string, string>()
     for (const [session, confirmed] of sessions) if (confirmed) who.set(identity(session)!, session)
     if (!who.size) return
+    for (const [agent, session] of who) takeUnfollowed(agent, session)
     for (const p of await ctx.status()) {
       const agent = p.subscribers.find(s => who.has(s))
       if (!agent || followed.has(p.page)) continue
@@ -84,11 +111,16 @@ export async function channel(ctx: CommandContext) {
   /** The plugin brought these answers into their session. */
   const received = (ids: string[], session: string) => {
     const agent = identity(session)
-    const { events } = read(ctx.eventsFile)
-    const had = receivedBy(events, agent)
-    for (const id of ids) {
-      const e = events.find(x => x.id === id)
-      if (e && !had.has(id)) receive(ctx.eventsFile, e, agent)
+    // by log: this project's, or another's an unfollowed page is in
+    for (const log of new Set(ids.map(id => logOf.get(id) ?? ctx.eventsFile))) {
+      const { events } = read(log)
+      const had = receivedBy(events, agent)
+      for (const id of ids) {
+        if ((logOf.get(id) ?? ctx.eventsFile) !== log) continue
+        const e = events.find(x => x.id === id)
+        if (e && !had.has(id)) receive(log, e, agent)
+        logOf.delete(id)
+      }
     }
   }
 

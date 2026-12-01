@@ -164,3 +164,46 @@ test('listen runs on, printing each as it comes; --follow and a --timeout withou
   await until('the second printed, by the same listen', () => (run.output().includes('"a2"') ? true : null))
   assert.equal(run.exitCode, null, 'still running')
 })
+
+test('listen --unfollowed in a project of its own: its pages no one follows; --wait stops with what came', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: '# P\n\n:::form{name=q}\n:button[Go]\n:::\n', o: '# O\n' } })
+  t.after(() => proj.close())
+  const log = path.join(proj.dir, '.workpad', 'events.ndjson')
+  const answer = (id: string, page = 'p') =>
+    fs.appendFileSync(log, JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Go', data: {} }) + '\n')
+  const listening = async (page: string, agent: string) =>
+    ((await (await fetch(proj.url(`api/listeners?page=${page}`))).json()) as { agent: string }[]).some(l => l.agent === agent)
+      ? true
+      : null
+  assert.equal(proj.run(['listen', '--unfollowed', '--page', 'p']).status, 1, 'no --page with it')
+
+  // its session listens on o: only p is taken
+  const own = proj.spawn('listen', '--page', 'o', '--agent', 'owner')
+  t.after(() => own.kill())
+  await until('the owner listens', () => listening('o', 'owner'))
+  answer('a1')
+  answer('b1', 'o')
+  await until('the owner has b1', () => (own.output().includes('"b1"') ? true : null))
+  const waited = proj.run(['listen', '--unfollowed', '--wait', '--agent', 'lead'])
+  assert.equal(waited.status, 0, waited.stderr)
+  const got = waited.stdout
+    .trim()
+    .split('\n')
+    .map(l => JSON.parse(l))
+  assert.deepEqual(
+    got.map(e => e.id),
+    ['a1'],
+    "not the owner's",
+  )
+  assert.equal(got[0].project, undefined, 'its own project: no project or url said')
+  assert.ok(proj.events().some(e => e.type === 'workpad:received' && e.data.event === 'a1' && e.by === 'lead'))
+  proj.run(['handled', 'a1', '--agent', 'lead'])
+
+  // with nothing waiting it blocks until the next one comes
+  const next = proj.spawn('listen', '--unfollowed', '--wait', '--agent', 'lead')
+  await until('it listens on p', () => listening('p', 'lead'))
+  answer('a2')
+  const code = await new Promise<number | null>(r => (next.exitCode !== null ? r(next.exitCode) : next.on('exit', r)))
+  assert.equal(code, 0)
+  assert.equal(JSON.parse(next.output().trim()).id, 'a2')
+})

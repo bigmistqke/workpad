@@ -67,7 +67,7 @@ import { SCROLL, agentMessagesIn, awaiting, isAgentMessage, projectStatus, type 
 import { formsIn, messageForms } from './pages/markdown.ts'
 import { fileFilter, type FileFilter } from './files.ts'
 import { titleOf } from './pages/render.ts'
-import { createRegistry, holdStream, listenerOf } from './listeners.ts'
+import { createRegistry, follows, holdStream, listenerOf } from './listeners.ts'
 import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
 import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pluginParts, type Render, type SetUp } from './document.ts'
@@ -142,6 +142,13 @@ export interface WorkpadServer {
   addListener(l: Listener): () => void
   /** call `fn` whenever a listener comes or goes; returns what stops it */
   onListeners(fn: () => void): () => void
+  /**
+   * Hold `listener` on each page no one follows (`workpad listen --unfollowed`), for as long as it
+   * isn't stopped: a page drops out once someone follows it, and joins when its last follower goes,
+   * as does a new page. `onPages` is told the pages, at once and whenever they change.
+   * @returns what stops it
+   */
+  unfollowed(listener: Listener, onPages: (pages: string[]) => void): () => void
   /** who listens now: the running listens and channels, and an entry's listens held for it */
   listeners(): Listener[]
   /** whether it serves its files (its config read first) */
@@ -725,6 +732,56 @@ export function createServer(
   const pings = new Map<string, string>()
   const pingCode = () => crypto.randomBytes(3).toString('hex')
 
+  // ---- the unfollowed pages ----------------------------------------------------------------------
+  // A listen on the pages no one follows (`workpad listen --unfollowed`, a coordinator's) is held as
+  // a listener on each of them, so they say someone listens; that listener follows nothing itself
+  // (listeners.ts, follows). The set is looked at again whenever a listener comes or goes and
+  // whenever a page changes (made, deleted).
+  interface Unfollowing {
+    listener: Listener
+    onPages(pages: string[]): void
+    held: Map<string, () => void>
+    told: string | null
+  }
+  const unfollowing = new Set<Unfollowing>()
+  let looking = false
+  function lookAgain() {
+    if (looking || !unfollowing.size) return
+    looking = true
+    // after what changed is done: holding a page is a change of listeners too
+    setImmediate(() => {
+      looking = false
+      const pages = pagesIn(project.pagesDir)
+        .map(p => p.id)
+        .filter(id => !registry.list(id).some(l => follows(l, id)))
+      for (const u of unfollowing) {
+        for (const [page, release] of u.held)
+          if (!pages.includes(page)) {
+            release()
+            u.held.delete(page)
+          }
+        for (const page of pages)
+          if (!u.held.has(page)) u.held.set(page, registry.add({ ...u.listener, page, unfollowed: true }))
+        const now = JSON.stringify(pages)
+        if (now !== u.told) {
+          u.told = now
+          u.onPages(pages)
+        }
+      }
+    })
+  }
+  registry.onChange(lookAgain)
+  function unfollowed(listener: Listener, onPages: (pages: string[]) => void): () => void {
+    const u: Unfollowing = { listener, onPages, held: new Map(), told: null }
+    unfollowing.add(u)
+    lookAgain()
+    return () => {
+      if (!unfollowing.delete(u)) return
+      for (const release of u.held.values()) release()
+      u.held.clear()
+    }
+  }
+
   // ---- live changes ------------------------------------------------------------------------------
   // The browser listens on a WebSocket at /api/live, each message `{ event, data }`. `change`: its
   // page changed; `events`: the log grew; `listeners`: an agent started or stopped waiting; `style`:
@@ -764,6 +821,7 @@ export function createServer(
 
   function pageChanged(id: string) {
     onChange?.()
+    lookAgain()
     for (const c of clients) {
       if (c.isDir ? !c.page || id.startsWith(c.page + '/') : c.page === id || c.page + '/index' === id)
         notify(c, 'change')
@@ -1225,6 +1283,18 @@ export function createServer(
       if (p === '/api/status') return sendJson(res, 200, await status(q.page || null))
       if (p === '/api/listeners') return sendJson(res, 200, listenersFor(q.page ?? null))
       if (p === '/api/stamps') return sendJson(res, 200, stamps())
+      if (p === '/api/listen' && url.searchParams.has('unfollowed')) {
+        // on the pages no one follows, told which they are as they change
+        const stop = unfollowed(listenerOf(url.searchParams), pages =>
+          stream.send('pages', { projects: pages.length ? [{ dir: project.dir, base, pages }] : [] }),
+        )
+        const stream = holdStream(req, res, () => {
+          stop()
+          streams.delete(stream.end)
+        })
+        streams.add(stream.end)
+        return
+      }
       if (p === '/api/listen') {
         // any number listen on a page; each is a listener for as long as its connection is open
         const remove = registry.add(listenerOf(url.searchParams))
@@ -1377,6 +1447,7 @@ export function createServer(
     elsewhere: () => notifyAll('elsewhere'),
     addListener: l => registry.add(l),
     onListeners: fn => registry.onChange(fn),
+    unfollowed,
     status: (page = null) => status(page),
     read: readList,
     stream,

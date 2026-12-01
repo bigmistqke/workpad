@@ -156,7 +156,7 @@ One chat's messages: workpad chat prune <page|file> <chat>.`,
   --follow             then print each new one as it comes`,
   },
   listen: {
-    usage: '[--page <p>…] [--type <t>] [--wait [--timeout <s>] | --channel] [--agent <who>]',
+    usage: '[--page <p>… | --unfollowed] [--type <t>] [--wait [--timeout <s>] | --channel] [--agent <who>]',
     summary:
       "print what you haven't handled on the pages (the reader's answers, other agents' messages) and each as it comes; --wait stops at the first, --channel hands over to your channel",
     details: `${FILTERS}
@@ -164,6 +164,7 @@ One chat's messages: workpad chat prune <page|file> <chat>.`,
   --wait               stop once it printed: all there are, or with none, the first to come
   --timeout <seconds>  with --wait: exit 2 when nothing came
   --channel            make the pages yours and exit: your session's channel brings their answers
+  --unfollowed         the pages no live session follows, for a coordinator: see below
   --agent <who>           who listens (else WORKPAD_AGENT, else the session an agent plugin names)
 
 It prints, one line each, everything on the page you haven't handled, also from before it started,
@@ -179,7 +180,16 @@ answers to handle, chats waiting for your reply, questions still unanswered.
 
 Any number listen on a page, and each hears everything there but its own events: agents can talk
 to each other in the same chats. Without --page it listens on every page (in a project of the
-machine's entries, every page of the entry).`,
+machine's entries, every page of the entry).
+
+--unfollowed is for a coordinator, so no page swallows an answer: it listens on every page no live
+session follows (in a project of the machine's entries, in every project of the entry, each line
+with its \`project\` and \`url\`), and hands out the reader's answers there that no other agent
+received. Following is listening now: a running listen on the page, or a confirmed channel of a
+session it belongs to; a subscriber that is gone, between turns, or whose channel was never
+confirmed follows nothing. A page drops out while someone follows it, and joins when its last
+follower goes, as do new pages. What it hands out counts as received by you. With --channel your
+confirmed channel takes these pages on (none becomes yours) and it exits.`,
   },
   append: {
     usage: '--page <p> --type <t> [--data <json>]',

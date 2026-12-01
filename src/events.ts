@@ -22,6 +22,7 @@ import {
   namesOf,
   receivedIds,
   subscriptions,
+  takesUnfollowed,
 } from './status.ts'
 
 export {
@@ -37,6 +38,7 @@ export {
   namesOf,
   receivedIds,
   subscriptions,
+  takesUnfollowed,
 }
 
 /** What is appended: the id and time are added. */
@@ -372,6 +374,16 @@ export interface HandOutOptions {
    * gets what is new, not other agents' talk from before; `listen --wait` still hands it all out.
    */
   skipReceivedBefore?: string
+  /**
+   * Only the reader's events, no agent's: a listen on the pages no one follows takes the answers
+   * waiting there, not what the page's own agents said on them.
+   */
+  readerOnly?: boolean
+  /**
+   * Leave out what another agent received: it has it, and is on it (or handed it on). A listen on
+   * the pages no one follows takes what reached nobody, not what a session left for between turns.
+   */
+  notReceivedByOthers?: boolean
 }
 
 /**
@@ -402,6 +414,8 @@ export function handOut(
     mark = true,
     agent = null,
     skipReceivedBefore,
+    readerOnly = false,
+    notReceivedByOthers = false,
   } = options
   return new Promise(resolve => {
     let got = 0
@@ -412,7 +426,7 @@ export function handOut(
       resolve(got)
     }
     // whose events: the reader's, and another agent's that says who it is
-    const fromOthers = (e: WpEvent) => fromReader(e) || (!!e.by && e.by !== agent)
+    const fromOthers = (e: WpEvent) => fromReader(e) || (!readerOnly && !!e.by && e.by !== agent)
     // of those, the ones for an agent, unless the filter names a type
     const wanted = (e: WpEvent) => fromOthers(e) && matches(e, filter) && (!!filter.type || isForAgent(e.type))
     // what this identity received before, by id: handed out again, it says so
@@ -428,13 +442,20 @@ export function handOut(
     const { events, end } = read(file)
     const handled = handledIds(events)
     before = receivedBy(events, agent)
+    const others = notReceivedByOthers
+      ? new Set(
+          events
+            .filter(e => e.type === RECEIVED && !fromReader(e) && (e.by ?? null) !== agent)
+            .map(e => String(e.data?.event)),
+        )
+      : new Set<string>()
     // the past before a channel's subscription: what someone received, unless it is the reader's
     let skipping = !!skipReceivedBefore
     const receivedAny = skipping ? receivedIds(events) : new Set<string>()
     for (const e of events) {
       if (skipping && e.id === skipReceivedBefore) skipping = false
       if (skipping && !fromReader(e) && receivedAny.has(e.id)) continue
-      if (wanted(e) && !handled.has(e.id) && !hand(e)) return finish()
+      if (wanted(e) && !handled.has(e.id) && !others.has(e.id) && !hand(e)) return finish()
     }
     // a batch: what there was, if anything; else it goes on for the first to come
     if (batch && got) return finish()

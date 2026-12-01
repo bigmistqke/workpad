@@ -19,6 +19,9 @@
 //                      a listen over a whole entry, for as long as the connection is open: held on
 //                      every page of its projects, also those that appear meanwhile; its stream is
 //                      told the entry's projects (listeners.ts). Any number run
+//   /api/listen?unfollowed[&entry=<name>][&agent=<who>]
+//                      a listen on the pages no one follows, across every project (or one entry's):
+//                      held on each, and told them (`event: pages`) as they change (listeners.ts)
 //
 // A project's server is made when the project is found and closed when it goes, so a project
 // appears and disappears without a restart. Each keeps its own state, config and log, as it would
@@ -89,6 +92,32 @@ export function createHub({
     tell: () => void
   }
   const entryListens = new Set<EntryListen>()
+
+  // the listens on the pages no one follows (`workpad listen --unfollowed`): each project holds
+  // one for it, and says which of its pages those are; its stream is told them all together
+  interface UnfollowedListen {
+    entry: string | null
+    listener: Listener
+    held: Map<Served, () => void>
+    pages: Map<Served, string[]>
+    tell: () => void
+  }
+  const unfollowedListens = new Set<UnfollowedListen>()
+  function takeOn(s: Served, ul: UnfollowedListen) {
+    if (ul.held.has(s) || (ul.entry && s.entry !== ul.entry)) return
+    ul.held.set(
+      s,
+      s.server.unfollowed(ul.listener, pages => {
+        ul.pages.set(s, pages)
+        ul.tell()
+      }),
+    )
+  }
+  function letGo(s: Served, ul: UnfollowedListen) {
+    ul.held.get(s)?.()
+    ul.held.delete(s)
+    if (ul.pages.delete(s)) ul.tell()
+  }
   /** An entry listen held on one of its projects, so the project's pages say it listens. */
   function hold(s: Served, el: EntryListen) {
     if (!el.held.has(s)) el.held.set(s, s.server.addListener(el.listener))
@@ -124,6 +153,7 @@ export function createHub({
     for (const [key, s] of served)
       if (!wanted.has(key)) {
         for (const el of entryListens) release(s, el)
+        for (const ul of unfollowedListens) letGo(s, ul)
         s.server.close()
         served.delete(key)
         console.log(`workpad: ${s.base} is gone (${s.dir})`)
@@ -143,6 +173,7 @@ export function createHub({
       const s: Served = { ...p, project, server }
       served.set(key, s)
       for (const el of entryListens) if (el.entry === p.entry) hold(s, el)
+      for (const ul of unfollowedListens) takeOn(s, ul)
       console.log(`workpad: ${p.base} → ${p.dir}`)
     }
     // an entry listen follows its projects coming and going
@@ -293,6 +324,7 @@ export function createHub({
         setImmediate(() => onShutdown?.())
         return
       }
+      if (p === '/api/listen' && url.searchParams.has('unfollowed')) return listenUnfollowed(req, res, url.searchParams)
       if (p === '/api/listen' && url.searchParams.has('entry')) return listenEntry(req, res, url.searchParams)
       // the API across every project: each project's list, put together
       const what = /^\/api\/(\w+)$/.exec(p)?.[1]
@@ -380,6 +412,42 @@ export function createHub({
     el.tell()
   }
   const closers = new Set<() => void>()
+
+  /**
+   * A listen on the pages no one follows (`workpad listen --unfollowed`), across every project or
+   * one entry's: each project holds it on those of its pages (WorkpadServer.unfollowed), and its
+   * stream is told them all, once for several changes.
+   */
+  function listenUnfollowed(req: IncomingMessage, res: ServerResponse, q: URLSearchParams) {
+    let telling = false
+    const ul: UnfollowedListen = {
+      entry: q.get('entry'),
+      listener: listenerOf(q),
+      held: new Map(),
+      pages: new Map(),
+      tell: () => {
+        if (telling) return
+        telling = true
+        setImmediate(() => {
+          telling = false
+          const projects = [...ul.pages]
+            .filter(([, pages]) => pages.length)
+            .map(([s, pages]) => ({ dir: s.dir, base: s.base, pages }))
+          stream.send('pages', { projects })
+        })
+      },
+    }
+    const stream = holdStream(req, res, () => {
+      closers.delete(stream.end)
+      unfollowedListens.delete(ul)
+      for (const s of [...ul.held.keys()]) letGo(s, ul)
+    })
+    closers.add(stream.end)
+    unfollowedListens.add(ul)
+    for (const s of served.values()) takeOn(s, ul)
+    // told at once, also with no project to take on
+    ul.tell()
+  }
 
   /** /api/stream across every project: as a project's, each event with its project. */
   function streamAll(req: IncomingMessage, res: ServerResponse, query: Record<string, string>) {

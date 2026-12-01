@@ -185,6 +185,59 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   assert.equal(proj.run(['listen', '--channel', '--wait'], { env }).status, 1)
 })
 
+test('listen --unfollowed --channel: the channel brings the answers on pages no one follows, while no one does', { timeout: 60000 }, async t => {
+  const proj = await project({ config: CONFIG })
+  t.after(() => proj.close())
+  pageOf(proj, 's1', 'mine')
+  // a page whose session is gone: it subscribed, and listens nowhere
+  pageOf(proj, 's2', 'theirs')
+  const env = { CLAUDE_CODE_SESSION_ID: 's1' }
+  const ch = await channel(proj, 's1')
+  const early = proj.run(['listen', '--unfollowed', '--channel'], { env })
+  assert.equal(early.status, 1, 'refused without a confirmed channel')
+  assert.match(early.stderr, /no confirmed channel/)
+
+  await pingpong(proj, ch, 's1')
+  answer(proj.dir, 'theirs', 'b0')
+  const taken = proj.run(['listen', '--unfollowed', '--channel'], { env })
+  assert.equal(taken.status, 0, taken.stderr)
+  assert.match(taken.stdout, /the channel brings the answers on the pages no one follows/)
+  const note = await until('the waiting answer pushed', () => pushed(ch).find(m => m.meta.id === 'b0'))
+  assert.equal(
+    note.content,
+    'theirs: form q: "Pears" (id b0; `workpad thread b0` shows it with its question), on a page no one follows',
+  )
+  await until('received by the session', () =>
+    proj.events().some(e => e.type === 'workpad:received' && e.data.event === 'b0' && e.by === 's1'),
+  )
+  // its own page is followed by its channel already: it isn't taken a second time
+  answer(proj.dir, 'mine', 'a1')
+  await until('its own answer pushed', () => pushed(ch).find(m => m.meta.id === 'a1'))
+  await new Promise(r => setTimeout(r, 1000))
+  assert.equal(pushed(ch).filter(m => m.meta.id === 'a1').length, 1, 'once')
+  // the page doesn't become the session's: no subscriber added
+  const status = (await (await fetch(proj.url('api/status?page=theirs'))).json()) as { subscribers: string[] }[]
+  assert.deepEqual(status[0]!.subscribers, ['s2'])
+
+  // its session comes back and listens: the page drops out, and the answer is its alone
+  assert.equal(proj.run(['handled', 'b0'], { env }).status, 0)
+  const back = proj.spawn('listen', '--wait', '--page', 'theirs', '--agent', 's2')
+  await until('only s2 listens on theirs', async () => {
+    const l = (await listeners(proj, 'theirs')) as unknown as { agent: string }[]
+    return l.length === 1 && l[0]!.agent === 's2' ? true : null
+  })
+  answer(proj.dir, 'theirs', 'b1')
+  await until('s2 got it', () => back.output() || null)
+  await new Promise(r => setTimeout(r, 1500))
+  assert.ok(!pushed(ch).some(m => m.meta.id === 'b1'), 'not brought to the channel')
+  // it goes again: the page joins again
+  await until('the channel takes theirs again', async () =>
+    ((await listeners(proj, 'theirs')) as unknown as { agent: string }[]).some(l => l.agent === 's1') ? true : null,
+  )
+  answer(proj.dir, 'theirs', 'b2')
+  await until('brought again', () => pushed(ch).find(m => m.meta.id === 'b2'))
+})
+
 test('ping --wait: ends when the pong is confirmed, or its timeout after the turn ended without one', { timeout: 60000 }, async t => {
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())

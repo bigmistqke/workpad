@@ -251,13 +251,22 @@ export function receivedIds(events: WpEvent[]): Set<string> {
 export function channelSince(events: WpEvent[], agent: string, page: string): string | null {
   let since: string | null = null
   for (const e of subscriptions(events)) {
-    if (e.by !== agent) continue
+    if (e.by !== agent || e.data?.unfollowed) continue
     if (!(e.page === '' || e.page === page || page.startsWith(`${e.page}/`))) continue
     if (!e.data?.channel) return null
     since ??= e.id
   }
   return since
 }
+
+/**
+ * Does `agent` take the pages no one follows through its channel (`workpad listen --unfollowed
+ * --channel`)? Said by a subscription on every page (`''`) with data `{ channel: true, unfollowed:
+ * true }`; it makes no page the agent's (no subscriber of any), and `workpad agent unsubscribe`
+ * takes it off with the rest.
+ */
+export const takesUnfollowed = (events: WpEvent[], agent: string): boolean =>
+  subscriptions(events).some(e => e.by === agent && !!e.data?.unfollowed)
 
 /**
  * The ids of the reader's events the agent handled: acknowledged (`workpad:handled`), or replied
@@ -372,6 +381,8 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
     if (fromReader(e)) last.set(e.page, e.ts)
   }
   for (const e of subscriptions(events)) {
+    // taking the unfollowed pages makes none of them the agent's (takesUnfollowed)
+    if (e.data?.unfollowed) continue
     const now = subscribers.get(e.page) ?? []
     if (!now.includes(e.by!)) subscribers.set(e.page, [...now, e.by!])
   }

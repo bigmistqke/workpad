@@ -23,8 +23,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
 import type { CommandContext, WpEvent } from '../../src/define.ts'
-import { ANSWERS_NOTE, answerLine, identity, pong } from '../../src/agents.ts'
-import { channelSince, read } from '../../src/events.ts'
+import { ANSWERS_NOTE, answerLine, identity, pong, unfollowedLine } from '../../src/agents.ts'
+import { channelSince, read, takesUnfollowed } from '../../src/events.ts'
 import { claudeProcess, recordedSession } from './session.ts'
 
 const INSTRUCTIONS = [
@@ -82,10 +82,34 @@ export async function channel(ctx: CommandContext) {
 
   // Each page followed on its own, so another session's answers are never handed out here.
   const followed = new Set<string>()
+  // the pages no one follows, when the session took them on (`workpad listen --unfollowed --channel`)
+  let unfollowed: { session: string; stop: AbortController } | null = null
+  const takeUnfollowed = (session: string) => {
+    const wanted = takesUnfollowed(read(ctx.eventsFile).events, session)
+    if (unfollowed && (!wanted || unfollowed.session !== session)) {
+      unfollowed.stop.abort()
+      unfollowed = null
+    }
+    if (!wanted || unfollowed) return
+    unfollowed = { session, stop: new AbortController() }
+    void ctx
+      .unfollowed(
+        (e, again, from) =>
+          notify(unfollowedLine(e, again, from), {
+            page: e.page,
+            id: e.id,
+            type: e.type,
+            ...(from && { project: from.project }),
+          }),
+        { agent: session, signal: unfollowed.stop.signal },
+      )
+      .catch(err => problem('taking the unfollowed pages failed', String(err)))
+  }
   const follow = async () => {
     const session = current()
     hold(session)
     if (!confirmed || !session) return
+    takeUnfollowed(session)
     const pages = (await ctx.status()).filter(p => p.subscribers.includes(session)).map(p => p.page)
     for (const page of pages) {
       if (followed.has(page)) continue

@@ -28,6 +28,7 @@ import {
   receivedIds,
   channelSince,
   subscriptions,
+  takesUnfollowed,
   UNSUBSCRIBE,
 } from '../src/events.ts'
 import { BUILTIN_COMMANDS, createConfigLoader, pluginDir } from '../src/loader.ts'
@@ -62,7 +63,7 @@ import { compareVersions, VERSION } from '../src/package.ts'
 import { statusLines, whose } from '../src/status.ts'
 import { holdForms, releaseForms, settleForms } from '../src/formstate.ts'
 import { client, probe } from '../src/api.ts'
-import { everyProject, holdChannel, listen } from '../src/listen.ts'
+import { everyPage, everyProject, holdChannel, listen } from '../src/listen.ts'
 import { lastTurnEnd } from '../src/turns.ts'
 import type { Listener, PageStatus, WpEvent } from '../src/define.ts'
 
@@ -128,6 +129,7 @@ const { values: opts, positionals } =
           clear: { type: 'boolean' },
           wait: { type: 'boolean' },
           channel: { type: 'boolean' },
+          unfollowed: { type: 'boolean' },
           all: { type: 'boolean' },
         },
       })
@@ -687,7 +689,11 @@ switch (cmd) {
       const subscribed = new Map<string, string[]>()
       const seen = new Set<string>()
       for (const e of events) if (e.by) seen.add(e.by)
-      for (const e of subscriptions(events)) subscribed.set(e.by!, [...(subscribed.get(e.by!) ?? []), e.page || 'every page'])
+      for (const e of subscriptions(events))
+        subscribed.set(e.by!, [
+          ...(subscribed.get(e.by!) ?? []),
+          e.data?.unfollowed ? 'the pages no one follows (through its channel)' : e.page || 'every page',
+        ])
       const listening = new Map<string, string[]>()
       const base = await running(proj)
       if (base)
@@ -1231,13 +1237,20 @@ switch (cmd) {
     // and runs on; with --wait it prints all there are and stops, or with none, the first to come;
     // with --channel it hands the pages over to the session's channel and stops. Any number listen
     // on a page, each hearing everything. Without --page: every page (in a project of the machine's
-    // entries, every page of the entry).
+    // entries, every page of the entry). With --unfollowed: the pages no live session follows, for a
+    // coordinator (holdUnfollowed).
     const proj = needProject()
     const f = filter()
     const agent = await whoAmI(proj)
     if (opts.follow) throw new Error('listen runs on by itself: --wait stops at the first answer, --channel hands over to the channel')
     if (opts.wait && opts.channel) throw new Error('listen takes --wait or --channel, not both')
     if (opts.timeout && !opts.wait) throw new Error('--timeout goes with --wait')
+    if (opts.unfollowed) {
+      if (pagesGiven.length) throw new Error('--unfollowed takes the pages no one follows: no --page with it')
+      if (opts.channel) await channelUnfollowed(proj, agent)
+      else await unfollowedListen(proj, f.type ?? null, agent)
+      break
+    }
     if (opts.channel) {
       await channelListen(proj, agent)
       break
@@ -1446,6 +1459,8 @@ switch (cmd) {
             at: () => ensureServer().catch(() => null),
             query: { page: pageId(project, page), ...(agent ? { agent } : {}) },
           }),
+        unfollowed: (onEvent, { agent = null, mark, signal } = {}) =>
+          holdUnfollowed(project, { at: () => ensureServer().catch(() => null), agent, mark, signal, onEvent }),
         channel: (session, handlers) => holdChannel(() => ensureServer().catch(() => null), session, handlers),
         authLink: async to =>
           `${await ensureServer()}/_/auth?token=${encodeURIComponent(projectToken(project.wp))}&to=${encodeURIComponent(to)}`,
@@ -1477,15 +1492,8 @@ switch (cmd) {
  * those waiting now: so nothing is printed here, which would hand them out twice. Only for a session
  * whose channel is confirmed (`workpad agent ping`); else nothing is taken on.
  */
-async function channelListen(proj: Project, agent: string | null) {
-  if (!agent) throw new Error('--channel needs a session: no --agent, WORKPAD_AGENT or plugin session names one')
-  const channels = (await api('/api/channels')) as { session: string; confirmed: boolean }[]
-  if (!channels.some(c => c.session === agent && c.confirmed)) {
-    console.error(
-      'workpad: no confirmed channel brings answers to this session: run `workpad agent ping` and confirm its pong, or listen without --channel',
-    )
-    process.exit(1)
-  }
+async function channelListen(proj: Project, who: string | null) {
+  const agent = await confirmedChannel(who)
   const pages = [...new Set(pagesGiven.map(p => pageId(proj, p)))]
   // taken on through the channel: it brings what is new, and the reader's answers still waiting;
   // what other agents said before that someone already received is skipped (channelSince)
@@ -1510,6 +1518,154 @@ async function channelListen(proj: Project, agent: string | null) {
       `${skipped.length} earlier message${skipped.length === 1 ? '' : 's'} from other agents, received before, skipped (on ${on.join(', ')}): \`workpad listen --wait --page <page>\` hands them to you`,
     )
   }
+}
+
+/** `agent`, when a confirmed channel brings answers to it; else the command ends saying so. */
+async function confirmedChannel(agent: string | null): Promise<string> {
+  if (!agent) throw new Error('--channel needs a session: no --agent, WORKPAD_AGENT or plugin session names one')
+  const channels = (await api('/api/channels')) as { session: string; confirmed: boolean }[]
+  if (!channels.some(c => c.session === agent && c.confirmed)) {
+    console.error(
+      'workpad: no confirmed channel brings answers to this session: run `workpad agent ping` and confirm its pong, or listen without --channel',
+    )
+    process.exit(1)
+  }
+  return agent
+}
+
+/** Where an answer on an unfollowed page is, under the shared server: its project's folder, and its page's address. */
+interface From {
+  project: string
+  url: string
+}
+
+/**
+ * Take the pages no one follows (`workpad listen --unfollowed`): a listen held at the server, which
+ * holds it on each such page and says which they are as that changes; from each, the reader's
+ * answers no other agent received (not the page's own agents' messages, nor what a session took
+ * and works on between turns) go to `onEvent`, received by `agent` unless `mark` is false. Under
+ * the shared server the pages of every project of this one's entry, each answer with where it is
+ * (`from`). `onFirst`: the pages there were at first handed out what waited on them. Resolves once
+ * the server holds it, or after a first try that found none running (it holds it once one runs).
+ */
+async function holdUnfollowed(
+  proj: Project,
+  options: {
+    at: () => Promise<string | null>
+    agent: string | null
+    type?: string | null
+    mark?: boolean
+    signal?: AbortSignal
+    onEvent: (e: WpEvent, again: boolean, from: From | null) => void
+    onFirst?: () => void
+  },
+): Promise<void> {
+  const { agent, type, mark, signal, onEvent, onFirst } = options
+  const shared = isShared(proj)
+  const entry = shared ? matchesEntries(readMachineConfig()!, proj.dir) : null
+  let origin = ''
+  const address = (id: string) => id.split('/').map(encodeURIComponent).join('/')
+  // what the pages of one list read before they follow: the backlog is handed out with the handOut
+  let reading: Promise<void>[] = []
+  const update = everyPage((p, stop) => {
+    const there = p.dir === proj.dir ? proj : projectAt(p.dir)
+    if (!there) return
+    reading.push(
+      projectConfig(there).then(({ handedOut }) => {
+        if (stop.aborted) return
+        void handOut(
+          there.eventsFile,
+          { page: p.page, exact: true, type },
+          (e, again) => onEvent(e, again, shared ? { project: p.dir, url: `${origin}${p.base}/${address(e.page)}` } : null),
+          {
+            forAgent: forAgent(handedOut),
+            agent,
+            mark,
+            readerOnly: true,
+            notReceivedByOthers: true,
+            signal: signal ? AbortSignal.any([stop, signal]) : stop,
+          },
+        )
+      }),
+    )
+  })
+  let first = true
+  await listen(
+    {
+      at: shared
+        ? async () => {
+            origin = (await sharedServer(machineServerFile()))?.origin ?? ''
+            return origin || null
+          }
+        : options.at,
+      query: { unfollowed: '1', ...(entry && { entry }), ...(type && { type }), ...(agent && { agent }) },
+      onPages: pages => {
+        reading = []
+        update(pages)
+        if (!first) return
+        first = false
+        void Promise.all(reading).then(() => onFirst?.())
+      },
+      signal,
+    },
+    { orNone: true },
+  )
+}
+
+/**
+ * `workpad listen --unfollowed`: the reader's answers on the pages no one follows, one line each, as
+ * they come; with --wait all there are, or with none the first to come, and it stops. Under the
+ * shared server each line says where it is (`project`, `url`).
+ */
+async function unfollowedListen(proj: Project, type: string | null, agent: string | null) {
+  if (opts.timeout && opts.wait)
+    setTimeout(
+      () => {
+        console.error('timeout')
+        process.exit(2)
+      },
+      Number(opts.timeout) * 1000,
+    )
+  let printed = 0
+  // the first pages had what waited on them handed out: a --wait stops at the next one now
+  let following = false
+  let ending = false
+  // after the last one is marked received, which follows printing it
+  const end = () => {
+    if (ending) return
+    ending = true
+    setImmediate(() => process.exit(0))
+  }
+  await holdUnfollowed(proj, {
+    at: () => needServer().catch(() => null),
+    agent,
+    type,
+    onEvent: (e, again, from) => {
+      console.log(JSON.stringify({ ...e, ...(again && { again: true }), ...from }))
+      printed++
+      if (opts.wait && following) end()
+    },
+    onFirst: () => {
+      following = true
+      if (opts.wait && printed) end()
+    },
+  })
+  // keeps the command running: the connection does not
+  setInterval(() => {}, 1 << 30)
+}
+
+/**
+ * `workpad listen --unfollowed --channel`: the session's confirmed channel takes the pages no one
+ * follows, for as long as it runs; none becomes the session's (status.ts, takesUnfollowed).
+ */
+async function channelUnfollowed(proj: Project, agent: string | null) {
+  const me = await confirmedChannel(agent)
+  if (!takesUnfollowed(readEvents(proj.eventsFile), me))
+    appendEvent(proj.eventsFile, { page: '', type: SUBSCRIBE, data: { channel: true, unfollowed: true } }, 'cli', me)
+  const entry = isShared(proj) ? matchesEntries(readMachineConfig()!, proj.dir) : null
+  console.log(
+    `the channel brings the answers on the pages no one follows${entry ? `, in every project of ${entry}` : ''}: those waiting there first, then each as it comes; a page drops out while someone else follows it`,
+  )
 }
 
 /**

@@ -371,6 +371,18 @@ export interface CommandContext {
    */
   listen(page: string, options?: { agent?: string | null }): Promise<void>
   /**
+   * Take the pages no one follows (`workpad listen --unfollowed`), as `agent`, until `signal`
+   * aborts: listen on each, and hand the reader's answers there that no other agent received to
+   * `onEvent`, as handOut does (received by `agent` unless `mark` is false). A page drops out once someone follows it and
+   * joins when its last follower goes; new pages join. Under the shared server they are the pages
+   * of every project of this one's entry, and `from` says where each answer is (its project's
+   * folder, its page's address); else null. Resolves once the server holds it.
+   */
+  unfollowed(
+    onEvent: (event: WpEvent, again: boolean, from: { project: string; url: string } | null) => void,
+    options?: { agent?: string | null; mark?: boolean; signal?: AbortSignal },
+  ): Promise<void>
+  /**
    * Be the channel of agent `session`, a plugin's command that pushes answers into it, for as long
    * as the command runs. Whether its messages reach the agent only the agent can say: `workpad
    * ping` in the session calls `onPing` with a code, which the channel pushes into the session as a
@@ -639,6 +651,11 @@ export interface Listener {
   agent: string | null
   /** the name the agent gave itself (`workpad agent name`), when it did: as the server lists it */
   name?: string
+  /**
+   * held by `workpad listen --unfollowed` on a page no one else follows: it listens there, but
+   * follows nothing, so it never keeps another such listen off the page (listeners.ts, follows)
+   */
+  unfollowed?: true
 }
 
 /** How a toast looks and acts (Api.toast). */

@@ -355,3 +355,72 @@ test('a listen that runs for long hears the events of a plugin added to the conf
   const line = await until('the note to be handed out', () => listen.output().trim())
   assert.equal(JSON.parse(line.split('\n')[0]!).type, 'notes:new')
 })
+
+test('listen --unfollowed takes the pages no session follows, in every project of the entry, as that changes', async () => {
+  const m = await machine()
+  const a = m.make('jobs/a')
+  const b = m.make('jobs/b')
+  await serve(m)
+  const answer = async (job: string, x: string) =>
+    (await (
+      await fetch(`http://127.0.0.1:${m.port}/rg/jobs/${job}/api/events`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x } }),
+      })
+    ).json()) as { id: string }
+  const listeners = async (job: string) =>
+    (await (await fetch(`http://127.0.0.1:${m.port}/rg/jobs/${job}/api/listeners?page=plan`)).json()) as {
+      agent: string | null
+    }[]
+  const receivedBy = (dir: string, id: string) =>
+    fs
+      .readFileSync(path.join(dir, '.workpad', 'events.ndjson'), 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map(l => JSON.parse(l))
+      .some(e => e.type === 'workpad:received' && e.data.event === id && e.by === 'lead')
+
+  // an answer waiting where nobody listens: a --wait hands it out at once, with where it is
+  const waiting = await answer('b', 'B0')
+  const first = JSON.parse(m.cli(a, 'listen', '--unfollowed', '--wait', '--agent', 'lead'))
+  assert.equal(first.id, waiting.id)
+  assert.equal(first.project, b)
+  assert.equal(first.url, `http://localhost:${m.port}/rg/jobs/b/plan`)
+  assert.ok(receivedBy(b, waiting.id), "received by the coordinator, in b's own log")
+  m.cli(b, 'handled', waiting.id, '--agent', 'lead')
+
+  // a's own session listens on its page: the coordinator takes b's only
+  const own = m.run(a, 'listen', '--page', 'plan', '--agent', 'a-agent')
+  await until("a's own listen", async () => (await listeners('a')).length === 1)
+  const coordinator = m.run(a, 'listen', '--unfollowed', '--agent', 'lead')
+  await until('the coordinator on b', async () => (await listeners('b')).some(l => l.agent === 'lead'))
+  assert.deepEqual(
+    (await listeners('a')).map(l => l.agent),
+    ['a-agent'],
+    'not on a page someone follows',
+  )
+  const onB = await answer('b', 'B')
+  const line = await until('the coordinator to have it', () => coordinator.output().trim())
+  assert.equal(JSON.parse(line).id, onB.id)
+  await until('marked received', () => receivedBy(b, onB.id))
+
+  // a's session goes: its page joins, and its answer comes to the coordinator
+  own.kill()
+  await until('the coordinator on a', async () => (await listeners('a')).some(l => l.agent === 'lead'))
+  const onA = await answer('a', 'A')
+  const both = await until('the coordinator to have both', () => {
+    const lines = coordinator.output().trim().split('\n')
+    return lines.length === 2 ? lines.map(l => JSON.parse(l)) : null
+  })
+  assert.equal(both[1].id, onA.id)
+  assert.equal(both[1].project, a)
+
+  // a project that appears meanwhile: its page joins too
+  const c = m.make('jobs/c')
+  await fetch(`http://127.0.0.1:${m.port}/api/health?rescan`)
+  await until('the coordinator on c', async () => (await listeners('c')).some(l => l.agent === 'lead'))
+  const onC = await answer('c', 'C')
+  await until("c's answer", () => coordinator.output().includes(onC.id))
+  assert.ok(receivedBy(c, onC.id))
+})

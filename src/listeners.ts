@@ -26,7 +26,9 @@ export function createRegistry(): Registry {
   }
   return {
     list: (page = null) =>
-      [...listeners].filter(l => page == null || covers(l, page)).map(({ page, type, agent }) => ({ page, type, agent })),
+      [...listeners]
+        .filter(l => page == null || covers(l, page))
+        .map(({ page, type, agent, unfollowed }) => ({ page, type, agent, ...(unfollowed && { unfollowed }) })),
     add(l) {
       listeners.add(l)
       changed()
@@ -59,7 +61,26 @@ export const listenerOf = (q: URLSearchParams): Listener => ({
   page: q.get('page') || '',
   type: q.get('type') || null,
   agent: q.get('agent') || null,
+  ...(q.has('unfollowed') && { unfollowed: true as const }),
 })
+
+/**
+ * Does `l` follow `page`: is someone there to take whatever comes on it? A listener covering the
+ * page, for every type: a running listen on it (or above it, or on every page), and a confirmed
+ * channel, which holds one on each page of its session's. A listen for one form only (`--type`)
+ * leaves the rest to no one, and a listen on the unfollowed pages follows nothing itself. A
+ * subscriber listening nowhere (gone, between turns, or a channel never confirmed) is no listener.
+ */
+export const follows = (l: Listener, page: string): boolean => !l.unfollowed && !l.type && covers(l, page)
+
+/**
+ * What a listen on the unfollowed pages (`workpad listen --unfollowed`) is told (`event: pages`), at
+ * once and whenever it changes: per project, the pages no one follows now; a project with none is
+ * left out.
+ */
+export interface Unfollowed {
+  projects: (Followed & { pages: string[] })[]
+}
 
 /**
  * Hold a /api/listen connection open as an event stream (with a ping, so nothing between closes it

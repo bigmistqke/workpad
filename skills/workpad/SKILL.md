@@ -503,6 +503,15 @@ the user that nobody is listening and their answers wait.
   (its folder) and `url`; act on it in that folder. Use it only when asked
   to look after the whole board, and with a confirmed channel, take
   `workpad listen --channel` instead.
+- `workpad listen --unfollowed` is for a coordinator, so no page swallows
+  an answer: it takes only the pages no live session follows (its
+  session gone, parked, or with a channel never confirmed), across the
+  shared server's projects as above, and hands out the user's answers
+  there that no other agent received. A page drops out while its own
+  session listens again and joins when it goes; new pages join. What you
+  get counts as received; act on it in its project, or hand it on. It
+  takes `--wait` (re-run it after each) and, with a confirmed channel,
+  `--channel`.
 - `workpad events --page <file> [--type <name>] [--last 1]` lists what was
   submitted so far, for when you need the history rather than the next
   answer. With `--follow` it then prints each new event as it comes, without

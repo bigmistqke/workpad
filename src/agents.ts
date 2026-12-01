@@ -129,6 +129,13 @@ export const pong = (code: string) =>
 export const answerLine = (e: WpEvent, again = false) =>
   `${e.page}: ${describe(e)}${again ? ' (received before, not handled yet)' : ''} (id ${e.id}; \`workpad thread ${e.id}\` shows it with its question)`
 
+/**
+ * An answer a channel brings from a page no one follows (`workpad listen --unfollowed --channel`):
+ * as answerLine, and under the shared server, the project it is in, where its commands run.
+ */
+export const unfollowedLine = (e: WpEvent, again: boolean, from: { project: string; url: string } | null) =>
+  `${answerLine(e, again)}, on a page no one follows${from ? `, in ${from.project} (${from.url}): run its workpad commands there` : ''}`
+
 /** What to do about answers a channel brought: the same for every agent. */
 export const ANSWERS_NOTE =
   'Act on each as on an answer from `workpad listen`. Then handle it with one of: a reply in its chat (`workpad append`), when you have something to say; else `workpad handled <id>`. Nothing more is needed.'

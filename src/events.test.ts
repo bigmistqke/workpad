@@ -298,6 +298,29 @@ test('a channel catching up skips the past someone received, never the reader’
   assert.ok(all.includes(old.id))
 })
 
+test('the pages no one follows: only the reader’s answers, and none another agent received', async () => {
+  const log = tempLog()
+  const chat = forAgent(new Set(['chat:message']))
+  appendEvent(log, { page: 'p', type: 'chat:message', data: {} }, 'cli', 'owner') // the page's agent talking
+  const taken = reader(log, 'p') // its session received it, between turns
+  receive(log, taken, 'owner')
+  const mine = reader(log, 'p') // the coordinator had it before, and didn't handle it
+  receive(log, mine, 'lead')
+  const waiting = reader(log, 'p') // reached nobody
+  const got: [string, boolean][] = []
+  await handOut(log, {}, (e, again) => got.push([e.id, again]), {
+    follow: false,
+    agent: 'lead',
+    forAgent: chat,
+    readerOnly: true,
+    notReceivedByOthers: true,
+  })
+  assert.deepEqual(got, [
+    [mine.id, true],
+    [waiting.id, false],
+  ])
+})
+
 test('channelSince: a subscription through the channel, on the page, above it or on every page; none when the page is also the agent’s otherwise', () => {
   const log = tempLog()
   const sub = (page: string, data: Record<string, unknown> = {}) => appendEvent(log, { page, type: SUBSCRIBE, data }, 'cli', 'a')

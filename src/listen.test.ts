@@ -8,7 +8,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { everyProject, holdChannel, listen } from './listen.ts'
+import { everyPage, everyProject, holdChannel, listen } from './listen.ts'
 
 test('a listen over an entry starts on each project as it appears, and stops one that goes', () => {
   const started: string[] = []
@@ -24,6 +24,22 @@ test('a listen over an entry starts on each project as it appears, and stops one
   assert.deepEqual(stopped, ['a'])
   update({ projects: [{ dir: 'a', base: '/x/a' }, { dir: 'b', base: '/x/b' }] })
   assert.deepEqual(started, ['a', 'b', 'a'], 'one that comes back is started again')
+})
+
+test('a listen on the unfollowed pages starts on each page as it joins, and stops one that drops out', () => {
+  const started: string[] = []
+  const stopped: string[] = []
+  const update = everyPage((p, signal) => {
+    started.push(`${p.dir}:${p.page}`)
+    signal.addEventListener('abort', () => stopped.push(`${p.dir}:${p.page}`))
+  })
+  update({ projects: [{ dir: 'a', base: '/x/a', pages: ['plan'] }] })
+  update({ projects: [{ dir: 'a', base: '/x/a', pages: ['plan', 'notes'] }, { dir: 'b', base: '/x/b', pages: ['plan'] }] })
+  assert.deepEqual(started, ['a:plan', 'a:notes', 'b:plan'], 'each once')
+  update({ projects: [{ dir: 'b', base: '/x/b', pages: ['plan'] }] })
+  assert.deepEqual(stopped, ['a:plan', 'a:notes'])
+  update({ projects: [] })
+  assert.deepEqual(stopped, ['a:plan', 'a:notes', 'b:plan'])
 })
 
 test('listen and a channel hold their line to a server at an https address', { timeout: 20000 }, async t => {

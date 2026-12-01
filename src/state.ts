@@ -107,6 +107,8 @@ export interface SubscriptionInfo {
   since: string
   /** taken on through its channel (`workpad listen --channel`) */
   channel: boolean
+  /** not a page: the agent's channel takes the pages no one follows (`workpad listen --unfollowed --channel`) */
+  unfollowed?: true
 }
 
 /** An agent the board knows (GET /api/agents): it named itself, subscribed, wrote something, or listens now. */
@@ -303,6 +305,7 @@ export function subscriptionsOf(s: Pick<StateSource, 'base' | 'events'>): Subscr
     page: e.page,
     since: e.ts,
     channel: !!e.data?.channel,
+    ...(e.data?.unfollowed ? { unfollowed: true as const } : {}),
   }))
 }
 
