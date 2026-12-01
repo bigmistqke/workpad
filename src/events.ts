@@ -401,8 +401,10 @@ export interface HandOutOptions {
  * Hand the events that match `filter` to `onEvent`, for agent `agent`: the reader's, and other
  * agents' (an agent's event says who wrote it, `by`; one that doesn't is handed to no one), never
  * its own (written by `agent` or one of its `aliases`). Each is marked received by `agent` once
- * handed out. First the backlog: what is not handled, also from before this started, those `agent`
- * received before saying so (`again`). Then, with `follow`, every new one as
+ * handed out. First the backlog: what is not handled, also from before this started; of the
+ * reader's, those `agent` received before come again, saying so (`again`), until handled; another
+ * agent's message it received before doesn't: a message is news once, and an agent's message is
+ * never handled by a reply, so it would come back at every start. Then, with `follow`, every new one as
  * it comes. The backlog and the following split the log at one line boundary, so no event falls
  * between them. Any number hand out from one log at once: each gets every event. Of the plugins'
  * events only those for an agent (`forAgent`), unless the filter asks for a type by name.
@@ -471,6 +473,8 @@ export function handOut(
     for (const e of events) {
       if (skipping && e.id === skipReceivedBefore) skipping = false
       if (skipping && !fromReader(e) && receivedAny.has(e.id)) continue
+      // another agent's message this agent had already: not again
+      if (!fromReader(e) && before.has(e.id)) continue
       if (wanted(e) && !handled.has(e.id) && !others.has(e.id) && !hand(e)) return finish()
     }
     // a batch: what there was, if anything; else it goes on for the first to come

@@ -347,9 +347,9 @@ export interface CommandContext {
   /**
    * Hand the events on `page` (and below it, unless `exact`) or of `type` to `onEvent`, as `workpad
    * listen` does, for agent `agent`: the reader's and other agents', never its own (nor those of its
-   * `aliases`); also those from before, each counted as received (by `agent`) from then on; one it
-   * received before and not handled again (`again`). With `follow: false` only those there are now.
-   * Resolves with how many.
+   * `aliases`); also those from before, each counted as received (by `agent`) from then on; a reader's
+   * answer it received before and not handled again (`again`), another agent's message never twice.
+   * With `follow: false` only those there are now. Resolves with how many.
    * For the log's other primitives, import `@bigmistqke/workpad/log`.
    */
   handOut(

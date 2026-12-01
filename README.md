@@ -284,8 +284,8 @@ including what came before it started and what it was handed before (marked
 `"again": true`), so an answer an agent saw and forgot comes back. So an
 agent can ask, do other work, and listen later. Any number listen on a
 page, and each hears everything there but its own events (written under its
-id, or in its session when `WORKPAD_AGENT` names it); the page's green dot
-lists who listens.
+id, or in its session when `WORKPAD_AGENT` names it); another agent's message
+comes to it once, not again; the page's green dot lists who listens.
 
 `listen` is built from smaller pieces that are commands too, for a script that
 wants to use the log its own way:

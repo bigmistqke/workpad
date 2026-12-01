@@ -631,7 +631,7 @@ change that, so answers given while nobody listens wait in the log. So:
 ### Other agents on a board
 
 Any number listen on a page, and each hears everything there: the user's
-answers, and other agents' messages, never your own. So agents can work on
+answers, and other agents' messages (each once), never your own. So agents can work on
 one board together, talking in its chats as the user does. The green dot
 in the page's header lists who listens (click it), and `workpad status`
 names who is subscribed to each page.

@@ -442,3 +442,71 @@ test(
     assert.ok(!ids.includes(before.id), 'what it wrote as the session before')
   },
 )
+
+test(
+  'a server restart, or the channel started again, pushes no handled answer again, nor another agent’s message it had',
+  { timeout: 90000 },
+  async t => {
+    const proj = await project({ config: CONFIG })
+    t.after(() => proj.close())
+    pageOf(proj, 's1', 'mine')
+    const env = { CLAUDE_CODE_SESSION_ID: 's1' }
+    const ch = await channel(proj, 's1')
+    await pingpong(proj, ch, 's1')
+    await until('it listens on its page', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
+    const theirs = say(proj, 'mine', 'Done', { CLAUDE_CODE_SESSION_ID: 's2' })
+    answer(proj.dir, 'mine', 'a1')
+    await until('both pushed', () =>
+      pushed(ch).some(m => m.meta.id === 'a1') && pushed(ch).some(m => m.meta.id === theirs.id) ? true : null,
+    )
+    // the agent replies in the answer's chat: that handles it
+    proj.run(['append', '--page', 'mine', '--type', 'chat:message', '--data', '{"chat":"q","text":"Pears it is"}'], { env })
+    const [status] = await (await fetch(proj.url('api/status?page=mine'))).json()
+    assert.deepEqual(status.unhandled, [], 'the reply handled it')
+
+    // the server restarts: the channel holds its line again, and pushes nothing again
+    const serverFile = path.join(proj.dir, '.workpad', 'server.json')
+    const { pid } = JSON.parse(fs.readFileSync(serverFile, 'utf8'))
+    process.kill(pid)
+    await until(
+      'a new server, started by the channel',
+      () => {
+        try {
+          return JSON.parse(fs.readFileSync(serverFile, 'utf8')).pid !== pid
+        } catch {
+          return false
+        }
+      },
+      20000,
+    )
+    await until(
+      'it listens again',
+      async () => {
+        try {
+          return (await listeners(proj, 'mine')).length === 1 ? true : null
+        } catch {
+          return null
+        }
+      },
+      20000,
+    )
+    answer(proj.dir, 'mine', 'a2')
+    await until('a new answer pushed', () => pushed(ch).find(m => m.meta.id === 'a2'))
+    await new Promise(r => setTimeout(r, 1500))
+    const count = (id: string, of = ch) => pushed(of).filter(m => m.meta.id === id).length
+    assert.equal(count('a1'), 1, 'the handled answer once')
+    assert.equal(count(theirs.id), 1, "the other agent's message once")
+
+    // the session starts again (a new channel process): neither comes again
+    ch.child.kill()
+    const again = await channel(proj, 's1')
+    await pingpong(proj, again, 's1')
+    await until('the new channel listens', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null), 10000)
+    // the reader's answer it was given and didn't handle does come again, saying so
+    const a2 = await until('the unhandled answer again', () => pushed(again).find(m => m.meta.id === 'a2'))
+    assert.match(a2.content, /received before, not handled yet/)
+    await new Promise(r => setTimeout(r, 1000))
+    assert.equal(count('a1', again), 0, 'the handled answer')
+    assert.equal(count(theirs.id, again), 0, "the other agent's message it had")
+  },
+)

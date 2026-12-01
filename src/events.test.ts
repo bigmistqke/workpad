@@ -201,6 +201,22 @@ test('its own is also what it wrote under another id: named by WORKPAD_AGENT in 
   assert.deepEqual(await ids({ agent: 's1', aliases: new Set(['s0']) }), [theirs.id], 'nor what it wrote as s0')
 })
 
+test('another agent’s message is handed out once; the reader’s answer again until it is handled', async () => {
+  const log = tempLog()
+  const chat = forAgent(new Set(['chat:message']))
+  const theirs = appendEvent(log, { page: 'p', type: 'chat:message', data: { chat: 'c', text: 'done' } }, 'cli', 'worker')
+  const answer = reader(log, 'p')
+  const got = async (options: object = {}) =>
+    (await backlog(log, {}, { agent: 'lead', forAgent: chat, ...options })).map(e => e.id)
+  assert.deepEqual(await got(), [theirs.id, answer.id])
+  // a restart (a channel, a listen started again): the message it had stays had
+  assert.deepEqual(await got(), [answer.id], 'the answer again, the message not')
+  // received under the session it had before: had too
+  assert.deepEqual(await got({ agent: 'lead2', aliases: new Set(['lead']) }), [answer.id])
+  // another agent that never had it gets it
+  assert.deepEqual(await got({ agent: 'other' }), [theirs.id, answer.id])
+})
+
 test('a reply settles what it answers: no listen hands it out again', async () => {
   const log = tempLog()
   const chat = forAgent(new Set(['chat:message', 'comments:new']))
