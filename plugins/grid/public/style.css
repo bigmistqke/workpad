@@ -85,3 +85,14 @@
 .wb-grid > details.wb-details[open] > :last-child {
   margin-bottom: 0;
 }
+/* an answered form as a card: its title first, as an unanswered card has it, the answer line under */
+.wb-grid > form.wb-form[data-wb-folded] > .wb-form-title {
+  order: -1;
+}
+.wb-grid > form.wb-form[data-wb-folded] > .wb-folded {
+  margin-top: var(--space-sm);
+}
+.wb-grid > form.wb-form[data-wb-folded] .wb-folded-choice {
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  color: var(--muted);
+}
