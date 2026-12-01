@@ -336,6 +336,11 @@ export interface CommandContext {
   /** the version of workpad this command runs */
   version: string
   /**
+   * who runs it: `--agent`, else `WORKPAD_AGENT`, else the agent session a plugin names; null when
+   * none says. The `by` of what the command appends to the log itself.
+   */
+  agent: string | null
+  /**
    * The project's state as data, and what an agent changes of it: the client of
    * `@bigmistqke/workpad/api`, connected to the project's server (started at its first call when
    * it isn't running), writing as whoever runs the command (`--agent`, `WORKPAD_AGENT`, the

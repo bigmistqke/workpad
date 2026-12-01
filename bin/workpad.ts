@@ -1582,6 +1582,7 @@ switch (cmd) {
           return { base, version: String(health?.version ?? 'unknown') }
         },
         version: VERSION,
+        agent: me,
         // the API, at the project's server, started at its first call
         wp: client(async () => probe(await ensureServer()), { token: projectToken(project.wp), agent: me }),
         page: page => pageId(project, page),
