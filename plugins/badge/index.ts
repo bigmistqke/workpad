@@ -1,7 +1,7 @@
 import fs from 'node:fs'
-import { definePlugin, type Plugin } from '@bigmistqke/whiteboard'
+import { definePlugin, type Plugin } from '@bigmistqke/workpad'
 // Static block: no component, so no JavaScript on the page.
-import { html, raw, type DirectiveContext } from '@bigmistqke/whiteboard'
+import { html, raw, type DirectiveContext } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
 
 /** The word a badge's colour is chosen by: its text, lowercased, runs of other characters a `-`. */
@@ -17,7 +17,7 @@ export function render(ctx: DirectiveContext) {
   const text = ctx.labelText?.trim()
   if (!text) return html``
   // the label is HTML already; its plain text picks the colour
-  return html`<span class="wb-badge" data-badge="${tone(text)}">${raw(ctx.label ?? '')}</span>`
+  return html`<span class="wp-badge" data-badge="${tone(text)}">${raw(ctx.label ?? '')}</span>`
 }
 
 export default function badge(): Plugin {

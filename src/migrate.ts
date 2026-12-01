@@ -1,4 +1,4 @@
-// `whiteboard migrate`: pages written for an older whiteboard, rewritten to the syntax this one reads.
+// `workpad migrate`: pages written for an older workpad, rewritten to the syntax this one reads.
 // Each migration is one syntax change, applied to the page's parsed markdown (so code fences and
 // inline code, where a page shows syntax as an example, are never touched), and a page it has
 // already done is one it leaves as it is: running it again changes nothing. A release that renames

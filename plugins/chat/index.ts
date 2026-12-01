@@ -2,12 +2,12 @@
 // every form, which the form plugin places with the form's name. See README.md.
 //
 // A message is a `chat:message` event, `{ chat, text }`, from the reader (the page) or the agent
-// (`whiteboard append`); the chat's name says which chat it belongs to. Messages are never answers:
+// (`workpad append`); the chat's name says which chat it belongs to. Messages are never answers:
 // a form's chat is talk about the question, never a choice.
 import fs from 'node:fs'
-import { prune } from '@bigmistqke/whiteboard/log'
-import { definePlugin, type Plugin, type WbEvent } from '@bigmistqke/whiteboard'
-import { anchorTaken, html, raw, type Block, type DirectiveContext } from '@bigmistqke/whiteboard'
+import { prune } from '@bigmistqke/workpad/log'
+import { definePlugin, type Plugin, type WpEvent } from '@bigmistqke/workpad'
+import { anchorTaken, html, raw, type Block, type DirectiveContext } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
 import { isQuestionName } from '../../src/status.ts'
 import { chatNames } from '../../src/pages/markdown.ts'
@@ -56,11 +56,11 @@ const chat: Block = {
     const name = c.attrs.name || c.attrs.id || 'chat'
     // a chat's name shares the forms' names: a colon marks events, never a chat
     if (!isQuestionName(name))
-      throw new Error(`chat name "${name}" has a colon: those names are reserved for events of whiteboard and plugins`)
+      throw new Error(`chat name "${name}" has a colon: those names are reserved for events of workpad and plugins`)
     const body = c.children.length ? await c.toHtml(c.children) : ''
     // #chat:<name> goes to it (src/anchors.ts)
     const id = c.anchor('chat', name)
-    return html`<section class="wb-chat-block" data-chat="${name}" ${id ? html` id="${id}"` : ''}>
+    return html`<section class="wp-chat-block" data-chat="${name}" ${id ? html` id="${id}"` : ''}>
       ${!id ? anchorTaken('chat', name) : ''}${raw(body)}${raw(await chatThread(c, name))}
     </section>`
   },
@@ -102,7 +102,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
         args: '<page|file> <chat>',
         run(ctx) {
           const [target, chat] = ctx.positionals
-          if (!target || !chat) throw new Error('usage: whiteboard chat prune <page|file> <chat>')
+          if (!target || !chat) throw new Error('usage: workpad chat prune <page|file> <chat>')
           const page = ctx.page(target)
           const removed = prune(ctx.eventsFile, page, e => e.type === 'chat:message' && e.data?.chat === chat)
           // the forms in the agent's messages there go with them: their answers (`<chat>/<name>`)
@@ -119,7 +119,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
 }
 
 /** An archived page's chats: each one's messages as the page showed them, a correction in its place. */
-function archiveChats(events: WbEvent[]) {
+function archiveChats(events: WpEvent[]) {
   const messages = events.filter(e => e.type === 'chat:message')
   const replaced = new Set(
     messages
@@ -127,7 +127,7 @@ function archiveChats(events: WbEvent[]) {
       .filter(Boolean)
       .map(String),
   )
-  const byChat = new Map<string, WbEvent[]>()
+  const byChat = new Map<string, WpEvent[]>()
   for (const e of messages) {
     if (replaced.has(e.id)) continue
     const chat = String(e.data.chat ?? '')

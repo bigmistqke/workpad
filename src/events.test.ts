@@ -21,7 +21,7 @@ import {
   channelSince,
   SUBSCRIBE,
 } from './events.ts'
-import type { WbEvent } from './define.ts'
+import type { WpEvent } from './define.ts'
 
 const FAST = { interval: 5 }
 
@@ -35,7 +35,7 @@ after(() => {
   for (const dir of folders) fs.rmSync(dir, { recursive: true, force: true })
 })
 function tempLog(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-events-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-events-'))
   folders.push(dir)
   return path.join(dir, 'events.ndjson')
 }
@@ -46,7 +46,7 @@ const agent = (log: string, page: string, type = 'chat:message') => appendEvent(
 
 /** Hand out without following, collecting what is handed. */
 async function backlog(log: string, filter = {}, options = {}) {
-  const got: WbEvent[] = []
+  const got: WpEvent[] = []
   await handOut(log, filter, e => got.push(e), { follow: false, ...options })
   return got
 }
@@ -102,7 +102,7 @@ test("receivedIds counts only the command line's marks", () => {
   const log = tempLog()
   const e = reader(log, 'p')
   // a browser could append an event of this type; it must not count
-  appendEvent(log, { page: 'p', type: 'whiteboard:received', data: { event: e.id } })
+  appendEvent(log, { page: 'p', type: 'workpad:received', data: { event: e.id } })
   assert.equal(receivedIds(readEvents(log)).has(e.id), false)
   receive(log, e)
   assert.equal(receivedIds(readEvents(log)).has(e.id), true)
@@ -190,7 +190,7 @@ test('every listener gets every event; "again" is what that identity received be
   assert.deepEqual(await collect(log, 'a'), [[answer.id, true]], 'a again: it received it and did not handle it')
   handle(log, answer, 'b')
   assert.deepEqual(await collect(log, 'a'), [], 'handled by anyone: no one is handed it again')
-  const marks = readEvents(log).filter(e => e.type === 'whiteboard:received')
+  const marks = readEvents(log).filter(e => e.type === 'workpad:received')
   assert.deepEqual(
     marks.map(m => m.by),
     ['a', 'b', 'a'],
@@ -264,18 +264,18 @@ test('an old log: its taken and picked marks become received and handled, once, 
   const log = tempLog()
   const lines = [
     { id: 'a', ts: '2026-01-01T00:00:00.000Z', page: 'p', type: 'q', action: 'Go', data: {} },
-    { id: 'b', ts: '2026-01-01T00:00:01.000Z', page: 'p', type: 'whiteboard:taken', action: null, data: { event: 'a' }, from: 'cli' },
-    { id: 'c', ts: '2026-01-01T00:00:02.000Z', page: 'p', type: 'whiteboard:picked', action: null, data: { event: 'a' }, from: 'cli' },
+    { id: 'b', ts: '2026-01-01T00:00:01.000Z', page: 'p', type: 'workpad:taken', action: null, data: { event: 'a' }, from: 'cli' },
+    { id: 'c', ts: '2026-01-01T00:00:02.000Z', page: 'p', type: 'workpad:picked', action: null, data: { event: 'a' }, from: 'cli' },
   ]
   fs.writeFileSync(log, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
   const events = readEvents(log)
   assert.deepEqual(
     events.map(e => e.type),
-    ['q', 'whiteboard:received', 'whiteboard:handled'],
+    ['q', 'workpad:received', 'workpad:handled'],
   )
   assert.ok(receivedIds(events).has('a') && handledIds(events).has('a'))
-  assert.deepEqual(events[1], { ...lines[1], type: 'whiteboard:received' }, 'only the type changes')
-  assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /whiteboard:(taken|picked)/, 'written back')
+  assert.deepEqual(events[1], { ...lines[1], type: 'workpad:received' }, 'only the type changes')
+  assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /workpad:(taken|picked)/, 'written back')
 })
 
 test('a channel catching up skips the past someone received, never the reader’s; what it never had comes', async () => {

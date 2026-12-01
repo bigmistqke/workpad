@@ -51,11 +51,11 @@ test(
       await proj.close()
     })
     await page.goto(proj.url('s'))
-    const [ab, five] = [page.locator('.wb-tabs-window').nth(0), page.locator('.wb-tabs-window').nth(1)]
+    const [ab, five] = [page.locator('.wp-tabs-window').nth(0), page.locator('.wp-tabs-window').nth(1)]
     await ab.waitFor()
     const showing = (win: typeof ab) =>
       win.evaluate(w =>
-        [...w.querySelectorAll<HTMLElement>('.wb-tabs-item')]
+        [...w.querySelectorAll<HTMLElement>('.wp-tabs-item')]
           .filter(i => getComputedStyle(i).visibility === 'visible')
           .map(i => i.textContent!.trim().split('\n')[0].replace(/\s+/g, ' ')),
       )
@@ -79,20 +79,20 @@ test(
     assert.equal(await selected(ab), 0)
 
     // the pane is as tall as its tallest item, whichever shows
-    const tall = (await ab.locator('.wb-tabs').boundingBox())!.height
+    const tall = (await ab.locator('.wp-tabs').boundingBox())!.height
     await ab.locator('[role=tab]', { hasText: 'B' }).click()
     assert.deepEqual(await showing(ab), ['Much longer.'])
     assert.equal(await selected(ab), 1)
-    assert.equal((await ab.locator('.wb-tabs').boundingBox())!.height, tall)
+    assert.equal((await ab.locator('.wp-tabs').boundingBox())!.height, tall)
 
     // the buttons, the edges, and the arrows once it has the focus
     await five.locator('[data-tabs=next]').click()
     await five.locator('[data-tabs=next]').click()
     assert.equal(await selected(five), 2)
-    await five.locator('.wb-tabs').click()
+    await five.locator('.wp-tabs').click()
     for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
     assert.deepEqual(await showing(five), ['5'], 'stops at the last')
-    assert.equal(await five.getAttribute('data-wb-last'), '')
+    assert.equal(await five.getAttribute('data-wp-last'), '')
     // on a tab, the arrows move the focus with it, and only the tab showing is in the tab order
     await five.locator('[role=tab]', { hasText: 'Five' }).focus()
     await page.keyboard.press('ArrowLeft')
@@ -109,7 +109,7 @@ test(
     await page.waitForSelector('text=A new paragraph.')
     assert.deepEqual(await showing(ab), ['Much longer.'])
     assert.deepEqual(await showing(five), ['5'])
-    assert.equal(await page.locator('.wb-tabs-window.wb-new, .wb-new .wb-tabs-window').count(), 0)
+    assert.equal(await page.locator('.wp-tabs-window.wp-new, .wp-new .wp-tabs-window').count(), 0)
 
     // an item added before it: the same item still shows (by its title), not the same place
     proj.page('s', PAGE('\nA new paragraph.\n').replace(':::item[One]\n1', ':::item[Zero]\n0\n:::\n:::item[One]\n1'))
@@ -136,7 +136,7 @@ test('tabs: a row too long for the header scrolls sideways, to the tab showing; 
   const fits = await row.evaluate(r => r.scrollWidth <= r.clientWidth)
   assert.equal(fits, false, 'too many to fit: the row overflows')
   // inside the window's bar, not past it
-  const bar = await page.locator('.wb-window-bar').boundingBox()
+  const bar = await page.locator('.wp-window-bar').boundingBox()
   const box = await row.boundingBox()
   assert.ok(box!.x + box!.width <= bar!.x + bar!.width + 1, 'the row stays in the bar')
   // to the last: the row scrolls it into view, the page doesn't move
@@ -162,13 +162,13 @@ test('a grid in a tab keeps to the pane, as in any container, not to the page', 
   })
   await page.setViewportSize({ width: 1300, height: 900 })
   await page.goto(proj.url('p'))
-  await page.waitForSelector('.wb-tabs-item .wb-grid')
+  await page.waitForSelector('.wp-tabs-item .wp-grid')
   const { pane, cards } = await page.evaluate(() => {
     const r = (e: Element) => e.getBoundingClientRect()
-    const item = document.querySelector('.wb-tabs-item')!
+    const item = document.querySelector('.wp-tabs-item')!
     return {
       pane: { left: r(item).left, right: r(item).right },
-      cards: [...document.querySelectorAll('.wb-tabs-item .wb-card')].map(c => ({ left: r(c).left, right: r(c).right })),
+      cards: [...document.querySelectorAll('.wp-tabs-item .wp-card')].map(c => ({ left: r(c).left, right: r(c).right })),
     }
   })
   assert.equal(cards.length, 3)

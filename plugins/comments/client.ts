@@ -1,6 +1,6 @@
 // Comments on a page's text, on every page. The reader selects a passage
 // of the page's content (its <main>, else all of it), a "Comment" button appears next to it,
-// and what they write goes into the page's log; the agent replies there too (`whiteboard append`),
+// and what they write goes into the page's log; the agent replies there too (`workpad append`),
 // or edits the page. Threads stay until the reader closes them. In a code block, the reader can
 // also comment on whole lines: a "+" beside the line, pressed, or dragged over several.
 //
@@ -9,14 +9,14 @@
 //   comments:reply    { replyTo, text }                       from the reader, or from the command line
 //   comments:resolve  { replyTo }                             the reader closed the thread
 //
-// A block can say where its parts are from with `data-wb-at` (a diff's lines: `src/a.ts:12`); a
+// A block can say where its parts are from with `data-wp-at` (a diff's lines: `src/a.ts:12`); a
 // comment records those of the passage as `at` (the first, and the last when it differs), so the
 // agent knows what it is about.
 //
 // Passages are found again by their quote and the text around it, so they survive edits elsewhere
 // on the page, and highlighted with the CSS Highlight API: the page's own markup is never touched,
 // so updates and new-content marks don't see comments at all.
-import type { Api, PluginMount, PageHandle, WbEvent } from '../../src/define'
+import type { Api, PluginMount, PageHandle, WpEvent } from '../../src/define'
 import { html, raw } from '../../src/html.ts'
 
 const NEW = 'comments:new',
@@ -25,8 +25,8 @@ const NEW = 'comments:new',
 
 interface Thread {
   id: string
-  comment: WbEvent
-  replies: WbEvent[]
+  comment: WpEvent
+  replies: WpEvent[]
   range: Range | null
   /** its passage gone: the data it was found by, to place its badge where the passage was */
   index?: ReturnType<typeof textIndex>
@@ -42,23 +42,23 @@ let threads: Thread[] = []
 let openThread: string | null = null
 
 const layer = document.createElement('div')
-layer.className = 'wb-comments'
+layer.className = 'wp-comments'
 
 const startButton = document.createElement('button')
 startButton.type = 'button'
-startButton.className = 'wb-comment-start'
+startButton.className = 'wp-comment-start'
 startButton.textContent = 'Comment'
 startButton.hidden = true
 
 const popover = document.createElement('div')
-popover.className = 'wb-thread'
+popover.className = 'wp-thread'
 popover.hidden = true
 
 // Comments on text no longer on the page, with nothing of where it was left to place them by: listed
 // after the page's content, each with its quote, its badge beside it (as chats no longer on the
 // page are, by the page)
 const gone = document.createElement('section')
-gone.className = 'wb-orphan-comments'
+gone.className = 'wp-orphan-comments'
 gone.hidden = true
 let goneKey = ''
 
@@ -202,12 +202,12 @@ function draw() {
   const HighlightCtor = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight
   if (highlights && HighlightCtor) {
     highlights.set(
-      'wb-comment',
+      'wp-comment',
       new HighlightCtor(...threads.filter(t => t.range && t.id !== openThread).map(t => t.range!)),
     )
     const active = threads.find(t => t.id === openThread)?.range
-    if (active) highlights.set('wb-comment-active', new HighlightCtor(active))
-    else highlights.delete('wb-comment-active')
+    if (active) highlights.set('wp-comment-active', new HighlightCtor(active))
+    else highlights.delete('wp-comment-active')
   }
   // where each passage gone from the page was, or nowhere left: those go in the list
   const was = new Map<string, number | null>()
@@ -222,11 +222,11 @@ function draw() {
     ...threads.map(t => {
       const badge = document.createElement('button')
       badge.type = 'button'
-      badge.className = 'wb-comment-badge'
+      badge.className = 'wp-comment-badge'
       badge.dataset.thread = t.id
       badge.toggleAttribute('data-agent', lastFromAgent(t))
-      // the replies it holds, for the page to find an unread one here (data-wb-holds, see the page)
-      badge.dataset.wbHolds = t.replies.map(r => r.id).join(' ')
+      // the replies it holds, for the page to find an unread one here (data-wp-holds, see the page)
+      badge.dataset.wpHolds = t.replies.map(r => r.id).join(' ')
       const unread = t.replies.some(r => unreadIds.has(r.id))
       badge.toggleAttribute('data-unread', unread)
       badge.title = unread ? 'the agent replied: unread' : lastFromAgent(t) ? 'the agent replied' : 'comment'
@@ -263,11 +263,11 @@ function listGone(list: Thread[]) {
   gone.hidden = !list.length
   // built as elements: a quote keeps its whitespace (its style), so none may come from markup
   const title = document.createElement('p')
-  title.className = 'wb-orphan-comments-title'
+  title.className = 'wp-orphan-comments-title'
   title.textContent = `${list.length} comment${list.length === 1 ? '' : 's'} on text no longer on this page`
   const quotes = list.map(t => {
     const quote = document.createElement('blockquote')
-    quote.className = 'wb-thread-quote'
+    quote.className = 'wp-thread-quote'
     quote.dataset.row = quote.dataset.thread = t.id
     quote.textContent = String(t.comment.data.quote ?? '')
     return quote
@@ -310,21 +310,21 @@ const rendered = new Map<string, string>()
 function renderPopover() {
   const t = threads.find(x => x.id === openThread)
   if (!t) return
-  const who = (e: WbEvent) => (e.from === 'cli' ? 'agent' : 'you')
+  const who = (e: WpEvent) => (e.from === 'cli' ? 'agent' : 'you')
   // the quote and every message are text from the reader or the agent: `html` escapes them
   // a message is markdown: as rendered, once the server has (api.markdown), as plain text till then
-  const message = (e: WbEvent) => {
+  const message = (e: WpEvent) => {
     const text = String(e.data.text ?? '')
     const md = rendered.get(text)
     // shown at once, not yet confirmed by the server
     return html`<div
-      class="wb-thread-message"
+      class="wp-thread-message"
       data-from="${who(e)}"
-      data-wb-message="${e.id}"
+      data-wp-message="${e.id}"
       ${e.sending ? raw(' data-sending') : ''}
     >
-      <span class="wb-thread-who">${who(e)}</span>
-      <div class="wb-thread-text" ${md != null ? raw(' data-md') : ''}>${md != null ? raw(md) : text}</div>
+      <span class="wp-thread-who">${who(e)}</span>
+      <div class="wp-thread-text" ${md != null ? raw(' data-md') : ''}>${md != null ? raw(md) : text}</div>
     </div>`
   }
   // the reply being typed: its text, and its focus and caret, which a redraw would take
@@ -333,15 +333,15 @@ function renderPopover() {
   const typing = !!box && document.activeElement === box
   const caret = box ? ([box.selectionStart, box.selectionEnd] as const) : null
   popover.innerHTML = String(
-    html` <blockquote class="wb-thread-quote">${t.comment.data.quote ?? ''}</blockquote>
-      ${t.comment.data.at && html`<p class="wb-thread-at">${t.comment.data.at}</p>`}
-      ${!t.range && html`<p class="wb-thread-detached">This passage is no longer on the page.</p>`}
+    html` <blockquote class="wp-thread-quote">${t.comment.data.quote ?? ''}</blockquote>
+      ${t.comment.data.at && html`<p class="wp-thread-at">${t.comment.data.at}</p>`}
+      ${!t.range && html`<p class="wp-thread-detached">This passage is no longer on the page.</p>`}
       ${[t.comment, ...t.replies].map(message)}
-      <form class="wb-thread-reply">
+      <form class="wp-thread-reply">
         <textarea rows="2" placeholder="Reply (Shift+Enter for a new line)"></textarea>
-        <div class="wb-thread-actions">
-          <button type="submit" class="wb-comment-button wb-comment-primary">Reply</button
-          ><button type="button" class="wb-comment-button" data-close>Close thread</button>
+        <div class="wp-thread-actions">
+          <button type="submit" class="wp-comment-button wp-comment-primary">Reply</button
+          ><button type="button" class="wp-comment-button" data-close>Close thread</button>
         </div>
       </form>`,
   )
@@ -359,7 +359,7 @@ function renderPopover() {
     api.markdown(text).then(
       md => {
         rendered.set(text, md)
-        const el = popover.querySelector<HTMLElement>(`[data-wb-message="${CSS.escape(e.id)}"] .wb-thread-text`)
+        const el = popover.querySelector<HTMLElement>(`[data-wp-message="${CSS.escape(e.id)}"] .wp-thread-text`)
         if (el && !el.hasAttribute('data-md'))
           holdTyping(() => {
             el.innerHTML = md
@@ -445,9 +445,9 @@ function prepare(range: Range): boolean {
     block: block ? [...main.children].indexOf(block) : -1,
   }
   // where the passage is from, when its block says (see the top of this file)
-  const places = [...main.querySelectorAll<HTMLElement>('[data-wb-at]')]
+  const places = [...main.querySelectorAll<HTMLElement>('[data-wp-at]')]
     .filter(el => range.intersectsNode(el) && el.textContent)
-    .map(el => el.dataset.wbAt!)
+    .map(el => el.dataset.wpAt!)
   if (places.length)
     pending.at = places.length > 1 && places.at(-1) !== places[0] ? `${places[0]} – ${places.at(-1)}` : places[0]
   const rects = range.getClientRects()
@@ -463,7 +463,7 @@ function prepare(range: Range): boolean {
 // it comments on the line, dragging it down or up takes the lines it passes over.
 const lineButton = document.createElement('button')
 lineButton.type = 'button'
-lineButton.className = 'wb-line-comment'
+lineButton.className = 'wp-line-comment'
 lineButton.textContent = '+'
 lineButton.title = 'Comment on this line (drag for several)'
 lineButton.hidden = true
@@ -505,7 +505,7 @@ function onLinePointer(e: MouseEvent) {
       const highlights = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights
       const HighlightCtor = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight
       if (highlights && HighlightCtor)
-        highlights.set('wb-comment-active', new HighlightCtor(linesRange(drag.from, drag.to)))
+        highlights.set('wp-comment-active', new HighlightCtor(linesRange(drag.from, drag.to)))
     }
     return
   }
@@ -531,14 +531,14 @@ function onLinePointer(e: MouseEvent) {
 }
 
 const composer = document.createElement('form')
-composer.className = 'wb-thread wb-comment-new'
+composer.className = 'wp-thread wp-comment-new'
 composer.hidden = true
 composer.innerHTML = String(
-  html`<blockquote class="wb-thread-quote"></blockquote>
+  html`<blockquote class="wp-thread-quote"></blockquote>
     <textarea rows="3" placeholder="Your comment (Shift+Enter for a new line)"></textarea>
-    <div class="wb-thread-actions">
-      <button type="submit" class="wb-comment-button wb-comment-primary">Comment</button
-      ><button type="button" class="wb-comment-button" data-cancel>Cancel</button>
+    <div class="wp-thread-actions">
+      <button type="submit" class="wp-comment-button wp-comment-primary">Comment</button
+      ><button type="button" class="wp-comment-button" data-cancel>Cancel</button>
     </div>`,
 )
 
@@ -584,7 +584,7 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
     const highlights = (CSS as unknown as { highlights?: Map<string, unknown> }).highlights
     const HighlightCtor = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight
     if (highlights && HighlightCtor)
-      highlights.set('wb-comment-active', new HighlightCtor(linesRange(hovered, hovered)))
+      highlights.set('wp-comment-active', new HighlightCtor(linesRange(hovered, hovered)))
     drag = { pre: hovered.closest('pre')!, from: hovered, to: hovered }
   })
   document.addEventListener('mouseup', () => {
@@ -695,7 +695,7 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
     })
   })
   // the page goes to an unread reply here: open its thread
-  layer.addEventListener('wb-reveal', e => {
+  layer.addEventListener('wp-reveal', e => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-thread]')?.dataset.thread
     if (id && openThread !== id) openPopover(id)
   })

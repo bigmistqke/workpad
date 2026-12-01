@@ -9,7 +9,7 @@
 //   /api/health        { hub: true, pid, version, projects }; `?rescan` looks for projects first
 //   /api/index         every project's pages and what is open on them, as JSON (?entry=: one entry's),
 //                      for a page's menu of what waits elsewhere
-//   /api/shutdown      POST { version }: a newer whiteboard takes over; an older one is refused
+//   /api/shutdown      POST { version }: a newer workpad takes over; an older one is refused
 //   /api/projects, /api/pages, /api/forms, /api/chats, /api/subscriptions, /api/agents
 //                      the API's lists (state.ts) across every project, each item with its
 //                      project's path (`project`): every open form of the machine in one ask
@@ -30,7 +30,7 @@ import type { Duplex } from 'node:stream'
 import { project as projectAt, type Project } from './config.ts'
 import { followEntries, machineDir, readMachineConfig, stateDir, type EntryProject } from './entries.ts'
 import { compareVersions, VERSION } from './package.ts'
-import { API_LISTS, createServer, type ApiList, type WhiteboardServer } from './server.ts'
+import { API_LISTS, createServer, type ApiList, type WorkpadServer } from './server.ts'
 import type { LiveEvent } from './state.ts'
 import type { IndexPage, IndexProject, Listener, PageStatus } from './define.ts'
 import { holdStream, listenerOf } from './listeners.ts'
@@ -44,7 +44,7 @@ export interface HubOptions {
   home?: string
   /** how often to look for projects coming and going, in ms */
   interval?: number
-  /** a newer whiteboard asked this one to make way (POST /api/shutdown) */
+  /** a newer workpad asked this one to make way (POST /api/shutdown) */
   onShutdown?: () => void
   /** the version this server says it is (tests); default the package's */
   version?: string
@@ -53,7 +53,7 @@ export interface HubOptions {
 /** A project the shared server serves: where, and its own server. */
 interface Served extends EntryProject {
   project: Project
-  server: WhiteboardServer
+  server: WorkpadServer
 }
 
 export interface Hub {
@@ -79,7 +79,7 @@ export function createHub({
   // the machine config's origins, as last read: the projects' servers ask for them on each request
   let origins: readonly string[] = []
   const allowed = () => origins
-  // the listens over a whole entry (`whiteboard listen` without a page in one of its projects): each
+  // the listens over a whole entry (`workpad listen` without a page in one of its projects): each
   // held as a listener on every project of its entry, and what tells its stream the projects
   interface EntryListen {
     entry: string
@@ -125,7 +125,7 @@ export function createHub({
         for (const el of entryListens) release(s, el)
         s.server.close()
         served.delete(key)
-        console.log(`whiteboard: ${s.base} is gone (${s.dir})`)
+        console.log(`workpad: ${s.base} is gone (${s.dir})`)
       }
     for (const [key, p] of wanted) {
       if (served.has(key)) continue
@@ -142,7 +142,7 @@ export function createHub({
       const s: Served = { ...p, project, server }
       served.set(key, s)
       for (const el of entryListens) if (el.entry === p.entry) hold(s, el)
-      console.log(`whiteboard: ${p.base} → ${p.dir}`)
+      console.log(`workpad: ${p.base} → ${p.dir}`)
     }
     // an entry listen follows its projects coming and going
     for (const el of entryListens) el.tell()
@@ -152,9 +152,9 @@ export function createHub({
   // the overview at /: a project of the shared server's own, in the machine folder, whose overview
   // lists every project's pages; rendered and live like any project's, so it looks like one
   const overviewDir = path.join(state, 'overview')
-  fs.mkdirSync(path.join(overviewDir, '.whiteboard', 'pages'), { recursive: true })
+  fs.mkdirSync(path.join(overviewDir, '.workpad', 'pages'), { recursive: true })
   const root = createServer(projectAt(overviewDir)!, {
-    name: 'whiteboard',
+    name: 'workpad',
     files: false,
     origins: allowed,
     overview: async () => {
@@ -164,10 +164,10 @@ export function createHub({
           files: await s.server.files().catch(() => false),
         })),
       )
-      const boxed = (process.env.WHITEBOARD_SANDBOX ?? '').split(':').filter(Boolean)
+      const boxed = (process.env.WORKPAD_SANDBOX ?? '').split(':').filter(Boolean)
       return {
         projects,
-        note: `whiteboard ${version} · ${boxed.length ? `boxed: ${boxed.join(', ')}` : 'not boxed'} · ${dir}/config.json`,
+        note: `workpad ${version} · ${boxed.length ? `boxed: ${boxed.join(', ')}` : 'not boxed'} · ${dir}/config.json`,
       }
     },
   })
@@ -284,9 +284,9 @@ export function createHub({
         try {
           asker = String(JSON.parse(await readBody(req)).version ?? '')
         } catch {}
-        // an older whiteboard never replaces a newer one, nor one as new
+        // an older workpad never replaces a newer one, nor one as new
         if (!asker || compareVersions(asker, version) <= 0)
-          return sendJson(res, 409, { error: `whiteboard ${version} runs here; ${asker || 'that'} is not newer` })
+          return sendJson(res, 409, { error: `workpad ${version} runs here; ${asker || 'that'} is not newer` })
         sendJson(res, 200, { ok: true, version })
         setImmediate(() => onShutdown?.())
         return
@@ -322,7 +322,7 @@ export function createHub({
   /**
    * Whose request this is: a project's (`req.url` made the path within it), or else the overview's.
    */
-  function route(req: IncomingMessage, p: string, url: URL): WhiteboardServer {
+  function route(req: IncomingMessage, p: string, url: URL): WorkpadServer {
     let s = owner(p)
     if (s) {
       // the path less the project's part, encoded again for the project's server to decode
@@ -350,7 +350,7 @@ export function createHub({
   }
 
   /**
-   * A listen over a whole entry (`whiteboard listen` without a page in one of its projects): any
+   * A listen over a whole entry (`workpad listen` without a page in one of its projects): any
    * number run. Each project holds it as a listener, so its pages say who listens; its stream is
    * told the entry's projects, at once and whenever they change. The command itself reads their logs.
    */

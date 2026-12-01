@@ -116,7 +116,7 @@ but send nothing.
 **A chat under every form.** The reader can ask about a question without
 answering it: under every form is a chat (see the chat plugin), named
 after the form, whose messages are never a submit, so talking about a choice
-never makes it. Answer there with `whiteboard append --type chat:message
+never makes it. Answer there with `workpad append --type chat:message
 --data '{"chat":"<form name>","text":"…"}'`, and don't add a free-text field
 for questions to a decision form. A form that asks nothing to talk about (a
 lone button that starts something) can leave its chat out:

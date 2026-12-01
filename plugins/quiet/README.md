@@ -19,7 +19,7 @@ The build is green :quiet[(as of 12:04)].
 
 Inside a larger block, such as a card, only the quiet part is ignored: other
 changes in the block still mark it. Hand-written HTML can do the same with a
-`data-wb-quiet` attribute.
+`data-wp-quiet` attribute.
 
 :::quiet
 This block is quiet: editing it never marks it as new.

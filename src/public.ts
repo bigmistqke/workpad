@@ -5,7 +5,7 @@
 //
 // A plugin says where (`public`); definePlugin defaults it to `public/` next to the module that
 // calls it; a plugin that is a plain object (one written inline in the config, say) has the
-// project's `.whiteboard/public/`. Its files (`client`, `style`, a block's) are named within it.
+// project's `.workpad/public/`. Its files (`client`, `style`, a block's) are named within it.
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from './define.ts'
@@ -13,8 +13,8 @@ import type { Plugin } from './define.ts'
 const asPath = (ref: URL | string): string => (ref instanceof URL || ref.startsWith('file:') ? fileURLToPath(ref) : ref)
 
 /** The folder a plugin's browser files are served from. */
-export function publicDirOf(plugin: Plugin, wb: string): string {
-  return path.resolve(plugin.public != null ? asPath(plugin.public) : path.join(wb, 'public'))
+export function publicDirOf(plugin: Plugin, wp: string): string {
+  return path.resolve(plugin.public != null ? asPath(plugin.public) : path.join(wp, 'public'))
 }
 
 /** Is `file` inside `dir`? */

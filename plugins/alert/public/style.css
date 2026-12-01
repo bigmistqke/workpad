@@ -1,5 +1,5 @@
 /* an alert (index.ts): a coloured rule and a light tint, set in the body face */
-.wb-alert {
+.wp-alert {
   --c: var(--info);
   margin: var(--gap-block) 0;
   padding: 1em 1.3em;
@@ -8,33 +8,33 @@
   border-radius: 0 var(--radius) var(--radius) 0;
 }
 /* alerts in a row read as a group */
-.wb-alert:has(+ .wb-alert) {
+.wp-alert:has(+ .wp-alert) {
   margin-bottom: var(--gap-group);
 }
-.wb-alert + .wb-alert {
+.wp-alert + .wp-alert {
   margin-top: var(--gap-group);
 }
-.wb-alert > :first-child {
+.wp-alert > :first-child {
   margin-top: 0;
 }
-.wb-alert > :last-child {
+.wp-alert > :last-child {
   margin-bottom: 0;
 }
-.wb-alert-title {
+.wp-alert-title {
   font: var(--weight-strong) var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--c);
   margin-bottom: var(--gap-attach);
   letter-spacing: 0.01em;
 }
-.wb-alert:is([data-type='tip'], [data-type='success']) {
+.wp-alert:is([data-type='tip'], [data-type='success']) {
   --c: var(--ok);
 }
-.wb-alert[data-type='important'] {
+.wp-alert[data-type='important'] {
   --c: var(--accent);
 }
-.wb-alert:is([data-type='warning'], [data-type='question']) {
+.wp-alert:is([data-type='warning'], [data-type='question']) {
   --c: var(--warn);
 }
-.wb-alert:is([data-type='caution'], [data-type='danger']) {
+.wp-alert:is([data-type='caution'], [data-type='danger']) {
   --c: var(--bad);
 }

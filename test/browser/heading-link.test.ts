@@ -36,6 +36,6 @@ test("a click on a heading's number copies its link and puts it in the address b
   await page.waitForFunction(() => location.hash === '#deeper-part')
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), new URL('#deeper-part', url).href)
   assert.equal(await page.evaluate(() => scrollY), scrolled)
-  assert.equal(await heading.evaluate(h => 'wbCopied' in h.dataset), true)
+  assert.equal(await heading.evaluate(h => 'wpCopied' in h.dataset), true)
   assert.deepEqual(errors, [])
 })

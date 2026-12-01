@@ -26,7 +26,7 @@ test(
   async t => {
     const proj = await project({ pages: { l: PAGE } })
     const fs = await import('node:fs')
-    for (const f of ['a.png', 'b.png']) fs.writeFileSync(`${proj.dir}/.whiteboard/pages/${f}`, PNG, 'latin1')
+    for (const f of ['a.png', 'b.png']) fs.writeFileSync(`${proj.dir}/.workpad/pages/${f}`, PNG, 'latin1')
     const { browser: b, page, errors } = await browser()
     t.after(async () => {
       await b.close()
@@ -35,17 +35,17 @@ test(
     await page.goto(proj.url('l'))
     await page.waitForSelector('[data-lightbox]')
     assert.equal(
-      await page.locator('#wb-main > .wb-grid[data-lightbox], #wb-main > [data-lightbox] .wb-grid').count(),
+      await page.locator('#wp-main > .wp-grid[data-lightbox], #wp-main > [data-lightbox] .wp-grid').count(),
       1,
       'the grid itself, marked',
     )
 
     const shown = () =>
       page.evaluate(() => {
-        const box = document.querySelector('.wb-lightbox')
+        const box = document.querySelector('.wp-lightbox')
         if (!box) return null
-        const m = box.querySelector('.wb-lightbox-stage > *')!
-        return [m.tagName, box.querySelector('.wb-lightbox-caption')!.textContent]
+        const m = box.querySelector('.wp-lightbox-stage > *')!
+        return [m.tagName, box.querySelector('.wp-lightbox-caption')!.textContent]
       })
     await page.locator('[data-lightbox] img').first().click()
     assert.deepEqual(await shown(), ['IMG', 'The first'])
@@ -59,7 +59,7 @@ test(
     assert.equal(await shown(), null)
 
     // outside a lightbox, a picture is a picture
-    await page.locator('#wb-main > img').last().click()
+    await page.locator('#wp-main > img').last().click()
     assert.equal(await shown(), null)
     assert.deepEqual(
       errors.filter(e => !/clip\.mp4|404/.test(e)),

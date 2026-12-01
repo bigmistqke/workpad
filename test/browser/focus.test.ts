@@ -22,9 +22,9 @@ const probe = (selector: string) => (sel: string) => {
 
 for (const [what, selector, where] of [
   ['a form field', 'input[name=why]', 'top'],
-  ['the chat under a form', 'form[name=q] .wb-chat-new textarea', 'top'],
+  ['the chat under a form', 'form[name=q] .wp-chat-new textarea', 'top'],
   ['a form field', 'input[name=why]', 'just above it'],
-  ['the chat under a form', 'form[name=q] .wb-chat-new textarea', 'just above it'],
+  ['the chat under a form', 'form[name=q] .wp-chat-new textarea', 'just above it'],
 ] as const) {
   test(
     `typing in ${what} while content comes in at the ${where === 'top' ? 'top' : 'form'} (${where}): focus, text, caret and place on screen stay`,
@@ -68,7 +68,7 @@ test('typing a comment reply while another reply arrives: focus, text and caret 
   })
   await page.goto(proj.url('f'))
   // the comments plugin hears a selection only once it has mounted (its button is in the page then)
-  await page.waitForSelector('.wb-comment-start', { state: 'attached' })
+  await page.waitForSelector('.wp-comment-start', { state: 'attached' })
   await page.locator('text=Some words to comment on.').scrollIntoViewIfNeeded()
   await page.evaluate(() => {
     const p = [...document.querySelectorAll('p')].find(p => p.textContent!.includes('Some words to comment on.'))!
@@ -77,11 +77,11 @@ test('typing a comment reply while another reply arrives: focus, text and caret 
     getSelection()!.removeAllRanges()
     getSelection()!.addRange(range)
   })
-  await page.click('.wb-comment-start')
-  await page.fill('.wb-comment-new textarea', 'a comment')
-  await page.press('.wb-comment-new textarea', 'Enter')
+  await page.click('.wp-comment-start')
+  await page.fill('.wp-comment-new textarea', 'a comment')
+  await page.press('.wp-comment-new textarea', 'Enter')
   const comment = await until('the comment', () => proj.events().find(e => e.type === 'comments:new'))
-  const reply = '.wb-thread:not(.wb-comment-new) textarea'
+  const reply = '.wp-thread:not(.wp-comment-new) textarea'
   await page.waitForSelector(reply)
   await page.click(reply)
   await page.keyboard.type('my reply so far')
@@ -95,7 +95,7 @@ test('typing a comment reply while another reply arrives: focus, text and caret 
     '--data',
     JSON.stringify({ replyTo: comment.id, text: 'the agent says' }),
   )
-  await page.waitForSelector('.wb-thread-message[data-from=agent]')
+  await page.waitForSelector('.wp-thread-message[data-from=agent]')
   proj.page('f', PAGE('', `A new paragraph above.\n\n${filler(5, 'New')}\n\n`))
   await page.waitForSelector('text=A new paragraph above.')
   await page.waitForTimeout(600)
@@ -122,7 +122,7 @@ test(
       await proj.close()
     })
     await page.goto(proj.url('f'))
-    const selector = 'form[name=q] .wb-chat-new textarea'
+    const selector = 'form[name=q] .wp-chat-new textarea'
     await page.locator(selector).scrollIntoViewIfNeeded()
     await page.evaluate(sel => {
       const el = document.querySelector(sel)!
@@ -140,7 +140,7 @@ test(
       '--data',
       JSON.stringify({ chat: 'q', text: 'an answer\n\nover a few\n\nparagraphs' }),
     )
-    await page.waitForSelector('form[name=q] .wb-chat-bubble[data-md]')
+    await page.waitForSelector('form[name=q] .wp-chat-bubble[data-md]')
     await page.waitForTimeout(400)
     const after = (await page.evaluate(probe(selector), selector)) as Probe
     assert.ok(after.focused && after.value === 'asking something')

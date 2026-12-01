@@ -6,12 +6,12 @@ import { project } from './project.ts'
 
 test('forge: a config names the repository of a folder without a remote', { timeout: 60000 }, async t => {
   const proj = await project({
-    config: `import forge from '@bigmistqke/whiteboard/forge'\nexport default { plugins: [forge({ host: 'gitlab.com', repo: 'g/p' })] }\n`,
+    config: `import forge from '@bigmistqke/workpad/forge'\nexport default { plugins: [forge({ host: 'gitlab.com', repo: 'g/p' })] }\n`,
     pages: { p: '# Decisions\n\n## A form answer of its own (#4774)\n\nSee !12.\n' },
   })
   t.after(() => proj.close())
   const html = await (await fetch(proj.url('p'))).text()
-  assert.doesNotMatch(html, /wb-error/)
+  assert.doesNotMatch(html, /wp-error/)
   assert.match(
     html,
     /<h2 id="a-form-answer-of-its-own-4774">A form answer of its own \(<a href="https:\/\/gitlab.com\/g\/p\/-\/issues\/4774"[^>]*>#4774<\/a>\)<\/h2>/,

@@ -1,23 +1,23 @@
-// Solid 2 adapter for whiteboard template clients.
+// Solid 2 adapter for workpad template clients.
 //
 //   // client.tsx
-//   import { solid, useWhiteboard } from '@bigmistqke/whiteboard/solid'
-//   function Chart(props) { const wb = useWhiteboard(); … }
+//   import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
+//   function Chart(props) { const wp = useWorkpad(); … }
 //   export default solid(Chart)
 //
 // The engine only knows mount(element, props, api); this turns a component into one and exposes
 // the api's events and theme as signals through context.
 import { createContext, createSignal, onSettled, useContext, type Component } from 'solid-js'
 import { render } from '@solidjs/web'
-import type { ClientApi, FormStatus, Listener, Mount, Reactive, Theme, WbEvent } from '@bigmistqke/whiteboard'
+import type { ClientApi, FormStatus, Listener, Mount, Reactive, Theme, WpEvent } from '@bigmistqke/workpad'
 
-export interface Whiteboard {
+export interface Workpad {
   /** this page's id */
   page: string
   /** every event recorded for this page. Reactive. */
-  events(): WbEvent[]
+  events(): WpEvent[]
   /** the latest event of a type, e.g. the last submit of a form. Reactive. */
-  last(type: string): WbEvent | undefined
+  last(type: string): WpEvent | undefined
   /** record an event for this page */
   append: ClientApi['append']
   /** the theme in effect. Reactive. */
@@ -27,7 +27,7 @@ export interface Whiteboard {
   /** the page's named forms and where each stands. Reactive. */
   forms(): FormStatus[]
   /** the agent's messages the reader hasn't read. Reactive. */
-  unread(): WbEvent[]
+  unread(): WpEvent[]
   /** a message's markdown as HTML, rendered by the server (see Api.markdown) */
   markdown: ClientApi['markdown']
   /** an agent's chat message as a small page, rendered by the server (see Api.message) */
@@ -36,10 +36,10 @@ export interface Whiteboard {
   toast: ClientApi['toast']
 }
 
-const WhiteboardContext = createContext<Whiteboard>()
+const WorkpadContext = createContext<Workpad>()
 
 /** The page's events, theme, listeners, forms and unread messages, as signals. Use inside a component passed to solid(). */
-export const useWhiteboard = (): Whiteboard => useContext(WhiteboardContext)
+export const useWorkpad = (): Workpad => useContext(WorkpadContext)
 
 /** Turn a Solid component into a template client: `export default solid(MyComponent)`. */
 export function solid<Props extends object>(Component: Component<Props>): Mount<Props> {
@@ -58,7 +58,7 @@ export function solid<Props extends object>(Component: Component<Props>): Mount<
       const listeners = signal(api.listeners)
       const forms = signal(api.forms)
       const unread = signal(api.unread)
-      const value: Whiteboard = {
+      const value: Workpad = {
         page: api.page,
         events,
         last: type => events().findLast(e => e.type === type),
@@ -72,9 +72,9 @@ export function solid<Props extends object>(Component: Component<Props>): Mount<
         toast: api.toast,
       }
       return (
-        <WhiteboardContext value={value}>
+        <WorkpadContext value={value}>
           <Component {...props} />
-        </WhiteboardContext>
+        </WorkpadContext>
       )
     }, element)
 }

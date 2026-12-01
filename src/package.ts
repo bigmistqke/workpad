@@ -8,13 +8,13 @@ import { fileURLToPath } from 'node:url'
 function findRoot(from: string): string {
   for (let dir = from; ; dir = path.dirname(dir)) {
     try {
-      if (JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).name === '@bigmistqke/whiteboard')
+      if (JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).name === '@bigmistqke/workpad')
         return dir
     } catch {
       /* no package.json here, or not ours */
     }
     if (path.dirname(dir) === dir)
-      throw new Error(`whiteboard: no package.json of @bigmistqke/whiteboard above ${from}`)
+      throw new Error(`workpad: no package.json of @bigmistqke/workpad above ${from}`)
   }
 }
 
@@ -25,8 +25,8 @@ export const PACKAGE_DIR = findRoot(path.dirname(fileURLToPath(import.meta.url))
 export const packagePath = (...parts: string[]) => path.join(PACKAGE_DIR, ...parts)
 
 /**
- * Is the engine running from its TypeScript source (`bin/whiteboard.ts`), rather than from its build
- * (`dist/bin/whiteboard.js`, what an installed package runs)? Then what a config imports from the
+ * Is the engine running from its TypeScript source (`bin/workpad.ts`), rather than from its build
+ * (`dist/bin/workpad.js`, what an installed package runs)? Then what a config imports from the
  * package comes from source too (the `source` export conditions), so the two never mix.
  */
 export const FROM_SOURCE = fileURLToPath(import.meta.url).endsWith('.ts')

@@ -5,7 +5,7 @@
 // update never switches back.
 import { storageKey } from '../base.ts'
 
-const KEY = storageKey('wb-board')
+const KEY = storageKey('wp-board')
 const VIEWS = ['state', 'project'] as const
 type View = (typeof VIEWS)[number]
 const isView = (v: string | null | undefined): v is View => VIEWS.includes(v as View)
@@ -23,11 +23,11 @@ function chosen(): View {
 }
 
 /** Show `view`, and say which on the switch (written again by a live update, so asked each time). */
-export function applyBoard(view: View = (document.documentElement.dataset.wbBoard as View) ?? chosen()) {
-  if (!document.querySelector('.wb-board')) return
-  document.documentElement.dataset.wbBoard = view
-  for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-wb-board]'))
-    b.setAttribute('aria-pressed', String(b.dataset.wbBoard === view))
+export function applyBoard(view: View = (document.documentElement.dataset.wpBoard as View) ?? chosen()) {
+  if (!document.querySelector('.wp-board')) return
+  document.documentElement.dataset.wpBoard = view
+  for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-wp-board]'))
+    b.setAttribute('aria-pressed', String(b.dataset.wpBoard === view))
 }
 
 // ---- search -----------------------------------------------------------------------------------
@@ -38,20 +38,20 @@ export function applyBoard(view: View = (document.documentElement.dataset.wbBoar
 
 let query = new URLSearchParams(location.search).get('q') ?? ''
 
-const ITEMS = '.wb-board-card, .wb-folded-documents .wb-index li, .wb-board-empty li'
+const ITEMS = '.wp-board-card, .wp-folded-documents .wp-index li, .wp-board-empty li'
 
 /** Narrow the overview to `query` (all of it with none); asked again after each live update. */
 export function applySearch() {
-  const input = document.querySelector<HTMLInputElement>('.wb-board-search')
+  const input = document.querySelector<HTMLInputElement>('.wp-board-search')
   if (!input) return
   if (input.value !== query && document.activeElement !== input) input.value = query
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const hit = (text: string) => words.every(w => text.includes(w))
-  document.documentElement.toggleAttribute('data-wb-searching', words.length > 0)
-  for (const board of document.querySelectorAll<HTMLElement>('.wb-board')) {
+  document.documentElement.toggleAttribute('data-wp-searching', words.length > 0)
+  for (const board of document.querySelectorAll<HTMLElement>('.wp-board')) {
     let columns = 0
-    for (const col of board.querySelectorAll<HTMLElement>(':scope > .wb-board-column')) {
-      const head = (col.querySelector('.wb-board-head, :scope > summary')?.textContent ?? '').toLowerCase()
+    for (const col of board.querySelectorAll<HTMLElement>(':scope > .wp-board-column')) {
+      const head = (col.querySelector('.wp-board-head, :scope > summary')?.textContent ?? '').toLowerCase()
       const whole = words.length > 0 && hit(head)
       let shown = 0
       for (const item of col.querySelectorAll<HTMLElement>(ITEMS)) {
@@ -67,20 +67,20 @@ export function applySearch() {
         const has = [...d.querySelectorAll<HTMLElement>(ITEMS)].some(i => !i.hidden)
         if (words.length && has && !d.open) {
           d.open = true
-          d.dataset.wbSearchOpened = ''
-        } else if ((!words.length || !has) && 'wbSearchOpened' in d.dataset) {
+          d.dataset.wpSearchOpened = ''
+        } else if ((!words.length || !has) && 'wpSearchOpened' in d.dataset) {
           d.open = false
-          delete d.dataset.wbSearchOpened
+          delete d.dataset.wpSearchOpened
         }
       }
       col.hidden = words.length > 0 && !whole && shown === 0
       if (!col.hidden) columns++
     }
-    board.dataset.wbMatches = String(columns)
+    board.dataset.wpMatches = String(columns)
   }
-  const none = document.querySelector<HTMLElement>('.wb-board-nomatch')
-  const current = document.querySelector<HTMLElement>(`.wb-board[data-board="${document.documentElement.dataset.wbBoard ?? 'state'}"]`)
-  if (none) none.hidden = !words.length || current?.dataset.wbMatches !== '0'
+  const none = document.querySelector<HTMLElement>('.wp-board-nomatch')
+  const current = document.querySelector<HTMLElement>(`.wp-board[data-board="${document.documentElement.dataset.wpBoard ?? 'state'}"]`)
+  if (none) none.hidden = !words.length || current?.dataset.wpMatches !== '0'
 }
 
 function setQuery(q: string) {
@@ -95,10 +95,10 @@ function setQuery(q: string) {
 function trackSearch() {
   document.addEventListener('input', e => {
     const input = e.target as HTMLInputElement
-    if (input.matches?.('.wb-board-search')) setQuery(input.value)
+    if (input.matches?.('.wp-board-search')) setQuery(input.value)
   })
   document.addEventListener('keydown', e => {
-    const input = document.querySelector<HTMLInputElement>('.wb-board-search')
+    const input = document.querySelector<HTMLInputElement>('.wp-board-search')
     if (!input) return
     const typing = (e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')
     // `/` anywhere but in a field: to the search
@@ -117,8 +117,8 @@ function trackSearch() {
 
 export function trackBoard() {
   document.addEventListener('click', e => {
-    const button = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wb-board]')
-    const view = button?.dataset.wbBoard
+    const button = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wp-board]')
+    const view = button?.dataset.wpBoard
     if (!isView(view)) return
     try {
       localStorage.setItem(KEY, view)

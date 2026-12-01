@@ -45,7 +45,7 @@ test(
     await page.goto(proj.url('c'))
     await until('the message', () =>
       page
-        .locator('.wb-chat-bubble pre')
+        .locator('.wp-chat-bubble pre')
         .count()
         .then(n => n === 2 || null),
     )
@@ -53,7 +53,7 @@ test(
     // its code (scrollbar and all), and of the next line
     const blocks = () =>
       page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('.wb-chat-bubble pre')].map(p => {
+        [...document.querySelectorAll<HTMLElement>('.wp-chat-bubble pre')].map(p => {
           const code = p.querySelector('code')!
           const cs = getComputedStyle(p)
           return {
@@ -77,7 +77,7 @@ test(
     proj.cli('append', '--page', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: MESSAGE }))
     await until('the second message', () =>
       page
-        .locator('.wb-chat-bubble pre')
+        .locator('.wp-chat-bubble pre')
         .count()
         .then(n => n === 4 || null),
     )

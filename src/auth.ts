@@ -3,7 +3,7 @@
 //
 //   /_/auth?token=…&to=/page   sets the token as a cookie in this browser, then goes to `to`
 //
-// The token is made on first use and kept in `.whiteboard/token`, readable by its owner only. The
+// The token is made on first use and kept in `.workpad/token`, readable by its owner only. The
 // command line sends it as a header; a browser gets it once through the link above (a command
 // prints it). The cookie is HttpOnly and SameSite=Lax, and a request from another site is refused
 // even with it, so a website open in the same browser can't use it. One kind is let through: opening
@@ -19,11 +19,11 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-const COOKIE = 'wb-token'
+const COOKIE = 'wp-token'
 
 /** The project's token, made on first use. */
-export function projectToken(wb: string): string {
-  const file = path.join(wb, 'token')
+export function projectToken(wp: string): string {
+  const file = path.join(wp, 'token')
   try {
     return fs.readFileSync(file, 'utf8').trim()
   } catch {}
@@ -33,9 +33,9 @@ export function projectToken(wb: string): string {
 }
 
 /**
- * From a page of a whiteboard server on this machine, or from no page at all (the command line)?
+ * From a page of a workpad server on this machine, or from no page at all (the command line)?
  * `origins`: the others a page may be at, as the machine config names them (a server in a
- * container, reached at an address of its own: `https://whiteboard.local`).
+ * container, reached at an address of its own: `https://workpad.local`).
  */
 export const sameSite = (req: IncomingMessage, origins: readonly string[] = []): boolean => {
   const origin = req.headers.origin
@@ -46,8 +46,8 @@ export const sameSite = (req: IncomingMessage, origins: readonly string[] = []):
  * `base`: the path the project is served under (see ServerOptions), which its cookie is kept to.
  * `origins`: the other origins its pages may be at (see sameSite), asked for each request.
  */
-export function createAuth(wb: string, base = '', origins: () => readonly string[] = () => []) {
-  const token = projectToken(wb)
+export function createAuth(wp: string, base = '', origins: () => readonly string[] = () => []) {
+  const token = projectToken(wp)
   const same = (a: unknown, b: string): boolean =>
     typeof a === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b))
   const cookies = (req: IncomingMessage): Record<string, string | undefined> =>
@@ -62,7 +62,7 @@ export function createAuth(wb: string, base = '', origins: () => readonly string
   function authorized(req: IncomingMessage | null): boolean {
     if (!req) return false
     const jar = cookies(req)
-    const has = same(jar[COOKIE], token) || same(req.headers['x-whiteboard-token'], token)
+    const has = same(jar[COOKIE], token) || same(req.headers['x-workpad-token'], token)
     if (!has) return false
     if (!sameSite(req, origins())) return false
     const site = req.headers['sec-fetch-site']

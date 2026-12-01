@@ -27,8 +27,8 @@ export function setThemePreference(pref: ThemePreference) {
   if (pref === 'auto') delete document.documentElement.dataset.theme
   else document.documentElement.dataset.theme = pref
   try {
-    if (pref === 'auto') localStorage.removeItem('wb-theme')
-    else localStorage.setItem('wb-theme', pref)
+    if (pref === 'auto') localStorage.removeItem('wp-theme')
+    else localStorage.setItem('wp-theme', pref)
   } catch {
     /* the choice still applies to this visit */
   }

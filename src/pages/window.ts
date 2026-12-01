@@ -44,26 +44,26 @@ export function windowFrame({
 }: WindowOptions): Html {
   const name =
     label != null && String(label) !== ''
-      ? html`<span class="wb-window-title">${raw(String(label))}</span>`
+      ? html`<span class="wp-window-title">${raw(String(label))}</span>`
       : open
-        ? html`<span class="wb-window-address">${open}</span>`
+        ? html`<span class="wp-window-address">${open}</span>`
         : html``
-  const header = html`<div class="wb-window-bar">
-    <span class="wb-window-name" ${open ? html` title="${open}"` : ''}>${name}</span>
+  const header = html`<div class="wp-window-bar">
+    <span class="wp-window-name" ${open ? html` title="${open}"` : ''}>${name}</span>
     ${raw(String(controls))}
-    ${open && html`<a class="wb-window-button" href="${open}" target="_blank" rel="noopener" title="Open on its own" aria-label="Open on its own">${OPEN}</a>`}
+    ${open && html`<a class="wp-window-button" href="${open}" target="_blank" rel="noopener" title="Open on its own" aria-label="Open on its own">${OPEN}</a>`}
     <button
       type="button"
-      class="wb-window-button"
-      data-wb-maximize
+      class="wp-window-button"
+      data-wp-maximize
       title="Fill the window"
       aria-label="Fill the window"
     >
-      <span class="wb-window-max">${MAXIMIZE}</span><span class="wb-window-restore">${RESTORE}</span>
+      <span class="wp-window-max">${MAXIMIZE}</span><span class="wp-window-restore">${RESTORE}</span>
     </button>
   </div>`
-  return html`<div class="wb-window${wide && raw(' wb-wide')}${className && raw(' ' + className)}">
+  return html`<div class="wp-window${wide && raw(' wp-wide')}${className && raw(' ' + className)}">
     ${header}
-    <div class="wb-window-body" ${height ? html` style="height: ${height}"` : ''}>${raw(String(body))}</div>
+    <div class="wp-window-body" ${height ? html` style="height: ${height}"` : ''}>${raw(String(body))}</div>
   </div>`
 }

@@ -1,5 +1,5 @@
-// The help of the built-in commands: what each takes and does, for `whiteboard <command> --help`
-// (which prints it and exits before the command does anything), and the overview `whiteboard help`
+// The help of the built-in commands: what each takes and does, for `workpad <command> --help`
+// (which prints it and exits before the command does anything), and the overview `workpad help`
 // lists from the same entries, so the two never drift. A plugin's commands have theirs from what
 // they declare (src/plugins.ts, commandHelp).
 import { MIGRATIONS } from './migrate.ts'
@@ -19,20 +19,20 @@ const FILTERS = `  --page <page|file>   only that page and the pages below it
 export const COMMAND_HELP: Record<string, CommandHelp> = {
   init: {
     usage: '[name]',
-    summary: 'make this folder a project: .whiteboard/pages/',
+    summary: 'make this folder a project: .workpad/pages/',
     details: 'Writes a config only for what differs from the defaults (a name; files: false in the home folder).',
   },
-  root: { usage: '', summary: "print where pages go (this project's .whiteboard/pages)" },
+  root: { usage: '', summary: "print where pages go (this project's .workpad/pages)" },
   new: {
     usage: '<name>',
     summary: 'create a page under a name no other page has (name, name-2, …), print its path',
-    details: 'Subfolders are fine (task/plan). Whoever runs it (--agent, WHITEBOARD_AGENT, a plugin\'s session) is subscribed to the page.',
+    details: 'Subfolders are fine (task/plan). Whoever runs it (--agent, WORKPAD_AGENT, a plugin\'s session) is subscribed to the page.',
   },
 
   agent: {
     usage: '[name <name> | name --clear | list | unsubscribe <agent> [--page <p>…] | ping [<code>]]',
     summary: 'who you are on the boards: your id and name; name yourself, see who else is around, check a channel reaches you',
-    details: `Your id is --agent, else WHITEBOARD_AGENT, else the session an agent plugin names (claude(),
+    details: `Your id is --agent, else WORKPAD_AGENT, else the session an agent plugin names (claude(),
 opencode()). Alone, it says your id and your name.
 
   name <name>          the name you show as (the list on a page's dot, status), one per agent: a new
@@ -53,7 +53,7 @@ opencode()). Alone, it says your id and your name.
     usage: '<page|file> [<anchor>]',
     summary: "start this project's server if needed, print the page's URL",
     details:
-      "Any file of the project renders too (README.md). Under a shared server that isn't running, says so and starts nothing. With an anchor (`form:logger`, a heading's slug: see `whiteboard anchors`), the URL opens the page there; one the page doesn't have exits 1.",
+      "Any file of the project renders too (README.md). Under a shared server that isn't running, says so and starts nothing. With an anchor (`form:logger`, a heading's slug: see `workpad anchors`), the URL opens the page there; one the page doesn't have exits 1.",
   },
   url: {
     usage: '<page|file> [<anchor>] [--full]',
@@ -65,13 +65,13 @@ opencode()). Alone, it says your id and your name.
     usage: '<page|file> <form>… | --all',
     summary: 'settle questions answered elsewhere (a chat, the design moving on): no longer unanswered',
     details:
-      "A form a chat settled, or the design moved past, would otherwise stay \"unanswered\" for good: in `whiteboard status`, the page's counter, the turn-end check. Settled, it counts as answered elsewhere. With `--all`, every open (or held) question on the page; without forms or `--all` it settles nothing and says which are open. A form with an answer in is left as it is. If the reader answers a settled form after all, it is open again. Say what settled it in its chat first, so the reader sees why.",
+      "A form a chat settled, or the design moved past, would otherwise stay \"unanswered\" for good: in `workpad status`, the page's counter, the turn-end check. Settled, it counts as answered elsewhere. With `--all`, every open (or held) question on the page; without forms or `--all` it settles nothing and says which are open. A form with an answer in is left as it is. If the reader answers a settled form after all, it is open again. Say what settled it in its chat first, so the reader sees why.",
   },
   hold: {
     usage: '<page|file> <form>… "<reason>"',
     summary: 'hold questions that wait on something else ("waits for !2145"): not waiting for the reader, not settled',
     details:
-      "A held form shows on the page with its reason, and counts nowhere as waiting for the reader: not in `whiteboard status`, the page's counter, the turn-end check or the overview's waiting column. It isn't settled either: `whiteboard release` opens it again. Only a question that waits for the reader is held (one held already takes the new reason). If the reader answers it after all, the answer counts and the hold ends.",
+      "A held form shows on the page with its reason, and counts nowhere as waiting for the reader: not in `workpad status`, the page's counter, the turn-end check or the overview's waiting column. It isn't settled either: `workpad release` opens it again. Only a question that waits for the reader is held (one held already takes the new reason). If the reader answers it after all, the answer counts and the hold ends.",
   },
   release: {
     usage: '<page|file> <form>…',
@@ -91,9 +91,9 @@ opencode()). Alone, it says your id and your name.
   },
   migrate: {
     usage: '[<folder|file>…] [--write]',
-    summary: "after updating whiteboard: rewrite pages written in an older syntax in the current one",
+    summary: "after updating workpad: rewrite pages written in an older syntax in the current one",
     details: `Without --write, a dry run: each page that would change, and what would. --write rewrites them
-in place. Without paths, this project's pages (.whiteboard/pages); a folder is searched for .md files.
+in place. Without paths, this project's pages (.workpad/pages); a folder is searched for .md files.
 Code fences and inline code are left as they are, and a page already in the current syntax doesn't
 change: running it again changes nothing. A dry run that finds pages to change exits 1 (for CI);
 otherwise it exits 0.
@@ -105,7 +105,7 @@ ${MIGRATIONS.map(m => `  ${m.name.padEnd(20)} ${m.description}`).join('\n')}`,
     summary:
       'a page that did its job: it leaves the pages and its events the log, kept as markdown with what was answered on it',
     details:
-      "The file goes to .whiteboard/archive/<page>-<date>.md: the page, then each form's answers with when they came, its chats, its comments. It reads without a server, and moves with the project's folder.",
+      "The file goes to .workpad/archive/<page>-<date>.md: the page, then each form's answers with when they came, its chats, its comments. It reads without a server, and moves with the project's folder.",
   },
   destroy: {
     usage: '<page|file>',
@@ -118,7 +118,7 @@ ${MIGRATIONS.map(m => `  ${m.name.padEnd(20)} ${m.description}`).join('\n')}`,
   --id <event id>      only that event
 
 Without either, all of the page's events: its questions are open again.
-One chat's messages: whiteboard chat prune <page|file> <chat>.`,
+One chat's messages: workpad chat prune <page|file> <chat>.`,
   },
   build: {
     usage: '[globs…] [--out <dir>] [--skip <a,b>]',
@@ -141,7 +141,7 @@ One chat's messages: whiteboard chat prune <page|file> <chat>.`,
     usage: '[<block|plugin> | --all]',
     summary: 'how to write pages here: markdown, and a line per block by what it is for; read it before writing one',
     details:
-      "Without arguments, the menu: how pages are written, and each block's line under what an agent wants to do (ask, show, arrange, mark). With a block's name, the docs of the plugin that brings it (`whiteboard docs tabs`); a plugin's name works too. With `--all`, every plugin's docs.",
+      "Without arguments, the menu: how pages are written, and each block's line under what an agent wants to do (ask, show, arrange, mark). With a block's name, the docs of the plugin that brings it (`workpad docs tabs`); a plugin's name works too. With `--all`, every plugin's docs.",
   },
   events: {
     usage: '[--page <p>] [--type <t>] [--since <time|id>] [--last <n>] [--follow]',
@@ -160,17 +160,17 @@ One chat's messages: whiteboard chat prune <page|file> <chat>.`,
   --wait               stop once it printed: all there are, or with none, the first to come
   --timeout <seconds>  with --wait: exit 2 when nothing came
   --channel            make the pages yours and exit: your session's channel brings their answers
-  --agent <who>           who listens (else WHITEBOARD_AGENT, else the session an agent plugin names)
+  --agent <who>           who listens (else WORKPAD_AGENT, else the session an agent plugin names)
 
 It prints, one line each, everything on the page you haven't handled, also from before it started,
 then each new one as it comes, and runs on: run it in the background. To get the next answer and
-your turn back, --wait. In a session whose channel is confirmed (whiteboard agent ping), --channel
+your turn back, --wait. In a session whose channel is confirmed (workpad agent ping), --channel
 makes the pages yours (without --page, every page, also those made later) and exits: the channel
 brings the reader's answers waiting there and what comes; other agents' messages from before that
 someone already received are skipped, and it says how many (listen --wait hands them out). Each
 counts as received by you. One you
 received before and still haven't handled comes again, with "again": true. You handle one by
-replying in its chat (or to it), or with whiteboard handled <id>. Then it lists what is left:
+replying in its chat (or to it), or with workpad handled <id>. Then it lists what is left:
 answers to handle, chats waiting for your reply, questions still unanswered.
 
 Any number listen on a page, and each hears everything there but its own events: agents can talk
@@ -209,17 +209,17 @@ machine's entries, every page of the entry).`,
     usage: '[--write|--read]',
     summary: 'the folders the shared server needs, for a sandbox wrapper to grant',
     details: `  --write              the entries' folders and the server's state
-  --read               the machine config and whiteboard itself`,
+  --read               the machine config and workpad itself`,
   },
   help: { usage: '[command]', summary: 'this overview; with a command, its help (as <command> --help)' },
 }
 
-/** `whiteboard <name> --help`: its usage, what it does, and its options. */
+/** `workpad <name> --help`: its usage, what it does, and its options. */
 export function commandHelp(name: string): string {
   const h = COMMAND_HELP[name]
   if (!h) throw new Error(`no command ${name}`)
   return [
-    `usage: whiteboard ${[name, h.usage].filter(Boolean).join(' ')}`,
+    `usage: workpad ${[name, h.usage].filter(Boolean).join(' ')}`,
     '',
     h.summary,
     h.details ? `\n${h.details}` : '',
@@ -231,7 +231,7 @@ export function commandHelp(name: string): string {
 /** The overview's list of commands, one line each. */
 export function commandList(): string {
   const lines = Object.entries(COMMAND_HELP).map(([name, h]) => {
-    const head = `  whiteboard ${[name, h.usage].filter(Boolean).join(' ')}`
+    const head = `  workpad ${[name, h.usage].filter(Boolean).join(' ')}`
     return head.length < 36 ? `${head.padEnd(36)} ${h.summary}` : `${head}\n${' '.repeat(37)}${h.summary}`
   })
   return lines.join('\n')

@@ -28,7 +28,7 @@ test('a listen over an entry starts on each project as it appears, and stops one
 
 test('listen and a channel hold their line to a server at an https address', { timeout: 20000 }, async t => {
   // a self-signed certificate for localhost, trusted for this test alone
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-https-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-https-'))
   const made = spawnSync('openssl', [
     'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
     '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1',

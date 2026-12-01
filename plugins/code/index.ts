@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { definePlugin, type Plugin } from '@bigmistqke/whiteboard'
+import { definePlugin, type Plugin } from '@bigmistqke/workpad'
 // Syntax highlighting for code blocks, on the server with Shiki: the page gets plain HTML, no script.
 //
 // Built in; for options, replace it in the config: plugins: [code({ themes: { light, dark } })].
@@ -14,12 +14,12 @@ import { definePlugin, type Plugin } from '@bigmistqke/whiteboard'
 // A `diff` fence is shown for reading (see diff.ts): its header lines go, except the file's name;
 // a hunk's start is a `⋯` where lines are skipped; each line says what it is (`data-diff`: add, del,
 // context, hunk, file), its number (`data-n`, drawn in a gutter by style.css, so it is never part
-// of the text) and where it is (`data-wb-at="file:line"`), which comments on the line record.
+// of the text) and where it is (`data-wp-at="file:line"`), which comments on the line record.
 // shiki loads the first time a page has code, not with the plugin: the command line loads the
 // built-in plugins too, for their declarations
 import type * as Shiki from 'shiki'
 import type { BundledTheme, Highlighter } from 'shiki'
-import type { FenceContext } from '@bigmistqke/whiteboard'
+import type { FenceContext } from '@bigmistqke/workpad'
 import { diffLines } from './diff.ts'
 import { builtinPublic } from '../../src/package.ts'
 
@@ -50,7 +50,7 @@ interface Shared {
  * WebAssembly memory that is never freed, and one per reload ran out of it after a few days.
  */
 function shared(shiki: typeof Shiki, themes: BundledTheme[]): Shared {
-  const all: Map<string, Shared> = ((globalThis as any)[Symbol.for('whiteboard.code.highlighters')] ??= new Map())
+  const all: Map<string, Shared> = ((globalThis as any)[Symbol.for('workpad.code.highlighters')] ??= new Map())
   const key = themes.join('\0')
   let one = all.get(key)
   if (!one) all.set(key, (one = { highlighter: shiki.createHighlighter({ themes, langs: [] }), loaded: new Set() }))
@@ -94,7 +94,7 @@ export default function code(options: Options = {}): Plugin {
           if (!info) return
           node.properties['data-diff'] = info.kind
           if (info.n != null) node.properties['data-n'] = String(info.n)
-          if (info.at) node.properties['data-wb-at'] = info.at
+          if (info.at) node.properties['data-wp-at'] = info.at
           // a file's headers read as its name; a hunk's header as nothing but the gutter's `⋯`
           if (info.label != null) node.children = [{ type: 'text', value: info.label }]
         },

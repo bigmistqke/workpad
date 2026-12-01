@@ -1,23 +1,23 @@
 // What waits for the reader on other pages: a menu in the page's header, there only while another
 // page has a question they haven't answered or a message from the agent they haven't read. It
 // lists those pages, each with how many; a click goes to the page, which goes to the first of them
-// (`#wb-waiting`, see waiting.ts). This page's own are in its corner, not here.
+// (`#wp-waiting`, see waiting.ts). This page's own are in its corner, not here.
 import type { Api, PageHandle, PageStatus } from '../../define.ts'
 import { INBOX_ICON, awaitingLabel } from '../../icons.ts'
 import { awaiting } from '../../status.ts'
 import { base, url } from '../base.ts'
 
 /** A link to a page that scrolls it to its first waiting question. */
-export const WAITING_HASH = '#wb-waiting'
+export const WAITING_HASH = '#wp-waiting'
 
 const box = document.createElement('div')
-box.className = 'wb-elsewhere'
+box.className = 'wp-elsewhere'
 box.hidden = true
 box.innerHTML =
-  '<button type="button" class="wb-elsewhere-toggle wb-awaiting" aria-haspopup="true" aria-expanded="false"></button><ul class="wb-elsewhere-list" hidden></ul>'
+  '<button type="button" class="wp-elsewhere-toggle wp-awaiting" aria-haspopup="true" aria-expanded="false"></button><ul class="wp-elsewhere-list" hidden></ul>'
 const toggle = box.querySelector('button')!
 // an inbox, and how many questions wait in it
-toggle.innerHTML = `${INBOX_ICON}<span class="wb-elsewhere-count"></span>`
+toggle.innerHTML = `${INBOX_ICON}<span class="wp-elsewhere-count"></span>`
 const count = toggle.querySelector('span')!
 const list = box.querySelector('ul')!
 
@@ -101,7 +101,7 @@ async function load() {
     return li
   }
   const heading = (text: string) =>
-    Object.assign(document.createElement('li'), { className: 'wb-elsewhere-group', textContent: text, title: text })
+    Object.assign(document.createElement('li'), { className: 'wp-elsewhere-group', textContent: text, title: text })
   // this project's own first; the others by project, named only when there are others
   list.replaceChildren(
     ...(rest.length && mine.length ? [heading('here')] : []),
@@ -127,10 +127,10 @@ document.addEventListener('visibilitychange', () => {
 
 export function trackElsewhere(root: HTMLElement, handle: PageHandle, core: Api) {
   current = handle.id
-  const nav = root.querySelector('.wb-nav')
+  const nav = root.querySelector('.wp-nav')
   if (!nav) return
   // before the plugins' place in the header bar (its header slot), and the theme button after it
-  ;(nav.querySelector('[data-wb-slot=header]') ?? nav.querySelector('.wb-theme'))?.before(box)
+  ;(nav.querySelector('[data-wp-slot=header]') ?? nav.querySelector('.wp-theme'))?.before(box)
   toggle.addEventListener('click', () => open(!!list.hidden))
   document.addEventListener('click', e => {
     if (!box.contains(e.target as Node)) open(false)
@@ -149,5 +149,5 @@ export function trackElsewhere(root: HTMLElement, handle: PageHandle, core: Api)
   load()
   // another project's pages, log or listeners changed: the shared server says so on the live
   // channel (and the channel opening again may have missed some)
-  if (base) document.addEventListener('wb-elsewhere', reload)
+  if (base) document.addEventListener('wp-elsewhere', reload)
 }

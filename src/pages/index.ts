@@ -26,7 +26,7 @@ export interface PagesOptions {
 export interface Pages {
   /** a stored page as HTML, with its title, head additions and the data its browser part needs */
   render(page: StoredPage, ctx: RenderContext): Promise<Rendered>
-  /** how pages are written, and which blocks the plugins bring: what `whiteboard docs` prints first */
+  /** how pages are written, and which blocks the plugins bring: what `workpad docs` prints first */
   docs(ctx: RenderContext): string
   /** the questions a page asks: its named forms, whose answers are events of their name */
   questions(page: PageSource): string[]

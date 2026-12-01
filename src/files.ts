@@ -1,4 +1,4 @@
-// Which of a project's own files whiteboard shows: lists in a folder's page and the overview, serves
+// Which of a project's own files workpad shows: lists in a folder's page and the overview, serves
 // at `-/<path>`, links to, and watches for changes. The config's `files` says it: `false` none,
 // `true` (the default) all, or `{ include, exclude }`: globs relative to the project folder.
 // node_modules and .git are always left out, at any depth: a repository's tools keep them, and an

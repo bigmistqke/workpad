@@ -46,7 +46,7 @@ const shown = (el: Element) => el.isConnected && el.getClientRects().length > 0
 
 /** The top of the view, below the header (which sticks there). */
 function viewTop() {
-  return Math.max(0, document.querySelector('.wb-nav')?.getBoundingClientRect().bottom ?? 0)
+  return Math.max(0, document.querySelector('.wp-nav')?.getBoundingClientRect().bottom ?? 0)
 }
 
 /** A sticky title (an open details' summary) stays at the top while what is under it moves: never the place. */

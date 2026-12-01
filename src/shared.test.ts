@@ -1,5 +1,5 @@
-// The command line with the shared server, as processes: a throwaway machine folder (WHITEBOARD_HOME)
-// and projects, `whiteboard` run in them.
+// The command line with the shared server, as processes: a throwaway machine folder (WORKPAD_HOME)
+// and projects, `workpad` run in them.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -10,7 +10,7 @@ import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_pr
 import { fileURLToPath } from 'node:url'
 import { VERSION } from './package.ts'
 
-const CLI = fileURLToPath(new URL('../bin/whiteboard.ts', import.meta.url))
+const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 const PAGE = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n`
 
 const freePort = (): Promise<number> =>
@@ -45,7 +45,7 @@ const health = async (port: number) => {
  * fields of its config, from its port (the shared server's).
  */
 async function machine(more: (port: number) => Record<string, unknown> = () => ({})) {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wb-shared-')))
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-shared-')))
   const home = path.join(root, 'machine')
   const port = await freePort()
   fs.mkdirSync(home)
@@ -53,14 +53,14 @@ async function machine(more: (port: number) => Record<string, unknown> = () => (
     path.join(home, 'config.json'),
     JSON.stringify({ port, ...more(port), entries: { rg: { include: [`${root}/jobs/*`] } } }),
   )
-  const env: NodeJS.ProcessEnv = { ...process.env, WHITEBOARD_HOME: home, WHITEBOARD_PORT: String(await freePort()) }
+  const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_HOME: home, WORKPAD_PORT: String(await freePort()) }
   delete env.CLAUDE_CODE_SESSION_ID
   const children: ChildProcess[] = []
   const dirs: string[] = []
   const make = (rel: string) => {
     const dir = path.join(root, rel)
-    fs.mkdirSync(path.join(dir, '.whiteboard', 'pages'), { recursive: true })
-    fs.writeFileSync(path.join(dir, '.whiteboard', 'pages', 'plan.md'), PAGE)
+    fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+    fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'plan.md'), PAGE)
     dirs.push(dir)
     return dir
   }
@@ -83,7 +83,7 @@ async function machine(more: (port: number) => Record<string, unknown> = () => (
     // the servers the commands started: the shared one, and a project's own
     for (const file of [
       path.join(home, 'state', 'server.json'),
-      ...dirs.map(d => path.join(d, '.whiteboard', 'server.json')),
+      ...dirs.map(d => path.join(d, '.workpad', 'server.json')),
     ]) {
       try {
         process.kill(JSON.parse(fs.readFileSync(file, 'utf8')).pid, 'SIGTERM')
@@ -99,7 +99,7 @@ async function machine(more: (port: number) => Record<string, unknown> = () => (
   return { root, home, port, env, make, cli, run, runSync, children }
 }
 
-/** Start the shared server as a person does: `whiteboard serve` outside any project. */
+/** Start the shared server as a person does: `workpad serve` outside any project. */
 async function serve(m: Awaited<ReturnType<typeof machine>>) {
   const child = m.run(m.root, 'serve')
   await until('the shared server', async () => (await health(m.port))?.hub)
@@ -145,11 +145,11 @@ test('two projects of an entry share one server; one outside the includes runs i
   await serve(m)
   assert.equal(m.cli(a, 'show', 'plan'), `http://localhost:${m.port}/rg/jobs/a/plan`)
   assert.equal(m.cli(b, 'show', 'plan'), `http://localhost:${m.port}/rg/jobs/b/plan`)
-  assert.ok(!fs.existsSync(path.join(a, '.whiteboard', 'server.json')), 'no server of its own')
+  assert.ok(!fs.existsSync(path.join(a, '.workpad', 'server.json')), 'no server of its own')
   const own = m.cli(outside, 'show', 'plan')
   assert.match(own, /^http:\/\/localhost:\d+\/plan$/)
   assert.notEqual(new URL(own).port, String(m.port))
-  assert.ok(fs.existsSync(path.join(outside, '.whiteboard', 'server.json')))
+  assert.ok(fs.existsSync(path.join(outside, '.workpad', 'server.json')))
 })
 
 test("with the config's url the shared server records it, and the commands reach it there and print it", async () => {
@@ -164,14 +164,14 @@ test("with the config's url the shared server records it, and the commands reach
   assert.equal(m.cli(a, 'url', 'plan'), '/rg/jobs/a/plan')
 })
 
-test("$WHITEBOARD_URL: a project's own server records it, and its commands print it", async () => {
+test("$WORKPAD_URL: a project's own server records it, and its commands print it", async () => {
   const m = await machine()
   const outside = m.make('elsewhere/c')
-  m.env.WHITEBOARD_URL = `http://127.0.0.1:${m.env.WHITEBOARD_PORT}`
-  assert.equal(m.cli(outside, 'show', 'plan'), `http://127.0.0.1:${m.env.WHITEBOARD_PORT}/plan`)
-  const record = JSON.parse(fs.readFileSync(path.join(outside, '.whiteboard', 'server.json'), 'utf8'))
-  assert.equal(record.url, m.env.WHITEBOARD_URL)
-  assert.equal(record.port, Number(m.env.WHITEBOARD_PORT))
+  m.env.WORKPAD_URL = `http://127.0.0.1:${m.env.WORKPAD_PORT}`
+  assert.equal(m.cli(outside, 'show', 'plan'), `http://127.0.0.1:${m.env.WORKPAD_PORT}/plan`)
+  const record = JSON.parse(fs.readFileSync(path.join(outside, '.workpad', 'server.json'), 'utf8'))
+  assert.equal(record.url, m.env.WORKPAD_URL)
+  assert.equal(record.port, Number(m.env.WORKPAD_PORT))
 })
 
 /** A stand-in for a shared server of another version: its health, and /api/shutdown as an older one has it. */
@@ -201,7 +201,7 @@ function fakeShared(m: Awaited<ReturnType<typeof machine>>, version: string, dir
   return child
 }
 
-test("a newer whiteboard's serve takes an older shared server over; its show only uses it", async () => {
+test("a newer workpad's serve takes an older shared server over; its show only uses it", async () => {
   const m = await machine()
   const a = m.make('jobs/a')
   const old = fakeShared(m, '0.0.1', a)
@@ -220,7 +220,7 @@ test("a newer whiteboard's serve takes an older shared server over; its show onl
   assert.equal(JSON.parse(fs.readFileSync(path.join(m.home, 'state', 'server.json'), 'utf8')).version, VERSION)
 })
 
-test('an older whiteboard never replaces a newer shared server: it uses it', async () => {
+test('an older workpad never replaces a newer shared server: it uses it', async () => {
   const m = await machine()
   const a = m.make('jobs/a')
   const newer = fakeShared(m, '999.0.0', a)
@@ -274,7 +274,7 @@ test('a listen without --page in a project of an entry listens on every page of 
   assert.equal(fromB.url, `http://localhost:${m.port}/rg/jobs/b/plan`)
   // received in b's own log, by the coordinator
   await until("the mark in b's log", () =>
-    fs.readFileSync(path.join(b, '.whiteboard', 'events.ndjson'), 'utf8').includes(`"by":"lead"`),
+    fs.readFileSync(path.join(b, '.workpad', 'events.ndjson'), 'utf8').includes(`"by":"lead"`),
   )
 })
 
@@ -284,7 +284,7 @@ test('the shared server writes only its state folder; its config is read, never 
   const before = fs.readFileSync(path.join(m.home, 'config.json'), 'utf8')
   await serve(m)
   assert.ok(fs.existsSync(path.join(m.home, 'state', 'server.json')))
-  assert.ok(fs.existsSync(path.join(m.home, 'state', 'overview', '.whiteboard')))
+  assert.ok(fs.existsSync(path.join(m.home, 'state', 'overview', '.workpad')))
   assert.deepEqual(
     fs.readdirSync(m.home).toSorted(),
     ['config.json', 'state'],
@@ -300,7 +300,7 @@ test('paths: what a sandbox wrapper grants the shared server', async () => {
   assert.ok(!fs.existsSync(path.join(m.home, 'state')))
   const [write, read] = [m.cli(m.root, 'paths', '--write'), m.cli(m.root, 'paths', '--read')]
   assert.ok(fs.existsSync(path.join(m.home, 'state')))
-  // the entry's folder up to its wildcard, and the state folder; the config and whiteboard, to read
+  // the entry's folder up to its wildcard, and the state folder; the config and workpad, to read
   assert.deepEqual(write.split(':'), [path.join(m.root, 'jobs'), path.join(m.home, 'state')])
   assert.deepEqual(read.split(':'), [m.home, path.resolve(path.dirname(CLI), '..')])
 })
@@ -322,7 +322,7 @@ test("a machine config that can't be read stops a command, rather than it starti
     shown.stderr,
     /cannot read .*config\.json \(EACCES\): if this runs in a sandbox, it needs a read grant for/,
   )
-  assert.ok(!fs.existsSync(path.join(a, '.whiteboard', 'server.json')), 'no server of its own')
+  assert.ok(!fs.existsSync(path.join(a, '.workpad', 'server.json')), 'no server of its own')
 })
 
 test('a listen that runs for long hears the events of a plugin added to the config after it started', async () => {
@@ -337,13 +337,13 @@ test('a listen that runs for long hears the events of a plugin added to the conf
     return listeners.length > 0
   })
   // a local plugin whose event reaches an agent, added while the listen runs (the channel is one)
-  fs.mkdirSync(path.join(a, '.whiteboard', 'plugins'), { recursive: true })
+  fs.mkdirSync(path.join(a, '.workpad', 'plugins'), { recursive: true })
   fs.writeFileSync(
-    path.join(a, '.whiteboard', 'plugins', 'notes.ts'),
+    path.join(a, '.workpad', 'plugins', 'notes.ts'),
     "export default { name: 'notes', events: { 'notes:new': { handOut: true } } }\n",
   )
   fs.writeFileSync(
-    path.join(a, '.whiteboard', 'config.ts'),
+    path.join(a, '.workpad', 'config.ts'),
     "import notes from './plugins/notes.ts'\nexport default { plugins: [notes] }\n",
   )
   await new Promise(r => setTimeout(r, 3000))

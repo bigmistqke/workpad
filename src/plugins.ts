@@ -4,7 +4,7 @@
 // and names are unique (and can't be a built-in command).
 //
 //   routes:   { 'GET /status': { description, auth, query, run } }   → GET /api/<plugin>/status
-//   commands: { '': { description, args, options, run }, stop: {…} } → whiteboard <plugin> [stop]
+//   commands: { '': { description, args, options, run }, stop: {…} } → workpad <plugin> [stop]
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Command, FieldType, Plugin, Route } from './define.ts'
@@ -17,7 +17,7 @@ export interface MountedRoute {
   plugin: string
 }
 
-/** A plugin's command as the command line offers it: `whiteboard <plugin> [sub]`; or the config's, `whiteboard <name>`. */
+/** A plugin's command as the command line offers it: `workpad <plugin> [sub]`; or the config's, `workpad <name>`. */
 export interface PluginCommand {
   /** the plugin's name, or the config's command's */
   plugin: string
@@ -149,7 +149,7 @@ export async function dispatch(
   const { route } = hit
   if (route.auth && !authorized(req)) {
     json(res, 403, {
-      error: "this needs the project's token: open a link from the command line, or send x-whiteboard-token",
+      error: "this needs the project's token: open a link from the command line, or send x-workpad-token",
     })
     return true
   }
@@ -201,7 +201,7 @@ export const describeRoutes = (table: MountedRoute[]) =>
 
 // ---- commands ----------------------------------------------------------------------------------
 
-/** The commands of a plugin as `whiteboard <name> [sub]`, checked. */
+/** The commands of a plugin as `workpad <name> [sub]`, checked. */
 export function pluginCommands(plugin: Plugin): PluginCommand[] {
   return Object.entries(plugin.commands ?? {}).map(([sub, command]) => {
     const where = `plugin ${plugin.name}, command "${sub}"`
@@ -224,7 +224,7 @@ function checkCommand(command: Command, where: string) {
 }
 
 /**
- * The config's own commands (`commands` in defineConfig), as `whiteboard <name>`, checked: a name is
+ * The config's own commands (`commands` in defineConfig), as `workpad <name>`, checked: a name is
  * letters, digits, - and _, and is none of `taken` (the built-in commands, the core's folders) nor a
  * plugin's name, which would be two commands under one name.
  */
@@ -235,9 +235,9 @@ export function configCommands(
   return Object.entries(commands ?? {}).map(([name, command]) => {
     const at = `command "${name}" in ${where}`
     if (!/^[\w-]+$/.test(name)) throw new Error(`${at}: name it with letters, digits, - and _`)
-    if (taken.has(name)) throw new Error(`${at}: \`whiteboard ${name}\` is whiteboard's own (a built-in command or a folder of the core); name it otherwise`)
+    if (taken.has(name)) throw new Error(`${at}: \`workpad ${name}\` is workpad's own (a built-in command or a folder of the core); name it otherwise`)
     if (plugins.includes(name))
-      throw new Error(`${at}: the plugin ${name} has that name, and its commands are \`whiteboard ${name}\`; name it otherwise`)
+      throw new Error(`${at}: the plugin ${name} has that name, and its commands are \`workpad ${name}\`; name it otherwise`)
     checkCommand(command, at)
     return { plugin: name, from: 'config' as const, sub: '', command, name }
   })
@@ -249,7 +249,7 @@ export function asksHelp(args: string[]): boolean {
   return (cut < 0 ? args : args.slice(0, cut)).some(a => a === '--help' || a === '-h')
 }
 
-/** `whiteboard <plugin> [sub] --help`: its usage, description, and each option with what it means. */
+/** `workpad <plugin> [sub] --help`: its usage, description, and each option with what it means. */
 export function pluginCommandHelp({ name, command }: PluginCommand): string {
   const options = Object.entries(command.options ?? {}).map(([key, o]) => {
     const { type } = parseType(o.type, key)
@@ -257,7 +257,7 @@ export function pluginCommandHelp({ name, command }: PluginCommand): string {
     return `  ${flag.padEnd(22)} ${o.description ?? ''}`.trimEnd()
   })
   return [
-    `usage: whiteboard ${[name, usage(command)].filter(Boolean).join(' ')}`,
+    `usage: workpad ${[name, usage(command)].filter(Boolean).join(' ')}`,
     '',
     command.description,
     ...(options.length ? ['', ...options] : []),
@@ -283,7 +283,7 @@ export function parseCommandArgs(command: Command, all: string[], name: string) 
   const args = cut < 0 ? all : all.slice(0, cut)
   const rest = cut < 0 ? [] : all.slice(cut + 1)
   if (rest.length && !command.rest)
-    throw new Error(`whiteboard ${name} takes nothing after --\nusage: whiteboard ${name} ${usage(command)}`)
+    throw new Error(`workpad ${name} takes nothing after --\nusage: workpad ${name} ${usage(command)}`)
   const options: ParseArgsOptionsConfig = Object.fromEntries(
     Object.entries(command.options ?? {}).map(([key, o]) => {
       const { type } = parseType(o.type, key)
@@ -300,14 +300,14 @@ export function parseCommandArgs(command: Command, all: string[], name: string) 
   try {
     parsed = parseArgs({ args, options, allowPositionals: true, strict: true })
   } catch (err) {
-    throw new Error(`${(err as Error).message}\nusage: whiteboard ${name} ${usage(command)}`)
+    throw new Error(`${(err as Error).message}\nusage: workpad ${name} ${usage(command)}`)
   }
   const values: Record<string, unknown> = { ...parsed.values }
   for (const [key, o] of Object.entries(command.options ?? {})) {
     const { type, optional } = parseType(o.type, key)
     if (values[key] === undefined) {
       if (!optional && type !== 'boolean')
-        throw new Error(`--${key} is missing\nusage: whiteboard ${name} ${usage(command)}`)
+        throw new Error(`--${key} is missing\nusage: workpad ${name} ${usage(command)}`)
       continue
     }
     if (type === 'number') {

@@ -34,30 +34,30 @@ test(
     at('docs/c.md', 10)
 
     await page.goto(proj.url(''))
-    const titles = () => page.$$eval('.wb-documents li > a', as => as.map(a => a.textContent))
+    const titles = () => page.$$eval('.wp-documents li > a', as => as.map(a => a.textContent))
     assert.deepEqual(
       await titles(),
       ['Zulu', 'Beta', 'Alpha', 'README.md'],
       'by folder: the top folder first, then by path',
     )
-    assert.match((await page.textContent('.wb-documents li'))!, /edited \d+m ago/)
+    assert.match((await page.textContent('.wp-documents li'))!, /edited \d+m ago/)
     // without a heading: its file's name, and the folder it is in under it
-    assert.equal(await page.textContent('.wb-documents li:last-child code'), 'docs/notes/')
+    assert.equal(await page.textContent('.wp-documents li:last-child code'), 'docs/notes/')
 
-    await page.selectOption('select[data-wb-sort=documents]', 'updated')
+    await page.selectOption('select[data-wp-sort=documents]', 'updated')
     assert.deepEqual(await titles(), ['Alpha', 'Beta', 'Zulu', 'README.md'], 'last updated first')
-    await page.selectOption('select[data-wb-sort=documents]', 'title')
+    await page.selectOption('select[data-wp-sort=documents]', 'title')
     assert.deepEqual(await titles(), ['Alpha', 'Beta', 'README.md', 'Zulu'], 'by title')
-    await page.selectOption('select[data-wb-sort=documents]', 'updated')
+    await page.selectOption('select[data-wp-sort=documents]', 'updated')
 
     // kept across a reload, and across a live update of the overview
     await page.reload()
-    assert.equal(await page.inputValue('select[data-wb-sort=documents]'), 'updated')
+    assert.equal(await page.inputValue('select[data-wp-sort=documents]'), 'updated')
     assert.deepEqual(await titles(), ['Alpha', 'Beta', 'Zulu', 'README.md'])
     proj.page('p2', '# Another page\n')
     await page.waitForSelector('text=Another page')
     assert.deepEqual(await titles(), ['Alpha', 'Beta', 'Zulu', 'README.md'], 'still sorted after an update')
-    assert.equal(await page.inputValue('select[data-wb-sort=documents]'), 'updated')
+    assert.equal(await page.inputValue('select[data-wp-sort=documents]'), 'updated')
     assert.deepEqual(errors, [])
   },
 )
@@ -70,11 +70,11 @@ test('overview: when one page of the list changes, only its item is marked new',
     await proj.close()
   })
   await page.goto(proj.url(''))
-  await page.waitForSelector('.wb-index li')
+  await page.waitForSelector('.wp-index li')
   proj.page('b', '# B, changed\n')
   await until('the change', () => page.$('text=B, changed'))
   const marked = await until('a mark', async () => {
-    const m = await page.$$eval('#wb-main .wb-new', els =>
+    const m = await page.$$eval('#wp-main .wp-new', els =>
       els.map(e => `${e.tagName} ${e.textContent!.trim().split('\n')[0]}`),
     )
     return m.length ? m : null

@@ -25,15 +25,15 @@ test('with eight tabs open, a page still loads and a form still sends', { timeou
   for (let i = 0; i < 7; i++) {
     const other = await newPage()
     await other.goto(proj.url('other'))
-    await other.waitForSelector('html[data-wb-live]')
+    await other.waitForSelector('html[data-wp-live]')
   }
   // the eighth: loads, and goes live
   await page.goto(proj.url('q'), { timeout: 10000 })
-  await page.waitForSelector('html[data-wb-live]', { timeout: 10000 })
-  await page.waitForSelector('form[name=pick][data-wb-open]')
+  await page.waitForSelector('html[data-wp-live]', { timeout: 10000 })
+  await page.waitForSelector('form[name=pick][data-wp-open]')
   await page.check('input[value=Pears]')
   await page.click('form[name=pick] button')
-  await until('sent', () => page.$eval('form[name=pick]', f => f.getAttribute('data-wb-state') === 'sent' || null))
-  const log = fs.readFileSync(path.join(proj.dir, '.whiteboard', 'events.ndjson'), 'utf8')
+  await until('sent', () => page.$eval('form[name=pick]', f => f.getAttribute('data-wp-state') === 'sent' || null))
+  const log = fs.readFileSync(path.join(proj.dir, '.workpad', 'events.ndjson'), 'utf8')
   assert.match(log, /"fruit":"Pears"/)
 })

@@ -6,8 +6,8 @@
 // sends a submit as an event, keeps drafts, puts the last answer back and marks where the form
 // stands, which the page shows). The chat under the form is the chat plugin's.
 import fs from 'node:fs'
-import { definePlugin, type Plugin } from '@bigmistqke/whiteboard'
-import { anchorTaken, html, raw, type Block, type DirectiveContext } from '@bigmistqke/whiteboard'
+import { definePlugin, type Plugin } from '@bigmistqke/workpad'
+import { anchorTaken, html, raw, type Block, type DirectiveContext } from '@bigmistqke/workpad'
 import { chatThread } from '../chat/index.ts'
 import { isQuestionName } from '../../src/status.ts'
 import { builtinPublic } from '../../src/package.ts'
@@ -37,7 +37,7 @@ function inputsOf(nodes: Node[]) {
 }
 
 /**
- * Marks the list items that start with an option and say more under it (`data-wb-explained`): rows
+ * Marks the list items that start with an option and say more under it (`data-wp-explained`): rows
  * to pick with an explanation are spaced apart, plain ones sit close. The explanation is text in the
  * item, which a stylesheet can't tell from nothing, so the markdown is looked at instead.
  */
@@ -50,24 +50,24 @@ function markExplained(nodes: Node[]) {
       const option = lead[0]?.type === 'textDirective' && (lead[0].name === 'radio' || lead[0].name === 'checkbox')
       const more =
         rest.length > 0 || lead.slice(1).some(n => n.type !== 'text' || !!(n as { value?: string }).value?.trim())
-      if (option && more) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, dataWbExplained: '' } }
+      if (option && more) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, dataWpExplained: '' } }
     }
     for (const child of node.children ?? []) walk(child)
   }
   nodes.forEach(walk)
 }
 
-const recommendedTag = html`<span class="wb-form-recommended">recommended</span>`
+const recommendedTag = html`<span class="wp-form-recommended">recommended</span>`
 
 const form: Block = {
   style,
   async html(ctx) {
     const c = ctx as DirectiveContext
     const written = c.attrs.name || c.attrs.id || ''
-    // a colon marks the events of whiteboard or a plugin (`chat:message`), never an answer
+    // a colon marks the events of workpad or a plugin (`chat:message`), never an answer
     if (written && !isQuestionName(written))
       throw new Error(
-        `form name "${written}" has a colon: those names are reserved for events of whiteboard and plugins`,
+        `form name "${written}" has a colon: those names are reserved for events of workpad and plugins`,
       )
     // a slash marks a form in a chat message: named in its chat, `<chat>/<name>` (or its number there)
     if (written.includes('/'))
@@ -80,7 +80,7 @@ const form: Block = {
     // the first button is the form's primary one; the markup is the button block's own
     const body = (await c.toHtml(c.children)).replace(
       '<button name="action"',
-      '<button class="wb-primary" name="action"',
+      '<button class="wp-primary" name="action"',
     )
     // #form:<name> goes to it, #chat:<name> to its chat (src/anchors.ts)
     const id = c.anchor('form', name)
@@ -89,11 +89,11 @@ const form: Block = {
     const thread =
       c.chat || c.attrs.chat === 'false' ? '' : await chatThread(c, name, { choices, anchor: c.anchor('chat', name) })
     // its label is its title (a grid's card, when the form is an item of one); a badge ending it at
-    // its right (data-wb-title, base.css)
-    const title = c.label && html`<div class="wb-form-title" data-wb-title>${raw(c.label)}</div>`
+    // its right (data-wp-title, base.css)
+    const title = c.label && html`<div class="wp-form-title" data-wp-title>${raw(c.label)}</div>`
     return html`${!id ? anchorTaken('form', name) : ''}
-      <form name="${name}" class="wb-form" ${id ? html` id="${id}"` : ''}>
-        ${title}${raw(body)}${!hasButton && html`<p><button class="wb-primary">Send</button></p>`}${raw(thread)}
+      <form name="${name}" class="wp-form" ${id ? html` id="${id}"` : ''}>
+        ${title}${raw(body)}${!hasButton && html`<p><button class="wp-primary">Send</button></p>`}${raw(thread)}
       </form>`
   },
 }
@@ -104,7 +104,7 @@ const labelOf = (c: DirectiveContext, fallback = '') => (c.label ? raw(c.label) 
 /**
  * :radio[label]{name=… value=… recommended checked} and :checkbox[…]{…}. With `other`, an answer not on
  * the list: the option has a text box, typing in it picks the option, and it sends what was typed
- * (the core's forms.ts, `data-wb-other`).
+ * (the core's forms.ts, `data-wp-other`).
  */
 const option =
   (type: 'radio' | 'checkbox'): Block['html'] =>
@@ -112,21 +112,21 @@ const option =
     const c = ctx as DirectiveContext
     if ('other' in c.attrs) {
       const placeholder = c.attrs.placeholder ?? 'something else'
-      return html`<label class="wb-form-option wb-form-other"
-        ><input type="${type}" name="${c.attrs.name}" value="" data-wb-other /><span class="wb-form-option-label"
+      return html`<label class="wp-form-option wp-form-other"
+        ><input type="${type}" name="${c.attrs.name}" value="" data-wp-other /><span class="wp-form-option-label"
           >${labelOf(c, 'Other')}</span
         ><input
           type="text"
-          class="wb-form-other-text"
-          data-wb-other-text
+          class="wp-form-other-text"
+          data-wp-other-text
           placeholder="${placeholder}"
           aria-label="${c.labelText ?? 'Other'}"
       /></label>`
     }
     const value = c.attrs.value ?? c.labelText ?? ''
-    return html`<label class="wb-form-option"
+    return html`<label class="wp-form-option"
       ><input type="${type}" name="${c.attrs.name}" value="${value}" ${'checked' in c.attrs && raw(' checked')} /><span
-        class="wb-form-option-label"
+        class="wp-form-option-label"
         >${labelOf(c, value)}</span
       >${'recommended' in c.attrs && recommendedTag}</label
     >`
@@ -140,8 +140,8 @@ const field =
     const extra = ['placeholder', 'min', 'max', 'step', 'value']
       .filter(k => k in c.attrs)
       .map(k => html` ${raw(k)}="${c.attrs[k]}"`)
-    return html`<label class="wb-form-field"
-      ><span class="wb-form-label">${labelOf(c)}</span><input type="${type}" name="${c.attrs.name}" ${extra}
+    return html`<label class="wp-form-field"
+      ><span class="wp-form-label">${labelOf(c)}</span><input type="${type}" name="${c.attrs.name}" ${extra}
     /></label>`
   }
 
@@ -156,8 +156,8 @@ const inputs: [string, Block][] = [
   input('range', field('range')),
   input('textarea', ctx => {
     const c = ctx as DirectiveContext
-    return html`<label class="wb-form-field"
-      ><span class="wb-form-label">${labelOf(c)}</span
+    return html`<label class="wp-form-field"
+      ><span class="wp-form-label">${labelOf(c)}</span
       ><textarea name="${c.attrs.name}" rows="3" placeholder="${c.attrs.placeholder ?? ''}">
 ${c.attrs.value ?? ''}</textarea>
     </label>`
@@ -168,8 +168,8 @@ ${c.attrs.value ?? ''}</textarea>
       .split(',')
       .map(s => s.trim())
       .filter(Boolean)
-    return html`<label class="wb-form-field"
-      ><span class="wb-form-label">${labelOf(c)}</span
+    return html`<label class="wp-form-field"
+      ><span class="wp-form-label">${labelOf(c)}</span
       ><select name="${c.attrs.name}">
         ${options.map(o => html`<option${o === c.attrs.value && raw(' selected')}>${o}</option>`)}
       </select></label

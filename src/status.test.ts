@@ -2,9 +2,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { awaiting, settleNested, heard, projectStatus, questionState, statusLines, unreadMessages, subscriptions } from './status.ts'
-import type { FormState, Listener, PageStatus, WbEvent } from './define.ts'
+import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
 
-const event = (id: string, type: string, from?: 'cli'): WbEvent => ({
+const event = (id: string, type: string, from?: 'cli'): WpEvent => ({
   id,
   ts: '',
   page: 'p',
@@ -16,25 +16,25 @@ const event = (id: string, type: string, from?: 'cli'): WbEvent => ({
 const wait = (type: string | null): Listener => ({ page: 'p', type, agent: null })
 const everyPage = (type: string | null): Listener => ({ page: '', type, agent: 'lead' })
 
-/** `whiteboard settle` settling `forms`, by an agent, or (not counting) as the reader might append it. */
-const settle = (id: string, forms: string[], byAgent = true): WbEvent => ({
-  ...event(id, 'whiteboard:settle', byAgent ? 'cli' : undefined),
+/** `workpad settle` settling `forms`, by an agent, or (not counting) as the reader might append it. */
+const settle = (id: string, forms: string[], byAgent = true): WpEvent => ({
+  ...event(id, 'workpad:settle', byAgent ? 'cli' : undefined),
   data: { forms },
 })
 
-/** `whiteboard hold` holding `forms` with a reason, and `whiteboard release`. */
-const hold = (id: string, forms: string[], reason = 'waits for !2145', byAgent = true): WbEvent => ({
-  ...event(id, 'whiteboard:hold', byAgent ? 'cli' : undefined),
+/** `workpad hold` holding `forms` with a reason, and `workpad release`. */
+const hold = (id: string, forms: string[], reason = 'waits for !2145', byAgent = true): WpEvent => ({
+  ...event(id, 'workpad:hold', byAgent ? 'cli' : undefined),
   data: { forms, reason },
 })
-const release = (id: string, forms: string[]): WbEvent => ({ ...event(id, 'whiteboard:release', 'cli'), data: { forms } })
+const release = (id: string, forms: string[]): WpEvent => ({ ...event(id, 'workpad:release', 'cli'), data: { forms } })
 
 const answer = event('a1', 'pick')
 const newer = event('a2', 'pick')
 const reply = event('r1', 'pick', 'cli')
 
 // [what it is, events, listeners, handled, expected]
-const cases: [string, WbEvent[], Listener[], string[], string][] = [
+const cases: [string, WpEvent[], Listener[], string[], string][] = [
   ['no answer, nobody listening: it waits for the reader', [], [], [], 'open'],
   ['no answer, a wait for it', [], [wait('pick')], [], 'open'],
   ['no answer, a listen on every page', [], [everyPage(null)], [], 'open'],
@@ -137,10 +137,10 @@ test('statusLines: what is open, the command once, then what an agent waits on',
   assert.deepEqual(statusLines(p, 'p.md'), [
     '2 answers no agent received (pick)',
     'nobody listens for a',
-    '→ whiteboard listen --wait --page p.md',
+    '→ workpad listen --wait --page p.md',
     'waiting for the reader: b',
   ])
-  assert.deepEqual(statusLines(p, 'p.md', { waiting: false }).at(-1), '→ whiteboard listen --wait --page p.md')
+  assert.deepEqual(statusLines(p, 'p.md', { waiting: false }).at(-1), '→ workpad listen --wait --page p.md')
 })
 
 test('statusLines: nothing open says nothing', () => {
@@ -148,7 +148,7 @@ test('statusLines: nothing open says nothing', () => {
 })
 
 test("unreadMessages: the agent's messages of a reader type, until a read names them or a later one replaces them", () => {
-  const msg = (id: string, extra: Record<string, unknown> = {}, from: 'cli' | null = 'cli'): WbEvent => ({
+  const msg = (id: string, extra: Record<string, unknown> = {}, from: 'cli' | null = 'cli'): WpEvent => ({
     id,
     ts: '',
     page: 'p',
@@ -157,11 +157,11 @@ test("unreadMessages: the agent's messages of a reader type, until a read names 
     data: extra,
     ...(from ? { from } : {}),
   })
-  const read = (ids: string[], from?: 'cli'): WbEvent => ({
+  const read = (ids: string[], from?: 'cli'): WpEvent => ({
     id: 'r' + ids.join(),
     ts: '',
     page: 'p',
-    type: 'whiteboard:read',
+    type: 'workpad:read',
     action: null,
     data: { ids },
     ...(from ? { from } : {}),
@@ -206,7 +206,7 @@ test('heard: a listen takes the answer, also one on every page', () => {
 })
 
 test('projectStatus: per page from the log and who listens; picked marks and when each was last answered', () => {
-  const at = (id: string, page: string, type: string, ts: string, extra: Partial<WbEvent> = {}): WbEvent => ({
+  const at = (id: string, page: string, type: string, ts: string, extra: Partial<WpEvent> = {}): WpEvent => ({
     id,
     ts,
     page,
@@ -216,11 +216,11 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
     ...extra,
   })
   const events = [
-    at('c1', 'plan', 'whiteboard:subscribe', '1', { from: 'cli', by: 's1' }),
-    at('c2', 'plan', 'whiteboard:subscribe', '1', { from: 'cli', by: 'lead' }),
-    at('c3', 'plan', 'whiteboard:subscribe', '1', { from: 'cli', by: 's1' }),
+    at('c1', 'plan', 'workpad:subscribe', '1', { from: 'cli', by: 's1' }),
+    at('c2', 'plan', 'workpad:subscribe', '1', { from: 'cli', by: 'lead' }),
+    at('c3', 'plan', 'workpad:subscribe', '1', { from: 'cli', by: 's1' }),
     at('a1', 'plan', 'pick', '2'),
-    at('p1', 'plan', 'whiteboard:handled', '3', { from: 'cli', data: { event: 'a1' } }),
+    at('p1', 'plan', 'workpad:handled', '3', { from: 'cli', data: { event: 'a1' } }),
     at('a2', 'notes', 'pick', '4'),
     at('m1', 'notes', 'chat:message', '5', { from: 'cli' }),
     at('x1', 'notes', 'comments:new', '6'),
@@ -275,11 +275,11 @@ test('settleNested: a form in a message under a decided form asks nothing any mo
 })
 
 test('projectStatus: a subscription covers the pages below it, and one on every page (`\'\'`) covers all', () => {
-  const sub = (id: string, page: string, by: string): WbEvent => ({
+  const sub = (id: string, page: string, by: string): WpEvent => ({
     id,
     ts: '1',
     page,
-    type: 'whiteboard:subscribe',
+    type: 'workpad:subscribe',
     action: null,
     data: {},
     from: 'cli',
@@ -304,7 +304,7 @@ test('projectStatus: a subscription covers the pages below it, and one on every 
 })
 
 test('subscriptions: an unsubscribe takes an agent off one page, or off all of them; subscribing again counts', () => {
-  const ev = (id: string, page: string, type: string, by: string, data: Record<string, unknown> = {}): WbEvent => ({
+  const ev = (id: string, page: string, type: string, by: string, data: Record<string, unknown> = {}): WpEvent => ({
     id,
     ts: '1',
     page,
@@ -314,9 +314,9 @@ test('subscriptions: an unsubscribe takes an agent off one page, or off all of t
     from: 'cli',
     by,
   })
-  const sub = (id: string, page: string, by: string) => ev(id, page, 'whiteboard:subscribe', by)
-  const unsub = (id: string, data: Record<string, unknown>) => ev(id, '', 'whiteboard:unsubscribe', 'lead', data)
-  const live = (events: WbEvent[]) => subscriptions(events).map(e => `${e.by}@${e.page}`)
+  const sub = (id: string, page: string, by: string) => ev(id, page, 'workpad:subscribe', by)
+  const unsub = (id: string, data: Record<string, unknown>) => ev(id, '', 'workpad:unsubscribe', 'lead', data)
+  const live = (events: WpEvent[]) => subscriptions(events).map(e => `${e.by}@${e.page}`)
   const base = [sub('1', 'a', 'relay'), sub('2', 'b', 'relay'), sub('3', 'a', 'me')]
   assert.deepEqual(live([...base, unsub('4', { agent: 'relay', page: 'a' })]), ['relay@b', 'me@a'])
   assert.deepEqual(live([...base, unsub('4', { agent: 'relay' })]), ['me@a'])

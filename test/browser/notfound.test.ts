@@ -12,7 +12,7 @@ test('not found: styled, and it becomes the page once the page is there', { time
   })
   await page.goto(proj.url('later'))
   assert.equal(await page.textContent('h1'), 'Not found')
-  assert.ok(await page.locator('.wb-nav').isVisible(), "with the page's header")
+  assert.ok(await page.locator('.wp-nav').isVisible(), "with the page's header")
   proj.page('later', '# Here now\n\nIt was written after the tab opened.\n')
   await page.waitForSelector('text=It was written after the tab opened.')
   assert.equal(await page.textContent('h1'), 'Here now')

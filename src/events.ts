@@ -1,14 +1,14 @@
-// The project's events, one JSON object per line, in `.whiteboard/events.ndjson`. An event has a
+// The project's events, one JSON object per line, in `.workpad/events.ndjson`. An event has a
 // `type`: a submitted form's type is the form's name; a plugin can append events of its own.
 //
 // Two layers. The primitives work on the log and nothing else: read it, follow it, append to it,
 // record that an agent received or handled an event. Handing out (`handOut`) is built from them alone: it gives
 // each answer to an agent once, also one given before it started, and never the agent's own. The
 // command line offers both (`events`, `events --follow`, `append`, `handled`; `listen`), and a
-// script can import them (`@bigmistqke/whiteboard/log`) to use the log in ways of its own.
+// script can import them (`@bigmistqke/workpad/log`) to use the log in ways of its own.
 import fs from 'node:fs'
 import crypto from 'node:crypto'
-import type { WbEvent } from './define.ts'
+import type { WpEvent } from './define.ts'
 import {
   SETTLE,
   HANDLED,
@@ -49,7 +49,7 @@ export interface EventInput {
   data?: Record<string, unknown>
 }
 
-/** Which events: `page` (and the pages below it) and `type`, as `whiteboard listen` takes them. */
+/** Which events: `page` (and the pages below it) and `type`, as `workpad listen` takes them. */
 export interface EventFilter {
   page?: string | null
   /** several pages: an event on any of them (each with the pages below it, unless `exact`) */
@@ -75,8 +75,8 @@ export function appendEvent(
   input: EventInput,
   from: 'cli' | null = null,
   by: string | null = null,
-): WbEvent {
-  const event: WbEvent = {
+): WpEvent {
+  const event: WpEvent = {
     id: isEventId(input.id) ? input.id : `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
     ts: new Date().toISOString(),
     page: String(input.page ?? ''),
@@ -90,8 +90,8 @@ export function appendEvent(
   return event
 }
 
-export function parseLines(text: string): WbEvent[] {
-  const out: WbEvent[] = []
+export function parseLines(text: string): WpEvent[] {
+  const out: WpEvent[] = []
   for (const line of text.split('\n')) {
     if (!line.trim()) continue
     let event
@@ -105,13 +105,13 @@ export function parseLines(text: string): WbEvent[] {
   return out
 }
 
-export function readEvents(file: string): WbEvent[] {
+export function readEvents(file: string): WpEvent[] {
   return read(file).events
 }
 
 // A log from before the marks were named received and handled (0.10 and older) is converted once,
 // the first time anything reads it: each old mark gets its new type, and nothing else changes.
-const RENAMED: Record<string, string> = { 'whiteboard:taken': RECEIVED, 'whiteboard:picked': HANDLED }
+const RENAMED: Record<string, string> = { 'workpad:taken': RECEIVED, 'workpad:picked': HANDLED }
 const OLD_MARKS = Object.keys(RENAMED).map(type => Buffer.from(`"type":"${type}"`))
 
 function convert(file: string) {
@@ -123,7 +123,7 @@ function convert(file: string) {
  * being written is left out, and following from `end` gets it whole, so reading and then following
  * from `end` never loses or splits an event.
  */
-export function read(file: string): { events: WbEvent[]; end: number } {
+export function read(file: string): { events: WpEvent[]; end: number } {
   let buf: Buffer
   try {
     buf = fs.readFileSync(file)
@@ -154,7 +154,7 @@ export function read(file: string): { events: WbEvent[]; end: number } {
 export function follow(
   file: string,
   from: number,
-  onEvent: (event: WbEvent) => void,
+  onEvent: (event: WpEvent) => void,
   { interval = 200 } = {},
 ): () => void {
   let offset = from
@@ -170,7 +170,7 @@ export function follow(
   let atLastTs = new Set<string>()
   // the events before `from` count as passed on: the place starts after the last of them
   if (from > 0) {
-    let before: WbEvent[] = []
+    let before: WpEvent[] = []
     try {
       before = parseLines(fs.readFileSync(file).subarray(0, from).toString('utf8'))
     } catch {
@@ -184,7 +184,7 @@ export function follow(
       if (e.ts === lastTs) atLastTs.add(e.id)
     }
   }
-  const pass = (e: WbEvent) => {
+  const pass = (e: WpEvent) => {
     if (e.ts > lastTs) {
       lastTs = e.ts
       atLastTs = new Set()
@@ -233,7 +233,7 @@ export function follow(
  */
 export function rewrite(
   file: string,
-  change: (event: WbEvent) => WbEvent | null,
+  change: (event: WpEvent) => WpEvent | null,
 ): { removed: number; changed: number } {
   for (let attempt = 0; attempt < 10; attempt++) {
     let buf: Buffer
@@ -247,7 +247,7 @@ export function rewrite(
       changed = 0
     for (const line of buf.toString('utf8').split('\n')) {
       if (!line.trim()) continue
-      let ev: WbEvent | null = null
+      let ev: WpEvent | null = null
       try {
         ev = JSON.parse(line)
       } catch {
@@ -280,52 +280,52 @@ export function rewrite(
   throw new Error('the log kept changing while it was being rewritten; try again')
 }
 
-/** Remove a page's events from the log (`whiteboard archive` and `destroy`, `whiteboard prune`): those of exactly
+/** Remove a page's events from the log (`workpad archive` and `destroy`, `workpad prune`): those of exactly
  *  that page, and of them only those `which` says (all by default). Returns how many. */
-export function prune(file: string, page: string, which: (event: WbEvent) => boolean = () => true): number {
+export function prune(file: string, page: string, which: (event: WpEvent) => boolean = () => true): number {
   return rewrite(file, e => (e.page === page && which(e) ? null : e)).removed
 }
 
 /**
- * Change an agent's event in place (`whiteboard edit`): `data` is merged into its data; its id, time
+ * Change an agent's event in place (`workpad edit`): `data` is merged into its data; its id, time
  * and everything else stay, so what refers to it (a reply, a mark, a read) still does. Only an
  * agent's own events (`from: cli`): what the reader sent stays as they sent it. Returns the event
  * as it is now.
  */
-export function editEvent(file: string, id: string, data: Record<string, unknown>): WbEvent {
+export function editEvent(file: string, id: string, data: Record<string, unknown>): WpEvent {
   const found = readEvents(file).find(e => e.id === id)
   if (!found) throw new Error(`no event ${id} in the log`)
   if (fromReader(found))
     throw new Error(
       `event ${id} is the reader's (${found.type}): what the reader sent stays as they sent it; an agent edits only its own`,
     )
-  let edited: WbEvent | null = null
+  let edited: WpEvent | null = null
   rewrite(file, e => (e.id === id ? (edited = { ...e, data: { ...e.data, ...data } }) : e))
   return edited ?? found
 }
 
 /** `page` matches the page itself and every page below it, unless `exact`. */
-const onPage = (event: WbEvent, page: string, exact?: boolean) =>
+const onPage = (event: WpEvent, page: string, exact?: boolean) =>
   event.page === page || (!exact && event.page.startsWith(page + '/'))
 
-export function matches(event: WbEvent, { page, pages, type, exact }: EventFilter = {}): boolean {
+export function matches(event: WpEvent, { page, pages, type, exact }: EventFilter = {}): boolean {
   if (page && !onPage(event, page, exact)) return false
   if (pages && !pages.some(p => onPage(event, p, exact))) return false
   if (type && event.type !== type) return false
   return true
 }
 
-// When an agent receives an event, a `whiteboard:received` event naming it is appended; when the
-// agent is done with it, a `whiteboard:handled` (status.ts says what else counts as handled). The
+// When an agent receives an event, a `workpad:received` event naming it is appended; when the
+// agent is done with it, a `workpad:handled` (status.ts says what else counts as handled). The
 // log is the only record: pages and `status` read the same marks.
 
 /** Record that an agent (`by`, when it is known) received `event`. */
-export function receive(file: string, event: WbEvent, by: string | null = null): WbEvent {
+export function receive(file: string, event: WpEvent, by: string | null = null): WpEvent {
   return appendEvent(file, { page: event.page, type: RECEIVED, data: { event: event.id } }, 'cli', by)
 }
 
-/** Record that an agent (`by`) handled `event` (`whiteboard handled`): it is no longer handed out. */
-export function handle(file: string, event: WbEvent, by: string | null = null): WbEvent {
+/** Record that an agent (`by`) handled `event` (`workpad handled`): it is no longer handed out. */
+export function handle(file: string, event: WpEvent, by: string | null = null): WpEvent {
   return appendEvent(file, { page: event.page, type: HANDLED, data: { event: event.id } }, 'cli', by)
 }
 
@@ -346,7 +346,7 @@ export interface HandOutOptions {
   /** stop after this many (default: no limit) */
   count?: number
   /**
-   * `whiteboard listen --wait`: everything there is now at once, and with nothing there,
+   * `workpad listen --wait`: everything there is now at once, and with nothing there,
    * the first that comes (and any that come with it), then stop
    */
   batch?: boolean
@@ -389,7 +389,7 @@ export interface HandOutOptions {
 export function handOut(
   file: string,
   filter: EventFilter,
-  onEvent: (event: WbEvent, again: boolean) => void,
+  onEvent: (event: WpEvent, again: boolean) => void,
   options: HandOutOptions = {},
 ): Promise<number> {
   const {
@@ -412,13 +412,13 @@ export function handOut(
       resolve(got)
     }
     // whose events: the reader's, and another agent's that says who it is
-    const fromOthers = (e: WbEvent) => fromReader(e) || (!!e.by && e.by !== agent)
+    const fromOthers = (e: WpEvent) => fromReader(e) || (!!e.by && e.by !== agent)
     // of those, the ones for an agent, unless the filter names a type
-    const wanted = (e: WbEvent) => fromOthers(e) && matches(e, filter) && (!!filter.type || isForAgent(e.type))
+    const wanted = (e: WpEvent) => fromOthers(e) && matches(e, filter) && (!!filter.type || isForAgent(e.type))
     // what this identity received before, by id: handed out again, it says so
     let before = new Set<string>()
     // false once enough were handed out
-    const hand = (e: WbEvent) => {
+    const hand = (e: WpEvent) => {
       onEvent(e, before.has(e.id))
       if (mark) receive(file, e, agent)
       // onEvent may have aborted it (a hand-out over several logs that has enough)
@@ -454,7 +454,7 @@ export function handOut(
 }
 
 /** The ids of the events `agent` received (null: an unnamed process, whose marks say no one). */
-export function receivedBy(events: WbEvent[], agent: string | null): Set<string> {
+export function receivedBy(events: WpEvent[], agent: string | null): Set<string> {
   const ids = new Set<string>()
   for (const e of events)
     if (e.type === RECEIVED && e.from === 'cli' && (e.by ?? null) === agent && typeof e.data?.event === 'string')

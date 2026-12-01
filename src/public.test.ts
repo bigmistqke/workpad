@@ -12,7 +12,7 @@ after(() => {
 })
 
 test('definePlugin: a plugin without public has public/ next to the module that called it', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-public-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-public-'))
   dirs.push(dir)
   const define = pathToFileURL(fileURLToPath(new URL('./define.ts', import.meta.url))).href
   fs.writeFileSync(
@@ -21,10 +21,10 @@ test('definePlugin: a plugin without public has public/ next to the module that 
   )
   const plugin = (await import(pathToFileURL(path.join(dir, 'plugin.ts')).href)).default
   // the module as Node knows it: its real path (a temporary folder can sit behind a symlink)
-  assert.equal(publicDirOf(plugin, '/project/.whiteboard'), path.join(fs.realpathSync(dir), 'public'))
+  assert.equal(publicDirOf(plugin, '/project/.workpad'), path.join(fs.realpathSync(dir), 'public'))
   assert.equal(
-    publicDirOf({ name: 'inline' }, '/project/.whiteboard'),
-    '/project/.whiteboard/public',
+    publicDirOf({ name: 'inline' }, '/project/.workpad'),
+    '/project/.workpad/public',
     "a plain object: the project's",
   )
   assert.equal(publicDirOf({ name: 'said', public: '/elsewhere/assets' }, '/w'), '/elsewhere/assets', 'one it says')

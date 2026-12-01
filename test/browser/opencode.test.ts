@@ -1,4 +1,4 @@
-// The opencode plugin: `whiteboard opencode install` writes the plugin opencode loads, which is
+// The opencode plugin: `workpad opencode install` writes the plugin opencode loads, which is
 // loaded here as opencode would, with a stand-in for opencode's client, and driven through the
 // hooks opencode calls: a command's environment, the reader's message, a turn's end; the agent
 // pings its channel and confirms the pong before answers come to it.
@@ -10,8 +10,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { shimSource } from '../../plugins/opencode/shim.ts'
 import { project, until, type Project } from './project.ts'
 
-const CLI = fileURLToPath(new URL('../../bin/whiteboard.ts', import.meta.url))
-const CONFIG = `import opencode from '@bigmistqke/whiteboard/opencode'\nexport default { plugins: [opencode()] }\n`
+const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
+const CONFIG = `import opencode from '@bigmistqke/workpad/opencode'\nexport default { plugins: [opencode()] }\n`
 const FORM = '# P\n\n:::form{name=q}\n:radio[Pears]{name=fruit} :radio[Apples]{name=fruit}\n:::\n'
 
 function pageOf(proj: Project, session: string, name: string) {
@@ -22,15 +22,15 @@ function pageOf(proj: Project, session: string, name: string) {
 
 function answer(dir: string, page: string, id: string) {
   fs.appendFileSync(
-    path.join(dir, '.whiteboard', 'events.ndjson'),
+    path.join(dir, '.workpad', 'events.ndjson'),
     JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Send', data: { fruit: 'Pears' } }) +
       '\n',
   )
 }
 
-/** The plugin as opencode loads it, running whiteboard from source, with a client that records what it is asked. */
+/** The plugin as opencode loads it, running workpad from source, with a client that records what it is asked. */
 async function loaded(proj: Project) {
-  const file = path.join(proj.dir, '.opencode', 'plugins', 'whiteboard.test.js')
+  const file = path.join(proj.dir, '.opencode', 'plugins', 'workpad.test.js')
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, shimSource([process.execPath, CLI]))
   const prompts: { id: string; body: any }[] = []
@@ -39,8 +39,8 @@ async function loaded(proj: Project) {
     session: { promptAsync: async ({ path: p, body }: any) => (prompts.push({ id: p.id, body }), {}) },
     tui: { showToast: async ({ body }: any) => (toasts.push(body.message), {}) },
   }
-  const { Whiteboard } = await import(pathToFileURL(file).href)
-  const hooks = await Whiteboard({ client, directory: proj.dir })
+  const { Workpad } = await import(pathToFileURL(file).href)
+  const hooks = await Workpad({ client, directory: proj.dir })
   const message = async (session: string, text: string) => {
     const output = { message: { id: 'msg_1' }, parts: [{ type: 'text', text }] as any[] }
     await hooks['chat.message']({ sessionID: session, agent: 'build', model: { providerID: 'p', modelID: 'm' } }, output)
@@ -55,7 +55,7 @@ test(
   { timeout: 60000 },
   async t => {
     const proj = await project({ config: CONFIG })
-    process.env.WHITEBOARD_PORT = new URL(proj.url('')).port
+    process.env.WORKPAD_PORT = new URL(proj.url('')).port
     const oc = await loaded(proj)
     t.after(() => proj.close())
 
@@ -76,7 +76,7 @@ test(
     await oc.idle('s1')
     const pong = await until('the pong brought in', () => oc.prompts[0])
     assert.equal(pong.id, 's1')
-    const code = pong.body.parts[0].text.match(/^\[whiteboard\] whiteboard: pong\..*`whiteboard agent ping (\w+)`/)![1]
+    const code = pong.body.parts[0].text.match(/^\[workpad\] workpad: pong\..*`workpad agent ping (\w+)`/)![1]
     assert.match(proj.run(['agent', 'ping', code], { env: env1 }).stdout, /^confirmed/)
     await oc.message('s1', pong.body.parts[0].text)
 
@@ -89,18 +89,18 @@ test(
     const brought = await until('the answer brought in', () => oc.prompts[1])
     assert.equal(brought.id, 's1')
     const text = brought.body.parts[0].text as string
-    assert.match(text, /^\[whiteboard\] The reader answered/)
+    assert.match(text, /^\[workpad\] The reader answered/)
     assert.match(text, /- mine: form q: "Pears" \(id a1;/)
     assert.doesNotMatch(text, /b1/, "another session's answer stays")
     await until('marked received once it is in', () =>
-      proj.events().some(e => e.type === 'whiteboard:received' && e.data.event === 'a1'),
+      proj.events().some(e => e.type === 'workpad:received' && e.data.event === 'a1'),
     )
 
     // its own message doesn't count as the reader's; a turn ending with the answer unhandled goes on once
     await oc.message('s1', text)
     await oc.idle('s1')
     const sent = await until('sent on', () => oc.prompts[2])
-    assert.match(sent.body.parts[0].text, /^\[whiteboard\] On your whiteboard page mine: .*whiteboard handled a1/)
+    assert.match(sent.body.parts[0].text, /^\[workpad\] On your workpad page mine: .*workpad handled a1/)
     assert.equal(sent.body.agent, 'build')
     assert.deepEqual(sent.body.model, { providerID: 'p', modelID: 'm' })
     await oc.idle('s1')
@@ -112,16 +112,16 @@ test(
     assert.equal(parts.length, 1)
     await oc.idle('s1')
     const again = await until('sent on again', () => oc.prompts[3])
-    assert.match(again.body.parts[0].text, /whiteboard handled a1/)
+    assert.match(again.body.parts[0].text, /workpad handled a1/)
   },
 )
 
 test('opencode install writes the plugin, uninstall removes only its own', { timeout: 60000 }, async t => {
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
-  const file = path.join(proj.dir, '.opencode', 'plugins', 'whiteboard.js')
+  const file = path.join(proj.dir, '.opencode', 'plugins', 'workpad.js')
   assert.match(proj.run(['opencode', 'install']).stdout, /opencode plugin written to/)
-  assert.match(fs.readFileSync(file, 'utf8'), /^\/\/ Installed by `whiteboard opencode install`/)
+  assert.match(fs.readFileSync(file, 'utf8'), /^\/\/ Installed by `workpad opencode install`/)
   assert.match(proj.run(['opencode', 'install']).stdout, /already installed/)
   assert.match(proj.run(['opencode', 'uninstall']).stdout, /removed/)
   assert.equal(fs.existsSync(path.join(proj.dir, '.opencode')), false, 'the folders it made go too')
@@ -129,6 +129,6 @@ test('opencode install writes the plugin, uninstall removes only its own', { tim
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, '// mine\n')
   assert.equal(proj.run(['opencode', 'install']).status, 1)
-  assert.match(proj.run(['opencode', 'uninstall']).stdout, /no whiteboard opencode plugin/)
+  assert.match(proj.run(['opencode', 'uninstall']).stdout, /no workpad opencode plugin/)
   assert.equal(fs.readFileSync(file, 'utf8'), '// mine\n')
 })

@@ -7,25 +7,25 @@
 /* How much of the window the drawer takes at the bottom, for the page to keep clear: its content
    scrolls to above it, and its own fixed elements sit above it (the page's buttons at the bottom).
    Registered as a length so that it computes to pixels a script can read. */
-@property --wb-inset-bottom {
+@property --wp-inset-bottom {
   syntax: '<length>';
   inherits: true;
   initial-value: 0px;
 }
 
 :root {
-  --wb-term-h: 320px;
-  --wb-term-bar: 34px;
+  --wp-term-h: 320px;
+  --wp-term-bar: 34px;
 }
-:root:has(#wb-terminal) {
-  --wb-inset-bottom: var(--wb-term-bar);
+:root:has(#wp-terminal) {
+  --wp-inset-bottom: var(--wp-term-bar);
 }
-:root:has(#wb-terminal[data-state='open']) {
-  --wb-inset-bottom: calc(var(--wb-term-bar) + var(--wb-term-h));
+:root:has(#wp-terminal[data-state='open']) {
+  --wp-inset-bottom: calc(var(--wp-term-bar) + var(--wp-term-h));
 }
 
-#wb-terminal {
-  view-transition-name: wb-terminal;
+#wp-terminal {
+  view-transition-name: wp-terminal;
   position: fixed;
   left: 0;
   right: 0;
@@ -42,11 +42,11 @@
     system-ui,
     sans-serif;
 }
-body:has(#wb-terminal) {
-  padding-bottom: var(--wb-inset-bottom);
+body:has(#wp-terminal) {
+  padding-bottom: var(--wp-inset-bottom);
 }
 
-.wb-term-grip {
+.wp-term-grip {
   position: absolute;
   left: 0;
   right: 0;
@@ -55,15 +55,15 @@ body:has(#wb-terminal) {
   cursor: ns-resize;
   touch-action: none;
 }
-.wb-term-bar {
-  height: var(--wb-term-bar);
+.wp-term-bar {
+  height: var(--wp-term-bar);
   display: flex;
   align-items: center;
   gap: var(--space-xl);
   padding: 0 var(--space-lg) 0 var(--space-sm);
   flex: none;
 }
-.wb-term-bar button {
+.wp-term-bar button {
   font: inherit;
   color: inherit;
   background: transparent;
@@ -72,11 +72,11 @@ body:has(#wb-terminal) {
   padding: var(--space-xs) var(--space-md);
   cursor: pointer;
 }
-.wb-term-bar button:hover {
+.wp-term-bar button:hover {
   background: #1c2029;
   border-color: #2a2f3a;
 }
-.wb-term-toggle {
+.wp-term-toggle {
   display: inline-flex;
   align-items: center;
   gap: var(--space-sm);
@@ -84,7 +84,7 @@ body:has(#wb-terminal) {
   text-transform: uppercase;
 }
 /* points up while closed (it opens upward), down while open */
-.wb-term-chevron {
+.wp-term-chevron {
   width: 7px;
   height: 7px;
   border: solid currentColor;
@@ -95,11 +95,11 @@ body:has(#wb-terminal) {
     rotate 0.2s,
     translate 0.2s;
 }
-#wb-terminal[data-state='collapsed'] .wb-term-chevron {
+#wp-terminal[data-state='collapsed'] .wp-term-chevron {
   rotate: -135deg;
   translate: 0 2px;
 }
-.wb-term-status {
+.wp-term-status {
   color: #8b93a3;
   flex: 1;
   min-width: 0;
@@ -107,14 +107,14 @@ body:has(#wb-terminal) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.wb-term-actions {
+.wp-term-actions {
   display: flex;
   gap: var(--space-xs);
 }
 
 /* the tabs: one per session, the current one lit */
 /* the bar: the toggle, what the current tab says (status, actions), then the tabs and "+" at the right */
-.wb-term-tabs {
+.wp-term-tabs {
   display: flex;
   align-items: center;
   gap: var(--space-2xs);
@@ -123,63 +123,63 @@ body:has(#wb-terminal) {
   overflow-x: auto;
   scrollbar-width: none;
 }
-.wb-term-bar .wb-term-add {
+.wp-term-bar .wp-term-add {
   flex: none;
 }
-.wb-term-tab {
+.wp-term-tab {
   display: inline-flex;
   align-items: center;
   flex: none;
   border-radius: var(--radius-sm);
 }
-.wb-term-bar .wb-term-tab button {
+.wp-term-bar .wp-term-tab button {
   padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md);
 }
-.wb-term-bar .wb-term-tab .wb-term-tab-close {
+.wp-term-bar .wp-term-tab .wp-term-tab-close {
   padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-2xs);
   opacity: 0.45;
 }
-.wb-term-bar .wb-term-tab .wb-term-tab-close:hover {
+.wp-term-bar .wp-term-tab .wp-term-tab-close:hover {
   opacity: 1;
   background: transparent;
   border-color: transparent;
 }
-.wb-term-bar .wb-term-tab button:hover {
+.wp-term-bar .wp-term-tab button:hover {
   background: transparent;
   border-color: transparent;
 }
-.wb-term-tab:hover {
+.wp-term-tab:hover {
   background: #1c2029;
 }
-.wb-term-tab.wb-current {
+.wp-term-tab.wp-current {
   background: #232836;
   color: #fff;
 }
-.wb-term-tab[data-exited] {
+.wp-term-tab[data-exited] {
   color: #8b93a3;
 }
-.wb-term-bar .wb-term-add {
+.wp-term-bar .wp-term-add {
   padding: var(--space-2xs) var(--space-md);
   font-size: 15px;
   line-height: 1;
   color: #8b93a3;
 }
-.wb-term-bar .wb-term-add:hover {
+.wp-term-bar .wp-term-add:hover {
   color: #d7dae0;
 }
 
 /* content-box: the fit addon reads this height as the room for rows, so the padding must not be in it */
-.wb-term-screen {
-  height: calc(var(--wb-term-h) - 10px);
+.wp-term-screen {
+  height: calc(var(--wp-term-h) - 10px);
   padding: var(--space-xs) 0 var(--space-sm) var(--space-lg);
   box-sizing: content-box;
   overflow: hidden;
 }
 /* the screen as the server wrote it into the page, over the terminal until that has drawn it */
-.wb-term-screen {
+.wp-term-screen {
   position: relative;
 }
-.wb-term-placeholder {
+.wp-term-placeholder {
   position: absolute;
   inset: 4px 0 6px 10px;
   z-index: 1;
@@ -193,27 +193,27 @@ body:has(#wb-terminal) {
   white-space: pre;
   color: #d7dae0;
 }
-.wb-term-placeholder > div {
+.wp-term-placeholder > div {
   height: 1.2em;
 }
 /* the server writes every tab's screen; the current tab's shows */
-.wb-term-placeholder:not(.wb-current) {
+.wp-term-placeholder:not(.wp-current) {
   display: none;
 }
-#wb-terminal[data-state='collapsed'] .wb-term-screen {
+#wp-terminal[data-state='collapsed'] .wp-term-screen {
   height: 0;
   padding: 0;
   visibility: hidden;
 }
 
-::view-transition-group(wb-terminal) {
+::view-transition-group(wp-terminal) {
   animation-duration: 0.22s;
   animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 /* opening and closing: the pictures keep their scale and stay anchored at the bar, so the text
    doesn't stretch while the drawer grows */
-::view-transition-old(wb-terminal),
-::view-transition-new(wb-terminal) {
+::view-transition-old(wp-terminal),
+::view-transition-new(wp-terminal) {
   height: 100%;
   object-fit: none;
   object-position: top;

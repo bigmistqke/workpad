@@ -20,14 +20,14 @@ test('a badge ending a title: on its first line at the right, the title wrapping
   })
   await page.setViewportSize({ width: 700, height: 900 })
   await page.goto(proj.url('p'))
-  await page.waitForSelector('.wb-title-end')
-  const places = await page.$$eval('.wb-title-end', ends =>
+  await page.waitForSelector('.wp-title-end')
+  const places = await page.$$eval('.wp-title-end', ends =>
     ends.map(end => {
       const title = end.parentElement!
       const t = title.getBoundingClientRect()
       const e = end.getBoundingClientRect()
       const line = parseFloat(getComputedStyle(title).lineHeight)
-      const next = title.closest('header, .wb-tl-title, .wb-form-title, h2')!.nextElementSibling ?? title.parentElement!.nextElementSibling
+      const next = title.closest('header, .wp-tl-title, .wp-form-title, h2')!.nextElementSibling ?? title.parentElement!.nextElementSibling
       return {
         text: end.textContent!.trim(),
         // on the first line: its middle within the title's first line

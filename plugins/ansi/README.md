@@ -3,7 +3,7 @@ output with its escape codes, and the page draws it dark, in its colours, as a
 terminal does. It goes through a terminal emulator on the server, so colours
 (16, 256 and true colour, foreground and background), bold, dim and underline
 show, and a progress line that a carriage return writes over shows as it
-ended. It is plain HTML: nothing runs on the page, and `whiteboard build` keeps
+ended. It is plain HTML: nothing runs on the page, and `workpad build` keeps
 it. Wide output scrolls sideways (a line wraps at 240 columns, as a terminal
 that wide would).
 

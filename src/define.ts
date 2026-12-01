@@ -1,6 +1,6 @@
 // The contract between the core, a project's config and its plugins.
 //
-//   import { defineConfig, definePlugin, html } from '@bigmistqke/whiteboard'
+//   import { defineConfig, definePlugin, html } from '@bigmistqke/workpad'
 //
 // The core stores pages as markdown, renders them, keeps the event log and runs the live channel
 // between them and a browser. Everything else is a plugin: the syntax pages are written in (blocks),
@@ -8,7 +8,7 @@
 // argument; they exist for types.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Html } from './html.ts'
-import type { Whiteboard } from './api.ts'
+import type { Workpad } from './api.ts'
 
 // HTML from a template literal, escaped by default: for a block, a plugin's `slots`
 export { html, raw, escape, Html } from './html.ts'
@@ -25,7 +25,7 @@ export interface Config {
   /**
    * Serve the project's other files at /-/<path>, list them, and watch them for changes (default:
    * true). Set it to false for a project whose folder is not a repository, such as your home
-   * folder: then only `.whiteboard/` is served and watched. Or say which: `{ include, exclude }`,
+   * folder: then only `.workpad/` is served and watched. Or say which: `{ include, exclude }`,
    * globs relative to the project folder (`{ include: ['docs/**', '*.md'], exclude: ['dist'] }`).
    * node_modules and .git are always left out.
    */
@@ -33,17 +33,17 @@ export interface Config {
   /**
    * Plugins, added to the built-in ones (form, chat, code, comments and the rest); one with a
    * built-in's name replaces it (`code({ themes })`). Such as the terminal drawer
-   * (`@bigmistqke/whiteboard/terminal`).
+   * (`@bigmistqke/workpad/terminal`).
    */
   plugins?: Plugin[]
   /** a stylesheet linked on every page, after the built-in ones: the project's own look */
   style?: URL | string
-  /** what `whiteboard build` makes: a static site of some pages, without what is only for writing them */
+  /** what `workpad build` makes: a static site of some pages, without what is only for writing them */
   build?: BuildConfig
   /**
    * Commands of the project's own, by name, without a plugin around them: `commands: { mr: { description,
-   * run: ctx => … } }` is `whiteboard mr`. Each gets the same context as a plugin's command (its
-   * folder is `.whiteboard/<name>/`, and `ctx.wb` reaches the project's state). A name is letters,
+   * run: ctx => … } }` is `workpad mr`. Each gets the same context as a plugin's command (its
+   * folder is `.workpad/<name>/`, and `ctx.wp` reaches the project's state). A name is letters,
    * digits, - and _, and can't be a built-in command's, a folder of the core's, or a plugin's: the
    * config is refused with one that is.
    */
@@ -51,7 +51,7 @@ export interface Config {
 }
 
 /**
- * `whiteboard build`: pages rendered once, as plain HTML files with their images and styles, links
+ * `workpad build`: pages rendered once, as plain HTML files with their images and styles, links
  * between them relative. What is for writing them is left out: the live channel, the event log,
  * and the plugins and blocks in `skip`. What is for reading stays (tabs, ⤢, the theme, contents).
  */
@@ -73,16 +73,16 @@ export const defineConfig = (config: Config): Config => config
 // ---- plugins --------------------------------------------------------------------------------
 
 /**
- * What extends whiteboard: syntax (blocks), behaviour on every page, and commands. `setup` runs
+ * What extends workpad: syntax (blocks), behaviour on every page, and commands. `setup` runs
  * once per loaded config, on the server, and returns what the plugin adds to it. Everything is
  * optional but the name.
  *
  * What a plugin adds lives under its name, so two plugins can't collide:
  * - its routes are mounted at `/api/<name>/…`,
- * - its commands are `whiteboard <name>` and `whiteboard <name> <sub>`,
- * - its files go in `.whiteboard/<name>/`, which ignores itself in git and reloads nothing.
+ * - its commands are `workpad <name>` and `workpad <name> <sub>`,
+ * - its files go in `.workpad/<name>/`, which ignores itself in git and reloads nothing.
  * The core checks a route's token and arguments before its code runs, and lists routes and commands
- * in `whiteboard help` and `whiteboard docs`.
+ * in `workpad help` and `workpad docs`.
  */
 export interface Plugin {
   /** letters, digits, - and _; not a folder of the core (`pages`, and `plugins` for local plugins) nor a built-in command */
@@ -96,7 +96,7 @@ export interface Plugin {
    * The folder its browser files are served from, and nothing else of it: its client modules,
    * stylesheets, images, fonts (TypeScript there is served with its types stripped). `client` and
    * `style` here and in its blocks name files in it. definePlugin defaults it to `public/` next to
-   * the module that calls it; a plain object plugin has the project's `.whiteboard/public/`.
+   * the module that calls it; a plain object plugin has the project's `.workpad/public/`.
    */
   public?: URL | string
   /** a stylesheet linked on every page, in its public folder (a block's `style` links only where it is used) */
@@ -109,9 +109,9 @@ export interface Plugin {
   links?(ctx: { dir: string }): TextLink[]
   /**
    * The event types it writes to the log, named `<plugin name>:<what>`, and who they're for.
-   * `whiteboard docs` lists them. Only those with `handOut: true` reach an agent unasked: a `listen`
-   * on a page hands them out, `whiteboard status` counts them, and the channels deliver them.
-   * Others stay in the log, for `whiteboard events` or a `wait --type` that asks for them by name.
+   * `workpad docs` lists them. Only those with `handOut: true` reach an agent unasked: a `listen`
+   * on a page hands them out, `workpad status` counts them, and the channels deliver them.
+   * Others stay in the log, for `workpad events` or a `wait --type` that asks for them by name.
    */
   events?: Record<string, EventSpec>
   /**
@@ -124,20 +124,20 @@ export interface Plugin {
    */
   compose?(ctx: ComposeContext): string | Html | Promise<string | Html>
   setup?(ctx: PluginContext): PluginHooks | Promise<PluginHooks>
-  /** by subcommand: `''` is `whiteboard <name>` itself, `stop` is `whiteboard <name> stop` */
+  /** by subcommand: `''` is `workpad <name>` itself, `stop` is `workpad <name> stop` */
   commands?: Record<string, Command>
   /**
-   * Markdown for whoever writes pages here, printed by `whiteboard docs` after how pages are written,
+   * Markdown for whoever writes pages here, printed by `workpad docs` after how pages are written,
    * under a heading the core adds (`# Plugin: <name>`), so start below it (`##`):
    * what the plugin sends to the page's log, and how to answer it (comments say how to reply)
    */
   docs?(): string | Promise<string>
   /**
-   * How its events on a page read once the page is archived (`whiteboard archive`), which keeps the
+   * How its events on a page read once the page is archived (`workpad archive`), which keeps the
    * page as a markdown file with what was answered on it: given all of the page's events, in the
    * order they came, markdown for its own (a section from `##`), or nothing when none are its own.
    */
-  archive?(events: WbEvent[]): string | undefined | Promise<string | undefined>
+  archive?(events: WpEvent[]): string | undefined | Promise<string | undefined>
   /**
    * Markdown at the end of a page, as if it were written there (the chat at the bottom of every
    * page): it renders with the page, and what is in it counts as the page's (its forms are
@@ -146,9 +146,9 @@ export interface Plugin {
   end?(page: PageSource): string | null
   /**
    * The agent session the command line runs in, for a plugin that knows how its agent says so
-   * (Claude Code's reads `CLAUDE_CODE_SESSION_ID`); null when it doesn't run in one. `whiteboard
-   * new` subscribes the session to the page it makes, and `whiteboard status` marks the session's
-   * pages. The first plugin that names a session wins; `--agent` and `WHITEBOARD_AGENT` come before any.
+   * (Claude Code's reads `CLAUDE_CODE_SESSION_ID`); null when it doesn't run in one. `workpad
+   * new` subscribes the session to the page it makes, and `workpad status` marks the session's
+   * pages. The first plugin that names a session wins; `--agent` and `WORKPAD_AGENT` come before any.
    */
   session?(): string | null | undefined | Promise<string | null | undefined>
 }
@@ -185,13 +185,13 @@ export interface TextLink {
 
 /** One of a plugin's event types. */
 export interface EventSpec {
-  /** what it is, and its `data`: for `whiteboard docs` */
+  /** what it is, and its `data`: for `workpad docs` */
   description?: string
   /** hand it to an agent unasked, like a form's answer (a message for the agent); default false */
   handOut?: boolean
   /**
    * one from the agent is a message for the reader (a reply in a thread, a chat message): it waits
-   * for them until read, which the page records once its element (marked `data-wb-message` with the
+   * for them until read, which the page records once its element (marked `data-wp-message` with the
    * event's id) has been in view; default false
    */
   forReader?: boolean
@@ -201,13 +201,13 @@ export interface Project {
   name: string
   /** the project folder */
   dir: string
-  /** its .whiteboard folder */
-  wb: string
+  /** its .workpad folder */
+  wp: string
 }
 
 export interface PluginContext {
   project: Project
-  /** the plugin's own folder, `.whiteboard/<name>/` (made, and ignored in git) */
+  /** the plugin's own folder, `.workpad/<name>/` (made, and ignored in git) */
   dataDir: string
   /**
    * whether a request carries the project's token: for a check of its own, beyond a route's `auth`.
@@ -247,11 +247,11 @@ export interface PluginHooks {
    * mounts on its element in each slot (Api.slot). Called for every page; null adds nothing.
    *
    * Something that covers an edge of the window (a drawer at the bottom) says how much of it, as a
-   * length in `--wb-inset-bottom` on :root, registered with `@property` so that it computes to
+   * length in `--wp-inset-bottom` on :root, registered with `@property` so that it computes to
    * pixels. The page keeps its own fixed elements clear of it and counts what is behind it as out
    * of view.
    *
-   * `req` is the browser's request for the page; null for a page `whiteboard build` writes, which no
+   * `req` is the browser's request for the page; null for a page `workpad build` writes, which no
    * browser asked for: what is only for the project's own browser (the terminal's drawer, behind
    * `authorized`) has nothing to add there.
    */
@@ -290,7 +290,7 @@ export interface RouteRequest {
   res?: ServerResponse
 }
 
-/** `whiteboard <plugin> [sub] …` */
+/** `workpad <plugin> [sub] …` */
 export interface Command {
   description: string
   /** the positional arguments, for the help: `[page]` */
@@ -314,11 +314,11 @@ export interface CommandContext {
   /** what followed `--`, untouched (only for a command that declares `rest`) */
   rest: string[]
   project: Project
-  /** the project's event log, for `@bigmistqke/whiteboard/log` (`read(ctx.eventsFile)`, …) */
+  /** the project's event log, for `@bigmistqke/workpad/log` (`read(ctx.eventsFile)`, …) */
   eventsFile: string
-  /** the plugin's own folder, `.whiteboard/<name>/` (a config's command: `.whiteboard/<command>/`) */
+  /** the plugin's own folder, `.workpad/<name>/` (a config's command: `.workpad/<command>/`) */
   dataDir: string
-  /** the project's token, for the requests the command sends (header `x-whiteboard-token`) */
+  /** the project's token, for the requests the command sends (header `x-workpad-token`) */
   token: string
   /** the base URL of the project's server, started when it isn't running */
   server(): Promise<string>
@@ -327,33 +327,33 @@ export interface CommandContext {
    * it doesn't. One that accepts connections but doesn't answer (stuck) is an error that says so.
    */
   running(): Promise<{ base: string; version: string } | null>
-  /** the version of whiteboard this command runs */
+  /** the version of workpad this command runs */
   version: string
   /**
    * The project's state as data, and what an agent changes of it: the client of
-   * `@bigmistqke/whiteboard/api`, connected to the project's server (started at its first call when
-   * it isn't running), writing as whoever runs the command (`--agent`, `WHITEBOARD_AGENT`, the
-   * session a plugin names). `await ctx.wb.forms({ state: 'open' })`, `ctx.wb.hold(form, reason)`.
+   * `@bigmistqke/workpad/api`, connected to the project's server (started at its first call when
+   * it isn't running), writing as whoever runs the command (`--agent`, `WORKPAD_AGENT`, the
+   * session a plugin names). `await ctx.wp.forms({ state: 'open' })`, `ctx.wp.hold(form, reason)`.
    */
-  wb: Whiteboard
-  /** the id of a page given as its name or its file (`plan`, `.whiteboard/pages/plan.md`): `plan` */
+  wp: Workpad
+  /** the id of a page given as its name or its file (`plan`, `.workpad/pages/plan.md`): `plan` */
   page(page: string): string
   /** the path of a page or file of the project, as the server serves it: `/plan` */
   pagePath(page?: string): string
   /** a link that gives a browser the project's token, then goes to `path` */
   authLink(path: string): Promise<string>
-  /** what is open on each page (or on `page` and the pages below it), as `whiteboard status` reports it */
+  /** what is open on each page (or on `page` and the pages below it), as `workpad status` reports it */
   status(page?: string): Promise<PageStatus[]>
   /**
-   * Hand the events on `page` (and below it, unless `exact`) or of `type` to `onEvent`, as `whiteboard
+   * Hand the events on `page` (and below it, unless `exact`) or of `type` to `onEvent`, as `workpad
    * listen` does, for agent `agent`: the reader's and other agents', never its own; also those from
    * before, each counted as received (by `agent`) from then on; one it received before and not handled
    * again (`again`). With `follow: false` only those there are now. Resolves with how many.
-   * For the log's other primitives, import `@bigmistqke/whiteboard/log`.
+   * For the log's other primitives, import `@bigmistqke/workpad/log`.
    */
   handOut(
     filter: { page?: string | null; type?: string | null; exact?: boolean },
-    onEvent: (event: WbEvent, again: boolean) => void,
+    onEvent: (event: WpEvent, again: boolean) => void,
     options?: {
       count?: number
       follow?: boolean
@@ -365,16 +365,16 @@ export interface CommandContext {
     },
   ): Promise<number>
   /**
-   * Listen on `page` at the project's server as `agent`, as `whiteboard listen` does, for as
-   * long as the command runs: the page and `whiteboard status` show who listens. Any number listen on
+   * Listen on `page` at the project's server as `agent`, as `workpad listen` does, for as
+   * long as the command runs: the page and `workpad status` show who listens. Any number listen on
    * a page; resolves once the server holds it.
    */
   listen(page: string, options?: { agent?: string | null }): Promise<void>
   /**
    * Be the channel of agent `session`, a plugin's command that pushes answers into it, for as long
-   * as the command runs. Whether its messages reach the agent only the agent can say: `whiteboard
+   * as the command runs. Whether its messages reach the agent only the agent can say: `workpad
    * ping` in the session calls `onPing` with a code, which the channel pushes into the session as a
-   * pong (`pong()` of src/agents.ts says it); the agent confirms with `whiteboard agent ping <code>`, and
+   * pong (`pong()` of src/agents.ts says it); the agent confirms with `workpad agent ping <code>`, and
    * `onConfirmed` is called. Until then a channel listens on nothing (`listen`), so the pages say
    * nobody listens and a wait can take them; once confirmed, its messages count as delivered.
    * `move`: the session changed (a resume).
@@ -389,7 +389,7 @@ export interface PageStatus {
   title: string
   /** the page's file */
   file: string
-  /** who subscribed to the page (`whiteboard new`, `whiteboard listen --page`), in the order they did */
+  /** who subscribed to the page (`workpad new`, `workpad listen --page`), in the order they did */
   subscribers: string[]
   /** the event types the page waits on the reader for: its named forms */
   asks: string[]
@@ -398,18 +398,18 @@ export interface PageStatus {
   /** those waiting for the reader: no answer yet, or a running wait asks for a new one */
   open: string[]
   /**
-   * those an agent put on hold (`whiteboard hold`), with why, when and by whom: they wait on
+   * those an agent put on hold (`workpad hold`), with why, when and by whom: they wait on
    * something else, not on the reader, so they are not among `open`
    */
   held: { name: string; reason: string; since: string; by: string | null }[]
   /** the open ones no running wait or watch (but the fallback) takes */
   unheard: string[]
   /** the agent's messages on the page the reader hasn't read (see EventSpec.forReader) */
-  unread: WbEvent[]
+  unread: WpEvent[]
   /** the reader's events on the page that no wait, watch or hook received */
-  unreceived: WbEvent[]
+  unreceived: WpEvent[]
   /** the reader's events an agent received that the agent hasn't handled (marked handled, or replied to) */
-  unhandled: WbEvent[]
+  unhandled: WpEvent[]
   /** the chats on the page whose latest message is the reader's: waiting for the agent's reply */
   awaitingReply: string[]
   /** the running waits and watches that cover the page */
@@ -428,7 +428,7 @@ export interface Rendered {
   data?: unknown
   /**
    * What is wrong on the page, for whoever wrote it, one sentence each: a block nobody brings, a
-   * form's input outside any form. Shown above the page, and listed by `whiteboard check`.
+   * form's input outside any form. Shown above the page, and listed by `workpad check`.
    */
   problems?: string[]
 }
@@ -453,7 +453,7 @@ interface StoredBase {
   mtime: number | null
 }
 
-/** A page: a markdown file in .whiteboard/pages/, or one in the repository. */
+/** A page: a markdown file in .workpad/pages/, or one in the repository. */
 export interface PageSource extends StoredBase {
   kind: 'page'
   source: string
@@ -540,7 +540,7 @@ export interface RenderContext {
    * not exist or nothing serves it. For relative links: resolve them from the page's folder first.
    */
   urlFor(file: string): string | null
-  /** false in a build (`whiteboard build`): the page is a file, with no updates and no events */
+  /** false in a build (`workpad build`): the page is a file, with no updates and no events */
   live?: boolean
   /** in a build, the plugins and blocks left out: their blocks render as nothing */
   skip?: ReadonlySet<string>
@@ -564,7 +564,7 @@ export interface PageHandle {
   id: string
   kind: StoredPage['kind']
   /**
-   * false on a built page (`whiteboard build`): a file, with no server behind it, so no events, no
+   * false on a built page (`workpad build`): a file, with no server behind it, so no events, no
    * listeners and no updates; only what is for reading runs.
    */
   live: boolean
@@ -595,7 +595,7 @@ export interface PageHandle {
 
 // ---- events ------------------------------------------------------------------------------------
 
-export interface WbEvent {
+export interface WpEvent {
   id: string
   ts: string
   page: string
@@ -604,10 +604,10 @@ export interface WbEvent {
   /** the button that submitted a form; null for other events */
   action: string | null
   data: Record<string, unknown>
-  /** 'cli' for events the command line appended (`whiteboard append`), such as an agent's reply */
+  /** 'cli' for events the command line appended (`workpad append`), such as an agent's reply */
   from?: 'cli'
   /**
-   * who appended it, when the command line knows: `--agent`, else `WHITEBOARD_AGENT`, else the agent
+   * who appended it, when the command line knows: `--agent`, else `WORKPAD_AGENT`, else the agent
    * session a plugin names. An agent's events reach every listener but this identity.
    */
   by?: string
@@ -623,7 +623,7 @@ export interface WbEvent {
 }
 
 /**
- * Someone listening for answers right now: a running `whiteboard listen`, or a plugin's channel.
+ * Someone listening for answers right now: a running `workpad listen`, or a plugin's channel.
  * Any number listen on a page, and each hears everything there.
  */
 export interface Listener {
@@ -631,9 +631,9 @@ export interface Listener {
   page: string
   /** only this event type (a form's name), or null for all */
   type: string | null
-  /** who listens: the agent's id (`--agent`, `WHITEBOARD_AGENT`, a plugin's session); null for an unnamed one */
+  /** who listens: the agent's id (`--agent`, `WORKPAD_AGENT`, a plugin's session); null for an unnamed one */
   agent: string | null
-  /** the name the agent gave itself (`whiteboard agent name`), when it did: as the server lists it */
+  /** the name the agent gave itself (`workpad agent name`), when it did: as the server lists it */
   name?: string
 }
 
@@ -687,19 +687,19 @@ export interface Api {
    */
   url(path: string): string
   /** every event recorded for this page, oldest first */
-  events: Reactive<WbEvent[]>
+  events: Reactive<WpEvent[]>
   /** the latest event of a type, e.g. the last submit of a form */
-  last(type: string): WbEvent | undefined
+  last(type: string): WpEvent | undefined
   /** record an event for this page: it lands in the log, where the agent reads it */
-  append(type: string, data?: Record<string, unknown>, action?: string | null): Promise<WbEvent>
+  append(type: string, data?: Record<string, unknown>, action?: string | null): Promise<WpEvent>
   /** what became of the reader's event: received by an agent, handled by the agent */
   marks: Marks
   /**
    * The agent's messages on this page the reader hasn't read, oldest first (see
-   * EventSpec.forReader). An element marked `data-wb-message="<event id>"` reads its message once
+   * EventSpec.forReader). An element marked `data-wp-message="<event id>"` reads its message once
    * it has been in view; `markRead` does so for messages read otherwise (a thread closed).
    */
-  unread: Reactive<WbEvent[]>
+  unread: Reactive<WpEvent[]>
   markRead(ids: string[]): void
   /**
    * A message's markdown (a comment, a chat message) as HTML, rendered by the server like a page:
@@ -711,10 +711,10 @@ export interface Api {
    * the page (its forms named in its chat, `<chat>/<name>`). Its blocks' scripts mount once it is in
    * the page. Cached by its id and text, so an edited one renders again.
    */
-  message(event: WbEvent): Promise<string>
+  message(event: WpEvent): Promise<string>
   /**
    * Markdown with every block, as HTML, rendered by the server as if it were written on this page:
-   * for what a plugin's client draws itself, with whiteboard's blocks in it (a chat under each of
+   * for what a plugin's client draws itself, with workpad's blocks in it (a chat under each of
    * its own notes: `::chat{name=…}`). Its blocks' scripts mount once the HTML is in the page's
    * content. Cached by text.
    */
@@ -753,8 +753,8 @@ export interface Api {
   /**
    * The page's named forms and where each stands. The core looks after every `<form name>` without
    * an `action`: it sends a submit as an event, keeps drafts, puts the last answer back, and marks
-   * each form with its state (`data-wb-open`, `-pending`, `-received`, `-handled`, `-held`, `-settled`;
-   * a held form shows why in `data-wb-held`). How that
+   * each form with its state (`data-wp-open`, `-pending`, `-received`, `-handled`, `-held`, `-settled`;
+   * a held form shows why in `data-wp-held`). How that
    * looks is the page's styles'; this is for drawing more than the attributes allow (a summary, a
    * count). It changes when the forms are marked again: the log, the listeners or the page changed.
    */
@@ -767,9 +767,9 @@ export interface Api {
  * - pending: answered, but nobody has picked the answer up yet
  * - received: someone has its latest answer
  * - handled: someone is done with its latest answer
- * - held: an agent put it on hold, with a reason (`whiteboard hold`, "waits for !2145"): it waits on
- *   something else, not on the reader; released (`whiteboard release`), it is open again
- * - settled: answered elsewhere, not by the form: an agent settled it (`whiteboard settle`), or it is
+ * - held: an agent put it on hold, with a reason (`workpad hold`, "waits for !2145"): it waits on
+ *   something else, not on the reader; released (`workpad release`), it is open again
+ * - settled: answered elsewhere, not by the form: an agent settled it (`workpad settle`), or it is
  *   a form in a message in the chat under a form that is decided (handled); it asks nothing any more
  */
 export type FormState = 'open' | 'pending' | 'received' | 'handled' | 'held' | 'settled'
@@ -786,7 +786,7 @@ export interface FormStatus {
   name: string
   state: FormState
   /** its latest answer */
-  last: WbEvent | undefined
+  last: WpEvent | undefined
   /** why it is held, when it is (state `held`) */
   hold: { reason: string; since: string; by: string | null } | null
 }
@@ -802,7 +802,7 @@ export interface FormStatus {
  * installed: `client: 'chart.js'`, `style: 'chart.css'`.
  */
 /**
- * What an agent writing a page is trying to do, the menu `whiteboard docs` groups blocks by: ask the
+ * What an agent writing a page is trying to do, the menu `workpad docs` groups blocks by: ask the
  * reader something, show them something, arrange several things (or one out of the way), mark how
  * something stands or how much it counts.
  */
@@ -810,7 +810,7 @@ export type BlockGroup = 'ask' | 'show' | 'arrange' | 'mark'
 
 export interface Block<Props = unknown> {
   /**
-   * Its line on the menu `whiteboard docs` prints: the group it is under, and what it is for in a
+   * Its line on the menu `workpad docs` prints: the group it is under, and what it is for in a
    * few words (`'side by side'`). Without it, it is only in its plugin's docs: a form's inputs, a
    * block the core writes itself.
    */
@@ -832,7 +832,7 @@ export interface Block<Props = unknown> {
   alert?: boolean
   /**
    * The attributes it reads (`{cols=2}`, ```` ```ansi {wrap} ````). When it says, any other is
-   * reported as doing nothing there (`whiteboard check`, and above the page), besides those every
+   * reported as doing nothing there (`workpad check`, and above the page), besides those every
    * block takes: `compose` and the composers' names, `title`, `id`, `class`. Without it, none is.
    */
   attrs?: string[]
@@ -908,7 +908,7 @@ interface BaseContext {
   /**
    * This block's id, for links to it: `<type>:<name>` (`form:logger`, `tab:intro`), so `#form:logger`
    * goes to it. A heading's id is its slug, which never holds a colon, so the two never meet; ids
-   * starting `wb-` are the page's own. Null when the page has that id already: a name the writer
+   * starting `wp-` are the page's own. Null when the page has that id already: a name the writer
    * chose (a form's) goes to the first, and the block shows `anchorTaken` in its place; a name derived
    * from text (`numbered`: a step's title) gets `-1`, `-2` and on instead, as a heading does.
    */

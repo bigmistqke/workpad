@@ -1,12 +1,12 @@
-// What the plugins of coding agents (claude, opencode) share: how the agent runs whiteboard,
-// what their channels push into a session (the pong for `whiteboard agent ping`, an answer in one line),
+// What the plugins of coding agents (claude, opencode) share: how the agent runs workpad,
+// what their channels push into a session (the pong for `workpad agent ping`, an answer in one line),
 // and what is left on the session's pages when a turn ends (`stopReminder`): questions nobody
 // listens for, answers no agent received or that it was given and didn't handle, chats where the
 // reader wrote last. The plugin continues the turn once with it.
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import type { CommandContext, PageStatus, WbEvent } from './define.ts'
+import type { CommandContext, PageStatus, WpEvent } from './define.ts'
 import { CHAT_MESSAGE, fromReader, statusLines } from './status.ts'
 import { read } from './events.ts'
 
@@ -16,16 +16,16 @@ const relFile = (file: string) => path.relative(process.cwd(), file) || file
 const openOn = (p: PageStatus, options?: { waiting?: boolean }) => statusLines(p, relFile(p.file), options)
 
 /**
- * Who an agent session is on the boards: `WHITEBOARD_AGENT` when set (any harness can set it), else the
+ * Who an agent session is on the boards: `WORKPAD_AGENT` when set (any harness can set it), else the
  * session its plugin knows. The command line resolves it the same way (after `--agent`).
  */
-export const identity = (session: string | null): string | null => process.env.WHITEBOARD_AGENT || session
+export const identity = (session: string | null): string | null => process.env.WORKPAD_AGENT || session
 
 /** The one listen for these pages, stopping at the first answer: a --page each. */
-const waitOn = (pages: PageStatus[]) => `whiteboard listen --wait ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
+const waitOn = (pages: PageStatus[]) => `workpad listen --wait ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
 
 /** For a page nobody listens on: a channel the session has may bring the answers instead. */
-const PING = 'run `whiteboard agent ping` if you haven\'t this session (answers may come to you); else'
+const PING = 'run `workpad agent ping` if you haven\'t this session (answers may come to you); else'
 
 
 /**
@@ -66,7 +66,7 @@ export async function stopReminder(
     openOn(p, { waiting: false })
       .filter(l => !l.startsWith('→'))
       .join('; ')
-  const shown = `whiteboard: ${loose.map(p => `${p.page}: ${said(p)}`).join(' · ')}`
+  const shown = `workpad: ${loose.map(p => `${p.page}: ${said(p)}`).join(' · ')}`
   // what to do about each: wait for what nobody listens for, handle what it was given, reply in
   // the chats waiting for it. Pages to wait on: one wait for all of them, said once at the end
   const toWait = loose.filter(p => p.unheard.length || p.unreceived.length)
@@ -74,14 +74,14 @@ export async function stopReminder(
     .map(p => {
       const todo: string[] = []
       if (toWait.length === 1 && toWait[0] === p)
-        todo.push(`${PING} run \`whiteboard listen --wait --page ${relFile(p.file)}\` in the background`)
+        todo.push(`${PING} run \`workpad listen --wait --page ${relFile(p.file)}\` in the background`)
       if (p.unhandled.length)
         todo.push(
-          `act on the answers you were given and reply in their chat, or \`whiteboard handled ${p.unhandled.map(e => e.id).join(' ')}\``,
+          `act on the answers you were given and reply in their chat, or \`workpad handled ${p.unhandled.map(e => e.id).join(' ')}\``,
         )
       if (p.awaitingReply.length)
         todo.push(`reply in the chat${p.awaitingReply.length > 1 ? 's' : ''} ${p.awaitingReply.join(', ')}`)
-      return `On your whiteboard page ${p.page}: ${said(p)}.${todo.length ? ` Before ending your turn: ${todo.join('; ')}.` : ''}`
+      return `On your workpad page ${p.page}: ${said(p)}.${todo.length ? ` Before ending your turn: ${todo.join('; ')}.` : ''}`
     })
     .concat(
       toWait.length > 1
@@ -93,7 +93,7 @@ export async function stopReminder(
 }
 
 /** One line per answer, for a message pushed into a session: what the reader did, in words. */
-export function describe(e: WbEvent): string {
+export function describe(e: WpEvent): string {
   const d = (e.data ?? {}) as Record<string, unknown>
   if (e.type === CHAT_MESSAGE) return `chat ${d.chat}: "${d.text}"`
   if (e.type === 'comments:new') return `comment on "${d.quote ?? d.at ?? ''}": "${d.text}"`
@@ -105,29 +105,29 @@ export function describe(e: WbEvent): string {
 }
 
 /**
- * How the agent runs whiteboard here: the project's own copy when it depends on it (the version it
+ * How the agent runs workpad here: the project's own copy when it depends on it (the version it
  * pins, for everyone who clones it), else the one on the PATH, else from npm. The agent runs these
  * outside any node_modules/.bin; npx finds the project's copy, and names the package, since
- * `npx whiteboard` alone would fetch another one.
+ * `npx workpad` alone would fetch another one.
  */
-export function whiteboardCommand(dir: string): string[] {
+export function workpadCommand(dir: string): string[] {
   for (let d = dir; ; d = path.dirname(d)) {
-    if (fs.existsSync(path.join(d, 'node_modules', '@bigmistqke', 'whiteboard'))) return NPX
+    if (fs.existsSync(path.join(d, 'node_modules', '@bigmistqke', 'workpad'))) return NPX
     if (path.dirname(d) === d) break
   }
-  const onPath = spawnSync('sh', ['-c', 'command -v whiteboard'], { encoding: 'utf8' }).status === 0
-  return onPath ? ['whiteboard'] : NPX
+  const onPath = spawnSync('sh', ['-c', 'command -v workpad'], { encoding: 'utf8' }).status === 0
+  return onPath ? ['workpad'] : NPX
 }
-const NPX = ['npx', '@bigmistqke/whiteboard']
+const NPX = ['npx', '@bigmistqke/workpad']
 
-/** The pong a channel pushes into its session for `whiteboard agent ping`: what it means, and how to confirm it. */
+/** The pong a channel pushes into its session for `workpad agent ping`: what it means, and how to confirm it. */
 export const pong = (code: string) =>
-  `whiteboard: pong. Answers on your whiteboard pages will reach you like this message did, and count as received once they do: no \`whiteboard listen\` needs to run for them (\`whiteboard listen --channel\` makes more pages yours). Run \`whiteboard agent ping ${code}\` to confirm.`
+  `workpad: pong. Answers on your workpad pages will reach you like this message did, and count as received once they do: no \`workpad listen\` needs to run for them (\`workpad listen --channel\` makes more pages yours). Run \`workpad agent ping ${code}\` to confirm.`
 
 /** An answer a channel pushes into its session, in one line: the page, what the reader did, how to see its question. */
-export const answerLine = (e: WbEvent, again = false) =>
-  `${e.page}: ${describe(e)}${again ? ' (received before, not handled yet)' : ''} (id ${e.id}; \`whiteboard thread ${e.id}\` shows it with its question)`
+export const answerLine = (e: WpEvent, again = false) =>
+  `${e.page}: ${describe(e)}${again ? ' (received before, not handled yet)' : ''} (id ${e.id}; \`workpad thread ${e.id}\` shows it with its question)`
 
 /** What to do about answers a channel brought: the same for every agent. */
 export const ANSWERS_NOTE =
-  'Act on each as on an answer from `whiteboard listen`. Then handle it with one of: a reply in its chat (`whiteboard append`), when you have something to say; else `whiteboard handled <id>`. Nothing more is needed.'
+  'Act on each as on an answer from `workpad listen`. Then handle it with one of: a reply in its chat (`workpad append`), when you have something to say; else `workpad handled <id>`. Nothing more is needed.'

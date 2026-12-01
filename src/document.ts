@@ -1,6 +1,6 @@
 // A page as the browser gets it: the page's render, the plugins' parts (markup for <head> and
 // <body>, their browser modules, notices of those that failed), and the handoff the browser runtime
-// starts from. Put together here once, for a page the server serves and for one `whiteboard build`
+// starts from. Put together here once, for a page the server serves and for one `workpad build`
 // writes; what differs is told: how a file is addressed, whether the page is live, which plugins
 // are left out, where a failing plugin is said.
 import path from 'node:path'
@@ -110,20 +110,20 @@ const json = (s: unknown) => JSON.stringify(s).replace(/</g, '\\u003c')
 // Above the page and what floats on it (comment threads: 20), under what fills the window (a
 // maximized frame: 40, a lightbox or the terminal drawer: 50)
 const DOCK_STYLE =
-  '#wb-dock{position:fixed;right:16px;bottom:calc(16px + var(--wb-inset-bottom,0px));z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:6px}#wb-dock:not(:has(> :not(:empty))){display:none}' +
+  '#wp-dock{position:fixed;right:16px;bottom:calc(16px + var(--wp-inset-bottom,0px));z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:6px}#wp-dock:not(:has(> :not(:empty))){display:none}' +
   // the slots (SlotName) and each plugin's element in one: laid out as what is in them says, as if
   // that were where the slot is (a fixed drawer, a panel, a button in the header bar)
-  '[data-wb-slot]:not(#wb-dock),[data-wb-slot]>[data-plugin]{display:contents}' +
+  '[data-wp-slot]:not(#wp-dock),[data-wp-slot]>[data-plugin]{display:contents}' +
   // toasts (api.toast): labels in the corner, in the page's theme colours where it has them
-  '.wb-toasts{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.wb-toasts:empty{display:none}' +
-  '.wb-toast{display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:5px 12px;border-radius:99px;font:600 .8rem/1.4 var(--sans,system-ui,sans-serif);background:var(--accent,#1d5bbf);color:var(--accent-text,#fff);border:1px solid transparent;box-shadow:0 2px 10px rgb(0 0 0/.18)}' +
-  '.wb-toast[hidden]{display:none}.wb-toast[data-kind=warn]{background:var(--warn,#6b4fc0)}.wb-toast[data-kind=alert]{background:var(--bad,#c4352b);color:#fff}' +
+  '.wp-toasts{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.wp-toasts:empty{display:none}' +
+  '.wp-toast{display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:5px 12px;border-radius:99px;font:600 .8rem/1.4 var(--sans,system-ui,sans-serif);background:var(--accent,#1d5bbf);color:var(--accent-text,#fff);border:1px solid transparent;box-shadow:0 2px 10px rgb(0 0 0/.18)}' +
+  '.wp-toast[hidden]{display:none}.wp-toast[data-kind=warn]{background:var(--warn,#6b4fc0)}.wp-toast[data-kind=alert]{background:var(--bad,#c4352b);color:#fff}' +
   // where an agent scrolled the page to, lit up a moment
-  '@keyframes wb-flash{from{outline-color:var(--accent,#1d5bbf)}to{outline-color:transparent}}.wb-flash{outline:3px solid transparent;outline-offset:6px;border-radius:4px;animation:wb-flash 2s ease-out}' +
-  '.wb-toast-dismiss{margin-right:-4px;padding:0 4px;border-left:1px solid rgb(255 255 255/.35);opacity:.75}.wb-toast-dismiss:hover{opacity:1}' +
+  '@keyframes wp-flash{from{outline-color:var(--accent,#1d5bbf)}to{outline-color:transparent}}.wp-flash{outline:3px solid transparent;outline-offset:6px;border-radius:4px;animation:wp-flash 2s ease-out}' +
+  '.wp-toast-dismiss{margin-right:-4px;padding:0 4px;border-left:1px solid rgb(255 255 255/.35);opacity:.75}.wp-toast-dismiss:hover{opacity:1}' +
   // a toast's details (ToastOptions.details): a ▸ on its line, unfolding them under it
-  '.wb-toast{max-width:min(24rem,calc(100vw - 32px));text-align:left}.wb-toast-more{margin:0 -4px 0 -2px;padding:0 4px;opacity:.75}.wb-toast-more:hover{opacity:1}' +
-  '.wb-toast[data-open]{flex-wrap:wrap;border-radius:12px}.wb-toast-details{flex-basis:100%;padding:2px 0 3px;font-weight:400;cursor:text}.wb-toast-details[hidden]{display:none}'
+  '.wp-toast{max-width:min(24rem,calc(100vw - 32px));text-align:left}.wp-toast-more{margin:0 -4px 0 -2px;padding:0 4px;opacity:.75}.wp-toast-more:hover{opacity:1}' +
+  '.wp-toast[data-open]{flex-wrap:wrap;border-radius:12px}.wp-toast-details{flex-basis:100%;padding:2px 0 3px;font-weight:400;cursor:text}.wp-toast-details[hidden]{display:none}'
 
 /** How a page is put out: by the server (live) or by a build (a file with no server behind it). */
 export interface Output {
@@ -177,14 +177,14 @@ export function pageDocument(
           ${raw(String(out.head ?? ''))}${parts.head}
         </head>
         <body data-page="${page.id}" data-kind="${page.kind}">
-          ${notices.map(n => html`<pre class="wb-error" role="alert">${n}</pre>`)}
-          <div id="wb-root">${raw(String(out.html))}</div>
-          <div id="wb-dock" data-wb-slot="corner">${slotted(parts.slots.corner)}</div>
-          <script type="application/json" id="wb-page">
+          ${notices.map(n => html`<pre class="wp-error" role="alert">${n}</pre>`)}
+          <div id="wp-root">${raw(String(out.html))}</div>
+          <div id="wp-dock" data-wp-slot="corner">${slotted(parts.slots.corner)}</div>
+          <script type="application/json" id="wp-page">
             ${raw(json(handoff))}
           </script>
           <script type="module" src="${o.runtime}"></script>
-          ${BODY_SLOTS.map(name => html`<div data-wb-slot="${name}">${slotted(parts.slots[name])}</div>`)}
+          ${BODY_SLOTS.map(name => html`<div data-wp-slot="${name}">${slotted(parts.slots[name])}</div>`)}
         </body>
       </html>`,
   )

@@ -1,9 +1,9 @@
-// A list the reader can sort: a `<select data-wb-sort="<name>">` sorts the `ul` after its heading
+// A list the reader can sort: a `<select data-wp-sort="<name>">` sorts the `ul` after its heading
 // by what each `li` carries (`data-order`, `data-updated`, `data-title`: the overview's documents).
 // The choice is kept per list in this browser, and put back after a live update, which writes the
 // list again in the server's order.
 import { storageKey } from '../base.ts'
-const KEY = (name: string) => storageKey(`wb-sort:${name}`)
+const KEY = (name: string) => storageKey(`wp-sort:${name}`)
 
 function sortList(select: HTMLSelectElement) {
   const list = select.closest('section')?.querySelector('ul')
@@ -22,10 +22,10 @@ function sortList(select: HTMLSelectElement) {
 }
 
 export function applySorts() {
-  for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-wb-sort]')) {
+  for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-wp-sort]')) {
     let kept: string | null = null
     try {
-      kept = localStorage.getItem(KEY(select.dataset.wbSort!))
+      kept = localStorage.getItem(KEY(select.dataset.wpSort!))
     } catch {
       /* private window */
     }
@@ -37,9 +37,9 @@ export function applySorts() {
 export function trackSorts() {
   document.addEventListener('change', e => {
     const select = e.target as HTMLSelectElement
-    if (!select.matches?.('select[data-wb-sort]')) return
+    if (!select.matches?.('select[data-wp-sort]')) return
     try {
-      localStorage.setItem(KEY(select.dataset.wbSort!), select.value)
+      localStorage.setItem(KEY(select.dataset.wpSort!), select.value)
     } catch {
       /* private window */
     }

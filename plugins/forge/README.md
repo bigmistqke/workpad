@@ -8,7 +8,7 @@ GitLab works too. Without such a remote (a folder that is no git checkout)
 they stay text; the project's config can say which:
 
 ```ts
-import forge from '@bigmistqke/whiteboard/forge'
+import forge from '@bigmistqke/workpad/forge'
 
 export default defineConfig({
   plugins: [forge({ host: 'gitlab.com', repo: 'group/project' })],

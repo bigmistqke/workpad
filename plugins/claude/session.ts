@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process'
 /**
  * The pid of the claude process this one runs under: the nearest ancestor named `claude`, or null
  * when there is none (a claude run through node, a test, a terminal). One wrapper in between
- * (`npx whiteboard`) is looked past by name.
+ * (`npx workpad`) is looked past by name.
  */
 export function claudePid(): number | null {
   const ps = spawnSync('ps', ['-A', '-o', 'pid=,ppid=,comm='], { encoding: 'utf8' })

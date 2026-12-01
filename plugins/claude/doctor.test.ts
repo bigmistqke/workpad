@@ -1,4 +1,4 @@
-// `whiteboard claude doctor`'s settings check: where the server is approved or disabled, a git
+// `workpad claude doctor`'s settings check: where the server is approved or disabled, a git
 // worktree's main checkout included; and the expansion of a .mcp.json command.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -8,7 +8,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { approvals, expand, mainCheckout } from './doctor.ts'
 
-const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wb-doctor-')))
+const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-doctor-')))
 const write = (file: string, value: object) => {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   fs.writeFileSync(file, JSON.stringify(value))
@@ -23,18 +23,18 @@ test('approvals: approved nowhere, enabled, disabled in any scope', () => {
   assert.deepEqual(marks(lines), ['fail'])
   assert.match(lines[0].text, /approved nowhere/)
 
-  write(path.join(dir, '.claude', 'settings.local.json'), { enabledMcpjsonServers: ['whiteboard'] })
+  write(path.join(dir, '.claude', 'settings.local.json'), { enabledMcpjsonServers: ['workpad'] })
   lines = approvals(dir, home)
   assert.deepEqual(marks(lines), ['ok'])
 
   // the user's ~/.claude.json, under the project: disabled there wins, and says where
-  write(path.join(home, '.claude.json'), { projects: { [dir]: { disabledMcpjsonServers: ['whiteboard'] } } })
+  write(path.join(home, '.claude.json'), { projects: { [dir]: { disabledMcpjsonServers: ['workpad'] } } })
   lines = approvals(dir, home)
   assert.deepEqual(marks(lines), ['fail'])
   assert.ok(lines[0].text.includes(path.join(home, '.claude.json')))
 
   // another project's entry says nothing of this one
-  write(path.join(home, '.claude.json'), { projects: { '/elsewhere': { disabledMcpjsonServers: ['whiteboard'] } } })
+  write(path.join(home, '.claude.json'), { projects: { '/elsewhere': { disabledMcpjsonServers: ['workpad'] } } })
   assert.deepEqual(marks(approvals(dir, home)), ['ok'])
 
   // a file that doesn't parse is said, not taken for empty
@@ -54,8 +54,8 @@ test('approvals: a worktree without its own settings.local.json reads the main c
   assert.equal(mainCheckout(main), null, 'the main checkout is no worktree')
 
   // the rejection Claude Code wrote to the main checkout's file, seen from the worktree
-  write(path.join(main, '.claude', 'settings.local.json'), { disabledMcpjsonServers: ['whiteboard'] })
-  write(path.join(worktree, '.claude', 'settings.json'), { enabledMcpjsonServers: ['whiteboard'] })
+  write(path.join(main, '.claude', 'settings.local.json'), { disabledMcpjsonServers: ['workpad'] })
+  write(path.join(worktree, '.claude', 'settings.json'), { enabledMcpjsonServers: ['workpad'] })
   const lines = approvals(worktree, home)
   assert.deepEqual(marks(lines), ['fail'])
   assert.ok(lines[0].text.includes(path.join(main, '.claude', 'settings.local.json')))

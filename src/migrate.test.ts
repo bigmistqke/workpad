@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { MIGRATIONS, migrate, type Migration } from './migrate.ts'
 import { parseMarkdown, type MdNode } from './pages/markdown.ts'
 
-const CLI = fileURLToPath(new URL('../bin/whiteboard.ts', import.meta.url))
+const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 const only = (name: string): Migration[] => MIGRATIONS.filter(m => m.name === name)
 
 /** `before` migrated (by `migrations`) is `after`, and `after` migrated again is itself. */
@@ -361,10 +361,10 @@ ok
   assert.equal(migrate(source).source, source)
 })
 
-test('whiteboard migrate: a dry run lists what would change and exits 1; --write rewrites, and then nothing is left', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-migrate-'))
+test('workpad migrate: a dry run lists what would change and exits 1; --write rewrites, and then nothing is left', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-migrate-'))
   try {
-    const pages = path.join(dir, '.whiteboard', 'pages')
+    const pages = path.join(dir, '.workpad', 'pages')
     fs.mkdirSync(path.join(pages, 'task'), { recursive: true })
     const old = ':::steps\n### A\nOne.\n:::\n'
     const current = '::::tabs\n:::item[A]\nOne.\n:::\n::::\n'
@@ -377,7 +377,7 @@ test('whiteboard migrate: a dry run lists what would change and exits 1; --write
     assert.equal(dry.status, 1, dry.stderr)
     assert.match(dry.stdout, /task\/old\.md\n {2}steps → tabs, items\n/)
     assert.doesNotMatch(dry.stdout, /new\.md/)
-    assert.match(dry.stdout, /1 page to migrate; whiteboard migrate --write rewrites it/)
+    assert.match(dry.stdout, /1 page to migrate; workpad migrate --write rewrites it/)
     assert.equal(fs.readFileSync(path.join(pages, 'task', 'old.md'), 'utf8'), old, 'a dry run writes nothing')
 
     const write = run('--write')

@@ -11,14 +11,14 @@ import { createHub } from './hub.ts'
 
 const PAGE = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n`
 
-const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wb-hub-')))
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-hub-')))
 after(() => fs.rmSync(root, { recursive: true, force: true }))
 
 function project(rel: string, pages: Record<string, string> = { plan: PAGE }) {
   const dir = path.join(root, rel)
-  fs.mkdirSync(path.join(dir, '.whiteboard', 'pages'), { recursive: true })
+  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
   for (const [name, text] of Object.entries(pages))
-    fs.writeFileSync(path.join(dir, '.whiteboard', 'pages', `${name}.md`), text)
+    fs.writeFileSync(path.join(dir, '.workpad', 'pages', `${name}.md`), text)
   return dir
 }
 
@@ -32,7 +32,7 @@ fs.mkdirSync(machine)
 fs.writeFileSync(
   path.join(machine, 'config.json'),
   JSON.stringify({
-    origins: ['https://whiteboard.local'],
+    origins: ['https://workpad.local'],
     entries: { rg: { include: ['~/rg/develop', '~/rg/develop/.claude/worktrees/*'] } },
   }),
 )
@@ -87,16 +87,16 @@ test("the overview at /: every project's pages as columns, by state and by proje
     const index = await res.text()
     // rendered as any page is: the page's own runtime and styles, from the overview's own project
     assert.match(index, /src="\/_\/runtime\.js"/)
-    assert.match(index, /<title>whiteboard<\/title>/)
+    assert.match(index, /<title>workpad<\/title>/)
     const board = (view: string) =>
-      new RegExp(`<div class="wb-board" data-board="${view}">([\\s\\S]*?)</div>\\s*(<div|<p)`).exec(index)?.[1] ?? ''
+      new RegExp(`<div class="wp-board" data-board="${view}">([\\s\\S]*?)</div>\\s*(<div|<p)`).exec(index)?.[1] ?? ''
     const columns = (html: string) =>
-      [...html.matchAll(/<section class="wb-board-column[^"]*">([\s\S]*?)<\/section>/g)].map(m => m[1]!)
+      [...html.matchAll(/<section class="wp-board-column[^"]*">([\s\S]*?)<\/section>/g)].map(m => m[1]!)
     // by state: the page with a question waiting first, the rest changed just now
     const states = columns(board('state'))
     assert.equal(states.length, 3)
     assert.match(states[0]!, /<h2>Waiting for you<\/h2>[\s\S]*href="\/rg\/develop\/plan"[\s\S]*1 open/)
-    assert.match(states[0]!, /href="\/rg\/develop\/plan#wb-waiting"/)
+    assert.match(states[0]!, /href="\/rg\/develop\/plan#wp-waiting"/)
     assert.match(states[1]!, /<h2>Active<\/h2>[\s\S]*href="\/rg\/worktrees\/cmux\/notes"[\s\S]*worktrees › cmux/)
     assert.match(states[2]!, /<h2>Quiet<\/h2>[\s\S]*Nothing here/)
     // by project: a column each, named as text; its folder said when hovered
@@ -105,21 +105,21 @@ test("the overview at /: every project's pages as columns, by state and by proje
     const develop = projects.find(p => /<h2>develop<\/h2>/.test(p))!
     assert.match(develop, /title="[^"]*rg\/develop"/)
     // its documents, folded, linked where the project serves them
-    assert.match(develop, /<details class="wb-documents wb-folded-documents">[\s\S]*href="\/rg\/develop\/-\/README\.md"/)
+    assert.match(develop, /<details class="wp-documents wp-folded-documents">[\s\S]*href="\/rg\/develop\/-\/README\.md"/)
     // by folder: one holding only a folder is shown as one, with how many it holds
     assert.match(
       develop,
-      /<details class="wb-folder">\s*<summary>docs\/adr\/ <span class="wb-meta">1<\/span><\/summary>[\s\S]*href="\/rg\/develop\/-\/docs\/adr\/0001-entries\.md"/,
+      /<details class="wp-folder">\s*<summary>docs\/adr\/ <span class="wp-meta">1<\/span><\/summary>[\s\S]*href="\/rg\/develop\/-\/docs\/adr\/0001-entries\.md"/,
     )
     assert.match(projects.find(p => /<h2>worktrees › cmux<\/h2>/.test(p))!, /href="\/rg\/worktrees\/cmux\/notes"/)
     // a project without pages, folded away at the end of both
     for (const view of ['state', 'project'])
       assert.match(
         board(view),
-        /<details class="wb-board-column wb-board-empty">\s*<summary>1 without pages<\/summary>[\s\S]*worktrees › bare/,
+        /<details class="wp-board-column wp-board-empty">\s*<summary>1 without pages<\/summary>[\s\S]*worktrees › bare/,
       )
     // the version, and whether it is boxed
-    assert.match(index, /whiteboard 1\.2\.0 · not boxed/)
+    assert.match(index, /workpad 1\.2\.0 · not boxed/)
     // and it is live: the overview's own channel answers at the root
     const watch = new WebSocket(`${base.replace(/^http/, 'ws')}/api/live?page=&dir`)
     assert.ok(await new Promise(r => ((watch.onopen = () => r(true)), (watch.onerror = () => r(false)))))
@@ -145,7 +145,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
 })
 
 test('a held question waits for no one: not open in the index, its page not in the overview\'s waiting column', async () => {
-  const log = path.join(root, 'rg/develop/.whiteboard/events.ndjson')
+  const log = path.join(root, 'rg/develop/.workpad/events.ndjson')
   const append = (type: string, data: Record<string, unknown>) =>
     fs.appendFileSync(
       log,
@@ -159,12 +159,12 @@ test('a held question waits for no one: not open in the index, its page not in t
     /<h2>Waiting for you<\/h2>[\s\S]*?href="\/rg\/develop\/plan"/.test(
       /data-board="state">([\s\S]*?)<\/section>/.exec(await (await fetch(`${base}/`)).text())?.[1] ?? '',
     )
-  append('whiteboard:hold', { forms: ['pick'], reason: 'waits for !2145' })
+  append('workpad:hold', { forms: ['pick'], reason: 'waits for !2145' })
   try {
     assert.deepEqual((await plan()).open, [])
     assert.equal(await waiting(), false)
   } finally {
-    append('whiteboard:release', { forms: ['pick'] })
+    append('workpad:release', { forms: ['pick'] })
   }
   assert.deepEqual((await plan()).open, ['pick'])
   assert.equal(await waiting(), true)
@@ -182,13 +182,13 @@ test("an entry's projects, as a page's menu of what waits elsewhere asks for the
   assert.deepEqual(projects[0]!.pages, [{ ...projects[0]!.pages[0]!, url: '/rg/develop/plan', open: ['pick'] }])
   assert.deepEqual(await (await fetch(`${base}/api/index?entry=other`)).json(), [])
   // the project's crumb names it as the entry does
-  const crumbs = /<nav class="wb-nav">\s*<span>([\s\S]*?)<\/span>/.exec(
+  const crumbs = /<nav class="wp-nav">\s*<span>([\s\S]*?)<\/span>/.exec(
     await (await fetch(`${base}/rg/worktrees/cmux/notes`)).text(),
   )?.[1]
   // the first crumb is the overview, named as it is; then the project, named as the entry does
   assert.match(
     crumbs ?? '',
-    /<a href="\/">whiteboard<\/a> \/ <a href="\/rg\/worktrees\/cmux\/">worktrees › cmux<\/a\s*>/,
+    /<a href="\/">workpad<\/a> \/ <a href="\/rg\/worktrees\/cmux\/">worktrees › cmux<\/a\s*>/,
   )
 })
 
@@ -288,7 +288,7 @@ test("a page at one of the config's origins opens its live channel; another site
       ws.onopen = () => (ws.close(), resolve(true))
       ws.onerror = () => resolve(false)
     })
-  assert.equal(await opens('https://whiteboard.local'), true)
+  assert.equal(await opens('https://workpad.local'), true)
   assert.equal(await opens('https://example.com'), false)
 })
 
@@ -297,7 +297,7 @@ test("an entry's files: false: its projects serve none of their files, unless a 
   fs.writeFileSync(path.join(plain, 'README.md'), '# Plain\n')
   const own = project('box/own')
   fs.writeFileSync(path.join(own, 'README.md'), '# Own\n')
-  fs.writeFileSync(path.join(own, '.whiteboard', 'config.ts'), 'export default { files: true }\n')
+  fs.writeFileSync(path.join(own, '.workpad', 'config.ts'), 'export default { files: true }\n')
   const machine = path.join(root, 'machine-box')
   fs.mkdirSync(machine)
   fs.writeFileSync(
@@ -318,7 +318,7 @@ test("an entry's files: false: its projects serve none of their files, unless a 
   assert.equal((await fetch(`${at}/box/box/own/-/README.md`)).status, 200, "the project's config wins")
 })
 
-test('only a newer whiteboard makes it exit; an older one, one as new, or a page cannot', async () => {
+test('only a newer workpad makes it exit; an older one, one as new, or a page cannot', async () => {
   const ask = (version: string, headers: Record<string, string> = {}) =>
     fetch(`${base}/api/shutdown`, {
       method: 'POST',

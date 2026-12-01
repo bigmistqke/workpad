@@ -28,20 +28,20 @@ test(
     ].join('\n\n')
     const proj = await project({ pages: { w: page_ } })
     const fs = await import('node:fs')
-    fs.writeFileSync(`${proj.dir}/.whiteboard/pages/shot.png`, PNG, 'latin1')
+    fs.writeFileSync(`${proj.dir}/.workpad/pages/shot.png`, PNG, 'latin1')
     const { browser: b, page, errors } = await browser()
     t.after(async () => {
       await b.close()
       await proj.close()
     })
     await page.goto(proj.url('w'))
-    const windows = page.locator('#wb-main .wb-window')
+    const windows = page.locator('#wp-main .wp-window')
     await windows.first().waitFor()
     const info = await windows.evaluateAll(ws =>
       ws.map(w => ({
-        title: w.querySelector('.wb-window-title')?.textContent ?? null,
-        open: w.querySelector('a.wb-window-button')?.getAttribute('href') ?? null,
-        bar: !!w.querySelector('.wb-window-bar'),
+        title: w.querySelector('.wp-window-title')?.textContent ?? null,
+        open: w.querySelector('a.wp-window-button')?.getAttribute('href') ?? null,
+        bar: !!w.querySelector('.wp-window-bar'),
         media: w.querySelector('img, video')?.tagName ?? null,
       })),
     )
@@ -53,18 +53,18 @@ test(
       { title: null, open: null, bar: true, media: null }, // a diagram: no label, nothing to open
       { title: 'Two cards', open: null, bar: true, media: null },
     ])
-    assert.equal((await page.locator('.wb-window .wb-mermaid, .wb-window svg').count()) > 0, true, 'the diagram inside')
-    assert.equal(await page.locator('.wb-window .wb-grid').count(), 1, 'the grid inside')
-    assert.equal(await page.locator('#wb-main > img[src="/shot.png"]').count(), 1, 'without window: the picture alone')
+    assert.equal((await page.locator('.wp-window .wp-mermaid, .wp-window svg').count()) > 0, true, 'the diagram inside')
+    assert.equal(await page.locator('.wp-window .wp-grid').count(), 1, 'the grid inside')
+    assert.equal(await page.locator('#wp-main > img[src="/shot.png"]').count(), 1, 'without window: the picture alone')
     assert.match(
-      (await page.textContent('pre.wb-error'))!,
+      (await page.textContent('pre.wp-error'))!,
       /image: src must be an http\(s\) URL or a path, not javascript:/,
     )
     assert.ok(await page.$eval('video', v => v.loop && v.muted && v.controls))
 
     // fill the window with the table, and back with Esc
     const viewport = page.viewportSize()!
-    await windows.nth(1).locator('[data-wb-maximize]').click()
+    await windows.nth(1).locator('[data-wp-maximize]').click()
     const r = (await windows.nth(1).boundingBox())!
     assert.deepEqual([r.x, r.y, r.width, r.height], [0, 0, viewport.width, viewport.height])
     await page.keyboard.press('Escape')

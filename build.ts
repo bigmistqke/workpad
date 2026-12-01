@@ -14,7 +14,7 @@
 //
 // Node runs TypeScript of its own, but not inside node_modules, which is where an installed package
 // lives: so everything the package runs is built, the engine included. In this repository everything
-// on the server can run from source instead (bin/whiteboard.ts, which then loads the `source`
+// on the server can run from source instead (bin/workpad.ts, which then loads the `source`
 // exports); only browser code is always built. `node build.ts --watch` rebuilds on change.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -76,10 +76,10 @@ const builds: BuildOptions[] = [
   {
     input: {
       define: at('src/define.ts'),
-      // `@bigmistqke/whiteboard/api`, the client library onto a server's state
+      // `@bigmistqke/workpad/api`, the client library onto a server's state
       'src/api': at('src/api.ts'),
       // the engine, and the plugins that ship with it; the terminal's host is started by its path
-      'bin/whiteboard': at('bin/whiteboard.ts'),
+      'bin/workpad': at('bin/workpad.ts'),
       'plugins/index': at('plugins/index.ts'),
       ...Object.fromEntries(pluginDirs.map(name => [`plugins/${name}/index`, at('plugins', name, 'index.ts')])),
       'plugins/terminal/host': at('plugins/terminal/host.ts'),
@@ -95,7 +95,7 @@ const builds: BuildOptions[] = [
   ...solidClients.map((name): BuildOptions => ({
     input: at('plugins', name, 'client.tsx'),
     platform: 'browser',
-    resolve: { alias: { '@bigmistqke/whiteboard/solid': at('solid/index.tsx') } },
+    resolve: { alias: { '@bigmistqke/workpad/solid': at('solid/index.tsx') } },
     plugins: [solidJsx()],
     output: { file: path.join(DIST, 'plugins', name, 'public', 'client.js'), format: 'esm', minify: true },
   })),

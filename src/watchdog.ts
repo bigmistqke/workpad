@@ -17,7 +17,7 @@ const STALL_MS = 1000
 const SLOW_MS = 2000
 
 export type Log = (message: string) => void
-const stderr: Log = message => console.error(`${new Date().toISOString()} whiteboard: ${message}`)
+const stderr: Log = message => console.error(`${new Date().toISOString()} workpad: ${message}`)
 
 /** Watch the event loop: a check that comes late by more than STALL_MS is logged. */
 export function watchStalls(log: Log = stderr, { tick = TICK_MS, stall = STALL_MS } = {}): () => void {

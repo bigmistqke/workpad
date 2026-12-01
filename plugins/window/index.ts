@@ -4,7 +4,7 @@
 // compose). `::image[label]{src}` and `::video[label]{src}` are one image or video: alone, or in a
 // window with `compose=window`.
 import fs from 'node:fs'
-import { definePlugin, html, raw, windowFrame, type DirectiveContext, type Plugin } from '@bigmistqke/whiteboard'
+import { definePlugin, html, raw, windowFrame, type DirectiveContext, type Plugin } from '@bigmistqke/workpad'
 
 interface Node {
   type: string
@@ -39,10 +39,10 @@ const safeSrc = (src: string) => /^(https?:)?\/\//i.test(src) || !/^[a-z][a-z0-9
 const media = (kind: 'image' | 'video') => (ctx: DirectiveContext) => {
   const src = (ctx.attrs.src ?? '').trim()
   if (!src)
-    return html`<pre class="wb-error">
+    return html`<pre class="wp-error">
 ${kind}: needs a src, like ::${kind}[a label]{src="${kind === 'image' ? 'shot.png' : 'demo.mp4'}"}</pre>`
   if (!safeSrc(src))
-    return html`<pre class="wb-error">${kind}: src must be an http(s) URL or a path, not ${src.split(':')[0]}:</pre>`
+    return html`<pre class="wp-error">${kind}: src must be an http(s) URL or a path, not ${src.split(':')[0]}:</pre>`
   const alt = ctx.labelText ?? ctx.attrs.alt ?? ''
   const flag = (name: string) => name in ctx.attrs && raw(` ${name}`)
   const poster = ctx.attrs.poster && safeSrc(ctx.attrs.poster) ? html` poster="${ctx.fileUrl(ctx.attrs.poster)}"` : ''

@@ -4,7 +4,7 @@
 // was seen) is kept per project with it, since the projects of a shared server share one origin.
 const handoff = (() => {
   try {
-    return JSON.parse(document.getElementById('wb-page')?.textContent ?? '{}') as { base?: string }
+    return JSON.parse(document.getElementById('wp-page')?.textContent ?? '{}') as { base?: string }
   } catch {
     return {}
   }

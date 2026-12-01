@@ -1,4 +1,4 @@
-// whiteboard build: pages as a static site, through a project's server in-process.
+// workpad build: pages as a static site, through a project's server in-process.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -12,15 +12,15 @@ const PNG = Buffer.from(
   'base64',
 )
 
-/** A project with docs/ beside .whiteboard/, and its server. */
+/** A project with docs/ beside .workpad/, and its server. */
 function docsProject(config = '') {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-build-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-build-'))
   const write = (rel: string, text: string | Buffer) => {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
     fs.writeFileSync(path.join(dir, rel), text)
   }
-  write('.whiteboard/pages/.keep', '')
-  if (config) write('.whiteboard/config.ts', config)
+  write('.workpad/pages/.keep', '')
+  if (config) write('.workpad/config.ts', config)
   write(
     'docs/README.md',
     '# The docs\n\n[The guide](guide.md), [its forms](api/forms.md#answers), [the code](../src/x.ts), [notes](notes/todo.md).\n',
@@ -116,7 +116,7 @@ test('build: the pages the globs name, at their places; links between them relat
   assert.match(read('site/api/forms.html'), /href="..\/index.html"/)
   assert.match(
     read('site/api/forms.html'),
-    /href="..\/_\/whiteboard\/[^"]*base.css"/,
+    /href="..\/_\/workpad\/[^"]*base.css"/,
     'assets relative from a deeper page',
   )
 })
@@ -125,8 +125,8 @@ test('build: what is for writing is left out, what is for reading stays; the pag
   const { dir, server, read } = docsProject()
   await server.build({ pages: ['docs/*.md'], out: 'site' })
   const guide = read('site/guide.html')
-  assert.doesNotMatch(guide, /wb-form|wb-chat|wb-draft|Not for the site/, 'form, chat and draft left out')
-  assert.match(guide, /wb-tabs/, 'tabs stay')
+  assert.doesNotMatch(guide, /wp-form|wp-chat|wp-draft|Not for the site/, 'form, chat and draft left out')
+  assert.match(guide, /wp-tabs/, 'tabs stay')
   assert.match(guide, /<img src="shot.png"/)
   // files a block or the page's own HTML names beside it: copied, at the same place
   assert.match(guide, /<img src="media\/raw.png" alt="raw HTML"/)
@@ -136,8 +136,8 @@ test('build: what is for writing is left out, what is for reading stays; the pag
   for (const f of ['media/raw.png', 'media/clip.mp4', 'media/poster.png', 'demo.html'])
     assert.ok(fs.existsSync(path.join(dir, 'site', f)), `${f}, beside its page`)
   assert.match(guide, /"live":false/)
-  assert.match(guide, /<script type="module" src="_\/whiteboard\/dist\/client\/runtime.js">/)
-  assert.doesNotMatch(guide, /wb-live|\/_\/file\//, "nothing of the server's")
+  assert.match(guide, /<script type="module" src="_\/workpad\/dist\/client\/runtime.js">/)
+  assert.doesNotMatch(guide, /wp-live|\/_\/file\//, "nothing of the server's")
   assert.equal(read('site/guide.html').match(/<title>([^<]*)/)?.[1], 'Guide')
 })
 
@@ -146,10 +146,10 @@ test("build: skip is the config's, or what is given; a folder the build didn't w
     `export default { build: { pages: ['docs/*.md'], skip: ['draft'], out: 'public' } }\n`,
   )
   await server.build()
-  assert.match(read('public/guide.html'), /wb-form/, 'the config keeps forms')
-  assert.doesNotMatch(read('public/guide.html'), /wb-draft/)
+  assert.match(read('public/guide.html'), /wp-form/, 'the config keeps forms')
+  assert.doesNotMatch(read('public/guide.html'), /wp-draft/)
   await server.build({ skip: ['tabs'] })
-  assert.doesNotMatch(read('public/guide.html'), /wb-tabs/, 'given over the config')
+  assert.doesNotMatch(read('public/guide.html'), /wp-tabs/, 'given over the config')
   fs.mkdirSync(path.join(dir, 'mine'))
   fs.writeFileSync(path.join(dir, 'mine', 'keep.txt'), 'mine')
   await assert.rejects(server.build({ out: 'mine' }), /files a build didn't write/)

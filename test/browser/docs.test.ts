@@ -1,4 +1,4 @@
-// `whiteboard docs`: the menu, a line per block under what an agent wants to do; a block's or a
+// `workpad docs`: the menu, a line per block under what an agent wants to do; a block's or a
 // plugin's name prints that plugin's docs; --all prints every plugin's.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

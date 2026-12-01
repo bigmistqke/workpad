@@ -1,4 +1,4 @@
-// An agent shows the reader a place on the page (`whiteboard scroll <page> <where>`): the live
+// An agent shows the reader a place on the page (`workpad scroll <page> <where>`): the live
 // channel says where, and the page goes there. `where` is, in this order: a heading whose text it
 // is (or, failing that, contains), a form of that name, an element with that id, or the first text
 // that contains it. A <details> around it opens; it is scrolled to just below the header and the
@@ -6,9 +6,9 @@
 //
 // A link does the same with its hash: `<page>#<id>` opens the page at the element with that id
 // (src/anchors.ts: a heading by its slug, `#form:logger`, `#chat:notes`, `#tab:intro`,
-// `#details:…`, `#message:<id>`), and what hides it shows it (wb-reveal: a step not showing, a
+// `#details:…`, `#message:<id>`), and what hides it shows it (wp-reveal: a step not showing, a
 // closed details). Something drawn after the page (a chat's messages) is waited for a moment. The
-// page's own hashes (`#wb-waiting`) are left to theirs.
+// page's own hashes (`#wp-waiting`) are left to theirs.
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
 
@@ -45,7 +45,7 @@ export function scrollToAnchor(root: ParentNode) {
   } catch {
     return
   }
-  if (!id.trim() || id.startsWith('wb-')) return
+  if (!id.trim() || id.startsWith('wp-')) return
   const find = () => {
     const el = document.getElementById(id)
     return el && root.contains(el) ? el : null
@@ -65,7 +65,7 @@ export function scrollToTarget(root: ParentNode, where: string): boolean {
 function goTo(target: HTMLElement | null): boolean {
   if (!target) return false
   // what hides it shows it (a step not showing): told by an event from it, which bubbles
-  target.dispatchEvent(new CustomEvent('wb-reveal', { bubbles: true }))
+  target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true }))
   // a <details> around it opens (a summary's own details stays as it is)
   for (
     let d = (target.tagName === 'SUMMARY' ? target.parentElement?.parentElement : target)?.closest('details');
@@ -75,16 +75,16 @@ function goTo(target: HTMLElement | null): boolean {
     d.open = true
   requestAnimationFrame(() => {
     // below the header, and below the titles of the open details around it, which stick
-    let offset = (document.querySelector<HTMLElement>('.wb-nav')?.getBoundingClientRect().height ?? 0) + 12
+    let offset = (document.querySelector<HTMLElement>('.wp-nav')?.getBoundingClientRect().height ?? 0) + 12
     for (let d = target.parentElement?.closest('details'); d; d = d.parentElement?.closest('details')) {
       const summary = d.querySelector<HTMLElement>(':scope > summary')
       if (summary && summary !== target) offset += summary.getBoundingClientRect().height
     }
     scrollTo({ top: Math.max(0, scrollY + target.getBoundingClientRect().top - offset), behavior: 'smooth' })
-    target.classList.remove('wb-flash')
+    target.classList.remove('wp-flash')
     void target.offsetWidth
-    target.classList.add('wb-flash')
-    setTimeout(() => target.classList.remove('wb-flash'), 2000)
+    target.classList.add('wp-flash')
+    setTimeout(() => target.classList.remove('wp-flash'), 2000)
   })
   return true
 }

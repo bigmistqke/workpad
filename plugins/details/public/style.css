@@ -1,7 +1,7 @@
 /* the base <details> style does the work; the body wrapper only needs spacing */
-.wb-details > .wb-details-body > :first-child {
+.wp-details > .wp-details-body > :first-child {
   margin-top: 0.2em;
 }
-.wb-details > .wb-details-body > :last-child {
+.wp-details > .wp-details-body > :last-child {
   margin-bottom: 0;
 }

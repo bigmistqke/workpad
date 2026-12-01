@@ -1,5 +1,5 @@
-// The API onto whiteboard's state: each endpoint of a project's server and of the shared server, and
-// the client library (`@bigmistqke/whiteboard/api`) on them, in-process: throwaway projects, their
+// The API onto workpad's state: each endpoint of a project's server and of the shared server, and
+// the client library (`@bigmistqke/workpad/api`) on them, in-process: throwaway projects, their
 // servers on free ports, and the client connected by URL.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -12,7 +12,7 @@ import { project as projectAt } from './config.ts'
 import { createServer } from './server.ts'
 import { createHub } from './hub.ts'
 import { appendEvent } from './events.ts'
-import { connect, WhiteboardError, type FormInfo, type LiveEvent } from './api.ts'
+import { connect, WorkpadError, type FormInfo, type LiveEvent } from './api.ts'
 
 const PLAN = `# Plan
 
@@ -31,14 +31,14 @@ const PLAN = `# Plan
 :::
 `
 
-const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wb-api-')))
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-api-')))
 after(() => fs.rmSync(root, { recursive: true, force: true }))
 
 function makeProject(rel: string, pages: Record<string, string>) {
   const dir = path.join(root, rel)
-  fs.mkdirSync(path.join(dir, '.whiteboard', 'pages'), { recursive: true })
+  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
   for (const [name, text] of Object.entries(pages))
-    fs.writeFileSync(path.join(dir, '.whiteboard', 'pages', `${name}.md`), text)
+    fs.writeFileSync(path.join(dir, '.workpad', 'pages', `${name}.md`), text)
   return dir
 }
 
@@ -61,7 +61,7 @@ const base = await listen(
   (req, res) => void server.handle(req, res),
   () => server.close(),
 )
-const token = fs.readFileSync(path.join(dir, '.whiteboard', 'token'), 'utf8').trim()
+const token = fs.readFileSync(path.join(dir, '.workpad', 'token'), 'utf8').trim()
 const log = proj.eventsFile
 
 // an agent's chat message in the merge form's chat, with a form in it: the question `merge/check`
@@ -75,8 +75,8 @@ const message = appendEvent(
   'cli',
   'lead',
 )
-appendEvent(log, { page: '', type: 'whiteboard:name', data: { name: 'Lead' } }, 'cli', 'lead')
-appendEvent(log, { page: 'plan', type: 'whiteboard:subscribe' }, 'cli', 'lead')
+appendEvent(log, { page: '', type: 'workpad:name', data: { name: 'Lead' } }, 'cli', 'lead')
+appendEvent(log, { page: 'plan', type: 'workpad:subscribe' }, 'cli', 'lead')
 
 const get = async (route: string) => {
   const res = await fetch(`${base}${route}`)
@@ -85,7 +85,7 @@ const get = async (route: string) => {
 const post = async (route: string, body: unknown, withToken = true) => {
   const res = await fetch(`${base}${route}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...(withToken ? { 'x-whiteboard-token': token } : {}) },
+    headers: { 'content-type': 'application/json', ...(withToken ? { 'x-workpad-token': token } : {}) },
     body: JSON.stringify(body),
   })
   return { status: res.status, body: (await res.json()) as any }
@@ -155,7 +155,7 @@ test('POST /api/forms/hold and /release: the token needed, refusals said, the st
     agent: 'lead',
   })
   assert.equal(held.status, 200)
-  assert.equal(held.body.event.type, 'whiteboard:hold')
+  assert.equal(held.body.event.type, 'workpad:hold')
   assert.equal(held.body.event.by, 'lead')
   const merge = ((await get('/api/forms?name=merge')).body as FormInfo[])[0]!
   assert.equal(merge.state, 'held')
@@ -181,7 +181,7 @@ test('POST /api/page: writes a page (the token needed), a page made subscribed t
   const made = await post('/api/page', { page: 'notes/new', markdown: '# New\n', agent: 'writer' })
   assert.deepEqual(made.body, {
     page: 'notes/new',
-    file: path.join(dir, '.whiteboard/pages/notes/new.md'),
+    file: path.join(dir, '.workpad/pages/notes/new.md'),
     url: '/notes/new',
     created: true,
   })
@@ -199,7 +199,7 @@ test('POST /api/page: writes a page (the token needed), a page made subscribed t
     ['plan', 'Plan'],
   ])
   assert.deepEqual(pages.find(p => p.page === 'plan')!.forms, ['merge', 'scope', 'merge/check'])
-  fs.rmSync(path.join(dir, '.whiteboard/pages/notes'), { recursive: true })
+  fs.rmSync(path.join(dir, '.workpad/pages/notes'), { recursive: true })
 })
 
 test('GET /api/anchors, /api/agents, /api/chats', async () => {
@@ -244,36 +244,36 @@ test('GET /api/anchors, /api/agents, /api/chats', async () => {
 })
 
 test('the client: connect by URL, read, hold and release, answer and handle, the live stream', async () => {
-  const wb = await connect({ url: base, agent: 'script' })
-  assert.equal(await wb.url(), base)
+  const wp = await connect({ url: base, agent: 'script' })
+  assert.equal(await wp.url(), base)
   assert.deepEqual(
-    (await wb.projects()).map(p => p.dir),
+    (await wp.projects()).map(p => p.dir),
     [dir],
   )
-  const open = await wb.forms({ state: 'open' })
+  const open = await wp.forms({ state: 'open' })
   assert.deepEqual(
     open.map(f => f.name),
     ['merge', 'scope', 'merge/check'],
   )
-  assert.equal((await wb.form('plan#merge'))?.question, 'Merge !2152?')
-  assert.equal(await wb.form('plan#nope'), null)
+  assert.equal((await wp.form('plan#merge'))?.question, 'Merge !2152?')
+  assert.equal(await wp.form('plan#nope'), null)
 
   // a form as the list gave it is a ref
-  const event = await wb.hold(open[0]!, 'waits for !2145')
+  const event = await wp.hold(open[0]!, 'waits for !2145')
   assert.equal(event.by, 'script')
-  assert.equal((await wb.form('plan#form:merge'))?.state, 'held')
+  assert.equal((await wp.form('plan#form:merge'))?.state, 'held')
   await assert.rejects(
-    wb.release('plan#scope'),
-    (err: WhiteboardError) => err.status === 400 && /scope isn't held/.test(err.message),
+    wp.release('plan#scope'),
+    (err: WorkpadError) => err.status === 400 && /scope isn't held/.test(err.message),
   )
-  await wb.release('plan#merge')
-  assert.equal((await wb.form('plan#merge'))?.state, 'open')
+  await wp.release('plan#merge')
+  assert.equal((await wp.form('plan#merge'))?.state, 'open')
 
   // the live stream: an answer the reader sends comes as it is appended
   const stop = new AbortController()
   const got: LiveEvent[] = []
   const reading = (async () => {
-    for await (const e of wb.live({ kind: 'answer', signal: stop.signal })) {
+    for await (const e of wp.live({ kind: 'answer', signal: stop.signal })) {
       got.push(e)
       break
     }
@@ -293,32 +293,32 @@ test('the client: connect by URL, read, hold and release, answer and handle, the
   assert.equal(got[0]?.project, '')
 
   // what came before, from the log: `since` replays the rest
-  const answers = await wb.events({ kind: 'answer' })
+  const answers = await wp.events({ kind: 'answer' })
   assert.deepEqual(
     answers.map(e => e.id),
     [answer.id],
   )
   const replay: LiveEvent[] = []
-  for await (const e of wb.live({ since: message.id, type: 'scope' })) {
+  for await (const e of wp.live({ since: message.id, type: 'scope' })) {
     replay.push(e)
     break
   }
   assert.equal(replay[0]?.id, answer.id)
 
-  assert.equal((await wb.form('plan#scope'))?.state, 'pending')
-  assert.deepEqual((await wb.form('plan#scope'))?.answer?.data, { what: ['Pages'] })
-  const done = await wb.handled(got[0]!)
+  assert.equal((await wp.form('plan#scope'))?.state, 'pending')
+  assert.deepEqual((await wp.form('plan#scope'))?.answer?.data, { what: ['Pages'] })
+  const done = await wp.handled(got[0]!)
   assert.deepEqual(
     done.handled.map(e => e.data.event),
     [answer.id],
   )
-  assert.deepEqual((await wb.handled(answer.id)).already, [answer.id])
-  assert.equal((await wb.form('plan#scope'))?.state, 'handled')
+  assert.deepEqual((await wp.handled(answer.id)).already, [answer.id])
+  assert.equal((await wp.form('plan#scope'))?.state, 'handled')
 
   // settle; status with its project
-  const settled = await wb.settle('plan#merge')
+  const settled = await wp.settle('plan#merge')
   assert.deepEqual(settled.forms, ['merge'])
-  const [plan] = await wb.status({ page: 'plan' })
+  const [plan] = await wp.status({ page: 'plan' })
   assert.equal(plan!.project, '')
   assert.deepEqual(plan!.open, ['merge/check'])
 })
@@ -326,7 +326,7 @@ test('the client: connect by URL, read, hold and release, answer and handle, the
 test('the client: connect to a project folder with no server says so', async () => {
   const lone = makeProject('lone', { a: '# A\n' })
   await assert.rejects(connect(lone), /no server serves/)
-  await assert.rejects(connect(path.join(root, 'nowhere')), /not in a whiteboard project/)
+  await assert.rejects(connect(path.join(root, 'nowhere')), /not in a workpad project/)
 })
 
 // ---- the shared server: every project at once ----------------------------------------------------
@@ -354,8 +354,8 @@ test('the shared server: the lists across projects, each with its project; write
   ])
   const baseOf = (d: string) => projects.find(p => p.dir === d)!.base
 
-  const wb = await connect(hubBase)
-  const open = await wb.forms({ state: 'open' })
+  const wp = await connect(hubBase)
+  const open = await wp.forms({ state: 'open' })
   assert.deepEqual(
     open.map(f => [f.project, f.page, f.name]).toSorted(),
     [
@@ -367,13 +367,13 @@ test('the shared server: the lists across projects, each with its project; write
   const ok = open.find(f => f.name === 'ok')!
   assert.equal(ok.url, `${baseOf(b)}/other#form:ok`)
   // one project's, by its path or its folder
-  assert.equal((await wb.forms({ project: b })).length, 1)
+  assert.equal((await wp.forms({ project: b })).length, 1)
   // a write needs the project: a form from the list says it; the token is read from its folder
-  await wb.hold(ok, 'waits for a')
-  assert.equal((await wb.form({ project: baseOf(b), page: 'other', name: 'ok' }))?.state, 'held')
-  await assert.rejects(wb.hold('other#ok', 'x'), /name the project/)
+  await wp.hold(ok, 'waits for a')
+  assert.equal((await wp.form({ project: baseOf(b), page: 'other', name: 'ok' }))?.state, 'held')
+  await assert.rejects(wp.hold('other#ok', 'x'), /name the project/)
   // per-project routes, put together
-  const statuses = await wb.status()
+  const statuses = await wp.status()
   assert.deepEqual(statuses.map(s => s.project).toSorted(), [baseOf(a), baseOf(b)].toSorted())
 
   // connected to one project under the shared server, by its address
@@ -387,21 +387,21 @@ test('the shared server: the lists across projects, each with its project; write
 })
 
 test('the shared server: one stream of every project, each event with its project', async () => {
-  const wb = await connect(hubBase)
+  const wp = await connect(hubBase)
   const got: LiveEvent[] = []
   const stop = new AbortController()
   const reading = (async () => {
-    for await (const e of wb.live({ kind: 'answer', signal: stop.signal })) {
+    for await (const e of wp.live({ kind: 'answer', signal: stop.signal })) {
       got.push(e)
       if (got.length === 2) break
     }
   })()
   await new Promise(r => setTimeout(r, 300))
-  appendEvent(path.join(a, '.whiteboard', 'events.ndjson'), { page: 'plan', type: 'merge', data: { go: 'yes' } })
-  appendEvent(path.join(b, '.whiteboard', 'events.ndjson'), { page: 'other', type: 'ok', data: {} })
+  appendEvent(path.join(a, '.workpad', 'events.ndjson'), { page: 'plan', type: 'merge', data: { go: 'yes' } })
+  appendEvent(path.join(b, '.workpad', 'events.ndjson'), { page: 'other', type: 'ok', data: {} })
   await reading
   stop.abort()
-  const projects = (await wb.projects()).map(p => [p.dir, p.base])
+  const projects = (await wp.projects()).map(p => [p.dir, p.base])
   const baseOf = (d: string) => projects.find(([x]) => x === d)![1]
   assert.deepEqual(
     got.map(e => [e.project, e.type]).toSorted(),

@@ -6,7 +6,7 @@ that fills the browser window with it (the same button, or Esc, puts it
 back).
 
 Attributes: `src` (required: an http(s) URL, or a path such as `demo.html`
-for `.whiteboard/pages/demo.html`), `height` (a number of pixels or a CSS
+for `.workpad/pages/demo.html`), `height` (a number of pixels or a CSS
 length, default 480), `compose=window`, `wide` (wider than the text column).
 
 ```markdown

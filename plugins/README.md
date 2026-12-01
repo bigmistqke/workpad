@@ -1,16 +1,16 @@
 # Writing a plugin
 
-How to extend whiteboard. The plugins in this folder are the built-in ones,
+How to extend workpad. The plugins in this folder are the built-in ones,
 and the best examples. Each one has a `README.md` that says what it does and
-how to use it; for those that add to pages it is what `whiteboard docs` tells
+how to use it; for those that add to pages it is what `workpad docs` tells
 an agent writing them. This file is for writing a plugin of your own.
 
-Everything that extends whiteboard is a plugin: syntax for pages,
+Everything that extends workpad is a plugin: syntax for pages,
 behaviour on every page, commands, events. A plugin is an object with a
 name, and everything it adds lives under that name, so two plugins can't
 collide: its block `:::name`, its events `name:…`, its command
-`whiteboard name`, its routes `/api/name/…` and its data folder
-`.whiteboard/name/`. Local plugins go in `.whiteboard/plugins/`.
+`workpad name`, its routes `/api/name/…` and its data folder
+`.workpad/name/`. Local plugins go in `.workpad/plugins/`.
 
 ## A block: a checklist the reader ticks
 
@@ -19,8 +19,8 @@ inside a line, or a code fence of that name. It renders on the server, and
 with a `client` it is mounted in the browser too.
 
 ```ts
-// .whiteboard/plugins/checklist/index.ts
-import { definePlugin, html, type DirectiveContext } from '@bigmistqke/whiteboard'
+// .workpad/plugins/checklist/index.ts
+import { definePlugin, html, type DirectiveContext } from '@bigmistqke/workpad'
 
 const toText = (node: any): string => node.value ?? (node.children ?? []).map(toText).join('')
 
@@ -45,14 +45,14 @@ export default function checklist() {
     },
     // its events, and whether a `wait` on the page hands them out (a tick is information: no)
     events: { 'checklist:tick': { description: '`{ checklist, item, checked }`' } },
-    // for `whiteboard docs`, under a `# Plugin: checklist` heading the core adds
+    // for `workpad docs`, under a `# Plugin: checklist` heading the core adds
     docs: () => 'A list the reader ticks:\n\n    :::checklist{name=launch}\n    - Write the changelog\n    :::\n',
   })
 }
 ```
 
 ```js
-// .whiteboard/plugins/checklist/public/client.js: its public/ folder is served, nothing else of it
+// .workpad/plugins/checklist/public/client.js: its public/ folder is served, nothing else of it
 export default function mount(el, { name, items }, api) {
   const ticked = () => {
     const state = new Map()
@@ -76,14 +76,14 @@ export default function mount(el, { name, items }, api) {
 ```
 
 ```ts
-// .whiteboard/config.ts
-import { defineConfig } from '@bigmistqke/whiteboard'
+// .workpad/config.ts
+import { defineConfig } from '@bigmistqke/workpad'
 import checklist from './plugins/checklist/index.ts'
 
 export default defineConfig({ plugins: [checklist()] })
 ```
 
-An agent can wait for a tick by asking for it: `whiteboard wait --page
+An agent can wait for a tick by asking for it: `workpad wait --page
 <file> --type checklist:tick`.
 
 ## Behaviour on every page: votes
@@ -91,9 +91,9 @@ An agent can wait for a tick by asking for it: `whiteboard wait --page
 A plugin can also put something on every page, and add commands:
 
 ```ts
-// .whiteboard/plugins/votes/index.ts
-import { definePlugin } from '@bigmistqke/whiteboard'
-import { read } from '@bigmistqke/whiteboard/log'
+// .workpad/plugins/votes/index.ts
+import { definePlugin } from '@bigmistqke/workpad'
+import { read } from '@bigmistqke/workpad/log'
 
 export default function votes() {
   return definePlugin({
@@ -109,7 +109,7 @@ export default function votes() {
         },
       },
     },
-    docs: () => 'The reader can vote a page up: a `votes:up` event. `whiteboard votes` counts them.',
+    docs: () => 'The reader can vote a page up: a `votes:up` event. `workpad votes` counts them.',
     // from setup: what the running server adds (routes, what it puts in its slots, the browser module)
     setup: () => ({ client: 'client.js' }),
   })
@@ -117,7 +117,7 @@ export default function votes() {
 ```
 
 ```js
-// .whiteboard/plugins/votes/public/client.js
+// .workpad/plugins/votes/public/client.js
 export default function mount(root, page, api) {
   const button = document.createElement('button')
   const draw = () => { button.textContent = `👍 ${api.events().filter(e => e.type === 'votes:up').length}` }
@@ -147,17 +147,17 @@ export default function mount(root, page, api) {
   `compose` attribute, that block's HTML as `ctx.children` (see below).
 - **`events`**, by type (`<plugin>:<what>`): a description each, and
   `handOut: true` for those an agent should get unasked, like a chat
-  message. `whiteboard docs` lists them.
+  message. `workpad docs` lists them.
 - **`style`**: a stylesheet on every page.
 - **`docs`**: markdown for agents: how to write its blocks, what its events
   mean, how to answer.
-- **`commands`**: `whiteboard <name>` and `whiteboard <name> <sub>`, with
+- **`commands`**: `workpad <name>` and `workpad <name> <sub>`, with
   declared options that the core parses and checks. A command gets the
   project, its event log (`ctx.eventsFile`, for
-  `@bigmistqke/whiteboard/log`), its token and server, what is open on each
+  `@bigmistqke/workpad/log`), its token and server, what is open on each
   page (`ctx.status`), handing out (`ctx.handOut`, what `wait` does), and
-  the project's state as data through its server (`ctx.wb`, the client of
-  `@bigmistqke/whiteboard/api`: forms, chats, agents, a live stream, hold
+  the project's state as data through its server (`ctx.wp`, the client of
+  `@bigmistqke/workpad/api`: forms, chats, agents, a live stream, hold
   and release). A config can declare commands of its own the same way,
   without a plugin (`commands` in the config). `live: true` on a command is
   reserved for a feature to come (a page's inline scripts calling it).
@@ -223,7 +223,7 @@ plugin's and a block's) name files in it: `'client.js'`. `definePlugin` puts
 it next to the module that calls it (`plugins/checklist/public/` for
 `plugins/checklist/index.ts`); say another with `public: new URL('./assets/',
 import.meta.url)`; a plain object plugin, or one written in the config, has
-`.whiteboard/public/`. A file named outside it is a config error. Browser
+`.workpad/public/`. A file named outside it is a config error. Browser
 code is JavaScript or TypeScript: a `.ts` file is served with its types
 stripped (Node's type stripping, as for server code: types only, so no
 `enum` or `namespace`, and imports name their `.ts` files). JSX still needs
@@ -238,7 +238,7 @@ on the page handle (YAML, as parsed) and the plugin's own `settings` in it
 (under `plugins:` by its name: `plugins: { toc: true }` is `true` for toc), `slot()` for its elements in the page's slots, `toast()` for a label in
 the corner that says what is going on and goes there (one that hides after a
 few seconds, or one that stays with a count), `badge()` for counts in the
-tab title, `blocks(markdown)` for whiteboard's own blocks inside what it draws
+tab title, `blocks(markdown)` for workpad's own blocks inside what it draws
 itself (HTML the server renders as on the page, whose blocks mount once it is
 in the page's content: `::chat{name=…}` gives a thread under each of its own
 notes), the `theme`, and `url(path)`: the address of one of the
@@ -251,12 +251,12 @@ is now and has `.on(fn)` for each change: `api.events()`,
 assets (scripts, styles, images, fonts) are served too.
 
 Something that covers the bottom of the window says how much in
-`--wb-inset-bottom`, and the page keeps clear of it. A plugin can't be
+`--wp-inset-bottom`, and the page keeps clear of it. A plugin can't be
 named like a built-in command or a folder of the core.
 
 ## Looking like the rest of the page
 
-A block that draws its own interface looks like whiteboard when it leaves
+A block that draws its own interface looks like workpad when it leaves
 the page's styles alone:
 
 - **Plain elements are styled already.** `button`, `input`, `textarea` and
@@ -266,12 +266,12 @@ the page's styles alone:
   The same goes for `kbd`, `code`, tables and lists in markdown it renders.
 - **Colours and sizes are variables on `:root`:** `--text`, `--muted`,
   `--bg`, `--surface`, `--tint` (a subtle fill), `--border`, `--accent` (and
-  `--accent-text` on it), `--ok`, `--warn`, `--bad`, `--wb-sending` (what
+  `--accent-text` on it), `--ok`, `--warn`, `--bad`, `--wp-sending` (what
   is on its way), the type sizes `--text-size` and `--ui-tiny`, the spacing
   steps `--space-xs` … `--space-2xl`, and `--radius-sm`. Each one is right
   in both themes, so a block needs no dark mode of its own. A canvas reads
   them with `getComputedStyle`, and draws again when `api.theme` changes.
-- **Don't build what whiteboard has.** A thread of messages is a chat:
+- **Don't build what workpad has.** A thread of messages is a chat:
   `::chat{name=…}` in the block's markdown, or through `api.blocks()` for
   things the reader makes in the browser (a note under each of them). It
   brings drafts, sending, unread marks and the agent's replies as small

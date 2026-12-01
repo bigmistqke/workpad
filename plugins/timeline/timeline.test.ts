@@ -23,8 +23,8 @@ const resolve = (name: string) =>
       } as any)
     : null
 const render = (source: string) => renderMarkdown(source, { page: 'p', file: '', resolve })
-const titles = (out: string) => [...out.matchAll(/<div class="wb-tl-title" data-wb-title>([\s\S]*?)<\/div>/g)].map(m => m[1])
-const steps = (out: string) => out.match(/<li class="wb-tl-step">/g)?.length ?? 0
+const titles = (out: string) => [...out.matchAll(/<div class="wp-tl-title" data-wp-title>([\s\S]*?)<\/div>/g)].map(m => m[1])
+const steps = (out: string) => out.match(/<li class="wp-tl-step">/g)?.length ?? 0
 
 test('timeline: each :::item is a step, its label the title; one without a label is untitled', async () => {
   const { html, problems } = await render(':::timeline\n### Not an item\nText.\n:::\n')
@@ -40,16 +40,16 @@ test('timeline: each :::item is a step, its label the title; one without a label
 test("timeline: headings in a step are its own, at any level; they start no step", async () => {
   const { html } = await render('::::timeline\n:::item[5a]\n## What it does\na\n\n### Detail\n:::\n::::\n')
   assert.equal(steps(html), 1)
-  assert.match(html, /<div class="wb-tl-body"><h2 id="what-it-does">What it does<\/h2>/)
+  assert.match(html, /<div class="wp-tl-body"><h2 id="what-it-does">What it does<\/h2>/)
 })
 
 test('timeline: a :when in a label is when the step happened, out of its title; a badge ending it at its right', async () => {
   const { html } = await render('::::timeline\n:::item[:when[2026-11-21 10:43] Made a repro :badge[done]]\nText.\n:::\n::::\n')
-  assert.match(html, /<time class="wb-tl-when">2026-11-21 10:43<\/time>/)
+  assert.match(html, /<time class="wp-tl-when">2026-11-21 10:43<\/time>/)
   const [title] = titles(html)
-  assert.match(title, /^<span class="wb-title-end"><span class="wb-badge" data-badge="done">done<\/span><\/span>/)
+  assert.match(title, /^<span class="wp-title-end"><span class="wp-badge" data-badge="done">done<\/span><\/span>/)
   assert.match(title, /Made a repro$/)
-  assert.doesNotMatch(title, /wb-when/)
+  assert.doesNotMatch(title, /wp-when/)
 })
 
 test('timeline: a timeline in a step is its sub steps', async () => {
@@ -83,5 +83,5 @@ test('timeline: a :when in any other heading renders as a time, written with col
     name: 'when',
     children: [{ type: 'text', value: '2026-11-24 19' }, { type: 'textDirective', name: '59' }],
   }
-  assert.equal(String(renderWhen({ node, children: [] } as any)), '<time class="wb-when">2026-11-24 19:59</time>')
+  assert.equal(String(renderWhen({ node, children: [] } as any)), '<time class="wp-when">2026-11-24 19:59</time>')
 })

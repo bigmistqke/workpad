@@ -1,4 +1,4 @@
-// `whiteboard claude doctor`: everything the channel needs to push the reader's answers into this
+// `workpad claude doctor`: everything the channel needs to push the reader's answers into this
 // session, checked one by one, with what to do about each that fails. Each of these broke a channel
 // without a word once: Claude Code drops a server's messages when the session wasn't started with the
 // channels flag, a session started from another folder never sees the project's .mcp.json, and an Esc
@@ -15,7 +15,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import type { CommandContext } from '../../src/define.ts'
 import { claudePid, claudeProcess, recordedSession } from './session.ts'
 
-const SERVER = 'whiteboard'
+const SERVER = 'workpad'
 const FLAG = '--dangerously-load-development-channels'
 
 type Mark = 'ok' | 'fail' | 'skip'
@@ -68,7 +68,7 @@ function probe(command: string, args: string[], cwd: string, env: NodeJS.Process
         jsonrpc: '2.0',
         id: 1,
         method: 'initialize',
-        params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'whiteboard-doctor', version: '1' } },
+        params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'workpad-doctor', version: '1' } },
       }) + '\n',
     )
   })
@@ -144,11 +144,11 @@ function claudeLaunch(pid: number): { args: string | null; cwd: string | null } 
   return { args: ps.status === 0 ? ps.stdout.trim() : null, cwd }
 }
 
-/** The whiteboard version a project pins (its package.json), and the one installed there, when it has them. */
+/** The workpad version a project pins (its package.json), and the one installed there, when it has them. */
 function pinned(dir: string): { pin: string | null; installed: string | null } {
   const pkg = readJson(path.join(dir, 'package.json'))?.value
-  const pin = pkg?.dependencies?.['@bigmistqke/whiteboard'] ?? pkg?.devDependencies?.['@bigmistqke/whiteboard'] ?? null
-  const installed = readJson(path.join(dir, 'node_modules', '@bigmistqke', 'whiteboard', 'package.json'))?.value?.version ?? null
+  const pin = pkg?.dependencies?.['@bigmistqke/workpad'] ?? pkg?.devDependencies?.['@bigmistqke/workpad'] ?? null
+  const installed = readJson(path.join(dir, 'node_modules', '@bigmistqke', 'workpad', 'package.json'))?.value?.version ?? null
   return { pin, installed }
 }
 
@@ -160,10 +160,10 @@ export async function doctor(ctx: CommandContext) {
   const mcpFile = path.join(dir, '.mcp.json')
   const mcp = readJson(mcpFile)
   const entry = mcp?.value?.mcpServers?.[SERVER]
-  if (!mcp) lines.push({ mark: 'fail', text: `no ${mcpFile}`, fix: 'whiteboard claude install' })
+  if (!mcp) lines.push({ mark: 'fail', text: `no ${mcpFile}`, fix: 'workpad claude install' })
   else if (mcp.value === undefined) lines.push({ mark: 'fail', text: `${mcpFile}: ${mcp.why}`, fix: 'fix the file' })
   else if (!entry?.command)
-    lines.push({ mark: 'fail', text: `${mcpFile} has no "${SERVER}" server`, fix: 'whiteboard claude install' })
+    lines.push({ mark: 'fail', text: `${mcpFile} has no "${SERVER}" server`, fix: 'workpad claude install' })
   else {
     const env = { ...process.env, CLAUDE_PROJECT_DIR: process.env.CLAUDE_PROJECT_DIR ?? dir, ...(entry.env ?? {}) }
     const command = expand(entry.command, env)
@@ -217,7 +217,7 @@ export async function doctor(ctx: CommandContext) {
   const server = await ctx.running().catch(err => ((stuckWhy = (err as Error).message), null))
   const { pin, installed } = pinned(dir)
   if (stuckWhy) lines.push({ mark: 'fail', text: stuckWhy, fix: 'restart the server' })
-  else if (!server) lines.push({ mark: 'fail', text: "the project's server isn't running", fix: 'whiteboard show <page> starts it; a shared server is started outside the sandboxes (whiteboard serve)' })
+  else if (!server) lines.push({ mark: 'fail', text: "the project's server isn't running", fix: 'workpad show <page> starts it; a shared server is started outside the sandboxes (workpad serve)' })
   else {
     const expected = installed ?? ctx.version
     lines.push(
@@ -231,10 +231,10 @@ export async function doctor(ctx: CommandContext) {
     )
     // the session as the channel follows it: what the hooks recorded for this claude process, else the environment's
     const session = pid ? (recordedSession(ctx.dataDir, claudeProcess()) ?? envSession) : envSession
-    if (pid && !session) lines.push({ mark: 'fail', text: 'no session id: the hooks recorded none and CLAUDE_CODE_SESSION_ID is empty', fix: 'whiteboard claude install, then restart the session' })
+    if (pid && !session) lines.push({ mark: 'fail', text: 'no session id: the hooks recorded none and CLAUDE_CODE_SESSION_ID is empty', fix: 'workpad claude install, then restart the session' })
     else if (session) {
       const channels: { session: string; confirmed: boolean }[] | null = await fetch(`${server.base}/api/channels`, {
-        headers: { 'x-whiteboard-token': ctx.token },
+        headers: { 'x-workpad-token': ctx.token },
         signal: AbortSignal.timeout(5000),
       })
         .then(r => (r.ok ? r.json() : null))
@@ -245,14 +245,14 @@ export async function doctor(ctx: CommandContext) {
         lines.push({
           mark: 'fail',
           text: `no channel holds a line for this session (${session}) at the server`,
-          fix: 'restart the session with the flag; when it has one already, see .whiteboard/claude/channel.log',
+          fix: 'restart the session with the flag; when it has one already, see .workpad/claude/channel.log',
         })
       else {
         lines.push({ mark: 'ok', text: `a channel holds a line for this session (${session})` })
         lines.push(
           mine.some(c => c.confirmed)
             ? { mark: 'ok', text: 'its ping was confirmed: what it pushes reaches the session' }
-            : { mark: 'fail', text: 'its ping was never confirmed: it listens on no page yet', fix: 'whiteboard agent ping, and confirm the pong it pushes' },
+            : { mark: 'fail', text: 'its ping was never confirmed: it listens on no page yet', fix: 'workpad agent ping, and confirm the pong it pushes' },
         )
         // it follows the pages the session is subscribed to, and no other: say which, so none isn't taken for all
         const pages = (await ctx.status().catch(() => [])).filter(p => p.subscribers.includes(session)).map(p => p.page)
@@ -260,7 +260,7 @@ export async function doctor(ctx: CommandContext) {
           mark: 'skip',
           text: pages.length
             ? `it follows ${pages.length} page${pages.length > 1 ? 's' : ''}, those this session is subscribed to: ${pages.join(', ')}`
-            : 'it follows no page: only those this session made (whiteboard new) or listened on by name (listen --page) are its own',
+            : 'it follows no page: only those this session made (workpad new) or listened on by name (listen --page) are its own',
         })
       }
     }

@@ -1,4 +1,4 @@
-// The command's side of listening (`whiteboard listen`): holding a listener at a server. A listen
+// The command's side of listening (`workpad listen`): holding a listener at a server. A listen
 // registers at its project's server first and only then reads the log, so from its first answer on
 // the server knows it listens. A listen without a page in a project of the machine's entries covers
 // the whole entry: the shared server names its projects (listeners.ts), at once and on every change,
@@ -100,7 +100,7 @@ export function everyProject(start: (project: Followed, signal: AbortSignal) => 
 
 /** What a channel's line does with what the server sends it (`CommandContext.channel`). */
 export interface ChannelHandlers {
-  /** `whiteboard agent ping` in the session: push the pong, with this code, into it */
+  /** `workpad agent ping` in the session: push the pong, with this code, into it */
   onPing(code: string): void
   /** the agent confirmed a pong: its messages reach it */
   onConfirmed(): void

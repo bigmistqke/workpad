@@ -12,7 +12,7 @@ answer:
 On lines that say where they are from, `data.at` says it too: in a
 `diff` fence, `"src/a.ts:12"` (a line of the new file), `"src/a.ts (old):9"`
 (a removed line), or `"src/a.ts:12 – src/a.ts:15"` for several. Any block
-can say where its parts are from with a `data-wb-at` attribute.
+can say where its parts are from with a `data-wp-at` attribute.
 
 Replies to a thread come as `comments:reply` (`data.replyTo` is the comment's
 id), and `comments:resolve` when the reader closed it. A thread stays on the
@@ -21,7 +21,7 @@ page until the reader closes it. Answer a comment the way it asks:
 - **It asks for a change:** edit the page. The thread stays, so say what you
   changed in a reply if it is not obvious.
 - **It asks a question:** reply in the thread:
-  `whiteboard append --page <file> --type comments:reply --data '{"replyTo":"<comment id>","text":"…"}'`
+  `workpad append --page <file> --type comments:reply --data '{"replyTo":"<comment id>","text":"…"}'`
 
 Your replies show as the agent's, and your own `listen` skips what you
 append, so you don't hear your own replies. Comments and replies are

@@ -6,7 +6,7 @@
 //       "include": ["~/rg/develop", "~/rg/develop/.claude/worktrees/*", "~/rg/worksite/jobs/*"],
 //       "exclude": ["~/rg/worksite/archive/**"] } } }
 //
-// Every folder an include matches, that no exclude matches and that has a `.whiteboard/` folder, is
+// Every folder an include matches, that no exclude matches and that has a `.workpad/` folder, is
 // a project of that entry. It is served at /<entry>/<path>/: <path> is the include's last literal
 // folder and what its wildcards matched (`develop`, `worktrees/cmux`, `jobs/2026-11-19-x`), with
 // `-2`, `-3` on a collision. Discovery is a pure function of the config and the disk, so the server
@@ -21,7 +21,7 @@ export interface EntryConfig {
   exclude?: string[]
   /**
    * whether its projects serve and watch their own files, when a project's config doesn't say:
-   * false watches only `.whiteboard/` (default: true, as a project's config has it)
+   * false watches only `.workpad/` (default: true, as a project's config has it)
    */
   files?: boolean
 }
@@ -53,28 +53,28 @@ export interface EntryProject {
 }
 
 /**
- * The machine folder: the machine config, `config.json`. `$WHITEBOARD_HOME`, else
- * `$XDG_CONFIG_HOME/whiteboard`, else `~/.config/whiteboard`. The shared server only reads it: what
+ * The machine folder: the machine config, `config.json`. `$WORKPAD_HOME`, else
+ * `$XDG_CONFIG_HOME/workpad`, else `~/.config/workpad`. The shared server only reads it: what
  * runs in the server (any project's plugins) must not change which folders it serves, nor how it is
  * started (see Entries in DESIGN.md).
  */
 export function machineDir(env: NodeJS.ProcessEnv = process.env): string {
-  if (env.WHITEBOARD_HOME) return path.resolve(env.WHITEBOARD_HOME)
+  if (env.WORKPAD_HOME) return path.resolve(env.WORKPAD_HOME)
   const xdg = env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config')
-  return path.join(xdg, 'whiteboard')
+  return path.join(xdg, 'workpad')
 }
 
 /**
  * The shared server's own folder, which it writes: its record (`server.json`), its log, the lock of
- * a start, and the overview's project. `$WHITEBOARD_STATE`, else `state/` in `$WHITEBOARD_HOME`
- * when that is set (a throwaway machine, in tests), else `$XDG_STATE_HOME/whiteboard`, else
- * `~/.local/state/whiteboard`.
+ * a start, and the overview's project. `$WORKPAD_STATE`, else `state/` in `$WORKPAD_HOME`
+ * when that is set (a throwaway machine, in tests), else `$XDG_STATE_HOME/workpad`, else
+ * `~/.local/state/workpad`.
  */
 export function stateDir(env: NodeJS.ProcessEnv = process.env): string {
-  if (env.WHITEBOARD_STATE) return path.resolve(env.WHITEBOARD_STATE)
-  if (env.WHITEBOARD_HOME) return path.join(path.resolve(env.WHITEBOARD_HOME), 'state')
+  if (env.WORKPAD_STATE) return path.resolve(env.WORKPAD_STATE)
+  if (env.WORKPAD_HOME) return path.join(path.resolve(env.WORKPAD_HOME), 'state')
   const xdg = env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state')
-  return path.join(xdg, 'whiteboard')
+  return path.join(xdg, 'workpad')
 }
 
 export const machineConfigFile = (dir = machineDir()) => path.join(dir, 'config.json')
@@ -109,7 +109,7 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
     // command would start a server of the project's own beside the shared one that serves it
     if (code === 'EPERM' || code === 'EACCES')
       throw new Error(
-        `cannot read ${file} (${code}): if this runs in a sandbox, it needs a read grant for ${dir}. Without it, whiteboard can't tell which server serves this project`,
+        `cannot read ${file} (${code}): if this runs in a sandbox, it needs a read grant for ${dir}. Without it, workpad can't tell which server serves this project`,
       )
     throw err
   }
@@ -145,7 +145,7 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
     throw new Error(`${file}: host must be an address to listen on, such as 0.0.0.0`)
   let origins: string[] | undefined
   if (raw.origins != null) {
-    const bad = () => new Error(`${file}: origins must be a list of origins, such as ["https://whiteboard.local"]`)
+    const bad = () => new Error(`${file}: origins must be a list of origins, such as ["https://workpad.local"]`)
     if (!Array.isArray(raw.origins)) throw bad()
     origins = []
     for (const o of raw.origins as unknown[]) {
@@ -156,7 +156,7 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
   }
   const url = raw.url == null ? undefined : asOrigin(raw.url)
   if (url === null)
-    throw new Error(`${file}: url must be an http or https address without a path, such as https://whiteboard.local`)
+    throw new Error(`${file}: url must be an http or https address without a path, such as https://workpad.local`)
   return {
     ...(port !== undefined && { port }),
     ...(raw.host != null && { host: raw.host as string }),
@@ -167,26 +167,26 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
 }
 
 /**
- * The address a server listens on, the shared one and a project's own: `$WHITEBOARD_HOST`, else the
+ * The address a server listens on, the shared one and a project's own: `$WORKPAD_HOST`, else the
  * machine config's `host`, else 127.0.0.1, this machine alone. A server in a container listens on
  * 0.0.0.0, for the container's own network to reach it.
  */
 export const listenHost = (config: MachineConfig | null, env: NodeJS.ProcessEnv = process.env): string =>
-  env.WHITEBOARD_HOST || config?.host || '127.0.0.1'
+  env.WORKPAD_HOST || config?.host || '127.0.0.1'
 
 /**
- * Where a server is reached, when not at http://localhost:<port>: `$WHITEBOARD_URL`, else the
+ * Where a server is reached, when not at http://localhost:<port>: `$WORKPAD_URL`, else the
  * machine config's `url` (pass the config for the shared server alone: a project's own server has a
  * port of its own, so one URL for all of them can't be). A server in a container, with no port on
- * this machine, is at an address of its own (`https://whiteboard.local`). The server records it,
+ * this machine, is at an address of its own (`https://workpad.local`). The server records it,
  * and the command line reaches it there. Null: at localhost, the default.
  */
 export function serverUrl(config: MachineConfig | null, env: NodeJS.ProcessEnv = process.env): string | null {
-  if (env.WHITEBOARD_URL) {
-    const url = asOrigin(env.WHITEBOARD_URL)
+  if (env.WORKPAD_URL) {
+    const url = asOrigin(env.WORKPAD_URL)
     if (!url)
       throw new Error(
-        `$WHITEBOARD_URL must be an http or https address without a path, such as https://whiteboard.local`,
+        `$WORKPAD_URL must be an http or https address without a path, such as https://workpad.local`,
       )
     return url
   }
@@ -202,9 +202,9 @@ export const expandHome = (p: string, home = os.homedir()): string =>
 
 const isGlobPart = (part: string) => /[*?[\]{}!]/.test(part)
 
-const hasWhiteboard = (dir: string) => {
+const hasWorkpad = (dir: string) => {
   try {
-    return fs.statSync(path.join(dir, '.whiteboard')).isDirectory()
+    return fs.statSync(path.join(dir, '.workpad')).isDirectory()
   } catch {
     return false
   }
@@ -234,7 +234,7 @@ const excluded = (dir: string, excludes: string[]) =>
 
 /**
  * Every project of the machine config's entries, in config order: the folders an include matches,
- * no exclude matches, with a `.whiteboard/` folder. A folder two includes match is one project, the
+ * no exclude matches, with a `.workpad/` folder. A folder two includes match is one project, the
  * first include's. `home`: what `~` means (for tests).
  */
 export function discover(config: MachineConfig, { home = os.homedir() }: { home?: string } = {}): EntryProject[] {
@@ -252,7 +252,7 @@ export function discover(config: MachineConfig, { home = os.homedir() }: { home?
         : [glob]
       for (const dir of dirs) {
         const posix = dir.split(path.sep).join('/')
-        if (seen.has(dir) || excluded(posix, excludes) || !hasWhiteboard(dir)) continue
+        if (seen.has(dir) || excluded(posix, excludes) || !hasWorkpad(dir)) continue
         seen.add(dir)
         const place = placeOf(glob, posix)
         const wanted = `/${entry}/${[place.group, place.name].filter(Boolean).join('/')}`
@@ -305,7 +305,7 @@ export function followEntries(
       const config = read()
       projects = config ? discover(config, { home }) : []
     } catch (err) {
-      console.error(`whiteboard: entries: ${(err as Error).message}`)
+      console.error(`workpad: entries: ${(err as Error).message}`)
       return current
     }
     const key = JSON.stringify(projects)
@@ -341,8 +341,8 @@ export function entryFolders(config: MachineConfig, { home = os.homedir() }: { h
 
 /**
  * What the shared server needs of the disk, for whatever boxes it in (a sandbox wrapper, see
- * `whiteboard paths`): `write`, the entries' folders and its own state folder; `read`, the machine
- * config and whiteboard itself.
+ * `workpad paths`): `write`, the entries' folders and its own state folder; `read`, the machine
+ * config and workpad itself.
  */
 export function serverPaths(
   config: MachineConfig,

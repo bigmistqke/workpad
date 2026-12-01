@@ -1,37 +1,37 @@
 /* Tabs (index.ts): the items over each other in one grid cell, so the pane is as tall as the
-   tallest; one shows. Before the browser marks one (data-wb-tab), the first. */
-.wb-tabs {
+   tallest; one shows. Before the browser marks one (data-wp-tab), the first. */
+.wp-tabs {
   display: grid;
   outline: none;
 }
-.wb-tabs:focus-visible {
+.wp-tabs:focus-visible {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) var(--tint-strong), transparent);
 }
-.wb-tabs > .wb-tabs-item {
+.wp-tabs > .wp-tabs-item {
   grid-area: 1 / 1;
   min-width: 0;
 }
-.wb-tabs > .wb-tabs-item > :first-child {
+.wp-tabs > .wp-tabs-item > :first-child {
   margin-top: 0;
 }
-.wb-tabs > .wb-tabs-item > :last-child {
+.wp-tabs > .wp-tabs-item > :last-child {
   margin-bottom: 0;
 }
-.wb-tabs-window:not([data-wb-tab]) > .wb-window-body > .wb-tabs > .wb-tabs-item:not(:first-child),
-.wb-tabs-window[data-wb-tab] > .wb-window-body > .wb-tabs > .wb-tabs-item:not([data-wb-current]) {
+.wp-tabs-window:not([data-wp-tab]) > .wp-window-body > .wp-tabs > .wp-tabs-item:not(:first-child),
+.wp-tabs-window[data-wp-tab] > .wp-window-body > .wp-tabs > .wp-tabs-item:not([data-wp-current]) {
   visibility: hidden;
 }
 
 /* the header: ‹ A B C › ; the tabs share the bar with the label, and a row too long scrolls
    sideways between ‹ and ›, its scrollbar hidden (the arrows and ← → step through it) */
-.wb-tabs-nav {
+.wp-tabs-nav {
   display: flex;
   align-items: center;
   gap: var(--space-2xs);
   flex: 0 1 auto;
   min-width: 0;
 }
-.wb-tabs-list {
+.wp-tabs-list {
   /* positioned: its tabs' offsetLeft is measured from it (client.ts scrolls the one showing in) */
   position: relative;
   display: flex;
@@ -40,10 +40,10 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
-.wb-tabs-list::-webkit-scrollbar {
+.wp-tabs-list::-webkit-scrollbar {
   display: none;
 }
-.wb-tabs-tab {
+.wp-tabs-tab {
   flex: none;
   font: var(--ui-tiny) / 1 var(--sans);
   font-variant-numeric: tabular-nums;
@@ -55,37 +55,37 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.wb-tabs-tab > * {
+.wp-tabs-tab > * {
   margin: 0;
 }
-.wb-tabs-tab:hover {
+.wp-tabs-tab:hover {
   color: var(--text);
   background: color-mix(in srgb, var(--text) var(--tint-faint), transparent);
 }
-.wb-tabs-tab:focus-visible {
+.wp-tabs-tab:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) var(--tint-strong), transparent);
   outline-offset: -2px;
 }
-.wb-tabs-tab[aria-selected='true'] {
+.wp-tabs-tab[aria-selected='true'] {
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) var(--tint-strong), transparent);
   background: color-mix(in srgb, var(--accent) var(--tint-faint), transparent);
 }
-.wb-tabs-window:not([data-wb-tab]) > .wb-window-bar .wb-tabs-prev,
-.wb-tabs-window[data-wb-first] > .wb-window-bar .wb-tabs-prev,
-.wb-tabs-window[data-wb-last] > .wb-window-bar .wb-tabs-next {
+.wp-tabs-window:not([data-wp-tab]) > .wp-window-bar .wp-tabs-prev,
+.wp-tabs-window[data-wp-first] > .wp-window-bar .wp-tabs-prev,
+.wp-tabs-window[data-wp-last] > .wp-window-bar .wp-tabs-next {
   opacity: 0.35;
   pointer-events: none;
 }
 
 /* a badge ending a tab's label: after it, on its line (the renderer puts it first, for a title's
    float, base.css: a tab is one line, never wrapping) */
-.wb-tabs-tab:has(> .wb-title-end) {
+.wp-tabs-tab:has(> .wp-title-end) {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
 }
-.wb-tabs-tab > .wb-title-end {
+.wp-tabs-tab > .wp-title-end {
   float: none;
   order: 1;
   height: auto;
@@ -93,6 +93,6 @@
 }
 
 /* a form that is an item: its tab is its title, not shown again over it */
-.wb-tabs-item > form.wb-form > .wb-form-title {
+.wp-tabs-item > form.wp-form > .wp-form-title {
   display: none;
 }

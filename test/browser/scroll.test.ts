@@ -1,4 +1,4 @@
-// `whiteboard scroll`: an agent shows the reader a place on a page they have open.
+// `workpad scroll`: an agent shows the reader a place on a page they have open.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, project, until } from './project.ts'
@@ -7,7 +7,7 @@ const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => 
 const PAGE = `# Scroll\n\n${filler(60, 'Top')}\n\n## The far heading\n\n${filler(60, 'Middle')}\n\n:::details[Closed details]\n${filler(20, 'Inside')}\n\nThe hidden sentence.\n:::\n\n${filler(40, 'Lower')}\n\n:::form{name=far-question}\n:text[Why]{name=why}\n:::\n\n${filler(20, 'End')}\n`
 
 test(
-  'whiteboard scroll: to a heading, into a closed details, to a form; nothing matching or no tab open says so',
+  'workpad scroll: to a heading, into a closed details, to a form; nothing matching or no tab open says so',
   { timeout: 60000 },
   async t => {
     const proj = await project({ pages: { s: PAGE, other: '# Other\n' } })

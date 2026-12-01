@@ -1,27 +1,27 @@
-// Named forms: whiteboard's one interaction primitive, in the browser. A `<form name>` without an
+// Named forms: workpad's one interaction primitive, in the browser. A `<form name>` without an
 // `action` (one with an action submits normally) is a question; submitting it appends an event
 // whose type is the form's name, the button its `action` and the fields its `data`. This holds on
 // every page.
 //
 // What the core does with such a form, without drawing anything:
-// - sends a submit as an event, shown at once (optimistic), and says how that went: `data-wb-state`
+// - sends a submit as an event, shown at once (optimistic), and says how that went: `data-wp-state`
 //   is sending (shown, not yet confirmed), sent or failed (taken back);
 // - keeps what the reader typed until it is sent (localStorage, per page and form), across
 //   re-renders and reloads;
-// - puts the last answer back into the form, and its button in `data-wb-sent`;
+// - puts the last answer back into the form, and its button in `data-wp-sent`;
 // - marks where the form stands, from the log and the listeners, with one of these attributes:
-//     data-wb-open      no answer yet, or the agent asks again (a listen asks for it by name after
+//     data-wp-open      no answer yet, or the agent asks again (a listen asks for it by name after
 //                       its answer was handled)
-//     data-wb-pending   answered, but no agent has received the answer yet
-//     data-wb-received  an agent received the answer, and hasn't handled it yet
-//     data-wb-handled   the agent handled its latest answer; data-wb-outcome quotes it in one line
-//     data-wb-held      an agent put it on hold (`whiteboard hold`): the attribute is the reason,
-//                       said on the form too (`.wb-form-held`), as it doesn't wait for the reader now
-//     data-wb-settled   answered elsewhere (`whiteboard settle`)
-// and, for a few seconds after a send went through, `data-wb-just-sent`, to confirm it
+//     data-wp-pending   answered, but no agent has received the answer yet
+//     data-wp-received  an agent received the answer, and hasn't handled it yet
+//     data-wp-handled   the agent handled its latest answer; data-wp-outcome quotes it in one line
+//     data-wp-held      an agent put it on hold (`workpad hold`): the attribute is the reason,
+//                       said on the form too (`.wp-form-held`), as it doesn't wait for the reader now
+//     data-wp-settled   answered elsewhere (`workpad settle`)
+// and, for a few seconds after a send went through, `data-wp-just-sent`, to confirm it
 //
 // How that looks is the page's: it styles the attributes, and can follow `api.forms.on`. A form
-// marked `data-wb-self` (or inside an element that is) keeps its own fields: no drafts and no last
+// marked `data-wp-self` (or inside an element that is) keeps its own fields: no drafts and no last
 // answer are written into it, for a block's component that shows them itself.
 import type { Api, FormState, FormStatus } from '../define'
 import { STATES, settleNested, isQuestionName, questionState } from '../status.ts'
@@ -38,17 +38,17 @@ let page = ''
 const managed = (form: HTMLFormElement) =>
   isQuestionName(form.getAttribute('name') ?? '') && !form.hasAttribute('action')
 const forms = () => [...root.querySelectorAll('form')].filter(managed)
-const keepsOwnFields = (form: HTMLFormElement) => !!form.closest('[data-wb-self]')
+const keepsOwnFields = (form: HTMLFormElement) => !!form.closest('[data-wp-self]')
 
 // ---- reading and writing a form ----------------------------------------------------------------
 
 // An option for an answer not on the list (`:radio[Other]{name=… other}`): a radio or checkbox
-// marked `data-wb-other`, with a text box (`data-wb-other-text`, no name of its own) in its label.
+// marked `data-wp-other`, with a text box (`data-wp-other-text`, no name of its own) in its label.
 // It sends what was typed; typing picks it; an answer that is none of the other options goes back
 // into its box.
 const otherText = (option: HTMLInputElement) =>
-  option.closest('label')?.querySelector<HTMLInputElement>('[data-wb-other-text]') ?? null
-const isOther = (el: Element): boolean => el instanceof HTMLInputElement && el.hasAttribute('data-wb-other')
+  option.closest('label')?.querySelector<HTMLInputElement>('[data-wp-other-text]') ?? null
+const isOther = (el: Element): boolean => el instanceof HTMLInputElement && el.hasAttribute('data-wp-other')
 
 function readForm(form: HTMLFormElement): Data {
   const data: Data = {}
@@ -104,8 +104,8 @@ function writeForm(form: HTMLFormElement, data: Data) {
 /** Typing in an other-option's box picks it (and an empty box, for a checkbox, unpicks it). */
 function onOtherInput(e: Event) {
   const text = e.target as HTMLInputElement
-  if (!text.matches?.('[data-wb-other-text]')) return
-  const option = text.closest('label')?.querySelector<HTMLInputElement>('[data-wb-other]')
+  if (!text.matches?.('[data-wp-other-text]')) return
+  const option = text.closest('label')?.querySelector<HTMLInputElement>('[data-wp-other]')
   if (!option) return
   if (text.value.trim()) option.checked = true
   else if (option.type === 'checkbox') option.checked = false
@@ -113,7 +113,7 @@ function onOtherInput(e: Event) {
 
 // ---- drafts ------------------------------------------------------------------------------------
 
-const draftKey = (form: HTMLFormElement) => storageKey(`wb-draft:${page}:${form.getAttribute('name')}`)
+const draftKey = (form: HTMLFormElement) => storageKey(`wp-draft:${page}:${form.getAttribute('name')}`)
 
 function saveDraft(e: Event) {
   const form = (e.target as Element | null)?.closest?.('form')
@@ -147,12 +147,12 @@ const dropDraft = (form: HTMLFormElement) => {
   }
 }
 
-/** Each form's last answer: its button in data-wb-sent, and with `prefill` its fields. */
+/** Each form's last answer: its button in data-wp-sent, and with `prefill` its fields. */
 function restoreLast(prefill: boolean) {
   for (const form of forms()) {
     const last = api.last(form.getAttribute('name')!)
     if (!last) continue
-    form.dataset.wbSent = last.action ?? ''
+    form.dataset.wpSent = last.action ?? ''
     if (prefill && !keepsOwnFields(form)) writeForm(form, last.data)
   }
 }
@@ -160,7 +160,7 @@ function restoreLast(prefill: boolean) {
 /** What each form is sending now, as sent: the same answer again is not sent twice. */
 const inFlight = new WeakMap<HTMLFormElement, string>()
 
-// The button that sent it says how that goes, in its own text and colour (`data-wb-send` on it):
+// The button that sent it says how that goes, in its own text and colour (`data-wp-send` on it):
 // "Sending…" (grey) while on its way, "✓ Sent" (green) a moment once the server has it, then its own
 // label again; "Try again" (red) when no try got through, until it is pressed. It keeps its width
 // meanwhile.
@@ -182,7 +182,7 @@ function sendState(button: HTMLButtonElement | null, state: Send | null) {
     if (!saved) return
     button.innerHTML = saved.html
     button.style.minWidth = ''
-    delete button.dataset.wbSend
+    delete button.dataset.wpSend
     labels.delete(button)
     return
   }
@@ -191,15 +191,15 @@ function sendState(button: HTMLButtonElement | null, state: Send | null) {
     labels.set(button, saved)
     button.style.minWidth = `${button.getBoundingClientRect().width}px`
   }
-  button.dataset.wbSend = state
+  button.dataset.wpSend = state
   button.textContent = SEND_TEXT[state]
   // confirmed: said for a moment, then the button is itself again
   if (state === 'sent') saved.timer = setTimeout(() => sendState(button, null), 2000)
 }
 
 // Optimistic: the answer is the form's at once (api.append puts it in the events, so the form is
-// marked pending), with `data-wb-state="sending"` saying it is still on its way, and its button
-// saying so (sendState); `sent` once the server has it, with the short `data-wb-just-sent` to
+// marked pending), with `data-wp-state="sending"` saying it is still on its way, and its button
+// saying so (sendState); `sent` once the server has it, with the short `data-wp-just-sent` to
 // confirm it. Should it not get through, the answer leaves the form again: `failed`, the button
 // the form had before, the draft kept.
 async function onSubmit(e: SubmitEvent) {
@@ -214,35 +214,35 @@ async function onSubmit(e: SubmitEvent) {
   const sent = JSON.stringify([action, data])
   if (inFlight.get(form) === sent) return
   inFlight.set(form, sent)
-  const before = form.dataset.wbSent
-  form.dataset.wbState = 'sending'
-  form.dataset.wbSent = action ?? ''
-  form.removeAttribute('data-wb-just-sent')
+  const before = form.dataset.wpSent
+  form.dataset.wpState = 'sending'
+  form.dataset.wpSent = action ?? ''
+  form.removeAttribute('data-wp-just-sent')
   sendState(button, 'sending')
   showStatus(form)
   try {
     await api.append(form.getAttribute('name')!, data, action)
     if (inFlight.get(form) !== sent) return // a newer answer took its place
     dropDraft(form)
-    form.dataset.wbState = 'sent'
+    form.dataset.wpState = 'sent'
     sendState(button, 'sent')
     // for the page to confirm the send: set for a few seconds after it
-    form.toggleAttribute('data-wb-just-sent', true)
+    form.toggleAttribute('data-wp-just-sent', true)
     clearTimeout(justSent.get(form))
     justSent.set(
       form,
       setTimeout(() => {
-        form.removeAttribute('data-wb-just-sent')
+        form.removeAttribute('data-wp-just-sent')
         showStatus(form)
       }, 3000),
     )
     showStatus(form)
   } catch (err) {
     if (inFlight.get(form) !== sent) return
-    form.dataset.wbState = 'failed'
+    form.dataset.wpState = 'failed'
     sendState(button, 'failed')
-    if (before == null) delete form.dataset.wbSent
-    else form.dataset.wbSent = before
+    if (before == null) delete form.dataset.wpSent
+    else form.dataset.wpSent = before
     showStatus(form)
     console.error(err)
   } finally {
@@ -253,7 +253,7 @@ async function onSubmit(e: SubmitEvent) {
 // ---- where each form stands --------------------------------------------------------------------
 
 // What a sent answer came to, said beside the form's last send button, where the eye is when it is
-// pressed (a line over the form was out of view below a long list of options): `.wb-form-status`,
+// pressed (a line over the form was out of view below a long list of options): `.wp-form-status`,
 // "waiting for an agent to receive it", or `data-kind="bad"` "couldn't send it". Never what the
 // button says already (sendState): nothing while sending, no "sent".
 const sendButtons = (form: HTMLFormElement) =>
@@ -263,19 +263,19 @@ const sendButtons = (form: HTMLFormElement) =>
 
 function showStatus(form: HTMLFormElement) {
   const text =
-    form.dataset.wbState === 'failed'
+    form.dataset.wpState === 'failed'
       ? (["couldn't send it", 'bad'] as const)
-      : form.dataset.wbState === 'sending'
+      : form.dataset.wpState === 'sending'
         ? null
-        : form.hasAttribute('data-wb-pending')
+        : form.hasAttribute('data-wp-pending')
           ? (['waiting for an agent to receive it', null] as const)
-          : form.hasAttribute('data-wb-received')
+          : form.hasAttribute('data-wp-received')
             ? (['the agent has it', null] as const)
             : null
-  let el = form.querySelector<HTMLElement>('.wb-form-status')
+  let el = form.querySelector<HTMLElement>('.wp-form-status')
   const last = sendButtons(form).at(-1)
   if (!text || !last) return void el?.remove()
-  if (!el) el = Object.assign(document.createElement('span'), { className: 'wb-form-status' })
+  if (!el) el = Object.assign(document.createElement('span'), { className: 'wp-form-status' })
   el.setAttribute('role', 'status')
   if (el.previousElementSibling !== last) last.after(el)
   el.textContent = text[0]
@@ -284,12 +284,12 @@ function showStatus(form: HTMLFormElement) {
 }
 
 const ATTR: Record<FormState, string> = {
-  open: 'data-wb-open',
-  pending: 'data-wb-pending',
-  received: 'data-wb-received',
-  handled: 'data-wb-handled',
-  held: 'data-wb-held',
-  settled: 'data-wb-settled',
+  open: 'data-wp-open',
+  pending: 'data-wp-pending',
+  received: 'data-wp-received',
+  handled: 'data-wp-handled',
+  held: 'data-wp-held',
+  settled: 'data-wp-settled',
 }
 
 /**
@@ -297,12 +297,12 @@ const ATTR: Record<FormState, string> = {
  * page's, put back after each update; it goes once the form is released.
  */
 function showHold(form: HTMLFormElement, reason: string | null) {
-  let el = form.querySelector<HTMLElement>(':scope > .wb-form-held')
+  let el = form.querySelector<HTMLElement>(':scope > .wp-form-held')
   if (reason == null) return void el?.remove()
   if (!el) {
-    el = Object.assign(document.createElement('p'), { className: 'wb-form-held' })
+    el = Object.assign(document.createElement('p'), { className: 'wp-form-held' })
     el.setAttribute('role', 'note')
-    const title = form.querySelector(':scope > .wb-form-title')
+    const title = form.querySelector(':scope > .wp-form-title')
     if (title) title.after(el)
     else form.prepend(el)
   }
@@ -359,8 +359,8 @@ function mark() {
     // held: the attribute says why
     if (hold) form.setAttribute(ATTR.held, hold.reason)
     showHold(form, hold ? hold.reason : null)
-    if (state === 'received' || state === 'handled') form.dataset.wbOutcome = outcome(last!.data, last!.action)
-    else delete form.dataset.wbOutcome
+    if (state === 'received' || state === 'handled') form.dataset.wpOutcome = outcome(last!.data, last!.action)
+    else delete form.dataset.wpOutcome
     showStatus(form)
     return { form, name, state, last, hold }
   })
@@ -407,7 +407,7 @@ export function trackForms(el: HTMLElement, pageId: string, core: Api) {
     for (const form of fresh) {
       const last = api.last(form.getAttribute('name')!)
       if (!last) continue
-      form.dataset.wbSent = last.action ?? ''
+      form.dataset.wpSent = last.action ?? ''
       if (!keepsOwnFields(form)) writeForm(form, last.data)
     }
     restoreDrafts()

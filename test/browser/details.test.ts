@@ -14,7 +14,7 @@ test('an open details keeps its summary at the top, and a nested one stacks belo
     await proj.close()
   })
   await page.goto(proj.url('d'))
-  const nav = await page.$eval('.wb-nav', el => el.getBoundingClientRect().height)
+  const nav = await page.$eval('.wp-nav', el => el.getBoundingClientRect().height)
   const outer = 'details > summary >> text=Outer',
     inner = 'details details > summary >> text=Inner'
   const outerHeight = await page.locator(outer).evaluate(el => el.closest('summary')!.getBoundingClientRect().height)
@@ -78,11 +78,11 @@ test('the list of chats no longer on the page keeps its title at the top too', {
       JSON.stringify({ chat: 'gone', text: `Old message ${i}.` }),
     )
   await page.goto(proj.url('o'))
-  const summary = page.locator('.wb-orphans summary')
+  const summary = page.locator('.wp-orphans summary')
   await summary.click()
   await page.locator('text=Old message 30.').scrollIntoViewIfNeeded()
   await page.waitForTimeout(100)
-  const nav = await page.$eval('.wb-nav', el => el.getBoundingClientRect().height)
+  const nav = await page.$eval('.wp-nav', el => el.getBoundingClientRect().height)
   const top = await summary.evaluate(el => el.getBoundingClientRect().top)
   assert.ok(Math.abs(top - nav) < 1.5, `its title under the header (${top} vs ${nav})`)
   assert.deepEqual(errors, [])

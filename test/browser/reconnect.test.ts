@@ -11,7 +11,7 @@ import { browser, project, until } from './project.ts'
 
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
 const PAGE = `# Reconnect\n\n${filler(80, 'Top')}\n\n## The far heading\n\n${filler(80, 'Below')}\n`
-// a plugin of the project's own, its browser files in .whiteboard/public/
+// a plugin of the project's own, its browser files in .workpad/public/
 const CONFIG = `export default { plugins: [{ name: 'probe', style: 'probe.css', setup: () => ({ client: 'probe.js' }) }] }\n`
 const CLIENT = `export default () => { document.documentElement.dataset.probe = 'one' }\n`
 const STYLE = `h1 { letter-spacing: 1px }\n`
@@ -20,7 +20,7 @@ async function setup(t: { after(fn: () => Promise<void>): void }) {
   const proj = await project({
     config: CONFIG,
     pages: { r: PAGE },
-    files: { '.whiteboard/public/probe.js': CLIENT, '.whiteboard/public/probe.css': STYLE },
+    files: { '.workpad/public/probe.js': CLIENT, '.workpad/public/probe.css': STYLE },
   })
   const { browser: b, page } = await browser()
   t.after(async () => {
@@ -36,7 +36,7 @@ async function setup(t: { after(fn: () => Promise<void>): void }) {
     ws.connectToServer()
   })
   await page.goto(proj.url('r'))
-  const live = () => page.evaluate(() => 'wbLive' in document.documentElement.dataset)
+  const live = () => page.evaluate(() => 'wpLive' in document.documentElement.dataset)
   await until('live', async () => (await live()) || null)
   return {
     proj,
@@ -80,7 +80,7 @@ test('browser code that changed while the page was cut off reloads it once it is
   assert.equal(await page.evaluate(() => document.documentElement.dataset.probe), 'one')
   await page.evaluate(() => ((window as unknown as { marker: boolean }).marker = true))
   await cut()
-  fs.writeFileSync(path.join(proj.dir, '.whiteboard/public/probe.js'), CLIENT.replace("'one'", "'two'"))
+  fs.writeFileSync(path.join(proj.dir, '.workpad/public/probe.js'), CLIENT.replace("'one'", "'two'"))
   await new Promise(r => setTimeout(r, 300))
   await restore().catch(() => {})
   await until(
@@ -100,7 +100,7 @@ test(
     const spacing = () => page.evaluate(() => getComputedStyle(document.querySelector('h1')!).letterSpacing)
     assert.equal(await spacing(), '1px')
     await cut()
-    fs.writeFileSync(path.join(proj.dir, '.whiteboard/public/probe.css'), STYLE.replace('1px', '3px'))
+    fs.writeFileSync(path.join(proj.dir, '.workpad/public/probe.css'), STYLE.replace('1px', '3px'))
     await new Promise(r => setTimeout(r, 300))
     await restore()
     await until('the new style', async () => (await spacing()) === '3px' || null, 10000)

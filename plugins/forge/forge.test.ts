@@ -4,9 +4,9 @@ import { forgeLinks, kindOf, parseRemote } from './index.ts'
 import { renderMarkdown } from '../../src/pages/markdown.ts'
 
 test('forge: a remote URL gives its host and repository, https or ssh', () => {
-  assert.deepEqual(parseRemote('https://github.com/bigmistqke/whiteboard.git'), {
+  assert.deepEqual(parseRemote('https://github.com/bigmistqke/workpad.git'), {
     host: 'github.com',
-    repo: 'bigmistqke/whiteboard',
+    repo: 'bigmistqke/workpad',
   })
   assert.deepEqual(parseRemote('git@gitlab.example.com:group/sub/project.git\n'), {
     host: 'gitlab.example.com',

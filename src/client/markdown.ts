@@ -43,7 +43,7 @@ export function markdown(text: string): Promise<string> {
 // ---- the agent's chat messages, as small pages ------------------------------------------------------
 // Rendered by the server by their id (Api.message): every block, as on the page. Cached by id and
 // text, so an edited message renders again. Their islands go to the page module to mount
-// (`wb-islands`), the same way the page's own do.
+// (`wp-islands`), the same way the page's own do.
 
 const messages = new Map<string, Promise<string>>()
 let pending: { id: string; resolve: (html: string) => void; reject: (err: unknown) => void; key: string }[] = []
@@ -75,7 +75,7 @@ async function flushMessages() {
       styles: string[]
     }
     linkStyles(styles)
-    document.dispatchEvent(new CustomEvent('wb-islands', { detail: islands }))
+    document.dispatchEvent(new CustomEvent('wp-islands', { detail: islands }))
     batch.forEach((b, i) => b.resolve(html[i] ?? ''))
   } catch (err) {
     for (const b of batch) {
@@ -101,7 +101,7 @@ export function message(event: { id: string; data: Record<string, unknown> }): P
 
 // ---- markdown a plugin's client puts in what it draws ----------------------------------------------
 // Rendered by the server with every block, as on the page (Api.blocks): a chat in a plugin's own
-// thread, say. Cached by text. Their islands go to the page module to mount (`wb-islands`), as a
+// thread, say. Cached by text. Their islands go to the page module to mount (`wp-islands`), as a
 // message's do, once the HTML is in the page.
 
 const rendered = new Map<string, Promise<string>>()
@@ -123,7 +123,7 @@ async function flushBlocks(page: string) {
       styles: string[]
     }
     linkStyles(styles)
-    document.dispatchEvent(new CustomEvent('wb-islands', { detail: islands }))
+    document.dispatchEvent(new CustomEvent('wp-islands', { detail: islands }))
     batch.forEach((b, i) => b.resolve(html[i] ?? ''))
   } catch (err) {
     for (const b of batch) {

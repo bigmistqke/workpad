@@ -61,10 +61,10 @@ test('pageDocument: the render, the parts and a handoff saying how the page is p
       },
     )
   const handoff = (html: string) =>
-    JSON.parse(/<script type="application\/json" id="wb-page">([\s\S]*?)<\/script>/.exec(html)![1]!)
+    JSON.parse(/<script type="application\/json" id="wp-page">([\s\S]*?)<\/script>/.exec(html)![1]!)
   const served = doc(true)
   assert.match(served, /<title>Plan<\/title>/)
-  assert.match(served, /<pre class="wb-error" role="alert">a notice<\/pre>/)
+  assert.match(served, /<pre class="wp-error" role="alert">a notice<\/pre>/)
   assert.match(served, /<script type="module" src="\/rg\/_\/runtime.js">/)
   assert.deepEqual((({ live, base, frontmatter, stamps }) => ({ live, base, frontmatter, stamps }))(handoff(served)), {
     live: true,
@@ -97,8 +97,8 @@ test("pluginParts: a plugin's slot markup, in its own element in each slot, in p
   assert.match(doc, /<meta name=a>[\s\S]*<\/head>/)
   assert.match(
     doc,
-    /<div data-wb-slot="bottom"><div data-plugin="a"><aside id=a-drawer><\/aside><\/div><div data-plugin="b"><aside id=b-drawer><\/aside><\/div><\/div>/,
+    /<div data-wp-slot="bottom"><div data-plugin="a"><aside id=a-drawer><\/aside><\/div><div data-plugin="b"><aside id=b-drawer><\/aside><\/div><\/div>/,
   )
-  assert.match(doc, /<div id="wb-dock" data-wb-slot="corner"><div data-plugin="a"><b>a<\/b><\/div><\/div>/)
-  assert.match(doc, /<div data-wb-slot="aside"><\/div>/, 'a slot nobody filled is there, empty')
+  assert.match(doc, /<div id="wp-dock" data-wp-slot="corner"><div data-plugin="a"><b>a<\/b><\/div><\/div>/)
+  assert.match(doc, /<div data-wp-slot="aside"><\/div>/, 'a slot nobody filled is there, empty')
 })

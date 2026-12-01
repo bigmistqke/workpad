@@ -4,7 +4,7 @@
 // colours (16, 256 and true colour), bold, a progress line `\r` writes over, the cursor moving.
 // Rendered on the server to plain HTML, so nothing runs on the page and a built site has it too.
 import fs from 'node:fs'
-import { definePlugin, html, raw, type FenceContext, type Plugin } from '@bigmistqke/whiteboard'
+import { definePlugin, html, raw, type FenceContext, type Plugin } from '@bigmistqke/workpad'
 import xtermHeadless from '@xterm/headless'
 import xtermSerialize from '@xterm/addon-serialize'
 import { builtinPublic } from '../../src/package.ts'
@@ -69,12 +69,12 @@ export async function toHtml(text: string): Promise<string> {
       .trim()
   )
     rows.pop()
-  return rows.map(r => `<span class="wb-ansi-row">${r}</span>`).join('\n')
+  return rows.map(r => `<span class="wp-ansi-row">${r}</span>`).join('\n')
 }
 
 export async function render(ctx: FenceContext) {
   // a window around it, as around any block, is `compose=window` (with `title=` its label)
-  return html`<pre class="wb-ansi"><code>${raw(await toHtml(ctx.text))}</code></pre>`
+  return html`<pre class="wp-ansi"><code>${raw(await toHtml(ctx.text))}</code></pre>`
 }
 
 export default function ansi(): Plugin {

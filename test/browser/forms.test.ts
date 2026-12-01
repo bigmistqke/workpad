@@ -30,10 +30,10 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   const state = () =>
     page.evaluate(() => {
       const f = document.querySelector('form[name=pick]')!
-      const button = document.querySelector<HTMLElement>('#wb-dock [data-toast=waiting]')
+      const button = document.querySelector<HTMLElement>('#wp-dock [data-toast=waiting]')
       return {
-        attrs: [...f.attributes].map(a => a.name).filter(n => n.startsWith('data-wb')),
-        summary: !!document.querySelector('.wb-summary'),
+        attrs: [...f.attributes].map(a => a.name).filter(n => n.startsWith('data-wp')),
+        summary: !!document.querySelector('.wp-summary'),
         title: document.title,
         button: button && !button.hidden ? button.textContent : null,
       }
@@ -45,7 +45,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
     return x.attrs.length ? x : null
   })
   // unanswered, it waits for the reader, whether or not an agent listens
-  assert.ok(s.attrs.includes('data-wb-open'), 'open without an answer')
+  assert.ok(s.attrs.includes('data-wp-open'), 'open without an answer')
   assert.equal(s.summary, false, 'no line above the page: the corner says what waits')
   s = await until('the title badge', async () => {
     const x = await state()
@@ -54,7 +54,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   assert.equal(s.button, '→ unanswered (1)', 'corner toast')
 
   // the header's dot: live, and whether an agent listens
-  const dot = () => page.$eval('.wb-live', d => [d.hasAttribute('data-agent'), d.getAttribute('title') ?? ''] as const)
+  const dot = () => page.$eval('.wp-live', d => [d.hasAttribute('data-agent'), d.getAttribute('title') ?? ''] as const)
   await until('live, nobody listening', async () => (await dot())[1].startsWith('Live · nobody') || null)
   assert.equal((await dot())[0], false)
 
@@ -63,15 +63,15 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
     'the wait listens',
     async () => (await (await fetch(proj.url('api/listeners?page=q'))).json()).length === 1 || null,
   )
-  assert.ok((await state()).attrs.includes('data-wb-open'), 'a wait changes nothing for the reader')
+  assert.ok((await state()).attrs.includes('data-wp-open'), 'a wait changes nothing for the reader')
   await until('the dot says an agent listens', async () => {
     const [agent, title] = await dot()
     return (agent && title === 'Live · one listens on this page') || null
   })
   // a click on the dot lists who listens
-  await page.click('.wb-live')
-  await page.waitForSelector('.wb-listeners:popover-open')
-  assert.deepEqual(await page.$$eval('.wb-listeners li', lis => lis.map(li => li.textContent)), ['unnamed'])
+  await page.click('.wp-live')
+  await page.waitForSelector('.wp-listeners:popover-open')
+  assert.deepEqual(await page.$$eval('.wp-listeners li', lis => lis.map(li => li.textContent)), ['unnamed'])
   await page.keyboard.press('Escape')
 
   // a draft survives a reload
@@ -88,32 +88,32 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   // the wait printed it: received, so no longer the reader's to do, and folded
   s = await until('received and folded', async () => {
     const x = await state()
-    return x.attrs.includes('data-wb-folded') && x.attrs.includes('data-wb-received') ? x : null
+    return x.attrs.includes('data-wp-folded') && x.attrs.includes('data-wp-received') ? x : null
   })
   await until('says received', () =>
-    page.evaluate(() => document.querySelector('.wb-folded-change')?.textContent === 'received · change' || null),
+    page.evaluate(() => document.querySelector('.wp-folded-change')?.textContent === 'received · change' || null),
   )
   // the agent acted on it: handled, the form is decided
   proj.cli('handled', got.id)
   s = await until('decided', async () => {
     const x = await state()
-    return x.attrs.includes('data-wb-folded') && x.attrs.includes('data-wb-handled') ? x : null
+    return x.attrs.includes('data-wp-folded') && x.attrs.includes('data-wp-handled') ? x : null
   })
   assert.ok(!s.title.startsWith('(!'), 'the badge is gone')
 
   // a live update: the marks stay, the new block is marked new
-  const file = `${proj.dir}/.whiteboard/pages/q.md`
+  const file = `${proj.dir}/.workpad/pages/q.md`
   fs.writeFileSync(
     file,
     fs.readFileSync(file, 'utf8').replace('Intro paragraph.', 'Intro paragraph.\n\nA new paragraph.'),
   )
-  await until('the new block is marked', () => page.evaluate(() => !!document.querySelector('.wb-new')))
+  await until('the new block is marked', () => page.evaluate(() => !!document.querySelector('.wp-new')))
   s = await state()
-  assert.ok(s.attrs.includes('data-wb-folded'), 'still folded after a live update')
+  assert.ok(s.attrs.includes('data-wp-folded'), 'still folded after a live update')
 
   // a click on its answer line reopens a folded form (not one in its chat, which sits under it)
   await page.click('form[name=pick]', { position: { x: 20, y: 12 } })
-  await until('reopened', async () => !(await state()).attrs.includes('data-wb-folded'))
+  await until('reopened', async () => !(await state()).attrs.includes('data-wp-folded'))
 
   assert.deepEqual(errors, [], 'no console errors')
 })
@@ -150,9 +150,9 @@ test('event names: a form name with a colon is refused, and its chat is chat:mes
 
   await page.goto(proj.url('q'))
   await until('the thread shows it', () =>
-    page.evaluate(() => (document.querySelector('form[name=pick] .wb-chat')?.textContent ?? '').includes('about pick')),
+    page.evaluate(() => (document.querySelector('form[name=pick] .wp-chat')?.textContent ?? '').includes('about pick')),
   )
-  assert.match((await page.textContent('.wb-error')) ?? '', /form name "comments:new" has a colon/)
+  assert.match((await page.textContent('.wp-error')) ?? '', /form name "comments:new" has a colon/)
   // the page asks only the one question
   assert.match(proj.cli('status', '--page', 'q'), /nobody listens for pick\n/)
   assert.deepEqual(errors, [], 'no console errors')
@@ -177,21 +177,21 @@ test('a chat whose form is gone shows after the page, until the form is back', {
   )
   await page.goto(proj.url('q'))
   await until('the thread under its form', () =>
-    page.evaluate(() => document.querySelector('form[name=pick] .wb-chat')?.textContent?.includes('about pick')),
+    page.evaluate(() => document.querySelector('form[name=pick] .wp-chat')?.textContent?.includes('about pick')),
   )
-  assert.ok(await page.$eval('.wb-orphans', el => (el as HTMLElement).hidden), 'nothing orphaned yet')
+  assert.ok(await page.$eval('.wp-orphans', el => (el as HTMLElement).hidden), 'nothing orphaned yet')
 
   // the writer removes the form: its thread moves to the end of the page
   proj.page('q', '# Q\n\nThe question is gone.\n')
   await until('the thread after the page', () =>
     page.evaluate(() => {
-      const box = document.querySelector<HTMLElement>('.wb-orphans')!
+      const box = document.querySelector<HTMLElement>('.wp-orphans')!
       return !box.hidden && box.querySelector('[data-chat=pick]')?.textContent?.includes('about pick')
     }),
   )
   // folded, saying how many
   assert.deepEqual(
-    await page.$eval('.wb-orphans details', d => [
+    await page.$eval('.wp-orphans details', d => [
       (d as HTMLDetailsElement).open,
       d.querySelector('summary')!.textContent!.trim(),
     ]),
@@ -208,7 +208,7 @@ test('a chat whose form is gone shows after the page, until the form is back', {
     JSON.stringify({ chat: 'pick', text: 'still here' }),
   )
   await until('the answer shows', () =>
-    page.evaluate(() => document.querySelector('.wb-orphans')!.textContent!.includes('still here')),
+    page.evaluate(() => document.querySelector('.wp-orphans')!.textContent!.includes('still here')),
   )
   // a record, not something to read: what the agent wrote there is not unread, and no toast counts it
   assert.ok(await page.locator('[data-toast=unread]').isHidden(), 'no toast for it')
@@ -219,8 +219,8 @@ test('a chat whose form is gone shows after the page, until the form is back', {
   await until('back under its form', () =>
     page.evaluate(
       () =>
-        document.querySelector<HTMLElement>('.wb-orphans')!.hidden &&
-        !!document.querySelector('form[name=pick] .wb-chat')?.textContent?.includes('still here'),
+        document.querySelector<HTMLElement>('.wp-orphans')!.hidden &&
+        !!document.querySelector('form[name=pick] .wp-chat')?.textContent?.includes('still here'),
     ),
   )
   assert.deepEqual(errors, [], 'no console errors')
@@ -237,7 +237,7 @@ test(
       await proj.close()
     })
     await page.goto(proj.url('q'))
-    await page.waitForSelector('[data-chat=notes] .wb-chat textarea')
+    await page.waitForSelector('[data-chat=notes] .wp-chat textarea')
     assert.match((await page.textContent('[data-chat=notes]')) ?? '', /Anything that is not a decision/)
     assert.equal(await page.getAttribute('[data-chat=notes] textarea', 'placeholder'), 'Write a message')
 
@@ -259,7 +259,7 @@ test(
     )
     await until('the answer, as the agent', () =>
       page.evaluate(() =>
-        [...document.querySelectorAll('[data-chat=notes] .wb-chat-message[data-from=agent]')].some(m =>
+        [...document.querySelectorAll('[data-chat=notes] .wp-chat-message[data-from=agent]')].some(m =>
           m.textContent!.includes('noted'),
         ),
       ),
@@ -274,14 +274,14 @@ test(
       '--data',
       JSON.stringify({ chat: 'notes', text: 'a **bold** answer with `code`' }),
     )
-    await page.waitForSelector('[data-chat=notes] .wb-chat-bubble[data-md] strong')
-    assert.equal(await page.textContent('[data-chat=notes] .wb-chat-bubble[data-md] code'), 'code')
+    await page.waitForSelector('[data-chat=notes] .wp-chat-bubble[data-md] strong')
+    assert.equal(await page.textContent('[data-chat=notes] .wp-chat-bubble[data-md] code'), 'code')
 
     // the agent's message is for the reader: in view, it is read, in the log
     const noted = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'noted')!
     await until(
       'the message is read',
-      () => proj.events().some(e => e.type === 'whiteboard:read' && e.data.ids.includes(noted.id)) || null,
+      () => proj.events().some(e => e.type === 'workpad:read' && e.data.ids.includes(noted.id)) || null,
     )
     // a chat block asks nothing: the page has no open question
     assert.match(proj.cli('status', '--page', 'q'), /nothing open/)
@@ -297,13 +297,13 @@ test('a message taller than the window is read once it fills the window', { time
     await proj.close()
   })
   await page.goto(proj.url('q'))
-  await page.waitForSelector('[data-chat=notes] .wb-chat textarea')
+  await page.waitForSelector('[data-chat=notes] .wp-chat textarea')
   const code = Array.from({ length: 40 }, (_, i) => `const line${i} = ${i}`).join('\n')
   const text = ['A long answer.', ...Array.from({ length: 3 }, () => '```ts\n' + code + '\n```')].join('\n\n')
   proj.cli('append', '--page', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'notes', text }))
-  const message = page.locator('[data-chat=notes] [data-wb-message]')
+  const message = page.locator('[data-chat=notes] [data-wp-message]')
   await message.waitFor()
-  await page.waitForSelector('[data-chat=notes] [data-wb-message] pre')
+  await page.waitForSelector('[data-chat=notes] [data-wp-message] pre')
   const box = (await message.boundingBox())!
   const height = page.viewportSize()!.height
   assert.ok(box.height > height * 1.5, `taller than the window (${box.height} against ${height})`)
@@ -317,7 +317,7 @@ test('a message taller than the window is read once it fills the window', { time
   }
   await until(
     'the message is read',
-    () => proj.events().some(e => e.type === 'whiteboard:read' && e.data.ids.includes(sent.id)) || null,
+    () => proj.events().some(e => e.type === 'workpad:read' && e.data.ids.includes(sent.id)) || null,
   )
   assert.deepEqual(errors, [], 'no console errors')
 })
@@ -339,46 +339,46 @@ test(
       await proj.close()
     })
 
-    const menu = page.locator('.wb-nav .wb-elsewhere')
+    const menu = page.locator('.wp-nav .wp-elsewhere')
     await page.goto(proj.url('here'))
-    await page.waitForSelector('form[name=mine][data-wb-open]')
+    await page.waitForSelector('form[name=mine][data-wp-open]')
     // the other page's questions wait for the reader, whether or not an agent listens
     await menu.waitFor({ state: 'visible' })
-    assert.equal(await page.textContent('.wb-elsewhere-toggle'), '2')
+    assert.equal(await page.textContent('.wp-elsewhere-toggle'), '2')
     assert.equal(
-      await page.getAttribute('.wb-elsewhere-toggle', 'aria-label'),
+      await page.getAttribute('.wp-elsewhere-toggle', 'aria-label'),
       'Awaiting you: 2 questions and messages on another page',
     )
-    assert.ok(await page.locator('.wb-elsewhere-list').isHidden(), 'closed until clicked')
-    await page.click('.wb-elsewhere-toggle')
-    assert.deepEqual(await page.$$eval('.wb-elsewhere-list a', as => as.map(a => a.textContent)), ['Over there (2)'])
+    assert.ok(await page.locator('.wp-elsewhere-list').isHidden(), 'closed until clicked')
+    await page.click('.wp-elsewhere-toggle')
+    assert.deepEqual(await page.$$eval('.wp-elsewhere-list a', as => as.map(a => a.textContent)), ['Over there (2)'])
 
     // the overview: the same inbox, after the page's title, and no word on who listens elsewhere
     const overview = await b.newPage()
     await overview.goto(proj.url(''))
     // every page with something for the reader, this one too: the overview is no page of its own
     assert.deepEqual(
-      await overview.$$eval('.wb-index .wb-awaiting', as => as.map(a => [a.textContent, a.getAttribute('href')])),
+      await overview.$$eval('.wp-index .wp-awaiting', as => as.map(a => [a.textContent, a.getAttribute('href')])),
       [
-        ['2', '/there#wb-waiting'],
-        ['1', '/here#wb-waiting'],
+        ['2', '/there#wp-waiting'],
+        ['1', '/here#wp-waiting'],
       ],
     )
-    assert.ok(!(await overview.textContent('.wb-index'))!.includes('agent waiting'))
+    assert.ok(!(await overview.textContent('.wp-index'))!.includes('agent waiting'))
     await overview.close()
 
     // its page has no menu for itself: what waits there is in its corner
-    await page.click('.wb-elsewhere-list a')
+    await page.click('.wp-elsewhere-list a')
     await page.waitForURL(u => u.pathname === '/there')
     const first = page.locator('form[name=first]')
     await until('scrolled to the first waiting form', async () => {
       const box = await first.boundingBox()
       return box && box.y > 0 && box.y < (page.viewportSize()?.height ?? 720) ? true : null
     })
-    assert.equal(new URL(page.url()).hash, '', "the link's #wb-waiting is gone once used")
+    assert.equal(new URL(page.url()).hash, '', "the link's #wp-waiting is gone once used")
     // here, the other page is the first one, with its question
     await menu.waitFor({ state: 'visible' })
-    assert.equal(await page.textContent('.wb-elsewhere-toggle'), '1')
+    assert.equal(await page.textContent('.wp-elsewhere-toggle'), '1')
     assert.deepEqual(errors, [])
   },
 )
@@ -395,22 +395,22 @@ test(
     })
 
     await page.goto(proj.url('q'))
-    await page.waitForSelector('form[name=ask][data-wb-open]')
+    await page.waitForSelector('form[name=ask][data-wp-open]')
     await page.fill('input[name=why]', 'nobody hears this')
     await page.click('form[name=ask] button')
     const toast = page.locator('[data-toast=sent]')
     await toast.waitFor({ state: 'visible' })
     // short, with the why folded away under a ▸
-    assert.equal(await toast.locator('.wb-toast-text').textContent(), 'Sent · nobody listening')
-    const details = toast.locator('.wb-toast-details')
+    assert.equal(await toast.locator('.wp-toast-text').textContent(), 'Sent · nobody listening')
+    const details = toast.locator('.wp-toast-details')
     assert.equal(await details.isVisible(), false)
-    await toast.locator('.wb-toast-more').click()
+    await toast.locator('.wp-toast-more').click()
     assert.match((await details.textContent())!, /stays in the log until someone listens on this page/)
     assert.equal(await details.isVisible(), true)
     // unfolded, it stays while it is read: past the 7 s it would have had
     await page.waitForTimeout(7500)
     assert.equal(await toast.isVisible(), true, 'unfolded, it stays')
-    await toast.locator('.wb-toast-text').click()
+    await toast.locator('.wp-toast-text').click()
     await toast.waitFor({ state: 'detached' })
 
     // a listen first hands out the answer nobody received yet; the next one waits for a new one
@@ -422,7 +422,7 @@ test(
     await until('the first wait ended', () => (first.exitCode != null ? true : null))
     const wait = proj.spawn('listen', '--wait', '--page', 'q', '--type', 'ask')
     // asked again by name, the decided question is open again
-    await page.waitForSelector('form[name=ask][data-wb-open]')
+    await page.waitForSelector('form[name=ask][data-wp-open]')
     await page.fill('input[name=why]', 'heard')
     await page.click('form[name=ask] button')
     await until('the wait got it', () => wait.output())

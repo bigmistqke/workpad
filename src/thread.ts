@@ -1,14 +1,14 @@
-// `whiteboard thread <event id>`: an answer with its question. What an agent is handed (a wait's
+// `workpad thread <event id>`: an answer with its question. What an agent is handed (a wait's
 // line, the channel's message) is the answer alone; to act on it, the agent needs what was asked and
 // what was said around it. For a form's answer or a chat message: the page, the form as written
 // under its heading (its options, the chosen ones marked), the answers given to it, and its chat, in
 // order. Read from the page's markdown and the log, so it needs no server.
-import type { WbEvent } from './define.ts'
+import type { WpEvent } from './define.ts'
 import { fromReader, isQuestionName } from './status.ts'
 import { chatForms, formSource } from './pages/markdown.ts'
 
-const who = (e: WbEvent) => (fromReader(e) ? 'reader' : 'agent')
-const when = (e: WbEvent) => e.ts.replace('T', ' ').slice(0, 16)
+const who = (e: WpEvent) => (fromReader(e) ? 'reader' : 'agent')
+const when = (e: WpEvent) => e.ts.replace('T', ' ').slice(0, 16)
 const indent = (text: string) =>
   text
     .split('\n')
@@ -16,7 +16,7 @@ const indent = (text: string) =>
     .join('\n')
 
 /** What was chosen or written in an answer, as the reader gave it. */
-function said(e: WbEvent): string {
+function said(e: WpEvent): string {
   const d = (e.data ?? {}) as Record<string, unknown>
   const fields = Object.entries(d).filter(([, v]) => v !== '' && v != null && !(Array.isArray(v) && !v.length))
   const parts = fields.map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
@@ -28,7 +28,7 @@ function said(e: WbEvent): string {
  * The form as written, each option the answer chose marked: `:radio[…]{name=x value=a}` is chosen
  * when the answer's `x` is `a` (or holds it, for a check).
  */
-function marked(markdown: string, answer: WbEvent | undefined): string {
+function marked(markdown: string, answer: WpEvent | undefined): string {
   if (!answer) return markdown
   const d = (answer.data ?? {}) as Record<string, unknown>
   return markdown
@@ -51,7 +51,7 @@ function marked(markdown: string, answer: WbEvent | undefined): string {
  * The thread of `id` on its page, as lines to print: the event, its form and its chat. `source` is
  * the page's markdown ('' when it is gone); `events` the page's events.
  */
-export function thread(id: string, events: WbEvent[], source: string): string {
+export function thread(id: string, events: WpEvent[], source: string): string {
   const event = events.find(e => e.id === id)
   if (!event) throw new Error(`no event ${id}`)
   const d = (event.data ?? {}) as Record<string, unknown>

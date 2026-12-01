@@ -27,15 +27,15 @@ export interface LoadedConfig {
   /** whether it serves the project's own files, and which (src/files.ts) */
   files: boolean
   fileFilter: FileFilter
-  /** what `whiteboard build` makes */
+  /** what `workpad build` makes */
   build: BuildConfig
-  /** the config's own commands (`commands`), checked: `whiteboard <name>` */
+  /** the config's own commands (`commands`), checked: `workpad <name>` */
   commands: PluginCommand[]
   errors: unknown[]
 }
 
 const NAME = /^[\w-]+$/
-/** The command line's own commands: a plugin can't be named like one, since its commands are `whiteboard <name>`. */
+/** The command line's own commands: a plugin can't be named like one, since its commands are `workpad <name>`. */
 export const BUILTIN_COMMANDS = new Set([
   'serve',
   'init',
@@ -67,13 +67,13 @@ export const BUILTIN_COMMANDS = new Set([
   'paths',
   'help',
 ])
-// folders in .whiteboard/ that are the core's or meant for the project's own plugins (a plugin's own
+// folders in .workpad/ that are the core's or meant for the project's own plugins (a plugin's own
 // folder holds its data, ignored by git), and the built-in commands
 const RESERVED = new Set(['pages', 'plugins', 'archive', ...BUILTIN_COMMANDS])
 
-/** A plugin's own folder, `.whiteboard/<name>/`, made with a .gitignore that ignores all of it. */
-export function pluginDir(wb: string, name: string): string {
-  const dir = path.join(wb, name)
+/** A plugin's own folder, `.workpad/<name>/`, made with a .gitignore that ignores all of it. */
+export function pluginDir(wp: string, name: string): string {
+  const dir = path.join(wp, name)
   fs.mkdirSync(dir, { recursive: true })
   const ignore = path.join(dir, '.gitignore')
   if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, `# what the ${name} plugin keeps; not for git\n*\n`)
@@ -97,7 +97,7 @@ function checkPlugin(e: Plugin, where: string | null) {
   if (typeof e !== 'object' || !NAME.test(e?.name ?? ''))
     throw new Error(`a plugin in ${where} needs a name: letters, digits, - and _`)
   if (RESERVED.has(e.name))
-    throw new Error(`plugin name "${e.name}" in ${where} is taken by the core (a folder in .whiteboard/ or a command)`)
+    throw new Error(`plugin name "${e.name}" in ${where} is taken by the core (a folder in .workpad/ or a command)`)
   pluginCommands(e) // checks them
   for (const type of Object.keys(e.events ?? {}))
     if (!type.startsWith(`${e.name}:`) || type.length <= e.name.length + 1)
@@ -150,7 +150,7 @@ export function createConfigLoader(
       else plugins.push(e)
     }
     // each plugin's browser files are served from its public folder alone: its files are named in it
-    const publicDirs = new Map(plugins.map(p => [p.name, publicDirOf(p, proj.wb)]))
+    const publicDirs = new Map(plugins.map(p => [p.name, publicDirOf(p, proj.wp)]))
     const blocks = plugins.flatMap(p =>
       Object.entries(p.blocks ?? {}).map(([name, block]) => ({
         name,

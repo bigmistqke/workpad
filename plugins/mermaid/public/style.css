@@ -1,6 +1,6 @@
 /* Pele reads its colours from --pele-* variables; map them onto the page's tokens so diagrams
    follow the theme without being re-rendered. */
-.wb-diagram {
+.wp-diagram {
   margin: var(--gap-block) 0;
   overflow-x: auto;
   text-align: center;
@@ -15,7 +15,7 @@
   --pele-font: var(--sans);
   --pele-radius: 6px;
 }
-.wb-diagram svg {
+.wp-diagram svg {
   max-width: 100%;
   height: auto;
 }

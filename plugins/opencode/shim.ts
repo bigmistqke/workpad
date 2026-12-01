@@ -1,11 +1,11 @@
-// The opencode plugin that `whiteboard opencode install` writes to the project's
-// `.opencode/plugins/whiteboard.js`. opencode loads it into its own process (under Bun), so it
-// holds no whiteboard of its own: it runs the project's whiteboard, as `command`, and only carries
+// The opencode plugin that `workpad opencode install` writes to the project's
+// `.opencode/plugins/workpad.js`. opencode loads it into its own process (under Bun), so it
+// holds no workpad of its own: it runs the project's workpad, as `command`, and only carries
 // between the two what opencode tells a plugin and what it lets one do:
 // - `shell.env`: each command the agent runs gets its session in `OPENCODE_SESSION_ID`, so
-//   `whiteboard new` subscribes it to the page; that session is followed from then on;
-// - the channel (`whiteboard opencode channel`, one for the opencode process): told the sessions
-//   to follow, it says the pong for a `whiteboard agent ping` in one, and once the agent confirmed it
+//   `workpad new` subscribes it to the page; that session is followed from then on;
+// - the channel (`workpad opencode channel`, one for the opencode process): told the sessions
+//   to follow, it says the pong for a `workpad agent ping` in one, and once the agent confirmed it
 //   each answer on its pages; these go into their session as a message once it is idle
 //   (`session.promptAsync`), with the agent and model its reader last used, and the channel marks
 //   the answers received once the message is in. At a turn's end it looks for new pages at once;
@@ -17,24 +17,24 @@
 // What the plugin sends itself starts with its marker, so it is told apart from the reader's.
 import { ANSWERS_NOTE } from '../../src/agents.ts'
 
-/** The plugin's source, running whiteboard as `command` (`['npx', '@bigmistqke/whiteboard']`). */
-export const shimSource = (command: string[]) => `// Installed by \`whiteboard opencode install\`, which writes it again; \`whiteboard opencode uninstall\` removes it.
-// It brings the reader's answers on this opencode session's whiteboard pages into it, and sends a
-// turn that ends with something left on them on once. See the opencode plugin of @bigmistqke/whiteboard.
+/** The plugin's source, running workpad as `command` (`['npx', '@bigmistqke/workpad']`). */
+export const shimSource = (command: string[]) => `// Installed by \`workpad opencode install\`, which writes it again; \`workpad opencode uninstall\` removes it.
+// It brings the reader's answers on this opencode session's workpad pages into it, and sends a
+// turn that ends with something left on them on once. See the opencode plugin of @bigmistqke/workpad.
 import { spawn } from 'node:child_process'
 import readline from 'node:readline'
 
-const WHITEBOARD = ${JSON.stringify(command)}
-const MARK = '[whiteboard]'
+const WORKPAD = ${JSON.stringify(command)}
+const MARK = '[workpad]'
 const ANSWERS_NOTE = ${JSON.stringify(ANSWERS_NOTE)}
 
-export const Whiteboard = async ({ client, directory }) => {
+export const Workpad = async ({ client, directory }) => {
   const env = session => ({ ...process.env, ...(session ? { OPENCODE_SESSION_ID: session } : {}) })
 
-  /** Run a whiteboard opencode command for a session: what it printed ('' when it failed). */
+  /** Run a workpad opencode command for a session: what it printed ('' when it failed). */
   const run = (args, session) =>
     new Promise(resolve => {
-      const child = spawn(WHITEBOARD[0], [...WHITEBOARD.slice(1), 'opencode', ...args], {
+      const child = spawn(WORKPAD[0], [...WORKPAD.slice(1), 'opencode', ...args], {
         cwd: directory,
         env: env(session),
         stdio: ['ignore', 'pipe', 'ignore'],
@@ -58,7 +58,7 @@ export const Whiteboard = async ({ client, directory }) => {
     if (!session || known.has(session)) return
     known.add(session)
     if (!channel) {
-      channel = spawn(WHITEBOARD[0], [...WHITEBOARD.slice(1), 'opencode', 'channel'], {
+      channel = spawn(WORKPAD[0], [...WORKPAD.slice(1), 'opencode', 'channel'], {
         cwd: directory,
         env: env(),
         stdio: ['pipe', 'pipe', 'ignore'],
@@ -106,7 +106,7 @@ export const Whiteboard = async ({ client, directory }) => {
     const text = [
       ...pongs.map(a => a.text),
       ...(real.length
-        ? ['The reader answered on your whiteboard pages (received already):', ...real.map(a => '- ' + a.text), ANSWERS_NOTE]
+        ? ['The reader answered on your workpad pages (received already):', ...real.map(a => '- ' + a.text), ANSWERS_NOTE]
         : []),
     ].join('\\n')
     if (await send(session, text)) {

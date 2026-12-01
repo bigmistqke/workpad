@@ -13,7 +13,7 @@ import {
   windowFrame,
   type DirectiveContext,
   type Plugin,
-} from '@bigmistqke/whiteboard'
+} from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
 
 /** A height in px (a bare number) or a CSS length; else none. */
@@ -35,15 +35,15 @@ export async function render(ctx: DirectiveContext) {
   // one per item (DirectiveContext.items): an `:::item[Title]`, or a form or a details as it is
   const items = await ctx.items()
   // each item's panel has an id: #tab:<its title as a slug> (a repeat numbered, src/anchors.ts), an
-  // untitled one #tab:<its number>; its tab's is the panel's after wb- (not a place to link to)
+  // untitled one #tab:<its number>; its tab's is the panel's after wp- (not a place to link to)
   const ids = items.map((item, i) => ctx.anchor('tab', item.text ? slugText(item.text) : String(i + 1), { numbered: true }))
   const tabs = items.map(
     (item, i) =>
       html`<button
         type="button"
         role="tab"
-        class="wb-tabs-tab"
-        ${ids[i] ? html`id="wb-${ids[i]}" aria-controls="${ids[i]}"` : ''}
+        class="wp-tabs-tab"
+        ${ids[i] ? html`id="wp-${ids[i]}" aria-controls="${ids[i]}"` : ''}
         aria-selected="${i === 0 ? 'true' : 'false'}"
         tabindex="${i === 0 ? '0' : '-1'}"
         data-tabs="${String(i)}"
@@ -51,29 +51,29 @@ export async function render(ctx: DirectiveContext) {
         ${item.title ? raw(item.title) : String(i + 1)}
       </button>`,
   )
-  const controls = html`<span class="wb-tabs-nav">
+  const controls = html`<span class="wp-tabs-nav">
     <button
       type="button"
-      class="wb-window-button wb-tabs-prev"
+      class="wp-window-button wp-tabs-prev"
       data-tabs="prev"
       title="Previous (←)"
       aria-label="Previous"
     >
       ${PREV}
     </button>
-    <span class="wb-tabs-list" role="tablist" ${ctx.label ? html`aria-label="${ctx.label}"` : ''}>${tabs}</span>
-    <button type="button" class="wb-window-button wb-tabs-next" data-tabs="next" title="Next (→)" aria-label="Next">
+    <span class="wp-tabs-list" role="tablist" ${ctx.label ? html`aria-label="${ctx.label}"` : ''}>${tabs}</span>
+    <button type="button" class="wp-window-button wp-tabs-next" data-tabs="next" title="Next (→)" aria-label="Next">
       ${NEXT}
     </button>
   </span>`
-  const body = html`<div class="wb-tabs" tabindex="0">
+  const body = html`<div class="wp-tabs" tabindex="0">
     ${items.map(
       (item, i) =>
         html`<section
-          class="wb-tabs-item"
+          class="wp-tabs-item"
           role="tabpanel"
           data-key="${item.key}"
-          ${ids[i] ? html`id="${ids[i]}" aria-labelledby="wb-${ids[i]}"` : ''}
+          ${ids[i] ? html`id="${ids[i]}" aria-labelledby="wp-${ids[i]}"` : ''}
         >
           ${raw(item.html)}
         </section>`,
@@ -81,7 +81,7 @@ export async function render(ctx: DirectiveContext) {
   </div>`
   return windowFrame({
     label: ctx.label,
-    className: 'wb-tabs-window',
+    className: 'wp-tabs-window',
     controls,
     wide: 'wide' in ctx.attrs,
     height: height(ctx.attrs.height),

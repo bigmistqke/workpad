@@ -4,7 +4,7 @@
 // page may be out of date (the core reconnects and catches up). What it says on hover tells them
 // apart. Only the overview and folders have no answers: there it says only whether the page is live.
 // On a page, a click on the dot lists who listens: each by its name, else its id (`--agent`,
-// `WHITEBOARD_AGENT`, a plugin's session), with a button that copies the id (what reopens its
+// `WORKPAD_AGENT`, a plugin's session), with a button that copies the id (what reopens its
 // session: `claude --resume <id>`).
 import type { Api, Listener, PageHandle } from '../../define.ts'
 import { CHECK_ICON, COPY_ICON } from '../../icons.ts'
@@ -13,7 +13,7 @@ import { CHECK_ICON, COPY_ICON } from '../../icons.ts'
 function copyButton(id: string): HTMLButtonElement {
   const button = document.createElement('button')
   button.type = 'button'
-  button.className = 'wb-listeners-copy'
+  button.className = 'wp-listeners-copy'
   button.title = 'copy id'
   button.setAttribute('aria-label', `copy id ${id}`)
   button.innerHTML = COPY_ICON
@@ -35,11 +35,11 @@ function copyButton(id: string): HTMLButtonElement {
 }
 
 export function trackLive(root: HTMLElement, handle: PageHandle, api: Api) {
-  const dot = root.querySelector<HTMLElement>('.wb-live')
+  const dot = root.querySelector<HTMLElement>('.wp-live')
   if (!dot) return
   const hasAnswers = handle.kind === 'page' || handle.kind === 'file'
   const show = () => {
-    const live = document.documentElement.hasAttribute('data-wb-live')
+    const live = document.documentElement.hasAttribute('data-wp-live')
     const listeners = hasAnswers ? whoListens(api.listeners()) : []
     const agent = live && listeners.length > 0
     dot.toggleAttribute('data-agent', agent)
@@ -53,7 +53,7 @@ export function trackLive(root: HTMLElement, handle: PageHandle, api: Api) {
     dot.setAttribute('aria-label', dot.title)
   }
   api.listeners.on(show)
-  new MutationObserver(show).observe(document.documentElement, { attributes: true, attributeFilter: ['data-wb-live'] })
+  new MutationObserver(show).observe(document.documentElement, { attributes: true, attributeFilter: ['data-wp-live'] })
   show()
   if (hasAnswers) listenersPopup(dot, api)
 }
@@ -72,14 +72,14 @@ function listenersPopup(dot: HTMLElement, api: Api) {
   dot.setAttribute('role', 'button')
   dot.tabIndex = 0
   const box = document.createElement('div')
-  box.className = 'wb-listeners'
+  box.className = 'wp-listeners'
   box.popover = 'auto'
   document.body.append(box)
   const render = () => {
     const listeners = whoListens(api.listeners())
     box.replaceChildren()
     const title = document.createElement('div')
-    title.className = 'wb-listeners-title'
+    title.className = 'wp-listeners-title'
     title.textContent = listeners.length ? 'Listening on this page' : 'Nobody is listening'
     box.append(title)
     if (!listeners.length) {
@@ -92,10 +92,10 @@ function listenersPopup(dot: HTMLElement, api: Api) {
     for (const l of listeners) {
       const li = document.createElement('li')
       const name = document.createElement('span')
-      name.className = 'wb-listeners-who'
+      name.className = 'wp-listeners-who'
       name.textContent = l.name ?? l.agent ?? 'unnamed'
       // its id on hover (whole, also one cut short); one that said nothing about itself: how it would
-      li.title = l.agent ?? 'listening without --agent, WHITEBOARD_AGENT or an agent plugin naming it'
+      li.title = l.agent ?? 'listening without --agent, WORKPAD_AGENT or an agent plugin naming it'
       li.append(name)
       if (l.agent) {
         // the whole row copies it; the button shows that it does, and is the keyboard's way

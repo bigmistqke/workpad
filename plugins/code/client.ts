@@ -4,7 +4,7 @@
 // Why: WebKit defers the scrollbar of an `overflow-x: auto` element while a flex or grid ancestor
 // is laid out. Once the outermost flex/grid layout is done, it adds the scrollbar and lays out only
 // the scroller again, so every ancestor keeps the height it had without the bar: the bar hangs
-// below the block's background, over what follows. Whiteboard's chat (flex), forms and grid cards
+// below the block's background, over what follows. Workpad's chat (flex), forms and grid cards
 // (grid) put code blocks right there. Reading a size afterwards doesn't fix it (to WebKit the
 // ancestors are laid out already), nor does a wrapper (it is one more ancestor that keeps its
 // height). A scrollbar chosen in style is laid out with the ancestors.

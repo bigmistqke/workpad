@@ -26,12 +26,12 @@ const message = (fence: string) =>
 async function chatBlock(page: Page) {
   await until('the message', () =>
     page
-      .locator('.wb-chat-bubble pre')
+      .locator('.wp-chat-bubble pre')
       .count()
       .then(n => n > 0 || null),
   )
   return page.evaluate(() => {
-    const pre = document.querySelector<HTMLElement>('.wb-chat-bubble pre')!
+    const pre = document.querySelector<HTMLElement>('.wp-chat-bubble pre')!
     // the code inside the block scrolls (code/style.css), never the block itself
     const code = pre.querySelector('code')!
     return {
@@ -39,7 +39,7 @@ async function chatBlock(page: Page) {
       blockOverflows: pre.scrollWidth > pre.clientWidth || pre.scrollHeight > pre.clientHeight,
       verticalBar: code.offsetWidth - code.clientWidth,
       chatPastForm: Math.round(
-        pre.closest('.wb-chat')!.getBoundingClientRect().right - pre.closest('form')!.getBoundingClientRect().right,
+        pre.closest('.wp-chat')!.getBoundingClientRect().right - pre.closest('form')!.getBoundingClientRect().right,
       ),
       overlap: Math.round(pre.getBoundingClientRect().bottom - pre.nextElementSibling!.getBoundingClientRect().top),
     }
@@ -105,7 +105,7 @@ test(
     await page.goto(proj.url('p'))
     assert.equal(
       await page.evaluate(() => {
-        const code = document.querySelector<HTMLElement>('#wb-main pre code')!
+        const code = document.querySelector<HTMLElement>('#wp-main pre code')!
         return code.scrollWidth > code.clientWidth
       }),
       false,
@@ -127,19 +127,19 @@ test('a table in a chat message keeps its words whole and its spacing', { timeou
     '',
     '| plugin | where | how |',
     '| --- | --- | --- |',
-    '| terminal | a drawer at the bottom | its own `<aside id=wb-terminal>`, found again with `getElementById` |',
+    '| terminal | a drawer at the bottom | its own `<aside id=wp-terminal>`, found again with `getElementById` |',
     '| comments | buttons and a layer over the page | appended to `<body>` |',
   ].join('\n')
   proj.cli('append', '--page', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: table }))
   await page.goto(proj.url('c'))
   await until('the table', () =>
     page
-      .locator('.wb-chat-bubble table')
+      .locator('.wp-chat-bubble table')
       .count()
       .then(n => n > 0 || null),
   )
   const got = await page.evaluate(() => {
-    const t = document.querySelector('.wb-chat-bubble table') as HTMLTableElement
+    const t = document.querySelector('.wp-chat-bubble table') as HTMLTableElement
     // how many lines each first-column word takes: one, unless it was broken inside
     const lines = [...t.rows].map(r => {
       const range = document.createRange()
@@ -178,18 +178,18 @@ test(
     await page.goto(proj.url('c'))
     await until('the message', () =>
       page
-        .locator('.wb-chat-bubble pre')
+        .locator('.wp-chat-bubble pre')
         .count()
         .then(n => n > 0 || null),
     )
     const got = await page.evaluate(() => {
-      const pre = document.querySelector<HTMLElement>('.wb-chat-bubble pre')!
+      const pre = document.querySelector<HTMLElement>('.wp-chat-bubble pre')!
       const code = pre.querySelector('code')!
       return {
         scrolls: code.scrollWidth > code.clientWidth,
         pastChat: Math.round(
-          pre.closest('.wb-chat-bubble')!.getBoundingClientRect().right -
-            pre.closest('.wb-chat-block')!.getBoundingClientRect().right,
+          pre.closest('.wp-chat-bubble')!.getBoundingClientRect().right -
+            pre.closest('.wp-chat-block')!.getBoundingClientRect().right,
         ),
         // the scroller ends inside the block's background, above its bottom padding
         barInside: Math.round(pre.getBoundingClientRect().bottom - code.getBoundingClientRect().bottom),
@@ -231,12 +231,12 @@ test(
     await page.goto(proj.url('c'))
     await until('the message', () =>
       page
-        .locator('.wb-chat-bubble pre')
+        .locator('.wp-chat-bubble pre')
         .count()
         .then(n => n === 2 || null),
     )
     const blocks = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('.wb-chat-bubble pre')].map(p => {
+      [...document.querySelectorAll<HTMLElement>('.wp-chat-bubble pre')].map(p => {
         const code = p.querySelector('code')!
         const cs = getComputedStyle(p)
         return {

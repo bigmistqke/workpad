@@ -1,13 +1,13 @@
-// Claude Code, as a whiteboard plugin: an agent session is subscribed to the pages it makes, a
+// Claude Code, as a workpad plugin: an agent session is subscribed to the pages it makes, a
 // channel pushes the reader's answers on them into it (channel.ts), and a turn that ends with
 // something left on them goes on once. In a config:
 //
-//   import claude from '@bigmistqke/whiteboard/claude'
+//   import claude from '@bigmistqke/workpad/claude'
 //   export default defineConfig({ plugins: [claude()] })
 //
-// `whiteboard claude install` sets it up for the project, in one (`uninstall` takes it out again):
+// `workpad claude install` sets it up for the project, in one (`uninstall` takes it out again):
 // - the channel: the MCP server in its .mcp.json, which pushes each answer into the session;
-// - two hooks in its .claude/settings.json, each running `whiteboard claude hook <mode>`, and each
+// - two hooks in its .claude/settings.json, each running `workpad claude hook <mode>`, and each
 //   first recording the session for the channel, since a resume leaves it with another id
 //   (session.ts). Then:
 //   - session (a session starts): nothing more;
@@ -18,12 +18,12 @@
 //
 // Claude Code gives each conversation an id, in the environment of the commands it runs
 // (`CLAUDE_CODE_SESSION_ID`) and on the standard input of a hook (`session_id`). That id is who the
-// session is on the boards, unless `WHITEBOARD_AGENT` names it otherwise: `whiteboard new` subscribes
+// session is on the boards, unless `WORKPAD_AGENT` names it otherwise: `workpad new` subscribes
 // it to the page it makes.
 import fs from 'node:fs'
 import path from 'node:path'
 import type { CommandContext, Plugin } from '../../src/define.ts'
-import { identity, stopReminder, whiteboardCommand } from '../../src/agents.ts'
+import { identity, stopReminder, workpadCommand } from '../../src/agents.ts'
 import { read, receivedBy } from '../../src/events.ts'
 import { channel } from './channel.ts'
 import { doctor } from './doctor.ts'
@@ -39,8 +39,8 @@ interface Settings {
 /** The hooks install adds: each mode, and the event it runs on. */
 const MODES: Record<Mode, string> = { session: 'SessionStart', stop: 'Stop' }
 
-/** A hook command of this plugin's, also one that runs whiteboard another way (`node …/whiteboard.ts`). */
-const OURS = /\bwhiteboard(?:\.ts"?)? claude hook \w+/
+/** A hook command of this plugin's, also one that runs workpad another way (`node …/workpad.ts`). */
+const OURS = /\bworkpad(?:\.ts"?)? claude hook \w+/
 const ours = (command = '') => OURS.test(command)
 
 export default function claude(): Plugin {
@@ -55,12 +55,12 @@ export default function claude(): Plugin {
         async run(ctx) {
           const mode = ctx.positionals[0] as Mode
           if (!mode || !(mode in MODES))
-            throw new Error(`usage: whiteboard claude hook <${Object.keys(MODES).join('|')}>`)
+            throw new Error(`usage: workpad claude hook <${Object.keys(MODES).join('|')}>`)
           // a hook that fails must not get in the way of the session it runs in: say why, and exit cleanly
           try {
             await hook(ctx, mode)
           } catch (err) {
-            console.error(`whiteboard claude hook ${mode}: ${(err as Error).message}`)
+            console.error(`workpad claude hook ${mode}: ${(err as Error).message}`)
           }
         },
       },
@@ -168,7 +168,7 @@ const settingsFile = (dir: string) => path.join(dir, '.claude', 'settings.json')
 function installHooks(dir: string) {
   const file = settingsFile(dir)
   const settings = readJson<Settings>(file)
-  const bin = whiteboardCommand(dir).join(' ')
+  const bin = workpadCommand(dir).join(' ')
   const hooks = (settings.hooks ??= {})
   const changed: string[] = []
   for (const [mode, event] of Object.entries(MODES)) {
@@ -207,7 +207,7 @@ function uninstallHooks(dir: string) {
     if (kept.length) settings.hooks![event] = kept
     else delete settings.hooks![event]
   }
-  if (!removed.length) return console.log(`no whiteboard hooks in ${file}`)
+  if (!removed.length) return console.log(`no workpad hooks in ${file}`)
   if (settings.hooks && !Object.keys(settings.hooks).length) delete settings.hooks
   writeJson(file, settings)
   console.log(`hooks removed from ${file}: ${removed.join(', ')}`)
@@ -219,19 +219,19 @@ interface McpConfig {
 }
 const mcpFile = (dir: string) => path.join(dir, '.mcp.json')
 
-/** Register the channel (channel.ts) in the project's .mcp.json, as the server `whiteboard`. */
+/** Register the channel (channel.ts) in the project's .mcp.json, as the server `workpad`. */
 function installChannel(dir: string) {
   const file = mcpFile(dir)
   const config = readJson<McpConfig>(file)
-  const [command, ...args] = [...whiteboardCommand(dir), 'claude', 'channel']
+  const [command, ...args] = [...workpadCommand(dir), 'claude', 'channel']
   const servers = (config.mcpServers ??= {})
-  const now = servers.whiteboard
+  const now = servers.workpad
   if (now?.command === command && JSON.stringify(now.args) === JSON.stringify(args))
     return console.log(`channel already installed: ${file}`)
-  servers.whiteboard = { command, args }
+  servers.workpad = { command, args }
   writeJson(file, config)
   console.log(
-    `channel added to ${file}; a session loads it when started with: claude --dangerously-load-development-channels server:whiteboard`,
+    `channel added to ${file}; a session loads it when started with: claude --dangerously-load-development-channels server:workpad`,
   )
 }
 
@@ -239,9 +239,9 @@ function installChannel(dir: string) {
 function uninstallChannel(dir: string) {
   const file = mcpFile(dir)
   const config = readJson<McpConfig>(file)
-  const ours = config.mcpServers?.whiteboard
-  if (!ours?.args?.includes('channel')) return console.log(`no whiteboard channel in ${file}`)
-  delete config.mcpServers!.whiteboard
+  const ours = config.mcpServers?.workpad
+  if (!ours?.args?.includes('channel')) return console.log(`no workpad channel in ${file}`)
+  delete config.mcpServers!.workpad
   if (!Object.keys(config.mcpServers!).length) delete config.mcpServers
   writeJson(file, config)
   console.log(`channel removed from ${file}`)

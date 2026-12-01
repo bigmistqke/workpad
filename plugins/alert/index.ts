@@ -7,7 +7,7 @@
 // GitHub's five types and Obsidian's success, danger and question. Another type is a quote like any
 // other, as GitHub shows it. The core hands such quotes to this block (Block.alert).
 import fs from 'node:fs'
-import { definePlugin, html, raw, type DirectiveContext, type Plugin } from '@bigmistqke/whiteboard'
+import { definePlugin, html, raw, type DirectiveContext, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
 
 /** The types, and what a box without a title of its own is called. */
@@ -29,7 +29,7 @@ export async function render(ctx: DirectiveContext) {
   if (!TYPES[type])
     return html`<blockquote><p>[!${type.toUpperCase()}]${ctx.label ? html` ${raw(ctx.label)}` : ''}</p>${content}</blockquote>`
   const title = ctx.label ? raw(ctx.label) : TYPES[type]
-  return html`<aside class="wb-alert" data-type="${type}"><div class="wb-alert-title">${title}</div>${content}</aside>`
+  return html`<aside class="wp-alert" data-type="${type}"><div class="wp-alert-title">${title}</div>${content}</aside>`
 }
 
 export default function alert(): Plugin {

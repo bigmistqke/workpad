@@ -1,5 +1,5 @@
-// The Claude Code channel (`whiteboard claude channel`): an MCP server a session starts. It
-// listens on nothing until the agent pinged it (`whiteboard agent ping`) and confirmed the pong it pushed;
+// The Claude Code channel (`workpad claude channel`): an MCP server a session starts. It
+// listens on nothing until the agent pinged it (`workpad agent ping`) and confirmed the pong it pushed;
 // then it listens on the session's own pages as a watch does, and pushes their answers into the
 // session, as received.
 import { test } from 'node:test'
@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { project, until, type Project } from './project.ts'
 
-const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
+const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
 const FORM = '# P\n\n:::form{name=q}\n:radio[Pears]{name=fruit} :radio[Apples]{name=fruit}\n:::\n'
 
 /** A page made by `session`, so it is that session's. */
@@ -20,7 +20,7 @@ function pageOf(proj: Project, session: string, name: string) {
 
 function answer(dir: string, page: string, id: string) {
   fs.appendFileSync(
-    path.join(dir, '.whiteboard', 'events.ndjson'),
+    path.join(dir, '.workpad', 'events.ndjson'),
     JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Send', data: { fruit: 'Pears' } }) +
       '\n',
   )
@@ -62,7 +62,7 @@ async function pingpong(proj: Project, ch: Awaited<ReturnType<typeof channel>>, 
   }, 10000)
   assert.match(ping.stdout, /^pinged this session’s channel/)
   const p = await until('the pong pushed', () => pushed(ch).find(m => m.meta.type === 'pong'))
-  const code = p.content.match(/`whiteboard agent ping (\w+)`/)![1]!
+  const code = p.content.match(/`workpad agent ping (\w+)`/)![1]!
   assert.match(proj.run(['agent', 'ping', code], { env }).stdout, /^confirmed/)
   assert.match(proj.run(['agent', 'ping'], { env }).stdout, /^answers on your pages come to you already/)
 }
@@ -90,11 +90,11 @@ test(
     answer(proj.dir, 'theirs', 'b1')
     answer(proj.dir, 'mine', 'a1')
     const note = await until('the answer pushed', () => pushed(ch).find(m => m.meta.id === 'a1'))
-    assert.equal(note.content, 'mine: form q: "Pears" (id a1; `whiteboard thread a1` shows it with its question)')
+    assert.equal(note.content, 'mine: form q: "Pears" (id a1; `workpad thread a1` shows it with its question)')
     assert.deepEqual(note.meta, { page: 'mine', id: 'a1', type: 'q' })
     assert.ok(!pushed(ch).some(m => m.meta.id === 'b1'), "another session's answer stays")
     await until('received as it is sent', () =>
-      proj.events().some(e => e.type === 'whiteboard:received' && e.data.event === 'a1'),
+      proj.events().some(e => e.type === 'workpad:received' && e.data.event === 'a1'),
     )
   },
 )
@@ -115,7 +115,7 @@ test(
     await until('it listens on the resumed session’s page', async () =>
       (await listeners(proj, 'mine')).length === 1 ? true : null,
     )
-    const log = fs.readFileSync(path.join(proj.dir, '.whiteboard', 'claude', 'channel.log'), 'utf8')
+    const log = fs.readFileSync(path.join(proj.dir, '.workpad', 'claude', 'channel.log'), 'utf8')
     assert.match(log, /following another session than at start.*"now":"resumed"/)
   },
 )
@@ -145,14 +145,14 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   // unconfirmed: nothing taken on, and it says what to do
   const early = proj.run(['listen', '--channel'], { env })
   assert.equal(early.status, 1)
-  assert.match(early.stderr, /no confirmed channel .*whiteboard agent ping/)
-  assert.ok(!proj.events().some(e => e.type === 'whiteboard:subscribe' && e.by === 's1'), 'nothing taken on')
+  assert.match(early.stderr, /no confirmed channel .*workpad agent ping/)
+  assert.ok(!proj.events().some(e => e.type === 'workpad:subscribe' && e.by === 's1'), 'nothing taken on')
 
   await pingpong(proj, ch, 's1')
   // the ping says what the channel covers: none of the pages yet, and which wait elsewhere
   const before = proj.run(['agent', 'ping'], { env }).stdout
   assert.match(before, /follows 0 pages/)
-  assert.match(before, /Not yours, with questions waiting: theirs\. `whiteboard listen --channel --page <page>`/)
+  assert.match(before, /Not yours, with questions waiting: theirs\. `workpad listen --channel --page <page>`/)
   // the past on their page: another session's message, which a third one received; and the
   // reader's answer, still waiting
   proj.run(['append', '--page', 'theirs', '--type', 'chat:message', '--data', '{"chat":"page","text":"old"}'], {
@@ -164,7 +164,7 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   const handed = proj.run(['listen', '--channel'], { env })
   assert.equal(handed.status, 0, handed.stderr)
   assert.match(handed.stdout, /every page, also those made later/)
-  assert.match(handed.stdout, /1 earlier message from other agents, received before, skipped \(on theirs\): `whiteboard listen --wait --page <page>`/)
+  assert.match(handed.stdout, /1 earlier message from other agents, received before, skipped \(on theirs\): `workpad listen --wait --page <page>`/)
   // the reader's answer comes; the past someone received doesn't
   await until('the waiting answer pushed', () => pushed(ch).find(m => m.meta.id === 'b0'))
   await new Promise(r => setTimeout(r, 1500))

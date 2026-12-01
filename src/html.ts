@@ -9,7 +9,7 @@
 // count of 0 would render as 0: write `count > 0 && …`).
 //
 // Everything that builds HTML uses it: the core's page shell, the page on the server and in the
-// browser, and plugins (`import { html, raw } from '@bigmistqke/whiteboard'`).
+// browser, and plugins (`import { html, raw } from '@bigmistqke/workpad'`).
 
 /** A piece of HTML that is not escaped again. `String(piece)` is its markup. */
 export class Html {

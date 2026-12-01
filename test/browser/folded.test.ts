@@ -28,26 +28,26 @@ test(
       'form[name=go] textarea',
       'because it ships together with the font and density fix in the same build',
     )
-    await page.click('form[name=go] button.wb-primary')
+    await page.click('form[name=go] button.wp-primary')
     await proj.handle('go')
-    await page.waitForSelector('form[name=go][data-wb-folded] .wb-folded')
-    assert.equal(await page.textContent('form[name=go] .wb-folded-choice'), '✓ Yes, build it')
+    await page.waitForSelector('form[name=go][data-wp-folded] .wp-folded')
+    assert.equal(await page.textContent('form[name=go] .wp-folded-choice'), '✓ Yes, build it')
     assert.equal(
-      await page.textContent('form[name=go] .wb-folded-text'),
+      await page.textContent('form[name=go] .wp-folded-text'),
       'because it ships together with the font and density fix in the same build',
     )
-    assert.ok(await page.locator('form[name=go] .wb-folded-chat').isHidden(), 'no chat yet: no button')
+    assert.ok(await page.locator('form[name=go] .wp-folded-chat').isHidden(), 'no chat yet: no button')
 
     // only written: the text is the answer, said once, no "sent"
     await page.fill(
       'form[name=note] textarea',
       'just a remark, long enough to count as written text rather than a choice',
     )
-    await page.click('form[name=note] button.wb-primary')
+    await page.click('form[name=note] button.wp-primary')
     await proj.handle('note')
-    await page.waitForSelector('form[name=note][data-wb-folded] .wb-folded')
-    assert.match((await page.textContent('form[name=note] .wb-folded-choice'))!, /^✓ just a remark/)
-    assert.ok(await page.locator('form[name=note] .wb-folded-text').isHidden())
+    await page.waitForSelector('form[name=note][data-wp-folded] .wp-folded')
+    assert.match((await page.textContent('form[name=note] .wp-folded-choice'))!, /^✓ just a remark/)
+    assert.ok(await page.locator('form[name=note] .wp-folded-text').isHidden())
 
     // the agent answers in the chat: it opens, and stays open once read
     proj.cli(
@@ -59,18 +59,18 @@ test(
       '--data',
       JSON.stringify({ chat: 'go', text: 'building it now' }),
     )
-    await until('the chat opened', () => page.$eval('form[name=go]', f => f.hasAttribute('data-wb-chat-open')) || null)
-    await until('read', () => proj.events().some(e => e.type === 'whiteboard:read') || null)
+    await until('the chat opened', () => page.$eval('form[name=go]', f => f.hasAttribute('data-wp-chat-open')) || null)
+    await until('read', () => proj.events().some(e => e.type === 'workpad:read') || null)
     await page.waitForTimeout(400)
-    assert.ok(await page.$eval('form[name=go]', f => f.hasAttribute('data-wb-chat-open')), 'still open once read')
-    assert.equal(await page.textContent('form[name=go] .wb-folded-chat'), '💬 1 message ▾')
+    assert.ok(await page.$eval('form[name=go]', f => f.hasAttribute('data-wp-chat-open')), 'still open once read')
+    assert.equal(await page.textContent('form[name=go] .wp-folded-chat'), '💬 1 message ▾')
 
     // folded by the reader, and opened again; neither opens the form
-    await page.click('form[name=go] .wb-folded-chat')
-    assert.ok(await page.locator('form[name=go] .wb-chat-message').isHidden(), 'folded')
-    await page.click('form[name=go] .wb-folded-chat')
-    assert.ok(await page.locator('form[name=go] .wb-chat-message').isVisible(), 'open again')
-    assert.ok(await page.$eval('form[name=go]', f => f.hasAttribute('data-wb-folded')), 'the form stays decided')
+    await page.click('form[name=go] .wp-folded-chat')
+    assert.ok(await page.locator('form[name=go] .wp-chat-message').isHidden(), 'folded')
+    await page.click('form[name=go] .wp-folded-chat')
+    assert.ok(await page.locator('form[name=go] .wp-chat-message').isVisible(), 'open again')
+    assert.ok(await page.$eval('form[name=go]', f => f.hasAttribute('data-wp-folded')), 'the form stays decided')
     wait.kill()
     assert.deepEqual(errors, [])
   },
@@ -100,9 +100,9 @@ test(
     await page.check('input[value="Option C"]')
     await page.click('button:text("Decide")')
     await proj.handle('many')
-    await page.waitForSelector('form[name=many][data-wb-folded] .wb-folded')
-    assert.equal(await page.textContent('.wb-folded-choice'), '✓ Decide')
-    assert.deepEqual(await page.$$eval('.wb-folded-choices li', ls => ls.map(l => l.textContent)), [
+    await page.waitForSelector('form[name=many][data-wp-folded] .wp-folded')
+    assert.equal(await page.textContent('.wp-folded-choice'), '✓ Decide')
+    assert.deepEqual(await page.$$eval('.wp-folded-choices li', ls => ls.map(l => l.textContent)), [
       'Option B',
       'Option C',
     ])
@@ -122,16 +122,16 @@ test("folded: a chat being written in doesn't fold when its form is decided", { 
   })
   await page.goto(proj.url('w'))
   await page.check('input[value=Yes]')
-  await page.click('form[name=ask] button.wb-primary')
-  await page.waitForSelector('form[name=ask][data-wb-pending]')
+  await page.click('form[name=ask] button.wp-primary')
+  await page.waitForSelector('form[name=ask][data-wp-pending]')
   // writing in the chat while the answer waits for the agent
-  const box = page.locator('form[name=ask] .wb-chat-new textarea')
+  const box = page.locator('form[name=ask] .wp-chat-new textarea')
   await box.click()
   await page.keyboard.type('one more thing')
   // the agent picks the answer up: the form folds, the chat being written in doesn't
   const wait = proj.spawn('listen', '--wait', '--page', 'w')
   await proj.handle('ask')
-  await page.waitForSelector('form[name=ask][data-wb-folded] .wb-folded')
+  await page.waitForSelector('form[name=ask][data-wp-folded] .wp-folded')
   await page.waitForTimeout(300)
   assert.ok(await box.isVisible(), 'the box is still there')
   assert.equal(await box.inputValue(), 'one more thing')

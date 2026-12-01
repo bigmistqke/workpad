@@ -19,7 +19,7 @@ its answers are events of that type, and a link to it is
 chat. A form on the page can't have a `/` in its name.
 
 To rework a message (an option more, a typo), edit it in place:
-`whiteboard edit <its id> --data '{"text":"…"}'`. It updates in the reader's
+`workpad edit <its id> --data '{"text":"…"}'`. It updates in the reader's
 tab, marked new until they've seen it, and a form in it that keeps its name
 keeps its answers.
 
@@ -44,7 +44,7 @@ never an answer: under a form it never makes a choice (only the reader can,
 with a message of yours marked `answer`, below). Answer in the same chat:
 
 ```sh
-whiteboard append --page <file> --type chat:message --data '{"chat":"<name>","text":"your answer"}'
+workpad append --page <file> --type chat:message --data '{"chat":"<name>","text":"your answer"}'
 ```
 
 Two more fields, both optional:
@@ -77,5 +77,5 @@ When you take a question or a chat off a page for good, remove its talk too,
 so it doesn't stay behind in that list:
 
 ```sh
-whiteboard chat prune <file> <name>
+workpad chat prune <file> <name>
 ```

@@ -37,19 +37,19 @@ interface Session {
 // the path the project is served under (a shared server serves it below one: see Entries)
 const BASE: string = (() => {
   try {
-    return JSON.parse(document.getElementById('wb-page')?.textContent ?? '{}').base ?? ''
+    return JSON.parse(document.getElementById('wp-page')?.textContent ?? '{}').base ?? ''
   } catch {
     return ''
   }
 })()
 
 function init(drawer: HTMLElement) {
-  const screen = drawer.querySelector<HTMLElement>('.wb-term-screen')!
-  const tabs = drawer.querySelector<HTMLElement>('.wb-term-tabs')!
-  const status = drawer.querySelector<HTMLElement>('.wb-term-status')!
-  const actions = drawer.querySelector<HTMLElement>('.wb-term-actions')!
-  const toggle = drawer.querySelector<HTMLButtonElement>('.wb-term-toggle')!
-  const grip = drawer.querySelector<HTMLElement>('.wb-term-grip')!
+  const screen = drawer.querySelector<HTMLElement>('.wp-term-screen')!
+  const tabs = drawer.querySelector<HTMLElement>('.wp-term-tabs')!
+  const status = drawer.querySelector<HTMLElement>('.wp-term-status')!
+  const actions = drawer.querySelector<HTMLElement>('.wp-term-actions')!
+  const toggle = drawer.querySelector<HTMLButtonElement>('.wp-term-toggle')!
+  const grip = drawer.querySelector<HTMLElement>('.wp-term-grip')!
   // the sessions as the server wrote them into the page, and the tab this browser tab shows
   let sessions: Session[] = []
   try {
@@ -79,7 +79,7 @@ function init(drawer: HTMLElement) {
   const isOpen = () => drawer.dataset.state === 'open'
   // drop the ?terminal=open the auth link adds, now that the state is in this tab
   if (new URLSearchParams(location.search).get('terminal') === 'open') {
-    store.set('wb-terminal-open', '1')
+    store.set('wp-terminal-open', '1')
     const url = new URL(location.href)
     url.searchParams.delete('terminal')
     history.replaceState(history.state, '', url)
@@ -95,7 +95,7 @@ function init(drawer: HTMLElement) {
   let active: string | null = null
   let session: { cols: number; rows: number } | null = null
   // this browser tab was the one in use: its next page claims the session again
-  let claim = store.get('wb-terminal-active') === '1'
+  let claim = store.get('wp-terminal-active') === '1'
   let sent = ''
   const mine = () => active === viewer
 
@@ -139,7 +139,7 @@ function init(drawer: HTMLElement) {
   function setOpen(open: boolean) {
     const apply = () => {
       drawer.dataset.state = open ? 'open' : 'collapsed'
-      store.set('wb-terminal-open', open ? '1' : '0')
+      store.set('wp-terminal-open', open ? '1' : '0')
     }
     // the drawer morphs between its two states, as between pages
     const vt = (document as any).startViewTransition
@@ -164,16 +164,16 @@ function init(drawer: HTMLElement) {
     e.preventDefault()
     grip.setPointerCapture(e.pointerId)
     if (!isOpen()) setOpen(true)
-    const bar = drawer.querySelector<HTMLElement>('.wb-term-bar')!.offsetHeight
+    const bar = drawer.querySelector<HTMLElement>('.wp-term-bar')!.offsetHeight
     const move = (ev: PointerEvent) => {
       const h = Math.max(120, Math.min(innerHeight - 80, innerHeight - ev.clientY - bar))
-      document.documentElement.style.setProperty('--wb-term-h', `${Math.round(h)}px`)
+      document.documentElement.style.setProperty('--wp-term-h', `${Math.round(h)}px`)
     }
     const up = () => {
       grip.removeEventListener('pointermove', move)
       grip.removeEventListener('pointerup', up)
-      const h = getComputedStyle(document.documentElement).getPropertyValue('--wb-term-h')
-      store.set('wb-terminal-height', String(parseInt(h) || ''))
+      const h = getComputedStyle(document.documentElement).getPropertyValue('--wp-term-h')
+      store.set('wp-terminal-height', String(parseInt(h) || ''))
       refit()
     }
     grip.addEventListener('pointermove', move)
@@ -221,20 +221,20 @@ function init(drawer: HTMLElement) {
     tabs.replaceChildren(
       ...sessions.map(x => {
         const tab = document.createElement('span')
-        tab.className = 'wb-term-tab'
+        tab.className = 'wp-term-tab'
         tab.dataset.id = x.id
-        tab.classList.toggle('wb-current', x.id === current)
+        tab.classList.toggle('wp-current', x.id === current)
         tab.toggleAttribute('data-exited', !x.running)
         const name = document.createElement('button')
         name.type = 'button'
-        name.className = 'wb-term-tab-name'
+        name.className = 'wp-term-tab-name'
         name.textContent = x.label
         name.title = x.running ? x.label : `${x.label}: exited (${x.exited})`
         name.addEventListener('click', () => select(x.id))
         tab.append(name)
         const close = document.createElement('button')
         close.type = 'button'
-        close.className = 'wb-term-tab-close'
+        close.className = 'wp-term-tab-close'
         close.title = 'Close this tab (ends its program)'
         close.textContent = '×'
         close.addEventListener('click', () => closeTab(x.id))
@@ -248,7 +248,7 @@ function init(drawer: HTMLElement) {
   // "+" at the bar's right end, after the tabs, outside them so it stays in view when they scroll
   const add = document.createElement('button')
   add.type = 'button'
-  add.className = 'wb-term-add'
+  add.className = 'wp-term-add'
   add.title = 'A new tab with a shell'
   add.textContent = '+'
   add.addEventListener('click', () => start({}))
@@ -271,7 +271,7 @@ function init(drawer: HTMLElement) {
       return
     }
     current = id
-    if (id) store.set('wb-terminal-tab', id)
+    if (id) store.set('wp-terminal-tab', id)
     drawTabs()
     connect()
     if (isOpen()) term.focus()
@@ -324,7 +324,7 @@ function init(drawer: HTMLElement) {
     })
     stream.addEventListener('none', () => {
       term.reset()
-      screen.querySelectorAll('.wb-term-placeholder').forEach(p => p.remove())
+      screen.querySelectorAll('.wp-term-placeholder').forEach(p => p.remove())
       showStatus()
     })
     stream.addEventListener('screen', e => {
@@ -337,13 +337,13 @@ function init(drawer: HTMLElement) {
       term.write(d, () => {
         refit()
         // the live terminal takes over from the screens the server wrote into the page
-        screen.querySelectorAll('.wb-term-placeholder').forEach(p => p.remove())
+        screen.querySelectorAll('.wp-term-placeholder').forEach(p => p.remove())
       })
       showStatus()
-      if (isOpen() && store.get('wb-terminal-focus') === '1') term.focus()
+      if (isOpen() && store.get('wp-terminal-focus') === '1') term.focus()
     })
     stream.addEventListener('data', e => term.write(JSON.parse((e as MessageEvent).data).d))
-    // a program in this tab asked to show a page here (`whiteboard terminal open`): the drawer comes along
+    // a program in this tab asked to show a page here (`workpad terminal open`): the drawer comes along
     stream.addEventListener('navigate', e => {
       const { path } = JSON.parse((e as MessageEvent).data)
       if (typeof path === 'string' && path.startsWith('/') && !path.startsWith('//')) location.assign(BASE + path)
@@ -353,7 +353,7 @@ function init(drawer: HTMLElement) {
       const { cols, rows, active: a } = JSON.parse((e as MessageEvent).data)
       session = { cols, rows }
       active = a ?? null
-      store.set('wb-terminal-active', mine() ? '1' : '0')
+      store.set('wp-terminal-active', mine() ? '1' : '0')
       show()
     })
     stream.addEventListener('exit', e => {
@@ -369,7 +369,7 @@ function init(drawer: HTMLElement) {
 
   // whether the terminal had the keyboard, for the next page
   addEventListener('pagehide', () =>
-    store.set('wb-terminal-focus', drawer.contains(document.activeElement) ? '1' : '0'),
+    store.set('wp-terminal-focus', drawer.contains(document.activeElement) ? '1' : '0'),
   )
 
   drawTabs()
@@ -383,7 +383,7 @@ function post(url: string, body: unknown) {
 /** Mounts on the drawer the server rendered into this plugin's element in the bottom slot. */
 const mount: PluginMount = (_root, _page, api) => {
   api.slot('bottom', el => {
-    const drawer = el.querySelector<HTMLElement>('#wb-terminal')
+    const drawer = el.querySelector<HTMLElement>('#wp-terminal')
     if (drawer) init(drawer)
   })
 }

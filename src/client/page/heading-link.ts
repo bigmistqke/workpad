@@ -23,8 +23,8 @@ export function trackHeadingLinks(main: HTMLElement) {
     history.replaceState(history.state, '', url)
     try {
       await navigator.clipboard.writeText(url.href)
-      heading.dataset.wbCopied = ''
-      setTimeout(() => delete heading.dataset.wbCopied, 1200)
+      heading.dataset.wpCopied = ''
+      setTimeout(() => delete heading.dataset.wpCopied, 1200)
     } catch {
       // not copied (no permission): the link is still in the address bar
     }

@@ -4,21 +4,21 @@ The Claude Code plugin brings your answers to an agent session without the
 agent having to wait for them, and tells it what is open on its pages:
 
 ```ts
-import claude from '@bigmistqke/whiteboard/claude'
+import claude from '@bigmistqke/workpad/claude'
 
 export default defineConfig({
   plugins: [claude()],
 })
 ```
 
-With it, the Claude Code session is who runs whiteboard's commands (unless
-`WHITEBOARD_AGENT` names it otherwise): `whiteboard new` subscribes it to the
-page it makes, and `whiteboard status` marks that session's pages.
-`whiteboard claude install` sets it up for the project: the channel, which
+With it, the Claude Code session is who runs workpad's commands (unless
+`WORKPAD_AGENT` names it otherwise): `workpad new` subscribes it to the
+page it makes, and `workpad status` marks that session's pages.
+`workpad claude install` sets it up for the project: the channel, which
 pushes your answers into the session, and the turn-end check, which sends a
 turn on once when it ends with something left on its pages. `uninstall`
 takes them out again, leaving other servers, hooks and settings as they
-are. What they write runs the project's own copy of whiteboard when it
+are. What they write runs the project's own copy of workpad when it
 depends on one, so the files can be committed for everyone who works on it.
 
 ## Setting it up, in order
@@ -26,59 +26,59 @@ depends on one, so the files can be committed for everyone who works on it.
 In a project where an agent should get your answers without waiting for
 them:
 
-1. `whiteboard init`, then add `claude()` to the plugins in
-   `.whiteboard/config.ts` (example above).
-2. `whiteboard claude install`: the channel in `.mcp.json`, the hooks in
+1. `workpad init`, then add `claude()` to the plugins in
+   `.workpad/config.ts` (example above).
+2. `workpad claude install`: the channel in `.mcp.json`, the hooks in
    `.claude/settings.json`.
 3. Start Claude Code with the channel:
-   `claude --dangerously-load-development-channels server:whiteboard`. A
+   `claude --dangerously-load-development-channels server:workpad`. A
    session started before step 2 has no channel to load: start it again.
    At "New MCP server found", choose to use it; Esc disables it.
-4. In the session, the agent runs `whiteboard agent ping`, and confirms the
-   pong with `whiteboard agent ping <code>`.
+4. In the session, the agent runs `workpad agent ping`, and confirms the
+   pong with `workpad agent ping <code>`.
 5. The channel then follows the session's pages: those it makes with
-   `whiteboard new`, also later ones. `whiteboard claude doctor` says what
+   `workpad new`, also later ones. `workpad claude doctor` says what
    is missing when answers don't arrive.
 
 ## The channel
 
-An MCP server, `whiteboard claude channel`, that Claude Code starts
+An MCP server, `workpad claude channel`, that Claude Code starts
 with each session. Once the agent has checked that it works (below), it
 listens on the pages that session is subscribed to (also ones it subscribes
 to later), as a `listen` does, and pushes each answer you give there into the session, as a
 message:
 
 ```text
-<channel source="whiteboard" page="plan" id="mwv…" type="scope">plan: form scope: "Smaller" (id mwv…; …)</channel>
+<channel source="workpad" page="plan" id="mwv…" type="scope">plan: form scope: "Smaller" (id mwv…; …)</channel>
 ```
 
 No `listen` needs to run for the agent, and it gets your answer while it
 works; the answer counts as received once it is sent, and the form folds.
-The session's pages are those it made or listened on; `whiteboard listen
+The session's pages are those it made or listened on; `workpad listen
 --channel` makes more its own (every page without `--page`, also later
 ones) and exits at once.
 
 Claude Code starts the server also when the session was started without
 the channel (without the flag below, with `-p`, or when an organisation's
 policy turns channels off), and then drops what it sends without a word.
-So the channel listens on nothing until the agent has run `whiteboard
+So the channel listens on nothing until the agent has run `workpad
 ping`: the channel pushes a pong into the session, with a code, and the
-agent confirms it with `whiteboard agent ping <code>`. Until then your pages say
+agent confirms it with `workpad agent ping <code>`. Until then your pages say
 nobody listens.
 
 Channels are a research preview of Claude Code: a session loads one only
 when started with
 
 ```sh
-claude --dangerously-load-development-channels server:whiteboard
+claude --dangerously-load-development-channels server:workpad
 ```
 
 (an alias saves typing it). It works with Claude Code only: the push is
 Claude Code's own extension of MCP. With many projects under one shared
 server, registering it once for your user covers them all:
-`claude mcp add --scope user whiteboard -- whiteboard claude channel`.
+`claude mcp add --scope user workpad -- workpad claude channel`.
 Problems (a hand-out that failed, say) are written to
-`.whiteboard/claude/channel.log`.
+`.workpad/claude/channel.log`.
 
 It is two parts: the server in the project's `.mcp.json`, and a silent
 SessionStart hook in its `.claude/settings.json` that tells it which
@@ -88,7 +88,7 @@ conversation then leaves).
 ### When answers don't arrive
 
 ```sh
-whiteboard claude doctor
+workpad claude doctor
 ```
 
 checks, in the session, everything the channel needs, a line each with

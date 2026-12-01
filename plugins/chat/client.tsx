@@ -1,12 +1,12 @@
 // A chat (rendered by the chat block, on its own or under a form): the reader writes, the agent
-// answers (`whiteboard append --type chat:message --data '{"chat":"<name>","text":"…"}'`). A message
+// answers (`workpad append --type chat:message --data '{"chat":"<name>","text":"…"}'`). A message
 // is a `chat:message` event, never an answer, so talking about a form's choice never makes it. But
 // under a form, an agent's message marked `answer` has a button that answers the form with its
 // text, for an answer the two settled on in the chat that is none of the form's options.
 import { createEffect, createMemo, For, Loading } from 'solid-js'
-import { solid, useWhiteboard } from '@bigmistqke/whiteboard/solid'
+import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from './index'
-import type { WbEvent } from '@bigmistqke/whiteboard'
+import type { WpEvent } from '@bigmistqke/workpad'
 import { autosize } from './autosize'
 
 /** A message in a chat: the chat block's own event type. */
@@ -19,14 +19,14 @@ interface Message {
   /** shown at once, but the server hasn't confirmed it yet */
   sending?: boolean
   /** the agent's message as it is in the log: it shows as a small page (Api.message) */
-  event?: WbEvent
+  event?: WpEvent
 }
 
 /**
  * What the reader wrote in a submit of a form: every text in it that is not one of the form's
  * choices (also from a field the form no longer has).
  */
-function written(submit: WbEvent, choiceNames: string[]) {
+function written(submit: WpEvent, choiceNames: string[]) {
   const choices = new Set(choiceNames)
   return Object.entries(submit.data)
     .filter(([k, v]) => !choices.has(k) && typeof v === 'string' && v.trim())
@@ -35,12 +35,12 @@ function written(submit: WbEvent, choiceNames: string[]) {
 }
 
 function Chat(props: ChatProps) {
-  const wb = useWhiteboard()
+  const wp = useWorkpad()
   // The chat's messages in order. A message can take the place of an earlier one (`replaces` its
   // id), to correct it. Under a form, a message can answer something the reader wrote in a submit
   // of the form (`replyTo` its id): that text shows as theirs, right before the answer.
   const messages = createMemo((): Message[] => {
-    const events = wb.events()
+    const events = wp.events()
     const own = events.filter(e => e.type === MESSAGE && e.data.chat === props.chat)
     const replaced = new Set(
       own
@@ -69,7 +69,7 @@ function Chat(props: ChatProps) {
   // what the reader is typing, kept until it is sent: a reload, the page's tab sent elsewhere or the
   // chat drawn again loses nothing; per page and chat, as forms keep theirs (the path tells pages,
   // and on a shared server projects, apart)
-  const draftKey = `wb-chat-draft:${location.pathname}|${props.chat}`
+  const draftKey = `wp-chat-draft:${location.pathname}|${props.chat}`
   const keep = (text: string) => {
     try {
       if (text.trim()) localStorage.setItem(draftKey, text)
@@ -103,12 +103,12 @@ function Chat(props: ChatProps) {
     }
     write('')
     try {
-      await wb.append(MESSAGE, { chat: props.chat, text })
+      await wp.append(MESSAGE, { chat: props.chat, text })
     } catch (err) {
       console.error(err)
       // it never got there: back into the box, unless something else was written meanwhile
       if (!box!.value.trim()) write(text)
-      wb.toast("Couldn't send the message", {
+      wp.toast("Couldn't send the message", {
         kind: 'alert',
         name: 'chat-failed',
         details: "It's back in the box: send it again.",
@@ -117,7 +117,7 @@ function Chat(props: ChatProps) {
   }
   return (
     // a div, not a form: forms don't nest, and the box has no name, so it is never part of an answer
-    <div class="wb-chat" data-under-form={props.form ? '' : undefined}>
+    <div class="wp-chat" data-under-form={props.form ? '' : undefined}>
       {/* keyed by id: a new message adds its own element and leaves the others be (the list is
           built anew on every event, so by identity each message would be drawn again, and its
           markdown with it, moving the page under the reader) */}
@@ -128,17 +128,17 @@ function Chat(props: ChatProps) {
           // #message:<id> goes to it (src/anchors.ts); one still sending has no id in the log yet
           <div
             id={m().sending ? undefined : `message:${m().id}`}
-            class="wb-chat-message"
+            class="wp-chat-message"
             data-from={m().from}
             data-sending={m().sending ? '' : undefined}
-            data-wb-message={m().from === 'agent' ? m().id : undefined}
+            data-wp-message={m().from === 'agent' ? m().id : undefined}
           >
-            <span class="wb-chat-who">{m().from}</span>
+            <span class="wp-chat-who">{m().from}</span>
             <Bubble text={m().text} event={m().event} />
           </div>
         )}
       </For>
-      <div class="wb-chat-new">
+      <div class="wp-chat-new">
         <textarea
           ref={[el => (box = el), autosize({ maxRows: 10 }), restore]}
           rows={1}
@@ -161,10 +161,10 @@ function Chat(props: ChatProps) {
 
 /** A message as markdown, rendered by the server; its plain text until then. */
 /** A message: the reader's as markdown; the agent's as a small page, every block and all (Api.message). */
-function Bubble(props: { text: string; event?: WbEvent }) {
-  const wb = useWhiteboard()
-  const md = createMemo(() => (props.event ? wb.message(props.event) : wb.markdown(props.text)))
-  // the agent edited it (`whiteboard edit`: the same message, new text): the page marks it new until
+function Bubble(props: { text: string; event?: WpEvent }) {
+  const wp = useWorkpad()
+  const md = createMemo(() => (props.event ? wp.message(props.event) : wp.markdown(props.text)))
+  // the agent edited it (`workpad edit`: the same message, new text): the page marks it new until
   // the reader has seen it, as a changed block on the page. Compared with the text it showed, not
   // `defer`: the effect runs again as what it reads settles after mount, with the same text, and
   // that is no edit (it marked every message new, the reader's own too)
@@ -173,13 +173,13 @@ function Bubble(props: { text: string; event?: WbEvent }) {
   createEffect(
     () => props.text,
     text => {
-      if (shown !== undefined && text !== shown) el?.dispatchEvent(new CustomEvent('wb-changed', { bubbles: true }))
+      if (shown !== undefined && text !== shown) el?.dispatchEvent(new CustomEvent('wp-changed', { bubbles: true }))
       shown = text
     },
   )
   return (
-    <Loading fallback={<div class="wb-chat-bubble">{props.text}</div>}>
-      <div ref={e => (el = e)} class="wb-chat-bubble" data-md="" innerHTML={md()} />
+    <Loading fallback={<div class="wp-chat-bubble">{props.text}</div>}>
+      <div ref={e => (el = e)} class="wp-chat-bubble" data-md="" innerHTML={md()} />
     </Loading>
   )
 }

@@ -1,4 +1,4 @@
-// A chat as a small whiteboard: the agent's message is a page in the chat (every block), a form in it
+// A chat as a small workpad: the agent's message is a page in the chat (every block), a form in it
 // named in the chat, `<chat>/<name>`, and sent like a page's; the reader's message is plain markdown.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -27,7 +27,7 @@ test(
     await form.waitFor()
     assert.equal(await form.getAttribute('id'), 'form:talk/way')
     // a question of the page: waiting for the reader, as one on the page would be
-    await until('marked open', () => form.evaluate(f => f.hasAttribute('data-wb-open') || null))
+    await until('marked open', () => form.evaluate(f => f.hasAttribute('data-wp-open') || null))
     assert.equal(await page.locator('[data-chat=talk] details[id="details:talk/why-ask"]').count(), 1)
 
     await form.locator('label', { hasText: 'Plain links' }).click()
@@ -48,7 +48,7 @@ test(
     )
     await until('the new option shows', () => form.locator('label', { hasText: 'Both' }).count())
     await until('marked new', () =>
-      page.evaluate(() => !!document.querySelector('[data-chat=talk] .wb-chat-bubble.wb-new') || null),
+      page.evaluate(() => !!document.querySelector('[data-chat=talk] .wp-chat-bubble.wp-new') || null),
     )
     assert.equal(await form.locator('input[value=plain]').isChecked(), true, 'its answer still in it')
 
@@ -56,7 +56,7 @@ test(
     await page.fill('[data-chat=talk] textarea', ':::form{name=mine}\n:button[Go]\n:::')
     await page.press('[data-chat=talk] textarea', 'Enter')
     await until('the message shows', () =>
-      page.evaluate(() => [...document.querySelectorAll('[data-chat=talk] .wb-chat-message')].length === 2 || null),
+      page.evaluate(() => [...document.querySelectorAll('[data-chat=talk] .wp-chat-message')].length === 2 || null),
     )
     assert.equal(
       await page.locator('[data-chat=talk] form[name="mine"], [data-chat=talk] form[name="talk/mine"]').count(),
@@ -118,7 +118,7 @@ test('a chat message is new only when the agent edits it: not the reader’s, no
   })
   proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'before' }))
   await page.goto(proj.url('p'))
-  await page.waitForSelector('[data-chat=talk] .wb-chat-message[data-from=agent] .wb-chat-bubble[data-md]')
+  await page.waitForSelector('[data-chat=talk] .wp-chat-message[data-from=agent] .wp-chat-bubble[data-md]')
   await page.fill('[data-chat=talk] textarea', 'mine')
   await page.press('[data-chat=talk] textarea', 'Enter')
   await until('the reader’s message in the log', () =>
@@ -127,7 +127,7 @@ test('a chat message is new only when the agent edits it: not the reader’s, no
   await page.waitForTimeout(500)
   const marked = () =>
     page.evaluate(() =>
-      [...document.querySelectorAll('[data-chat=talk] .wb-chat-bubble.wb-new')].map(b => b.textContent!.trim()),
+      [...document.querySelectorAll('[data-chat=talk] .wp-chat-bubble.wp-new')].map(b => b.textContent!.trim()),
     )
   assert.deepEqual(await marked(), [], 'neither is new')
   const agent = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'before')!
@@ -156,15 +156,15 @@ test('a form in a message under a form closes once that form is decided: no long
   await page.goto(proj.url('p'))
   const inner = page.locator('form[name="ask/more"]')
   await inner.waitFor({ state: 'attached' })
-  await until('the inner form open', () => inner.evaluate(f => f.hasAttribute('data-wb-open') || null))
+  await until('the inner form open', () => inner.evaluate(f => f.hasAttribute('data-wp-open') || null))
   // the reader answers the outer form, and the agent decides it
   fs.appendFileSync(
-    path.join(proj.dir, '.whiteboard', 'events.ndjson'),
+    path.join(proj.dir, '.workpad', 'events.ndjson'),
     JSON.stringify({ id: 'o1', ts: new Date().toISOString(), page: 'p', type: 'ask', action: 'Send', data: { pick: 'Yes' } }) + '\n',
   )
   proj.cli('handled', 'o1')
-  await until('the inner form settled', () => inner.evaluate(f => f.hasAttribute('data-wb-settled') || null))
-  assert.equal(await inner.evaluate(f => f.hasAttribute('data-wb-open')), false, 'not counted as unanswered')
+  await until('the inner form settled', () => inner.evaluate(f => f.hasAttribute('data-wp-settled') || null))
+  assert.equal(await inner.evaluate(f => f.hasAttribute('data-wp-open')), false, 'not counted as unanswered')
   assert.doesNotMatch(proj.cli('status', '--page', 'p'), /ask\/more/, 'the server agrees')
   assert.deepEqual(errors, [])
 })
@@ -195,7 +195,7 @@ test('what the reader types in a chat stays until sent: across a reload, a chang
   await box.press('Enter')
   await until('sent', () => proj.events().find(e => e.type === 'chat:message') ?? null)
   // drawn as markdown: nothing of it still being fetched when the page reloads
-  await page.waitForSelector('[data-chat=talk] .wb-chat-bubble[data-md]')
+  await page.waitForSelector('[data-chat=talk] .wp-chat-bubble[data-md]')
   await page.reload()
   await page.waitForSelector('[data-chat=talk] textarea')
   assert.equal(await box.inputValue(), '', 'sent: no longer kept')

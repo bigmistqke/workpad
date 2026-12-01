@@ -1,11 +1,11 @@
-.wb-grid {
+.wp-grid {
   display: grid;
   gap: var(--space-3xl);
   margin: var(--gap-block) 0;
   /* columns for the room it has: in the article, as wide as a wide block is there (narrower beside
-     a docked table of contents, --wb-aside), in a container its width (--wb-room, see base.css's
+     a docked table of contents, --wp-aside), in a container its width (--wp-room, see base.css's
      containers); as many as asked for, the gaps between them taken off, while each is at least 200px */
-  --wb-grid-room: var(--wb-room, min(var(--wide, 1040px), 100vw - 32px - var(--wb-aside, 0px)));
+  --wp-grid-room: var(--wp-room, min(var(--wide, 1040px), 100vw - 32px - var(--wp-aside, 0px)));
   grid-template-columns: repeat(
     auto-fill,
     minmax(
@@ -13,39 +13,39 @@
         100%,
         max(
           200px,
-          (var(--wb-grid-room) - (var(--wb-grid-cols, 3) - 1) * var(--space-3xl)) / var(--wb-grid-cols, 3) - 1px
+          (var(--wp-grid-room) - (var(--wp-grid-cols, 3) - 1) * var(--space-3xl)) / var(--wp-grid-cols, 3) - 1px
         )
       ),
       1fr
     )
   );
 }
-.wb-grid:not(.wb-wide) {
+.wp-grid:not(.wp-wide) {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
 }
 
-.wb-card {
+.wp-card {
   background: var(--surface);
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-2xl) var(--space-2xl) var(--space-2xl);
   min-width: 0;
 }
-.wb-card > header {
+.wp-card > header {
   margin-bottom: var(--gap-attach);
 }
-.wb-card h3 {
+.wp-card h3 {
   margin: 0;
   font-size: 1.02rem;
 }
-.wb-card-body {
+.wp-card-body {
   font-size: var(--ui-text);
   line-height: 1.6;
 }
-.wb-card-body > :first-child {
+.wp-card-body > :first-child {
   margin-top: 0;
 }
-.wb-card-body > :last-child {
+.wp-card-body > :last-child {
   margin-bottom: 0;
 }
 
@@ -53,46 +53,46 @@
 /* a form or a details that is an item is the card itself, never a frame in a frame: framed as a
    card. A form's ring (base.css) is its border, not around it: no room for one in the gaps; its
    states keep the card's padding and place */
-.wb-grid > :is(form.wb-form, details.wb-details) {
+.wp-grid > :is(form.wp-form, details.wp-details) {
   background: var(--surface);
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-2xl);
   margin: 0;
   min-width: 0;
-  --wb-ring-at: 0px;
+  --wp-ring-at: 0px;
 }
-.wb-grid > form.wb-form:is([data-wb-open], [data-wb-pending], [data-wb-received], [data-wb-state], [data-wb-folded]) {
+.wp-grid > form.wp-form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-state], [data-wp-folded]) {
   border-color: var(--border);
   padding: var(--space-2xl);
   margin: 0;
 }
-.wb-grid > form.wb-form::before {
+.wp-grid > form.wp-form::before {
   border-radius: var(--radius);
 }
-.wb-grid > form.wb-form > .wb-form-title {
+.wp-grid > form.wp-form > .wp-form-title {
   font-size: 1.02rem;
 }
-.wb-grid > details.wb-details > summary {
+.wp-grid > details.wp-details > summary {
   padding: 0;
 }
-.wb-grid > details.wb-details[open] > summary {
+.wp-grid > details.wp-details[open] > summary {
   margin-bottom: var(--gap-attach);
 }
-.wb-grid > details.wb-details > :not(summary) {
+.wp-grid > details.wp-details > :not(summary) {
   margin-left: 0;
 }
-.wb-grid > details.wb-details[open] > :last-child {
+.wp-grid > details.wp-details[open] > :last-child {
   margin-bottom: 0;
 }
 /* an answered form as a card: its title first, as an unanswered card has it, the answer line under */
-.wb-grid > form.wb-form[data-wb-folded] > .wb-form-title {
+.wp-grid > form.wp-form[data-wp-folded] > .wp-form-title {
   order: -1;
 }
-.wb-grid > form.wb-form[data-wb-folded] > .wb-folded {
+.wp-grid > form.wp-form[data-wp-folded] > .wp-folded {
   margin-top: var(--space-sm);
 }
-.wb-grid > form.wb-form[data-wb-folded] .wb-folded-choice {
+.wp-grid > form.wp-form[data-wp-folded] .wp-folded-choice {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }

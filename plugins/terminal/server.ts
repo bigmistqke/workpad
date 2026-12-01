@@ -10,7 +10,7 @@
 // exits the shell takes over in the same tab (`$SHELL -c '"$@"; exec "$0" -l' $SHELL <program>`),
 // so leaving the program leaves a prompt, not a dead tab.
 //
-// No whiteboard in it: give it the folder the session runs in and a folder for its socket and log.
+// No workpad in it: give it the folder the session runs in and a folder for its socket and log.
 // It doesn't check who asks; whoever mounts it must (it runs code).
 import fs from 'node:fs'
 import net from 'node:net'
@@ -69,7 +69,7 @@ export function hostSocket(home: string): string {
   const own = path.join(home, 'host.sock')
   return Buffer.byteLength(own) < 100
     ? own
-    : path.join('/tmp', `wb-term-${crypto.createHash('sha1').update(home).digest('hex').slice(0, 12)}.sock`)
+    : path.join('/tmp', `wp-term-${crypto.createHash('sha1').update(home).digest('hex').slice(0, 12)}.sock`)
 }
 
 /** `dir` the folder the sessions run in, `home` where the socket and log go */

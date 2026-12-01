@@ -1,7 +1,7 @@
-// Running a project's server as a process of its own (`whiteboard serve`, which `whiteboard show`
+// Running a project's server as a process of its own (`workpad serve`, which `workpad show`
 // starts in the background): one server per project, on the port it had last time, else the
-// default, else the next free one, recorded in .whiteboard/server.json so the command line finds it
-// (with $WHITEBOARD_URL, where it is reached instead of at localhost: see serverUrl in entries.ts).
+// default, else the next free one, recorded in .workpad/server.json so the command line finds it
+// (with $WORKPAD_URL, where it is reached instead of at localhost: see serverUrl in entries.ts).
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
@@ -34,28 +34,28 @@ export async function start(project: Project): Promise<number> {
   // one server per project: another may have started a moment ago
   const other = await runningServer(project, { except: process.pid })
   if (other) {
-    console.log(`whiteboard: ${project.name} is already served at ${other}`)
+    console.log(`workpad: ${project.name} is already served at ${other}`)
     process.exit(0)
   }
   // one that runs but doesn't answer yet (starting, or busy as every client reconnects to it) is
   // serving too: a second would take another port, and the first would leave for it
   const recorded = recordedPid(project)
   if (recorded && recorded !== process.pid && alive(recorded)) {
-    console.log(`whiteboard: ${project.name} is already served by pid ${recorded}, which doesn't answer yet`)
+    console.log(`workpad: ${project.name} is already served by pid ${recorded}, which doesn't answer yet`)
     process.exit(0)
   }
   fs.mkdirSync(project.pagesDir, { recursive: true })
   const machine = readMachineConfig()
   const host = listenHost(machine)
   const origins = machine?.origins ?? []
-  // the machine config's url is the shared server's: a project's own takes $WHITEBOARD_URL alone
+  // the machine config's url is the shared server's: a project's own takes $WORKPAD_URL alone
   const url = serverUrl(null)
-  const wb = createServer(project, { origins: () => origins })
-  await wb.config()
+  const wp = createServer(project, { origins: () => origins })
+  await wp.config()
   const server = http.createServer((req, res) => {
-    void wb.handle(req, res)
+    void wp.handle(req, res)
   })
-  server.on('upgrade', (req, conn, head) => wb.upgrade(req, conn, head))
+  server.on('upgrade', (req, conn, head) => wp.upgrade(req, conn, head))
   const candidates = [
     ...new Set(
       [recordedPort(project), DEFAULT_PORT, ...Array.from({ length: 50 }, (_, i) => DEFAULT_PORT + 1 + i)].filter(
@@ -75,7 +75,7 @@ export async function start(project: Project): Promise<number> {
     watchStalls()
     // the command that started this server waits for it; others can now find it
     try {
-      fs.unlinkSync(path.join(project.wb, 'server.lock'))
+      fs.unlinkSync(path.join(project.wp, 'server.lock'))
     } catch {}
     const cleanup = () => {
       try {
@@ -88,14 +88,14 @@ export async function start(project: Project): Promise<number> {
     // server.json names last stays, and the others leave (their clients reconnect to it)
     const yieldToOther = async () => {
       if (await runningServer(project, { except: process.pid })) {
-        console.log('whiteboard: another server of this project took over')
+        console.log('workpad: another server of this project took over')
         process.exit(0)
       }
     }
     setTimeout(yieldToOther, 1500).unref()
     setInterval(yieldToOther, 30000).unref()
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit(0))
-    console.log(`whiteboard: ${project.name} (${project.dir}) at ${url ?? `http://localhost:${port}`}`)
+    console.log(`workpad: ${project.name} (${project.dir}) at ${url ?? `http://localhost:${port}`}`)
     return port
   }
   throw new Error(`no free port from ${DEFAULT_PORT} to ${DEFAULT_PORT + 50}`)
@@ -104,8 +104,8 @@ export async function start(project: Project): Promise<number> {
 // ---- the shared server ---------------------------------------------------------------------------
 // One per machine (see entries.ts and hub.ts): on the machine config's port, else the default, else
 // the next free one, recorded in the machine folder's server.json with its version, and its URL
-// when the machine config or $WHITEBOARD_URL gives one (see serverUrl in entries.ts). A newer
-// whiteboard takes over from an older one: it asks it to exit, then listens in its place. An older
+// when the machine config or $WORKPAD_URL gives one (see serverUrl in entries.ts). A newer
+// workpad takes over from an older one: it asks it to exit, then listens in its place. An older
 // one, or one as new, leaves a running one be.
 
 /** Run the shared server. Exits (0) when one as new or newer runs already. */
@@ -114,7 +114,7 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
   const other = await sharedServer(file, { except: process.pid })
   if (other) {
     if (compareVersions(VERSION, other.version) <= 0) {
-      console.log(`whiteboard: the shared server ${other.version} runs at ${other.origin}`)
+      console.log(`workpad: the shared server ${other.version} runs at ${other.origin}`)
       process.exit(0)
     }
     await takeOver(other)
@@ -159,7 +159,7 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
     // names stays; one newer than this takes over by asking
     const yieldToOther = async () => {
       if (await sharedServer(file, { except: process.pid })) {
-        console.log('whiteboard: another shared server took over')
+        console.log('workpad: another shared server took over')
         process.exit(0)
       }
     }
@@ -167,7 +167,7 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
     setInterval(yieldToOther, 30000).unref()
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit(0))
     const origin = url ?? `http://localhost:${port}`
-    console.log(`whiteboard ${VERSION}: the shared server at ${origin}`)
+    console.log(`workpad ${VERSION}: the shared server at ${origin}`)
     for (const p of hub.projects()) console.log(`  ${origin}${p.base}/  ${p.dir}`)
     return port
   }
@@ -176,7 +176,7 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
 
 /** Ask an older shared server to make way, and wait until it has (else end its process). */
 async function takeOver(other: SharedServer) {
-  console.log(`whiteboard ${VERSION}: taking over from the shared server ${other.version} at ${other.origin}`)
+  console.log(`workpad ${VERSION}: taking over from the shared server ${other.version} at ${other.origin}`)
   try {
     await fetch(`${other.origin}/api/shutdown`, {
       method: 'POST',

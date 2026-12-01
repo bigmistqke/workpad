@@ -3,7 +3,7 @@
 // own. A `:when[…]` in a step's label is when it happened, and in any heading too. A timeline inside
 // a step is that step's sub steps, drawn a level in (style.css). Rendered on the server; no script.
 import fs from 'node:fs'
-import { definePlugin, html, raw, type DirectiveContext, type Item, type Plugin } from '@bigmistqke/whiteboard'
+import { definePlugin, html, raw, type DirectiveContext, type Item, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
 
 type Node = {
@@ -44,10 +44,10 @@ async function renderStep(ctx: DirectiveContext, item: Item) {
   const label = item.block ? null : (item.label as Node[] | null)
   const split = label ? when(label) : { when: null, title: null }
   const title = split.title?.length ? await ctx.toHtml(split.title) : null
-  return html`<li class="wb-tl-step">
-    ${split.when && html`<time class="wb-tl-when">${split.when}</time>`}
-    ${title?.trim() && html`<div class="wb-tl-title" data-wb-title>${raw(title)}</div>`}
-    ${item.html.trim() && html`<div class="wb-tl-body">${raw(item.html)}</div>`}
+  return html`<li class="wp-tl-step">
+    ${split.when && html`<time class="wp-tl-when">${split.when}</time>`}
+    ${title?.trim() && html`<div class="wp-tl-title" data-wp-title>${raw(title)}</div>`}
+    ${item.html.trim() && html`<div class="wp-tl-body">${raw(item.html)}</div>`}
   </li>`
 }
 
@@ -55,14 +55,14 @@ async function renderStep(ctx: DirectiveContext, item: Item) {
 export function renderWhen(ctx: DirectiveContext) {
   // its label as written: the node, since a `:59` in it is a directive of its own (whenText)
   const at = whenText((ctx as DirectiveContext & { node: Node }).node).trim()
-  return at ? html`<time class="wb-when">${at}</time>` : html``
+  return at ? html`<time class="wp-when">${at}</time>` : html``
 }
 
 async function render(ctx: DirectiveContext) {
   const steps = await Promise.all((await ctx.items()).map(item => renderStep(ctx, item)))
-  return html`<div class="wb-timeline">
-    ${ctx.label && html`<div class="wb-tl-caption">${raw(ctx.label)}</div>`}
-    <ol class="wb-tl-steps">
+  return html`<div class="wp-timeline">
+    ${ctx.label && html`<div class="wp-tl-caption">${raw(ctx.label)}</div>`}
+    <ol class="wp-tl-steps">
       ${steps}
     </ol>
   </div>`

@@ -1,18 +1,18 @@
 // The table of contents (index.ts): built from the page's ## to ###### headings, again after each
 // update; the section being read is the last heading above the top of the view; a section is
-// marked when an open question (data-wb-open) or an unread message (data-wb-message, or the element
-// holding one, data-wb-holds) is in it. A click scrolls to the heading, below the header.
+// marked when an open question (data-wp-open) or an unread message (data-wp-message, or the element
+// holding one, data-wp-holds) is in it. A click scrolls to the heading, below the header.
 import type { Api, PageHandle, PluginMount } from '../../src/define.ts'
 
 const panel = document.createElement('nav')
-panel.className = 'wb-toc'
+panel.className = 'wp-toc'
 panel.setAttribute('aria-label', 'Contents')
 const list = document.createElement('ol')
 panel.append(list)
 
 const toggle = document.createElement('button')
 toggle.type = 'button'
-toggle.className = 'wb-toc-toggle'
+toggle.className = 'wp-toc-toggle'
 toggle.title = toggle.ariaLabel = 'Contents'
 toggle.setAttribute('aria-expanded', 'false')
 toggle.innerHTML =
@@ -22,7 +22,7 @@ let main: HTMLElement
 let api: Api
 let headings: HTMLElement[] = []
 
-const navHeight = () => document.querySelector<HTMLElement>('.wb-nav')?.getBoundingClientRect().height ?? 0
+const navHeight = () => document.querySelector<HTMLElement>('.wp-nav')?.getBoundingClientRect().height ?? 0
 
 /** The gap between the panel and the text, and between the panel and the window's edge. */
 const GAP = 40
@@ -48,12 +48,12 @@ const length = (value: unknown): string | null => {
  * settings can set (`plugins: { toc: { minWidth: 160px, maxWidth: 320px } }`), else the project's options.
  */
 function bounds() {
-  const meta = document.querySelector<HTMLMetaElement>('meta[name=wb-toc]')
+  const meta = document.querySelector<HTMLMetaElement>('meta[name=wp-toc]')
   const said = handle.settings()
   const own = said && typeof said === 'object' ? (said as Record<string, unknown>) : {}
   for (const [name, prop] of [
-    ['minWidth', '--wb-toc-min-width'],
-    ['maxWidth', '--wb-toc-max-width'],
+    ['minWidth', '--wp-toc-min-width'],
+    ['maxWidth', '--wp-toc-max-width'],
   ] as const) {
     const value = length(own[name]) ?? length(meta?.dataset[name])
     if (value) panel.style.setProperty(prop, value)
@@ -63,22 +63,22 @@ function bounds() {
 
 /**
  * Docked: at the window's left edge, as wide as its items allow within the room there is, and the
- * page centred in the space right of it: the room it takes is --wb-aside on the root (base.css).
+ * page centred in the space right of it: the room it takes is --wp-aside on the root (base.css).
  * Not docked, it takes none.
  */
 function place(docked: boolean) {
   const root = document.documentElement.style
-  panel.style.setProperty('--wb-toc-room', `${room()}px`)
-  if (!docked) return root.removeProperty('--wb-aside')
+  panel.style.setProperty('--wp-toc-room', `${room()}px`)
+  if (!docked) return root.removeProperty('--wp-aside')
   // its edge and itself: the page centres in the rest, as far from it as from the window's right edge
-  root.setProperty('--wb-aside', `${EDGE + panel.getBoundingClientRect().width}px`)
+  root.setProperty('--wp-aside', `${EDGE + panel.getBoundingClientRect().width}px`)
 }
 
 let handle: PageHandle
 
 /** Opened from the header (or closed again): the panel shows, and the button says it is open. */
 function setOpen(open: boolean) {
-  panel.classList.toggle('wb-toc-open', open)
+  panel.classList.toggle('wp-toc-open', open)
   panel.hidden = !open
   toggle.setAttribute('aria-expanded', String(open))
 }
@@ -88,7 +88,7 @@ function wanted() {
   // its settings (`plugins: { toc: … }`): true, or { minWidth, maxWidth }: on; false: off; else as
   // the project says
   const said = handle.settings()
-  const always = document.querySelector('meta[name=wb-toc]')?.getAttribute('content') === 'always'
+  const always = document.querySelector('meta[name=wp-toc]')?.getAttribute('content') === 'always'
   if (said === false) return false
   if (said === true || (said && typeof said === 'object')) return true
   return always
@@ -97,7 +97,7 @@ function wanted() {
 /** A heading's text, without a badge that ends it or a when above it (not part of the title). */
 function titleOf(h: HTMLElement) {
   const copy = h.cloneNode(true) as HTMLElement
-  copy.querySelectorAll('.wb-badge, .wb-when').forEach(b => b.remove())
+  copy.querySelectorAll('.wp-badge, .wp-when').forEach(b => b.remove())
   return copy.textContent?.trim() ?? ''
 }
 
@@ -126,9 +126,9 @@ function build() {
     const a = document.createElement('a')
     a.href = '#'
     a.dataset.index = String(i)
-    a.innerHTML = `<span class="wb-toc-number"></span><span class="wb-toc-text"></span>`
-    a.querySelector('.wb-toc-number')!.textContent = counts.slice(0, level - 1).join('.')
-    a.querySelector('.wb-toc-text')!.textContent = titleOf(h)
+    a.innerHTML = `<span class="wp-toc-number"></span><span class="wp-toc-text"></span>`
+    a.querySelector('.wp-toc-number')!.textContent = counts.slice(0, level - 1).join('.')
+    a.querySelector('.wp-toc-text')!.textContent = titleOf(h)
     li.append(a)
     into.append(li)
     open.push({ level, list: into, item: li })
@@ -137,8 +137,8 @@ function build() {
   bounds()
   const docked = any && fits()
   toggle.hidden = !any || docked
-  panel.hidden = !any || (!docked && !panel.classList.contains('wb-toc-open'))
-  panel.classList.toggle('wb-toc-docked', docked)
+  panel.hidden = !any || (!docked && !panel.classList.contains('wp-toc-open'))
+  panel.classList.toggle('wp-toc-docked', docked)
   place(docked)
   mark()
   current()
@@ -159,13 +159,13 @@ function mark() {
   const waiting = new Set<number>()
   const unread = new Set(api.unread().map(e => e.id))
   const els = [
-    ...main.querySelectorAll('form[data-wb-open]'),
-    ...[...main.querySelectorAll<HTMLElement>('[data-wb-message]')].filter(el => unread.has(el.dataset.wbMessage!)),
+    ...main.querySelectorAll('form[data-wp-open]'),
+    ...[...main.querySelectorAll<HTMLElement>('[data-wp-message]')].filter(el => unread.has(el.dataset.wpMessage!)),
   ]
   for (const el of els) waiting.add(sectionOf(el))
   // a reply in a closed comment thread: its badge sits outside the page's flow, beside the passage
-  for (const badge of document.querySelectorAll<HTMLElement>('[data-wb-holds]')) {
-    if (!badge.dataset.wbHolds!.split(' ').some(id => unread.has(id))) continue
+  for (const badge of document.querySelectorAll<HTMLElement>('[data-wp-holds]')) {
+    if (!badge.dataset.wpHolds!.split(' ').some(id => unread.has(id))) continue
     const y = badge.getBoundingClientRect().top
     let at = -1
     headings.forEach((h, i) => {
@@ -198,7 +198,7 @@ function go(i: number) {
 const mount: PluginMount = (root, page, core) => {
   if (page.kind !== 'page' && page.kind !== 'file') return
   handle = page
-  main = root.querySelector<HTMLElement>('#wb-main') ?? root
+  main = root.querySelector<HTMLElement>('#wp-main') ?? root
   api = core
   // the panel beside the text, its button in the header bar
   core.slot('aside', place => {
@@ -215,9 +215,9 @@ const mount: PluginMount = (root, page, core) => {
     e.preventDefault()
     go(Number(a.dataset.index))
   })
-  toggle.addEventListener('click', () => setOpen(!panel.classList.contains('wb-toc-open')))
+  toggle.addEventListener('click', () => setOpen(!panel.classList.contains('wp-toc-open')))
   document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && panel.classList.contains('wb-toc-open')) toggle.click()
+    if (e.key === 'Escape' && panel.classList.contains('wp-toc-open')) toggle.click()
   })
   let frame = 0
   const soon = (fn: () => void) => () => {

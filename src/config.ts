@@ -1,7 +1,7 @@
 // The project, its files, and page ids.
 //
-// A project is a folder (usually a repository root) with a `.whiteboard/` folder in it.
-// Everything whiteboard keeps lives in that folder:
+// A project is a folder (usually a repository root) with a `.workpad/` folder in it.
+// Everything workpad keeps lives in that folder:
 //   config.ts      what the project changes from the defaults (optional)
 //   pages/         the pages, served at /<page>
 //   events.ndjson  the events: form submits, chat messages, comments, and what agents received and handled
@@ -16,8 +16,8 @@ import fs from 'node:fs'
 export interface Project {
   /** the project folder */
   dir: string
-  /** its .whiteboard folder */
-  wb: string
+  /** its .workpad folder */
+  wp: string
   readonly configFile: string | null
   pagesDir: string
   eventsFile: string
@@ -28,12 +28,12 @@ export interface Project {
 
 export const CONFIG_NAMES = ['config.ts', 'config.mts', 'config.js', 'config.mjs']
 /** the port a project's server tries first; it takes the next free one when that is taken */
-export const DEFAULT_PORT = Number(process.env.WHITEBOARD_PORT || 4777)
+export const DEFAULT_PORT = Number(process.env.WORKPAD_PORT || 4777)
 
-/** The config file in a `.whiteboard` folder, or null. */
-export function configFileIn(whiteboardDir: string): string | null {
+/** The config file in a `.workpad` folder, or null. */
+export function configFileIn(workpadDir: string): string | null {
   for (const name of CONFIG_NAMES) {
-    const f = path.join(whiteboardDir, name)
+    const f = path.join(workpadDir, name)
     if (fs.existsSync(f)) return f
   }
   return null
@@ -47,11 +47,11 @@ const isDir = (p: string) => {
   }
 }
 
-/** The project folder a path is in: the nearest folder upward with a `.whiteboard/` folder. */
+/** The project folder a path is in: the nearest folder upward with a `.workpad/` folder. */
 export function findProjectDir(from: string = process.cwd()): string | null {
   let dir = path.resolve(from)
   for (;;) {
-    if (isDir(path.join(dir, '.whiteboard'))) return dir
+    if (isDir(path.join(dir, '.workpad'))) return dir
     const up = path.dirname(dir)
     if (up === dir) return null
     dir = up
@@ -61,22 +61,22 @@ export function findProjectDir(from: string = process.cwd()): string | null {
 /** Everything about the project in `dir`, or null when `dir` is not one. */
 export function project(dir: string | null | undefined): Project | null {
   if (!dir) return null
-  const wb = path.join(dir, '.whiteboard')
-  if (!isDir(wb)) return null
+  const wp = path.join(dir, '.workpad')
+  if (!isDir(wp)) return null
   return {
     dir,
-    wb,
+    wp,
     /** the config file, or null: looked up each time, since one can be added or removed while a server runs */
     get configFile() {
-      return configFileIn(wb)
+      return configFileIn(wp)
     },
-    pagesDir: path.join(wb, 'pages'),
-    eventsFile: path.join(wb, 'events.ndjson'),
-    serverFile: path.join(wb, 'server.json'),
-    logFile: path.join(wb, 'server.log'),
+    pagesDir: path.join(wp, 'pages'),
+    eventsFile: path.join(wp, 'events.ndjson'),
+    serverFile: path.join(wp, 'server.json'),
+    logFile: path.join(wp, 'server.log'),
     /** shown in titles and the overview: `name` in the config if it is a plain literal, else the folder name */
     get name() {
-      const file = configFileIn(wb)
+      const file = configFileIn(wp)
       return (
         (file && (/\bname\s*:\s*['"]([^'"]+)['"]/.exec(fs.readFileSync(file, 'utf8')) ?? [])[1]) || path.basename(dir)
       )

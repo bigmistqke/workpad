@@ -1,5 +1,5 @@
 /* a form reads as a set-off part of the article: hairline rules above and below, no box */
-.wb-form {
+.wp-form {
   /* a block; ringed (open, waiting, sending, failed), plus the ring's distance (base.css) */
   margin: var(--gap-block) 0;
   padding: 1.6em 0 1.7em;
@@ -13,22 +13,22 @@
      room is left below it, instead of spread between its parts */
   align-content: start;
 }
-.wb-form-pending {
+.wp-form-pending {
   min-height: 72px;
 }
 /* the form's body is markdown: its first and last blocks sit flush with the rules */
-.wb-form > :first-child {
+.wp-form > :first-child {
   margin-top: 0;
 }
-.wb-form > :last-child {
+.wp-form > :last-child {
   margin-bottom: 0;
 }
-.wb-form > :is(p, ul, ol, table, .wb-grid, div) {
+.wp-form > :is(p, ul, ol, table, .wp-grid, div) {
   margin-top: 0;
   margin-bottom: 0;
 }
 /* its label, `:::form[Title]`: its title, as a heading of the page's third level (base.css) */
-.wb-form-title {
+.wp-form-title {
   font-family: var(--serif);
   font-weight: 500;
   font-size: calc(var(--text-size) * 1.4);
@@ -37,33 +37,33 @@
   margin: 0;
 }
 /* the question: a first paragraph all in bold, as the form's docs write it, reads as its title */
-.wb-form > p:first-child:has(> strong:only-child) {
+.wp-form > p:first-child:has(> strong:only-child) {
   font-size: 1.3em;
   line-height: 1.3;
 }
 
 /* an inline option, :radio[…] or :checkbox[…]: the input and its label read as one */
-.wb-form-option {
+.wp-form-option {
   display: inline-flex;
   gap: var(--space-md);
   align-items: baseline;
   cursor: pointer;
 }
-.wb-form-option + .wb-form-option {
+.wp-form-option + .wp-form-option {
   margin-left: var(--space-2xl);
 }
-.wb-form-option input {
+.wp-form-option input {
   margin: 0;
   translate: 0 0.1em;
 }
-.wb-form-option-label {
+.wp-form-option-label {
   font-weight: var(--weight-strong);
 }
 /* an answer not on the list: a text box in the option's line (`other`) */
-.wb-form-other {
+.wp-form-other {
   align-items: center;
 }
-.wb-form-other .wb-form-other-text {
+.wp-form-other .wp-form-other-text {
   translate: none;
   font: inherit;
   padding: var(--space-2xs) var(--space-md);
@@ -73,7 +73,7 @@
   background: var(--bg);
   color: var(--text);
 }
-.wb-form-recommended {
+.wp-form-recommended {
   font: 500 var(--ui-tiny)/var(--ui-line-height) var(--sans);
   color: var(--muted);
   letter-spacing: var(--caps-spacing);
@@ -83,89 +83,89 @@
 
 /* a list item that starts with an option is a row to pick: no bullet, the picked one tinted, and
    the rest of the item reads as what the option means */
-.wb-form li:has(> p:first-child > .wb-form-option:first-child),
-.wb-form li:has(> .wb-form-option:first-child) {
+.wp-form li:has(> p:first-child > .wp-form-option:first-child),
+.wp-form li:has(> .wp-form-option:first-child) {
   list-style: none;
   margin-left: -1.2em;
-  /* --wb-hang: how far an explained row's text hangs in (below) */
-  padding: var(--space-2xs) var(--space-lg) var(--space-2xs) calc(var(--space-lg) + var(--wb-hang, 0px));
+  /* --wp-hang: how far an explained row's text hangs in (below) */
+  padding: var(--space-2xs) var(--space-lg) var(--space-2xs) calc(var(--space-lg) + var(--wp-hang, 0px));
   border-radius: var(--radius-sm);
 }
 /* rows to pick sit close: their padding (the room for the tint) is the space between them */
-.wb-form :where(li:has(> p:first-child > .wb-form-option:first-child)) + li,
-.wb-form :where(li:has(> .wb-form-option:first-child)) + li {
+.wp-form :where(li:has(> p:first-child > .wp-form-option:first-child)) + li,
+.wp-form :where(li:has(> .wp-form-option:first-child)) + li {
   margin-top: 0;
 }
 /* a row with an explanation under its option (marked by the form block) stands apart from the
    next, and what it says hangs under the option's label, past the radio or checkbox, so the
    option and its explanation read as one */
-.wb-form li[data-wb-explained] + li,
-.wb-form li + li[data-wb-explained] {
+.wp-form li[data-wp-explained] + li,
+.wp-form li + li[data-wp-explained] {
   /* as far as a heading is from what it heads: each option is a small section of its own */
   margin-top: var(--gap-heading);
 }
-.wb-form li[data-wb-explained] {
-  --wb-hang: calc(12px + var(--space-md));
+.wp-form li[data-wp-explained] {
+  --wp-hang: calc(12px + var(--space-md));
 }
-.wb-form li[data-wb-explained] > .wb-form-option:first-child,
-.wb-form li[data-wb-explained] > p:first-child > .wb-form-option:first-child {
-  margin-left: calc(0px - var(--wb-hang));
+.wp-form li[data-wp-explained] > .wp-form-option:first-child,
+.wp-form li[data-wp-explained] > p:first-child > .wp-form-option:first-child {
+  margin-left: calc(0px - var(--wp-hang));
   margin-bottom: var(--gap-attach);
 }
-.wb-form li:has(> p:first-child > .wb-form-option:first-child):hover,
-.wb-form li:has(> .wb-form-option:first-child):hover {
+.wp-form li:has(> p:first-child > .wp-form-option:first-child):hover,
+.wp-form li:has(> .wp-form-option:first-child):hover {
   background: var(--tint);
 }
-.wb-form li:has(> p:first-child > .wb-form-option:first-child input:checked),
-.wb-form li:has(> .wb-form-option:first-child input:checked) {
+.wp-form li:has(> p:first-child > .wp-form-option:first-child input:checked),
+.wp-form li:has(> .wp-form-option:first-child input:checked) {
   background: color-mix(in srgb, var(--accent) var(--tint-faint), transparent);
 }
-.wb-form li > p:first-child {
+.wp-form li > p:first-child {
   margin-bottom: 0.2em;
 }
-.wb-form li > p:first-child > .wb-form-option:first-child,
-.wb-form li > .wb-form-option:first-child {
+.wp-form li > p:first-child > .wp-form-option:first-child,
+.wp-form li > .wp-form-option:first-child {
   display: flex;
   margin-bottom: 0.15em;
 }
 
 /* fields: the label above the input */
-.wb-form-field {
+.wp-form-field {
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
   margin: 0;
   min-width: 0;
 }
-.wb-form-field :is(input:not([type='range']), textarea, select) {
+.wp-form-field :is(input:not([type='range']), textarea, select) {
   width: 100%;
 }
-.wb-form-field textarea {
+.wp-form-field textarea {
   resize: vertical;
 }
 /* a field's label reads like an option's: the text's face and size, in bold */
-.wb-form-label {
+.wp-form-label {
   font-weight: var(--weight-strong);
   line-height: var(--ui-line-height);
 }
 /* fields one after another (on lines of one paragraph): apart, each label with its own input */
-.wb-form-field + .wb-form-field {
+.wp-form-field + .wp-form-field {
   margin-top: var(--gap-prose);
 }
-.wb-form-label:empty {
+.wp-form-label:empty {
   display: none;
 }
 
 /* buttons: the first one of a form is its primary one */
-.wb-form button[name='action'] + button[name='action'] {
+.wp-form button[name='action'] + button[name='action'] {
   margin-left: var(--space-md);
 }
-.wb-form button.wb-primary {
+.wp-form button.wp-primary {
   background: var(--accent);
   color: var(--accent-text);
   border-color: var(--accent);
 }
-.wb-card .wb-form {
+.wp-card .wp-form {
   padding: 0;
   border: 0;
   margin: 0.6em 0 0;

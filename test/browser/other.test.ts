@@ -18,24 +18,24 @@ test(
     })
     await page.goto(proj.url('o'))
     // once the core looks after the form (it marks it): typing before that picks nothing
-    await page.waitForSelector('form[name=where][data-wb-open]')
-    const box = page.locator('[data-wb-other-text][placeholder="where?"]')
+    await page.waitForSelector('form[name=where][data-wp-open]')
+    const box = page.locator('[data-wp-other-text][placeholder="where?"]')
     await box.fill('on the moon')
-    assert.ok(await page.locator('input[name=place][data-wb-other]').isChecked(), 'typing picked it')
+    assert.ok(await page.locator('input[name=place][data-wp-other]').isChecked(), 'typing picked it')
     await page.check('input[name=colors][value=Red]')
-    await page.locator('label:has-text("Another") [data-wb-other-text]').fill('green')
+    await page.locator('label:has-text("Another") [data-wp-other-text]').fill('green')
     await page.click('form[name=where] button')
     const answer = await until('the answer', () => proj.events().find(e => e.type === 'where'))
     assert.deepEqual(answer.data, { place: 'on the moon', colors: ['Red', 'green'] })
     // the browser has the server's answer too, before the reload
-    await page.waitForSelector('form[name=where][data-wb-state=sent]')
+    await page.waitForSelector('form[name=where][data-wp-state=sent]')
 
     // back after a reload, from the last answer
     await page.reload()
     await page.waitForSelector('form[name=where]')
     await until('in its box again', async () => (await box.inputValue()) === 'on the moon' || null)
-    assert.ok(await page.locator('input[name=place][data-wb-other]').isChecked())
-    assert.equal(await page.locator('label:has-text("Another") [data-wb-other-text]').inputValue(), 'green')
+    assert.ok(await page.locator('input[name=place][data-wp-other]').isChecked())
+    assert.equal(await page.locator('label:has-text("Another") [data-wp-other-text]').inputValue(), 'green')
     // a listed option picked instead: the box's text is not sent
     await page.check('input[name=place][value=Here]')
     assert.deepEqual(errors, [])

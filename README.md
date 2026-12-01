@@ -1,9 +1,9 @@
-# whiteboard
+# workpad
 
-A whiteboard for you and your agent.
+A workpad for you and your agent.
 
 Some things are too much for text in a terminal: a plan with open questions,
-a comparison, the state of a long-running task. With whiteboard the agent
+a comparison, the state of a long-running task. With workpad the agent
 writes them as a markdown page, and you read the page live in your browser
 next to the conversation. Every save updates the open page, and what changed
 is marked until you've seen it. When the agent needs something from you, it
@@ -13,16 +13,23 @@ It stays small: markdown files, one server per project, and one way to
 interact (submitting a form). Everything else, from cards and diagrams to a
 terminal at the bottom of the page, is a plugin.
 
+> **Formerly whiteboard.** The package was `@bigmistqke/whiteboard`. To move a
+> project over, install `@bigmistqke/workpad`, stop its server, and run
+> `workpad migrate --write` in it: `.whiteboard/` becomes `.workpad/`, the
+> log's events and the config's imports (`ctx.wb` → `ctx.wp`, `wb-` → `wp-`)
+> take the new names, and the machine's folders move from `whiteboard` to
+> `workpad`. Re-run `workpad claude doctor` for the MCP server and the skill.
+
 ## Install
 
 In the repository you work in:
 
 ```sh
-npm i -D @bigmistqke/whiteboard
-npx whiteboard init                # creates .whiteboard/ with a pages folder
+npm i -D @bigmistqke/workpad
+npx workpad init                # creates .workpad/ with a pages folder
 ```
 
-Then give your agent the skill that tells it how to use the whiteboard
+Then give your agent the skill that tells it how to use the workpad
 ([below](#the-agent-skill)).
 
 Requires Node 22.18 or later (it runs the TypeScript config itself).
@@ -30,16 +37,16 @@ Requires Node 22.18 or later (it runs the TypeScript config itself).
 <details>
 <summary>Without npm in the repository, or for every project at once</summary>
 
-Install the command globally instead and run it as `whiteboard`:
+Install the command globally instead and run it as `workpad`:
 
 ```sh
-npm i -g @bigmistqke/whiteboard
-whiteboard init
+npm i -g @bigmistqke/workpad
+workpad init
 ```
 
 A project needs no `node_modules` of its own: the server resolves the
-package's imports in `.whiteboard/config.ts` itself, so a Rust or Go
-repository can have a whiteboard too.
+package's imports in `.workpad/config.ts` itself, so a Rust or Go
+repository can have a workpad too.
 
 </details>
 
@@ -48,7 +55,7 @@ repository can have a whiteboard too.
 Write a page:
 
 ````sh
-cat > .whiteboard/pages/plan.md <<'EOF'
+cat > .workpad/pages/plan.md <<'EOF'
 # Release plan
 
 ::::grid{cols=2}
@@ -67,22 +74,22 @@ Ship it this week? :radio[this week]{name=when} :radio[next week]{name=when}
 :button[Decide]
 :::
 EOF
-npx whiteboard show plan           # starts the server, prints http://localhost:4777/plan
+npx workpad show plan           # starts the server, prints http://localhost:4777/plan
 ````
 
 Open the URL, then listen for the answer in another terminal:
 
 ```sh
-npx whiteboard listen --wait --page plan --type ship
+npx workpad listen --wait --page plan --type ship
 # {"id":"…","ts":"…","page":"plan","type":"ship","action":"Decide","data":{"when":"this week"}}
 ```
 
 That round trip is the whole idea. In practice the agent writes the page and
 runs `listen`; you read and answer.
 
-Agents make their pages with `whiteboard new <name>`, which creates the file
+Agents make their pages with `workpad new <name>`, which creates the file
 under a name no other page has: `plan`, else `plan-2`, and so on, and
-subscribes whoever runs it (`--agent`, `WHITEBOARD_AGENT`, or the session an
+subscribes whoever runs it (`--agent`, `WORKPAD_AGENT`, or the session an
 agent plugin names) to it. Several agents can work in one project without
 writing into each other's pages, or on one page together: any number listen
 on a page, and each hears the reader's answers and the other agents'
@@ -90,12 +97,12 @@ messages there.
 
 ## How it works
 
-A project is a folder with a `.whiteboard/` folder in it. Everything whiteboard keeps of a project is there; outside a project it
+A project is a folder with a `.workpad/` folder in it. Everything workpad keeps of a project is there; outside a project it
 writes only the shared server's state, when you run one
 ([below](#many-projects-one-server)).
 
 ```
-.whiteboard/
+.workpad/
   config.ts       optional: what differs from the defaults (plugins, a stylesheet, options)
   pages/          the pages: pages/plan.md is served at /plan
   events.ndjson   the events, one JSON object per line: form submits, comments, replies,
@@ -108,8 +115,8 @@ writes only the shared server's state, when you run one
 Pages, the event log and the server files are gitignored by default.
 
 - **One server per project,** or one for many ([below](#many-projects-one-server)).
-  `whiteboard show` starts the project's server when it isn't running. It
-  takes the port it had last time, else 4777 (or `$WHITEBOARD_PORT`), else
+  `workpad show` starts the project's server when it isn't running. It
+  takes the port it had last time, else 4777 (or `$WORKPAD_PORT`), else
   the next free one.
 - **Markdown, extended by plugins.** A page is markdown, and plugins add
   blocks to it: `:::form`, `:::grid`, `:::chat`, ```` ```mermaid ```` and
@@ -131,7 +138,7 @@ project means one port per project, and no place that shows them all. A
 machine config gathers them under one server instead:
 
 ```json
-// ~/.config/whiteboard/config.json  ($XDG_CONFIG_HOME/whiteboard, or $WHITEBOARD_HOME)
+// ~/.config/workpad/config.json  ($XDG_CONFIG_HOME/workpad, or $WORKPAD_HOME)
 {
   "port": 4777,
   "entries": {
@@ -144,16 +151,16 @@ machine config gathers them under one server instead:
 ```
 
 Every folder an include matches, that no exclude matches and that has a
-`.whiteboard/` folder, is a project of that entry. It is served at
+`.workpad/` folder, is a project of that entry. It is served at
 `/<entry>/<path>/`, where `<path>` is the include's last plain folder and what
 its wildcards matched: `/rg/develop/`, `/rg/worktrees/cmux/`,
 `/rg/jobs/2026-11-19-solid-port/`. A second folder that would get the same path
 gets `-2`. The server looks for projects again every few seconds, so a new
-worktree with a `.whiteboard/` shows up, and a removed one goes, without a
+worktree with a `.workpad/` shows up, and a removed one goes, without a
 restart.
 
 An entry's `"files": false` makes each of its projects serve none of its own
-files and watch only its `.whiteboard/`, as `files: false` in a project's
+files and watch only its `.workpad/`, as `files: false` in a project's
 config does, for projects with a config and without; a project's config that
 sets `files` still has its way. Left out, a project serves its files, as
 without the machine config.
@@ -168,64 +175,64 @@ without the machine config.
   lists the other projects of its entry too, under each project's name.
 - **Commands work as before,** in the project's folder: `show`, `url`,
   `listen`, `append`, `events`, `status` act on their own project and find the
-  shared server. Events stay in each project's own `.whiteboard/events.ndjson`.
+  shared server. Events stay in each project's own `.workpad/events.ndjson`.
   A project outside every include runs its own server, as without the config.
-- **A listen without a page covers the whole entry.** `whiteboard listen`
+- **A listen without a page covers the whole entry.** `workpad listen`
   without `--page` in a project of an entry listens on every page of each of
   the entry's projects, from each project's own log, and says where each
   answer is from (`project`, its folder, and the page's `url`). So an agent
-  overseeing the others runs `whiteboard listen` once (it runs on) and hears
+  overseeing the others runs `workpad listen` once (it runs on) and hears
   everything, also what the others hear.
 - **Commands never start the shared server.** `show` without it says so; a
   `listen` waits for it to appear, and the answers in the log reach it either
   way; `status` and `docs` answer without it. A project outside every include
   still starts its own, with `show`.
-- **You start it, outside the agents' sandboxes:** `whiteboard serve` outside
+- **You start it, outside the agents' sandboxes:** `workpad serve` outside
   any project, in a terminal or as a login service. It runs every project's
   config and plugins (the terminal runs programs), so it can do whatever any
   of them can; started from inside one agent's sandbox, it would be boxed in
   there and miss the other folders. Box it on its own instead, with a
-  wrapper of your own, as you may do for your agent: `whiteboard paths
+  wrapper of your own, as you may do for your agent: `workpad paths
   --write` and `--read` print what it needs (`:` between folders), so the
   box follows the config:
   ```sh
-  safehouse --workdir= --add-dirs="$(whiteboard paths --write)" \
-    --add-dirs-ro="$(whiteboard paths --read)" \
-    -- WHITEBOARD_SANDBOX="$(whiteboard paths --write)" whiteboard serve
+  safehouse --workdir= --add-dirs="$(workpad paths --write)" \
+    --add-dirs-ro="$(workpad paths --read)" \
+    -- WORKPAD_SANDBOX="$(workpad paths --write)" workpad serve
   ```
-  `$WHITEBOARD_SANDBOX`, when set, is what the overview says it is boxed to.
-  The server writes only its state folder (`~/.local/state/whiteboard`:
+  `$WORKPAD_SANDBOX`, when set, is what the overview says it is boxed to.
+  The server writes only its state folder (`~/.local/state/workpad`:
   `server.json`, its log, the overview's project) and reads the config, so
   nothing running inside it can change how it is served or boxed next time.
   See [DESIGN.md](DESIGN.md#entries-one-server-for-many-projects).
 - **Versions.** The server records its version (in `server.json` in its state
-  folder, and in the overview). `serve` from a newer whiteboard takes an older
+  folder, and in the overview). `serve` from a newer workpad takes an older
   server over: it asks it to exit and starts in its place. A command from a
-  newer whiteboard uses an older server and says to restart it; an older one
+  newer workpad uses an older server and says to restart it; an older one
   never replaces a newer one.
 - **In a container.** A shared server in a container (Docker, OrbStack),
   with every folder mounted at its own path, is reached from outside it.
   These fields of the config say how; each one left out keeps the default:
-  - `"host": "0.0.0.0"` (or `$WHITEBOARD_HOST`): the address the servers
+  - `"host": "0.0.0.0"` (or `$WORKPAD_HOST`): the address the servers
     listen on, the shared one and a project's own. By default `127.0.0.1`:
     this machine alone.
-  - `"origins": ["https://whiteboard.local"]`: where else a page may be
+  - `"origins": ["https://workpad.local"]`: where else a page may be
     open, to follow its changes and use the project's token (the terminal).
     By default only a page at `http://localhost` or `http://127.0.0.1` may;
     one of any other site never can.
-  - `"url": "https://whiteboard.local"` (or `$WHITEBOARD_URL`): where the
+  - `"url": "https://workpad.local"` (or `$WORKPAD_URL`): where the
     shared server is reached, when not at `http://localhost:<port>`: a
     scheme, a host and a port, no path. The server records it in its
     `server.json`, and the commands reach it there and print it (`show`,
-    `url --full`). `$WHITEBOARD_URL` does the same for a project's own server
+    `url --full`). `$WORKPAD_URL` does the same for a project's own server
     started with it. By default `http://localhost:<port>`.
   - `"files": false` on an entry (see above) keeps its projects from
-    watching more than their `.whiteboard/`. A page's own folder is watched
+    watching more than their `.workpad/`. A page's own folder is watched
     besides, once it is opened, so a page in a folder made and written into
     at once (which a container's mount may say nothing of) still goes live.
 - **A project per checkout.** A folder is a project once it has a
-  `.whiteboard/`: have whatever makes worktrees and job folders run
-  `whiteboard init` in each, and every one appears on the index by itself, its
+  `.workpad/`: have whatever makes worktrees and job folders run
+  `workpad init` in each, and every one appears on the index by itself, its
   pages and answers its own.
 
 ## Forms and answers
@@ -240,11 +247,11 @@ A form with a `name` and no `action` attribute is recorded when submitted:
 `data` holds the fields. The log is an event stream: a plugin can append
 events of other types too, through `api.append(type, data)`. Those types
 are named after their plugin, `<plugin>:<what>` (`chat:message`,
-`comments:reply`, whiteboard's own `whiteboard:handled`), so a form's name
+`comments:reply`, workpad's own `workpad:handled`), so a form's name
 can't contain a colon and its answers never mix with them. Appending is
 optimistic: the event is in `api.events()` at once, with `sending: true`
 until the server has it, so show it then as on its way, not as done: in
-`--wb-sending` (grey), as the core does for a form's button and the chat
+`--wp-sending` (grey), as the core does for a form's button and the chat
 for a message. A send that heard nothing back is tried again, without being
 appended twice; only when none gets through does the event leave the
 events again and the promise `api.append` returned reject. The built-in
@@ -254,24 +261,24 @@ hand-written `<form name="…">` works without it.
 
 A plugin says which of its events are for an agent (`handOut: true`): chat
 messages and comments are, so a `listen` on the page hands them out like
-answers. Others, such as a vote, stay in the log, for `whiteboard events`
+answers. Others, such as a vote, stay in the log, for `workpad events`
 or a `listen --type` that asks for them.
 
 Reading answers:
 
 ```sh
-whiteboard listen --wait --page plan --type ship  # the next answer to that form, then exits
-whiteboard listen --page plan                     # streams them, never exits
-whiteboard listen --channel --page plan           # your session's channel brings them; exits at once
-whiteboard events --page plan --last 1      # what was already submitted
+workpad listen --wait --page plan --type ship  # the next answer to that form, then exits
+workpad listen --page plan                     # streams them, never exits
+workpad listen --channel --page plan           # your session's channel brings them; exits at once
+workpad events --page plan --last 1      # what was already submitted
 ```
 
 `listen` never loses an answer. An answer goes through three states: *not
 received* (nobody has it yet), *received* (someone has it: a listen printed
-it, `whiteboard:received` in the log, saying by whom) and *handled* (someone
-is done with it: replied in its chat or thread, or ran `whiteboard handled
-<id>`, `whiteboard:handled` in the log). A log from 0.10 or older, with
-`whiteboard:taken` and `whiteboard:picked`, is converted once, the first
+it, `workpad:received` in the log, saying by whom) and *handled* (someone
+is done with it: replied in its chat or thread, or ran `workpad handled
+<id>`, `workpad:handled` in the log). A log from 0.10 or older, with
+`workpad:taken` and `workpad:picked`, is converted once, the first
 time it is read. A listen prints everything on its page not handled yet,
 including what came before it started and what it was handed before (marked
 `"again": true`), so an answer an agent saw and forgot comes back. So an
@@ -283,44 +290,44 @@ dot lists who listens.
 wants to use the log its own way:
 
 ```sh
-whiteboard events --follow --page plan      # every new event as it comes, marking nothing
-whiteboard handled <event id>               # the agent is done with it
-whiteboard append --page plan --type <t>    # write one
+workpad events --follow --page plan      # every new event as it comes, marking nothing
+workpad handled <event id>               # the agent is done with it
+workpad append --page plan --type <t>    # write one
 ```
 
-The same pieces are a module, `@bigmistqke/whiteboard/log`: `read`,
+The same pieces are a module, `@bigmistqke/workpad/log`: `read`,
 `follow`, `appendEvent`, `receive`, `handle`, and `handOut`, which is `listen` itself.
-It works on a log on disk; [the API](#the-api-whiteboards-state-as-data) asks a server.
+It works on a log on disk; [the API](#the-api-workpads-state-as-data) asks a server.
 
-## The API: whiteboard's state as data
+## The API: workpad's state as data
 
 A script that builds boards of its own (every form waiting for you across
-projects, open merge requests, a kanban) or acts on them reads whiteboard's
-state through `@bigmistqke/whiteboard/api`, a typed client whose every call
+projects, open merge requests, a kanban) or acts on them reads workpad's
+state through `@bigmistqke/workpad/api`, a typed client whose every call
 is an HTTP request to a server: it works from another process, a container
 or another machine as well as from the project's folder.
 
 ```ts
-import { connect } from '@bigmistqke/whiteboard/api'
+import { connect } from '@bigmistqke/workpad/api'
 
-const wb = await connect()   // this folder's project (its server, or the shared server's path for it), else the shared server
+const wp = await connect()   // this folder's project (its server, or the shared server's path for it), else the shared server
 // or: connect('/path/to/project'), connect('http://localhost:4777'),
-//     connect('https://whiteboard.local/rg/develop'), connect({ shared: true, agent: 'mini' })
+//     connect('https://workpad.local/rg/develop'), connect({ shared: true, agent: 'mini' })
 
-for (const form of await wb.forms({ state: 'open' }))
+for (const form of await wp.forms({ state: 'open' }))
   console.log(form.project, form.page, form.question, form.options.map(o => o.label), form.askedAt, form.url)
 
-const merge = await wb.form({ project: '/rg/jobs', page: 'awaiting-you', name: 'merge-2152' })
-await wb.hold(merge!, 'waits for !2145')     // and later: wb.release(merge!)
+const merge = await wp.form({ project: '/rg/jobs', page: 'awaiting-you', name: 'merge-2152' })
+await wp.hold(merge!, 'waits for !2145')     // and later: wp.release(merge!)
 
-for await (const e of wb.live({ kind: ['answer', 'chat'] }))
+for await (const e of wp.live({ kind: ['answer', 'chat'] }))
   console.log(e.project, e.page, e.type, e.data)
 ```
 
 Connected to the shared server, the lists cover every project it serves,
 each item with its project's path (`project`: `/rg/develop`; `''` on a
 project's own server); name one with `project` (its path, folder or name).
-A form as a list gave it is a reference to it (`wb.hold(form, …)`), as is
+A form as a list gave it is a reference to it (`wp.hold(form, …)`), as is
 `'page#name'` on one project.
 
 | call | what it gives or does |
@@ -329,24 +336,24 @@ A form as a list gave it is a reference to it (`wb.hold(form, …)`), as is
 | `pages(scope?)` | each page: `title`, `url`, `file`, `modified`, `subscribers`, its questions (`forms`), how much `awaiting` the reader |
 | `forms({ project?, page?, state?, name? })` | each question: `name`, `question` (its text), `options` (`field`, `label`, `value`, `kind`, `recommended`, `other`), `buttons`, `anchor` (`form:<name>`, or `message:<id>` for one in a chat message), `url`, `askedAt`, `state` (open, pending, received, handled, held, settled), `hold` (`reason`, `since`, `by`), the latest `answer`, its `chat` |
 | `form(ref)` | one form, or null |
-| `status(scope?)` | what `whiteboard status` reports, per page (`PageStatus`) |
+| `status(scope?)` | what `workpad status` reports, per page (`PageStatus`) |
 | `chats({ project?, page?, chat? })` | each chat's `messages`, and whether it is `awaitingReply` |
 | `events({ project?, page?, type?, kind?, since? })` | the log's events, each with its `project` and `kind` (answer, chat, comment, mark, other) |
 | `live({ …the same, signal? })` | the events as they come, an async iterable; `since` replays what came after an event first |
 | `subscriptions(scope?)`, `agents({ project? })`, `listeners(scope?)` | who is subscribed where; each agent's `name`, `subscribed`, `listening`, `lastSeen`; who listens now |
 | `anchors(page, { project? })` | what a page can be linked to |
 | `writePage(page, markdown, { project? })` | write a page whole; a page made is subscribed to by whoever writes (a form keeps its answers while it keeps its name) |
-| `hold(form, reason)`, `release(form)`, `settle(form)` | a form's state, as `whiteboard hold`, `release` and `settle` |
-| `handled(events, { project? })` | done with these answers, as `whiteboard handled` |
+| `hold(form, reason)`, `release(form)`, `settle(form)` | a form's state, as `workpad hold`, `release` and `settle` |
+| `handled(events, { project? })` | done with these answers, as `workpad handled` |
 
-Writes send the project's token (`.whiteboard/token`): read from the
+Writes send the project's token (`.workpad/token`): read from the
 project's folder when the machine has it, else given, `connect({ token })`
 (one, or a function of the project). Who writes is `agent` (default
-`WHITEBOARD_AGENT`), the `by` of what is appended. A failed call throws a
-`WhiteboardError` with the server's `status` and message. Every type is
+`WORKPAD_AGENT`), the `by` of what is appended. A failed call throws a
+`WorkpadError` with the server's `status` and message. Every type is
 exported (`FormInfo`, `PageInfo`, `LiveEvent`, `FormState`, …).
 
-A command gets the same client as `ctx.wb`, connected to its project's
+A command gets the same client as `ctx.wp`, connected to its project's
 server (started at its first call) and writing as whoever runs it:
 
 ```ts
@@ -354,7 +361,7 @@ commands: {
   '': {
     description: 'what waits for the reader here',
     async run(ctx) {
-      for (const f of await ctx.wb.forms({ state: 'open' })) console.log(`${f.page}#${f.name}: ${f.question}`)
+      for (const f of await ctx.wp.forms({ state: 'open' })) console.log(`${f.page}#${f.name}: ${f.question}`)
     },
   },
 },
@@ -382,7 +389,7 @@ root for every project.
 | `POST /api/handled` `{ ids, agent? }` | mark answers handled (token) |
 | `POST /api/page` `{ page, markdown, agent? }` | write a page (token) |
 
-The token goes in the header `x-whiteboard-token`; a write without it is
+The token goes in the header `x-workpad-token`; a write without it is
 refused (403), one the state doesn't allow (holding an answered form,
 releasing one not held) is a 400 with what is wrong. The stream is
 server-sent events rather than the pages' WebSocket (`/api/live`): that one
@@ -393,14 +400,14 @@ and `fetch` reads, and picks up after a dropped connection where it was
 
 ## A terminal on every page
 
-The terminal plugin (`@bigmistqke/whiteboard/terminal`) puts a terminal
+The terminal plugin (`@bigmistqke/workpad/terminal`) puts a terminal
 drawer at the bottom of every page, with tabs whose sessions outlive the
 browser tab and the server; an agent can show you a page where your
 drawer is. See [its README](plugins/terminal/README.md).
 
 ## Claude Code
 
-The Claude Code plugin (`@bigmistqke/whiteboard/claude`) brings your
+The Claude Code plugin (`@bigmistqke/workpad/claude`) brings your
 answers to an agent session without the agent having to listen for them,
 through a channel that pushes them into the session, and sends a turn that
 ends with something left on its pages on once, through a hook. See
@@ -408,66 +415,66 @@ ends with something left on its pages on once, through a hook. See
 
 ## opencode
 
-The opencode plugin (`@bigmistqke/whiteboard/opencode`) does the same for
+The opencode plugin (`@bigmistqke/workpad/opencode`) does the same for
 an [opencode](https://opencode.ai) session, with a plugin opencode loads,
 and needs no flag. See [its README](plugins/opencode/README.md).
 
 ## Commands
 
 Every command works on the project of the current folder: the nearest folder
-upward with a `.whiteboard/` folder.
-`whiteboard <command> --help` (or `whiteboard help <command>`) says what a
+upward with a `.workpad/` folder.
+`workpad <command> --help` (or `workpad help <command>`) says what a
 command takes and does, its options included, and runs nothing; a plugin's
 commands answer it too.
 
 | command | does |
 | --- | --- |
-| `whiteboard init [name]` | make this folder a project |
-| `whiteboard root` | print the folder pages go into |
-| `whiteboard new <name>` | create a page under a name no other page has (`name`, else `name-2`, …), print its path |
-| `whiteboard show <page\|file> [<anchor>]` | start the project's server if needed (never the shared one), print the page's URL; with an anchor, one that opens the page there |
-| `whiteboard url <page\|file> [<anchor>] [--full]` | a link to a page or a place on it, from the server's root (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; `--full` for the whole URL; checks the anchor |
-| `whiteboard settle <page\|file> <form>… \| --all` | settle questions answered elsewhere (a chat, the design moving on): no longer unanswered; an answer opens one again |
-| `whiteboard hold <page\|file> <form>… "<reason>"` | hold questions that wait on something else ("waits for !2145"): shown held with the reason, not waiting for the reader, not settled; an answer ends the hold |
-| `whiteboard release <page\|file> <form>…` | release held questions: they wait for the reader again |
-| `whiteboard check [<page\|file>…]` | what is wrong on pages as they render, a line each; exits 1 when there is any |
-| `whiteboard migrate [<folder\|file>…] [--write]` | after updating whiteboard, pages written in an older syntax in the current one (0.15: items as `:::item`, `steps` → `tabs`, callouts → alerts, `:check` → `:checkbox`, an ansi fence's title window); code is left alone, a second run changes nothing. A dry run lists each page and what would change, exiting 1 when any would; `--write` rewrites them. Default: `.whiteboard/pages` |
-| `whiteboard anchors <page\|file>` | what a page can be linked to: `#open-questions` (a heading), `#form:logger`, `#chat:notes`, `#tab:intro`, `#details:why` |
-| `whiteboard archive <page>` | a page that did its job: it leaves the pages and its events the log, kept in `.whiteboard/archive/` as markdown with what was answered on it |
-| `whiteboard destroy <page>` | a throwaway page: remove its file, and all its events from the log |
-| `whiteboard prune <page> [--type <t>] [--id <id>]` | remove a page's events from the log (all, one type, or one), keep the page |
-| `whiteboard edit <event id> --data <json>` | change an agent's own event in place: merged into its data, its id kept |
-| `whiteboard thread <event id>` | an answer or chat message with its question: the form as written (chosen options marked), its answers and its chat, in order |
-| `whiteboard scroll <page\|file> <where>` | scroll the tabs that have the page open to a heading's text, a form's name or any text on it; exits 1 when nothing matches or no tab has it open |
-| `whiteboard docs [<block\|plugin> \| --all]` | print how to write pages in this project: a line per block, grouped by what it is for (ask, show, arrange, mark); with a block's or plugin's name, that plugin's docs; with `--all`, every plugin's |
-| `whiteboard events [filters] [--follow]` | print recorded events; with `--follow`, then each new one as it comes, marking nothing |
-| `whiteboard listen [filters] [--wait \| --channel] [--agent <who>]` | print everything matching you haven't handled (the reader's answers, other agents' messages; one handed out before with `"again": true`), then each as it comes, never exiting; with `--wait`, exit once it printed what there is, or with nothing there the next; with `--channel`, make the pages yours and exit, your session's confirmed channel bringing their answers (without `--page`, every page, also later ones); any number listen on a page; with `--page`, subscribes you to it; without, every page (in a project of the machine config's entries, every page of the entry, each event with its `project` and `url`) |
-| `whiteboard append --page <p> --type <t> [--data <json>]` | add an event to a page's log, such as a reply to a comment |
-| `whiteboard handled <event id…>` | you handled these answers (a reply in their chat does it too): no listen hands them out again |
-| `whiteboard agent [name <n> \| name --clear \| list \| unsubscribe <agent> [--page <p>…] \| ping [<code>]]` | who you are (your id, `--agent`): alone, your id and name; `name` names you (one per agent, shown in the list of who listens and in `status`); `list` everyone on the board, saying who is subscribed and not listening; `unsubscribe` takes an agent (id or name) off the pages named, else off all; `ping` checks that an agent plugin's channel reaches you (it pushes a pong with a code; with the code, confirms it, and the channel then brings the answers on your pages, as received) |
-| `whiteboard status [--page <p>]` | per page: who is subscribed, questions without an answer, answers nobody received, answers received and not handled, chats waiting for a reply, who is listening |
-| `whiteboard build [globs…] [--out <dir>] [--skip <a,b>]` | pages as a static site (see [Building a site](#building-a-site)) |
-| `whiteboard serve` | run the server in the foreground; for a project of the machine config's entries, or outside any project, the shared server |
-| `whiteboard skill [dir]` | print where the agent skill is, or link it into a skills folder |
-| `whiteboard paths [--write\|--read]` | the folders the shared server needs, `:` between them, for a sandbox wrapper to grant (see [Many projects, one server](#many-projects-one-server)) |
+| `workpad init [name]` | make this folder a project |
+| `workpad root` | print the folder pages go into |
+| `workpad new <name>` | create a page under a name no other page has (`name`, else `name-2`, …), print its path |
+| `workpad show <page\|file> [<anchor>]` | start the project's server if needed (never the shared one), print the page's URL; with an anchor, one that opens the page there |
+| `workpad url <page\|file> [<anchor>] [--full]` | a link to a page or a place on it, from the server's root (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; `--full` for the whole URL; checks the anchor |
+| `workpad settle <page\|file> <form>… \| --all` | settle questions answered elsewhere (a chat, the design moving on): no longer unanswered; an answer opens one again |
+| `workpad hold <page\|file> <form>… "<reason>"` | hold questions that wait on something else ("waits for !2145"): shown held with the reason, not waiting for the reader, not settled; an answer ends the hold |
+| `workpad release <page\|file> <form>…` | release held questions: they wait for the reader again |
+| `workpad check [<page\|file>…]` | what is wrong on pages as they render, a line each; exits 1 when there is any |
+| `workpad migrate [<folder\|file>…] [--write]` | after updating workpad, pages written in an older syntax in the current one (0.15: items as `:::item`, `steps` → `tabs`, callouts → alerts, `:check` → `:checkbox`, an ansi fence's title window); code is left alone, a second run changes nothing. Before that, a project or machine still under the old name, whiteboard, moves to the new one (see above). A dry run lists each page and what would change, exiting 1 when any would; `--write` rewrites them. Default: `.workpad/pages` |
+| `workpad anchors <page\|file>` | what a page can be linked to: `#open-questions` (a heading), `#form:logger`, `#chat:notes`, `#tab:intro`, `#details:why` |
+| `workpad archive <page>` | a page that did its job: it leaves the pages and its events the log, kept in `.workpad/archive/` as markdown with what was answered on it |
+| `workpad destroy <page>` | a throwaway page: remove its file, and all its events from the log |
+| `workpad prune <page> [--type <t>] [--id <id>]` | remove a page's events from the log (all, one type, or one), keep the page |
+| `workpad edit <event id> --data <json>` | change an agent's own event in place: merged into its data, its id kept |
+| `workpad thread <event id>` | an answer or chat message with its question: the form as written (chosen options marked), its answers and its chat, in order |
+| `workpad scroll <page\|file> <where>` | scroll the tabs that have the page open to a heading's text, a form's name or any text on it; exits 1 when nothing matches or no tab has it open |
+| `workpad docs [<block\|plugin> \| --all]` | print how to write pages in this project: a line per block, grouped by what it is for (ask, show, arrange, mark); with a block's or plugin's name, that plugin's docs; with `--all`, every plugin's |
+| `workpad events [filters] [--follow]` | print recorded events; with `--follow`, then each new one as it comes, marking nothing |
+| `workpad listen [filters] [--wait \| --channel] [--agent <who>]` | print everything matching you haven't handled (the reader's answers, other agents' messages; one handed out before with `"again": true`), then each as it comes, never exiting; with `--wait`, exit once it printed what there is, or with nothing there the next; with `--channel`, make the pages yours and exit, your session's confirmed channel bringing their answers (without `--page`, every page, also later ones); any number listen on a page; with `--page`, subscribes you to it; without, every page (in a project of the machine config's entries, every page of the entry, each event with its `project` and `url`) |
+| `workpad append --page <p> --type <t> [--data <json>]` | add an event to a page's log, such as a reply to a comment |
+| `workpad handled <event id…>` | you handled these answers (a reply in their chat does it too): no listen hands them out again |
+| `workpad agent [name <n> \| name --clear \| list \| unsubscribe <agent> [--page <p>…] \| ping [<code>]]` | who you are (your id, `--agent`): alone, your id and name; `name` names you (one per agent, shown in the list of who listens and in `status`); `list` everyone on the board, saying who is subscribed and not listening; `unsubscribe` takes an agent (id or name) off the pages named, else off all; `ping` checks that an agent plugin's channel reaches you (it pushes a pong with a code; with the code, confirms it, and the channel then brings the answers on your pages, as received) |
+| `workpad status [--page <p>]` | per page: who is subscribed, questions without an answer, answers nobody received, answers received and not handled, chats waiting for a reply, who is listening |
+| `workpad build [globs…] [--out <dir>] [--skip <a,b>]` | pages as a static site (see [Building a site](#building-a-site)) |
+| `workpad serve` | run the server in the foreground; for a project of the machine config's entries, or outside any project, the shared server |
+| `workpad skill [dir]` | print where the agent skill is, or link it into a skills folder |
+| `workpad paths [--write\|--read]` | the folders the shared server needs, `:` between them, for a sandbox wrapper to grant (see [Many projects, one server](#many-projects-one-server)) |
 
 Filters: `--page <page|file>` (includes pages below it), `--type <type>` (a form's type is its name).
 `listen --wait` also takes `--timeout <seconds>` (exits 2 on timeout);
-commands that act as someone take `--agent <who>` (else `WHITEBOARD_AGENT`, else the session an agent plugin names);
+commands that act as someone take `--agent <who>` (else `WORKPAD_AGENT`, else the session an agent plugin names);
 `events` takes `--since <time or event id>` and `--last <n>`.
 
 ## Configuration
 
 A project needs no config. Without one it has the defaults: the built-in
-plugins and the folder's name. Add `.whiteboard/config.ts` to change any of
+plugins and the folder's name. Add `.workpad/config.ts` to change any of
 that; it takes effect at once, also while the server runs. Every field is
 optional:
 
 ```ts
-// .whiteboard/config.ts
-import { defineConfig } from '@bigmistqke/whiteboard'
-import terminal from '@bigmistqke/whiteboard/terminal'
-import code from '@bigmistqke/whiteboard/code'
+// .workpad/config.ts
+import { defineConfig } from '@bigmistqke/workpad'
+import terminal from '@bigmistqke/workpad/terminal'
+import code from '@bigmistqke/workpad/code'
 
 export default defineConfig({
   name: 'my-project',            // shown in titles (default: the folder name)
@@ -477,12 +484,12 @@ export default defineConfig({
   ],
   style: new URL('./site.css', import.meta.url),   // a stylesheet on every page, after the others
   files: true,                   // serve and watch the rest of the project at /-/ (default: true, or its machine config entry's files)
-  build: { pages: ['docs/**/*.md'] },   // what `whiteboard build` makes (see Building a site)
-  commands: {                    // commands of the project's own: `whiteboard mr`
+  build: { pages: ['docs/**/*.md'] },   // what `workpad build` makes (see Building a site)
+  commands: {                    // commands of the project's own: `workpad mr`
     mr: {
       description: 'the merge forms waiting for me',
       async run(ctx) {
-        for (const f of await ctx.wb.forms({ state: 'open' })) console.log(f.url, f.question)
+        for (const f of await ctx.wp.forms({ state: 'open' })) console.log(f.url, f.question)
       },
     },
   },
@@ -490,12 +497,12 @@ export default defineConfig({
 ```
 
 `commands` are the project's own commands, without writing a plugin around
-them: `whiteboard mr` runs `mr`. Each is declared as a plugin's command is
+them: `workpad mr` runs `mr`. Each is declared as a plugin's command is
 (`description`, `args`, `options`, `rest`, `run`; see
 [plugins/README.md](plugins/README.md)) and gets the same context: its
-options and arguments, the project, its folder `.whiteboard/<name>/`, and
-`ctx.wb`, [the API](#the-api-whiteboards-state-as-data) at the project's
-server. `whiteboard help` lists them, and `whiteboard mr --help` says what
+options and arguments, the project, its folder `.workpad/<name>/`, and
+`ctx.wp`, [the API](#the-api-workpads-state-as-data) at the project's
+server. `workpad help` lists them, and `workpad mr --help` says what
 one takes. A name is letters, digits, `-` and `_`; one that is a built-in
 command's (`status`), a folder of the core's (`pages`) or a plugin's
 (`chat`) is refused, and the config with it, saying which. A command may
@@ -532,7 +539,7 @@ used by every built-in plugin, which a project's stylesheet overrides:
 Every colour is a `light-dark()` pair, so one line sets it for both themes:
 
 ```css
-/* .whiteboard/site.css */
+/* .workpad/site.css */
 :root { --accent: light-dark(#c2410c, #fb923c); --serif: "Source Serif 4", Georgia, serif; }
 /* denser: smaller text, tighter blocks */
 :root { --text-size: 14px; --rhythm: 1em; }
@@ -540,7 +547,7 @@ Every colour is a `light-dark()` pair, so one line sets it for both themes:
 
 The built-in plugins are alert, ansi, badge, chat, code, comments, details, draft,
 forge, form, grid, iframe, lightbox, mermaid, quiet, tabs, timeline, toc and window: every
-project has them, and `whiteboard docs` shows how to write each. A config's `plugins` add to
+project has them, and `workpad docs` shows how to write each. A config's `plugins` add to
 them, and one with a built-in's name replaces it. The table of contents (`toc`) shows on a page
 that asks for it in its frontmatter (`plugins: { toc: true }`), or on every page with
 `toc({ always: true })` in the config. The terminal and the agent plugins (Claude Code, opencode) are opt-in, since
@@ -550,8 +557,8 @@ Named forms need nothing in the config: the core sends a submit of any
 `<form name>` as an event, on any page.
 
 Set `files: false` for a project whose folder is not a repository, such as
-your home folder. Then only `.whiteboard/` is served and watched.
-`whiteboard init` sets it when run in the home folder.
+your home folder. Then only `.workpad/` is served and watched.
+`workpad init` sets it when run in the home folder.
 
 Or say which of the project's files are shown (listed, served at `-/…`,
 linked to and watched), with globs relative to the project folder:
@@ -571,7 +578,7 @@ watched.
 Docs can be written as pages: the agent drafts, you comment on passages, a
 form settles a choice, a chat clears up a question. Kept in a folder of the
 repository (`docs/`), they are live pages at `/-/docs/…` while you write
-them. `whiteboard build` turns them into a site: plain HTML files with their
+them. `workpad build` turns them into a site: plain HTML files with their
 images and styles, links between them relative, for GitHub Pages or any
 file host.
 
@@ -586,8 +593,8 @@ export default defineConfig({
 ```
 
 ```sh
-whiteboard build                                   # as configured
-whiteboard build 'docs/guide/*.md' --out preview   # or what is given, over the config
+workpad build                                   # as configured
+workpad build 'docs/guide/*.md' --out preview   # or what is given, over the config
 ```
 
 - **What is for writing is left out:** the live channel and the event log
@@ -617,11 +624,11 @@ way, but tabs, the lightbox and the theme toggle need the server.
 
 ## Writing a plugin
 
-Everything that extends whiteboard is a plugin: syntax for pages (blocks),
+Everything that extends workpad is a plugin: syntax for pages (blocks),
 behaviour on every page, commands, routes, events, and what goes in the
 page's slots (its header bar, a panel beside the text, a drawer, the corner).
 A plugin is an object with a name, and everything it adds lives under that
-name. Local plugins go in `.whiteboard/plugins/`.
+name. Local plugins go in `.workpad/plugins/`.
 
 How to write one, with examples, is in [plugins/README.md](plugins/README.md);
 the plugins in that folder are the built-in ones.
@@ -680,7 +687,7 @@ Not started.
 - **Who listens.** The dot at the end of the header is green while the page
   is live and someone listens for its answers, grey when nobody does
   (answers wait in the log), and a ring while the page reconnects. A click
-  on it lists who listens, each by name (`--agent`, `WHITEBOARD_AGENT`, or an
+  on it lists who listens, each by name (`--agent`, `WORKPAD_AGENT`, or an
   agent's session).
 - **What waits on other pages.** The header shows an inbox with how much
   waits for you on other pages; it opens a list of those pages, and a page
@@ -708,28 +715,28 @@ go, how to write them, and how to wait for answers. It is a folder with a
 `SKILL.md`, the format several coding agents read.
 
 ```sh
-npx whiteboard skill                      # prints where the skill folder is
-npx whiteboard skill ~/.claude/skills     # links it into Claude Code's skills folder
+npx workpad skill                      # prints where the skill folder is
+npx workpad skill ~/.claude/skills     # links it into Claude Code's skills folder
 ```
 
 Link it into whichever folder your agent reads skills from. The link points
-into the installed package, so the skill updates when you update whiteboard.
+into the installed package, so the skill updates when you update workpad.
 Agents that don't read skills can be pointed at the `SKILL.md` file directly.
 
-## Working on whiteboard
+## Working on workpad
 
-Whiteboard is TypeScript. An installed package runs its build from
+Workpad is TypeScript. An installed package runs its build from
 `dist/`, because Node won't run TypeScript inside `node_modules`. A clone
 can run from source instead, so a change needs no build:
 
 ```sh
-git clone https://github.com/bigmistqke/whiteboard && cd whiteboard
+git clone https://github.com/bigmistqke/workpad && cd workpad
 npm install
-ln -sf "$PWD/bin/whiteboard.ts" "$(npm prefix -g)/bin/whiteboard"   # your global `whiteboard` runs the source
+ln -sf "$PWD/bin/workpad.ts" "$(npm prefix -g)/bin/workpad"   # your global `workpad` runs the source
 npm run dev            # rebuilds the browser code as you change it
 ```
 
-`whiteboard` then runs from source in every project on your machine. That
+`workpad` then runs from source in every project on your machine. That
 includes the server it starts, and what a project's config imports from
 the package (the plugins), so a project needs nothing of its
 own for this. What a change takes:
@@ -741,15 +748,15 @@ own for this. What a change takes:
 | the core (`src/`, `bin/`, the markdown engine in `src/pages/`) | restart the project's server; commands pick it up on their next run |
 
 Restarting a project's server: stop the process in
-`.whiteboard/server.json` (`kill $(node -p "require('./.whiteboard/server.json').pid")`),
-and the next `whiteboard show` starts it again from the current source.
+`.workpad/server.json` (`kill $(node -p "require('./.workpad/server.json').pid")`),
+and the next `workpad show` starts it again from the current source.
 Running commands that started before a change (a `listen`, the Claude
 channel) keep the code they started with until they are started again;
 they do pick up changes to the project's config and its local plugins.
 
-Don't use `npm link` for this: it links `whiteboard` to the build, which
+Don't use `npm link` for this: it links `workpad` to the build, which
 changes only when you run `npm run build`. Without a global command,
-`node bin/whiteboard.ts <command>` works from inside the clone.
+`node bin/workpad.ts <command>` works from inside the clone.
 
 - `npm test`: the unit tests (`node:test`)
 - `npm run test:browser`: forms, comments and the terminal in a real browser
@@ -757,7 +764,7 @@ changes only when you run `npm run build`. Without a global command,
   throwaway project with its own server, from source
 - `npm run check`: type-check everything
 - `npm run build`: build `dist/`, what the package ships; `node
-  dist/bin/whiteboard.js` runs it as an installed copy would
+  dist/bin/workpad.js` runs it as an installed copy would
 - `npm run release`: type-check and test, then ask for the new version
   ([bumpp](https://github.com/antfu-collective/bumpp)), commit and tag it as
   `Release vX.Y.Z`, push, and publish to npm. Publishing reads the token from
@@ -766,8 +773,8 @@ changes only when you run `npm run build`. Without a global command,
 
 ## Design
 
-[DESIGN.md](https://github.com/bigmistqke/whiteboard/blob/main/DESIGN.md)
-records how whiteboard works and why: the principles, the engine, the
+[DESIGN.md](https://github.com/bigmistqke/workpad/blob/main/DESIGN.md)
+records how workpad works and why: the principles, the engine, the
 plugin contract and the page in the browser.
 
 ## License

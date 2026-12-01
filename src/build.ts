@@ -1,4 +1,4 @@
-// Pages rendered once (`whiteboard build`), as files: each page's HTML with its links relative, and
+// Pages rendered once (`workpad build`), as files: each page's HTML with its links relative, and
 // what it loads copied beside it, under its own ids and addresses (a site of its own: the server's is
 // site.ts's servedSite). The page around a render is document.ts's, as for a page the server serves.
 // See BuildConfig.
@@ -37,7 +37,7 @@ export interface BuildFrom {
 /** What a build leaves out unless told otherwise: what is for writing a page, not for reading it. */
 const BUILD_SKIP = ['form', 'chat', 'comments', 'draft']
 /** In the folder a build writes, so that a next build knows it may replace it. */
-const BUILD_MARK = '.whiteboard-build'
+const BUILD_MARK = '.workpad-build'
 
 export async function build(
   { project, config, hooks: setUp, files: served }: BuildFrom,
@@ -53,7 +53,7 @@ export async function build(
   const outDir = path.resolve(project.dir, defined(options.out, cfg.build.out) ?? 'site')
   if (!patterns.length)
     throw new Error(
-      "nothing to build: name the pages, as globs from the project's folder (whiteboard build 'docs/**/*.md'), or set build.pages in the config",
+      "nothing to build: name the pages, as globs from the project's folder (workpad build 'docs/**/*.md'), or set build.pages in the config",
     )
   const warnings: string[] = []
 
@@ -90,16 +90,16 @@ export async function build(
     fs.rmSync(outDir, { recursive: true })
   }
   fs.mkdirSync(outDir, { recursive: true })
-  fs.writeFileSync(path.join(outDir, BUILD_MARK), 'written by whiteboard build; the next build replaces this folder\n')
+  fs.writeFileSync(path.join(outDir, BUILD_MARK), 'written by workpad build; the next build replaces this folder\n')
 
-  // what a page loads, copied once: the package's files under _/whiteboard/, the project's under
+  // what a page loads, copied once: the package's files under _/workpad/, the project's under
   // _/project/, at their places there (so a stylesheet's url()s still hold); TypeScript as JavaScript
   const copied = new Map<string, string>()
   function copyAsset(file: string): string {
     const known = copied.get(file)
     if (known) return known
     const rel = within(file, ENGINE_DIR)
-      ? path.join('_', 'whiteboard', path.relative(ENGINE_DIR, file))
+      ? path.join('_', 'workpad', path.relative(ENGINE_DIR, file))
       : within(file, project.dir)
         ? path.join('_', 'project', path.relative(project.dir, file))
         : path.join('_', 'files', path.basename(path.dirname(file)), path.basename(file))

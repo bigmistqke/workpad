@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, project, until } from './project.ts'
 
-const CONFIG = `import toc from '@bigmistqke/whiteboard/toc'\nexport default { plugins: [toc({ always: true })] }\n`
+const CONFIG = `import toc from '@bigmistqke/workpad/toc'\nexport default { plugins: [toc({ always: true })] }\n`
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
 const PAGE = `# Long page\n\n## Start\n\n${filler(30, 'Start')}\n\n## Middle\n\n${filler(10, 'Middle')}\n\n### A part of it\n\n${filler(30, 'Part')}\n\n## The question\n\n:::form{name=q}\n:text[Why]{name=why}\n:::\n\n${filler(30, 'End')}\n`
 
@@ -19,20 +19,20 @@ test(
     })
     await page.setViewportSize({ width: 1400, height: 800 })
     await page.goto(proj.url('p'))
-    const entries = () => page.$$eval('.wb-toc a', as => as.map(a => a.textContent))
+    const entries = () => page.$$eval('.wp-toc a', as => as.map(a => a.textContent))
     await until('the contents', async () => (await entries()).length === 4 || null)
     assert.deepEqual(await entries(), ['1Start', '2Middle', '2.1A part of it', '3The question'])
-    assert.ok(await page.locator('.wb-toc').isVisible(), 'beside the text on a wide window')
-    assert.ok(await page.locator('.wb-toc-toggle').isHidden())
-    const current = () => page.$eval('.wb-toc a[aria-current]', a => a.textContent)
+    assert.ok(await page.locator('.wp-toc').isVisible(), 'beside the text on a wide window')
+    assert.ok(await page.locator('.wp-toc-toggle').isHidden())
+    const current = () => page.$eval('.wp-toc a[aria-current]', a => a.textContent)
     assert.equal(await current(), '1Start')
     assert.deepEqual(
-      await page.$$eval('.wb-toc a[data-waiting]', as => as.map(a => a.textContent)),
+      await page.$$eval('.wp-toc a[data-waiting]', as => as.map(a => a.textContent)),
       ['3The question'],
       'a dot where a question waits',
     )
 
-    await page.click('.wb-toc a >> text=A part of it')
+    await page.click('.wp-toc a >> text=A part of it')
     await until('there, and marked', async () => {
       const top = await page.$eval('h3', h => h.getBoundingClientRect().top)
       return (top > 0 && top < 120 && (await current()) === '2.1A part of it') || null
@@ -43,15 +43,15 @@ test(
     await until(
       'folded into a button',
       async () =>
-        ((await page.locator('.wb-toc-toggle').isVisible()) && (await page.locator('.wb-toc').isHidden())) || null,
+        ((await page.locator('.wp-toc-toggle').isVisible()) && (await page.locator('.wp-toc').isHidden())) || null,
     )
-    const expanded = () => page.getAttribute('.wb-toc-toggle', 'aria-expanded')
+    const expanded = () => page.getAttribute('.wp-toc-toggle', 'aria-expanded')
     assert.equal(await expanded(), 'false')
-    await page.click('.wb-toc-toggle')
-    assert.ok(await page.locator('.wb-toc').isVisible())
+    await page.click('.wp-toc-toggle')
+    assert.ok(await page.locator('.wp-toc').isVisible())
     assert.equal(await expanded(), 'true', 'the button is active while the panel is open')
-    await page.click('.wb-toc a >> text=The question')
-    await until('there, and closed', async () => (await page.locator('.wb-toc').isHidden()) || null)
+    await page.click('.wp-toc a >> text=The question')
+    await until('there, and closed', async () => (await page.locator('.wp-toc').isHidden()) || null)
     assert.equal(await expanded(), 'false')
     assert.deepEqual(errors, [])
   },
@@ -68,13 +68,13 @@ test('toc: sub headings down to ######, each nested under its section', { timeou
   await page.setViewportSize({ width: 1400, height: 800 })
   await page.goto(proj.url('p'))
   const entries = () =>
-    page.$$eval('.wb-toc a', as =>
+    page.$$eval('.wp-toc a', as =>
       as.map(a => {
         // how deep it sits: the lists around it inside the panel
         let depth = 0
-        for (let el = a.parentElement; el && !el.classList.contains('wb-toc'); el = el.parentElement)
+        for (let el = a.parentElement; el && !el.classList.contains('wp-toc'); el = el.parentElement)
           if (el.tagName === 'OL') depth++
-        return `${depth} ${a.querySelector('.wb-toc-number')!.textContent} ${a.querySelector('.wb-toc-text')!.textContent}`
+        return `${depth} ${a.querySelector('.wp-toc-number')!.textContent} ${a.querySelector('.wp-toc-text')!.textContent}`
       }),
     )
   await until('the contents', async () => (await entries()).length === 8 || null)
@@ -90,12 +90,12 @@ test('toc: sub headings down to ######, each nested under its section', { timeou
   ])
   // the page numbers them too (the style gives the counters, not what they come to)
   assert.equal(
-    await page.$eval('#wb-main > h6', h => getComputedStyle(h, '::before').content),
+    await page.$eval('#wp-main > h6', h => getComputedStyle(h, '::before').content),
     'counter(h2) "." counter(h3) "." counter(h4) "." counter(h5) "." counter(h6)',
   )
-  await page.click('.wb-toc a >> text=A1a-i-x')
+  await page.click('.wp-toc a >> text=A1a-i-x')
   await until('there, and marked', async () => {
-    const at = await page.$eval('.wb-toc a[aria-current] .wb-toc-text', a => a.textContent)
+    const at = await page.$eval('.wp-toc a[aria-current] .wp-toc-text', a => a.textContent)
     return at === 'A1a-i-x' || null
   })
   assert.deepEqual(errors, [])
@@ -114,10 +114,10 @@ test('toc: built in, a page opts in through its frontmatter', { timeout: 60000 }
   })
   await page.setViewportSize({ width: 1400, height: 800 })
   const shown = async () =>
-    (await page.locator('.wb-toc').isVisible()) || (await page.locator('.wb-toc-toggle').isVisible())
+    (await page.locator('.wp-toc').isVisible()) || (await page.locator('.wp-toc-toggle').isVisible())
 
   await page.goto(proj.url('asks'))
-  await until('contents where the page asks', async () => (await page.locator('.wb-toc a').count()) === 2 || null)
+  await until('contents where the page asks', async () => (await page.locator('.wp-toc a').count()) === 2 || null)
   assert.ok(await shown())
   await page.goto(proj.url('plain'))
   await page.waitForSelector('h2')
@@ -149,7 +149,7 @@ test(
     await page.goto(proj.url('off'))
     await page.waitForSelector('h2')
     await page.waitForTimeout(300)
-    assert.ok((await page.locator('.wb-toc').isHidden()) && (await page.locator('.wb-toc-toggle').isHidden()))
+    assert.ok((await page.locator('.wp-toc').isHidden()) && (await page.locator('.wp-toc-toggle').isHidden()))
     assert.deepEqual(errors, [])
   },
 )
@@ -158,7 +158,7 @@ test(
   'toc: the panel fits its items, between bounds the options set and a page overrides',
   { timeout: 60000 },
   async t => {
-    const BOUNDED = `import toc from '@bigmistqke/whiteboard/toc'\nexport default { plugins: [toc({ maxWidth: 300 })] }\n`
+    const BOUNDED = `import toc from '@bigmistqke/workpad/toc'\nexport default { plugins: [toc({ maxWidth: 300 })] }\n`
     const short = `# Short\n\n## One\n\n${filler(5, 'One')}\n\n## Two\n\n${filler(5, 'Two')}\n`
     const long = `# Long\n\n## A heading that goes on for quite a while, longer than any panel would be\n\n${filler(5, 'One')}\n\n## Two\n\n${filler(5, 'Two')}\n`
     const proj = await project({
@@ -178,12 +178,12 @@ test(
     await page.setViewportSize({ width: 1500, height: 800 })
     const panel = async (name: string) => {
       await page.goto(proj.url(name))
-      await until(`contents on ${name}`, async () => (await page.locator('.wb-toc a').count()) === 2 || null)
+      await until(`contents on ${name}`, async () => (await page.locator('.wp-toc a').count()) === 2 || null)
       // at the window's left edge, and the page centred in the space right of it: as far from the
       // panel as from the window's right edge
       return page.evaluate(() => {
-        const r = document.querySelector('.wb-toc')!.getBoundingClientRect()
-        const m = document.querySelector('#wb-main')!.getBoundingClientRect()
+        const r = document.querySelector('.wp-toc')!.getBoundingClientRect()
+        const m = document.querySelector('#wp-main')!.getBoundingClientRect()
         const balance = Math.round(m.left - r.right - (document.documentElement.clientWidth - m.right))
         return { width: Math.round(r.width), left: Math.round(r.left), balance }
       })
@@ -195,7 +195,7 @@ test(
     // frontmatter that isn't YAML: said on the page, and read as none
     await page.goto(proj.url('broken'))
     await page.waitForSelector('h1')
-    assert.match((await page.textContent('pre.wb-error'))!, /^frontmatter: /)
+    assert.match((await page.textContent('pre.wp-error'))!, /^frontmatter: /)
     assert.deepEqual(errors, [])
   },
 )
@@ -212,14 +212,14 @@ test('toc: docked, a figure wider than the text stays clear of it', { timeout: 6
   })
   await page.setViewportSize({ width: 1400, height: 800 })
   await page.goto(proj.url('p'))
-  await until('the contents', async () => (await page.$$('.wb-toc a')).length === 2 || null)
+  await until('the contents', async () => (await page.$$('.wp-toc a')).length === 2 || null)
   let docked = 0
   for (let width = 900; width <= 1500; width += 50) {
     await page.setViewportSize({ width, height: 800 })
     await page.waitForTimeout(100)
-    if (await page.locator('.wb-toc').isHidden()) continue
+    if (await page.locator('.wp-toc').isHidden()) continue
     docked++
-    const toc = await page.$eval('.wb-toc', e => e.getBoundingClientRect().right)
+    const toc = await page.$eval('.wp-toc', e => e.getBoundingClientRect().right)
     const fig = await page.$eval('figure', e => e.getBoundingClientRect().left)
     assert.ok(fig >= toc, `at ${width}px the figure starts at ${fig}, under the panel (to ${toc})`)
   }
@@ -240,13 +240,13 @@ test('toc: docked, a grid keeps the columns it asks for in the room left', { tim
   })
   await page.setViewportSize({ width: 1400, height: 800 })
   await page.goto(proj.url('p'))
-  await until('the contents', async () => (await page.$$('.wb-toc a')).length === 2 || null)
+  await until('the contents', async () => (await page.$$('.wp-toc a')).length === 2 || null)
   let checked = 0
   for (let width = 1000; width <= 1500; width += 50) {
     await page.setViewportSize({ width, height: 800 })
     await page.waitForTimeout(100)
-    if (await page.locator('.wb-toc').isHidden()) continue
-    const { grid, columns } = await page.$eval('.wb-grid', g => ({
+    if (await page.locator('.wp-toc').isHidden()) continue
+    const { grid, columns } = await page.$eval('.wp-grid', g => ({
       grid: g.getBoundingClientRect().width,
       columns: new Set([...g.children].map(c => Math.round(c.getBoundingClientRect().left))).size,
     }))

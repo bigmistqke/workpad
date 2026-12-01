@@ -46,10 +46,10 @@ test('ansi: 256 and true colour; a progress line \\r writes over shows as it end
 })
 
 test('ansi: a fence on a page; in a window as any block, a title its label', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-ansi-'))
-  fs.mkdirSync(path.join(dir, '.whiteboard', 'pages'), { recursive: true })
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-ansi-'))
+  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
   fs.writeFileSync(
-    path.join(dir, '.whiteboard', 'pages', 'out.md'),
+    path.join(dir, '.workpad', 'pages', 'out.md'),
     '# Out\n\n```ansi\n\\e[32mpass\\e[0m\n```\n\n```ansi {compose=window title="npm test"}\n\\e[31mfail\\e[0m\n```\n',
   )
   const server = createServer(projectAt(dir)!)
@@ -57,8 +57,8 @@ test('ansi: a fence on a page; in a window as any block, a title its label', asy
   await new Promise<void>(r => listener.listen(0, '127.0.0.1', r))
   try {
     const page = await (await fetch(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/out`)).text()
-    assert.match(page, /<pre class="wb-ansi"><code><span class="wb-ansi-row"><span style='color: #4e9a06;'>pass/)
-    assert.match(page, /wb-window-title">npm test<[\s\S]*?<pre class="wb-ansi">[\s\S]*?color: #cc0000;'>fail/)
+    assert.match(page, /<pre class="wp-ansi"><code><span class="wp-ansi-row"><span style='color: #4e9a06;'>pass/)
+    assert.match(page, /wp-window-title">npm test<[\s\S]*?<pre class="wp-ansi">[\s\S]*?color: #cc0000;'>fail/)
     assert.match(page, /ansi\/public\/style\.css/)
   } finally {
     server.close()

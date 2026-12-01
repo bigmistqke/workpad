@@ -115,7 +115,7 @@ test('items: each :::item is one, its label the title; headings in it are conten
   const badge = await items(':::item[Parser :badge[done]]\nRewritten.\n:::')
   assert.equal(badge.items[0][0], 'Parser', 'a badge ending the label is not in its text, nor in its key')
   assert.equal(badge.items[0][1], 'parser')
-  assert.equal(badge.items[0][2], '<span class="wb-title-end"><b>done</b></span>Parser', 'the badge sits at the title end')
+  assert.equal(badge.items[0][2], '<span class="wp-title-end"><b>done</b></span>Parser', 'the badge sits at the title end')
 
   const marked = await items(':::item[:when[2026-11-30] The :badge[new] parser]\nB.\n:::')
   assert.deepEqual(marked.items[0].slice(0, 2), ['The parser', 'the-parser'], 'no inline block in it is in its text or key: its own words')
@@ -131,7 +131,7 @@ test('items: each :::item is one, its label the title; headings in it are conten
   )
   assert.match(
     blocks.items[0][4],
-    /^<form><span class="wb-title-end"><b>todo<\/b><\/span>Docs\|<p>Start\?<\/p><\/form>$/,
+    /^<form><span class="wp-title-end"><b>todo<\/b><\/span>Docs\|<p>Start\?<\/p><\/form>$/,
     'the item is the form itself, its label too',
   )
 
@@ -174,10 +174,10 @@ test("slug: a heading's anchor as a forge makes it; a repeat numbered", () => {
 
 test("a page's headings get anchors, inside a container too; a message's do not", async () => {
   const opts = { page: 'p', file: '/x/p.md', resolve: () => null }
-  const { html } = await renderMarkdown('# Top\n\n## Tables\n\n## Tables\n\n## wb main\n', opts)
+  const { html } = await renderMarkdown('# Top\n\n## Tables\n\n## Tables\n\n## wp main\n', opts)
   assert.match(html, /<h1 id="top">Top<\/h1>/)
   assert.match(html, /<h2 id="tables">Tables<\/h2>\n<h2 id="tables-1">Tables<\/h2>/)
-  assert.match(html, /<h2>wb main<\/h2>/, "the page's own ids stay its own")
+  assert.match(html, /<h2>wp main<\/h2>/, "the page's own ids stay its own")
   const message = await renderMarkdown('## Tables\n', { ...opts, message: true })
   assert.match(message.html, /<h2>Tables<\/h2>/)
 })

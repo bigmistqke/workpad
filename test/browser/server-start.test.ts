@@ -10,7 +10,7 @@ import { project } from './project.ts'
 
 test("show waits for a server that runs but doesn't answer, and starts none beside it", { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: '# P\n' } })
-  const file = path.join(proj.dir, '.whiteboard', 'server.json')
+  const file = path.join(proj.dir, '.workpad', 'server.json')
   // the project's server stops; in its place a process that runs and never answers
   const { pid, port } = JSON.parse(fs.readFileSync(file, 'utf8'))
   process.kill(pid)
@@ -21,7 +21,7 @@ test("show waits for a server that runs but doesn't answer, and starts none besi
     await proj.close()
   })
   fs.writeFileSync(file, JSON.stringify({ port, pid: busy.pid }))
-  const log = path.join(proj.dir, '.whiteboard', 'server.log')
+  const log = path.join(proj.dir, '.workpad', 'server.log')
   const startsBefore = (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '').split(' at http').length
 
   const waited = proj.run(['show', 'p'])

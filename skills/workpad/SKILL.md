@@ -1,79 +1,79 @@
 ---
-name: whiteboard
+name: workpad
 description: Show the user a live HTML page written in markdown, and get answers back through forms on it. Use when an explanation, plan, comparison, status overview or set of open questions would read better as a page than as terminal text; when the user has to re-ask about something explained earlier (put it on a page they can keep open); when work is long-running and the user needs an overview of what is pending, running and done; or when you need decisions from the user that you can wait on while they read; or when several agents should work on one board together.
 ---
 
-# whiteboard
+# workpad
 
-Pages are markdown files. In a repository set up for whiteboard they live in
-`.whiteboard/pages/` and are served by the project's server, at the address
-`whiteboard show` prints: the project's own, or one server the user runs for
+Pages are markdown files. In a repository set up for workpad they live in
+`.workpad/pages/` and are served by the project's server, at the address
+`workpad show` prints: the project's own, or one server the user runs for
 many projects (their worktrees and job folders), under the project's path. The user keeps them open in a browser; every save
 of the file updates the open page in place, and the blocks that changed are
 marked until the user has seen them. Forms on a page write the user's answers
 to an ndjson log, from where they come to you.
 
-The commands below are written as `whiteboard …`. When that is not on the
-PATH, the project has it installed locally: run them as `npx whiteboard …`.
-`whiteboard <command> --help` says what any command takes and does (the
-project's plugins' commands too) and runs nothing; `whiteboard help` lists
+The commands below are written as `workpad …`. When that is not on the
+PATH, the project has it installed locally: run them as `npx workpad …`.
+`workpad <command> --help` says what any command takes and does (the
+project's plugins' commands too) and runs nothing; `workpad help` lists
 them all.
 
 ## Writing a page
 
-1. Run `whiteboard docs` once per session and read it: how pages are written
+1. Run `workpad docs` once per session and read it: how pages are written
    in this project, and a line per block under what you'd want it for (ask,
-   show, arrange, mark). Then `whiteboard docs <block>` for each block you
+   show, arrange, mark). Then `workpad docs <block>` for each block you
    will use: its syntax, and what its events mean. Do not rely on memory for
    block syntax; the set differs per project. If it says there is no
-   project, ask the user before running `whiteboard init`: it adds a folder
+   project, ask the user before running `workpad init`: it adds a folder
    to their repository.
-2. Run `whiteboard new <topic>` (subfolders are fine: `task/plan`). It
+2. Run `workpad new <topic>` (subfolders are fine: `task/plan`). It
    creates an empty page with a name no other page has, `<topic>` or else
    `<topic>-2` and so on, and prints its path. That file is yours: other
    agents may be writing pages in the same project, so never write a page you
-   did not get from `whiteboard new`, and never pick a page name yourself.
+   did not get from `workpad new`, and never pick a page name yourself.
 3. Write the page into that file.
-4. Run `whiteboard show <file>`: it starts the project's server if needed and
+4. Run `workpad show <file>`: it starts the project's server if needed and
    prints the URL. Give the user the URL the first time; after that, just
    keep editing the file — the open page follows. When the project is served
    by the user's shared server and that isn't running, `show` says so and
-   starts nothing: tell the user, don't try to start it yourself (it is started outside your sandbox). Should a command say it `cannot read` whiteboard's config, your sandbox lacks a grant for it: tell the user, rather than working around it. A `listen` meanwhile still works: it waits
+   starts nothing: tell the user, don't try to start it yourself (it is started outside your sandbox). Should a command say it `cannot read` workpad's config, your sandbox lacks a grant for it: tell the user, rather than working around it. A `listen` meanwhile still works: it waits
    for the server, and answers in the log reach it either way.
-5. Run `whiteboard check <file>` after each round of writing: it lists what
+5. Run `workpad check <file>` after each round of writing: it lists what
    is wrong as the page renders (a block nobody brings, a form's input
    outside its form because a block inside it is one colon short, a
    diagram that doesn't parse, an attribute a block doesn't read, a link to
    an anchor that isn't there) and exits 1. Fix what it says before telling
    the user the page is ready; the page shows the same above it. After
-   whiteboard is updated to a release that changed the syntax, `whiteboard
-   migrate` lists the pages written the old way and `whiteboard migrate
-   --write` rewrites them; then `whiteboard check`.
+   workpad is updated to a release that changed the syntax, `workpad
+   migrate` lists the pages written the old way and `workpad migrate
+   --write` rewrites them; then `workpad check`.
 6. A page that has done its job, once you've acted on its answers:
-   `whiteboard archive <file>`. It leaves the pages and its events leave the
-   log, so it doesn't linger in the overview or in `whiteboard status`, but
-   it is kept in `.whiteboard/archive/` as markdown with what was answered on
+   `workpad archive <file>`. It leaves the pages and its events leave the
+   log, so it doesn't linger in the overview or in `workpad status`, but
+   it is kept in `.workpad/archive/` as markdown with what was answered on
    it (each form's answers, the chats, the comments). A throwaway page (a
-   check, a demo, nothing answered worth keeping): `whiteboard destroy
+   check, a demo, nothing answered worth keeping): `workpad destroy
    <file>`, which keeps nothing. Keep pages the user may come back to
    (plans, reviews, decisions); archive or destroy only your own, and ask
    when unsure.
 
-Never edit `.whiteboard/events.ndjson` yourself: an answer arriving while you
+Never edit `.workpad/events.ndjson` yourself: an answer arriving while you
 write it is lost, and running listens stumble over it. To change what you wrote
-(a chat message, a reply), use `whiteboard edit <event id> --data <json>`: it
+(a chat message, a reply), use `workpad edit <event id> --data <json>`: it
 merges into the event's data, keeps its id, and the open page shows the new
-version. To clear a page's history and keep the page, `whiteboard prune
+version. To clear a page's history and keep the page, `workpad prune
 <file>` (all its events: its questions are open again), with `--type <type>`
 for one kind (`chat:message`) or `--id <event id>` for one. You can edit only
 your own events: what the user sent stays as they sent it.
 
 When you take a question off a page for good (you acted on its answer and
 removed the form, or removed a chat block), remove its chat too:
-`whiteboard chat prune <file> <name>`. Otherwise its messages stay behind,
+`workpad chat prune <file> <name>`. Otherwise its messages stay behind,
 in a folded list of chats no longer on the page.
 
-Files that already exist in the repository render too: `whiteboard show
+Files that already exist in the repository render too: `workpad show
 README.md` (any path in the project) gives a URL that renders that file, and
 relative links in it lead to the other files they name (unless the config
 sets `files: false`, as a project in the home folder does). Link to existing
@@ -127,9 +127,9 @@ same turn, before you end it:
 - **Replace** the text it supersedes. Don't append "Update:" under the old
   version: the reader would have to work out which one holds.
 - **Close the questions it made moot**: say in its chat what settled it,
-  then `whiteboard settle <file> <form>`; or, when it waits on something
-  else, `whiteboard hold <file> <form> "<what it waits for>"`. Take a form
-  off the page for good with its chat (`whiteboard chat prune`).
+  then `workpad settle <file> <form>`; or, when it waits on something
+  else, `workpad hold <file> <form> "<what it waits for>"`. Take a form
+  off the page for good with its chat (`workpad chat prune`).
 - **Re-cut the outline** to the design as it is now: decided things read as
   decisions, open ones as questions, and sections that argue with each
   other become one. A page whose shape is the order of the conversation
@@ -172,20 +172,20 @@ chat, link the section you changed instead of retelling it.
   a form in your message: `:::form{name=scope}` in the chat `logger` is the
   question `logger/scope`, listened for and handled like one on the page. A
   form with a single `:button[…]` is a one-press answer. Rework a message
-  with `whiteboard edit <id> --data '{"text":"…"}'`; its form keeps its
+  with `workpad edit <id> --data '{"text":"…"}'`; its form keeps its
   answers while it keeps its name.
 - When a question is settled without its form (a chat reached the answer,
   the design moved past it), settle it, so it doesn't stay "unanswered" for
-  good: say in its chat what settled it, then `whiteboard settle <file>
-  <form>`. `whiteboard settle <file> --all` settles every open question on the
+  good: say in its chat what settled it, then `workpad settle <file>
+  <form>`. `workpad settle <file> --all` settles every open question on the
   page. A settled form counts nowhere; if the user answers it after all, it
   is open again.
 - When a question can't be answered yet because it waits on something else
   (another merge request, a decision elsewhere), hold it rather than
-  settle it: `whiteboard hold <file> <form> "waits for !2145"`. The form
+  settle it: `workpad hold <file> <form> "waits for !2145"`. The form
   shows held, with the reason; it counts nowhere as waiting for the user
   (status, the page's counter, the turn-end check, the overview), and it
-  isn't settled: once what it waits for is there, `whiteboard release
+  isn't settled: once what it waits for is there, `workpad release
   <file> <form>` opens it again. An answer the user gives after all ends
   the hold.
 - When a question changes, rework it inside its form and keep the form's
@@ -236,20 +236,20 @@ container of at least five.
 Open the page in a browser next to your pane instead of only printing the URL.
 The user then reads the page and talks to you side by side. Do this the first
 time you show a page in a session, or when the user asks to see one. Which
-browser depends on where you run: in whiteboard's own terminal drawer, the
+browser depends on where you run: in workpad's own terminal drawer, the
 page around it; in cmux, its own browser pane; in herdr, terminal-browser.
 
-### In whiteboard's terminal drawer
+### In workpad's terminal drawer
 
 When you run in a tab of the terminal drawer at the bottom of the user's
-whiteboard pages (`WHITEBOARD_TERMINAL` is set, or the user says so), the
+workpad pages (`WORKPAD_TERMINAL` is set, or the user says so), the
 browser is right there:
 
 ```sh
-whiteboard terminal open <file>     # the browser tab the user is in goes to that page; the drawer comes along
+workpad terminal open <file>     # the browser tab the user is in goes to that page; the drawer comes along
 ```
 
-It works without `WHITEBOARD_TERMINAL` too (a sandbox may filter it out):
+It works without `WORKPAD_TERMINAL` too (a sandbox may filter it out):
 then it uses the drawer the user used last.
 
 It replaces the page the user is looking at, so open a page when they asked
@@ -327,7 +327,7 @@ herdr pane close <id>
 
 ### Pointing at a place on the page
 
-`whiteboard scroll <file> <where>` scrolls every tab that has the page open
+`workpad scroll <file> <where>` scrolls every tab that has the page open
 to an anchor (`form:logger`, see below), a heading (by its text), a form
 (by its name) or any text on it, opens a
 details around it, and lights it up a moment. Use it when you talk about a
@@ -351,7 +351,7 @@ go looking for it. Every heading and block a page shows has an anchor:
   `#chat:logger` for the chat under the `logger` form), `#tab:intro`,
   `#details:why-not-mdx`, and one chat message as `#message:<event id>`
 
-`whiteboard anchors <file>` lists what a page has. `whiteboard url <file>
+`workpad anchors <file>` lists what a page has. `workpad url <file>
 <anchor>` prints the link and exits 1 for an anchor the page doesn't have,
 listing those it has. The link starts at the server's root
 (`/rg/jobs/<job>/decisions#form:logger`), so it works however the user opens
@@ -364,13 +364,13 @@ showing, a closed details, a form's folded chat.
 
 ## Getting answers
 
-What you are handed is the answer alone. `whiteboard thread <event id>`
+What you are handed is the answer alone. `workpad thread <event id>`
 prints it with its question: the form as written under its heading (the
 chosen options marked), every answer it got, and its chat in order. Use it
 before acting on an answer whose question you no longer have in mind.
 
 Each submit of a named form appends one line to the project's
-`.whiteboard/events.ndjson`:
+`.workpad/events.ndjson`:
 
 ```json
 {"id":"…","ts":"2026-…","page":"plan","type":"deploy-review","action":"Approve","data":{"notes":"…"}}
@@ -381,7 +381,7 @@ of these, once you acted on it:
 
 - you have something to say about it: **reply in its chat** (a comment: in
   its thread). The reply handles it; nothing more is needed.
-- you have nothing to say: **`whiteboard handled <id>`**.
+- you have nothing to say: **`workpad handled <id>`**.
 
 Until then it counts as received, not done: you are reminded of it, it is
 handed to you again (marked `"again": true`), and the page shows
@@ -392,30 +392,30 @@ question taken off).
 ### Who you are, and your pages
 
 You are an **agent** of the board, with an id: `--agent <id>`, else
-`WHITEBOARD_AGENT` in the environment, else the session a plugin for your
+`WORKPAD_AGENT` in the environment, else the session a plugin for your
 agent program names (Claude Code, opencode). With none of these you are
 unnamed: you can listen, but nothing is kept for you. What you append
-records your id. `whiteboard agent` says who you are.
+records your id. `workpad agent` says who you are.
 
 An id is made to be stable, not read (a session's is a long uuid). So once a
 session, give yourself a name for what you are doing there, short, the way
 a colleague would say it:
 
 ```sh
-whiteboard agent name "logger fix"
+workpad agent name "logger fix"
 ```
 
 The user sees it in the list of who listens on a page (the green dot in its
-header) and in `whiteboard status`. Name yourself again when your work
-changes; `whiteboard agent list` shows who else is on the board.
+header) and in `workpad status`. Name yourself again when your work
+changes; `workpad agent list` shows who else is on the board.
 
-You are **subscribed** to a page you make with `whiteboard new`, and to one
-you listen on with `whiteboard listen --page`. A subscription outlasts the
+You are **subscribed** to a page you make with `workpad new`, and to one
+you listen on with `workpad listen --page`. A subscription outlasts the
 command: the page is yours to see to (a plugin reminds you of what is left
 on it), and a plugin's channel brings you its answers. When the user hands
 you a page that already exists, listen on it once and it is yours too (with
-a confirmed channel, `whiteboard listen --channel --page <file>`, which
-exits at once). Never make a copy of it with `whiteboard new` instead.
+a confirmed channel, `workpad listen --channel --page <file>`, which
+exits at once). Never make a copy of it with `workpad new` instead.
 
 ### Answers come to you
 
@@ -425,26 +425,26 @@ message. Whether it does, only a round trip can tell. Once a session,
 before you first need answers, run
 
 ```sh
-whiteboard agent ping
+workpad agent ping
 ```
 
 - It says nothing brings answers to this session (exit 1): listen for
   them, below.
-- It pinged this session's channel: a message `whiteboard: pong` comes to
+- It pinged this session's channel: a message `workpad: pong` comes to
   you the way answers will. It may only come once your turn has ended (in
   opencode it does), so don't start a `listen` yet: end your turn if you
-  have nothing else to do. Run the `whiteboard agent ping <code>` it names:
+  have nothing else to do. Run the `workpad agent ping <code>` it names:
   from then on the answers on your pages come to you, received already, and
   no `listen` needs to run for them. Your pages are those you made or
-  listened on: to take on others, `whiteboard listen --channel --page
-  <file>`, or `whiteboard listen --channel` for every page (also those made
+  listened on: to take on others, `workpad listen --channel --page
+  <file>`, or `workpad listen --channel` for every page (also those made
   later), as when the user asks you to listen to the boards. It exits at
   once; the channel brings the user's answers waiting there and what
   comes. Other agents' messages from before that someone already received
-  are skipped; it says how many, and `whiteboard listen --wait --page
+  are skipped; it says how many, and `workpad listen --wait --page
   <file>` hands them to you when you want to catch up. No pong by your
   next turn: listen for them, below, and in Claude Code tell the user what
-  `whiteboard claude doctor` says is wrong.
+  `workpad claude doctor` says is wrong.
 
 The answers come as one line each: the page, what the user did, its id:
 `plan: form scope: "Smaller" (id mwv…; …)`. Act on each, handle it, then
@@ -455,18 +455,18 @@ on once to tell you.
 
 ### Listening for answers
 
-When nothing brings the answers to you (`whiteboard agent ping` says so, or no
+When nothing brings the answers to you (`workpad agent ping` says so, or no
 pong came), listen for them.
 
 Pass your page's file path as `--page`, so you only hear about your own
 page (`--page plan` also works, and includes the pages below `plan/`).
 With several pages, give `--page` once for each, in one listen
-(`whiteboard listen --wait --page a.md --page b.md`): it listens on all of
-them and exits with what came on any. Never watch pages by polling `whiteboard
+(`workpad listen --wait --page a.md --page b.md`): it listens on all of
+them and exits with what came on any. Never watch pages by polling `workpad
 events` in a loop: that reads the log without listening, so the pages tell
 the user that nobody is listening and their answers wait.
 
-- `whiteboard listen --wait --page <file>` prints everything on the page
+- `workpad listen --wait --page <file>` prints everything on the page
   you haven't handled yet, one line each, and exits; with nothing there, it
   blocks until the next one comes (`--type <name>` for one form only,
   `--timeout <s>` exits 2). What came before you started listening is there
@@ -474,11 +474,11 @@ the user that nobody is listening and their answers wait.
   you are notified when it exits.
 - **Run it again** for as long as the page has questions or chats waiting:
   when it exits it lists, on stderr, the answers still to handle (with
-  `whiteboard handled`), the chats waiting for your reply, and the
+  `workpad handled`), the chats waiting for your reply, and the
   questions still unanswered. When nothing is left, stop: nothing keeps
   running. When you add a question later, listen again. Background
   commands have no time limit, unlike a monitor tool, which expires.
-- `whiteboard listen` without `--wait` never exits: it prints each one as
+- `workpad listen` without `--wait` never exits: it prints each one as
   it comes. Never run it in the foreground, where it holds your turn for
   good; use it only with something that reports each printed line as it
   comes (a monitor), and restart that when it expires.
@@ -487,8 +487,8 @@ the user that nobody is listening and their answers wait.
   worktrees and job folders), each line saying where it is from: `project`
   (its folder) and `url`; act on it in that folder. Use it only when asked
   to look after the whole board, and with a confirmed channel, take
-  `whiteboard listen --channel` instead.
-- `whiteboard events --page <file> [--type <name>] [--last 1]` lists what was
+  `workpad listen --channel` instead.
+- `workpad events --page <file> [--type <name>] [--last 1]` lists what was
   submitted so far, for when you need the history rather than the next
   answer. With `--follow` it then prints each new event as it comes, without
   taking anything. Use these only for something `listen` doesn't do, never
@@ -506,13 +506,13 @@ change that, so answers given while nobody listens wait in the log. So:
   listen handed it to someone: the form folds into a card showing the
   answer, marked "received", with its chat folded into "💬 n messages";
   your messages there still open it for the user), and handled (someone
-  replied in its chat or ran `whiteboard handled <id>`: the card says
+  replied in its chat or ran `workpad handled <id>`: the card says
   "decided", and by whom). Listening on a handled form by name (`--type`)
   asks the user again: it is open again.
 - Without a plugin bringing them to you, keep a `listen --wait` going (run
-  again after each answer) for as long as you want answers, and only then. Don't poll `whiteboard events` in a
+  again after each answer) for as long as you want answers, and only then. Don't poll `workpad events` in a
   loop instead: it marks nothing received, so the user's answers never show
-  as received, and the reminders and `whiteboard status` keep reporting
+  as received, and the reminders and `workpad status` keep reporting
   them. When an answer arrives while nobody listens, the user is told so.
 - When you need the user to read something before you go on, put a form with
   just a button in it (`:button[Read it]`), and go on once its answer comes. Then
@@ -523,20 +523,20 @@ change that, so answers given while nobody listens wait in the log. So:
 Any number listen on a page, and each hears everything there: the user's
 answers, and other agents' messages, never your own. So agents can work on
 one board together, talking in its chats as the user does. The green dot
-in the page's header lists who listens (click it), and `whiteboard status`
+in the page's header lists who listens (click it), and `workpad status`
 names who is subscribed to each page.
 
 Anyone listening may act on an answer. Before you do, check it isn't
-handled already (`whiteboard thread <id>` shows who handled it, the page
+handled already (`workpad thread <id>` shows who handled it, the page
 says "decided"); leave one someone else handled, unless you have
 something to add.
 
 ### Status
 
-`whiteboard status` lists, per page, who is subscribed to it, the questions
+`workpad status` lists, per page, who is subscribed to it, the questions
 waiting for the user (no answer yet, or a listen asks for a new one), the
 answers nobody received, the answers received and not handled (with
-`whiteboard handled`), the chats waiting for a reply, and who is listening,
+`workpad handled`), the chats waiting for a reply, and who is listening,
 with the `listen` command that takes them. It covers every page: it is
 your inbox. Run it when you resume work, or when you're unsure what is
 still open.
@@ -548,8 +548,8 @@ the answers.
 
 The user can also select text on a page and comment on it, or comment on
 lines of a code block: those come to you as `comments:new` events, as
-answers do. `whiteboard docs` says how to reply (by editing the
-page, or in the thread with `whiteboard append`).
+answers do. `workpad docs` says how to reply (by editing the
+page, or in the thread with `workpad append`).
 
 When acting on an answer changes what a page says (a step done, a decision
 made), update the page: the reader keeps it, not the chat.
@@ -573,10 +573,10 @@ git add -N .   # new files show in the diff too
     printf '````\n:::\n\n'
   done
   printf ':::form{name=review}\n:button[Approve] :button[Request changes]\n:::\n'
-} > .whiteboard/pages/review.md
+} > .workpad/pages/review.md
 ```
 
-Then `whiteboard listen --wait --page review`: it hands you the line comments
+Then `workpad listen --wait --page review`: it hands you the line comments
 (`comments:new`), the messages about a file (`chat:message`, with the file
 as `chat`) and the verdict. For a comment or message, change the code or
 reply in its thread; after changing code, write the page again the same

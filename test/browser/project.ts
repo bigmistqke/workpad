@@ -1,4 +1,4 @@
-// A throwaway whiteboard project for a browser test: a temporary folder with a config and pages,
+// A throwaway workpad project for a browser test: a temporary folder with a config and pages,
 // its server started from source on a free port, and the command line to run in it.
 import fs from 'node:fs'
 import net from 'node:net'
@@ -8,7 +8,7 @@ import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_pr
 import { fileURLToPath } from 'node:url'
 import { chromium, type Browser, type Page } from 'playwright'
 
-const CLI = fileURLToPath(new URL('../../bin/whiteboard.ts', import.meta.url))
+const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 
 /** A port nothing listens on right now. */
 function freePort(): Promise<number> {
@@ -58,21 +58,21 @@ export async function project({
   files = {},
 }: { config?: string; pages?: Record<string, string>; files?: Record<string, string> } = {}): Promise<Project> {
   // short: the terminal's socket lives in it
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-'))
   const port = await freePort()
-  const env: NodeJS.ProcessEnv = { ...process.env, WHITEBOARD_PORT: String(port) }
+  const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_PORT: String(port) }
   delete env.CLAUDE_CODE_SESSION_ID
   delete env.OPENCODE_SESSION_ID
   const children: ChildProcess[] = []
   const cli = (...args: string[]) => execFileSync(process.execPath, [CLI, ...args], { cwd: dir, env, encoding: 'utf8' })
   cli('init')
-  if (config) fs.writeFileSync(path.join(dir, '.whiteboard', 'config.ts'), config)
+  if (config) fs.writeFileSync(path.join(dir, '.workpad', 'config.ts'), config)
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
     fs.writeFileSync(path.join(dir, file), text, { mode: 0o755 })
   }
   const page = (name: string, source: string) => {
-    const file = path.join(dir, '.whiteboard', 'pages', `${name}.md`)
+    const file = path.join(dir, '.workpad', 'pages', `${name}.md`)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, source)
     return file
@@ -88,7 +88,7 @@ export async function project({
     return Object.assign(child, { output: () => out })
   }
   const events = (): Record<string, any>[] => {
-    const file = path.join(dir, '.whiteboard', 'events.ndjson')
+    const file = path.join(dir, '.workpad', 'events.ndjson')
     return fs.existsSync(file)
       ? fs
           .readFileSync(file, 'utf8')
@@ -130,14 +130,14 @@ export async function project({
     async close() {
       for (const c of children) c.kill()
       // the terminal's host, if a test started one
-      if (fs.existsSync(path.join(dir, '.whiteboard', 'terminal')))
+      if (fs.existsSync(path.join(dir, '.workpad', 'terminal')))
         try {
           cli('terminal', 'stop')
         } catch {
           /* gone already */
         }
       try {
-        const { pid } = JSON.parse(fs.readFileSync(path.join(dir, '.whiteboard', 'server.json'), 'utf8'))
+        const { pid } = JSON.parse(fs.readFileSync(path.join(dir, '.workpad', 'server.json'), 'utf8'))
         process.kill(pid)
       } catch {
         /* gone already */
@@ -149,7 +149,7 @@ export async function project({
 
 /** A browser page that records console errors. */
 /**
- * Skip the WebKit tests (node:test's `skip`, with why): `WHITEBOARD_SKIP_WEBKIT` set.
+ * Skip the WebKit tests (node:test's `skip`, with why): `WORKPAD_SKIP_WEBKIT` set.
  *
  * Added because of sandboxing: once agents ran the suite inside a sandbox wrapper (Agent Safehouse,
  * on macOS's sandbox-exec), every WebKit test timed out. WebKit runs its pages in processes it
@@ -159,8 +159,8 @@ export async function project({
  * switch for it (`--no-sandbox`, which Playwright passes), WebKit has none. So an agent in a sandbox
  * sets this and the WebKit tests show as skipped; run them outside one.
  */
-export const SKIP_WEBKIT: string | false = process.env.WHITEBOARD_SKIP_WEBKIT
-  ? 'WHITEBOARD_SKIP_WEBKIT is set: WebKit cannot run inside a sandbox'
+export const SKIP_WEBKIT: string | false = process.env.WORKPAD_SKIP_WEBKIT
+  ? 'WORKPAD_SKIP_WEBKIT is set: WebKit cannot run inside a sandbox'
   : false
 
 export async function browser(): Promise<{ browser: Browser; page: Page; errors: string[]; newPage(): Promise<Page> }> {

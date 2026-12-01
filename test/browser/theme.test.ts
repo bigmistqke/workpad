@@ -14,7 +14,7 @@ test(
     const proj = await project({
       config: CONFIG,
       pages: { p: '# Themed\n' },
-      files: { '.whiteboard/site.css': ':root { --accent: light-dark(#c2410c, #fb923c); }\n' },
+      files: { '.workpad/site.css': ':root { --accent: light-dark(#c2410c, #fb923c); }\n' },
     })
     const b = await chromium.launch()
     t.after(async () => {

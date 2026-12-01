@@ -20,20 +20,20 @@ test('an unknown part is refused', () => {
 })
 
 test('a config importing a part the package has not: the error names the part, and the parts there are', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-load-'))
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-load-'))
   const file = path.join(dir, 'config.ts')
-  fs.writeFileSync(file, "import claude from '@bigmistqke/whiteboard/claude-code'\nexport default {}\n")
-  await assert.rejects(importFresh(file), /@bigmistqke\/whiteboard has no part "claude-code"; its parts: .*\bclaude\b/)
+  fs.writeFileSync(file, "import claude from '@bigmistqke/workpad/claude-code'\nexport default {}\n")
+  await assert.rejects(importFresh(file), /@bigmistqke\/workpad has no part "claude-code"; its parts: .*\bclaude\b/)
 })
 
 test('a config that failed for a reason outside its file is tried again, without the file changing', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-retry-'))
-  fs.mkdirSync(path.join(dir, '.whiteboard'))
-  fs.writeFileSync(path.join(dir, '.whiteboard', 'config.ts'), "import extra from './extra.ts'\nexport default { style: extra }\n")
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-retry-'))
+  fs.mkdirSync(path.join(dir, '.workpad'))
+  fs.writeFileSync(path.join(dir, '.workpad', 'config.ts'), "import extra from './extra.ts'\nexport default { style: extra }\n")
   const loader = createConfigLoader(project(dir)!, { pages: false })
   assert.equal((await loader.config()).errors.length, 1, 'its import is missing')
   // the missing piece appears; the config file stays as it was
-  fs.writeFileSync(path.join(dir, '.whiteboard', 'extra.ts'), "export default ''\n")
+  fs.writeFileSync(path.join(dir, '.workpad', 'extra.ts'), "export default ''\n")
   assert.equal((await loader.config()).errors.length, 1, 'not tried again at once')
   await new Promise(r => setTimeout(r, 5200))
   assert.deepEqual((await loader.config()).errors, [], 'tried again a few seconds later, and it loads')

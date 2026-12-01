@@ -1,7 +1,7 @@
 // Loading a project's config with Node itself: Node runs the TypeScript of `config.ts`, and these
 // hooks do the two things it cannot do alone.
 //
-// - `@bigmistqke/whiteboard` and its parts always mean this engine's own files, so a config works in a
+// - `@bigmistqke/workpad` and its parts always mean this engine's own files, so a config works in a
 //   project without node_modules (a Rust repository, a home folder), and it always matches the
 //   server that runs it. Which file a subpath is comes from the package's `exports`, read afresh
 //   on every resolve, so a part added to the package works without restarting the server: its
@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url'
 import { FROM_SOURCE, PACKAGE_DIR } from './package.ts'
 
 const ENGINE_DIR = PACKAGE_DIR
-const PACKAGE = '@bigmistqke/whiteboard'
+const PACKAGE = '@bigmistqke/workpad'
 
 type Exports = Record<string, string | { source?: string; default?: string }>
 
@@ -29,7 +29,7 @@ function ownExports(): Exports | undefined {
   }
 }
 
-/** The file `@bigmistqke/whiteboard` or one of its parts is, by the package's `exports`; null for none. */
+/** The file `@bigmistqke/workpad` or one of its parts is, by the package's `exports`; null for none. */
 function ownFile(specifier: string): string | null {
   if (specifier !== PACKAGE && !specifier.startsWith(PACKAGE + '/')) return null
   const exports = ownExports()
@@ -38,7 +38,7 @@ function ownFile(specifier: string): string | null {
   return file ? path.join(ENGINE_DIR, file) : null
 }
 
-const versionOf = (url: string) => new URL(url).searchParams.get('wb-v')
+const versionOf = (url: string) => new URL(url).searchParams.get('wp-v')
 
 /**
  * Install the hooks, once: the first time something loads a config or the package's own parts, not
@@ -54,7 +54,7 @@ export function installHooks() {
       if (own) {
         const url = pathToFileURL(own).href
         const v = context.parentURL && versionOf(context.parentURL)
-        return { url: v ? `${url}?wb-v=${v}` : url, shortCircuit: true, format: moduleFormat(own) ?? 'module' }
+        return { url: v ? `${url}?wp-v=${v}` : url, shortCircuit: true, format: moduleFormat(own) ?? 'module' }
       }
       // a part the package doesn't have (renamed, say): say so, and which it has. Handed on to Node,
       // it would look for the package in node_modules and, without one, say the whole package is missing
@@ -71,12 +71,12 @@ export function installHooks() {
       const v = versionOf(resolved.url) ?? (context.parentURL?.startsWith('file:') && versionOf(context.parentURL))
       if (!v) return resolved
       const url = new URL(resolved.url)
-      url.searchParams.set('wb-v', v)
-      // A .whiteboard folder has no package.json of its own to say these are ES modules, so Node goes
+      url.searchParams.set('wp-v', v)
+      // A .workpad folder has no package.json of its own to say these are ES modules, so Node goes
       // by the nearest one above it: in a repository whose package.json is CommonJS (no "type"), it
-      // would load the config as CommonJS and fail on its imports. What is in .whiteboard/ is always
+      // would load the config as CommonJS and fail on its imports. What is in .workpad/ is always
       // a module, by its extension; other local files keep the format their package gives them.
-      const inProject = url.pathname.split('/').includes('.whiteboard')
+      const inProject = url.pathname.split('/').includes('.workpad')
       return {
         ...resolved,
         url: url.href,
@@ -103,11 +103,11 @@ export function importOwn(part: string): Promise<any> {
   installHooks()
   const file = ownFile(`${PACKAGE}/${part}`)
   if (!file) throw new Error(`the package has no part "${part}"`)
-  return import(`${pathToFileURL(file).href}?wb-v=${++version}`)
+  return import(`${pathToFileURL(file).href}?wp-v=${++version}`)
 }
 
 /** Import `file` and everything local it imports afresh. */
 export function importFresh(file: string): Promise<any> {
   installHooks()
-  return import(`${pathToFileURL(file).href}?wb-v=${++version}`)
+  return import(`${pathToFileURL(file).href}?wp-v=${++version}`)
 }

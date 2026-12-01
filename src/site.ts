@@ -1,6 +1,6 @@
 // Where things are, for the pages: a page's id ↔ its file ↔ its address, its source with its
 // frontmatter (parsed here, once), the folders of pages, and the address of a file a page links
-// to. The server serves a project through one (servedSite); `whiteboard build` writes one out (see
+// to. The server serves a project through one (servedSite); `workpad build` writes one out (see
 // build.ts), with ids, files and addresses of its own.
 import fs from 'node:fs'
 import path from 'node:path'

@@ -30,7 +30,7 @@ test(
     assert.equal(JSON.parse(out).type, 'first')
     // it may have exited already by the time the answer is read
     if (wait.exitCode === null) await new Promise(r => wait.on('exit', r))
-    assert.match(stderr, /still unanswered on p: second → run `whiteboard listen --wait --page \S*p\.md` again/)
+    assert.match(stderr, /still unanswered on p: second → run `workpad listen --wait --page \S*p\.md` again/)
     assert.deepEqual(errors, [])
   },
 )
@@ -39,7 +39,7 @@ test(
   'the Stop hook: a turn ending with nobody listening goes on once, to start a wait; a continued one ends',
   { timeout: 60000 },
   async t => {
-    const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
+    const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
     const proj = await project({ config: CONFIG })
     t.after(() => proj.close())
     const session = 'session-1234'
@@ -57,7 +57,7 @@ test(
     assert.equal(first.systemMessage, undefined, 'the reason alone: Claude Code shows it to the reader too')
     assert.match(
       first.hookSpecificOutput.additionalContext,
-      /On your whiteboard page mine: nobody listens for ask\. Before ending your turn: run `whiteboard agent ping` if you haven't this session \(answers may come to you\); else run `whiteboard listen --wait --page \S*mine\.md` in the background\./,
+      /On your workpad page mine: nobody listens for ask\. Before ending your turn: run `workpad agent ping` if you haven't this session \(answers may come to you\); else run `workpad listen --wait --page \S*mine\.md` in the background\./,
     )
     const again = JSON.parse(stop(true).stdout)
     assert.equal(again.decision, undefined, 'a turn the hook continued ends')
@@ -69,7 +69,7 @@ test(
 
     // a chat where the reader wrote last: the turn goes on, to reply there
     fs.appendFileSync(
-      path.join(proj.dir, '.whiteboard', 'events.ndjson'),
+      path.join(proj.dir, '.workpad', 'events.ndjson'),
       JSON.stringify({
         id: 'c1',
         ts: new Date().toISOString(),
@@ -86,7 +86,7 @@ test(
 )
 
 test('the Stop hook: several pages nobody listens on get one wait for all of them', { timeout: 60000 }, async t => {
-  const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
+  const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
   const session = 'session-5678'
@@ -98,7 +98,7 @@ test('the Stop hook: several pages nobody listens on get one wait for all of the
     input: JSON.stringify({ session_id: session, stop_hook_active: false }),
   })
   const reason: string = JSON.parse(stop.stdout).hookSpecificOutput.additionalContext
-  const one = reason.match(/run one listen for these pages in the background: `whiteboard listen --wait ((?:--page \S+ ?)+)`/)
+  const one = reason.match(/run one listen for these pages in the background: `workpad listen --wait ((?:--page \S+ ?)+)`/)
   assert.ok(one, reason)
   assert.deepEqual(
     one[1]
@@ -108,11 +108,11 @@ test('the Stop hook: several pages nobody listens on get one wait for all of the
       .sort(),
     ['one.md', 'two.md'],
   )
-  assert.doesNotMatch(reason, /run `whiteboard listen --wait --page \S*\.md` in the background/, 'not a listen each')
+  assert.doesNotMatch(reason, /run `workpad listen --wait --page \S*\.md` in the background/, 'not a listen each')
 })
 
 test('claude install and uninstall: the channel and its two hooks; nothing else', { timeout: 60000 }, async t => {
-  const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
+  const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
   const settingsFile = path.join(proj.dir, '.claude', 'settings.json')
@@ -132,7 +132,7 @@ test('claude install and uninstall: the channel and its two hooks; nothing else'
 
   proj.run(['claude', 'install'])
   assert.deepEqual(ourHooks(), { SessionStart: ['session'], Stop: ['stop'] })
-  assert.deepEqual(read(mcpFile).mcpServers.whiteboard.args.slice(-2), ['claude', 'channel'])
+  assert.deepEqual(read(mcpFile).mcpServers.workpad.args.slice(-2), ['claude', 'channel'])
   assert.match(proj.run(['claude', 'install']).stdout, /channel already installed.*\nhooks already installed/)
   assert.match(proj.run(['claude', 'uninstall']).stdout, /channel removed from .*\nhooks removed from .*: SessionStart, Stop/)
   assert.equal(fs.existsSync(mcpFile), false)
@@ -147,7 +147,7 @@ test('claude install and uninstall: the channel and its two hooks; nothing else'
     settingsFile,
     JSON.stringify({
       ...own,
-      hooks: { ...own.hooks, UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'whiteboard claude hook prompt' }] }] },
+      hooks: { ...own.hooks, UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'workpad claude hook prompt' }] }] },
     }),
   )
   fs.writeFileSync(mcpFile, JSON.stringify(servers))
@@ -157,11 +157,11 @@ test('claude install and uninstall: the channel and its two hooks; nothing else'
   proj.run(['claude', 'uninstall'])
   assert.deepEqual(read(settingsFile), own)
   assert.deepEqual(read(mcpFile), servers)
-  assert.match(proj.run(['claude', 'uninstall']).stdout, /no whiteboard channel in .*\nno whiteboard hooks in/)
+  assert.match(proj.run(['claude', 'uninstall']).stdout, /no workpad channel in .*\nno workpad hooks in/)
 })
 
 test('hook session: records the session for the channel and says nothing', { timeout: 60000 }, async t => {
-  const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
+  const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
   const file = proj.run(['new', 'mine'], { env: { CLAUDE_CODE_SESSION_ID: 's1' } }).stdout.trim()
@@ -169,7 +169,7 @@ test('hook session: records the session for the channel and says nothing', { tim
   const r = proj.run(['claude', 'hook', 'session'], { input: JSON.stringify({ session_id: 's1' }) })
   assert.equal(r.status, 0)
   assert.equal(r.stdout + r.stderr, '')
-  const dir = path.join(proj.dir, '.whiteboard', 'claude', 'sessions')
+  const dir = path.join(proj.dir, '.workpad', 'claude', 'sessions')
   assert.deepEqual(
     fs.readdirSync(dir).map(f => fs.readFileSync(path.join(dir, f), 'utf8')),
     ['s1'],
@@ -180,53 +180,53 @@ test(
   'subscriptions: new and a listen on a page subscribe who runs them, once; status names them',
   { timeout: 60000 },
   async t => {
-    const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
+    const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
     const proj = await project({ config: CONFIG, pages: { board: `# Board\n\n${FORM('ask')}` } })
     t.after(() => proj.close())
-    const env = (session: string) => ({ env: { CLAUDE_CODE_SESSION_ID: session, WHITEBOARD_AGENT: '' } })
+    const env = (session: string) => ({ env: { CLAUDE_CODE_SESSION_ID: session, WORKPAD_AGENT: '' } })
     proj.run(['new', 'mine'], env('first'))
     // a listen on a page subscribes who listens; again, it subscribes no one twice
     proj.run(['listen', '--wait', '--page', 'board', '--timeout', '1'], env('first'))
     proj.run(['listen', '--wait', '--page', 'board', '--timeout', '1'], env('first'))
     proj.run(['listen', '--wait', '--page', 'board', '--timeout', '1', '--agent', 'lead'], env('second'))
-    const subscribed = proj.events().filter(e => e.type === 'whiteboard:subscribe')
+    const subscribed = proj.events().filter(e => e.type === 'workpad:subscribe')
     assert.deepEqual(
       subscribed.map(e => `${e.page}:${e.by}`),
       ['mine:first', 'board:first', 'board:lead'],
     )
     assert.match(proj.run(['status'], env('first')).stdout, /board \(you, lead\)/)
     // an unnamed process subscribes no one
-    proj.run(['listen', '--wait', '--page', 'board', '--timeout', '1'], { env: { CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: '' } })
-    assert.equal(proj.events().filter(e => e.type === 'whiteboard:subscribe').length, 3)
+    proj.run(['listen', '--wait', '--page', 'board', '--timeout', '1'], { env: { CLAUDE_CODE_SESSION_ID: '', WORKPAD_AGENT: '' } })
+    assert.equal(proj.events().filter(e => e.type === 'workpad:subscribe').length, 3)
     // claim is gone
     assert.equal(proj.run(['claim', 'board'], env('first')).status, 1)
   },
 )
 
 test('the Stop hook: an answer the channel sent that the conversation does not hold yet holds no turn up', { timeout: 60000 }, async t => {
-  const CONFIG = `import claude from '@bigmistqke/whiteboard/claude'\nexport default { plugins: [claude()] }\n`
+  const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
   const session = 'session-flight'
   const file = proj.run(['new', 'mine'], { env: { CLAUDE_CODE_SESSION_ID: session } }).stdout.trim()
   fs.writeFileSync(file, '# Mine\n\n::chat{name=talk}\n')
   // a listen keeps the page heard, so only the reader's message is left
-  const listen = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: '', WHITEBOARD_AGENT: 'other' }, 'listen', '--page', 'mine')
+  const listen = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: '', WORKPAD_AGENT: 'other' }, 'listen', '--page', 'mine')
   t.after(() => listen.kill())
-  const log = path.join(proj.dir, '.whiteboard', 'events.ndjson')
+  const log = path.join(proj.dir, '.workpad', 'events.ndjson')
   const transcript = path.join(proj.dir, 'transcript.jsonl')
   fs.writeFileSync(transcript, '{"type":"user","message":"hi"}\n')
   const now = () => new Date().toISOString()
   // the reader writes; the session's channel sent it, and Claude Code holds it till the turn ends
   fs.appendFileSync(log, JSON.stringify({ id: 'm1', ts: now(), page: 'mine', type: 'chat:message', action: null, data: { chat: 'talk', text: '?' } }) + '\n')
-  fs.appendFileSync(log, JSON.stringify({ id: 'r1', ts: now(), page: 'mine', type: 'whiteboard:received', action: null, data: { event: 'm1' }, from: 'cli', by: session }) + '\n')
+  fs.appendFileSync(log, JSON.stringify({ id: 'r1', ts: now(), page: 'mine', type: 'workpad:received', action: null, data: { event: 'm1' }, from: 'cli', by: session }) + '\n')
   const stop = () =>
     proj.run(['claude', 'hook', 'stop'], {
       input: JSON.stringify({ session_id: session, stop_hook_active: false, transcript_path: transcript }),
     }).stdout.trim()
   await until('on its way: nothing to say', async () => (stop() === '' ? true : null))
   // it reached the conversation, and the turn ends without a reply: the turn goes on
-  fs.appendFileSync(transcript, '{"type":"user","message":"<channel source=\\"whiteboard\\" id=\\"m1\\">mine: chat talk: ?</channel>"}\n')
+  fs.appendFileSync(transcript, '{"type":"user","message":"<channel source=\\"workpad\\" id=\\"m1\\">mine: chat talk: ?</channel>"}\n')
   const held = JSON.parse(stop())
   assert.match(held.hookSpecificOutput.additionalContext, /reply in the chat talk/)
 })

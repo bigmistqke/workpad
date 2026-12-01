@@ -1,13 +1,13 @@
-// Whiteboard's state as data: the shapes the server's API answers with (GET /api/forms, /api/pages,
+// Workpad's state as data: the shapes the server's API answers with (GET /api/forms, /api/pages,
 // /api/chats, /api/agents, /api/subscriptions, /api/stream; see the README's API section), and how
 // each is made from what the server knows: the pages' status, what their forms ask, the log and who
 // listens. No disk and no HTTP in it: the server reads and hands over, the client library
-// (`@bigmistqke/whiteboard/api`, src/api.ts) asks over HTTP and gets these.
+// (`@bigmistqke/workpad/api`, src/api.ts) asks over HTTP and gets these.
 //
 // Everything a project's server answers carries `project`: the path the project is served under,
 // '' for a server of its own, `/rg/develop` under the shared server. That is how the shared server's
 // answers across projects say whose each is, and where to send what is asked of it next.
-import type { FormState, Listener, PageStatus, WbEvent } from './define.ts'
+import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
 import type { FormDetail, FormOption } from './pages/markdown.ts'
 import { chatForms, formDetails } from './pages/markdown.ts'
 import { CHAT_MESSAGE, fromReader, isQuestionName, namesOf, questionState, subscriptions } from './status.ts'
@@ -49,7 +49,7 @@ export interface PageInfo {
   awaiting: number
 }
 
-/** Why a form is held (`whiteboard hold`), since when, by whom. */
+/** Why a form is held (`workpad hold`), since when, by whom. */
 export interface HoldInfo {
   reason: string
   since: string
@@ -81,7 +81,7 @@ export interface FormInfo {
   /** why it is held, when it is (state `held`) */
   hold: HoldInfo | null
   /** its latest answer, null without one */
-  answer: WbEvent | null
+  answer: WpEvent | null
   /** the chat it is talked about in: its own name, or the chat its message is in */
   chat: string
 }
@@ -92,7 +92,7 @@ export interface ChatInfo {
   page: string
   chat: string
   /** its messages in order, the reader's and the agents', those replaced by an edit left out */
-  messages: WbEvent[]
+  messages: WpEvent[]
   /** its latest message is the reader's: it waits for a reply */
   awaitingReply: boolean
 }
@@ -105,16 +105,16 @@ export interface SubscriptionInfo {
   page: string
   /** when it subscribed */
   since: string
-  /** taken on through its channel (`whiteboard listen --channel`) */
+  /** taken on through its channel (`workpad listen --channel`) */
   channel: boolean
 }
 
 /** An agent the board knows (GET /api/agents): it named itself, subscribed, wrote something, or listens now. */
 export interface AgentInfo {
   project: string
-  /** its id: `--agent`, `WHITEBOARD_AGENT`, or the session a plugin names */
+  /** its id: `--agent`, `WORKPAD_AGENT`, or the session a plugin names */
   id: string
-  /** the name it gave itself (`whiteboard agent name`) */
+  /** the name it gave itself (`workpad agent name`) */
   name: string | null
   /** the pages it is subscribed to ('' for every page) */
   subscribed: string[]
@@ -127,22 +127,22 @@ export interface AgentInfo {
 /**
  * What an event is, for a stream that wants only some (`kind=answer,chat`): a reader's `answer` to a
  * question, a `chat` message (either side's), a `comment` (the comments plugin's), a `mark` the
- * core writes (`whiteboard:received`, `:handled`, `:hold`…), or `other` (a plugin's own).
+ * core writes (`workpad:received`, `:handled`, `:hold`…), or `other` (a plugin's own).
  */
 export type EventKind = 'answer' | 'chat' | 'comment' | 'mark' | 'other'
 
 /** An event of a project's log, as the API gives it: with its project and kind (GET /api/stream, /api/events). */
-export interface LiveEvent extends WbEvent {
+export interface LiveEvent extends WpEvent {
   project: string
   kind: EventKind
 }
 
-export const kindOf = (e: WbEvent): EventKind =>
+export const kindOf = (e: WpEvent): EventKind =>
   e.type === CHAT_MESSAGE
     ? 'chat'
     : e.type.startsWith('comments:')
       ? 'comment'
-      : e.type.startsWith('whiteboard:')
+      : e.type.startsWith('workpad:')
         ? 'mark'
         : isQuestionName(e.type)
           ? fromReader(e)
@@ -164,7 +164,7 @@ const list = (v: unknown): string[] =>
   v == null || v === '' ? [] : (Array.isArray(v) ? v : String(v).split(',')).map(String).filter(Boolean)
 
 /** Does an event match a query? (`since` aside: it is a place in the log, see after.) */
-export function matchesQuery(e: WbEvent, q: EventQuery): boolean {
+export function matchesQuery(e: WpEvent, q: EventQuery): boolean {
   const types = list(q.type)
   const kinds = list(q.kind)
   return (
@@ -175,13 +175,13 @@ export function matchesQuery(e: WbEvent, q: EventQuery): boolean {
 }
 
 /** The events after `since`: an event's id (those after it in the log), or a time. */
-export function after(events: WbEvent[], since: string | null | undefined): WbEvent[] {
+export function after(events: WpEvent[], since: string | null | undefined): WpEvent[] {
   if (!since) return events
   const i = events.findIndex(e => e.id === since)
   return i >= 0 ? events.slice(i + 1) : events.filter(e => e.ts > since)
 }
 
-export const live = (e: WbEvent, project: string): LiveEvent => ({ ...e, project, kind: kindOf(e) })
+export const live = (e: WpEvent, project: string): LiveEvent => ({ ...e, project, kind: kindOf(e) })
 
 /** A page's address on the server, from its root. */
 export const pageUrl = (base: string, page: string) => `${base}/${page.split('/').map(encodeURIComponent).join('/')}`
@@ -193,7 +193,7 @@ export interface StateSource {
   /** the status of each page */
   statuses: PageStatus[]
   /** the whole log */
-  events: WbEvent[]
+  events: WpEvent[]
   /** what each `:::form` of a page asks, by the page's id */
   details(page: string): FormDetail[]
   /** when a page was made and last changed, in ms; null for a page without a file */
@@ -275,10 +275,10 @@ export function formsOf(s: StateSource): FormInfo[] {
 /** The chats on each page: every `chat` name its events carry, in order of their first message. */
 export function chatsOf(s: StateSource): ChatInfo[] {
   const pages = new Set(s.statuses.map(p => p.page))
-  const byChat = new Map<string, WbEvent[]>()
+  const byChat = new Map<string, WpEvent[]>()
   const replaced = new Set<string>()
   for (const e of s.events) {
-    if (!pages.has(e.page) || e.type.startsWith('whiteboard:') || typeof e.data?.chat !== 'string') continue
+    if (!pages.has(e.page) || e.type.startsWith('workpad:') || typeof e.data?.chat !== 'string') continue
     if (e.data.replaces) replaced.add(String(e.data.replaces))
     const key = `${e.page}\n${e.data.chat}`
     byChat.set(key, [...(byChat.get(key) ?? []), e])

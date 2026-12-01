@@ -23,7 +23,7 @@ for (const update of [false, true]) {
       await page.check('form[name=state] input[value=Busy]')
       await page.click('form[name=state] button')
       await until('the first answer', () => proj.events().find(e => e.type === 'state'))
-      await page.waitForSelector('form[name=state][data-wb-state=sent]')
+      await page.waitForSelector('form[name=state][data-wp-state=sent]')
       if (update) {
         proj.page('r', PAGE('A new paragraph.\n\n'))
         await page.waitForSelector('text=A new paragraph.')

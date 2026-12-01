@@ -1,32 +1,32 @@
 /* the table of contents (client.ts): in the margin left of the text, or opened from the header */
 /* it fits its items, between a minimum and a maximum (client.ts sets them from the options and the
    page's frontmatter); docked, never wider than the room left of the text */
-.wb-toc {
+.wp-toc {
   position: fixed;
   z-index: var(--layer-aside);
   font: var(--ui-small) / var(--ui-line-height) var(--sans, sans-serif);
   box-sizing: border-box;
   width: max-content;
-  min-width: var(--wb-toc-min-width, 160px);
-  max-width: var(--wb-toc-max-width, 320px);
+  min-width: var(--wp-toc-min-width, 160px);
+  max-width: var(--wp-toc-max-width, 320px);
 }
-.wb-toc[hidden],
-.wb-toc-toggle[hidden] {
+.wp-toc[hidden],
+.wp-toc-toggle[hidden] {
   display: none;
 }
-/* docked: at the window's left edge; the page centres in the room right of it (client.ts, --wb-aside) */
-.wb-toc-docked {
+/* docked: at the window's left edge; the page centres in the room right of it (client.ts, --wp-aside) */
+.wp-toc-docked {
   top: 72px;
   left: 16px;
-  max-width: min(var(--wb-toc-max-width, 320px), var(--wb-toc-room, 320px));
-  max-height: calc(100vh - 120px - var(--wb-inset-bottom, 0px));
+  max-width: min(var(--wp-toc-max-width, 320px), var(--wp-toc-room, 320px));
+  max-height: calc(100vh - 120px - var(--wp-inset-bottom, 0px));
   overflow: auto;
 }
-.wb-toc-open:not(.wb-toc-docked) {
+.wp-toc-open:not(.wp-toc-docked) {
   top: 52px;
   left: 16px;
-  max-width: min(var(--wb-toc-max-width, 320px), 100vw - 32px);
-  max-height: calc(100vh - 100px - var(--wb-inset-bottom, 0px));
+  max-width: min(var(--wp-toc-max-width, 320px), 100vw - 32px);
+  max-height: calc(100vh - 100px - var(--wp-inset-bottom, 0px));
   overflow: auto;
   padding: var(--space-sm);
   background: var(--bg, Canvas);
@@ -34,26 +34,26 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-pop);
 }
-.wb-toc ol {
+.wp-toc ol {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 /* the same space above every item, also the first of a nested list (the page's li + li alone
    would leave that one tight against its section) */
-.wb-toc li {
+.wp-toc li {
   margin-top: 0.8em;
 }
-.wb-toc > ol > li:first-child {
+.wp-toc > ol > li:first-child {
   margin-top: 0;
 }
 /* a section's subsections hang on a rail under its number, one rail per level */
-.wb-toc ol ol {
+.wp-toc ol ol {
   margin-left: var(--space-md);
   padding-left: var(--space-sm);
   border-left: var(--hairline) solid var(--border, #e3e5e9);
 }
-.wb-toc a {
+.wp-toc a {
   display: flex;
   gap: var(--space-md);
   align-items: baseline;
@@ -63,26 +63,26 @@
   text-decoration: none;
   border-left: 2px solid transparent;
 }
-.wb-toc a:hover {
+.wp-toc a:hover {
   color: var(--text, CanvasText);
   background: color-mix(in srgb, var(--text, CanvasText) var(--tint-faint), transparent);
 }
-.wb-toc a[aria-current] {
+.wp-toc a[aria-current] {
   color: var(--text, CanvasText);
   border-left-color: var(--accent, #1d5bbf);
   font-weight: var(--weight-strong);
 }
-.wb-toc-number {
+.wp-toc-number {
   font-variant-numeric: tabular-nums;
   opacity: 0.7;
   flex: none;
 }
-.wb-toc-text {
+.wp-toc-text {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 /* something waits for the reader in this section */
-.wb-toc a[data-waiting]::after {
+.wp-toc a[data-waiting]::after {
   content: '';
   flex: none;
   width: 7px;
@@ -92,7 +92,7 @@
   border-radius: 50%;
   background: var(--accent, #1d5bbf);
 }
-.wb-toc-toggle {
+.wp-toc-toggle {
   flex: none;
   display: inline-grid;
   place-items: center;
@@ -105,12 +105,12 @@
   color: var(--muted, #696e76);
   cursor: pointer;
 }
-.wb-toc-toggle:hover {
+.wp-toc-toggle:hover {
   color: var(--text, CanvasText);
   border-color: var(--muted, #696e76);
 }
 /* the panel is open from it */
-.wb-toc-toggle[aria-expanded='true'] {
+.wp-toc-toggle[aria-expanded='true'] {
   color: var(--accent, #1d5bbf);
   border-color: var(--accent, #1d5bbf);
   background: color-mix(in srgb, var(--accent, #1d5bbf) var(--tint-faint), transparent);

@@ -44,7 +44,7 @@ export default function toc(options: TocOptions = {}): Plugin {
       // how the browser part knows: on every page, or only where the frontmatter asks
       slots: () => ({
         head: html`<meta
-          name="wb-toc"
+          name="wp-toc"
           content="${options.always ? 'always' : 'opt-in'}"
           ${options.minWidth != null ? html` data-min-width="${String(options.minWidth)}"` : ''}
           ${options.maxWidth != null ? html` data-max-width="${String(options.maxWidth)}"` : ''}

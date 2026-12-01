@@ -1,4 +1,4 @@
-// `whiteboard <command> --help`: every command, built in or a plugin's, says what it takes and does,
+// `workpad <command> --help`: every command, built in or a plugin's, says what it takes and does,
 // and does nothing else. A wait asked about never hands an answer out.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -14,31 +14,31 @@ test('--help on any command prints its help and runs nothing', { timeout: 60000 
   t.after(() => proj.close())
   // an answer from the reader, waiting to be received
   fs.appendFileSync(
-    path.join(proj.dir, '.whiteboard', 'events.ndjson'),
+    path.join(proj.dir, '.workpad', 'events.ndjson'),
     JSON.stringify({ id: 'a1', ts: new Date().toISOString(), page: 'p', type: 'q', action: 'Go', data: {} }) + '\n',
   )
 
   for (const name of BUILTIN_COMMANDS) {
     if (name === 'help') continue
-    assert.match(proj.cli(name, '--help'), new RegExp(`^usage: whiteboard ${name}\\b`), name)
+    assert.match(proj.cli(name, '--help'), new RegExp(`^usage: workpad ${name}\\b`), name)
   }
-  assert.match(proj.cli('listen', '--page', 'p', '-h'), /^usage: whiteboard listen/)
-  assert.ok(!proj.events().some(e => e.type === 'whiteboard:handled'), 'nothing received: the answer still waits')
+  assert.match(proj.cli('listen', '--page', 'p', '-h'), /^usage: workpad listen/)
+  assert.ok(!proj.events().some(e => e.type === 'workpad:handled'), 'nothing received: the answer still waits')
 
   // a plugin's command, and all of a plugin's commands
-  assert.match(proj.cli('chat', 'prune', '--help'), /^usage: whiteboard chat prune <page\|file> <chat>/)
-  assert.match(proj.cli('chat', '--help'), /whiteboard chat prune/)
+  assert.match(proj.cli('chat', 'prune', '--help'), /^usage: workpad chat prune <page\|file> <chat>/)
+  assert.match(proj.cli('chat', '--help'), /workpad chat prune/)
   // as `help <command>`
-  assert.match(proj.cli('help', 'prune'), /^usage: whiteboard prune/)
-  assert.match(proj.cli('help', 'chat', 'prune'), /^usage: whiteboard chat prune/)
+  assert.match(proj.cli('help', 'prune'), /^usage: workpad prune/)
+  assert.match(proj.cli('help', 'chat', 'prune'), /^usage: workpad chat prune/)
 })
 
 test('--version prints the version that runs, and nothing else, also outside a project', () => {
-  const cli = new URL('../../bin/whiteboard.ts', import.meta.url).pathname
+  const cli = new URL('../../bin/workpad.ts', import.meta.url).pathname
   const { version } = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'))
   for (const flag of ['--version', '-v']) {
     const out = spawnSync(process.execPath, [cli, flag], {
-      cwd: fs.mkdtempSync(path.join(os.tmpdir(), 'wb-version-')),
+      cwd: fs.mkdtempSync(path.join(os.tmpdir(), 'wp-version-')),
       encoding: 'utf8',
     })
     assert.equal(out.status, 0)

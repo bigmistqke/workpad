@@ -27,22 +27,22 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   // no log until the first event
   const log = () => {
     try {
-      return fs.readFileSync(path.join(proj.dir, '.whiteboard', 'events.ndjson'), 'utf8')
+      return fs.readFileSync(path.join(proj.dir, '.workpad', 'events.ndjson'), 'utf8')
     } catch {
       return ''
     }
   }
   const form = () =>
     page.$eval('form[name=pick]', f => ({
-      state: f.getAttribute('data-wb-state'),
-      pending: f.hasAttribute('data-wb-pending'),
-      open: f.hasAttribute('data-wb-open'),
+      state: f.getAttribute('data-wp-state'),
+      pending: f.hasAttribute('data-wp-pending'),
+      open: f.hasAttribute('data-wp-open'),
       // what it came to, beside the send button
-      label: f.querySelector('.wb-form-status')?.textContent ?? null,
-      beside: f.querySelector('.wb-form-status')?.previousElementSibling === f.querySelector('button'),
+      label: f.querySelector('.wp-form-status')?.textContent ?? null,
+      beside: f.querySelector('.wp-form-status')?.previousElementSibling === f.querySelector('button'),
       // the button it was sent with: what it says, and its colour
       button: f.querySelector('button')!.textContent,
-      send: f.querySelector('button')!.getAttribute('data-wb-send'),
+      send: f.querySelector('button')!.getAttribute('data-wp-send'),
       fill: getComputedStyle(f.querySelector('button')!).backgroundColor,
       // the ring around it (::before; transparent: none)
       outline: (c => (c === 'rgba(0, 0, 0, 0)' ? null : c))(getComputedStyle(f, '::before').borderTopColor),
@@ -65,7 +65,7 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
     return route.continue()
   })
   await page.goto(proj.url('q'))
-  await page.waitForSelector('form[name=pick][data-wb-open]')
+  await page.waitForSelector('form[name=pick][data-wp-open]')
   await page.check('input[value=Pears]')
   await page.click('form[name=pick] button')
   // at once, before the server answered: answered here, and saying it is still on its way
@@ -75,10 +75,10 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   // the button it was sent with says so, in grey; no line of its own above the form
   assert.equal(now.button, 'Sending…')
   assert.equal(now.send, 'sending')
-  await until('grey', async () => (await form()).fill === (await color('--wb-sending')) || null)
+  await until('grey', async () => (await form()).fill === (await color('--wp-sending')) || null)
   assert.equal(now.label, null, 'nothing beside it while the button says it')
   // its outline grey, as its button
-  await until('a grey outline', async () => (await form()).outline === (await color('--wb-sending')) || null)
+  await until('a grey outline', async () => (await form()).outline === (await color('--wp-sending')) || null)
   assert.doesNotMatch(log(), /Pears/, 'the server has nothing yet')
   release()
   await until('confirmed', async () => (await form()).state === 'sent' || null)
@@ -87,7 +87,7 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   assert.equal((await form()).label, 'waiting for an agent to receive it', 'not "sent" again')
   assert.equal((await form()).beside, true, 'beside the send button, where the eye is')
   // confirmed, waiting for an agent to receive it: still grey
-  assert.equal((await form()).outline, await color('--wb-sending'), 'pending: a grey outline')
+  assert.equal((await form()).outline, await color('--wp-sending'), 'pending: a grey outline')
   // then the button is itself again
   await until('its own label', async () => ((await form()).button === 'Send' && !(await form()).send) || null)
   assert.equal(log().match(/Pears/g)?.length, 1, 'appended once')
@@ -116,22 +116,22 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
     if (route.request().method() === 'POST') await chatHeld
     return route.continue()
   })
-  const chat = page.locator('.wb-chat').last()
+  const chat = page.locator('.wp-chat').last()
   await chat.locator('textarea').fill('is it ripe?')
   await chat.locator('button').click()
   await chat.locator('button').click()
-  const bubble = chat.locator('.wb-chat-message[data-from=you]')
+  const bubble = chat.locator('.wp-chat-message[data-from=you]')
   await bubble.waitFor()
   assert.equal(await chat.locator('textarea').inputValue(), '', 'the box is empty at once')
   assert.equal(await bubble.getAttribute('data-sending'), '')
-  assert.equal(await bubble.locator('.wb-chat-who').textContent(), 'you', 'no "sending…" label')
+  assert.equal(await bubble.locator('.wp-chat-who').textContent(), 'you', 'no "sending…" label')
   // grey while it is on its way; waited for, as the other colours are: the chat draws the bubble
   // again as the message comes in, and one read of an element it just replaced reads as nothing
-  const grey = await color('--wb-sending')
+  const grey = await color('--wp-sending')
   await until(
     'a grey bubble',
     async () =>
-      (await bubble.locator('.wb-chat-bubble').evaluate(b => getComputedStyle(b).backgroundColor)) === grey || null,
+      (await bubble.locator('.wp-chat-bubble').evaluate(b => getComputedStyle(b).backgroundColor)) === grey || null,
   )
   let_go()
   await bubble.and(page.locator(':not([data-sending])')).waitFor()

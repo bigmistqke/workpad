@@ -1,15 +1,15 @@
 import fs from 'node:fs'
-import { definePlugin, type Plugin } from '@bigmistqke/whiteboard'
-import { html, raw, slugText, type DirectiveContext } from '@bigmistqke/whiteboard'
+import { definePlugin, type Plugin } from '@bigmistqke/workpad'
+import { html, raw, slugText, type DirectiveContext } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
 
 export async function render(ctx: DirectiveContext) {
   // the label and content are HTML already
   // #details:<its label as a slug> opens it, a repeat numbered (src/anchors.ts)
   const id = ctx.anchor('details', slugText(ctx.labelText ?? 'details'), { numbered: true })
-  return html`<details class="wb-details" ${id ? html` id="${id}"` : ''} ${'open' in ctx.attrs && raw(' open')}>
+  return html`<details class="wp-details" ${id ? html` id="${id}"` : ''} ${'open' in ctx.attrs && raw(' open')}>
     <summary>${ctx.label ? raw(ctx.label) : 'Details'}</summary>
-    <div class="wb-details-body">${raw(await ctx.toHtml(ctx.children))}</div>
+    <div class="wp-details-body">${raw(await ctx.toHtml(ctx.children))}</div>
   </details>`
 }
 

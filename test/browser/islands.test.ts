@@ -38,16 +38,16 @@ for (const [what, before, after] of cases) {
           JSON.stringify({ chat: name, text: `note on ${name}` }),
         )
     const notes = () =>
-      page.$$eval('form .wb-chat-message', ms => ms.map(m => m.textContent!.replace(/^agent/, '')).sort())
+      page.$$eval('form .wp-chat-message', ms => ms.map(m => m.textContent!.replace(/^agent/, '')).sort())
     const expected = ['a', 'b'].filter(n => before.includes(`name=${n}}`)).map(n => `note on ${n}`)
-    await page.waitForFunction(n => document.querySelectorAll('form .wb-chat-message').length === n, expected.length)
+    await page.waitForFunction(n => document.querySelectorAll('form .wp-chat-message').length === n, expected.length)
 
     proj.page('q', after)
     await page.waitForSelector('text=A new paragraph.')
     await page.waitForTimeout(800)
     assert.deepEqual(await notes(), expected, 'the notes are still there')
     const forms = (after.match(/:::form/g) ?? []).length
-    assert.equal(await page.locator('form .wb-chat-new textarea').count(), forms, 'and every form has its box')
+    assert.equal(await page.locator('form .wp-chat-new textarea').count(), forms, 'and every form has its box')
     assert.deepEqual(errors, [])
   })
 }

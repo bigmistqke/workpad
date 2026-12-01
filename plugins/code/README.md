@@ -5,12 +5,12 @@ repository files. Write an ordinary fence with a language:
 
 ````markdown
 ```ts
-const page = await whiteboard.show('plan')
+const page = await workpad.show('plan')
 ```
 ````
 
 ```ts
-const page = await whiteboard.show('plan')
+const page = await workpad.show('plan')
 ```
 
 A `diff` fence (what `git diff` or `diff -u` prints) is shown for reading:
@@ -28,7 +28,7 @@ edge instead, a diff's rows too:
 
 ````markdown
 ```sh {wrap}
-whiteboard append --page plan --type chat:message --data '{"chat":"notes","text":"a long line"}'
+workpad append --page plan --type chat:message --data '{"chat":"notes","text":"a long line"}'
 ```
 ````
 
@@ -39,7 +39,7 @@ It's a built-in plugin. For options, replace it in the config with your own
 `code(…)`:
 
 ```ts
-import code from '@bigmistqke/whiteboard/code'
+import code from '@bigmistqke/workpad/code'
 
 export default defineConfig({
   plugins: [code({

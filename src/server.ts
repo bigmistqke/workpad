@@ -4,7 +4,7 @@
 // send it requests.
 //
 //   /                the overview: the project's pages
-//   /<page>          a page from .whiteboard/pages/<page>.md
+//   /<page>          a page from .workpad/pages/<page>.md
 //   /-/<path>        a file of the project, from the repository (unless the config sets files: false)
 //   /_/docs          how to write pages here: markdown, and each plugin's docs
 //   /_/file/<path>   a file a plugin asked to serve (its client, a stylesheet)
@@ -80,7 +80,7 @@ import type {
   StoredPage,
   PagesSource,
   BuildConfig,
-  WbEvent,
+  WpEvent,
 } from './define.ts'
 
 const ENGINE_DIR = PACKAGE_DIR
@@ -106,13 +106,13 @@ const MIME: Record<string, string> = {
   '.csv': 'text/csv; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
 }
-// files in .whiteboard/ that are the server's own bookkeeping, not content
+// files in .workpad/ that are the server's own bookkeeping, not content
 const OWN_FILES = new Set(['events.ndjson', 'server.json', 'server.log', 'server.lock', 'token'])
 
 export type { BuildResult }
 
 /** A project's server: its request handler, and what it knows. */
-export interface WhiteboardServer {
+export interface WorkpadServer {
   /** answer one request */
   handle(req: IncomingMessage, res: ServerResponse): Promise<void>
   /** answer one upgrade request (the HTTP server's 'upgrade' event): the page's live channel */
@@ -132,7 +132,7 @@ export interface WhiteboardServer {
   stream(query: EventQuery, send: (event: LiveEvent) => void): () => void
   /** the project's config, loaded */
   config(): Promise<LoadedConfig>
-  /** a static site of some pages (`whiteboard build`); options over the config's `build` */
+  /** a static site of some pages (`workpad build`); options over the config's `build` */
   build(options?: BuildConfig): Promise<BuildResult>
   /**
    * Hold a listener that is not a connection to this server: the shared server's listen over a
@@ -166,7 +166,7 @@ export interface ServerOptions {
   entry?: string
   /** how the project is known in its entry: `worktrees › cmux` (default: its name) */
   label?: string
-  /** what the project is called, over its folder's or config's name (the shared server's own: whiteboard) */
+  /** what the project is called, over its folder's or config's name (the shared server's own: workpad) */
   name?: string
   /** serve and watch the project's files, over the config's `files` */
   files?: boolean
@@ -193,10 +193,10 @@ export function createServer(
     onChange,
     origins = () => [],
   }: ServerOptions = {},
-): WhiteboardServer {
+): WorkpadServer {
   const projectName = () => name ?? project.name
   const loader = createConfigLoader(project, { files: filesDefault })
-  const auth = createAuth(project.wb, base, origins)
+  const auth = createAuth(project.wp, base, origins)
   // what close() stops: watchers, and the live connections' pings and responses
   const watchers = new Set<fs.FSWatcher>()
   const streams = new Set<() => void>()
@@ -216,7 +216,7 @@ export function createServer(
   // Behaviour on every page: each one's setup runs once per loaded config.
 
   const setups = new WeakMap<LoadedConfig, Promise<SetUp[]>>()
-  // the plugins' own folders in .whiteboard/: changes in them reload nothing
+  // the plugins' own folders in .workpad/: changes in them reload nothing
   const pluginDirs = new Set<string>()
 
   /** The hooks of the loaded config's plugins, set up once per config. */
@@ -229,12 +229,12 @@ export function createServer(
           c.plugins.map(async (e): Promise<SetUp> => {
             try {
               pluginDirs.add(e.name)
-              const dataDir = pluginDir(project.wb, e.name)
+              const dataDir = pluginDir(project.wp, e.name)
               // what it serves is in its public folder: its client, named in its hooks
               const dir = c.publicDirs.get(e.name)!
               const hooks =
                 (await e.setup?.({
-                  project: { name: project.name, dir: project.dir, wb: project.wb },
+                  project: { name: project.name, dir: project.dir, wp: project.wp },
                   dataDir,
                   authorized: auth.authorized,
                 })) ?? {}
@@ -303,8 +303,8 @@ export function createServer(
       const dir = path.dirname(file)
       if (!assetDirs.has(dir)) {
         assetDirs.add(dir)
-        // .whiteboard/ itself is watched already (setFiles), and so are the engine's own files
-        if (!within(dir, project.wb) && !ENGINE_WATCHED.some(d => within(dir, d))) {
+        // .workpad/ itself is watched already (setFiles), and so are the engine's own files
+        if (!within(dir, project.wp) && !ENGINE_WATCHED.some(d => within(dir, d))) {
           watch(dir, {}, name => onSourceChange(path.join(dir, name)))
         }
       }
@@ -371,7 +371,7 @@ export function createServer(
 
   /**
    * The project's status (status.ts): the pages, below `only` when given, with their questions, the
-   * log read once, and who listens. What `whiteboard status`, the hooks, the page lists and the log's
+   * log read once, and who listens. What `workpad status`, the hooks, the page lists and the log's
    * picked-up marks take.
    */
   // Each page's questions and title, kept while its file and the config stay as they are: parsing
@@ -456,7 +456,7 @@ export function createServer(
     })
   }
 
-  /** Per page, below `only` when given: what `whiteboard status` and the hooks report (see snapshot). */
+  /** Per page, below `only` when given: what `workpad status` and the hooks report (see snapshot). */
   const status = async (only: string | null): Promise<PageStatus[]> =>
     (await snapshot(pagesIn(project.pagesDir).filter(p => !only || p.id === only || p.id.startsWith(only + '/')))).pages
 
@@ -539,7 +539,7 @@ export function createServer(
   /** A write of the API: it needs the project's token; its JSON body; and who writes it (`agent`). */
   async function writeOf(req: IncomingMessage, res: ServerResponse): Promise<{ body: Record<string, unknown>; by: string | null } | null> {
     if (!auth.authorized(req)) {
-      sendJson(res, 403, { error: "this needs the project's token: send it as the header x-whiteboard-token (.whiteboard/token)" })
+      sendJson(res, 403, { error: "this needs the project's token: send it as the header x-workpad-token (.workpad/token)" })
       return null
     }
     let body: unknown
@@ -630,7 +630,7 @@ export function createServer(
         name: h.name,
         error: h.error?.message ?? null,
         docs: h.plugin.docs ? await h.plugin.docs() : null,
-        // the blocks it brings, and whether any is on the menu: `whiteboard docs <block>` finds it by them
+        // the blocks it brings, and whether any is on the menu: `workpad docs <block>` finds it by them
         blocks: Object.keys(h.plugin.blocks ?? {}),
         menu: Object.values(h.plugin.blocks ?? {}).some(b => b?.menu),
         routes: describeRoutes(h.table),
@@ -652,7 +652,7 @@ export function createServer(
   /**
    * What the browser runs and how it looks, as two stamps: one over its code (the runtime, the page's
    * module, the plugins' scripts), one over its stylesheets (the engine's, the plugins', the
-   * project's in .whiteboard/). A page gets them with its HTML and asks again when its live channel
+   * project's in .workpad/). A page gets them with its HTML and asks again when its live channel
    * is back: what changed while it was away (a restart, a background tab whose browser held its
    * timers), it would otherwise never hear of. Made from the files themselves, not from what was
    * served since the server started, so a fresh server gives the same stamps for the same files.
@@ -675,7 +675,7 @@ export function createServer(
     }
     add(path.dirname(PAGE_CLIENT), false)
     for (const dir of publicDirs) add(dir, true)
-    for (const f of fs.readdirSync(project.wb).filter(f => f.endsWith('.css'))) files.push(path.join(project.wb, f))
+    for (const f of fs.readdirSync(project.wp).filter(f => f.endsWith('.css'))) files.push(path.join(project.wp, f))
     const of = (list: string[]) => {
       const hash = crypto.createHash('sha1')
       for (const f of [...new Set(list)].toSorted()) {
@@ -695,7 +695,7 @@ export function createServer(
   // An agent waiting for answers holds a connection to /api/listen (listeners.ts). Pages show what an
   // agent is waiting for from these, so nothing depends on the agent marking it.
   const registry = createRegistry()
-  /** The agents' names (`whiteboard agent name`), as the log says now; told to the pages when they change. */
+  /** The agents' names (`workpad agent name`), as the log says now; told to the pages when they change. */
   let names = namesOf(readEvents(project.eventsFile))
   // each with the name its agent gave itself, for the page's list of who listens
   const listenersFor = (page: string | null): Listener[] =>
@@ -703,11 +703,11 @@ export function createServer(
 
   // ---- channels ----------------------------------------------------------------------------------
   // A plugin that pushes answers into an agent session (a channel) holds a line to /api/channel for
-  // it. Whether its messages reach the agent only the agent can say: `whiteboard agent ping` sends the
+  // it. Whether its messages reach the agent only the agent can say: `workpad agent ping` sends the
   // session's channels a ping with a code each (/api/ping { session }), the channel pushes it into
   // the session as a pong, and the agent confirms with the code (/api/ping { code }). Until then a
   // channel listens on no page (it registers its page listeners once confirmed), so the pages and
-  // `whiteboard status` say nobody listens, and a wait can take them.
+  // `workpad status` say nobody listens, and a wait can take them.
   interface Channel {
     session: string
     confirmed: boolean
@@ -736,7 +736,7 @@ export function createServer(
 
   const clients = new Set<WatchClient>()
   /** what the browser appended lately, by id: a send it retries is answered with what it got */
-  const appended = new Map<string, WbEvent>()
+  const appended = new Map<string, WpEvent>()
   function notify(client: WatchClient, kind: string) {
     client.pending ??= new Set()
     if (client.pending.size === 0)
@@ -767,9 +767,9 @@ export function createServer(
 
   /** A file in the project changed; `f` is its path relative to the project folder, with / separators. */
   function fileChanged(f: string) {
-    if (!f.startsWith('.whiteboard/') && !FILTER.shows(f)) return
-    if (f.startsWith('.whiteboard/')) {
-      const inner = f.slice('.whiteboard/'.length)
+    if (!f.startsWith('.workpad/') && !FILTER.shows(f)) return
+    if (f.startsWith('.workpad/')) {
+      const inner = f.slice('.workpad/'.length)
       if (inner === 'events.ndjson') {
         onChange?.()
         // an agent named itself: the pages' lists of who listens say so
@@ -796,7 +796,7 @@ export function createServer(
   }
 
   // With files on, the whole project folder is watched (repository views stay live); with files off,
-  // only .whiteboard/, so a project in a large folder such as the home folder stays cheap. A folder
+  // only .workpad/, so a project in a large folder such as the home folder stays cheap. A folder
   // that holds nothing shown (node_modules, .git, what the config's `files` leaves out: src/files.ts)
   // is never watched: an install or a checkout changes thousands of files there that nothing shows,
   // and on Linux a recursive watch holds a watch for every folder below it. So the project folder
@@ -846,8 +846,8 @@ export function createServer(
       }
     }
     const watchFolder = (name: string) => {
-      // .whiteboard always; of the rest, a folder that can hold something shown
-      if (projectWatchers.has(name) || name.includes('/') || (name !== '.whiteboard' && !FILTER.mayHold(name))) return
+      // .workpad always; of the rest, a folder that can hold something shown
+      if (projectWatchers.has(name) || name.includes('/') || (name !== '.workpad' && !FILTER.mayHold(name))) return
       const dir = path.join(project.dir, name)
       let isDir = false
       try {
@@ -855,13 +855,13 @@ export function createServer(
       } catch {}
       if (isDir) add(name, dir, true, name + '/')
     }
-    if (!files) return add('.whiteboard', project.wb, true, '.whiteboard/')
+    if (!files) return add('.workpad', project.wp, true, '.workpad/')
     add('', project.dir, false, '')
     for (const ent of fs.readdirSync(project.dir, { withFileTypes: true })) if (ent.isDirectory()) watchFolder(ent.name)
   }
 
   // A served page's folder is watched on its own too, once the page is served (opened, or followed
-  // over its live channel), besides the watch over .whiteboard/ as a whole: on some file systems (a
+  // over its live channel), besides the watch over .workpad/ as a whole: on some file systems (a
   // container's mount, as OrbStack's) that watch hears nothing of a folder made and written into at
   // once, so a page there would never go live. A folder not there yet is watched through the nearest
   // one above it in the pages folder, and itself once it is made, its pages then told they changed
@@ -927,8 +927,8 @@ export function createServer(
   let reloadTimer: ReturnType<typeof setTimeout> | undefined
   async function onSourceChange(file: string) {
     if (within(file, project.pagesDir)) return
-    if (path.dirname(file) === project.wb && OWN_FILES.has(path.basename(file))) return
-    if ([...pluginDirs].some(name => within(file, path.join(project.wb, name)))) return
+    if (path.dirname(file) === project.wp && OWN_FILES.has(path.basename(file))) return
+    if ([...pluginDirs].some(name => within(file, path.join(project.wp, name)))) return
     if (file.endsWith('.css')) return notifyAll('style')
     if (file.endsWith('.md')) return notifyAll('change')
     if (file === RUNTIME || assets.has(file)) return notifyAll('reload')
@@ -1228,7 +1228,7 @@ export function createServer(
         streams.add(stream.end)
         return
       }
-      // the channels open now, for `whiteboard claude doctor`: whose session, and whether a ping confirmed it
+      // the channels open now, for `workpad claude doctor`: whose session, and whether a ping confirmed it
       if (p === '/api/channels')
         return sendJson(
           res,

@@ -1,7 +1,7 @@
 import fs from 'node:fs'
-import { definePlugin, type Plugin } from '@bigmistqke/whiteboard'
+import { definePlugin, type Plugin } from '@bigmistqke/workpad'
 // Static block: no component, so no JavaScript on the page.
-import { html, raw, type DirectiveContext } from '@bigmistqke/whiteboard'
+import { html, raw, type DirectiveContext } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
 
 /**
@@ -11,17 +11,17 @@ import { builtinPublic } from '../../src/package.ts'
 export async function render(ctx: DirectiveContext) {
   const items = await ctx.items()
   const cols = Number(ctx.attrs.cols)
-  const style = cols ? html` style="--wb-grid-cols:${cols}"` : null
+  const style = cols ? html` style="--wp-grid-cols:${cols}"` : null
   // an item's title and html are HTML already
   const cards = items.map(s =>
     s.block
       ? raw(s.html)
-      : html`<article class="wb-card">
+      : html`<article class="wp-card">
           ${s.title && html`<header><h3>${raw(s.title)}</h3></header>`}
-          <div class="wb-card-body">${raw(s.html)}</div>
+          <div class="wp-card-body">${raw(s.html)}</div>
         </article>`,
   )
-  return html`<div class="wb-grid${'narrow' in ctx.attrs ? '' : ' wb-wide'}" ${style}>${cards}</div>`
+  return html`<div class="wp-grid${'narrow' in ctx.attrs ? '' : ' wp-wide'}" ${style}>${cards}</div>`
 }
 
 export default function grid(): Plugin {

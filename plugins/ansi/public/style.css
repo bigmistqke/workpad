@@ -1,6 +1,6 @@
 /* Terminal output: dark as a terminal in either theme, since the colours in it are a terminal's
    palette, written inline. Wide output scrolls sideways rather than wrapping. */
-.wb-ansi {
+.wp-ansi {
   margin: var(--gap-block) 0;
   padding: 12px 16px;
   overflow-x: auto;
@@ -11,18 +11,18 @@
   white-space: pre;
   tab-size: 8;
 }
-.wb-ansi code {
+.wp-ansi code {
   font: inherit;
   background: none;
   padding: 0;
   color: inherit;
 }
 /* in a window (title=, or compose=window) the terminal fills it, the frame its edge */
-.wb-window-body:has(> .wb-ansi:only-child) {
+.wp-window-body:has(> .wp-ansi:only-child) {
   padding: 0;
   background: #0f1115;
 }
-.wb-window-body > .wb-ansi {
+.wp-window-body > .wp-ansi {
   margin: 0;
   border-radius: 0;
 }

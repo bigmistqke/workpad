@@ -4,11 +4,11 @@
 // one line quoting its answer, counts them in the tab title, and puts two toasts in the page's corner, "→ unanswered (n)" for the questions and "→ unread
 // (n)" for the messages, each going from one to the next; the second has a ✕ that puts it away
 // until another message comes. A message is found on the page by its
-// element (`data-wb-message`), or, when it isn't shown, by the element that holds it
-// (`data-wb-holds`: a comment's badge), which is sent `wb-reveal` to show it. Arriving by a link that
-// ends in `#wb-waiting` (the header's menu, the overview), the page goes to the first. An answer no
+// element (`data-wp-message`), or, when it isn't shown, by the element that holds it
+// (`data-wp-holds`: a comment's badge), which is sent `wp-reveal` to show it. Arriving by a link that
+// ends in `#wp-waiting` (the header's menu, the overview), the page goes to the first. An answer no
 // agent is listening for says so once it is sent, in a toast: the form's own mark may be out of view.
-import type { Api, FormState, FormStatus, Toast, WbEvent } from '../../define.ts'
+import type { Api, FormState, FormStatus, Toast, WpEvent } from '../../define.ts'
 import { answerParts } from '../forms'
 import { viewBottom } from './view'
 import { WAITING_HASH } from './elsewhere'
@@ -25,11 +25,11 @@ const inState = (state: FormState) => forms.filter(f => f.state === state && f.f
 
 /** Where an unread message is on the page: its own element, else the one holding it. */
 function messageTarget(id: string): HTMLElement | null {
-  const own = document.querySelector<HTMLElement>(`[data-wb-message="${CSS.escape(id)}"]`)
+  const own = document.querySelector<HTMLElement>(`[data-wp-message="${CSS.escape(id)}"]`)
   if (own && own.getClientRects().length) return own
   return (
-    [...document.querySelectorAll<HTMLElement>('[data-wb-holds]')].find(el =>
-      el.dataset.wbHolds!.split(' ').includes(id),
+    [...document.querySelectorAll<HTMLElement>('[data-wp-holds]')].find(el =>
+      el.dataset.wpHolds!.split(' ').includes(id),
     ) ?? null
   )
 }
@@ -66,13 +66,13 @@ let dismissed: Set<string> | null = null
 // form after each update.
 const chatsOpen = new Set<string>()
 
-function card(form: HTMLFormElement, name: string, last: WbEvent, state: FormStatus['state']) {
-  let el = form.querySelector<HTMLElement>(':scope > .wb-folded')
+function card(form: HTMLFormElement, name: string, last: WpEvent, state: FormStatus['state']) {
+  let el = form.querySelector<HTMLElement>(':scope > .wp-folded')
   if (!el) {
     el = document.createElement('div')
-    el.className = 'wb-folded'
+    el.className = 'wp-folded'
     el.innerHTML =
-      '<div class="wb-folded-head"><span class="wb-folded-choice"></span><span class="wb-folded-change"></span></div><ul class="wb-folded-choices"></ul><div class="wb-folded-text"></div><button type="button" class="wb-folded-chat"></button>'
+      '<div class="wp-folded-head"><span class="wp-folded-choice"></span><span class="wp-folded-change"></span></div><ul class="wp-folded-choices"></ul><div class="wp-folded-text"></div><button type="button" class="wp-folded-chat"></button>'
     form.prepend(el)
   }
   const { action, chosen, written } = answerParts(last.data, last.action)
@@ -81,12 +81,12 @@ function card(form: HTMLFormElement, name: string, last: WbEvent, state: FormSta
   // answer, said once.
   const list = action || chosen.length > 1 ? chosen : []
   const head = action ?? (chosen.length > 1 ? 'answered' : (chosen[0] ?? written.shift() ?? 'answered'))
-  el.querySelector('.wb-folded-choice')!.textContent = `✓ ${head}`
-  const choices = el.querySelector<HTMLElement>('.wb-folded-choices')!
+  el.querySelector('.wp-folded-choice')!.textContent = `✓ ${head}`
+  const choices = el.querySelector<HTMLElement>('.wp-folded-choices')!
   choices.replaceChildren(...list.map(c => Object.assign(document.createElement('li'), { textContent: c })))
   choices.hidden = !list.length
-  el.querySelector('.wb-folded-change')!.textContent = state === 'received' ? 'received · change' : 'decided · change'
-  const text = el.querySelector<HTMLElement>('.wb-folded-text')!
+  el.querySelector('.wp-folded-change')!.textContent = state === 'received' ? 'received · change' : 'decided · change'
+  const text = el.querySelector<HTMLElement>('.wp-folded-text')!
   text.textContent = written.join('\n\n')
   text.hidden = !written.length
   // the chat: how many messages, and open or folded
@@ -98,7 +98,7 @@ function card(form: HTMLFormElement, name: string, last: WbEvent, state: FormSta
       .unread()
       .some(
         m =>
-          thread.querySelector(`[data-wb-message="${CSS.escape(m.id)}"]`) ||
+          thread.querySelector(`[data-wp-message="${CSS.escape(m.id)}"]`) ||
           (m.type === 'chat:message' && m.data.chat === name),
       )
   // a message to read opens it, and it stays open once read, until the reader folds it; and it
@@ -107,8 +107,8 @@ function card(form: HTMLFormElement, name: string, last: WbEvent, state: FormSta
   const writing = !!box && (document.activeElement === box || box.value.trim() !== '')
   if (unreadHere || writing) chatsOpen.add(name)
   const open = chatsOpen.has(name)
-  form.toggleAttribute('data-wb-chat-open', open)
-  const chat = el.querySelector<HTMLButtonElement>('.wb-folded-chat')!
+  form.toggleAttribute('data-wp-chat-open', open)
+  const chat = el.querySelector<HTMLButtonElement>('.wp-folded-chat')!
   chat.hidden = !messages
   chat.textContent = `💬 ${messages} message${messages === 1 ? '' : 's'} ${open ? '▾' : '▸'}`
   chat.setAttribute('aria-expanded', String(open))
@@ -120,11 +120,11 @@ function show(list: FormStatus[] = forms) {
     const done = state === 'received' || state === 'handled'
     if (last && reopened.has(name) && reopened.get(name) !== last.id && done) reopened.delete(name)
     const folded = done && !reopened.has(name)
-    form.toggleAttribute('data-wb-folded', folded)
+    form.toggleAttribute('data-wp-folded', folded)
     if (folded && last) card(form, name, last, state)
     else {
-      form.querySelector(':scope > .wb-folded')?.remove()
-      form.removeAttribute('data-wb-chat-open')
+      form.querySelector(':scope > .wp-folded')?.remove()
+      form.removeAttribute('data-wp-chat-open')
     }
   }
   const unread = api.unread().length
@@ -198,11 +198,11 @@ function jumpTo(target: HTMLElement) {
   )
   scrollTo({ top: scrolledTo, behavior: 'smooth' })
   if (target instanceof HTMLFormElement) {
-    if (target.hasAttribute('data-wb-open'))
+    if (target.hasAttribute('data-wp-open'))
       target
         .querySelector<HTMLElement>('input:not([type=hidden]), textarea, select, button')
         ?.focus({ preventScroll: true })
-  } else target.dispatchEvent(new CustomEvent('wb-reveal', { bubbles: true }))
+  } else target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true }))
 }
 
 export function trackWaiting(root: HTMLElement, core: Api) {
@@ -225,15 +225,15 @@ export function trackWaiting(root: HTMLElement, core: Api) {
   // stays open under it
   main.addEventListener('click', e => {
     const target = e.target as HTMLElement
-    const form = target.closest<HTMLFormElement>('form[data-wb-folded]')
+    const form = target.closest<HTMLFormElement>('form[data-wp-folded]')
     if (!form || target.closest('[data-block=chat-thread]')) return
     e.preventDefault()
     // its chat, folded or open: not the form
-    if (target.closest('.wb-folded-chat')) {
+    if (target.closest('.wp-folded-chat')) {
       const name = form.getAttribute('name')!
-      if (chatsOpen.has(name) || form.hasAttribute('data-wb-chat-open')) {
+      if (chatsOpen.has(name) || form.hasAttribute('data-wp-chat-open')) {
         chatsOpen.delete(name)
-        form.removeAttribute('data-wb-chat-open')
+        form.removeAttribute('data-wp-chat-open')
       } else chatsOpen.add(name)
       show(forms)
       return
@@ -245,9 +245,9 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     form.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')?.focus({ preventScroll: true })
   })
   // a link to a folded form's chat, or to a message in it (#chat:…, #message:…): the chat opens
-  main.addEventListener('wb-reveal', e => {
+  main.addEventListener('wp-reveal', e => {
     const target = e.target as HTMLElement
-    const form = target.closest<HTMLFormElement>('form[data-wb-folded]')
+    const form = target.closest<HTMLFormElement>('form[data-wp-folded]')
     if (!form || !target.closest('[data-block=chat-thread]')) return
     chatsOpen.add(form.getAttribute('name')!)
     show(forms)
@@ -263,16 +263,16 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     // who listens as it is sent: one that takes it ends its listen right after
     if (api.listeners().some(l => l.type === name || l.type === null)) return
     const sent = new MutationObserver(() => {
-      if (form.dataset.wbState === 'sending') return
+      if (form.dataset.wpState === 'sending') return
       sent.disconnect()
-      if (form.dataset.wbState !== 'sent') return
+      if (form.dataset.wpState !== 'sent') return
       api.toast('Sent · nobody listening', {
         kind: 'warn',
         name: 'sent',
         details: 'Your answer stays in the log until someone listens on this page.',
       })
     })
-    sent.observe(form, { attributes: true, attributeFilter: ['data-wb-state'] })
+    sent.observe(form, { attributes: true, attributeFilter: ['data-wp-state'] })
     // going down, as the core's own (forms.ts): a form in a form doesn't bubble up to here
   }, { capture: true })
 }

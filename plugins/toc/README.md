@@ -19,7 +19,7 @@ To have it on every page, replace the built-in one in the config; a page then
 goes without with `toc: false` there:
 
 ```ts
-import toc from '@bigmistqke/whiteboard/toc'
+import toc from '@bigmistqke/workpad/toc'
 export default defineConfig({ plugins: [toc({ always: true })] })
 ```
 

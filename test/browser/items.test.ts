@@ -51,11 +51,11 @@ test('items: cards, a form or a details as a card, tabs from labels, steps; head
   })
   await page.setViewportSize({ width: 1300, height: 900 })
   await page.goto(proj.url('p'))
-  await page.waitForSelector('.wb-grid')
+  await page.waitForSelector('.wp-grid')
 
   // the grid: three cells; the form and the details are cells themselves, not inside a card
-  const cells = await page.$$eval('.wb-grid > *', els =>
-    els.map(e => ({ tag: e.tagName.toLowerCase(), cls: e.className, title: e.querySelector('h3, .wb-form-title, summary')?.textContent?.trim() })),
+  const cells = await page.$$eval('.wp-grid > *', els =>
+    els.map(e => ({ tag: e.tagName.toLowerCase(), cls: e.className, title: e.querySelector('h3, .wp-form-title, summary')?.textContent?.trim() })),
   )
   assert.deepEqual(
     cells.map(c => [c.tag, c.title]),
@@ -65,45 +65,45 @@ test('items: cards, a form or a details as a card, tabs from labels, steps; head
       ['details', 'Why'],
     ],
   )
-  assert.equal(await page.locator('.wb-card form, .wb-card details').count(), 0, 'no frame in a frame')
-  assert.equal(await page.locator('.wb-card h2', { hasText: 'A heading in a card' }).count(), 1, "a heading is the card's content")
+  assert.equal(await page.locator('.wp-card form, .wp-card details').count(), 0, 'no frame in a frame')
+  assert.equal(await page.locator('.wp-card h2', { hasText: 'A heading in a card' }).count(), 1, "a heading is the card's content")
   // the form is framed as a card, at the card's place: its border all round, no margin, its ring its border
-  const framed = await page.$eval('.wb-grid > form', f => {
+  const framed = await page.$eval('.wp-grid > form', f => {
     const s = getComputedStyle(f)
-    const card = getComputedStyle(document.querySelector('.wb-grid > .wb-card')!)
+    const card = getComputedStyle(document.querySelector('.wp-grid > .wp-card')!)
     return {
       border: s.borderLeftWidth !== '0px' && s.borderTopStyle === 'solid',
       radius: s.borderTopLeftRadius === card.borderTopLeftRadius,
       background: s.backgroundColor === card.backgroundColor,
       margin: s.marginTop,
-      ringAt: s.getPropertyValue('--wb-ring-at').trim(),
+      ringAt: s.getPropertyValue('--wp-ring-at').trim(),
     }
   })
   assert.deepEqual(framed, { border: true, radius: true, background: true, margin: '0px', ringAt: '0px' })
   // the three cards side by side, the same height
-  const boxes = await page.$$eval('.wb-grid > *', els => els.map(e => e.getBoundingClientRect()).map(r => [Math.round(r.top), Math.round(r.height)]))
+  const boxes = await page.$$eval('.wp-grid > *', els => els.map(e => e.getBoundingClientRect()).map(r => [Math.round(r.top), Math.round(r.height)]))
   assert.equal(new Set(boxes.map(b => b[0])).size, 1, 'one row')
 
   // tabs: labels from the items, a form's label its tab, its title not shown again in the panel
-  const tabs = await page.locator('.wb-tabs-window [role=tab]').allTextContents()
+  const tabs = await page.locator('.wp-tabs-window [role=tab]').allTextContents()
   assert.deepEqual(
     tabs.map(s => s.replace(/\s+/g, ' ').trim()),
     ['nextSwitch the reads', 'Pick'],
   )
   assert.deepEqual(
-    await page.$$eval('.wb-tabs-item', panels => panels.map(p => p.id)),
+    await page.$$eval('.wp-tabs-item', panels => panels.map(p => p.id)),
     ['tab:switch-the-reads', 'tab:pick'],
     "the anchor is the label's slug, without the badge that ends it",
   )
-  assert.equal(await page.locator('.wb-tabs-item h3', { hasText: 'Inside the tab' }).count(), 1)
-  assert.equal(await page.locator('.wb-tabs-item form .wb-form-title').isVisible(), false)
+  assert.equal(await page.locator('.wp-tabs-item h3', { hasText: 'Inside the tab' }).count(), 1)
+  assert.equal(await page.locator('.wp-tabs-item form .wp-form-title').isVisible(), false)
   // a link to a tab shows it
   await page.goto(proj.url('p') + '#tab:pick')
   await page.waitForFunction(() => getComputedStyle(document.getElementById('tab:pick')!).visibility === 'visible')
 
   // the timeline: the label is the title, its :when above it
-  assert.equal(await page.locator('.wb-tl-when').textContent(), '2026-11-21 10:43')
-  assert.equal((await page.locator('.wb-tl-title').textContent())!.trim(), 'Made a repro')
+  assert.equal(await page.locator('.wp-tl-when').textContent(), '2026-11-21 10:43')
+  assert.equal((await page.locator('.wp-tl-title').textContent())!.trim(), 'Made a repro')
 
   // nothing wrong on this page; on the other, the old way is told
   const notices = async (p: string) =>
@@ -113,7 +113,7 @@ test('items: cards, a form or a details as a card, tabs from labels, steps; head
   assert.equal(wrong.length, 1, wrong.join('\n'))
   assert.match(wrong[0], /`:::grid` takes its items as `:::item\[Title\]` containers/)
   await page.goto(proj.url('wrong'))
-  await page.waitForSelector('.wb-card')
-  assert.equal(await page.locator('.wb-card h3', { hasText: 'Old' }).count(), 1, 'what is outside an item still shows, as a card')
+  await page.waitForSelector('.wp-card')
+  assert.equal(await page.locator('.wp-card h3', { hasText: 'Old' }).count(), 1, 'what is outside an item still shows, as a card')
   assert.deepEqual(errors, [])
 })

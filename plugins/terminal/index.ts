@@ -1,18 +1,18 @@
-// The terminal drawer, as a whiteboard plugin: a terminal at the bottom of every page, with tabs, each
+// The terminal drawer, as a workpad plugin: a terminal at the bottom of every page, with tabs, each
 // a session that outlives the browser tab and the page server. In a config:
 //
-//   import terminal from '@bigmistqke/whiteboard/terminal'
+//   import terminal from '@bigmistqke/workpad/terminal'
 //   export default defineConfig({ plugins: [terminal()] })
 //
-// Every tab is the user's shell; "+" in the drawer opens one. `whiteboard terminal -- <program>`
+// Every tab is the user's shell; "+" in the drawer opens one. `workpad terminal -- <program>`
 // runs a program in a new tab, in the shell, which takes over when it exits, so a tab ends at a
 // prompt.
 //
-// `whiteboard terminal` prints the link that gives a browser the project's token; only a browser
-// with it gets the drawer. The host's socket and log are in `.whiteboard/terminal/`. What the
+// `workpad terminal` prints the link that gives a browser the project's token; only a browser
+// with it gets the drawer. The host's socket and log are in `.workpad/terminal/`. What the
 // terminal can do is what the server can: it runs with the rights of whoever started the server.
 //
-// The parts are whiteboard-free: server.ts is a request handler, host.ts the process that runs the
+// The parts are workpad-free: server.ts is a request handler, host.ts the process that runs the
 // sessions, client.ts the drawer in the browser. This file wires them in.
 import { html, raw } from '../../src/html.ts'
 import { builtinPublic } from '../../src/package.ts'
@@ -30,35 +30,35 @@ const STYLE = 'style.css'
  * client.js puts the live terminal in its place.
  */
 const drawer = (state: Sessions, screens: Record<string, string>) =>
-  html`<aside id="wb-terminal" aria-label="Terminal" data-sessions="${JSON.stringify(state)}">
-      <div class="wb-term-grip" title="drag to resize"></div>
-      <div class="wb-term-bar">
-        <button type="button" class="wb-term-toggle" title="Toggle the terminal (Ctrl+\`)">
-          <span class="wb-term-chevron"></span>terminal</button
-        ><span class="wb-term-status"></span><span class="wb-term-actions"></span
-        ><span class="wb-term-tabs"
-          >${state.sessions.map(s => html`<button type="button" class="wb-term-tab" data-id="${s.id}">${s.label}</button>`)}</span
+  html`<aside id="wp-terminal" aria-label="Terminal" data-sessions="${JSON.stringify(state)}">
+      <div class="wp-term-grip" title="drag to resize"></div>
+      <div class="wp-term-bar">
+        <button type="button" class="wp-term-toggle" title="Toggle the terminal (Ctrl+\`)">
+          <span class="wp-term-chevron"></span>terminal</button
+        ><span class="wp-term-status"></span><span class="wp-term-actions"></span
+        ><span class="wp-term-tabs"
+          >${state.sessions.map(s => html`<button type="button" class="wp-term-tab" data-id="${s.id}">${s.label}</button>`)}</span
         >
       </div>
-      <div class="wb-term-screen">
-        ${state.sessions.map(s => screens[s.id] && html`<div class="wb-term-placeholder" data-id="${s.id}" aria-hidden="true">${raw(screens[s.id])}</div>`)}
+      <div class="wp-term-screen">
+        ${state.sessions.map(s => screens[s.id] && html`<div class="wp-term-placeholder" data-id="${s.id}" aria-hidden="true">${raw(screens[s.id])}</div>`)}
       </div>
     </aside>
     <script>
       try {
-        const t = document.getElementById('wb-terminal'),
+        const t = document.getElementById('wp-terminal'),
           s = sessionStorage,
-          o = new URLSearchParams(location.search).get('terminal') === 'open' || s.getItem('wb-terminal-open') === '1'
+          o = new URLSearchParams(location.search).get('terminal') === 'open' || s.getItem('wp-terminal-open') === '1'
         t.dataset.state = o ? 'open' : 'collapsed'
-        const h = +s.getItem('wb-terminal-height')
-        if (h) document.documentElement.style.setProperty('--wb-term-h', h + 'px')
-        const tabs = [...t.querySelectorAll('.wb-term-tab')],
-          k = s.getItem('wb-terminal-tab'),
+        const h = +s.getItem('wp-terminal-height')
+        if (h) document.documentElement.style.setProperty('--wp-term-h', h + 'px')
+        const tabs = [...t.querySelectorAll('.wp-term-tab')],
+          k = s.getItem('wp-terminal-tab'),
           a = tabs.find(b => b.dataset.id === k) ?? tabs[0]
         if (a) {
           t.dataset.tab = a.dataset.id
-          a.classList.add('wb-current')
-          t.querySelector('.wb-term-placeholder[data-id="' + a.dataset.id + '"]')?.classList.add('wb-current')
+          a.classList.add('wp-current')
+          t.querySelector('.wp-term-placeholder[data-id="' + a.dataset.id + '"]')?.classList.add('wp-current')
         }
       } catch {}
     </script>`
@@ -153,7 +153,7 @@ export default function terminal(): Plugin {
         async run(ctx) {
           if (ctx.options.new || ctx.rest.length) {
             const body = (await call(ctx, 'POST', '/start', { program: ctx.rest })) as { session: string }
-            console.error(`whiteboard: started in tab ${body.session}`)
+            console.error(`workpad: started in tab ${body.session}`)
           }
           console.log(await ctx.authLink(`${ctx.pagePath(ctx.positionals[0])}?terminal=open`))
         },
@@ -163,9 +163,9 @@ export default function terminal(): Plugin {
           "show a page in the browser tab whose drawer the reader used last (from a program in a terminal tab: that tab's drawer)",
         args: '<page|file>',
         async run(ctx) {
-          if (!ctx.positionals[0]) throw new Error('usage: whiteboard terminal open <page|file>')
+          if (!ctx.positionals[0]) throw new Error('usage: workpad terminal open <page|file>')
           // a program in a tab knows its tab; anything else gets the drawer the reader used last
-          const id = process.env.WHITEBOARD_TERMINAL || undefined
+          const id = process.env.WORKPAD_TERMINAL || undefined
           const path = ctx.pagePath(ctx.positionals[0])
           const { shown } = (await call(ctx, 'POST', '/open', { id, path })) as { shown: number }
           if (!shown)
@@ -190,7 +190,7 @@ export default function terminal(): Plugin {
 async function call(ctx: CommandContext, method: string, route: string, body?: unknown): Promise<unknown> {
   const res = await fetch(`${await ctx.server()}/api/terminal${route}`, {
     method,
-    headers: { 'content-type': 'application/json', 'x-whiteboard-token': ctx.token },
+    headers: { 'content-type': 'application/json', 'x-workpad-token': ctx.token },
     body: body ? JSON.stringify(body) : undefined,
   })
   const out = await res.json().catch(() => ({}))

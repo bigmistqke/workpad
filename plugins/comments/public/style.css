@@ -3,25 +3,25 @@
  * and fonts come from the page's theme variables, else from
  * the fallbacks here.
  */
-::highlight(wb-comment) {
+::highlight(wp-comment) {
   background-color: color-mix(in srgb, var(--accent, #1d5bbf) var(--tint-soft), transparent);
 }
-::highlight(wb-comment-active) {
+::highlight(wp-comment-active) {
   background-color: color-mix(in srgb, var(--accent, #1d5bbf) var(--tint-strong), transparent);
 }
-.wb-comment-start,
-.wb-comment-badge,
-.wb-thread {
+.wp-comment-start,
+.wp-comment-badge,
+.wp-thread {
   position: absolute;
   z-index: var(--layer-popover);
   font-family: var(--sans, sans-serif);
 }
-.wb-comment-start[hidden],
-.wb-thread[hidden],
-.wb-line-comment[hidden] {
+.wp-comment-start[hidden],
+.wp-thread[hidden],
+.wp-line-comment[hidden] {
   display: none;
 }
-.wb-comment-start {
+.wp-comment-start {
   background: var(--accent, #1d5bbf);
   color: var(--accent-text, #fff);
   border-color: var(--accent, #1d5bbf);
@@ -30,7 +30,7 @@
   padding: var(--space-2xs) var(--space-lg);
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.15);
 }
-.wb-comment-badge {
+.wp-comment-badge {
   min-width: 24px;
   height: 24px;
   padding: 0 var(--space-sm);
@@ -41,15 +41,15 @@
   color: var(--accent, #1d5bbf);
   border: var(--hairline) solid color-mix(in srgb, var(--accent, #1d5bbf) var(--tint-strong), transparent);
 }
-.wb-comment-badge[data-agent] {
+.wp-comment-badge[data-agent] {
   background: var(--accent, #1d5bbf);
   color: var(--accent-text, #fff);
 }
-.wb-comment-badge[data-detached] {
+.wp-comment-badge[data-detached] {
   border-style: dashed;
 }
 /* a reply the reader hasn't read: a dot on the badge until its thread is open and it is in view */
-.wb-comment-badge[data-unread]::after {
+.wp-comment-badge[data-unread]::after {
   content: '';
   position: absolute;
   top: -3px;
@@ -60,7 +60,7 @@
   background: var(--bad, #c4352b);
   border: 2px solid var(--bg, Canvas);
 }
-.wb-thread {
+.wp-thread {
   background: var(--bg, Canvas);
   border: var(--hairline) solid var(--border, #e3e5e9);
   border-radius: var(--radius);
@@ -72,7 +72,7 @@
   gap: var(--space-lg);
   font-size: var(--ui-text);
 }
-.wb-thread-quote {
+.wp-thread-quote {
   margin: 0;
   padding-left: var(--space-lg);
   border-left: 3px solid color-mix(in srgb, var(--accent, #1d5bbf) var(--tint-strong), transparent);
@@ -83,68 +83,68 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.wb-thread-detached {
+.wp-thread-detached {
   margin: 0;
   color: var(--muted, #696e76);
   font-size: var(--ui-small);
 }
-.wb-thread-message {
+.wp-thread-message {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2xs);
 }
-.wb-thread-who {
+.wp-thread-who {
   font-size: var(--ui-tiny);
   font-weight: var(--weight-strong);
   letter-spacing: var(--caps-spacing);
   text-transform: uppercase;
   color: var(--muted, #696e76);
 }
-.wb-thread-message[data-from='agent'] .wb-thread-who {
+.wp-thread-message[data-from='agent'] .wp-thread-who {
   color: var(--accent, #1d5bbf);
 }
-.wb-thread-text {
+.wp-thread-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: var(--ui-line-height);
 }
 /* rendered from markdown: its paragraphs and code carry the spacing */
-.wb-thread-text[data-md] {
+.wp-thread-text[data-md] {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.wb-thread-text[data-md] > :first-child {
+.wp-thread-text[data-md] > :first-child {
   margin-top: 0;
 }
-.wb-thread-text[data-md] > :last-child {
+.wp-thread-text[data-md] > :last-child {
   margin-bottom: 0;
 }
-.wb-thread-text[data-md] :is(p, ul, ol, pre, blockquote) {
+.wp-thread-text[data-md] :is(p, ul, ol, pre, blockquote) {
   margin: 0 0 0.5em;
 }
-.wb-thread-text[data-md] pre {
+.wp-thread-text[data-md] pre {
   font-size: var(--ui-small);
   padding: var(--space-md) var(--space-lg);
   border-radius: var(--radius-sm);
   overflow-x: auto;
   max-width: 100%;
 }
-.wb-thread textarea {
+.wp-thread textarea {
   width: 100%;
   resize: vertical;
   font: inherit;
 }
-.wb-thread-reply {
+.wp-thread-reply {
   display: grid;
   gap: var(--space-md);
   margin: 0;
 }
-.wb-thread-actions {
+.wp-thread-actions {
   display: flex;
   gap: var(--space-md);
 }
 /* its own buttons, styled here rather than borrowed from the page */
-.wb-comment-button {
+.wp-comment-button {
   font: 500 var(--ui-small)/1.3 var(--sans, sans-serif);
   padding: var(--space-sm) var(--space-xl);
   border-radius: var(--radius-sm);
@@ -153,23 +153,23 @@
   background: var(--surface, Canvas);
   color: var(--text, CanvasText);
 }
-.wb-comment-button:hover {
+.wp-comment-button:hover {
   border-color: var(--muted, #696e76);
 }
-.wb-comment-primary {
+.wp-comment-primary {
   background: var(--accent, #1d5bbf);
   color: var(--accent-text, #fff);
   border-color: var(--accent, #1d5bbf);
 }
-.wb-comment-start,
-.wb-comment-badge {
+.wp-comment-start,
+.wp-comment-badge {
   cursor: pointer;
   border-style: solid;
   border-width: var(--hairline);
 }
 
 /* "+" beside a line of code: comment on it, or drag over several */
-.wb-line-comment {
+.wp-line-comment {
   position: absolute;
   z-index: var(--layer-popover);
   width: 20px;
@@ -183,42 +183,42 @@
   border: none;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
 }
-.wb-thread-at {
+.wp-thread-at {
   margin: -4px 0 0;
   font: var(--ui-small) var(--mono, monospace);
   color: var(--muted, #696e76);
 }
 /* shown at once, grey until the server has it */
-.wb-thread-message[data-sending] .wb-thread-text {
-  color: var(--wb-sending, #9a9fa7);
+.wp-thread-message[data-sending] .wp-thread-text {
+  color: var(--wp-sending, #9a9fa7);
 }
 
 /* comments on text no longer on the page, with nothing of where it was left: listed after the
    page's content, each quote with its badge beside it; a click opens the thread */
-.wb-orphan-comments-title {
+.wp-orphan-comments-title {
   margin: var(--gap-section) 0 var(--space-md);
   color: var(--muted, #696e76);
   font-size: var(--ui-small);
 }
-/* laid out as the list of chats no longer on the page (the page's .wb-orphans), which may follow */
-.wb-orphan-comments {
+/* laid out as the list of chats no longer on the page (the page's .wp-orphans), which may follow */
+.wp-orphan-comments {
   max-width: calc(var(--measure) + 66px);
   margin: 0 auto;
   position: relative;
-  left: calc(var(--wb-aside, 0px) / 2);
+  left: calc(var(--wp-aside, 0px) / 2);
   padding: 0 var(--space-2xl) 220px;
   box-sizing: border-box;
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
-.wb-orphan-comments[hidden] {
+.wp-orphan-comments[hidden] {
   display: none;
 }
 /* the page's bottom space goes below the last list after the page */
-main:has(+ .wb-orphan-comments:not([hidden])),
-.wb-orphan-comments:has(+ .wb-orphans:not([hidden])) {
+main:has(+ .wp-orphan-comments:not([hidden])),
+.wp-orphan-comments:has(+ .wp-orphans:not([hidden])) {
   padding-bottom: 0;
 }
-.wb-orphan-comments .wb-thread-quote {
+.wp-orphan-comments .wp-thread-quote {
   cursor: pointer;
   margin: 0 0 var(--space-md);
 }

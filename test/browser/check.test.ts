@@ -1,4 +1,4 @@
-// `whiteboard check`: what is wrong on the pages, as they render, a line each under its page; exit 1
+// `workpad check`: what is wrong on the pages, as they render, a line each under its page; exit 1
 // when there is any, else a line saying so and exit 0. Every page, or those named.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'

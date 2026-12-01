@@ -1,26 +1,26 @@
 // Chats no longer on the page. A chat is found by its name: a form's chat by the form's, a chat
 // block by its own. So when the writer removes or renames one, what the reader and the agent said in
 // it would vanish from the page without a trace. The page lists those chats after its
-// content instead, read-only and folded: the agent can still answer in one (`whiteboard append --type
-// chat:message`), and prunes one it is done with (`whiteboard chat prune <page> <name>`). What the
+// content instead, read-only and folded: the agent can still answer in one (`workpad append --type
+// chat:message`), and prunes one it is done with (`workpad chat prune <page> <name>`). What the
 // agent wrote in one is not unread (read.ts): the list is a record, nothing waits for the reader there.
-import type { Api, WbEvent } from '../../define.ts'
+import type { Api, WpEvent } from '../../define.ts'
 import { html, raw } from '../../html.ts'
 import { chatsShown } from '../read.ts'
 
 /** A message in a chat: the chat block's event. */
-const isMessage = (e: WbEvent) => e.type === 'chat:message' && typeof e.data.chat === 'string'
+const isMessage = (e: WpEvent) => e.type === 'chat:message' && typeof e.data.chat === 'string'
 
 export function trackOrphanThreads(main: HTMLElement, api: Api) {
-  // after the page's content, not in it: #wb-main is compared block by block on every update
+  // after the page's content, not in it: #wp-main is compared block by block on every update
   const box = document.createElement('section')
-  box.className = 'wb-orphans'
+  box.className = 'wp-orphans'
   box.hidden = true
   main.after(box)
 
   function draw() {
     const onPage = chatsShown() ?? new Set()
-    const threads = new Map<string, WbEvent[]>()
+    const threads = new Map<string, WpEvent[]>()
     for (const e of api.events()) {
       const chat = String(e.data.chat)
       if (!isMessage(e) || onPage.has(chat)) continue
@@ -41,15 +41,15 @@ export function trackOrphanThreads(main: HTMLElement, api: Api) {
               .filter(Boolean)
               .map(String),
           )
-          return html`<div class="wb-orphan" data-chat="${chat}">
+          return html`<div class="wp-orphan" data-chat="${chat}">
             <h3>${chat}</h3>
             ${messages
               .filter(m => !replaced.has(m.id))
               .map(m => {
                 const who = m.from === 'cli' ? 'agent' : 'you'
-                return html`<div class="wb-orphan-message" data-from="${who}">
-                  <span class="wb-orphan-who">${who}</span
-                  ><span class="wb-orphan-text">${String(m.data.text ?? '')}</span>
+                return html`<div class="wp-orphan-message" data-from="${who}">
+                  <span class="wp-orphan-who">${who}</span
+                  ><span class="wp-orphan-text">${String(m.data.text ?? '')}</span>
                 </div>`
               })}
           </div>`

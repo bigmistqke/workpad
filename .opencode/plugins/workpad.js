@@ -1,20 +1,20 @@
-// Installed by `whiteboard opencode install`, which writes it again; `whiteboard opencode uninstall` removes it.
-// It brings the reader's answers on this opencode session's whiteboard pages into it, and sends a
-// turn that ends with something left on them on once. See the opencode plugin of @bigmistqke/whiteboard.
+// Installed by `workpad opencode install`, which writes it again; `workpad opencode uninstall` removes it.
+// It brings the reader's answers on this opencode session's workpad pages into it, and sends a
+// turn that ends with something left on them on once. See the opencode plugin of @bigmistqke/workpad.
 import { spawn } from 'node:child_process'
 import readline from 'node:readline'
 
-const WHITEBOARD = ["whiteboard"]
-const MARK = '[whiteboard]'
-const ANSWERS_NOTE = "Act on each as on an answer from `whiteboard listen`. Then handle it with one of: a reply in its chat (`whiteboard append`), when you have something to say; else `whiteboard handled <id>`. Nothing more is needed."
+const WORKPAD = ["workpad"]
+const MARK = '[workpad]'
+const ANSWERS_NOTE = "Act on each as on an answer from `workpad listen`. Then handle it with one of: a reply in its chat (`workpad append`), when you have something to say; else `workpad handled <id>`. Nothing more is needed."
 
-export const Whiteboard = async ({ client, directory }) => {
+export const Workpad = async ({ client, directory }) => {
   const env = session => ({ ...process.env, ...(session ? { OPENCODE_SESSION_ID: session } : {}) })
 
-  /** Run a whiteboard opencode command for a session: what it printed ('' when it failed). */
+  /** Run a workpad opencode command for a session: what it printed ('' when it failed). */
   const run = (args, session) =>
     new Promise(resolve => {
-      const child = spawn(WHITEBOARD[0], [...WHITEBOARD.slice(1), 'opencode', ...args], {
+      const child = spawn(WORKPAD[0], [...WORKPAD.slice(1), 'opencode', ...args], {
         cwd: directory,
         env: env(session),
         stdio: ['ignore', 'pipe', 'ignore'],
@@ -38,7 +38,7 @@ export const Whiteboard = async ({ client, directory }) => {
     if (!session || known.has(session)) return
     known.add(session)
     if (!channel) {
-      channel = spawn(WHITEBOARD[0], [...WHITEBOARD.slice(1), 'opencode', 'channel'], {
+      channel = spawn(WORKPAD[0], [...WORKPAD.slice(1), 'opencode', 'channel'], {
         cwd: directory,
         env: env(),
         stdio: ['pipe', 'pipe', 'ignore'],
@@ -86,7 +86,7 @@ export const Whiteboard = async ({ client, directory }) => {
     const text = [
       ...pongs.map(a => a.text),
       ...(real.length
-        ? ['The reader answered on your whiteboard pages (received already):', ...real.map(a => '- ' + a.text), ANSWERS_NOTE]
+        ? ['The reader answered on your workpad pages (received already):', ...real.map(a => '- ' + a.text), ANSWERS_NOTE]
         : []),
     ].join('\n')
     if (await send(session, text)) {

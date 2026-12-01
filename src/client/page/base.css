@@ -22,7 +22,7 @@
   /* what the reader sent, shown at once but not yet confirmed by the server (an event with
      `sending`): grey, in whatever carries it (a button, a bubble, a comment's text). Confirmed, it
      takes its usual colour (a button flashes --ok first); never got there, --bad */
-  --wb-sending: light-dark(#9a9fa7, #6c717a);
+  --wp-sending: light-dark(#9a9fa7, #6c717a);
   --shadow: none;
 
   /* Type. One size for the text: the article in --serif and the interface beside it (buttons,
@@ -113,20 +113,20 @@ body {
 }
 /* The column: headings sit on its left edge, everything else is indented by --indent, and section
    numbers hang in the margin left of the headings. */
-/* --wb-aside: the room a panel docked at the window's left edge takes (the table of contents sets
+/* --wp-aside: the room a panel docked at the window's left edge takes (the table of contents sets
    it); the page centres in the space right of it */
 main {
   --indent: 34px;
   max-width: calc(var(--measure) + var(--indent) + 32px);
   margin: 0 auto;
   position: relative;
-  left: calc(var(--wb-aside, 0px) / 2);
+  left: calc(var(--wp-aside, 0px) / 2);
   padding: 120px var(--space-2xl) 220px;
 }
 main > :first-child {
   margin-top: 0;
 }
-#wb-main
+#wp-main
   > :not(
     h1,
     h2,
@@ -135,10 +135,10 @@ main > :first-child {
     h5,
     h6,
     hr,
-    .wb-wide,
-    .wb-island:has(.wb-wide),
+    .wp-wide,
+    .wp-island:has(.wp-wide),
     figure,
-    .wb-figure,
+    .wp-figure,
     p:has(> img:only-child),
     p:has(> a:only-child > img:only-child)
   ) {
@@ -146,13 +146,13 @@ main > :first-child {
 }
 /* what follows a heading is the heading's step away, a heading too: headings one after another
    don't add up their space */
-#wb-main > :is(h1, h2, h3, h4, h5, h6) + *,
-:is(.wb-form, li, .wb-card-body, .wb-details-body, .wb-alert, .wb-tl-body) > :is(h1, h2, h3, h4, h5, h6) + * {
+#wp-main > :is(h1, h2, h3, h4, h5, h6) + *,
+:is(.wp-form, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > :is(h1, h2, h3, h4, h5, h6) + * {
   margin-top: 0;
 }
 /* a heading right under a heading heads the same thing: closer, the group step */
-#wb-main > :is(h1, h2, h3, h4, h5, h6):has(+ :is(h2, h3, h4, h5, h6)),
-:is(.wb-form, li, .wb-card-body, .wb-details-body, .wb-alert, .wb-tl-body) > :is(h1, h2, h3, h4, h5, h6):has(+ :is(h2, h3, h4, h5, h6)) {
+#wp-main > :is(h1, h2, h3, h4, h5, h6):has(+ :is(h2, h3, h4, h5, h6)),
+:is(.wp-form, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > :is(h1, h2, h3, h4, h5, h6):has(+ :is(h2, h3, h4, h5, h6)) {
   margin-bottom: var(--gap-heading-next);
 }
 
@@ -191,7 +191,7 @@ h3 {
   font-size: calc(var(--text-size) * 1.4);
   margin: var(--gap-subsection) 0 var(--gap-heading);
 }
-#wb-main > h3 {
+#wp-main > h3 {
   font-style: italic;
 } /* section headings only; card titles stay upright */
 h4,
@@ -243,7 +243,7 @@ li > :is(ul, ol) {
    half (below), so the same order holds at every level: a container's parts are closer to each
    other than its headings are to them, and those closer than a heading is to what came before. */
 :root,
-:is(.wb-form, li, .wb-card-body, .wb-details-body, .wb-alert, .wb-tl-body) > * {
+:is(.wp-form, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > * {
   --gap-section: calc(var(--rhythm) * 4); /* above a section's heading (h2) */
   --gap-subsection: calc(var(--rhythm) * 3); /* above a subsection's heading (h3), between steps */
   --gap-heading: calc(var(--rhythm) * 2); /* under a heading or a step's title, to what it heads */
@@ -256,9 +256,9 @@ li > :is(ul, ol) {
 
 /* Containers: what is inside a form, a list item, a card, a details, an alert or a timeline step
    is part of it, so it is spaced at half the article's rhythm, by the same steps. A wide block
-   keeps to it, and a grid takes its columns from the room it has (--wb-room). Set on the
+   keeps to it, and a grid takes its columns from the room it has (--wp-room). Set on the
    children, so the container's own margins stay those of a block. */
-:is(.wb-form, li, .wb-card-body, .wb-details-body, .wb-alert, .wb-tl-body) > * {
+:is(.wp-form, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > * {
   --rhythm: calc(var(--text-size) * 0.6);
   /* a heading in a container is closer to what it heads than in the article: a third of the space
      before it, not a half */
@@ -266,18 +266,18 @@ li > :is(ul, ol) {
   /* headings in a row: a little more than the items under them (paragraphs, 0.8), a little less
      than a heading from what it heads */
   --gap-heading-next: var(--rhythm);
-  --wb-room: 100%;
-  --wb-wide-width: auto;
-  --wb-wide-left: auto;
-  --wb-wide-shift: none;
+  --wp-room: 100%;
+  --wp-wide-width: auto;
+  --wp-wide-left: auto;
+  --wp-wide-shift: none;
 }
 /* a tab's item and a window's body keep their spacing, but a wide block (a grid) in them keeps to
    them too, not to the page: else it is as wide as the page, from the pane's left edge */
-:is(.wb-tabs-item, .wb-window-body) > * {
-  --wb-room: 100%;
-  --wb-wide-width: auto;
-  --wb-wide-left: auto;
-  --wb-wide-shift: none;
+:is(.wp-tabs-item, .wp-window-body) > * {
+  --wp-room: 100%;
+  --wp-wide-width: auto;
+  --wp-wide-left: auto;
+  --wp-wide-shift: none;
 }
 strong {
   font-weight: 650;
@@ -345,7 +345,7 @@ li > input[type='checkbox'] {
 }
 
 /* standfirst: the paragraph right under the title introduces the piece */
-#wb-main > h1 + p {
+#wp-main > h1 + p {
   font-size: 1.24em;
   line-height: var(--ui-line-height);
   color: color-mix(in srgb, var(--text) 72%, var(--bg));
@@ -384,29 +384,29 @@ hr::after {
 /* section numbers hanging in the margin: 1, 1.1, 1.1.1, down to h6, in italic oldstyle figures. Only the
    page's own headings (direct children of main), so headings inside cards stay unnumbered. The
    number is an inline-block pulled into the margin, so it shares the heading's baseline. */
-#wb-main {
+#wp-main {
   counter-reset: h2;
 }
-#wb-main > h2 {
+#wp-main > h2 {
   counter-increment: h2;
   counter-reset: h3;
 }
-#wb-main > h3 {
+#wp-main > h3 {
   counter-increment: h3;
   counter-reset: h4;
 }
-#wb-main > h4 {
+#wp-main > h4 {
   counter-increment: h4;
   counter-reset: h5;
 }
-#wb-main > h5 {
+#wp-main > h5 {
   counter-increment: h5;
   counter-reset: h6;
 }
-#wb-main > h6 {
+#wp-main > h6 {
   counter-increment: h6;
 }
-#wb-main > :is(h2, h3, h4, h5, h6)::before {
+#wp-main > :is(h2, h3, h4, h5, h6)::before {
   display: inline-block;
   box-sizing: content-box;
   width: 64px;
@@ -423,30 +423,30 @@ hr::after {
   white-space: nowrap;
 }
 /* a click on the number copies the heading's link (heading-link.ts); it shows for a moment */
-#wb-main > :is(h2, h3, h4, h5, h6)[id]::before {
+#wp-main > :is(h2, h3, h4, h5, h6)[id]::before {
   cursor: pointer;
 }
-#wb-main > :is(h2, h3, h4, h5, h6)[id]:hover::before {
+#wp-main > :is(h2, h3, h4, h5, h6)[id]:hover::before {
   color: var(--text);
 }
-#wb-main > :is(h2, h3, h4, h5, h6)[data-wb-copied]::before {
+#wp-main > :is(h2, h3, h4, h5, h6)[data-wp-copied]::before {
   color: var(--accent);
 }
-#wb-main > h2::before {
+#wp-main > h2::before {
   content: counter(h2);
   font-size: 0.82em;
 }
-#wb-main > h3::before {
+#wp-main > h3::before {
   content: counter(h2) '.' counter(h3);
   font-size: 0.88em;
 }
-#wb-main > h4::before {
+#wp-main > h4::before {
   content: counter(h2) '.' counter(h3) '.' counter(h4);
 }
-#wb-main > h5::before {
+#wp-main > h5::before {
   content: counter(h2) '.' counter(h3) '.' counter(h4) '.' counter(h5);
 }
-#wb-main > h6::before {
+#wp-main > h6::before {
   content: counter(h2) '.' counter(h3) '.' counter(h4) '.' counter(h5) '.' counter(h6);
 }
 /* no margin to hang them in: set the number in front of the heading, and indent less */
@@ -454,7 +454,7 @@ hr::after {
   main {
     --indent: 0px;
   }
-  #wb-main > :is(h2, h3, h4, h5, h6)::before {
+  #wp-main > :is(h2, h3, h4, h5, h6)::before {
     width: auto;
     margin-left: 0;
     margin-right: 0.6em;
@@ -507,19 +507,19 @@ details[open] > :last-child {
 /* an open details' summary stays at the top while its content is read, under the header and the
    summaries of the details around it (sticky.ts says how far down): in the reading area, the
    content and the lists after it, never in the header or what floats over the page */
-.wb-body details[open] > summary {
+.wp-body details[open] > summary {
   position: sticky;
-  top: var(--wb-sticky-top, 0px);
-  z-index: var(--wb-sticky-z, 3);
+  top: var(--wp-sticky-top, 0px);
+  z-index: var(--wp-sticky-z, 3);
   background: var(--bg);
 }
 
-/* figures: an image alone in its paragraph, an HTML <figure>, or anything with .wb-figure (blocks
+/* figures: an image alone in its paragraph, an HTML <figure>, or anything with .wp-figure (blocks
    opt in) may run wider than the text, up to --figure, centred on the column. Images keep their
-   natural size within that. Never into a panel docked beside the page (--wb-aside: the table of
-   contents), as .wb-wide doesn't either. */
-#wb-main > :is(figure, .wb-figure, p:has(> img:only-child), p:has(> a:only-child > img:only-child)) {
-  width: min(var(--figure), 100vw - 32px - var(--wb-aside, 0px));
+   natural size within that. Never into a panel docked beside the page (--wp-aside: the table of
+   contents), as .wp-wide doesn't either. */
+#wp-main > :is(figure, .wp-figure, p:has(> img:only-child), p:has(> a:only-child > img:only-child)) {
+  width: min(var(--figure), 100vw - 32px - var(--wp-aside, 0px));
   position: relative;
   left: 50%;
   transform: translateX(-50%);
@@ -527,27 +527,27 @@ details[open] > :last-child {
   margin-right: 0;
   text-align: center;
 }
-#wb-main > p:has(> img:only-child),
-#wb-main > p:has(> a:only-child > img:only-child) {
+#wp-main > p:has(> img:only-child),
+#wp-main > p:has(> a:only-child > img:only-child) {
   margin-top: var(--gap-block);
   margin-bottom: var(--gap-block);
 }
-#wb-main > :is(figure, .wb-figure) figcaption {
+#wp-main > :is(figure, .wp-figure) figcaption {
   text-align: center;
 }
 
-/* blocks that may run wider than the text column (blocks opt in with .wb-wide) */
+/* blocks that may run wider than the text column (blocks opt in with .wp-wide) */
 /* positioned with left + transform, not margins, so a block's own margin rules can't undo it */
 /* only from the text column: in a container (see Containers) it keeps to it */
-.wb-wide {
-  width: var(--wb-wide-width, min(var(--wide), 100vw - 32px - var(--wb-aside, 0px)));
+.wp-wide {
+  width: var(--wp-wide-width, min(var(--wide), 100vw - 32px - var(--wp-aside, 0px)));
   position: relative;
-  left: var(--wb-wide-left, 50%);
-  transform: var(--wb-wide-shift, translateX(-50%));
+  left: var(--wp-wide-left, 50%);
+  transform: var(--wp-wide-shift, translateX(-50%));
 }
 
 /* frame */
-.wb-nav {
+.wp-nav {
   position: sticky;
   top: 0;
   z-index: var(--layer-aside);
@@ -561,22 +561,22 @@ details[open] > :last-child {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
-.wb-nav > span:first-child {
+.wp-nav > span:first-child {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.wb-nav a {
+.wp-nav a {
   color: var(--muted);
   text-decoration: none;
 }
-.wb-nav a:hover {
+.wp-nav a:hover {
   color: var(--text);
 }
 /* live.ts: a ring while not connected, grey while live with no agent listening, green with one */
-.wb-live {
+.wp-live {
   width: 8px;
   height: 8px;
   box-sizing: border-box;
@@ -585,19 +585,19 @@ details[open] > :last-child {
   background: none;
   flex: none;
 }
-[data-wb-live] .wb-live {
+[data-wp-live] .wp-live {
   border-color: var(--muted);
   background: var(--muted);
 }
-[data-wb-live] .wb-live[data-agent] {
+[data-wp-live] .wp-live[data-agent] {
   border-color: var(--ok);
   background: var(--ok);
 }
-.wb-live[role='button'] {
+.wp-live[role='button'] {
   cursor: pointer;
 }
 /* who listens on the page: opened from the dot */
-.wb-listeners {
+.wp-listeners {
   position: fixed;
   inset: auto;
   margin: 0;
@@ -611,19 +611,19 @@ details[open] > :last-child {
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.25);
   font: var(--ui-small) / var(--ui-line-height) var(--sans);
 }
-.wb-listeners-title {
+.wp-listeners-title {
   font: var(--weight-strong) var(--ui-tiny) / 1.3 var(--sans);
   letter-spacing: var(--caps-spacing);
   text-transform: uppercase;
   color: var(--muted);
   margin-bottom: var(--space-xs);
 }
-.wb-listeners ul {
+.wp-listeners ul {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.wb-listeners li {
+.wp-listeners li {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -631,7 +631,7 @@ details[open] > :last-child {
   min-width: 0;
   white-space: nowrap;
 }
-.wb-listeners li::before {
+.wp-listeners li::before {
   content: '';
   flex: none;
   width: 6px;
@@ -640,18 +640,18 @@ details[open] > :last-child {
   background: var(--ok);
 }
 /* a row with an id copies it on a click anywhere on it */
-.wb-listeners li[data-copy] {
+.wp-listeners li[data-copy] {
   cursor: pointer;
   border-radius: var(--radius-sm);
   margin-inline: calc(-1 * var(--space-xs));
   padding-inline: var(--space-xs);
 }
-.wb-listeners li[data-copy]:hover {
+.wp-listeners li[data-copy]:hover {
   background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 /* the button that copies an agent's id: with a mouse, only on the row pointed at (or focused), so
    a long list isn't a column of icons; on a touchscreen, which has no hover, always */
-.wb-listeners-copy {
+.wp-listeners-copy {
   margin-left: auto;
   flex: none;
   display: inline-flex;
@@ -663,33 +663,33 @@ details[open] > :last-child {
   cursor: pointer;
   visibility: hidden;
 }
-.wb-listeners li:is(:hover, :focus-within) .wb-listeners-copy,
-.wb-listeners-copy[data-copied] {
+.wp-listeners li:is(:hover, :focus-within) .wp-listeners-copy,
+.wp-listeners-copy[data-copied] {
   visibility: visible;
 }
-.wb-listeners-copy:hover {
+.wp-listeners-copy:hover {
   color: var(--text);
 }
-.wb-listeners-copy[data-copied] {
+.wp-listeners-copy[data-copied] {
   color: var(--ok);
 }
 @media (pointer: coarse) {
-  .wb-listeners-copy {
+  .wp-listeners-copy {
     visibility: visible;
   }
 }
 /* one line each: a long name (a session's id) is cut short, whole on hover */
-.wb-listeners-who {
+.wp-listeners-who {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: var(--weight-strong);
 }
-.wb-listeners p {
+.wp-listeners p {
   margin: 0;
   color: var(--muted);
 }
-.wb-theme {
+.wp-theme {
   font: inherit;
   color: var(--muted);
   background: none;
@@ -703,20 +703,20 @@ details[open] > :last-child {
   align-items: center;
   flex: none;
 }
-.wb-theme:hover {
+.wp-theme:hover {
   color: var(--text);
   border-color: var(--muted);
 }
 /* what waits for the reader on other pages (elsewhere.ts): a menu of them */
-.wb-elsewhere {
+.wp-elsewhere {
   position: relative;
   flex: none;
 }
-.wb-elsewhere[hidden],
-.wb-elsewhere-list[hidden] {
+.wp-elsewhere[hidden],
+.wp-elsewhere-list[hidden] {
   display: none;
 }
-.wb-awaiting {
+.wp-awaiting {
   font: inherit;
   font-weight: var(--weight-strong);
   color: var(--accent);
@@ -731,19 +731,19 @@ details[open] > :last-child {
   align-items: center;
   gap: var(--space-xs);
 }
-.wb-awaiting svg {
+.wp-awaiting svg {
   flex: none;
 }
-.wb-index .wb-awaiting {
+.wp-index .wp-awaiting {
   vertical-align: 1px;
   margin-left: var(--space-xs);
   font: var(--weight-strong) var(--ui-small)/var(--ui-line-height) var(--sans);
   text-decoration: none;
 }
-.wb-awaiting:hover {
+.wp-awaiting:hover {
   background: color-mix(in srgb, var(--accent) var(--tint-soft), transparent);
 }
-.wb-elsewhere-list {
+.wp-elsewhere-list {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
@@ -757,7 +757,7 @@ details[open] > :last-child {
   border-radius: var(--radius);
   box-shadow: var(--shadow-pop);
 }
-.wb-nav .wb-elsewhere-list a {
+.wp-nav .wp-elsewhere-list a {
   display: block;
   padding: var(--space-sm) var(--space-lg);
   border-radius: var(--radius-sm);
@@ -767,7 +767,7 @@ details[open] > :last-child {
   white-space: nowrap;
 }
 /* under a shared server, the other projects' pages, under each project's name */
-.wb-elsewhere-group {
+.wp-elsewhere-group {
   padding: var(--space-sm) var(--space-lg) var(--space-xs);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -775,46 +775,46 @@ details[open] > :last-child {
   color: var(--muted);
   font: var(--weight-strong) var(--ui-small)/var(--ui-line-height) var(--sans);
 }
-.wb-elsewhere-group:not(:first-child) {
+.wp-elsewhere-group:not(:first-child) {
   margin-top: var(--space-xs);
   border-top: var(--hairline) solid var(--border);
 }
-.wb-elsewhere-list {
+.wp-elsewhere-list {
   max-height: min(70vh, 480px);
   overflow-y: auto;
 }
-.wb-nav .wb-elsewhere-list a:hover,
-.wb-nav .wb-elsewhere-list a:focus-visible {
+.wp-nav .wp-elsewhere-list a:hover,
+.wp-nav .wp-elsewhere-list a:focus-visible {
   background: color-mix(in srgb, var(--accent) var(--tint-soft), transparent);
 }
-.wb-meta {
+.wp-meta {
   color: var(--muted);
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
 }
-.wb-index {
+.wp-index {
   padding: 0;
 }
-.wb-index li {
+.wp-index li {
   list-style: none;
   padding: var(--space-xl) 0;
   border-bottom: var(--hairline) solid var(--border);
 }
-.wb-index .wb-meta {
+.wp-index .wp-meta {
   display: block;
 }
-.wb-error {
+.wp-error {
   color: var(--bad);
   background: color-mix(in srgb, var(--bad) var(--tint-faint), var(--bg));
   white-space: pre-wrap;
   font: var(--ui-small)/var(--ui-line-height) var(--mono);
 }
-.wb-unknown > .wb-label {
+.wp-unknown > .wp-label {
   color: var(--muted);
 }
-.wb-island {
+.wp-island {
   display: block;
 }
-span.wb-island {
+span.wp-island {
   display: inline;
 }
 
@@ -881,64 +881,64 @@ button:hover {
 }
 
 /* new content since the reader last saw the page */
-#wb-main > * {
+#wp-main > * {
   scroll-margin-top: 72px;
 }
 /* a 3px bar left of the block, drawn as two shadows (red, with the page's colour over all but its
    last 3px), not as ::before or ::after: blocks use those themselves (a heading's number, a folded
    form's lines), and a bar laid over them squeezed their text into its width */
-.wb-new {
-  --wb-new-at: 14px;
+.wp-new {
+  --wp-new-at: 14px;
   box-shadow:
-    calc(3px - var(--wb-new-at)) 0 0 var(--bg),
-    calc(0px - var(--wb-new-at)) 0 0 var(--bad);
+    calc(3px - var(--wp-new-at)) 0 0 var(--bg),
+    calc(0px - var(--wp-new-at)) 0 0 var(--bad);
   transition: box-shadow 1.2s ease;
 }
-.wb-wide.wb-new {
-  --wb-new-at: 10px;
+.wp-wide.wp-new {
+  --wp-new-at: 10px;
 }
-.wb-new.wb-new-seen {
+.wp-new.wp-new-seen {
   box-shadow:
-    calc(3px - var(--wb-new-at)) 0 0 var(--bg),
-    calc(0px - var(--wb-new-at)) 0 0 transparent;
+    calc(3px - var(--wp-new-at)) 0 0 var(--bg),
+    calc(0px - var(--wp-new-at)) 0 0 transparent;
   transition-delay: 1s;
 }
 
 /* answered and folded into one line: closer to what is around it, like a paragraph */
-form.wb-form[data-wb-folded] {
+form.wp-form[data-wp-folded] {
   padding: 1em 0;
   gap: 0;
   margin: var(--gap-prose) 0;
 }
-/* named forms: the core marks where each stands (data-wb-open, -pending, -received, -handled); this is how that looks */
+/* named forms: the core marks where each stands (data-wp-open, -pending, -received, -handled); this is how that looks */
 /* the button a form was sent with says how that goes (forms.ts): the answer is the form's already
    (optimistic), the button grey while the server hasn't confirmed it, green a moment once it has,
    red ("Try again") when it never got there. The form stays usable: the same answer isn't sent twice. !important: a send's
-   state outranks however a plugin or the project styles its buttons (.wb-primary) */
-form button[data-wb-send] {
+   state outranks however a plugin or the project styles its buttons (.wp-primary) */
+form button[data-wp-send] {
   transition:
     background-color 0.2s,
     border-color 0.2s,
     color 0.2s;
 }
-form button[data-wb-send='sending'] {
-  background: var(--wb-sending) !important;
-  border-color: var(--wb-sending) !important;
+form button[data-wp-send='sending'] {
+  background: var(--wp-sending) !important;
+  border-color: var(--wp-sending) !important;
   color: var(--bg) !important;
   cursor: progress;
 }
-form button[data-wb-send='sent'] {
+form button[data-wp-send='sent'] {
   background: var(--ok) !important;
   border-color: var(--ok) !important;
   color: var(--bg) !important;
 }
-form button[data-wb-send='failed'] {
+form button[data-wp-send='failed'] {
   background: var(--bad) !important;
   border-color: var(--bad) !important;
   color: var(--bg) !important;
 }
 /* just sent: a short green flash, and a line saying what happened, for a few seconds */
-@keyframes wb-sent {
+@keyframes wp-sent {
   from {
     background-color: color-mix(in srgb, var(--ok) 22%, transparent);
   }
@@ -946,130 +946,130 @@ form button[data-wb-send='failed'] {
     background-color: transparent;
   }
 }
-form[data-wb-just-sent] {
-  animation: wb-sent 1.4s ease-out;
+form[data-wp-just-sent] {
+  animation: wp-sent 1.4s ease-out;
 }
 /* what a sent answer came to, beside the form's last send button (forms.ts): waiting for the agent
    (muted), couldn't send (red) */
-.wb-form-status {
+.wp-form-status {
   margin-left: var(--space-md);
   color: var(--muted);
   font: var(--ui-tiny)/var(--ui-line-height) var(--sans);
 }
-.wb-form-status[data-kind='bad'] {
+.wp-form-status[data-kind='bad'] {
   color: var(--bad);
   font-weight: var(--weight-strong);
 }
 
 /* a question the reader hasn't answered, or one the agent asks again: ringed, without a label of
    its own (one laid into the form landed on its content in some layouts; the corner counts them).
-   The ring is drawn by ::before, --wb-ring-at outside the form, not by an outline: an outline's
+   The ring is drawn by ::before, --wp-ring-at outside the form, not by an outline: an outline's
    corners grow with its offset, and the ring's corners stay small. It takes no space, as an outline
-   doesn't. --wb-ring is its colour; none, no ring. */
-form.wb-form {
+   doesn't. --wp-ring is its colour; none, no ring. */
+form.wp-form {
   position: relative;
-  --wb-ring-at: 16px;
+  --wp-ring-at: 16px;
 }
-form.wb-form::before {
+form.wp-form::before {
   content: '';
   position: absolute;
-  inset: calc(0px - var(--wb-ring-at));
-  border: 1px solid var(--wb-ring, transparent);
+  inset: calc(0px - var(--wp-ring-at));
+  border: 1px solid var(--wp-ring, transparent);
   /* twice a button's corner */
   border-radius: calc(var(--radius-sm) * 2);
   pointer-events: none;
   transition: border-color 0.2s;
 }
-form[data-wb-open] {
-  --wb-ring: color-mix(in srgb, var(--accent) 45%, var(--bg));
+form[data-wp-open] {
+  --wp-ring: color-mix(in srgb, var(--accent) 45%, var(--bg));
 }
 /* the ring sets it off: the form's rules above and below (its borders, which the ring would
    enclose) step aside meanwhile */
-form.wb-form:is([data-wb-open], [data-wb-pending], [data-wb-received], [data-wb-state='sending'], [data-wb-state='failed']) {
+form.wp-form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-state='sending'], [data-wp-state='failed']) {
   border-top-color: transparent;
   border-bottom-color: transparent;
   /* the ring's distance is the space around the content: no padding inside it as well, and the
      ring keeps a block's distance from what is around it */
   padding-top: 0;
   padding-bottom: 0;
-  margin-block: calc(var(--gap-block) + var(--wb-ring-at));
+  margin-block: calc(var(--gap-block) + var(--wp-ring-at));
 }
 /* the ring speaks the language of a send too: grey while the answer is on its way (it is the
    form's already, so no longer ringed as unanswered) and while it waits for an agent to receive
    it, red when it never got there; gone once the agent handled it */
-form:is([data-wb-state='sending'], [data-wb-pending]) {
-  --wb-ring: var(--wb-sending);
+form:is([data-wp-state='sending'], [data-wp-pending]) {
+  --wp-ring: var(--wp-sending);
 }
 /* received: an agent has the answer and is on it; calm, a muted green, until it is handled */
-form[data-wb-received] {
-  --wb-ring: color-mix(in srgb, var(--ok) 40%, var(--bg));
+form[data-wp-received] {
+  --wp-ring: color-mix(in srgb, var(--ok) 40%, var(--bg));
 }
-/* settled: answered elsewhere (`whiteboard settle`), or a question in a message under a form decided
+/* settled: answered elsewhere (`workpad settle`), or a question in a message under a form decided
    before it was answered; it asks nothing,
    so no ring, and it steps back */
-form[data-wb-settled] {
+form[data-wp-settled] {
   opacity: 0.55;
 }
-/* held: an agent put it on hold (`whiteboard hold`); it waits on something else, not on the reader,
+/* held: an agent put it on hold (`workpad hold`); it waits on something else, not on the reader,
    so no ring; it steps back, and says why at its top */
-form[data-wb-held] > :not(.wb-form-held, .wb-form-title, [data-block='chat-thread']) {
+form[data-wp-held] > :not(.wp-form-held, .wp-form-title, [data-block='chat-thread']) {
   opacity: 0.55;
 }
-.wb-form-held {
+.wp-form-held {
   margin: 0 0 var(--space-sm);
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
-form[data-wb-state='failed'] {
-  --wb-ring: var(--bad);
+form[data-wp-state='failed'] {
+  --wp-ring: var(--bad);
 }
 
 /* handled: the agent is done with the latest answer; the form folds into one line quoting it */
-form[data-wb-folded] {
+form[data-wp-folded] {
   cursor: pointer;
 }
-form[data-wb-folded] > :not([data-block='chat-thread'], .wb-folded, .wb-form-title) {
+form[data-wp-folded] > :not([data-block='chat-thread'], .wp-folded, .wp-form-title) {
   display: none !important;
 }
 /* the chat of a handled form folds into "💬 n messages", until opened (waiting.ts) */
-form[data-wb-folded]:not([data-wb-chat-open]) > [data-block='chat-thread'] {
+form[data-wp-folded]:not([data-wp-chat-open]) > [data-block='chat-thread'] {
   display: none !important;
 }
 /* the question's chat stays with it, under the answer and the line that reopens it */
-form[data-wb-folded] > [data-block='chat-thread'] {
+form[data-wp-folded] > [data-block='chat-thread'] {
   order: 1;
   margin-top: var(--space-xl);
   cursor: auto;
 }
 /* a handled form as a card: what was chosen, what was written, decided · change, its chat folded */
-.wb-folded {
+.wp-folded {
   display: grid;
   gap: var(--space-sm);
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
-.wb-folded-head {
+.wp-folded-head {
   display: flex;
   gap: var(--space-xl);
   align-items: baseline;
   justify-content: space-between;
 }
-.wb-folded-choice {
+.wp-folded-choice {
   font-weight: var(--weight-strong);
   color: var(--text);
 }
-.wb-folded-change {
+.wp-folded-change {
   flex: none;
   color: var(--muted);
   font-size: var(--ui-tiny);
 }
-form[data-wb-folded]:hover .wb-folded-change {
+form[data-wp-folded]:hover .wp-folded-change {
   color: var(--accent);
 }
-form[data-wb-just-sent] .wb-folded-change {
+form[data-wp-just-sent] .wp-folded-change {
   color: var(--ok);
   font-weight: var(--weight-strong);
 }
-.wb-folded-text {
+.wp-folded-text {
   color: var(--muted);
   white-space: pre-line;
   display: -webkit-box;
@@ -1077,13 +1077,13 @@ form[data-wb-just-sent] .wb-folded-change {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.wb-folded-text[hidden],
-.wb-folded-chat[hidden],
-.wb-folded-choices[hidden] {
+.wp-folded-text[hidden],
+.wp-folded-chat[hidden],
+.wp-folded-choices[hidden] {
   display: none;
 }
 /* each answer on its own line, under the button it was sent with */
-.wb-folded-choices {
+.wp-folded-choices {
   list-style: none;
   margin: 0;
   padding: 0 0 0 1.2em;
@@ -1091,19 +1091,19 @@ form[data-wb-just-sent] .wb-folded-change {
   gap: var(--space-2xs);
   color: var(--text);
 }
-.wb-folded-choices li {
+.wp-folded-choices li {
   position: relative;
   margin: 0;
   padding: 0;
   line-height: var(--ui-line-height);
 }
-.wb-folded-choices li::before {
+.wp-folded-choices li::before {
   content: '·';
   position: absolute;
   left: -0.8em;
   color: var(--muted);
 }
-.wb-folded-chat {
+.wp-folded-chat {
   justify-self: start;
   margin-top: var(--space-2xs);
   padding: var(--space-2xs) var(--space-lg);
@@ -1114,7 +1114,7 @@ form[data-wb-just-sent] .wb-folded-change {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   cursor: pointer;
 }
-.wb-folded-chat:hover {
+.wp-folded-chat:hover {
   color: var(--text);
   border-color: var(--muted);
 }
@@ -1126,65 +1126,65 @@ form[data-wb-just-sent] .wb-folded-change {
   h1 {
     font-size: calc(var(--text-size) * 2.2);
   }
-  .wb-new {
-    --wb-new-at: 9px;
+  .wp-new {
+    --wp-new-at: 9px;
   }
 }
 
 /* repository views: folder listings and code */
-.wb-files {
+.wp-files {
   padding: 0;
   font: var(--ui-text)/var(--ui-line-height) var(--mono);
 }
-.wb-files li {
+.wp-files li {
   list-style: none;
   margin: 0;
   padding: var(--space-xs) 0;
   border-bottom: var(--hairline) solid var(--border);
 }
-.wb-files li + li {
+.wp-files li + li {
   margin-top: 0;
 }
-.wb-files a {
+.wp-files a {
   text-decoration: none;
 }
-.wb-code-title {
+.wp-code-title {
   font: 500 1.1rem/var(--ui-line-height) var(--mono);
   letter-spacing: 0;
 }
-.wb-code.wb-wide {
+.wp-code.wp-wide {
   margin-top: 0;
 }
 
-.wb-code > pre {
+.wp-code > pre {
   margin-top: 0;
 }
 
 /* the overview's list of the project's documents */
-.wb-documents {
+.wp-documents {
   margin-top: calc(var(--rhythm) * 2);
 }
-.wb-documents h2 {
+.wp-documents h2 {
   font-size: 1.1rem;
   margin: 0;
 }
 /* the shared server's overview (/, src/pages/board.ts): columns side by side, scrolled sideways,
    the page as wide as the window. A column per state or per project, the switch shows one
    (client/page/board.ts, on <html>); projects without pages fold into a last column. */
-#wb-main:has(> .wb-board) {
+#wp-main:has(> .wp-board) {
   --indent: 0px;
   max-width: none;
   left: 0;
   padding-top: 64px;
 }
 /* above the columns: the switch, and the search beside it */
-.wb-board-bar {
+.wp-board-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
   gap: var(--space-md) var(--space-xl);
 }
-input.wb-board-search {
+input.wp-board-search {
   appearance: none;
   -webkit-appearance: none;
   min-height: 0;
@@ -1198,29 +1198,29 @@ input.wb-board-search {
   border-radius: var(--radius-pill);
   padding: var(--space-xs) var(--space-xl);
 }
-input.wb-board-search:focus {
+input.wp-board-search:focus {
   outline: none;
   border-color: var(--accent);
 }
-input.wb-board-search::placeholder {
+input.wp-board-search::placeholder {
   color: var(--muted);
 }
 /* what a search leaves out goes, whatever display its kind has */
-.wb-board [hidden] {
+.wp-board [hidden] {
   display: none !important;
 }
-.wb-board-nomatch {
+.wp-board-nomatch {
   color: var(--muted);
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
-.wb-board-switch {
+.wp-board-switch {
   display: inline-flex;
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius-pill);
   overflow: hidden;
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
 }
-.wb-board-switch button {
+.wp-board-switch button {
   font: inherit;
   color: var(--muted);
   background: none;
@@ -1228,17 +1228,17 @@ input.wb-board-search::placeholder {
   padding: var(--space-xs) var(--space-xl);
   cursor: pointer;
 }
-.wb-board-switch button + button {
+.wp-board-switch button + button {
   border-left: var(--hairline) solid var(--border);
 }
-.wb-board-switch button:hover {
+.wp-board-switch button:hover {
   color: var(--text);
 }
-.wb-board-switch button[aria-pressed='true'] {
+.wp-board-switch button[aria-pressed='true'] {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) var(--tint-soft), transparent);
 }
-#wb-main > .wb-board {
+#wp-main > .wp-board {
   display: flex;
   align-items: flex-start;
   gap: var(--space-xl);
@@ -1247,11 +1247,11 @@ input.wb-board-search::placeholder {
   padding-bottom: var(--space-xl);
   overscroll-behavior-x: contain;
 }
-:root:not([data-wb-board='project']) #wb-main > .wb-board[data-board='project'],
-:root[data-wb-board='project'] #wb-main > .wb-board[data-board='state'] {
+:root:not([data-wp-board='project']) #wp-main > .wp-board[data-board='project'],
+:root[data-wp-board='project'] #wp-main > .wp-board[data-board='state'] {
   display: none;
 }
-.wb-board-column {
+.wp-board-column {
   flex: 0 0 280px;
   box-sizing: border-box;
   min-width: 0;
@@ -1263,34 +1263,34 @@ input.wb-board-search::placeholder {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
 }
 /* something in it waits for the reader */
-.wb-board-column.wb-board-waits {
+.wp-board-column.wp-board-waits {
   border-color: color-mix(in srgb, var(--accent) var(--tint-strong), var(--border));
   box-shadow: inset 0 3px 0 var(--accent);
 }
 /* a column's head as a card is laid out: the name, what waits at the right of it, the line under */
-.wb-board-head {
+.wp-board-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: var(--space-xs) var(--space-sm);
   margin-bottom: var(--space-md);
 }
-.wb-board-head h2 {
+.wp-board-head h2 {
   grid-column: 1;
   grid-row: 1;
   font: var(--weight-strong) var(--ui-text)/1.3 var(--sans);
   margin: 0;
   overflow-wrap: anywhere;
 }
-.wb-board-head > .wb-counts {
+.wp-board-head > .wp-counts {
   grid-column: 2;
   grid-row: 1;
   justify-self: end;
 }
-.wb-board-head > .wb-meta {
+.wp-board-head > .wp-meta {
   grid-column: 1 / -1;
 }
-.wb-board-cards {
+.wp-board-cards {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -1298,7 +1298,7 @@ input.wb-board-search::placeholder {
   flex-direction: column;
   gap: var(--space-sm);
 }
-.wb-board-card {
+.wp-board-card {
   list-style: none;
   margin: 0;
   display: flex;
@@ -1310,65 +1310,65 @@ input.wb-board-search::placeholder {
   border-radius: var(--radius-sm);
   padding: var(--space-md) var(--space-lg);
 }
-.wb-board-title {
+.wp-board-title {
   flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
   text-decoration: none;
 }
-.wb-board-title:hover {
+.wp-board-title:hover {
   text-decoration: underline;
 }
-.wb-board-card > .wb-meta,
-.wb-board-card > .wb-board-project {
+.wp-board-card > .wp-meta,
+.wp-board-card > .wp-board-project {
   flex: 1 1 100%;
   overflow-wrap: anywhere;
 }
 /* under a card's title: the project it is in, read before when it changed, which steps back */
-.wb-board-card > .wb-board-project {
+.wp-board-card > .wp-board-project {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: color-mix(in srgb, var(--text) 72%, var(--muted));
 }
-.wb-board-card > .wb-board-when {
+.wp-board-card > .wp-board-when {
   color: color-mix(in srgb, var(--muted) 72%, var(--surface));
   margin-top: calc(var(--space-xs) * -1);
 }
-.wb-board-none {
+.wp-board-none {
   margin: 0;
 }
 /* what waits on a page or a project: small badges, as the inbox's */
-.wb-counts {
+.wp-counts {
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--space-xs);
 }
-.wb-count {
-  --wb-count: var(--accent);
+.wp-count {
+  --wp-count: var(--accent);
   font: var(--weight-strong) var(--ui-tiny)/1 var(--sans);
-  color: var(--wb-count);
-  background: color-mix(in srgb, var(--wb-count) var(--tint-soft), transparent);
-  border: var(--hairline) solid color-mix(in srgb, var(--wb-count) var(--tint-strong), transparent);
+  color: var(--wp-count);
+  background: color-mix(in srgb, var(--wp-count) var(--tint-soft), transparent);
+  border: var(--hairline) solid color-mix(in srgb, var(--wp-count) var(--tint-strong), transparent);
   border-radius: var(--radius-pill);
   padding: 3px var(--space-sm);
   white-space: nowrap;
   text-decoration: none;
 }
-.wb-count-unread {
-  --wb-count: var(--bad);
+.wp-count-unread {
+  --wp-count: var(--bad);
 }
-.wb-count-unreceived {
-  --wb-count: var(--warn);
+.wp-count-unreceived {
+  --wp-count: var(--warn);
 }
-a.wb-count:hover {
-  background: color-mix(in srgb, var(--wb-count) var(--tint-strong), transparent);
+a.wp-count:hover {
+  background: color-mix(in srgb, var(--wp-count) var(--tint-strong), transparent);
 }
 /* the projects without pages: one folded column at the end */
-.wb-board-empty {
+.wp-board-empty {
   color: var(--muted);
 }
 /* opened: no details' band, bullets or indent; each project a small card as the pages are */
-.wb-board-empty > summary,
-.wb-body .wb-board-empty[open] > summary {
+.wp-board-empty > summary,
+.wp-body .wp-board-empty[open] > summary {
   cursor: pointer;
   position: static;
   background: none;
@@ -1376,7 +1376,7 @@ a.wb-count:hover {
   font: var(--weight-strong) var(--ui-text)/1.3 var(--sans);
   color: var(--text);
 }
-.wb-board-empty > ul {
+.wp-board-empty > ul {
   list-style: none;
   margin: var(--space-md) 0 0;
   padding: 0;
@@ -1384,91 +1384,91 @@ a.wb-count:hover {
   flex-direction: column;
   gap: var(--space-sm);
 }
-.wb-board-empty > ul > li {
+.wp-board-empty > ul > li {
   background: var(--surface);
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius-sm);
   padding: var(--space-sm) var(--space-lg);
 }
-.wb-board-empty > ul a {
+.wp-board-empty > ul a {
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.wb-board-empty > ul a:hover {
+.wp-board-empty > ul a:hover {
   text-decoration: underline;
 }
-.wb-board-empty > :not(summary) {
+.wp-board-empty > :not(summary) {
   margin-left: 0;
 }
-.wb-board-empty[open] > :last-child {
+.wp-board-empty[open] > :last-child {
   margin-bottom: 0;
 }
 /* a project's files in its column (the shared server's overview): cards like its pages above them,
    the fold and its folders a quiet line each, none of a details' band, rules or indent */
-.wb-folded-documents,
-.wb-folded-documents .wb-folder {
+.wp-folded-documents,
+.wp-folded-documents .wp-folder {
   margin: var(--space-md) 0 0;
   border: 0;
 }
-.wb-folded-documents > summary,
-.wb-folded-documents .wb-folder > summary,
-.wb-body .wb-folded-documents[open] > summary,
-.wb-body .wb-folded-documents .wb-folder[open] > summary {
+.wp-folded-documents > summary,
+.wp-folded-documents .wp-folder > summary,
+.wp-body .wp-folded-documents[open] > summary,
+.wp-body .wp-folded-documents .wp-folder[open] > summary {
   position: static;
   background: none;
   padding: var(--space-xs) 0;
   font: var(--weight-strong) var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
-.wb-folded-documents .wb-folder > summary {
+.wp-folded-documents .wp-folder > summary {
   font-weight: 400;
 }
-.wb-folded-documents > summary:hover,
-.wb-folded-documents .wb-folder > summary:hover {
+.wp-folded-documents > summary:hover,
+.wp-folded-documents .wp-folder > summary:hover {
   color: var(--text);
 }
-.wb-folded-documents > :not(summary),
-.wb-folded-documents .wb-folder > :not(summary) {
+.wp-folded-documents > :not(summary),
+.wp-folded-documents .wp-folder > :not(summary) {
   margin-left: 0;
 }
-.wb-folded-documents[open] > :last-child,
-.wb-folded-documents .wb-folder[open] > :last-child {
+.wp-folded-documents[open] > :last-child,
+.wp-folded-documents .wp-folder[open] > :last-child {
   margin-bottom: 0;
 }
-.wb-folded-documents .wb-index {
+.wp-folded-documents .wp-index {
   margin: var(--space-sm) 0 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
 }
-.wb-folded-documents .wb-index li {
+.wp-folded-documents .wp-index li {
   background: var(--surface);
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius-sm);
   padding: var(--space-md) var(--space-lg);
 }
-.wb-folded-documents .wb-index a {
+.wp-folded-documents .wp-index a {
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.wb-folded-documents .wb-index a:hover {
+.wp-folded-documents .wp-index a:hover {
   text-decoration: underline;
 }
-.wb-folded-documents .wb-meta code {
+.wp-folded-documents .wp-meta code {
   background: none;
   padding: 0;
   font-size: 0.88em;
   color: inherit;
 }
 /* a list's heading with its sort control at the right (sort.ts) */
-.wb-list-head {
+.wp-list-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-xl);
   margin-bottom: 0.4em;
 }
-.wb-sort {
+.wp-sort {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
   display: inline-flex;
@@ -1476,7 +1476,7 @@ a.wb-count:hover {
   gap: var(--space-sm);
 }
 /* in the look of the header's buttons: a rounded outline, its own arrow */
-.wb-sort select {
+.wp-sort select {
   appearance: none;
   -webkit-appearance: none;
   font: inherit;
@@ -1490,11 +1490,11 @@ a.wb-count:hover {
   background: var(--bg) no-repeat right 9px center / 8px 5px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 5'%3E%3Cpath d='M.5.5 4 4 7.5.5' fill='none' stroke='%23888' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
-.wb-sort select:hover {
+.wp-sort select:hover {
   color: var(--text);
   border-color: var(--muted);
 }
-.wb-sort select:focus-visible {
+.wp-sort select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
@@ -1502,14 +1502,14 @@ a.wb-count:hover {
 /* where the browser lets the list of a select be styled (customizable select; Chromium, not WebKit
    yet), it opens in the page's look instead of the system's: elsewhere the system's list shows */
 @supports (appearance: base-select) {
-  .wb-sort select,
-  .wb-form select {
+  .wp-sort select,
+  .wp-form select {
     appearance: base-select;
   }
-  .wb-sort select::picker-icon {
+  .wp-sort select::picker-icon {
     display: none;
   }
-  :is(.wb-sort, .wb-form) select::picker(select) {
+  :is(.wp-sort, .wp-form) select::picker(select) {
     appearance: base-select;
     margin-top: var(--space-xs);
     padding: var(--space-xs);
@@ -1520,86 +1520,86 @@ a.wb-count:hover {
     border-radius: var(--radius);
     box-shadow: var(--shadow-pop);
   }
-  :is(.wb-sort, .wb-form) select option {
+  :is(.wp-sort, .wp-form) select option {
     padding: var(--space-sm) var(--space-lg);
     border-radius: var(--radius-sm);
     font: var(--ui-small)/var(--ui-line-height) var(--sans);
     color: var(--text);
   }
-  :is(.wb-sort, .wb-form) select option:hover,
-  :is(.wb-sort, .wb-form) select option:focus-visible {
+  :is(.wp-sort, .wp-form) select option:hover,
+  :is(.wp-sort, .wp-form) select option:focus-visible {
     background: color-mix(in srgb, var(--accent) var(--tint-soft), transparent);
     outline: none;
   }
-  :is(.wb-sort, .wb-form) select option:checked {
+  :is(.wp-sort, .wp-form) select option:checked {
     font-weight: var(--weight-strong);
     color: var(--accent);
   }
-  :is(.wb-sort, .wb-form) select option::checkmark {
+  :is(.wp-sort, .wp-form) select option::checkmark {
     display: none;
   }
 }
 
 /* threads whose form is no longer on the page (orphans.ts): read-only, after the content */
-.wb-orphans {
+.wp-orphans {
   --indent: 34px;
   max-width: calc(var(--measure) + var(--indent) + 32px);
   margin: 0 auto;
   position: relative;
-  left: calc(var(--wb-aside, 0px) / 2);
+  left: calc(var(--wp-aside, 0px) / 2);
   padding: 0 var(--space-2xl) 220px;
   box-sizing: border-box;
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
-.wb-orphans > * {
+.wp-orphans > * {
   margin-left: var(--indent);
 }
 /* folded, as a details of the page: a summary line with how many */
-.wb-orphans > details {
+.wp-orphans > details {
   margin: var(--gap-section) 0 0;
 }
 /* the page's own bottom space moves below the list */
-main:has(+ .wb-orphans:not([hidden])) {
+main:has(+ .wp-orphans:not([hidden])) {
   padding-bottom: 0;
 }
 @media (max-width: 860px) {
-  .wb-orphans {
+  .wp-orphans {
     --indent: 0px;
   }
 }
-.wb-orphans[hidden] {
+.wp-orphans[hidden] {
   display: none;
 }
-.wb-orphans h3 {
+.wp-orphans h3 {
   font: var(--weight-strong) var(--ui-small)/var(--ui-line-height) var(--mono, monospace);
   margin: var(--rhythm) 0 0.5em;
 }
-.wb-orphan {
+.wp-orphan {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
 }
-.wb-orphan-message {
+.wp-orphan-message {
   display: flex;
   flex-direction: column;
   gap: var(--space-2xs);
   max-width: 85%;
   align-self: flex-start;
 }
-.wb-orphan-message[data-from='you'] {
+.wp-orphan-message[data-from='you'] {
   align-self: flex-end;
   align-items: flex-end;
 }
-.wb-orphan-who {
+.wp-orphan-who {
   font: var(--weight-strong) var(--ui-tiny)/1.3 var(--sans);
   letter-spacing: var(--caps-spacing);
   text-transform: uppercase;
   color: var(--muted);
 }
-.wb-orphan-message[data-from='agent'] .wb-orphan-who {
+.wp-orphan-message[data-from='agent'] .wp-orphan-who {
   color: var(--accent);
 }
-.wb-orphan-text {
+.wp-orphan-text {
   white-space: pre-wrap;
   padding: var(--space-sm) var(--space-lg);
   border-radius: var(--radius-lg);
@@ -1609,31 +1609,31 @@ main:has(+ .wb-orphans:not([hidden])) {
 
 /* a window around a block (src/pages/window.ts, window.ts here): a header like a browser window's,
    with its label, open on its own, fill the window */
-.wb-window {
+.wp-window {
   margin: var(--gap-block) 0;
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius, 6px);
   overflow: hidden;
   background: var(--bg);
 }
-.wb-window-body > :first-child {
+.wp-window-body > :first-child {
   margin-top: 0;
 }
-.wb-window-body > :last-child {
+.wp-window-body > :last-child {
   margin-bottom: 0;
 }
-.wb-window-body {
+.wp-window-body {
   padding: var(--space-xl) var(--space-xl);
   overflow: auto;
 }
-.wb-window-body img,
-.wb-window-body video {
+.wp-window-body img,
+.wp-window-body video {
   display: block;
   max-width: 100%;
   height: auto;
   margin: 0 auto;
 }
-.wb-window-bar {
+.wp-window-bar {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
@@ -1645,7 +1645,7 @@ main:has(+ .wb-orphans:not([hidden])) {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
-.wb-window-name {
+.wp-window-name {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -1654,19 +1654,19 @@ main:has(+ .wb-orphans:not([hidden])) {
   overflow: hidden;
   white-space: nowrap;
 }
-.wb-window-title {
+.wp-window-title {
   color: var(--text);
   font-weight: var(--weight-strong);
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.wb-window-address {
+.wp-window-address {
   font-family: var(--mono, monospace);
   font-size: var(--ui-tiny);
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.wb-window-button {
+.wp-window-button {
   flex: none;
   display: inline-grid;
   place-items: center;
@@ -1679,23 +1679,23 @@ main:has(+ .wb-orphans:not([hidden])) {
   color: var(--muted);
   cursor: pointer;
 }
-.wb-window-button:hover {
+.wp-window-button:hover {
   background: color-mix(in srgb, var(--text) var(--tint-faint), transparent);
   color: var(--text);
 }
-.wb-window-restore,
-.wb-window[data-wb-maximized] .wb-window-max {
+.wp-window-restore,
+.wp-window[data-wp-maximized] .wp-window-max {
   display: none;
 }
-.wb-window[data-wb-maximized] .wb-window-restore,
-.wb-window-max {
+.wp-window[data-wp-maximized] .wp-window-restore,
+.wp-window-max {
   display: contents;
 }
 /* filling the window, above the page and its header; the terminal drawer stays below it. The
    margin is !important: the page indents its blocks with a rule more specific than any here */
-.wb-window[data-wb-maximized] {
+.wp-window[data-wp-maximized] {
   position: fixed;
-  inset: 0 0 var(--wb-inset-bottom, 0px) 0;
+  inset: 0 0 var(--wp-inset-bottom, 0px) 0;
   z-index: var(--layer-window);
   margin: 0 !important;
   border-radius: 0;
@@ -1706,57 +1706,57 @@ main:has(+ .wb-orphans:not([hidden])) {
   left: 0;
   transform: none;
 }
-.wb-window[data-wb-maximized] .wb-window-body {
+.wp-window[data-wp-maximized] .wp-window-body {
   flex: 1;
   height: auto !important;
   resize: none;
   min-height: 0;
 }
 /* what fills it, as large as fits */
-.wb-window[data-wb-maximized]
-  .wb-window-body:has(> p:only-child > :is(img, video):only-child, > :is(img, video):only-child) {
+.wp-window[data-wp-maximized]
+  .wp-window-body:has(> p:only-child > :is(img, video):only-child, > :is(img, video):only-child) {
   display: grid;
   place-items: center;
 }
-.wb-window[data-wb-maximized] .wb-window-body :is(img, video) {
-  max-height: calc(100vh - 80px - var(--wb-inset-bottom, 0px));
+.wp-window[data-wp-maximized] .wp-window-body :is(img, video) {
+  max-height: calc(100vh - 80px - var(--wp-inset-bottom, 0px));
   width: auto;
 }
-:root[data-wb-window-maximized] {
+:root[data-wp-window-maximized] {
   overflow: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
-  form button[data-wb-send],
-  form:is([data-wb-open], [data-wb-pending], [data-wb-received], [data-wb-state='sending'], [data-wb-state='failed']) {
+  form button[data-wp-send],
+  form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-state='sending'], [data-wp-state='failed']) {
     transition: none;
   }
 }
 
 /* an inline block that ends a title (a badge) sits at its right, centred on its first line, the
-   title wrapping beside it: the renderer moves it to the title's start in a .wb-title-end, where a
+   title wrapping beside it: the renderer moves it to the title's start in a .wp-title-end, where a
    float rises to the first line. In any heading, and in what a block marks as a title
-   (data-wb-title: a timeline's step). --wb-title-line is the title's line height in px (registered,
+   (data-wp-title: a timeline's step). --wp-title-line is the title's line height in px (registered,
    so 1lh resolves on the title) */
-@property --wb-title-line {
+@property --wp-title-line {
   syntax: '<length>';
   inherits: true;
   initial-value: 0px;
 }
-:is(h1, h2, h3, h4, h5, h6, [data-wb-title]):has(> .wb-title-end) {
-  --wb-title-line: 1lh;
+:is(h1, h2, h3, h4, h5, h6, [data-wp-title]):has(> .wp-title-end) {
+  --wp-title-line: 1lh;
 }
-.wb-title-end {
+.wp-title-end {
   float: right;
   display: flex;
   align-items: center;
-  height: var(--wb-title-line);
+  height: var(--wp-title-line);
   margin-left: var(--space-lg);
 }
 /* a project's name in its column's head, where it links (a project with files and no pages) */
-.wb-board-head h2 a {
+.wp-board-head h2 a {
   color: inherit;
   text-decoration: none;
 }
-.wb-board-head h2 a:hover {
+.wp-board-head h2 a:hover {
   text-decoration: underline;
 }

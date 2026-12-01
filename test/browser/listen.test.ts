@@ -1,4 +1,4 @@
-// `whiteboard listen`: everything the agent hasn't handled at once; an answer printed before and not
+// `workpad listen`: everything the agent hasn't handled at once; an answer printed before and not
 // handled comes again, marked; `handled` (or a reply) handles it. Any number listen on a page, and
 // each hears everything there, other agents' messages too, but its own.
 import { test } from 'node:test'
@@ -10,7 +10,7 @@ import { project, until } from './project.ts'
 test('listen: a batch, again until handled', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: '# P\n\n:::form{name=q}\n:button[Go]\n:::\n' } })
   t.after(() => proj.close())
-  const log = path.join(proj.dir, '.whiteboard', 'events.ndjson')
+  const log = path.join(proj.dir, '.workpad', 'events.ndjson')
   const answer = (id: string, data: Record<string, unknown> = {}, type = 'q') =>
     fs.appendFileSync(
       log,
@@ -37,7 +37,7 @@ test('listen: a batch, again until handled', { timeout: 60000 }, async t => {
     ],
     'all at once',
   )
-  assert.match(first.stderr, /handle these on p .*whiteboard handled a1 a2 c1/)
+  assert.match(first.stderr, /handle these on p .*workpad handled a1 a2 c1/)
   assert.match(first.stderr, /waiting for your reply on p: the chat talk/)
 
   // not handled: they come again, marked; a reply in the chat handles its question, `handled` the others
@@ -80,7 +80,7 @@ test('listen: any number on a page, each hears every answer, and agents hear eac
   )
   // the reader answers: both hear it
   fs.appendFileSync(
-    path.join(proj.dir, '.whiteboard', 'events.ndjson'),
+    path.join(proj.dir, '.workpad', 'events.ndjson'),
     JSON.stringify({ id: 'r1', ts: new Date().toISOString(), page: 'p', type: 'q', action: 'Go', data: {} }) + '\n',
   )
   // a writes in a chat: b hears it, a does not
@@ -108,17 +108,17 @@ test(
     const FORM = '\n\n:::form{name=q}\n:button[Go]\n:::\n'
     const proj = await project({ pages: { a: `# A${FORM}`, b: `# B${FORM}`, c: `# C${FORM}` } })
     t.after(() => proj.close())
-    const token = fs.readFileSync(path.join(proj.dir, '.whiteboard', 'token'), 'utf8').trim()
+    const token = fs.readFileSync(path.join(proj.dir, '.workpad', 'token'), 'utf8').trim()
     const listening = async (page: string) => {
-      const res = await fetch(proj.url(`api/listeners?page=${page}`), { headers: { cookie: `wb-token=${token}` } })
+      const res = await fetch(proj.url(`api/listeners?page=${page}`), { headers: { cookie: `wp-token=${token}` } })
       return ((await res.json()) as unknown[]).length > 0
     }
-    const wait = proj.spawn('listen', '--wait', '--page', 'a', '--page', '.whiteboard/pages/b.md')
+    const wait = proj.spawn('listen', '--wait', '--page', 'a', '--page', '.workpad/pages/b.md')
     await until('listening on a and b', async () => ((await listening('a')) && (await listening('b'))) || null)
     assert.equal(await listening('c'), false, 'not on a page it was not given')
 
     // an answer on c is not its; one on b ends it
-    const log = path.join(proj.dir, '.whiteboard', 'events.ndjson')
+    const log = path.join(proj.dir, '.workpad', 'events.ndjson')
     const answer = (id: string, page: string) =>
       fs.appendFileSync(
         log,
@@ -147,7 +147,7 @@ test(
 test('listen runs on, printing each as it comes; --follow and a --timeout without --wait are refused', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: '# P\n\n:::form{name=q}\n:button[Go]\n:::\n' } })
   t.after(() => proj.close())
-  const log = path.join(proj.dir, '.whiteboard', 'events.ndjson')
+  const log = path.join(proj.dir, '.workpad', 'events.ndjson')
   const answer = (id: string) =>
     fs.appendFileSync(log, JSON.stringify({ id, ts: new Date().toISOString(), page: 'p', type: 'q', action: 'Go', data: {} }) + '\n')
 

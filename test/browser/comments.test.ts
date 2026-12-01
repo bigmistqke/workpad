@@ -5,8 +5,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { browser, project, until } from './project.ts'
 
-const CONFIG = `import { defineConfig } from '@bigmistqke/whiteboard'
-import comments from '@bigmistqke/whiteboard/comments'
+const CONFIG = `import { defineConfig } from '@bigmistqke/workpad'
+import comments from '@bigmistqke/workpad/comments'
 export default defineConfig({ plugins: [comments()] })
 `
 
@@ -31,7 +31,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await page.waitForSelector('main p')
   // the plugin hears a selection only once it has mounted (its button is in the page then): one made
   // before would go unnoticed
-  await page.waitForSelector('.wb-comment-start', { state: 'attached' })
+  await page.waitForSelector('.wp-comment-start', { state: 'attached' })
   // select "some words" in the intro paragraph
   await page.evaluate(() => {
     const t = [...document.querySelectorAll('main p')].find(x => x.textContent!.includes('some words'))!
@@ -43,19 +43,19 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     getSelection()!.removeAllRanges()
     getSelection()!.addRange(r)
   })
-  await page.waitForSelector('.wb-comment-start', { state: 'visible' })
-  await page.click('.wb-comment-start')
+  await page.waitForSelector('.wp-comment-start', { state: 'visible' })
+  await page.click('.wp-comment-start')
   // as in a chat: Shift+Enter is a new line, Enter sends
-  await page.fill('.wb-comment-new textarea', 'why these')
-  await page.press('.wb-comment-new textarea', 'Shift+Enter')
-  await page.type('.wb-comment-new textarea', 'words?')
-  await page.press('.wb-comment-new textarea', 'Enter')
+  await page.fill('.wp-comment-new textarea', 'why these')
+  await page.press('.wp-comment-new textarea', 'Shift+Enter')
+  await page.type('.wp-comment-new textarea', 'words?')
+  await page.press('.wp-comment-new textarea', 'Enter')
 
   const comment = await until('the comment is in the log', () => proj.events().find(e => e.type === 'comments:new'))
   assert.equal(comment.data.quote, 'some words')
   assert.equal(comment.data.text, 'why these\nwords?')
-  await page.waitForSelector('.wb-thread:not(.wb-comment-new)', { state: 'visible' })
-  assert.equal(await page.$$eval('.wb-comment-badge', b => b.length), 1, 'one badge')
+  await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
+  assert.equal(await page.$$eval('.wp-comment-badge', b => b.length), 1, 'one badge')
 
   // the agent replies from the command line
   proj.cli(
@@ -68,7 +68,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     JSON.stringify({ replyTo: comment.id, text: 'because' }),
   )
   await until('the badge shows the agent replied', () =>
-    page.$eval('.wb-comment-badge', b => b.hasAttribute('data-agent') && b.textContent === '2'),
+    page.$eval('.wp-comment-badge', b => b.hasAttribute('data-agent') && b.textContent === '2'),
   )
   await page.waitForTimeout(1300)
   assert.ok(await page.locator('[data-toast=unread]').isHidden(), 'no toast: the reply shows in the open thread')
@@ -77,7 +77,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   // on the badge; a click opens the thread, and once the replies are in view there, they are read
   // (in the log, so for every browser), and the toast goes
   await page.keyboard.press('Escape')
-  await page.waitForSelector('.wb-thread:not(.wb-comment-new)', { state: 'hidden' })
+  await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'hidden' })
   proj.cli(
     'append',
     '--page',
@@ -88,10 +88,10 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     JSON.stringify({ replyTo: comment.id, text: 'and also\nthis' }),
   )
   const toast = page.locator('[data-toast=unread]')
-  const count = () => toast.locator('.wb-toast-text').textContent()
+  const count = () => toast.locator('.wp-toast-text').textContent()
   await toast.waitFor({ state: 'visible' })
   assert.equal(await count(), '→ unread (1)')
-  assert.ok(await page.$eval('.wb-comment-badge', b => b.hasAttribute('data-unread')), 'a dot on the badge')
+  assert.ok(await page.$eval('.wp-comment-badge', b => b.hasAttribute('data-unread')), 'a dot on the badge')
   proj.cli(
     'append',
     '--page',
@@ -105,11 +105,11 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await page.waitForTimeout(7500)
   assert.ok(await toast.isVisible(), 'it stays')
   // its ✕ puts it away, the replies still unread; it comes back with the next one
-  await toast.locator('.wb-toast-dismiss').click()
+  await toast.locator('.wp-toast-dismiss').click()
   await toast.waitFor({ state: 'hidden' })
   await page.waitForTimeout(1300)
   assert.ok(await toast.isHidden(), 'it stays away')
-  assert.ok(await page.$eval('.wb-comment-badge', b => b.hasAttribute('data-unread')), 'still unread')
+  assert.ok(await page.$eval('.wp-comment-badge', b => b.hasAttribute('data-unread')), 'still unread')
   proj.cli(
     'append',
     '--page',
@@ -122,13 +122,13 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await toast.waitFor({ state: 'visible' })
   assert.equal(await count(), '→ unread (3)')
   await toast.click()
-  await page.waitForSelector('.wb-thread:not(.wb-comment-new)', { state: 'visible' })
+  await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
   // a message is markdown, shown as such once the server rendered it
-  await page.waitForSelector('.wb-thread .wb-thread-text[data-md] strong')
-  assert.match((await page.textContent('.wb-thread:not(.wb-comment-new)'))!, /one more/)
+  await page.waitForSelector('.wp-thread .wp-thread-text[data-md] strong')
+  assert.match((await page.textContent('.wp-thread:not(.wp-comment-new)'))!, /one more/)
   // a line too long to wrap scrolls in its code block; the thread keeps its width
   assert.deepEqual(
-    await page.$eval('.wb-thread:not(.wb-comment-new)', t => {
+    await page.$eval('.wp-thread:not(.wp-comment-new)', t => {
       const pre = t.querySelector('pre')!
       return [t.scrollWidth <= t.clientWidth, pre.getBoundingClientRect().right <= t.getBoundingClientRect().right]
     }),
@@ -140,26 +140,26 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     () =>
       proj
         .events()
-        .filter(e => e.type === 'whiteboard:read')
+        .filter(e => e.type === 'workpad:read')
         .flatMap(e => e.data.ids).length === 4 || null,
   )
-  assert.ok(await page.$eval('.wb-comment-badge', b => !b.hasAttribute('data-unread')), 'no dot once read')
+  assert.ok(await page.$eval('.wp-comment-badge', b => !b.hasAttribute('data-unread')), 'no dot once read')
   // read stays read across a reload
   await page.reload()
-  await page.waitForSelector('.wb-comment-badge')
+  await page.waitForSelector('.wp-comment-badge')
   await page.waitForTimeout(500)
   assert.ok(await page.locator('[data-toast=unread]').isHidden(), 'no toast for replies read before')
 
   // a double-click outside the open thread closes it
-  await page.click('.wb-comment-badge')
-  await page.waitForSelector('.wb-thread:not(.wb-comment-new)', { state: 'visible' })
+  await page.click('.wp-comment-badge')
+  await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
   await page.dblclick('h1')
-  await page.waitForSelector('.wb-thread:not(.wb-comment-new)', { state: 'hidden' })
-  await page.click('.wb-comment-badge')
-  await page.waitForSelector('.wb-thread:not(.wb-comment-new)', { state: 'visible' })
+  await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'hidden' })
+  await page.click('.wp-comment-badge')
+  await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
 
   // a live edit elsewhere keeps the passage
-  const file = `${proj.dir}/.whiteboard/pages/q.md`
+  const file = `${proj.dir}/.workpad/pages/q.md`
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('# Test\n', '# Test\n\nA new first paragraph.\n'))
   await until('the edit arrived', () =>
     page.evaluate(() => document.body.textContent!.includes('A new first paragraph')),
@@ -167,27 +167,27 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await until('the passage is still highlighted', () =>
     page.evaluate(
       () =>
-        (CSS as any).highlights?.get('wb-comment-active')?.size === 1 ||
-        (CSS as any).highlights?.get('wb-comment')?.size === 1,
+        (CSS as any).highlights?.get('wp-comment-active')?.size === 1 ||
+        (CSS as any).highlights?.get('wp-comment')?.size === 1,
     ),
   )
-  assert.ok(await page.$eval('.wb-comment-badge', b => !b.hasAttribute('data-detached')), 'the badge is still attached')
+  assert.ok(await page.$eval('.wp-comment-badge', b => !b.hasAttribute('data-detached')), 'the badge is still attached')
 
   // forms work next to it
-  assert.ok(await page.$eval('form[name=pick]', f => f.hasAttribute('data-wb-open')))
+  assert.ok(await page.$eval('form[name=pick]', f => f.hasAttribute('data-wp-open')))
 
   // a reply goes on Enter too
-  await page.fill('.wb-thread-reply textarea', 'thanks')
-  await page.press('.wb-thread-reply textarea', 'Enter')
+  await page.fill('.wp-thread-reply textarea', 'thanks')
+  await page.press('.wp-thread-reply textarea', 'Enter')
   await until(
     'the reply is in the log',
     () => proj.events().some(e => e.type === 'comments:reply' && e.from !== 'cli' && e.data.text === 'thanks') || null,
   )
 
-  await page.click('.wb-thread [data-close]')
+  await page.click('.wp-thread [data-close]')
   await until(
     'closing the thread removes it',
-    async () => (await page.$$eval('.wb-comment-badge', b => b.length)) === 0,
+    async () => (await page.$$eval('.wp-comment-badge', b => b.length)) === 0,
   )
 
   assert.deepEqual(errors, [], 'no console errors')
@@ -236,7 +236,7 @@ test('comments on lines of a diff: tinted lines, a drag over two, and where they
   // hover "const b = 3", press its "+", drag down to "const c = 4"
   const line = (text: string) => page.locator('pre .line', { hasText: text })
   await line('const b = 3').hover()
-  const plus = page.locator('.wb-line-comment')
+  const plus = page.locator('.wp-line-comment')
   await plus.waitFor({ state: 'visible' })
   const from = (await plus.boundingBox())!
   const to = (await line('const c = 4').boundingBox())!
@@ -269,17 +269,17 @@ test('comments on lines of a diff: tinted lines, a drag over two, and where they
   await page.mouse.move(from.x + 10, to.y + to.height / 2, { steps: 4 })
   await page.mouse.up()
 
-  await page.waitForSelector('.wb-comment-new', { state: 'visible' })
-  await page.fill('.wb-comment-new textarea', 'why 3?')
-  await page.click('.wb-comment-new button[type=submit]')
+  await page.waitForSelector('.wp-comment-new', { state: 'visible' })
+  await page.fill('.wp-comment-new textarea', 'why 3?')
+  await page.click('.wp-comment-new button[type=submit]')
   const comment = await until('the comment is in the log', () => proj.events().find(e => e.type === 'comments:new'))
   assert.equal(comment.data.quote, '+const b = 3\n+const c = 4')
   assert.equal(comment.data.at, 'src/a.ts:2 – src/a.ts:3')
   await until(
     'its badge',
-    async () => (await page.$$eval('.wb-comment-badge:not([data-detached])', b => b.length)) === 1,
+    async () => (await page.$$eval('.wp-comment-badge:not([data-detached])', b => b.length)) === 1,
   )
-  assert.match((await page.textContent('.wb-thread:not(.wb-comment-new)')) ?? '', /src\/a\.ts:2 – src\/a\.ts:3/)
+  assert.match((await page.textContent('.wp-thread:not(.wp-comment-new)')) ?? '', /src\/a\.ts:2 – src\/a\.ts:3/)
   assert.deepEqual(errors, [], 'no console errors')
 })
 
@@ -309,13 +309,13 @@ test('a comment whose passage is gone waits where the passage was, not at the to
     }),
   )
   await page.goto(proj.url('g'))
-  await until('the attached badge', () => page.$('.wb-comment-badge:not([data-detached])'))
+  await until('the attached badge', () => page.$('.wp-comment-badge:not([data-detached])'))
   proj.page('g', page1.replace('The passage that will go.\n\n', ''))
-  await until('the badge, detached', () => page.$('.wb-comment-badge[data-detached]'))
+  await until('the badge, detached', () => page.$('.wp-comment-badge[data-detached]'))
   const { badge, was } = await page.evaluate(text => {
-    const p = [...document.querySelectorAll('#wb-main p')].find(p => p.textContent === text)!
+    const p = [...document.querySelectorAll('#wp-main p')].find(p => p.textContent === text)!
     return {
-      badge: parseFloat(document.querySelector<HTMLElement>('.wb-comment-badge')!.style.top),
+      badge: parseFloat(document.querySelector<HTMLElement>('.wp-comment-badge')!.style.top),
       was: p.getBoundingClientRect().top + scrollY,
     }
   }, before)
@@ -353,18 +353,18 @@ test(
       }),
     )
     await page.goto(proj.url('r'))
-    await until('the attached badge', () => page.$('.wb-comment-badge:not([data-detached])'))
+    await until('the attached badge', () => page.$('.wp-comment-badge:not([data-detached])'))
     // the page written anew: the passage, what was around it and its block all gone
     proj.page('r', '# Rewritten\n\nAll new.\n')
-    await until('the list', () => page.$('.wb-orphan-comments:not([hidden]) [data-row]'))
+    await until('the list', () => page.$('.wp-orphan-comments:not([hidden]) [data-row]'))
     const got = await page.evaluate(() => {
-      const row = document.querySelector<HTMLElement>('.wb-orphan-comments [data-row]')!
-      const badge = document.querySelector<HTMLElement>('.wb-comment-badge')!
+      const row = document.querySelector<HTMLElement>('.wp-orphan-comments [data-row]')!
+      const badge = document.querySelector<HTMLElement>('.wp-comment-badge')!
       return {
-        title: document.querySelector('.wb-orphan-comments-title')!.textContent!.trim(),
+        title: document.querySelector('.wp-orphan-comments-title')!.textContent!.trim(),
         quote: row.textContent!.trim(),
         afterContent:
-          row.getBoundingClientRect().top > document.querySelector('#wb-main')!.getBoundingClientRect().bottom - 1,
+          row.getBoundingClientRect().top > document.querySelector('#wp-main')!.getBoundingClientRect().bottom - 1,
         beside: Math.abs(parseFloat(badge.style.top) - (row.getBoundingClientRect().top + scrollY)),
       }
     })
@@ -373,8 +373,8 @@ test(
     assert.ok(got.afterContent, 'after the page’s content')
     assert.ok(got.beside < 2, `its badge beside it (${got.beside}px off)`)
     // its quote opens the thread, as its badge does
-    await page.click('.wb-orphan-comments [data-row]')
-    await page.waitForSelector('.wb-thread:not([hidden])')
+    await page.click('.wp-orphan-comments [data-row]')
+    await page.waitForSelector('.wp-thread:not([hidden])')
     assert.deepEqual(errors, [])
   },
 )

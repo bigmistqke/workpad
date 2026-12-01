@@ -1,34 +1,34 @@
-// Whiteboard as a Claude Code channel: an MCP server (stdio) that Claude Code starts with each
-// session, `whiteboard claude channel`. It pushes the reader's answers on the session's own
+// Workpad as a Claude Code channel: an MCP server (stdio) that Claude Code starts with each
+// session, `workpad claude channel`. It pushes the reader's answers on the session's own
 // pages into the session (`notifications/claude/channel`), so the agent needs no wait. Channels are
 // a research preview: a session loads it only when started with
 //
-//   claude --dangerously-load-development-channels server:whiteboard
+//   claude --dangerously-load-development-channels server:workpad
 //
-// and the server registered in `.mcp.json` (`whiteboard claude install`) or for the user
-// (`claude mcp add --scope user whiteboard -- whiteboard claude channel`).
+// and the server registered in `.mcp.json` (`workpad claude install`) or for the user
+// (`claude mcp add --scope user workpad -- workpad claude channel`).
 //
 // Claude Code starts the server without the flag too, and then drops what it sends without a word,
 // so the channel is a channel of the core's (`ctx.channel`): it listens on nothing until the agent
-// ran `whiteboard agent ping` and confirmed the pong it pushed. From then on its pages are those the
-// session is subscribed to (`whiteboard new`, `listen --page`), also later ones; for each it holds
+// ran `workpad agent ping` and confirmed the pong it pushed. From then on its pages are those the
+// session is subscribed to (`workpad new`, `listen --page`), also later ones; for each it holds
 // a listener at the server, as a `listen` does, and hands out the reader's answers there, as
 // received.
 //
 // The session is the one the hooks last recorded for this claude process (session.ts), else
 // `CLAUDE_CODE_SESSION_ID`, read again every round: a resume switches it after start. Problems (a
-// page another wait holds, a hand-out that failed) go to `.whiteboard/claude/channel.log`;
+// page another wait holds, a hand-out that failed) go to `.workpad/claude/channel.log`;
 // normal work leaves no trace.
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
-import type { CommandContext, WbEvent } from '../../src/define.ts'
+import type { CommandContext, WpEvent } from '../../src/define.ts'
 import { ANSWERS_NOTE, answerLine, identity, pong } from '../../src/agents.ts'
 import { channelSince, read } from '../../src/events.ts'
 import { claudeProcess, recordedSession } from './session.ts'
 
 const INSTRUCTIONS = [
-  'Messages from whiteboard arrive as <channel source="whiteboard">: a pong for `whiteboard agent ping`, which says how to confirm it, and once confirmed the reader\'s answers on your whiteboard pages (a form, a chat message, a comment), received already.',
+  'Messages from workpad arrive as <channel source="workpad">: a pong for `workpad agent ping`, which says how to confirm it, and once confirmed the reader\'s answers on your workpad pages (a form, a chat message, a comment), received already.',
   ANSWERS_NOTE,
 ].join(' ')
 
@@ -65,7 +65,7 @@ export async function channel(ctx: CommandContext) {
     send(msg)
   }
 
-  // the line to the server, for `whiteboard agent ping`; the pages are followed once the agent confirmed
+  // the line to the server, for `workpad agent ping`; the pages are followed once the agent confirmed
   let confirmed = false
   let line: { move(session: string): void } | null = null
   const hold = (session: string | null) => {
@@ -92,7 +92,7 @@ export async function channel(ctx: CommandContext) {
       followed.add(page)
       await ctx.listen(page, { agent: session })
       // received as it is sent: the agent confirmed that what this sends reaches it
-      const push = (e: WbEvent, again: boolean) => notify(answerLine(e, again), { page: e.page, id: e.id, type: e.type })
+      const push = (e: WpEvent, again: boolean) => notify(answerLine(e, again), { page: e.page, id: e.id, type: e.type })
       // a page taken on through the channel: what is new, not the past someone already received
       const since = channelSince(read(ctx.eventsFile).events, session, page) ?? undefined
       void ctx
@@ -115,7 +115,7 @@ export async function channel(ctx: CommandContext) {
         result: {
           protocolVersion: (msg.params?.protocolVersion as string) ?? '2025-06-18',
           capabilities: { experimental: { 'claude/channel': {} } },
-          serverInfo: { name: 'whiteboard', version: '1' },
+          serverInfo: { name: 'workpad', version: '1' },
           instructions: INSTRUCTIONS,
         },
       })

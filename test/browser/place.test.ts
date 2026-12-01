@@ -20,7 +20,7 @@ const LONG = ['A reply that takes', '', 'a few paragraphs,', '', '```ts', 'const
 async function scrollTo(page: Page, text: string, y: number) {
   await page.evaluate(
     ([text, y]) => {
-      const el = [...document.querySelectorAll('#wb-main p, #wb-main li')].find(p => p.textContent?.trim() === text)!
+      const el = [...document.querySelectorAll('#wp-main p, #wp-main li')].find(p => p.textContent?.trim() === text)!
       scrollBy(0, el.getBoundingClientRect().top - (y as number))
     },
     [text, y] as const,
@@ -38,7 +38,7 @@ function stayed(top: number | null, y: number, what: string) {
 async function settledTop(page: Page, text: string) {
   const top = () =>
     page.evaluate(text => {
-      const el = [...document.querySelectorAll('#wb-main p, #wb-main li')].find(p => p.textContent?.trim() === text)
+      const el = [...document.querySelectorAll('#wp-main p, #wp-main li')].find(p => p.textContent?.trim() === text)
       return el ? Math.round(el.getBoundingClientRect().top) : null
     }, text)
   let last = await top()
@@ -76,7 +76,7 @@ for (const [name, engine] of [
         if (!/ResizeObserver loop/.test(String(e))) errors.push(String(e))
       })
       await page.goto(proj.url('p'))
-      await page.waitForSelector('.wb-chat textarea')
+      await page.waitForSelector('.wp-chat textarea')
 
       // a chat message above the reader, its markdown drawn after it shows
       await scrollTo(page, 'Para 30.', 300)
@@ -91,7 +91,7 @@ for (const [name, engine] of [
           JSON.stringify({ chat: 'talk', text: LONG }),
         )
       await until('the messages, as markdown', () =>
-        page.evaluate(() => document.querySelectorAll('.wb-chat-bubble[data-md] pre').length === 3 || null),
+        page.evaluate(() => document.querySelectorAll('.wp-chat-bubble[data-md] pre').length === 3 || null),
       )
       stayed(await settledTop(page, 'Para 30.'), 300, 'messages in a chat above')
 
@@ -112,7 +112,7 @@ for (const [name, engine] of [
       )
       await until('the form and its chat', () =>
         page.evaluate(
-          () => document.querySelectorAll('form[name=later] .wb-chat-bubble[data-md] pre').length === 3 || null,
+          () => document.querySelectorAll('form[name=later] .wp-chat-bubble[data-md] pre').length === 3 || null,
         ),
       )
       stayed(await settledTop(page, 'Para 30.'), 300, 'a form with a chat put in above')
@@ -132,7 +132,7 @@ for (const [name, engine] of [
       await until('the three', () =>
         page.evaluate(
           () =>
-            [...document.querySelectorAll('form[name=later] .wb-chat-bubble[data-md] p')].some(
+            [...document.querySelectorAll('form[name=later] .wp-chat-bubble[data-md] p')].some(
               p => p.textContent?.trim() === 'The end of three.',
             ) || null,
         ),
@@ -149,7 +149,7 @@ for (const [name, engine] of [
       )
       await until('the message above, as markdown', () =>
         page.evaluate(
-          () => document.querySelectorAll('[data-chat=talk] .wb-chat-bubble[data-md] pre').length === 4 || null,
+          () => document.querySelectorAll('[data-chat=talk] .wp-chat-bubble[data-md] pre').length === 4 || null,
         ),
       )
       stayed(await settledTop(page, 'Message two.'), 200, 'a message in a chat above the one being read')
@@ -219,14 +219,14 @@ for (const [name, engine] of [
         proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'a', text: LONG }))
       await until('the replies, as markdown', () =>
         page.evaluate(
-          () => document.querySelectorAll('form[name=a] .wb-chat-bubble[data-md] pre').length === 3 || null,
+          () => document.querySelectorAll('form[name=a] .wp-chat-bubble[data-md] pre').length === 3 || null,
         ),
       )
       stayed(await settled(() => top('b')), before, 'the form answered, with replies in a form above')
 
       // a's answer, given before, is received and handled: a folds, above the reader
       fs.appendFileSync(
-        path.join(proj.dir, '.whiteboard', 'events.ndjson'),
+        path.join(proj.dir, '.workpad', 'events.ndjson'),
         JSON.stringify({
           id: 'a1',
           ts: new Date().toISOString(),
@@ -239,7 +239,7 @@ for (const [name, engine] of [
       const watch = proj.spawn('listen', '--page', 'p')
       await until('the answer received', () => watch.output().includes('"a1"') || null)
       await proj.handle('a')
-      await page.waitForSelector('form[name=a][data-wb-folded]')
+      await page.waitForSelector('form[name=a][data-wp-folded]')
       stayed(await settled(() => top('b')), before, 'the form answered, with a form above folding')
     },
   )
@@ -262,7 +262,7 @@ for (const [name, engine] of [
       })
       const page = await b.newPage({ viewport: { width: 1000, height: 800 } })
       await page.goto(proj.url('p'))
-      await page.waitForSelector('#wb-main p')
+      await page.waitForSelector('#wp-main p')
       // "Para 29." just below the top of the view, "More 3." in its middle: the reader reads there
       await scrollTo(page, 'More 3.', 400)
       assert.ok((await settledTop(page, 'Para 29.'))! < 400, 'what changes is between the top of the view and the middle')

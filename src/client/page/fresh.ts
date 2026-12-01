@@ -1,6 +1,6 @@
 // New-content tracking. A top-level block of the page is "new" when its content was not on the
 // page last time the reader saw it: since the previous live update, or since their previous
-// visit (remembered per page in localStorage). New blocks get .wb-new (a left border) until they
+// visit (remembered per page in localStorage). New blocks get .wp-new (a left border) until they
 // have been in view for a moment with the tab visible. Floating buttons jump to unseen blocks.
 
 import { html } from '../../html.ts'
@@ -18,42 +18,42 @@ let storeKey = ''
 // set by trackInitial: a page that tracks nothing (the overview) has no bubbles
 let core: Api | undefined
 
-// the data-wb-* attributes the server writes into a page; every other one is the browser's (a
+// the data-wp-* attributes the server writes into a page; every other one is the browser's (a
 // form's state, a mark, a key), and not part of what the server sent
 const SERVER_MARKS = new Set([
-  'data-wb-at',
-  'data-wb-key',
-  'data-wb-maximize',
-  'data-wb-other',
-  'data-wb-other-text',
-  'data-wb-quiet',
-  'data-wb-self',
-  'data-wb-sort',
+  'data-wp-at',
+  'data-wp-key',
+  'data-wp-maximize',
+  'data-wp-other',
+  'data-wp-other-text',
+  'data-wp-quiet',
+  'data-wp-self',
+  'data-wp-sort',
 ])
 
 /**
  * FNV-1a over the block's HTML as the server sent it, ignoring anything quiet: content inside
- * [data-wb-quiet] can appear, change or go without the block counting as changed. What the browser
+ * [data-wp-quiet] can appear, change or go without the block counting as changed. What the browser
  * added is left out, so a block in the page and the same block in a new render have one signature:
  * an island's content (it draws itself; its props are in its key), the page's own elements (a folded
- * form's card), its marks (data-wb-* the server doesn't write: a form's state) and its classes for
+ * form's card), its marks (data-wp-* the server doesn't write: a form's state) and its classes for
  * new content.
  */
 export function signature(el: Element): string {
   const clone = el.cloneNode(true) as Element
-  for (const q of clone.querySelectorAll('[data-wb-quiet], .wb-folded')) q.remove()
+  for (const q of clone.querySelectorAll('[data-wp-quiet], .wp-folded')) q.remove()
   for (const n of [clone, ...clone.querySelectorAll('*')]) {
     for (const { name } of [...n.attributes])
-      if (name.startsWith('data-wb-') && !SERVER_MARKS.has(name)) n.removeAttribute(name)
+      if (name.startsWith('data-wp-') && !SERVER_MARKS.has(name)) n.removeAttribute(name)
     // a tab's state, which the browser sets as tabs switch (plugins/tabs): which shows, which takes the focus
     if (n.getAttribute('role') === 'tab') {
       n.removeAttribute('aria-selected')
       n.removeAttribute('tabindex')
     }
-    n.classList.remove('wb-new', 'wb-new-seen')
+    n.classList.remove('wp-new', 'wp-new-seen')
     if (!n.classList.length) n.removeAttribute('class')
   }
-  for (const island of clone.querySelectorAll('[data-wb-key]')) island.replaceChildren()
+  for (const island of clone.querySelectorAll('[data-wp-key]')) island.replaceChildren()
   const s = clone.outerHTML
   let h = 0x811c9dc5
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193)
@@ -142,8 +142,8 @@ setInterval(() => {
 
 function markSeen(el: Element) {
   if (!unseen.delete(el)) return
-  el.classList.add('wb-new-seen')
-  setTimeout(() => el.classList.remove('wb-new', 'wb-new-seen'), FADE_MS)
+  el.classList.add('wp-new-seen')
+  setTimeout(() => el.classList.remove('wp-new', 'wp-new-seen'), FADE_MS)
   saveSeen(mainEl)
   update()
 }
@@ -157,17 +157,17 @@ function placeBar(el: Element) {
   const item = el as HTMLElement
   let block: Element = el
   while (block.parentElement && block.parentElement !== mainEl) block = block.parentElement
-  item.style.removeProperty('--wb-new-at')
-  const base = parseFloat(getComputedStyle(item).getPropertyValue('--wb-new-at')) || 14
+  item.style.removeProperty('--wp-new-at')
+  const base = parseFloat(getComputedStyle(item).getPropertyValue('--wp-new-at')) || 14
   const indent = item.getBoundingClientRect().left - block.getBoundingClientRect().left
-  item.style.setProperty('--wb-new-at', `${base + indent}px`)
+  item.style.setProperty('--wp-new-at', `${base + indent}px`)
 }
 
 function markNew(el: Element) {
   // a block that is quiet as a whole is never news
-  if (el.matches('[data-wb-quiet]')) return
-  el.classList.remove('wb-new-seen')
-  el.classList.add('wb-new')
+  if (el.matches('[data-wp-quiet]')) return
+  el.classList.remove('wp-new-seen')
+  el.classList.add('wp-new')
   placeBar(el)
   unseen.add(el)
   scheduleCheck()
@@ -175,7 +175,7 @@ function markNew(el: Element) {
 
 /**
  * Something that changed in place, outside a page update (an agent's chat message, edited: it says
- * so with `wb-changed`): new until the reader has seen it, as a changed block is.
+ * so with `wp-changed`): new until the reader has seen it, as a changed block is.
  */
 export function markChanged(el: Element) {
   markNew(el)
@@ -267,7 +267,7 @@ export function trackInitial(main: HTMLElement, page: string, api: Api) {
   upToast.hide()
   downToast.hide()
   mainEl = main
-  storeKey = storageKey(`wb-seen:${page}`)
+  storeKey = storageKey(`wp-seen:${page}`)
   const blocks = [...main.children]
   const sigs = blocks.map(signature)
   blocks.forEach((el, i) => sigOf.set(el, sigs[i]))
@@ -296,7 +296,7 @@ function itemSignature(li: Element) {
 }
 
 /** The page's list items, but those in something quiet. */
-const itemsOf = (root: Element) => [...root.querySelectorAll('li')].filter(li => !li.closest('[data-wb-quiet]'))
+const itemsOf = (root: Element) => [...root.querySelectorAll('li')].filter(li => !li.closest('[data-wp-quiet]'))
 
 /** How many of each item signature are on the page: what the next update compares with. */
 let itemsBefore = new Map<string, number>()

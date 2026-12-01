@@ -1,6 +1,6 @@
 // A WebSocket that only the server talks on: the page's live channel (/api/live). Not a server-sent
 // event stream because a browser keeps at most six HTTP/1.1 connections to one origin, and every
-// whiteboard tab is on the same one (the shared server): six open tabs, each holding its stream,
+// workpad tab is on the same one (the shared server): six open tabs, each holding its stream,
 // left no connection for a seventh tab to load, nor for a form's answer to be sent. WebSockets don't
 // count towards that limit.
 //

@@ -1,4 +1,4 @@
-// Finding a project's running server: where .whiteboard/server.json says it is (its URL when one is
+// Finding a project's running server: where .workpad/server.json says it is (its URL when one is
 // configured, else its port at localhost), checked by asking the server which project it serves (the
 // port may since have been taken by another project's). The command line uses it to reach the
 // server, and a starting server to see whether one runs already.
@@ -156,7 +156,7 @@ export function isShared(proj: Project): boolean {
 /**
  * The URL a project is served at now (`http://localhost:4777`, or `http://localhost:4777/rg/develop`
  * under the shared server; at the URL the server recorded when it has one,
- * `https://whiteboard.local/rg/develop`), or null when nothing serves it.
+ * `https://workpad.local/rg/develop`), or null when nothing serves it.
  */
 export async function projectServer(proj: Project): Promise<string | null> {
   if (!isShared(proj)) return runningServer(proj)

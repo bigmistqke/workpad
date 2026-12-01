@@ -1,11 +1,11 @@
-// Comments, as a whiteboard plugin: on every page the reader selects a passage and comments on it,
+// Comments, as a workpad plugin: on every page the reader selects a passage and comments on it,
 // and the agent replies in the thread or edits the page. Built in: every project has it.
 //
 // A thread is events on the page (see client.ts), so the server has nothing to do but serve the
-// browser module and the styles, and tell agents how to answer (`whiteboard docs`).
+// browser module and the styles, and tell agents how to answer (`workpad docs`).
 import fs from 'node:fs'
 import { builtinPublic } from '../../src/package.ts'
-import type { Plugin, WbEvent } from '../../src/define.ts'
+import type { Plugin, WpEvent } from '../../src/define.ts'
 import { item, when } from '../../src/archive.ts'
 
 export default function comments(): Plugin {
@@ -29,10 +29,10 @@ export default function comments(): Plugin {
 }
 
 /** An archived page's comments: each thread, the passage it is on, its replies, and whether it was closed. */
-function archiveComments(events: WbEvent[]) {
+function archiveComments(events: WpEvent[]) {
   const threads = events.filter(e => e.type === 'comments:new')
   if (!threads.length) return
-  const who = (e: WbEvent) => (e.from === 'cli' ? 'agent' : 'you')
+  const who = (e: WpEvent) => (e.from === 'cli' ? 'agent' : 'you')
   return [
     '## Comments',
     ...threads.map(c => {

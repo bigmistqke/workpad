@@ -4,7 +4,7 @@
 // (its outer element gets `data-lightbox`) rather than wrapping it, so the page lays the container
 // out as before (a wide grid stays wide); the browser module (client.ts) does the rest.
 import fs from 'node:fs'
-import { definePlugin, html, raw, type Plugin } from '@bigmistqke/whiteboard'
+import { definePlugin, html, raw, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
 
 /** The container's HTML with its outer element marked; around it, when it starts with no element. */

@@ -1,7 +1,7 @@
 // Markdown → HTML, with directives and fences handed to blocks.
 //
 // A block with a component becomes an island:
-//   <div class="wb-island" data-wb-island="3">fallback html</div>
+//   <div class="wp-island" data-wp-island="3">fallback html</div>
 // and its props go into the `islands` map the page embeds for the client to mount.
 // A block with only server.ts html() is inlined as static HTML.
 import path from 'node:path'
@@ -17,7 +17,7 @@ import { html, raw, type Html } from '../html.ts'
 import { anchorsOf, slugText } from '../anchors.ts'
 import { agentMessagesIn, isQuestionName } from '../status.ts'
 import type { ResolvedBlock } from './blocks.ts'
-import type { Plugin, TextLink, WbEvent } from '../define.ts'
+import type { Plugin, TextLink, WpEvent } from '../define.ts'
 
 /**
  * An mdast node, loosely: the pipeline hands nodes between remark, the directive plugin and
@@ -443,7 +443,7 @@ export function formDetails(source: string): FormDetail[] {
  * `<chat>/<name>`, an unnamed one numbered in its chat (Api.message). They are questions of the
  * page as much as its own forms are.
  */
-export function messageForms(events: WbEvent[], page: string, chats: string[]): string[] {
+export function messageForms(events: WpEvent[], page: string, chats: string[]): string[] {
   return [...new Set(chats.flatMap(chat => chatForms(events, page, chat).map(f => f.name)))]
 }
 
@@ -452,11 +452,11 @@ export function messageForms(events: WbEvent[], page: string, chats: string[]): 
  * or its number), as written, and the message it is in.
  */
 export function chatForms(
-  events: WbEvent[],
+  events: WpEvent[],
   page: string,
   chat: string,
-): { name: string; markdown: string; message: WbEvent }[] {
-  const out: { name: string; markdown: string; message: WbEvent }[] = []
+): { name: string; markdown: string; message: WpEvent }[] {
+  const out: { name: string; markdown: string; message: WpEvent }[] = []
   let n = 1
   for (const message of agentMessagesIn(events, page, chat))
     for (const form of formsIn(String(message.data.text ?? ''))) {
@@ -493,7 +493,7 @@ export function chatNames(source: string) {
 
 /**
  * The form `name` as written on a page: its markdown (the container, fences and all) and the text of
- * the last heading before it, for an answer shown with its question (`whiteboard thread`). Null when
+ * the last heading before it, for an answer shown with its question (`workpad thread`). Null when
  * the page has no `:::form` of that name.
  */
 export function formSource(source: string, name: string): { heading: string | null; markdown: string } | null {
@@ -568,7 +568,7 @@ export async function renderMarkdown(
   let nextId = 0
   const islands: Record<string, Island> = {}
   // what is wrong on the page, for whoever wrote it (Rendered.problems): shown above the page, and
-  // listed by `whiteboard check`. Not in a message: nobody there can fix it
+  // listed by `workpad check`. Not in a message: nobody there can fix it
   const problems: string[] = []
   const problem = (text: string) => {
     if (!message && !problems.includes(text)) problems.push(text)
@@ -667,13 +667,13 @@ export async function renderMarkdown(
       .split(/[\s,]+/)
       .filter(Boolean)
     const shown = String(out).trim()
-    if (!names.length || ctx.kind === 'textDirective' || !shown || shown.startsWith('<pre class="wb-error"')) return out
+    if (!names.length || ctx.kind === 'textDirective' || !shown || shown.startsWith('<pre class="wp-error"')) return out
     let open: string | null | undefined
     for (const name of names) {
       if (block.name === name) continue
       const compose = composers?.get(name)
       if (!compose) {
-        out = html`<pre class="wb-error">compose: no plugin named "${name}" composes around blocks</pre>
+        out = html`<pre class="wp-error">compose: no plugin named "${name}" composes around blocks</pre>
           ${out}`
         continue
       }
@@ -682,7 +682,7 @@ export async function renderMarkdown(
         out = raw(String(await compose({ children: out, block: block.name, attrs, label: ctx.label ?? null, open })))
       } catch (err) {
         console.error(`plugin ${name}: compose:`, err)
-        out = html`<pre class="wb-error">
+        out = html`<pre class="wp-error">
 plugin "${name}" failed to compose around block "${block.name}": ${(err as Error).message}</pre>`
       }
     }
@@ -710,10 +710,10 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
       const key = `${hash}-${(keyCount[hash] = (keyCount[hash] ?? 0) + 1)}`
       // an island can carry the id a block asked for (`anchor` attribute: a form's chat), so a link reaches it
       const anchorId = ctx.attrs?.anchor ? html` id="${ctx.attrs.anchor}"` : ''
-      return html`<${tag} class="wb-island" data-block="${ctx.name}" data-wb-island="${id}" data-wb-key="${key}"${anchorId}>${body}</${tag}>`
+      return html`<${tag} class="wp-island" data-block="${ctx.name}" data-wp-island="${id}" data-wp-key="${key}"${anchorId}>${body}</${tag}>`
     } catch (err) {
       console.error(`block ${block.name}:`, err)
-      return html`<pre class="wb-error">block "${block.name}" failed: ${(err as Error).message}</pre>`
+      return html`<pre class="wp-error">block "${block.name}" failed: ${(err as Error).message}</pre>`
     }
   }
 
@@ -724,8 +724,8 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   const anchorHeadings = (node: MdNode) => {
     if (node.type === 'heading') {
       const id = slug(titleWords(node.children ?? [], resolve), slugs)
-      // the page's own ids (wb-main, wb-updated) stay its own
-      if (id && !id.startsWith('wb-')) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, id } }
+      // the page's own ids (wp-main, wp-updated) stay its own
+      if (id && !id.startsWith('wp-')) node.data = { ...node.data, hProperties: { ...node.data?.hProperties, id } }
     }
     node.children?.forEach(anchorHeadings)
   }
@@ -735,7 +735,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
    * right, on its first line, the title wrapping beside it: it moves to the heading's start, where a
    * float rises to the first line (at the end it floats on the last, under a title that fills its
    * first). Wrapped as it renders
-   * (`wb-title-end`, see `directive`).
+   * (`wp-title-end`, see `directive`).
    */
   const endTitles = (node: MdNode) => {
     // a heading, and the label of a container whose label is a title: an item's, a form's
@@ -862,13 +862,13 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
         )
       else if (node.type !== 'textDirective' || label || Object.keys(node.attributes ?? {}).length)
         problem(
-          `no block \`${MARKER[node.type]}${node.name}\` here: it shows its content as it is. \`whiteboard docs\` lists the blocks`,
+          `no block \`${MARKER[node.type]}${node.name}\` here: it shows its content as it is. \`workpad docs\` lists the blocks`,
         )
       if (node.type === 'textDirective') return { type: 'text', value: literalDirective(node, label) }
       // an unknown directive still shows its content: a typo never breaks the page
-      const labelHtml = label && html`<p class="wb-label"><strong>${raw(await toHtml(label))}</strong></p>`
+      const labelHtml = label && html`<p class="wp-label"><strong>${raw(await toHtml(label))}</strong></p>`
       return htmlNode(
-        html`<div class="wb-unknown" data-directive="${node.name}">${labelHtml}${raw(await toHtml(children))}</div>`,
+        html`<div class="wp-unknown" data-directive="${node.name}">${labelHtml}${raw(await toHtml(children))}</div>`,
       )
     }
     unread(block, node.attributes, `${MARKER[node.type]}${node.name}`)
@@ -911,7 +911,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     }
     const out = await run(block, ctx, () => toHtml(children))
     // one that ended a heading: at its right (endTitles)
-    return htmlNode(node.data?.titleEnd ? html`<span class="wb-title-end">${raw(String(out))}</span>` : out)
+    return htmlNode(node.data?.titleEnd ? html`<span class="wp-title-end">${raw(String(out))}</span>` : out)
   }
 
   async function fence(node: MdNode): Promise<MdNode> {
@@ -967,7 +967,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
         /* as written */
       }
       if (id && !id.startsWith('message:') && !ids.has(id))
-        problem(`a link to \`${url}\`, which this page doesn't have: \`whiteboard anchors\` lists what it has`)
+        problem(`a link to \`${url}\`, which this page doesn't have: \`workpad anchors\` lists what it has`)
     }
   }
   // blocks of one plugin can share a stylesheet (the form and its fields): linked once

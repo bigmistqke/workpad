@@ -1,17 +1,17 @@
-// `@bigmistqke/whiteboard/api`: a typed way into whiteboard's state, for a script that builds boards
+// `@bigmistqke/workpad/api`: a typed way into workpad's state, for a script that builds boards
 // of its own (every form waiting across projects, a kanban) or acts on them (hold a merge's form
-// until another lands). Every call is an HTTP request to a whiteboard server, so it works from
+// until another lands). Every call is an HTTP request to a workpad server, so it works from
 // another process, a container or another machine as well as from a project's folder:
 //
-//   import { connect } from '@bigmistqke/whiteboard/api'
+//   import { connect } from '@bigmistqke/workpad/api'
 //
-//   const wb = await connect()                     // this folder's project, else the shared server
-//   for (const form of await wb.forms({ state: 'open' }))
+//   const wp = await connect()                     // this folder's project, else the shared server
+//   for (const form of await wp.forms({ state: 'open' }))
 //     console.log(form.project, form.page, form.question, form.options.map(o => o.label))
-//   await wb.hold({ page: 'awaiting-you', name: 'merge-2152' }, 'waits for !2145')
-//   for await (const e of wb.live({ kind: ['answer', 'chat'] })) console.log(e.project, e.page, e.type, e.data)
+//   await wp.hold({ page: 'awaiting-you', name: 'merge-2152' }, 'waits for !2145')
+//   for await (const e of wp.live({ kind: ['answer', 'chat'] })) console.log(e.project, e.page, e.type, e.data)
 //
-// A command gets the same client as `ctx.wb` (CommandContext), connected to its project.
+// A command gets the same client as `ctx.wp` (CommandContext), connected to its project.
 //
 // It sits on the server's HTTP API (the README's API section), which any language can call:
 //   GET  /api/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
@@ -31,7 +31,7 @@ import path from 'node:path'
 import { findProjectDir, project as projectAt } from './config.ts'
 import { machineServerFile } from './entries.ts'
 import { projectServer, recordedOrigin, sharedServer } from './running.ts'
-import type { FormState, Listener, PageStatus, WbEvent } from './define.ts'
+import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
 import type { Anchor } from './anchors.ts'
 import { kindOf } from './state.ts'
 import type {
@@ -64,14 +64,14 @@ export type {
   PageStatus,
   ProjectInfo,
   SubscriptionInfo,
-  WbEvent,
+  WpEvent,
 }
 
 /** Where to connect, and as whom. */
 export interface ConnectOptions {
   /**
    * A server's address: a project's own (`http://localhost:4777`), the shared server
-   * (`http://localhost:4790`), or a project under it (`https://whiteboard.local/rg/develop`).
+   * (`http://localhost:4790`), or a project under it (`https://workpad.local/rg/develop`).
    */
   url?: string
   /** a project's folder (or a folder inside it): the server that serves it, its own or the shared one */
@@ -79,12 +79,12 @@ export interface ConnectOptions {
   /** the machine's shared server, as its record in the machine folder says */
   shared?: boolean
   /**
-   * The token the writes send (each project has its own, in `.whiteboard/token`): one for every
+   * The token the writes send (each project has its own, in `.workpad/token`): one for every
    * project, or one per project. Without it, a project's token is read from its folder when this
    * machine has it.
    */
   token?: string | ((project: ProjectInfo) => string | null | undefined)
-  /** who writes: the `by` of what is appended (default: WHITEBOARD_AGENT) */
+  /** who writes: the `by` of what is appended (default: WORKPAD_AGENT) */
   agent?: string | null
 }
 
@@ -98,7 +98,7 @@ export interface Scope {
 }
 
 /** An error the server answered with: its status and what it said. */
-export class WhiteboardError extends Error {
+export class WorkpadError extends Error {
   readonly status: number
   constructor(message: string, status: number) {
     super(message)
@@ -106,15 +106,15 @@ export class WhiteboardError extends Error {
   }
 }
 
-/** A connection to a whiteboard server: every call an HTTP request. */
-export interface Whiteboard {
+/** A connection to a workpad server: every call an HTTP request. */
+export interface Workpad {
   /** the server's address: its origin, and the project's path under it when connected to one project */
   url(): Promise<string>
   /** the projects it serves: one for a project's server */
   projects(): Promise<ProjectInfo[]>
   /** the pages, each with its title, address, subscribers, questions and how much waits on it */
   pages(scope?: Scope): Promise<PageInfo[]>
-  /** what is open on each page, as `whiteboard status` reports it (PageStatus), with its project */
+  /** what is open on each page, as `workpad status` reports it (PageStatus), with its project */
   status(scope?: Scope): Promise<(PageStatus & { project: string })[]>
   /**
    * The forms: each question with its text, options, anchor, when it was asked, where it stands
@@ -136,7 +136,7 @@ export interface Whiteboard {
   subscriptions(query?: Scope & { agent?: string }): Promise<SubscriptionInfo[]>
   /** the agents each project knows: their name, subscriptions, what they listen on now, when last seen */
   agents(scope?: { project?: string }): Promise<AgentInfo[]>
-  /** who listens now (a running `whiteboard listen`, a channel) */
+  /** who listens now (a running `workpad listen`, a channel) */
   listeners(scope?: Scope): Promise<(Listener & { project: string })[]>
   /** what a page can be linked to: `#form:pick`, a heading's slug… */
   anchors(page: string, scope?: { project?: string }): Promise<Anchor[]>
@@ -150,16 +150,16 @@ export interface Whiteboard {
     scope?: { project?: string },
   ): Promise<{ page: string; file: string; url: string; created: boolean }>
   /** hold a form, with why ("waits for !2145"): it doesn't wait for the reader until released */
-  hold(form: FormRef, reason: string): Promise<WbEvent>
+  hold(form: FormRef, reason: string): Promise<WpEvent>
   /** release a held form: open again */
-  release(form: FormRef): Promise<WbEvent>
+  release(form: FormRef): Promise<WpEvent>
   /** settle a form answered elsewhere: it no longer counts as unanswered */
-  settle(form: FormRef): Promise<{ event: WbEvent | null; forms: string[]; skipped: { name: string; state: string }[] }>
+  settle(form: FormRef): Promise<{ event: WpEvent | null; forms: string[]; skipped: { name: string; state: string }[] }>
   /** say the agent is done with these events (answers): no listen hands them out again */
   handled(
     events: string | LiveEvent | (string | LiveEvent)[],
     scope?: { project?: string },
-  ): Promise<{ handled: WbEvent[]; already: string[] }>
+  ): Promise<{ handled: WpEvent[]; already: string[] }>
 }
 
 /** What a client needs of where it connects: the server's origin, and the project's path when it is one project's. */
@@ -170,18 +170,18 @@ export interface Target {
 }
 
 /**
- * Connect to a whiteboard server: a URL (`'http://localhost:4777'`, `'https://whiteboard.local/rg/develop'`),
+ * Connect to a workpad server: a URL (`'http://localhost:4777'`, `'https://workpad.local/rg/develop'`),
  * a project's folder, or options. Without any: the project of the current folder (its own server, or
  * the shared server's path for it), else the shared server. It asks the server once, to know what it
  * is; a server that doesn't run is an error that says so.
  */
-export async function connect(target?: string | ConnectOptions): Promise<Whiteboard> {
+export async function connect(target?: string | ConnectOptions): Promise<Workpad> {
   const options: ConnectOptions =
     typeof target === 'string' ? (/^https?:\/\//.test(target) ? { url: target } : { dir: target }) : (target ?? {})
   const at = await locate(options)
-  const wb = client(async () => at, options)
-  await wb.projects()
-  return wb
+  const wp = client(async () => at, options)
+  await wp.projects()
+  return wp
 }
 
 /** Where `options` point: a URL as it is; a folder's project; else this folder's, else the shared server. */
@@ -189,12 +189,12 @@ async function locate(options: ConnectOptions): Promise<Target> {
   if (options.url) return probe(options.url)
   const dir = options.shared ? null : findProjectDir(options.dir ?? process.cwd())
   if (options.dir && !dir)
-    throw new Error(`${options.dir} is not in a whiteboard project (no .whiteboard/ folder in it or above it)`)
+    throw new Error(`${options.dir} is not in a workpad project (no .workpad/ folder in it or above it)`)
   if (dir) {
     const url = await projectServer(projectAt(dir)!)
     if (!url)
       throw new Error(
-        `no server serves ${dir}: \`whiteboard show <page>\` there starts its own, and the shared server is started outside the agents' sandboxes`,
+        `no server serves ${dir}: \`workpad show <page>\` there starts its own, and the shared server is started outside the agents' sandboxes`,
       )
     return probe(url)
   }
@@ -214,7 +214,7 @@ export async function probe(url: string): Promise<Target> {
     const res = await fetch(`${clean}/api/health`, { signal: AbortSignal.timeout(5000) })
     health = (await res.json()) as typeof health
   } catch (err) {
-    throw new Error(`no whiteboard server answers at ${clean}: ${(err as Error).message}`)
+    throw new Error(`no workpad server answers at ${clean}: ${(err as Error).message}`)
   }
   const { origin, pathname } = new URL(clean)
   if (health.hub) return { origin: `${origin}${pathname === '/' ? '' : pathname}`, base: null }
@@ -240,10 +240,10 @@ const query = (q: Record<string, unknown>) => {
 export function client(
   target: () => Promise<Target>,
   options: Omit<ConnectOptions, 'url' | 'dir' | 'shared'> = {},
-): Whiteboard {
+): Workpad {
   let at: Promise<Target> | null = null
   const where = () => (at ??= target().catch(err => ((at = null), Promise.reject(err))))
-  const agent = options.agent !== undefined ? options.agent : (process.env.WHITEBOARD_AGENT ?? null)
+  const agent = options.agent !== undefined ? options.agent : (process.env.WORKPAD_AGENT ?? null)
   let known: ProjectInfo[] | null = null
 
   async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -253,9 +253,9 @@ export function client(
     try {
       body = text ? JSON.parse(text) : null
     } catch {
-      throw new WhiteboardError(`${url}: not JSON (${res.status})`, res.status)
+      throw new WorkpadError(`${url}: not JSON (${res.status})`, res.status)
     }
-    if (!res.ok) throw new WhiteboardError((body as { error?: string } | null)?.error ?? res.statusText, res.status)
+    if (!res.ok) throw new WorkpadError((body as { error?: string } | null)?.error ?? res.statusText, res.status)
     return body as T
   }
 
@@ -310,7 +310,7 @@ export function client(
     const t = typeof options.token === 'function' ? options.token(p) : options.token
     if (t) return t
     try {
-      return fs.readFileSync(path.join(p.dir, '.whiteboard', 'token'), 'utf8').trim()
+      return fs.readFileSync(path.join(p.dir, '.workpad', 'token'), 'utf8').trim()
     } catch {
       return null
     }
@@ -322,7 +322,7 @@ export function client(
     const token = tokenOf(p)
     return request<T>(await at_(p, route), {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...(token ? { 'x-whiteboard-token': token } : {}) },
+      headers: { 'content-type': 'application/json', ...(token ? { 'x-workpad-token': token } : {}) },
       body: JSON.stringify({ ...body, ...(agent ? { agent } : {}) }),
     })
   }
@@ -359,7 +359,7 @@ export function client(
           await new Promise(r => setTimeout(r, 1000))
           continue
         }
-        if (!res.ok || !res.body) throw new WhiteboardError(`${url}: ${res.status} ${res.statusText}`, res.status)
+        if (!res.ok || !res.body) throw new WorkpadError(`${url}: ${res.status} ${res.statusText}`, res.status)
         const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
         let buf = ''
         try {
@@ -409,7 +409,7 @@ export function client(
     },
     chats: ({ project, ...q } = {}) => list<ChatInfo>('chats', q, project),
     async events({ project, ...q } = {}) {
-      return (await each<WbEvent>('/api/events', q, project)).map(e => ({ ...e, kind: kindOf(e) }))
+      return (await each<WpEvent>('/api/events', q, project)).map(e => ({ ...e, kind: kindOf(e) }))
     },
     live,
     subscriptions: ({ project, ...q } = {}) => list<SubscriptionInfo>('subscriptions', q, project),
@@ -421,8 +421,8 @@ export function client(
       return request<Anchor[]>(`${await at_(p, '/api/anchors')}${query({ page })}`)
     },
     writePage: (page, markdown, { project } = {}) => write(project, '/api/page', { page, markdown }),
-    hold: (ref, reason) => formWrite<{ event: WbEvent }>('hold', ref, { reason }).then(r => r.event),
-    release: ref => formWrite<{ event: WbEvent }>('release', ref).then(r => r.event),
+    hold: (ref, reason) => formWrite<{ event: WpEvent }>('hold', ref, { reason }).then(r => r.event),
+    release: ref => formWrite<{ event: WpEvent }>('release', ref).then(r => r.event),
     settle: ref => formWrite('settle', ref),
     async handled(events, { project } = {}) {
       const all = Array.isArray(events) ? events : [events]
@@ -432,9 +432,9 @@ export function client(
         const key = typeof e === 'string' ? project : (e.project ?? project)
         byProject.set(key, [...(byProject.get(key) ?? []), typeof e === 'string' ? e : e.id])
       }
-      const out = { handled: [] as WbEvent[], already: [] as string[] }
+      const out = { handled: [] as WpEvent[], already: [] as string[] }
       for (const [p, ids] of byProject) {
-        const r = await write<{ handled: WbEvent[]; already: string[] }>(p, '/api/handled', { ids })
+        const r = await write<{ handled: WpEvent[]; already: string[] }>(p, '/api/handled', { ids })
         out.handled.push(...r.handled)
         out.already.push(...r.already)
       }

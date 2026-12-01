@@ -1,5 +1,5 @@
 // What waits for the reader on a page, and how to say what is open on it: one definition for the
-// server (`whiteboard status`, the hooks, the header and overview) and the page in the browser
+// server (`workpad status`, the hooks, the header and overview) and the page in the browser
 // alike. No Node in it, so the browser runtime uses the same module.
 //
 // What waits for the reader is their to-do, not whether an agent's process runs: a question they
@@ -17,25 +17,25 @@
 //   settled   answered elsewhere: an agent settled it (SETTLE)
 //
 // An answer (any event of the reader's an agent is handed) is received once a wait or watch printed
-// it, or the agent said it has it (`whiteboard:received`), so no other one takes it too; it is
-// handled once the agent is done with it: it said so (`whiteboard handled`, a `whiteboard:handled`
+// it, or the agent said it has it (`workpad:received`), so no other one takes it too; it is
+// handled once the agent is done with it: it said so (`workpad handled`, a `workpad:handled`
 // naming it), or replied to it, after it:
 // an event of the agent's whose `replyTo` is the answer or the answer's own `replyTo` (a reply in
 // the same thread), or whose `chat` is the answer's chat or, for a form's answer, the form's name.
 // A received answer not handled is handed out again by the next wait on its page.
 // Whether an agent listens is told apart where it helps when something goes wrong: the toast after
-// a submit, and `whiteboard status` (`unheard`: open, and no wait or watch takes it).
+// a submit, and `workpad status` (`unheard`: open, and no wait or watch takes it).
 //
 // A message is an agent's event of a type a plugin declares `forReader` (a reply in a comment
-// thread, a chat message). It is unread until a `whiteboard:read` event from the reader names it,
+// thread, a chat message). It is unread until a `workpad:read` event from the reader names it,
 // which the page appends once the message has been in view; one the agent replaced (`replaces`)
 // no longer counts, nor one in a chat no longer on the page (its form or block taken off): the page
 // keeps those folded after its content, as a record, not as something to read.
-import type { FormState, Listener, Marks, PageStatus, WbEvent } from './define.ts'
+import type { FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
 
 /**
  * Can this be a question's name, the type of its answers? Not with a colon: types with one belong
- * to whiteboard (`whiteboard:handled`) or a plugin (`comments:reply`, `chat:message`),
+ * to workpad (`workpad:handled`) or a plugin (`comments:reply`, `chat:message`),
  * named after its owner, so a form's answers never mix with their events.
  */
 export const isQuestionName = (name: string): boolean => !!name && !name.includes(':')
@@ -53,14 +53,14 @@ export interface Hold {
 }
 
 /** Does this event of an agent's name `name` among its `forms`? (SETTLE, HOLD, RELEASE) */
-const names = (e: WbEvent, type: string, name: string): boolean =>
+const names = (e: WpEvent, type: string, name: string): boolean =>
   e.type === type && !fromReader(e) && Array.isArray(e.data?.forms) && (e.data.forms as unknown[]).includes(name)
 
 /**
  * The hold on question `name` in force, or null: the latest HOLD naming it, unless a RELEASE or a
  * SETTLE came after it. Only the command line's count, as with SETTLE.
  */
-export function holdOf(name: string, events: WbEvent[]): Hold | null {
+export function holdOf(name: string, events: WpEvent[]): Hold | null {
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i]!
     if (names(e, RELEASE, name) || names(e, SETTLE, name)) return null
@@ -86,7 +86,7 @@ export function settleNested<T extends { name: string; state: FormState }>(quest
  * Was this event written by the reader (a form submit, a comment), not by an agent? Agents write
  * through the command line, which marks its events `from: 'cli'`: an agent's reply, a claim, a mark.
  */
-export const fromReader = (event: WbEvent): boolean => event.from !== 'cli'
+export const fromReader = (event: WpEvent): boolean => event.from !== 'cli'
 
 /** Does a listener's page filter cover `page`? An empty filter covers every page. */
 export const covers = (l: Listener, page: string): boolean =>
@@ -100,13 +100,13 @@ export const covers = (l: Listener, page: string): boolean =>
  */
 export function questionState(
   name: string,
-  events: WbEvent[],
+  events: WpEvent[],
   listeners: Listener[],
   marks: Marks,
-): { state: FormState; last: WbEvent | undefined; hold: Hold | null } {
+): { state: FormState; last: WpEvent | undefined; hold: Hold | null } {
   const last = events.findLast(e => e.type === name && fromReader(e))
   const askedAgain = listeners.some(l => l.type === name)
-  // settled by an agent (`whiteboard settle`) since its last answer: an answer after it opens it again
+  // settled by an agent (`workpad settle`) since its last answer: an answer after it opens it again
   const settled = events.findLastIndex(e => names(e, SETTLE, name))
   const shut = settled >= 0 && settled > (last ? events.lastIndexOf(last) : -1)
   const state: FormState = !last
@@ -130,26 +130,26 @@ export const heard = (name: string, listeners: Listener[]): boolean =>
   listeners.some(l => l.type === null || l.type === name)
 
 /** The type of the event the page appends once messages were in view: `{ ids }`. */
-export const READ = 'whiteboard:read'
+export const READ = 'workpad:read'
 
 /**
- * The type of the event `whiteboard scroll` appends: show the reader a place on a page, `{ to }`. A
+ * The type of the event `workpad scroll` appends: show the reader a place on a page, `{ to }`. A
  * page applies the latest one that came after it loaded, as it comes or once its live channel is
  * back.
  */
-export const SCROLL = 'whiteboard:scroll'
+export const SCROLL = 'workpad:scroll'
 
 /**
  * The agent's messages on a page the reader hasn't read: events from the agent of a type
- * `isMessage` says is for the reader, not named by a `whiteboard:read` from the reader, not
+ * `isMessage` says is for the reader, not named by a `workpad:read` from the reader, not
  * replaced by a later one (`replaces`), and, given the page's `chats`, not in a chat (`data.chat`)
  * that is no longer among them.
  */
 export function unreadMessages(
-  events: WbEvent[],
+  events: WpEvent[],
   isMessage: (type: string) => boolean,
   chats?: ReadonlySet<string> | null,
-): WbEvent[] {
+): WpEvent[] {
   const read = new Set<string>()
   const replaced = new Set<string>()
   for (const e of events) {
@@ -157,7 +157,7 @@ export function unreadMessages(
       for (const id of (e.data?.ids as unknown[] | undefined) ?? []) read.add(String(id))
     if (e.data?.replaces) replaced.add(String(e.data.replaces))
   }
-  const offPage = (e: WbEvent) => !!chats && typeof e.data?.chat === 'string' && !chats.has(e.data.chat)
+  const offPage = (e: WpEvent) => !!chats && typeof e.data?.chat === 'string' && !chats.has(e.data.chat)
   return events.filter(
     e => !fromReader(e) && isMessage(e.type) && !read.has(e.id) && !replaced.has(e.id) && !offPage(e),
   )
@@ -167,51 +167,51 @@ export function unreadMessages(
 export const awaiting = (p: Pick<PageStatus, 'open' | 'unread'>): number => p.open.length + p.unread.length
 
 /**
- * The type of the event that says the agent handled another (`whiteboard handled`): `{ event: <its id> }`.
+ * The type of the event that says the agent handled another (`workpad handled`): `{ event: <its id> }`.
  * Named for picking an answer up; older logs wrote it when a wait printed one, so those stay handled.
  */
-export const HANDLED = 'whiteboard:handled'
+export const HANDLED = 'workpad:handled'
 
 /**
- * The type of the event that settles questions (`whiteboard settle`): `{ forms: [<name>…] }`. An
+ * The type of the event that settles questions (`workpad settle`): `{ forms: [<name>…] }`. An
  * agent settles those a conclusion reached elsewhere (in a chat, the design moving on) answered:
  * open, they'd stay "unanswered" for good. Only the command line's count, as with RECEIVED.
  */
-export const SETTLE = 'whiteboard:settle'
+export const SETTLE = 'workpad:settle'
 
 /**
- * The type of the event that holds questions (`whiteboard hold`): `{ forms: [<name>…], reason }`. A
+ * The type of the event that holds questions (`workpad hold`): `{ forms: [<name>…], reason }`. A
  * held question waits on something other than the reader (another merge request, a decision
  * elsewhere): it doesn't count as waiting for them, and it isn't settled: once released (RELEASE)
  * it is open again. The page shows it held, with the reason. Only the command line's count.
  */
-export const HOLD = 'whiteboard:hold'
+export const HOLD = 'workpad:hold'
 
-/** The type of the event that releases held questions (`whiteboard release`): `{ forms: [<name>…] }`. */
-export const RELEASE = 'whiteboard:release'
+/** The type of the event that releases held questions (`workpad release`): `{ forms: [<name>…] }`. */
+export const RELEASE = 'workpad:release'
 
 /** The type of the event a wait or watch appends when it prints an answer: `{ event: <its id> }`. */
-export const RECEIVED = 'whiteboard:received'
+export const RECEIVED = 'workpad:received'
 
 /**
- * The type of the event that subscribes an identity to a page (its `by`): `whiteboard new` for the
- * page it makes, `whiteboard listen --page` for the pages it listens on (and `listen --channel` without
+ * The type of the event that subscribes an identity to a page (its `by`): `workpad new` for the
+ * page it makes, `workpad listen --page` for the pages it listens on (and `listen --channel` without
  * a page for every page, on the page `''`; a subscription covers the pages below it), when it is someone (`--agent`,
- * `WHITEBOARD_AGENT`, a plugin's session). A subscription outlasts the command: what is left on the page
+ * `WORKPAD_AGENT`, a plugin's session). A subscription outlasts the command: what is left on the page
  * is the subscriber's to see to (the turn-end check), and a channel follows it. The colon keeps it
  * apart from form names, which are event types too.
  */
-export const SUBSCRIBE = 'whiteboard:subscribe'
+export const SUBSCRIBE = 'workpad:subscribe'
 
 /**
- * The type of the event that takes an agent's subscriptions off (`whiteboard agent unsubscribe`):
+ * The type of the event that takes an agent's subscriptions off (`workpad agent unsubscribe`):
  * `{ agent, page? }`, on no page; without a page, all of them. Its `by` is whoever ran it.
  */
-export const UNSUBSCRIBE = 'whiteboard:unsubscribe'
+export const UNSUBSCRIBE = 'workpad:unsubscribe'
 
 /** The subscriptions in force, in the order they were made: each not taken off by a later UNSUBSCRIBE. */
-export function subscriptions(events: WbEvent[]): WbEvent[] {
-  let live: WbEvent[] = []
+export function subscriptions(events: WpEvent[]): WpEvent[] {
+  let live: WpEvent[] = []
   for (const e of events) {
     if (e.type === SUBSCRIBE && e.by) live.push(e)
     else if (e.type === UNSUBSCRIBE && typeof e.data?.agent === 'string') {
@@ -224,12 +224,12 @@ export function subscriptions(events: WbEvent[]): WbEvent[] {
 
 /**
  * The type of the event that names an agent (its `by`): `{ name }`, on no page, so a page deleted
- * keeps it. `whiteboard agent name` keeps one per agent: setting one drops the one before.
+ * keeps it. `workpad agent name` keeps one per agent: setting one drops the one before.
  */
-export const NAME = 'whiteboard:name'
+export const NAME = 'workpad:name'
 
 /** Each agent's name, by its id: the latest each gave itself. */
-export function namesOf(events: WbEvent[]): Map<string, string> {
+export function namesOf(events: WpEvent[]): Map<string, string> {
   const names = new Map<string, string>()
   for (const e of events)
     if (e.type === NAME && e.from === 'cli' && e.by && typeof e.data?.name === 'string') names.set(e.by, e.data.name)
@@ -237,18 +237,18 @@ export function namesOf(events: WbEvent[]): Map<string, string> {
 }
 
 /** The ids of the answers a wait or watch printed. Only the command line's marks count. */
-export function receivedIds(events: WbEvent[]): Set<string> {
+export function receivedIds(events: WpEvent[]): Set<string> {
   return new Set(events.filter(e => e.type === RECEIVED && !fromReader(e)).map(e => String(e.data?.event)))
 }
 
 /**
  * Where a channel catches up from, for `agent` on `page`: the subscription it took the page on with
- * through its channel (`whiteboard listen --channel`, data `{ channel: true }`, on the page, one above
+ * through its channel (`workpad listen --channel`, data `{ channel: true }`, on the page, one above
  * it, or every page `''`). Before it, what someone already received is the past, and is skipped
  * (handOut's skipReceivedBefore); the reader's answers never are. Null when the page is the agent's
  * otherwise too (it made it, or listened on it by name): then it has all of it.
  */
-export function channelSince(events: WbEvent[], agent: string, page: string): string | null {
+export function channelSince(events: WpEvent[], agent: string, page: string): string | null {
   let since: string | null = null
   for (const e of subscriptions(events)) {
     if (e.by !== agent) continue
@@ -260,12 +260,12 @@ export function channelSince(events: WbEvent[], agent: string, page: string): st
 }
 
 /**
- * The ids of the reader's events the agent handled: acknowledged (`whiteboard:handled`), or replied
+ * The ids of the reader's events the agent handled: acknowledged (`workpad:handled`), or replied
  * to after them (see the top of this file). The log is gone through once: each of the reader's
  * events is filed under what a reply would name (its id, its thread, its chat, its form), and an
  * agent's event takes out all filed under what it names.
  */
-export function handledIds(events: WbEvent[]): Set<string> {
+export function handledIds(events: WpEvent[]): Set<string> {
   const done = new Set<string>()
   const filed = new Map<string, string[]>()
   const file = (key: string, id: string) => filed.set(key, [...(filed.get(key) ?? []), id])
@@ -279,7 +279,7 @@ export function handledIds(events: WbEvent[]): Set<string> {
       if (!fromReader(e)) done.add(String(d.event))
       continue
     }
-    if (e.type.startsWith('whiteboard:')) continue
+    if (e.type.startsWith('workpad:')) continue
     if (fromReader(e)) {
       file(`id:${e.id}`, e.id)
       if (d.replyTo) file(`id:${d.replyTo}`, e.id)
@@ -299,10 +299,10 @@ export function handledIds(events: WbEvent[]): Set<string> {
  * The chats on a page waiting for the agent: those whose latest message is the reader's. A chat is
  * what events share a `chat` name.
  */
-export function awaitingReply(events: WbEvent[]): string[] {
-  const lastBy = new Map<string, WbEvent>()
+export function awaitingReply(events: WpEvent[]): string[] {
+  const lastBy = new Map<string, WpEvent>()
   for (const e of events)
-    if (typeof e.data?.chat === 'string' && !e.type.startsWith('whiteboard:')) lastBy.set(e.data.chat, e)
+    if (typeof e.data?.chat === 'string' && !e.type.startsWith('workpad:')) lastBy.set(e.data.chat, e)
   return [...lastBy].filter(([, e]) => fromReader(e)).map(([chat]) => chat)
 }
 
@@ -320,7 +320,7 @@ export interface StatusPage {
 export interface StatusInput {
   pages: StatusPage[]
   /** the whole log */
-  events: WbEvent[]
+  events: WpEvent[]
   /** the running waits and watches covering a page */
   listeners: (page: string) => Listener[]
   /** the event types handed to an agent (a form's answers; plugins' events declared handOut) */
@@ -329,7 +329,7 @@ export interface StatusInput {
   forReader: (type: string) => boolean
 }
 
-/** A project's status at one moment: what `whiteboard status`, the page lists and the log's marks take. */
+/** A project's status at one moment: what `workpad status`, the page lists and the log's marks take. */
 export interface ProjectStatus {
   /** per page, in the order given */
   pages: PageStatus[]
@@ -349,7 +349,7 @@ export interface ProjectStatus {
  */
 /**
  * Who is subscribed to page `id`: to it, to a page above it (`design` covers `design/items`, as a
- * listen on it does), or to every page (`''`, `whiteboard listen --channel` without a page), each once.
+ * listen on it does), or to every page (`''`, `workpad listen --channel` without a page), each once.
  */
 function subscribersOf(subscribers: Map<string, string[]>, id: string): string[] {
   const all = new Set<string>()
@@ -362,7 +362,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
   const received = receivedIds(events)
   const handled = handledIds(events)
   const marks: Marks = { received: id => received.has(id), handled: id => handled.has(id) }
-  const byPage = new Map<string, WbEvent[]>()
+  const byPage = new Map<string, WpEvent[]>()
   const subscribers = new Map<string, string[]>()
   const last = new Map<string, string>()
   for (const e of events) {
@@ -421,11 +421,11 @@ export function statusLines(p: PageStatus, file: string, { waiting = true } = {}
       `${p.unreceived.length} answer${p.unreceived.length > 1 ? 's' : ''} no agent received (${[...new Set(p.unreceived.map(e => e.type))].join(', ')})`,
     )
   if (p.unheard.length) lines.push(`nobody listens for ${p.unheard.join(', ')}`)
-  if (lines.length) lines.push(`→ whiteboard listen --wait --page ${file}`)
+  if (lines.length) lines.push(`→ workpad listen --wait --page ${file}`)
   // handed out, not yet acted on: the agent replies, or acks them; a wait hands them out again
   if (p.unhandled.length)
     lines.push(
-      `${p.unhandled.length} answer${p.unhandled.length > 1 ? 's' : ''} handed out and not handled → reply in its chat, or whiteboard handled ${p.unhandled.map(e => e.id).join(' ')}`,
+      `${p.unhandled.length} answer${p.unhandled.length > 1 ? 's' : ''} handed out and not handled → reply in its chat, or workpad handled ${p.unhandled.map(e => e.id).join(' ')}`,
     )
   if (p.awaitingReply.length)
     lines.push(`waiting for a reply: the chat${p.awaitingReply.length > 1 ? 's' : ''} ${p.awaitingReply.join(', ')}`)
@@ -447,14 +447,14 @@ export const whose = (p: PageStatus, me: string | null, names: Map<string, strin
 export const CHAT_MESSAGE = 'chat:message'
 
 /** Is this a chat message of the agent's, which shows as a small page (forms and all)? */
-export const isAgentMessage = (e: WbEvent): boolean =>
+export const isAgentMessage = (e: WpEvent): boolean =>
   e.type === CHAT_MESSAGE && !fromReader(e) && typeof e.data?.chat === 'string'
 
 /**
  * The agent's messages in one chat of a page as they show, in order: those a later one replaced
  * (`replaces`) left out.
  */
-export function agentMessagesIn(events: WbEvent[], page: string, chat: string): WbEvent[] {
+export function agentMessagesIn(events: WpEvent[], page: string, chat: string): WpEvent[] {
   const own = events.filter(e => e.page === page && isAgentMessage(e) && e.data.chat === chat)
   const replaced = new Set(
     own

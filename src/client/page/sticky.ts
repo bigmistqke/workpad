@@ -7,7 +7,7 @@
 // reader lands at the title, not somewhere far below where the content was.
 
 function place(body: HTMLElement) {
-  const nav = document.querySelector<HTMLElement>('.wb-nav')
+  const nav = document.querySelector<HTMLElement>('.wp-nav')
   const base = nav ? nav.getBoundingClientRect().height : 0
   for (const summary of body.querySelectorAll<HTMLElement>('details > summary')) {
     let top = base,
@@ -21,9 +21,9 @@ function place(body: HTMLElement) {
       if (outer && d.open) top += outer.getBoundingClientRect().height
       depth++
     }
-    summary.style.setProperty('--wb-sticky-top', `${top}px`)
+    summary.style.setProperty('--wp-sticky-top', `${top}px`)
     // an inner summary that scrolls away goes under the ones around it, all under the header
-    summary.style.setProperty('--wb-sticky-z', String(Math.max(1, 4 - depth)))
+    summary.style.setProperty('--wp-sticky-z', String(Math.max(1, 4 - depth)))
   }
 }
 
@@ -32,7 +32,7 @@ function keepTitle(e: MouseEvent) {
   const summary = (e.target as HTMLElement).closest?.('summary')
   const details = summary?.parentElement
   if (!summary || !(details instanceof HTMLDetailsElement) || !details.open) return
-  const top = parseFloat(summary.style.getPropertyValue('--wb-sticky-top')) || 0
+  const top = parseFloat(summary.style.getPropertyValue('--wp-sticky-top')) || 0
   // stuck: the details starts above where its title is held
   if (details.getBoundingClientRect().top >= top - 1) return
   requestAnimationFrame(() => scrollBy({ top: details.getBoundingClientRect().top - top }))
@@ -40,7 +40,7 @@ function keepTitle(e: MouseEvent) {
 
 export function trackSticky(main: HTMLElement, onRendered: (fn: () => void) => void) {
   // the reading area: the content and the lists after it (a page without one: the content alone)
-  const body = main.closest<HTMLElement>('.wb-body') ?? main
+  const body = main.closest<HTMLElement>('.wp-body') ?? main
   body.addEventListener('click', keepTitle)
   let frame = 0
   const later = () => {

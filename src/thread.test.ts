@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { WbEvent } from './define.ts'
+import type { WpEvent } from './define.ts'
 import { thread } from './thread.ts'
 
 const ev = (
@@ -9,7 +9,7 @@ const ev = (
   data: Record<string, unknown>,
   from?: 'cli',
   ts = '2026-11-26T14:30:00Z',
-): WbEvent => ({
+): WpEvent => ({
   id,
   ts,
   page: 'decisions',

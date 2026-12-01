@@ -12,7 +12,7 @@ let box: HTMLElement | null = null
 function place(corner: HTMLElement) {
   if (box?.isConnected) return box
   box = document.createElement('div')
-  box.className = 'wb-toasts'
+  box.className = 'wp-toasts'
   box.setAttribute('role', 'status')
   box.setAttribute('aria-live', 'polite')
   corner.append(box)
@@ -31,21 +31,21 @@ export function createToast(corner: () => HTMLElement) {
       el.remove()
     }
     el.type = 'button'
-    el.className = 'wb-toast'
+    el.className = 'wp-toast'
     el.dataset.kind = kind
     if (name) el.dataset.toast = name
     el.style.order = String(order)
     const label = document.createElement('span')
-    label.className = 'wb-toast-text'
+    label.className = 'wp-toast-text'
     label.textContent = text
     el.append(label)
     let more: HTMLElement | null = null
     let detail: HTMLElement | null = null
     if (details) {
       more = document.createElement('span')
-      more.className = 'wb-toast-more'
+      more.className = 'wp-toast-more'
       detail = document.createElement('span')
-      detail.className = 'wb-toast-details'
+      detail.className = 'wp-toast-details'
       detail.textContent = details
       // read out with the toast, folded or not
       el.setAttribute('aria-description', details)
@@ -63,20 +63,20 @@ export function createToast(corner: () => HTMLElement) {
     }
     if (onDismiss) {
       const x = document.createElement('span')
-      x.className = 'wb-toast-dismiss'
+      x.className = 'wp-toast-dismiss'
       x.textContent = '✕'
       x.title = x.ariaLabel = 'Dismiss'
       el.append(x)
     }
     el.addEventListener('click', e => {
       const target = e.target as HTMLElement
-      if (onDismiss && target.closest('.wb-toast-dismiss')) {
+      if (onDismiss && target.closest('.wp-toast-dismiss')) {
         close()
         onDismiss()
         return
       }
       // the ▸, or the details themselves: fold or unfold, nothing else
-      if (details && target.closest('.wb-toast-more, .wb-toast-details')) return fold(!el.hasAttribute('data-open'))
+      if (details && target.closest('.wp-toast-more, .wp-toast-details')) return fold(!el.hasAttribute('data-open'))
       if (ms) close()
       onClick?.()
     })

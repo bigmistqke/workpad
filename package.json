@@ -1,14 +1,14 @@
 {
-  "name": "@bigmistqke/whiteboard",
+  "name": "@bigmistqke/workpad",
   "version": "0.17.0",
-  "description": "A whiteboard for you and your agent: it writes markdown pages you read live in the browser, you answer through forms it waits on",
+  "description": "A workpad for you and your agent: it writes markdown pages you read live in the browser, you answer through forms it waits on",
   "keywords": [
     "agent",
     "ai",
     "markdown",
     "live-reload",
     "forms",
-    "whiteboard",
+    "workpad",
     "agent-skills",
     "skill",
     "cli"
@@ -17,13 +17,13 @@
   "author": "bigmistqke",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bigmistqke/whiteboard.git"
+    "url": "git+https://github.com/bigmistqke/workpad.git"
   },
-  "homepage": "https://github.com/bigmistqke/whiteboard#readme",
-  "bugs": "https://github.com/bigmistqke/whiteboard/issues",
+  "homepage": "https://github.com/bigmistqke/workpad#readme",
+  "bugs": "https://github.com/bigmistqke/workpad/issues",
   "type": "module",
   "bin": {
-    "whiteboard": "dist/bin/whiteboard.js"
+    "workpad": "dist/bin/workpad.js"
   },
   "exports": {
     ".": {
@@ -101,7 +101,7 @@
     "prepare": "node build.ts",
     "prepublishOnly": "npm run check && npm test",
     "release": "npm run check && npm test && bumpp --commit 'Release v%s' && npm publish --access public",
-    "start": "node bin/whiteboard.ts serve",
+    "start": "node bin/workpad.ts serve",
     "check": "tsc -p tsconfig.json",
     "format": "prettier --write .",
     "test": "node --test --test-force-exit 'src/**/*.test.ts' 'plugins/**/*.test.ts'",

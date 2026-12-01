@@ -33,7 +33,7 @@ const BASE_CSS = new URL('../client/page/base.css', import.meta.url)
 // `html` template: the bundler writes `</script` in strings as `<\/script`, which in a tagged
 // template would change the raw text the tag gets, so it rewrites the template into a helper call
 const THEME_SCRIPT = raw(
-  `<script>try{const t=localStorage.getItem('wb-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;const b=new URLSearchParams(location.search).get('columns')||localStorage.getItem('wb-board');if(b==='project')document.documentElement.dataset.wbBoard=b}catch{}</script>`,
+  `<script>try{const t=localStorage.getItem('wp-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;const b=new URLSearchParams(location.search).get('columns')||localStorage.getItem('wp-board');if(b==='project')document.documentElement.dataset.wpBoard=b}catch{}</script>`,
 )
 
 const CODE_LANG: Record<string, string> = {
@@ -72,7 +72,7 @@ export function titleOf(file: string, fallback: string) {
 function crumbs(id: string, name: string, base: string, entry?: RenderContext['entry']) {
   const parts = id ? id.split('/') : []
   // under a shared server, the overview of every project comes first, by its own name
-  const above = entry ? html`<a href="/">whiteboard</a> / ` : ''
+  const above = entry ? html`<a href="/">workpad</a> / ` : ''
   return html`${above}<a href="${base}/">${name}</a
     >${parts.map((p, i) => html` / <a href="${base}/${parts.slice(0, i + 1).join('/')}">${p}</a>`)}`
 }
@@ -80,21 +80,21 @@ function crumbs(id: string, name: string, base: string, entry?: RenderContext['e
 const time = (ts: number) => html`<time data-ts="${ts}"></time>`
 
 function pageList(pages: PagesPage['pages'], base: string) {
-  return html`<ul class="wb-index">
+  return html`<ul class="wp-index">
     ${pages.map(
       p =>
         html`<li>
           <a href="${base}/${p.id}">${titleOf(p.file, path.basename(p.id))}</a>${
             p.awaiting > 0 &&
             html` <a
-              class="wb-awaiting"
-              href="${base}/${p.id}#wb-waiting"
+              class="wp-awaiting"
+              href="${base}/${p.id}#wp-waiting"
               title="${awaitingLabel(p.awaiting)}"
               aria-label="${awaitingLabel(p.awaiting)}"
               >${raw(INBOX_ICON)}${p.awaiting}</a
             >`
           }
-          <span class="wb-meta"
+          <span class="wp-meta"
             ><code>${p.id}</code> · edited
             ${time(p.mtime)}${p.lastEvent && html` · last submit ${time(Date.parse(p.lastEvent))}`}</span
           >
@@ -120,14 +120,14 @@ function stylePath(ref: URL | string | undefined) {
   return file
 }
 
-const SKIP = new Set(['node_modules', '.git', '.whiteboard', 'dist', 'build'])
+const SKIP = new Set(['node_modules', '.git', '.workpad', 'dist', 'build'])
 const MARKDOWN = /\.(md|markdown)$/i
 
 /**
  * Every markdown file in the project, which renders as a page: the top folder's first,
  * then by path. In a git repository, the files git knows (tracked, or new and not ignored), so
  * built copies and dependencies stay out; elsewhere a walk that skips the usual build and
- * dependency folders. The project's own pages (.whiteboard/) are listed apart.
+ * dependency folders. The project's own pages (.workpad/) are listed apart.
  */
 function documentsIn(dir: string, shows: (rel: string) => boolean = rel => fileFilter().shows(rel)) {
   let files: string[]
@@ -138,7 +138,7 @@ function documentsIn(dir: string, shows: (rel: string) => boolean = rel => fileF
       { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
     )
       .split('\n')
-      .filter(f => f && !f.startsWith('.whiteboard/') && fs.existsSync(path.join(dir, f)))
+      .filter(f => f && !f.startsWith('.workpad/') && fs.existsSync(path.join(dir, f)))
   } catch {
     files = []
     const walk = (rel: string) => {
@@ -212,7 +212,7 @@ function documentTree(
     }
     return html`<li>
       <a href="${urlFor(abs) ?? `${base}/-/${f}`}">${title}</a>
-      <span class="wb-meta">${title !== name && html`<code>${name}</code> · `}edited ${time(mtime)}</span>
+      <span class="wp-meta">${title !== name && html`<code>${name}</code> · `}edited ${time(mtime)}</span>
     </li>`
   }
   const folder = (name: string, f: Folder): Html => {
@@ -222,20 +222,20 @@ function documentTree(
       name = `${name}/${inner}`
       f = next
     }
-    return html`<details class="wb-folder">
-      <summary>${name}/ <span class="wb-meta">${f.count}</span></summary>
+    return html`<details class="wp-folder">
+      <summary>${name}/ <span class="wp-meta">${f.count}</span></summary>
       ${contents(f)}
     </details>`
   }
   const contents = (f: Folder): Html =>
     html`${
       f.files.length > 0 &&
-      html`<ul class="wb-index">
+      html`<ul class="wp-index">
         ${f.files.map(row)}
       </ul>`
     }${[...f.folders].toSorted(([a], [b]) => a.localeCompare(b)).map(([name, sub]) => folder(name, sub))}`
-  return html`<details class="wb-documents wb-folded-documents"${raw(open ? ' open' : '')}>
-    <summary>Files <span class="wb-meta">${files.length}</span></summary>
+  return html`<details class="wp-documents wp-folded-documents"${raw(open ? ' open' : '')}>
+    <summary>Files <span class="wp-meta">${files.length}</span></summary>
     ${contents(root)}
   </details>`
 }
@@ -269,26 +269,26 @@ function documentsOf(
     }
     return html`<li data-order="${i}" data-updated="${mtime}" data-title="${title.toLowerCase()}">
       <a href="${ctx.urlFor(abs) ?? `${ctx.base ?? ''}/-/${f}`}">${title}</a>
-      <span class="wb-meta"
+      <span class="wp-meta"
         >${where !== '.' && html`<code>${where === f ? f : `${where}/`}</code> · `}edited ${time(mtime)}</span
       >
     </li>`
   })
   if (folded) return documentTree(files, dir, base, urlFor, open)
   // in a section, so the heading isn't numbered like the page's own sections
-  return html`<section class="wb-documents">
-    <div class="wb-list-head">
+  return html`<section class="wp-documents">
+    <div class="wp-list-head">
       <h2>Documents</h2>
-      <label class="wb-sort"
+      <label class="wp-sort"
         >sort
-        <select data-wb-sort="documents" aria-label="Sort the documents">
+        <select data-wp-sort="documents" aria-label="Sort the documents">
           <option value="order">by folder</option>
           <option value="updated">last updated</option>
           <option value="title">by title</option>
         </select></label
       >
     </div>
-    <ul class="wb-index">
+    <ul class="wp-index">
       ${rows}
     </ul>
   </section>`
@@ -301,10 +301,10 @@ function counts(w: Waiting, href: string | null) {
   const badge = (kind: string, n: number, text: string, title: string) =>
     n > 0 &&
     (href
-      ? html`<a class="wb-count wb-count-${kind}" href="${href}" title="${title}">${n} ${text}</a>`
-      : html`<span class="wb-count wb-count-${kind}" title="${title}">${n} ${text}</span>`)
+      ? html`<a class="wp-count wp-count-${kind}" href="${href}" title="${title}">${n} ${text}</a>`
+      : html`<span class="wp-count wp-count-${kind}" title="${title}">${n} ${text}</span>`)
   if (!total(w)) return ''
-  return html`<span class="wb-counts"
+  return html`<span class="wp-counts"
     >${badge('open', w.open, 'open', w.open === 1 ? '1 question waiting for you' : `${w.open} questions waiting for you`)}${badge(
       'unread',
       w.unread,
@@ -321,20 +321,20 @@ function counts(w: Waiting, href: string | null) {
 
 /** A page on the board: its title, what waits on it, and (in a column of states) its project. */
 function card(c: Card<BoardProject>, withProject: boolean) {
-  return html`<li class="wb-board-card${total(c.waiting) > 0 ? ' wb-board-waits' : ''}">
-    <a class="wb-board-title" href="${c.page.url}">${c.page.title}</a>
-    ${counts(c.waiting, `${c.page.url}#wb-waiting`)}
-    ${withProject && html`<span class="wb-board-project">${c.project.label}</span>`}
-    <span class="wb-meta wb-board-when">edited ${time(c.page.mtime)}</span>
+  return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}">
+    <a class="wp-board-title" href="${c.page.url}">${c.page.title}</a>
+    ${counts(c.waiting, `${c.page.url}#wp-waiting`)}
+    ${withProject && html`<span class="wp-board-project">${c.project.label}</span>`}
+    <span class="wp-meta wp-board-when">edited ${time(c.page.mtime)}</span>
   </li>`
 }
 
 function cards(list: Card<BoardProject>[], withProject: boolean) {
   return list.length
-    ? html`<ul class="wb-board-cards">
+    ? html`<ul class="wp-board-cards">
         ${list.map(c => card(c, withProject))}
       </ul>`
-    : html`<p class="wb-meta wb-board-none">Nothing here.</p>`
+    : html`<p class="wp-meta wp-board-none">Nothing here.</p>`
 }
 
 const pagesCount = (n: number) => (n === 1 ? '1 page' : `${n} pages`)
@@ -342,7 +342,7 @@ const pagesCount = (n: number) => (n === 1 ? '1 page' : `${n} pages`)
 /** The projects without pages, folded into one column at the end. */
 function emptyColumn(projects: BoardProject[]) {
   if (!projects.length) return ''
-  return html`<details class="wb-board-column wb-board-empty">
+  return html`<details class="wp-board-column wp-board-empty">
     <summary>${projects.length} without pages</summary>
     <ul>
       ${projects.map(p => html`<li><a href="${p.base}/" title="${p.error ?? p.dir}">${p.label}</a></li>`)}
@@ -366,19 +366,19 @@ function board(projects: BoardProject[], now: number) {
   const bare = empty.filter(p => !docsOf.get(p))
   const hours = ACTIVE_FOR / 3_600_000
   const stateColumn = (key: keyof typeof states, title: string, note: string) =>
-    html`<section class="wb-board-column wb-board-${key}${key === 'waiting' && states.waiting.length ? ' wb-board-waits' : ''}">
-      <header class="wb-board-head">
+    html`<section class="wp-board-column wp-board-${key}${key === 'waiting' && states.waiting.length ? ' wp-board-waits' : ''}">
+      <header class="wp-board-head">
         <h2>${title}</h2>
-        <span class="wb-meta">${pagesCount(states[key].length)}${note && ` · ${note}`}</span>
+        <span class="wp-meta">${pagesCount(states[key].length)}${note && ` · ${note}`}</span>
       </header>
       ${cards(states[key], true)}
     </section>`
   const projectColumn = (col: ProjectColumn<BoardProject>) => {
     const p = col.project
-    return html`<section class="wb-board-column${total(col.waiting) > 0 ? ' wb-board-waits' : ''}">
-      <header class="wb-board-head" title="${p.dir.replace(os.homedir(), '~')}">
+    return html`<section class="wp-board-column${total(col.waiting) > 0 ? ' wp-board-waits' : ''}">
+      <header class="wp-board-head" title="${p.dir.replace(os.homedir(), '~')}">
         <h2>${p.label}</h2>
-        <span class="wb-meta">edited ${time(p.active)} · ${pagesCount(col.cards.length)}</span>
+        <span class="wp-meta">edited ${time(p.active)} · ${pagesCount(col.cards.length)}</span>
         ${counts(col.waiting, null)}
       </header>
       ${cards(col.cards, false)} ${p.files && documentsOf(p.dir, p.base, () => null, true)}
@@ -386,34 +386,34 @@ function board(projects: BoardProject[], now: number) {
   }
   // a project with documents and no pages: its column holds its files, open
   const docsColumn = (p: BoardProject) =>
-    html`<section class="wb-board-column wb-board-docs">
-      <header class="wb-board-head" title="${p.dir.replace(os.homedir(), '~')}">
+    html`<section class="wp-board-column wp-board-docs">
+      <header class="wp-board-head" title="${p.dir.replace(os.homedir(), '~')}">
         <h2><a href="${p.base}/">${p.label}</a></h2>
-        <span class="wb-meta">no pages · ${docsOf.get(p)} file${docsOf.get(p) === 1 ? '' : 's'}</span>
+        <span class="wp-meta">no pages · ${docsOf.get(p)} file${docsOf.get(p) === 1 ? '' : 's'}</span>
       </header>
       ${documentsOf(p.dir, p.base, () => null, true, undefined, true)}
     </section>`
-  return html`<div class="wb-board-bar">
-      <div class="wb-board-switch" role="group" aria-label="Columns">
-        <button type="button" data-wb-board="state">By state</button
-        ><button type="button" data-wb-board="project">By project</button>
+  return html`<div class="wp-board-bar">
+      <div class="wp-board-switch" role="group" aria-label="Columns">
+        <button type="button" data-wp-board="state">By state</button
+        ><button type="button" data-wp-board="project">By project</button>
       </div>
       <input
         type="search"
-        class="wb-board-search"
+        class="wp-board-search"
         placeholder="Search pages, projects, files  /"
         aria-label="Search the overview"
         autocomplete="off"
         spellcheck="false"
       />
     </div>
-    <p class="wb-board-nomatch" hidden>Nothing here matches.</p>
-    <div class="wb-board" data-board="state">
+    <p class="wp-board-nomatch" hidden>Nothing here matches.</p>
+    <div class="wp-board" data-board="state">
       ${stateColumn('waiting', 'Waiting for you', '')}
       ${stateColumn('active', 'Active', `changed in the last ${hours} hours`)}
       ${stateColumn('quiet', 'Quiet', '')} ${emptyColumn(empty)}
     </div>
-    <div class="wb-board" data-board="project">
+    <div class="wp-board" data-board="project">
       ${byProject(projects).map(projectColumn)} ${withDocs.map(docsColumn)} ${emptyColumn(bare)}
     </div>`
 }
@@ -592,19 +592,19 @@ export function createRender(
         // the shared server's overview: every project's pages as columns side by side
         if (page.projects) {
           const view = html`<h1>${project.name}</h1>
-            ${board(page.projects, Date.now())} ${page.note && html`<p class="wb-meta">${page.note}</p>`}`
+            ${board(page.projects, Date.now())} ${page.note && html`<p class="wp-meta">${page.note}</p>`}`
           return { html: view, title: project.name, islands: {}, styles: [] }
         }
         const list = page.pages.length
           ? pageList(page.pages, ctx.base ?? '')
-          : html`<p class="wb-meta">No pages yet.</p>`
+          : html`<p class="wp-meta">No pages yet.</p>`
         const view = page.id
           ? html`<h1>${page.id}</h1>
               ${list}
-              <p class="wb-meta">${page.file}</p>`
+              <p class="wp-meta">${page.file}</p>`
           : html`<h1>${project.name}</h1>
               ${list}${project.files && documentList(ctx)}
-              <p class="wb-meta">
+              <p class="wp-meta">
                 <code>${project.dir}</code>${project.files && html` · <a href="${ctx.base ?? ''}/-/">files</a>`} ·
                 <a href="${ctx.base ?? ''}/_/docs">how to write pages</a>
               </p>`
@@ -619,10 +619,10 @@ export function createRender(
             </li>`,
         )
         const listing = html`<h1>${rel || project.name}</h1>
-          <ul class="wb-files">
+          <ul class="wp-files">
             ${rel && html`<li><a href="../">../</a></li>`}${rows}
           </ul>
-          <p class="wb-meta">${page.file} · <code>${page.id}</code></p>`
+          <p class="wp-meta">${page.file} · <code>${page.id}</code></p>`
         const readme = readmeOf(page)
         if (!readme) return { html: listing, title: rel || project.name, islands: {}, styles: [] }
         // markdown's output is HTML already
@@ -649,8 +649,8 @@ export function createRender(
           code,
           linkFor: ctx.urlFor,
         })
-        const view = html`<h1 class="wb-code-title wb-wide">${page.id.slice(2)}</h1>
-          <div class="wb-code wb-wide">${raw(out.html)}</div>`
+        const view = html`<h1 class="wp-code-title wp-wide">${page.id.slice(2)}</h1>
+          <div class="wp-code wp-wide">${raw(out.html)}</div>`
         return { html: view, title: path.basename(page.file), islands: out.islands, styles: out.styles }
       }
     }
@@ -662,7 +662,7 @@ export function createRender(
       out = await content(page, ctx)
     } catch (err) {
       // blocks that do not resolve (a bad block in a plugin)
-      out = { html: html`<pre class="wb-error">${(err as Error).message}</pre>`, islands: {}, styles: [] }
+      out = { html: html`<pre class="wp-error">${(err as Error).message}</pre>`, islands: {}, styles: [] }
     }
     const islands = Object.fromEntries(
       Object.entries(out.islands).map(([id, island]) => [id, { ...island, client: ctx.asset(island.client) }]),
@@ -672,27 +672,27 @@ export function createRender(
     // folders, when it was updated, whether it is live)
     const nav =
       ctx.live === false
-        ? html`<nav class="wb-nav">
-            <span>${ctx.project.name}</span><span data-wb-slot="header"></span
+        ? html`<nav class="wp-nav">
+            <span>${ctx.project.name}</span><span data-wp-slot="header"></span
             ><button
               type="button"
-              class="wb-theme"
+              class="wp-theme"
               title="Theme: follow the system, light or dark"
               aria-label="Theme"
             ></button>
           </nav>`
-        : html`<nav class="wb-nav">
+        : html`<nav class="wp-nav">
             <span>${crumbs(page.id, ctx.entry?.label || ctx.project.name, ctx.base ?? '', ctx.entry)}</span
-            >${page.mtime != null && html`<span class="wb-meta">updated <time id="wb-updated" data-ts="${page.mtime}"></time></span>`}<span
-              data-wb-slot="header"
+            >${page.mtime != null && html`<span class="wp-meta">updated <time id="wp-updated" data-ts="${page.mtime}"></time></span>`}<span
+              data-wp-slot="header"
             ></span
             ><button
               type="button"
-              class="wb-theme"
+              class="wp-theme"
               title="Theme: follow the system, light or dark"
               aria-label="Theme"
             ></button
-            ><span class="wb-live" role="img" title="Connecting…" aria-label="Connecting…"></span>
+            ><span class="wp-live" role="img" title="Connecting…" aria-label="Connecting…"></span>
           </nav>`
     // the page's own, the plugins' (every page), the blocks' on this page, then the project's
     const links = [
@@ -708,7 +708,7 @@ export function createRender(
       // the reading area: the content, and what the browser lists after it (chats and comments no
       // longer on the page), which go in it as the content's siblings
       html: html`${nav}
-        <div class="wb-body"><main id="wb-main">${raw(out.html)}</main></div>`,
+        <div class="wp-body"><main id="wp-main">${raw(out.html)}</main></div>`,
       // the client mounts `islands` and links `styles`
       data: { islands, styles, mtime: page.mtime },
       problems: out.problems ?? [],
@@ -725,7 +725,7 @@ const GROUPS: [BlockGroup, string][] = [
 ]
 
 /**
- * What `whiteboard docs` prints first: how pages are written, then the menu: a line per block that
+ * What `workpad docs` prints first: how pages are written, then the menu: a line per block that
  * has one (Block.menu), under what it is for. How to write each is in its plugin's docs.
  */
 export function createDocs(blocks: () => ResolvedBlocks) {
@@ -738,7 +738,7 @@ export function createDocs(blocks: () => ResolvedBlocks) {
     }).filter(Boolean)
     return `# Pages
 
-A page is markdown: GFM tables, \`<details>\`, raw HTML and a hand-written \`<form name="…">\` work as they are. Blocks: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). What the reader answers comes back as events: through your session's channel once \`whiteboard agent ping\` confirmed it (once a session), else with \`whiteboard listen\`. A block nobody brings renders its content, so a typo never breaks a page.
+A page is markdown: GFM tables, \`<details>\`, raw HTML and a hand-written \`<form name="…">\` work as they are. Blocks: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). What the reader answers comes back as events: through your session's channel once \`workpad agent ping\` confirmed it (once a session), else with \`workpad listen\`. A block nobody brings renders its content, so a typo never breaks a page.
 
 \`\`\`\`text
 ${groups.join('\n\n')}

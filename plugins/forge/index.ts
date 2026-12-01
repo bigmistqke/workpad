@@ -6,7 +6,7 @@
 // config says it instead. Links only: nothing is fetched.
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import { definePlugin, type Plugin, type TextLink } from '@bigmistqke/whiteboard'
+import { definePlugin, type Plugin, type TextLink } from '@bigmistqke/workpad'
 
 export type ForgeKind = 'github' | 'gitlab'
 export interface Forge {

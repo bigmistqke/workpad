@@ -1,4 +1,4 @@
-// Who listens, as a server holds it. Anyone listening for answers (`whiteboard listen`, a plugin's
+// Who listens, as a server holds it. Anyone listening for answers (`workpad listen`, a plugin's
 // channel) holds a connection to /api/listen for as long as it runs: that connection is the
 // listener, gone when it is. Any number listen on a page, and each hears every answer there: who
 // they are (`agent`) is for the page and `status` to show. A project's server keeps its listeners in a

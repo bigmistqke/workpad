@@ -149,8 +149,8 @@ function start(id: string, command: string, args: string[], label: string): Sess
     cols,
     rows,
     cwd: dir,
-    // WHITEBOARD_TERMINAL: which tab a program runs in, so it can show a page where its drawer is (`open`)
-    env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', WHITEBOARD_TERMINAL: id },
+    // WORKPAD_TERMINAL: which tab a program runs in, so it can show a page where its drawer is (`open`)
+    env: { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', WORKPAD_TERMINAL: id },
   })
   const s: Session = {
     id,
@@ -205,7 +205,7 @@ function close(id: string) {
   checkIdle()
 }
 
-/** A line in the host's log (.whiteboard/terminal/host.log), with the time: what happened to it and its tabs. */
+/** A line in the host's log (.workpad/terminal/host.log), with the time: what happened to it and its tabs. */
 function log(line: string) {
   console.log(`${new Date().toISOString()} terminal host ${process.pid}: ${line}`)
 }
@@ -364,7 +364,7 @@ function handle(conn: Conn, req: Record<string, any>) {
     }
     case 'stop':
       reply({ ok: true })
-      return void setTimeout(() => quit('asked to stop (whiteboard terminal stop)'), 50)
+      return void setTimeout(() => quit('asked to stop (workpad terminal stop)'), 50)
     case 'attach': {
       watchers.add(conn)
       if (req.viewer) conn.viewer = String(req.viewer)

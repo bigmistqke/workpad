@@ -1,6 +1,6 @@
-# whiteboard — design
+# workpad — design
 
-A whiteboard for a person and an agent: when something is too much for text
+A workpad for a person and an agent: when something is too much for text
 in a terminal, the agent writes a page and the person reads it live in a
 browser. Pages can hold forms; submitting one appends an event to a log the
 agent waits on, so both sides write on the board. The terminal stays for
@@ -34,54 +34,54 @@ conversation; the page holds overview, detail and decisions.
 - **Self-documenting.** The core says how pages are written and which
   plugin brings which block; each plugin documents its blocks, its events,
   commands and routes. All of it is served at `/_/docs` and printed by
-  `whiteboard docs` (`whiteboard docs <name>` for one plugin), so agents read
+  `workpad docs` (`workpad docs <name>` for one plugin), so agents read
   the current syntax instead of remembering it.
 
 ## Projects
 
-A project is a folder (usually a repository) with a `.whiteboard/` folder.
-Everything whiteboard keeps of a project is in that `.whiteboard/` folder;
+A project is a folder (usually a repository) with a `.workpad/` folder.
+Everything workpad keeps of a project is in that `.workpad/` folder;
 outside any project are only the machine folder, which says which projects
 one shared server serves, and that server's state folder (see Entries):
 
 ```
-<repo>/.whiteboard/
+<repo>/.workpad/
   config.ts     optional: defineConfig({ name, plugins, style, files }), only what differs
   pages/        the project's pages, served at /<page>
   events.ndjson the project's events: form submits, threads, comments, and what agents received and handled
   token         the secret for what runs code (the terminal)
-  server.json   the port and process of the project's running server (and its URL, with $WHITEBOARD_URL)
+  server.json   the port and process of the project's running server (and its URL, with $WORKPAD_URL)
   server.log    that server's output
   .gitignore    everything but config.ts: remove a line to keep it in git
 ```
 
-`whiteboard init` creates it. Every command works on the project of the
-current folder: the nearest folder upward with a `.whiteboard/` folder.
+`workpad init` creates it. Every command works on the project of the
+current folder: the nearest folder upward with a `.workpad/` folder.
 Without a config the project has the defaults: the built-in plugins and
 the folder's name. `init` writes a config only for what differs (a name, or
 `files: false` in the home folder); the config is looked up on every load,
 so one added or removed while the server runs counts at once. Outside a
-project the commands stop and point to `whiteboard init`. An agent working
+project the commands stop and point to `workpad init`. An agent working
 in the repository can start the server, write pages and read answers without
 access outside it.
 
-**Security: whiteboard runs with the rights of whoever started it, and
+**Security: workpad runs with the rights of whoever started it, and
 adds none.** The server runs code from the project: it imports `config.ts`
 and the local plugins that imports, and its plugins run more (the terminal
 runs a program). An agent can write all of that, since it is in the
 project, and the project's token is in the project too: it keeps other
 websites out, not agents. So the boundary is wherever the server was
 started, set from outside, where an agent can't change it. Start the server
-inside the sandbox the agents run in (an agent starting it with `whiteboard
+inside the sandbox the agents run in (an agent starting it with `workpad
 show` does), and everything it starts is boxed in the same way; then an
 agent driving the terminal or editing the config can do nothing it couldn't
 already do. A server started outside that sandbox lets an agent reach past
 it, through the config alone. No setting in the project can be the boundary,
 because an agent can change the project.
 
-Each project runs its own server. `whiteboard show` starts it in the
+Each project runs its own server. `workpad show` starts it in the
 background when it is not running: it takes the port it had last time, else
-4777 (`$WHITEBOARD_PORT`), else the next free one, and records it in
+4777 (`$WORKPAD_PORT`), else the next free one, and records it in
 `server.json`. The command line checks that the server on that port is this
 project's before using it. Two projects open at once are two servers on two
 ports; nothing coordinates them, and `/` lists only this project's pages.
@@ -95,18 +95,18 @@ ports, no one place to see them all, and an old install's `wait` restarting an
 old server whenever the current one stopped. So a machine can have one
 server, for the projects a machine config names.
 
-The machine folder is `$WHITEBOARD_HOME`, else `$XDG_CONFIG_HOME/whiteboard`,
-else `~/.config/whiteboard`. In it, `config.json` names the server's port and
+The machine folder is `$WORKPAD_HOME`, else `$XDG_CONFIG_HOME/workpad`,
+else `~/.config/workpad`. In it, `config.json` names the server's port and
 its entries: a name, with include and exclude globs (`~` is the home folder).
 Every folder an include matches, that no exclude matches (nor a folder above
-it) and that has a `.whiteboard/` folder, is a project of that entry; a
+it) and that has a `.workpad/` folder, is a project of that entry; a
 folder two includes match is the first one's. An entry's `files: false` is the default
 `files` of its projects (`createServer(project, { filesDefault })`), which a
 project's own config overrides: in a large folder, or on a mount whose file
-events cost, its projects watch only `.whiteboard/`. Finding them is one function of
+events cost, its projects watch only `.workpad/`. Finding them is one function of
 the config and the disk (`discover` in `src/entries.ts`). What the shared
-server writes is apart from it, in its state folder (`$WHITEBOARD_STATE`, else
-`$XDG_STATE_HOME/whiteboard`, else `~/.local/state/whiteboard`): its record
+server writes is apart from it, in its state folder (`$WORKPAD_STATE`, else
+`$XDG_STATE_HOME/workpad`, else `~/.local/state/workpad`): its record
 `server.json`, its log, the lock of a start, and the overview's project. The
 config only says what the server serves, and so what boxes it may be given
 (below): the server reads it and never writes it, so nothing that runs in it
@@ -157,23 +157,23 @@ config only says what the server serves, and so what boxes it may be given
   `src/pages/board.ts`, a pure function of the index's projects; both layouts
   are on the page, and the switch (`src/client/page/board.ts`) shows one, kept
   in the address (`?columns=project`) and in the browser. Projects without
-  pages fold into one last column in either, since with a `.whiteboard/` in
+  pages fold into one last column in either, since with a `.workpad/` in
   every checkout most have none. Which column a page is in is decided when
   the overview renders, so a page goes quiet at the next update after its
   three hours, not on the minute. A first
   version was a page of its own, with a list of every open question by name:
-  it looked like nothing else in whiteboard, and repeated the projects'
+  it looked like nothing else in workpad, and repeated the projects'
   overviews worse.
 - **What waits elsewhere, by project.** A page's menu of other pages with
   something waiting (`src/client/page/elsewhere.ts`) asks the shared server
   for its entry (`/api/index?entry=`) as well as its own project, and lists
   them under each project's name, its own first; the crumbs name the project
-  as the entry does, under the overview (`whiteboard / worktrees › cmux / review`).
+  as the entry does, under the overview (`workpad / worktrees › cmux / review`).
 - **The command line is the same.** It finds its project as before; when the
   project is one of the entries (`matchesEntries`: the globs against its
   folder, no disk walk), the shared server is its server, at its path, and
   every command acts on its project there. Events stay in the project's log. A project outside every include runs its own server, as before. A config that is there but can't be read (a sandbox without a grant for it) is an error that says so, not no config: taken for none, a command started a server of the project's own beside the shared one that serves it, and nobody learned why.
-- **A listen without a page covers the whole entry.** `whiteboard listen`
+- **A listen without a page covers the whole entry.** `workpad listen`
   without `--page` in a project of an entry listens on every page of every
   project of the entry: one agent overseeing the others (the reason for
   entries) runs one and hears everything. The command reads each project's
@@ -203,12 +203,12 @@ config only says what the server serves, and so what boxes it may be given
   sandbox got there first.
 - **Versions.** The shared server records its version in `server.json` in
   its state folder and says it at `/api/health` and on the overview. `serve`
-  from a newer whiteboard takes it over: it posts its version to
+  from a newer workpad takes it over: it posts its version to
   `/api/shutdown`, which the server accepts only from a newer version and not
   from a page (no `Origin`), waits for it to go (else ends its process, for
   one from before that route), and listens in its place. A command from a
-  newer whiteboard uses an older server and says to restart it; nothing older
-  replaces a newer one. A whiteboard from before entries knows nothing of the
+  newer workpad uses an older server and says to restart it; nothing older
+  replaces a newer one. A workpad from before entries knows nothing of the
   machine folder and keeps starting a server per project, as it did.
 - **One trust domain.** The shared server imports every project's config
   and plugins into one process, so whatever one project's config can do, it
@@ -218,18 +218,18 @@ config only says what the server serves, and so what boxes it may be given
   boxed on its own, by whatever starts it: a wrapper of the person's, as
   their agent has one (an alias around a sandbox), run by hand or by a login
   service. Then its plugins can reach what the agents together can, and no
-  more. Whiteboard knows no sandbox and has no setting for one: it says what
-  the server needs (`whiteboard paths`: to write, each include up to its
-  first wildcard and the state folder; to read, the config and whiteboard
+  more. Workpad knows no sandbox and has no setting for one: it says what
+  the server needs (`workpad paths`: to write, each include up to its
+  first wildcard and the state folder; to read, the config and workpad
   itself), and the wrapper grants it, so the box follows the config.
-  `$WHITEBOARD_SANDBOX`, set by the wrapper, is what the overview shows it is
+  `$WORKPAD_SANDBOX`, set by the wrapper, is what the overview shows it is
   boxed to, or "not boxed". A setting in the config naming the wrapper was
   weighed: the config is the person's to edit, but the server could write
   it then (it was in the same folder as its record), and a login service
   that read it at each start would run whatever it said, outside every box.
 - **A project per checkout.** A folder is a project once it has a
-  `.whiteboard/`, so what makes checkouts (a worktree, a job folder) runs
-  `whiteboard init` in each: its pages and log are then its own, inside the
+  `.workpad/`, so what makes checkouts (a worktree, a job folder) runs
+  `workpad init` in each: its pages and log are then its own, inside the
   sandbox of the agent working there, and it appears on the index by itself.
 
 Serving each project on a subdomain instead (`develop.rg.localhost`) was
@@ -243,16 +243,16 @@ files as code, all rendered like any page; images and other binary files
 are served as they are. `.git` is never served. The whole project folder is
 watched so these views stay live.
 
-`files: false` in the config turns that off: only `.whiteboard/` is served and
+`files: false` in the config turns that off: only `.workpad/` is served and
 watched. It is for a project whose folder is not a repository, such as the
 home folder, where serving every file would expose it and watching every file
-would be slow. `whiteboard init` sets it when run in the home folder; a
+would be slow. `workpad init` sets it when run in the home folder; a
 project at `~` is also how to have pages for folders that have no project of
 their own, since commands find the nearest project upward. A config that
 fails to load serves no files either.
 
 Several agents can work in one project at once, and a page and its forms
-are addressed by name only. So an agent makes a page with `whiteboard new
+are addressed by name only. So an agent makes a page with `workpad new
 <name>` instead of picking a file: it creates `pages/<name>.md`, or
 `<name>-2.md`, `<name>-3.md` and so on when that exists, with an exclusive
 create, so two agents asking at the same moment never get the same page.
@@ -262,19 +262,19 @@ working on one page together is a choice (see Listeners). A person can still wri
 that has submits in the log stays taken after its page is deleted, so a new
 page never inherits the answers of an old one.
 
-`whiteboard listen` hands out the reader's events, and other agents', without
+`workpad listen` hands out the reader's events, and other agents', without
 the agent keeping track, and an event isn't done because it was printed. An
 event an agent is handed is *not received*, then *received* once someone has
-it (a `whiteboard:received` event naming it, saying `by` whom: a listen that
+it (a `workpad:received` event naming it, saying `by` whom: a listen that
 printed it, or a channel that delivered it), and *handled* once someone is
-done with it: said so (`whiteboard handled`, a `whiteboard:handled` naming
+done with it: said so (`workpad handled`, a `workpad:handled` naming
 it, also with `by`), or replied to it after it: an event of an agent's whose
 `replyTo` is the event or its thread, or whose `chat` is its chat or, for a
 form's answer, the form's name (`handledIds` in `src/status.ts`). Handled is
 one for everyone; received is per listener, so each identity is handed what
 it hasn't had, and what it had before comes again, marked `again`. The log is
 the only record. The marks were once called taken and picked
-(`whiteboard:taken`, `whiteboard:picked`); "acknowledge" read as received
+(`workpad:taken`, `workpad:picked`); "acknowledge" read as received
 while it meant handled, so they were renamed, and a log with the old names is
 converted once, the first time it is read (`read` in `src/events.ts`). A listen
 on a page returns every matching event not handled, also those from before it
@@ -291,8 +291,8 @@ This is handing out (`handOut` in `src/events.ts`), and it is built only
 from the log's primitives: read the log (to the end of its last whole
 line), follow it from an offset, append to it, and mark an event received or
 handled. Each primitive is a command too (`events`, `events --follow`,
-`append`, `handled`) and a module (`@bigmistqke/whiteboard/log`), so an agent or
-a script can use the log in a way whiteboard doesn't offer, without writing
+`append`, `handled`) and a module (`@bigmistqke/workpad/log`), so an agent or
+a script can use the log in a way workpad doesn't offer, without writing
 a plugin. A plugin's command hands
 out through `ctx.handOut`, the same function.
 
@@ -323,7 +323,7 @@ Images and other binary files are served as they are.
 Where they are is a site's to say (`src/site.ts`): a page's id, its file and
 its address, its frontmatter (parsed and cut off once, as `body`), a folder's
 pages, and the address of a file a link names. The server serves a project
-through `servedSite`, below its base; `whiteboard build` writes one out with
+through `servedSite`, below its base; `workpad build` writes one out with
 ids, files and addresses of its own (see Building a site). Neither patches a
 finished page: whatever names a file asks the site for its address.
 
@@ -337,7 +337,7 @@ finished page: whatever names a file asks the site for its address.
   gives the event types a page waits on the reader for. The server knows
   nothing else of markdown. It is internal, not a public concept: it is
   where another way to show pages would plug in, should one come back.
-- **Server.** The render goes into `<div id="wb-root">`. `ctx.asset(file)`
+- **Server.** The render goes into `<div id="wp-root">`. `ctx.asset(file)`
   gives the URL a file is served at (a client module, a stylesheet), from
   `/_/file/…`. What is served: the core's own files (its page module and
   styles, the project's stylesheet), and what is inside a plugin's public
@@ -376,7 +376,7 @@ finished page: whatever names a file asks the site for its address.
 
 ### Building a site
 
-`whiteboard build` (`src/build.ts`) renders pages once, through the same
+`workpad build` (`src/build.ts`) renders pages once, through the same
 render and the same page assembly as the live server, with `live: false`, as
 a site of its own: its ids and files come from the pages its globs name, a
 README or index is its folder's `index.html`, and an address is a path
@@ -384,7 +384,7 @@ relative to the page, to a copy beside it. The page's handoff
 says so, and the runtime then loads no events, opens no channel and tracks
 no forms or reading; the page module leaves out what is new, what waits and
 what is elsewhere. What a page loads is named relative to it and copied
-beside it, the package's files under `_/whiteboard/`, the project's under
+beside it, the package's files under `_/workpad/`, the project's under
 `_/project/`, at their places, so a stylesheet's `url()`s hold.
 
 What a site leaves out is the build's to decide, not the plugins': its
@@ -408,7 +408,7 @@ things on the page by hand:
 | --- | --- |
 | `header` | the page's header bar, after what waits elsewhere, before the theme button |
 | `aside` | at the end of `<body>`: a panel beside the text (toc) |
-| `bottom` | at the end of `<body>`: a drawer the page makes room for (the terminal, through `--wb-inset-bottom`) |
+| `bottom` | at the end of `<body>`: a drawer the page makes room for (the terminal, through `--wp-inset-bottom`) |
 | `overlay` | at the end of `<body>`: what goes over the page (comments, the lightbox) |
 | `corner` | the dock at the bottom right: floating buttons and toasts |
 
@@ -466,7 +466,7 @@ plugin's and its blocks', name files in it; one named outside it is a config
 error, rather than a file that quietly isn't served. `definePlugin` defaults
 it to `public/` next to the module that calls it (from the call stack); a
 plain object plugin, or one written inline in the config, has
-`.whiteboard/public/`. A `.ts` file there has its types stripped as it is
+`.workpad/public/`. A `.ts` file there has its types stripped as it is
 served (`stripTypeScriptTypes`, as Node runs server code), so neither side
 needs a build step. The built-in plugins' public folders are built:
 `dist/plugins/<name>/public/`, their compiled modules beside their copied
@@ -483,7 +483,7 @@ frontmatter), so none lacks its subscription, and a framework turns any of
 them into its own reactive value with one helper (the Solid wrapper does).
 Moments that aren't values keep a plain `on…`: `onRendered`, `onChange`.
 
-Everything that extends whiteboard (`Plugin` in `src/define.ts`): an
+Everything that extends workpad (`Plugin` in `src/define.ts`): an
 object in the config's `plugins`, with a name and optional parts, all under
 that name, so two plugins can't collide:
 
@@ -501,10 +501,10 @@ that name, so two plugins can't collide:
   pipeline. Asked once per project folder, so it can read the project (the
   forge plugin reads the `origin` remote: `#n` issues and `!n` pull or merge
   requests on GitHub or GitLab; links only, nothing is fetched).
-- `docs()`: markdown for whoever writes pages, printed by `whiteboard docs`
+- `docs()`: markdown for whoever writes pages, printed by `workpad docs`
   under a `# Plugin: <name>` heading the core adds, with its events,
   commands and routes listed after it.
-- `commands`: `whiteboard <name> [sub]`, with declared options the core
+- `commands`: `workpad <name> [sub]`, with declared options the core
   parses and checks. A command gets the project, the log, the token, the
   server, the status (`ctx.status()`) and handing out (`ctx.handOut()`).
 - `session()`: the agent session a command runs in (see Status and hooks).
@@ -513,14 +513,14 @@ that name, so two plugins can't collide:
   before its code runs), `slots(req)` gives markup for its element in each of
   the page's slots and for `<head>` (see Slots), and `client` is a module on
   every page. It names its files (`client`, `style`) and never writes an
-  address: the site makes them. Its data goes in `.whiteboard/<name>/`.
+  address: the site makes them. Its data goes in `.workpad/<name>/`.
 
 The built-in plugins are in `plugins/<name>/`: ansi, alert, chat, code,
 comments, details, draft, form (with its input blocks), grid, iframe,
 lightbox, mermaid, quiet, tabs and window. Every project has them (`builtins()` in `plugins/index.ts`); a
 config's `plugins` add to them, and one with a built-in's name replaces it
 in its place, so options are given by replacing (`code({ themes })`, from
-`@bigmistqke/whiteboard/code`). The terminal (`/terminal`) and the Claude
+`@bigmistqke/workpad/code`). The terminal (`/terminal`) and the Claude
 Code and opencode plugins (`/claude`, `/opencode`) are opt-in, since they run code or are about
 one agent. The loader imports the built-ins afresh with every load of the
 config, like what a config imports itself.
@@ -530,14 +530,14 @@ config, like what a config imports itself.
   several (the chat: a block, its event, its docs) is one object, and a
   config has one list.
 - **One contract, portable parts inside.** The object is the only thing the
-  core knows. Inside it, a behaviour is built from pieces with no whiteboard
+  core knows. Inside it, a behaviour is built from pieces with no workpad
   in them where it can be: the terminal's server half is a plain request
   handler and its host a process of its own, so taking it elsewhere means
   dropping the ten lines that wire them in.
 - **In the browser.** `setup`'s `client` is a module the runtime imports
   after the page module has mounted, with the same `mount(root, page, api)`
   arguments. A plugin that works on the page's content puts back what it
-  adds after `api.onRendered`; the page module keeps the `data-wb-*`
+  adds after `api.onRendered`; the page module keeps the `data-wp-*`
   attributes a plugin set when it morphs. What it puts on the page outside
   the content goes in its slots (`api.slot`), floating buttons in the
   `corner` one, and counts in the title through `api.badge()`, so the page
@@ -560,31 +560,31 @@ edits, and highlighted with the CSS Highlight API, so the page's markup
 never changes for them. A badge in the margin opens each open thread; it
 is filled when the agent spoke last, and has a dot while a reply in it is
 unread. How an agent answers is in its
-`docs()`, which `whiteboard docs` prints with the other plugins': a plugin
+`docs()`, which `workpad docs` prints with the other plugins': a plugin
 documents what it sends to the log.
 
 ### Named forms
 
-Whiteboard's one interaction primitive, so the core's, on every page
+Workpad's one interaction primitive, so the core's, on every page
 (`src/client/forms.ts`). It draws nothing; how it looks is the page's
 (`src/client/page/`).
 
 - **Submits.** A `<form name="…">` without an `action` attribute (one with
   an action submits normally) is a question. Submitting it appends an
   event: its name as `type`, the button as `action`, the fields as `data`.
-  `data-wb-state` says how sending went (sending, sent, failed).
+  `data-wp-state` says how sending went (sending, sent, failed).
 - **Drafts and the last answer.** What the reader types is kept in
   localStorage until it is sent, so it survives a re-render and a reload;
-  the last answer goes back into the form, its button in `data-wb-sent`. A
-  form marked `data-wb-self` (or inside an element that is) keeps its own
+  the last answer goes back into the form, its button in `data-wp-sent`. A
+  form marked `data-wp-self` (or inside an element that is) keeps its own
   fields, for a block's client that shows them itself.
 - **Where each stands.** Every form gets one of four attributes, from the
-  log: `data-wb-open` when it has no answer, or when a listener asks for it
+  log: `data-wp-open` when it has no answer, or when a listener asks for it
   by name after its answer was handled (the agent wants a new answer);
-  `data-wb-pending` when it is answered but no agent received the answer;
-  `data-wb-received` once one did and hasn't handled it ("the agent has
-  it"); `data-wb-handled` once it did; with either of the last two,
-  `data-wb-outcome` quotes the answer in one line (the core marks events
+  `data-wp-pending` when it is answered but no agent received the answer;
+  `data-wp-received` once one did and hasn't handled it ("the agent has
+  it"); `data-wp-handled` once it did; with either of the last two,
+  `data-wp-outcome` quotes the answer in one line (the core marks events
   `received` and `handled` as the log says). The states are
   marked again when the log, the listeners or the page change, and
   `api.forms` gives them to the page and plugins, for drawing more than the
@@ -595,7 +595,7 @@ Whiteboard's one interaction primitive, so the core's, on every page
   the agent's process, not about their to-do, and a catch-all watch made
   every question look urgent. Whether an agent listens is told where it
   helps when something goes wrong: the toast after a submit, and
-  `whiteboard status` (`unheard`).
+  `workpad status` (`unheard`).
 - **Which forms a page asks** is read from its markdown (`questions`):
   `:::form{name=…}` blocks and hand-written `<form name>` without an action,
   parsed, so a form shown as an example in a code block doesn't count.
@@ -606,20 +606,20 @@ protocol and half of the page's look, so it was split between the two.
 ### Events
 
 The core appends `{ id, ts, page, type, action, data }` to
-`.whiteboard/events.ndjson` when the browser calls `api.append`. A form's
+`.workpad/events.ndjson` when the browser calls `api.append`. A form's
 submit is one: its `type` is the form's name, `action` the button that sent
-it. `whiteboard listen` filters by page and type, and hands out each event
+it. `workpad listen` filters by page and type, and hands out each event
 to each listener once (see Projects); `--follow` keeps it going.
 
 The log only grows, with three exceptions, all through one rewrite
-(`rewrite` in `src/events.ts`): `whiteboard archive <page>` and `destroy`
+(`rewrite` in `src/events.ts`): `workpad archive <page>` and `destroy`
 remove a page that did its job, its file and its events, so it doesn't
 linger in the overview, the status or the log (archived, its file is kept
-in `.whiteboard/archive/` with what was answered on it written in, by the
+in `.workpad/archive/` with what was answered on it written in, by the
 core for forms and by each plugin's `archive` for its own events, so the
-answers outlive the page: they had been lost with it); `whiteboard prune <page>`
+answers outlive the page: they had been lost with it); `workpad prune <page>`
 removes its events (all, one type or one) and keeps the page; and
-`whiteboard edit <id>` changes an agent's own event in place, its id kept so
+`workpad edit <id>` changes an agent's own event in place, its id kept so
 what refers to it still does. What the reader sent is never edited: it
 stands as they said it. Agents had taken to editing the log by hand, which
 loses an answer that arrives meanwhile. The log is written anew and put in place in one rename;
@@ -629,13 +629,13 @@ shorter, reads it again and goes on after the last event it passed on, so
 it hands nothing out twice. A tab on a page archived or destroyed reloads to the "Not
 found" page, which becomes the page again if it is written back.
 
-Events the command line appends (`whiteboard append`, an agent's reply,
+Events the command line appends (`workpad append`, an agent's reply,
 say) carry `from: "cli"`; waits skip them, so an agent never wakes on its
 own events, and the page and plugins can tell the two sides apart.
 
 Event types share one namespace, so a colon is reserved: a form's name
 has none, and every other type is named after its owner, `<owner>:<what>`.
-That is whiteboard itself (`whiteboard:subscribe`, `whiteboard:handled`) or a
+That is workpad itself (`workpad:subscribe`, `workpad:handled`) or a
 plugin (`chat:message`, `comments:new`, `comments:reply`,
 `comments:resolve`), so a form's answers never mix with their events.
 A form whose name has a colon is not a question: the form block shows
@@ -644,11 +644,11 @@ an error in its place, and the core leaves it alone.
 Which agent events are messages for the reader is stated the same way:
 `forReader: true` (of the built-ins, `comments:reply` and `chat:message`).
 One from the agent waits for the reader until read. The page marks the
-element showing a message with `data-wb-message="<event id>"`; once it has
+element showing a message with `data-wp-message="<event id>"`; once it has
 been mostly in view while the tab is visible (most of it on screen, or, for
 a message taller than the window, filling most of the window), the core
 appends a
-`whiteboard:read` event naming it (several at once, a moment later).
+`workpad:read` event naming it (several at once, a moment later).
 Reading is in the log, not the browser, so it holds in every browser, the
 server counts unread messages on every page (the header, the overview),
 and an agent can see what was read. A message the agent replaced
@@ -667,8 +667,8 @@ Which events reach an agent unasked is stated, not guessed. A form's
 answers (types without a colon) always do. Of a plugin's events, only
 those it declares `handOut: true` do (`forAgent` in `src/events.ts`): a
 `listen` on the page hands them out, `ctx.handOut` in a plugin's command
-does, `whiteboard status` counts them, and so the channels deliver them. The
-others stay in the log, for `whiteboard events` or a `listen --type` that
+does, `workpad status` counts them, and so the channels deliver them. The
+others stay in the log, for `workpad events` or a `listen --type` that
 asks for them by name. Of the built-ins,
 `chat:message`, `comments:new` and `comments:reply` are handed out;
 `comments:resolve` is not: the reader closing a thread asks nothing of the
@@ -689,7 +689,7 @@ command line.
 
 ### Listeners
 
-While `whiteboard listen` runs, it holds a connection to the server's
+While `workpad listen` runs, it holds a connection to the server's
 `/api/listen` with its filter and who it is (`as`): that connection is a
 listener, and it is gone when the command is (it reconnects when the server
 restarts). A plugin's channel holds one the same way. The server tells pages
@@ -716,27 +716,27 @@ channel, got in the way, and it ruled out agents sharing a board; the rule
 went, and `listen` without a page is now just one more listener, on every
 page.
 
-Who listens is an identity: `--agent`, else `WHITEBOARD_AGENT`, else the session
+Who listens is an identity: `--agent`, else `WORKPAD_AGENT`, else the session
 an agent plugin names, else nobody (an unnamed process). The first two work
 from any harness, a shell or a script; a plugin only fills it in for the
 agent programs it knows. An identity's received marks are its own, so what
 it was handed before and hasn't handled comes again, marked `again`.
 
 An id is made to be stable (a session's, so it can be reopened), not read,
-so a name is separate: something an agent says about itself (`whiteboard
-agent name`, a `whiteboard:name` event `by` its id), shown wherever the id
+so a name is separate: something an agent says about itself (`workpad
+agent name`, a `workpad:name` event `by` its id), shown wherever the id
 would be. A name given per command (an earlier `--as <name>`) let one id
 show under several names; kept in the log instead, it is one per id. It is on
 no page, so deleting a page keeps it, and setting one drops the one before
 (through the log's rewrite), so names don't pile up. Everything about who
-you are is under one command, `whiteboard agent` (`name`, `list`, `ping`),
+you are is under one command, `workpad agent` (`name`, `list`, `ping`),
 so nothing reads as naming a board.
 
-Who is *subscribed* to a page is kept in the log: `whiteboard new` and
-`listen --page` subscribe who runs them (`whiteboard:subscribe`, `by` the
+Who is *subscribed* to a page is kept in the log: `workpad new` and
+`listen --page` subscribe who runs them (`workpad:subscribe`, `by` the
 identity), once. A subscription outlasts the command: the turn-end check
 looks at the session's subscriptions, a channel follows them, and `status`
-names each page's subscribers. They replaced claims (`whiteboard claim`, a
+names each page's subscribers. They replaced claims (`workpad claim`, a
 page's one owner), which said whose answers they were; with broadcast, who
 gets an answer is whoever listens, and a subscription only says what is
 yours to see to.
@@ -749,8 +749,8 @@ one appears), so from its first answer on, the page says someone listens.
 ### Pointing at a place
 
 An agent can show the reader a place on a page they have open:
-`whiteboard scroll <page> <where>` posts to `/api/scroll`, and the server
-appends it to the log (`whiteboard:scroll`, `{ to }`), which tells every tab
+`workpad scroll <page> <where>` posts to `/api/scroll`, and the server
+appends it to the log (`workpad:scroll`, `{ to }`), which tells every tab
 of the page, as any event does. A tab applies the latest scroll that came after
 it loaded, so one that wasn't connected when it was sent (a server restarting,
 a background tab whose browser held its timers) still scrolls there once it
@@ -772,16 +772,16 @@ agent forgetting to listen is caught from outside it:
   asks: `questions(page)` returns their event types. Where each stands
   (open, pending, received, handled; see Named forms) is one function,
   `questionState` in `src/status.ts`, which the server and the page both
-  use, so `whiteboard status` and the page never disagree. A question is
+  use, so `workpad status` and the page never disagree. A question is
   open while it waits for the reader: it has no answer, or a running
   listen asks for it by name (the agent wants a new answer). Only the reader's
   events answer it.
-- **Subscriptions.** `whiteboard new` and `listen --page` append a
-  `whiteboard:subscribe` event, `by` who runs them; the colon keeps it apart
-  from form names. Who that is comes from `--agent` or `WHITEBOARD_AGENT` first;
+- **Subscriptions.** `workpad new` and `listen --page` append a
+  `workpad:subscribe` event, `by` who runs them; the colon keeps it apart
+  from form names. Who that is comes from `--agent` or `WORKPAD_AGENT` first;
   else the session, which only the agent's tooling knows, so the core asks
   the project's plugins (`session()`); with none, nobody is subscribed.
-- **Status.** `/api/status` and `whiteboard status` give, per page: its open
+- **Status.** `/api/status` and `workpad status` give, per page: its open
   questions, those no listener covers (unheard), the agent's messages the
   reader hasn't read, the reader's events for an agent (see Events) nobody
   received, those received and not handled, the chats whose last message
@@ -791,8 +791,8 @@ agent forgetting to listen is caught from outside it:
 - **The turn-end check.** Reporting the status to an agent is a plugin,
   since how is particular to each agent, and the core has no
   agent-specific code. The Claude Code plugin (`plugins/claude/`) names the
-  session from `CLAUDE_CODE_SESSION_ID`, and adds `whiteboard claude hook
-  session|stop`, which Claude Code runs (`whiteboard claude install` adds
+  session from `CLAUDE_CODE_SESSION_ID`, and adds `workpad claude hook
+  session|stop`, which Claude Code runs (`workpad claude install` adds
   them, with the channel: they only make sense together). `stop`: when a
   turn ends with something on the session's pages left for the agent (a
   question nobody listens for, an answer no agent received or that it was
@@ -811,7 +811,7 @@ agent forgetting to listen is caught from outside it:
   the pages below them, which can be another session's.
 - **The channel.** Pulling kept leaving gaps: an agent forgets to start its
   wait again, and the check only reminds it at the end of a turn. So the
-  Claude Code plugin also pushes: `whiteboard claude channel` is an MCP
+  Claude Code plugin also pushes: `workpad claude channel` is an MCP
   server Claude Code starts with each session (`plugins/claude/
   channel.ts`), declaring Claude Code's `claude/channel` capability. It
   follows the pages the session is subscribed to (which session: the one its silent
@@ -831,11 +831,11 @@ agent forgetting to listen is caught from outside it:
   `listen` work with any agent.
 - **opencode.** The opencode plugin (`plugins/opencode/`) does both with what
   opencode gives a plugin, and needs no MCP server and no flag. opencode
-  loads plugins into its own process (under Bun), so `whiteboard opencode
-  install` writes a small one to `.opencode/plugins/whiteboard.js`
-  (`shim.ts`) that holds no whiteboard and runs the project's: its
+  loads plugins into its own process (under Bun), so `workpad opencode
+  install` writes a small one to `.opencode/plugins/workpad.js`
+  (`shim.ts`) that holds no workpad and runs the project's: its
   `shell.env` hook puts the session in each command's environment
-  (`OPENCODE_SESSION_ID`, what `session()` reads); one `whiteboard opencode
+  (`OPENCODE_SESSION_ID`, what `session()` reads); one `workpad opencode
   channel` per opencode process is told the sessions to follow and says
   each answer on their pages; the shim brings them in as one message once
   the session is idle (`session.promptAsync`, with the agent and model the
@@ -851,10 +851,10 @@ agent forgetting to listen is caught from outside it:
   account channels don't work with), drops what it sends without a word, and
   its handshake is the same either way (measured, and the docs say so). Its
   command line names the flag, but one present doesn't mean it loaded. So
-  the agent closes the loop: `whiteboard agent ping` (the core's) sends each of the
+  the agent closes the loop: `workpad agent ping` (the core's) sends each of the
   session's channels a ping with a code (`/api/ping`, over the line each holds
   at `/api/channel`: `ctx.channel`), the channel pushes it into the session
-  as a pong, and the agent confirms with `whiteboard agent ping <code>`. Until
+  as a pong, and the agent confirms with `workpad agent ping <code>`. Until
   then a channel listens on no page, so the pages and `status` say nobody
   listens; once confirmed, it listens, and what
   it sends counts as received, for both plugins alike: the Claude Code
@@ -871,7 +871,7 @@ agent forgetting to listen is caught from outside it:
 The config is loaded by Node itself, which runs its TypeScript
 (`src/load.ts`); `src/loader.ts` makes of it the project's plugins (the
 built-ins, then the config's), checks them, and makes the pages from their
-blocks. Two resolve hooks help Node: `@bigmistqke/whiteboard/*` always means
+blocks. Two resolve hooks help Node: `@bigmistqke/workpad/*` always means
 the engine's own files (its source, or its build once installed; see
 Layout), so a project needs no `node_modules`; and the config and the local
 files it imports get a version in their URL, so a change loads them afresh.
@@ -897,12 +897,12 @@ handoff: one over the browser code, one over the stylesheets, made from the
 files). Different code reloads the page; different stylesheets are refreshed
 in place. Nothing about the tabs is kept on the server for this.
 `/api/watch` still speaks server-sent events, for a tab opened before: it
-tells it to reload, onto the WebSocket. The config, `.whiteboard/` and the
+tells it to reload, onto the WebSocket. The config, `.workpad/` and the
 folders of served files are watched; any other change in them loads the
 config afresh and re-renders open pages.
 A served page's own folder is watched as well, once the page is opened or
 followed: a container's mount (OrbStack's) passes no events for a folder made
-and written into at once, so the watch over `.whiteboard/` alone would leave
+and written into at once, so the watch over `.workpad/` alone would leave
 such a page dead. A folder not there yet is watched through the nearest one
 above it until it is made; then its pages are told they changed, for what was
 written before its watch began.
@@ -948,9 +948,9 @@ interface above; in the browser, the page module (`src/client/page/`).
    typed values, open `<details>` (found by their heading and summary, so a
    block added above one keeps it open), the reader's place on the page,
    and mounted islands whose props did not change all survive (islands
-   carry a `data-wb-key` hashed from block + props), and so do the
-   `data-wb-*` marks set in the browser (the core's form states). The
-   page's blocks are keyed by their content (`data-wb-block`: the block's
+   carry a `data-wp-key` hashed from block + props), and so do the
+   `data-wp-*` marks set in the browser (the core's form states). The
+   page's blocks are keyed by their content (`data-wp-block`: the block's
    signature, and which of the blocks with it), so new content above a block
    is inserted before it rather than each block below being patched into the
    next, which replaced the field being typed in. Should the patch take the
@@ -978,7 +978,7 @@ interface above; in the browser, the page module (`src/client/page/`).
      not on the page before get the bar instead, lined up with the blocks'
      bars; the block itself only when none of its items is new. An item's
      own attributes (its place in a sort) and the times shown in it are not
-     its content. Content inside a `[data-wb-quiet]` element (the `quiet` block writes
+     its content. Content inside a `[data-wp-quiet]` element (the `quiet` block writes
      one) does not count: it can appear, change or go without marking its
      block, and a block that is quiet as a whole is never marked. It is for
      what changes without being news to the reader.
@@ -1003,7 +1003,7 @@ interface above; in the browser, the page module (`src/client/page/`).
    a page's chats from its markdown, `chatNames`). An agent's last word
    before it took a question off (an "I passed that on") would otherwise
    wait for the reader in a folded list. An agent that takes a question
-   off for good prunes its chat (`whiteboard chat prune <page> <name>`,
+   off for good prunes its chat (`workpad chat prune <page> <name>`,
    the chat plugin's command), so the list holds only what was left
    behind.
 7. Shows what waits for the reader: open questions and unread messages. An
@@ -1018,8 +1018,8 @@ interface above; in the browser, the page module (`src/client/page/`).
    drawn in CSS around the form, which couldn't be laid out. Two toasts in
    the page's corner go from one open question to the next and from one
    unread message to the next (a message not shown, such as a reply in a
-   closed thread, is found by the element holding it, `data-wb-holds`,
-   which is sent `wb-reveal` to show it), the tab title gets a `(!n)`
+   closed thread, is found by the element holding it, `data-wp-holds`,
+   which is sent `wp-reveal` to show it), the tab title gets a `(!n)`
    badge, and the header and the overview mark the other
    pages with something waiting. No line above the page counts them as
    well: it said what the toasts say.
@@ -1040,9 +1040,9 @@ A plugin's `blocks` are its syntax: each handles the directive and fence
 with its name (`:::name`, `::name`, `:name`, ```` ```name ````).
 
 ```ts
-// .whiteboard/config.ts
-import { defineConfig } from '@bigmistqke/whiteboard'
-import chart from 'whiteboard-chart'   // a plugin package of someone else's
+// .workpad/config.ts
+import { defineConfig } from '@bigmistqke/workpad'
+import chart from 'workpad-chart'   // a plugin package of someone else's
 import timeline from './plugins/timeline/index.ts'
 
 export default defineConfig({
@@ -1062,17 +1062,17 @@ export default () => definePlugin({
       style: 'style.css',        // in public/ too, linked on pages that use it (optional)
     },
   },
-  docs: () => '…',               // syntax and examples, for `whiteboard docs` (optional)
+  docs: () => '…',               // syntax and examples, for `workpad docs` (optional)
 })
 ```
 
 - The contract is in `src/define.ts` and exported from
-  `@bigmistqke/whiteboard`: `Block`, `defineBlock`, `Mount`, the server
+  `@bigmistqke/workpad`: `Block`, `defineBlock`, `Mount`, the server
   context types (`ServerContext`, `DirectiveContext`, `FenceContext`,
   `Section`), the default props (`DirectiveProps`, `FenceProps`),
   `ClientApi` and `Theme`, with `html`, `raw` and `escape`.
   `definePlugin` and `defineBlock` only return their argument; a published
-  package needs no runtime import from whiteboard.
+  package needs no runtime import from workpad.
 - Files are referenced by URL relative to the module, so they resolve
   wherever the package is installed.
 - The server context has `attrs`, `label`, `children` (mdast),
@@ -1109,16 +1109,16 @@ export default () => definePlugin({
   for the same reason a diagram is: themes and colours are a choice. When
   several set it, the last plugin's wins. Without one, code renders plain,
   which is still a valid page.
-- Layout classes a block can put on its outermost element: `.wb-figure`
+- Layout classes a block can put on its outermost element: `.wp-figure`
   runs up to `--figure` (920px) wide, like a standalone image or a diagram;
-  `.wb-wide` runs up to `--wide` (1040px), like a grid of cards. Both centre
+  `.wp-wide` runs up to `--wide` (1040px), like a grid of cards. Both centre
   on the text column and stay within the screen.
-- A client's island is wrapped in `<div class="wb-island" data-block="name">`.
-  The engine never adds `wb-<name>` classes, so a block owns its class names.
+- A client's island is wrapped in `<div class="wp-island" data-block="name">`.
+  The engine never adds `wp-<name>` classes, so a block owns its class names.
 - `api` (a `ClientApi`) is the core's `Api` (the page id, its events with a
   subscription, `last(type)`, `append(type, data)`) plus the page's theme,
-  with a subscription too. `@bigmistqke/whiteboard/solid` wraps it:
-  `export default solid(Component)` and `useWhiteboard()` for signals.
+  with a subscription too. `@bigmistqke/workpad/solid` wraps it:
+  `export default solid(Component)` and `useWorkpad()` for signals.
 - A client is one module the browser loads as it is, so a package bundles
   what its client needs, UI framework included. The built-in Solid client
   (chat) carries its own copy of Solid; the cost is some
@@ -1185,25 +1185,25 @@ the article.
 ## Layout
 
 ```
-src/              the core; the package's own entry (`@bigmistqke/whiteboard`: the contract and its types)
+src/              the core; the package's own entry (`@bigmistqke/workpad`: the contract and its types)
 src/pages/        the markdown engine behind one interface: markdown.ts, render.ts, blocks.ts
 src/client/       the core in the browser: the runtime, named forms
 src/client/page/  the page in the browser: morphing, islands, new-content marks, theme, waiting and folding, orphaned chats
 src/loader.ts     the config loader: the plugins, checked, and the pages made from their blocks
 src/entries.ts    the machine config and its entries' projects; src/hub.ts the shared server
 plugins/<name>/   the built-in plugins (./plugins), and the opt-in ones: terminal, claude, opencode
-bin/              the `whiteboard` command
+bin/              the `workpad` command
 solid/            ./solid: write block clients as Solid 2 components
 build.ts          builds dist/: what the package ships as JavaScript (`npm run dev` watches)
-skills/whiteboard the agent skill: where to write pages, how to listen for input
-.whiteboard/      this repository as a whiteboard project (dogfooding)
+skills/workpad the agent skill: where to write pages, how to listen for input
+.workpad/      this repository as a workpad project (dogfooding)
 ```
 
-It is one package, `@bigmistqke/whiteboard`, with a subpath export per
+It is one package, `@bigmistqke/workpad`, with a subpath export per
 part: `.`, `./log`, `./plugins`, `./code`, `./comments`, `./terminal`,
 `./claude`, `./opencode` and `./solid`. The server resolves the package's own
 exports itself, so a config in a repository without npm can import
-`@bigmistqke/whiteboard/terminal`.
+`@bigmistqke/workpad/terminal`.
 
 Everything is TypeScript, written so that Node can run it by stripping
 its types (`erasableSyntaxOnly`: no enums, no namespaces), and `npm run
@@ -1213,8 +1213,8 @@ runs forms, comments and the terminal in a browser (Playwright, in
 `test/browser/`), each in a throwaway project with its own server. Node runs TypeScript, but not inside
 `node_modules`, where an installed package lives; so everything the package
 runs ships built in `dist/`, the engine and its plugins included, and its
-`exports` and its `bin` point there. To work on whiteboard without
-building, run `bin/whiteboard.ts` instead (link `whiteboard` to it): Node
+`exports` and its `bin` point there. To work on workpad without
+building, run `bin/workpad.ts` instead (link `workpad` to it): Node
 runs it from source, and everything on the server follows, so a change
 needs no build. Each export has a `source` condition (listed first,
 pointing at the TypeScript) that the config loader picks when the engine
@@ -1231,18 +1231,18 @@ module in `dist/` sits at another depth than its source.
 
 ## Files
 
-- `<repo>/.whiteboard/`: a project (see Projects).
-- The machine folder (`$WHITEBOARD_HOME`, else `$XDG_CONFIG_HOME/whiteboard`,
-  else `~/.config/whiteboard`): `config.json`, the entries and the shared
+- `<repo>/.workpad/`: a project (see Projects).
+- The machine folder (`$WORKPAD_HOME`, else `$XDG_CONFIG_HOME/workpad`,
+  else `~/.config/workpad`): `config.json`, the entries and the shared
   server's port, which the server only reads (see Entries).
-- The shared server's state folder (`$WHITEBOARD_STATE`, else
-  `$XDG_STATE_HOME/whiteboard`, else `~/.local/state/whiteboard`):
+- The shared server's state folder (`$WORKPAD_STATE`, else
+  `$XDG_STATE_HOME/workpad`, else `~/.local/state/workpad`):
   `server.json`, `server.log`, `server.lock` and `overview/`, the overview's
   project. There are no other files.
-- `$WHITEBOARD_PORT` (default 4777): the port a project's server tries first,
+- `$WORKPAD_PORT` (default 4777): the port a project's server tries first,
   and the shared server when its config names none.
-- `$WHITEBOARD_HOST` (else the machine config's `host`, else 127.0.0.1): the
+- `$WORKPAD_HOST` (else the machine config's `host`, else 127.0.0.1): the
   address the servers listen on; a server in a container takes 0.0.0.0.
-- `$WHITEBOARD_URL` (else, for the shared server, the machine config's `url`):
+- `$WORKPAD_URL` (else, for the shared server, the machine config's `url`):
   where a server is reached when not at `http://localhost:<port>`, recorded
   in its `server.json` (as `url`, beside `port`) for the command line.

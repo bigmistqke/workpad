@@ -1,7 +1,7 @@
 // The core in the browser: the page's events, the live channel, and handing the page to the page
 // module (./page: markdown live, the blocks' islands) and the plugins' modules. When the config failed
 // to load, the page is its raw text: the server's HTML, replaced when it changes.
-import type { Api, PluginMount, Listener, PageHandle, RenderedPage, SlotName, StoredPage, WbEvent } from '../define'
+import type { Api, PluginMount, Listener, PageHandle, RenderedPage, SlotName, StoredPage, WpEvent } from '../define'
 import { html } from '../html.ts'
 import { formsApi, trackForms } from './forms'
 import { createToast } from './toast'
@@ -24,14 +24,14 @@ interface Handoff {
   messages: string[]
   /** the page's frontmatter (PageHandle.frontmatter) */
   frontmatter: Record<string, unknown>
-  /** false on a built page (`whiteboard build`): a file, no server behind it */
+  /** false on a built page (`workpad build`): a file, no server behind it */
   live?: boolean
   /** what the browser runs and how it looks, as the server served them (see /api/stamps) */
   stamps?: { code: string; style: string }
 }
 
-const handoff: Handoff = JSON.parse(document.getElementById('wb-page')!.textContent!)
-const root = document.getElementById('wb-root')!
+const handoff: Handoff = JSON.parse(document.getElementById('wp-page')!.textContent!)
+const root = document.getElementById('wp-root')!
 const page = handoff.id
 const isDir = handoff.kind === 'pages' || handoff.kind === 'folder'
 // a built page has no server: no events, no listeners, no live channel, nothing to record
@@ -42,11 +42,11 @@ const moduleUrl = (path: string) => new URL(path, document.baseURI).href
 
 // ---- events ------------------------------------------------------------------------------------
 
-let events: WbEvent[] = []
+let events: WpEvent[] = []
 const eventsValue = reactive(() => events)
 // what is unread changes with the events, and with a message read here before the log has it
 const unread = reactive(unreadNow)
-function setEvents(next: WbEvent[]) {
+function setEvents(next: WpEvent[]) {
   events = next
   readsArrived(events)
   eventsValue.notify()
@@ -57,7 +57,7 @@ function setEvents(next: WbEvent[]) {
 async function loadEvents() {
   if (!live) return
   const res = await fetch(url(`/api/events?page=${encodeURIComponent(page)}`))
-  const all: WbEvent[] = (await res.json()).filter((e: WbEvent) => e.page === page)
+  const all: WpEvent[] = (await res.json()).filter((e: WpEvent) => e.page === page)
   // what is still on its way stays: the log doesn't have it yet
   const known = new Set(all.map(e => e.id))
   for (const [id, e] of sending) if (known.has(id)) sending.delete(id)
@@ -65,7 +65,7 @@ async function loadEvents() {
   scrollFromLog()
 }
 
-// `whiteboard scroll` is an event in the log (SCROLL), so a scroll sent while this page wasn't
+// `workpad scroll` is an event in the log (SCROLL), so a scroll sent while this page wasn't
 // connected still happens once it is. The latest one counts; the first load only notes which that
 // is, so a page loaded later doesn't jump to a place shown before it.
 let scrolledTo: string | null | undefined
@@ -75,7 +75,7 @@ function scrollFromLog() {
   if (!last || last.id === scrolledTo) return
   scrolledTo = last.id
   const to = String(last.data?.to ?? '')
-  if (!scrollToTarget(root, to)) console.warn(`whiteboard scroll: nothing on the page matches ${JSON.stringify(to)}`)
+  if (!scrollToTarget(root, to)) console.warn(`workpad scroll: nothing on the page matches ${JSON.stringify(to)}`)
 }
 
 // Appending is optimistic: the event is in the page's events at once, marked `sending`, so the page
@@ -89,7 +89,7 @@ const SEND_TIMEOUT = 8_000
 const TRIES = 4
 
 /** Events appended here that the server hasn't confirmed: kept in the events when they are loaded. */
-const sending = new Map<string, WbEvent>()
+const sending = new Map<string, WpEvent>()
 
 /** An id as the server makes them (isEventId): the time in base 36, a dash, random hex. */
 const newId = () =>
@@ -99,10 +99,10 @@ async function append(
   type: string,
   data: Record<string, unknown> = {},
   action: string | null = null,
-): Promise<WbEvent> {
+): Promise<WpEvent> {
   if (!live) throw new Error('a built page is a file: there is no log to append to')
   const id = newId()
-  const shown: WbEvent = { id, ts: new Date().toISOString(), page, type, action, data, sending: true }
+  const shown: WpEvent = { id, ts: new Date().toISOString(), page, type, action, data, sending: true }
   sending.set(id, shown)
   setEvents([...events, shown])
   const body = JSON.stringify({ id, page, type, action, data })
@@ -123,7 +123,7 @@ async function append(
         break
       }
       if (!res.ok) throw new Error(await res.text())
-      const saved: WbEvent = await res.json()
+      const saved: WpEvent = await res.json()
       sending.delete(id)
       // the server's copy in its place (a load may have brought it already)
       setEvents([...events.filter(e => e.id !== id && e.id !== saved.id), saved].toSorted(byTime))
@@ -140,7 +140,7 @@ async function append(
   throw failure
 }
 
-const byTime = (a: WbEvent, b: WbEvent) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0)
+const byTime = (a: WpEvent, b: WpEvent) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0)
 
 let listeners: Listener[] = []
 const listenersValue = reactive(() => listeners)
@@ -157,8 +157,8 @@ const renderedListeners = new Set<() => void>()
 
 // the server puts it in the page; a page from a server older than this runtime has none
 const corner =
-  document.getElementById('wb-dock') ??
-  document.body.appendChild(Object.assign(document.createElement('div'), { id: 'wb-dock' }))
+  document.getElementById('wp-dock') ??
+  document.body.appendChild(Object.assign(document.createElement('div'), { id: 'wp-dock' }))
 let baseTitle = document.title
 const badges = new Map<string, { text: string; order: number; since: number }>()
 let badgeCount = 0
@@ -181,8 +181,8 @@ function slotFor(owner: string, name: SlotName, mount: (el: HTMLElement) => void
     name === 'corner'
       ? corner
       : name === 'header'
-        ? root.querySelector<HTMLElement>('[data-wb-slot=header]')
-        : document.querySelector<HTMLElement>(`body > [data-wb-slot=${name}]`)
+        ? root.querySelector<HTMLElement>('[data-wp-slot=header]')
+        : document.querySelector<HTMLElement>(`body > [data-wp-slot=${name}]`)
   if (!holder) return () => {}
   let el = [...holder.children].find((c): c is HTMLElement => c instanceof HTMLElement && c.dataset.plugin === owner)
   if (!el) {
@@ -324,7 +324,7 @@ if (!handoff.client)
 // ---- live channel ------------------------------------------------------------------------------
 
 // A WebSocket, not server-sent events: a browser keeps six HTTP/1.1 connections to an origin, and
-// every whiteboard tab is on the same one; one stream per tab left none for a form's answer (see
+// every workpad tab is on the same one; one stream per tab left none for a form's answer (see
 // src/ws.ts). A WebSocket doesn't reconnect by itself: this does, sooner at first, then every few
 // seconds, and at once when the tab is shown or the network comes back.
 const reloadWhenUp = async () => {
@@ -344,7 +344,7 @@ const onLive: Record<string, (data: unknown) => void> = {
   events: () => loadEvents(),
   listeners: () => loadListeners(),
   // under a shared server: what waits in another project changed (the page's menu of it listens)
-  elsewhere: () => document.dispatchEvent(new Event('wb-elsewhere')),
+  elsewhere: () => document.dispatchEvent(new Event('wp-elsewhere')),
   // browser code changed; the page keeps what matters across a reload itself. Reload only once
   // the server answers: reloading while it restarts would leave the browser's error page, which
   // has nothing left in it to recover with.
@@ -392,13 +392,13 @@ function connect() {
   const ws = (socket = new WebSocket(at))
   ws.onopen = () => {
     retries = 0
-    document.documentElement.dataset.wbLive = ''
+    document.documentElement.dataset.wpLive = ''
     // after a server restart: who is listening now, and what was answered meanwhile, here and
     // elsewhere
     loadListeners()
     loadEvents()
     void compareStamps()
-    document.dispatchEvent(new Event('wb-elsewhere'))
+    document.dispatchEvent(new Event('wp-elsewhere'))
     // and the page, if it changed while the channel wasn't open yet (just after loading, or while
     // the server restarted): that change was never announced. Only then: an update that changes
     // nothing still redraws, sorts and scrolls, under the reader's hands
@@ -416,7 +416,7 @@ function connect() {
   ws.onclose = () => {
     if (socket !== ws) return
     socket = null
-    delete document.documentElement.dataset.wbLive
+    delete document.documentElement.dataset.wpLive
     retryTimer = setTimeout(connect, Math.min(250 * 2 ** retries++, 5000))
   }
 }
@@ -437,7 +437,7 @@ if (handoff.client) {
     console.error('page:', err)
     root.insertAdjacentHTML(
       'afterbegin',
-      String(html`<pre class="wb-error" role="alert">the page failed to start: ${(err as Error).message}</pre>`),
+      String(html`<pre class="wp-error" role="alert">the page failed to start: ${(err as Error).message}</pre>`),
     )
   }
 }
@@ -489,7 +489,7 @@ await Promise.all(
       root.insertAdjacentHTML(
         'afterbegin',
         String(
-          html`<pre class="wb-error" role="alert">
+          html`<pre class="wp-error" role="alert">
 plugin "${ext.name}" failed in the browser: ${(err as Error).message}</pre>`,
         ),
       )

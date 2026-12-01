@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, project, until } from './project.ts'
 
-// a plugin of the project's own, its browser module in .whiteboard/public/
+// a plugin of the project's own, its browser module in .workpad/public/
 const CONFIG = `export default { plugins: [{ name: 'probe', setup: () => ({
   client: 'probe.js',
   slots: () => ({ bottom: '<p id="drawer">from the server</p>' }),
@@ -30,7 +30,7 @@ test(
     const proj = await project({
       config: CONFIG,
       pages: { p: '# Slots\n\nText.\n' },
-      files: { '.whiteboard/public/probe.js': CLIENT },
+      files: { '.workpad/public/probe.js': CLIENT },
     })
     const { browser: b, page, errors } = await browser()
     t.after(async () => {
@@ -45,12 +45,12 @@ test(
         .then(n => n > 0 || null),
     )
     // the header bar, in order: what waits elsewhere (if anything), the plugins' place, the theme
-    const order = await page.$$eval('.wb-nav > *', els =>
-      els.map(e => (e.matches('[data-wb-slot]') ? `slot:${e.textContent}` : e.className || e.tagName.toLowerCase())),
+    const order = await page.$$eval('.wp-nav > *', els =>
+      els.map(e => (e.matches('[data-wp-slot]') ? `slot:${e.textContent}` : e.className || e.tagName.toLowerCase())),
     )
     const at = order.indexOf('slot:probe')
-    assert.ok(at > order.indexOf('wb-elsewhere') && at < order.indexOf('wb-theme'), order.join(', '))
-    const bottom = page.locator('body > [data-wb-slot=bottom] > [data-plugin=probe]')
+    assert.ok(at > order.indexOf('wp-elsewhere') && at < order.indexOf('wp-theme'), order.join(', '))
+    const bottom = page.locator('body > [data-wp-slot=bottom] > [data-plugin=probe]')
     assert.equal(await bottom.getAttribute('data-got'), 'the server markup')
     assert.equal(await page.locator('#drawer').textContent(), 'from the server')
     // taken away: its unmount runs, its element goes

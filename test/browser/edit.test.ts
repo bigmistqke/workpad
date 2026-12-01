@@ -1,4 +1,4 @@
-// `whiteboard edit` and `whiteboard prune`: an agent's message changed in place, a page's events
+// `workpad edit` and `workpad prune`: an agent's message changed in place, a page's events
 // removed with the page kept; an open tab follows both.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -17,7 +17,7 @@ test(
     await page.goto(proj.url('p'))
     await page.fill('input[name=why]', 'my answer')
     await page.click('form[name=q] button')
-    await page.waitForSelector('form[name=q][data-wb-state=sent]')
+    await page.waitForSelector('form[name=q][data-wp-state=sent]')
     const message = JSON.parse(
       proj.cli(
         'append',
@@ -29,12 +29,12 @@ test(
         JSON.stringify({ chat: 'q', text: 'a rough draft' }),
       ),
     )
-    await page.waitForSelector('.wb-chat-bubble >> text=a rough draft')
+    await page.waitForSelector('.wp-chat-bubble >> text=a rough draft')
 
     const edited = JSON.parse(proj.cli('edit', message.id, '--data', JSON.stringify({ text: 'a **formatted** reply' })))
     assert.equal(edited.id, message.id)
     assert.deepEqual(edited.data, { chat: 'q', text: 'a **formatted** reply' })
-    await page.waitForSelector('.wb-chat-bubble[data-md] strong >> text=formatted')
+    await page.waitForSelector('.wp-chat-bubble[data-md] strong >> text=formatted')
     assert.equal(await page.locator('text=a rough draft').count(), 0)
 
     // the reader's answer is theirs
@@ -44,7 +44,7 @@ test(
     // one chat's messages: another chat's name prunes nothing
     assert.match(proj.cli('chat', 'prune', 'p', 'other'), /pruned 0 messages of chat other on p/)
     assert.match(proj.cli('chat', 'prune', 'p', 'q'), /pruned 1 message of chat q on p/)
-    await until('the chat is empty', async () => (await page.locator('.wb-chat-message').count()) === 0 || null)
+    await until('the chat is empty', async () => (await page.locator('.wp-chat-message').count()) === 0 || null)
     assert.deepEqual(
       proj
         .events()

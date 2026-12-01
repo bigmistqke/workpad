@@ -36,6 +36,7 @@ import { commandHelp, commandList } from '../src/help.ts'
 import { archived, archiveFile } from '../src/archive.ts'
 import { thread } from '../src/thread.ts'
 import { markdownFiles, migrate } from '../src/migrate.ts'
+import { OLD, machineSteps, oldProjectDir, projectSteps } from '../src/rename.ts'
 import { anchorsOf, hashOf, type Anchor } from '../src/anchors.ts'
 import { projectToken } from '../src/auth.ts'
 import { PACKAGE_DIR, packagePath } from '../src/package.ts'
@@ -62,42 +63,42 @@ import { statusLines, whose } from '../src/status.ts'
 import { holdForms, releaseForms, settleForms } from '../src/formstate.ts'
 import { client, probe } from '../src/api.ts'
 import { everyProject, holdChannel, listen } from '../src/listen.ts'
-import type { Listener, PageStatus, WbEvent } from '../src/define.ts'
+import type { Listener, PageStatus, WpEvent } from '../src/define.ts'
 
 // a failing command prints its message, not a stack trace
 const fail = (err: unknown) => {
-  console.error(`whiteboard: ${(err as Error)?.message ?? err}`)
+  console.error(`workpad: ${(err as Error)?.message ?? err}`)
   process.exit(1)
 }
 process.on('uncaughtException', fail)
 process.on('unhandledRejection', fail)
 
-const HELP = `whiteboard — markdown pages in the browser, what the reader does on them as events in an ndjson log
+const HELP = `workpad — markdown pages in the browser, what the reader does on them as events in an ndjson log
 
 ${commandList()}
 
-\`whiteboard <command> --help\` says what a command takes and does, and does nothing else.
-\`whiteboard --version\` prints the version of whiteboard that runs.
+\`workpad <command> --help\` says what a command takes and does, and does nothing else.
+\`workpad --version\` prints the version of workpad that runs.
 
 Every command works on the project of the current folder: the nearest folder upward with a
-.whiteboard/ folder. A project needs no config: .whiteboard/config.ts only says what differs from
-the defaults (markdown with the built-in plugins). Each project runs its own server; its port is in .whiteboard/server.json.
+.workpad/ folder. A project needs no config: .workpad/config.ts only says what differs from
+the defaults (markdown with the built-in plugins). Each project runs its own server; its port is in .workpad/server.json.
 A project the machine config's entries include (${machineDir()}/config.json) is served by the one shared
 server instead, under its path (/<entry>/<folder>), with an index of every entry at /. It is started
-outside the agents' sandboxes (\`whiteboard serve\` outside any project, or a login service), and
+outside the agents' sandboxes (\`workpad serve\` outside any project, or a login service), and
 \`serve\` takes an older one over; commands never start it. A wait without a server waits for one.
-A page appends events {id, ts, page, type, action, data} to .whiteboard/events.ndjson;
-which types it sends is up to its plugins (\`whiteboard docs\` says). The project's plugins
-can add commands of their own; \`whiteboard help\` in a project lists them.`
+A page appends events {id, ts, page, type, action, data} to .workpad/events.ndjson;
+which types it sends is up to its plugins (\`workpad docs\` says). The project's plugins
+can add commands of their own; \`workpad help\` in a project lists them.`
 
 const [first, ...rest] = process.argv.slice(2)
-// `whiteboard --version` (or -v): which whiteboard runs, and nothing else (a linked checkout and an
+// `workpad --version` (or -v): which workpad runs, and nothing else (a linked checkout and an
 // installed one look alike otherwise)
 if (first === '--version' || first === '-v') {
   console.log(VERSION)
   process.exit(0)
 }
-// `whiteboard --help` and `-h`, where a command goes, ask for the help as `whiteboard help` does
+// `workpad --help` and `-h`, where a command goes, ask for the help as `workpad help` does
 const cmd = first === '--help' || first === '-h' ? 'help' : first
 // a plugin's command parses its own arguments
 const { values: opts, positionals } =
@@ -130,7 +131,7 @@ const { values: opts, positionals } =
         },
       })
 
-// `whiteboard <command> --help` (or -h): that command's help, and nothing else: never run a
+// `workpad <command> --help` (or -h): that command's help, and nothing else: never run a
 // command that was only asked about (a wait would pick an answer up). A plugin's commands are
 // helped where they run (below).
 if (cmd && cmd !== 'help' && BUILTIN_COMMANDS.has(cmd) && opts.help) {
@@ -143,7 +144,7 @@ const project = projectAt(findProjectDir())
 /** Every --page given; only listen takes more than one. */
 const pagesGiven: string[] = (opts.page as string[] | undefined) ?? []
 if (pagesGiven.length > 1 && cmd !== 'listen') {
-  console.error(`whiteboard: ${cmd} takes --page once; only listen takes several`)
+  console.error(`workpad: ${cmd} takes --page once; only listen takes several`)
   process.exit(1)
 }
 /** The one --page of a command that takes one. */
@@ -152,8 +153,8 @@ const pageOpt: string | undefined = pagesGiven[0]
 /** The current project, or exit with how to make one. */
 function needProject(): Project {
   if (project) return project
-  console.error(`whiteboard: not inside a project (no .whiteboard/ folder in ${process.cwd()} or above it).
-Run \`whiteboard init\` in the folder that should become one.`)
+  console.error(`workpad: not inside a project (no .workpad/ folder in ${process.cwd()} or above it).
+Run \`workpad init\` in the folder that should become one.`)
   process.exit(1)
 }
 
@@ -164,7 +165,7 @@ const running = (proj: Project): Promise<string | null> => projectServer(proj)
 
 /**
  * This project's server, started in the background when it is not running. Under the shared server
- * nothing is started: it is started outside every agent's sandbox (a login service, or `whiteboard
+ * nothing is started: it is started outside every agent's sandbox (a login service, or `workpad
  * serve` in a terminal), since it serves every project of the entries and runs their plugins; a
  * command inside one sandbox would start it boxed in there. Only `show` and a plugin's command that
  * asks for the server get here. @returns the URL it serves the project at
@@ -179,7 +180,7 @@ async function ensureServer(): Promise<string> {
       // an older one goes on serving: it is replaced by restarting it, from outside the sandboxes
       if (server && compareVersions(VERSION, server.version) > 0)
         console.error(
-          `whiteboard: the shared server runs ${server.version}, this is ${VERSION}; restart it to upgrade (\`whiteboard serve\` takes it over)`,
+          `workpad: the shared server runs ${server.version}, this is ${VERSION}; restart it to upgrade (\`workpad serve\` takes it over)`,
         )
       return base
     }
@@ -188,7 +189,7 @@ async function ensureServer(): Promise<string> {
     throw new Error(
       server
         ? `the shared server at ${server.origin} does not serve ${proj.dir}; is it in an include of ${machineDir()}/config.json?`
-        : `the shared server is not running. It is started outside the agents' sandboxes: as a login service, or with \`whiteboard serve\` in a terminal, outside any project`,
+        : `the shared server is not running. It is started outside the agents' sandboxes: as a login service, or with \`workpad serve\` in a terminal, outside any project`,
     )
   }
   if (base) return base
@@ -210,7 +211,7 @@ async function ensureServer(): Promise<string> {
   // Several commands may get here at once (an agent starting three watches, say): the one that
   // creates the lock file starts the server, the others wait for it. A lock whose command is gone
   // is left over, and taken over. (Should two servers still start, the server lets one survive.)
-  const lock = path.join(proj.wb, 'server.lock')
+  const lock = path.join(proj.wp, 'server.lock')
   const claim = () => {
     try {
       fs.writeFileSync(lock, String(process.pid), { flag: 'wx' })
@@ -272,10 +273,10 @@ async function needServer(): Promise<string> {
     throw new Error(
       at
         ? `the shared server recorded at ${at} did not answer, or does not serve ${proj.dir}`
-        : "the shared server is not running. It is started outside the agents' sandboxes: as a login service, or with `whiteboard serve` in a terminal, outside any project",
+        : "the shared server is not running. It is started outside the agents' sandboxes: as a login service, or with `workpad serve` in a terminal, outside any project",
     )
   }
-  throw new Error('no server runs for this project; `whiteboard show <page>` starts it')
+  throw new Error('no server runs for this project; `workpad show <page>` starts it')
 }
 
 /**
@@ -293,7 +294,7 @@ function pageIn(target: string): { proj: Project; id: string } {
 async function serverOf(proj: Project): Promise<string> {
   if (proj.dir === project?.dir) return needServer()
   const base = await running(proj)
-  if (!base) throw new Error(`no server serves ${proj.dir}; \`whiteboard show\` there starts it`)
+  if (!base) throw new Error(`no server serves ${proj.dir}; \`workpad show\` there starts it`)
   return base
 }
 
@@ -309,13 +310,13 @@ async function checkAnchor(proj: Project, base: string, id: string, anchor: stri
   const message = /^message:(.+)$/.exec(anchor)?.[1]
   if (message) {
     if (readEvents(proj.eventsFile).some(e => e.id === message && e.page === id)) return
-    console.error(`whiteboard: no chat message ${message} on ${id}`)
+    console.error(`workpad: no chat message ${message} on ${id}`)
     process.exit(1)
   }
   const anchors = await anchorsAt(base, id)
   if (anchors.some(a => a.id === anchor)) return
   console.error(
-    `whiteboard: no anchor ${hashOf(anchor)} on ${id}${anchors.length ? `; there are:\n${anchors.map(a => `  ${hashOf(a.id)}`).join('\n')}` : ''}`,
+    `workpad: no anchor ${hashOf(anchor)} on ${id}${anchors.length ? `; there are:\n${anchors.map(a => `  ${hashOf(a.id)}`).join('\n')}` : ''}`,
   )
   process.exit(1)
 }
@@ -369,28 +370,28 @@ async function askInProcess(route: string): Promise<Response> {
 
 function init(name: string | undefined) {
   const dir = process.cwd()
-  const wb = path.join(dir, '.whiteboard')
-  if (fs.existsSync(wb)) {
-    console.log(`already a project: ${wb}`)
+  const wp = path.join(dir, '.workpad')
+  if (fs.existsSync(wp)) {
+    console.log(`already a project: ${wp}`)
     return
   }
   // the home folder is no repository: serving and watching all of it would be slow and expose everything
   const home = dir === os.homedir()
   // a name other than the folder's
   const named = name && name !== path.basename(dir)
-  fs.mkdirSync(path.join(wb, 'pages'), { recursive: true })
+  fs.mkdirSync(path.join(wp, 'pages'), { recursive: true })
   // a config only for what differs from the defaults
   if (named || home)
     fs.writeFileSync(
-      path.join(wb, 'config.ts'),
-      `import { defineConfig } from '@bigmistqke/whiteboard'
+      path.join(wp, 'config.ts'),
+      `import { defineConfig } from '@bigmistqke/workpad'
 
 export default defineConfig({
-${named ? `  name: '${name}',\n` : ''}${home ? '  // only .whiteboard/ is served: this folder is not a repository\n  files: false,\n' : ''}})
+${named ? `  name: '${name}',\n` : ''}${home ? '  // only .workpad/ is served: this folder is not a repository\n  files: false,\n' : ''}})
 `,
     )
   fs.writeFileSync(
-    path.join(wb, '.gitignore'),
+    path.join(wp, '.gitignore'),
     `# pages are working documents; remove this line to keep them in git
 pages/
 # events from the pages (and which ones an agent received), and the running server's port and output
@@ -402,9 +403,9 @@ server.lock
 token
 `,
   )
-  console.log(`project: ${wb}
-  pages:     ${path.join(wb, 'pages')} (gitignored); \`whiteboard show <page>\` starts the server
-  config:    ${configFileIn(wb) ?? `none: the defaults (markdown with the built-in plugins); add ${path.join(wb, 'config.ts')} to change them`}`)
+  console.log(`project: ${wp}
+  pages:     ${path.join(wp, 'pages')} (gitignored); \`workpad show <page>\` starts the server
+  config:    ${configFileIn(wp) ?? `none: the defaults (markdown with the built-in plugins); add ${path.join(wp, 'config.ts')} to change them`}`)
 }
 
 // ---- status ------------------------------------------------------------------------------------
@@ -423,11 +424,11 @@ const projectConfig = (proj: Project) => {
 
 /**
  * What the config is made of, as modification times: the config file and the local plugins in
- * `.whiteboard/plugins/`. A different stamp means a command that runs for long (the channel) has an
+ * `.workpad/plugins/`. A different stamp means a command that runs for long (the channel) has an
  * old config.
  */
 function configStamp(proj: Project): string {
-  const dir = path.join(proj.wb, 'plugins')
+  const dir = path.join(proj.wp, 'plugins')
   let local: string[] = []
   try {
     local = (fs.readdirSync(dir, { recursive: true }) as string[])
@@ -472,7 +473,7 @@ async function liveForAgent(proj: Project, signal?: AbortSignal): Promise<(type:
 }
 
 /**
- * Who runs this command: `--agent`, else `WHITEBOARD_AGENT`, else the agent session a plugin names; null
+ * Who runs this command: `--agent`, else `WORKPAD_AGENT`, else the agent session a plugin names; null
  * when none says (a bare process). Any harness, a shell or a script can name itself with the first
  * two: a plugin only fills it in for the agent programs it knows.
  */
@@ -484,7 +485,7 @@ function subscribe(proj: Project, page: string, agent: string | null, data?: Rec
 }
 
 async function whoAmI(proj: Project): Promise<string | null> {
-  return (opts.agent as string | undefined) || process.env.WHITEBOARD_AGENT || (await currentSession(proj))
+  return (opts.agent as string | undefined) || process.env.WORKPAD_AGENT || (await currentSession(proj))
 }
 
 /**
@@ -498,7 +499,7 @@ async function currentSession(proj: Project): Promise<string | null> {
       if (session) return String(session)
     }
   } catch (err) {
-    console.error(`whiteboard: which session runs this: ${(err as Error).message}`)
+    console.error(`workpad: which session runs this: ${(err as Error).message}`)
   }
   return null
 }
@@ -546,7 +547,7 @@ switch (cmd) {
     }
     const base = await running(proj)
     if (base) {
-      console.error(`whiteboard: ${proj.name} is already served at ${base}`)
+      console.error(`workpad: ${proj.name} is already served at ${base}`)
       process.exit(1)
     }
     // the server only for the commands that run one: every other command (the hooks' among them,
@@ -572,7 +573,7 @@ switch (cmd) {
                 .filter(Boolean)
             : undefined,
       })
-      for (const w of result.warnings) console.error(`whiteboard build: ${w}`)
+      for (const w of result.warnings) console.error(`workpad build: ${w}`)
       console.log(
         `built ${result.pages.length} page${result.pages.length === 1 ? '' : 's'} into ${path.relative(process.cwd(), result.out) || '.'}`,
       )
@@ -599,7 +600,7 @@ switch (cmd) {
       .replace(/\.md$/, '')
       .replace(/^\/+|\/+$/g, '')
     if (!name || name.split('/').some(part => !part || part === '.' || part === '..' || part === '-' || part === '_'))
-      throw new Error('usage: whiteboard new <name>   (a page name like plan or task/plan)')
+      throw new Error('usage: workpad new <name>   (a page name like plan or task/plan)')
     const proj = needProject()
     // a name with submits in the log stays taken after its page is deleted, so a new page never
     // receives the answers of an old one
@@ -622,7 +623,7 @@ switch (cmd) {
     break
   }
   case 'agent': {
-    // Who you are on the boards (your id: --agent, WHITEBOARD_AGENT, or the session a plugin names),
+    // Who you are on the boards (your id: --agent, WORKPAD_AGENT, or the session a plugin names),
     // and what goes with it: the name you give yourself, who else is around, and whether a plugin's
     // channel reaches you.
     const proj = needProject()
@@ -630,19 +631,19 @@ switch (cmd) {
     const me = await whoAmI(proj)
     const nobody = () =>
       new Error(
-        'nobody here: say who with --agent or WHITEBOARD_AGENT (or a plugin of the config names the session: claude(), opencode())',
+        'nobody here: say who with --agent or WORKPAD_AGENT (or a plugin of the config names the session: claude(), opencode())',
       )
     if (!sub) {
       // who you are
       if (!me) throw nobody()
       const name = namesOf(readEvents(proj.eventsFile)).get(me)
-      console.log(name ? `${name} (${me})` : `${me} (no name: whiteboard agent name <name>)`)
+      console.log(name ? `${name} (${me})` : `${me} (no name: workpad agent name <name>)`)
       break
     }
     if (sub === 'name') {
       // One name per agent, on no page: the one before goes, so they don't pile up; --clear drops it
       if (!me) throw nobody()
-      if (!arg && !opts.clear) throw new Error('usage: whiteboard agent name <name> | --clear')
+      if (!arg && !opts.clear) throw new Error('usage: workpad agent name <name> | --clear')
       rewrite(proj.eventsFile, e => (e.type === NAME && e.by === me ? null : e))
       if (opts.clear) console.log(`${me} has no name now`)
       else {
@@ -679,14 +680,14 @@ switch (cmd) {
         if (listening.has(id)) console.log(`  listening: ${[...new Set(listening.get(id))].join(', ')}`)
         // subscribed and not listening: gone, or between turns; one that is gone is taken off with unsubscribe
         else if (subscribed.has(id) && base)
-          console.log(`  not listening now (gone? \`whiteboard agent unsubscribe ${id}\` takes it off its pages)`)
+          console.log(`  not listening now (gone? \`workpad agent unsubscribe ${id}\` takes it off its pages)`)
       }
       break
     }
     if (sub === 'unsubscribe') {
       // An agent's subscriptions, taken off: one gone for good (a relay that stopped) stays a
       // subscriber of its pages otherwise. By its id or its name; the pages named, else all
-      if (!arg) throw new Error('usage: whiteboard agent unsubscribe <agent> [--page <page>…]')
+      if (!arg) throw new Error('usage: workpad agent unsubscribe <agent> [--page <page>…]')
       const events = readEvents(proj.eventsFile)
       const byName = [...namesOf(events)].find(([, name]) => name === arg)?.[0]
       const agent = subscriptions(events).some(e => e.by === arg) ? arg : (byName ?? arg)
@@ -715,7 +716,7 @@ switch (cmd) {
         body: JSON.stringify(code ? { code } : { session: me }),
       })
       const body = (await res.json()) as { sent?: number; confirmed?: boolean; error?: string }
-      if (!res.ok) throw new Error(`${body.error ?? res.statusText}: \`whiteboard agent ping\` sends a new one`)
+      if (!res.ok) throw new Error(`${body.error ?? res.statusText}: \`workpad agent ping\` sends a new one`)
       // which pages that covers: the session's own, and those with something waiting that aren't,
       // so "your pages" isn't taken for every page
       const covers = async () => {
@@ -728,7 +729,7 @@ switch (cmd) {
         return [
           ` The channel follows ${mine.length} page${mine.length === 1 ? '' : 's'}, those you made or listened on${mine.length ? `: ${mine.join(', ')}` : ''}.`,
           others.length
-            ? ` Not yours, with questions waiting: ${others.join(', ')}. \`whiteboard listen --channel --page <page>\` takes one on; \`whiteboard listen --channel\` every page, also those made later.`
+            ? ` Not yours, with questions waiting: ${others.join(', ')}. \`workpad listen --channel --page <page>\` takes one on; \`workpad listen --channel\` every page, also those made later.`
             : '',
         ].join('')
       }
@@ -740,18 +741,18 @@ switch (cmd) {
         )
       else {
         console.log(
-          'nothing brings answers to this session: listen for them (`whiteboard listen --wait --page <file>` in the background)',
+          'nothing brings answers to this session: listen for them (`workpad listen --wait --page <file>` in the background)',
         )
         process.exit(1)
       }
       break
     }
     throw new Error(
-      'usage: whiteboard agent [name <name> | name --clear | list | unsubscribe <agent> [--page <p>…] | ping [<code>]]',
+      'usage: workpad agent [name <name> | name --clear | list | unsubscribe <agent> [--page <p>…] | ping [<code>]]',
     )
   }
   case 'show': {
-    if (!positionals[0]) throw new Error('usage: whiteboard show <page|file> [<anchor>]')
+    if (!positionals[0]) throw new Error('usage: workpad show <page|file> [<anchor>]')
     const base = await ensureServer()
     const id = pageId(project, positionals[0])
     const anchor = positionals.slice(1).join(' ').trim()
@@ -804,7 +805,7 @@ switch (cmd) {
         continue
       }
       const { html: body = '', notices = [] } = (await res.json()) as { html?: string; notices?: string[] }
-      const errors = [...body.matchAll(/<(\w+) class="wb-error"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => text(m[2]))
+      const errors = [...body.matchAll(/<(\w+) class="wp-error"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => text(m[2]))
       // the config's errors are every page's: said once, at the end
       for (const n of notices) if (n.startsWith('config: ')) config.add(n)
       const problems = [...new Set([...notices.filter(n => !n.startsWith('config: ')), ...errors])]
@@ -819,8 +820,18 @@ switch (cmd) {
     break
   }
   case 'migrate': {
-    // pages in an older syntax, rewritten in the current one: a dry run unless --write
-    const targets = positionals.length ? positionals : [needProject().pagesDir]
+    // a project and machine still under the old name (whiteboard) moved to workpad's names, then
+    // pages in an older syntax rewritten in the current one: a dry run unless --write
+    const old = project ? null : oldProjectDir()
+    const renames = [...(old ? projectSteps(old) : []), ...machineSteps()]
+    for (const step of renames) {
+      console.log(step.what)
+      if (opts.write) step.run()
+    }
+    const pagesOf = (dir: string) => path.join(dir, opts.write ? '.workpad' : OLD, 'pages')
+    const targets = positionals.length
+      ? positionals
+      : [project?.pagesDir ?? (old ? pagesOf(old) : needProject().pagesDir)].filter(t => fs.existsSync(t))
     const files = targets.flatMap(t => {
       if (!fs.existsSync(t)) throw new Error(`no such file or folder: ${t}`)
       return markdownFiles(t)
@@ -837,10 +848,14 @@ switch (cmd) {
       console.log(`${rel.startsWith('..') ? path.resolve(file) : rel}\n  ${what}`)
     }
     const pages = (n: number) => `${n} page${n === 1 ? '' : 's'}`
-    if (!changed) console.log(`nothing to migrate: ${pages(files.length)} in the current syntax`)
-    else if (opts.write) console.log(`migrated ${pages(changed)}`)
+    const folders = renames.filter(r => !r.what.startsWith(' ')).length
+    const moved = folders ? `${folders} folder${folders === 1 ? '' : 's'} moved to the new name` : ''
+    if (!changed && !moved) console.log(`nothing to migrate: ${pages(files.length)} in the current syntax`)
+    else if (opts.write) console.log(`migrated ${[moved, changed && pages(changed)].filter(Boolean).join(' and ')}`)
     else {
-      console.log(`${pages(changed)} to migrate; whiteboard migrate --write rewrites ${changed === 1 ? 'it' : 'them'}`)
+      const todo = [moved && moved.replace('moved', 'to move'), changed && `${pages(changed)} to migrate`]
+      const how = moved ? 'does it' : `rewrites ${changed === 1 ? 'it' : 'them'}`
+      console.log(`${todo.filter(Boolean).join(' and ')}; workpad migrate --write ${how}`)
       process.exit(1)
     }
     break
@@ -848,10 +863,10 @@ switch (cmd) {
   case 'anchors': {
     // what a page can be linked to: `#<id>` and what it is
     const target = positionals[0]
-    if (!target) throw new Error('usage: whiteboard anchors <page|file>')
+    if (!target) throw new Error('usage: workpad anchors <page|file>')
     const { proj, id } = pageIn(target)
     const anchors = await anchorsAt(await serverOf(proj), id)
-    if (!anchors.length) console.error(`whiteboard: nothing on ${id} has an anchor`)
+    if (!anchors.length) console.error(`workpad: nothing on ${id} has an anchor`)
     for (const a of anchors)
       console.log(`${hashOf(a.id)}  ${a.kind}${a.label !== a.id.slice(a.kind.length + 1) ? `  ${a.label}` : ''}`)
     break
@@ -860,10 +875,10 @@ switch (cmd) {
   case 'destroy': {
     // a page that has done its job: its file leaves the pages, and its events leave the log (answers,
     // chats, comments, what was read, received and handled), so it lingers neither as a page nor in
-    // the log. Archived, the file is kept in .whiteboard/archive/ with what was answered on it
+    // the log. Archived, the file is kept in .workpad/archive/ with what was answered on it
     // written in (src/archive.ts); destroyed, nothing is kept
     const target = positionals[0]
-    if (!target) throw new Error(`usage: whiteboard ${cmd} <page|file>`)
+    if (!target) throw new Error(`usage: workpad ${cmd} <page|file>`)
     const proj = needProject()
     const id = pageId(proj, target)
     if (id.startsWith('-/'))
@@ -874,7 +889,7 @@ switch (cmd) {
     const exists = fs.existsSync(file)
     const events = readEvents(proj.eventsFile).filter(e => e.page === id)
     if (!exists && !events.length) {
-      console.error(`whiteboard: there is no page ${id}, nor events of it`)
+      console.error(`workpad: there is no page ${id}, nor events of it`)
       process.exit(1)
     }
     // an agent still waiting on it would wait on nothing
@@ -886,7 +901,7 @@ switch (cmd) {
         ).filter(l => l.page === id)
         if (listening.length)
           console.error(
-            `whiteboard: ${listening.length} still listen${listening.length > 1 ? '' : 's'} on ${id}; stop ${listening.length > 1 ? 'them' : 'it'}, ${listening.length > 1 ? 'they' : 'it'} will hear nothing more`,
+            `workpad: ${listening.length} still listen${listening.length > 1 ? '' : 's'} on ${id}; stop ${listening.length > 1 ? 'them' : 'it'}, ${listening.length > 1 ? 'they' : 'it'} will hear nothing more`,
           )
       } catch {
         /* the server is going: nothing to say */
@@ -894,7 +909,7 @@ switch (cmd) {
     }
     let kept = ''
     if (cmd === 'archive') {
-      const to = archiveFile(proj.wb, id)
+      const to = archiveFile(proj.wp, id)
       const source = exists ? fs.readFileSync(file, 'utf8') : ''
       const plugins = (await projectConfig(proj)).plugins
       fs.mkdirSync(path.dirname(to), { recursive: true })
@@ -912,7 +927,7 @@ switch (cmd) {
     // a page's events, gone from the log, the page kept: all of them (it starts over), or one type,
     // or one event
     const target = positionals[0]
-    if (!target) throw new Error('usage: whiteboard prune <page|file> [--type <type>] [--id <event id>]')
+    if (!target) throw new Error('usage: workpad prune <page|file> [--type <type>] [--id <event id>]')
     const proj = needProject()
     const id = pageId(proj, target)
     const removed = prune(
@@ -930,7 +945,7 @@ switch (cmd) {
     // an agent's own event, changed in place: --data is merged into its data
     const eventId = positionals[0]
     if (!eventId || !opts.data)
-      throw new Error("usage: whiteboard edit <event id> --data <json>   (merged into the event's data)")
+      throw new Error("usage: workpad edit <event id> --data <json>   (merged into the event's data)")
     const proj = needProject()
     let data: Record<string, unknown>
     try {
@@ -946,7 +961,7 @@ switch (cmd) {
     // show the reader a place on a page they have open: every tab with it scrolls there
     const [target, ...where] = positionals
     const to = where.join(' ').trim()
-    if (!target || !to) throw new Error('usage: whiteboard scroll <page|file> <heading, form name or text>')
+    if (!target || !to) throw new Error('usage: workpad scroll <page|file> <heading, form name or text>')
     const proj = needProject()
     const id = pageId(proj, target)
     const base = await needServer()
@@ -966,7 +981,7 @@ switch (cmd) {
     )
     if (rendered && !named && !text.includes(to.replace(/\s+/g, ' ').toLowerCase())) {
       console.error(
-        `whiteboard: nothing on ${id} matches ${JSON.stringify(to)} (a heading's text, a form's name, or text on the page)`,
+        `workpad: nothing on ${id} matches ${JSON.stringify(to)} (a heading's text, a form's name, or text on the page)`,
       )
       process.exit(1)
     }
@@ -980,7 +995,7 @@ switch (cmd) {
       // a tab may be open but not connected: a background tab connects again when it is shown, and
       // then scrolls there (the scroll is in the log)
       console.error(
-        `whiteboard: no tab of ${id} is connected now; one that is open scrolls there once it is back (a background tab connects again when it is shown). \`whiteboard show ${target}\` prints its URL`,
+        `workpad: no tab of ${id} is connected now; one that is open scrolls there once it is back (a background tab connects again when it is shown). \`workpad show ${target}\` prints its URL`,
       )
       process.exit(1)
     }
@@ -989,7 +1004,7 @@ switch (cmd) {
   }
   case 'docs': {
     // how pages are written and the menu: a line per block, grouped by what an agent wants to do.
-    // `whiteboard docs <block|plugin>`: the docs of the plugin that brings it; --all: every plugin's
+    // `workpad docs <block|plugin>`: the docs of the plugin that brings it; --all: every plugin's
     const info = await api('/api/docs')
     for (const e of info.errors) console.error(`config error: ${e}`)
     const plugins: { name: string; blocks?: string[]; menu?: boolean }[] = info.plugins ?? []
@@ -998,7 +1013,7 @@ switch (cmd) {
     const only = asked && (plugins.find(x => x.name === asked) ?? plugins.find(x => x.blocks?.includes(asked)))
     if (asked && !only)
       throw new Error(
-        `no block or plugin named "${asked}" here: the blocks are on the menu (whiteboard docs), the plugins are ${plugins.map(x => x.name).join(', ')}`,
+        `no block or plugin named "${asked}" here: the blocks are on the menu (workpad docs), the plugins are ${plugins.map(x => x.name).join(', ')}`,
       )
     const shown = (x: { name: string }) => (only ? x.name === only.name : !!opts.all)
     if (!only)
@@ -1009,7 +1024,7 @@ switch (cmd) {
       const rest = plugins.filter(x => !x.menu).map(x => x.name)
       if (rest.length) console.log(`Plugins with nothing on the menu: ${rest.join(', ')}.\n`)
       console.log(
-        'How to write a block: whiteboard docs <block>, the docs of the plugin that brings it (a plugin by its name too). Everything at once: whiteboard docs --all.',
+        'How to write a block: workpad docs <block>, the docs of the plugin that brings it (a plugin by its name too). Everything at once: workpad docs --all.',
       )
     }
     for (const e of (info.plugins ?? []).filter(shown)) {
@@ -1025,9 +1040,9 @@ switch (cmd) {
         console.log()
       }
       for (const c of e.commands)
-        console.log(`- \`whiteboard ${[c.name, c.usage].filter(Boolean).join(' ')}\`: ${c.description}`)
+        console.log(`- \`workpad ${[c.name, c.usage].filter(Boolean).join(' ')}\`: ${c.description}`)
       if (e.routes.length)
-        console.log(`\nRoutes (\`auth\`: needs the project's token, header \`x-whiteboard-token\`):\n`)
+        console.log(`\nRoutes (\`auth\`: needs the project's token, header \`x-workpad-token\`):\n`)
       for (const r of e.routes) {
         const takes = [
           r.body && `body ${JSON.stringify(r.body)}`,
@@ -1066,7 +1081,7 @@ switch (cmd) {
   case 'thread': {
     // an answer with its question: the form as written, the answers to it, and its chat (src/thread.ts)
     const eventId = positionals[0]
-    if (!eventId) throw new Error('usage: whiteboard thread <event id>')
+    if (!eventId) throw new Error('usage: workpad thread <event id>')
     const proj = needProject()
     const events = readEvents(proj.eventsFile)
     const event = events.find(e => e.id === eventId)
@@ -1089,7 +1104,7 @@ switch (cmd) {
     // mistake); an answer after it opens one again (status.ts, SETTLE)
     const proj = needProject()
     const target = positionals[0]
-    if (!target) throw new Error('usage: whiteboard settle <page|file> <form>… | --all')
+    if (!target) throw new Error('usage: workpad settle <page|file> <form>… | --all')
     const p = await pageStatus(proj, target)
     const named = positionals.slice(1)
     if (named.length && opts.all) throw new Error('settle takes forms or --all, not both')
@@ -1098,7 +1113,7 @@ switch (cmd) {
         `name the forms to settle, or --all for every open one: open on ${p.page} ${p.open.length ? `are ${p.open.join(', ')}` : 'is none'}`,
       )
     const { forms, skipped } = settleForms(proj.eventsFile, p, opts.all ? 'all' : named, await whoAmI(proj))
-    for (const { name, state } of skipped) console.error(`whiteboard: ${name} isn't open (${state}): left as it is`)
+    for (const { name, state } of skipped) console.error(`workpad: ${name} isn't open (${state}): left as it is`)
     console.log(forms.length ? `settled on ${p.page}: ${forms.join(', ')}` : `nothing to settle on ${p.page}`)
     break
   }
@@ -1111,7 +1126,7 @@ switch (cmd) {
     const reason = rest.length > 1 ? rest.at(-1)! : ''
     const forms = rest.slice(0, -1)
     if (!target || !forms.length || !reason.trim())
-      throw new Error('usage: whiteboard hold <page|file> <form>… "<reason>"')
+      throw new Error('usage: workpad hold <page|file> <form>… "<reason>"')
     const p = await pageStatus(proj, target)
     holdForms(proj.eventsFile, p, forms, reason, await whoAmI(proj))
     console.log(`held on ${p.page}: ${forms.join(', ')} (${reason.trim()})`)
@@ -1121,7 +1136,7 @@ switch (cmd) {
     // held questions, open again
     const proj = needProject()
     const [target, ...forms] = positionals
-    if (!target || !forms.length) throw new Error('usage: whiteboard release <page|file> <form>…')
+    if (!target || !forms.length) throw new Error('usage: workpad release <page|file> <form>…')
     const p = await pageStatus(proj, target)
     releaseForms(proj.eventsFile, p, forms, await whoAmI(proj))
     console.log(`released on ${p.page}: ${forms.join(', ')}`)
@@ -1130,20 +1145,20 @@ switch (cmd) {
   case 'handled': {
     // the agent acted on these answers: they are handled, and no wait hands them out again
     const proj = needProject()
-    if (!positionals.length) throw new Error('usage: whiteboard handled <event id> [<event id>…]')
+    if (!positionals.length) throw new Error('usage: workpad handled <event id> [<event id>…]')
     const events = readEvents(proj.eventsFile)
     const handled = handledIds(events)
     const me = await whoAmI(proj)
     for (const id of positionals) {
       const event = events.find(e => e.id === id)
       if (!event) throw new Error(`no event ${id} in ${proj.eventsFile}`)
-      if (handled.has(id)) console.error(`whiteboard: ${id} was handled already`)
+      if (handled.has(id)) console.error(`workpad: ${id} was handled already`)
       else console.log(JSON.stringify(handle(proj.eventsFile, event, me)))
     }
     break
   }
   case 'listen': {
-    // What happens on the pages for this identity (who runs it: --agent, WHITEBOARD_AGENT, a plugin's
+    // What happens on the pages for this identity (who runs it: --agent, WORKPAD_AGENT, a plugin's
     // session): the reader's answers and other agents' events, never its own; also those from
     // before; of the plugins' events, those they declare for an agent (see handOut). One it received
     // before and still not handled comes again, marked `"again": true`. It prints each as it comes
@@ -1177,7 +1192,7 @@ switch (cmd) {
       ...(agent ? { agent } : {}),
     })
     // one line each; one handed out before and still not handled says so
-    const print = (e: WbEvent, again: boolean) => console.log(JSON.stringify(again ? { ...e, again: true } : e))
+    const print = (e: WpEvent, again: boolean) => console.log(JSON.stringify(again ? { ...e, again: true } : e))
     const at = () => needServer().catch(() => null)
     const options = { batch: !!opts.wait, forAgent: isForAgent, agent }
     if (opts.timeout && opts.wait)
@@ -1197,25 +1212,25 @@ switch (cmd) {
     void handOut(proj.eventsFile, given, print, options).then(async () => {
       // a listen ends with answers, and the agent acts on them. What is left needs it again, which
       // is easily forgotten: say so, right with the answers: the answers to handle (reply, or
-      // whiteboard handled), the chats waiting for a reply, the questions still unanswered
+      // workpad handled), the chats waiting for a reply, the questions still unanswered
       if (opts.wait && pages.length) {
         try {
           const statuses = (
             await Promise.all(pages.map(page => api(`/api/status?page=${encodeURIComponent(page)}`)))
           ).flat() as PageStatus[]
           for (const p of statuses) {
-            const again = `\`whiteboard listen --wait --page ${relFile(p.file)}\``
+            const again = `\`workpad listen --wait --page ${relFile(p.file)}\``
             if (p.unhandled.length)
               console.error(
-                `whiteboard: handle these on ${p.page} once you acted on them: reply in their chat, or \`whiteboard handled ${p.unhandled.map(e => e.id).join(' ')}\`; until then each listen hands them out again`,
+                `workpad: handle these on ${p.page} once you acted on them: reply in their chat, or \`workpad handled ${p.unhandled.map(e => e.id).join(' ')}\`; until then each listen hands them out again`,
               )
             if (p.awaitingReply.length)
               console.error(
-                `whiteboard: waiting for your reply on ${p.page}: the chat${p.awaitingReply.length > 1 ? 's' : ''} ${p.awaitingReply.join(', ')}`,
+                `workpad: waiting for your reply on ${p.page}: the chat${p.awaitingReply.length > 1 ? 's' : ''} ${p.awaitingReply.join(', ')}`,
               )
             if (p.open.length)
               console.error(
-                `whiteboard: still unanswered on ${p.page}: ${p.open.join(', ')} → run ${again} again, in the background, once you've acted on this`,
+                `workpad: still unanswered on ${p.page}: ${p.open.join(', ')} → run ${again} again, in the background, once you've acted on this`,
               )
           }
         } catch {
@@ -1231,7 +1246,7 @@ switch (cmd) {
     // comment. Waits skip what is appended here, so an agent does not hear its own events.
     const proj = needProject()
     if (!pageOpt || !opts.type)
-      throw new Error("usage: whiteboard append --page <page|file> --type <type> [--data '<json>']")
+      throw new Error("usage: workpad append --page <page|file> --type <type> [--data '<json>']")
     let data = {}
     if (opts.data) {
       try {
@@ -1252,11 +1267,11 @@ switch (cmd) {
     break
   case 'paths': {
     // what the shared server needs of the disk, from the machine config: for whatever boxes it in
-    // (a sandbox wrapper: `safehouse --add-dirs="$(whiteboard paths --write)" …`)
+    // (a sandbox wrapper: `safehouse --add-dirs="$(workpad paths --write)" …`)
     const config = readMachineConfig()
     if (!config) throw new Error(`no machine config: ${machineDir()}/config.json`)
     const paths = serverPaths(config, { packageDir: PACKAGE_DIR })
-    // a sandbox grants only folders that exist: the state folder is whiteboard's own, so it is made
+    // a sandbox grants only folders that exist: the state folder is workpad's own, so it is made
     // here; an entry's folder not there yet is left out (a restart grants it once it is)
     try {
       fs.mkdirSync(stateDir(), { recursive: true })
@@ -1272,12 +1287,12 @@ switch (cmd) {
   }
   case 'skill': {
     // the agent skill ships in this package; link it into whatever folder an agent reads skills from
-    const source = packagePath('skills', 'whiteboard')
+    const source = packagePath('skills', 'workpad')
     if (!positionals[0]) {
       console.log(source)
       break
     }
-    const target = path.join(path.resolve(positionals[0].replace(/^~(?=$|\/)/, os.homedir())), 'whiteboard')
+    const target = path.join(path.resolve(positionals[0].replace(/^~(?=$|\/)/, os.homedir())), 'workpad')
     let existing = null
     try {
       existing = fs.lstatSync(target)
@@ -1287,7 +1302,7 @@ switch (cmd) {
         console.log(`already linked: ${target} -> ${source}`)
         break
       }
-      console.error(`whiteboard: ${target} already exists; remove it first to link the skill there`)
+      console.error(`workpad: ${target} already exists; remove it first to link the skill there`)
       process.exit(1)
     }
     fs.mkdirSync(path.dirname(target), { recursive: true })
@@ -1296,9 +1311,9 @@ switch (cmd) {
     break
   }
   default: {
-    // `whiteboard <plugin> [sub] …`: a command of one of the project's plugins
+    // `workpad <plugin> [sub] …`: a command of one of the project's plugins
     const commands = project ? await projectCommands(project) : []
-    // `whiteboard help <command> [sub]`: as `<command> [sub] --help`
+    // `workpad help <command> [sub]`: as `<command> [sub] --help`
     if (cmd === 'help' && rest[0]) {
       const [name, sub] = rest
       if (BUILTIN_COMMANDS.has(name!)) console.log(commandHelp(name!))
@@ -1313,7 +1328,7 @@ switch (cmd) {
     }
     const mine = commands.filter(c => c.plugin === cmd)
     const found = mine.find(c => c.sub && c.sub === rest[0]) ?? mine.find(c => !c.sub)
-    // `whiteboard <plugin> <sub> --help`: that command's help; `whiteboard <plugin> --help`: all of
+    // `workpad <plugin> <sub> --help`: that command's help; `workpad <plugin> --help`: all of
     // the plugin's commands
     if (mine.length && asksHelp(found?.sub ? rest.slice(1) : rest)) {
       console.log(found?.sub ? pluginCommandHelp(found) : mine.map(c => pluginCommandHelp(c)).join('\n\n'))
@@ -1327,11 +1342,11 @@ switch (cmd) {
         options,
         positionals,
         rest: after,
-        project: { name: project.name, dir: project.dir, wb: project.wb },
+        project: { name: project.name, dir: project.dir, wp: project.wp },
         eventsFile: project.eventsFile,
-        // a plugin's folder, or the config's command's: `.whiteboard/<name>/`
-        dataDir: pluginDir(project.wb, found.plugin),
-        token: projectToken(project.wb),
+        // a plugin's folder, or the config's command's: `.workpad/<name>/`
+        dataDir: pluginDir(project.wp, found.plugin),
+        token: projectToken(project.wp),
         server: ensureServer,
         running: async () => {
           const base = await running(project)
@@ -1351,7 +1366,7 @@ switch (cmd) {
         },
         version: VERSION,
         // the API, at the project's server, started at its first call
-        wb: client(async () => probe(await ensureServer()), { token: projectToken(project.wb), agent: me }),
+        wp: client(async () => probe(await ensureServer()), { token: projectToken(project.wp), agent: me }),
         page: page => pageId(project, page),
         pagePath: page => `/${pageId(project, page ?? '')}`,
         status: async page => api(`/api/status${page ? `?page=${encodeURIComponent(pageId(project, page))}` : ''}`),
@@ -1367,7 +1382,7 @@ switch (cmd) {
           }),
         channel: (session, handlers) => holdChannel(() => ensureServer().catch(() => null), session, handlers),
         authLink: async to =>
-          `${await ensureServer()}/_/auth?token=${encodeURIComponent(projectToken(project.wb))}&to=${encodeURIComponent(to)}`,
+          `${await ensureServer()}/_/auth?token=${encodeURIComponent(projectToken(project.wp))}&to=${encodeURIComponent(to)}`,
       })
       break
     }
@@ -1383,25 +1398,25 @@ switch (cmd) {
       if (!theirs.length) continue
       print(`\n${heading}:\n`)
       for (const c of theirs)
-        print(`  whiteboard ${[c.name, usage(c.command)].filter(Boolean).join(' ')}\n      ${c.command.description}`)
+        print(`  workpad ${[c.name, usage(c.command)].filter(Boolean).join(' ')}\n      ${c.command.description}`)
     }
-    if (mine.length) console.error(`\nwhiteboard: ${cmd} has no command ${JSON.stringify(rest[0] ?? '')}`)
+    if (mine.length) console.error(`\nworkpad: ${cmd} has no command ${JSON.stringify(rest[0] ?? '')}`)
     if (!asked) process.exit(1)
   }
 }
 
 /**
- * `whiteboard listen --channel`: the pages (each --page, else every page of the project, also those
+ * `workpad listen --channel`: the pages (each --page, else every page of the project, also those
  * made later) become this session's, and its channel brings their answers from its next round, also
  * those waiting now: so nothing is printed here, which would hand them out twice. Only for a session
- * whose channel is confirmed (`whiteboard agent ping`); else nothing is taken on.
+ * whose channel is confirmed (`workpad agent ping`); else nothing is taken on.
  */
 async function channelListen(proj: Project, agent: string | null) {
-  if (!agent) throw new Error('--channel needs a session: no --agent, WHITEBOARD_AGENT or plugin session names one')
+  if (!agent) throw new Error('--channel needs a session: no --agent, WORKPAD_AGENT or plugin session names one')
   const channels = (await api('/api/channels')) as { session: string; confirmed: boolean }[]
   if (!channels.some(c => c.session === agent && c.confirmed)) {
     console.error(
-      'whiteboard: no confirmed channel brings answers to this session: run `whiteboard agent ping` and confirm its pong, or listen without --channel',
+      'workpad: no confirmed channel brings answers to this session: run `workpad agent ping` and confirm its pong, or listen without --channel',
     )
     process.exit(1)
   }
@@ -1426,7 +1441,7 @@ async function channelListen(proj: Project, agent: string | null) {
   if (skipped.length) {
     const on = [...new Set(skipped.map(e => e.page))]
     console.log(
-      `${skipped.length} earlier message${skipped.length === 1 ? '' : 's'} from other agents, received before, skipped (on ${on.join(', ')}): \`whiteboard listen --wait --page <page>\` hands them to you`,
+      `${skipped.length} earlier message${skipped.length === 1 ? '' : 's'} from other agents, received before, skipped (on ${on.join(', ')}): \`workpad listen --wait --page <page>\` hands them to you`,
     )
   }
 }
@@ -1485,9 +1500,9 @@ async function entryListen(entry: string, f: EventFilter, agent: string | null) 
   setInterval(() => {}, 1 << 30)
 }
 
-/** The commands the project's config and plugins add: `whiteboard <name>`, `whiteboard <plugin> [sub]`. */
+/** The commands the project's config and plugins add: `workpad <name>`, `workpad <plugin> [sub]`. */
 async function projectCommands(proj: Project) {
   const { plugins, commands, errors } = await projectConfig(proj)
-  for (const e of errors) console.error(`whiteboard: config error: ${(e as Error).message}`)
+  for (const e of errors) console.error(`workpad: config error: ${(e as Error).message}`)
   return [...commands, ...plugins.flatMap(pluginCommands)]
 }

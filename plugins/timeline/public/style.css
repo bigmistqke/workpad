@@ -1,8 +1,8 @@
-.wb-timeline {
+.wp-timeline {
   margin: var(--gap-block) 0;
   text-align: left;
 }
-.wb-tl-caption {
+.wp-tl-caption {
   font-family: var(--sans);
   font-size: var(--ui-small);
   color: var(--muted);
@@ -10,18 +10,18 @@
   letter-spacing: 0.06em;
   margin-bottom: var(--space-2xl);
 }
-.wb-tl-steps {
+.wp-tl-steps {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 /* a line down the left, a dot per step */
-.wb-tl-steps {
+.wp-tl-steps {
   position: relative;
   padding-left: 28px;
 }
-.wb-tl-steps::before {
+.wp-tl-steps::before {
   content: '';
   position: absolute;
   left: 7px;
@@ -30,23 +30,23 @@
   width: 2px;
   background: var(--border);
 }
-.wb-tl-step {
+.wp-tl-step {
   position: relative;
 }
 /* between steps: a subsection's distance, at the rhythm inside a step (base.css), more than a
    step's title is from its body */
-.wb-tl-step:not(:last-child) > :last-child {
+.wp-tl-step:not(:last-child) > :last-child {
   margin-bottom: var(--gap-subsection);
 }
 /* the dot sits on the title's first line; a step without a title has it at its top */
-.wb-tl-step:has(> .wb-tl-title)::before {
+.wp-tl-step:has(> .wp-tl-title)::before {
   display: none;
 }
-.wb-tl-title {
+.wp-tl-title {
   position: relative;
 }
-.wb-tl-step::before,
-.wb-tl-title::before {
+.wp-tl-step::before,
+.wp-tl-title::before {
   content: '';
   position: absolute;
   left: -27px;
@@ -58,7 +58,7 @@
   border: 2px solid var(--accent);
   box-sizing: border-box;
 }
-.wb-tl-when {
+.wp-tl-when {
   display: block;
   font-family: var(--mono);
   font-size: var(--ui-tiny);
@@ -66,27 +66,27 @@
   line-height: 1.4;
 }
 /* centred on the title's first line (line-height 1.4: its middle is 0.7em down) */
-.wb-tl-title::before {
+.wp-tl-title::before {
   top: calc(0.7em - 6px);
 }
-.wb-tl-title {
+.wp-tl-title {
   font-weight: 600;
   line-height: 1.4;
 }
 /* the body under its title as a heading's content under it; inside, the page's steps (base.css) */
-.wb-tl-body {
+.wp-tl-body {
   font-size: var(--ui-text);
   line-height: 1.6;
   margin-top: var(--gap-heading);
 }
-.wb-timeline .wb-tl-body > :first-child {
+.wp-timeline .wp-tl-body > :first-child {
   margin-top: 0;
 }
 /* a body that starts with a heading: two headings in a row, closer */
-.wb-tl-body:has(> :first-child:is(h2, h3, h4, h5, h6)) {
+.wp-tl-body:has(> :first-child:is(h2, h3, h4, h5, h6)) {
   margin-top: var(--gap-heading-next);
 }
-.wb-timeline .wb-tl-body > :last-child {
+.wp-timeline .wp-tl-body > :last-child {
   margin-bottom: 0;
 }
 
@@ -94,37 +94,37 @@
    same at every depth */
 /* its sub steps hold headings and steps of their own: around them the space between steps, so the
    space outside them is no smaller than any inside */
-.wb-tl-body .wb-timeline {
+.wp-tl-body .wp-timeline {
   margin-block: var(--gap-subsection);
 }
-.wb-tl-body .wb-tl-steps {
+.wp-tl-body .wp-tl-steps {
   padding-left: 20px;
 }
-.wb-tl-body .wb-tl-steps::before {
+.wp-tl-body .wp-tl-steps::before {
   left: 4px;
   width: 1px;
 }
-.wb-tl-body .wb-tl-step::before,
-.wb-tl-body .wb-tl-title::before {
+.wp-tl-body .wp-tl-step::before,
+.wp-tl-body .wp-tl-title::before {
   left: -20px;
   width: 9px;
   height: 9px;
   border-width: 1.5px;
 }
-.wb-tl-body .wb-tl-title::before {
+.wp-tl-body .wp-tl-title::before {
   top: calc(0.7em - 4.5px);
 }
-.wb-tl-body .wb-tl-title {
+.wp-tl-body .wp-tl-title {
   font-size: var(--ui-text);
 }
 
 /* a :when in any other heading: above it, wherever it was written in it; the room it takes comes
    on top of the heading's own margin */
-:is(h1, h2, h3, h4, h5, h6):has(> .wb-when) {
+:is(h1, h2, h3, h4, h5, h6):has(> .wp-when) {
   position: relative;
   padding-top: calc(var(--ui-tiny) * 1.4);
 }
-:is(h1, h2, h3, h4, h5, h6) > .wb-when {
+:is(h1, h2, h3, h4, h5, h6) > .wp-when {
   position: absolute;
   top: 0;
   left: 0;

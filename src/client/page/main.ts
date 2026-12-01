@@ -39,8 +39,8 @@ const disposers = new Map<Element, () => void>()
 // ---- islands -----------------------------------------------------------------------------------
 
 async function mountOne(el: HTMLElement) {
-  const island = islands[el.dataset.wbIsland!]
-  el.dataset.wbMounted = ''
+  const island = islands[el.dataset.wpIsland!]
+  el.dataset.wpMounted = ''
   if (!island) return
   try {
     const mod = await import(new URL(island.client, document.baseURI).href)
@@ -55,7 +55,7 @@ async function mountOne(el: HTMLElement) {
     console.error(`island ${island.block}:`, err)
     el.insertAdjacentHTML(
       'afterbegin',
-      String(html`<pre class="wb-error">block "${island.block}" failed to mount: ${(err as Error).message}</pre>`),
+      String(html`<pre class="wp-error">block "${island.block}" failed to mount: ${(err as Error).message}</pre>`),
     )
   }
 }
@@ -63,8 +63,8 @@ async function mountOne(el: HTMLElement) {
 /** Mount islands outermost first; nested islands show up once their parent has rendered. */
 async function mountIslands(root: ParentNode = main): Promise<void> {
   for (;;) {
-    const pending = [...root.querySelectorAll<HTMLElement>('[data-wb-island]:not([data-wb-mounted])')].filter(
-      el => !el.parentElement?.closest('[data-wb-island]:not([data-wb-mounted])'),
+    const pending = [...root.querySelectorAll<HTMLElement>('[data-wp-island]:not([data-wp-mounted])')].filter(
+      el => !el.parentElement?.closest('[data-wp-island]:not([data-wp-mounted])'),
     )
     if (!pending.length) return
     await Promise.all(pending.map(mountOne))
@@ -103,7 +103,7 @@ const THEME_LABEL: Record<ThemePreference, string> = {
 }
 
 function themeToggle(root: HTMLElement) {
-  const button = root.querySelector<HTMLButtonElement>('.wb-theme')
+  const button = root.querySelector<HTMLButtonElement>('.wp-theme')
   if (!button) return
   const show = () => {
     const pref = themePreference()
@@ -144,7 +144,7 @@ let blockSigs: string[] = []
 
 const FIELD = (n: Element): n is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement =>
   n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement || n instanceof HTMLSelectElement
-const KEEP_CLASSES = ['wb-new', 'wb-new-seen']
+const KEEP_CLASSES = ['wp-new', 'wp-new-seen']
 
 /** Patch the page in place: focus, caret, typed values, open <details> and unchanged islands survive. */
 /**
@@ -182,7 +182,7 @@ function keyBlocks(parent: HTMLElement, sigs: string[]) {
     if (!sig) return
     const nth = seen.get(sig) ?? 0
     seen.set(sig, nth + 1)
-    ;(el as HTMLElement).dataset.wbBlock = `${sig}#${nth}`
+    ;(el as HTMLElement).dataset.wpBlock = `${sig}#${nth}`
   })
 }
 
@@ -245,11 +245,11 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
   for (const [el, key] of detailsKeys(next)) el.open = open.has(key)
   morphdom(main, next, {
     getNodeKey: n =>
-      (n as HTMLElement).dataset?.wbKey || (n as HTMLElement).dataset?.wbBlock || (n as HTMLElement).id || undefined,
+      (n as HTMLElement).dataset?.wpKey || (n as HTMLElement).dataset?.wpBlock || (n as HTMLElement).id || undefined,
     onBeforeElUpdated(from, to) {
-      if (from.dataset.wbKey) {
-        if (from.dataset.wbKey === to.dataset.wbKey && 'wbMounted' in from.dataset) {
-          from.dataset.wbIsland = to.dataset.wbIsland // ids are per render; the key is what's stable
+      if (from.dataset.wpKey) {
+        if (from.dataset.wpKey === to.dataset.wpKey && 'wpMounted' in from.dataset) {
+          from.dataset.wpIsland = to.dataset.wpIsland // ids are per render; the key is what's stable
           return false
         }
         disposeWithin(from)
@@ -265,10 +265,10 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
         }
       }
       // <details> open state was set on the new tree by detailsKeys(), matched by identity, not position
-      // what a plugin marked on an element (`data-wb-*`) stays, unless the new render sets it;
-      // data-wb-mounted is the page's own, and a replaced island must mount afresh
+      // what a plugin marked on an element (`data-wp-*`) stays, unless the new render sets it;
+      // data-wp-mounted is the page's own, and a replaced island must mount afresh
       for (const { name, value } of [...from.attributes])
-        if (name.startsWith('data-wb-') && name !== 'data-wb-mounted' && !to.hasAttribute(name))
+        if (name.startsWith('data-wp-') && name !== 'data-wp-mounted' && !to.hasAttribute(name))
           to.setAttribute(name, value)
       for (const c of KEEP_CLASSES) if (from.classList.contains(c)) to.classList.add(c)
       return true
@@ -320,7 +320,7 @@ async function refresh() {
     )
       document.head.insertAdjacentHTML('beforeend', String(html`<link rel="stylesheet" href="${href}" />`))
   }
-  const content = new DOMParser().parseFromString(next.html, 'text/html').getElementById('wb-main')?.innerHTML ?? ''
+  const content = new DOMParser().parseFromString(next.html, 'text/html').getElementById('wp-main')?.innerHTML ?? ''
   const nextSigs = signaturesOf(content)
   // the reader's place, found again if the update replaces it (what moves it later, as islands
   // mount and plugins redraw, place.ts puts back as it happens)
@@ -332,7 +332,7 @@ async function refresh() {
   applyBoard()
   applySearch()
   restorePlace()
-  const updated = document.getElementById('wb-updated')
+  const updated = document.getElementById('wp-updated')
   if (updated && data.mtime) updated.dataset.ts = String(data.mtime)
   if (next.title) core.title(next.title)
   trackUpdate(main, blockSigs, nextSigs)
@@ -350,12 +350,12 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   currentPage = handle
   core = coreApi
   page = handle.id
-  main = root.querySelector<HTMLElement>('#wb-main')!
+  main = root.querySelector<HTMLElement>('#wp-main')!
   islands = (handle.data() as Data).islands
   // the islands of an agent's chat message (Api.message): mounted like the page's own once it is in
-  document.addEventListener('wb-islands', e => Object.assign(islands, (e as CustomEvent).detail))
+  document.addEventListener('wp-islands', e => Object.assign(islands, (e as CustomEvent).detail))
   // what changed in place (an agent's message, edited): new until seen, as a changed block is
-  main.addEventListener('wb-changed', e => markChanged(e.target as Element))
+  main.addEventListener('wp-changed', e => markChanged(e.target as Element))
   api = { ...core, theme: currentTheme }
   const isDir = handle.kind === 'pages' || handle.kind === 'folder'
 
@@ -363,7 +363,7 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   setInterval(tickTimes, 15000)
   // islands rendered later (after async loading inside a component) still get mounted
   new MutationObserver(() => {
-    if (main.querySelector('[data-wb-island]:not([data-wb-mounted])')) mountIslands()
+    if (main.querySelector('[data-wp-island]:not([data-wp-mounted])')) mountIslands()
   }).observe(main, { childList: true, subtree: true })
 
   handle.onChange(() => refresh())
