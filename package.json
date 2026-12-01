@@ -36,6 +36,11 @@
       "types": "./src/events.ts",
       "default": "./dist/src/events.js"
     },
+    "./api": {
+      "source": "./src/api.ts",
+      "types": "./src/api.ts",
+      "default": "./dist/src/api.js"
+    },
     "./terminal": {
       "source": "./plugins/terminal/index.ts",
       "types": "./plugins/terminal/index.ts",

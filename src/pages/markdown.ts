@@ -358,6 +358,86 @@ export function formsIn(source: string): { name: string | null; markdown: string
   return out
 }
 
+/** One option of a form's question, as written: `:radio[Label]{name=field value=… recommended other}`. */
+export interface FormOption {
+  /** the field it sets: its `name` */
+  field: string
+  /** what it says, as plain text */
+  label: string
+  /** what it sends: its `value`, else its label ('' for an other-option, which sends what was typed) */
+  value: string
+  /** a radio, or a checkbox */
+  kind: 'radio' | 'checkbox'
+  recommended: boolean
+  /** an answer not on the list: it sends what the reader types */
+  other: boolean
+}
+
+/** What a form asks, as written: the question, its options and its buttons. */
+export interface FormDetail {
+  /** the form's name as written (`form` for one without) */
+  name: string
+  /** its label (`:::form[…]`), else its first paragraph of text, as plain text; null without either */
+  question: string | null
+  options: FormOption[]
+  /** the labels of its buttons (`:button[…]`); a form without one has a Send button */
+  buttons: string[]
+}
+
+/** The text of nodes without the inline blocks in them (a form's inputs). */
+const plainText = (nodes: MdNode[]): string =>
+  nodes
+    .map(n => (n.type === 'textDirective' || n.type === 'leafDirective' ? ' ' : n.children ? plainText(n.children) : (n.value ?? '')))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+/** What one `:::form` node asks (FormDetail). */
+function describeForm(node: MdNode): FormDetail {
+  const attrs = node.attributes ?? {}
+  const children = node.children ?? []
+  const label = children[0]?.data?.directiveLabel ? plainText(children[0].children ?? []) : ''
+  const first = children.find(c => c.type === 'paragraph' && !c.data?.directiveLabel && plainText(c.children ?? []))
+  const options: FormOption[] = []
+  const buttons: string[] = []
+  const walk = (n: MdNode) => {
+    if (n.type === 'containerDirective' && n.name === 'form' && n !== node) return
+    if (n.type === 'textDirective' || n.type === 'leafDirective') {
+      const a = n.attributes ?? {}
+      const text = toString(n as any).trim()
+      if ((n.name === 'radio' || n.name === 'checkbox') && a.name)
+        options.push({
+          field: a.name,
+          label: text || ('other' in a ? 'Other' : ''),
+          value: 'other' in a ? '' : (a.value ?? text),
+          kind: n.name,
+          recommended: 'recommended' in a,
+          other: 'other' in a,
+        })
+      if (n.name === 'button') buttons.push(text || 'Send')
+    }
+    for (const c of n.children ?? []) walk(c)
+  }
+  children.forEach(walk)
+  return {
+    name: attrs.name || attrs.id || 'form',
+    question: label || (first ? plainText(first.children ?? []) : null),
+    options,
+    buttons,
+  }
+}
+
+/** What each `:::form` in a source asks, in order (not those shown in a code fence). */
+export function formDetails(source: string): FormDetail[] {
+  const out: FormDetail[] = []
+  const walk = (node: MdNode) => {
+    if (node.type === 'containerDirective' && node.name === 'form') out.push(describeForm(node))
+    for (const child of node.children ?? []) walk(child)
+  }
+  walk(parseMarkdown(String(source ?? '')))
+  return out
+}
+
 /**
  * The forms in the agent's messages in `chats` (a page's chats, chatNames), by their names there:
  * `<chat>/<name>`, an unnamed one numbered in its chat (Api.message). They are questions of the

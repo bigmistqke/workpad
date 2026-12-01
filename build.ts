@@ -2,6 +2,7 @@
 //
 //   dist/client/runtime.js         the core in the browser: events, live channel, hand-over to the page
 //   dist/define.js                 the package's entry: defineConfig, definePlugin
+//   dist/src/api.js                ./api, the client library onto a server's state
 //   dist/bin/, dist/src/           the engine: the command line and the server, module for module
 //   dist/src/client/page/main.js   the page in the browser, one module (morphdom included), and
 //                                  its base.css
@@ -75,6 +76,8 @@ const builds: BuildOptions[] = [
   {
     input: {
       define: at('src/define.ts'),
+      // `@bigmistqke/whiteboard/api`, the client library onto a server's state
+      'src/api': at('src/api.ts'),
       // the engine, and the plugins that ship with it; the terminal's host is started by its path
       'bin/whiteboard': at('bin/whiteboard.ts'),
       'plugins/index': at('plugins/index.ts'),

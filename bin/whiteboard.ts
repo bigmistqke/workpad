@@ -39,7 +39,16 @@ import { markdownFiles, migrate } from '../src/migrate.ts'
 import { anchorsOf, hashOf, type Anchor } from '../src/anchors.ts'
 import { projectToken } from '../src/auth.ts'
 import { PACKAGE_DIR, packagePath } from '../src/package.ts'
-import { alive, recordedOrigin, recordedPid, runningServer, sharedServer, stuck, stuckAt } from '../src/running.ts'
+import {
+  alive,
+  isShared,
+  projectServer,
+  recordedOrigin,
+  recordedPid,
+  sharedServer,
+  stuck,
+  stuckAt,
+} from '../src/running.ts'
 import {
   machineDir,
   machineServerFile,
@@ -149,31 +158,8 @@ Run \`whiteboard init\` in the folder that should become one.`)
 
 const filter = (): EventFilter => ({ page: pageOpt ? pageId(needProject(), pageOpt) : undefined, type: opts.type })
 
-/**
- * Is this project one of the machine's entries (see src/entries.ts)? Then the shared server serves
- * it, under its path, and no server of its own runs. A project outside every include runs its own.
- */
-function isShared(proj: Project): boolean {
-  const config = readMachineConfig()
-  return !!config && !!matchesEntries(config, proj.dir)
-}
-
-/**
- * The running server of this project: the URL it is served at (`http://localhost:4777`, or
- * `http://localhost:4777/rg/develop` under the shared server; at the URL the server recorded when
- * it has one, `https://whiteboard.local/rg/develop`), or null.
- */
-async function running(proj: Project): Promise<string | null> {
-  if (!isShared(proj)) return runningServer(proj)
-  const file = machineServerFile()
-  const shared = await sharedServer(file)
-  if (!shared) return null
-  // a project made a moment ago: the server looks again
-  const mine =
-    shared.projects.find(p => p.dir === proj.dir) ??
-    (await sharedServer(file, { rescan: true }))?.projects.find(p => p.dir === proj.dir)
-  return mine ? `${shared.origin}${mine.base}` : null
-}
+/** The running server of this project: the URL it is served at, or null (see projectServer). */
+const running = (proj: Project): Promise<string | null> => projectServer(proj)
 
 /**
  * This project's server, started in the background when it is not running. Under the shared server

@@ -290,6 +290,92 @@ whiteboard append --page plan --type <t>    # write one
 
 The same pieces are a module, `@bigmistqke/whiteboard/log`: `read`,
 `follow`, `appendEvent`, `receive`, `handle`, and `handOut`, which is `listen` itself.
+It works on a log on disk; [the API](#the-api-whiteboards-state-as-data) asks a server.
+
+## The API: whiteboard's state as data
+
+A script that builds boards of its own (every form waiting for you across
+projects, open merge requests, a kanban) or acts on them reads whiteboard's
+state through `@bigmistqke/whiteboard/api`, a typed client whose every call
+is an HTTP request to a server: it works from another process, a container
+or another machine as well as from the project's folder.
+
+```ts
+import { connect } from '@bigmistqke/whiteboard/api'
+
+const wb = await connect()   // this folder's project (its server, or the shared server's path for it), else the shared server
+// or: connect('/path/to/project'), connect('http://localhost:4777'),
+//     connect('https://whiteboard.local/rg/develop'), connect({ shared: true, agent: 'mini' })
+
+for (const form of await wb.forms({ state: 'open' }))
+  console.log(form.project, form.page, form.question, form.options.map(o => o.label), form.askedAt, form.url)
+
+const merge = await wb.form({ project: '/rg/jobs', page: 'awaiting-you', name: 'merge-2152' })
+await wb.hold(merge!, 'waits for !2145')     // and later: wb.release(merge!)
+
+for await (const e of wb.live({ kind: ['answer', 'chat'] }))
+  console.log(e.project, e.page, e.type, e.data)
+```
+
+Connected to the shared server, the lists cover every project it serves,
+each item with its project's path (`project`: `/rg/develop`; `''` on a
+project's own server); name one with `project` (its path, folder or name).
+A form as a list gave it is a reference to it (`wb.hold(form, …)`), as is
+`'page#name'` on one project.
+
+| call | what it gives or does |
+| --- | --- |
+| `projects()` | the projects: `base` (their path), `name`, `label`, `dir`, `entry` |
+| `pages(scope?)` | each page: `title`, `url`, `file`, `modified`, `subscribers`, its questions (`forms`), how much `awaiting` the reader |
+| `forms({ project?, page?, state?, name? })` | each question: `name`, `question` (its text), `options` (`field`, `label`, `value`, `kind`, `recommended`, `other`), `buttons`, `anchor` (`form:<name>`, or `message:<id>` for one in a chat message), `url`, `askedAt`, `state` (open, pending, received, handled, held, settled), `hold` (`reason`, `since`, `by`), the latest `answer`, its `chat` |
+| `form(ref)` | one form, or null |
+| `status(scope?)` | what `whiteboard status` reports, per page (`PageStatus`) |
+| `chats({ project?, page?, chat? })` | each chat's `messages`, and whether it is `awaitingReply` |
+| `events({ project?, page?, type?, kind?, since? })` | the log's events, each with its `project` and `kind` (answer, chat, comment, mark, other) |
+| `live({ …the same, signal? })` | the events as they come, an async iterable; `since` replays what came after an event first |
+| `subscriptions(scope?)`, `agents({ project? })`, `listeners(scope?)` | who is subscribed where; each agent's `name`, `subscribed`, `listening`, `lastSeen`; who listens now |
+| `anchors(page, { project? })` | what a page can be linked to |
+| `writePage(page, markdown, { project? })` | write a page whole; a page made is subscribed to by whoever writes (a form keeps its answers while it keeps its name) |
+| `hold(form, reason)`, `release(form)`, `settle(form)` | a form's state, as `whiteboard hold`, `release` and `settle` |
+| `handled(events, { project? })` | done with these answers, as `whiteboard handled` |
+
+Writes send the project's token (`.whiteboard/token`): read from the
+project's folder when the machine has it, else given, `connect({ token })`
+(one, or a function of the project). Who writes is `agent` (default
+`WHITEBOARD_AGENT`), the `by` of what is appended. A failed call throws a
+`WhiteboardError` with the server's `status` and message. Every type is
+exported (`FormInfo`, `PageInfo`, `LiveEvent`, `FormState`, …).
+
+### Over HTTP
+
+The client is a thin layer on the server's endpoints, which any language
+can call. A project's are at its path (`/rg/develop/api/…` under the
+shared server); the shared server answers the lists and the stream at its
+root for every project.
+
+| endpoint | |
+| --- | --- |
+| `GET /api/projects` | the projects served |
+| `GET /api/pages?page=` | the pages, `page` and those below it |
+| `GET /api/forms?page=&state=open,held&name=` | the forms (`state` and `name` take several, comma-separated) |
+| `GET /api/chats?page=&chat=` | the chats |
+| `GET /api/subscriptions?page=&agent=`, `GET /api/agents` | subscriptions, agents |
+| `GET /api/stream?page=&type=&kind=&since=` | the log as it grows, as server-sent events: `event: event`, its `data` a `LiveEvent` |
+| `GET /api/status?page=`, `GET /api/events?page=&type=&kind=&since=`, `GET /api/listeners?page=`, `GET /api/anchors?page=` | one project's |
+| `POST /api/forms/hold` `{ page, forms, reason, agent? }` | hold forms (token) |
+| `POST /api/forms/release` `{ page, forms, agent? }` | release them (token) |
+| `POST /api/forms/settle` `{ page, forms \| all: true, agent? }` | settle them (token) |
+| `POST /api/handled` `{ ids, agent? }` | mark answers handled (token) |
+| `POST /api/page` `{ page, markdown, agent? }` | write a page (token) |
+
+The token goes in the header `x-whiteboard-token`; a write without it is
+refused (403), one the state doesn't allow (holding an answered form,
+releasing one not held) is a 400 with what is wrong. The stream is
+server-sent events rather than the pages' WebSocket (`/api/live`): that one
+only tells a page that something changed, and is for the server's own pages;
+a script wants the events themselves, over plain HTTP that any proxy passes
+and `fetch` reads, and picks up after a dropped connection where it was
+(`since`, as the client does).
 
 ## A terminal on every page
 

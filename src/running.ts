@@ -5,6 +5,7 @@
 import fs from 'node:fs'
 import net from 'node:net'
 import type { Project } from './config.ts'
+import { machineServerFile, matchesEntries, readMachineConfig } from './entries.ts'
 
 /**
  * How long a server may take to say it is there: a loaded machine (many agents, builds) can take
@@ -142,3 +143,29 @@ export async function stuckAt(origin: string): Promise<boolean> {
 /** What to say about a server at `origin` that accepts connections but didn't answer its health check. */
 export const stuck = (origin: string, log: string) =>
   `the server at ${origin} accepts connections but doesn't answer: it is stuck (its event loop blocked, or out of file descriptors). Restart it; ${log} may say why`
+
+/**
+ * Is this project one of the machine's entries (see src/entries.ts)? Then the shared server serves
+ * it, under its path, and no server of its own runs. A project outside every include runs its own.
+ */
+export function isShared(proj: Project): boolean {
+  const config = readMachineConfig()
+  return !!config && !!matchesEntries(config, proj.dir)
+}
+
+/**
+ * The URL a project is served at now (`http://localhost:4777`, or `http://localhost:4777/rg/develop`
+ * under the shared server; at the URL the server recorded when it has one,
+ * `https://whiteboard.local/rg/develop`), or null when nothing serves it.
+ */
+export async function projectServer(proj: Project): Promise<string | null> {
+  if (!isShared(proj)) return runningServer(proj)
+  const file = machineServerFile()
+  const shared = await sharedServer(file)
+  if (!shared) return null
+  // a project made a moment ago: the server looks again
+  const mine =
+    shared.projects.find(p => p.dir === proj.dir) ??
+    (await sharedServer(file, { rescan: true }))?.projects.find(p => p.dir === proj.dir)
+  return mine ? `${shared.origin}${mine.base}` : null
+}

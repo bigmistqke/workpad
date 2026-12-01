@@ -10,7 +10,9 @@
 //   /_/file/<path>   a file a plugin asked to serve (its client, a stylesheet)
 //   /_/auth          sets the project's token as a cookie (see auth.ts)
 //   /api/<ext>/…     a plugin's own routes (see Plugin in define.ts)
-//   /api/…           the stored page, its render, events, live changes
+//   /api/…           the stored page, its render, events, live changes; and the API onto the
+//                    project's state (state.ts, the README's API section): its pages, forms, chats,
+//                    agents, a stream of its events, and what an agent writes (a page, a form's state)
 //
 // The core reads pages as they are stored and renders them as markdown, with the blocks the project's
 // plugins bring (pages.ts). When the config fails to load, a page shows as its raw
@@ -22,7 +24,39 @@ import crypto from 'node:crypto'
 import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
 import type { Project } from './config.ts'
-import { appendEvent, isEventId, readEvents, matches, receivedIds, handledIds, forAgent, namesOf } from './events.ts'
+import {
+  appendEvent,
+  isEventId,
+  readEvents,
+  read as readLog,
+  follow,
+  handle as handleEvent,
+  matches,
+  receivedIds,
+  handledIds,
+  forAgent,
+  namesOf,
+  subscriptions,
+  SUBSCRIBE,
+} from './events.ts'
+import {
+  after,
+  agentsOf,
+  chatsOf,
+  formsOf,
+  live,
+  matchesQuery,
+  pageUrl,
+  pagesOf,
+  subscriptionsOf,
+  type EventQuery,
+  type LiveEvent,
+  type ProjectInfo,
+  type StateSource,
+} from './state.ts'
+import { FormStateError, holdForms, releaseForms, settleForms } from './formstate.ts'
+import { anchorsOf } from './anchors.ts'
+import type { FormDetail } from './pages/markdown.ts'
 import { html, raw } from './html.ts'
 import { createConfigLoader, pluginDir, toPath, type LoadedConfig } from './loader.ts'
 import { describeRoutes, dispatch, pluginCommands, mountRoutes, usage } from './plugins.ts'
@@ -85,6 +119,17 @@ export interface WhiteboardServer {
   upgrade(req: IncomingMessage, conn: Duplex, head: Buffer): void
   /** what is open on each page (or on `page` and below), as /api/status gives it */
   status(page?: string | null): Promise<PageStatus[]>
+  /**
+   * A list the API answers with (state.ts), as GET /api/<what> gives it: `projects`, `pages`,
+   * `forms`, `chats`, `subscriptions` or `agents`, filtered by the query. The shared server asks
+   * each project for its own and puts them together.
+   */
+  read(what: ApiList, query: Record<string, string>): Promise<unknown[]>
+  /**
+   * Follow the log, as GET /api/stream does: each new event that matches `query` to `send`, with
+   * those after `query.since` first when it is given. Returns what stops it.
+   */
+  stream(query: EventQuery, send: (event: LiveEvent) => void): () => void
   /** the project's config, loaded */
   config(): Promise<LoadedConfig>
   /** a static site of some pages (`whiteboard build`); options over the config's `build` */
@@ -108,6 +153,10 @@ export interface WhiteboardServer {
   /** stop watching and end the live connections; the server answers nothing after */
   close(): void
 }
+
+/** The lists the API answers with, by the path they are at: GET /api/<what>. */
+export const API_LISTS = ['projects', 'pages', 'forms', 'chats', 'subscriptions', 'agents'] as const
+export type ApiList = (typeof API_LISTS)[number]
 
 /** How a server is mounted: on a port of its own (the default), or under a path of a shared server. */
 export interface ServerOptions {
@@ -329,18 +378,28 @@ export function createServer(
   // every page's markdown on each ask was most of what a status cost.
   const asked = new Map<
     string,
-    { file: string; mtime: number; size: number; renderer: unknown; title: string; asks: string[]; chats?: string[] }
+    {
+      file: string
+      mtime: number
+      size: number
+      renderer: unknown
+      title: string
+      asks: string[]
+      chats?: string[]
+      details: FormDetail[]
+      born: number
+    }
   >()
   function questionsOf(
     renderer: LoadedConfig['pages'],
     id: string,
     file: string,
-  ): { title: string; asks: string[]; chats?: string[] } {
+  ): { title: string; asks: string[]; chats?: string[]; details: FormDetail[]; born?: number } {
     let stat: fs.Stats
     try {
       stat = fs.statSync(file)
     } catch {
-      return { title: path.basename(id), asks: [] }
+      return { title: path.basename(id), asks: [], details: [] }
     }
     const kept = asked.get(id)
     if (
@@ -354,10 +413,13 @@ export function createServer(
     let asks: string[] = []
     // unknown (no config, or the page failed to parse): every chat's messages count
     let chats: string[] | undefined
+    // what each form asks, for the API
+    let details: FormDetail[] = []
     try {
       const source = pageSource(id, file)
       asks = renderer?.questions(source) ?? []
       chats = renderer?.chats(source)
+      details = renderer?.forms(source) ?? []
     } catch (err) {
       console.error('questions:', err)
     }
@@ -369,6 +431,9 @@ export function createServer(
       title: titleOf(file, path.basename(id)),
       asks,
       chats,
+      details,
+      // when the page was made: a file system without it says the change before
+      born: stat.birthtimeMs || stat.mtimeMs,
     }
     asked.set(id, now)
     return now
@@ -403,6 +468,157 @@ export function createServer(
       p.lastEvent = s.lastAnswered(p.id)
     })
     return pages
+  }
+
+  // ---- the API onto the project's state (state.ts) ----------------------------------------------
+
+  /** The pages below `only` (a page and those below it), as listed. */
+  const listed = (only: string | null) =>
+    pagesIn(project.pagesDir).filter(p => !only || p.id === only || p.id.startsWith(only + '/'))
+
+  /** What the API's lists are made from, for the pages below `only`. */
+  async function stateSource(only: string | null): Promise<StateSource> {
+    const pages = listed(only)
+    const statuses = (await snapshot(pages)).pages
+    const { pages: renderer } = await config()
+    const kept = (id: string) => {
+      const p = pages.find(x => x.id === id)
+      return p ? questionsOf(renderer, p.id, p.file) : null
+    }
+    return {
+      base,
+      statuses,
+      events: readEvents(project.eventsFile),
+      details: id => kept(id)?.details ?? [],
+      times: id => {
+        const p = pages.find(x => x.id === id)
+        const born = kept(id)?.born
+        return p ? { born: born ?? p.mtime, modified: p.mtime } : null
+      },
+      listeners: listenersFor(null),
+    }
+  }
+
+  /** This project, as GET /api/projects lists it. */
+  const projectInfo = (): ProjectInfo => ({
+    base,
+    name: projectName(),
+    label: label ?? projectName(),
+    dir: project.dir,
+    entry: entry ?? null,
+  })
+
+  const listOf = (q: Record<string, string>, key: string) => (q[key] ? q[key].split(',').filter(Boolean) : [])
+
+  async function readList(what: ApiList, q: Record<string, string>): Promise<unknown[]> {
+    if (what === 'projects') return [projectInfo()]
+    const only = q.page || null
+    if (what === 'subscriptions' || what === 'agents') {
+      const events = readEvents(project.eventsFile)
+      const under = (page: string) => !only || page === '' || page === only || page.startsWith(only + '/') || only.startsWith(page + '/')
+      if (what === 'subscriptions')
+        return subscriptionsOf({ base, events }).filter(x => under(x.page) && (!q.agent || x.agent === q.agent))
+      return agentsOf({ base, events, listeners: listenersFor(null) })
+    }
+    const source = await stateSource(only)
+    if (what === 'pages') return pagesOf(source)
+    if (what === 'chats') return chatsOf(source).filter(c => !q.chat || c.chat === q.chat)
+    const states = listOf(q, 'state')
+    const names = listOf(q, 'name')
+    return formsOf(source).filter(f => (!states.length || states.includes(f.state)) && (!names.length || names.includes(f.name)))
+  }
+
+  function stream(q: EventQuery, send: (event: LiveEvent) => void): () => void {
+    const { events, end } = readLog(project.eventsFile)
+    if (q.since) for (const e of after(events, q.since)) if (matchesQuery(e, q)) send(live(e, base))
+    return follow(project.eventsFile, end, e => {
+      if (matchesQuery(e, q)) send(live(e, base))
+    })
+  }
+
+  /** A write of the API: it needs the project's token; its JSON body; and who writes it (`agent`). */
+  async function writeOf(req: IncomingMessage, res: ServerResponse): Promise<{ body: Record<string, unknown>; by: string | null } | null> {
+    if (!auth.authorized(req)) {
+      sendJson(res, 403, { error: "this needs the project's token: send it as the header x-whiteboard-token (.whiteboard/token)" })
+      return null
+    }
+    let body: unknown
+    try {
+      body = JSON.parse((await readBody(req)) || '{}')
+    } catch {
+      sendJson(res, 400, { error: 'the body is not JSON' })
+      return null
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      sendJson(res, 400, { error: 'the body must be a JSON object' })
+      return null
+    }
+    const b = body as Record<string, unknown>
+    return { body: b, by: typeof b.agent === 'string' && b.agent ? b.agent : null }
+  }
+
+  /** The names of forms in a body: `forms`, a list of names. */
+  const formsIn_ = (b: Record<string, unknown>): string[] | null =>
+    Array.isArray(b.forms) && b.forms.every(f => typeof f === 'string') ? (b.forms as string[]) : null
+
+  /** POST /api/forms/<hold|release|settle>: { page, forms, reason?, all?, agent? } */
+  async function formWrite(action: string, req: IncomingMessage, res: ServerResponse) {
+    const w = await writeOf(req, res)
+    if (!w) return
+    const { body, by } = w
+    if (typeof body.page !== 'string') return sendJson(res, 400, { error: 'page: the page the forms are on' })
+    const p = (await status(body.page)).find(x => x.page === body.page)
+    if (!p) return sendJson(res, 404, { error: `no page ${body.page}` })
+    const forms = formsIn_(body)
+    try {
+      if (action === 'settle') {
+        if (!forms && body.all !== true) return sendJson(res, 400, { error: 'forms: the names to settle, or all: true' })
+        const { event, forms: settled, skipped } = settleForms(project.eventsFile, p, forms ?? 'all', by)
+        return sendJson(res, 200, { event, forms: settled, skipped })
+      }
+      if (!forms) return sendJson(res, 400, { error: 'forms: a list of form names' })
+      if (action === 'hold') {
+        if (typeof body.reason !== 'string') return sendJson(res, 400, { error: 'reason: why they are held' })
+        return sendJson(res, 200, { event: holdForms(project.eventsFile, p, forms, body.reason, by) })
+      }
+      return sendJson(res, 200, { event: releaseForms(project.eventsFile, p, forms, by) })
+    } catch (err) {
+      if (err instanceof FormStateError) return sendJson(res, err.status, { error: err.message })
+      throw err
+    }
+  }
+
+  /** POST /api/handled: { ids, agent? } → { handled, already } */
+  async function handledWrite(req: IncomingMessage, res: ServerResponse) {
+    const w = await writeOf(req, res)
+    if (!w) return
+    const ids = w.body.ids
+    if (!Array.isArray(ids) || !ids.every(i => typeof i === 'string')) return sendJson(res, 400, { error: 'ids: a list of event ids' })
+    const events = readEvents(project.eventsFile)
+    const done = handledIds(events)
+    const missing = ids.filter(id => !events.some(e => e.id === id))
+    if (missing.length) return sendJson(res, 404, { error: `no event ${missing.join(', ')} in the log` })
+    const handled = ids.filter(id => !done.has(id)).map(id => handleEvent(project.eventsFile, events.find(e => e.id === id)!, w.by))
+    return sendJson(res, 200, { handled, already: ids.filter(id => done.has(id)) })
+  }
+
+  /** POST /api/page: { page, markdown, agent? } → { page, file, url, created }. A page made is its writer's (subscribed). */
+  async function pageWrite(req: IncomingMessage, res: ServerResponse) {
+    const w = await writeOf(req, res)
+    if (!w) return
+    const { page: id, markdown } = w.body
+    if (typeof markdown !== 'string') return sendJson(res, 400, { error: 'markdown: the page as text' })
+    const name = typeof id === 'string' ? id.replace(/\.md$/, '').replace(/^\/+|\/+$/g, '') : ''
+    const file = name && !name.split('/').some(part => !part || part === '.' || part === '..' || part === '-' || part === '_')
+      ? inside(project.pagesDir, `${name}.md`)
+      : null
+    if (!file) return sendJson(res, 400, { error: 'page: a page name like plan or task/plan' })
+    const created = !fs.existsSync(file)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, markdown)
+    if (created && w.by && !subscriptions(readEvents(project.eventsFile)).some(e => e.page === name && e.by === w.by))
+      appendEvent(project.eventsFile, { page: name, type: SUBSCRIBE }, 'cli', w.by)
+    return sendJson(res, 200, { page: name, file, url: pageUrl(base, name), created })
   }
 
   /** How to write pages here, as markdown: the pages' own docs, then each plugin's. */
@@ -948,8 +1164,40 @@ export function createServer(
           styles: [...new Set(out.flatMap(o => o?.styles ?? []))],
         })
       }
+      // the API's lists (state.ts): projects, pages, forms, chats, subscriptions, agents
+      const list = /^\/api\/(\w+)$/.exec(p)?.[1]
+      if (req.method === 'GET' && list && (API_LISTS as readonly string[]).includes(list))
+        return sendJson(res, 200, await readList(list as ApiList, q))
+      if (req.method === 'POST' && /^\/api\/forms\/(hold|release|settle)$/.test(p))
+        return formWrite(p.slice('/api/forms/'.length), req, res)
+      if (p === '/api/handled' && req.method === 'POST') return handledWrite(req, res)
+      if (p === '/api/page' && req.method === 'POST') return pageWrite(req, res)
+      if (p === '/api/anchors') {
+        const r = await resolve(q.page ?? '', '/')
+        if (!('page' in r)) return sendJson(res, 404, { error: 'notFound' in r ? r.notFound : 'not a page' })
+        return sendJson(res, 200, anchorsOf(String((await render(r.page)).out.html)))
+      }
+      // the log as it grows, as server-sent events (`event: event`, its data a LiveEvent)
+      if (p === '/api/stream') {
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
+        res.write(': streaming\n\n')
+        const stop = stream(q, e => res.write(`event: event\nid: ${e.id}\ndata: ${JSON.stringify(e)}\n\n`))
+        const ping = setInterval(() => res.write(': ping\n\n'), 25000)
+        const end = () => {
+          stop()
+          clearInterval(ping)
+          streams.delete(close)
+        }
+        const close = () => {
+          end()
+          res.end()
+        }
+        streams.add(close)
+        req.on('close', end)
+        return
+      }
       if (p === '/api/events') {
-        const all = readEvents(project.eventsFile)
+        const all = after(readEvents(project.eventsFile), q.since)
         // what became of each: received by a wait, handled by the agent (status.ts)
         const received = receivedIds(all)
         const handled = handledIds(all)
@@ -957,7 +1205,8 @@ export function createServer(
           res,
           200,
           all
-            .filter(e => matches(e, q))
+            // `type` and `kind` may be several, comma-separated (state.ts); `page` and `exact` as ever
+            .filter(e => matches(e, { ...q, type: null }) && matchesQuery(e, q))
             .map(e => ({
               ...e,
               ...(received.has(e.id) && { received: true }),
@@ -1122,6 +1371,8 @@ export function createServer(
     addListener: l => registry.add(l),
     onListeners: fn => registry.onChange(fn),
     status: (page = null) => status(page),
+    read: readList,
+    stream,
     config,
     build: options => build({ project, config, hooks: pluginHooks, files: () => !!FILES }, options),
     close() {

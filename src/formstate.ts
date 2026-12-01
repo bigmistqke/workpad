@@ -14,7 +14,8 @@ export class FormStateError extends Error {
 
 /** Are these questions of the page? Else a refusal that says which are. */
 function check(p: PageStatus, names: string[]) {
-  if (!names.length) throw new FormStateError(`name the forms: the questions on ${p.page} are ${p.asks.join(', ') || 'none'}`)
+  if (!names.length)
+    throw new FormStateError(`name the forms: the questions on ${p.page} are ${p.asks.join(', ') || 'none'}`)
   for (const name of names)
     if (!p.asks.includes(name))
       throw new FormStateError(`no form ${name} on ${p.page}: its questions are ${p.asks.join(', ') || 'none'}`)
@@ -38,7 +39,8 @@ export function settleForms(file: string, p: PageStatus, named: string[] | 'all'
   const unsettled = (name: string) => p.open.includes(name) || p.held.some(h => h.name === name)
   if (named !== 'all') check(p, named)
   const forms = named === 'all' ? [...p.open, ...p.held.map(h => h.name)] : named.filter(unsettled)
-  const skipped = named === 'all' ? [] : named.filter(n => !unsettled(n)).map(name => ({ name, state: stateOf(p, name) ?? '' }))
+  const skipped =
+    named === 'all' ? [] : named.filter(n => !unsettled(n)).map(name => ({ name, state: stateOf(p, name) ?? '' }))
   const event = forms.length ? appendEvent(file, { page: p.page, type: SETTLE, data: { forms } }, 'cli', by) : null
   return { event, forms, skipped }
 }

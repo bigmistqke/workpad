@@ -10,6 +10,11 @@
 //   /api/index         every project's pages and what is open on them, as JSON (?entry=: one entry's),
 //                      for a page's menu of what waits elsewhere
 //   /api/shutdown      POST { version }: a newer whiteboard takes over; an older one is refused
+//   /api/projects, /api/pages, /api/forms, /api/chats, /api/subscriptions, /api/agents
+//                      the API's lists (state.ts) across every project, each item with its
+//                      project's path (`project`): every open form of the machine in one ask
+//   /api/stream        every project's log as it grows, as server-sent events, each event with its
+//                      project; projects that appear meanwhile are followed too
 //   /api/listen?entry=<name>[&as=<who>]
 //                      a listen over a whole entry, for as long as the connection is open: held on
 //                      every page of its projects, also those that appear meanwhile; its stream is
@@ -25,7 +30,8 @@ import type { Duplex } from 'node:stream'
 import { project as projectAt, type Project } from './config.ts'
 import { followEntries, machineDir, readMachineConfig, stateDir, type EntryProject } from './entries.ts'
 import { compareVersions, VERSION } from './package.ts'
-import { createServer, type WhiteboardServer } from './server.ts'
+import { API_LISTS, createServer, type ApiList, type WhiteboardServer } from './server.ts'
+import type { LiveEvent } from './state.ts'
 import type { IndexPage, IndexProject, Listener, PageStatus } from './define.ts'
 import { holdStream, listenerOf } from './listeners.ts'
 
@@ -92,6 +98,23 @@ export function createHub({
     el.held.delete(s)
   }
 
+  // the streams across every project (/api/stream): each follows every project's log, and the
+  // projects that appear later
+  interface Stream {
+    query: Record<string, string>
+    send: (e: LiveEvent) => void
+    followed: Map<Served, () => void>
+  }
+  const allStreams = new Set<Stream>()
+  const followAll = (st: Stream) => {
+    for (const s of served.values()) if (!st.followed.has(s)) st.followed.set(s, s.server.stream(st.query, st.send))
+    for (const [s, stop] of st.followed)
+      if (![...served.values()].includes(s)) {
+        stop()
+        st.followed.delete(s)
+      }
+  }
+
   function sync(projects: EntryProject[]) {
     // projects come and go: the overview lists them
     setImmediate(() => touch())
@@ -123,6 +146,7 @@ export function createHub({
     }
     // an entry listen follows its projects coming and going
     for (const el of entryListens) el.tell()
+    for (const st of allStreams) followAll(st)
   }
 
   // the overview at /: a project of the shared server's own, in the machine folder, whose overview
@@ -268,6 +292,16 @@ export function createHub({
         return
       }
       if (p === '/api/listen' && url.searchParams.has('entry')) return listenEntry(req, res, url.searchParams)
+      // the API across every project: each project's list, put together
+      const what = /^\/api\/(\w+)$/.exec(p)?.[1]
+      if (req.method === 'GET' && what && (API_LISTS as readonly string[]).includes(what)) {
+        const query = Object.fromEntries(url.searchParams)
+        const all = await Promise.all(
+          [...served.values()].map(s => s.server.read(what as ApiList, query).catch(() => [] as unknown[])),
+        )
+        return sendJson(res, 200, all.flat())
+      }
+      if (p === '/api/stream') return streamAll(req, res, Object.fromEntries(url.searchParams))
       if (p === '/favicon.ico') {
         res.writeHead(204)
         return void res.end()
@@ -336,6 +370,33 @@ export function createHub({
     el.tell()
   }
   const closers = new Set<() => void>()
+
+  /** /api/stream across every project: as a project's, each event with its project. */
+  function streamAll(req: IncomingMessage, res: ServerResponse, query: Record<string, string>) {
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
+    res.write(': streaming\n\n')
+    const st: Stream = {
+      query,
+      send: e => res.write(`event: event\nid: ${e.id}\ndata: ${JSON.stringify(e)}\n\n`),
+      followed: new Map(),
+    }
+    allStreams.add(st)
+    followAll(st)
+    const ping = setInterval(() => res.write(': ping\n\n'), 25000)
+    const end = () => {
+      clearInterval(ping)
+      allStreams.delete(st)
+      for (const stop of st.followed.values()) stop()
+      st.followed.clear()
+      closers.delete(close)
+    }
+    const close = () => {
+      end()
+      res.end()
+    }
+    closers.add(close)
+    req.on('close', end)
+  }
 
   return {
     handle,
