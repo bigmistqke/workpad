@@ -440,10 +440,19 @@ export function createServer(
   async function snapshot(listed: PagesSource['pages']): Promise<ProjectStatus> {
     const { pages: renderer, handedOut, forReader } = await config()
     const events = readEvents(project.eventsFile)
+    // each page's messages, the log gone through once instead of once for every chat of every page
+    const messages = new Map<string, WpEvent[]>()
+    for (const e of events) {
+      if (!isAgentMessage(e)) continue
+      const own = messages.get(e.page)
+      if (own) own.push(e)
+      else messages.set(e.page, [e])
+    }
     const pages = listed.map(p => {
       const page = { id: p.id, file: p.file, ...questionsOf(renderer, p.id, p.file) }
       // the forms in the agent's messages in the page's chats are its questions too
-      return { ...page, asks: [...page.asks, ...messageForms(events, p.id, page.chats ?? [])] }
+      const forms = messageForms(messages.get(p.id) ?? [], p.id, page.chats ?? [])
+      return { ...page, asks: [...page.asks, ...forms] }
     })
     return projectStatus({
       pages,
