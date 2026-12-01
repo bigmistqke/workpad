@@ -84,6 +84,11 @@
       "source": "./plugins/code/index.ts",
       "types": "./plugins/code/index.ts",
       "default": "./dist/plugins/code/index.js"
+    },
+    "./badge": {
+      "source": "./plugins/badge/index.ts",
+      "types": "./plugins/badge/index.ts",
+      "default": "./dist/plugins/badge/index.js"
     }
   },
   "files": [

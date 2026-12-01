@@ -224,6 +224,15 @@ Start on them? :button[Start it]
 ::::
 ```
 
+**Badges:** `:badge[word]` is a status in a word, a grey dot before it.
+`color`, `background` and `border` take a palette name (red orange yellow
+green blue violet pink grey), each off unless set: `{background=red}` is a
+red pill, its text made readable; `live` pulses the dot. The project's
+presets (`workpad docs badge` lists them) give a word its look
+(`:badge[you]`), or a badge names one (`{preset=person}`); built-in words
+like `done` and `blocked` are presets too. The badge's own attributes win
+over its `preset=`, which wins over its word's.
+
 **Nesting containers:** the outer fence needs more colons than anything
 inside it, `::::grid` around `:::item`. A `:::` closes the first open
 container whose fence is no longer than its own, so with equal colons the

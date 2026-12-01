@@ -1,30 +1,146 @@
-/* a coloured dot and a word, not a pill */
+/* A word, small, with a dot before it; a colour, a fill, an outline and a pulse when it says so
+   (data-color, data-background, data-border, data-live, from its attributes and presets).
+
+   The palette, per theme: each colour (--wp-badge-<name>) as text and dot at least 4.5:1 on the
+   page and the surfaces a badge sits on (cards, tables, code), and as a fill under its readable
+   text (--wp-badge-ink) at least 4.5:1 (test/browser/badge.test.ts measures both). A project can
+   retune one in its own stylesheet, both themes at once: `--wp-badge-orange: light-dark(#9a4a06, #ffa462)`. */
+:root {
+  --wp-badge-red: light-dark(#c4352b, #ff6f66);
+  --wp-badge-orange: light-dark(#a84d08, #ff9a4d);
+  --wp-badge-yellow: light-dark(#8a6500, #e8c547);
+  --wp-badge-green: light-dark(#1a7a49, #57c48c);
+  --wp-badge-blue: light-dark(#1d5bbf, #82aaff);
+  --wp-badge-violet: light-dark(#6b4fc0, #b4a0ff);
+  --wp-badge-pink: light-dark(#be185d, #f78fc0);
+  --wp-badge-grey: light-dark(#696e76, #979ca5);
+  /* a fill is the colour itself; the text on it this: white on the light theme's dark shades,
+     near-black on the dark theme's light ones */
+  --wp-badge-ink: light-dark(#ffffff, #131417);
+}
+
 .wp-badge {
-  --c: var(--muted);
   display: inline-flex;
   align-items: center;
   gap: var(--space-sm);
   font: 500 var(--ui-tiny)/1 var(--sans);
-  color: var(--muted);
+  /* on a fill, its ink; else the colour; else as text beside the page's */
+  color: var(--wp-badge-on, var(--wp-badge-c, var(--muted)));
+  background: var(--wp-badge-fill, none);
   white-space: nowrap;
   vertical-align: 0.1em;
 }
 .wp-badge::before {
   content: '';
+  flex: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--c);
+  --wp-badge-dot: var(--wp-badge-c, var(--wp-badge-on, var(--muted)));
+  background: var(--wp-badge-dot);
 }
-.wp-badge:is([data-badge='done'], [data-badge='ok'], [data-badge='yes'], [data-badge='good']) {
-  --c: var(--ok);
+/* a fill or an outline makes it a pill, which stands without a dot, unless the dot is live */
+.wp-badge:is([data-background], [data-border]) {
+  padding: 2px 7px;
+  border: var(--hairline) solid var(--wp-badge-line, transparent);
+  border-radius: var(--radius-pill);
 }
-.wp-badge:is([data-badge='active'], [data-badge='new'], [data-badge='info']) {
-  --c: var(--info);
+.wp-badge:is([data-background], [data-border]):not([data-live])::before {
+  display: none;
 }
-.wp-badge:is([data-badge='open'], [data-badge='todo'], [data-badge='maybe'], [data-badge='warning']) {
-  --c: var(--warn);
+
+.wp-badge[data-color='red'] {
+  --wp-badge-c: var(--wp-badge-red);
 }
-.wp-badge:is([data-badge='blocked'], [data-badge='no'], [data-badge='bad'], [data-badge='error']) {
-  --c: var(--bad);
+.wp-badge[data-color='orange'] {
+  --wp-badge-c: var(--wp-badge-orange);
+}
+.wp-badge[data-color='yellow'] {
+  --wp-badge-c: var(--wp-badge-yellow);
+}
+.wp-badge[data-color='green'] {
+  --wp-badge-c: var(--wp-badge-green);
+}
+.wp-badge[data-color='blue'] {
+  --wp-badge-c: var(--wp-badge-blue);
+}
+.wp-badge[data-color='violet'] {
+  --wp-badge-c: var(--wp-badge-violet);
+}
+.wp-badge[data-color='pink'] {
+  --wp-badge-c: var(--wp-badge-pink);
+}
+.wp-badge[data-color='grey'] {
+  --wp-badge-c: var(--wp-badge-grey);
+}
+
+.wp-badge[data-background] {
+  --wp-badge-on: var(--wp-badge-ink);
+}
+.wp-badge[data-background='red'] {
+  --wp-badge-fill: var(--wp-badge-red);
+}
+.wp-badge[data-background='orange'] {
+  --wp-badge-fill: var(--wp-badge-orange);
+}
+.wp-badge[data-background='yellow'] {
+  --wp-badge-fill: var(--wp-badge-yellow);
+}
+.wp-badge[data-background='green'] {
+  --wp-badge-fill: var(--wp-badge-green);
+}
+.wp-badge[data-background='blue'] {
+  --wp-badge-fill: var(--wp-badge-blue);
+}
+.wp-badge[data-background='violet'] {
+  --wp-badge-fill: var(--wp-badge-violet);
+}
+.wp-badge[data-background='pink'] {
+  --wp-badge-fill: var(--wp-badge-pink);
+}
+.wp-badge[data-background='grey'] {
+  --wp-badge-fill: var(--wp-badge-grey);
+}
+
+.wp-badge[data-border='red'] {
+  --wp-badge-line: var(--wp-badge-red);
+}
+.wp-badge[data-border='orange'] {
+  --wp-badge-line: var(--wp-badge-orange);
+}
+.wp-badge[data-border='yellow'] {
+  --wp-badge-line: var(--wp-badge-yellow);
+}
+.wp-badge[data-border='green'] {
+  --wp-badge-line: var(--wp-badge-green);
+}
+.wp-badge[data-border='blue'] {
+  --wp-badge-line: var(--wp-badge-blue);
+}
+.wp-badge[data-border='violet'] {
+  --wp-badge-line: var(--wp-badge-violet);
+}
+.wp-badge[data-border='pink'] {
+  --wp-badge-line: var(--wp-badge-pink);
+}
+.wp-badge[data-border='grey'] {
+  --wp-badge-line: var(--wp-badge-grey);
+}
+
+/* live: the dot pulses, a ring growing out of it and fading; still under reduced motion */
+.wp-badge[data-live]::before {
+  animation: wp-badge-pulse 1.6s ease-out infinite;
+}
+@keyframes wp-badge-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--wp-badge-dot) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 5px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-badge[data-live]::before {
+    animation: none;
+  }
 }
