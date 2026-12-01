@@ -6,7 +6,7 @@
 // adds a ✕ that runs it and closes the toast. A toast stays short: what more there is to say goes in
 // `details`, which a ▸ unfolds under it; unfolded, it doesn't go by itself until folded again. Their look is the core's (server.ts), in the page's
 // theme colours.
-import type { Toast, ToastOptions } from '../define.ts'
+import type { Toast, ToastBar, ToastOptions } from '../define.ts'
 
 let box: HTMLElement | null = null
 function place(corner: HTMLElement) {
@@ -22,7 +22,7 @@ function place(corner: HTMLElement) {
 export function createToast(corner: () => HTMLElement) {
   return function toast(
     text: string,
-    { kind = 'info', ms = 7000, onClick, onDismiss, name, order = 0, details }: ToastOptions = {},
+    { kind = 'info', ms = 7000, onClick, onDismiss, name, order = 0, details, meta, bar }: ToastOptions = {},
   ): Toast {
     const el = document.createElement('button')
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -39,6 +39,28 @@ export function createToast(corner: () => HTMLElement) {
     label.className = 'wp-toast-text'
     label.textContent = text
     el.append(label)
+    // a quiet toast's time at the right, and its bar under the line (a progress)
+    let metaEl: HTMLElement | null = null
+    let barEl: HTMLElement | null = null
+    const setMeta = (text: string | null | undefined) => {
+      if (!text) return void metaEl?.remove()
+      metaEl ??= Object.assign(document.createElement('span'), { className: 'wp-toast-meta' })
+      metaEl.textContent = text
+      if (!metaEl.isConnected) label.after(metaEl)
+    }
+    const setBar = (to: ToastBar | null | undefined) => {
+      if (!to) return void barEl?.remove()
+      if (!barEl) {
+        barEl = Object.assign(document.createElement('span'), { className: 'wp-toast-bar' })
+        barEl.append(document.createElement('span'))
+      }
+      barEl.dataset.tone = to.tone ?? 'accent'
+      barEl.toggleAttribute('data-indeterminate', to.value == null)
+      barEl.style.setProperty('--wp-toast-bar', to.value == null ? '' : `${Math.max(0, Math.min(1, to.value)) * 100}%`)
+      if (!barEl.isConnected) el.append(barEl)
+    }
+    setMeta(meta)
+    setBar(bar)
     let more: HTMLElement | null = null
     let detail: HTMLElement | null = null
     if (details) {
@@ -84,8 +106,10 @@ export function createToast(corner: () => HTMLElement) {
     place(corner()).append(el)
     return {
       close,
-      update: next => {
+      update: (next, more) => {
         label.textContent = next
+        if (more && 'meta' in more) setMeta(more.meta)
+        if (more && 'bar' in more) setBar(more.bar)
       },
       hide: () => {
         el.hidden = true

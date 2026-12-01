@@ -680,8 +680,12 @@ export interface Listener {
 
 /** How a toast looks and acts (Api.toast). */
 export interface ToastOptions {
-  /** its colour: `info` (the accent, the default), `warn`, or `alert` (as for what is new) */
-  kind?: 'info' | 'warn' | 'alert'
+  /**
+   * its colour: `info` (the accent, the default), `warn`, or `alert` (as for what is new); or
+   * `quiet`, a card in the page's own surface and text colours, for what stays a while without
+   * asking anything (a progress), with `meta` and `bar`
+   */
+  kind?: 'info' | 'warn' | 'alert' | 'quiet'
   /** milliseconds before it goes, 7000 by default; 0: it stays until closed through its `Toast` */
   ms?: number
   /** what a click on it does (go to what it is about); a toast that goes by itself also closes */
@@ -697,12 +701,26 @@ export interface ToastOptions {
    * this under it (and keeps it open while it is read). Keep `text` a few words, and put the why here.
    */
   details?: string
+  /** a few muted words at the right of its line: a time (`~20 min left`, `just now`) */
+  meta?: string
+  /**
+   * a thin bar under its line: how far (0 to 1; null: no count, a stripe that moves), in the
+   * accent, or `good` (green) or `bad` (red)
+   */
+  bar?: ToastBar
+}
+
+/** A toast's bar (ToastOptions.bar). */
+export interface ToastBar {
+  value: number | null
+  tone?: 'accent' | 'good' | 'bad'
 }
 
 /** A toast on the screen: change what it says (a count), hide it and show it again, or close it. */
 export interface Toast {
   close(): void
-  update(text: string): void
+  /** its text, and its `meta` and `bar` when given (null takes one away) */
+  update(text: string, more?: { meta?: string | null; bar?: ToastBar | null }): void
   hide(): void
   show(): void
 }
