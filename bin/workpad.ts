@@ -341,14 +341,37 @@ function hasPages(dir: string): boolean {
 /**
  * Ask the project's server. Without one running, a server made for this one question answers it,
  * in this process, on no port: a command that only asks (status, docs, the hooks on every prompt)
- * never starts one. It has no listeners, as no server runs to hold them.
+ * never starts one. It has no listeners, as no server runs to hold them. A server that runs but is
+ * busy is waited for (`runningOrBusy`): answered in this process, its listeners would be missed.
  */
 async function api(route: string): Promise<any> {
-  const base = await running(needProject())
+  const base = await runningOrBusy(needProject())
   const res = base ? await fetch(`${base}${route}`) : await askInProcess(route)
   const body = await res.json()
   if (!res.ok) throw new Error(body.error ?? res.statusText)
   return body
+}
+
+/** How long a command waits for a server too busy to answer (a status over many pages can take seconds). */
+const BUSY_WAIT = 30_000
+
+/**
+ * The running server of `proj`, or null when none runs. One that accepts connections and gives its
+ * health check no answer in time is busy, its event loop blocked by a slow request: it is waited
+ * for, up to BUSY_WAIT, then said to be stuck. Taken for none, a question would be answered without
+ * it, by a server in this process that knows nobody who listens.
+ */
+async function runningOrBusy(proj: Project): Promise<string | null> {
+  const base = await running(proj)
+  if (base) return base
+  const shared = isShared(proj)
+  const at = recordedOrigin(shared ? machineServerFile() : proj.serverFile)
+  if (!at) return null
+  const deadline = Date.now() + BUSY_WAIT
+  while (await stuckAt(at))
+    if (Date.now() > deadline) throw new Error(stuck(at, shared ? 'its login service log' : proj.logFile))
+  // it answers now (or nothing is there): whether it is this project's
+  return running(proj)
 }
 
 async function askInProcess(route: string): Promise<Response> {

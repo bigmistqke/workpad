@@ -232,3 +232,58 @@ test('ping --wait: ends when the pong is confirmed, or its timeout after the tur
   assert.equal(await exited(waiting), 0)
   assert.match(waiting.output(), /confirmed: answers on your pages come to you now/)
 })
+
+test(
+  'the Stop hook: the pages a confirmed channel and a listen listen on are heard, also while the server is too busy to answer at once',
+  { timeout: 90000 },
+  async t => {
+    const proj = await project({ config: CONFIG })
+    t.after(() => proj.close())
+    const env = { CLAUDE_CODE_SESSION_ID: 's1' }
+    const START = (name: string) => `:::form[Start ${name}?]{name=start-${name} chat=false}\n:button[Start it]\n:::\n`
+    const file = proj.run(['new', 'follow-ups'], { env }).stdout.trim()
+    fs.writeFileSync(file, `# Follow-ups\n\n${START('live')}\n${START('release')}`)
+    const nested = proj.run(['new', 'design/syntax'], { env }).stdout.trim()
+    fs.writeFileSync(nested, `# Syntax\n\n${START('modes')}`)
+    const ch = await channel(proj, 's1')
+    await pingpong(proj, ch, 's1')
+    await until('the channel listens', async () => ((await listeners(proj, 'follow-ups')).length === 1 ? true : null))
+    const listen = proj.spawnWith(env, 'listen', '--wait', '--page', file)
+    t.after(() => listen.kill())
+    await until('the listen listens too', async () => ((await listeners(proj, 'follow-ups')).length === 2 ? true : null))
+    const [status] = await (await fetch(proj.url('api/status?page=follow-ups'))).json()
+    assert.deepEqual(status.open, ['start-live', 'start-release'], 'asked, and open')
+    assert.deepEqual(status.unheard, [])
+    const input = JSON.stringify({ session_id: 's1', stop_hook_active: false })
+    const stop = proj.run(['claude', 'hook', 'stop'], { input })
+    assert.equal(stop.status, 0, stop.stderr)
+    assert.equal(stop.stdout, '', 'nothing left: both listen')
+
+    // the server busy past the health check's wait (a slow status, say): the hook waits for it, and
+    // doesn't take it for gone and its listeners with it
+    const { pid } = JSON.parse(fs.readFileSync(path.join(proj.dir, '.workpad', 'server.json'), 'utf8'))
+    const resume = () => {
+      try {
+        process.kill(pid, 'SIGCONT')
+      } catch {
+        /* gone already */
+      }
+    }
+    t.after(resume)
+    process.kill(pid, 'SIGSTOP')
+    const hook = proj.spawn('claude', 'hook', 'stop')
+    let stderr = ''
+    hook.stderr!.on('data', d => {
+      stderr += d
+    })
+    hook.stdin!.end(input)
+    // longer than a health check waits for an answer
+    await new Promise(r => setTimeout(r, 10000))
+    resume()
+    const code = await new Promise(r => (hook.exitCode !== null ? r(hook.exitCode) : hook.on('exit', r)))
+    assert.equal(code, 0, stderr)
+    assert.equal(stderr, '')
+    assert.doesNotMatch(hook.output(), /nobody listens/)
+    assert.equal(hook.output(), '', 'nothing left: both listen')
+  },
+)
