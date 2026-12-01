@@ -43,8 +43,8 @@ export interface PageParts {
   slots: { [K in Exclude<SlotName, 'header'>]: Slotted[] }
   /** their browser modules, which the runtime imports after the page's */
   clients: { name: string; client: string }[]
-  /** the event types that, from the agent, are messages for the reader (EventSpec.forReader) */
-  messages: string[]
+  /** the event types that, from the agent, are messages for the reader (EventSpec.forReader), each with the `data` fields it requires */
+  messages: Record<string, string[]>
   /** the plugins' event types that, from the reader, go to an agent (EventSpec.handOut) */
   handedOut: string[]
 }
@@ -65,7 +65,7 @@ export async function pluginParts(
     failed,
   }: {
     asset(ref: string | URL): string
-    messages: string[]
+    messages: Record<string, string[]>
     /** none on a built page: nothing it sends goes anywhere */
     handedOut?: string[]
     leaveOut?: ReadonlySet<string>

@@ -29,7 +29,8 @@
 // A message is an agent's event of a type a plugin declares `forReader` (a reply in a comment
 // thread, a chat message). It is unread until a `workpad:read` event from the reader names it,
 // which the page appends once the message has been in view; one the agent replaced (`replaces`)
-// no longer counts, nor one in a chat no longer on the page (its form or block taken off): the page
+// no longer counts, nor one without the data its type requires (a chat message with no chat or
+// no text: nothing shows it), nor one in a chat no longer on the page (its form or block taken off): the page
 // keeps those folded after its content, as a record, not as something to read.
 import type { Delivery, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
 
@@ -205,14 +206,15 @@ export function refusal(
 }
 
 /**
- * The agent's messages on a page the reader hasn't read: events from the agent of a type
- * `isMessage` says is for the reader, not named by a `workpad:read` from the reader, not
- * replaced by a later one (`replaces`), and, given the page's `chats`, not in a chat (`data.chat`)
- * that is no longer among them.
+ * The agent's messages on a page the reader hasn't read: events from the agent of a type in
+ * `messages` (the types for the reader, each with the `data` fields it requires), not named by a
+ * `workpad:read` from the reader, not replaced by a later one (`replaces`), with the data their
+ * type requires (one without it shows nowhere on the page, so it waits for nobody), and, given the
+ * page's `chats`, not in a chat (`data.chat`) that is no longer among them.
  */
 export function unreadMessages(
   events: WpEvent[],
-  isMessage: (type: string) => boolean,
+  messages: ReadonlyMap<string, readonly string[]>,
   chats?: ReadonlySet<string> | null,
 ): WpEvent[] {
   const read = new Set<string>()
@@ -222,10 +224,12 @@ export function unreadMessages(
       for (const id of (e.data?.ids as unknown[] | undefined) ?? []) read.add(String(id))
     if (e.data?.replaces) replaced.add(String(e.data.replaces))
   }
+  const shown = (e: WpEvent) => {
+    const requires = messages.get(e.type)
+    return !!requires && !missingData(e.data, requires).length
+  }
   const offPage = (e: WpEvent) => !!chats && typeof e.data?.chat === 'string' && !chats.has(e.data.chat)
-  return events.filter(
-    e => !fromReader(e) && isMessage(e.type) && !read.has(e.id) && !replaced.has(e.id) && !offPage(e),
-  )
+  return events.filter(e => !fromReader(e) && shown(e) && !read.has(e.id) && !replaced.has(e.id) && !offPage(e))
 }
 
 /** How many things on a page wait for the reader: its open questions and unread messages. */
@@ -417,8 +421,8 @@ export interface StatusInput {
   listeners: (page: string) => Listener[]
   /** the event types handed to an agent (a form's answers; plugins' events declared handOut) */
   forAgent: (type: string) => boolean
-  /** the event types that are messages for the reader (declared forReader) */
-  forReader: (type: string) => boolean
+  /** the event types that are messages for the reader (declared forReader), each with the `data` fields it requires */
+  forReader: ReadonlyMap<string, readonly string[]>
 }
 
 /** A project's status at one moment: what `workpad status`, the page lists and the log's marks take. */

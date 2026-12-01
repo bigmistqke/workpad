@@ -20,8 +20,11 @@ export interface LoadedConfig {
   plugins: Plugin[]
   /** the plugins' event types declared `handOut: true`: those that reach an agent unasked */
   handedOut: Set<string>
-  /** the plugins' event types declared `forReader: true`: from the agent, a message for the reader */
-  forReader: Set<string>
+  /**
+   * the plugins' event types declared `forReader: true`: from the agent, a message for the reader;
+   * each with the `data` fields it requires
+   */
+  forReader: Map<string, string[]>
   /** the plugins' event types that require `data` fields (EventSpec.requires), with those fields */
   requires: Map<string, string[]>
   /** each plugin's public folder, by name: the one place its browser files are served from */
@@ -181,18 +184,14 @@ export function createConfigLoader(
             .map(([type]) => type),
         ),
       )
+    const specs = plugins.flatMap(p => Object.entries(p.events ?? {}))
+    const requires = new Map(specs.flatMap(([type, spec]) => (spec?.requires?.length ? [[type, spec.requires] as const] : [])))
     return {
       pages,
       plugins,
       handedOut: declared('handOut'),
-      forReader: declared('forReader'),
-      requires: new Map(
-        plugins.flatMap(p =>
-          Object.entries(p.events ?? {}).flatMap(([type, spec]) =>
-            spec?.requires?.length ? [[type, spec.requires] as const] : [],
-          ),
-        ),
-      ),
+      forReader: new Map([...declared('forReader')].map(type => [type, requires.get(type) ?? []])),
+      requires,
       publicDirs,
       files: config?.files == null ? filesDefault : config.files !== false,
       fileFilter: fileFilter(config?.files),
@@ -214,7 +213,7 @@ export function createConfigLoader(
         pages: null,
         plugins: [],
         handedOut: new Set<string>(),
-        forReader: new Set<string>(),
+        forReader: new Map<string, string[]>(),
         requires: new Map<string, string[]>(),
         publicDirs: new Map<string, string>(),
         files: false,

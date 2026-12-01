@@ -7,14 +7,15 @@
 import type { WpEvent } from '../define.ts'
 import { READ, unreadMessages } from '../status.ts'
 
-let isMessage: (type: string) => boolean = () => false
+// the event types for the reader, each with the `data` fields it requires
+let messages: ReadonlyMap<string, readonly string[]> = new Map()
 let getEvents: () => WpEvent[] = () => []
 let send: (ids: string[]) => void = () => {}
 let chats: () => ReadonlySet<string> | null = () => null
 // read here but not in the log yet: they don't count as unread meanwhile
 const sending = new Set<string>()
 
-export const unread = (): WpEvent[] => unreadMessages(getEvents(), isMessage, chats()).filter(e => !sending.has(e.id))
+export const unread = (): WpEvent[] => unreadMessages(getEvents(), messages, chats()).filter(e => !sending.has(e.id))
 
 /**
  * The chats the page's content shows, by name: the one under every form and each chat block; null
@@ -96,9 +97,12 @@ function observeMessages() {
   }
 }
 
-export function trackReading(options: { messages: string[]; events: () => WpEvent[]; send: (ids: string[]) => void }) {
-  const types = new Set(options.messages)
-  isMessage = type => types.has(type)
+export function trackReading(options: {
+  messages: Record<string, string[]>
+  events: () => WpEvent[]
+  send: (ids: string[]) => void
+}) {
+  messages = new Map(Object.entries(options.messages))
   getEvents = options.events
   send = options.send
   chats = chatsShown

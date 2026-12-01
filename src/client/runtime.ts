@@ -21,8 +21,8 @@ interface Handoff {
   client: string | null
   /** the plugins' browser modules */
   plugins: { name: string; client: string }[]
-  /** the event types that, from the agent, are messages for the reader */
-  messages: string[]
+  /** the event types that, from the agent, are messages for the reader, each with the `data` fields it requires */
+  messages: Record<string, string[]>
   /** the plugins' event types that, from the reader, go to an agent */
   handedOut?: string[]
   /** the page's frontmatter (PageHandle.frontmatter) */
@@ -449,7 +449,7 @@ if (handoff.client) {
 if (live) {
   trackForms(root, page, api)
   trackReading({
-    messages: handoff.messages ?? [],
+    messages: handoff.messages ?? {},
     events: () => events,
     send: ids => {
       append(READ, { ids }).catch(err => console.error('marking read:', err))

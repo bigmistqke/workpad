@@ -275,7 +275,7 @@ export function createServer(
     const notices = [...rendered.notices]
     const parts = await pluginParts(await pluginHooks(), req, {
       asset,
-      messages: [...(await config()).forReader],
+      messages: Object.fromEntries((await config()).forReader),
       handedOut: [...(await config()).handedOut],
       failed: message => {
         console.error(message)
@@ -479,7 +479,7 @@ export function createServer(
       events,
       listeners: listenersFor,
       forAgent: forAgent(handedOut),
-      forReader: type => forReader.has(type),
+      forReader,
     })
   }
 

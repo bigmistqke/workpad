@@ -105,7 +105,7 @@ test('projectStatus: a held question is not open, unheard or awaiting; it is lis
     events: [{ ...hold('h1', ['pick'], 'waits for !2145'), ts: 't1', by: 'lead' }],
     listeners: () => [],
     forAgent: () => true,
-    forReader: () => false,
+    forReader: new Map(),
   }).pages[0]!
   assert.deepEqual(s.open, ['other'])
   assert.deepEqual(s.unheard, ['other'])
@@ -179,7 +179,7 @@ test("unreadMessages: the agent's messages of a reader type, until a read names 
     data: { ids },
     ...(from ? { from } : {}),
   })
-  const isMessage = (t: string) => t === 'chat:message'
+  const isMessage = new Map([['chat:message', []]])
   const events = [
     msg('m1'),
     msg('m2'),
@@ -194,7 +194,7 @@ test("unreadMessages: the agent's messages of a reader type, until a read names 
     "m1 read, m2 replaced, the reader's own none; a read from the agent counts for nothing",
   )
   assert.deepEqual(
-    unreadMessages([msg('m1')], () => false),
+    unreadMessages([msg('m1')], new Map()),
     [],
     'not a type for the reader',
   )
@@ -210,6 +210,15 @@ test("unreadMessages: the agent's messages of a reader type, until a read names 
     "the page's chats unknown: every one counts",
   )
   assert.equal(awaiting({ open: ['a'], unread: [msg('m1')] }), 2)
+  const requiring = new Map([['chat:message', ['chat', 'text']]])
+  assert.deepEqual(
+    unreadMessages(
+      [msg('ok', { chat: 'c', text: 'hi' }), msg('empty'), msg('no-text', { chat: 'c', text: ' ' }), msg('no-chat', { text: 'hi' })],
+      requiring,
+    ).map(e => e.id),
+    ['ok'],
+    'a message without the data its type requires shows nowhere, so it waits for nobody',
+  )
 })
 
 test('heard: a listen takes the answer, also one on every page', () => {
@@ -246,7 +255,7 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
     events,
     listeners: page => (page === 'plan' ? [{ page: 'plan', type: null, agent: null }] : []),
     forAgent: type => !type.includes(':'),
-    forReader: type => type === 'chat:message',
+    forReader: new Map([['chat:message', []]]),
   })
   const [plan, notes] = s.pages
   assert.deepEqual(
@@ -303,7 +312,7 @@ test('projectStatus: a subscription covers the pages below it, and one on every 
     events: [sub('a', 'design', 'lead'), sub('b', '', 'all'), sub('c', 'notes', 'lead')],
     listeners: () => [],
     forAgent: () => true,
-    forReader: () => false,
+    forReader: new Map(),
   })
   assert.deepEqual(
     Object.fromEntries(s.pages.map(p => [p.page, p.subscribers.toSorted()])),

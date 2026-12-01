@@ -679,7 +679,8 @@ reply's `replyTo` and `text`). `workpad append` and `POST /api/events`
 refuse one that lacks any, saying what is missing and the shape it needs:
 an agent's `--data` lost to the shell's quoting once put a chat message
 with no chat and no text in the log, counted unread with nothing on the
-page to show it, so the toast went nowhere.
+page to show it, so the toast went nowhere. One like that already in the
+log is no message: nothing can show it, so it waits for nobody.
 
 A message (a comment, a reply, a chat message) is markdown, rendered by the
 server like a page (`/api/markdown`, `api.markdown` in the browser: batched,
