@@ -935,6 +935,12 @@ interface BaseContext {
   inline(src: string): Promise<string>
   /** what a client gets when the block has no props() */
   defaults(): Promise<Record<string, unknown>>
+  /**
+   * Report what is wrong with the block as written, for whoever wrote the page, in one sentence (a
+   * value it doesn't know): shown above the page and listed by `workpad check` (Rendered.problems).
+   * The block still renders as best it can. Nothing in an agent's chat message: nobody there can fix it.
+   */
+  problem(text: string): void
 }
 
 /** `:::name[label]{attrs}` … `:::`, `::name[label]{attrs}`, `:name[label]{attrs}` */

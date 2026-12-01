@@ -808,6 +808,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     fileUrl,
     anchor,
     chat: inChat,
+    problem,
   }
 
   /**

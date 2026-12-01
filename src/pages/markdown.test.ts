@@ -238,3 +238,17 @@ test("chatNames: a form's chat, unless the form leaves it out (chat=false)", () 
     ['ask'],
   )
 })
+
+test("a block reports what is wrong with it as written: among the page's problems, once", async () => {
+  const block = {
+    name: 'probe',
+    html: (ctx: any) => {
+      ctx.problem(`\`:probe\` has no colour \`${ctx.attrs.color}\``)
+      return '<span>probe</span>'
+    },
+  } as any
+  const md = ':probe[a]{color=purple} and :probe[b]{color=purple}\n'
+  const page = await renderMarkdown(md, { page: 'p', file: '', resolve: n => (n === 'probe' ? block : null) })
+  assert.deepEqual(page.problems, ['`:probe` has no colour `purple`'], 'said once')
+  assert.match(page.html, /<span>probe<\/span>/, 'the block still renders')
+})
