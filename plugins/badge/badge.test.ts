@@ -13,8 +13,8 @@ const ctx = (label: string | null, attrs: Record<string, string> = {}, problems:
 test('badge: a span with the label and its look as data-*, nothing without a label', () => {
   assert.equal(
     String(render(ctx('Done'))),
-    '<span class="wp-badge" data-badge="done" data-color="green">Done</span>',
-    'a built-in word: a green dot and text',
+    '<span class="wp-badge" data-badge="done" data-color="green" data-dot>Done</span>',
+    'a built-in word: a green dot, its text grey',
   )
   assert.equal(String(render(ctx('Later'))), '<span class="wp-badge" data-badge="later">Later</span>', 'today: grey')
   assert.equal(

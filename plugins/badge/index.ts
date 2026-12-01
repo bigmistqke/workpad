@@ -128,8 +128,16 @@ export function render(ctx: DirectiveContext, presets: Record<string, Look> = BU
   const text = ctx.labelText?.trim()
   if (!text) return html``
   const look = lookOf(text, ctx.attrs, presets, p => ctx.problem(p))
+  // a built-in word's colour is its dot's only, its text stays grey; a colour written on the
+  // badge, or by a preset of the project's, colours the text too
+  const word = tone(text)
+  const builtin =
+    presets[word] !== undefined &&
+    presets[word] === BUILTIN_PRESETS[word] &&
+    ctx.attrs.color === undefined &&
+    (ctx.attrs.preset === undefined || presets[tone(ctx.attrs.preset)]?.color === undefined)
   // what it shows, as data-* the stylesheet reads: only what is set
-  const shows = html`${COLOURED.map(k => look[k] && html` data-${k}="${look[k]}"`)}${look.live && html` data-live`}`
+  const shows = html`${COLOURED.map(k => look[k] && html` data-${k}="${look[k]}"`)}${look.live && html` data-live`}${builtin && look.color && html` data-dot`}`
   // the label is HTML already; its plain text picks the preset
   const label = raw(ctx.label ?? '')
   // unformatted: prettier would put a space before ${shows}, which brings its own

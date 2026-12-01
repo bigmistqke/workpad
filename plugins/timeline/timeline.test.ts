@@ -47,7 +47,7 @@ test('timeline: a :when in a label is when the step happened, out of its title; 
   const { html } = await render('::::timeline\n:::item[:when[2026-11-21 10:43] Made a repro :badge[done]]\nText.\n:::\n::::\n')
   assert.match(html, /<time class="wp-tl-when">2026-11-21 10:43<\/time>/)
   const [title] = titles(html)
-  assert.match(title, /^<span class="wp-title-end"><span class="wp-badge" data-badge="done" data-color="green">done<\/span><\/span>/)
+  assert.match(title, /^<span class="wp-title-end"><span class="wp-badge" data-badge="done" data-color="green" data-dot>done<\/span><\/span>/)
   assert.match(title, /Made a repro$/)
   assert.doesNotMatch(title, /wp-when/)
 })

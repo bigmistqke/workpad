@@ -39,6 +39,10 @@
   --wp-badge-dot: var(--wp-badge-c, var(--wp-badge-on, var(--muted)));
   background: var(--wp-badge-dot);
 }
+/* a built-in word (done, todo, …): the colour is its dot's, the text stays grey */
+.wp-badge[data-dot]:not([data-background]) {
+  color: var(--muted);
+}
 /* a fill or an outline makes it a pill, which stands without a dot, unless the dot is live */
 .wp-badge:is([data-background], [data-border]) {
   padding: 2px 7px;

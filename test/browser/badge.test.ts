@@ -125,8 +125,11 @@ test(
       assert.equal(by('busy').color, by('green').color)
       assert.equal(by('busy').pulse, 'wp-badge-pulse', `${scheme}: busy, a pulsing dot`)
       assert.equal(by('Jonathan').color, by('violet').color, `${scheme}: preset=person`)
-      assert.equal(by('done').color, by('green').color, `${scheme}: a built-in word`)
-      assert.equal(by('todo').color, by('orange').color)
+      // a built-in word: its dot takes the colour, its text stays grey like a word with no preset
+      assert.equal(by('done').dot, by('green').color, `${scheme}: a built-in word's dot`)
+      assert.equal(by('done').color, by('later').color, `${scheme}: a built-in word's text stays grey`)
+      assert.equal(by('todo').dot, by('orange').color)
+      assert.equal(by('todo').color, by('later').color)
       // a word with no preset: today's look, a grey dot and text beside the page's
       const later = by('later')
       assert.equal(later.background, 'rgba(0, 0, 0, 0)')
