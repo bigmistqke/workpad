@@ -23,6 +23,7 @@
 // A project's server is made when the project is found and closed when it goes, so a project
 // appears and disappears without a restart. Each keeps its own state, config and log, as it would
 // on a port of its own: the shared server only routes.
+import { filesFold } from './pages/render.ts'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -302,6 +303,14 @@ export function createHub({
         return sendJson(res, 200, all.flat())
       }
       if (p === '/api/stream') return streamAll(req, res, Object.fromEntries(url.searchParams))
+      // a project's files, for its fold on the overview: listed when the reader opens it, off the
+      // event loop, so the overview's render reads no project's files (src/pages/render.ts)
+      if (p === '/api/files') {
+        const s = [...served.values()].find(x => x.base === url.searchParams.get('base'))
+        if (!s) return sendJson(res, 404, { error: 'no such project' })
+        if (!(await s.server.files().catch(() => false))) return sendJson(res, 403, { error: 'its files are not served' })
+        return sendJson(res, 200, await filesFold(s.dir, s.base))
+      }
       if (p === '/favicon.ico') {
         res.writeHead(204)
         return void res.end()

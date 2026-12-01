@@ -8,7 +8,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
+import { promisify } from 'node:util'
 import { renderMarkdown, type Island, type MdNode } from './markdown.ts'
 import { html, raw, type Html } from '../html.ts'
 import { INBOX_ICON, awaitingLabel } from '../icons.ts'
@@ -62,11 +63,16 @@ const body = (source: string) => source.replace(FRONTMATTER, '')
 /** A page's title: its first heading, else its name. */
 export function titleOf(file: string, fallback: string) {
   try {
-    const h1 = /^#\s+(.+)$/m.exec(body(fs.readFileSync(file, 'utf8')))
-    return h1 ? h1[1].replace(/[*_`]/g, '') : fallback
+    return headingOf(fs.readFileSync(file, 'utf8')) ?? fallback
   } catch {
     return fallback
   }
+}
+
+/** The first heading of a page's markdown, past its frontmatter; null when it has none. */
+function headingOf(source: string): string | null {
+  const h1 = /^#\s+(.+)$/m.exec(body(source))
+  return h1 ? h1[1].replace(/[*_`]/g, '') : null
 }
 
 function crumbs(id: string, name: string, base: string, entry?: RenderContext['entry']) {
@@ -161,6 +167,100 @@ function documentsIn(dir: string, shows: (rel: string) => boolean = rel => fileF
   return [...new Set(files)].filter(shows).toSorted((a, b) => depth(a) - depth(b) || a.localeCompare(b))
 }
 
+/** A document as the overview lists it: its path in the project, its title, when its file last changed. */
+interface Doc {
+  file: string
+  title: string
+  mtime: number
+}
+
+function docOf(dir: string, file: string): Doc {
+  const abs = path.join(dir, file)
+  let mtime = 0
+  try {
+    mtime = fs.statSync(abs).mtimeMs
+  } catch {
+    /* gone meanwhile */
+  }
+  return { file, title: titleOf(abs, path.posix.basename(file)), mtime }
+}
+
+/**
+ * Whether a project without pages has documents to read, without listing them: a markdown file in
+ * its top folder (a README). Cheap, so the overview can ask it of every project on each render;
+ * the files themselves are listed only when the reader opens the fold (filesFold).
+ */
+export function hasTopDocs(dir: string): boolean {
+  try {
+    return fs.readdirSync(dir).some(n => MARKDOWN.test(n))
+  } catch {
+    return false
+  }
+}
+
+const run = promisify(execFile)
+
+/**
+ * The files fold of a project without pages, listed when the reader opens it (GET /api/files on the
+ * shared server): documentsIn's list, but off the event loop. A checkout holds thousands of
+ * markdown files, and listing them on each render froze the shared server for many seconds.
+ */
+export async function filesFold(dir: string, base: string): Promise<{ count: number; html: string }> {
+  let files: string[]
+  try {
+    const { stdout } = await run(
+      'git',
+      ['ls-files', '--cached', '--others', '--exclude-standard', '--', ':(icase)*.md', ':(icase)*.markdown'],
+      { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    )
+    files = stdout.split('\n').filter(f => f && !f.startsWith('.workpad/'))
+  } catch {
+    files = []
+    const walk = async (rel: string) => {
+      let entries: fs.Dirent[] = []
+      try {
+        entries = await fs.promises.readdir(path.join(dir, rel), { withFileTypes: true })
+      } catch {
+        return
+      }
+      for (const e of entries) {
+        if (e.isDirectory()) {
+          if (!SKIP.has(e.name) && !e.name.startsWith('.')) await walk(path.posix.join(rel, e.name))
+        } else if (MARKDOWN.test(e.name)) files.push(path.posix.join(rel, e.name))
+      }
+    }
+    await walk('')
+  }
+  const shows = fileFilter().shows
+  const depth = (f: string) => f.split('/').length
+  files = [...new Set(files)].filter(f => shows(f)).toSorted((a, b) => depth(a) - depth(b) || a.localeCompare(b))
+  // a title is in a file's first lines: read only those, a few files at a time
+  const docs: Doc[] = []
+  for (let i = 0; i < files.length; i += 32) {
+    const batch = await Promise.all(
+      files.slice(i, i + 32).map(async (file): Promise<Doc | null> => {
+        const abs = path.join(dir, file)
+        try {
+          const handle = await fs.promises.open(abs, 'r')
+          try {
+            const { mtimeMs } = await handle.stat()
+            const buf = Buffer.alloc(8192)
+            const { bytesRead } = await handle.read(buf, 0, buf.length, 0)
+            const name = path.posix.basename(file)
+            return { file, title: headingOf(buf.toString('utf8', 0, bytesRead)) ?? name, mtime: mtimeMs }
+          } finally {
+            await handle.close()
+          }
+        } catch {
+          return null // gone meanwhile (git also lists files deleted and not yet committed)
+        }
+      }),
+    )
+    for (const d of batch) if (d) docs.push(d)
+  }
+  return { count: docs.length, html: String(documentFolders(docs, dir, base, () => null)) }
+}
+
 /**
  * The overview's list of the project's documents: each by its title, linked to its rendered page,
  * with when its file last changed. The list can be sorted in the browser (sort.ts): by folder (as
@@ -177,19 +277,28 @@ function documentList(ctx: RenderContext) {
  * (`docs/adr/`), so the tree is no deeper than what tells folders apart.
  */
 function documentTree(
-  files: string[],
+  docs: Doc[],
   dir: string,
   base: string,
   urlFor: (abs: string) => string | null,
   open = false,
 ) {
+  return html`<details class="wp-documents wp-folded-documents"${raw(open ? ' open' : '')}>
+    <summary>Files <span class="wp-meta">${docs.length}</span></summary>
+    ${documentFolders(docs, dir, base, urlFor)}
+  </details>`
+}
+
+/** The inside of a project's files fold: its documents by folder, a fold per folder with how many. */
+function documentFolders(docs: Doc[], dir: string, base: string, urlFor: (abs: string) => string | null): Html {
   interface Folder {
     files: string[]
     folders: Map<string, Folder>
     count: number
   }
   const root: Folder = { files: [], folders: new Map(), count: 0 }
-  for (const f of files) {
+  const byFile = new Map(docs.map(d => [d.file, d]))
+  for (const { file: f } of docs) {
     let at = root
     at.count++
     const parts = f.split('/')
@@ -203,13 +312,7 @@ function documentTree(
   const row = (f: string) => {
     const abs = path.join(dir, f)
     const name = path.posix.basename(f)
-    const title = titleOf(abs, name)
-    let mtime = 0
-    try {
-      mtime = fs.statSync(abs).mtimeMs
-    } catch {
-      /* gone meanwhile */
-    }
+    const { title, mtime } = byFile.get(f)!
     return html`<li>
       <a href="${urlFor(abs) ?? `${base}/-/${f}`}">${title}</a>
       <span class="wp-meta">${title !== name && html`<code>${name}</code> · `}edited ${time(mtime)}</span>
@@ -234,10 +337,7 @@ function documentTree(
         ${f.files.map(row)}
       </ul>`
     }${[...f.folders].toSorted(([a], [b]) => a.localeCompare(b)).map(([name, sub]) => folder(name, sub))}`
-  return html`<details class="wp-documents wp-folded-documents"${raw(open ? ' open' : '')}>
-    <summary>Files <span class="wp-meta">${files.length}</span></summary>
-    ${contents(root)}
-  </details>`
+  return contents(root)
 }
 
 /**
@@ -252,21 +352,15 @@ function documentsOf(
   shows?: (rel: string) => boolean,
   open = false,
 ) {
-  const files = documentsIn(dir, shows)
-  if (!files.length) return ''
+  const docs = documentsIn(dir, shows).map(f => docOf(dir, f))
+  if (!docs.length) return ''
+  if (folded) return documentTree(docs, dir, base, urlFor, open)
   const ctx = { project: { dir }, base, urlFor }
-  const rows = files.map((f, i) => {
+  const rows = docs.map(({ file: f, title, mtime }, i) => {
     const abs = path.join(ctx.project.dir, f)
     // a file without a heading goes by its name, and the line under it says the folder it is in
     const name = path.posix.basename(f)
-    const title = titleOf(abs, name)
     const where = title === name ? path.posix.dirname(f) : f
-    let mtime = 0
-    try {
-      mtime = fs.statSync(abs).mtimeMs
-    } catch {
-      /* gone meanwhile */
-    }
     return html`<li data-order="${i}" data-updated="${mtime}" data-title="${title.toLowerCase()}">
       <a href="${ctx.urlFor(abs) ?? `${ctx.base ?? ''}/-/${f}`}">${title}</a>
       <span class="wp-meta"
@@ -274,7 +368,6 @@ function documentsOf(
       >
     </li>`
   })
-  if (folded) return documentTree(files, dir, base, urlFor, open)
   // in a section, so the heading isn't numbered like the page's own sections
   return html`<section class="wp-documents">
     <div class="wp-list-head">
@@ -359,11 +452,12 @@ function emptyColumn(projects: BoardProject[]) {
 function board(projects: BoardProject[], now: number) {
   const states = byState(projects, now)
   // of the projects without pages, those with documents to read get a column of their own in the
-  // per-project view (a worktree's README and docs), and only the truly empty fold at the end
-  const docsOf = new Map(withoutPages(projects).map(p => [p, p.files ? documentsIn(p.dir).length : 0]))
+  // per-project view (a worktree's README and docs), and only the truly empty fold at the end. Which
+  // is which is a look at the top folder: listing a checkout's files (thousands, in a big repository)
+  // waits until the reader opens its fold (filesFold), so a render reads no project's files
   const empty = withoutPages(projects)
-  const withDocs = [...docsOf].filter(([, n]) => n > 0).map(([p]) => p)
-  const bare = empty.filter(p => !docsOf.get(p))
+  const withDocs = empty.filter(p => p.files && hasTopDocs(p.dir))
+  const bare = empty.filter(p => !withDocs.includes(p))
   const hours = ACTIVE_FOR / 3_600_000
   const stateColumn = (key: keyof typeof states, title: string, note: string) =>
     html`<section class="wp-board-column wp-board-${key}${key === 'waiting' && states.waiting.length ? ' wp-board-waits' : ''}">
@@ -384,14 +478,17 @@ function board(projects: BoardProject[], now: number) {
       ${cards(col.cards, false)} ${p.files && documentsOf(p.dir, p.base, () => null, true)}
     </section>`
   }
-  // a project with documents and no pages: its column holds its files, open
+  // a project with documents and no pages: its column holds its files, listed when the fold opens
+  // (board.ts in the page asks /api/files for them)
   const docsColumn = (p: BoardProject) =>
     html`<section class="wp-board-column wp-board-docs">
       <header class="wp-board-head" title="${p.dir.replace(os.homedir(), '~')}">
         <h2><a href="${p.base}/">${p.label}</a></h2>
-        <span class="wp-meta">no pages · ${docsOf.get(p)} file${docsOf.get(p) === 1 ? '' : 's'}</span>
+        <span class="wp-meta">no pages</span>
       </header>
-      ${documentsOf(p.dir, p.base, () => null, true, undefined, true)}
+      <details class="wp-documents wp-folded-documents" data-wp-files="${p.base}">
+        <summary>Files <span class="wp-meta"></span></summary>
+      </details>
     </section>`
   return html`<div class="wp-board-bar">
       <div class="wp-board-switch" role="group" aria-label="Columns">

@@ -117,13 +117,14 @@ test(
         '2 without pages',
       ],
     )
-    // the column of a project with only documents: its files open, each a link to it
-    assert.deepEqual(
-      await tab.$$eval('.wp-board[data-board=project] .wp-board-docs .wp-folded-documents[open] .wp-index a', as =>
-        as.map(a => a.textContent),
-      ),
-      ['Docs only'],
-    )
+    // the column of a project with only documents: its files aren't in the overview (a checkout can
+    // hold thousands); opening the fold lists them, each a link to it
+    const docsFold = '.wp-board[data-board=project] .wp-board-docs .wp-folded-documents'
+    assert.equal(await tab.$$eval(`${docsFold} .wp-index a`, as => as.length), 0, 'not listed while rendering')
+    await tab.click(`${docsFold} summary`)
+    await until('the files listed', () => tab.$(`${docsFold} .wp-index a`))
+    assert.deepEqual(await tab.$$eval(`${docsFold} .wp-index a`, as => as.map(a => a.textContent)), ['Docs only'])
+    assert.equal(await tab.textContent(`${docsFold} > summary .wp-meta`), '1')
     assert.deepEqual(projects[1]!.cards, ['Plan @ ', 'Asks notes @ '])
     assert.deepEqual(projects[1]!.counts, ['1 open'])
     assert.deepEqual(

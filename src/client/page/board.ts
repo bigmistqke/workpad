@@ -132,6 +132,35 @@ export function trackBoard() {
     applyBoard(view)
     applySearch()
   })
+  // a project's files fold without its files in it: the server lists them once it is opened
+  document.addEventListener(
+    'toggle',
+    e => {
+      const fold = e.target as HTMLDetailsElement
+      if (fold.dataset?.wpFiles && fold.open) void loadFiles(fold)
+    },
+    true,
+  )
   applyBoard(chosen())
   trackSearch()
+}
+
+async function loadFiles(fold: HTMLDetailsElement) {
+  if (fold.dataset.wpLoaded) return
+  fold.dataset.wpLoaded = 'loading'
+  const count = fold.querySelector('summary .wp-meta')
+  if (count) count.textContent = '…'
+  try {
+    const res = await fetch(`/api/files?base=${encodeURIComponent(fold.dataset.wpFiles!)}`)
+    const body = (await res.json()) as { count?: number; html?: string; error?: string }
+    if (!res.ok) throw new Error(body.error ?? res.statusText)
+    if (count) count.textContent = String(body.count)
+    fold.insertAdjacentHTML('beforeend', body.count ? body.html! : '<p class="wp-meta">No markdown files.</p>')
+    fold.dataset.wpLoaded = 'yes'
+    applySearch()
+  } catch (err) {
+    delete fold.dataset.wpLoaded
+    if (count) count.textContent = ''
+    fold.insertAdjacentHTML('beforeend', `<p class="wp-meta">Couldn't list the files: ${String((err as Error).message)}</p>`)
+  }
 }
