@@ -131,9 +131,11 @@ One chat's messages: workpad chat prune <page|file> <chat>.`,
   --skip <a,b>         plugins or blocks to leave out (default: form, chat, comments, draft)`,
   },
   edit: {
-    usage: '<event id> --data <json>',
+    usage: '<event id> --data <json> | --file <file|-> | --text-file <file|->',
     summary: "change an agent's own event in place (merged into its data)",
-    details: "Keeps its id, so what refers to it still does. What the reader sent can't be edited.",
+    details: `Keeps its id, so what refers to it still does. What the reader sent can't be edited.
+The data is taken as append takes it: --data, --file (JSON from a file, or - for standard input),
+--text-file (markdown as its text).`,
   },
   scroll: {
     usage: '<page|file> <where>',
@@ -192,8 +194,16 @@ follower goes, as do new pages. What it hands out counts as received by you. Wit
 confirmed channel takes these pages on (none becomes yours) and it exits.`,
   },
   append: {
-    usage: '--page <p> --type <t> [--data <json>]',
+    usage: '--page <p> --type <t> [--data <json> | --file <file|->] [--text-file <file|->]',
     summary: "add an event to a page's log, as the agent (a reply, a chat message)",
+    details: `  --data <json>          its data, as JSON on the command line: for short data without markdown
+  --file <file|->        its data, as JSON from a file, or - for standard input
+  --text-file <file|->   markdown from a file, or - for standard input, as the data's "text" (with
+                         --data or --file for the rest): a chat reply, without shell quoting
+
+  workpad append --page plan --type chat:message --data '{"chat":"page"}' --text-file - <<'EOF'
+  It's **done**: see [the logger question](#form:logger).
+  EOF`,
   },
   handled: {
     usage: '<event id> [<event id>…]',

@@ -117,7 +117,7 @@ but send nothing.
 answering it: under every form is a chat (see the chat plugin), named
 after the form, whose messages are never a submit, so talking about a choice
 never makes it. Answer there with `workpad append --type chat:message
---data '{"chat":"<form name>","text":"…"}'`, and don't add a free-text field
+--data '{"chat":"<form name>"}' --text-file -` (the text on standard input), and don't add a free-text field
 for questions to a decision form. A form that asks nothing to talk about (a
 lone button that starts something) can leave its chat out:
 `:::form{name=start chat=false}`.

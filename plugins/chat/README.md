@@ -19,7 +19,7 @@ its answers are events of that type, and a link to it is
 chat. A form on the page can't have a `/` in its name.
 
 To rework a message (an option more, a typo), edit it in place:
-`workpad edit <its id> --data '{"text":"…"}'`. It updates in the reader's
+`workpad edit <its id> --text-file -` with the new text on standard input. It updates in the reader's
 tab, marked new until they've seen it, and a form in it that keeps its name
 keeps its answers.
 
@@ -41,10 +41,14 @@ message `#message:<its event id>`; a folded form's chat opens for it.
 
 A message is a `chat:message` event, `{ "chat": "<name>", "text": "…" }`,
 never an answer: under a form it never makes a choice (only the reader can,
-with a message of yours marked `answer`, below). Answer in the same chat:
+with a message of yours marked `answer`, below). Answer in the same chat, the
+text from standard input (a quoted heredoc: no shell quoting in the markdown)
+or a file (`--text-file reply.md`):
 
 ```sh
-workpad append --page <file> --type chat:message --data '{"chat":"<name>","text":"your answer"}'
+workpad append --page <file> --type chat:message --data '{"chat":"<name>"}' --text-file - <<'EOF'
+your answer, in markdown
+EOF
 ```
 
 Two more fields, both optional:

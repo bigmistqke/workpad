@@ -131,6 +131,8 @@ const { values: opts, positionals } =
           channel: { type: 'boolean' },
           unfollowed: { type: 'boolean' },
           all: { type: 'boolean' },
+          file: { type: 'string' },
+          'text-file': { type: 'string' },
         },
       })
 
@@ -294,6 +296,39 @@ function pageIn(target: string): { proj: Project; id: string } {
   const other = /\.md$/.test(target) && fs.existsSync(abs) ? projectAt(findProjectDir(path.dirname(abs))) : null
   const proj = other ?? needProject()
   return { proj, id: pageId(proj, target) }
+}
+
+/**
+ * What a file holds, or with `-` what comes on standard input: for markdown and JSON an agent writes,
+ * which never passes through the shell's quoting that way (a heredoc with a quoted delimiter, or a file).
+ */
+function readInput(from: string, option: string): string {
+  if (from === '-') return fs.readFileSync(0, 'utf8')
+  if (!fs.existsSync(from)) throw new Error(`${option} ${from}: no such file`)
+  return fs.readFileSync(from, 'utf8')
+}
+
+/**
+ * An event's data as the command line gives it: JSON from --data or --file (a file, or - for standard
+ * input), with --text-file's contents (a file, or -) as its `text`. Nothing given: undefined.
+ */
+function eventData(): unknown {
+  if (opts.data !== undefined && opts.file !== undefined) throw new Error('give the data with --data or --file, not both')
+  const json = opts.file !== undefined ? readInput(opts.file, '--file') : opts.data
+  let data: unknown
+  if (json !== undefined) {
+    try {
+      data = JSON.parse(json)
+    } catch {
+      throw new Error(
+        `${opts.file !== undefined ? `--file ${opts.file}` : '--data'} must be JSON, e.g. {"text":"…"}; for markdown, --text-file <file|->`,
+      )
+    }
+  }
+  if (opts['text-file'] === undefined) return data
+  if (data !== undefined && (!data || typeof data !== 'object' || Array.isArray(data)))
+    throw new Error('with --text-file, the data must be a JSON object: the text goes in as its "text"')
+  return { ...(data as object | undefined), text: readInput(opts['text-file'], '--text-file').replace(/\s+$/, '') }
 }
 
 /** Where a project is served: its running server, or an error saying how to start one. */
@@ -1071,17 +1106,14 @@ switch (cmd) {
   case 'edit': {
     // an agent's own event, changed in place: --data is merged into its data
     const eventId = positionals[0]
-    if (!eventId || !opts.data)
-      throw new Error("usage: workpad edit <event id> --data <json>   (merged into the event's data)")
+    const data = eventData()
+    if (!eventId || data === undefined)
+      throw new Error(
+        "usage: workpad edit <event id> --data <json> | --file <file|-> | --text-file <file|->   (merged into the event's data)",
+      )
     const proj = needProject()
-    let data: Record<string, unknown>
-    try {
-      data = JSON.parse(opts.data)
-    } catch {
-      throw new Error('--data must be a JSON object')
-    }
-    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('--data must be a JSON object')
-    console.log(JSON.stringify(editEvent(proj.eventsFile, eventId, data)))
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('the data must be a JSON object')
+    console.log(JSON.stringify(editEvent(proj.eventsFile, eventId, data as Record<string, unknown>)))
     break
   }
   case 'scroll': {
@@ -1380,15 +1412,10 @@ switch (cmd) {
     // comment. Waits skip what is appended here, so an agent does not hear its own events.
     const proj = needProject()
     if (!pageOpt || !opts.type)
-      throw new Error("usage: workpad append --page <page|file> --type <type> [--data '<json>']")
-    let data = {}
-    if (opts.data) {
-      try {
-        data = JSON.parse(opts.data)
-      } catch {
-        throw new Error('--data must be JSON, e.g. \'{"text":"…"}\'')
-      }
-    }
+      throw new Error(
+        "usage: workpad append --page <page|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->]",
+      )
+    const data = (eventData() ?? {}) as Record<string, unknown>
     console.log(
       JSON.stringify(
         appendEvent(proj.eventsFile, { page: pageId(proj, pageOpt), type: opts.type, data }, 'cli', await whoAmI(proj)),

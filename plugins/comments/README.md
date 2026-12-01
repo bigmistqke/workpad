@@ -21,7 +21,8 @@ page until the reader closes it. Answer a comment the way it asks:
 - **It asks for a change:** edit the page. The thread stays, so say what you
   changed in a reply if it is not obvious.
 - **It asks a question:** reply in the thread:
-  `workpad append --page <file> --type comments:reply --data '{"replyTo":"<comment id>","text":"…"}'`
+  `workpad append --page <file> --type comments:reply --data '{"replyTo":"<comment id>"}' --text-file -`,
+  the reply's markdown on standard input
 
 Your replies show as the agent's, and your own `listen` skips what you
 append, so you don't hear your own replies. Comments and replies are

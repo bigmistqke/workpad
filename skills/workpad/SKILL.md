@@ -66,7 +66,8 @@ them all.
 
 Never edit `.workpad/events.ndjson` yourself: an answer arriving while you
 write it is lost, and running listens stumble over it. To change what you wrote
-(a chat message, a reply), use `workpad edit <event id> --data <json>`: it
+(a chat message, a reply), use `workpad edit <event id> --text-file -` with
+the new text on standard input (or `--data <json>` for other fields): it
 merges into the event's data, keeps its id, and the open page shows the new
 version. To clear a page's history and keep the page, `workpad prune
 <file>` (all its events: its questions are open again), with `--type <type>`
@@ -214,8 +215,17 @@ chat, link the section you changed instead of retelling it.
   for it, `:radio[Other]{name=… other}`: it has a text box, and sends what
   they typed.
 - Every page ends with a chat, `page`, where the user asks what is about
-  none of its questions: answer there as in any chat
-  (`--data '{"chat":"page","text":"…"}'`). For talk about one part of a
+  none of its questions: answer there as in any chat. Pass your reply's
+  markdown on standard input, never inside `--data` (shell quoting breaks
+  on quotes, backticks and `$`):
+
+  ```sh
+  workpad append --page <file> --type chat:message --data '{"chat":"page"}' --text-file - <<'EOF'
+  Your reply, in **markdown**: `code`, "quotes" and $ are safe here.
+  EOF
+  ```
+
+  For talk about one part of a
   page, put a chat there: `:::chat{name=…}`, in its section. It is the same
   chat as under a form, without the question.
 - Your chat messages are small pages: write them as you write a page, with
@@ -224,8 +234,8 @@ chat, link the section you changed instead of retelling it.
   a form in your message: `:::form{name=scope}` in the chat `logger` is the
   question `logger/scope`, listened for and handled like one on the page. A
   form with a single `:button[…]` is a one-press answer. Rework a message
-  with `workpad edit <id> --data '{"text":"…"}'`; its form keeps its
-  answers while it keeps its name.
+  with `workpad edit <id> --text-file -` (the new text on standard input);
+  its form keeps its answers while it keeps its name.
 - When a question is settled without its form (a chat reached the answer,
   the design moved past it), settle it, so it doesn't stay "unanswered" for
   good: say in its chat what settled it, then `workpad settle <file>
