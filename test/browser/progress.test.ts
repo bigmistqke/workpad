@@ -1,12 +1,18 @@
 // `:progress` on a page, moved by `workpad progress`: the marker updates live in each state
 // (waiting, running with and without a count, done, failed, stale); the corner has a quiet card for
 // it while it runs, a click going to the marker, and one that ended stays until clicked to; a stale
-// one is nudged once. With PROGRESS_SHOTS set to a folder, screenshots land there.
+// one is nudged once. And the shared server's overview: a running progress is a line on its page's
+// card, which counts as active. With PROGRESS_SHOTS set to a folder, screenshots land there.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
 import path from 'node:path'
+import type { AddressInfo } from 'node:net'
 import type { Page } from 'playwright'
+import { createHub } from '../../src/hub.ts'
+import { appendEvent } from '../../src/events.ts'
 import { browser, project, until } from './project.ts'
 
 const SHOTS = process.env.PROGRESS_SHOTS
@@ -158,6 +164,85 @@ test(
     // moving it answers the nudge and ungreys it
     proj.cliWith(as, 'progress', 'goldens', 'build', '3/10', 'images')
     await until('the build moving again', async () => (await marker('build').getAttribute('data-wp-stale')) === null)
+    assert.deepEqual(errors, [])
+  },
+)
+
+test(
+  'progress: the overview shows a running progress as a line on its page’s card, in Active',
+  { timeout: 60000 },
+  async t => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-progress-board-')))
+    const pageFile = (rel: string, name: string, text: string, hoursAgo: number) => {
+      const file = path.join(root, rel, '.workpad', 'pages', `${name}.md`)
+      fs.mkdirSync(path.dirname(file), { recursive: true })
+      fs.writeFileSync(file, text)
+      const when = new Date(Date.now() - hoursAgo * 3_600_000)
+      fs.utimesSync(file, when, when)
+    }
+    pageFile('jobs/goldens', 'goldens', '# Goldens\n\nThe probe :progress{id=probe}\n', 6)
+    pageFile('jobs/other', 'notes', '# Old notes\n', 6)
+    const machine = path.join(root, 'machine')
+    fs.mkdirSync(machine)
+    fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ entries: { box: { include: ['~/jobs/*'] } } }))
+    const hub = createHub({ dir: machine, state: path.join(machine, 'state'), home: root, interval: 60_000 })
+    const server = http.createServer((req, res) => void hub.handle(req, res))
+    server.on('upgrade', (req, conn, head) => hub.upgrade(req, conn, head))
+    await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+    const { browser: b, page: tab, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      hub.close()
+      server.closeAllConnections()
+      server.close()
+      fs.rmSync(root, { recursive: true, force: true })
+    })
+    // the page written hours ago; the progress moved now
+    const events = path.join(root, 'jobs/goldens/.workpad/events.ndjson')
+    appendEvent(
+      events,
+      {
+        page: 'goldens',
+        type: 'progress:update',
+        data: { id: 'probe', n: 287, total: 1413, note: 'captures 3 and 4', state: 'running', eta: 1200 },
+      },
+      'cli',
+      'agent-probe',
+    )
+    await tab.emulateMedia({ colorScheme: 'dark' })
+    await tab.setViewportSize({ width: 1100, height: 600 })
+    await tab.goto(`${base}/`)
+    const card = tab.locator('.wp-board[data-board=state] .wp-board-active .wp-board-card', { hasText: 'Goldens' })
+    await card.waitFor()
+    assert.equal(await card.locator('.wp-board-progress-text').innerText(), 'probe · 287 / 1,413 · captures 3 and 4')
+    assert.equal(await card.locator('.wp-board-progress-bar > span').getAttribute('style'), 'width:20.3%')
+    assert.equal(
+      await tab.locator('.wp-board[data-board=state] .wp-board-quiet .wp-board-card', { hasText: 'Old notes' }).count(),
+      1,
+      'a page without work running, as old, is quiet',
+    )
+    await shot(tab, 'overview-card', '.wp-board[data-board=state] .wp-board-active')
+    // running for hours without a word: still active, however long ago the page changed; greyed
+    const old = new Date(Date.now() - 5 * 3_600_000).toISOString()
+    fs.writeFileSync(events, fs.readFileSync(events, 'utf8').replace(/"ts":"[^"]+"/, `"ts":"${old}"`))
+    await tab.reload()
+    await card.waitFor()
+    assert.notEqual(await card.locator('.wp-board-progress').getAttribute('data-stale'), null)
+    // done: no line, and it goes by its age again
+    appendEvent(
+      events,
+      {
+        page: 'goldens',
+        type: 'progress:update',
+        data: { id: 'probe', n: 1413, total: 1413, note: 'all', state: 'done' },
+      },
+      'cli',
+      'agent-probe',
+    )
+    await tab.reload()
+    await tab.locator('.wp-board-card', { hasText: 'Goldens' }).first().waitFor()
+    assert.equal(await tab.locator('.wp-board-progress').count(), 0)
     assert.deepEqual(errors, [])
   },
 )

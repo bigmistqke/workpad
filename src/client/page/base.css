@@ -1333,6 +1333,48 @@ input.wp-board-search::placeholder {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: color-mix(in srgb, var(--text) 72%, var(--muted));
 }
+/* a running progress on the page (plugins/progress): a small bar and its line */
+.wp-board-card > .wp-board-progress {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+}
+.wp-board-progress[data-stale] {
+  opacity: 0.55;
+}
+.wp-board-progress-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wp-board-progress-bar {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--muted) 28%, transparent);
+}
+.wp-board-progress-bar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+}
+.wp-board-progress[data-stale] .wp-board-progress-bar > span {
+  background: var(--muted);
+}
+.wp-board-progress-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
 .wp-board-card > .wp-board-when {
   color: color-mix(in srgb, var(--muted) 72%, var(--surface));
   margin-top: calc(var(--space-xs) * -1);

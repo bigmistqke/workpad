@@ -13,7 +13,7 @@ import { promisify } from 'node:util'
 import { renderMarkdown, type Island, type MdNode } from './markdown.ts'
 import { html, raw, type Html } from '../html.ts'
 import { INBOX_ICON, awaitingLabel } from '../icons.ts'
-import type { BlockGroup, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
+import type { BlockGroup, IndexPage, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
 import { ACTIVE_FOR, byProject, byState, total, withoutPages, type Card, type ProjectColumn, type Waiting } from './board.ts'
 
@@ -412,12 +412,30 @@ function counts(w: Waiting, href: string | null) {
   >`
 }
 
+/** A page's running progress on its card: a small bar (or a dot, without a count), its id, count and note. */
+function progressLine(p: NonNullable<IndexPage['progress']>) {
+  const count =
+    p.n != null && p.total != null ? `${p.n.toLocaleString('en-US')} / ${p.total.toLocaleString('en-US')}` : ''
+  const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : null
+  return html`<span
+    class="wp-board-progress"
+    ${p.stale ? html` data-stale` : ''}
+    title="${p.id}: running${p.stale ? ', no update for a while' : ''}"
+    >${
+      width != null
+        ? html`<span class="wp-board-progress-bar"><span style="width:${width}"></span></span>`
+        : html`<span class="wp-board-progress-dot"></span>`
+    }<span class="wp-board-progress-text">${[p.id, count, p.note].filter(Boolean).join(' · ')}</span></span
+  >`
+}
+
 /** A page on the board: its title, what waits on it, and (in a column of states) its project. */
 function card(c: Card<BoardProject>, withProject: boolean) {
   return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}">
     <a class="wp-board-title" href="${c.page.url}">${c.page.title}</a>
     ${counts(c.waiting, `${c.page.url}#wp-waiting`)}
     ${withProject && html`<span class="wp-board-project">${c.project.label}</span>`}
+    ${c.page.progress && progressLine(c.page.progress)}
     <span class="wp-meta wp-board-when">updated ${time(c.page.updated)}</span>
   </li>`
 }

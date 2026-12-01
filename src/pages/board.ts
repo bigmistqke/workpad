@@ -55,7 +55,9 @@ export function byState<P extends IndexProject>(
   for (const project of projects)
     for (const page of project.pages) {
       const card = { page, project, waiting: waitingOn(page) }
-      const column = total(card.waiting) > 0 ? 'waiting' : now - page.updated <= activeFor ? 'active' : 'quiet'
+      // a page with work running on it is active, however long ago it last changed
+      const column =
+        total(card.waiting) > 0 ? 'waiting' : page.progress || now - page.updated <= activeFor ? 'active' : 'quiet'
       columns[column].push(card)
     }
   for (const cards of [columns.waiting, columns.active, columns.quiet]) cards.sort(byAttention)

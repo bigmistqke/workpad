@@ -520,6 +520,21 @@ export interface IndexPage {
   unread: number
   /** the reader's answers no agent received */
   unreceived: number
+  /** the progress running on it that moved last (plugins/progress), or null: its line on the card */
+  progress?: IndexProgress | null
+}
+
+/** A running progress, as a card on the overview shows it. */
+export interface IndexProgress {
+  id: string
+  note: string
+  /** how far, out of `total`; null without a count */
+  n: number | null
+  total: number | null
+  /** when it last moved */
+  ts: string
+  /** no update for long, or past its ETA */
+  stale: boolean
 }
 
 /** A project, as the shared server's index gives it (/api/index, the overview). */
