@@ -21,6 +21,20 @@ test('files: exclude leaves more out, a folder with what is in it', () => {
   assert.equal(f.shows('node_modules/x'), false, 'node_modules stays out')
 })
 
+test('files: left out under a folder whose name starts with a dot too', () => {
+  // worktrees kept in .claude/worktrees: an install there is not a change to the project
+  const f = fileFilter(true)
+  assert.equal(f.shows('.claude/worktrees/x/node_modules/a.js'), false)
+  assert.equal(f.shows('.claude/worktrees/x/.git/index'), false)
+  assert.equal(f.shows('.claude/worktrees/x/packages/y/node_modules/z.js'), false)
+  assert.equal(f.mayHold('.claude/worktrees/x/node_modules'), false)
+  assert.equal(f.shows('.claude/worktrees/x/src/a.ts'), true)
+  const g = fileFilter({ exclude: ['**/dist', '**/*.log'] })
+  assert.equal(g.shows('.claude/worktrees/x/dist/app.js'), false)
+  assert.equal(g.shows('.cache/run.log'), false)
+  assert.equal(g.shows('.claude/notes.md'), true)
+})
+
 test('files: include shows only what it names; the folders on the way are walked, not shown', () => {
   const f = fileFilter({ include: ['docs/adr/**', '*.md'] })
   assert.equal(f.shows('README.md'), true)

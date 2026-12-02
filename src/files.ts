@@ -26,7 +26,32 @@ export interface FileFilter {
   mayHold(rel: string): boolean
 }
 
-const glob = (rel: string, g: string) => path.posix.matchesGlob(rel, g)
+/**
+ * Does `rel` match `g`? As `path.posix.matchesGlob`, but a `**` takes in folders whose name starts
+ * with a dot as well: matchesGlob's doesn't, so `**\/node_modules` left out nothing under `.claude/`,
+ * and an install in a worktree kept there reached the watcher as thousands of changes. Segment by
+ * segment: `**` stands for any number of folders, every other segment is matched by matchesGlob.
+ */
+export function glob(rel: string, g: string): boolean {
+  const parts = g.split('/')
+  const segs = rel.split('/')
+  const seen = new Set<string>()
+  const at = (i: number, j: number): boolean => {
+    if (i === parts.length) return j === segs.length
+    const key = `${i},${j}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    if (parts[i] === '**') {
+      for (let k = j; k <= segs.length; k++) if (at(i + 1, k)) return true
+      return false
+    }
+    return j < segs.length && path.posix.matchesGlob(segs[j]!, parts[i]!) && at(i + 1, j + 1)
+  }
+  return at(0, 0)
+}
+
+// the always-excluded by folder name: checked first, it settles most of a burst cheaply
+const ALWAYS_NAMES = new Set(ALWAYS_EXCLUDED.map(g => g.slice('**/'.length)))
 
 /** The path and each folder above it: `a/b/c` → `a/b/c`, `a/b`, `a`. */
 function* upward(rel: string) {
@@ -57,7 +82,8 @@ export function fileFilter(files?: boolean | FilesConfig): FileFilter {
   const exclude = [...ALWAYS_EXCLUDED, ...(config.exclude ?? [])]
   const include = config.include?.length ? config.include : null
   // left out: it, or a folder it is in, matches an exclude
-  const excluded = (rel: string) => [...upward(rel)].some(p => exclude.some(g => glob(p, g)))
+  const excluded = (rel: string) =>
+    rel.split('/').some(s => ALWAYS_NAMES.has(s)) || [...upward(rel)].some(p => exclude.some(g => glob(p, g)))
   // taken in: it, or a folder it is in, matches an include
   const included = (rel: string) => !include || [...upward(rel)].some(p => include.some(g => glob(p, g)))
   return {
