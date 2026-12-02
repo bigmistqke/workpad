@@ -37,6 +37,8 @@ export interface ResolvedBlock {
   /** what it shows on its own, for the ↗ of a window around it (Block.open) */
   open: ((ctx: any) => string | null) | null
   client: string | null
+  /** its island is quiet: not the page's news (Block.quiet) */
+  quiet: boolean
   style: string | null
   /** the plugin it comes from */
   source: string
@@ -83,6 +85,7 @@ function normalize({ name, block: b, plugin, public: dir }: BlockEntry): Resolve
     props: typeof b.props === 'function' ? b.props.bind(b) : null,
     html: typeof b.html === 'function' ? b.html.bind(b) : null,
     open: typeof b.open === 'function' ? b.open.bind(b) : null,
+    quiet: b.quiet === true,
     ...files,
     source: plugin,
   }

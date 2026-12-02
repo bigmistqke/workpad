@@ -35,6 +35,8 @@ const thread: Block<ChatProps> = {
   }),
   html: () => '',
   client: 'client.js',
+  // its messages say themselves that they are new (the page's unread count, wp-changed)
+  quiet: true,
 }
 
 const quote = (s: string) => s.replace(/"/g, '&quot;')

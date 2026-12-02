@@ -10,7 +10,9 @@
 //   (or what was marked already, unchanged), and what is new is marked, it or what holds it; items
 //   are a list's, a grid's cards and the overview's columns, and nest; a block or an item is marked
 //   as a whole only when something outside its items changed, not when its items changed, moved
-//   or went, and the overview's boards never, its columns only when new; the bar overlaps no other
+//   or went, and the overview's boards never, its columns only when new. Content is what the reader sees: not
+//   what names an element (a form's name, which moves with its place), nor a time, unless it is
+//   later than before (written again). The bar overlaps no other
 //   element, stays in the frame it is in (a card, a column) and covers its gap in the colour of that
 //   frame, or on a card, is inside it and nothing of it outside; marking doesn't change the
 //   element's own box-shadow (a card's bar is laid over it, one shadow more) or its ::before and
@@ -57,57 +59,97 @@ export function probe() {
     return `<${el.tagName.toLowerCase()}${cls ? '.' + cls : ''}> "${text}"`
   }
 
-  /** What an element shows, as the server sent it: no marks, no inline style, no times' text. */
+  // what names an element, not what it shows: a form's name and its fields', ids, what a label is for
+  const IDENTITY = ['name', 'id', 'for', 'form', 'action', 'method', 'aria-controls', 'aria-labelledby', 'aria-describedby']
+
+  /**
+   * What an element shows, as the server sent it: no marks, no inline style, nothing that only
+   * names it (a form's name, which goes by its place on the page: one put in above renames it), no
+   * hidden field, no value a button or a choice sends, no island's key (a form's chat island is keyed
+   * by the form's name) and no times: a time's text, title and moment are not its content
+   * (stamp says whether it was written again).
+   */
   const norm = (el: Element, own = true) => {
     const clone = el.cloneNode(true) as Element
     if (!own) for (const { name } of [...clone.attributes]) clone.removeAttribute(name)
+    for (const h of clone.querySelectorAll('input[type=hidden]')) h.remove()
     for (const n of [clone, ...clone.querySelectorAll('*')]) {
       n.classList.remove('wp-new', 'wp-new-seen', 'wp-new-card')
       if (!n.classList.length) n.removeAttribute('class')
       n.removeAttribute('style')
       n.removeAttribute('hidden')
+      for (const a of IDENTITY) n.removeAttribute(a)
+      if (n.matches('button, input[type=radio], input[type=checkbox]')) n.removeAttribute('value')
       for (const { name } of [...n.attributes])
-        if (name.startsWith('data-wp-') && !['data-wp-key', 'data-wp-quiet', 'data-wp-sort'].includes(name))
-          n.removeAttribute(name)
+        if (name.startsWith('data-wp-') && !['data-wp-quiet', 'data-wp-sort'].includes(name)) n.removeAttribute(name)
       if (n.getAttribute('role') === 'tab') n.removeAttribute('aria-selected'), n.removeAttribute('tabindex')
     }
-    // a time's text and title are the page's, written as time passes
-    for (const t of clone.querySelectorAll('time')) (t.textContent = ''), t.removeAttribute('title')
+    for (const t of clone.querySelectorAll('time'))
+      (t.textContent = ''), t.removeAttribute('title'), t.removeAttribute('data-ts')
     for (const q of clone.querySelectorAll('[data-wp-quiet]')) q.remove()
-    for (const i of clone.querySelectorAll('[data-wp-key]')) i.replaceChildren()
+    for (const i of clone.querySelectorAll('.wp-island')) i.replaceChildren()
     return clone.outerHTML
+  }
+  /**
+   * The latest moment an element's times show (0: none): one later than before is the thing
+   * written again, news; one earlier is time passing (the fuzz makes a file older for it), not news.
+   */
+  const stamp = (el: Element) => {
+    let t = 0
+    for (const time of el.querySelectorAll('time[data-ts]'))
+      if (!time.closest('[data-wp-quiet]')) t = Math.max(t, Number(time.getAttribute('data-ts')) || 0)
+    return t
   }
   // an item: a list's, a grid's card, a child of a container the server says holds items (the
   // overview's boards: their columns); items nest (a card is one, the list in it has its own)
   const ITEMS = 'li, .wp-grid > *, [data-wp-items] > *'
   const items = (root: Element) => [...root.querySelectorAll(ITEMS)].filter(li => !li.closest('[data-wp-quiet]'))
   const isItem = (el: Element) => el.parentElement !== main() && el.matches(ITEMS)
-  const count = (list: string[]) => {
-    const m = new Map<string, number>()
-    for (const s of list) m.set(s, (m.get(s) ?? 0) + 1)
+  /** of each content, the stamps of the elements that show it */
+  type Tally = Map<string, number[]>
+  const tally = (list: [string, number][]): Tally => {
+    const m: Tally = new Map()
+    for (const [s, t] of list) m.set(s, [...(m.get(s) ?? []), t])
     return m
   }
+  /** how many of `now` are new against `was`: not paired with one there before at least as late */
+  const unpaired = (now: number[] = [], was: number[] = []) => {
+    const n = [...now].sort((a, b) => b - a)
+    const w = [...was].sort((a, b) => b - a)
+    let j = 0
+    let fresh = 0
+    for (const t of n) {
+      if (j < w.length && w[j] >= t) j++
+      else fresh++
+    }
+    return fresh
+  }
 
+  /** `el` without the items in it */
+  const bare = (el: Element) => {
+    const clone = el.cloneNode(true) as Element
+    for (const it of clone.querySelectorAll(ITEMS)) it.remove()
+    for (const l of clone.querySelectorAll('ul, ol')) if (!l.children.length) l.remove()
+    return clone
+  }
   /**
    * A block or an item without the items in it: what a change outside them changes. An item's own
    * attributes (its place) are not its content.
    */
-  const skeleton = (el: Element) => {
-    const clone = el.cloneNode(true) as Element
-    for (const it of clone.querySelectorAll(ITEMS)) it.remove()
-    for (const l of clone.querySelectorAll('ul, ol')) if (!l.children.length) l.remove()
+  const skeleton = (el: Element) =>
     // the white space between items: lists of 1 and of 3 items have one skeleton
-    return norm(clone, !isItem(el)).replace(/>\s+</g, '><')
-  }
+    norm(bare(el), !isItem(el)).replace(/>\s+</g, '><')
   /** the blocks and items that hold items, by skeleton */
   const skeletons = (m: Element) =>
-    count([...[...m.children].filter(c => items(c).length), ...items(m)].map(skeleton))
+    tally(
+      [...[...m.children].filter(c => items(c).length), ...items(m)].map(el => [skeleton(el), stamp(bare(el))]),
+    )
 
   let before = {
-    blocks: new Map<string, number>(),
-    items: new Map<string, number>(),
+    blocks: new Map() as Tally,
+    items: new Map() as Tally,
     marked: new Map<Element, string>(),
-    skeletons: new Map<string, number>(),
+    skeletons: new Map() as Tally,
     columns: [] as string[],
   }
 
@@ -268,8 +310,8 @@ export function probe() {
       markedSince = new Set()
       const m = main()
       before = {
-        blocks: count([...m.children].map(c => norm(c))),
-        items: count(items(m).map(li => norm(li, false))),
+        blocks: tally([...m.children].map(c => [norm(c), stamp(c)])),
+        items: tally(items(m).map(li => [norm(li, false), stamp(li)])),
         marked: new Map([...m.querySelectorAll('.wp-new')].map(el => [el, norm(el, !isItem(el))])),
         skeletons: skeletons(m),
         columns: [...m.querySelectorAll('.wp-board-column h2')].map(h => h.textContent ?? ''),
@@ -277,20 +319,23 @@ export function probe() {
     },
     check() {
       const m = main()
-      const blocks = count([...m.children].map(c => norm(c)))
-      const its = count(items(m).map(li => norm(li, false)))
+      const blocks = tally([...m.children].map(c => [norm(c), stamp(c)]))
+      const its = tally(items(m).map(li => [norm(li, false), stamp(li)]))
       const key = (el: Element) => norm(el, !isItem(el))
-      /** how many more of `el`'s content there are than before (an item twice that was once: one new) */
+      /**
+       * how many of `el`'s content are new: more of it than before (an item twice that was once: one
+       * new), or written again (its time later than before)
+       */
       const surplus = (el: Element) => {
         const n = key(el)
         const [now, was] = isItem(el) ? [its, before.items] : [blocks, before.blocks]
-        return Math.max(0, (now.get(n) ?? 0) - (was.get(n) ?? 0))
+        return unpaired(now.get(n), was.get(n))
       }
       const skels = skeletons(m)
-      /** how many more of `el`'s skeleton there are than before: its own content, outside its items, is new */
+      /** how many of `el`'s skeleton are new: its own content, outside its items, is */
       const skeletonSurplus = (el: Element) => {
         const n = skeleton(el)
-        return Math.max(0, (skels.get(n) ?? 0) - (before.skeletons.get(n) ?? 0))
+        return unpaired(skels.get(n), before.skeletons.get(n))
       }
       // marked before and unchanged: still unseen, rightly marked
       const kept = (el: Element) => before.marked.get(el) === key(el)

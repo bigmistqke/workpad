@@ -1021,6 +1021,12 @@ export interface Block<Props = unknown> {
   open?(ctx: ServerContext): string | null
   /** a browser module whose default export is a `Mount`, in its plugin's public folder: `'chart.js'` */
   client?: URL | string
+  /**
+   * What its island shows is not the page's news: it changes on its own and says so itself (a
+   * chat's thread, keyed by its chat's name). Written `data-wp-quiet`, so the page's marker for new
+   * content passes over it.
+   */
+  quiet?: boolean
   /** a stylesheet linked on every page that uses the block, in its plugin's public folder: `'chart.css'` */
   style?: URL | string
 }

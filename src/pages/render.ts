@@ -660,6 +660,7 @@ const skipped = (name: string): ResolvedBlock => ({
   html: () => '',
   open: null,
   client: null,
+  quiet: false,
   style: null,
   source: 'build',
 })

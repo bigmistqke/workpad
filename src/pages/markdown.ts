@@ -756,7 +756,8 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
       const key = `${hash}-${(keyCount[hash] = (keyCount[hash] ?? 0) + 1)}`
       // an island can carry the id a block asked for (`anchor` attribute: a form's chat), so a link reaches it
       const anchorId = ctx.attrs?.anchor ? html` id="${ctx.attrs.anchor}"` : ''
-      return html`<${tag} class="wp-island" data-block="${ctx.name}" data-wp-island="${id}" data-wp-key="${key}"${anchorId}>${body}</${tag}>`
+      const quiet = block.quiet ? raw(' data-wp-quiet') : ''
+      return html`<${tag} class="wp-island" data-block="${ctx.name}" data-wp-island="${id}" data-wp-key="${key}"${anchorId}${quiet}>${body}</${tag}>`
     } catch (err) {
       console.error(`block ${block.name}:`, err)
       return html`<pre class="wp-error">block "${block.name}" failed: ${(err as Error).message}</pre>`

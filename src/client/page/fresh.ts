@@ -219,18 +219,47 @@ function placeBar(el: Element) {
 
 const BAR_PLACE = ['--wp-new-at', '--wp-new-cover']
 
+// what names an element, not what the reader sees of it: a form's name (by its place on the page, so
+// a form put in above renames it) and its fields', ids, what a label is for, where a form sends
+const IDENTITY = ['name', 'id', 'for', 'form', 'action', 'method', 'aria-controls', 'aria-labelledby', 'aria-describedby']
+
 /**
- * Times shown as "5m ago" are the page's, not the server's: it writes their text and their title
- * (the date in full) as time passes, so neither is part of what an element shows.
+ * Leave in `root` (a copy) only what the reader sees: not what names an element (IDENTITY), a hidden
+ * field, the value a button or a choice sends, or an island's place among the render's islands (its
+ * number, the count after its key); and not times. Times shown as "5m ago" are the page's, not the
+ * server's: it writes their text and their title (the date in full) as time passes. Their moment is
+ * left out too, as it changes when nothing else does: a page that only got older (stamp says
+ * whether something was written again).
  */
-function blankTimes(root: Element) {
+function shown(root: Element) {
+  for (const h of root.querySelectorAll('input[type=hidden]')) h.remove()
+  for (const n of [root, ...root.querySelectorAll('*')]) {
+    for (const a of IDENTITY) n.removeAttribute(a)
+    if (n.matches('button, input[type=radio], input[type=checkbox]')) n.removeAttribute('value')
+    // (its number, data-wp-island, signature leaves out already)
+    const key = n.getAttribute('data-wp-key')
+    if (key) n.setAttribute('data-wp-key', key.replace(/-\d+$/, ''))
+  }
   for (const t of root.querySelectorAll('time[data-ts]')) {
     t.textContent = ''
     t.removeAttribute('title')
+    t.removeAttribute('data-ts')
   }
+  return root
 }
 
-/** What an element shows: its content, not its own attributes, the times in it or where bars are placed. */
+/**
+ * The latest moment the times in `root` show (0: none). Later than before, what shows them was
+ * written again (a page's card on the overview, updated): news. Earlier, time passed: not news.
+ */
+function stamp(root: Element) {
+  let t = 0
+  for (const time of root.querySelectorAll('time[data-ts]'))
+    if (!time.closest('[data-wp-quiet]')) t = Math.max(t, Number(time.getAttribute('data-ts')) || 0)
+  return t
+}
+
+/** What an element shows: its content, not its own attributes, what only names it, the times in it or where bars are placed. */
 function contentOf(el: Element) {
   const clone = el.cloneNode(true) as Element
   for (const { name } of [...clone.attributes]) clone.removeAttribute(name)
@@ -238,8 +267,7 @@ function contentOf(el: Element) {
     for (const p of BAR_PLACE) n.style.removeProperty(p)
     if (!n.style.length) n.removeAttribute('style')
   }
-  blankTimes(clone)
-  return signature(clone)
+  return signature(shown(clone))
 }
 
 /**
@@ -391,8 +419,8 @@ export function trackInitial(main: HTMLElement, page: string, api: Api) {
 // it shows outside the items in it (its skeleton). In a block that changed, the items whose own
 // content was not on the page before are what is new, and only they are marked, the outermost: a new
 // card, not also each of its items. The block itself is marked when its own content is new and it
-// holds nothing that was there before (a new list), or when none of its items is new and something
-// outside them changed. Items that only moved (sorted again, from one of its lists to another: a
+// holds nothing that was there before (a new list), or when none of its items is new and something outside them changed. Content is
+// what the reader sees of it (shown), not what names it nor its times. Items that only moved (sorted again, from one of its lists to another: a
 // card going from one column of the overview to the next) or went are nothing new to show, and
 // neither is an item that holds them: marking it for them marked what the reader had seen.
 
@@ -401,13 +429,27 @@ const ITEMS = 'li, [data-wp-items] > *'
 /** The items in `root`, but those in something quiet. */
 const itemsOf = (root: Element) => [...root.querySelectorAll(ITEMS)].filter(it => !it.closest('[data-wp-quiet]'))
 
+/** What an element shows, to find it again after an update: its signature, and when it was written (stamp). */
+type Look = { key: string; at: number }
+
 /**
- * A block or an item without the items in it: what it shows itself. An item's own attributes (its
- * place in a sort, a form's name by its place) and the times shown in it are not its content.
+ * What `clone` (a copy of an element) shows: without its own attributes unless `own` (an item's are
+ * its place in a sort, its name by its place), without where bars are placed, and only what the
+ * reader sees (shown).
  */
-function skeleton(el: Element, item: boolean) {
+function look(clone: Element, own: boolean): Look {
+  if (!own) for (const { name } of [...clone.attributes]) clone.removeAttribute(name)
+  for (const n of [clone, ...clone.querySelectorAll('[style]')] as HTMLElement[]) {
+    for (const p of BAR_PLACE) n.style?.removeProperty(p)
+    if (!n.getAttribute('style')) n.removeAttribute('style')
+  }
+  const at = stamp(clone)
+  return { key: signature(shown(clone)), at }
+}
+
+/** A copy of `el` without the items in it, nor the lists and white space left of them. */
+function bare(el: Element) {
   const clone = el.cloneNode(true) as Element
-  if (item) for (const { name } of [...clone.attributes]) clone.removeAttribute(name)
   for (const it of clone.querySelectorAll(ITEMS)) it.remove()
   for (const list of clone.querySelectorAll('ul, ol')) if (!list.children.length) list.remove()
   // and the white space that was between them, which counts them still
@@ -415,57 +457,85 @@ function skeleton(el: Element, item: boolean) {
   const blank: ChildNode[] = []
   while (walk.nextNode()) if (!walk.currentNode.textContent!.trim()) blank.push(walk.currentNode as ChildNode)
   for (const n of blank) n.remove()
-  blankTimes(clone)
-  return signature(clone)
-}
-const itemSignature = (it: Element) => skeleton(it, true)
-
-const add = (counts: Map<string, number>, key: string) => counts.set(key, (counts.get(key) ?? 0) + 1)
-/** Take one `key` from `counts`; whether there was one. */
-const take = (counts: Map<string, number>, key: string) => {
-  const left = counts.get(key) ?? 0
-  if (left > 0) counts.set(key, left - 1)
-  return left > 0
+  return clone
 }
 
-/** How many of each item signature, and of each skeleton of a block with items, are on the page: what the next update compares with. */
-let itemsBefore = new Map<string, number>()
-let skeletonsBefore = new Map<string, number>()
+/** A block or an item without the items in it: what it shows itself. */
+const skeleton = (el: Element, item: boolean) => look(bare(el), !item)
+const itemLook = (it: Element) => skeleton(it, true)
+/** A block without items, whole. */
+const blockLook = (el: Element) => look(el.cloneNode(true) as Element, true)
+
+/** Of each look, when each element that shows it was written. */
+type Tally = Map<string, number[]>
+const add = (tally: Tally, l: Look) => tally.set(l.key, [...(tally.get(l.key) ?? []), l.at])
+/**
+ * Take one of `l` from `tally`: whether it was there, written no later. One written later (its
+ * time later than before) is the same thing written again, taken as the new one of it.
+ */
+const take = (tally: Tally, l: Look) => {
+  const ats = tally.get(l.key)
+  if (!ats?.length) return false
+  const sorted = [...ats].sort((a, b) => a - b)
+  const was = sorted.find(at => at >= l.at)
+  ats.splice(ats.indexOf(was ?? sorted[sorted.length - 1]), 1)
+  return was !== undefined
+}
+const copy = (tally: Tally): Tally => new Map([...tally].map(([k, v]) => [k, [...v]]))
+
+/** What is on the page, by look (each item, each block's skeleton, each block without items): what the next update compares with. */
+let itemsBefore: Tally = new Map()
+let skeletonsBefore: Tally = new Map()
+let blocksBefore: Tally = new Map()
 export function countItems(main: HTMLElement) {
   mainEl = main
   itemsBefore = new Map()
   skeletonsBefore = new Map()
-  for (const it of itemsOf(main)) add(itemsBefore, itemSignature(it))
-  for (const block of main.children) if (itemsOf(block).length) add(skeletonsBefore, skeleton(block, false))
+  blocksBefore = new Map()
+  for (const it of itemsOf(main)) add(itemsBefore, itemLook(it))
+  for (const block of main.children)
+    if (itemsOf(block).length) add(skeletonsBefore, skeleton(block, false))
+    else add(blocksBefore, blockLook(block))
 }
 
 /** The new items in a block that changed: the outermost ones, as what is new in a new item is new with it. */
-function newItems(block: Element, before: Map<string, number>) {
-  const fresh = itemsOf(block).filter(it => !take(before, itemSignature(it)))
+function newItems(block: Element, before: Tally) {
+  const fresh = itemsOf(block).filter(it => !take(before, itemLook(it)))
   return fresh.filter(it => !fresh.some(other => other !== it && other.contains(it)))
 }
 
-/** After a live update: blocks whose content was not on the page before are new, or in a list, the items. */
+/**
+ * After a live update: blocks whose content was not on the page before are new, or in a list, the
+ * items. The server's render says which blocks changed (their signatures), what the reader sees of
+ * them (their looks) which of that is new.
+ */
 export function trackUpdate(main: HTMLElement, previous: string[], next: string[]) {
   const before = new Map<string, number>()
-  for (const s of previous) add(before, s)
-  const items = new Map(itemsBefore)
-  const skeletons = new Map(skeletonsBefore)
+  for (const s of previous) before.set(s, (before.get(s) ?? 0) + 1)
+  const items = copy(itemsBefore)
+  const skeletons = copy(skeletonsBefore)
+  const looks = copy(blocksBefore)
   const blocks = [...main.children]
   blocks.forEach((el, i) => sigOf.set(el, next[i]))
-  const changed = blocks.filter((_, i) => !take(before, next[i]))
+  const changed = blocks.filter((_, i) => {
+    const left = before.get(next[i]) ?? 0
+    before.set(next[i], left - 1)
+    return left <= 0
+  })
   // the blocks that did not change hold their items and skeletons first: an item of a changed block
   // is new when there is one more of it than before, though an unchanged block further down holds
   // the one that was there
   for (const el of blocks) {
     if (changed.includes(el)) continue
-    for (const it of itemsOf(el)) take(items, itemSignature(it))
+    for (const it of itemsOf(el)) take(items, itemLook(it))
     if (itemsOf(el).length) take(skeletons, skeleton(el, false))
+    else take(looks, blockLook(el))
   }
   changed.forEach(el => {
     const all = itemsOf(el)
-    // a block without items: its content is what changed
-    if (!all.length) return markNew(el)
+    // a block without items: its content is what changed, unless the reader saw it as it is now
+    // (only what names it changed: a form renamed, as one went in above it)
+    if (!all.length) return take(looks, blockLook(el)) ? undefined : markNew(el)
     const fresh = newItems(el, items)
     const own = !take(skeletons, skeleton(el, false))
     // a new block, nothing in it there before: the block, not each of its items

@@ -135,3 +135,35 @@ test('new marker: a card taken out of a grid marks nothing', { timeout: 60000 },
 test('new marker: an item edited in a card marks the item, not the card', { timeout: 60000 }, async () => {
   assert.deepEqual(problems(await runPage([{ op: 'card-list-edit', a: 0, b: 0, text: 'one a, changed' }], GRID)), [])
 })
+
+// form cards are named by their place on the page (f1, f2, ...): a form put in, taken out or moved
+// renames the forms after it, which the reader does not see
+test('new marker: a form card put into one grid marks it alone, not the renamed forms of the next', { timeout: 60000 }, async () => {
+  assert.deepEqual(problems(await runPage([{ op: 'card-insert', a: 0, b: 0, text: 'Inserted' }])), [])
+})
+
+test('new marker: a form card taken out marks nothing, though the forms after it are renamed', { timeout: 60000 }, async () => {
+  assert.deepEqual(problems(await runPage([{ op: 'card-remove', a: 1, b: 0, text: '' }])), [])
+})
+
+test('new marker: two form cards swapped mark nothing', { timeout: 60000 }, async () => {
+  assert.deepEqual(problems(await runPage([{ op: 'card-swap', a: 1, b: 0, text: '' }])), [])
+})
+
+test('new marker: a grid of forms copied above marks the copy, not the original', { timeout: 60000 }, async () => {
+  assert.deepEqual(problems(await runPage([{ op: 'block-dup', a: 5, b: 0, text: '' }])), [])
+})
+
+// a page's card shows when it was updated: older by itself as time passes (here its file made
+// older), which is nothing new; written again, it is
+test('new marker: on the overview, a page that only aged is not marked', { timeout: 60000 }, async () => {
+  const edits = [{ op: 'age', project: 0, page: 0, text: '' }]
+  assert.deepEqual(problems(await runBoard(edits)), [])
+  assert.deepEqual(problems(await runBoard(edits, 'project')), [])
+})
+
+test('new marker: on the overview, a page written again is marked', { timeout: 60000 }, async () => {
+  const edits = [{ op: 'touch', project: 0, page: 1, text: '' }]
+  assert.deepEqual(problems(await runBoard(edits)), [])
+  assert.deepEqual(problems(await runBoard(edits, 'project')), [])
+})

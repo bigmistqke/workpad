@@ -1068,9 +1068,19 @@ interface above; in the browser, the page module (`src/client/page/`).
      card going from one column to another marks neither. A mark stays on
      its content: when an update reuses a marked element for other content,
      the mark does not go along. The bar fades in and out in its place; it
-     never slides. An item's
-     own attributes (its place in a sort, a form card's name) and the times
-     shown in it are not its content. Tabs keep their panels whole: a panel
+     never slides. Only what the reader sees counts: an item's own
+     attributes (its place in a sort), what names an element (a form's name
+     and its fields', ids, what a label is for), hidden fields and the value
+     a button or a choice sends are not content. Forms are often named by
+     their place, so a form put in, taken out or moved renamed the ones
+     after it, and each was marked though nothing on it changed. A block's
+     island that changes on its own and says so itself is quiet (the
+     block's `quiet`: a form's chat, keyed by the form's name). Nor is a
+     time: its text and title the page writes as time passes, and its
+     moment changes when nothing else does. A moment later than before is
+     the one thing about it that is news: what shows it was written again
+     (a page's card on the overview, the page updated); only older, it is
+     not. Tabs keep their panels whole: a panel
      behind another tab can't be seen, so a mark on it would never be
      read; the tabs block is marked as a whole. Content inside a `[data-wp-quiet]` element (the `quiet` block writes
      one) does not count: it can appear, change or go without marking its
