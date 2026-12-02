@@ -2,7 +2,7 @@
 // to the same checks (the probe in new-marker.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { runPage, type Block } from './new-marker.ts'
+import { runBoard, runPage, type Block } from './new-marker.ts'
 
 const problems = (r: { problems: string[] } | null) => r?.problems ?? []
 
@@ -23,4 +23,30 @@ test('new marker: a changed block and a changed item get their bar in place, not
     ),
     [],
   )
+})
+
+test('new marker: an item in a card of a second column has its bar in its card, not over the first', { timeout: 60000 }, async () => {
+  const start: Block[] = [
+    {
+      k: 'grid',
+      cols: 2,
+      cards: [
+        { form: false, title: 'One', body: 'Body one.', list: ['one a', 'one b'] },
+        { form: true, title: 'Two', body: 'Body two.', list: ['two a', 'two b'] },
+      ],
+    },
+  ]
+  // the second card's second item, then the first card's
+  const edits = [
+    { op: 'card-list-edit', a: 1, b: 1, text: 'two b, changed' },
+    { op: 'card-list-edit', a: 0, b: 1, text: 'one b, changed' },
+  ]
+  assert.deepEqual(problems(await runPage(edits, start)), [])
+})
+
+test('new marker: on the overview, a card added has its bar in its column, not over the columns before', { timeout: 60000 }, async () => {
+  // a page added to project two: a card in Active, the second column; in the project view, in two's
+  const edits = [{ op: 'add', project: 1, page: 0, text: 'Added' }]
+  assert.deepEqual(problems(await runBoard(edits)), [])
+  assert.deepEqual(problems(await runBoard(edits, 'project')), [])
 })

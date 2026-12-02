@@ -148,19 +148,38 @@ function markSeen(el: Element) {
   update()
 }
 
+const opaque = (color: string) => color !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(color)
+
 /**
  * An item in a list: its bar where the bars of blocks are, not in the list's indent by its bullet.
- * Set inline, so set again after every update (which takes the page's style attributes back).
+ * Unless the item is in a frame (a card, a board's column: a box with a background of its own,
+ * the block itself or in it): then in that frame's left padding, its gap covered in the frame's
+ * colour. Measured from the block's edge, an item in a second column of cards had its bar at the
+ * first column's left, and the shadow between painted over that column. Set inline (the morph
+ * keeps it), so set again after an update that moved things.
  */
 function placeBar(el: Element) {
   if (el.parentElement === mainEl || !mainEl?.contains(el)) return
   const item = el as HTMLElement
+  let frame: Element | null = null
   let block: Element = el
-  while (block.parentElement && block.parentElement !== mainEl) block = block.parentElement
-  item.style.removeProperty('--wp-new-at')
-  const base = parseFloat(getComputedStyle(item).getPropertyValue('--wp-new-at')) || 14
-  const indent = item.getBoundingClientRect().left - block.getBoundingClientRect().left
-  item.style.setProperty('--wp-new-at', `${base + indent}px`)
+  for (let p = el.parentElement; p && p !== mainEl; p = p.parentElement) {
+    if (!frame && opaque(getComputedStyle(p).backgroundColor)) frame = p
+    block = p
+  }
+  const left = item.getBoundingClientRect().left
+  if (!frame) {
+    const base = parseFloat(getComputedStyle(item).getPropertyValue('--wp-new-base')) || 14
+    item.style.setProperty('--wp-new-at', `${base + left - block.getBoundingClientRect().left}px`)
+    item.style.removeProperty('--wp-new-cover')
+    return
+  }
+  const style = getComputedStyle(frame)
+  const padding = parseFloat(style.paddingLeft) || 0
+  // the bar in the middle of the frame's padding
+  const bar = frame.getBoundingClientRect().left + (parseFloat(style.borderLeftWidth) || 0) + Math.max(0, (padding - 3) / 2)
+  item.style.setProperty('--wp-new-at', `${Math.max(3, left - bar)}px`)
+  item.style.setProperty('--wp-new-cover', style.backgroundColor)
 }
 
 function markNew(el: Element) {

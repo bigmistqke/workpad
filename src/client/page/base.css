@@ -925,25 +925,29 @@ button:hover {
    the block to its place; and the shadows go at once when the marks do (no transition then), as
    they are the colour of what is behind them by then */
 .wp-new {
-  --wp-new-at: 14px;
+  /* how far left of the element the bar is; an item in a list sets its own (fresh.ts), from this */
+  --wp-new-base: 14px;
+  --wp-new-at: var(--wp-new-base);
+  /* the colour of what is behind the gap between the bar and the element */
+  --wp-new-cover: var(--bg);
   box-shadow:
-    calc(3px - var(--wp-new-at)) 0 0 var(--bg),
+    calc(3px - var(--wp-new-at)) 0 0 var(--wp-new-cover),
     calc(0px - var(--wp-new-at)) 0 0 var(--bad);
   animation: wp-new-in 1.2s ease;
 }
 @keyframes wp-new-in {
   from {
     box-shadow:
-      calc(3px - var(--wp-new-at)) 0 0 var(--bg),
+      calc(3px - var(--wp-new-at)) 0 0 var(--wp-new-cover),
       calc(0px - var(--wp-new-at)) 0 0 transparent;
   }
 }
 .wp-wide.wp-new {
-  --wp-new-at: 10px;
+  --wp-new-base: 10px;
 }
 .wp-new.wp-new-seen {
   box-shadow:
-    calc(3px - var(--wp-new-at)) 0 0 var(--bg),
+    calc(3px - var(--wp-new-at)) 0 0 var(--wp-new-cover),
     calc(0px - var(--wp-new-at)) 0 0 transparent;
   transition: box-shadow 1.2s ease 1s;
 }
@@ -1175,7 +1179,7 @@ form[data-wp-just-sent] .wp-folded-change {
     font-size: calc(var(--text-size) * 2.2);
   }
   .wp-new {
-    --wp-new-at: 9px;
+    --wp-new-base: 9px;
   }
 }
 

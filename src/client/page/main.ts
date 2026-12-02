@@ -145,7 +145,7 @@ let blockSigs: string[] = []
 const FIELD = (n: Element): n is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement =>
   n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement || n instanceof HTMLSelectElement
 const KEEP_CLASSES = ['wp-new', 'wp-new-seen']
-const BAR_PLACE = ['--wp-new-at']
+const BAR_PLACE = ['--wp-new-at', '--wp-new-cover']
 
 /** Patch the page in place: focus, caret, typed values, open <details> and unchanged islands survive. */
 /**

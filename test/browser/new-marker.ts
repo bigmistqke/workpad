@@ -501,7 +501,7 @@ export async function runBoard(edits: BoardEdit[], view: 'state' | 'project' = '
     await page.addInitScript(probe)
     await page.setViewportSize({ width: 1300, height: 1200 })
     await page.goto(`${base}/${view === 'project' ? '?columns=project' : ''}`)
-    await page.waitForSelector('.wp-board-card')
+    await page.waitForSelector('.wp-board-card', { state: 'attached' })
     for (let i = 0; i < edits.length; i++) {
       const e = edits[i]
       const projects = ['one', 'two', 'three']

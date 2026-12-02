@@ -1042,7 +1042,9 @@ interface above; in the browser, the page module (`src/client/page/`).
      In a block that changed in a live update and holds a list (the
      overview's pages, a long list on a page), the items whose content was
      not on the page before get the bar instead, lined up with the blocks'
-     bars; the block itself only when none of its items is new. An item's
+     bars, or, in a frame (a card, a column of the overview: a box with a
+     background of its own), in that frame's left padding, so it never lands
+     on a card beside it; the block itself only when none of its items is new. An item's
      own attributes (its place in a sort) and the times shown in it are not
      its content. Content inside a `[data-wp-quiet]` element (the `quiet` block writes
      one) does not count: it can appear, change or go without marking its
