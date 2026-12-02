@@ -343,6 +343,39 @@ li:has(> input[type='checkbox']) {
 li > input[type='checkbox'] {
   margin-right: var(--space-md);
 }
+/* a task list (`- [ ]`, `- [x]`): the box drawn here, not the browser's greyed-out one (it can't be
+   clicked, but it should read as open or done); done items muted; a nested list under its text */
+.contains-task-list {
+  padding-left: 0;
+}
+/* over li:has(> input[type='checkbox']) above, which pulls a form's checkbox into the margin */
+.contains-task-list > li.task-list-item {
+  margin-left: 0;
+}
+.task-list-item > .contains-task-list {
+  padding-left: calc(1em + var(--space-md));
+}
+.task-list-item > input[type='checkbox'] {
+  appearance: none;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin: 0 var(--space-md) 0 0;
+  vertical-align: -0.14em;
+  border: 1.5px solid color-mix(in srgb, var(--muted) 70%, transparent);
+  border-radius: 4px;
+  background: var(--surface);
+}
+.task-list-item > input[type='checkbox']:checked {
+  border-color: var(--accent);
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 85% no-repeat;
+}
+/* done: its own line muted, an open item nested under it as it is */
+.task-list-item:has(> input:checked):not(:has(> .contains-task-list)) {
+  color: var(--muted);
+}
 
 /* standfirst: the paragraph right under the title introduces the piece */
 #wp-main > h1 + p {
