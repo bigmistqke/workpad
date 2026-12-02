@@ -14,16 +14,18 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import type { FilesConfig } from './files.ts'
 
 /** One entry of the machine config: which folders are its projects. */
 export interface EntryConfig {
   include: string[]
   exclude?: string[]
   /**
-   * whether its projects serve and watch their own files, when a project's config doesn't say:
-   * false watches only `.workpad/` (default: true, as a project's config has it)
+   * which of their own files its projects serve and watch, when a project's config doesn't say, as
+   * a project's config has it: false none (only `.workpad/` is watched), `{ include, exclude }`
+   * some (default: true, all but node_modules and .git)
    */
-  files?: boolean
+  files?: boolean | FilesConfig
 }
 
 /** The machine config: the shared server's port and its entries. */
@@ -49,7 +51,7 @@ export interface EntryProject {
   /** the URL path it is served under, without a trailing slash: /<entry>/<path> */
   base: string
   /** its entry's `files`, when the entry sets it */
-  files?: boolean
+  files?: boolean | FilesConfig
 }
 
 /**
@@ -130,12 +132,21 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
         throw new Error(`${file}: entries.${name}.${what} must be a list of globs`)
       return v
     }
-    if (e?.files != null && typeof e.files !== 'boolean')
-      throw new Error(`${file}: entries.${name}.files must be true or false`)
+    const files = e?.files
+    if (files != null && typeof files !== 'boolean' && (typeof files !== 'object' || Array.isArray(files)))
+      throw new Error(`${file}: entries.${name}.files must be true, false or { "include": [...], "exclude": [...] }`)
     entries[name] = {
       include: list(e?.include, 'include'),
       exclude: list(e?.exclude, 'exclude'),
-      ...(e?.files != null && { files: e.files as boolean }),
+      ...(files != null && {
+        files:
+          typeof files === 'boolean'
+            ? files
+            : {
+                ...(files.include != null && { include: list(files.include, 'files.include') }),
+                ...(files.exclude != null && { exclude: list(files.exclude, 'files.exclude') }),
+              },
+      }),
     }
   }
   const port = raw.port == null ? undefined : Number(raw.port)

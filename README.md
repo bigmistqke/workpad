@@ -159,10 +159,11 @@ gets `-2`. The server looks for projects again every few seconds, so a new
 worktree with a `.workpad/` shows up, and a removed one goes, without a
 restart.
 
-An entry's `"files": false` makes each of its projects serve none of its own
-files and watch only its `.workpad/`, as `files: false` in a project's
-config does, for projects with a config and without; a project's config that
-sets `files` still has its way. Left out, a project serves its files, as
+An entry's `files` is the default `files` of each of its projects, with a
+config and without: `"files": false` serves none of their own files and
+watches only their `.workpad/`, and `"files": { "include": [...], "exclude":
+[...] }` says which, as in a project's config (below). A project's config
+that sets `files` still has its way. Left out, a project serves its files, as
 without the machine config.
 
 - **`/` is the overview of every project,** as a project's own overview is of
@@ -227,7 +228,8 @@ without the machine config.
     `url --full`). `$WORKPAD_URL` does the same for a project's own server
     started with it. By default `http://localhost:<port>`.
   - `"files": false` on an entry (see above) keeps its projects from
-    watching more than their `.workpad/`. A page's own folder is watched
+    watching more than their `.workpad/`; `"files": { "exclude": ["**/dist"]
+    }` leaves out what nothing needs to show. A page's own folder is watched
     besides, once it is opened, so a page in a folder made and written into
     at once (which a container's mount may say nothing of) still goes live.
 - **A project per checkout.** A folder is a project once it has a
@@ -572,8 +574,10 @@ export default defineConfig({
 ```
 
 Without `include`, all files are shown but what `exclude` names.
-`node_modules` and `.git` are always left out, at any depth, and never
-watched.
+`node_modules` and `.git` are always left out, at any depth (in folders
+whose name starts with a dot too), and never watched. On Linux each folder
+that can hold something shown is watched on its own, so what is left out
+costs no watches; `WORKPAD_WATCH=folders` does the same elsewhere.
 
 ## Building a site
 

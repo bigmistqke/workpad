@@ -151,7 +151,7 @@ export function createHub({
     // projects come and go: the overview lists them
     setImmediate(() => touch())
     // a project whose entry's files changed is made again with it
-    const wanted = new Map(projects.map(p => [`${p.base}\n${p.dir}\n${p.files ?? ''}`, p]))
+    const wanted = new Map(projects.map(p => [`${p.base}\n${p.dir}\n${JSON.stringify(p.files ?? null)}`, p]))
     for (const [key, s] of served)
       if (!wanted.has(key)) {
         for (const el of entryListens) release(s, el)

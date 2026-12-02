@@ -126,7 +126,13 @@ test("an entry's files: checked, and carried to each of its projects; left out, 
   write(false)
   assert.deepEqual(readMachineConfig(dir), { entries: { rg: { include: ['~/rg/*'], exclude: [], files: false } } })
   write('no')
-  assert.throws(() => readMachineConfig(dir), /entries\.rg\.files must be true or false/)
+  assert.throws(() => readMachineConfig(dir), /entries\.rg\.files must be true, false or/)
+  write({ exclude: ['**/dist'] })
+  assert.deepEqual(readMachineConfig(dir)!.entries.rg!.files, { exclude: ['**/dist'] })
+  write({ include: 'docs' })
+  assert.throws(() => readMachineConfig(dir), /entries\.rg\.files\.include must be a list of globs/)
+  const some = discover({ entries: { rg: { include: ['~/rg/develop'], files: { exclude: ['dist'] } } } }, { home })
+  assert.deepEqual(some[0]!.files, { exclude: ['dist'] })
   const off = discover({ entries: { rg: { include: ['~/rg/develop'], files: false } } }, { home })
   assert.deepEqual(
     off.map(p => [p.base, p.files]),

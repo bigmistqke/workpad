@@ -4,7 +4,7 @@
 // the pages (how markdown is rendered with their blocks).
 import fs from 'node:fs'
 import path from 'node:path'
-import { fileFilter, type FileFilter } from './files.ts'
+import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
 import { fileURLToPath } from 'node:url'
 import { importFresh, importOwn } from './load.ts'
 import { createPages, type Pages } from './pages/index.ts'
@@ -126,12 +126,12 @@ function checkPlugin(e: Plugin, where: string | null) {
 const RETRY_FAILED_MS = 5000
 
 /**
- * `files`: whether the project serves its own files when its config doesn't say (a machine config's
- * entry can say false for all of its projects; see EntryConfig).
+ * `files`: which of its own files the project serves when its config doesn't say (a machine config's
+ * entry can say it for all of its projects; see EntryConfig).
  */
 export function createConfigLoader(
   proj: Project,
-  { pages: withPages = true, files: filesDefault = true }: { pages?: boolean; files?: boolean } = {},
+  { pages: withPages = true, files: filesDefault = true }: { pages?: boolean; files?: boolean | FilesConfig } = {},
 ) {
   let cached: Promise<LoadedConfig> | null = null
   let failedAt: number | null = null
@@ -193,8 +193,8 @@ export function createConfigLoader(
       forReader: new Map([...declared('forReader')].map(type => [type, requires.get(type) ?? []])),
       requires,
       publicDirs,
-      files: config?.files == null ? filesDefault : config.files !== false,
-      fileFilter: fileFilter(config?.files),
+      files: (config?.files ?? filesDefault) !== false,
+      fileFilter: fileFilter(config?.files ?? filesDefault),
       build: config?.build ?? {},
       commands: configCommands(config?.commands, { taken: RESERVED, plugins: plugins.map(p => p.name), where: configFile }),
     }

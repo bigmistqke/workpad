@@ -74,7 +74,17 @@ import {
   type ProjectStatus,
 } from './status.ts'
 import { formsIn, messageForms } from './pages/markdown.ts'
-import { fileFilter, type FileFilter } from './files.ts'
+import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
+
+/**
+ * Watch a project's files folder by folder (each that can hold something shown, at any depth), not
+ * a recursive watch per top-level folder: where a recursive watch costs a watch per folder below
+ * it, whatever it holds (Linux's inotify). `$WORKPAD_WATCH`: `folders` or `recursive`, else by
+ * platform. See setFiles.
+ */
+const WATCH_BY_FOLDER = process.env.WORKPAD_WATCH
+  ? process.env.WORKPAD_WATCH === 'folders'
+  : process.platform !== 'darwin' && process.platform !== 'win32'
 import { titleOf } from './pages/render.ts'
 import { createRegistry, follows, holdStream, listenerOf } from './listeners.ts'
 import { inPublic } from './public.ts'
@@ -189,8 +199,10 @@ export interface ServerOptions {
   name?: string
   /** serve and watch the project's files, over the config's `files` */
   files?: boolean
-  /** serve and watch the project's files when its config doesn't say (its entry's `files`); default true */
-  filesDefault?: boolean
+  /** which of the project's files are served and watched when its config doesn't say (its entry's `files`); default true */
+  filesDefault?: boolean | FilesConfig
+  /** watch the project's files folder by folder, not recursively (default: by platform, WATCH_BY_FOLDER) */
+  watchByFolder?: boolean
   /** the overview at / lists these instead of the project's pages (the shared server's own project) */
   overview?: () => Promise<Pick<PagesSource, 'projects' | 'note'>>
   /** a page of the project changed, or its log grew: the shared server's overview follows it */
@@ -208,6 +220,7 @@ export function createServer(
     name,
     files: filesOption,
     filesDefault,
+    watchByFolder = WATCH_BY_FOLDER,
     overview,
     onChange,
     origins = () => [],
@@ -885,65 +898,94 @@ export function createServer(
   // With files on, the whole project folder is watched (repository views stay live); with files off,
   // only .workpad/, so a project in a large folder such as the home folder stays cheap. A folder
   // that holds nothing shown (node_modules, .git, what the config's `files` leaves out: src/files.ts)
-  // is never watched: an install or a checkout changes thousands of files there that nothing shows,
-  // and on Linux a recursive watch holds a watch for every folder below it. So the project folder
-  // itself is watched without recursing, and each folder in it that can hold something shown
-  // recursively, one made later too. One left out deeper down (a package's own node_modules) is
-  // watched, its changes passed over (fileChanged).
+  // is never watched: an install or a checkout changes thousands of files there that nothing shows.
+  // How, by platform (watchByFolder): on Linux a recursive watch is one inotify watch per folder
+  // below it, node_modules and nested checkouts' dependencies too (10 checkouts: 113,899 watches,
+  // the first request blocked for minutes while they were set up), so each folder that can hold
+  // something shown is watched on its own, at any depth, found without blocking, and one made later
+  // too. On macOS a recursive watch is a single FSEvents stream, cheap however deep, and a watch
+  // per folder would rebuild it at every one added: the project folder is watched without
+  // recursing, each folder in it that can hold something shown recursively, and what is left out
+  // deeper down (a package's own node_modules) is passed over (fileChanged), cheaply.
   let FILES: boolean | null = null
   // which of the project's files are shown (the config's `files`, src/files.ts)
   let FILTER: FileFilter = fileFilter()
+  // a watcher per folder watched, by its path in the project folder ('' the project folder itself)
   let projectWatchers = new Map<string, fs.FSWatcher>()
+  // counts each setFiles: a walk still finding folders for an earlier one stops
+  let watchRound = 0
   function setFiles(files: boolean, filter: FileFilter = fileFilter()) {
     if (files === FILES && filter.key === FILTER.key) return
     FILES = files
     FILTER = filter
+    const round = ++watchRound
     for (const w of projectWatchers.values()) {
       w.close()
       watchers.delete(w)
     }
     projectWatchers = new Map()
+    const drop = (key: string) => {
+      for (const [k, w] of projectWatchers)
+        if (k === key || k.startsWith(key + '/')) {
+          w.close()
+          watchers.delete(w)
+          projectWatchers.delete(k)
+        }
+    }
     const add = (key: string, dir: string, recursive: boolean, prefix: string) => {
       try {
         const w = fs.watch(dir, { recursive }, (evt, filename) => {
           if (!filename) return
           const name = filename.toString().replace(/\\/g, '/')
           fileChanged(prefix + name)
-          // a folder made, removed or made again in the project folder: watched afresh, if it is there
+          // a folder made, removed or made again in a folder watched on its own: watched afresh, if it is there
           if (!recursive && evt === 'rename') {
-            const old = projectWatchers.get(name)
-            if (old) {
-              old.close()
-              watchers.delete(old)
-              projectWatchers.delete(name)
-            }
-            watchFolder(name)
+            const child = prefix + name
+            drop(child)
+            watchFolder(child)
           }
         })
         // a folder that goes: its watcher with it
-        w.on('error', () => {
-          w.close()
-          watchers.delete(w)
-          projectWatchers.delete(key)
-        })
+        w.on('error', () => drop(key))
         projectWatchers.set(key, w)
         watchers.add(w)
       } catch {
         /* gone meanwhile */
       }
     }
-    const watchFolder = (name: string) => {
-      // .workpad always; of the rest, a folder that can hold something shown
-      if (projectWatchers.has(name) || name.includes('/') || (name !== '.workpad' && !FILTER.mayHold(name))) return
-      const dir = path.join(project.dir, name)
-      let isDir = false
+    const isDir = (dir: string) => {
       try {
-        isDir = fs.statSync(dir).isDirectory()
-      } catch {}
-      if (isDir) add(name, dir, true, name + '/')
+        return fs.statSync(dir).isDirectory()
+      } catch {
+        return false
+      }
+    }
+    // a folder in the project folder (`src`, `src/lib` by folder): watched, if it can hold something shown
+    const watchFolder = (rel: string) => {
+      if (round !== watchRound || projectWatchers.has(rel)) return
+      if (rel !== '.workpad' && !FILTER.mayHold(rel)) return
+      const top = !rel.includes('/')
+      if (!top && !watchByFolder) return
+      const dir = path.join(project.dir, rel)
+      if (!isDir(dir)) return
+      // .workpad recursively, everywhere: it is small, and its pages' folders come and go
+      if (rel === '.workpad' || !watchByFolder) return add(rel, dir, true, rel + '/')
+      add(rel, dir, false, rel + '/')
+      void walk(rel)
+    }
+    // the folders in a folder watched on its own, each watched in turn; read off the event loop
+    const walk = async (rel: string) => {
+      let ents: fs.Dirent[]
+      try {
+        ents = await fs.promises.readdir(path.join(project.dir, rel), { withFileTypes: true })
+      } catch {
+        return
+      }
+      for (const ent of ents) if (ent.isDirectory()) watchFolder(rel ? `${rel}/${ent.name}` : ent.name)
     }
     if (!files) return add('.workpad', project.wp, true, '.workpad/')
     add('', project.dir, false, '')
+    // the folders in the project folder at once, as it starts; deeper ones as they are found
     for (const ent of fs.readdirSync(project.dir, { withFileTypes: true })) if (ent.isDirectory()) watchFolder(ent.name)
   }
 

@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { project as projectAt } from './config.ts'
-import { createServer, type WorkpadServer } from './server.ts'
+import { createServer, type ServerOptions, type WorkpadServer } from './server.ts'
 
 const PAGE = `# Plan
 
@@ -21,6 +21,7 @@ const PAGE = `# Plan
 /** A project with the page `q`, its server, and its base URL. Torn down after the tests. */
 async function serve(
   files: Record<string, string> = {},
+  options: ServerOptions = {},
 ): Promise<{ base: string; dir: string; server: WorkpadServer }> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-server-'))
   fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
@@ -31,7 +32,7 @@ async function serve(
   fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), PAGE)
   fs.mkdirSync(path.join(dir, '.workpad', 'pages', 'notes'))
   fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'notes', 'a.md'), '# A\n')
-  const server = createServer(projectAt(dir)!)
+  const server = createServer(projectAt(dir)!, options)
   const http_ = http.createServer((req, res) => {
     void server.handle(req, res)
   })
@@ -320,6 +321,26 @@ test('a repository file changed tells its open page, in a folder made after the 
   await until('change', () => file.seen.includes('change'))
   assert.ok(!dep.seen.includes('change'), 'a file in node_modules is no page that changes')
   file.stop()
+  dep.stop()
+})
+
+test('watched folder by folder (as on Linux): a file at any depth, in a folder made later too; none in node_modules or a dot folder\'s node_modules', async () => {
+  const { base, dir } = await serve({}, { watchByFolder: true })
+  fs.mkdirSync(path.join(dir, 'src', 'lib'), { recursive: true })
+  fs.mkdirSync(path.join(dir, '.claude', 'worktrees', 'x', 'node_modules', 'y'), { recursive: true })
+  await fetch(`${base}/q`)
+  await new Promise(r => setTimeout(r, 300))
+  // made after the start, two deep: found by the watch of the folder it was made in
+  fs.mkdirSync(path.join(dir, 'src', 'lib', 'deep'))
+  await new Promise(r => setTimeout(r, 300))
+  const deep = live(`${base}/api/live?page=-/src/lib/deep/a.txt`)
+  const dep = live(`${base}/api/live?page=-/.claude/worktrees/x/node_modules/y/a.txt`)
+  await Promise.all([deep.opened, dep.opened])
+  fs.writeFileSync(path.join(dir, '.claude', 'worktrees', 'x', 'node_modules', 'y', 'a.txt'), 'dependency\n')
+  fs.writeFileSync(path.join(dir, 'src', 'lib', 'deep', 'a.txt'), 'mine\n')
+  await until('change', () => deep.seen.includes('change'))
+  assert.ok(!dep.seen.includes('change'), 'a file in node_modules is no page that changes')
+  deep.stop()
   dep.stop()
 })
 
