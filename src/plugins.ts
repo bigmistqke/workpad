@@ -207,6 +207,8 @@ export function pluginCommands(plugin: Plugin): PluginCommand[] {
     const where = `plugin ${plugin.name}, command "${sub}"`
     if (sub && !/^[\w-]+$/.test(sub)) throw new Error(`${where}: use letters, digits, - and _`)
     checkCommand(command, where)
+    if (command.live !== undefined || command.every !== undefined)
+      throw new Error(`${where}: live and every are for the config's own commands (\`commands\` in the config)`)
     return {
       plugin: plugin.name,
       from: 'plugin' as const,
@@ -220,6 +222,12 @@ export function pluginCommands(plugin: Plugin): PluginCommand[] {
 function checkCommand(command: Command, where: string) {
   if (typeof command?.run !== 'function') throw new Error(`${where} has no run function`)
   if (command.live !== undefined && typeof command.live !== 'boolean') throw new Error(`${where}: live is true or false`)
+  if (command.every !== undefined) {
+    if (!command.live) throw new Error(`${where}: every is for a live command (live: true)`)
+    const ms = duration(command.every)
+    if (ms === null) throw new Error(`${where}: every is a time like 30s, 5m or 1h30m, not ${JSON.stringify(command.every)}`)
+    if (ms < 1000) throw new Error(`${where}: every is at least 1s`)
+  }
   for (const [name, o] of Object.entries(command.options ?? {})) parseType(o.type, `${where}, option ${name}`)
 }
 
@@ -241,6 +249,16 @@ export function configCommands(
     checkCommand(command, at)
     return { plugin: name, from: 'config' as const, sub: '', command, name }
   })
+}
+
+const UNITS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }
+
+/** A time as written: `30s`, `5m`, `1h30m`, `500ms`, in milliseconds; null when it isn't one. */
+export function duration(text: unknown): number | null {
+  if (typeof text !== 'string') return null
+  const parts = [...text.trim().matchAll(/(\d+(?:\.\d+)?)(ms|s|m|h|d)/g)]
+  if (!parts.length || parts.map(p => p[0]).join('') !== text.trim()) return null
+  return parts.reduce((sum, [, n, unit]) => sum + Number(n) * UNITS[unit!]!, 0)
 }
 
 /** Do these arguments ask for help (--help or -h before any `--`)? */

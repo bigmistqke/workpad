@@ -36,6 +36,8 @@ export interface LoadedConfig {
   build: BuildConfig
   /** the config's own commands (`commands`), checked: `workpad <name>` */
   commands: PluginCommand[]
+  /** the config as written, checked: what a plugin reads of it (PluginContext.config) */
+  config: Config
   errors: unknown[]
 }
 
@@ -108,6 +110,19 @@ function checkPlugin(e: Plugin, where: string | null) {
   for (const type of Object.keys(e.events ?? {}))
     if (!type.startsWith(`${e.name}:`) || type.length <= e.name.length + 1)
       throw new Error(`plugin ${e.name}: event type "${type}" must be named after it: ${e.name}:<what>`)
+}
+
+/** The config, its `live` checked: `{ wb: 'read' | 'write' }`. */
+function checkLive(config: Config, where: string | null): Config {
+  const live = config.live
+  if (live === undefined) return config
+  if (typeof live !== 'object' || live === null || Array.isArray(live))
+    throw new Error(`live in ${where}: an object, { wb: 'read' } or { wb: 'write' }`)
+  for (const key of Object.keys(live))
+    if (key !== 'wb') throw new Error(`live in ${where}: unknown field ${key} (it has wb)`)
+  if (live.wb !== undefined && live.wb !== 'read' && live.wb !== 'write')
+    throw new Error(`live.wb in ${where}: 'read' or 'write', not ${JSON.stringify(live.wb)}`)
+  return config
 }
 
 /**
@@ -197,6 +212,7 @@ export function createConfigLoader(
       fileFilter: fileFilter(config?.files ?? filesDefault),
       build: config?.build ?? {},
       commands: configCommands(config?.commands, { taken: RESERVED, plugins: plugins.map(p => p.name), where: configFile }),
+      config: checkLive(config ?? {}, configFile),
     }
   }
 
@@ -220,6 +236,7 @@ export function createConfigLoader(
         fileFilter: fileFilter(),
         build: {},
         commands: [],
+        config: {},
         errors: [error],
       }
       ),

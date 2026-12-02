@@ -58,7 +58,9 @@ import { anchorsOf } from './anchors.ts'
 import type { FormDetail } from './pages/markdown.ts'
 import { html, raw } from './html.ts'
 import { createConfigLoader, pluginDir, toPath, type LoadedConfig } from './loader.ts'
-import { describeRoutes, dispatch, pluginCommands, mountRoutes, usage } from './plugins.ts'
+import { describeRoutes, dispatch, pluginCommands, mountRoutes, parseCommandArgs, usage } from './plugins.ts'
+import { client, probe, type Target, type Workpad } from './api.ts'
+import { projectServer } from './running.ts'
 import { createAuth, sameSite } from './auth.ts'
 import { accept, refuse } from './ws.ts'
 import { FROM_SOURCE, PACKAGE_DIR, VERSION } from './package.ts'
@@ -284,6 +286,12 @@ export function createServer(
                   project: { name: project.name, dir: project.dir, wp: project.wp },
                   dataDir,
                   authorized: auth.authorized,
+                  config: c.config,
+                  wp: self,
+                  runCommand,
+                  push: data => {
+                    for (const client of clients) client.send('plugin', { plugin: e.name, data })
+                  },
                 })) ?? {}
               const client = hooks.client != null ? inPublic(dir, hooks.client, `plugin ${e.name}: client`) : undefined
               return { name: e.name, ...hooks, client, table: mountRoutes(e.name, hooks.routes), plugin: e }
@@ -296,6 +304,67 @@ export function createServer(
       )
     }
     return setups.get(c)!
+  }
+
+  // ---- the server as a client of itself -------------------------------------------------------
+  // What a plugin does with the project's state (PluginContext.wp), and a command run here
+  // (runCommand), goes through the server's own API, as a command's does from outside: the same
+  // checks, the same answers. Its address is the one requests come in at, else where it recorded
+  // itself.
+
+  let selfAt: Target | null = null
+  /** Note where this server is, from a request that came in: the socket's own address, and the project's path. */
+  function noteSelf(req: IncomingMessage) {
+    if (selfAt) return
+    const at = req.socket?.localAddress
+    const port = req.socket?.localPort
+    if (!at || !port) return
+    const host = at.startsWith('::ffff:') ? at.slice(7) : at
+    selfAt = { origin: `http://${host.includes(':') ? `[${host}]` : host}:${port}`, base }
+  }
+  const self: Workpad = client(
+    async () => {
+      if (selfAt) return selfAt
+      const url = await projectServer(project)
+      if (!url) throw new Error(`no server serves ${project.dir} yet`)
+      return probe(url)
+    },
+    { token: auth.token, agent: null },
+  )
+
+  /** A refusal for what a command run on the server can't do: there is no terminal behind it. */
+  const notHere = (what: string) => () => {
+    throw new Error(`${what}: not in a command run on the server (a page's live block runs it)`)
+  }
+
+  /** Run the config's command `name` here, without arguments: what its `run` returns. */
+  async function runCommand(name: string): Promise<unknown> {
+    const found = (await config()).commands.find(c => c.name === name)
+    if (!found) throw new Error(`the config has no command ${name}`)
+    const { options, positionals, rest } = parseCommandArgs(found.command, [], found.name)
+    const at = () => self.url()
+    return found.command.run({
+      options,
+      positionals,
+      rest,
+      project: { name: project.name, dir: project.dir, wp: project.wp },
+      eventsFile: project.eventsFile,
+      dataDir: pluginDir(project.wp, found.plugin),
+      token: auth.token,
+      server: at,
+      running: async () => ({ base: await at(), version: VERSION }),
+      version: VERSION,
+      agent: null,
+      wp: self,
+      page: page => page.replace(/^\/+|\/+$/g, '').replace(/\.md$/, ''),
+      pagePath: page => pageUrl(base, (page ?? '').replace(/^\/+|\/+$/g, '')),
+      authLink: async to => `${await at()}/_/auth?token=${encodeURIComponent(auth.token)}&to=${encodeURIComponent(to)}`,
+      status: page => status(page ?? null),
+      handOut: async () => notHere('handOut')(),
+      listen: async () => notHere('listen')(),
+      unfollowed: async () => notHere('unfollowed')(),
+      channel: notHere('channel'),
+    })
   }
 
   /** A page as the server serves it: the render with what the plugins add, their failures among its notices. */
@@ -1172,6 +1241,7 @@ export function createServer(
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    noteSelf(req)
     try {
       // a path like //x would otherwise read as a host
       const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')

@@ -155,6 +155,8 @@ async function loadListeners() {
 }
 
 const renderedListeners = new Set<() => void>()
+/** what each plugin's server side sends the open pages (Api.onPush), by the plugin's name */
+const pushListeners = new Map<string, Set<(data: unknown) => void>>()
 
 // ---- the corner and the title ------------------------------------------------------------------
 
@@ -263,6 +265,12 @@ const api: Api = {
   toast: createToast(cornerOfPage),
   ...formsApi,
   delivery: trackDelivery(eventsValue, listenersValue, new Set(handoff.handedOut ?? [])),
+  onPush(plugin, fn) {
+    const set = pushListeners.get(plugin) ?? new Set()
+    pushListeners.set(plugin, set)
+    set.add(fn)
+    return () => set.delete(fn)
+  },
 }
 
 // ---- the page ----------------------------------------------------------------------------------
@@ -347,6 +355,11 @@ const onLive: Record<string, (data: unknown) => void> = {
   },
   events: () => loadEvents(),
   listeners: () => loadListeners(),
+  // a plugin's server side sent its browser modules something (PluginContext.push)
+  plugin: data => {
+    const { plugin, data: sent } = data as { plugin: string; data: unknown }
+    for (const fn of pushListeners.get(plugin) ?? []) fn(sent)
+  },
   // under a shared server: what waits in another project changed (the page's menu of it listens)
   elsewhere: () => document.dispatchEvent(new Event('wp-elsewhere')),
   // browser code changed; the page keeps what matters across a reload itself. Reload only once

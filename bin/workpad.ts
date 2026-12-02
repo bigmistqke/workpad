@@ -1570,7 +1570,7 @@ switch (cmd) {
       const args = found.sub ? rest.slice(1) : rest
       const { options, positionals, rest: after } = parseCommandArgs(found.command, args, found.name)
       const me = await whoAmI(project)
-      await found.command.run({
+      const result = await found.command.run({
         options,
         positionals,
         rest: after,
@@ -1620,6 +1620,8 @@ switch (cmd) {
         authLink: async to =>
           `${await ensureServer()}/_/auth?token=${encodeURIComponent(projectToken(project.wp))}&to=${encodeURIComponent(to)}`,
       })
+      // a live command's result, what a page's live block gets: as JSON here too
+      if (found.command.live && result !== undefined) console.log(JSON.stringify(result, null, 2))
       break
     }
     // asked for, the help goes to standard output; after a command it doesn't know, to standard error

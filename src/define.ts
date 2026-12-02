@@ -45,9 +45,26 @@ export interface Config {
    * run: ctx => … } }` is `workpad mr`. Each gets the same context as a plugin's command (its
    * folder is `.workpad/<name>/`, and `ctx.wp` reaches the project's state). A name is letters,
    * digits, - and _, and can't be a built-in command's, a folder of the core's, or a plugin's: the
-   * config is refused with one that is.
+   * config is refused with one that is. A command marked `live: true` can also be run by a page's
+   * live blocks (```` ```js live ````, `ctx.run(name)`), on the server, its result sent to the page.
    */
   commands?: Record<string, Command>
+  /** what a page's live blocks may do (```` ```js live ````) */
+  live?: LiveConfig
+}
+
+/**
+ * What a page's live blocks (```` ```js live ````) may do. Their script runs in the reader's
+ * browser, in a sandboxed frame, and reaches out only through its `ctx`: `ctx.run(name)` for the
+ * config's commands marked `live: true`, and `ctx.wb` for workpad's state.
+ */
+export interface LiveConfig {
+  /**
+   * `ctx.wb`: `'read'` (the default) lets a script read forms, pages, chats, events and agents;
+   * `'write'` also lets it write (answer as handled, hold, release, settle, write a page), from a
+   * browser that has the project's token.
+   */
+  wb?: 'read' | 'write'
 }
 
 /**
@@ -62,7 +79,7 @@ export interface BuildConfig {
    * `api/forms.html`); a README.md or index.md is its folder's index.html.
    */
   pages?: string[]
-  /** plugins or blocks left out of the site (default: form, chat, comments, draft) */
+  /** plugins or blocks left out of the site (default: form, chat, comments, draft, live) */
   skip?: string[]
   /** the folder the site goes to, from the project's folder (default: site) */
   out?: string
@@ -215,6 +232,25 @@ export interface PluginContext {
   project: Project
   /** the plugin's own folder, `.workpad/<name>/` (made, and ignored in git) */
   dataDir: string
+  /** the project's config as it is written (its own `commands`, its `live`): read it, never change it */
+  config: Config
+  /**
+   * The project's state as data, through its server: the client of `@bigmistqke/workpad/api`, as
+   * a command's `ctx.wp`, with the project's token, writing as no one in particular.
+   */
+  wp: Workpad
+  /**
+   * Run one of the config's own commands (`commands` in the config) here on the server, without
+   * arguments: resolves with what its `run` returns. Its context is a command's, but with no
+   * terminal behind it: it can't listen, hand out or be a channel.
+   */
+  runCommand(name: string): Promise<unknown>
+  /**
+   * Send `data` (JSON) to this plugin's browser modules on every page of the project open now,
+   * over the page's live channel: they hear it with `api.onPush(<plugin name>, fn)`. Nothing waits
+   * for a page that isn't open.
+   */
+  push(data: unknown): void
   /**
    * whether a request carries the project's token: for a check of its own, beyond a route's `auth`.
    * No request (`slots` for a page being built) has none.
@@ -306,11 +342,22 @@ export interface Command {
   /** takes arguments after `--`, passed on untouched (`ctx.rest`); for the help, what they are */
   rest?: string
   /**
-   * Reserved, for a feature to come: a page's own inline scripts may call a command marked live.
-   * Accepted and checked (a boolean), and does nothing yet.
+   * A page's live blocks may run it (```` ```js live ````, `ctx.run(name)`): only the config's own
+   * commands, and only those that say so. It then runs on the server without arguments, and what
+   * its `run` returns (JSON) is the block's to show.
    */
   live?: boolean
-  run(ctx: CommandContext): void | Promise<void>
+  /**
+   * For a live command: how often the server runs it again by itself (`30s`, `5m`, `1h`; at least
+   * a second), once for every page that shows it, from the first time a page asks; each new result
+   * goes to the open pages, and the blocks that read it run again.
+   */
+  every?: string
+  /**
+   * What it does. A live command returns its result (JSON), which the command line prints as
+   * JSON too; others print what they have to say themselves and return nothing.
+   */
+  run(ctx: CommandContext): unknown
 }
 
 export interface CommandContext {
@@ -852,6 +899,11 @@ export interface Api {
    * log, with who listens, and as an answer waits long enough to be late (NOT_RECEIVED_AFTER).
    */
   delivery: Reactive<ReadonlyMap<string, Delivery>>
+  /**
+   * Hear what plugin `plugin`'s server side sends the open pages (PluginContext.push), each as it
+   * comes; returns an unsubscribe. Nothing of what came before.
+   */
+  onPush(plugin: string, fn: (data: unknown) => void): () => void
 }
 
 /**
@@ -931,9 +983,11 @@ export interface Block<Props = unknown> {
    * Which code fences it renders. `true`: those of its name (```` ```mermaid ````). `'any'`: those
    * too, and every fence no block claims by name, and the code view of repository files: the block
    * for code in general, such as a syntax highlighter (when several set it, the last plugin's wins).
+   * `'attr'`: those of its name, and a fence of any language that names it as a bare attribute
+   * (```` ```js live ````), whose language its context has in `lang`.
    * Without it, a fence of its name is code like any other: ```` ```text ```` is no text field.
    */
-  fence?: boolean | 'any'
+  fence?: boolean | 'any' | 'attr'
   /**
    * It renders the alerts markdown writes as a quote that starts with its type, as GitHub, Obsidian
    * and most markdown tools read them: `> [!WARNING] A title` and the quote's lines below. Such a
