@@ -66,7 +66,8 @@ export function probe() {
           n.removeAttribute(name)
       if (n.getAttribute('role') === 'tab') n.removeAttribute('aria-selected'), n.removeAttribute('tabindex')
     }
-    for (const t of clone.querySelectorAll('time')) t.textContent = ''
+    // a time's text and title are the page's, written as time passes
+    for (const t of clone.querySelectorAll('time')) (t.textContent = ''), t.removeAttribute('title')
     for (const q of clone.querySelectorAll('[data-wp-quiet]')) q.remove()
     for (const i of clone.querySelectorAll('[data-wp-key]')) i.replaceChildren()
     return clone.outerHTML
@@ -132,8 +133,23 @@ export function probe() {
 
   // what was marked since the snapshot: a mark can be seen and gone before a slow check looks
   let markedSince = new Set<Element>()
+  // and a mark taken away before it was seen, though what it marked is still there unchanged
+  const markedAs = new Map<Element, string>()
+  const seenOnce = new WeakSet<Element>()
   new MutationObserver(records => {
-    for (const r of records) if ((r.target as Element).classList?.contains('wp-new')) markedSince.add(r.target as Element)
+    for (const r of records) {
+      const el = r.target as Element
+      if (!el.classList) continue
+      if (el.classList.contains('wp-new-seen')) seenOnce.add(el)
+      if (el.classList.contains('wp-new')) {
+        markedSince.add(el)
+        if (!markedAs.has(el)) markedAs.set(el, norm(el, el.tagName !== 'LI'))
+      } else if (markedAs.has(el)) {
+        if (!seenOnce.has(el) && el.isConnected && markedAs.get(el) === norm(el, el.tagName !== 'LI'))
+          problems.push(`${describe(el)} lost its mark before it was seen, though it did not change`)
+        markedAs.delete(el)
+      }
+    }
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] })
 
   /** Is `el` shown (not in a hidden board or column)? */
@@ -502,8 +518,9 @@ async function step(page: Page, change: () => void) {
   const keys = await page.evaluate(() => window.__wpProbe.keys())
   change()
   await updated(page, keys)
-  // let the frame watcher see a few frames of the marks' transitions
-  await page.evaluate(() => new Promise(r => setTimeout(r, 120)))
+  // let the frame watcher see a few frames of the marks' transitions, and a second render that
+  // often follows (the overview renders again for the events and listeners it shows)
+  await page.evaluate(() => new Promise(r => setTimeout(r, 250)))
   return page.evaluate(() => window.__wpProbe.check())
 }
 

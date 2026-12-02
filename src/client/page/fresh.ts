@@ -185,6 +185,17 @@ function placeBar(el: Element) {
 
 const BAR_PLACE = ['--wp-new-at', '--wp-new-cover']
 
+/**
+ * Times shown as "5m ago" are the page's, not the server's: it writes their text and their title
+ * (the date in full) as time passes, so neither is part of what an element shows.
+ */
+function blankTimes(root: Element) {
+  for (const t of root.querySelectorAll('time[data-ts]')) {
+    t.textContent = ''
+    t.removeAttribute('title')
+  }
+}
+
 /** What an element shows: its content, not its own attributes, the times in it or where bars are placed. */
 function contentOf(el: Element) {
   const clone = el.cloneNode(true) as Element
@@ -193,7 +204,7 @@ function contentOf(el: Element) {
     for (const p of BAR_PLACE) n.style.removeProperty(p)
     if (!n.style.length) n.removeAttribute('style')
   }
-  for (const t of clone.querySelectorAll('time[data-ts]')) t.textContent = ''
+  blankTimes(clone)
   return signature(clone)
 }
 
@@ -351,7 +362,7 @@ export function trackInitial(main: HTMLElement, page: string, api: Api) {
 function itemSignature(li: Element) {
   const clone = li.cloneNode(true) as Element
   for (const { name } of [...clone.attributes]) clone.removeAttribute(name)
-  for (const t of clone.querySelectorAll('time[data-ts]')) t.textContent = ''
+  blankTimes(clone)
   return signature(clone)
 }
 
@@ -366,7 +377,7 @@ function skeleton(block: Element) {
   for (const list of [clone, ...clone.querySelectorAll('ul, ol')].filter(l => l.matches('ul, ol')))
     for (const n of [...list.childNodes]) if (n.nodeType === Node.TEXT_NODE && !n.textContent!.trim()) n.remove()
   for (const list of clone.querySelectorAll('ul, ol')) if (!list.children.length) list.remove()
-  for (const t of clone.querySelectorAll('time[data-ts]')) t.textContent = ''
+  blankTimes(clone)
   return signature(clone)
 }
 
