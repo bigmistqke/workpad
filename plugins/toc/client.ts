@@ -191,7 +191,7 @@ function current() {
 function go(i: number) {
   const h = headings[i]
   if (!h) return
-  scrollTo({ top: Math.max(0, scrollY + h.getBoundingClientRect().top - navHeight() - 12), behavior: 'smooth' })
+  scrollTo({ top: Math.max(0, scrollY + h.getBoundingClientRect().top - navHeight() - 12), behavior: 'instant' })
   if (!fits()) setOpen(false)
 }
 

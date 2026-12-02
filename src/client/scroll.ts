@@ -80,7 +80,7 @@ function goTo(target: HTMLElement | null): boolean {
       const summary = d.querySelector<HTMLElement>(':scope > summary')
       if (summary && summary !== target) offset += summary.getBoundingClientRect().height
     }
-    scrollTo({ top: Math.max(0, scrollY + target.getBoundingClientRect().top - offset), behavior: 'smooth' })
+    scrollTo({ top: Math.max(0, scrollY + target.getBoundingClientRect().top - offset), behavior: 'instant' })
     target.classList.remove('wp-flash')
     void target.offsetWidth
     target.classList.add('wp-flash')

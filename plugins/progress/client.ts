@@ -120,7 +120,7 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api: Api) => {
     const i = ((turn.get(id) ?? -1) + 1) % list.length
     turn.set(id, i)
     const el = list[i]!
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    el.scrollIntoView({ block: 'center', behavior: 'instant' })
     el.classList.remove('wp-flash')
     void el.offsetWidth
     el.classList.add('wp-flash')

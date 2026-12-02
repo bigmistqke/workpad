@@ -231,7 +231,8 @@ function jumpTo(target: HTMLElement) {
     0,
     Math.min(scrollY + r.top + r.height / 2 - viewBottom() / 2, document.documentElement.scrollHeight - innerHeight),
   )
-  scrollTo({ top: scrolledTo, behavior: 'smooth' })
+  // at once, not scrolled to: the reader asked to be there (the overview's count, a toast)
+  scrollTo({ top: scrolledTo, behavior: 'instant' })
   if (target instanceof HTMLFormElement) {
     if (target.hasAttribute('data-wp-open'))
       target

@@ -228,7 +228,7 @@ function update() {
 
 function go(dir: 'up' | 'down') {
   const { above, below } = split()
-  ;(dir === 'up' ? above : below)[0]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  ;(dir === 'up' ? above : below)[0]?.scrollIntoView({ behavior: 'instant', block: 'start' })
 }
 const seeAll = () => {
   for (const el of [...unseen]) markSeen(el)
