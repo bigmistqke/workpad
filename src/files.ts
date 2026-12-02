@@ -35,6 +35,17 @@ export interface FileFilter {
 export function glob(rel: string, g: string): boolean {
   const parts = g.split('/')
   const segs = rel.split('/')
+  // matchesGlob compiles its pattern on each call, and a project's paths repeat the same few names
+  // (docs, README.md) in every folder and worktree: each name and segment is matched once
+  const segment = (name: string, part: string) => {
+    const key = `${part}\0${name}`
+    let hit = SEGMENTS.get(key)
+    if (hit === undefined) {
+      if (SEGMENTS.size > 100_000) SEGMENTS.clear()
+      SEGMENTS.set(key, (hit = path.posix.matchesGlob(name, part)))
+    }
+    return hit
+  }
   const seen = new Set<string>()
   const at = (i: number, j: number): boolean => {
     if (i === parts.length) return j === segs.length
@@ -45,10 +56,13 @@ export function glob(rel: string, g: string): boolean {
       for (let k = j; k <= segs.length; k++) if (at(i + 1, k)) return true
       return false
     }
-    return j < segs.length && path.posix.matchesGlob(segs[j]!, parts[i]!) && at(i + 1, j + 1)
+    return j < segs.length && segment(segs[j]!, parts[i]!) && at(i + 1, j + 1)
   }
   return at(0, 0)
 }
+
+// a glob segment against a name: whether it matches, as matchesGlob said the first time
+const SEGMENTS = new Map<string, boolean>()
 
 // the always-excluded by folder name: checked first, it settles most of a burst cheaply
 const ALWAYS_NAMES = new Set(ALWAYS_EXCLUDED.map(g => g.slice('**/'.length)))
@@ -81,11 +95,24 @@ export function fileFilter(files?: boolean | FilesConfig): FileFilter {
   const config = typeof files === 'object' && files ? files : {}
   const exclude = [...ALWAYS_EXCLUDED, ...(config.exclude ?? [])]
   const include = config.include?.length ? config.include : null
+  // what a path itself matches, kept: each file's folders are asked again for every file in them
+  const memo = (test: (p: string) => boolean) => {
+    const seen = new Map<string, boolean>()
+    return (p: string) => {
+      let hit = seen.get(p)
+      if (hit === undefined) {
+        if (seen.size > 50_000) seen.clear()
+        seen.set(p, (hit = test(p)))
+      }
+      return hit
+    }
+  }
+  const excludes = memo(p => exclude.some(g => glob(p, g)))
+  const includes = memo(p => !!include?.some(g => glob(p, g)))
   // left out: it, or a folder it is in, matches an exclude
-  const excluded = (rel: string) =>
-    rel.split('/').some(s => ALWAYS_NAMES.has(s)) || [...upward(rel)].some(p => exclude.some(g => glob(p, g)))
+  const excluded = (rel: string) => rel.split('/').some(s => ALWAYS_NAMES.has(s)) || [...upward(rel)].some(excludes)
   // taken in: it, or a folder it is in, matches an include
-  const included = (rel: string) => !include || [...upward(rel)].some(p => include.some(g => glob(p, g)))
+  const included = (rel: string) => !include || [...upward(rel)].some(includes)
   return {
     key: JSON.stringify({ include, exclude }),
     shows: rel => !!rel && !excluded(rel) && included(rel),
