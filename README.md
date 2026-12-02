@@ -166,12 +166,12 @@ watches only their `.workpad/`, and `"files": { "include": [...], "exclude":
 that sets `files` still has its way. Left out, a project serves its files, as
 without the machine config.
 
-- **`/` is the overview of every project,** as a project's own overview is of
-  its pages, and it looks and updates the same: each project under its name
-    (`develop`, `worktrees › cmux`), its pages as its overview lists them, with
-  the inbox badge on those waiting for you, and its documents folded under them by folder, under its folder. Projects with something waiting
-  come first, and in each the pages waiting; projects without pages are folded
-  at the end, under the server's version and the folders it is boxed to.
+- **`/` is the board of every project,** as a project's own overview is the
+  board of its pages, and it looks and updates the same: a column per state
+  (*Waiting for you*, *Active*, *Quiet*), each page a card saying its project
+  and what waits on it, or, with the switch, a column per project, its
+  documents folded under its pages. Projects without pages are folded at the
+  end, under the server's version and the folders it is boxed to.
 - **Every page's menu of what waits elsewhere** (the inbox in its header)
   lists the other projects of its entry too, under each project's name.
 - **Commands work as before,** in the project's folder: `show`, `url`,

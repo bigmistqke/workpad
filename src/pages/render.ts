@@ -466,10 +466,11 @@ function emptyColumn(projects: BoardProject[]) {
 }
 
 /**
- * The shared server's overview: its projects' pages as columns you scroll sideways, a column per
- * state (what waits for you, what changed lately, the rest) or a column per project; the reader
- * switches between them (board.ts in the page), both are here. Projects without pages are folded
- * at the end of either.
+ * The overview as a board: the projects' pages as columns you scroll sideways, a column per state
+ * (what waits for you, what changed lately, the rest) or a column per project; the reader switches
+ * between them (board.ts in the page), both are here. Projects without pages are folded at the end
+ * of either. The shared server's has every project; a project's own server's has that one, whose
+ * cards don't repeat its name.
  */
 function board(projects: BoardProject[], now: number) {
   const states = byState(projects, now)
@@ -487,7 +488,7 @@ function board(projects: BoardProject[], now: number) {
         <h2>${title}</h2>
         <span class="wp-meta">${pagesCount(states[key].length)}${note && ` · ${note}`}</span>
       </header>
-      ${cards(states[key], true)}
+      ${cards(states[key], projects.length > 1)}
     </section>`
   const projectColumn = (col: ProjectColumn<BoardProject>) => {
     const p = col.project
@@ -709,10 +710,16 @@ export function createRender(
       case 'page':
         return markdown(page.body, page.id, page.file, ctx)
       case 'pages': {
-        // the shared server's overview: every project's pages as columns side by side
+        // the overview as a board: the shared server's of every project, a project's own of its pages;
+        // under a project's own, its documents and where it is, as under a list of pages
+        const footer = html`<p class="wp-meta">
+          <code>${project.dir}</code>${project.files && html` · <a href="${ctx.base ?? ''}/-/">files</a>`} ·
+          <a href="${ctx.base ?? ''}/_/docs">how to write pages</a>
+        </p>`
         if (page.projects) {
           const view = html`<h1>${project.name}</h1>
-            ${board(page.projects, Date.now())} ${page.note && html`<p class="wp-meta">${page.note}</p>`}`
+            ${board(page.projects, Date.now())}
+            ${page.note ? html`<p class="wp-meta">${page.note}</p>` : html`${project.files && documentList(ctx)}${footer}`}`
           return { html: view, title: project.name, islands: {}, styles: [] }
         }
         const list = page.pages.length
@@ -723,11 +730,7 @@ export function createRender(
               ${list}
               <p class="wp-meta">${page.file}</p>`
           : html`<h1>${project.name}</h1>
-              ${list}${project.files && documentList(ctx)}
-              <p class="wp-meta">
-                <code>${project.dir}</code>${project.files && html` · <a href="${ctx.base ?? ''}/-/">files</a>`} ·
-                <a href="${ctx.base ?? ''}/_/docs">how to write pages</a>
-              </p>`
+              ${list}${project.files && documentList(ctx)}${footer}`
         return { html: view, title: page.id || project.name, islands: {}, styles: [] }
       }
       case 'folder': {

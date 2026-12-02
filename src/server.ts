@@ -76,6 +76,7 @@ import {
   type ProjectStatus,
 } from './status.ts'
 import { formsIn, messageForms } from './pages/markdown.ts'
+import { projectIndex } from './project-index.ts'
 import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
 
 /**
@@ -587,6 +588,16 @@ export function createServer(
   }
 
   /** Per page, below `only` when given: what `workpad status` and the hooks report (see snapshot). */
+  /** The project as its own board shows it: its pages and what waits on each. */
+  const ownIndex = async () => ({
+    ...(await projectIndex(
+      { entry: entry ?? '', group: '', name: projectName(), label: projectName(), dir: project.dir, base },
+      () => status(null),
+      project.eventsFile,
+    )),
+    // its documents are listed under the board, as under the list it had (render.ts)
+    files: false,
+  })
   const status = async (only: string | null): Promise<PageStatus[]> =>
     (await snapshot(pagesIn(project.pagesDir).filter(p => !only || p.id === only || p.id.startsWith(only + '/')))).pages
 
@@ -1236,6 +1247,8 @@ export function createServer(
     if (found.kind === 'pages') {
       await withStatus(found.pages)
       if (!found.id && overview) Object.assign(found, await overview())
+      // a project's own overview is a board as well, of its own pages: the same columns by state
+      else if (!found.id && found.pages.length) Object.assign(found, { projects: [await ownIndex()] })
     }
     return { page: found }
   }

@@ -923,3 +923,32 @@ test('compose: a block goes in what the plugins its compose attribute names comp
   assert.doesNotMatch(built, /no plugin named "outer"/)
   assert.match(built, /class="inner"/)
 })
+
+test("a project's own overview is a board of its pages, its cards without the project's name", async () => {
+  const { base } = await serve()
+  const html = await (await fetch(`${base}/`)).text()
+  assert.match(html, /class="wp-board" data-board="state"/)
+  // q holds an open question: its card waits for the reader, linked to where it waits
+  assert.match(html, /<section class="wp-board-column wp-board-waiting wp-board-waits">[\s\S]*href="\/q"/)
+  assert.match(html, /href="\/q#wp-waiting" title="1 question waiting for you">1 open</)
+  assert.doesNotMatch(html, /wp-board-project/)
+  // under it, where the project is, as under the list it had
+  assert.match(html, /how to write pages/)
+})
+
+test('a project without pages keeps the plain overview', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-server-'))
+  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  const server = createServer(projectAt(dir)!)
+  const http_ = http.createServer((req, res) => void server.handle(req, res))
+  await new Promise<void>(r => http_.listen(0, '127.0.0.1', r))
+  after(() => {
+    server.close()
+    http_.closeAllConnections()
+    http_.close()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+  const html = await (await fetch(`http://127.0.0.1:${(http_.address() as AddressInfo).port}/`)).text()
+  assert.match(html, /No pages yet/)
+  assert.doesNotMatch(html, /class="wp-board"/)
+})

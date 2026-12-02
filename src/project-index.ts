@@ -1,0 +1,52 @@
+// A project as the board gives it (src/pages/board.ts): its pages, the latest changed first, with
+// what waits on each and the progress running on it. The shared server's overview has one per
+// project it serves; a project's own server has its own at `/`, a board of one.
+import fs from 'node:fs'
+import { readEvents } from './events.ts'
+import { isStale, running } from '../plugins/progress/state.ts'
+import type { IndexPage, IndexProject, PageStatus } from './define.ts'
+
+/** Who the project is on the board: everything of an IndexProject but its pages. */
+export type ProjectLabel = Pick<IndexProject, 'entry' | 'group' | 'name' | 'label' | 'dir' | 'base'>
+
+/** A project's pages and what waits on each, from its pages' status and its log. */
+export async function projectIndex(
+  at: ProjectLabel,
+  status: () => Promise<PageStatus[]>,
+  eventsFile: string,
+): Promise<IndexProject> {
+  let statuses: PageStatus[]
+  try {
+    statuses = await status()
+  } catch (err) {
+    return { ...at, pages: [], active: 0, error: (err as Error).message }
+  }
+  // each page's running progress, the one moved last (plugins/progress): its line on the card
+  const now = Date.now()
+  const runs = new Map<string, IndexPage['progress']>()
+  for (const r of running(readEvents(eventsFile)))
+    if (!runs.has(r.page))
+      runs.set(r.page, { id: r.id, note: r.note, n: r.n, total: r.total, ts: r.ts, stale: isStale(r, now) })
+  const pages = statuses
+    .map((p): IndexPage => ({
+      page: p.page,
+      title: p.title,
+      url: `${at.base}/${p.page.split('/').map(encodeURIComponent).join('/')}`,
+      mtime: mtimeOf(p.file),
+      updated: Math.max(mtimeOf(p.file), p.updated ? Date.parse(p.updated) : 0),
+      open: p.open,
+      unread: p.unread.length,
+      unreceived: p.unreceived.length,
+      progress: runs.get(p.page) ?? null,
+    }))
+    .toSorted((a, b) => b.updated - a.updated)
+  return { ...at, pages, active: pages[0]?.updated ?? 0 }
+}
+
+const mtimeOf = (file: string) => {
+  try {
+    return fs.statSync(file).mtimeMs
+  } catch {
+    return 0
+  }
+}

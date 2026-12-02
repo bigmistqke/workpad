@@ -70,11 +70,12 @@ test('overview: when one page of the list changes, only its item is marked new',
     await proj.close()
   })
   await page.goto(proj.url(''))
-  await page.waitForSelector('.wp-index li')
+  await page.waitForSelector('.wp-board-card')
   proj.page('b', '# B, changed\n')
   await until('the change', () => page.$('text=B, changed'))
   const marked = await until('a mark', async () => {
-    const m = await page.$$eval('#wp-main .wp-new', els =>
+    // the board has the card twice, a column per state and (hidden) a column per project: the one shown
+    const m = await page.$$eval('#wp-main .wp-new:not(.wp-board[data-board=project] *)', els =>
       els.map(e => `${e.tagName} ${e.textContent!.trim().split('\n')[0]}`),
     )
     return m.length ? m : null

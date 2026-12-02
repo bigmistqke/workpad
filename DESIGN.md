@@ -164,6 +164,13 @@ config only says what the server serves, and so what boxes it may be given
   version was a page of its own, with a list of every open question by name:
   it looked like nothing else in workpad, and repeated the projects'
   overviews worse.
+- **A project's own overview is a board too,** of its own pages
+  (`src/project-index.ts` gives a project as the board takes it, for both
+  servers): the same columns, so a project looks the same whether its own
+  server serves it or the shared one does, and what waits is in its first
+  column rather than marked down a list. Its cards leave out the project's
+  name, the one project there is; its documents and where it is stay under
+  the board. A project without pages keeps the plain "No pages yet".
 - **What waits elsewhere, by project.** A page's menu of other pages with
   something waiting (`src/client/page/elsewhere.ts`) asks the shared server
   for its entry (`/api/index?entry=`) as well as its own project, and lists

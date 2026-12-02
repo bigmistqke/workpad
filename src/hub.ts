@@ -36,10 +36,9 @@ import { followEntries, machineDir, readMachineConfig, stateDir, type EntryProje
 import { compareVersions, VERSION } from './package.ts'
 import { API_LISTS, createServer, type ApiList, type WorkpadServer } from './server.ts'
 import type { LiveEvent } from './state.ts'
-import type { IndexPage, IndexProject, Listener, PageStatus } from './define.ts'
+import type { IndexProject, Listener } from './define.ts'
 import { holdStream, listenerOf } from './listeners.ts'
-import { readEvents } from './events.ts'
-import { isStale, running } from '../plugins/progress/state.ts'
+import { projectIndex } from './project-index.ts'
 
 export interface HubOptions {
   /** the machine folder (its config.json), which the server only reads; default machineDir() */
@@ -251,42 +250,19 @@ export function createHub({
   }
 
   /** A project's pages and what waits on each, as the index and the overview give them. */
-  async function indexOf(s: Served): Promise<IndexProject> {
-    const at = {
-      entry: s.entry,
-      group: s.group,
-      name: s.name,
-      label: [s.group, s.name].filter(Boolean).join(' › '),
-      dir: s.dir,
-      base: s.base,
-    }
-    let statuses: PageStatus[]
-    try {
-      statuses = await s.server.status()
-    } catch (err) {
-      return { ...at, pages: [], active: 0, error: (err as Error).message }
-    }
-    // each page's running progress, the one moved last (plugins/progress): its line on the card
-    const now = Date.now()
-    const runs = new Map<string, IndexPage['progress']>()
-    for (const r of running(readEvents(s.project.eventsFile)))
-      if (!runs.has(r.page))
-        runs.set(r.page, { id: r.id, note: r.note, n: r.n, total: r.total, ts: r.ts, stale: isStale(r, now) })
-    const pages = statuses
-      .map((p): IndexPage => ({
-        page: p.page,
-        title: p.title,
-        url: `${s.base}/${p.page.split('/').map(encodeURIComponent).join('/')}`,
-        mtime: mtimeOf(p.file),
-        updated: Math.max(mtimeOf(p.file), p.updated ? Date.parse(p.updated) : 0),
-        open: p.open,
-        unread: p.unread.length,
-        unreceived: p.unreceived.length,
-        progress: runs.get(p.page) ?? null,
-      }))
-      .toSorted((a, b) => b.updated - a.updated)
-    return { ...at, pages, active: pages[0]?.updated ?? 0 }
-  }
+  const indexOf = (s: Served): Promise<IndexProject> =>
+    projectIndex(
+      {
+        entry: s.entry,
+        group: s.group,
+        name: s.name,
+        label: [s.group, s.name].filter(Boolean).join(' › '),
+        dir: s.dir,
+        base: s.base,
+      },
+      () => s.server.status(),
+      s.project.eventsFile,
+    )
   const index = () => Promise.all([...served.values()].map(indexOf))
 
   const send = (res: ServerResponse, status: number, body: string, type = 'text/html; charset=utf-8') => {
@@ -509,13 +485,5 @@ export function createHub({
       for (const s of served.values()) s.server.close()
       served.clear()
     },
-  }
-}
-
-const mtimeOf = (file: string) => {
-  try {
-    return fs.statSync(file).mtimeMs
-  } catch {
-    return 0
   }
 }
