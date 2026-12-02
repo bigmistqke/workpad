@@ -919,13 +919,24 @@ button:hover {
 }
 /* a 3px bar left of the block, drawn as two shadows (red, with the page's colour over all but its
    last 3px), not as ::before or ::after: blocks use those themselves (a heading's number, a folded
-   form's lines), and a bar laid over them squeezed their text into its width */
+   form's lines), and a bar laid over them squeezed their text into its width.
+   It fades in and out where it stands: only its colour changes, never its place. Not a transition
+   from no shadow: a shadow list grows out of `none` from offset 0, so the bar slid out from under
+   the block to its place; and the shadows go at once when the marks do (no transition then), as
+   they are the colour of what is behind them by then */
 .wp-new {
   --wp-new-at: 14px;
   box-shadow:
     calc(3px - var(--wp-new-at)) 0 0 var(--bg),
     calc(0px - var(--wp-new-at)) 0 0 var(--bad);
-  transition: box-shadow 1.2s ease;
+  animation: wp-new-in 1.2s ease;
+}
+@keyframes wp-new-in {
+  from {
+    box-shadow:
+      calc(3px - var(--wp-new-at)) 0 0 var(--bg),
+      calc(0px - var(--wp-new-at)) 0 0 transparent;
+  }
 }
 .wp-wide.wp-new {
   --wp-new-at: 10px;
@@ -934,7 +945,7 @@ button:hover {
   box-shadow:
     calc(3px - var(--wp-new-at)) 0 0 var(--bg),
     calc(0px - var(--wp-new-at)) 0 0 transparent;
-  transition-delay: 1s;
+  transition: box-shadow 1.2s ease 1s;
 }
 
 /* answered and folded into one line: closer to what is around it, like a paragraph */
