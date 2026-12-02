@@ -23,8 +23,15 @@ On the page it shows a small bar and the count, the note, the time left
 count a pulsing dot; `done` and `failed` with when; "waiting to start"
 before its first update. The corner has a card for it while it runs, and
 one that stays once it ended until the reader has clicked to it; a click
-goes to the marker. `workpad status` lists the running ones, and the
-shared server's overview shows each page's on its card.
+goes to the marker: the page's first, then the next on each click.
+`workpad status` lists the running ones, and the shared server's overview
+shows each page's on its card.
+
+A chat message of yours is a small page, so a marker works there too: write
+`:progress{id=…}` in it, where the reader sees why the work runs, and move it
+with the same `workpad progress <page> <id>`, the page the chat is on. It is
+the same progress as a marker of that id in the page's text and the corner's
+card; a click on the card goes to the text's marker before the chat's.
 
 Ids are per page, letters, digits, `-` and `_`. Several on a page are one
 per piece of work.

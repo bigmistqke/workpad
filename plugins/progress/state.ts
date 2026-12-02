@@ -68,7 +68,12 @@ export const hasMarker = (text: string, id: string) =>
 export function markedOn(source: string | null, events: WpEvent[], page: string, id: string): boolean {
   if (source != null && hasMarker(source, id)) return true
   const messages = events.filter(e => e.type === 'chat:message' && e.from === 'cli' && e.page === page)
-  const replaced = new Set(messages.map(e => e.data?.replaces).filter(Boolean).map(String))
+  const replaced = new Set(
+    messages
+      .map(e => e.data?.replaces)
+      .filter(Boolean)
+      .map(String),
+  )
   return messages.some(e => !replaced.has(e.id) && hasMarker(String(e.data?.text ?? ''), id))
 }
 
