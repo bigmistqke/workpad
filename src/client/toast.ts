@@ -22,7 +22,7 @@ function place(corner: HTMLElement) {
 export function createToast(corner: () => HTMLElement) {
   return function toast(
     text: string,
-    { kind = 'info', ms = 7000, onClick, onDismiss, name, order = 0, details, meta, bar }: ToastOptions = {},
+    { kind = 'info', ms = 7000, onClick, onDismiss, name, order = 0, details, icon, meta, bar }: ToastOptions = {},
   ): Toast {
     const el = document.createElement('button')
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -35,10 +35,26 @@ export function createToast(corner: () => HTMLElement) {
     el.dataset.kind = kind
     if (name) el.dataset.toast = name
     el.style.order = String(order)
+    // the label: its icon (if any) in a box of its own, centred on the pill's round end, then a
+    // space, so that the label still reads "→ unread (2)"
     const label = document.createElement('span')
     label.className = 'wp-toast-text'
-    label.textContent = text
+    const words = document.createTextNode(text)
+    label.append(words)
     el.append(label)
+    let iconEl: HTMLElement | null = null
+    const setIcon = (to: string | null | undefined) => {
+      if (!to) {
+        iconEl?.remove()
+        words.data = words.data.replace(/^ /, '')
+        return
+      }
+      iconEl ??= Object.assign(document.createElement('span'), { className: 'wp-toast-icon' })
+      iconEl.textContent = to
+      if (iconEl.parentNode !== label) label.prepend(iconEl)
+      if (!words.data.startsWith(' ')) words.data = ` ${words.data}`
+    }
+    setIcon(icon)
     // a quiet toast's time at the right, and its bar under the line (a progress)
     let metaEl: HTMLElement | null = null
     let barEl: HTMLElement | null = null
@@ -107,7 +123,9 @@ export function createToast(corner: () => HTMLElement) {
     return {
       close,
       update: (next, more) => {
-        label.textContent = next
+        // (a closed toast is out of the document, its icon still in its label)
+        words.data = iconEl?.parentNode === label ? ` ${next}` : next
+        if (more && 'icon' in more) setIcon(more.icon)
         if (more && 'meta' in more) setMeta(more.meta)
         if (more && 'bar' in more) setBar(more.bar)
       },

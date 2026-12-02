@@ -775,6 +775,11 @@ export interface ToastOptions {
    * this under it (and keeps it open while it is read). Keep `text` a few words, and put the why here.
    */
   details?: string
+  /**
+   * a symbol before its text (`→`, `↑`, `✓`): centred in the pill's round left end, where the text
+   * of a toast without one starts. Keep it out of `text`.
+   */
+  icon?: string
   /** a few muted words at the right of its line: a time (`~20 min left`, `just now`) */
   meta?: string
   /**
@@ -793,8 +798,8 @@ export interface ToastBar {
 /** A toast on the screen: change what it says (a count), hide it and show it again, or close it. */
 export interface Toast {
   close(): void
-  /** its text, and its `meta` and `bar` when given (null takes one away) */
-  update(text: string, more?: { meta?: string | null; bar?: ToastBar | null }): void
+  /** its text, and its `icon`, `meta` and `bar` when given (null takes one away) */
+  update(text: string, more?: { icon?: string | null; meta?: string | null; bar?: ToastBar | null }): void
   hide(): void
   show(): void
 }

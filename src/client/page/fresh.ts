@@ -218,7 +218,7 @@ function update() {
     ] as const) {
       if (!toast) continue
       if (list.length) {
-        toast.update(`${arrow} new (${list.length})`)
+        toast.update(`new (${list.length})`, { icon: arrow })
         toast.show()
       } else toast.hide()
     }

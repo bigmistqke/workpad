@@ -64,12 +64,21 @@ function drawMarker(el: HTMLElement, p: Progress | undefined, now: number, stale
 }
 
 /** What a progress's toast says, and its time and bar. */
-function toastOf(p: Progress, now: number, staleAfter: number): { text: string } & Pick<ToastOptions, 'meta' | 'bar'> {
+function toastOf(
+  p: Progress,
+  now: number,
+  staleAfter: number,
+): { text: string } & Pick<ToastOptions, 'icon' | 'meta' | 'bar'> {
   const what = p.state === 'running' ? countText(p) || p.note : p.note || WORDS[p.state]
-  const mark = p.state === 'done' ? '✓ ' : p.state === 'failed' ? '✗ ' : ''
-  const text = `${mark}${p.id}${what ? ` · ${what}` : ''}`
+  const icon = p.state === 'done' ? '✓' : p.state === 'failed' ? '✗' : undefined
+  const text = `${p.id}${what ? ` · ${what}` : ''}`
   if (p.state !== 'running')
-    return { text, meta: ago(now - Date.parse(p.ts)), bar: { value: 1, tone: p.state === 'done' ? 'good' : 'bad' } }
+    return {
+      text,
+      icon,
+      meta: ago(now - Date.parse(p.ts)),
+      bar: { value: 1, tone: p.state === 'done' ? 'good' : 'bad' },
+    }
   const stale = isStale(p, now, staleAfter)
   return {
     text,
@@ -141,19 +150,20 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api: Api) => {
         continue
       }
       current.set(p.id, p)
-      const { text, meta, bar } = toastOf(p, now, staleAfter)
+      const { text, icon, meta, bar } = toastOf(p, now, staleAfter)
       if (!toast) {
         toast = api.toast(text, {
           kind: 'quiet',
           ms: 0,
           name: `progress-${p.id}`,
           order: -3,
+          icon,
           meta,
           bar,
           onClick: () => jump(p.id),
         })
         toasts.set(p.id, toast)
-      } else toast.update(text, { meta: meta ?? null, bar: bar ?? null })
+      } else toast.update(text, { icon: icon ?? null, meta: meta ?? null, bar: bar ?? null })
     }
     for (const [id, toast] of toasts)
       if (!byId.has(id)) {

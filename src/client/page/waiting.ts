@@ -138,13 +138,13 @@ function show(list: FormStatus[] = forms) {
   const n = inState('open').length + unread
   const questions = inState('open').length
   if (questions) {
-    waitingToast.update(`→ unanswered (${questions})`)
+    waitingToast.update(`unanswered (${questions})`)
     waitingToast.show()
   } else waitingToast.hide()
   api.badge('waiting', n ? `!${n}` : null, -1)
   const late = lateAnswers().length
   if (late) {
-    lateToast.update(`→ not received (${late})`)
+    lateToast.update(`not received (${late})`)
     lateToast.show()
   } else lateToast.hide()
   // the agent's messages: a toast while there are any. It comes a moment late: a message that
@@ -154,12 +154,12 @@ function show(list: FormStatus[] = forms) {
   if (dismissed && (!unread || ids.some(id => !dismissed!.has(id)))) dismissed = null
   if (dismissed) unreadToast.hide()
   else if (!unread) unreadToast.hide()
-  else if (unreadShown) unreadToast.update(`→ unread (${unread})`)
+  else if (unreadShown) unreadToast.update(`unread (${unread})`)
   else
     toastTimer = window.setTimeout(() => {
       const left = api.unread().length
       if (!left) return
-      unreadToast.update(`→ unread (${left})`)
+      unreadToast.update(`unread (${left})`)
       unreadToast.show()
       unreadShown = true
     }, 1000)
@@ -244,9 +244,10 @@ function jumpTo(target: HTMLElement) {
 export function trackWaiting(root: HTMLElement, core: Api) {
   main = root
   api = core
-  waitingToast = api.toast('', { ms: 0, name: 'waiting', order: -2, onClick: () => jump('open') })
+  waitingToast = api.toast('', { ms: 0, icon: '→', name: 'waiting', order: -2, onClick: () => jump('open') })
   unreadToast = api.toast('', {
     ms: 0,
+    icon: '→',
     name: 'unread',
     order: -1,
     onClick: () => jump('messages'),
@@ -255,7 +256,14 @@ export function trackWaiting(root: HTMLElement, core: Api) {
       unreadShown = false
     },
   })
-  lateToast = api.toast('', { ms: 0, kind: 'warn', name: 'not-received', order: -1, onClick: () => jump('late') })
+  lateToast = api.toast('', {
+    ms: 0,
+    icon: '→',
+    kind: 'warn',
+    name: 'not-received',
+    order: -1,
+    onClick: () => jump('late'),
+  })
   waitingToast.hide()
   unreadToast.hide()
   lateToast.hide()
