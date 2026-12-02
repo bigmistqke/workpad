@@ -234,14 +234,29 @@ export function createServer(
   const streams = new Set<() => void>()
   const watch = (dir: string, options: fs.WatchOptions, fn: (name: string) => void) => {
     try {
-      watchers.add(
-        fs.watch(dir, options, (_evt, name) => {
-          if (name) fn(String(name))
-        }),
-      )
-    } catch {
-      /* gone, or not built */
+      const w = fs.watch(dir, options, (_evt, name) => {
+        if (name) fn(String(name))
+      })
+      // an error later (the folder gone, the system out of watches) ends this watch, not the server
+      w.on('error', err => {
+        outOfWatches(err)
+        w.close()
+        watchers.delete(w)
+      })
+      watchers.add(w)
+    } catch (err) {
+      outOfWatches(err) /* else gone, or not built */
     }
+  }
+  // the system out of watches or open files (EMFILE, ENOSPC): said once, and what was asked goes unwatched
+  let told = false
+  const outOfWatches = (err: unknown) => {
+    const code = (err as NodeJS.ErrnoException)?.code
+    if (told || (code !== 'EMFILE' && code !== 'ENOSPC')) return
+    told = true
+    console.error(
+      `workpad: ${project.dir}: out of watches (${code}); some of its files won't go live. Narrow the config's files, or raise the limit`,
+    )
   }
 
   // ---- plugins --------------------------------------------------------------------------------
@@ -952,11 +967,14 @@ export function createServer(
           }
         })
         // a folder that goes: its watcher with it
-        w.on('error', () => drop(key))
+        w.on('error', err => {
+          outOfWatches(err)
+          drop(key)
+        })
         projectWatchers.set(key, w)
         watchers.add(w)
-      } catch {
-        /* gone meanwhile */
+      } catch (err) {
+        outOfWatches(err) /* else gone meanwhile */
       }
     }
     const isDir = (dir: string) => {
