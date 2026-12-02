@@ -362,10 +362,17 @@ export function trackUpdate(main: HTMLElement, previous: string[], next: string[
   const items = new Map(itemsBefore)
   const skeletons = new Map(skeletonsBefore)
   const blocks = [...main.children]
-  blocks.forEach((el, i) => {
-    const sig = next[i]
-    sigOf.set(el, sig)
-    if (take(before, sig)) return
+  blocks.forEach((el, i) => sigOf.set(el, next[i]))
+  const changed = blocks.filter((_, i) => !take(before, next[i]))
+  // the blocks that did not change hold their items and skeletons first: an item of a changed block
+  // is new when there is one more of it than before, though an unchanged block further down holds
+  // the one that was there
+  for (const el of blocks) {
+    if (changed.includes(el)) continue
+    for (const li of itemsOf(el)) take(items, itemSignature(li))
+    if (itemsOf(el).length) take(skeletons, skeleton(el))
+  }
+  changed.forEach(el => {
     const fresh = newItems(el, items)
     if (fresh.length) return fresh.forEach(markNew)
     if (el.matches('[data-wp-items]')) return

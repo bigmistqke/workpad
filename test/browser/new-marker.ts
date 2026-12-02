@@ -207,36 +207,46 @@ export function probe() {
       const m = main()
       const blocks = count([...m.children].map(c => norm(c)))
       const its = count(items(m).map(li => norm(li, false)))
-      const isNew = (el: Element) => {
-        const li = el.tagName === 'LI'
-        const n = norm(el, !li)
-        const now = li ? its : blocks
-        const was = li ? before.items : before.blocks
-        return (now.get(n) ?? 0) > (was.get(n) ?? 0)
+      const isLi = (el: Element) => el.tagName === 'LI'
+      const key = (el: Element) => norm(el, !isLi(el))
+      /** how many more of `el`'s content there are than before (an item twice that was once: one new) */
+      const surplus = (el: Element) => {
+        const n = key(el)
+        const [now, was] = isLi(el) ? [its, before.items] : [blocks, before.blocks]
+        return Math.max(0, (now.get(n) ?? 0) - (was.get(n) ?? 0))
       }
-      for (const el of m.querySelectorAll('.wp-new')) {
-        // marked before and unchanged: still unseen, rightly marked
-        if (before.marked.get(el) === norm(el, el.tagName !== 'LI')) continue
+      // marked before and unchanged: still unseen, rightly marked
+      const kept = (el: Element) => before.marked.get(el) === key(el)
+      const marked = [...m.querySelectorAll('.wp-new')]
+      const newlyMarked = marked.filter(el => !kept(el))
+      for (const el of newlyMarked) {
         // the overview: its news is in its cards, the board as a whole is everything
         if (el.matches('.wp-board')) problems.push(`the whole ${describe(el)} is marked new`)
-        if (!isNew(el)) problems.push(`${describe(el)} is marked new, but it was on the page before`)
         // a block marked as a whole: something in it outside its items changed; not when its items
         // only moved (in it, or from one of its lists to another) or went
-        else if (el.parentElement === m) {
-          if (before.skeletons.includes(skeleton(el)))
-            problems.push(`${describe(el)} is marked new as a whole, but only its items moved or went`)
-        }
+        if (el.parentElement === m && surplus(el) && before.skeletons.includes(skeleton(el)))
+          problems.push(`${describe(el)} is marked new as a whole, but only its items moved or went`)
       }
-      // what is new is marked: an item new in a list, the innermost; a block without items
-      const fresh = items(m).filter(isNew)
-      for (const li of fresh) {
-        if (fresh.some(o => o !== li && li.contains(o))) continue
-        if (li.closest('[data-wp-quiet]')) continue
-        if (!li.classList.contains('wp-new')) problems.push(`${describe(li)} is new, but not marked`)
+      // of each content, as many marked as there are more of it than before: no more (only what is
+      // new), and no fewer where it must be (an item, the innermost new one; a block without items)
+      const groups = new Map<string, Element[]>()
+      for (const el of [...items(m), ...m.children]) {
+        const k = `${el.tagName} ${key(el)}`
+        groups.set(k, [...(groups.get(k) ?? []), el])
       }
-      for (const c of m.children) {
-        if (c.matches('[data-wp-quiet]') || items(c).length || !isNew(c)) continue
-        if (!c.classList.contains('wp-new')) problems.push(`${describe(c)} is new, but not marked`)
+      const freshItems = items(m).filter(li => surplus(li) > 0)
+      for (const group of groups.values()) {
+        const extra = surplus(group[0])
+        const newly = group.filter(el => newlyMarked.includes(el)).length
+        if (newly > extra) problems.push(`${describe(group[0])} is marked new, but it was on the page before`)
+        const required = group.filter(el => {
+          if (el.closest('[data-wp-quiet]')) return false
+          if (isLi(el)) return !freshItems.some(o => el.contains(o) && key(o) !== key(el))
+          return !items(el).length
+        })
+        const marks = group.filter(el => marked.includes(el)).length
+        if (marks < Math.min(extra, required.length))
+          problems.push(`${describe(group[0])} is new, but not marked (${marks} of ${extra} more copies)`)
       }
       for (const el of m.querySelectorAll<HTMLElement>('.wp-new')) {
         if (!shown(el)) continue
@@ -352,6 +362,18 @@ function applyPageEdit(blocks: Block[], e: PageEdit): boolean {
       l.items[e.b % l.items.length] = text()
       return true
     }
+    case 'list-dup': {
+      // an item again: the same content twice in the list
+      if (!lists.length) return false
+      const l = lists[e.a % lists.length]
+      l.items.splice(e.b % (l.items.length + 1), 0, l.items[e.b % l.items.length])
+      return true
+    }
+    case 'block-dup': {
+      if (!blocks.length) return false
+      blocks.splice(e.b % (blocks.length + 1), 0, structuredClone(blocks[e.a % blocks.length]))
+      return true
+    }
     case 'list-swap': {
       const l = lists.filter(l => l.items.length > 1)[e.a % Math.max(1, lists.length)]
       if (!l) return false
@@ -415,6 +437,8 @@ export const PAGE_OPS = [
   'card-body',
   'card-list-insert',
   'card-list-edit',
+  'list-dup',
+  'block-dup',
 ]
 
 const START: Block[] = [

@@ -61,6 +61,16 @@ test('new marker: on the overview, a card only moving to another column marks no
   assert.deepEqual(problems(await runBoard(edits, 'project')), [])
 })
 
+test('new marker: an item added that a list further down also has is marked', { timeout: 60000 }, async () => {
+  const start: Block[] = [
+    { k: 'list', items: ['above'] },
+    { k: 'p', text: 'Between.' },
+    { k: 'list', items: ['shared'] },
+  ]
+  // "shared" into the first list: one more of it than before, though the list below, unchanged, has it
+  assert.deepEqual(problems(await runPage([{ op: 'list-insert', a: 0, b: 1, text: 'shared' }], start)), [])
+})
+
 test('new marker: items of a list only reordered or removed mark nothing', { timeout: 60000 }, async () => {
   const start: Block[] = [
     { k: 'p', text: 'A paragraph.' },
