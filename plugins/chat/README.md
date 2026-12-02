@@ -7,6 +7,11 @@ its questions. A page turns that one off with `plugins: { chat: false }` in
 its frontmatter, a project with `chat({ page: false })` in its config, and a
 page with a chat named `page` of its own keeps just that.
 
+Each message shows when it was written, right after who wrote it (`09:14`,
+the full date on hover), and a divider names each new day (Today,
+Yesterday, the weekday, then the date): from the time the server logged it,
+in the reader's own locale and time zone.
+
 Your messages are small pages: write them as you write a page, with any
 block (a form, a details, tabs, a diagram). The reader's are plain markdown:
 what they type as `:::…` or `:button` shows as written.
