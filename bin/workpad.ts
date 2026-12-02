@@ -195,6 +195,12 @@ async function ensureServer(): Promise<string> {
         )
       return base
     }
+    // the first ask timed out and this one was answered: the server is slow (busy), not missing the project
+    const mine = server?.projects.find(p => p.dir === proj.dir)
+    if (server && mine) {
+      console.error(`workpad: the shared server at ${server.origin} was slow to answer; it serves this project`)
+      return `${server.origin}${mine.base}`
+    }
     const at = recordedOrigin(machineServerFile())
     if (!server && at && (await stuckAt(at))) throw new Error(stuck(at, 'its login service log'))
     throw new Error(
