@@ -40,9 +40,15 @@ function readJson(file: string): { value: any; why?: string } | null {
   }
 }
 
-/** `$VAR` and `${VAR}` in a command as Claude Code expands them; CLAUDE_PROJECT_DIR is the project. */
+/**
+ * `$VAR`, `${VAR}` and `${VAR:-default}` in a command, its args or env as Claude Code expands them
+ * (the default when VAR is unset or empty); CLAUDE_PROJECT_DIR is the project.
+ */
 export function expand(s: string, env: Record<string, string | undefined>): string {
-  return s.replace(/\$\{(\w+)\}|\$(\w+)/g, (_, a, b) => env[a ?? b] ?? '')
+  return s.replace(/\$\{(\w+)(?::-([^}]*))?\}|\$(\w+)/g, (_, a, fallback, b) => {
+    const value = env[a ?? b]
+    return fallback !== undefined && !value ? fallback : (value ?? '')
+  })
 }
 
 /** Start the channel's command, ask it to initialize, and stop it: whether it answered, or why not. */
@@ -177,7 +183,9 @@ export async function channelChecks(
   else if (mcp.value === undefined) lines.push({ mark: 'fail', text: `${mcpFile}: ${mcp.why}`, fix: 'fix the file' })
   else if (!entry?.command) lines.push({ mark: 'fail', text: `${mcpFile} has no "${SERVER}" server`, fix: install })
   else {
-    const env = { ...process.env, CLAUDE_PROJECT_DIR: dir, ...(entry.env ?? {}) }
+    const base = { ...process.env, CLAUDE_PROJECT_DIR: dir }
+    const own = Object.entries((entry.env ?? {}) as Record<string, string>).map(([k, v]) => [k, expand(String(v), base)])
+    const env = { ...base, ...Object.fromEntries(own) }
     const command = expand(entry.command, env)
     const args = ((entry.args ?? []) as string[]).map(a => expand(a, env))
     const why = await probe(command, args, dir, env)

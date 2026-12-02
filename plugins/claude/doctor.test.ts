@@ -73,12 +73,12 @@ test('a session whose pages are another folder’s: .mcp.json and the approval a
   fs.mkdirSync(path.join(pages, '.workpad', 'pages'), { recursive: true })
   const claude = tmp()
   const home = tmp()
-  // a channel that answers initialize, run as Claude Code runs it: in its folder, $CLAUDE_PROJECT_DIR expanded
+  // a channel that answers initialize, run as Claude Code runs it: in its folder, ${CLAUDE_PROJECT_DIR:-.} expanded
   fs.writeFileSync(
     path.join(claude, 'channel.mjs'),
     `process.stdin.once('data', () => console.log(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { serverInfo: { name: 'workpad' } } })))`,
   )
-  write(path.join(claude, '.mcp.json'), { mcpServers: { workpad: { command: process.execPath, args: ['$CLAUDE_PROJECT_DIR/channel.mjs'] } } })
+  write(path.join(claude, '.mcp.json'), { mcpServers: { workpad: { command: process.execPath, args: ['${CLAUDE_PROJECT_DIR:-.}/channel.mjs'] } } })
   write(path.join(claude, '.claude', 'settings.json'), { enabledMcpjsonServers: ['workpad'] })
 
   const folder = claudeFolder(pages, { CLAUDE_PROJECT_DIR: claude })
@@ -99,8 +99,13 @@ test('a session whose pages are another folder’s: .mcp.json and the approval a
   assert.ok(!failing.some(l => `${l.text} ${l.fix}`.includes(`${pages}/`)), 'no file of the pages’ folder is named')
 })
 
-test('expand: $VAR and ${VAR} as Claude Code expands a .mcp.json command', () => {
+test('expand: $VAR, ${VAR} and ${VAR:-default} as Claude Code expands a .mcp.json command', () => {
   const env = { CLAUDE_PROJECT_DIR: '/p', X: 'x' }
   assert.equal(expand('$CLAUDE_PROJECT_DIR/tools/ra', env), '/p/tools/ra')
   assert.equal(expand('${X}-$X-$MISSING.', env), 'x-x-.')
+  // the default, when the variable is unset or empty
+  assert.equal(expand('${CLAUDE_PROJECT_DIR:-.}/tools/ra/bin/ra', env), '/p/tools/ra/bin/ra')
+  assert.equal(expand('${MISSING:-.}/tools/ra', env), './tools/ra')
+  assert.equal(expand('${EMPTY:-fallback}', { EMPTY: '' }), 'fallback')
+  assert.equal(expand('${MISSING:-}x', env), 'x')
 })
