@@ -24,32 +24,40 @@ const fraction = (p: Progress) => (p.n != null && p.total ? p.n / p.total : null
 
 const WORDS = { running: 'running', done: 'done', failed: 'failed' } as const
 
-/** A marker's content for `p` (undefined: no update yet) at `now`. */
+/**
+ * A marker's content for `p` (undefined: no update yet) at `now`: a pill like the corner's card, on
+ * one line. A dot in the state's colour; the count, or the state's word without one; the note, cut
+ * with … when the line is too short; the time, muted; and the bar a thin line along its bottom edge.
+ */
 function drawMarker(el: HTMLElement, p: Progress | undefined, now: number, staleAfter: number) {
   const body = el.querySelector<HTMLElement>(':scope > .wp-progress-body')
   if (!body) return
   if (!p) {
     el.dataset.wpProgress = 'waiting'
     el.removeAttribute('data-wp-stale')
-    body.replaceChildren(h('span', 'wp-progress-note', 'waiting to start'))
+    body.replaceChildren(h('span', 'wp-progress-dot'), h('span', 'wp-progress-note', 'waiting to start'))
     return
   }
   const stale = isStale(p, now, staleAfter)
   el.dataset.wpProgress = p.state
   el.toggleAttribute('data-wp-stale', stale)
-  const parts: HTMLElement[] = []
+  const parts: HTMLElement[] = [h('span', 'wp-progress-dot')]
   const f = fraction(p)
+  const bar = h('span', 'wp-progress-bar')
+  const fill = h('span', '')
+  bar.append(fill)
   if (p.state === 'running' && f != null) {
-    const bar = h('span', 'wp-progress-bar')
-    const fill = h('span', '')
     fill.style.width = `${Math.round(f * 1000) / 10}%`
-    bar.append(fill)
     bar.setAttribute('role', 'progressbar')
     bar.setAttribute('aria-valuemin', '0')
     bar.setAttribute('aria-valuemax', String(p.total))
     bar.setAttribute('aria-valuenow', String(p.n))
-    parts.push(bar, h('span', 'wp-progress-count', countText(p)))
-  } else parts.push(h('span', 'wp-progress-state', WORDS[p.state]))
+    parts.push(h('span', 'wp-progress-count', countText(p)))
+  } else {
+    // running without a count: a stripe going along; ended: full, in its colour
+    if (p.state === 'running') bar.toggleAttribute('data-indeterminate', true)
+    parts.push(h('span', 'wp-progress-state', WORDS[p.state]))
+  }
   if (p.note) parts.push(h('span', 'wp-progress-note', p.note))
   const when: string[] = []
   if (p.state !== 'running') when.push(clock(p.ts))
@@ -59,9 +67,9 @@ function drawMarker(el: HTMLElement, p: Progress | undefined, now: number, stale
     if (left) when.push(left)
     when.push(ago(now - Date.parse(p.ts)))
   }
-  parts.push(h('span', 'wp-progress-when', when.join(' · ')))
+  parts.push(h('span', 'wp-progress-when', when.join(' · ')), bar)
   body.replaceChildren(...parts)
-  el.title = `${p.id}: ${p.state}${p.by ? `, moved by ${p.by}` : ''}`
+  el.title = `${p.id}: ${p.state}${p.note ? `, ${p.note}` : ''}${p.by ? `, moved by ${p.by}` : ''}`
 }
 
 /** What a progress's toast says, and its time and bar. */

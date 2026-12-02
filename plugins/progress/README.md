@@ -18,12 +18,14 @@ workpad progress goldens probe done "all 287 checked"
 workpad progress goldens probe failed "Docker ran out of disk"
 ```
 
-On the page it shows a small bar and the count, the note, the time left
-(`--eta`, else from the rate so far) and how long ago it moved; without a
-count a pulsing dot; `done` and `failed` with when; "waiting to start"
-before its first update. The corner has a card for it while it runs, and
-one that stays once it ended until the reader has clicked to it; a click
-goes to the marker: the page's first, then the next on each click.
+On the page it is a pill on the line, like the corner's card: a dot in its
+state's colour, the count, the note (cut with … when the line is too
+short), the time left (`--eta`, else from the rate so far) and how long ago
+it moved, and its bar a thin line along the bottom; without a count the
+word `running` and a pulsing dot; `done` and `failed` with when; "waiting
+to start" before its first update. The corner has a card for it while it
+runs, and one that stays once it ended until the reader has clicked to it;
+a click goes to the marker: the page's first, then the next on each click.
 `workpad status` lists the running ones, and the shared server's overview
 shows each page's on its card.
 

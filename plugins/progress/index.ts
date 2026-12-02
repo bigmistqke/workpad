@@ -51,7 +51,7 @@ function render(ctx: DirectiveContext) {
   // the body is the browser's to draw: quiet, so a progress moving never marks the block new
   return html`<span class="wp-progress" data-progress="${id}" ${anchor ? html` id="${anchor}"` : ''}
     >${!anchor ? anchorTaken('progress', id) : ''}<span class="wp-progress-body" data-wp-quiet
-      ><span class="wp-progress-note">waiting to start</span></span
+      ><span class="wp-progress-dot"></span><span class="wp-progress-note">waiting to start</span></span
     ></span
   >`
 }
