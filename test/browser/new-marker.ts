@@ -127,14 +127,14 @@ export function probe() {
       } else if (s.length) tell(el, `${describe(el)}, no longer marked, still has a shadow at x ${s.map(s => s.x).join(', ')}`)
     }
     requestAnimationFrame(watch)
+  }
+  requestAnimationFrame(watch)
 
   // what was marked since the snapshot: a mark can be seen and gone before a slow check looks
   let markedSince = new Set<Element>()
   new MutationObserver(records => {
     for (const r of records) if ((r.target as Element).classList?.contains('wp-new')) markedSince.add(r.target as Element)
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] })
-  }
-  requestAnimationFrame(watch)
 
   /** Is `el` shown (not in a hidden board or column)? */
   const shown = (el: Element) => {
