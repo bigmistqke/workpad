@@ -3,14 +3,18 @@
 // page.addInitScript(probe): it runs in the page, so it uses nothing from this module's scope.
 //
 // - Watched every frame: while an element is marked, its bar is where it ends up (it fades in and
-//   out, it never slides in); once unmarked, it has no shadow left.
+//   out, it never slides in); once unmarked, it has no shadow left. A card (a framed box: a border
+//   on its left, rounded corners) has its bar on itself, on its left edge inside its border; other
+//   elements have it beside them.
 // - After an update (window.__wpProbe.check()): only what was not on the page before is marked
 //   (or what was marked already, unchanged), and what is new is marked, it or what holds it; items
 //   are a list's, a grid's cards and the overview's columns, and nest; a block or an item is marked
 //   as a whole only when something outside its items changed, not when its items changed, moved
 //   or went, and the overview's boards never, its columns only when new; the bar overlaps no other
 //   element, stays in the frame it is in (a card, a column) and covers its gap in the colour of that
-//   frame; marking doesn't change the element's own box-shadow or its ::before and ::after.
+//   frame, or on a card, is inside it and nothing of it outside; marking doesn't change the
+//   element's own box-shadow (a card's bar is laid over it, one shadow more) or its ::before and
+//   ::after.
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -58,7 +62,7 @@ export function probe() {
     const clone = el.cloneNode(true) as Element
     if (!own) for (const { name } of [...clone.attributes]) clone.removeAttribute(name)
     for (const n of [clone, ...clone.querySelectorAll('*')]) {
-      n.classList.remove('wp-new', 'wp-new-seen')
+      n.classList.remove('wp-new', 'wp-new-seen', 'wp-new-card')
       if (!n.classList.length) n.removeAttribute('class')
       n.removeAttribute('style')
       n.removeAttribute('hidden')
@@ -121,6 +125,13 @@ export function probe() {
         })
   const transparent = (c: string) => !c || c === 'transparent' || /rgba\(.*,\s*0\)$/.test(c)
   const bgOf = (el: Element) => getComputedStyle(el).backgroundColor
+  /** a card: a framed box of its own, a border on its left and rounded corners */
+  const framed = (el: Element) => {
+    const s = getComputedStyle(el)
+    return px(s.borderLeftWidth) > 0 && px(s.borderTopLeftRadius) > 0
+  }
+  /** a card's bar: an inset shadow 3px from its left edge */
+  const onCard = (l: ReturnType<typeof shadows>) => l.filter(s => s.inset && Math.abs(s.x - 3) < 0.5)
 
   // every frame: a marked element's bar is where it ends; an unmarked one has none
   const watch = () => {
@@ -130,14 +141,21 @@ export function probe() {
         everMarked.delete(el)
         continue
       }
-      const s = shadows(getComputedStyle(el).boxShadow).filter(s => !s.inset)
-      if (el.classList.contains('wp-new')) {
+      const all = shadows(getComputedStyle(el).boxShadow)
+      // what shows outside it (a card's fallback for --wp-shadow is a transparent one)
+      const s = all.filter(s => !s.inset && !transparent(s.color))
+      if (el.classList.contains('wp-new') && el.classList.contains('wp-new-card')) {
+        if (s.length) tell(el, `the card ${describe(el)} has a bar outside it, at x ${s.map(s => s.x).join(', ')}`)
+        if (onCard(all).length !== 1) tell(el, `the card ${describe(el)} has no bar on its edge: ${getComputedStyle(el).boxShadow}`)
+      } else if (el.classList.contains('wp-new')) {
+        // both shadows, transparent ones too: the red one is while it fades in
         const a = at(el)
-        const xs = s.map(s => s.x).sort((p, q) => p - q)
+        const xs = all.filter(s => !s.inset).map(s => s.x).sort((p, q) => p - q)
         const want = [-a, 3 - a]
         if (xs.length !== 2 || Math.abs(xs[0] - want[0]) > 0.5 || Math.abs(xs[1] - want[1]) > 0.5)
           tell(el, `the bar of ${describe(el)} moves: its shadows at x ${xs.join(', ')}, not at ${want.join(', ')}`)
-      } else if (s.length) tell(el, `${describe(el)}, no longer marked, still has a shadow at x ${s.map(s => s.x).join(', ')}`)
+      } else if (s.length || onCard(all).length)
+        tell(el, `${describe(el)}, no longer marked, still has a shadow: ${getComputedStyle(el).boxShadow}`)
     }
     requestAnimationFrame(watch)
   }
@@ -172,9 +190,16 @@ export function probe() {
 
   function geometry(el: Element) {
     const r = el.getBoundingClientRect()
+    const card = framed(el)
+    if (card !== el.classList.contains('wp-new-card'))
+      problems.push(`${describe(el)} is ${card ? '' : 'not '}a card, but its bar is ${card ? 'beside' : 'on'} it`)
     const a = at(el)
-    if (a < 3) problems.push(`the bar of ${describe(el)} is on the element itself (--wp-new-at ${a}px)`)
-    const bar = { left: r.left - a, right: r.left, top: r.top, bottom: r.bottom }
+    if (!card && a < 3) problems.push(`the bar of ${describe(el)} is on the element itself (--wp-new-at ${a}px)`)
+    // a card's: inside its left border; another's: --wp-new-at left of it
+    const edge = r.left + px(getComputedStyle(el).borderLeftWidth)
+    const bar = card
+      ? { left: edge, right: edge + 3, top: r.top, bottom: r.bottom }
+      : { left: r.left - a, right: r.left, top: r.top, bottom: r.bottom }
     const overlaps = (o: DOMRect) =>
       Math.min(o.right, bar.right) - Math.max(o.left, bar.left) > 0.5 &&
       Math.min(o.bottom, bar.bottom) - Math.max(o.top, bar.top) > 0.5
@@ -188,7 +213,11 @@ export function probe() {
     let frame: Element | null = el.parentElement
     while (frame && frame !== main() && transparent(bgOf(frame))) frame = frame.parentElement
     const cover = shadows(getComputedStyle(el).boxShadow).find(s => !s.inset && Math.abs(s.x - (3 - a)) < 0.5)?.color
-    if (frame && frame !== main()) {
+    if (card) {
+      // on the card, in it: no shadow outside it (no cover, no bar beside it)
+      const outside = shadows(getComputedStyle(el).boxShadow).filter(s => !s.inset && !transparent(s.color))
+      if (outside.length) problems.push(`the card ${describe(el)} has a shadow outside it: ${getComputedStyle(el).boxShadow}`)
+    } else if (frame && frame !== main()) {
       const f = frame.getBoundingClientRect()
       const cs = getComputedStyle(frame)
       const inner = f.left + px(cs.borderLeftWidth)
@@ -225,6 +254,12 @@ export function probe() {
     const key = (l: { x: number; color: string; inset: boolean }[]) => l.map(s => `${s.inset}${s.x}${s.color}`)
     const kept = key(plain.shadows).every(k => key(marked.shadows).includes(k))
     if (!kept) problems.push(`marking ${describe(el)} hides its own box-shadow`)
+    // a card's bar is one shadow more, the only one that shows besides its own
+    if (el.classList.contains('wp-new-card') && !el.classList.contains('wp-new-seen')) {
+      const extra = marked.shadows.filter(s => !key(plain.shadows).includes(key([s])[0]) && !transparent(s.color))
+      if (extra.length !== 1 || onCard(extra).length !== 1)
+        problems.push(`marking the card ${describe(el)} adds ${extra.length} shadows, not its bar alone`)
+    }
   }
 
   const self: Probe = {

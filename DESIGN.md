@@ -1046,11 +1046,17 @@ interface above; in the browser, the page module (`src/client/page/`).
      of a list in it. Each block and item is judged by its own content,
      what it shows outside the items in it. The items whose own content was
      not on the page before get the bar, the outermost of them (a new card,
-     not also its items): lined up with the blocks' bars, or beside an item
-     to its left (a card in a grid's second column) in the gap between, or,
-     in a frame (a card, a column of the overview: a box with a background
-     of its own), in that frame's left padding, so it never lands on a card
-     beside it. A card whose text changed is marked, one whose list item
+     not also its items). A card (a framed box with a border on its left and
+     rounded corners: a grid's card, a form or details as one, the
+     overview's cards and columns) has the bar on itself: its own left edge,
+     3px inside its border, following its corners, taking no room, so it
+     reads as part of the card and never lands on a card beside it. A card
+     with a shadow of its own (a column that waits) keeps it under the bar.
+     Any other item has its bar lined up with the blocks' bars, or beside
+     an item to its left in the gap between, or, in a
+     frame (a card, a column of the overview: a box with a background of
+     its own), in that frame's left padding. Top-level blocks keep the bar
+     beside them, framed or not. A card whose text changed is marked, one whose list item
      changed has that item marked, not itself. The block itself is marked
      only when its own content is new and nothing in it was there before
      (a new list, a new grid), or when none of its items is new and

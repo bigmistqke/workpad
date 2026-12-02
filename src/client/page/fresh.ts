@@ -1,6 +1,7 @@
 // New-content tracking. A top-level block of the page is "new" when its content was not on the
 // page last time the reader saw it: since the previous live update, or since their previous
-// visit (remembered per page in localStorage). New blocks get .wp-new (a left border) until they
+// visit (remembered per page in localStorage). New blocks get .wp-new (a bar on their left; a card's
+// own left edge) until they
 // have been in view for a moment with the tab visible. Floating buttons jump to unseen blocks.
 
 import { html } from '../../html.ts'
@@ -10,6 +11,9 @@ import { storageKey } from '../base.ts'
 
 const DWELL_MS = 600
 const FADE_MS = 2500
+
+// the classes of a mark: new, seen and fading, and (placeBar) on a card's own edge
+const MARKS = ['wp-new', 'wp-new-seen', 'wp-new-card']
 
 const sigOf = new WeakMap<Element, string>()
 const unseen = new Set<Element>()
@@ -51,7 +55,7 @@ export function signature(el: Element): string {
       n.removeAttribute('aria-selected')
       n.removeAttribute('tabindex')
     }
-    n.classList.remove('wp-new', 'wp-new-seen')
+    n.classList.remove(...MARKS)
     if (!n.classList.length) n.removeAttribute('class')
   }
   for (const island of clone.querySelectorAll('[data-wp-key]')) island.replaceChildren()
@@ -144,7 +148,7 @@ setInterval(() => {
 function markSeen(el: Element) {
   if (!unseen.delete(el)) return
   el.classList.add('wp-new-seen')
-  setTimeout(() => el.classList.remove('wp-new', 'wp-new-seen'), FADE_MS)
+  setTimeout(() => el.classList.remove(...MARKS), FADE_MS)
   saveSeen(mainEl)
   update()
 }
@@ -152,8 +156,17 @@ function markSeen(el: Element) {
 const opaque = (color: string) => color !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(color)
 
 /**
- * An item (a list's, a grid's card): its bar where the bars of blocks are, not in the list's indent
- * by its bullet. Beside something on its left in its row (a card in a grid's second column), in the
+ * A card: a framed box of its own (a border on its left and rounded corners: a grid's card, a form
+ * or details as one, the overview's cards and columns). Its bar is its own left edge, inside it.
+ */
+function isCard(el: Element) {
+  const s = getComputedStyle(el)
+  return parseFloat(s.borderLeftWidth) > 0 && parseFloat(s.borderTopLeftRadius) > 0
+}
+
+/**
+ * A card has its bar on its own left edge (wp-new-card), wherever it is. Another item (a list's):
+ * its bar where the bars of blocks are, not in the list's indent by its bullet. Beside something on its left in its row (a card in a grid's second column), in the
  * middle of the gap between. Else, when the item is in a frame (a card, a board's column: a box
  * with a background of its own, the block itself or in it), in that frame's left padding, its gap
  * covered in the frame's colour. Measured from the block's edge, an item in a second column of cards had its bar at the
@@ -161,8 +174,13 @@ const opaque = (color: string) => color !== 'transparent' && !/^rgba\(.*,\s*0\)$
  * keeps it), so set again after an update that moved things.
  */
 function placeBar(el: Element) {
-  if (el.parentElement === mainEl || !mainEl?.contains(el)) return
+  if (!mainEl?.contains(el)) return
   const item = el as HTMLElement
+  item.classList.toggle('wp-new-card', isCard(el))
+  if (el.parentElement === mainEl || item.classList.contains('wp-new-card')) {
+    for (const p of BAR_PLACE) item.style.removeProperty(p)
+    return
+  }
   let frame: Element | null = null
   let block: Element = el
   for (let p = el.parentElement; p && p !== mainEl; p = p.parentElement) {
@@ -238,7 +256,7 @@ export function carryMark(from: HTMLElement, to: HTMLElement) {
     timers.delete(from)
     return
   }
-  for (const c of ['wp-new', 'wp-new-seen']) if (from.classList.contains(c)) to.classList.add(c)
+  for (const c of MARKS) if (from.classList.contains(c)) to.classList.add(c)
   // where its bar is (placeBar), set inline: the new render has no style for it, and taken away
   // the bar jumps, or slides while it fades
   for (const p of BAR_PLACE) {
