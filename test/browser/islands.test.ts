@@ -38,7 +38,8 @@ for (const [what, before, after] of cases) {
           JSON.stringify({ chat: name, text: `note on ${name}` }),
         )
     const notes = () =>
-      page.$$eval('form .wp-chat-message', ms => ms.map(m => m.textContent!.replace(/^agent/, '')).sort())
+      // the message's own text: its head says who and when (agent 19:25)
+      page.$$eval('form .wp-chat-message .wp-chat-bubble', ms => ms.map(m => m.textContent!.trim()).sort())
     const expected = ['a', 'b'].filter(n => before.includes(`name=${n}}`)).map(n => `note on ${n}`)
     await page.waitForFunction(n => document.querySelectorAll('form .wp-chat-message').length === n, expected.length)
 
