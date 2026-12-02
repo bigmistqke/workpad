@@ -10,7 +10,7 @@ page with a chat named `page` of its own keeps just that.
 Each message shows when it was written, right after who wrote it (`09:14`,
 the full date on hover), and a divider names each new day (Today,
 Yesterday, the weekday, then the date): from the time the server logged it,
-in the reader's own locale and time zone.
+in English on a 24-hour clock, in the reader's own time zone.
 
 Your messages are small pages: write them as you write a page, with any
 block (a form, a details, tabs, a diagram). The reader's are plain markdown:

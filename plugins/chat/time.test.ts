@@ -15,16 +15,15 @@ test('a day is named as short as it can be: today, yesterday, the weekday, the d
   assert.equal(dayLabel(at(11, 31, 10, 2025), now, 'en-GB'), '31 Dec 2025')
 })
 
-test("by the calendar, not 24 hours: last night is yesterday, and in the reader's words", () => {
-  assert.equal(dayLabel(new Date(2026, 11, 1, 23, 59), new Date(2026, 11, 2, 0, 1), 'en-GB'), 'Yesterday')
-  assert.equal(dayLabel(at(11, 1), now, 'nl-NL'), 'Gisteren')
-  assert.equal(dayLabel(at(11, 2), now, 'nl-NL'), 'Vandaag')
+test('by the calendar, not 24 hours: last night is yesterday; in English whatever the browser says', () => {
+  assert.equal(dayLabel(new Date(2026, 11, 1, 23, 59), new Date(2026, 11, 2, 0, 1)), 'Yesterday')
+  assert.equal(dayLabel(at(10, 25), now), 'Wed 25 Nov')
+  assert.equal(clock(new Date(2026, 11, 2, 18, 44)), '18:44')
 })
 
 test("a message's time of day, as the locale writes it", () => {
   assert.equal(clock(new Date(2026, 11, 2, 9, 4), 'en-GB'), '09:04')
   assert.match(clock(new Date(2026, 11, 2, 21, 4), 'en-US'), /^9:04\sPM$/)
-  assert.equal(clock(new Date(2026, 11, 2, 9, 4), 'nl-NL'), '09:04')
 })
 
 test('a divider where the day changes, and before the first; one still being sent starts none', () => {
