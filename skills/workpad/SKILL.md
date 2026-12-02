@@ -223,6 +223,27 @@ without an update for 15 minutes, or past its `--eta`, goes stale, and you
 get a nudge (through your channel, or from `listen --wait`): move it, or
 end it. `workpad status` lists what runs.
 
+### Data that changes by itself
+
+When part of a page shows something that changes while it is open (open
+merge requests, a pipeline, a count of what waits) and you would otherwise
+rewrite the page every few turns to keep it true, write a live block
+instead: it fetches and shows the data itself, and updates in place.
+
+````markdown
+```js live title="Open MRs"
+const mrs = await ctx.run('open-mrs')   // a config command marked live: true
+return table(mrs, { columns: ['iid', 'title', 'pipeline'] })
+```
+````
+
+`ctx.run(name)` reaches only the config's commands marked `live: true`
+(it runs them on the server); `ctx.wb` reads workpad's state (`forms`,
+`pages`, `chats`, `events`, `agents`). Return `table(rows)`,
+`number(value, { label, trend })` or text. A refusal or an error shows on
+the block. `workpad docs live` has the rest. Don't use one for what you
+decided or explained: that stays prose you rework (above).
+
 ### Write for a reader who comes back later
 
 - Start with a TL;DR: two or three lines saying where things stand and what

@@ -517,7 +517,7 @@ that name, so two plugins can't collide:
 
 The built-in plugins are in `plugins/<name>/`: ansi, alert, chat, code,
 comments, details, draft, form (with its input blocks), grid, iframe,
-lightbox, mermaid, quiet, tabs and window. Every project has them (`builtins()` in `plugins/index.ts`); a
+lightbox, live, mermaid, quiet, tabs and window. Every project has them (`builtins()` in `plugins/index.ts`); a
 config's `plugins` add to them, and one with a built-in's name replaces it
 in its place, so options are given by replacing (`code({ themes })`, from
 `@bigmistqke/workpad/code`). The terminal (`/terminal`) and the Claude
@@ -548,6 +548,35 @@ config, like what a config imports itself.
   Code hooks, comments. A behaviour that is half a core protocol and half
   a page's look is neither: named forms are the core's protocol, and how
   they look is the page's.
+
+### Live blocks (`plugins/live/`)
+
+Data that changes while a page is open (open merge requests, a count) was
+kept true by an agent rewriting the page, a turn each time, stale in
+between. A ```` ```js live ```` block holds a script that fetches and shows
+it, again when what it read changed. Of the ways weighed (a source in the
+config, rows pushed from outside, a command written in the page, a script
+in the page), the script in the page won: written where it shows, with the
+config keeping the rules.
+
+- **The page is not trusted; the config is.** An agent can write any
+  script into a page, so it runs in the reader's browser, never on the
+  server, in a frame sandboxed without the page's origin (no cookies, no
+  token) and with a content policy that lets it load and fetch nothing.
+  Its one way out is `ctx`, which the page carries to the plugin's routes:
+  `ctx.run(name)` for the config's commands marked `live: true` (which do
+  any fetching, on the server), and `ctx.wb` for workpad's state through
+  the API client, writes only under `live: { wb: 'write' }`. No
+  `ctx.fetch`: a host list in the config would be a second, weaker door.
+- **Nothing polls.** A command's `every` runs on the server, once for all
+  tabs, and each result goes over the pages' live channel (a plugin's
+  `push`, heard with `api.onPush`); a block that read it runs again. One
+  that read `ctx.wb` runs again when the log or the page changes, at most
+  every two seconds, so a script that writes can't spin.
+- **The core gained only what any plugin could use:** a fence named by a
+  bare attribute (`fence: 'attr'`), the config and the project's state in
+  `setup`, running a config's command on the server, and pushing to the
+  open pages.
 
 ### Comments (`plugins/comments/`)
 

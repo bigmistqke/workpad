@@ -479,6 +479,7 @@ optional:
 import { defineConfig } from '@bigmistqke/workpad'
 import terminal from '@bigmistqke/workpad/terminal'
 import code from '@bigmistqke/workpad/code'
+import { execSync } from 'node:child_process'
 
 export default defineConfig({
   name: 'my-project',            // shown in titles (default: the folder name)
@@ -496,7 +497,14 @@ export default defineConfig({
         for (const f of await ctx.wp.forms({ state: 'open' })) console.log(f.url, f.question)
       },
     },
+    'open-mrs': {                // a page's live blocks may run it: ctx.run('open-mrs')
+      description: 'the open merge requests',
+      live: true,
+      every: '60s',              // the server runs it again by itself, for every open page
+      run: () => JSON.parse(execSync('glab mr list --output json', { encoding: 'utf8' })),
+    },
   },
+  live: { wb: 'read' },          // what a live block's ctx.wb may do: 'read' (the default) or 'write'
 })
 ```
 
@@ -509,9 +517,23 @@ options and arguments, the project, its folder `.workpad/<name>/`, and
 server. `workpad help` lists them, and `workpad mr --help` says what
 one takes. A name is letters, digits, `-` and `_`; one that is a built-in
 command's (`status`), a folder of the core's (`pages`) or a plugin's
-(`chat`) is refused, and the config with it, saying which. A command may
-say `live: true`: reserved for a feature to come, where a page's own
-inline scripts call such commands; it is accepted, and does nothing yet.
+(`chat`) is refused, and the config with it, saying which.
+
+A command that says `live: true` can also be run by a page's live blocks
+(```` ```js live ````, a script run in the reader's browser that shows
+what it returns; `workpad docs live`): `ctx.run('open-mrs')` there asks
+the server, which runs it without arguments and gives the block what its
+`run` returns, as JSON. A command without `live: true` is refused, so the
+config says which doors a page has; the page names one, and never runs
+code on the server itself. `every` (`30s`, `5m`, `1h`) has the server run
+a live command again by itself from the first time a page asks, once for
+all open tabs, sending each new result to them, and the blocks that read
+it run again. Run from the command line, a live command prints its result
+as JSON. `live: { wb }` says what a live block may do with workpad's state
+(`ctx.wb`, the calls of [the API](#the-api-workpads-state-as-data)):
+`'read'`, the default, or `'write'` to also hold, release and settle forms,
+mark answers handled and write pages, from a browser with the project's
+token.
 
 The page's look is CSS custom properties, set in the base stylesheet and
 used by every built-in plugin, which a project's stylesheet overrides:
@@ -550,7 +572,7 @@ Every colour is a `light-dark()` pair, so one line sets it for both themes:
 ```
 
 The built-in plugins are alert, ansi, badge, chat, code, comments, details, draft,
-forge, form, grid, iframe, lightbox, mermaid, quiet, tabs, timeline, toc and window: every
+forge, form, grid, iframe, lightbox, live, mermaid, progress, quiet, tabs, timeline, toc and window: every
 project has them, and `workpad docs` shows how to write each. A config's `plugins` add to
 them, and one with a built-in's name replaces it. The table of contents (`toc`) shows on a page
 that asks for it in its frontmatter (`plugins: { toc: true }`), or on every page with
@@ -592,7 +614,7 @@ file host.
 export default defineConfig({
   build: {
     pages: ['docs/**/*.md', '!docs/notes/**'],    // which pages, as globs; ! leaves out
-    skip: ['form', 'chat', 'comments', 'draft'],   // plugins or blocks left out (this is the default)
+    skip: ['form', 'chat', 'comments', 'draft', 'live'],   // plugins or blocks left out (this is the default)
     out: 'site',                                   // where it goes (default: site)
   },
 })
