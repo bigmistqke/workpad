@@ -528,12 +528,12 @@ function board(projects: BoardProject[], now: number) {
       />
     </div>
     <p class="wp-board-nomatch" hidden>Nothing here matches.</p>
-    <div class="wp-board" data-board="state">
+    <div class="wp-board" data-board="state" data-wp-items>
       ${stateColumn('waiting', 'Waiting for you', '')}
       ${stateColumn('active', 'Active', `changed in the last ${hours} hours`)}
       ${stateColumn('quiet', 'Quiet', '')} ${emptyColumn(empty)}
     </div>
-    <div class="wp-board" data-board="project">
+    <div class="wp-board" data-board="project" data-wp-items>
       ${byProject(projects).map(projectColumn)} ${withDocs.map(docsColumn)} ${emptyColumn(bare)}
     </div>`
 }

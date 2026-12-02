@@ -50,3 +50,25 @@ test('new marker: on the overview, a card added has its bar in its column, not o
   assert.deepEqual(problems(await runBoard(edits)), [])
   assert.deepEqual(problems(await runBoard(edits, 'project')), [])
 })
+
+test('new marker: on the overview, a card only moving to another column marks nothing', { timeout: 60000 }, async () => {
+  // page one/a, changed just now, aged: from Active to Quiet; then removed
+  const edits = [
+    { op: 'age', project: 0, page: 0, text: '' },
+    { op: 'remove', project: 0, page: 0, text: '' },
+  ]
+  assert.deepEqual(problems(await runBoard(edits)), [])
+  assert.deepEqual(problems(await runBoard(edits, 'project')), [])
+})
+
+test('new marker: items of a list only reordered or removed mark nothing', { timeout: 60000 }, async () => {
+  const start: Block[] = [
+    { k: 'p', text: 'A paragraph.' },
+    { k: 'list', items: ['one', 'two', 'three'] },
+  ]
+  const edits = [
+    { op: 'list-swap', a: 0, b: 0, text: '' },
+    { op: 'list-remove', a: 0, b: 2, text: '' },
+  ]
+  assert.deepEqual(problems(await runPage(edits, start)), [])
+})

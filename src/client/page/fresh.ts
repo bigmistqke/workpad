@@ -22,6 +22,7 @@ let core: Api | undefined
 // form's state, a mark, a key), and not part of what the server sent
 const SERVER_MARKS = new Set([
   'data-wp-at',
+  'data-wp-items',
   'data-wp-key',
   'data-wp-maximize',
   'data-wp-other',
@@ -303,8 +304,11 @@ export function trackInitial(main: HTMLElement, page: string, api: Api) {
 // ---- items --------------------------------------------------------------------------------------
 // A list is often one block (the overview's pages, a long list on a page): one item new in it would
 // mark the whole list. In a block that changed, the items whose content was not on the page before
-// are what is new, and only they are marked; the block only when no item of it is new (what changed
-// is outside its lists, or an item went).
+// are what is new, and only they are marked; the block only when no item of it is new and what
+// changed is outside its items. Items that only moved (sorted again, from one of its lists to
+// another: a card going from one column of the overview to the next) or went are nothing new to
+// show: marking the whole list for them marked what the reader had seen. A block the server marks
+// `data-wp-items` (the overview's boards) is news only in its items: never marked as a whole.
 
 /** An item's signature: its content, not its own attributes (its place in a sort) nor the times shown in it. */
 function itemSignature(li: Element) {
@@ -317,42 +321,57 @@ function itemSignature(li: Element) {
 /** The page's list items, but those in something quiet. */
 const itemsOf = (root: Element) => [...root.querySelectorAll('li')].filter(li => !li.closest('[data-wp-quiet]'))
 
-/** How many of each item signature are on the page: what the next update compares with. */
+/** A block with items, without them: what changes in it outside its lists. */
+function skeleton(block: Element) {
+  const clone = block.cloneNode(true) as Element
+  for (const li of clone.querySelectorAll('li')) li.remove()
+  for (const list of clone.querySelectorAll('ul, ol')) if (!list.children.length) list.remove()
+  for (const t of clone.querySelectorAll('time[data-ts]')) t.textContent = ''
+  return signature(clone)
+}
+
+const add = (counts: Map<string, number>, key: string) => counts.set(key, (counts.get(key) ?? 0) + 1)
+/** Take one `key` from `counts`; whether there was one. */
+const take = (counts: Map<string, number>, key: string) => {
+  const left = counts.get(key) ?? 0
+  if (left > 0) counts.set(key, left - 1)
+  return left > 0
+}
+
+/** How many of each item signature, and of each skeleton of a block with items, are on the page: what the next update compares with. */
 let itemsBefore = new Map<string, number>()
+let skeletonsBefore = new Map<string, number>()
 export function countItems(main: HTMLElement) {
   mainEl = main
   itemsBefore = new Map()
-  for (const li of itemsOf(main)) {
-    const sig = itemSignature(li)
-    itemsBefore.set(sig, (itemsBefore.get(sig) ?? 0) + 1)
-  }
+  skeletonsBefore = new Map()
+  for (const li of itemsOf(main)) add(itemsBefore, itemSignature(li))
+  for (const block of main.children) if (itemsOf(block).length) add(skeletonsBefore, skeleton(block))
 }
 
 /** The new items in a block that changed: the innermost ones, as an item new inside makes its parent differ too. */
 function newItems(block: Element, before: Map<string, number>) {
-  const fresh = itemsOf(block).filter(li => {
-    const sig = itemSignature(li)
-    const left = before.get(sig) ?? 0
-    if (left > 0) before.set(sig, left - 1)
-    return left === 0
-  })
+  const fresh = itemsOf(block).filter(li => !take(before, itemSignature(li)))
   return fresh.filter(li => !fresh.some(other => other !== li && li.contains(other)))
 }
 
 /** After a live update: blocks whose content was not on the page before are new, or in a list, the items. */
 export function trackUpdate(main: HTMLElement, previous: string[], next: string[]) {
   const before = new Map<string, number>()
-  for (const s of previous) before.set(s, (before.get(s) ?? 0) + 1)
+  for (const s of previous) add(before, s)
   const items = new Map(itemsBefore)
+  const skeletons = new Map(skeletonsBefore)
   const blocks = [...main.children]
   blocks.forEach((el, i) => {
     const sig = next[i]
     sigOf.set(el, sig)
-    const left = before.get(sig) ?? 0
-    if (left > 0) return before.set(sig, left - 1)
+    if (take(before, sig)) return
     const fresh = newItems(el, items)
-    if (fresh.length) fresh.forEach(markNew)
-    else markNew(el)
+    if (fresh.length) return fresh.forEach(markNew)
+    if (el.matches('[data-wp-items]')) return
+    // what changed is that items moved or went, and nothing else
+    if (take(skeletons, skeleton(el))) return
+    markNew(el)
   })
   countItems(main)
   for (const el of [...unseen]) if (!el.isConnected) unseen.delete(el)

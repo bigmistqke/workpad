@@ -5,7 +5,9 @@
 // - Watched every frame: while an element is marked, its bar is where it ends up (it fades in and
 //   out, it never slides in); once unmarked, it has no shadow left.
 // - After an update (window.__wpProbe.check()): only what was not on the page before is marked
-//   (or what was marked already, unchanged), and what is new is marked; the bar overlaps no other
+//   (or what was marked already, unchanged), and what is new is marked; a block is marked as a whole
+//   only when something outside its items changed, not when its items moved or went, and the
+//   overview's boards never; the bar overlaps no other
 //   element, stays in the frame it is in (a card, a column) and covers its gap in the colour of that
 //   frame; marking doesn't change the element's own box-shadow or its ::before and ::after.
 import fs from 'node:fs'
@@ -76,7 +78,20 @@ export function probe() {
     return m
   }
 
-  let before = { blocks: new Map<string, number>(), items: new Map<string, number>(), marked: new Map<Element, string>() }
+  /** A block without its items: what a change outside its lists changes. */
+  const skeleton = (el: Element) => {
+    const clone = el.cloneNode(true) as Element
+    for (const li of clone.querySelectorAll('li')) li.remove()
+    for (const l of clone.querySelectorAll('ul, ol')) if (!l.children.length) l.remove()
+    return norm(clone)
+  }
+
+  let before = {
+    blocks: new Map<string, number>(),
+    items: new Map<string, number>(),
+    marked: new Map<Element, string>(),
+    skeletons: [] as string[],
+  }
 
   // ---- the bar's geometry ----
   const px = (v: string) => parseFloat(v) || 0
@@ -185,6 +200,7 @@ export function probe() {
         blocks: count([...m.children].map(c => norm(c))),
         items: count(items(m).map(li => norm(li, false))),
         marked: new Map([...m.querySelectorAll('.wp-new')].map(el => [el, norm(el, el.tagName !== 'LI')])),
+        skeletons: [...m.children].map(skeleton),
       }
     },
     check() {
@@ -201,7 +217,15 @@ export function probe() {
       for (const el of m.querySelectorAll('.wp-new')) {
         // marked before and unchanged: still unseen, rightly marked
         if (before.marked.get(el) === norm(el, el.tagName !== 'LI')) continue
+        // the overview: its news is in its cards, the board as a whole is everything
+        if (el.matches('.wp-board')) problems.push(`the whole ${describe(el)} is marked new`)
         if (!isNew(el)) problems.push(`${describe(el)} is marked new, but it was on the page before`)
+        // a block marked as a whole: something in it outside its items changed; not when its items
+        // only moved (in it, or from one of its lists to another) or went
+        else if (el.parentElement === m) {
+          if (before.skeletons.includes(skeleton(el)))
+            problems.push(`${describe(el)} is marked new as a whole, but only its items moved or went`)
+        }
       }
       // what is new is marked: an item new in a list, the innermost; a block without items
       const fresh = items(m).filter(isNew)

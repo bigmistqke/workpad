@@ -89,7 +89,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
     assert.match(index, /src="\/_\/runtime\.js"/)
     assert.match(index, /<title>workpad<\/title>/)
     const board = (view: string) =>
-      new RegExp(`<div class="wp-board" data-board="${view}">([\\s\\S]*?)</div>\\s*(<div|<p)`).exec(index)?.[1] ?? ''
+      new RegExp(`<div class="wp-board" data-board="${view}" data-wp-items>([\\s\\S]*?)</div>\\s*(<div|<p)`).exec(index)?.[1] ?? ''
     const columns = (html: string) =>
       [...html.matchAll(/<section class="wp-board-column[^"]*">([\s\S]*?)<\/section>/g)].map(m => m[1]!)
     // by state: the page with a question waiting first, the rest changed just now
@@ -157,7 +157,7 @@ test('a held question waits for no one: not open in the index, its page not in t
       .pages.find(p => p.page === 'plan')!
   const waiting = async () =>
     /<h2>Waiting for you<\/h2>[\s\S]*?href="\/rg\/develop\/plan"/.test(
-      /data-board="state">([\s\S]*?)<\/section>/.exec(await (await fetch(`${base}/`)).text())?.[1] ?? '',
+      /data-board="state" data-wp-items>([\s\S]*?)<\/section>/.exec(await (await fetch(`${base}/`)).text())?.[1] ?? '',
     )
   append('workpad:hold', { forms: ['pick'], reason: 'waits for !2145' })
   try {

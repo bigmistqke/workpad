@@ -1044,7 +1044,11 @@ interface above; in the browser, the page module (`src/client/page/`).
      not on the page before get the bar instead, lined up with the blocks'
      bars, or, in a frame (a card, a column of the overview: a box with a
      background of its own), in that frame's left padding, so it never lands
-     on a card beside it; the block itself only when none of its items is new. An item's
+     on a card beside it; the block itself only when none of its items is new
+     and something outside its items changed. Items that only moved (sorted
+     again, a card going to another column of the overview) or went are not
+     news: they mark nothing. A block marked `data-wp-items` (the overview's
+     boards) is news only in its items, never as a whole. An item's
      own attributes (its place in a sort) and the times shown in it are not
      its content. Content inside a `[data-wp-quiet]` element (the `quiet` block writes
      one) does not count: it can appear, change or go without marking its
