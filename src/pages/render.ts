@@ -2,7 +2,7 @@
 // directives and fences handed to the plugins' blocks (markdown.ts); repository files show as highlighted
 // code, folders as listings with their README on top; around all of it goes the page's frame.
 // What the page draws itself is built with `html` (../html.ts), which escapes every value.
-import { fileFilter } from '../files.ts'
+import { fileFilter, type FileFilter } from '../files.ts'
 import { FRONTMATTER } from '../site.ts'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -135,7 +135,7 @@ const MARKDOWN = /\.(md|markdown)$/i
  * built copies and dependencies stay out; elsewhere a walk that skips the usual build and
  * dependency folders. The project's own pages (.workpad/) are listed apart.
  */
-function documentsIn(dir: string, shows: (rel: string) => boolean = rel => fileFilter().shows(rel)) {
+function documentsIn(dir: string, { shows, mayHold }: Pick<FileFilter, 'shows'> & Partial<Pick<FileFilter, 'mayHold'>> = fileFilter()) {
   let files: string[]
   try {
     files = execFileSync(
@@ -155,9 +155,12 @@ function documentsIn(dir: string, shows: (rel: string) => boolean = rel => fileF
         return
       }
       for (const e of entries) {
+        const child = path.posix.join(rel, e.name)
         if (e.isDirectory()) {
-          if (!SKIP.has(e.name) && !e.name.startsWith('.')) walk(path.posix.join(rel, e.name))
-        } else if (MARKDOWN.test(e.name)) files.push(path.posix.join(rel, e.name))
+          // only into a folder that can hold something shown: with an include naming docs, a few
+          // folders, not each of a checkout's thousands (a container without git walks)
+          if (!SKIP.has(e.name) && !e.name.startsWith('.') && (!mayHold || mayHold(child))) walk(child)
+        } else if (MARKDOWN.test(e.name)) files.push(child)
       }
     }
     walk('')
@@ -267,7 +270,8 @@ export async function filesFold(dir: string, base: string): Promise<{ count: num
  * written here), by when last updated, or by title; each row carries what it is sorted by.
  */
 function documentList(ctx: RenderContext) {
-  return documentsOf(ctx.project.dir, ctx.base ?? '', ctx.urlFor, false, ctx.project.shows)
+  const { shows, mayHold } = ctx.project
+  return documentsOf(ctx.project.dir, ctx.base ?? '', ctx.urlFor, false, shows && { shows, mayHold })
 }
 
 /**
@@ -349,10 +353,10 @@ function documentsOf(
   base: string,
   urlFor: (abs: string) => string | null,
   folded = false,
-  shows?: (rel: string) => boolean,
+  filter?: Pick<FileFilter, 'shows'> & Partial<Pick<FileFilter, 'mayHold'>>,
   open = false,
 ) {
-  const docs = documentsIn(dir, shows).map(f => docOf(dir, f))
+  const docs = documentsIn(dir, filter).map(f => docOf(dir, f))
   if (!docs.length) return ''
   if (folded) return documentTree(docs, dir, base, urlFor, open)
   const ctx = { project: { dir }, base, urlFor }

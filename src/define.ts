@@ -571,9 +571,16 @@ export interface PagesSource extends StoredBase {
 export interface RenderContext {
   /**
    * `files`: whether its own files are served; `shows`: which of them (a path in the project
-   * folder, with `/`), as its `files` setting says
+   * folder, with `/`), as its `files` setting says; `mayHold`: whether a folder can hold one, so a
+   * walk looking for them goes into no other
    */
-  project: { name: string; dir: string; files: boolean; shows?: (rel: string) => boolean }
+  project: {
+    name: string
+    dir: string
+    files: boolean
+    shows?: (rel: string) => boolean
+    mayHold?: (rel: string) => boolean
+  }
   /**
    * The URL the browser loads a file from: a client module, a stylesheet, an image next to a
    * block. Files are served only once asked for, and are watched from then on:

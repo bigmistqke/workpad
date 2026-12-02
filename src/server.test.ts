@@ -368,6 +368,26 @@ test("the config's files: include and exclude say which of the project's files a
   assert.doesNotMatch(root, />src\/</, 'a folder holding nothing shown is not listed')
 })
 
+test("the project's documents are looked for only in the folders its files can show (no git: walked)", async t => {
+  const { base, dir } = await serve({ 'config.ts': "export default { files: { include: ['docs/**', '*.md'] } }\n" })
+  for (const file of ['README.md', 'docs/guide.md', 'src/deep/er/notes.md', 'services/x/README.md'])
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }), fs.writeFileSync(path.join(dir, file), '# T\n')
+  await fetch(`${base}/q`) // the config loads
+  const read: string[] = []
+  const readdir = fs.readdirSync
+  t.mock.method(fs, 'readdirSync', function (this: unknown, p: fs.PathLike, ...rest: unknown[]) {
+    read.push(String(p))
+    return (readdir as (...a: unknown[]) => unknown).call(this, p, ...rest)
+  })
+  const front = await (await fetch(`${base}/`)).text()
+  t.mock.restoreAll()
+  assert.match(front, /docs\/guide\.md/, 'a document the include names is listed')
+  assert.doesNotMatch(front, /notes\.md/)
+  const into = (folder: string) => read.some(p => p.startsWith(path.join(dir, folder)))
+  assert.ok(into('docs'), 'the folder the include names is walked')
+  assert.ok(!into('src') && !into('services'), `no folder the include can't reach is walked: ${read.join(', ')}`)
+})
+
 test('every page ends with a chat, unless it says not to or has one of that name; a repository file has none', async () => {
   const { base, dir, server } = await serve()
   const pages = path.join(dir, '.workpad', 'pages')

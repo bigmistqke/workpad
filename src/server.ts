@@ -373,7 +373,13 @@ export function createServer(
   }
 
   const context = () => ({
-    project: { name: projectName(), dir: project.dir, files: !!FILES, shows: (rel: string) => FILTER.shows(rel) },
+    project: {
+      name: projectName(),
+      dir: project.dir,
+      files: !!FILES,
+      shows: (rel: string) => FILTER.shows(rel),
+      mayHold: (rel: string) => FILTER.mayHold(rel),
+    },
     asset,
     urlFor,
     base,
