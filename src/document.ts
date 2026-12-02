@@ -122,17 +122,17 @@ const DOCK_STYLE =
   '[data-wp-slot]:not(#wp-dock),[data-wp-slot]>[data-plugin]{display:contents}' +
   // toasts (api.toast): labels in the corner, in the page's theme colours where it has them
   '.wp-toasts{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.wp-toasts:empty{display:none}' +
-  '.wp-toast{display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:5px 12px;border-radius:99px;font:600 .8rem/1.4 var(--sans,system-ui,sans-serif);background:var(--accent,#1d5bbf);color:var(--accent-text,#fff);border:1px solid transparent;box-shadow:0 2px 10px rgb(0 0 0/.18)}' +
+  '.wp-toast{display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:5px 16px;border-radius:99px;font:600 .8rem/1.4 var(--sans,system-ui,sans-serif);background:var(--accent,#1d5bbf);color:var(--accent-text,#fff);border:1px solid transparent;box-shadow:0 2px 10px rgb(0 0 0/.18)}' +
   '.wp-toast[hidden]{display:none}.wp-toast[data-kind=warn]{background:var(--warn,#6b4fc0)}.wp-toast[data-kind=alert]{background:var(--bad,#c4352b);color:#fff}' +
   // where an agent scrolled the page to, lit up a moment
   '@keyframes wp-flash{from{outline-color:var(--accent,#1d5bbf)}to{outline-color:transparent}}.wp-flash{outline:3px solid transparent;outline-offset:6px;border-radius:4px;animation:wp-flash 2s ease-out}' +
-  '.wp-toast-dismiss{margin-right:-4px;padding:0 4px;border-left:1px solid rgb(255 255 255/.35);opacity:.75}.wp-toast-dismiss:hover{opacity:1}' +
+  '.wp-toast-dismiss{margin-right:-11px;padding:0 4px 0 10px;border-left:1px solid rgb(255 255 255/.35);opacity:.75}.wp-toast-dismiss:hover{opacity:1}' +
   // a toast's details (ToastOptions.details): a ▸ on its line, unfolding them under it
   '.wp-toast{max-width:min(24rem,calc(100vw - 32px));text-align:left}.wp-toast-more{margin:0 -4px 0 -2px;padding:0 4px;opacity:.75}.wp-toast-more:hover{opacity:1}' +
   '.wp-toast[data-open]{flex-wrap:wrap;border-radius:12px}.wp-toast-details{flex-basis:100%;padding:2px 0 3px;font-weight:400;cursor:text}.wp-toast-details[hidden]{display:none}' +
   // a quiet toast (kind quiet): a pill like the others, in the page's colours, on one line (a long
   // text cut with …), its time after it, and its bar (if any) a thin line along its bottom edge
-  '.wp-toast[data-kind=quiet]{position:relative;overflow:hidden;max-width:min(20rem,calc(100vw - 32px));padding:5px 14px 6px;background:var(--surface,#fff);color:var(--text,#1b1c1e);border:1px solid var(--border,#e3e5e9);box-shadow:0 2px 10px rgb(0 0 0/.12);font-weight:500}' +
+  '.wp-toast[data-kind=quiet]{position:relative;overflow:hidden;max-width:min(20rem,calc(100vw - 32px));padding:5px 18px 6px;background:var(--surface,#fff);color:var(--text,#1b1c1e);border:1px solid var(--border,#e3e5e9);box-shadow:0 2px 10px rgb(0 0 0/.12);font-weight:500}' +
   '.wp-toast[data-kind=quiet] .wp-toast-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
   '.wp-toast-meta{color:var(--muted,#696e76);font-weight:400;font-size:.94em;white-space:nowrap}' +
   '.wp-toast-bar{position:absolute;left:0;right:0;bottom:0;height:2px;overflow:hidden;background:color-mix(in srgb,var(--muted,#696e76) 22%,transparent)}' +
