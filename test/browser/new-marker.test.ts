@@ -71,6 +71,21 @@ test('new marker: an item added that a list further down also has is marked', { 
   assert.deepEqual(problems(await runPage([{ op: 'list-insert', a: 0, b: 1, text: 'shared' }], start)), [])
 })
 
+test('new marker: a marked item reused by the update for other content does not take its mark along', { timeout: 60000 }, async () => {
+  const start: Block[] = [
+    { k: 'grid', cols: 2, cards: [{ form: true, title: 'A', body: 'Form a.', list: ['a1', 'a2'] }] },
+    { k: 'grid', cols: 2, cards: [{ form: true, title: 'B', body: 'Form b.', list: ['b1', 'b2'] }] },
+  ]
+  const edits = [
+    // an item of form B changed: marked
+    { op: 'card-list-edit', a: 1, b: 1, text: 'b2, changed' },
+    // a form card put first: the forms are named by place (f1, f2, ...), so B's name is now A's and
+    // the update moves B's element, mark and all, to A's place, patched into A's content
+    { op: 'card-insert', a: 0, b: 0, text: 'New' },
+  ]
+  assert.deepEqual(problems(await runPage(edits, start)), [])
+})
+
 test('new marker: items of a list only reordered or removed mark nothing', { timeout: 60000 }, async () => {
   const start: Block[] = [
     { k: 'p', text: 'A paragraph.' },

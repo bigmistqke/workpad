@@ -183,6 +183,43 @@ function placeBar(el: Element) {
   item.style.setProperty('--wp-new-cover', style.backgroundColor)
 }
 
+const BAR_PLACE = ['--wp-new-at', '--wp-new-cover']
+
+/** What an element shows: its content, not its own attributes, the times in it or where bars are placed. */
+function contentOf(el: Element) {
+  const clone = el.cloneNode(true) as Element
+  for (const { name } of [...clone.attributes]) clone.removeAttribute(name)
+  for (const n of clone.querySelectorAll<HTMLElement>('[style]')) {
+    for (const p of BAR_PLACE) n.style.removeProperty(p)
+    if (!n.style.length) n.removeAttribute('style')
+  }
+  for (const t of clone.querySelectorAll('time[data-ts]')) t.textContent = ''
+  return signature(clone)
+}
+
+/**
+ * A live update patches `from` into `to`. A mark goes over with it only when what the element shows
+ * stays the same: elements are reused for other content (an item patched into the next one, a form
+ * moved by its id into another block), and a mark that went along marked content the reader had
+ * seen. Dropped, the element is new again only if its new content is (trackUpdate).
+ */
+export function carryMark(from: HTMLElement, to: HTMLElement) {
+  if (!from.classList.contains('wp-new')) return
+  if (contentOf(from) !== contentOf(to)) {
+    unseen.delete(from)
+    clearTimeout(timers.get(from))
+    timers.delete(from)
+    return
+  }
+  for (const c of ['wp-new', 'wp-new-seen']) if (from.classList.contains(c)) to.classList.add(c)
+  // where its bar is (placeBar), set inline: the new render has no style for it, and taken away
+  // the bar jumps, or slides while it fades
+  for (const p of BAR_PLACE) {
+    const v = from.style.getPropertyValue(p)
+    if (v && !to.style.getPropertyValue(p)) to.style.setProperty(p, v)
+  }
+}
+
 function markNew(el: Element) {
   // a block that is quiet as a whole is never news
   if (el.matches('[data-wp-quiet]')) return

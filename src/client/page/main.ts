@@ -5,7 +5,7 @@
 import morphdom from 'morphdom'
 import type { Api, PageHandle, PluginMount } from '../../define.ts'
 import type { ClientApi, Mount } from '../../define.ts'
-import { countItems, markChanged, signature, signaturesOf, trackInitial, trackUpdate } from './fresh'
+import { carryMark, countItems, markChanged, signature, signaturesOf, trackInitial, trackUpdate } from './fresh'
 import { currentTheme, setThemePreference, themePreference, type ThemePreference } from './theme'
 import { trackWaiting } from './waiting'
 import { trackElsewhere } from './elsewhere'
@@ -144,8 +144,6 @@ let blockSigs: string[] = []
 
 const FIELD = (n: Element): n is HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement =>
   n instanceof HTMLInputElement || n instanceof HTMLTextAreaElement || n instanceof HTMLSelectElement
-const KEEP_CLASSES = ['wp-new', 'wp-new-seen']
-const BAR_PLACE = ['--wp-new-at', '--wp-new-cover']
 
 /** Patch the page in place: focus, caret, typed values, open <details> and unchanged islands survive. */
 /**
@@ -271,13 +269,8 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
       for (const { name, value } of [...from.attributes])
         if (name.startsWith('data-wp-') && name !== 'data-wp-mounted' && !to.hasAttribute(name))
           to.setAttribute(name, value)
-      for (const c of KEEP_CLASSES) if (from.classList.contains(c)) to.classList.add(c)
-      // where a marked item's bar is (fresh.ts's placeBar), set inline: the new render has no style
-      // for it, and taken away the bar jumps, or slides while it fades
-      for (const p of BAR_PLACE) {
-        const v = from.style.getPropertyValue(p)
-        if (v && !to.style.getPropertyValue(p)) to.style.setProperty(p, v)
-      }
+      // the new-content mark, if what it shows stays the same
+      carryMark(from, to)
       return true
     },
     // An element morphdom discards can hold an island it is about to move elsewhere (a form that
