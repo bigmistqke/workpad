@@ -1366,7 +1366,8 @@ input.wp-board-search::placeholder {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: color-mix(in srgb, var(--text) 72%, var(--muted));
 }
-/* a running progress on the page (plugins/progress): a small bar and its line */
+/* a running progress on the page (plugins/progress): a small bar and its line, as quiet as the card's
+   other metadata (the title and what waits on it lead), a step above when it changed */
 .wp-board-card > .wp-board-progress {
   flex: 1 1 100%;
   display: flex;
@@ -1374,6 +1375,7 @@ input.wp-board-search::placeholder {
   gap: var(--space-sm);
   min-width: 0;
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  color: var(--muted);
 }
 .wp-board-progress[data-stale] {
   opacity: 0.55;
@@ -1403,8 +1405,8 @@ input.wp-board-search::placeholder {
 }
 .wp-board-progress-dot {
   flex: none;
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--accent);
 }
