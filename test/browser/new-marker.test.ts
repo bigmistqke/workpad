@@ -136,6 +136,15 @@ test('new marker: an item edited in a card marks the item, not the card', { time
   assert.deepEqual(problems(await runPage([{ op: 'card-list-edit', a: 0, b: 0, text: 'one a, changed' }], GRID)), [])
 })
 
+// a new grid's cards each get their bar on their own edge; a new list keeps one bar beside it
+test('new marker: a new grid of cards marks each card, not the grid', { timeout: 60000 }, async () => {
+  assert.deepEqual(problems(await runPage([{ op: 'insert-block', a: 0, b: 0, text: 'New', kind: 'grid' }], GRID)), [])
+})
+
+test('new marker: a new list is marked as a whole', { timeout: 60000 }, async () => {
+  assert.deepEqual(problems(await runPage([{ op: 'insert-block', a: 0, b: 2, text: 'New', kind: 'list' }], GRID)), [])
+})
+
 // form cards are named by their place on the page (f1, f2, ...): a form put in, taken out or moved
 // renames the forms after it, which the reader does not see
 test('new marker: a form card put into one grid marks it alone, not the renamed forms of the next', { timeout: 60000 }, async () => {

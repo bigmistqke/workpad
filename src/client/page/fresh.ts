@@ -419,7 +419,8 @@ export function trackInitial(main: HTMLElement, page: string, api: Api) {
 // it shows outside the items in it (its skeleton). In a block that changed, the items whose own
 // content was not on the page before are what is new, and only they are marked, the outermost: a new
 // card, not also each of its items. The block itself is marked when its own content is new and it
-// holds nothing that was there before (a new list), or when none of its items is new and something outside them changed. Content is
+// holds nothing that was there before (a new list; a new grid, which shows nothing itself, has its
+// cards marked), or when none of its items is new and something outside them changed. Content is
 // what the reader sees of it (shown), not what names it nor its times. Items that only moved (sorted again, from one of its lists to another: a
 // card going from one column of the overview to the next) or went are nothing new to show, and
 // neither is an item that holds them: marking it for them marked what the reader had seen.
@@ -538,8 +539,12 @@ export function trackUpdate(main: HTMLElement, previous: string[], next: string[
     if (!all.length) return take(looks, blockLook(el)) ? undefined : markNew(el)
     const fresh = newItems(el, items)
     const own = !take(skeletons, skeleton(el, false))
-    // a new block, nothing in it there before: the block, not each of its items
-    if (own && fresh.length && all.every(it => fresh.some(f => f.contains(it)))) return markNew(el)
+    // a new block, nothing in it there before: the block (a new list); but when it shows nothing of
+    // its own and its items are cards (a new grid), each card, on its own edge, as anywhere
+    if (own && fresh.length && all.every(it => fresh.some(f => f.contains(it)))) {
+      if (fresh.every(isCard) && !bare(el).textContent!.trim()) return fresh.forEach(markNew)
+      return markNew(el)
+    }
     if (fresh.length) return fresh.forEach(markNew)
     // nothing new in its items: they moved or went, and the block is news only if it changed itself
     if (own) markNew(el)

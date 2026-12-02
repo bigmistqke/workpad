@@ -1059,8 +1059,11 @@ interface above; in the browser, the page module (`src/client/page/`).
      beside them, framed or not. A card whose text changed is marked, one whose list item
      changed has that item marked, not itself. The block itself is marked
      only when its own content is new and nothing in it was there before
-     (a new list, a new grid), or when none of its items is new and
-     something outside its items changed. Items that only moved (sorted
+     (a new list), or when none of its items is new and something outside
+     its items changed. A new block that shows nothing of its own and
+     holds cards (a new grid) has each card marked on its own edge
+     instead: a bar beside the whole grid looked like none of the card
+     bars the reader knows. Items that only moved (sorted
      again, cards reordered, a card going to another column of the
      overview) or went are not news: they mark nothing, and neither does
      the card or column that held them. What the overview derives from its

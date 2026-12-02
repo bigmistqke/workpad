@@ -10,7 +10,8 @@
 //   (or what was marked already, unchanged), and what is new is marked, it or what holds it; items
 //   are a list's, a grid's cards and the overview's columns, and nest; a block or an item is marked
 //   as a whole only when something outside its items changed, not when its items changed, moved
-//   or went, and the overview's boards never, its columns only when new. Content is what the reader sees: not
+//   or went, a block that holds cards and shows nothing itself (a grid) never (its cards are), and
+//   the overview's boards never, its columns only when new. Content is what the reader sees: not
 //   what names an element (a form's name, which moves with its place), nor a time, unless it is
 //   later than before (written again). The bar overlaps no other
 //   element, stays in the frame it is in (a card, a column) and covers its gap in the colour of that
@@ -337,6 +338,11 @@ export function probe() {
         const n = skeleton(el)
         return unpaired(skels.get(n), before.skeletons.get(n))
       }
+      /** the outermost items in `el` */
+      const outer = (el: Element) => {
+        const all = items(el)
+        return all.filter(it => !all.some(o => o !== it && o.contains(it)))
+      }
       // marked before and unchanged: still unseen, rightly marked
       const kept = (el: Element) => before.marked.get(el) === key(el)
       const marked = [...m.querySelectorAll('.wp-new')]
@@ -351,6 +357,10 @@ export function probe() {
         // not when its items only changed, moved (in it, or from one of its lists to another) or went
         if (items(el).length && surplus(el) && !skeletonSurplus(el))
           problems.push(`${describe(el)} is marked new as a whole, but only its items changed, moved or went`)
+        // what holds cards and shows nothing itself (a grid): its cards are marked, each on its own edge
+        const cards = outer(el)
+        if (cards.length && cards.every(framed) && !(bare(el).textContent ?? '').trim())
+          problems.push(`${describe(el)} is marked new as a whole, not each of its cards`)
       }
       // of each content, no more marked than there are more of it than before: only what is new
       const groups = new Map<string, Element[]>()
