@@ -362,6 +362,9 @@ const itemsOf = (root: Element) => [...root.querySelectorAll('li')].filter(li =>
 function skeleton(block: Element) {
   const clone = block.cloneNode(true) as Element
   for (const li of clone.querySelectorAll('li')) li.remove()
+  // and the white space that was between them, which counts them still
+  for (const list of [clone, ...clone.querySelectorAll('ul, ol')].filter(l => l.matches('ul, ol')))
+    for (const n of [...list.childNodes]) if (n.nodeType === Node.TEXT_NODE && !n.textContent!.trim()) n.remove()
   for (const list of clone.querySelectorAll('ul, ol')) if (!list.children.length) list.remove()
   for (const t of clone.querySelectorAll('time[data-ts]')) t.textContent = ''
   return signature(clone)

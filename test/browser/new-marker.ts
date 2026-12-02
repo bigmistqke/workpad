@@ -83,7 +83,8 @@ export function probe() {
     const clone = el.cloneNode(true) as Element
     for (const li of clone.querySelectorAll('li')) li.remove()
     for (const l of clone.querySelectorAll('ul, ol')) if (!l.children.length) l.remove()
-    return norm(clone)
+    // the white space between items: lists of 1 and of 3 items have one skeleton
+    return norm(clone).replace(/(<[uo]l[^>]*>)\s+/g, '$1').replace(/>\s+(<\/[uo]l>)/g, '>$1')
   }
 
   let before = {
@@ -126,6 +127,12 @@ export function probe() {
       } else if (s.length) tell(el, `${describe(el)}, no longer marked, still has a shadow at x ${s.map(s => s.x).join(', ')}`)
     }
     requestAnimationFrame(watch)
+
+  // what was marked since the snapshot: a mark can be seen and gone before a slow check looks
+  let markedSince = new Set<Element>()
+  new MutationObserver(records => {
+    for (const r of records) if ((r.target as Element).classList?.contains('wp-new')) markedSince.add(r.target as Element)
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] })
   }
   requestAnimationFrame(watch)
 
@@ -195,12 +202,13 @@ export function probe() {
   const self: Probe = {
     keys: () => [...main().children].map(c => (c as HTMLElement).dataset.wpBlock ?? '').join(' '),
     snapshot() {
+      markedSince = new Set()
       const m = main()
       before = {
         blocks: count([...m.children].map(c => norm(c))),
         items: count(items(m).map(li => norm(li, false))),
         marked: new Map([...m.querySelectorAll('.wp-new')].map(el => [el, norm(el, el.tagName !== 'LI')])),
-        skeletons: [...m.children].map(skeleton),
+        skeletons: [...m.children].filter(c => items(c).length).map(skeleton),
       }
     },
     check() {
@@ -244,7 +252,7 @@ export function probe() {
           if (isLi(el)) return !freshItems.some(o => el.contains(o) && key(o) !== key(el))
           return !items(el).length
         })
-        const marks = group.filter(el => marked.includes(el)).length
+        const marks = group.filter(el => marked.includes(el) || markedSince.has(el)).length
         if (marks < Math.min(extra, required.length))
           problems.push(`${describe(group[0])} is new, but not marked (${marks} of ${extra} more copies)`)
       }
@@ -276,7 +284,7 @@ export type Block =
 /** An edit, as data: what it does to the page, with numbers that pick what (taken modulo what is there). */
 export type PageEdit = { op: string; a: number; b: number; text: string; kind?: string }
 
-function markdown(blocks: Block[]) {
+export function markdown(blocks: Block[]) {
   let form = 0
   const card = (c: Card) => {
     const list = c.list.length ? `\n\n${c.list.map(i => `- ${i}`).join('\n')}` : ''
@@ -318,7 +326,7 @@ function newCard(text: () => string, a: number): Card {
 }
 
 /** Apply an edit to the blocks; false when there is nothing for it to act on. */
-function applyPageEdit(blocks: Block[], e: PageEdit): boolean {
+export function applyPageEdit(blocks: Block[], e: PageEdit): boolean {
   let n = 0
   const text = () => `${e.text}${n++ ? n : ''}`
   const lists = blocks.filter(b => b.k === 'list') as Extract<Block, { k: 'list' }>[]
@@ -441,7 +449,7 @@ export const PAGE_OPS = [
   'block-dup',
 ]
 
-const START: Block[] = [
+export const START: Block[] = [
   { k: 'h', text: 'Start' },
   { k: 'p', text: 'An opening paragraph.' },
   { k: 'list', items: ['first item', 'second item', 'third item'] },
