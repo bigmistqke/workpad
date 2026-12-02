@@ -5,9 +5,10 @@
 // - Watched every frame: while an element is marked, its bar is where it ends up (it fades in and
 //   out, it never slides in); once unmarked, it has no shadow left.
 // - After an update (window.__wpProbe.check()): only what was not on the page before is marked
-//   (or what was marked already, unchanged), and what is new is marked; a block is marked as a whole
-//   only when something outside its items changed, not when its items moved or went, and the
-//   overview's boards never; the bar overlaps no other
+//   (or what was marked already, unchanged), and what is new is marked, it or what holds it; items
+//   are a list's, a grid's cards and the overview's columns, and nest; a block or an item is marked
+//   as a whole only when something outside its items changed, not when its items changed, moved
+//   or went, and the overview's boards never, its columns only when new; the bar overlaps no other
 //   element, stays in the frame it is in (a card, a column) and covers its gap in the colour of that
 //   frame; marking doesn't change the element's own box-shadow or its ::before and ::after.
 import fs from 'node:fs'
@@ -72,27 +73,38 @@ export function probe() {
     for (const i of clone.querySelectorAll('[data-wp-key]')) i.replaceChildren()
     return clone.outerHTML
   }
-  const items = (root: Element) => [...root.querySelectorAll('li')].filter(li => !li.closest('[data-wp-quiet]'))
+  // an item: a list's, a grid's card, a child of a container the server says holds items (the
+  // overview's boards: their columns); items nest (a card is one, the list in it has its own)
+  const ITEMS = 'li, .wp-grid > *, [data-wp-items] > *'
+  const items = (root: Element) => [...root.querySelectorAll(ITEMS)].filter(li => !li.closest('[data-wp-quiet]'))
+  const isItem = (el: Element) => el.parentElement !== main() && el.matches(ITEMS)
   const count = (list: string[]) => {
     const m = new Map<string, number>()
     for (const s of list) m.set(s, (m.get(s) ?? 0) + 1)
     return m
   }
 
-  /** A block without its items: what a change outside its lists changes. */
+  /**
+   * A block or an item without the items in it: what a change outside them changes. An item's own
+   * attributes (its place) are not its content.
+   */
   const skeleton = (el: Element) => {
     const clone = el.cloneNode(true) as Element
-    for (const li of clone.querySelectorAll('li')) li.remove()
+    for (const it of clone.querySelectorAll(ITEMS)) it.remove()
     for (const l of clone.querySelectorAll('ul, ol')) if (!l.children.length) l.remove()
     // the white space between items: lists of 1 and of 3 items have one skeleton
-    return norm(clone).replace(/(<[uo]l[^>]*>)\s+/g, '$1').replace(/>\s+(<\/[uo]l>)/g, '>$1')
+    return norm(clone, !isItem(el)).replace(/>\s+</g, '><')
   }
+  /** the blocks and items that hold items, by skeleton */
+  const skeletons = (m: Element) =>
+    count([...[...m.children].filter(c => items(c).length), ...items(m)].map(skeleton))
 
   let before = {
     blocks: new Map<string, number>(),
     items: new Map<string, number>(),
     marked: new Map<Element, string>(),
-    skeletons: [] as string[],
+    skeletons: new Map<string, number>(),
+    columns: [] as string[],
   }
 
   // ---- the bar's geometry ----
@@ -143,9 +155,9 @@ export function probe() {
       if (el.classList.contains('wp-new-seen')) seenOnce.add(el)
       if (el.classList.contains('wp-new')) {
         markedSince.add(el)
-        if (!markedAs.has(el)) markedAs.set(el, norm(el, el.tagName !== 'LI'))
+        if (!markedAs.has(el)) markedAs.set(el, norm(el, !isItem(el)))
       } else if (markedAs.has(el)) {
-        if (!seenOnce.has(el) && el.isConnected && markedAs.get(el) === norm(el, el.tagName !== 'LI'))
+        if (!seenOnce.has(el) && el.isConnected && markedAs.get(el) === norm(el, !isItem(el)))
           problems.push(`${describe(el)} lost its mark before it was seen, though it did not change`)
         markedAs.delete(el)
       }
@@ -223,21 +235,27 @@ export function probe() {
       before = {
         blocks: count([...m.children].map(c => norm(c))),
         items: count(items(m).map(li => norm(li, false))),
-        marked: new Map([...m.querySelectorAll('.wp-new')].map(el => [el, norm(el, el.tagName !== 'LI')])),
-        skeletons: [...m.children].filter(c => items(c).length).map(skeleton),
+        marked: new Map([...m.querySelectorAll('.wp-new')].map(el => [el, norm(el, !isItem(el))])),
+        skeletons: skeletons(m),
+        columns: [...m.querySelectorAll('.wp-board-column h2')].map(h => h.textContent ?? ''),
       }
     },
     check() {
       const m = main()
       const blocks = count([...m.children].map(c => norm(c)))
       const its = count(items(m).map(li => norm(li, false)))
-      const isLi = (el: Element) => el.tagName === 'LI'
-      const key = (el: Element) => norm(el, !isLi(el))
+      const key = (el: Element) => norm(el, !isItem(el))
       /** how many more of `el`'s content there are than before (an item twice that was once: one new) */
       const surplus = (el: Element) => {
         const n = key(el)
-        const [now, was] = isLi(el) ? [its, before.items] : [blocks, before.blocks]
+        const [now, was] = isItem(el) ? [its, before.items] : [blocks, before.blocks]
         return Math.max(0, (now.get(n) ?? 0) - (was.get(n) ?? 0))
+      }
+      const skels = skeletons(m)
+      /** how many more of `el`'s skeleton there are than before: its own content, outside its items, is new */
+      const skeletonSurplus = (el: Element) => {
+        const n = skeleton(el)
+        return Math.max(0, (skels.get(n) ?? 0) - (before.skeletons.get(n) ?? 0))
       }
       // marked before and unchanged: still unseen, rightly marked
       const kept = (el: Element) => before.marked.get(el) === key(el)
@@ -246,30 +264,41 @@ export function probe() {
       for (const el of newlyMarked) {
         // the overview: its news is in its cards, the board as a whole is everything
         if (el.matches('.wp-board')) problems.push(`the whole ${describe(el)} is marked new`)
-        // a block marked as a whole: something in it outside its items changed; not when its items
-        // only moved (in it, or from one of its lists to another) or went
-        if (el.parentElement === m && surplus(el) && before.skeletons.includes(skeleton(el)))
-          problems.push(`${describe(el)} is marked new as a whole, but only its items moved or went`)
+        // a column of it only when it is new: not for a card coming or going
+        if (el.matches('.wp-board-column') && before.columns.includes(el.querySelector('h2')?.textContent ?? ''))
+          problems.push(`the column ${describe(el)} is marked new, but it was there before`)
+        // a block or an item (a card) marked as a whole: something in it outside its items changed;
+        // not when its items only changed, moved (in it, or from one of its lists to another) or went
+        if (items(el).length && surplus(el) && !skeletonSurplus(el))
+          problems.push(`${describe(el)} is marked new as a whole, but only its items changed, moved or went`)
       }
-      // of each content, as many marked as there are more of it than before: no more (only what is
-      // new), and no fewer where it must be (an item, the innermost new one; a block without items)
+      // of each content, no more marked than there are more of it than before: only what is new
       const groups = new Map<string, Element[]>()
       for (const el of [...items(m), ...m.children]) {
         const k = `${el.tagName} ${key(el)}`
         groups.set(k, [...(groups.get(k) ?? []), el])
       }
-      const freshItems = items(m).filter(li => surplus(li) > 0)
       for (const group of groups.values()) {
-        const extra = surplus(group[0])
         const newly = group.filter(el => newlyMarked.includes(el)).length
-        if (newly > extra) problems.push(`${describe(group[0])} is marked new, but it was on the page before`)
-        const required = group.filter(el => {
-          if (el.closest('[data-wp-quiet]')) return false
-          if (isLi(el)) return !freshItems.some(o => el.contains(o) && key(o) !== key(el))
-          return !items(el).length
-        })
-        const marks = group.filter(el => marked.includes(el) || markedSince.has(el)).length
-        if (marks < Math.min(extra, required.length))
+        if (newly > surplus(group[0])) problems.push(`${describe(group[0])} is marked new, but it was on the page before`)
+      }
+      // and what is new is marked, it or what it is in: a block without items when its content is
+      // new, an item when its own content is (outside the items in it)
+      const covered = (el: Element) => {
+        for (let p: Element | null = el; p && p !== m; p = p.parentElement)
+          if (marked.includes(p) || markedSince.has(p)) return true
+        return false
+      }
+      const required = new Map<string, Element[]>()
+      for (const el of [...items(m), ...[...m.children].filter(c => !items(c).length)]) {
+        if (el.closest('[data-wp-quiet]')) continue
+        const k = isItem(el) ? `item ${skeleton(el)}` : `block ${key(el)}`
+        required.set(k, [...(required.get(k) ?? []), el])
+      }
+      for (const group of required.values()) {
+        const extra = isItem(group[0]) ? skeletonSurplus(group[0]) : surplus(group[0])
+        const marks = group.filter(covered).length
+        if (marks < Math.min(extra, group.length))
           problems.push(`${describe(group[0])} is new, but not marked (${marks} of ${extra} more copies)`)
       }
       for (const el of m.querySelectorAll<HTMLElement>('.wp-new')) {
@@ -417,6 +446,13 @@ export function applyPageEdit(blocks: Block[], e: PageEdit): boolean {
       g.cards.splice(e.b % g.cards.length, 1)
       return true
     }
+    case 'card-dup': {
+      // a card again: the same content twice in the grid
+      const g = grids[e.a % Math.max(1, grids.length)]
+      if (!g) return false
+      g.cards.splice(e.b % (g.cards.length + 1), 0, structuredClone(g.cards[e.b % g.cards.length]))
+      return true
+    }
     case 'card-swap': {
       const g = grids[e.a % Math.max(1, grids.length)]
       if (!g || g.cards.length < 2) return false
@@ -457,6 +493,7 @@ export const PAGE_OPS = [
   'card-insert',
   'card-remove',
   'card-swap',
+  'card-dup',
   'card-title',
   'card-body',
   'card-list-insert',

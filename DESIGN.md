@@ -1039,21 +1039,34 @@ interface above; in the browser, the page module (`src/client/page/`).
      page opened for the first time marks nothing, and neither does one
      where fewer than a quarter of the blocks are left from the last visit:
      it is effectively a new page, and marking all of it says nothing.
-     In a block that changed in a live update and holds a list (the
-     overview's pages, a long list on a page), the items whose content was
-     not on the page before get the bar instead, lined up with the blocks'
-     bars, or, in a frame (a card, a column of the overview: a box with a
-     background of its own), in that frame's left padding, so it never lands
-     on a card beside it; the block itself only when none of its items is new
-     and something outside its items changed. Items that only moved (sorted
-     again, a card going to another column of the overview) or went are not
-     news: they mark nothing. A block marked `data-wp-items` (the overview's
-     boards) is news only in its items, never as a whole. A mark stays on
+     In a block that changed in a live update and holds items, only what
+     is new in it is marked. Items are a list's items and the children of
+     an element the server marks `data-wp-items`: a grid's cards, the
+     overview's columns. They nest: a card is an item, and so is each item
+     of a list in it. Each block and item is judged by its own content,
+     what it shows outside the items in it. The items whose own content was
+     not on the page before get the bar, the outermost of them (a new card,
+     not also its items): lined up with the blocks' bars, or beside an item
+     to its left (a card in a grid's second column) in the gap between, or,
+     in a frame (a card, a column of the overview: a box with a background
+     of its own), in that frame's left padding, so it never lands on a card
+     beside it. A card whose text changed is marked, one whose list item
+     changed has that item marked, not itself. The block itself is marked
+     only when its own content is new and nothing in it was there before
+     (a new list, a new grid), or when none of its items is new and
+     something outside its items changed. Items that only moved (sorted
+     again, cards reordered, a card going to another column of the
+     overview) or went are not news: they mark nothing, and neither does
+     the card or column that held them. What the overview derives from its
+     cards (a column's count of pages, its "Nothing here.") is quiet, so a
+     card going from one column to another marks neither. A mark stays on
      its content: when an update reuses a marked element for other content,
      the mark does not go along. The bar fades in and out in its place; it
      never slides. An item's
-     own attributes (its place in a sort) and the times shown in it are not
-     its content. Content inside a `[data-wp-quiet]` element (the `quiet` block writes
+     own attributes (its place in a sort, a form card's name) and the times
+     shown in it are not its content. Tabs keep their panels whole: a panel
+     behind another tab can't be seen, so a mark on it would never be
+     read; the tabs block is marked as a whole. Content inside a `[data-wp-quiet]` element (the `quiet` block writes
      one) does not count: it can appear, change or go without marking its
      block, and a block that is quiet as a whole is never marked. It is for
      what changes without being news to the reader.

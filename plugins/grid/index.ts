@@ -21,7 +21,7 @@ export async function render(ctx: DirectiveContext) {
           <div class="wp-card-body">${raw(s.html)}</div>
         </article>`,
   )
-  return html`<div class="wp-grid${'narrow' in ctx.attrs ? '' : ' wp-wide'}" ${style}>${cards}</div>`
+  return html`<div class="wp-grid${'narrow' in ctx.attrs ? '' : ' wp-wide'}" ${style} data-wp-items>${cards}</div>`
 }
 
 export default function grid(): Plugin {

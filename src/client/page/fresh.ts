@@ -152,10 +152,11 @@ function markSeen(el: Element) {
 const opaque = (color: string) => color !== 'transparent' && !/^rgba\(.*,\s*0\)$/.test(color)
 
 /**
- * An item in a list: its bar where the bars of blocks are, not in the list's indent by its bullet.
- * Unless the item is in a frame (a card, a board's column: a box with a background of its own,
- * the block itself or in it): then in that frame's left padding, its gap covered in the frame's
- * colour. Measured from the block's edge, an item in a second column of cards had its bar at the
+ * An item (a list's, a grid's card): its bar where the bars of blocks are, not in the list's indent
+ * by its bullet. Beside something on its left in its row (a card in a grid's second column), in the
+ * middle of the gap between. Else, when the item is in a frame (a card, a board's column: a box
+ * with a background of its own, the block itself or in it), in that frame's left padding, its gap
+ * covered in the frame's colour. Measured from the block's edge, an item in a second column of cards had its bar at the
  * first column's left, and the shadow between painted over that column. Set inline (the morph
  * keeps it), so set again after an update that moved things.
  */
@@ -168,7 +169,22 @@ function placeBar(el: Element) {
     if (!frame && opaque(getComputedStyle(p).backgroundColor)) frame = p
     block = p
   }
-  const left = item.getBoundingClientRect().left
+  const box = item.getBoundingClientRect()
+  const left = box.left
+  // something beside it on its left in the same row (a card in a grid's second column, a column
+  // of the overview): the bar in the middle of the gap between, its half by the item covered
+  let beside = -Infinity
+  for (const other of item.parentElement?.children ?? []) {
+    const r = other.getBoundingClientRect()
+    if (other !== item && r.width && r.right <= left + 0.5 && r.bottom > box.top && r.top < box.bottom)
+      beside = Math.max(beside, r.right)
+  }
+  if (beside > -Infinity) {
+    item.style.setProperty('--wp-new-at', `${Math.max(3, (left - beside + 3) / 2)}px`)
+    if (frame) item.style.setProperty('--wp-new-cover', getComputedStyle(frame).backgroundColor)
+    else item.style.removeProperty('--wp-new-cover')
+    return
+  }
   if (!frame) {
     const base = parseFloat(getComputedStyle(item).getPropertyValue('--wp-new-base')) || 14
     item.style.setProperty('--wp-new-at', `${base + left - block.getBoundingClientRect().left}px`)
@@ -350,36 +366,41 @@ export function trackInitial(main: HTMLElement, page: string, api: Api) {
 }
 
 // ---- items --------------------------------------------------------------------------------------
-// A list is often one block (the overview's pages, a long list on a page): one item new in it would
-// mark the whole list. In a block that changed, the items whose content was not on the page before
-// are what is new, and only they are marked; the block only when no item of it is new and what
-// changed is outside its items. Items that only moved (sorted again, from one of its lists to
-// another: a card going from one column of the overview to the next) or went are nothing new to
-// show: marking the whole list for them marked what the reader had seen. A block the server marks
-// `data-wp-items` (the overview's boards) is news only in its items: never marked as a whole.
+// A list is often one block (the overview's pages, a long list on a page, a grid of cards): one item
+// new in it would mark the whole of it. Items are a list's items, and the children of an element the
+// server marks `data-wp-items` (a grid's cards, the overview's columns); they nest: a card is an item,
+// the list in it holds items of its own. Each block and each item is judged by its own content: what
+// it shows outside the items in it (its skeleton). In a block that changed, the items whose own
+// content was not on the page before are what is new, and only they are marked, the outermost: a new
+// card, not also each of its items. The block itself is marked when its own content is new and it
+// holds nothing that was there before (a new list), or when none of its items is new and something
+// outside them changed. Items that only moved (sorted again, from one of its lists to another: a
+// card going from one column of the overview to the next) or went are nothing new to show, and
+// neither is an item that holds them: marking it for them marked what the reader had seen.
 
-/** An item's signature: its content, not its own attributes (its place in a sort) nor the times shown in it. */
-function itemSignature(li: Element) {
-  const clone = li.cloneNode(true) as Element
-  for (const { name } of [...clone.attributes]) clone.removeAttribute(name)
-  blankTimes(clone)
-  return signature(clone)
-}
+const ITEMS = 'li, [data-wp-items] > *'
 
-/** The page's list items, but those in something quiet. */
-const itemsOf = (root: Element) => [...root.querySelectorAll('li')].filter(li => !li.closest('[data-wp-quiet]'))
+/** The items in `root`, but those in something quiet. */
+const itemsOf = (root: Element) => [...root.querySelectorAll(ITEMS)].filter(it => !it.closest('[data-wp-quiet]'))
 
-/** A block with items, without them: what changes in it outside its lists. */
-function skeleton(block: Element) {
-  const clone = block.cloneNode(true) as Element
-  for (const li of clone.querySelectorAll('li')) li.remove()
-  // and the white space that was between them, which counts them still
-  for (const list of [clone, ...clone.querySelectorAll('ul, ol')].filter(l => l.matches('ul, ol')))
-    for (const n of [...list.childNodes]) if (n.nodeType === Node.TEXT_NODE && !n.textContent!.trim()) n.remove()
+/**
+ * A block or an item without the items in it: what it shows itself. An item's own attributes (its
+ * place in a sort, a form's name by its place) and the times shown in it are not its content.
+ */
+function skeleton(el: Element, item: boolean) {
+  const clone = el.cloneNode(true) as Element
+  if (item) for (const { name } of [...clone.attributes]) clone.removeAttribute(name)
+  for (const it of clone.querySelectorAll(ITEMS)) it.remove()
   for (const list of clone.querySelectorAll('ul, ol')) if (!list.children.length) list.remove()
+  // and the white space that was between them, which counts them still
+  const walk = document.createTreeWalker(clone, NodeFilter.SHOW_TEXT)
+  const blank: ChildNode[] = []
+  while (walk.nextNode()) if (!walk.currentNode.textContent!.trim()) blank.push(walk.currentNode as ChildNode)
+  for (const n of blank) n.remove()
   blankTimes(clone)
   return signature(clone)
 }
+const itemSignature = (it: Element) => skeleton(it, true)
 
 const add = (counts: Map<string, number>, key: string) => counts.set(key, (counts.get(key) ?? 0) + 1)
 /** Take one `key` from `counts`; whether there was one. */
@@ -396,14 +417,14 @@ export function countItems(main: HTMLElement) {
   mainEl = main
   itemsBefore = new Map()
   skeletonsBefore = new Map()
-  for (const li of itemsOf(main)) add(itemsBefore, itemSignature(li))
-  for (const block of main.children) if (itemsOf(block).length) add(skeletonsBefore, skeleton(block))
+  for (const it of itemsOf(main)) add(itemsBefore, itemSignature(it))
+  for (const block of main.children) if (itemsOf(block).length) add(skeletonsBefore, skeleton(block, false))
 }
 
-/** The new items in a block that changed: the innermost ones, as an item new inside makes its parent differ too. */
+/** The new items in a block that changed: the outermost ones, as what is new in a new item is new with it. */
 function newItems(block: Element, before: Map<string, number>) {
-  const fresh = itemsOf(block).filter(li => !take(before, itemSignature(li)))
-  return fresh.filter(li => !fresh.some(other => other !== li && li.contains(other)))
+  const fresh = itemsOf(block).filter(it => !take(before, itemSignature(it)))
+  return fresh.filter(it => !fresh.some(other => other !== it && other.contains(it)))
 }
 
 /** After a live update: blocks whose content was not on the page before are new, or in a list, the items. */
@@ -420,16 +441,20 @@ export function trackUpdate(main: HTMLElement, previous: string[], next: string[
   // the one that was there
   for (const el of blocks) {
     if (changed.includes(el)) continue
-    for (const li of itemsOf(el)) take(items, itemSignature(li))
-    if (itemsOf(el).length) take(skeletons, skeleton(el))
+    for (const it of itemsOf(el)) take(items, itemSignature(it))
+    if (itemsOf(el).length) take(skeletons, skeleton(el, false))
   }
   changed.forEach(el => {
+    const all = itemsOf(el)
+    // a block without items: its content is what changed
+    if (!all.length) return markNew(el)
     const fresh = newItems(el, items)
+    const own = !take(skeletons, skeleton(el, false))
+    // a new block, nothing in it there before: the block, not each of its items
+    if (own && fresh.length && all.every(it => fresh.some(f => f.contains(it)))) return markNew(el)
     if (fresh.length) return fresh.forEach(markNew)
-    if (el.matches('[data-wp-items]')) return
-    // what changed is that items moved or went, and nothing else
-    if (take(skeletons, skeleton(el))) return
-    markNew(el)
+    // nothing new in its items: they moved or went, and the block is news only if it changed itself
+    if (own) markNew(el)
   })
   countItems(main)
   for (const el of [...unseen]) if (!el.isConnected) unseen.delete(el)

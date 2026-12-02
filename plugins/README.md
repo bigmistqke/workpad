@@ -143,7 +143,10 @@ export default function mount(root, page, api) {
   `fence: 'any'` for the block that takes every code fence nobody else
   claims, `fence: 'attr'` to also take a fence of any language that names
   it as a bare attribute (```` ```js live ````), and `open(ctx)`: what it shows on its own, for a window around it.
-  Block names are unique across a project's plugins.
+  Block names are unique across a project's plugins. A block that lays
+  its items out side by side (a grid's cards) writes `data-wp-items` on
+  the element that holds them, so that what is new in it is marked per
+  item, as a list's items are, not the block as a whole.
 - **`compose(ctx)`**: itself around any block that names the plugin in its
   `compose` attribute, that block's HTML as `ctx.children` (see below).
 - **`events`**, by type (`<plugin>:<what>`): a description each, and

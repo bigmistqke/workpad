@@ -942,7 +942,9 @@ button:hover {
       calc(0px - var(--wp-new-at)) 0 0 transparent;
   }
 }
-.wp-wide.wp-new {
+/* a wide block's, and its items' (a card of a wide grid), lined up with it */
+.wp-wide.wp-new,
+.wp-wide .wp-new {
   --wp-new-base: 10px;
 }
 .wp-new.wp-new-seen {

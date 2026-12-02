@@ -394,14 +394,14 @@ function documentsOf(
 type BoardProject = NonNullable<PagesPage['projects']>[number]
 
 /** What waits on a page or a project, as small badges; nothing when nothing waits. */
-function counts(w: Waiting, href: string | null) {
+function counts(w: Waiting, href: string | null, quiet = false) {
   const badge = (kind: string, n: number, text: string, title: string) =>
     n > 0 &&
     (href
       ? html`<a class="wp-count wp-count-${kind}" href="${href}" title="${title}">${n} ${text}</a>`
       : html`<span class="wp-count wp-count-${kind}" title="${title}">${n} ${text}</span>`)
   if (!total(w)) return ''
-  return html`<span class="wp-counts"
+  return html`<span class="wp-counts" ${quiet ? html`data-wp-quiet` : ''}
     >${badge('open', w.open, 'open', w.open === 1 ? '1 question waiting for you' : `${w.open} questions waiting for you`)}${badge(
       'unread',
       w.unread,
@@ -449,7 +449,7 @@ function cards(list: Card<BoardProject>[], withProject: boolean) {
     ? html`<ul class="wp-board-cards">
         ${list.map(c => card(c, withProject))}
       </ul>`
-    : html`<p class="wp-meta wp-board-none">Nothing here.</p>`
+    : html`<p class="wp-meta wp-board-none" data-wp-quiet>Nothing here.</p>`
 }
 
 const pagesCount = (n: number) => (n === 1 ? '1 page' : `${n} pages`)
@@ -458,7 +458,7 @@ const pagesCount = (n: number) => (n === 1 ? '1 page' : `${n} pages`)
 function emptyColumn(projects: BoardProject[]) {
   if (!projects.length) return ''
   return html`<details class="wp-board-column wp-board-empty">
-    <summary>${projects.length} without pages</summary>
+    <summary><span data-wp-quiet>${projects.length}</span> without pages</summary>
     <ul>
       ${projects.map(p => html`<li><a href="${p.base}/" title="${p.error ?? p.dir}">${p.label}</a></li>`)}
     </ul>
@@ -486,7 +486,7 @@ function board(projects: BoardProject[], now: number) {
     html`<section class="wp-board-column wp-board-${key}${key === 'waiting' && states.waiting.length ? ' wp-board-waits' : ''}">
       <header class="wp-board-head">
         <h2>${title}</h2>
-        <span class="wp-meta">${pagesCount(states[key].length)}${note && ` · ${note}`}</span>
+        <span class="wp-meta" data-wp-quiet>${pagesCount(states[key].length)}${note && ` · ${note}`}</span>
       </header>
       ${cards(states[key], projects.length > 1)}
     </section>`
@@ -495,8 +495,8 @@ function board(projects: BoardProject[], now: number) {
     return html`<section class="wp-board-column${total(col.waiting) > 0 ? ' wp-board-waits' : ''}">
       <header class="wp-board-head" title="${p.dir.replace(os.homedir(), '~')}">
         <h2>${p.label}</h2>
-        <span class="wp-meta">edited ${time(p.active)} · ${pagesCount(col.cards.length)}</span>
-        ${counts(col.waiting, null)}
+        <span class="wp-meta" data-wp-quiet>edited ${time(p.active)} · ${pagesCount(col.cards.length)}</span>
+        ${counts(col.waiting, null, true)}
       </header>
       ${cards(col.cards, false)} ${p.files && documentsOf(p.dir, p.base, () => null, true)}
     </section>`

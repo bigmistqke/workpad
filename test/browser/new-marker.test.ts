@@ -97,3 +97,41 @@ test('new marker: items of a list only reordered or removed mark nothing', { tim
   ]
   assert.deepEqual(problems(await runPage(edits, start)), [])
 })
+
+// a grid's cards are items, as a list's are: what changed in a grid is marked, not the grid
+const GRID: Block[] = [
+  { k: 'p', text: 'A paragraph.' },
+  {
+    k: 'grid',
+    cols: 3,
+    cards: [
+      { form: false, title: 'One', body: 'Body one.', list: ['one a', 'one b'] },
+      { form: true, title: 'Two', body: 'Body two.', list: [] },
+      { form: false, title: 'Three', body: 'Body three.', list: [] },
+    ],
+  },
+]
+
+test('new marker: cards of a grid only reordered mark nothing', { timeout: 60000 }, async () => {
+  assert.deepEqual(problems(await runPage([{ op: 'card-swap', a: 0, b: 0, text: '' }], GRID)), [])
+})
+
+test('new marker: a card put into a grid is marked, not the grid', { timeout: 60000 }, async () => {
+  assert.deepEqual(problems(await runPage([{ op: 'card-insert', a: 0, b: 1, text: 'Inserted' }], GRID)), [])
+})
+
+test('new marker: text edited in a card marks that card, not the grid', { timeout: 60000 }, async () => {
+  assert.deepEqual(problems(await runPage([{ op: 'card-body', a: 2, b: 0, text: 'Edited body' }], GRID)), [])
+})
+
+test('new marker: a form card renamed marks that card, not the grid', { timeout: 60000 }, async () => {
+  assert.deepEqual(problems(await runPage([{ op: 'card-title', a: 1, b: 0, text: 'Renamed' }], GRID)), [])
+})
+
+test('new marker: a card taken out of a grid marks nothing', { timeout: 60000 }, async () => {
+  assert.deepEqual(problems(await runPage([{ op: 'card-remove', a: 0, b: 1, text: '' }], GRID)), [])
+})
+
+test('new marker: an item edited in a card marks the item, not the card', { timeout: 60000 }, async () => {
+  assert.deepEqual(problems(await runPage([{ op: 'card-list-edit', a: 0, b: 0, text: 'one a, changed' }], GRID)), [])
+})

@@ -116,7 +116,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
     for (const view of ['state', 'project'])
       assert.match(
         board(view),
-        /<details class="wp-board-column wp-board-empty">\s*<summary>1 without pages<\/summary>[\s\S]*worktrees › bare/,
+        /<details class="wp-board-column wp-board-empty">\s*<summary><span data-wp-quiet>1<\/span> without pages<\/summary>[\s\S]*worktrees › bare/,
       )
     // the version, and whether it is boxed
     assert.match(index, /workpad 1\.2\.0 · not boxed/)
