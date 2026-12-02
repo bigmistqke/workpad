@@ -21,6 +21,7 @@ import {
   isProgressId,
   keyOf,
   line,
+  markedOn,
   nudgesDue,
   openNudges,
   parseArgs,
@@ -154,9 +155,10 @@ export default function progress(options: ProgressOptions = {}): Plugin {
           const p = progressOf([...before, event]).get(keyOf(page, id))!
           console.log(`${page}: ${line(p, Date.parse(event.ts))}`)
           const source = sourceOf(ctx.project.wp, page)
-          if (source != null && !new RegExp(`:progress\\{[^}]*\\bid=["']?${id}(?![\\w-])`).test(source))
+          // a marker in one of the agent's chat messages on the page shows it as well as one in its text
+          if (source != null && !markedOn(source, before, page, id))
             console.error(
-              `workpad: ${page} has no :progress{id=${id}}: put one where it should show (the corner shows it all the same)`,
+              `workpad: ${page} has no :progress{id=${id}}, in its text or a chat message of yours: put one where it should show (the corner shows it all the same)`,
             )
         },
       },
