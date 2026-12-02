@@ -35,7 +35,7 @@ export interface BuildFrom {
 }
 
 /** What a build leaves out unless told otherwise: what is for writing a page, not for reading it. */
-const BUILD_SKIP = ['form', 'chat', 'comments', 'draft']
+const BUILD_SKIP = ['form', 'chat', 'comments', 'draft', 'live']
 /** In the folder a build writes, so that a next build knows it may replace it. */
 const BUILD_MARK = '.workpad-build'
 

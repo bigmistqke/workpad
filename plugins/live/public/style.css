@@ -1,0 +1,64 @@
+/* A ```js live block (client.ts): a card with its title line (a live dot, when it last changed, ↻)
+   and the frame its script draws in, as tall as what it shows. data-state: loading, ok, error;
+   data-running while its script runs. */
+.wp-widget {
+  max-width: 100%;
+  margin: var(--gap-block, 1em) 0;
+  padding: var(--space-md, 10px) var(--space-lg, 16px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface);
+  font-family: var(--sans);
+}
+.wp-widget-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-md, 10px);
+}
+.wp-widget-title {
+  font-weight: var(--weight-strong, 600);
+}
+.wp-widget-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--ui-tiny, 12px);
+  white-space: nowrap;
+}
+.wp-widget-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  align-self: center;
+}
+.wp-widget[data-state='ok'] .wp-widget-dot {
+  background: var(--ok, #2f9e5b);
+}
+.wp-widget[data-state='error'] .wp-widget-dot {
+  background: var(--bad, #c4352b);
+}
+.wp-widget[data-running] .wp-widget-dot {
+  animation: wp-widget-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes wp-widget-pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+.wp-widget-again {
+  padding: 0 6px;
+  font-size: var(--ui-tiny, 12px);
+  line-height: 1.6;
+}
+.wp-widget-frame {
+  display: block;
+  width: 100%;
+  height: 0;
+  margin-top: var(--space-sm, 6px);
+  border: 0;
+  background: transparent;
+}

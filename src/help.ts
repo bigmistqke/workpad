@@ -153,7 +153,7 @@ One chat's messages: workpad chat prune <page|file> <chat>.`,
     usage: '[globs…] [--out <dir>] [--skip <a,b>]',
     summary: 'pages as a static site: plain HTML, links relative',
     details: `  --out <dir>          where to write it (default: the config's build.out)
-  --skip <a,b>         plugins or blocks to leave out (default: form, chat, comments, draft)`,
+  --skip <a,b>         plugins or blocks to leave out (default: form, chat, comments, draft, live)`,
   },
   edit: {
     usage: '<event id> --data <json> | --file <file|-> | --text-file <file|->',
