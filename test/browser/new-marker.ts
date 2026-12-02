@@ -16,7 +16,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
-import type { Page } from 'playwright'
+import type { BrowserContextOptions, Page } from 'playwright'
 import { createHub } from '../../src/hub.ts'
 import { browser, project } from './project.ts'
 
@@ -370,112 +370,162 @@ function newCard(text: () => string, a: number): Card {
   return { form: a % 3 === 0, title: text(), body: text(), list: a % 2 ? [text(), text()] : [] }
 }
 
-/** Apply an edit to the blocks; false when there is nothing for it to act on. */
-export function applyPageEdit(blocks: Block[], e: PageEdit): boolean {
+/** A block in a line: what it is and how it starts. */
+function blockName(b: Block) {
+  return b.k === 'h'
+    ? `heading '${b.text}'`
+    : b.k === 'p'
+      ? `paragraph '${b.text}'`
+      : b.k === 'list'
+        ? `list of ${b.items.length} ('${b.items[0]}', …)`
+        : `grid of ${b.cards.length} cards ('${b.cards[0]?.title}', …)`
+}
+const cardName = (c: Card) => `${c.form ? 'form card' : 'card'} '${c.title}'`
+
+/**
+ * Apply an edit to the blocks: what it did, in a line a person reads ("inserted card 'kilo 3' at 2
+ * in grid 1"), or false when there is nothing for it to act on. Places count from 1.
+ */
+export function applyPageEdit(blocks: Block[], e: PageEdit): string | false {
   let n = 0
   const text = () => `${e.text}${n++ ? n : ''}`
   const lists = blocks.filter(b => b.k === 'list') as Extract<Block, { k: 'list' }>[]
   const grids = blocks.filter(b => b.k === 'grid') as Extract<Block, { k: 'grid' }>[]
-  const texts = blocks.filter(b => b.k === 'h' || b.k === 'p') as { text: string }[]
+  const texts = blocks.filter(b => b.k === 'h' || b.k === 'p') as Extract<Block, { k: 'h' | 'p' }>[]
   const cardLists = grids.flatMap(g => g.cards.filter(c => c.list.length))
   const swap = <T>(l: T[], i: number, j: number) => ([l[i], l[j]] = [l[j], l[i]])
+  const list = (l: (typeof lists)[number]) => `list ${lists.indexOf(l) + 1}`
+  const grid = (g: (typeof grids)[number]) => `grid ${grids.indexOf(g) + 1}`
   switch (e.op) {
-    case 'insert-block':
-      blocks.splice(e.a % (blocks.length + 1), 0, newBlock(e.kind!, text, e.b))
-      return true
-    case 'remove-block':
+    case 'insert-block': {
+      const at = e.a % (blocks.length + 1)
+      const b = newBlock(e.kind!, text, e.b)
+      blocks.splice(at, 0, b)
+      return `inserted a ${blockName(b)} as block ${at + 1}`
+    }
+    case 'remove-block': {
       if (blocks.length < 2) return false
-      blocks.splice(e.a % blocks.length, 1)
-      return true
+      const at = e.a % blocks.length
+      const [b] = blocks.splice(at, 1)
+      return `removed block ${at + 1}, the ${blockName(b)}`
+    }
     case 'move-block': {
       if (blocks.length < 2) return false
-      const [b] = blocks.splice(e.a % blocks.length, 1)
-      blocks.splice(e.b % (blocks.length + 1), 0, b)
-      return true
+      const from = e.a % blocks.length
+      const [b] = blocks.splice(from, 1)
+      const to = e.b % (blocks.length + 1)
+      blocks.splice(to, 0, b)
+      return `moved block ${from + 1}, the ${blockName(b)}, to ${to + 1}`
     }
-    case 'edit-text':
+    case 'edit-text': {
       if (!texts.length) return false
-      texts[e.a % texts.length].text = text()
-      return true
+      const t = texts[e.a % texts.length]
+      const was = t.text
+      t.text = text()
+      return `changed the ${t.k === 'h' ? 'heading' : 'paragraph'} '${was}' to '${t.text}'`
+    }
     case 'list-insert': {
       if (!lists.length) return false
       const l = lists[e.a % lists.length]
-      l.items.splice(e.b % (l.items.length + 1), 0, text())
-      return true
+      const at = e.b % (l.items.length + 1)
+      l.items.splice(at, 0, text())
+      return `inserted item '${l.items[at]}' at ${at + 1} in ${list(l)}`
     }
     case 'list-remove': {
       const l = lists.filter(l => l.items.length > 1)[e.a % Math.max(1, lists.length)]
       if (!l) return false
-      l.items.splice(e.b % l.items.length, 1)
-      return true
+      const at = e.b % l.items.length
+      const [it] = l.items.splice(at, 1)
+      return `removed item ${at + 1} '${it}' from ${list(l)}`
     }
     case 'list-edit': {
       if (!lists.length) return false
       const l = lists[e.a % lists.length]
-      l.items[e.b % l.items.length] = text()
-      return true
+      const at = e.b % l.items.length
+      const was = l.items[at]
+      l.items[at] = text()
+      return `changed item ${at + 1} of ${list(l)} from '${was}' to '${l.items[at]}'`
     }
     case 'list-dup': {
       // an item again: the same content twice in the list
       if (!lists.length) return false
       const l = lists[e.a % lists.length]
-      l.items.splice(e.b % (l.items.length + 1), 0, l.items[e.b % l.items.length])
-      return true
+      const at = e.b % (l.items.length + 1)
+      l.items.splice(at, 0, l.items[e.b % l.items.length])
+      return `inserted a copy of item '${l.items[at]}' at ${at + 1} in ${list(l)}`
     }
     case 'block-dup': {
       if (!blocks.length) return false
-      blocks.splice(e.b % (blocks.length + 1), 0, structuredClone(blocks[e.a % blocks.length]))
-      return true
+      const from = e.a % blocks.length
+      const at = e.b % (blocks.length + 1)
+      blocks.splice(at, 0, structuredClone(blocks[from]))
+      return `inserted a copy of block ${from + 1}, the ${blockName(blocks[at])}, as block ${at + 1}`
     }
     case 'list-swap': {
       const l = lists.filter(l => l.items.length > 1)[e.a % Math.max(1, lists.length)]
       if (!l) return false
       const i = e.b % l.items.length
-      swap(l.items, i, (i + 1) % l.items.length)
-      return true
+      const j = (i + 1) % l.items.length
+      swap(l.items, i, j)
+      return `swapped items ${i + 1} and ${j + 1} of ${list(l)} ('${l.items[j]}', '${l.items[i]}')`
     }
     case 'card-insert': {
       if (!grids.length) return false
       const g = grids[e.a % grids.length]
-      g.cards.splice(e.b % (g.cards.length + 1), 0, newCard(text, e.b))
-      return true
+      const at = e.b % (g.cards.length + 1)
+      g.cards.splice(at, 0, newCard(text, e.b))
+      return `inserted ${cardName(g.cards[at])} at ${at + 1} in ${grid(g)}`
     }
     case 'card-remove': {
       const g = grids.filter(g => g.cards.length > 1)[e.a % Math.max(1, grids.length)]
       if (!g) return false
-      g.cards.splice(e.b % g.cards.length, 1)
-      return true
+      const at = e.b % g.cards.length
+      const [c] = g.cards.splice(at, 1)
+      return `removed ${cardName(c)}, card ${at + 1} of ${grid(g)}`
     }
     case 'card-dup': {
       // a card again: the same content twice in the grid
       const g = grids[e.a % Math.max(1, grids.length)]
       if (!g) return false
-      g.cards.splice(e.b % (g.cards.length + 1), 0, structuredClone(g.cards[e.b % g.cards.length]))
-      return true
+      const at = e.b % (g.cards.length + 1)
+      g.cards.splice(at, 0, structuredClone(g.cards[e.b % g.cards.length]))
+      return `inserted a copy of ${cardName(g.cards[at])} at ${at + 1} in ${grid(g)}`
     }
     case 'card-swap': {
       const g = grids[e.a % Math.max(1, grids.length)]
       if (!g || g.cards.length < 2) return false
       const i = e.b % g.cards.length
-      swap(g.cards, i, (i + 1) % g.cards.length)
-      return true
+      const j = (i + 1) % g.cards.length
+      swap(g.cards, i, j)
+      return `swapped cards ${i + 1} and ${j + 1} of ${grid(g)} ('${g.cards[j].title}', '${g.cards[i].title}')`
     }
     case 'card-title':
     case 'card-body': {
       const cards = grids.flatMap(g => g.cards)
       if (!cards.length) return false
       const c = cards[(e.a + e.b) % cards.length]
-      if (e.op === 'card-title') c.title = text()
-      else c.body = text()
-      return true
+      const where = `${cardName(c)} of ${grid(grids.find(g => g.cards.includes(c))!)}`
+      if (e.op === 'card-title') {
+        c.title = text()
+        return `retitled the ${where} to '${c.title}'`
+      }
+      c.body = text()
+      return `changed the body of the ${where} to '${c.body}'`
     }
     case 'card-list-insert':
     case 'card-list-edit': {
       if (!cardLists.length) return false
       const c = cardLists[e.a % cardLists.length]
-      if (e.op === 'card-list-insert') c.list.splice(e.b % (c.list.length + 1), 0, text())
-      else c.list[e.b % c.list.length] = text()
-      return true
+      const where = `${cardName(c)} of ${grid(grids.find(g => g.cards.includes(c))!)}`
+      if (e.op === 'card-list-insert') {
+        const at = e.b % (c.list.length + 1)
+        c.list.splice(at, 0, text())
+        return `inserted item '${c.list[at]}' at ${at + 1} in the list of the ${where}`
+      }
+      const at = e.b % c.list.length
+      const was = c.list[at]
+      c.list[at] = text()
+      return `changed item ${at + 1} of the list of the ${where} from '${was}' to '${c.list[at]}'`
     }
   }
   return false
@@ -526,21 +576,40 @@ export const START: Block[] = [
   },
 ]
 
+/**
+ * Watching a run from outside (the gallery, new-marker-gallery.ts): told of the page before it is
+ * opened and around each edit. A watched run goes on past a step that fails.
+ */
+export interface Watch {
+  /** the browser's window: its colour scheme, its pixel density */
+  context?: BrowserContextOptions
+  /** the page, before it is first opened: for init scripts */
+  open?(page: Page): Promise<void>
+  /** before the edit is written: `what` it does, in words */
+  before?(page: Page, step: number, what: string): Promise<void>
+  /** after it was patched in and checked: the probe's problems (none: it passed) */
+  after?(page: Page, step: number, what: string, problems: string[]): Promise<void>
+}
+
 /** A page, opened in a browser with the probe; `steps` edits written to it, checked after each. */
-export async function runPage(edits: PageEdit[], start: Block[] = START, width = 1300) {
+export async function runPage(edits: PageEdit[], start: Block[] = START, width = 1300, watch?: Watch) {
   const blocks = structuredClone(start)
   const proj = await project({ pages: { p: markdown(blocks) } })
-  const { browser: b, page } = await browser()
+  const { browser: b, page } = await browser(watch?.context)
   try {
     await page.addInitScript(probe)
+    await watch?.open?.(page)
     await page.setViewportSize({ width, height: 1600 })
     await page.goto(proj.url('p'))
     await page.waitForSelector('#wp-main h1')
     for (let i = 0; i < edits.length; i++) {
       const before = markdown(blocks)
-      if (!applyPageEdit(blocks, edits[i]) || markdown(blocks) === before) continue
+      const what = applyPageEdit(blocks, edits[i])
+      if (!what || markdown(blocks) === before) continue
+      await watch?.before?.(page, i, what)
       const problems = await step(page, () => proj.page('p', markdown(blocks)))
-      if (problems.length) return { step: i, problems }
+      await watch?.after?.(page, i, what, problems)
+      if (problems.length && !watch) return { step: i, problems }
     }
     return null
   } finally {
@@ -561,6 +630,48 @@ async function step(page: Page, change: () => void) {
   return page.evaluate(() => window.__wpProbe.check())
 }
 
+// ---- the edits of a run, from a seed -----------------------------------------------------------
+
+/** mulberry32: a small seeded generator */
+export function rng(seed: number) {
+  let a = seed >>> 0
+  const next = () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const int = (n: number) => Math.floor(next() * n)
+  return { int, pick: <T>(list: readonly T[]): T => list[int(list.length)], chance: (p: number) => next() < p }
+}
+export type Rng = ReturnType<typeof rng>
+
+export function makePageEdits(r: Rng, n: number): PageEdit[] {
+  let id = 0
+  return Array.from({ length: n }, () => ({
+    op: r.pick(PAGE_OPS),
+    a: r.int(1000),
+    b: r.int(1000),
+    text: `${r.pick(WORDS)} ${++id}`,
+    kind: r.pick(['h', 'p', 'list', 'grid']),
+  }))
+}
+
+export function makeBoardEdits(r: Rng, n: number): BoardEdit[] {
+  let id = 0
+  return Array.from({ length: n }, () => ({
+    op: r.pick(['add', 'retitle', 'age', 'touch', 'ask', 'remove']),
+    project: r.int(3),
+    page: r.int(1000),
+    text: `${r.pick(WORDS)} ${++id}`,
+  }))
+}
+
+/** A fuzz run's width of the window, from its seed: wide, the article's, a phone's. */
+export const widthOf = (seed: number) => rng(seed + 1).pick([1300, 900, 480])
+/** A fuzz run's columns of the overview, from its seed. */
+export const viewOf = (seed: number) => rng(seed + 2).pick(['state', 'project'] as const)
 
 // ---- the overview ------------------------------------------------------------------------------
 
@@ -569,7 +680,7 @@ export type BoardEdit = { op: string; project: number; page: number; text: strin
 
 const QUESTION = `\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n`
 
-export async function runBoard(edits: BoardEdit[], view: 'state' | 'project' = 'state') {
+export async function runBoard(edits: BoardEdit[], view: 'state' | 'project' = 'state', width = 1300, watch?: Watch) {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-fuzz-')))
   const pages = new Map<string, { title: string; hoursAgo: number; question: boolean }>()
   const file = (key: string) => {
@@ -606,10 +717,11 @@ export async function runBoard(edits: BoardEdit[], view: 'state' | 'project' = '
   server.on('upgrade', (req, conn, head) => hub.upgrade(req, conn, head))
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  const { browser: b, page } = await browser()
+  const { browser: b, page } = await browser(watch?.context)
   try {
     await page.addInitScript(probe)
-    await page.setViewportSize({ width: 1300, height: 1200 })
+    await watch?.open?.(page)
+    await page.setViewportSize({ width, height: 1200 })
     await page.goto(`${base}/${view === 'project' ? '?columns=project' : ''}`)
     await page.waitForSelector('.wp-board-card', { state: 'attached' })
     for (let i = 0; i < edits.length; i++) {
@@ -617,8 +729,10 @@ export async function runBoard(edits: BoardEdit[], view: 'state' | 'project' = '
       const projects = ['one', 'two', 'three']
       const keys = [...pages.keys()]
       let change: (() => void) | null = null
+      let what = ''
       if (e.op === 'add') {
         const key = `${projects[e.project % 3]}/n${i}`
+        what = `added page ${key} '${e.text}'`
         change = () => {
           pages.set(key, { title: e.text, hoursAgo: 0, question: false })
           write(key)
@@ -626,19 +740,32 @@ export async function runBoard(edits: BoardEdit[], view: 'state' | 'project' = '
       } else if (keys.length) {
         const key = keys[e.page % keys.length]
         const p = pages.get(key)!
-        if (e.op === 'retitle') change = () => ((p.title = e.text), (p.hoursAgo = 0), write(key))
-        else if (e.op === 'age' && p.hoursAgo < 4) change = () => ((p.hoursAgo = 4 + (e.page % 5)), write(key))
-        else if (e.op === 'touch' && p.hoursAgo >= 4) change = () => ((p.hoursAgo = 0), write(key))
-        else if (e.op === 'ask') change = () => ((p.question = !p.question), write(key))
-        else if (e.op === 'remove' && keys.length > 2)
+        const name = `page ${key} '${p.title}'`
+        if (e.op === 'retitle') {
+          what = `retitled ${name} to '${e.text}' (written now)`
+          change = () => ((p.title = e.text), (p.hoursAgo = 0), write(key))
+        } else if (e.op === 'age' && p.hoursAgo < 4) {
+          what = `aged ${name} to ${4 + (e.page % 5)}h ago`
+          change = () => ((p.hoursAgo = 4 + (e.page % 5)), write(key))
+        } else if (e.op === 'touch' && p.hoursAgo >= 4) {
+          what = `touched ${name} (written now, was ${p.hoursAgo}h ago)`
+          change = () => ((p.hoursAgo = 0), write(key))
+        } else if (e.op === 'ask') {
+          what = p.question ? `took the question off ${name}` : `put a question on ${name}`
+          change = () => ((p.question = !p.question), write(key))
+        } else if (e.op === 'remove' && keys.length > 2) {
+          what = `removed ${name}`
           change = () => {
             pages.delete(key)
             fs.rmSync(file(key))
           }
+        }
       }
       if (!change) continue
+      await watch?.before?.(page, i, what)
       const problems = await step(page, change)
-      if (problems.length) return { step: i, problems }
+      await watch?.after?.(page, i, what, problems)
+      if (problems.length && !watch) return { step: i, problems }
     }
     return null
   } finally {

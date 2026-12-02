@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { chromium, type Browser, type Page } from 'playwright'
+import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 
@@ -163,10 +163,12 @@ export const SKIP_WEBKIT: string | false = process.env.WORKPAD_SKIP_WEBKIT
   ? 'WORKPAD_SKIP_WEBKIT is set: WebKit cannot run inside a sandbox'
   : false
 
-export async function browser(): Promise<{ browser: Browser; page: Page; errors: string[]; newPage(): Promise<Page> }> {
+export async function browser(
+  options?: BrowserContextOptions,
+): Promise<{ browser: Browser; page: Page; errors: string[]; newPage(): Promise<Page> }> {
   const b = await chromium.launch()
   // one context for all pages: they share cookies (the project's token), like windows of one browser
-  const context = await b.newContext()
+  const context = await b.newContext(options)
   const errors: string[] = []
   const newPage = async () => {
     const page = await context.newPage()

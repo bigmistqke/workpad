@@ -7,25 +7,10 @@
 // prints the seed and the shortest sequence of edits found that still fails.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { PAGE_OPS, WORDS, runBoard, runPage, type BoardEdit, type PageEdit } from './new-marker.ts'
+import { makeBoardEdits, makePageEdits, rng, runBoard, runPage, viewOf, widthOf, type Rng } from './new-marker.ts'
 
 const SEED = Number(process.env.WORKPAD_FUZZ_SEED) || (Date.now() % 1_000_000)
 const STEPS = Number(process.env.WORKPAD_FUZZ_STEPS) || 0
-
-/** mulberry32: a small seeded generator */
-function rng(seed: number) {
-  let a = seed >>> 0
-  const next = () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-  const int = (n: number) => Math.floor(next() * n)
-  return { int, pick: <T>(list: readonly T[]): T => list[int(list.length)], chance: (p: number) => next() < p }
-}
-type Rng = ReturnType<typeof rng>
 
 /**
  * Run `steps` edits made from the seed by `make`, checked after each by `run`; on a failure,
@@ -69,37 +54,12 @@ async function fuzz<E>({
   )
 }
 
-// ---- the edits of a run ---------------------------------------------------------------------
-
-function makePageEdits(r: Rng, n: number): PageEdit[] {
-  let id = 0
-  return Array.from({ length: n }, () => ({
-    op: r.pick(PAGE_OPS),
-    a: r.int(1000),
-    b: r.int(1000),
-    text: `${r.pick(WORDS)} ${++id}`,
-    kind: r.pick(['h', 'p', 'list', 'grid']),
-  }))
-}
-
-function makeBoardEdits(r: Rng, n: number): BoardEdit[] {
-  let id = 0
-  return Array.from({ length: n }, () => ({
-    op: r.pick(['add', 'retitle', 'age', 'touch', 'ask', 'remove']),
-    project: r.int(3),
-    page: r.int(1000),
-    text: `${r.pick(WORDS)} ${++id}`,
-  }))
-}
-
 test('the new marker, fuzzed on a page of grids, form cards, lists and headings', { timeout: 240_000 }, async () => {
-  // the width of the window, from the seed: wide, the article's, a phone's
-  const width = rng(SEED + 1).pick([1300, 900, 480])
+  const width = widthOf(SEED)
   await fuzz({ name: `page, ${width}px wide`, steps: STEPS || 20, make: makePageEdits, run: edits => runPage(edits, undefined, width) })
 })
 
 test('the new marker, fuzzed on the overview: pages changing and moving between columns', { timeout: 240_000 }, async () => {
-  // which columns, from the seed
-  const view = rng(SEED + 2).pick(['state', 'project'] as const)
+  const view = viewOf(SEED)
   await fuzz({ name: `overview by ${view}`, steps: STEPS || 10, make: makeBoardEdits, run: edits => runBoard(edits, view) })
 })
