@@ -210,14 +210,22 @@ export function createHub({
   // the projects that changed since: each other project's open pages are told, for their menu of
   // what waits elsewhere (pushed, so no page has to ask every project now and then)
   const changes = new Set<string>()
+  // told 150 ms after the first change, then at most once a second: a burst of changes (an install
+  // writing into a shown folder) re-renders the overview's clients once a second, not at each pause
+  let toldAt = 0
   const touch = () => {
-    clearTimeout(touching)
-    touching = setTimeout(() => {
-      root.touch()
-      const from = [...changes]
-      changes.clear()
-      for (const s of served.values()) if (from.some(b => b !== s.base)) s.server.elsewhere()
-    }, 150)
+    if (touching) return
+    touching = setTimeout(
+      () => {
+        touching = undefined
+        toldAt = Date.now()
+        root.touch()
+        const from = [...changes]
+        changes.clear()
+        for (const s of served.values()) if (from.some(b => b !== s.base)) s.server.elsewhere()
+      },
+      Math.max(150, toldAt + 1000 - Date.now()),
+    )
   }
   const changed = (base: string) => {
     changes.add(base)
