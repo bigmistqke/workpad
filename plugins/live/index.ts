@@ -1,26 +1,27 @@
-// ```js live: a block whose script runs in the reader's browser and shows what it returns, again
-// whenever what it read changed. See README.md.
+// ```js live: a block whose script runs in the reader's browser and shows what it returns (or yields),
+// again whenever what it read changed. See README.md.
 //
 // The script runs in a sandboxed frame (client.ts makes it, frame.ts runs in it): no same origin, so
-// no cookies and no token, and a content policy that lets it reach nothing. Its one way out is its
-// `ctx`, which the page carries to the routes here, and here the config decides:
+// no cookies and no token, and a content policy that lets it reach nothing. Its `fetch` and
+// `EventSource` are workpad's own: each request is a message to the page, which carries it on, to one
+// of the config's routes (a relative URL, src/reach.ts) or to workpad's API (`@workpad/…`, as
+// doors.ts allows), and streams the answer back. The page asks here what the config allows:
 //
-//   POST /api/live/run { name, fresh? }   ctx.run(name): a config's command marked live, run here
-//                                         (runner.ts), its latest result; each new one is pushed to
-//                                         the open pages
-//   POST /api/live/wb  { method, args? }  ctx.wb.<method>(...args): the API client's call, on this
-//                                         project; a write only as the config's live.wb allows
+//   GET /api/live/rules   { workpad: 'read' | 'write' }: the config's live.workpad
 import fs from 'node:fs'
-import type { IncomingMessage } from 'node:http'
 import { definePlugin, html, type FenceContext, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
-import { refusal, type Mode } from './doors.ts'
-import { createRunner, Refused, type Runner } from './runner.ts'
+import type { Mode } from './doors.ts'
 
 /** What the block's browser part gets. */
 export interface LiveProps {
   code: string
   title: string | null
+}
+
+/** What the page asks of the server: what the config lets a block do. */
+export interface LiveRules {
+  workpad: Mode
 }
 
 const JS = new Set(['js', 'javascript', 'live'])
@@ -36,21 +37,6 @@ function render(ctx: FenceContext) {
     </div>
   </div>`
 }
-
-/** An error with a status, as a route answers it. */
-const withStatus = (message: string, status: number) => Object.assign(new Error(message), { status })
-
-/**
- * Only the project's own pages ask: a request another site's page sends (a form posted at
- * localhost) runs nothing. A browser says where a request comes from; a script outside one has no page.
- */
-function fromOwnPage(req: IncomingMessage) {
-  const site = req.headers['sec-fetch-site']
-  if (site && site !== 'same-origin') throw withStatus('a live block asks from a page of its own project', 403)
-}
-
-// one runner per project: a config loaded again sets the plugin up again, and takes over from it
-const runners = new Map<string, Runner>()
 
 export default function live(): Plugin {
   return definePlugin({
@@ -68,57 +54,12 @@ export default function live(): Plugin {
       },
     },
     setup(ctx) {
-      runners.get(ctx.project.wp)?.stop()
-      const runner = createRunner({
-        commands: () => ctx.config.commands,
-        run: name => ctx.runCommand(name),
-        push: result => ctx.push(result),
-      })
-      runners.set(ctx.project.wp, runner)
-      const mode: Mode = ctx.config.live?.wb ?? 'read'
+      const rules: LiveRules = { workpad: ctx.config.live?.workpad ?? 'read' }
       return {
         routes: {
-          'POST /run': {
-            description: "a live block's ctx.run(name): the latest result of the config's live command, run afresh with fresh",
-            body: { name: 'string', fresh: 'boolean?' },
-            async run({ body, req }) {
-              fromOwnPage(req)
-              const name = body.name as string
-              try {
-                const r = await runner.ask(name, { fresh: body.fresh === true })
-                if (r.error != null) throw withStatus(`ctx.run(${JSON.stringify(name)}): ${name} failed: ${r.error}`, 502)
-                return r
-              } catch (err) {
-                if (err instanceof Refused) throw withStatus(err.message, err.status)
-                throw err
-              }
-            },
-          },
-          'POST /wb': {
-            description:
-              "a live block's ctx.wb.<method>(...args): a call of the API client on this project, `args` a JSON list; a write as the config's live.wb allows",
-            body: { method: 'string', args: 'string?' },
-            async run({ body, req }) {
-              fromOwnPage(req)
-              const method = body.method as string
-              const refused = refusal(method, mode, ctx.authorized(req))
-              if (refused) throw withStatus(refused.message, refused.status)
-              let args: unknown
-              try {
-                args = JSON.parse((body.args as string | undefined) ?? '[]')
-              } catch {
-                throw withStatus(`ctx.wb.${method}: its arguments are not JSON`, 400)
-              }
-              if (!Array.isArray(args)) throw withStatus(`ctx.wb.${method}: args is a JSON list`, 400)
-              const call = (ctx.wp as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>)[method]!
-              try {
-                // a route's answer is an object: a list or a plain value goes in one
-                return { value: (await call(...args)) ?? null }
-              } catch (err) {
-                const e = err as { status?: number; message?: string }
-                throw withStatus(`ctx.wb.${method}: ${e.message ?? String(err)}`, e.status ?? 500)
-              }
-            },
+          'GET /rules': {
+            description: "what a page's live blocks may ask of workpad's API (@workpad/…): the config's live.workpad, read or write",
+            run: () => rules,
           },
         },
       }

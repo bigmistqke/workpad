@@ -1,11 +1,14 @@
 // The page's side of a ```js live block: its title line (a live dot, when it last changed, ↻), and
 // the sandboxed frame its script runs in (frame.ts). The frame has no origin and may reach nothing;
-// what its `ctx` asks comes here as a message, and goes on to the plugin's routes (index.ts), which
-// say what is allowed. The script runs again when what it read changed: workpad's state (the log, the
-// page), a command's new result (pushed over the live channel), and on ↻. Nothing polls.
+// its `fetch` and `EventSource` come here as messages. This page carries a request on only to one of
+// the config's routes (a relative URL) or to workpad's API (`@workpad/…`, as doors.ts and the config
+// allow), with its own cookie, and streams the answer back. The script runs again on ↻, and when
+// workpad's state it read changed (the log, the page). Nothing polls: a stream (an EventSource)
+// brings what is new itself.
 import type { ClientApi, Mount } from '../../src/define.ts'
-import type { LiveProps } from './index.ts'
-import type { Result } from './runner.ts'
+import { reach } from '../../src/reach.ts'
+import { refusal } from './doors.ts'
+import type { LiveProps, LiveRules } from './index.ts'
 
 /** The page's variables the frame takes on, so what it shows looks like the page in either theme. */
 const VARS = [
@@ -53,7 +56,7 @@ function frameDocument(runtime: string, code: string) {
 <style>${FRAME_STYLE}</style>
 </head><body><div id="out"></div>
 <script>${inScript(runtime)}</script>
-<script>window.__wpLive = async function (ctx, table, number) {
+<script>window.__wpLive = async function* (table, number) {
 ${inScript(code)}
 }</script>
 </body></html>`
@@ -91,14 +94,19 @@ function ago(ms: number): string {
   return `${Math.floor(s / 86400)}d ago`
 }
 
-/** What a run read: workpad's state, and which commands; and how old the oldest of those results was. */
+/** What a run read: whether it read workpad's state, so a change of it runs it again. */
 interface Read {
-  wb: boolean
-  commands: Set<string>
-  /** the time of the oldest command result it showed, ms; null for none */
-  oldest: number | null
+  workpad: boolean
 }
-const nothingRead = (): Read => ({ wb: false, commands: new Set(), oldest: null })
+const nothingRead = (): Read => ({ workpad: false })
+
+// What the config lets a block ask of workpad's API: asked once per page.
+let rulesAsked: Promise<LiveRules> | null = null
+const rulesOf = (api: ClientApi) =>
+  (rulesAsked ??= fetch(api.url('/api/live/rules'), { cache: 'no-store' }).then(
+    r => (r.ok ? (r.json() as Promise<LiveRules>) : { workpad: 'read' as const }),
+    () => ((rulesAsked = null), { workpad: 'read' as const }),
+  ))
 
 /** An element with a class, and text when given. */
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
@@ -130,11 +138,11 @@ const mount: Mount<LiveProps> = (el, props, api: ClientApi) => {
   el.replaceChildren(box)
 
   const cleanups: (() => void)[] = []
-  const results = new Map<string, Result>()
+  // the frame's requests under way, by its id
+  const requests = new Map<number, AbortController>()
   let run = 0
   let running = false
   let queued = false
-  let fresh = false
   let reading: Read = nothingRead()
   let read: Read = nothingRead()
   let shownAt: number | null = null
@@ -174,51 +182,52 @@ const mount: Mount<LiveProps> = (el, props, api: ClientApi) => {
   // a change of the log or the page: once it settles, and no faster than AT_MOST_EVERY
   let soon: ReturnType<typeof setTimeout> | undefined
   function changed() {
-    if (!read.wb) return
+    if (!read.workpad) return
     clearTimeout(soon)
     soon = setTimeout(start, Math.max(SETTLE, lastStart + AT_MOST_EVERY - Date.now()))
   }
 
-  async function answer(id: number, ask: () => Promise<unknown>) {
+  /** Carry a request of the frame on, if it may go, and stream its answer back. */
+  async function carry(m: { id: number; run: number; url: string; method: string; headers: [string, string][]; body: ArrayBuffer | null }) {
+    const fail = (error: string) => toFrame({ kind: 'fail', id: m.id, error })
+    const to = reach(m.url)
+    if (to.kind === 'refused') return fail(`fetch ${to.why}`)
+    if (to.kind === 'workpad') {
+      const refused = refusal(m.method, to.call, (await rulesOf(api)).workpad)
+      if (refused) return fail(refused)
+      // a read of workpad's state, but its stream: a change of it runs the block again
+      if (m.method === 'GET' && to.call !== 'stream' && m.run === run) reading.workpad = true
+    }
+    const controller = new AbortController()
+    requests.set(m.id, controller)
     try {
-      toFrame({ kind: 'reply', id, ok: true, value: await ask() })
+      const res = await fetch(api.url(to.path), {
+        method: m.method,
+        headers: m.headers,
+        body: m.body,
+        signal: controller.signal,
+        cache: 'no-store',
+      })
+      toFrame({ kind: 'head', id: m.id, status: res.status, statusText: res.statusText, headers: [...res.headers] })
+      if (res.body) {
+        const reader = res.body.getReader()
+        for (;;) {
+          const { done, value } = await reader.read()
+          if (done) break
+          toFrame({ kind: 'chunk', id: m.id, bytes: value })
+        }
+      }
+      toFrame({ kind: 'end', id: m.id })
     } catch (err) {
-      toFrame({ kind: 'reply', id, ok: false, error: (err as Error).message })
+      if (!controller.signal.aborted) fail((err as Error).message)
+    } finally {
+      requests.delete(m.id)
     }
   }
 
-  async function post(path: string, body: Record<string, unknown>): Promise<any> {
-    const res = await fetch(api.url(path), {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-    const text = await res.text()
-    let data: any = null
-    try {
-      data = text ? JSON.parse(text) : null
-    } catch {
-      /* not JSON: said below */
-    }
-    if (!res.ok) throw new Error(data?.error ?? `${path}: ${res.status}`)
-    return data
-  }
-
-  function noteResult(r: Result) {
-    const at = Date.parse(r.at)
-    reading.commands.add(r.name)
-    reading.oldest = reading.oldest == null ? at : Math.min(reading.oldest, at)
-  }
-
-  /** ctx.run(name): the latest result, kept here from a push or asked of the server (afresh after ↻). */
-  async function runCommand(name: string, freshly: boolean): Promise<unknown> {
-    reading.commands.add(name)
-    const kept = results.get(name)
-    const r: Result = kept && !freshly ? kept : await post('/api/live/run', { name, ...(freshly ? { fresh: true } : {}) })
-    results.set(name, r)
-    noteResult(r)
-    if (r.error != null) throw new Error(`ctx.run(${JSON.stringify(name)}): ${name} failed: ${r.error}`)
-    return r.result
+  function abortAll() {
+    for (const c of requests.values()) c.abort()
+    requests.clear()
   }
 
   function onMessage(e: MessageEvent) {
@@ -236,31 +245,36 @@ const mount: Mount<LiveProps> = (el, props, api: ClientApi) => {
       }
       start()
     } else if (m.kind === 'height') frame.style.height = `${m.height}px`
-    else if (m.kind === 'call') {
-      const freshly = fresh
-      if (m.door === 'run') void answer(m.id, () => runCommand(String(m.name), freshly))
-      else {
-        if (!/^(writePage|hold|release|settle|handled)$/.test(m.name)) reading.wb = true
-        void answer(m.id, async () => (await post('/api/live/wb', { method: String(m.name), args: JSON.stringify(m.args ?? []) })).value)
-      }
-    } else if (m.kind === 'done') {
+    else if (m.kind === 'fetch')
+      void carry({
+        id: Number(m.id),
+        run: Number(m.run),
+        url: String(m.url),
+        method: String(m.method || 'GET').toUpperCase(),
+        headers: Array.isArray(m.headers) ? m.headers : [],
+        body: m.body instanceof ArrayBuffer ? m.body : null,
+      })
+    else if (m.kind === 'abort') {
+      requests.get(m.id)?.abort()
+      requests.delete(m.id)
+    } else if (m.kind === 'shown') {
+      // a value shown: the first of a run ends it (a script that streams goes on showing)
       if (m.run !== run) return
+      box.dataset.state = m.ok ? 'ok' : 'error'
+      shownAt = Date.now()
+      drawWhen()
+      if (!running) return
       running = false
-      fresh = false
       delete box.dataset.running
       read = reading
-      box.dataset.state = m.ok ? 'ok' : 'error'
-      shownAt = read.oldest ?? Date.now()
-      drawWhen()
       if (queued) start()
     }
   }
   addEventListener('message', onMessage)
   cleanups.push(() => removeEventListener('message', onMessage))
 
-  // ↻: fresh data for every command it reads, and the script again; a script stuck in a run starts over
+  // ↻: the script again, with fresh data; a script stuck in a run starts over
   again.addEventListener('click', () => {
-    fresh = true
     if (running && Date.now() - lastStart > 10_000) {
       running = false
       void load()
@@ -269,17 +283,6 @@ const mount: Mount<LiveProps> = (el, props, api: ClientApi) => {
     start()
   })
 
-  // a command's new result, from the server's every or someone's ↻
-  cleanups.push(
-    api.onPush('live', data => {
-      const r = data as Result
-      if (!r || typeof r.name !== 'string') return
-      const kept = results.get(r.name)
-      if (kept && kept.at === r.at) return
-      results.set(r.name, r)
-      if (read.commands.has(r.name)) start()
-    }),
-  )
   // workpad's state: the log grew, or the page changed
   cleanups.push(api.events.on(changed))
   cleanups.push(api.onRendered(changed))
@@ -289,6 +292,7 @@ const mount: Mount<LiveProps> = (el, props, api: ClientApi) => {
 
   async function load() {
     ready = false
+    abortAll()
     try {
       frame.srcdoc = frameDocument(await frameScript(), props.code)
     } catch (err) {
@@ -300,6 +304,7 @@ const mount: Mount<LiveProps> = (el, props, api: ClientApi) => {
 
   return () => {
     clearTimeout(soon)
+    abortAll()
     for (const fn of cleanups) fn()
   }
 }

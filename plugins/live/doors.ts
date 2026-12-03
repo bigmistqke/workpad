@@ -1,46 +1,39 @@
-// What a live block's `ctx.wb` may call: the calls of the API client (`@bigmistqke/workpad/api`),
-// those that read and those that write. The frame offers these, the server decides: a write only
-// when the config grants it (`live: { wb: 'write' }`), from a browser that has the project's token.
+// What a live block may ask of workpad's API (`@workpad/…`, src/reach.ts): the calls that read, with
+// GET, and those that write, with POST, as the API client (`@bigmistqke/workpad/api`) makes them.
+// The page carries a block's request only when it is one of these; a write only when the config grants
+// it (`live: { workpad: 'write' }`), and then the server still wants the project's token in the reader's
+// browser.
 
-/** `ctx.wb`'s reads: workpad's state as data. */
+/** `GET @workpad/<call>`: workpad's state as data (`stream` as server-sent events, for an EventSource). */
 export const READS = [
   'projects',
   'pages',
   'status',
   'forms',
-  'form',
   'chats',
   'events',
+  'stream',
   'subscriptions',
   'agents',
   'listeners',
   'anchors',
+  'page',
 ] as const
 
-/** `ctx.wb`'s writes. */
-export const WRITES = ['writePage', 'hold', 'release', 'settle', 'handled'] as const
+/** `POST @workpad/<call>`, with a JSON body as the API takes it. */
+export const WRITES = ['forms/hold', 'forms/release', 'forms/settle', 'handled', 'page'] as const
 
 export type Mode = 'read' | 'write'
 
-/** Why `ctx.wb.<method>` is refused, with the status to answer; null when it may go ahead. */
-export function refusal(method: string, mode: Mode, authorized: boolean): { status: number; message: string } | null {
-  const reads = (READS as readonly string[]).includes(method)
-  const writes = (WRITES as readonly string[]).includes(method)
+/** Why `<method> @workpad/<call>` is refused; null when the page may carry it. */
+export function refusal(method: string, call: string, mode: Mode): string | null {
+  const m = method.toUpperCase()
+  const reads = m === 'GET' && (READS as readonly string[]).includes(call)
+  const writes = m === 'POST' && (WRITES as readonly string[]).includes(call)
   if (!reads && !writes)
-    return {
-      status: 404,
-      message: `ctx.wb.${method}: there is no such call; it reads with ${READS.join(', ')}, and writes with ${WRITES.join(', ')}`,
-    }
+    return `${m} @workpad/${call}: there is no such call; it reads with GET of ${READS.join(', ')}, and writes with POST to ${WRITES.join(', ')}`
   if (reads) return null
   if (mode !== 'write')
-    return {
-      status: 403,
-      message: `ctx.wb.${method}: refused: this project's live blocks may only read (live: { wb: 'read' } in its config); live: { wb: 'write' } lets them write`,
-    }
-  if (!authorized)
-    return {
-      status: 403,
-      message: `ctx.wb.${method}: refused: a write needs the project's token in this browser; open the page from a link the command line gives`,
-    }
+    return `${m} @workpad/${call}: refused: this project's live blocks may only read (live: { workpad: 'read' } in its config); live: { workpad: 'write' } lets them write`
   return null
 }

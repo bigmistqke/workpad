@@ -34,6 +34,7 @@ import {
 import { BUILTIN_COMMANDS, createConfigLoader, pluginDir } from '../src/loader.ts'
 import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } from '../src/plugins.ts'
 import { commandHelp, commandList } from '../src/help.ts'
+import { bodyOf, fetchTarget, parseFetchArgs, printResponse } from '../src/fetch.ts'
 import { archived, archiveFile } from '../src/archive.ts'
 import { thread } from '../src/thread.ts'
 import { markdownFiles, migrate } from '../src/migrate.ts'
@@ -95,7 +96,8 @@ outside the agents' sandboxes (\`workpad serve\` outside any project, or a login
 \`serve\` takes an older one over; commands never start it. A wait without a server waits for one.
 A page appends events {id, ts, page, type, action, data} to .workpad/events.ndjson;
 which types it sends is up to its plugins (\`workpad docs\` says). The project's plugins
-can add commands of their own; \`workpad help\` in a project lists them.`
+can add commands of their own, and its config routes (\`workpad fetch <route>\`); \`workpad help\`
+in a project lists them.`
 
 const [first, ...rest] = process.argv.slice(2)
 // `workpad --version` (or -v): which workpad runs, and nothing else (a linked checkout and an
@@ -106,9 +108,9 @@ if (first === '--version' || first === '-v') {
 }
 // `workpad --help` and `-h`, where a command goes, ask for the help as `workpad help` does
 const cmd = first === '--help' || first === '-h' ? 'help' : first
-// a plugin's command parses its own arguments
+// a plugin's command parses its own arguments, and fetch takes curl's
 const { values: opts, positionals } =
-  cmd && !BUILTIN_COMMANDS.has(cmd)
+  cmd && (!BUILTIN_COMMANDS.has(cmd) || cmd === 'fetch')
     ? { values: {}, positionals: [] }
     : parseArgs({
         // `append --settles` without names takes none: the form whose chat the message is in
@@ -149,7 +151,7 @@ const { values: opts, positionals } =
 // `workpad <command> --help` (or -h): that command's help, and nothing else: never run a
 // command that was only asked about (a wait would pick an answer up). A plugin's commands are
 // helped where they run (below).
-if (cmd && cmd !== 'help' && BUILTIN_COMMANDS.has(cmd) && opts.help) {
+if (cmd && cmd !== 'help' && BUILTIN_COMMANDS.has(cmd) && (opts.help || (cmd === 'fetch' && asksHelp(rest)))) {
   console.log(commandHelp(cmd))
   process.exit(0)
 }
@@ -1650,6 +1652,16 @@ switch (cmd) {
     else console.log(`write: ${write.join(':')}\nread:  ${read.join(':')}`)
     break
   }
+  case 'fetch': {
+    const args = parseFetchArgs(rest)
+    const proj = needProject()
+    const target = fetchTarget(args.url, await ensureServer())
+    const headers = new Headers(args.headers)
+    headers.set('x-workpad-token', projectToken(proj.wp))
+    const res = await fetch(target, { method: args.method, headers, body: bodyOf(args.data) })
+    process.exitCode = await printResponse(res, process.stdout, process.stderr)
+    break
+  }
   case 'skill': {
     // the agent skill ships in this package; link it into whatever folder an agent reads skills from
     const source = packagePath('skills', 'workpad')
@@ -1703,13 +1715,13 @@ switch (cmd) {
       const args = found.sub ? rest.slice(1) : rest
       const { options, positionals, rest: after } = parseCommandArgs(found.command, args, found.name)
       const me = await whoAmI(project)
-      const result = await found.command.run({
+      await found.command.run({
         options,
         positionals,
         rest: after,
         project: { name: project.name, dir: project.dir, wp: project.wp },
         eventsFile: project.eventsFile,
-        // a plugin's folder, or the config's command's: `.workpad/<name>/`
+        // the plugin's folder: `.workpad/<name>/`
         dataDir: pluginDir(project.wp, found.plugin),
         token: projectToken(project.wp),
         server: ensureServer,
@@ -1753,23 +1765,21 @@ switch (cmd) {
         authLink: async to =>
           `${await ensureServer()}/_/auth?token=${encodeURIComponent(projectToken(project.wp))}&to=${encodeURIComponent(to)}`,
       })
-      // a live command's result, what a page's live block gets: as JSON here too
-      if (found.command.live && result !== undefined) console.log(JSON.stringify(result, null, 2))
       break
     }
     // asked for, the help goes to standard output; after a command it doesn't know, to standard error
     const asked = !cmd || cmd === 'help' || opts.help
     const print = asked ? console.log : console.error
     print(HELP)
-    for (const [from, heading] of [
-      ['config', "from this project's config"],
-      ['plugin', "from this project's plugins"],
-    ] as const) {
-      const theirs = commands.filter(c => c.from === from)
-      if (!theirs.length) continue
-      print(`\n${heading}:\n`)
-      for (const c of theirs)
+    if (commands.length) {
+      print(`\nfrom this project's plugins:\n`)
+      for (const c of commands)
         print(`  workpad ${[c.name, usage(c.command)].filter(Boolean).join(' ')}\n      ${c.command.description}`)
+    }
+    const routes = project ? (await projectConfig(project)).routes : []
+    if (routes.length) {
+      print(`\nthe routes of this project's config (workpad fetch '<route>…'):\n`)
+      for (const r of routes) print(`  ${r.name}${r.description ? `\n      ${r.description}` : ''}`)
     }
     if (mine.length) console.error(`\nworkpad: ${cmd} has no command ${JSON.stringify(rest[0] ?? '')}`)
     if (!asked) process.exit(1)
@@ -2013,9 +2023,9 @@ async function entryListen(entry: string, f: EventFilter, agent: string | null, 
   setInterval(() => {}, 1 << 30)
 }
 
-/** The commands the project's config and plugins add: `workpad <name>`, `workpad <plugin> [sub]`. */
+/** The commands the project's plugins add: `workpad <plugin> [sub]`. */
 async function projectCommands(proj: Project) {
-  const { plugins, commands, errors } = await projectConfig(proj)
+  const { plugins, errors } = await projectConfig(proj)
   for (const e of errors) console.error(`workpad: config error: ${(e as Error).message}`)
-  return [...commands, ...plugins.flatMap(pluginCommands)]
+  return plugins.flatMap(pluginCommands)
 }

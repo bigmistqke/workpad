@@ -13,6 +13,7 @@ import type { Workpad } from './api.ts'
 // HTML from a template literal, escaped by default: for a block, a plugin's `slots`
 export { html, raw, escape, Html } from './html.ts'
 export { windowFrame, type WindowOptions } from './pages/window.ts'
+export { sse, type Send } from './routes.ts'
 export { anchorTaken, slugText } from './anchors.ts'
 export type { FilesConfig } from './files.ts'
 import type { FilesConfig } from './files.ts'
@@ -41,37 +42,37 @@ export interface Config {
   /** what `workpad build` makes: a static site of some pages, without what is only for writing them */
   build?: BuildConfig
   /**
-   * Commands of the project's own, by name, without a plugin around them: `commands: { mr: { description,
-   * run: ctx => … } }` is `workpad mr`. Each gets the same context as a plugin's command (its
-   * folder is `.workpad/<name>/`, and `ctx.wp` reaches the project's state). A name is letters,
-   * digits, - and _, and can't be a built-in command's, a folder of the core's, or a plugin's: the
-   * config is refused with one that is. A command marked `live: true` can also be run by a page's
-   * live blocks (```` ```js live ````, `ctx.run(name)`), on the server, its result sent to the page.
+   * Routes of the project's own, by name: each a function that takes a web `Request` and returns a
+   * `Response` (or a promise of one), like `fetch` turned around. Mounted at
+   * `/api/routes/<name>`, with the project's token: a page's live blocks reach one with
+   * `fetch('<name>…')` or `new EventSource('<name>')`, the command line with `workpad fetch
+   * '<name>…'`. What follows the name, a sub-path or a query, is in the Request's URL. A body
+   * streams as it comes: `sse(async send => …)` makes a Response of server-sent events. A
+   * `description` on the function (`Object.assign(req => …, { description })`) is what `workpad
+   * help` says of it. A name is letters, digits, - and _.
    */
-  commands?: Record<string, Command>
+  routes?: Record<string, ConfigRoute>
   /** what a page's live blocks may do (```` ```js live ````) */
   live?: LiveConfig
 }
 
+/** One of the config's routes: a Request in, a Response out; `description` for `workpad help`. */
+export type ConfigRoute = ((req: Request) => Response | Promise<Response>) & { description?: string }
+
 /**
  * What a page's live blocks (```` ```js live ````) may do. Their script runs in the reader's
- * browser, in a sandboxed frame, and reaches out only through its `ctx`: `ctx.run(name)` for the
- * config's commands marked `live: true`, and `ctx.wb` for workpad's state.
+ * browser, in a sandboxed frame, and reaches out only through its `fetch` and `EventSource`: a
+ * relative URL is one of the config's routes, `@workpad/…` is workpad's own API.
  */
 export interface LiveConfig {
   /**
-   * `ctx.wb`: `'read'` (the default) lets a script read forms, pages, chats, events and agents;
-   * `'write'` also lets it write (answer as handled, hold, release, settle, write a page), from a
+   * `@workpad/…`: `'read'` (the default) lets a script read forms, pages, chats, events and agents;
+   * `'write'` also lets it write (hold, release, settle, mark handled, write a page), from a
    * browser that has the project's token.
    */
-  wb?: 'read' | 'write'
+  workpad?: 'read' | 'write'
 }
 
-/**
- * `workpad build`: pages rendered once, as plain HTML files with their images and styles, links
- * between them relative. What is for writing them is left out: the live channel, the event log,
- * and the plugins and blocks in `skip`. What is for reading stays (tabs, ⤢, the theme, contents).
- */
 export interface BuildConfig {
   /**
    * Which pages, as globs from the project's folder; `!` leaves out: `['docs/**\/*.md', '!docs/notes/**']`.
@@ -232,19 +233,13 @@ export interface PluginContext {
   project: Project
   /** the plugin's own folder, `.workpad/<name>/` (made, and ignored in git) */
   dataDir: string
-  /** the project's config as it is written (its own `commands`, its `live`): read it, never change it */
+  /** the project's config as it is written (its `routes`, its `live`): read it, never change it */
   config: Config
   /**
    * The project's state as data, through its server: the client of `@bigmistqke/workpad/api`, as
    * a command's `ctx.wp`, with the project's token, writing as no one in particular.
    */
   wp: Workpad
-  /**
-   * Run one of the config's own commands (`commands` in the config) here on the server, without
-   * arguments: resolves with what its `run` returns. Its context is a command's, but with no
-   * terminal behind it: it can't listen, hand out or be a channel.
-   */
-  runCommand(name: string): Promise<unknown>
   /**
    * Send `data` (JSON) to this plugin's browser modules on every page of the project open now,
    * over the page's live channel: they hear it with `api.onPush(<plugin name>, fn)`. Nothing waits
@@ -341,22 +336,7 @@ export interface Command {
   options?: Record<string, { type: FieldType; description?: string; value?: string; short?: string }>
   /** takes arguments after `--`, passed on untouched (`ctx.rest`); for the help, what they are */
   rest?: string
-  /**
-   * A page's live blocks may run it (```` ```js live ````, `ctx.run(name)`): only the config's own
-   * commands, and only those that say so. It then runs on the server without arguments, and what
-   * its `run` returns (JSON) is the block's to show.
-   */
-  live?: boolean
-  /**
-   * For a live command: how often the server runs it again by itself (`30s`, `5m`, `1h`; at least
-   * a second), once for every page that shows it, from the first time a page asks; each new result
-   * goes to the open pages, and the blocks that read it run again.
-   */
-  every?: string
-  /**
-   * What it does. A live command returns its result (JSON), which the command line prints as
-   * JSON too; others print what they have to say themselves and return nothing.
-   */
+  /** What it does: it prints what it has to say itself. */
   run(ctx: CommandContext): unknown
 }
 
@@ -369,7 +349,7 @@ export interface CommandContext {
   project: Project
   /** the project's event log, for `@bigmistqke/workpad/log` (`read(ctx.eventsFile)`, …) */
   eventsFile: string
-  /** the plugin's own folder, `.workpad/<name>/` (a config's command: `.workpad/<command>/`) */
+  /** the plugin's own folder, `.workpad/<name>/` */
   dataDir: string
   /** the project's token, for the requests the command sends (header `x-workpad-token`) */
   token: string

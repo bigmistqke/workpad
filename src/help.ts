@@ -3,6 +3,7 @@
 // lists from the same entries, so the two never drift. A plugin's commands have theirs from what
 // they declare (src/plugins.ts, commandHelp).
 import { MIGRATIONS } from './migrate.ts'
+import { FETCH_USAGE } from './fetch.ts'
 
 export interface CommandHelp {
   /** what follows the command's name: `<page|file> [--type <type>]` */
@@ -268,7 +269,25 @@ take; with --settles, then \`settled <forms>\`.`,
     details: `  --write              the entries' folders and the server's state
   --read               the machine config and workpad itself`,
   },
-  help: { usage: '[command]', summary: 'this overview; with a command, its help (as <command> --help)' },
+  fetch: {
+    usage: FETCH_USAGE,
+    summary: "ask one of the config's routes (`commits?n=5`) or workpad's API (`@workpad/forms`), like curl; print the answer",
+    details: `The URL is written as in a live block: a relative URL is one of the config's routes (\`workpad help\`
+lists them), with its sub-path and query; @workpad/<call> is workpad's own API (@workpad/forms?state=open,
+@workpad/stream for the log as it grows). Anything else is refused. The project's server is started if
+it isn't running, and the request carries the project's token.
+
+  -X <method>          the method (default GET; POST with -d)
+  -d <body>            the body: text, @<file> for a file's content, @- for standard input, sent as is
+  -H '<name>: <value>' a header, as often as needed
+
+The body is printed as it comes. A text/event-stream answer prints one event's data per line, as each
+comes, until the stream ends (or Ctrl-C). An answer that isn't 2xx goes to standard error, and it exits 1.
+
+  workpad fetch 'commits?n=5'
+  git diff | workpad fetch review -X POST -d @- -H 'content-type: text/plain'`,
+  },
+  help: { usage: '[command]', summary: "this overview, with the config's routes; with a command, its help (as <command> --help)" },
 }
 
 /** `workpad <name> --help`: its usage, what it does, and its options. */

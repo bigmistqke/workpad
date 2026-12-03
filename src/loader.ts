@@ -8,7 +8,8 @@ import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
 import { fileURLToPath } from 'node:url'
 import { importFresh, importOwn } from './load.ts'
 import { createPages, type Pages } from './pages/index.ts'
-import { configCommands, pluginCommands, type PluginCommand } from './plugins.ts'
+import { pluginCommands } from './plugins.ts'
+import { configRoutes, type NamedRoute } from './routes.ts'
 import { inPublic, publicDirOf } from './public.ts'
 import type { BuildConfig, Config, Plugin } from './define.ts'
 import type { Project } from './config.ts'
@@ -34,8 +35,8 @@ export interface LoadedConfig {
   fileFilter: FileFilter
   /** what `workpad build` makes */
   build: BuildConfig
-  /** the config's own commands (`commands`), checked: `workpad <name>` */
-  commands: PluginCommand[]
+  /** the config's own routes (`routes`), checked: `/api/routes/<name>`, `workpad fetch <name>` */
+  routes: NamedRoute[]
   /** the config as written, checked: what a plugin reads of it (PluginContext.config) */
   config: Config
   errors: unknown[]
@@ -74,10 +75,12 @@ export const BUILTIN_COMMANDS = new Set([
   'skill',
   'paths',
   'help',
+  'fetch',
 ])
 // folders in .workpad/ that are the core's or meant for the project's own plugins (a plugin's own
-// folder holds its data, ignored by git), and the built-in commands
-const RESERVED = new Set(['pages', 'plugins', 'archive', ...BUILTIN_COMMANDS])
+// folder holds its data, ignored by git), the built-in commands, and `routes`, where the config's
+// routes are mounted (a plugin's are at /api/<name>/)
+const RESERVED = new Set(['pages', 'plugins', 'archive', 'routes', ...BUILTIN_COMMANDS])
 
 /** A plugin's own folder, `.workpad/<name>/`, made with a .gitignore that ignores all of it. */
 export function pluginDir(wp: string, name: string): string {
@@ -112,16 +115,16 @@ function checkPlugin(e: Plugin, where: string | null) {
       throw new Error(`plugin ${e.name}: event type "${type}" must be named after it: ${e.name}:<what>`)
 }
 
-/** The config, its `live` checked: `{ wb: 'read' | 'write' }`. */
+/** The config, its `live` checked: `{ workpad: 'read' | 'write' }`. */
 function checkLive(config: Config, where: string | null): Config {
   const live = config.live
   if (live === undefined) return config
   if (typeof live !== 'object' || live === null || Array.isArray(live))
-    throw new Error(`live in ${where}: an object, { wb: 'read' } or { wb: 'write' }`)
+    throw new Error(`live in ${where}: an object, { workpad: 'read' } or { workpad: 'write' }`)
   for (const key of Object.keys(live))
-    if (key !== 'wb') throw new Error(`live in ${where}: unknown field ${key} (it has wb)`)
-  if (live.wb !== undefined && live.wb !== 'read' && live.wb !== 'write')
-    throw new Error(`live.wb in ${where}: 'read' or 'write', not ${JSON.stringify(live.wb)}`)
+    if (key !== 'workpad') throw new Error(`live in ${where}: unknown field ${key} (it has workpad)`)
+  if (live.workpad !== undefined && live.workpad !== 'read' && live.workpad !== 'write')
+    throw new Error(`live.workpad in ${where}: 'read' or 'write', not ${JSON.stringify(live.workpad)}`)
   return config
 }
 
@@ -211,7 +214,7 @@ export function createConfigLoader(
       files: (config?.files ?? filesDefault) !== false,
       fileFilter: fileFilter(config?.files ?? filesDefault),
       build: config?.build ?? {},
-      commands: configCommands(config?.commands, { taken: RESERVED, plugins: plugins.map(p => p.name), where: configFile }),
+      routes: configRoutes(config?.routes, configFile),
       config: checkLive(config ?? {}, configFile),
     }
   }
@@ -235,7 +238,7 @@ export function createConfigLoader(
         files: false,
         fileFilter: fileFilter(),
         build: {},
-        commands: [],
+        routes: [],
         config: {},
         errors: [error],
       }

@@ -17,12 +17,10 @@ export interface MountedRoute {
   plugin: string
 }
 
-/** A plugin's command as the command line offers it: `workpad <plugin> [sub]`; or the config's, `workpad <name>`. */
+/** A plugin's command as the command line offers it: `workpad <plugin> [sub]`. */
 export interface PluginCommand {
-  /** the plugin's name, or the config's command's */
+  /** the plugin's name */
   plugin: string
-  /** where it is from: a plugin, or the config's own `commands` */
-  from: 'plugin' | 'config'
   sub: string
   command: Command
   /** `<plugin> <sub>`, as typed */
@@ -207,11 +205,8 @@ export function pluginCommands(plugin: Plugin): PluginCommand[] {
     const where = `plugin ${plugin.name}, command "${sub}"`
     if (sub && !/^[\w-]+$/.test(sub)) throw new Error(`${where}: use letters, digits, - and _`)
     checkCommand(command, where)
-    if (command.live !== undefined || command.every !== undefined)
-      throw new Error(`${where}: live and every are for the config's own commands (\`commands\` in the config)`)
     return {
       plugin: plugin.name,
-      from: 'plugin' as const,
       sub,
       command,
       name: [plugin.name, sub].filter(Boolean).join(' '),
@@ -221,44 +216,7 @@ export function pluginCommands(plugin: Plugin): PluginCommand[] {
 
 function checkCommand(command: Command, where: string) {
   if (typeof command?.run !== 'function') throw new Error(`${where} has no run function`)
-  if (command.live !== undefined && typeof command.live !== 'boolean') throw new Error(`${where}: live is true or false`)
-  if (command.every !== undefined) {
-    if (!command.live) throw new Error(`${where}: every is for a live command (live: true)`)
-    const ms = duration(command.every)
-    if (ms === null) throw new Error(`${where}: every is a time like 30s, 5m or 1h30m, not ${JSON.stringify(command.every)}`)
-    if (ms < 1000) throw new Error(`${where}: every is at least 1s`)
-  }
   for (const [name, o] of Object.entries(command.options ?? {})) parseType(o.type, `${where}, option ${name}`)
-}
-
-/**
- * The config's own commands (`commands` in defineConfig), as `workpad <name>`, checked: a name is
- * letters, digits, - and _, and is none of `taken` (the built-in commands, the core's folders) nor a
- * plugin's name, which would be two commands under one name.
- */
-export function configCommands(
-  commands: Record<string, Command> | undefined,
-  { taken, plugins, where }: { taken: ReadonlySet<string>; plugins: readonly string[]; where: string | null },
-): PluginCommand[] {
-  return Object.entries(commands ?? {}).map(([name, command]) => {
-    const at = `command "${name}" in ${where}`
-    if (!/^[\w-]+$/.test(name)) throw new Error(`${at}: name it with letters, digits, - and _`)
-    if (taken.has(name)) throw new Error(`${at}: \`workpad ${name}\` is workpad's own (a built-in command or a folder of the core); name it otherwise`)
-    if (plugins.includes(name))
-      throw new Error(`${at}: the plugin ${name} has that name, and its commands are \`workpad ${name}\`; name it otherwise`)
-    checkCommand(command, at)
-    return { plugin: name, from: 'config' as const, sub: '', command, name }
-  })
-}
-
-const UNITS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3_600_000, d: 86_400_000 }
-
-/** A time as written: `30s`, `5m`, `1h30m`, `500ms`, in milliseconds; null when it isn't one. */
-export function duration(text: unknown): number | null {
-  if (typeof text !== 'string') return null
-  const parts = [...text.trim().matchAll(/(\d+(?:\.\d+)?)(ms|s|m|h|d)/g)]
-  if (!parts.length || parts.map(p => p[0]).join('') !== text.trim()) return null
-  return parts.reduce((sum, [, n, unit]) => sum + Number(n) * UNITS[unit!]!, 0)
 }
 
 /** Do these arguments ask for help (--help or -h before any `--`)? */

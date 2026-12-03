@@ -58,7 +58,8 @@ import { anchorsOf } from './anchors.ts'
 import type { FormDetail } from './pages/markdown.ts'
 import { html, raw } from './html.ts'
 import { createConfigLoader, pluginDir, toPath, type LoadedConfig } from './loader.ts'
-import { describeRoutes, dispatch, pluginCommands, mountRoutes, parseCommandArgs, usage } from './plugins.ts'
+import { describeRoutes, dispatch, pluginCommands, mountRoutes, usage } from './plugins.ts'
+import { routeOf, serveRoute } from './routes.ts'
 import { client, probe, type Target, type Workpad } from './api.ts'
 import { projectServer } from './running.ts'
 import { createAuth, sameSite } from './auth.ts'
@@ -290,7 +291,6 @@ export function createServer(
                   authorized: auth.authorized,
                   config: c.config,
                   wp: self,
-                  runCommand,
                   push: data => {
                     for (const client of clients) client.send('plugin', { plugin: e.name, data })
                   },
@@ -309,9 +309,8 @@ export function createServer(
   }
 
   // ---- the server as a client of itself -------------------------------------------------------
-  // What a plugin does with the project's state (PluginContext.wp), and a command run here
-  // (runCommand), goes through the server's own API, as a command's does from outside: the same
-  // checks, the same answers. Its address is the one requests come in at, else where it recorded
+  // What a plugin does with the project's state (PluginContext.wp) goes through the server's own
+  // API, as a command's does from outside: the same checks, the same answers. Its address is the one requests come in at, else where it recorded
   // itself.
 
   let selfAt: Target | null = null
@@ -333,41 +332,6 @@ export function createServer(
     },
     { token: auth.token, agent: null },
   )
-
-  /** A refusal for what a command run on the server can't do: there is no terminal behind it. */
-  const notHere = (what: string) => () => {
-    throw new Error(`${what}: not in a command run on the server (a page's live block runs it)`)
-  }
-
-  /** Run the config's command `name` here, without arguments: what its `run` returns. */
-  async function runCommand(name: string): Promise<unknown> {
-    const found = (await config()).commands.find(c => c.name === name)
-    if (!found) throw new Error(`the config has no command ${name}`)
-    const { options, positionals, rest } = parseCommandArgs(found.command, [], found.name)
-    const at = () => self.url()
-    return found.command.run({
-      options,
-      positionals,
-      rest,
-      project: { name: project.name, dir: project.dir, wp: project.wp },
-      eventsFile: project.eventsFile,
-      dataDir: pluginDir(project.wp, found.plugin),
-      token: auth.token,
-      server: at,
-      running: async () => ({ base: await at(), version: VERSION }),
-      version: VERSION,
-      agent: null,
-      wp: self,
-      page: page => page.replace(/^\/+|\/+$/g, '').replace(/\.md$/, ''),
-      pagePath: page => pageUrl(base, (page ?? '').replace(/^\/+|\/+$/g, '')),
-      authLink: async to => `${await at()}/_/auth?token=${encodeURIComponent(auth.token)}&to=${encodeURIComponent(to)}`,
-      status: page => status(page ?? null),
-      handOut: async () => notHere('handOut')(),
-      listen: async () => notHere('listen')(),
-      unfollowed: async () => notHere('unfollowed')(),
-      channel: notHere('channel'),
-    })
-  }
 
   /** A page as the server serves it: the render with what the plugins add, their failures among its notices. */
   async function page(req: IncomingMessage, stored: StoredPage, rendered: Render): Promise<string> {
@@ -1293,6 +1257,17 @@ export function createServer(
       if (p.startsWith('/_/') && isWorkpadFile(p.slice(3)))
         return send(res, 200, workpadFile(p.slice(3))!, 'text/css; charset=utf-8')
       if (auth.handle(req, res, p, q)) return
+      // the config's routes: the project's own code, so only with its token
+      const named = routeOf(p)
+      if (named) {
+        const route = (await config()).routes.find(r => r.name === named.name)
+        if (!route) return sendJson(res, 404, { error: `the config has no route ${named.name}` })
+        if (!auth.authorized(req))
+          return sendJson(res, 403, {
+            error: "a route needs the project's token: open a link from the command line, or send x-workpad-token",
+          })
+        return serveRoute(route, req, res, `http://${req.headers.host ?? 'localhost'}`)
+      }
       if (p.startsWith('/api/')) {
         const hooks = await pluginHooks()
         for (const h of hooks) if (await dispatch(h.table, req, res, url, auth.authorized)) return
