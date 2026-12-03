@@ -276,6 +276,15 @@ test("chatNames: a form's chat, unless the form leaves it out (chat=false)", () 
   )
 })
 
+test("chatNames: the chats written in a form are named in it; a bare one is the form's own", () => {
+  assert.deepEqual(
+    chatNames(
+      ':::form{name=logger}\n**Which?**\n\n::chat{name=pick}\n\nMore.\n\n::chat\n:::\n\n:::form{name=go chat=false}\n::chat{name=why}\n:::\n\n::chat{name=notes}\n',
+    ),
+    ['logger', 'logger/pick', 'go/why', 'notes'],
+  )
+})
+
 test("a block reports what is wrong with it as written: among the page's problems, once", async () => {
   const block = {
     name: 'probe',

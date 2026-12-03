@@ -63,7 +63,7 @@ import {
   stateDir,
 } from '../src/entries.ts'
 import { compareVersions, VERSION } from '../src/package.ts'
-import { chatsNotShown, refusal, replyTo, statusLines, toHandle, whose } from '../src/status.ts'
+import { chatsNotShown, formOfChat, refusal, replyTo, statusLines, toHandle, whose } from '../src/status.ts'
 import { holdForms, releaseForms, settleForms } from '../src/formstate.ts'
 import { client, probe } from '../src/api.ts'
 import { everyPage, everyProject, holdChannel, listen } from '../src/listen.ts'
@@ -1608,14 +1608,16 @@ switch (cmd) {
         .split(',')
         .map(n => n.trim())
         .filter(Boolean)
-      if (!named.length && !p.asks.includes(String(data.chat)))
+      // the form whose chat it is: its own, or one written in it (`<form>/<name>`)
+      const own = formOfChat(String(data.chat), p.asks)
+      if (!named.length && !own)
         throw new Error(
           `--settles without names settles the form whose chat the message is in, and ${data.chat} is no form's chat on ${p.page}: name the forms (--settles a,b); ${open}. Nothing was appended.`,
         )
       const unknown = named.filter(n => !p.asks.includes(n))
       if (unknown.length)
         throw new Error(`no form ${unknown.join(', ')} on ${p.page}: ${open}. Nothing was appended.`)
-      settles = { p, forms: named.length ? named : [String(data.chat)] }
+      settles = { p, forms: named.length ? named : [own!] }
     }
     const { me, session } = await whoAmIWithSession(proj)
     // its id alone, for `workpad edit` or a `replaces`: the agent just wrote the rest, and an agent

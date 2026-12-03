@@ -532,9 +532,10 @@ export function chatForms(
 }
 
 /**
- * The chats a page shows, by name: the one under every form (by the form's name, see formNames) and
- * each chat block, `:::chat{name=…}` or `::chat{name=…}`. A chat message (`data.chat`) of any other name is in a chat no longer
- * on the page.
+ * The chats a page shows, by name: every form's own (by the form's name, see formNames), each chat
+ * block, `:::chat{name=…}` or `::chat{name=…}`, and each chat block written in a form, named in it:
+ * `<form>/<name>` (a bare `::chat` there is the form's own, placed). A chat message (`data.chat`) of
+ * any other name is in a chat no longer on the page.
  */
 export function chatNames(source: string) {
   return chatNamesIn(parseMarkdown(String(source ?? '')))
@@ -545,17 +546,22 @@ function chatNamesIn(tree: MdNode) {
   const names: string[] = formNamesIn(tree)
   // a form without its chat (`chat=false`): no chat of that name
   const without = new Set<string>()
-  const walk = (node: MdNode) => {
-    if (node.type === 'containerDirective' && node.name === 'form' && node.attributes?.chat === 'false')
-      without.add(node.attributes.name ?? '')
-    // `:::chat{name=…}` around what it says, or `::chat{name=…}` alone: a bare chat
+  const walk = (node: MdNode, form: string | null) => {
+    if (node.type === 'containerDirective' && node.name === 'form') {
+      const attrs = node.attributes ?? {}
+      if (attrs.chat === 'false') without.add(attrs.name ?? '')
+      form = attrs.name || attrs.id || 'form'
+    }
+    // `:::chat{name=…}` around what it says, or `::chat{name=…}` alone: a bare chat; in a form, the
+    // form's, named in it (its own when it has no name)
     if ((node.type === 'containerDirective' || node.type === 'leafDirective') && node.name === 'chat') {
       const attrs = node.attributes ?? {}
-      names.push(attrs.name || attrs.id || 'chat')
+      const written = attrs.name || attrs.id || ''
+      names.push(form ? (written ? `${form}/${written}` : form) : written || 'chat')
     }
-    for (const child of node.children ?? []) walk(child)
+    for (const child of node.children ?? []) walk(child, form)
   }
-  walk(tree)
+  walk(tree, null)
   return [...new Set(names)].filter(name => !without.has(name))
 }
 

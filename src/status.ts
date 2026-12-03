@@ -43,6 +43,16 @@ import type { ActionPlace, Delivery, FormState, Listener, Marks, PageStatus, WpE
 export const isQuestionName = (name: string): boolean => !!name && !name.includes(':')
 
 /**
+ * The form a chat is about, of the page's forms (`forms`): its own chat has its name, and a chat
+ * written in it is named in it, `<form>/<name>`. Null for a chat of no form.
+ */
+export function formOfChat(chat: string, forms: readonly string[]): string | null {
+  if (forms.includes(chat)) return chat
+  const slash = chat.lastIndexOf('/')
+  return slash > 0 && forms.includes(chat.slice(0, slash)) ? chat.slice(0, slash) : null
+}
+
+/**
  * Is this the press of an action (the action plugin), not a form's answer? Only a press carries
  * where it was pressed (`at`). An action asks nothing: its presses are handed out and handled as
  * answers are, but nothing about it is ever open, and its name is never a question of the page.
@@ -445,9 +455,9 @@ export function handledIds(events: WpEvent[]): Set<string> {
       if (typeof d.chat === 'string') file(`chat:${d.chat}`, e.id)
       // the reader's settle or reopen of a form: the form's chat
       else if (typeof d.form === 'string' && (e.type === READER_SETTLE || e.type === REOPEN)) file(`chat:${d.form}`, e.id)
-      // a form's answer: its chat is the form's name; a form in a message (`<chat>/<name>`) has no
-      // chat of its own, the chat it is in is its chat
-      else file(`chat:${e.type.includes('/') ? e.type.slice(0, e.type.indexOf('/')) : e.type}`, e.id)
+      // a form's answer: its chat is the form's name; a form in a message (`<chat>/<name>`, the chat
+      // one of a form's own, `<form>/<name>`, too) has no chat of its own, the chat it is in is its chat
+      else file(`chat:${e.type.includes('/') ? e.type.slice(0, e.type.lastIndexOf('/')) : e.type}`, e.id)
       continue
     }
     if (d.replyTo) take(`id:${d.replyTo}`)

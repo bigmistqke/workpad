@@ -5,6 +5,7 @@ import {
   NOT_RECEIVED_AFTER,
   awaiting,
   chatsNotShown,
+  formOfChat,
   deliveryOf,
   settleNested,
   settleOf,
@@ -476,4 +477,12 @@ test('chatsNotShown: the chats with messages nothing on the page shows, each as 
     'in the order of their first message, a replaced one left out',
   )
   assert.equal(chatsNotShown(events, new Set(['shown', 'gone', 'also-gone'])).size, 0)
+})
+
+test("formOfChat: a form's own chat, or one written in it (<form>/<name>); none for another chat", () => {
+  const forms = ['logger', 'cache']
+  assert.equal(formOfChat('logger', forms), 'logger')
+  assert.equal(formOfChat('logger/speed', forms), 'logger')
+  assert.equal(formOfChat('notes', forms), null)
+  assert.equal(formOfChat('other/speed', forms), null)
 })

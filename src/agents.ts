@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import type { CommandContext, PageStatus, WpEvent } from './define.ts'
-import { CHAT_MESSAGE, fromReader, isAction, pressText, statusLines, toHandle } from './status.ts'
+import { CHAT_MESSAGE, formOfChat, fromReader, isAction, pressText, statusLines, toHandle } from './status.ts'
 import { read } from './events.ts'
 import { turnStart } from './turns.ts'
 import { isStale, line, running } from '../plugins/progress/state.ts'
@@ -32,13 +32,20 @@ const PING =
 
 
 /**
- * The open forms of `page` whose chat talked: a chat message in it (either side's) that `counts`
- * (since the agent's last turn end, within a listen). Its reply may have decided the question,
+ * The open forms of `page` whose chats talked (its own, or one written in it: formOfChat): a chat
+ * message in one (either side's) that `counts` (since the agent's last turn end, within a listen). Its reply may have decided the question,
  * and `--settles` would have closed it; the turn-end reminders mark them (talkedMark).
  */
 export const talkedForms = (events: WpEvent[], page: string, open: string[], counts: (e: WpEvent) => boolean): string[] =>
   open.filter(name =>
-    events.some(e => e.page === page && e.type === CHAT_MESSAGE && e.data?.chat === name && counts(e)),
+    events.some(
+      e =>
+        e.page === page &&
+        e.type === CHAT_MESSAGE &&
+        typeof e.data?.chat === 'string' &&
+        formOfChat(e.data.chat, [name]) === name &&
+        counts(e),
+    ),
   )
 
 /** Forms named for a reminder, those whose chat talked (talkedForms) marked so: short, it costs tokens. */
