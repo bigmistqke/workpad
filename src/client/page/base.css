@@ -1917,6 +1917,8 @@ a.wp-count:hover {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  /* never sideways: what is wider (code, a table) scrolls in its own block, as in a bubble */
+  overflow-x: hidden;
   overscroll-behavior: contain;
   padding: var(--space-xl);
 }
