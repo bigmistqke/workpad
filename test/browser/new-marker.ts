@@ -4,7 +4,8 @@
 //
 // - Watched every frame: while an element is marked, its bar is where it ends up (it fades in and
 //   out, it never slides in); once unmarked, it has no shadow left. A card (a framed box: a border
-//   on its left, rounded corners) has its bar on itself, on its left edge inside its border; other
+//   on its left, rounded corners; or a window's row, data-wp-row, which the window clips) has its
+//   bar on itself, on its left edge inside its border; other
 //   elements have it beside them.
 // - After an update (window.__wpProbe.check()): only what was not on the page before is marked
 //   (or what was marked already, unchanged), and what is new is marked, it or what holds it; items
@@ -170,8 +171,9 @@ export function probe() {
         })
   const transparent = (c: string) => !c || c === 'transparent' || /rgba\(.*,\s*0\)$/.test(c)
   const bgOf = (el: Element) => getComputedStyle(el).backgroundColor
-  /** a card: a framed box of its own, a border on its left and rounded corners */
+  /** a card: a framed box of its own, a border on its left and rounded corners; or a window's row */
   const framed = (el: Element) => {
+    if (el.hasAttribute('data-wp-row')) return true
     const s = getComputedStyle(el)
     return px(s.borderLeftWidth) > 0 && px(s.borderTopLeftRadius) > 0
   }

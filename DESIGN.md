@@ -173,11 +173,16 @@ config only says what the server serves, and so what boxes it may be given
   jobs one long list buried what waits for the reader, so by default there is
   a **column per state**: *Waiting for you* (a page with an open question, an
   unread message, or an answer no agent received), *Active* (nothing waiting,
-  changed in the last three hours) and *Quiet* (the rest), each a card per
-  page, newest first, saying its project and what waits on it as small
-  badges (`2 open`, `1 unread`, `1 not received`). A switch shows a **column
-  per project** instead: the project changed last first, its pages under it,
-  what waits on them in its header, a column with something waiting marked;
+  changed in the last three hours) and *Quiet* (the rest). Each column is
+  the window forms and chats are (`.wp-window`): its title in the bar in the
+  windows' title face, how many pages where a form says where it stands,
+  what it holds said on hover. Its pages are rows in it, ruled apart, no box
+  each: the page's title in the same face, its project under it small and
+  muted, what waits on it as the dock's badge (one number: open questions,
+  unread messages and answers no agent received together, its tooltip
+  saying which), and how old it is, short ("4h", "12/1"). A switch shows a
+  **column per project** instead: the project changed last first, its pages
+  under it, what waits on them as the badge in its bar;
   its documents (the markdown files of its folder, as its overview lists
   them) folded at its foot, by the folder each is in. The grouping is
   `src/pages/board.ts`, a pure function of the index's projects; both layouts
@@ -194,7 +199,7 @@ config only says what the server serves, and so what boxes it may be given
   (`src/project-index.ts` gives a project as the board takes it, for both
   servers): the same columns, so a project looks the same whether its own
   server serves it or the shared one does, and what waits is in its first
-  column rather than marked down a list. Its cards leave out the project's
+  column rather than marked down a list. Its rows leave out the project's
   name, the one project there is; its documents and where it is stay under
   the board. A project without pages keeps the plain "No pages yet".
 - **What waits elsewhere, by project.** A page's menu of other pages with
@@ -1162,7 +1167,8 @@ interface above; in the browser, the page module (`src/client/page/`).
      not on the page before get the bar, the outermost of them (a new card,
      not also its items). A card (a framed box with a border on its left and
      rounded corners: a grid's card, a form or details as one, the
-     overview's cards and columns) has the bar on itself: its own left edge,
+     overview's columns; or a window's row, `data-wp-row`, the overview's
+     pages, which the window would clip a bar beside) has the bar on itself: its own left edge,
      3px inside its border, following its corners, taking no room, so it
      reads as part of the card and never lands on a card beside it. A card
      with a shadow of its own (a column that waits) keeps it under the bar.

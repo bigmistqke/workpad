@@ -130,10 +130,20 @@ function ago(ts: number) {
   if (s < 86400) return `${Math.round(s / 3600)}h ago`
   return new Date(ts).toLocaleDateString()
 }
+/** `ago`, short (data-wp-short: the overview's rows): "now", "12m", "4h", else the day ("12/1"). */
+function agoShort(ts: number) {
+  const s = Math.round((Date.now() - ts) / 1000)
+  if (s < 60) return 'now'
+  if (s < 3600) return `${Math.round(s / 60)}m`
+  if (s < 86400) return `${Math.round(s / 3600)}h`
+  const d = new Date(ts)
+  const year = d.getFullYear() === new Date().getFullYear() ? undefined : ('2-digit' as const)
+  return d.toLocaleDateString(undefined, { month: 'numeric', day: 'numeric', year })
+}
 function tickTimes() {
   for (const t of document.querySelectorAll<HTMLTimeElement>('time[data-ts]')) {
     const ts = Number(t.dataset.ts)
-    t.textContent = ago(ts)
+    t.textContent = 'wpShort' in t.dataset ? agoShort(ts) : ago(ts)
     t.title = new Date(ts).toLocaleString()
   }
 }

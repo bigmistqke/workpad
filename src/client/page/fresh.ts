@@ -166,9 +166,13 @@ const opaque = (color: string) => color !== 'transparent' && !/^rgba\(.*,\s*0\)$
 
 /**
  * A card: a framed box of its own (a border on its left and rounded corners: a grid's card, a form
- * or details as one, the overview's cards and columns). Its bar is its own left edge, inside it.
+ * or details as one, the overview's columns), or a row of a window (data-wp-row: the overview's
+ * pages). Its bar is its own left edge, inside it.
  */
 function isCard(el: Element) {
+  // a row of a window (the overview's pages): the window clips what is beside it, so its bar is on
+  // its own edge, as a card's
+  if (el.hasAttribute('data-wp-row')) return true
   const s = getComputedStyle(el)
   return parseFloat(s.borderLeftWidth) > 0 && parseFloat(s.borderTopLeftRadius) > 0
 }

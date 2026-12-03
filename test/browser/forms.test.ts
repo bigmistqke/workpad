@@ -319,12 +319,12 @@ test(
     // every page with something for the reader, this one too: the overview is no page of its own
     // a board of its pages: both wait for the reader, the one with more first
     assert.deepEqual(
-      await overview.$$eval('.wp-board[data-board=state] .wp-board-waiting .wp-count-open', as =>
+      await overview.$$eval('.wp-board[data-board=state] .wp-board-waiting .wp-unread-badge', as =>
         as.map(a => [a.textContent, a.getAttribute('href')]),
       ),
       [
-        ['2 open', '/there#wp-waiting'],
-        ['1 open', '/here#wp-waiting'],
+        ['2', '/there#wp-waiting'],
+        ['1', '/here#wp-waiting'],
       ],
     )
     assert.ok(!(await overview.textContent('.wp-board'))!.includes('agent waiting'))

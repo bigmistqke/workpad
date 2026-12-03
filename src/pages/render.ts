@@ -85,6 +85,8 @@ function crumbs(id: string, name: string, base: string, entry?: RenderContext['e
 }
 
 const time = (ts: number) => html`<time data-ts="${ts}"></time>`
+/** A time said short ("4h", "12/1"), as the overview's rows say how old a page is (main.ts tickTimes). */
+const shortTime = (ts: number) => html`<time data-ts="${ts}" data-wp-short></time>`
 
 function pageList(pages: PagesPage['pages'], base: string) {
   return html`<ul class="wp-index">
@@ -318,7 +320,7 @@ function documentFolders(docs: Doc[], dir: string, base: string, urlFor: (abs: s
     const abs = path.join(dir, f)
     const name = path.posix.basename(f)
     const { title, mtime } = byFile.get(f)!
-    return html`<li>
+    return html`<li data-wp-row>
       <a href="${urlFor(abs) ?? `${base}/-/${f}`}">${title}</a>
       <span class="wp-meta">${title !== name && html`<code>${name}</code> · `}edited ${time(mtime)}</span>
     </li>`
@@ -394,27 +396,26 @@ function documentsOf(
 
 type BoardProject = NonNullable<PagesPage['projects']>[number]
 
-/** What waits on a page or a project, as small badges; nothing when nothing waits. */
-function counts(w: Waiting, href: string | null, quiet = false) {
-  const badge = (kind: string, n: number, text: string, title: string) =>
-    n > 0 &&
-    (href
-      ? html`<a class="wp-count wp-count-${kind}" href="${href}" title="${title}">${n} ${text}</a>`
-      : html`<span class="wp-count wp-count-${kind}" title="${title}">${n} ${text}</span>`)
-  if (!total(w)) return ''
-  return html`<span class="wp-counts" ${quiet ? html`data-wp-quiet` : ''}
-    >${badge('open', w.open, 'open', w.open === 1 ? '1 question waiting for you' : `${w.open} questions waiting for you`)}${badge(
-      'unread',
-      w.unread,
-      'unread',
-      w.unread === 1 ? '1 message you haven’t read' : `${w.unread} messages you haven’t read`,
-    )}${badge(
-      'unreceived',
-      w.unreceived,
-      'not received',
-      w.unreceived === 1 ? '1 answer no agent received' : `${w.unreceived} answers no agent received`,
-    )}</span
-  >`
+/**
+ * What waits on a page or a project, as the dock's round badge (base.css .wp-unread-badge): one
+ * number, open questions, unread messages and answers no agent received together, its title saying
+ * which; nothing when nothing waits. On a page's row it links to where on the page it waits; in a
+ * column's bar, without a link, it is the sum of its rows', so quiet: no news of its own (fresh.ts).
+ */
+function waitingBadge(w: Waiting, href: string | null) {
+  const n = total(w)
+  if (!n) return ''
+  const plural = (k: number, one: string, many: string) => (k === 1 ? `1 ${one}` : `${k} ${many}`)
+  const title = [
+    w.open > 0 && plural(w.open, 'question waiting for you', 'questions waiting for you'),
+    w.unread > 0 && plural(w.unread, 'message you haven’t read', 'messages you haven’t read'),
+    w.unreceived > 0 && plural(w.unreceived, 'answer no agent received', 'answers no agent received'),
+  ]
+    .filter(Boolean)
+    .join(', ')
+  return href
+    ? html`<a class="wp-unread-badge wp-board-badge" href="${href}" title="${title}">${String(n)}</a>`
+    : html`<span class="wp-unread-badge wp-board-badge" title="${title}" data-wp-quiet>${String(n)}</span>`
 }
 
 /** A page's running progress on its card: a small bar (or a dot, without a count), its id, count and note. */
@@ -434,14 +435,20 @@ function progressLine(p: NonNullable<IndexPage['progress']>) {
   >`
 }
 
-/** A page on the board: its title, what waits on it, and (in a column of states) its project. */
+/**
+ * A page on the board, a row in its column's window: its title (and, in a column of states, its
+ * project under it), what waits on it as the dock's badge, and how long ago it changed, short.
+ * data-wp-row: the window clips what is beside it, so a mark of new goes on the row's own edge.
+ */
 function card(c: Card<BoardProject>, withProject: boolean) {
-  return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}">
-    <a class="wp-board-title" href="${c.page.url}">${c.page.title}</a>
-    ${counts(c.waiting, `${c.page.url}#wp-waiting`)}
-    ${withProject && html`<span class="wp-board-project">${c.project.label}</span>`}
-    ${c.page.progress && progressLine(c.page.progress)}
-    <span class="wp-meta wp-board-when">updated ${time(c.page.updated)}</span>
+  return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}" data-wp-row>
+    <span class="wp-board-main">
+      <a class="wp-board-title" href="${c.page.url}">${c.page.title}</a>
+      ${withProject && html`<span class="wp-board-project">${c.project.label}</span>`}
+      ${c.page.progress && progressLine(c.page.progress)}
+    </span>
+    ${waitingBadge(c.waiting, `${c.page.url}#wp-waiting`)}
+    <span class="wp-board-when">${shortTime(c.page.updated)}</span>
   </li>`
 }
 
@@ -450,18 +457,34 @@ function cards(list: Card<BoardProject>[], withProject: boolean) {
     ? html`<ul class="wp-board-cards">
         ${list.map(c => card(c, withProject))}
       </ul>`
-    : html`<p class="wp-meta wp-board-none" data-wp-quiet>Nothing here.</p>`
+    : html`<p class="wp-board-none" data-wp-quiet>Nothing here.</p>`
+}
+
+/**
+ * A column's bar: the shared window's (.wp-window-bar), its title in the windows' title face, what
+ * waits in it as the badge (a project's), and how many pages where a form says where it stands.
+ * `note` says on hover what the column holds.
+ */
+function columnBar(title: Html | string, state: string, opts: { note?: string; badge?: Html | string } = {}) {
+  return html`<header class="wp-board-head wp-window-bar" ${opts.note ? html`title="${opts.note}"` : ''}>
+    <span class="wp-window-name"><h2 class="wp-window-title">${title}</h2></span>
+    ${opts.badge ?? ''}
+    <span class="wp-window-state" data-wp-quiet>${state}</span>
+  </header>`
 }
 
 const pagesCount = (n: number) => (n === 1 ? '1 page' : `${n} pages`)
 
-/** The projects without pages, folded into one column at the end. */
+/** The projects without pages, folded into one column at the end: a window, its bar the fold's summary. */
 function emptyColumn(projects: BoardProject[]) {
   if (!projects.length) return ''
-  return html`<details class="wp-board-column wp-board-empty">
-    <summary><span data-wp-quiet>${projects.length}</span> without pages</summary>
-    <ul>
-      ${projects.map(p => html`<li><a href="${p.base}/" title="${p.error ?? p.dir}">${p.label}</a></li>`)}
+  return html`<details class="wp-board-column wp-board-empty wp-window">
+    <summary class="wp-board-head wp-window-bar">
+      <span class="wp-window-name"><h2 class="wp-window-title">Without pages</h2></span>
+      <span class="wp-window-state" data-wp-quiet>${projects.length === 1 ? '1 project' : `${projects.length} projects`}</span>
+    </summary>
+    <ul class="wp-board-cards">
+      ${projects.map(p => html`<li data-wp-row><a href="${p.base}/" title="${p.error ?? p.dir}">${p.label}</a></li>`)}
     </ul>
   </details>`
 }
@@ -484,32 +507,25 @@ function board(projects: BoardProject[], now: number) {
   const bare = empty.filter(p => !withDocs.includes(p))
   const hours = ACTIVE_FOR / 3_600_000
   const stateColumn = (key: keyof typeof states, title: string, note: string) =>
-    html`<section class="wp-board-column wp-board-${key}${key === 'waiting' && states.waiting.length ? ' wp-board-waits' : ''}">
-      <header class="wp-board-head">
-        <h2>${title}</h2>
-        <span class="wp-meta" data-wp-quiet>${pagesCount(states[key].length)}${note && ` · ${note}`}</span>
-      </header>
+    html`<section class="wp-board-column wp-window wp-board-${key}${key === 'waiting' && states.waiting.length ? ' wp-board-waits' : ''}">
+      ${columnBar(title, pagesCount(states[key].length), { note })}
       ${cards(states[key], projects.length > 1)}
     </section>`
   const projectColumn = (col: ProjectColumn<BoardProject>) => {
     const p = col.project
-    return html`<section class="wp-board-column${total(col.waiting) > 0 ? ' wp-board-waits' : ''}">
-      <header class="wp-board-head" title="${p.dir.replace(os.homedir(), '~')}">
-        <h2>${p.label}</h2>
-        <span class="wp-meta" data-wp-quiet>edited ${time(p.active)} · ${pagesCount(col.cards.length)}</span>
-        ${counts(col.waiting, null, true)}
-      </header>
+    return html`<section class="wp-board-column wp-window${total(col.waiting) > 0 ? ' wp-board-waits' : ''}">
+      ${columnBar(p.label, pagesCount(col.cards.length), {
+        note: p.dir.replace(os.homedir(), '~'),
+        badge: waitingBadge(col.waiting, null),
+      })}
       ${cards(col.cards, false)} ${p.files && documentsOf(p.dir, p.base, () => null, true)}
     </section>`
   }
   // a project with documents and no pages: its column holds its files, listed when the fold opens
   // (board.ts in the page asks /api/files for them)
   const docsColumn = (p: BoardProject) =>
-    html`<section class="wp-board-column wp-board-docs">
-      <header class="wp-board-head" title="${p.dir.replace(os.homedir(), '~')}">
-        <h2><a href="${p.base}/">${p.label}</a></h2>
-        <span class="wp-meta">no pages</span>
-      </header>
+    html`<section class="wp-board-column wp-window wp-board-docs">
+      ${columnBar(html`<a href="${p.base}/">${p.label}</a>`, 'no pages', { note: p.dir.replace(os.homedir(), '~') })}
       <details class="wp-documents wp-folded-documents" data-wp-files="${p.base}">
         <summary>Files <span class="wp-meta"></span></summary>
       </details>
@@ -530,9 +546,9 @@ function board(projects: BoardProject[], now: number) {
     </div>
     <p class="wp-board-nomatch" hidden>Nothing here matches.</p>
     <div class="wp-board" data-board="state" data-wp-items>
-      ${stateColumn('waiting', 'Waiting for you', '')}
-      ${stateColumn('active', 'Active', `changed in the last ${hours} hours`)}
-      ${stateColumn('quiet', 'Quiet', '')} ${emptyColumn(empty)}
+      ${stateColumn('waiting', 'Waiting for you', 'Pages with a question for you, a message you haven’t read or an answer no agent received')}
+      ${stateColumn('active', 'Active', `Pages changed in the last ${hours} hours or with work running, nothing waiting on them`)}
+      ${stateColumn('quiet', 'Quiet', `Pages not changed in the last ${hours} hours, nothing waiting on them`)} ${emptyColumn(empty)}
     </div>
     <div class="wp-board" data-board="project" data-wp-items>
       ${byProject(projects).map(projectColumn)} ${withDocs.map(docsColumn)} ${emptyColumn(bare)}

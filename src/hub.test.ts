@@ -92,17 +92,22 @@ test("the overview at /: every project's pages as columns, by state and by proje
       new RegExp(`<div class="wp-board" data-board="${view}" data-wp-items>([\\s\\S]*?)</div>\\s*(<div|<p)`).exec(index)?.[1] ?? ''
     const columns = (html: string) =>
       [...html.matchAll(/<section class="wp-board-column[^"]*">([\s\S]*?)<\/section>/g)].map(m => m[1]!)
+    // a column's title, in its window's bar
+    const title = (t: string) => `<h2 class="wp-window-title">${t}</h2>`
     // by state: the page with a question waiting first, the rest changed just now
     const states = columns(board('state'))
     assert.equal(states.length, 3)
-    assert.match(states[0]!, /<h2>Waiting for you<\/h2>[\s\S]*href="\/rg\/develop\/plan"[\s\S]*1 open/)
-    assert.match(states[0]!, /href="\/rg\/develop\/plan#wp-waiting"/)
-    assert.match(states[1]!, /<h2>Active<\/h2>[\s\S]*href="\/rg\/worktrees\/cmux\/notes"[\s\S]*worktrees › cmux/)
-    assert.match(states[2]!, /<h2>Quiet<\/h2>[\s\S]*Nothing here/)
+    assert.match(states[0]!, new RegExp(`${title('Waiting for you')}[\\s\\S]*1 page<`))
+    assert.match(
+      states[0]!,
+      /href="\/rg\/develop\/plan"[\s\S]*href="\/rg\/develop\/plan#wp-waiting" title="1 question waiting for you">1</,
+    )
+    assert.match(states[1]!, new RegExp(`${title('Active')}[\\s\\S]*href="/rg/worktrees/cmux/notes"[\\s\\S]*worktrees › cmux`))
+    assert.match(states[2]!, new RegExp(`${title('Quiet')}[\\s\\S]*Nothing here`))
     // by project: a column each, named as text; its folder said when hovered
     const projects = columns(board('project'))
     assert.equal(projects.length, 2)
-    const develop = projects.find(p => /<h2>develop<\/h2>/.test(p))!
+    const develop = projects.find(p => p.includes(title('develop')))!
     assert.match(develop, /title="[^"]*rg\/develop"/)
     // its documents, folded, linked where the project serves them
     assert.match(develop, /<details class="wp-documents wp-folded-documents">[\s\S]*href="\/rg\/develop\/-\/README\.md"/)
@@ -111,12 +116,12 @@ test("the overview at /: every project's pages as columns, by state and by proje
       develop,
       /<details class="wp-folder">\s*<summary>docs\/adr\/ <span class="wp-meta">1<\/span><\/summary>[\s\S]*href="\/rg\/develop\/-\/docs\/adr\/0001-entries\.md"/,
     )
-    assert.match(projects.find(p => /<h2>worktrees › cmux<\/h2>/.test(p))!, /href="\/rg\/worktrees\/cmux\/notes"/)
+    assert.match(projects.find(p => p.includes(title('worktrees › cmux')))!, /href="\/rg\/worktrees\/cmux\/notes"/)
     // a project without pages, folded away at the end of both
     for (const view of ['state', 'project'])
       assert.match(
         board(view),
-        /<details class="wp-board-column wp-board-empty">\s*<summary><span data-wp-quiet>1<\/span> without pages<\/summary>[\s\S]*worktrees › bare/,
+        /<details class="wp-board-column wp-board-empty wp-window">\s*<summary class="wp-board-head wp-window-bar">[\s\S]*Without pages[\s\S]*1 project<[\s\S]*worktrees › bare/,
       )
     // the version, and whether it is boxed
     assert.match(index, /workpad 1\.2\.0 · not boxed/)
@@ -156,7 +161,7 @@ test('a held question waits for no one: not open in the index, its page not in t
       .find(p => p.base === '/rg/develop')!
       .pages.find(p => p.page === 'plan')!
   const waiting = async () =>
-    /<h2>Waiting for you<\/h2>[\s\S]*?href="\/rg\/develop\/plan"/.test(
+    /<h2 class="wp-window-title">Waiting for you<\/h2>[\s\S]*?href="\/rg\/develop\/plan"/.test(
       /data-board="state" data-wp-items>([\s\S]*?)<\/section>/.exec(await (await fetch(`${base}/`)).text())?.[1] ?? '',
     )
   append('workpad:hold', { forms: ['pick'], reason: 'waits for !2145' })
