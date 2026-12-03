@@ -44,8 +44,9 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
       button: f.querySelector('button')!.textContent,
       send: f.querySelector('button')!.getAttribute('data-wp-send'),
       fill: getComputedStyle(f.querySelector('button')!).backgroundColor,
-      // the ring around it (::before; transparent: none)
-      outline: (c => (c === 'rgba(0, 0, 0, 0)' ? null : c))(getComputedStyle(f, '::before').borderTopColor),
+      // the word at the right of its first line saying where it stands, and its colour
+      word: getComputedStyle(f.firstElementChild!, '::before').content,
+      outline: getComputedStyle(f.firstElementChild!, '::before').color,
     }))
   const color = (name: string) =>
     page.evaluate(name => {
@@ -77,8 +78,9 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   assert.equal(now.send, 'sending')
   await until('grey', async () => (await form()).fill === (await color('--wp-sending')) || null)
   assert.equal(now.label, null, 'nothing beside it while the button says it')
-  // its outline grey, as its button
-  await until('a grey outline', async () => (await form()).outline === (await color('--wp-sending')) || null)
+  // its word grey, as its button
+  await until('a grey word', async () => (await form()).outline === (await color('--wp-sending')) || null)
+  assert.equal((await form()).word, '"● sending"')
   assert.doesNotMatch(log(), /Pears/, 'the server has nothing yet')
   release()
   await until('confirmed', async () => (await form()).state === 'sent' || null)
@@ -88,7 +90,8 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   assert.equal((await form()).label, 'no one follows this page — it waits until an agent listens', 'not "sent" again')
   assert.equal((await form()).beside, true, 'beside the send button, where the eye is')
   // confirmed, waiting for an agent to receive it: still grey
-  assert.equal((await form()).outline, await color('--wp-sending'), 'pending: a grey outline')
+  assert.equal((await form()).outline, await color('--wp-sending'), 'pending: grey')
+  assert.equal((await form()).word, '"● waiting for an agent"')
   // then the button is itself again
   await until('its own label', async () => ((await form()).button === 'Send' && !(await form()).send) || null)
   assert.equal(log().match(/Pears/g)?.length, 1, 'appended once')
@@ -105,7 +108,8 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   assert.equal((await form()).pending, true, 'back to the answer the server has')
   // and it says so, over the line of the answer the server has
   assert.equal((await form()).label, "couldn't send it")
-  await until('a red outline', async () => (await form()).outline === (await color('--bad')) || null)
+  await until('a red word', async () => (await form()).outline === (await color('--bad')) || null)
+  assert.equal((await form()).word, '"● not sent"')
   assert.doesNotMatch(log(), /Apples/)
   assert.equal(await page.isChecked('input[value=Apples]'), true, 'what was chosen stays, to send again')
 

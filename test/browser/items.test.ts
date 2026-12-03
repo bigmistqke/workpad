@@ -67,7 +67,7 @@ test('items: cards, a form or a details as a card, tabs from labels, steps; head
   )
   assert.equal(await page.locator('.wp-card form, .wp-card details').count(), 0, 'no frame in a frame')
   assert.equal(await page.locator('.wp-card h2', { hasText: 'A heading in a card' }).count(), 1, "a heading is the card's content")
-  // the form is framed as a card, at the card's place: its border all round, no margin, its ring its border
+  // the form is framed as a card, at the card's place: its border all round, no margin
   const framed = await page.$eval('.wp-grid > form', f => {
     const s = getComputedStyle(f)
     const card = getComputedStyle(document.querySelector('.wp-grid > .wp-card')!)
@@ -76,10 +76,9 @@ test('items: cards, a form or a details as a card, tabs from labels, steps; head
       radius: s.borderTopLeftRadius === card.borderTopLeftRadius,
       background: s.backgroundColor === card.backgroundColor,
       margin: s.marginTop,
-      ringAt: s.getPropertyValue('--wp-ring-at').trim(),
     }
   })
-  assert.deepEqual(framed, { border: true, radius: true, background: true, margin: '0px', ringAt: '0px' })
+  assert.deepEqual(framed, { border: true, radius: true, background: true, margin: '0px' })
   // the three cards side by side, the same height
   const boxes = await page.$$eval('.wp-grid > *', els => els.map(e => e.getBoundingClientRect()).map(r => [Math.round(r.top), Math.round(r.height)]))
   assert.equal(new Set(boxes.map(b => b[0])).size, 1, 'one row')

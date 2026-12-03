@@ -28,21 +28,16 @@
   > .wp-chat-bubble {
   align-self: stretch;
 }
-/* a form in a message: its ring inside the bubble, not out past it */
-.wp-chat-bubble form.wp-form {
-  --wp-ring-at: 6px;
-  margin-inline: 6px;
-}
 /* one that starts or ends the message: as far in from the bubble's edge there as from its sides
    (the bubble is padded less above and below than beside) */
 .wp-chat-bubble[data-md] > form.wp-form:first-child {
-  margin-top: calc(var(--space-xl) - var(--space-md) + 6px);
+  margin-top: calc(var(--space-xl) - var(--space-md));
 }
 .wp-chat-bubble[data-md] > form.wp-form:last-child {
-  margin-bottom: calc(var(--space-xl) - var(--space-md) + 6px);
+  margin-bottom: calc(var(--space-xl) - var(--space-md));
 }
-/* inside the form, its last line (the buttons) as close to its ring as its sides are: the bubble's
-   paragraph spacing stops before it, as the bubble's own last child's does */
+/* inside the form, its last line (the buttons) as close to its rule as its other blocks are: the
+   bubble's paragraph spacing stops before it, as the bubble's own last child's does */
 .wp-chat-bubble[data-md] form.wp-form > :last-child {
   margin-bottom: 0;
 }

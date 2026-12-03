@@ -53,6 +53,36 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   })
   assert.equal(s.button, '→ unanswered (1)', 'corner toast')
 
+  // no frame around it: it says so in a quiet word at the right of its first line, in the accent
+  const mark = await page.$eval('form[name=pick]', f => {
+    const first = f.firstElementChild as HTMLElement
+    const word = getComputedStyle(first, '::before')
+    const text = document.createRange()
+    text.selectNodeContents(first)
+    const probe = document.body.appendChild(document.createElement('i'))
+    probe.style.color = 'var(--accent)'
+    const accent = getComputedStyle(probe).color
+    probe.remove()
+    const box = first.getBoundingClientRect()
+    return {
+      ring: getComputedStyle(f, '::before').content,
+      rules: getComputedStyle(f).borderTopStyle,
+      word: word.content,
+      color: word.color === accent,
+      right: word.float,
+      width: parseFloat(word.width),
+      // the question's text stays left of the word, on the same line
+      clear: text.getBoundingClientRect().right <= box.right - parseFloat(word.width) + 1,
+      line: Math.round(text.getClientRects()[0].top - box.top),
+    }
+  })
+  assert.equal(mark.ring, 'none', 'no ring around the form')
+  assert.equal(mark.rules, 'solid', 'its rules above and below, as any form')
+  assert.equal(mark.word, '"● unanswered"')
+  assert.equal(mark.color, true, 'in the accent')
+  assert.equal(mark.right, 'right')
+  assert.ok(mark.width > 40 && mark.clear, `beside the question, at the right (${JSON.stringify(mark)})`)
+
   // the header's dot: live, and whether an agent listens
   const dot = () => page.$eval('.wp-live', d => [d.hasAttribute('data-agent'), d.getAttribute('title') ?? ''] as const)
   await until('live, nobody listening', async () => (await dot())[1].startsWith('Live · nobody') || null)
@@ -505,3 +535,55 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test('a timeline step holding an unanswered question fills its dot', { timeout: 60000 }, async t => {
+  const proj = await project({
+    pages: {
+      t: `# T
+
+:::::timeline
+::::item[Asked]
+:::form{name=ask}
+**Go on?**
+
+- :radio[Yes]{name=go}
+:::
+::::
+
+::::item[Later]
+Nothing to answer.
+::::
+:::::
+`,
+    },
+  })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('t'))
+  await page.waitForSelector('form[name=ask][data-wp-open]')
+  const dots = () =>
+    page.$$eval('.wp-tl-step', steps =>
+      steps.map(step => {
+        const host = step.querySelector<HTMLElement>(':scope > .wp-tl-title') ?? step
+        const probe = document.body.appendChild(document.createElement('i'))
+        probe.style.color = 'var(--accent)'
+        const accent = getComputedStyle(probe).color
+        probe.remove()
+        return getComputedStyle(host, '::before').backgroundColor === accent
+      }),
+    )
+  assert.deepEqual(await dots(), [true, false], 'the step with the question, filled; the other not')
+  // the form in it says so too
+  assert.equal(
+    await page.$eval('form[name=ask] > :first-child', el => getComputedStyle(el, '::before').content),
+    '"● unanswered"',
+  )
+  // answered: the dot is plain again
+  await page.check('input[value=Yes]')
+  await page.click('form[name=ask] button')
+  await until('plain again', async () => (await dots()).every(d => !d) || null)
+  assert.deepEqual(errors, [])
+})

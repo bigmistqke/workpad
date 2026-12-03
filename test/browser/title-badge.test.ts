@@ -23,6 +23,10 @@ test('a badge ending a title: on its first line at the right, the title wrapping
   await page.waitForSelector('.wp-title-end')
   const places = await page.$$eval('.wp-title-end', ends =>
     ends.map(end => {
+      const stateWord = (el: Element) => {
+        const w = getComputedStyle(el, '::before')
+        return w.content !== 'none' && w.float === 'right' ? parseFloat(w.width) + parseFloat(w.marginLeft) : 0
+      }
       const title = end.parentElement!
       const t = title.getBoundingClientRect()
       const e = end.getBoundingClientRect()
@@ -32,7 +36,9 @@ test('a badge ending a title: on its first line at the right, the title wrapping
         text: end.textContent!.trim(),
         // on the first line: its middle within the title's first line
         firstLine: e.top + e.height / 2 > t.top && e.top + e.height / 2 < t.top + line,
-        atRight: Math.abs(e.right - t.right) <= 1,
+        // at its right; in an open form's title, just left of the word saying where it stands
+        // (base.css: a float in the title's ::before, rightmost)
+        atRight: Math.abs(e.right - (t.right - stateWord(title))) <= 1,
         wraps: t.height > line * 1.5,
         // nothing after the title starts before it ends
         clear: !next || next.getBoundingClientRect().top >= t.bottom - 1,

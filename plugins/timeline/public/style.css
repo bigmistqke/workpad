@@ -58,6 +58,13 @@
   border: 2px solid var(--accent);
   box-sizing: border-box;
 }
+/* a step that holds a question the reader hasn't answered: its dot filled, in the accent, with a
+   soft halo (base.css says "● unanswered" on the form itself) */
+.wp-tl-step:has(> .wp-tl-body form.wp-form[data-wp-open]:not([data-wp-state='sending']))::before,
+.wp-tl-step:has(> .wp-tl-body form.wp-form[data-wp-open]:not([data-wp-state='sending'])) > .wp-tl-title::before {
+  background: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
 .wp-tl-when {
   display: block;
   font-family: var(--mono);

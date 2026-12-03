@@ -51,8 +51,7 @@
 
 
 /* a form or a details that is an item is the card itself, never a frame in a frame: framed as a
-   card. A form's ring (base.css) is its border, not around it: no room for one in the gaps; its
-   states keep the card's padding and place */
+   card */
 .wp-grid > :is(form.wp-form, details.wp-details) {
   background: var(--surface);
   border: var(--hairline) solid var(--border);
@@ -60,15 +59,6 @@
   padding: var(--space-2xl);
   margin: 0;
   min-width: 0;
-  --wp-ring-at: 0px;
-}
-.wp-grid > form.wp-form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-state], [data-wp-folded]) {
-  border-color: var(--border);
-  padding: var(--space-2xl);
-  margin: 0;
-}
-.wp-grid > form.wp-form::before {
-  border-radius: var(--radius);
 }
 .wp-grid > form.wp-form > .wp-form-title {
   font-size: 1.02rem;

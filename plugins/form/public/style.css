@@ -1,6 +1,6 @@
 /* a form reads as a set-off part of the article: hairline rules above and below, no box */
 .wp-form {
-  /* a block; ringed (open, waiting, sending, failed), plus the ring's distance (base.css) */
+  /* a block; where it stands is a word at the right of its first line (base.css) */
   margin: var(--gap-block) 0;
   padding: 1.6em 0 1.7em;
   border-top: var(--hairline) solid var(--border);

@@ -47,8 +47,8 @@ reporting them.
 ## What the page shows while nobody listens
 
 The page shows the user what waits for them: every question without an
-answer is outlined as waiting for them, and so is a message from you they
-haven't read (a reply in a comment thread, a chat message). Labels in the
+answer says "● unanswered" at the right of its first line, and a message
+from you they haven't read is marked as waiting for them (a reply in a comment thread, a chat message). Labels in the
 page's corner ("→ unanswered (n)", "→ unread (n)") go from one to the next,
 and the tab title and the header count them. Whether you listen doesn't
 change that, so answers given while nobody listens wait in the log, and the
@@ -56,7 +56,8 @@ user is told nobody listens.
 
 An answer goes through three states:
 
-- **not received**: nobody has it yet; the form waits, ringed grey.
+- **not received**: nobody has it yet; the form waits, marked "● waiting for
+  an agent" in grey at the right of its first line.
 - **received**: it was brought to someone, or a listen handed it to
   someone. The form folds into a card showing the answer, marked
   "received", with its chat folded into "💬 n messages"; your messages

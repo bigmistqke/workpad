@@ -1045,52 +1045,59 @@ form[data-wp-just-sent] {
   font-weight: var(--weight-strong);
 }
 
-/* a question the reader hasn't answered, or one the agent asks again: ringed, without a label of
-   its own (one laid into the form landed on its content in some layouts; the corner counts them).
-   The ring is drawn by ::before, --wp-ring-at outside the form, not by an outline: an outline's
-   corners grow with its offset, and the ring's corners stay small. It takes no space, as an outline
-   doesn't. --wp-ring is its colour; none, no ring. */
+/* where a question stands, said in a quiet word at the right of its first line (its title, or the
+   first line of its question), in the colour of the state: "● unanswered" (the accent) while it
+   waits for the reader, or the agent asks again; "● sending" (grey) while the answer is on its way
+   and "● waiting for an agent" while no agent has received it; "● received" (a muted green) once
+   one is on it; "● not sent" (red) when it never got there. Gone once the agent handled it. No
+   frame around the form: it keeps its rules above and below, in a timeline as anywhere.
+   The word is a float in the first block's ::before, so a long title wraps beside it, as a badge
+   ending a title does (.wp-title-end); --wp-title-line centres it on that block's first line. Only
+   blocks that flow text take it: in a grid or a code block a float has no line to sit on. */
 form.wp-form {
   position: relative;
-  --wp-ring-at: 16px;
 }
-form.wp-form::before {
-  content: '';
-  position: absolute;
-  inset: calc(0px - var(--wp-ring-at));
-  border: 1px solid var(--wp-ring, transparent);
-  /* twice a button's corner */
-  border-radius: calc(var(--radius-sm) * 2);
-  pointer-events: none;
-  transition: border-color 0.2s;
+form.wp-form[data-wp-open] {
+  --wp-state-text: '● unanswered';
+  --wp-state-color: var(--accent);
 }
-form[data-wp-open] {
-  --wp-ring: color-mix(in srgb, var(--accent) 45%, var(--bg));
+form.wp-form[data-wp-received] {
+  --wp-state-text: '● received';
+  --wp-state-color: color-mix(in srgb, var(--ok) 70%, var(--muted));
 }
-/* the ring sets it off: the form's rules above and below (its borders, which the ring would
-   enclose) step aside meanwhile */
-form.wp-form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-state='sending'], [data-wp-state='failed']) {
-  border-top-color: transparent;
-  border-bottom-color: transparent;
-  /* the ring's distance is the space around the content: no padding inside it as well, and the
-     ring keeps a block's distance from what is around it */
-  padding-top: 0;
-  padding-bottom: 0;
-  margin-block: calc(var(--gap-block) + var(--wp-ring-at));
+form.wp-form[data-wp-pending] {
+  --wp-state-text: '● waiting for an agent';
+  --wp-state-color: var(--wp-sending);
 }
-/* the ring speaks the language of a send too: grey while the answer is on its way (it is the
-   form's already, so no longer ringed as unanswered) and while it waits for an agent to receive
-   it, red when it never got there; gone once the agent handled it */
-form:is([data-wp-state='sending'], [data-wp-pending]) {
-  --wp-ring: var(--wp-sending);
+form.wp-form[data-wp-state='sending'] {
+  --wp-state-text: '● sending';
+  --wp-state-color: var(--wp-sending);
 }
-/* received: an agent has the answer and is on it; calm, a muted green, until it is handled */
-form[data-wp-received] {
-  --wp-ring: color-mix(in srgb, var(--ok) 40%, var(--bg));
+form.wp-form[data-wp-state='failed'] {
+  --wp-state-text: '● not sent';
+  --wp-state-color: var(--bad);
+}
+form.wp-form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-state='sending'], [data-wp-state='failed'])
+  > :first-child:is(.wp-form-title, p, h2, h3, h4, h5, h6, ul, ol, blockquote) {
+  --wp-title-line: 1lh;
+}
+form.wp-form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-state='sending'], [data-wp-state='failed'])
+  > :first-child:is(.wp-form-title, p, h2, h3, h4, h5, h6, ul, ol, blockquote)::before {
+  content: var(--wp-state-text);
+  float: right;
+  display: flex;
+  align-items: center;
+  height: var(--wp-title-line);
+  margin-left: var(--space-lg);
+  font: 500 0.75rem/1 var(--sans);
+  letter-spacing: 0;
+  color: var(--wp-state-color);
+  white-space: nowrap;
+  transition: color 0.2s;
 }
 /* settled: answered elsewhere (`workpad settle`), or a question in a message under a form decided
    before it was answered; it asks nothing,
-   so no ring, and it steps back */
+   so no word for its state, and it steps back */
 form[data-wp-settled] > :not(.wp-form-settled, .wp-form-title, [data-block='chat-thread']) {
   opacity: 0.55;
 }
@@ -1101,7 +1108,7 @@ form[data-wp-settled] > :not(.wp-form-settled, .wp-form-title, [data-block='chat
   color: var(--muted);
 }
 /* held: an agent put it on hold (`workpad hold`); it waits on something else, not on the reader,
-   so no ring; it steps back, and says why at its top */
+   so no word for its state; it steps back, and says why at its top */
 form[data-wp-held] > :not(.wp-form-held, .wp-form-title, [data-block='chat-thread']) {
   opacity: 0.55;
 }
@@ -1109,9 +1116,6 @@ form[data-wp-held] > :not(.wp-form-held, .wp-form-title, [data-block='chat-threa
   margin: 0 0 var(--space-sm);
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
   color: var(--muted);
-}
-form[data-wp-state='failed'] {
-  --wp-ring: var(--bad);
 }
 
 /* handled: the agent is done with the latest answer; the form folds into one line quoting it */
@@ -1871,7 +1875,7 @@ main:has(~ .wp-orphans:not([hidden])) {
 }
 @media (prefers-reduced-motion: reduce) {
   form button[data-wp-send],
-  form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-state='sending'], [data-wp-state='failed']) {
+  form.wp-form > :first-child::before {
     transition: none;
   }
 }

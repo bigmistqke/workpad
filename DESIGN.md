@@ -1353,15 +1353,13 @@ block or plugin stylesheet follows them by using the variables in
    `--gap-attach` (8px, a label to its explanation, a title to its card)
    is the same everywhere.
 5. **Space comes from one place.** Decoration takes no space and nothing
-   is counted twice: a form's ring is drawn outside it (`::before`) and
-   its margin grows by the ring's distance only while the ring shows; an
-   outlined form has no padding inside the ring as well.
+   is counted twice: a form's state is a word floated at the right of its
+   first line, and the form keeps its rules and spacing whatever its state.
 6. **One size for text, multiples of it for the rest.** The article, its
    buttons, inputs and tables are one `--text-size`; headings are
    multiples of it, never smaller. Only small labels (`--ui-tiny`) are
    below it, and code, at `--code-size`, since monospace reads larger
-   than the text's face at the same size. Corners follow the same idea:
-   a form's ring is twice a button's.
+   than the text's face at the same size.
 
 All steps are multiples of `--rhythm` (1.2 × `--text-size`, not `em`, so
 a step is the same on a heading as on a paragraph), so a project that
