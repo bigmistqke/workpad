@@ -1755,10 +1755,17 @@ input.wp-board-search::placeholder {
 .wp-unread-badge[hidden] {
   display: none;
 }
-/* the (…): no ×, round on both ends */
+/* the pill of every chat (a speech bubble): no ×, round on both ends */
 .wp-chat-more {
   padding: var(--space-sm) var(--space-xl);
   border-radius: var(--radius-pill);
+}
+.wp-chat-more-icon {
+  display: inline-grid;
+  place-items: center;
+}
+.wp-chat-more-icon > svg {
+  display: block;
 }
 /* the list of every chat on the page, above the dock */
 .wp-chat-list {

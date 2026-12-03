@@ -23,6 +23,7 @@ import type { Delivery, WpEvent } from '@bigmistqke/workpad'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
+import { SPEECH_BUBBLE } from '../../src/client/chat-icon.ts'
 
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
@@ -76,7 +77,8 @@ const on =
     el.addEventListener(type, fn as EventListener)
 
 /** A chat's title: its label, else its name; in a form, its name in the form (the form's own: the form's). */
-const chatTitle = (props: ChatProps) => props.title ?? (props.form ? props.chat.slice(props.chat.lastIndexOf('/') + 1) : props.chat)
+const chatTitle = (props: ChatProps) =>
+  props.title ?? (props.form ? props.chat.slice(props.chat.lastIndexOf('/') + 1) : props.chat)
 
 function Chat(props: ChatProps) {
   const wp = useWorkpad()
@@ -335,20 +337,13 @@ function Chat(props: ChatProps) {
           {/* in a form, a speech bubble for its title: the form's bar names the question; its
               title is said to a screen reader and on hover, and in the dock */}
           <Show when={props.form} fallback={<span class="wp-window-title">{chatTitle(props)}</span>}>
-            <span class="wp-chat-icon" role="img" aria-label={`chat ${chatTitle(props)}`} title={chatTitle(props)}>
-              <svg
-                viewBox="0 0 16 16"
-                width="16"
-                height="16"
-                aria-hidden="true"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.4"
-                stroke-linejoin="round"
-              >
-                <path d="M3 3h10a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5H7.5L4.5 14v-2.5H3A1.5 1.5 0 0 1 1.5 10V4.5A1.5 1.5 0 0 1 3 3z" />
-              </svg>
-            </span>
+            <span
+              class="wp-chat-icon"
+              role="img"
+              aria-label={`chat ${chatTitle(props)}`}
+              title={chatTitle(props)}
+              innerHTML={SPEECH_BUBBLE}
+            />
           </Show>
         </span>
         {/* how many are unread: the dock's badge (base.css .wp-unread-badge), left of the ↘ */}
