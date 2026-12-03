@@ -42,9 +42,10 @@ export function shownRect(el: Element): { top: number; bottom: number; height: n
 
 /**
  * Scroll the parts around `el` that scroll on their own so it shows in them: its top `margin` below
- * theirs. The page itself is left to the caller.
+ * theirs, clear of the fade a chat's box has at its top while there is more above (plugins/chat).
+ * The page itself is left to the caller.
  */
-export function revealInScrollers(el: Element, margin = 12) {
+export function revealInScrollers(el: Element, margin = 40) {
   for (const s of scrollersOf(el))
     s.scrollTop += el.getBoundingClientRect().top - s.getBoundingClientRect().top - margin
 }

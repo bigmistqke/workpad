@@ -19,10 +19,14 @@ export function followNewest() {
   // reader's (its scroll event comes a frame late, when a message more can have moved the end)
   let ours: number | null = null
   const near = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < NEAR
+  // earlier messages above what shows: the box fades in at its top (style.css), so a reader sees
+  // there is more; none at the top, nor in a box that holds all its messages
+  const mark = (el: HTMLElement) => el.toggleAttribute('data-wp-earlier', el.scrollTop > 1)
   const toEnd = () => {
     if (!node) return
     node.scrollTop = node.scrollHeight
     ours = node.scrollTop
+    mark(node)
   }
   onSettled(() => {
     const el = node
@@ -30,6 +34,7 @@ export function followNewest() {
     toEnd()
     // the reader's scrolling, or a link's to a message in it, says whether they are at the end
     const scrolled = () => {
+      mark(el)
       if (el.scrollTop === ours) return
       ours = null
       atEnd = near(el)
@@ -42,6 +47,7 @@ export function followNewest() {
         atEnd = near(el)
       }
       if (atEnd) toEnd()
+      else mark(el)
     })
     observer.observe(el)
     if (el.firstElementChild) observer.observe(el.firstElementChild)

@@ -15,6 +15,13 @@
   margin-inline: calc(0px - var(--space-2xl));
   padding-inline: var(--space-2xl);
 }
+/* earlier messages above what shows (follow.ts): the box fades in over its top 2rem, to whatever is
+   behind it (a mask, not a colour laid over it: right on any background, in either theme, and
+   clicks still reach what is under it). A message gone to (a link, a toast) lands below it */
+.wp-chat-messages[data-wp-earlier] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 2rem);
+  mask-image: linear-gradient(to bottom, transparent, #000 2rem);
+}
 /* no messages yet: no box, nor the gap after it */
 .wp-chat-messages:not(:has(.wp-chat-message)) {
   display: none;

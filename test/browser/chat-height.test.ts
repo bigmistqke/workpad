@@ -286,3 +286,117 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test(
+  'a long chat fades in at its top while there is more above; clicks reach under it, and a message gone to lands below it',
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({
+      pages: {
+        p:
+          '# P\n\n:::chat{name=talk}\n:::\n\n:::chat{name=short max-height=none}\n:::\n\n' +
+          'Text after.\n\n'.repeat(40),
+      },
+    })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    seed(proj, 'p', 'talk', 24)
+    const log = path.join(proj.dir, '.workpad', 'events.ndjson')
+    // a link in a message near the top; a chat that holds all its messages
+    const short = {
+      id: 'x1',
+      ts: new Date().toISOString(),
+      page: 'p',
+      type: 'chat:message',
+      from: 'cli',
+      data: { chat: 'short', text: 'Short.' },
+    }
+    fs.writeFileSync(
+      log,
+      fs
+        .readFileSync(log, 'utf8')
+        .replace('Message 2: a line of talk', 'Message 2: [a link](#wp-linked) in a line of talk') +
+        JSON.stringify(short) +
+        '\n',
+    )
+    await page.setViewportSize({ width: 1000, height: 900 })
+    await page.goto(proj.url('p'))
+    await until('the messages', () =>
+      page
+        .locator('[data-chat=talk] .wp-chat-message')
+        .count()
+        .then(n => n === 24 || null),
+    )
+    await page.waitForSelector('[data-chat=talk] a[href="#wp-linked"]')
+    const fade = (chat: string) =>
+      page.$eval(`[data-chat=${chat}] .wp-chat-messages`, el => ({
+        earlier: el.hasAttribute('data-wp-earlier'),
+        mask: getComputedStyle(el).maskImage || getComputedStyle(el).webkitMaskImage,
+      }))
+    // at its newest, with more above: faded
+    await until('faded at the top', async () => (await fade('talk')).earlier || null)
+    assert.match((await fade('talk')).mask, /linear-gradient/)
+    // a chat that holds all its messages: none
+    assert.deepEqual(await fade('short'), { earlier: false, mask: 'none' })
+    if (SHOTS) {
+      const r = (await page.locator('[data-chat=talk]').boundingBox())!
+      const clip = { x: r.x - 32, y: r.y - 20, width: r.width + 64, height: r.height + 40 }
+      await page.screenshot({ path: path.join(SHOTS, 'chat-fade-light.png'), clip })
+      await page.emulateMedia({ colorScheme: 'dark' })
+      await page.waitForTimeout(300)
+      await page.screenshot({ path: path.join(SHOTS, 'chat-fade-dark.png'), clip })
+      await page.emulateMedia({ colorScheme: 'light' })
+    }
+
+    // scrolled to its top: none
+    await page.$eval('[data-chat=talk] .wp-chat-messages', el => (el.scrollTop = 0))
+    await until('no fade at the top', async () => !(await fade('talk')).earlier || null)
+    assert.equal((await fade('talk')).mask, 'none')
+
+    // the link in the topmost message, under the fade: a click still reaches it
+    await page.$eval('[data-chat=talk] .wp-chat-messages', el => {
+      const a = el.querySelector('a[href="#wp-linked"]')!
+      el.scrollTop += a.getBoundingClientRect().top - el.getBoundingClientRect().top - 6
+    })
+    await until('faded again', async () => (await fade('talk')).earlier || null)
+    const at = await page.$eval('[data-chat=talk] a[href="#wp-linked"]', a => {
+      const r = a.getBoundingClientRect()
+      const box = a.closest('.wp-chat-messages')!.getBoundingClientRect()
+      return { x: r.left + 4, y: r.top + r.height / 2, intoFade: r.top - box.top }
+    })
+    assert.ok(at.intoFade < 32, `the link is in the faded band (${at.intoFade}px from the top)`)
+    await page.mouse.click(at.x, at.y)
+    await until('the link followed', () => page.evaluate(() => location.hash === '#wp-linked' || null))
+
+    // an edited message above: the new toast lands it below the fade, marked new
+    await page.$eval('[data-chat=talk] .wp-chat-messages', el => (el.scrollTop = el.scrollHeight))
+    await page.evaluate(() => scrollTo(0, 0))
+    await page.waitForTimeout(300)
+    proj.cli('edit', 'm8', '--data', JSON.stringify({ text: 'Message 8, edited' }))
+    const up = page.locator('[data-toast=new-up]')
+    await up.waitFor({ state: 'visible' })
+    await up.click()
+    const landed = await until('landed in the box', () =>
+      // its bubble: what is marked new, and gone to
+      page.$eval('[id="message:m8"] .wp-chat-bubble', el => {
+        const r = el.getBoundingClientRect()
+        const box = el.closest('.wp-chat-messages')!
+        const b = box.getBoundingClientRect()
+        return r.top > b.top && r.bottom < b.bottom
+          ? {
+              below: r.top - b.top,
+              earlier: box.hasAttribute('data-wp-earlier'),
+              isNew: el.classList.contains('wp-new'),
+            }
+          : null
+      }),
+    )
+    assert.ok(landed.earlier, 'there is more above it, faded')
+    assert.ok(landed.below >= 32, `below the fade (${landed.below}px from the top)`)
+    assert.ok(landed.isNew, 'its new mark shows')
+    assert.deepEqual(errors, [])
+  },
+)
