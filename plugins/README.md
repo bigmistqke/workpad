@@ -169,20 +169,15 @@ export default function mount(root, page, api) {
   page (`ctx.status`), handing out (`ctx.handOut`, what `wait` does), and
   the project's state as data through its server (`ctx.wp`, the client of
   `@bigmistqke/workpad/api`: forms, chats, agents, a live stream, hold
-  and release). A config can declare commands of its own the same way,
-  without a plugin (`commands` in the config); only those can say
-  `live: true` (and `every`), for a page's live blocks to run them
-  (`workpad docs live`).
+  and release).
 - **`session()`**: the agent session a command runs in, for a plugin that
   knows how its agent says so.
 - **`setup(ctx)`**, which runs once per loaded config on the server. Its
   `ctx` has the project, the plugin's folder, `authorized(req)`, the
   config as written (`config`), the project's state through its server
-  (`wp`, as a command's), `runCommand(name)` for one of the config's own
-  commands run there, and `push(data)`, which sends the plugin's browser
+  (`wp`, as a command's), and `push(data)`, which sends the plugin's browser
   modules on every open page something over the live channel (they hear it
-  with `api.onPush('<name>', fn)`; the live plugin sends a command's new
-  result this way). It returns:
+  with `api.onPush('<name>', fn)`). It returns:
   - `routes`, by method and path (`'POST /start'` is mounted at
     `/api/<name>/start`), each with what it does, whether it needs the
     project's token (`auth`), and the types of its body and query; the core

@@ -477,7 +477,7 @@ optional:
 
 ```ts
 // .workpad/config.ts
-import { defineConfig } from '@bigmistqke/workpad'
+import { defineConfig, sse } from '@bigmistqke/workpad'
 import terminal from '@bigmistqke/workpad/terminal'
 import code from '@bigmistqke/workpad/code'
 import { execSync } from 'node:child_process'
@@ -491,50 +491,65 @@ export default defineConfig({
   style: new URL('./site.css', import.meta.url),   // a stylesheet on every page, after the others
   files: true,                   // serve and watch the rest of the project at /-/ (default: true, or its machine config entry's files)
   build: { pages: ['docs/**/*.md'] },   // what `workpad build` makes (see Building a site)
-  commands: {                    // commands of the project's own: `workpad mr`
-    mr: {
-      description: 'the merge forms waiting for me',
-      async run(ctx) {
-        for (const f of await ctx.wp.forms({ state: 'open' })) console.log(f.url, f.question)
-      },
-    },
-    'open-mrs': {                // a page's live blocks may run it: ctx.run('open-mrs')
-      description: 'the open merge requests',
-      live: true,
-      every: '60s',              // the server runs it again by itself, for every open page
-      run: () => JSON.parse(execSync('glab mr list --output json', { encoding: 'utf8' })),
-    },
+  routes: {                      // the project's own routes: fetch('open-mrs') in a live block, `workpad fetch open-mrs`
+    'open-mrs': Object.assign(
+      () => Response.json(JSON.parse(execSync('glab mr list --output json', { encoding: 'utf8' }))),
+      { description: 'the open merge requests' },   // what `workpad help` says of it
+    ),
+    // a stream of server-sent events: each send() an event, until the reader goes
+    clock: () => sse(async (send, signal) => {
+      while (!signal.aborted) {
+        send({ now: new Date().toISOString() })
+        await new Promise(r => setTimeout(r, 1000))
+      }
+    }),
   },
-  live: { wb: 'read' },          // what a live block's ctx.wb may do: 'read' (the default) or 'write'
+  live: { workpad: 'read' },     // what a live block may do with @workpad/…: 'read' (the default) or 'write'
 })
 ```
 
-`commands` are the project's own commands, without writing a plugin around
-them: `workpad mr` runs `mr`. Each is declared as a plugin's command is
-(`description`, `args`, `options`, `rest`, `run`; see
-[plugins/README.md](plugins/README.md)) and gets the same context: its
-options and arguments, the project, its folder `.workpad/<name>/`, and
-`ctx.wp`, [the API](#the-api-workpads-state-as-data) at the project's
-server. `workpad help` lists them, and `workpad mr --help` says what
-one takes. A name is letters, digits, `-` and `_`; one that is a built-in
-command's (`status`), a folder of the core's (`pages`) or a plugin's
-(`chat`) is refused, and the config with it, saying which.
+`routes` are the project's own routes: each a function that takes a web
+`Request` and returns a `Response` (or a promise of one), like `fetch`
+turned around. The server mounts each at `/api/routes/<name>`, and only
+answers a request with the project's token: a route is the project's own
+code. What follows the name, a sub-path and a query, stays in the
+Request's URL (`commits?n=5` → `new URL(req.url).searchParams.get('n')`),
+and so does a body (`await req.json()`). A Response's body is sent as it
+comes: `sse(async (send, signal) => …)`, from `@bigmistqke/workpad`, makes
+one of server-sent events, each `send(value)` an event whose data is
+`value` as JSON, ending when the function returns or the reader goes
+(`signal` aborts). A name is letters, digits, `-` and `_`; a `description`
+on the function is what `workpad help` says of it.
 
-A command that says `live: true` can also be run by a page's live blocks
-(```` ```js live ````, a script run in the reader's browser that shows
-what it returns; `workpad docs live`): `ctx.run('open-mrs')` there asks
-the server, which runs it without arguments and gives the block what its
-`run` returns, as JSON. A command without `live: true` is refused, so the
-config says which doors a page has; the page names one, and never runs
-code on the server itself. `every` (`30s`, `5m`, `1h`) has the server run
-a live command again by itself from the first time a page asks, once for
-all open tabs, sending each new result to them, and the blocks that read
-it run again. Run from the command line, a live command prints its result
-as JSON. `live: { wb }` says what a live block may do with workpad's state
-(`ctx.wb`, the calls of [the API](#the-api-workpads-state-as-data)):
-`'read'`, the default, or `'write'` to also hold, release and settle forms,
-mark answers handled and write pages, from a browser with the project's
-token.
+A page's live blocks (```` ```js live ````, a script run in the reader's
+browser that shows what it returns; `workpad docs live`) reach a route
+with `fetch('open-mrs')` or `new EventSource('clock')`: relative URLs,
+which name only the config's routes. `@workpad/…` reaches workpad's own
+API there (`fetch('@workpad/forms?state=open')`); anything else is
+refused, and the block's frame can't reach out by itself. So the config
+says which doors a page has; the page names one, and never runs code on
+the server itself. `live: { workpad }` says what a block may do with
+workpad's API: `'read'`, the default, or `'write'` to also hold, release
+and settle forms, mark answers handled and write pages, from a browser
+with the project's token.
+
+The command line reaches a route the same way, with curl's flags:
+
+```sh
+workpad fetch 'open-mrs'
+workpad fetch clock                         # one event's data per line, as they come
+git diff | workpad fetch review -X POST -d @- -H 'content-type: text/plain'
+workpad fetch '@workpad/forms?state=open'   # workpad's API, with the project's token
+```
+
+`-X` is the method, `-d` the body (`-d @file`, `-d @-` for standard
+input; a body makes it a POST), `-H` a header, as often as needed. The
+body is printed as it comes; an answer that isn't 2xx goes to standard
+error, and it exits 1. `workpad help` lists the config's routes.
+
+A command of the project's own is a plugin's: a plugin in
+`.workpad/plugins/` with `commands` (see
+[plugins/README.md](plugins/README.md)).
 
 The page's look is CSS custom properties, set in the base stylesheet and
 used by every built-in plugin, which a project's stylesheet overrides:
