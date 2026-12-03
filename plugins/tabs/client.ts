@@ -3,8 +3,8 @@
 // by its key (an item the agent adds before it doesn't move what you see). What it changes is state,
 // which a block's signature leaves out (src/client/page/fresh.ts): data-wp-* marks, and the tabs'
 // aria-selected and tabindex. Switching tabs is not a change to the page. The pane is as tall as the
-// item showing, so a switch can change the page's length: the page scrolls with it, so that the
-// header stays where it was on the screen.
+// item showing (style.css), so a switch can change the page's length; where the page is then is the
+// browser's (its scroll anchoring, and the end of a page that got shorter), never moved from here.
 import type { Api, PageHandle, PluginMount } from '../../src/define'
 
 const windows = () => [...document.querySelectorAll<HTMLElement>('#wp-main .wp-tabs-window')]
@@ -52,19 +52,12 @@ function show(win: HTMLElement, place: number, i: number, focus = false) {
 
 const apply = () => windows().forEach((win, place) => show(win, place, current(win, place)))
 
-/** Shows another item; `keep`: the header stays where it is on the screen (not for a link, which scrolls to its target). */
-function step(win: HTMLElement, to: 'prev' | 'next' | number, focus = false, keep = true) {
+/** Shows another item. */
+function step(win: HTMLElement, to: 'prev' | 'next' | number, focus = false) {
   const place = windows().indexOf(win)
   if (place < 0) return
   const now = current(win, place)
-  // filling the window, nothing scrolls under it
-  const bar = keep && !win.hasAttribute('data-wp-maximized') ? win.querySelector<HTMLElement>(':scope > .wp-window-bar') : null
-  const before = bar?.getBoundingClientRect().top
   show(win, place, to === 'prev' ? now - 1 : to === 'next' ? now + 1 : to, focus)
-  // an item shorter or longer than the one before: the page scrolls as far as the header moved (as
-  // far as it can: a page that got shorter may end before)
-  const moved = bar && before !== undefined ? bar.getBoundingClientRect().top - before : 0
-  if (moved) scrollTo({ top: scrollY + moved, behavior: 'instant' })
 }
 
 const typing = (el: Element | null) =>
@@ -87,7 +80,7 @@ const mount: PluginMount = (_el: HTMLElement, _handle: PageHandle, core: Api) =>
   document.addEventListener('wp-reveal', e => {
     const item = (e.target as Element).closest?.<HTMLElement>('.wp-tabs-item')
     const win = item?.closest<HTMLElement>('.wp-tabs-window')
-    if (item && win) step(win, items(win).indexOf(item), false, false)
+    if (item && win) step(win, items(win).indexOf(item))
   })
   document.addEventListener('keydown', e => {
     if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.metaKey || e.ctrlKey || e.altKey) return

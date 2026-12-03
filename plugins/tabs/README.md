@@ -12,9 +12,8 @@ the items, and so do ← and → when the block has the focus (a click in it)
 or fills the window.
 
 The pane is as tall as the item showing, so a short tab is not left in the
-room of a long one. Switching keeps the tab header where it is on the
-screen: the page moves under it, not the header. Which item shows stays
-when the page updates, even when an item is added before it.
+room of a long one. Which item shows stays when the page updates, even
+when an item is added before it.
 
 With `same-height` the items are laid over each other: the pane is as tall
 as the tallest, and switching moves nothing. Use it for versions of one
