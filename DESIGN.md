@@ -1176,21 +1176,47 @@ interface above; in the browser, the page module (`src/client/page/`).
    the agent), never submits, so asking about a choice never makes it. An
    agent message can take the place of an earlier one (`replaces`), since
    the log only grows, and in a form's chat can name the submit whose typed
-   text it answers (`replyTo`), shown as the reader's message before it. A
-   chat no longer on the page (its form or block removed or renamed) is
-   listed after the page's content, read-only and folded into a details
-   whose one line names them with how many messages each has (a reader
-   looking for one missed the list when it only counted them), until one
-   of its name is back
-   (`src/client/page/orphans.ts`). It is a record, not something to read:
+   text it answers (`replyTo`), shown as the reader's message before it.
+
+   A chat is a window where its question is (`plugins/chat/client.tsx`): a
+   title bar like a `:window`'s with its name, how many of its messages are
+   new, and buttons that fold it to one line (a peek at its last message
+   and the box to reply in, so the reader can talk without leaving the
+   document) or move it to the dock, leaving a line in its place ("💬
+   logger is in the dock ↘ · bring it back"). Which of the three is the
+   reader's, kept per page and chat in localStorage, like drafts. The dock
+   (`src/client/page/dock.ts`) is fixed at the bottom right of the window:
+   a bubble per chat with talk in it (or moved there), the newest first,
+   each with a count of its unread messages. A click opens the chat as a
+   panel above the bubbles; each panel is the browser's own popover (auto),
+   so one is open at a time, and Esc and a click outside close it, with no
+   script of ours. The panel is fixed to the window, not a box in the
+   scrolling page, so there is no wheel to fight over; its messages scroll
+   inside it with `overscroll-behavior: contain`. It replaced a scroll box
+   with a max-height inside the page, which fought the page's scroll. When
+   the agent writes, nothing opens: the bubble's count goes up. The chat's
+   messages and box (`.wp-chat`) are one element, moved into the panel while
+   the chat is docked or its panel open and back after, so what is typed,
+   read and new goes along; what is in it listens on its own elements
+   (Solid listens for its handlers on the island's element, which it
+   leaves). The dock sits in `#wp-root`, after the content, so the core's
+   forms and anchors hold in a panel too. A link, a pill or a jump to a
+   message in a chat that doesn't show (folded, or docked) sends it
+   `wp-reveal`, which opens its panel, and `land()` scrolls the panel to
+   it, leaving the page where it is.
+
+   A chat no longer on the page (its form or block removed or renamed) is
+   a bubble in the dock too, marked (⚑, dashed), read-only, until one of
+   its name is back. It used to be a list after the page's content, which
+   a reader had to scroll to the end to find. It is a record, not something to read:
    what the agent wrote in a chat no longer on the page is not unread,
    neither in the page's corner nor in the server's counts (which take
    a page's chats from its markdown, `chatNames`). An agent's last word
    before it took a question off (an "I passed that on") would otherwise
-   wait for the reader in a folded list. An agent that takes a question
+   wait for the reader in the dock. An agent that takes a question
    off for good prunes its chat (`workpad chat prune <page> <name>`,
-   the chat plugin's command), so the list holds only what was left
-   behind; `workpad check` names each chat in the list as something wrong
+   the chat plugin's command), so the dock holds only what was left
+   behind; `workpad check` names each such chat as something wrong
    (exit 1), so an agent that rewrote a page away from its forms notices
    and puts each back or prunes it.
 7. Shows what waits for the reader: open questions and unread messages. An

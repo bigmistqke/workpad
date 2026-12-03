@@ -28,10 +28,13 @@ const reopened = new Map<string, string>()
 
 const inState = (state: FormState) => forms.filter(f => f.state === state && f.form.isConnected).map(f => f.form)
 
-/** Where an unread message is on the page: its own element, else the one holding it. */
+/**
+ * Where an unread message is on the page: its own element (also in a chat folded to a line or in the
+ * dock, which opens for it: page/dock.ts), else the one holding it.
+ */
 function messageTarget(id: string): HTMLElement | null {
   const own = document.querySelector<HTMLElement>(`[data-wp-message="${CSS.escape(id)}"]`)
-  if (own && own.getClientRects().length) return own
+  if (own && (own.getClientRects().length || own.closest('.wp-chat'))) return own
   return (
     [...document.querySelectorAll<HTMLElement>('[data-wp-holds]')].find(el =>
       el.dataset.wpHolds!.split(' ').includes(id),
@@ -180,13 +183,16 @@ function lateAnswers(): WpEvent[] {
     .filter(e => delivery.get(e.id)?.state === 'late' && (!isQuestionName(e.type) || api.last(e.type)?.id === e.id))
 }
 
-/** Where the late answers are on the page, top to bottom: a form's line goes to its form. */
+/**
+ * Where the late answers are on the page, top to bottom: a form's line goes to its form; one in a chat
+ * folded or in the dock to itself, which opens its chat (page/dock.ts).
+ */
 function lateTargets(): HTMLElement[] {
   return [
     ...new Set(
       [...document.querySelectorAll<HTMLElement>('[data-wp-delivery=late]')]
-        .filter(el => el.getClientRects().length)
-        .map(el => el.closest<HTMLElement>('form') ?? el),
+        .filter(el => el.getClientRects().length || el.closest('.wp-chat'))
+        .map(el => (el.getClientRects().length ? (el.closest<HTMLElement>('form') ?? el) : el)),
     ),
   ].sort((a, b) => topOf(a) - topOf(b))
 }

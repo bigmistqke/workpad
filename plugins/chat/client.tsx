@@ -4,7 +4,13 @@
 // under a form, an agent's message marked `answer` has a button that answers the form with its
 // text, for an answer the two settled on in the chat that is none of the form's options. Under an
 // open form, Settle beside Ask settles it, by what is in the box if anything; settled, Reopen.
-import { createEffect, createMemo, For, Loading, Show } from 'solid-js'
+//
+// A chat is a window where it is: a title bar with its name, how many of its messages are new, and
+// buttons that fold it to one line (a peek at its last message and the box to reply in), open it
+// again, or move it to the page's dock at the bottom right (src/client/page/dock.ts), leaving a line
+// in its place. Which of the three is the reader's, kept per page and chat in this browser. The dock
+// shows the chat's messages and box (`.wp-chat`, moved there whole) in a panel above its bubble.
+import { createEffect, createMemo, createSignal, flush, For, Loading, onSettled, Show } from 'solid-js'
 import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from './index'
 import type { Delivery, WpEvent } from '@bigmistqke/workpad'
@@ -44,6 +50,27 @@ function written(submit: WpEvent, choiceNames: string[]) {
     .map(([, v]) => String(v).trim())
     .join('\n\n')
 }
+
+/**
+ * A listener on the element itself. Solid listens for its handlers (onClick) on the island's element,
+ * and the messages and the box move out of it, to the dock's panel: what is in them listens on its own.
+ */
+const on =
+  <K extends keyof HTMLElementEventMap>(type: K, fn: (e: HTMLElementEventMap[K]) => void) =>
+  (el: HTMLElement) =>
+    el.addEventListener(type, fn as EventListener)
+
+/** Where a chat is: open in the page, folded to a line there, or in the dock. */
+type Place = 'open' | 'folded' | 'docked'
+
+/** A message as one line, for the peek of a folded chat: its words, without markdown's marks. */
+const oneLine = (text: string) =>
+  text
+    .replace(/^\s*:{2,}.*$/gm, '')
+    .replace(/[`*_#>|~]/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 function Chat(props: ChatProps) {
   const wp = useWorkpad()
@@ -154,7 +181,52 @@ function Chat(props: ChatProps) {
   const settle = () =>
     post(message => wp.append('form:settle', message ? { form: props.form, message } : { form: props.form }))
   const reopen = () => wp.append('form:reopen', { form: props.form }).catch(err => console.error(err))
-  return (
+
+  // where it is (Place), the reader's: kept per page and chat, as drafts are
+  const placeKey = `wp-chat-place:${location.pathname}|${props.chat}`
+  const stored = (): Place => {
+    try {
+      const v = localStorage.getItem(placeKey)
+      return v === 'folded' || v === 'docked' ? v : 'open'
+    } catch {
+      return 'open'
+    }
+  }
+  const [place, setPlace] = createSignal<Place>(stored())
+  let win: HTMLElement | undefined
+  /** Move it, and tell the dock (it moves the messages and the box to its panel and back). */
+  const moveTo = (to: Place) => {
+    try {
+      if (to === 'open') localStorage.removeItem(placeKey)
+      else localStorage.setItem(placeKey, to)
+    } catch {
+      /* storage unavailable */
+    }
+    setPlace(to)
+    flush()
+    win?.dispatchEvent(new CustomEvent('wp-chat-window', { bubbles: true }))
+  }
+  /** Back into the page from the dock: its panel closes too. */
+  const bringBack = () => {
+    moveTo('open')
+    document.getElementById(`wp-chat-panel:${props.chat}`)?.hidePopover()
+  }
+  // the dock asks for it back (its panel's "↖ page")
+  onSettled(() => {
+    const back = () => moveTo('open')
+    win!.addEventListener('wp-chat-undock', back)
+    win!.dispatchEvent(new CustomEvent('wp-chat-window', { bubbles: true }))
+    return () => win?.removeEventListener('wp-chat-undock', back)
+  })
+  // how many of its messages the reader hasn't read: in its title bar, and its bubble's badge
+  const fresh = createMemo(() => wp.unread().filter(e => e.type === MESSAGE && e.data.chat === props.chat).length)
+  // folded: the last message, as one line
+  const peek = createMemo(() => {
+    const last = messages().at(-1)
+    return last ? `${last.from}: ${oneLine(last.text)}` : 'no messages yet'
+  })
+
+  const body = (
     // a div, not a form: forms don't nest, and the box has no name, so it is never part of an answer
     <div class="wp-chat" data-under-form={props.form ? '' : undefined}>
       {/* keyed by id: a new message adds its own element and leaves the others be (the list is
@@ -207,36 +279,99 @@ function Chat(props: ChatProps) {
       </For>
       <div class="wp-chat-new">
         <textarea
-          ref={[el => (box = el), autosize({ maxRows: 10 }), restore]}
+          ref={[
+            el => (box = el),
+            autosize({ maxRows: 10 }),
+            restore,
+            // Enter sends, Shift+Enter starts a new line; not while an input method is composing
+            on('keydown', e => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                e.preventDefault()
+                post()
+              }
+            }),
+          ]}
           rows={1}
           placeholder={props.form ? "Ask about this question (doesn't choose anything)" : 'Write a message'}
-          // Enter sends, Shift+Enter starts a new line; not while an input method is composing
-          onKeyDown={e => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-              e.preventDefault()
-              post()
-            }
-          }}
         />
-        <button type="button" onClick={() => post()}>
+        <button type="button" ref={on('click', () => post())}>
           {props.form ? 'Ask' : 'Send'}
         </button>
         <Show when={state() === 'open'}>
           <button
             type="button"
             class="wp-chat-settle"
-            onClick={settle}
+            ref={on('click', settle)}
             title="Settle this question; what is in the box says how"
           >
             Settle
           </button>
         </Show>
         <Show when={state() === 'settled'}>
-          <button type="button" class="wp-chat-settle" onClick={reopen} title="Open this question again">
+          <button type="button" class="wp-chat-settle" ref={on('click', reopen)} title="Open this question again">
             Reopen
           </button>
         </Show>
       </div>
+    </div>
+  ) as HTMLElement
+
+  return (
+    <div
+      ref={el => (win = el)}
+      class="wp-chat-window"
+      data-chat={props.chat}
+      data-form={props.form ?? undefined}
+      data-place={place()}
+    >
+      <div class="wp-chat-bar">
+        <span class="wp-chat-name">
+          <span class="wp-chat-title">💬 {props.chat}</span>
+          <Show when={fresh()}>{n => <span class="wp-chat-fresh">{n()} new</span>}</Show>
+        </span>
+        <Show when={place() === 'open'}>
+          <button
+            type="button"
+            class="wp-chat-button"
+            data-wp-chat-fold
+            title="Fold it to one line"
+            onClick={() => moveTo('folded')}
+          >
+            ▁ fold
+          </button>
+        </Show>
+        <Show when={place() === 'folded'}>
+          <button
+            type="button"
+            class="wp-chat-button"
+            data-wp-chat-unfold
+            title="Open it here"
+            onClick={() => moveTo('open')}
+          >
+            ▢ open
+          </button>
+        </Show>
+        <button
+          type="button"
+          class="wp-chat-button"
+          data-wp-chat-dock
+          title="Move it to the dock, bottom right"
+          onClick={() => moveTo('docked')}
+        >
+          ↘ dock
+        </button>
+      </div>
+      {/* folded: its last message, as one line */}
+      <div class="wp-chat-peek">{peek()}</div>
+      {/* in the dock (docked, or opened from its bubble there): a line in its place */}
+      <div class="wp-chat-away">
+        💬 {props.chat} is in the dock ↘ ·{' '}
+        <button type="button" class="wp-chat-back" onClick={bringBack}>
+          bring it back
+        </button>
+      </div>
+      {/* the messages and the box: here, or in the dock's panel (dock.ts moves them) */}
+      <div class="wp-chat-home">{body}</div>
     </div>
   )
 }

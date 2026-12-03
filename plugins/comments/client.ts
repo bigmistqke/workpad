@@ -56,8 +56,7 @@ popover.className = 'wp-thread'
 popover.hidden = true
 
 // Comments on text no longer on the page, with nothing of where it was left to place them by: listed
-// after the page's content, each with its quote, its badge beside it (as chats no longer on the
-// page are, by the page)
+// after the page's content, each with its quote, its badge beside it
 const gone = document.createElement('section')
 gone.className = 'wp-orphan-comments'
 gone.hidden = true

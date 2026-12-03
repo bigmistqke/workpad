@@ -130,7 +130,7 @@ test('settle --replace-with keeps a form chat that talked where the form was; ch
   await until('the chat in place', () =>
     page.locator('.wp-chat-block[data-chat=logger] .wp-chat-message').count().then(n => n === 1 || null),
   )
-  assert.equal(await page.locator('text=chats no longer on this page').count(), 0)
+  assert.equal(await page.locator('#wp-chat-dock [data-orphan]').count(), 0, 'no chat left without its place')
   assert.deepEqual(errors, [])
 })
 

@@ -223,7 +223,7 @@
   color: var(--muted, #696e76);
   font-size: var(--ui-small);
 }
-/* laid out as the list of chats no longer on the page (the page's .wp-orphans), which may follow */
+/* laid out as the page's content */
 .wp-orphan-comments {
   max-width: calc(var(--measure) + 66px);
   margin: 0 auto;
@@ -236,9 +236,8 @@
 .wp-orphan-comments[hidden] {
   display: none;
 }
-/* the page's bottom space goes below the last list after the page */
-main:has(~ .wp-orphan-comments:not([hidden])),
-.wp-orphan-comments:has(~ .wp-orphans:not([hidden])) {
+/* the page's bottom space goes below the list */
+main:has(~ .wp-orphan-comments:not([hidden])) {
   padding-bottom: 0;
 }
 .wp-orphan-comments .wp-thread-quote {

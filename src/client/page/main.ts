@@ -16,7 +16,7 @@ import { trackSticky } from './sticky'
 import { beforeUpdate, trackPlace } from './place'
 import { trackWindows } from './window'
 import { trackHeadingLinks } from './heading-link'
-import { trackOrphanThreads } from './orphans'
+import { trackDock } from './dock'
 import { html } from '../../html.ts'
 
 interface Island {
@@ -354,8 +354,9 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   islands = (handle.data() as Data).islands
   // the islands of an agent's chat message (Api.message): mounted like the page's own once it is in
   document.addEventListener('wp-islands', e => Object.assign(islands, (e as CustomEvent).detail))
-  // what changed in place (an agent's message, edited): new until seen, as a changed block is
-  main.addEventListener('wp-changed', e => markChanged(e.target as Element))
+  // what changed in place (an agent's message, edited): new until seen, as a changed block is; from
+  // the root, as a chat's messages can be in the dock after the content (dock.ts)
+  root.addEventListener('wp-changed', e => markChanged(e.target as Element))
   api = { ...core, theme: currentTheme }
   const isDir = handle.kind === 'pages' || handle.kind === 'folder'
 
@@ -390,7 +391,7 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   trackPlace(main)
   trackHeadingLinks(main)
   trackWindows(core)
-  if (!isDir && handle.live) trackOrphanThreads(main, core)
+  if (!isDir) trackDock(main, core)
   await mountIslands()
   tickTimes()
 }

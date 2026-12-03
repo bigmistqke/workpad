@@ -7,8 +7,8 @@
 // A link does the same with its hash: `<page>#<id>` opens the page at the element with that id
 // (src/anchors.ts: a heading by its slug, `#form:logger`, `#chat:notes`, `#tab:intro`,
 // `#details:…`, `#message:<id>`), and what hides it shows it (wp-reveal: a step not showing, a
-// closed details). Something drawn after the page (a chat's messages) is waited for a moment. The
-// page's own hashes (`#wp-waiting`) are left to theirs.
+// closed details, a chat folded or in the dock: page/dock.ts). Something drawn after the page (a
+// chat's messages) is waited for a moment. The page's own hashes (`#wp-waiting`) are left to theirs.
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
 
@@ -85,6 +85,13 @@ function goTo(target: HTMLElement | null): boolean {
  * set below the header. At once, not animated: the reader asked to be there.
  */
 export function land(target: HTMLElement) {
+  // in a chat's panel in the dock (page/dock.ts): at the top of the panel's messages, the page left
+  // where it is
+  const scroller = target.closest('.wp-chat-panel') && target.closest<HTMLElement>('.wp-chat-panel-body > *')
+  if (scroller) {
+    scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8
+    return flash(target)
+  }
   target.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
   let offset = (document.querySelector<HTMLElement>('.wp-nav')?.getBoundingClientRect().height ?? 0) + 12
   for (let d = target.parentElement?.closest('details'); d; d = d.parentElement?.closest('details')) {
@@ -92,6 +99,11 @@ export function land(target: HTMLElement) {
     if (summary && summary !== target) offset += summary.getBoundingClientRect().height
   }
   scrollTo({ top: Math.max(0, scrollY + target.getBoundingClientRect().top - offset), behavior: 'instant' })
+  flash(target)
+}
+
+/** Lit up a moment, so the eye finds it. */
+function flash(target: HTMLElement) {
   target.classList.remove('wp-flash')
   void target.offsetWidth
   target.classList.add('wp-flash')

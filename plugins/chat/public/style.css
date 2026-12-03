@@ -1,15 +1,116 @@
-/* A chat: the reader's messages on the right, the agent's on the left; never part of an answer. */
+/* A chat: the reader's messages on the right, the agent's on the left; never part of an answer. Its
+   panel in the dock is the page's (base.css .wp-chat-panel). */
 .wp-chat {
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
-/* under a form: set off from the question by a dashed rule */
-.wp-chat[data-under-form] {
-  margin-top: var(--space-xs);
-  padding-top: var(--space-xl);
-  border-top: var(--hairline) dashed var(--border);
+/* A chat as a window where it is (client.tsx): a title bar like a :window's (base.css .wp-window-bar)
+   with its name, how many are new, and buttons to fold it, open it, or move it to the dock. */
+.wp-chat-window {
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius, 6px);
+  background: var(--bg);
+  font: var(--ui-text)/var(--ui-line-height) var(--sans);
+}
+/* under a form: a little way under the question */
+.wp-chat-window[data-form] {
+  margin-top: var(--space-xl);
+}
+.wp-chat-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-xl);
+  min-height: 32px;
+  box-sizing: border-box;
+  border-bottom: var(--hairline) solid var(--border);
+  border-radius: var(--radius, 6px) var(--radius, 6px) 0 0;
+  background: var(--tint, var(--bg));
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  color: var(--muted);
+}
+.wp-chat-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: var(--space-md);
+  align-items: baseline;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.wp-chat-title {
+  color: var(--text);
+  font-weight: var(--weight-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wp-chat-fresh {
+  color: var(--accent);
+  font-weight: var(--weight-strong);
+}
+.wp-chat-button {
+  flex: none;
+  padding: 1px var(--space-md);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--muted);
+  font: var(--ui-tiny)/1.6 var(--sans);
+  cursor: pointer;
+}
+.wp-chat-button:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+/* its messages and box, in the window */
+.wp-chat-home > .wp-chat {
+  padding: var(--space-xl);
+}
+/* folded to one line: the last message, cut short, and the box to reply in */
+.wp-chat-peek {
+  display: none;
+  padding: var(--space-md) var(--space-xl) 0;
+  color: var(--muted);
+  font-style: italic;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wp-chat-window[data-place='folded'] > .wp-chat-peek {
+  display: block;
+}
+.wp-chat-window[data-place='folded'] > .wp-chat-home > .wp-chat > :not(.wp-chat-new) {
+  display: none;
+}
+.wp-chat-window[data-place='folded'] > .wp-chat-home > .wp-chat {
+  padding-top: var(--space-md);
+}
+/* in the dock (docked, or opened from its bubble): one line in its place, saying so */
+.wp-chat-away {
+  display: none;
+  padding: var(--space-md) var(--space-xl);
+  color: var(--muted);
+  font-size: var(--ui-small);
+}
+.wp-chat-back {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.wp-chat-window:is([data-wp-away], [data-place='docked']) {
+  border-style: dashed;
+}
+.wp-chat-window:is([data-wp-away], [data-place='docked']) > :not(.wp-chat-away) {
+  display: none;
+}
+.wp-chat-window:is([data-wp-away], [data-place='docked']) > .wp-chat-away {
+  display: block;
 }
 .wp-chat-message {
   display: flex;

@@ -665,8 +665,8 @@ export function agentMessagesIn(events: WpEvent[], page: string, chat: string): 
 /**
  * The chats of a page with messages that nothing on it shows any more (`shown`: the chats its
  * content shows, by name), in the order of their first message, each with its messages as they
- * show: in order, those a later one replaced (`replaces`) left out. The page lists them after its
- * content (page/orphans.ts); `workpad check` names them.
+ * show: in order, those a later one replaced (`replaces`) left out. The page's dock has a bubble
+ * for each, marked (page/dock.ts); `workpad check` names them.
  */
 export function chatsNotShown(events: WpEvent[], shown: ReadonlySet<string>): Map<string, WpEvent[]> {
   const chats = new Map<string, WpEvent[]>()

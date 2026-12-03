@@ -1680,48 +1680,169 @@ a.wp-count:hover {
   }
 }
 
-/* threads whose form is no longer on the page (orphans.ts): read-only, after the content */
-.wp-orphans {
-  --indent: 34px;
-  max-width: calc(var(--measure) + var(--indent) + 32px);
-  margin: 0 auto;
-  position: relative;
-  left: calc(var(--wp-aside, 0px) / 2);
-  padding: 0 var(--space-2xl) 220px;
+/* the chats' dock (dock.ts): at the bottom right of the window, a bubble per chat with talk in it,
+   the newest at the right; a click opens its panel above them (a popover: one at a time) */
+#wp-chat-dock {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + var(--wp-inset-bottom, 0px));
+  z-index: 30;
+  max-width: calc(100vw - 32px);
+}
+#wp-chat-dock[hidden] {
+  display: none;
+}
+.wp-chat-dock-row {
+  display: flex;
+  flex-direction: row-reverse;
+  flex-wrap: wrap-reverse;
+  gap: var(--space-md);
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+}
+.wp-chat-dock-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-xl);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  box-shadow: var(--shadow-pop);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wp-chat-dock-bubble:hover {
+  border-color: var(--accent);
+}
+/* no longer on the page: dashed and muted */
+.wp-chat-dock-bubble[data-orphan] {
+  color: var(--muted);
+  border-style: dashed;
+}
+.wp-chat-dock-badge {
+  min-width: 1.2em;
+  padding: 0 6px;
   box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-text);
+  font-weight: var(--weight-strong);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.wp-chat-dock-badge[hidden] {
+  display: none;
+}
+/* a chat's panel: fixed above the bubbles, its messages scrolling inside it, never the page */
+.wp-chat-panel {
+  position: fixed;
+  inset: auto 16px calc(16px + var(--wp-inset-bottom, 0px) + 46px) auto;
+  margin: 0;
+  padding: 0;
+  width: min(28rem, calc(100vw - 32px));
+  max-height: min(36rem, calc(100vh - var(--wp-nav-height, 0px) - var(--wp-inset-bottom, 0px) - 90px));
+  box-sizing: border-box;
+  flex-direction: column;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
+  overflow: hidden;
 }
-.wp-orphans > * {
-  margin-left: var(--indent);
+.wp-chat-panel:popover-open {
+  display: flex;
 }
-/* folded, as a details of the page: a summary line with how many */
-.wp-orphans > details {
-  margin: var(--gap-section) 0 0;
+.wp-chat-panel-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-xl);
+  min-height: 34px;
+  box-sizing: border-box;
+  border-bottom: var(--hairline) solid var(--border);
+  background: var(--tint, var(--bg));
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  color: var(--muted);
 }
-/* the line names the chats: one line, cut short where it doesn't fit (its title has them all) */
-.wp-orphans-title {
+.wp-chat-panel-name {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text);
+  font-weight: var(--weight-strong);
 }
-/* the page's own bottom space moves below the list; a sibling, not the next one: the comments
-   plugin's list of comments on text no longer on the page comes between, mostly hidden */
-main:has(~ .wp-orphans:not([hidden])) {
-  padding-bottom: 0;
+.wp-chat-panel-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
 }
-@media (max-width: 860px) {
-  .wp-orphans {
-    --indent: 0px;
-  }
+.wp-chat-panel-question {
+  color: var(--muted);
+  font-size: var(--ui-tiny);
 }
-.wp-orphans[hidden] {
+.wp-chat-panel-question:hover {
+  color: var(--text);
+}
+.wp-chat-panel-button,
+.wp-chat-panel-close {
+  padding: 1px var(--space-md);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--muted);
+  font: var(--ui-tiny)/1.6 var(--sans);
+  cursor: pointer;
+}
+.wp-chat-panel-close {
+  border-color: transparent;
+}
+.wp-chat-panel-button:hover,
+.wp-chat-panel-close:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+.wp-chat-panel-note {
+  flex: none;
+  margin: 0;
+  padding: var(--space-md) var(--space-xl);
+  border-bottom: var(--hairline) solid var(--border);
+  font-size: var(--ui-small);
+  color: var(--muted);
+}
+.wp-chat-panel-note[hidden] {
   display: none;
 }
-.wp-orphans h3 {
-  font: var(--weight-strong) var(--ui-small)/var(--ui-line-height) var(--mono, monospace);
-  margin: var(--rhythm) 0 0.5em;
+.wp-chat-panel-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
+/* the messages scroll, and their scroll stops at their ends (it doesn't pass to the page); the box
+   stays at the bottom */
+.wp-chat-panel-body > * {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-xl);
+}
+.wp-chat-panel-body .wp-chat-new {
+  position: sticky;
+  bottom: calc(-1 * var(--space-xl));
+  margin: 0 calc(-1 * var(--space-xl)) calc(-1 * var(--space-xl));
+  padding: var(--space-md) var(--space-xl) var(--space-xl);
+  background: var(--bg);
+  border-top: var(--hairline) solid var(--border);
+}
+/* a chat no longer on the page: its talk, read-only */
 .wp-orphan {
   display: flex;
   flex-direction: column;

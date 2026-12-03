@@ -7,6 +7,16 @@ its questions. A page turns that one off with `plugins: { chat: false }` in
 its frontmatter, a project with `chat({ page: false })` in its config, and a
 page with a chat named `page` of its own keeps just that.
 
+On the page a chat is a window, its name in its title bar with how many of
+its messages are new. The reader can fold it to one line (a peek at the last
+message and the box to reply in) or move it to the dock at the bottom right
+of the window, leaving a line in its place; which one is kept in their
+browser. The dock has a bubble for every chat with talk in it, the newest
+first, with a count of the messages not read yet; a click opens that chat in
+a panel above it, one at a time. Nothing opens when you write: the count
+goes up. A link or a jump to a message in a folded or docked chat opens it
+there, at the message.
+
 Each message shows when it was written, right after who wrote it (`09:14`,
 the full date on hover), and a divider names each new day (Today,
 Yesterday, the weekday, then the date): from the time the server logged it,
@@ -90,14 +100,14 @@ for questions or remarks to a decision form: its chat is for that, and a
 submit stays a choice.
 
 A chat is found by its name. Remove or rename a form or a chat block and its
-chat moves to the end of the page, read-only, folded under "n chats no longer
-on this page" with their names (you can still answer there); bring it back
-under its name and the chat is in its place again. `workpad check` names each
+chat stays in the page's dock, a bubble marked as no longer on the page,
+read-only for the reader (you can still answer there); bring it back under
+its name and the chat is in its place again. `workpad check` names each
 such chat until it is back or pruned. So rework a question in its form rather than
 replacing the form.
 
 When you take a question or a chat off a page for good, remove its talk too,
-so it doesn't stay behind in that list:
+so it doesn't stay behind in the dock:
 
 ```sh
 workpad chat prune <file> <name>

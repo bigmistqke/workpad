@@ -54,7 +54,7 @@ export function trackSticky(main: HTMLElement, onRendered: (fn: () => void) => v
   body.addEventListener('toggle', later, true)
   addEventListener('resize', later)
   onRendered(later)
-  // a list after the content draws itself again as the log changes (chats no longer on the page),
+  // a list after the content draws itself again as the log changes (comments on text no longer there),
   // and its summary with it: measured again then too
   new MutationObserver(later).observe(body, { childList: true, subtree: true })
   place(body)

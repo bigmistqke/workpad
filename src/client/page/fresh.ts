@@ -351,8 +351,11 @@ function update() {
   })
 }
 
-/** Landed on as a link lands: below the header, lit up. */
-const go = (to: HTMLElement) => land(to)
+/** Landed on as a link lands: below the header, lit up; what hides it shows it (a chat's message). */
+function go(to: HTMLElement) {
+  to.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true }))
+  land(to)
+}
 const seeAll = () => {
   for (const el of [...unseen]) markSeen(el)
 }
