@@ -66,7 +66,8 @@ test('the list of chats no longer on the page keeps its title at the top too', {
     await b.close()
     await proj.close()
   })
-  // a chat whose form is gone, long enough to scroll through
+  // chats whose forms are gone, long enough together to scroll through (each one alone scrolls
+  // in a box of its own height)
   for (let i = 0; i < 40; i++)
     proj.cli(
       'append',
@@ -75,12 +76,12 @@ test('the list of chats no longer on the page keeps its title at the top too', {
       '--type',
       'chat:message',
       '--data',
-      JSON.stringify({ chat: 'gone', text: `Old message ${i}.` }),
+      JSON.stringify({ chat: `gone-${Math.floor(i / 10)}`, text: `Old message ${i}.` }),
     )
   await page.goto(proj.url('o'))
   const summary = page.locator('.wp-orphans summary')
   await summary.click()
-  await page.locator('text=Old message 30.').scrollIntoViewIfNeeded()
+  await page.locator('text=Old message 35.').scrollIntoViewIfNeeded()
   await page.waitForTimeout(100)
   const nav = await page.$eval('.wp-nav', el => el.getBoundingClientRect().height)
   const top = await summary.evaluate(el => el.getBoundingClientRect().top)

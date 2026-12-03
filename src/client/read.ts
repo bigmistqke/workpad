@@ -6,6 +6,7 @@
 // after it, see page/orphans.ts) is not unread: it is kept there as a record.
 import type { WpEvent } from '../define.ts'
 import { READ, unreadMessages } from '../status.ts'
+import { scrollersOf } from './page/view'
 
 // the event types for the reader, each with the `data` fields it requires
 let messages: ReadonlyMap<string, readonly string[]> = new Map()
@@ -58,12 +59,13 @@ export function readsArrived(events: WpEvent[]) {
 }
 
 // Mostly in view: most of the message is on screen, or, for one taller than the window, it fills
-// most of the window.
+// most of the window; in a part of the page that scrolls on its own (a long chat), most of that part.
 const MOSTLY = 0.6
 function mostlyInView(entry: IntersectionObserverEntry) {
   if (!entry.isIntersecting) return false
   if (entry.intersectionRatio >= MOSTLY) return true
-  const viewport = entry.rootBounds?.height ?? window.innerHeight
+  let viewport = entry.rootBounds?.height ?? window.innerHeight
+  for (const s of scrollersOf(entry.target)) viewport = Math.min(viewport, s.clientHeight)
   return entry.intersectionRect.height >= MOSTLY * viewport
 }
 

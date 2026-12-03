@@ -9,6 +9,7 @@ import type { ChatProps } from './index'
 import type { Delivery, WpEvent } from '@bigmistqke/workpad'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
+import { followNewest } from './follow'
 
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
@@ -86,6 +87,8 @@ function Chat(props: ChatProps) {
     })
   })
   let box: HTMLTextAreaElement | undefined
+  // a long chat scrolls in its own box, at its newest message (follow.ts)
+  const follow = followNewest()
   // what the reader is typing, kept until it is sent: a reload, the page's tab sent elsewhere or the
   // chat drawn again loses nothing; per page and chat, as forms keep theirs (the path tells pages,
   // and on a shared server projects, apart)
@@ -122,6 +125,8 @@ function Chat(props: ChatProps) {
       box!.dispatchEvent(new Event('input'))
     }
     write('')
+    // their own message: in view, whatever they had scrolled to
+    follow.end()
     try {
       await wp.append(MESSAGE, { chat: props.chat, text })
     } catch (err) {
@@ -141,49 +146,53 @@ function Chat(props: ChatProps) {
       {/* keyed by id: a new message adds its own element and leaves the others be (the list is
           built anew on every event, so by identity each message would be drawn again, and its
           markdown with it, moving the page under the reader) */}
-      <For each={messages()} keyed={m => m.id}>
-        {m => (
-          // the reader's messages on the right, the agent's on the left
-          // the agent's: read once in view (the core marks it, see EventSpec.forReader)
-          // #message:<id> goes to it (src/anchors.ts); one still sending has no id in the log yet
-          <>
-            <Show when={m().newDay && m().at}>
-              {at => (
-                // a new day: named as short as it can be (Today, Yesterday, Monday, Tue 3 Sep), as of now
-                <div class="wp-chat-day" role="separator">
-                  <span>{dayLabel(at(), new Date())}</span>
-                </div>
-              )}
-            </Show>
-            <div
-              id={m().sending ? undefined : `message:${m().id}`}
-              class="wp-chat-message"
-              data-from={m().from}
-              data-sending={m().sending ? '' : undefined}
-              data-wp-message={m().from === 'agent' ? m().id : undefined}
-            >
-              <span class="wp-chat-head">
-                <span class="wp-chat-who">{m().from}</span>
-                <Show when={m().at}>
+      <div class="wp-chat-messages" ref={follow.ref}>
+        <div class="wp-chat-list">
+          <For each={messages()} keyed={m => m.id}>
+            {m => (
+              // the reader's messages on the right, the agent's on the left
+              // the agent's: read once in view (the core marks it, see EventSpec.forReader)
+              // #message:<id> goes to it (src/anchors.ts); one still sending has no id in the log yet
+              <>
+                <Show when={m().newDay && m().at}>
                   {at => (
-                    <time class="wp-chat-time" datetime={at().toISOString()} title={fullTime(at())}>
-                      {clock(at())}
-                    </time>
+                    // a new day: named as short as it can be (Today, Yesterday, Monday, Tue 3 Sep), as of now
+                    <div class="wp-chat-day" role="separator">
+                      <span>{dayLabel(at(), new Date())}</span>
+                    </div>
                   )}
                 </Show>
-              </span>
-              <Bubble text={m().text} event={m().event} />
-              <Show when={m().delivery}>
-                {d => (
-                  <span class="wp-chat-delivery" role="status" data-wp-delivery={d().state}>
-                    {d().text}
+                <div
+                  id={m().sending ? undefined : `message:${m().id}`}
+                  class="wp-chat-message"
+                  data-from={m().from}
+                  data-sending={m().sending ? '' : undefined}
+                  data-wp-message={m().from === 'agent' ? m().id : undefined}
+                >
+                  <span class="wp-chat-head">
+                    <span class="wp-chat-who">{m().from}</span>
+                    <Show when={m().at}>
+                      {at => (
+                        <time class="wp-chat-time" datetime={at().toISOString()} title={fullTime(at())}>
+                          {clock(at())}
+                        </time>
+                      )}
+                    </Show>
                   </span>
-                )}
-              </Show>
-            </div>
-          </>
-        )}
-      </For>
+                  <Bubble text={m().text} event={m().event} />
+                  <Show when={m().delivery}>
+                    {d => (
+                      <span class="wp-chat-delivery" role="status" data-wp-delivery={d().state}>
+                        {d().text}
+                      </span>
+                    )}
+                  </Show>
+                </div>
+              </>
+            )}
+          </For>
+        </div>
+      </div>
       <div class="wp-chat-new">
         <textarea
           ref={[el => (box = el), autosize({ maxRows: 10 }), restore]}

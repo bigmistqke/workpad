@@ -5,6 +5,25 @@
   gap: var(--space-lg);
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
+/* the messages, in a box as tall as --wp-chat-max-height at most (the chat plugin's maxHeight, or
+   the block's max-height), scrolling inside it; the box to write in stays below. The box reaches a
+   step out past the column on either side, so what is drawn beside a message (the bar marking it
+   new) isn't cut off by it, and its scrollbar is beside the messages, not over them */
+.wp-chat-messages {
+  max-height: var(--wp-chat-max-height, none);
+  overflow-y: auto;
+  margin-inline: calc(0px - var(--space-2xl));
+  padding-inline: var(--space-2xl);
+}
+/* no messages yet: no box, nor the gap after it */
+.wp-chat-messages:not(:has(.wp-chat-message)) {
+  display: none;
+}
+.wp-chat-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
 /* under a form: set off from the question by a dashed rule */
 .wp-chat[data-under-form] {
   margin-top: var(--space-xs);

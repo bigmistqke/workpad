@@ -10,6 +10,8 @@
 // closed details). Something drawn after the page (a chat's messages) is waited for a moment. The
 // page's own hashes (`#wp-waiting`) are left to theirs.
 
+import { revealInScrollers } from './page/view'
+
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
 
 export function findTarget(root: ParentNode, where: string): HTMLElement | null {
@@ -74,6 +76,8 @@ function goTo(target: HTMLElement | null): boolean {
   )
     d.open = true
   requestAnimationFrame(() => {
+    // in a part that scrolls on its own (a long chat's messages): that part first, to show it
+    revealInScrollers(target)
     // below the header, and below the titles of the open details around it, which stick
     let offset = (document.querySelector<HTMLElement>('.wp-nav')?.getBoundingClientRect().height ?? 0) + 12
     for (let d = target.parentElement?.closest('details'); d; d = d.parentElement?.closest('details')) {

@@ -13,7 +13,7 @@
 import type { Api, FormState, FormStatus, Toast, WpEvent } from '../../define.ts'
 import { isQuestionName } from '../../status.ts'
 import { answerParts } from '../forms'
-import { viewBottom } from './view'
+import { revealInScrollers, viewBottom } from './view'
 import { WAITING_HASH } from './elsewhere'
 
 let main: HTMLElement
@@ -224,6 +224,8 @@ function jump(what: 'open' | 'messages' | 'late') {
 
 function jumpTo(target: HTMLElement) {
   current = target
+  // in a part that scrolls on its own (a long chat's messages): centred there first
+  revealInScrollers(target, { center: true })
   // centred in the part of the window the page is seen in (above the terminal drawer), as far as
   // the page allows
   const r = target.getBoundingClientRect()

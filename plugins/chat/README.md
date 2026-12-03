@@ -12,6 +12,21 @@ the full date on hover), and a divider names each new day (Today,
 Yesterday, the weekday, then the date): from the time the server logged it,
 in English on a 24-hour clock, in the reader's own time zone.
 
+A long chat doesn't take over the page: its messages grow to 28rem (or most
+of the window, if that is less), then scroll in their own box, opening at the
+newest, the box to write in below them. A project sets its own height in the
+config, or none, and a chat block its own with `max-height`:
+
+```ts
+import chat from '@bigmistqke/workpad/chat'
+export default defineConfig({ plugins: [chat({ maxHeight: '40rem' })] })  // pixels, or a CSS length; false: no limit
+```
+
+```markdown
+:::chat{name=log max-height=none}
+:::
+```
+
 Your messages are small pages: write them as you write a page, with any
 block (a form, a details, tabs, a diagram). The reader's are plain markdown:
 what they type as `:::…` or `:button` shows as written.

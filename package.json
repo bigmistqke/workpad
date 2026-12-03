@@ -71,6 +71,11 @@
       "types": "./plugins/toc/index.ts",
       "default": "./dist/plugins/toc/index.js"
     },
+    "./chat": {
+      "source": "./plugins/chat/index.ts",
+      "types": "./plugins/chat/index.ts",
+      "default": "./dist/plugins/chat/index.js"
+    },
     "./solid": {
       "types": "./solid/index.tsx",
       "default": "./dist/solid/index.js"

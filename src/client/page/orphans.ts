@@ -19,6 +19,7 @@ export function trackOrphanThreads(main: HTMLElement, api: Api) {
   box.hidden = true
   main.after(box)
 
+  const drawnOpen = new WeakSet<Element>()
   function draw() {
     const threads = chatsNotShown(api.events(), chatsShown() ?? new Set())
     box.hidden = threads.size === 0
@@ -26,6 +27,15 @@ export function trackOrphanThreads(main: HTMLElement, api: Api) {
     // folded: talk left over from questions taken off the page, kept for whoever wants it; its line
     // names them and how long each is, so a reader looking for one sees it is here
     const open = box.querySelector('details')?.open ?? false
+    // a long chat scrolls in its own box, as on the page (plugins/chat: --wp-chat-max-height): each
+    // kept where the reader scrolled it, or at its newest message, across the drawing anew
+    const scrolled = new Map(
+      [...box.querySelectorAll<HTMLElement>('.wp-orphan')].map(o => {
+        const list = o.querySelector<HTMLElement>('.wp-orphan-messages')!
+        const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 4
+        return [o.dataset.chat!, atEnd ? null : list.scrollTop] as const
+      }),
+    )
     const named = [...threads].map(([chat, messages]) => `${chat} (${messages.length})`)
     const more = named.length - NAMED
     const which = more > 1 ? `${named.slice(0, NAMED).join(', ')} and ${more} more` : named.join(', ')
@@ -39,19 +49,37 @@ export function trackOrphanThreads(main: HTMLElement, api: Api) {
           ([chat, messages]) =>
             html`<div class="wp-orphan" data-chat="${chat}">
               <h3>${chat}</h3>
-              ${messages.map(m => {
-                const who = m.from === 'cli' ? 'agent' : 'you'
-                return html`<div class="wp-orphan-message" data-from="${who}">
-                  <span class="wp-orphan-who">${who}</span
-                  ><span class="wp-orphan-text">${String(m.data.text ?? '')}</span>
-                </div>`
-              })}
+              <div class="wp-orphan-messages">
+                ${messages.map(m => {
+                  const who = m.from === 'cli' ? 'agent' : 'you'
+                  return html`<div class="wp-orphan-message" data-from="${who}">
+                    <span class="wp-orphan-who">${who}</span
+                    ><span class="wp-orphan-text">${String(m.data.text ?? '')}</span>
+                  </div>`
+                })}
+              </div>
             </div>`,
         )}
       </details>`,
     )
+    // drawn open: its toggle event is no opening by the reader
+    if (open) drawnOpen.add(box.querySelector('details')!)
+    for (const o of box.querySelectorAll<HTMLElement>('.wp-orphan')) {
+      const list = o.querySelector<HTMLElement>('.wp-orphan-messages')!
+      list.scrollTop = scrolled.get(o.dataset.chat!) ?? list.scrollHeight
+    }
   }
 
+  // folded, the lists have no height to scroll by: opened, each shows its newest messages
+  box.addEventListener(
+    'toggle',
+    e => {
+      const details = e.target as HTMLDetailsElement
+      if (drawnOpen.delete(details) || !details.open) return
+      for (const list of box.querySelectorAll<HTMLElement>('.wp-orphan-messages')) list.scrollTop = list.scrollHeight
+    },
+    true,
+  )
   api.events.on(draw)
   api.onRendered(draw)
   draw()
