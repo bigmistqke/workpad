@@ -1809,7 +1809,12 @@ input.wp-board-search::placeholder {
   background: var(--tint, var(--surface));
 }
 .wp-chat-list-goto {
-  margin-right: var(--space-lg);
+  flex: none;
+  width: 1.75rem;
+  margin-left: var(--space-md);
+}
+.wp-chat-list-goto + .wp-chat-list-row {
+  padding-left: var(--space-xs);
 }
 .wp-chat-list-goto:hover {
   color: var(--accent);

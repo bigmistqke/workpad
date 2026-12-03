@@ -250,16 +250,10 @@ function drawList(all: Entry[], inDock: Set<string>) {
     html`${all.map(e => {
       const status = inDock.has(e.name) ? html`<span class="wp-chat-list-in">in the dock</span>` : ''
       const unread = e.unread ? html`<span class="wp-unread-badge">${String(e.unread)}</span>` : ''
+      // the ↖ first, before the title, so the eye finds it at the start of every row; a chat no
+      // longer on the page has nowhere to go: an empty slot keeps the titles in line
       return html`<div class="wp-chat-list-item">
-        <button
-          type="button"
-          class="wp-chat-list-row"
-          data-chat="${e.name}"
-          ${e.window ? '' : html`data-orphan`}
-          title="${e.window ? 'Add it to the dock' : `${e.name}: no longer on this page`}"
-        >
-          <span class="wp-chat-list-title">${e.window ? titleOf(e) : `⚑ ${e.name}`}</span>${status}${unread}</button
-        >${
+        ${
           e.window
             ? html`<button
                 type="button"
@@ -270,8 +264,16 @@ function drawList(all: Entry[], inDock: Set<string>) {
               >
                 ↖
               </button>`
-            : ''
-        }
+            : html`<span class="wp-chat-list-goto" aria-hidden="true"></span>`
+        }<button
+          type="button"
+          class="wp-chat-list-row"
+          data-chat="${e.name}"
+          ${e.window ? '' : html`data-orphan`}
+          title="${e.window ? 'Add it to the dock' : `${e.name}: no longer on this page`}"
+        >
+          <span class="wp-chat-list-title">${e.window ? titleOf(e) : `⚑ ${e.name}`}</span>${status}${unread}
+        </button>
       </div>`
     })}`,
   )
