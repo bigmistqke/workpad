@@ -479,7 +479,6 @@ test('screenshots: the toasts at the top right with the dock', { timeout: 60000 
   await page.setViewportSize({ width: 1100, height: 700 })
   await page.goto(proj.url('p'))
   await page.locator('[data-toast=unread]').waitFor({ state: 'visible' })
-  await page.locator('[data-toast=waiting]').click()
   await page.waitForTimeout(300)
   await shoot(page, 'toasts-top-right')
 })

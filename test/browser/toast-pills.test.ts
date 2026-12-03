@@ -6,8 +6,7 @@ import assert from 'node:assert/strict'
 import { browser, project, until } from './project.ts'
 
 const filler = (n: number) => 'A paragraph between the questions.\n\n'.repeat(n)
-const form = (name: string) =>
-  `:::form{name=${name}}\nWhich one for ${name}?\n\n:radio[yes]{name=pick}\n:radio[no]{name=pick}\n:::\n\n`
+const chat = (name: string) => `:::chat{name=${name}}\n:::\n\n`
 
 test(
   'the corner pills: top right, one per kind, click for the next and shift-click for the one before',
@@ -15,26 +14,30 @@ test(
   async t => {
     const proj = await project({
       pages: {
-        p: `# P\n\n${filler(30)}${form('one')}${filler(30)}${form('two')}${filler(30)}${form('three')}${filler(30)}`,
+        p: `# P\n\n${filler(30)}${chat('one')}${filler(30)}${chat('two')}${filler(30)}${chat('three')}${filler(30)}`,
       },
     })
+    // an agent's message in each; the tab counts as hidden, so landing on one doesn't read it
+    for (const name of ['one', 'two', 'three'])
+      proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: name, text: `About ${name}.` }))
     const { browser: b, page, errors } = await browser()
     t.after(async () => {
       await b.close()
       await proj.close()
     })
+    await page.addInitScript(() => Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' }))
     await page.setViewportSize({ width: 1000, height: 700 })
     await page.goto(proj.url('p'))
-    const pill = page.locator('#wp-corner [data-toast=waiting]')
+    const pill = page.locator('#wp-corner [data-toast=unread]')
     await pill.waitFor({ state: 'visible' })
-    assert.equal(await pill.locator('.wp-toast-text').textContent(), 'unanswered')
+    assert.equal(await pill.locator('.wp-toast-text').textContent(), 'unread')
     assert.equal(await pill.locator('.wp-toast-meta').textContent(), '– of 3', 'not at any yet')
     assert.equal(await pill.getAttribute('title'), 'click: next · shift-click: previous')
     assert.equal(await page.locator('#wp-corner .wp-toast:not([hidden])').count(), 1, 'one pill for the kind')
 
     // at the top right, under the header
     const at = await page.evaluate(() => {
-      const r = document.querySelector('#wp-corner [data-toast=waiting]')!.getBoundingClientRect()
+      const r = document.querySelector('#wp-corner [data-toast=unread]')!.getBoundingClientRect()
       return {
         top: r.top,
         right: innerWidth - r.right,
@@ -48,7 +51,7 @@ test(
     const landed = async (name: string) => {
       await until(`at ${name}`, () =>
         page.evaluate(n => {
-          const top = document.querySelector(`form[name=${n}]`)!.getBoundingClientRect().top
+          const top = document.querySelector(`[data-chat=${n}] .wp-chat-message`)!.getBoundingClientRect().top
           return top > 0 && top < innerHeight / 2
         }, name),
       )

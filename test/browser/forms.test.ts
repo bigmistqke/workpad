@@ -30,15 +30,12 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   const state = () =>
     page.evaluate(() => {
       const f = document.querySelector('form[name=pick]')!
-      const button = document.querySelector<HTMLElement>('#wp-corner [data-toast=waiting]')
+      const pill = document.querySelector<HTMLElement>('#wp-corner .wp-toast:not([hidden])')
       return {
         attrs: [...f.attributes].map(a => a.name).filter(n => n.startsWith('data-wp')),
         summary: !!document.querySelector('.wp-summary'),
         title: document.title,
-        button:
-          button && !button.hidden
-            ? `${button.querySelector('.wp-toast-text')!.textContent} ${button.querySelector('.wp-toast-meta')?.textContent}`
-            : null,
+        pill: pill?.textContent ?? null,
       }
     })
 
@@ -54,7 +51,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
     const x = await state()
     return x.title.startsWith('(!1) ') ? x : null
   })
-  assert.equal(s.button, 'unanswered – of 1', 'corner pill')
+  assert.equal(s.pill, null, 'no pill: the form says it is unanswered')
 
   // no frame around it: it says so in a quiet word at the right of its first line, in the accent
   const mark = await page.$eval('form[name=pick]', f => {

@@ -732,10 +732,10 @@ Not started.
   what you chose (several answers each on a line, under the button you
   pressed), what you wrote, and "received by <agent> · change" while the agent is on
   it, "decided · change" once it handled it; a click opens it again. Its chat folds into "n messages", and opens when the agent
-  writes there, or stays open while you are writing in it. The pills at
-  the top right, one per kind, go to the next question ("unanswered") and
-  the next unread message ("unread", whose ✕ puts it away until another
-  comes), a shift-click to the one before, each saying where you are among
+  writes there, or stays open while you are writing in it. An open
+  question says "● unanswered" where it is; a pill at the top right goes
+  to the next unread message ("unread", whose ✕ puts it away until another
+  comes), a shift-click to the one before, saying where you are among
   them ("2 of 5"); the tab title gets a `(!n)` prefix.
 - **Where what you sent went.** Beside an answer, a chat message or a
   comment, in a small line: "no one follows this page — it waits until an

@@ -17,8 +17,12 @@ test('settle: the open questions, or those named; dimmed, uncounted, out of stat
   })
   await page.goto(proj.url('p'))
   await until('three open', () => page.locator('form[data-wp-open]').count().then(n => n === 3 || null))
-  const toast = page.locator('.wp-toast', { hasText: 'unanswered' })
-  await until('counted', async () => ((await toast.textContent())?.includes('of 3') ? true : null))
+  // the open questions, as the tab title counts them
+  const counted = (n: number) => async () => {
+    const title = await page.title()
+    return (n ? title.startsWith(`(!${n}) `) : !title.startsWith('(!')) || null
+  }
+  await until('counted', counted(3))
 
   // one named; one that isn't there is refused, saying what is
   const wrong = proj.run(['settle', 'p', 'nope'])
@@ -26,7 +30,7 @@ test('settle: the open questions, or those named; dimmed, uncounted, out of stat
   assert.match(wrong.stderr, /no form nope on p: its questions are one, two, three/)
   assert.equal(proj.run(['settle', 'p', 'one']).stdout.trim(), 'settled on p: one')
   await until('one dimmed', () => page.locator('form[name=one][data-wp-settled]').count().then(n => n === 1 || null))
-  await until('two counted', async () => ((await toast.textContent())?.includes('of 2') ? true : null))
+  await until('two counted', counted(2))
 
   // no forms named: nothing settles, it asks for --all and says which are open
   const bare = proj.run(['settle', 'p'])
@@ -36,7 +40,7 @@ test('settle: the open questions, or those named; dimmed, uncounted, out of stat
 
   // the rest: all that are open
   assert.equal(proj.run(['settle', 'p', '--all']).stdout.trim(), 'settled on p: two, three')
-  await until('none counted', () => toast.isHidden().then(h => h || null))
+  await until('none counted', counted(0))
   assert.equal(await page.locator('form[data-wp-settled]').count(), 3)
   assert.match(proj.cli('status', '--page', 'p'), /nothing open/)
   assert.equal(proj.run(['settle', 'p', '--all']).stdout.trim(), 'nothing to settle on p')

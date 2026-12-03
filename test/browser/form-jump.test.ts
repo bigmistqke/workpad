@@ -1,11 +1,12 @@
-// The unanswered toast goes to the start of the question: a form taller than the window lands with
-// its top at the top of the view, under the header, not with its middle in the middle.
+// Arriving to answer (a link ending in #wp-waiting: the header's menu, the overview) goes to the start
+// of the question: a form taller than the window lands with its top at the top of the view, under
+// the header, not with its middle in the middle.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, project, until } from './project.ts'
 
 test(
-  'the unanswered toast brings a tall form’s start to the top of the view, under the header',
+  'arriving to answer brings a tall form’s start to the top of the view, under the header',
   { timeout: 60000 },
   async t => {
     const options = Array.from({ length: 40 }, (_, i) => `:radio[Option ${i}]{name=pick}`).join('\n\n')
@@ -21,16 +22,11 @@ test(
       await proj.close()
     })
     await page.setViewportSize({ width: 1000, height: 700 })
-    await page.goto(proj.url('p'))
+    await page.goto(proj.url('p') + '#wp-waiting')
     const form = page.locator('form[name=tall]')
     await until('taller than the window', () =>
       form.evaluate(f => f.getBoundingClientRect().height > innerHeight || null),
     )
-    const toast = page.locator('[data-toast=waiting]')
-    await toast.waitFor({ state: 'visible' })
-    assert.equal(await toast.locator('.wp-toast-text').textContent(), 'unanswered')
-    assert.equal(await toast.locator('.wp-toast-meta').textContent(), '– of 1')
-    await toast.click()
     const nav = await page.$eval('.wp-nav', el => el.getBoundingClientRect().height)
     const top = await until('scrolled to it', () =>
       form.evaluate(f => {

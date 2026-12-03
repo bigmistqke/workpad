@@ -1,10 +1,10 @@
 // How the page shows what waits for the reader: its open questions and the agent's messages they
 // haven't read (status.ts). The core marks each named form with where it stands (open, pending, received,
 // handled; see `api.forms.on`); the page styles those marks (base.css), folds a handled form into
-// one line quoting its answer, counts them in the tab title, and puts two pills in the page's corner
-// (cycle.ts), "unanswered" for the questions and "unread" for the messages, each going from one to
-// the next (shift-click: the one before) and saying where the reader is among them ("2 of 5"); the
-// second has a ✕ that puts it away until another message comes. A message is found on the page by its
+// one line quoting its answer, counts them in the tab title, and puts a pill in the page's corner
+// (cycle.ts), "unread" for the messages, going from one to the next (shift-click: the one before),
+// saying where the reader is among them ("2 of 5"), with a ✕ that puts it away until another message
+// comes. An open question has no pill: its form says "● unanswered" where it is. A message is found on the page by its
 // element (`data-wp-message`), or, when it isn't shown, by the element that holds it
 // (`data-wp-holds`: a comment's badge), which is sent `wp-reveal` to show it. Arriving by a link that
 // ends in `#wp-waiting` (the header's menu, the overview), the page goes to the first. Where an
@@ -55,9 +55,8 @@ function targets(kind: 'all' | 'messages' = 'all'): HTMLElement[] {
   return list.sort((a, b) => topOf(a) - topOf(b))
 }
 
-// the corner's pills: the questions waiting, the agent's messages unread, and the reader's answers
-// no agent received for long; each goes to the next
-let waitingPill: Cycle
+// the corner's pills: the agent's messages unread, and the reader's answers no agent received for
+// long; each goes to the next
 let unreadPill: Cycle
 let latePill: Cycle
 let toastTimer = 0
@@ -139,7 +138,6 @@ function show(list: FormStatus[] = forms) {
   }
   const unread = api.unread().length
   const n = inState('open').length + unread
-  waitingPill.refresh()
   api.badge('waiting', n ? `!${n}` : null, -1)
   latePill.refresh()
   // the agent's messages: a pill while there are any. It comes a moment late: a message that
@@ -157,7 +155,6 @@ function show(list: FormStatus[] = forms) {
     }, 1000)
   // once what draws them has (a chat's messages, their delivery lines), counted again
   requestAnimationFrame(() => {
-    waitingPill.refresh()
     latePill.refresh()
     unreadPill.refresh()
   })
@@ -218,7 +215,6 @@ function jumpTo(target: HTMLElement) {
 export function trackWaiting(root: HTMLElement, core: Api) {
   main = root
   api = core
-  waitingPill = cycle(api, 'unanswered', () => inState('open'), jumpTo, { name: 'waiting', order: -2 })
   unreadPill = cycle(api, 'unread', () => targets('messages'), jumpTo, {
     name: 'unread',
     order: -1,
