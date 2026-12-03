@@ -949,12 +949,17 @@ button:hover {
   height: var(--wp-control-height);
 }
 
-/* new content since the reader last saw the page */
+/* new content since the reader last saw the page: a thin bar in a muted red, there to be noticed,
+   not to shout */
+:root {
+  --wp-new-width: 2px;
+  --wp-new-tint: color-mix(in srgb, var(--bad) 55%, transparent);
+}
 #wp-main > * {
   scroll-margin-top: 72px;
 }
-/* a 3px bar left of the block, drawn as two shadows (red, with the page's colour over all but its
-   last 3px), not as ::before or ::after: blocks use those themselves (a heading's number, a folded
+/* a thin bar (--wp-new-width) left of the block, drawn as two shadows (red, with the page's colour over all but its
+   last --wp-new-width), not as ::before or ::after: blocks use those themselves (a heading's number, a folded
    form's lines), and a bar laid over them squeezed their text into its width.
    It fades in and out where it stands: only its colour changes, never its place. Not a transition
    from no shadow: a shadow list grows out of `none` from offset 0, so the bar slid out from under
@@ -967,14 +972,14 @@ button:hover {
   /* the colour of what is behind the gap between the bar and the element */
   --wp-new-cover: var(--bg);
   box-shadow:
-    calc(3px - var(--wp-new-at)) 0 0 var(--wp-new-cover),
-    calc(0px - var(--wp-new-at)) 0 0 var(--bad);
+    calc(var(--wp-new-width) - var(--wp-new-at)) 0 0 var(--wp-new-cover),
+    calc(0px - var(--wp-new-at)) 0 0 var(--wp-new-tint);
   animation: wp-new-in 1.2s ease;
 }
 @keyframes wp-new-in {
   from {
     box-shadow:
-      calc(3px - var(--wp-new-at)) 0 0 var(--wp-new-cover),
+      calc(var(--wp-new-width) - var(--wp-new-at)) 0 0 var(--wp-new-cover),
       calc(0px - var(--wp-new-at)) 0 0 transparent;
   }
 }
@@ -985,13 +990,13 @@ button:hover {
 }
 .wp-new.wp-new-seen {
   box-shadow:
-    calc(3px - var(--wp-new-at)) 0 0 var(--wp-new-cover),
+    calc(var(--wp-new-width) - var(--wp-new-at)) 0 0 var(--wp-new-cover),
     calc(0px - var(--wp-new-at)) 0 0 transparent;
   transition: box-shadow 1.2s ease 1s;
 }
 /* a card (a framed box: a grid's card, the overview's cards and columns; fresh.ts says which) has
-   its bar on itself: its left edge inside its border, following its rounded corners, as a border of
-   3px would, without taking room. One shadow more, laid over the card's own: a card with a shadow of
+   its bar on itself: its left edge inside its border, following its rounded corners, as a border
+   would, without taking room. One shadow more, laid over the card's own: a card with a shadow of
    its own (a column that waits) says it in --wp-shadow, which the bar is put in front of. The colour
    is a property of its own, so it is all that fades */
 @property --wp-new-color {
@@ -1004,9 +1009,9 @@ button:hover {
   inherits: false;
 }
 #wp-main .wp-new.wp-new-card {
-  --wp-new-color: var(--bad);
+  --wp-new-color: var(--wp-new-tint);
   box-shadow:
-    inset 3px 0 0 var(--wp-new-color),
+    inset var(--wp-new-width) 0 0 var(--wp-new-color),
     var(--wp-shadow, 0 0 transparent);
   animation: wp-new-card-in 1.2s ease;
 }

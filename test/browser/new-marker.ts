@@ -160,6 +160,8 @@ export function probe() {
   // ---- the bar's geometry ----
   const px = (v: string) => parseFloat(v) || 0
   const at = (el: Element) => px(getComputedStyle(el).getPropertyValue('--wp-new-at'))
+  /** how wide the bar is (base.css --wp-new-width) */
+  const barWidth = () => px(getComputedStyle(document.documentElement).getPropertyValue('--wp-new-width'))
   /** a computed box-shadow's shadows: colour and x offset each */
   const shadows = (v: string) =>
     v === 'none'
@@ -177,8 +179,8 @@ export function probe() {
     const s = getComputedStyle(el)
     return px(s.borderLeftWidth) > 0 && px(s.borderTopLeftRadius) > 0
   }
-  /** a card's bar: an inset shadow 3px from its left edge */
-  const onCard = (l: ReturnType<typeof shadows>) => l.filter(s => s.inset && Math.abs(s.x - 3) < 0.5)
+  /** a card's bar: an inset shadow the bar's width from its left edge */
+  const onCard = (l: ReturnType<typeof shadows>) => l.filter(s => s.inset && Math.abs(s.x - barWidth()) < 0.5)
 
   // every frame: a marked element's bar is where it ends; an unmarked one has none
   const watch = () => {
@@ -198,7 +200,7 @@ export function probe() {
         // both shadows, transparent ones too: the red one is while it fades in
         const a = at(el)
         const xs = all.filter(s => !s.inset).map(s => s.x).sort((p, q) => p - q)
-        const want = [-a, 3 - a]
+        const want = [-a, barWidth() - a]
         if (xs.length !== 2 || Math.abs(xs[0] - want[0]) > 0.5 || Math.abs(xs[1] - want[1]) > 0.5)
           tell(el, `the bar of ${describe(el)} moves: its shadows at x ${xs.join(', ')}, not at ${want.join(', ')}`)
       } else if (s.length || onCard(all).length)
@@ -243,11 +245,11 @@ export function probe() {
     if (card !== el.classList.contains('wp-new-card'))
       problems.push(`${describe(el)} is ${card ? '' : 'not '}a card, but its bar is ${card ? 'beside' : 'on'} it`)
     const a = at(el)
-    if (!card && a < 3) problems.push(`the bar of ${describe(el)} is on the element itself (--wp-new-at ${a}px)`)
+    if (!card && a < barWidth()) problems.push(`the bar of ${describe(el)} is on the element itself (--wp-new-at ${a}px)`)
     // a card's: inside its left border; another's: --wp-new-at left of it
     const edge = r.left + px(getComputedStyle(el).borderLeftWidth)
     const bar = card
-      ? { left: edge, right: edge + 3, top: r.top, bottom: r.bottom }
+      ? { left: edge, right: edge + barWidth(), top: r.top, bottom: r.bottom }
       : { left: r.left - a, right: r.left, top: r.top, bottom: r.bottom }
     const overlaps = (o: DOMRect) =>
       Math.min(o.right, bar.right) - Math.max(o.left, bar.left) > 0.5 &&
@@ -261,7 +263,7 @@ export function probe() {
     // the frame it is in: the nearest box around it with a background of its own
     let frame: Element | null = el.parentElement
     while (frame && frame !== main() && transparent(bgOf(frame))) frame = frame.parentElement
-    const cover = shadows(getComputedStyle(el).boxShadow).find(s => !s.inset && Math.abs(s.x - (3 - a)) < 0.5)?.color
+    const cover = shadows(getComputedStyle(el).boxShadow).find(s => !s.inset && Math.abs(s.x - (barWidth() - a)) < 0.5)?.color
     if (card) {
       // on the card, in it: no shadow outside it (no cover, no bar beside it)
       const outside = shadows(getComputedStyle(el).boxShadow).filter(s => !s.inset && !transparent(s.color))
