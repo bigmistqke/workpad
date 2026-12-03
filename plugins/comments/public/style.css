@@ -71,6 +71,12 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-lg);
   font-size: var(--ui-text);
+  /* a long thread scrolls inside its bubble, plain CSS: the bubble is a small box beside the text,
+     not a column across the page. The bubble itself scrolls (its content is redrawn, the bubble
+     stays), so a redraw keeps where the reader was; its scroll doesn't run on into the page */
+  max-height: min(32rem, 70vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .wp-thread-quote {
   margin: 0;
@@ -147,6 +153,14 @@
   display: grid;
   gap: var(--space-md);
   margin: 0;
+  /* stays at the bubble's foot while a long thread scrolls above it. It takes the bubble's
+     bottom padding as its own (the negative margin); a stuck box keeps clear of that padding,
+     hence the same negative bottom: it sits as low when stuck as at the end */
+  position: sticky;
+  bottom: calc(-1 * var(--space-xl));
+  padding-block: var(--space-md) var(--space-xl);
+  margin-bottom: calc(-1 * var(--space-xl));
+  background: var(--bg, Canvas);
 }
 .wp-thread-actions {
   display: flex;
