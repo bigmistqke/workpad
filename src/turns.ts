@@ -41,6 +41,21 @@ export function recordTurn(wp: string, session: string | null, ended: boolean) {
 }
 
 /**
+ * When `session`'s current turn started, as far as is recorded (ms): its last turn's end, else when
+ * its turn ends began to be recorded (the session's start); null when nothing is recorded.
+ */
+export function turnStart(wp: string, session: string): number | null {
+  const turns = lastTurnEnd(wp, session)
+  if (!turns) return null
+  if (turns.ended !== null) return turns.ended
+  try {
+    return fs.statSync(fileOf(wp, session)).mtimeMs
+  } catch {
+    return null
+  }
+}
+
+/**
  * What is recorded of `session`'s turns: null when nothing is (its turn ends aren't recorded);
  * else when its last turn ended, null when none has since it was marked.
  */

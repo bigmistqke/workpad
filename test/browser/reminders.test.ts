@@ -85,6 +85,59 @@ test(
   },
 )
 
+/** A chat message of the reader's, straight into the log. */
+const readerSays = (dir: string, page: string, chat: string, id: string) =>
+  fs.appendFileSync(
+    path.join(dir, '.workpad', 'events.ndjson'),
+    JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'chat:message', action: null, data: { chat, text: 'pino?' } }) +
+      '\n',
+  )
+
+test('wait: an open form whose chat talked within it is marked, to --settles it', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: `# Two\n\n${FORM('first')}\n${FORM('second')}` } })
+  t.after(() => proj.close())
+  const wait = proj.spawn('listen', '--wait', '--page', 'p')
+  let stderr = ''
+  wait.stderr!.on('data', d => {
+    stderr += d
+  })
+  await until('the wait listens', () => proj.run(['status', '--page', 'p']).stdout.includes('waiting for the reader') || null)
+  readerSays(proj.dir, 'p', 'first', 'c1')
+  await until('the message', () => wait.output())
+  if (wait.exitCode === null) await new Promise(r => wait.on('exit', r))
+  assert.match(stderr, /still unanswered on p: first \(its chat talked: --settles if it decided it\), second → run/)
+})
+
+test('the Stop hook: open forms whose chat talked this turn are marked, once per turn', { timeout: 60000 }, async t => {
+  const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
+  const proj = await project({ config: CONFIG })
+  t.after(() => proj.close())
+  const session = 'session-talk'
+  const env = { env: { CLAUDE_CODE_SESSION_ID: session } }
+  const file = proj.run(['new', 'mine'], env).stdout.trim()
+  fs.writeFileSync(file, `# Mine\n\n${FORM('logger')}\n${FORM('cache')}`)
+  proj.run(['claude', 'hook', 'session'], { input: JSON.stringify({ session_id: session }) })
+  const stop = (active: boolean) =>
+    proj.run(['claude', 'hook', 'stop'], { input: JSON.stringify({ session_id: session, stop_hook_active: active }) })
+  const MARK = /still open: logger \(its chat talked: --settles if it decided it\)/
+  // nothing talked: no mark
+  assert.doesNotMatch(stop(false).stdout, /its chat talked/)
+  stop(true)
+  // the agent talks in logger's chat; the reader in the page's
+  const said = proj.run(['append', '--page', 'mine', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--text-file', '-'], {
+    ...env,
+    input: 'Pino, then?\n',
+  })
+  assert.equal(said.status, 0, said.stderr)
+  readerSays(proj.dir, 'mine', 'page', 'c1')
+  const first = JSON.parse(stop(false).stdout).hookSpecificOutput.additionalContext
+  assert.match(first, MARK)
+  assert.doesNotMatch(first, /cache \(its chat/)
+  // the continued turn ends, with it shown; the next turn starts with nothing talked
+  assert.match(JSON.parse(stop(true).stdout).systemMessage, MARK)
+  assert.doesNotMatch(stop(false).stdout, /its chat talked/)
+})
+
 test('the Stop hook: several pages nobody listens on get one wait for all of them', { timeout: 60000 }, async t => {
   const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
   const proj = await project({ config: CONFIG })

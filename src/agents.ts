@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process'
 import type { CommandContext, PageStatus, WpEvent } from './define.ts'
 import { CHAT_MESSAGE, fromReader, isAction, pressText, statusLines, toHandle } from './status.ts'
 import { read } from './events.ts'
+import { turnStart } from './turns.ts'
 import { isStale, line, running } from '../plugins/progress/state.ts'
 
 const relFile = (file: string) => path.relative(process.cwd(), file) || file
@@ -31,6 +32,20 @@ const PING =
 
 
 /**
+ * The open forms of `page` whose chat talked: a chat message in it (either side's) that `counts`
+ * (since the agent's last turn end, within a listen). Its reply may have decided the question,
+ * and `--settles` would have closed it; the turn-end reminders mark them (talkedMark).
+ */
+export const talkedForms = (events: WpEvent[], page: string, open: string[], counts: (e: WpEvent) => boolean): string[] =>
+  open.filter(name =>
+    events.some(e => e.page === page && e.type === CHAT_MESSAGE && e.data?.chat === name && counts(e)),
+  )
+
+/** Forms named for a reminder, those whose chat talked (talkedForms) marked so: short, it costs tokens. */
+export const talkedMark = (names: string[], talked: string[]): string =>
+  names.map(n => (talked.includes(n) ? `${n} (its chat talked: --settles if it decided it)` : n)).join(', ')
+
+/**
  * A turn of `session` ends: nothing when its pages have nothing left for it; else what to tell the
  * agent to do before it ends its turn (`reason`), and what is open in one line, for the reader (`shown`).
  */
@@ -45,8 +60,13 @@ export async function stopReminder(
   inFlight: Set<string> = new Set(),
 ): Promise<{ reason: string; shown: string } | null> {
   if (!session) return null
+  const log = read(ctx.eventsFile).events
   // what is on its way to the session is no reason to hold the turn up (see `inFlight`)
-  const events = inFlight.size ? read(ctx.eventsFile).events : []
+  const events = inFlight.size ? log : []
+  // the open forms whose chat talked this turn: since its last end (turns.ts), when recorded
+  const since = turnStart(ctx.project.wp, session)
+  const talkedOn = (p: PageStatus) =>
+    since === null ? [] : talkedForms(log, p.page, p.open, e => Date.parse(e.ts) > since)
   const mine = (await ctx.status())
     .filter(p => p.subscribers.includes(session))
     .map(p => {
@@ -61,16 +81,22 @@ export async function stopReminder(
         awaitingReply: p.awaitingReply.filter(chat => !inFlight.has(lastFromReader.get(chat) ?? '')),
       }
     })
-  const loose = mine.filter(p => p.unheard.length || p.unreceived.length || p.unhandled.length || p.awaitingReply.length)
+  const talked = new Map(mine.map(p => [p.page, talkedOn(p)]))
+  const loose = mine.filter(
+    p =>
+      p.unheard.length || p.unreceived.length || p.unhandled.length || p.awaitingReply.length || talked.get(p.page)!.length,
+  )
   // the session's progress gone stale (plugins/progress), on any page: it moved it last
   const now = Date.now()
-  const stale = running(read(ctx.eventsFile).events).filter(p => p.by === session && isStale(p, now))
+  const stale = running(log).filter(p => p.by === session && isStale(p, now))
   if (!loose.length && !stale.length) return null
   // what is left, without the command line: the reason says what to do
-  const said = (p: PageStatus) =>
-    openOn(p, { waiting: false })
-      .filter(l => !l.startsWith('→'))
-      .join('; ')
+  const said = (p: PageStatus) => {
+    const lines = openOn(p, { waiting: false }).filter(l => !l.startsWith('→'))
+    const these = talked.get(p.page)!
+    if (these.length) lines.push(`still open: ${talkedMark(these, these)}`)
+    return lines.join('; ')
+  }
   const shown = `workpad: ${[
     ...loose.map(p => `${p.page}: ${said(p)}`),
     ...stale.map(p => `${p.page}: ${line(p, now)}`),

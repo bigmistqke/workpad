@@ -40,8 +40,9 @@ export default function opencode(): Plugin {
           try {
             // the turn ended, for `workpad agent ping --wait` (turns.ts); one the plugin then sends on
             // with what is left counts as ended a little early, since this can't tell
-            recordTurn(ctx.project.wp, identity(session()), true)
+            // what is left read first: it counts the chats that talked since the turn before
             const left = await stopReminder(ctx, identity(session()))
+            recordTurn(ctx.project.wp, identity(session()), true)
             if (left) console.log(JSON.stringify(left))
           } catch (err) {
             console.error(`workpad opencode hook stop: ${(err as Error).message}`)

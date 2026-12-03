@@ -65,7 +65,8 @@ import { chatsNotShown, refusal, replyTo, statusLines, toHandle, whose } from '.
 import { holdForms, releaseForms, settleForms } from '../src/formstate.ts'
 import { client, probe } from '../src/api.ts'
 import { everyPage, everyProject, holdChannel, listen } from '../src/listen.ts'
-import { lastTurnEnd } from '../src/turns.ts'
+import { lastTurnEnd, turnStart } from '../src/turns.ts'
+import { talkedForms, talkedMark } from '../src/agents.ts'
 import { line as progressLine, running as runningProgress } from '../plugins/progress/state.ts'
 import type { Listener, PageStatus, WpEvent } from '../src/define.ts'
 
@@ -1463,8 +1464,14 @@ switch (cmd) {
       ...(f.type ? { type: f.type } : {}),
       ...(agent ? { agent } : {}),
     })
-    // one line each; one handed out before and still not handled says so
-    const print = (e: WpEvent, again: boolean) => console.log(JSON.stringify(again ? { ...e, again: true } : e))
+    // one line each; one handed out before and still not handled says so. What it printed, and
+    // when it started, tell the chats that talked within it (the reminder below)
+    const started = Date.now()
+    const printed = new Set<string>()
+    const print = (e: WpEvent, again: boolean) => {
+      printed.add(e.id)
+      console.log(JSON.stringify(again ? { ...e, again: true } : e))
+    }
     const at = () => needServer().catch(() => null)
     const options = { batch: !!opts.wait, forAgent: isForAgent, agent, aliases }
     if (opts.timeout && opts.wait)
@@ -1490,6 +1497,10 @@ switch (cmd) {
           const statuses = (
             await Promise.all(pages.map(page => api(`/api/status?page=${encodeURIComponent(page)}`)))
           ).flat() as PageStatus[]
+          // the open forms whose chat talked since the agent's last turn end, or within this listen
+          const since = (agent ? turnStart(proj.wp, agent) : null) ?? started
+          const log = readEvents(proj.eventsFile)
+          const counts = (e: WpEvent) => printed.has(e.id) || Date.parse(e.ts) >= since
           for (const p of statuses) {
             const again = `\`workpad listen --wait --page ${relFile(p.file)}\``
             // the reader's messages only by a reply: a chat's are its waiting chats below
@@ -1508,7 +1519,7 @@ switch (cmd) {
               )
             if (p.open.length)
               console.error(
-                `workpad: still unanswered on ${p.page}: ${p.open.join(', ')} → run ${again} again, in the background, once you've acted on this`,
+                `workpad: still unanswered on ${p.page}: ${talkedMark(p.open, talkedForms(log, p.page, p.open, counts))} → run ${again} again, in the background, once you've acted on this`,
               )
           }
         } catch {
