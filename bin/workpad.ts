@@ -61,7 +61,7 @@ import {
   stateDir,
 } from '../src/entries.ts'
 import { compareVersions, VERSION } from '../src/package.ts'
-import { refusal, statusLines, whose } from '../src/status.ts'
+import { chatsNotShown, refusal, statusLines, whose } from '../src/status.ts'
 import { holdForms, releaseForms, settleForms } from '../src/formstate.ts'
 import { client, probe } from '../src/api.ts'
 import { everyPage, everyProject, holdChannel, listen } from '../src/listen.ts'
@@ -916,7 +916,8 @@ switch (cmd) {
   }
   case 'check': {
     // what is wrong on pages, as their server renders them: the notices above a page (Rendered.problems,
-    // a config or its frontmatter) and the errors blocks show in place (a diagram that doesn't parse)
+    // a config or its frontmatter), the errors blocks show in place (a diagram that doesn't parse), and
+    // chats nothing on the page shows any more (a form rewritten away, its talk folded after the page)
     const proj = needProject()
     const base = await serverOf(proj)
     const all = (dir: string, rel = ''): string[] =>
@@ -989,6 +990,21 @@ switch (cmd) {
       }
       return out
     }
+    /**
+     * The chats with messages that nothing on a rendered page shows any more, as the page finds them
+     * (read.ts, chatsShown): by the names of its forms and chat blocks.
+     */
+    const events = readEvents(proj.eventsFile)
+    const chatsGone = (id: string, body: string): string[] => {
+      const shown = new Set(
+        [...body.matchAll(/<form\b[^>]*?\sname="([^"]*)"|\sdata-chat="([^"]*)"/g)].map(m => text(m[1] ?? m[2])),
+      )
+      return [...chatsNotShown(events.filter(e => e.page === id), shown)].map(
+        ([chat, messages]) =>
+          `chat \`${chat}\` (${messages.length} message${messages.length === 1 ? '' : 's'}) has no form or chat block on this page any more: ` +
+          `restore the form, put \`:::chat{name=${chat}}\` where it belongs, or \`workpad chat prune ${id} ${chat}\``,
+      )
+    }
     let found = 0
     const config = new Set<string>()
     for (const id of ids) {
@@ -1004,7 +1020,12 @@ switch (cmd) {
       // the config's errors are every page's: said once, at the end
       for (const n of notices) if (n.startsWith('config: ')) config.add(n)
       const problems = [
-        ...new Set([...notices.filter(n => !n.startsWith('config: ')), ...errors, ...(await brokenLinks(id, body))]),
+        ...new Set([
+          ...notices.filter(n => !n.startsWith('config: ')),
+          ...errors,
+          ...(await brokenLinks(id, body)),
+          ...chatsGone(id, body),
+        ]),
       ]
       if (!problems.length) continue
       found += problems.length

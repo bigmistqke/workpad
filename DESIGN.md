@@ -1117,7 +1117,9 @@ interface above; in the browser, the page module (`src/client/page/`).
    wait for the reader in a folded list. An agent that takes a question
    off for good prunes its chat (`workpad chat prune <page> <name>`,
    the chat plugin's command), so the list holds only what was left
-   behind.
+   behind; `workpad check` names each chat in the list as something wrong
+   (exit 1), so an agent that rewrote a page away from its forms notices
+   and puts each back or prunes it.
 7. Shows what waits for the reader: open questions and unread messages. An
    open form is outlined (without a label: one laid into the form landed on
    its content in some layouts), one an agent received folds

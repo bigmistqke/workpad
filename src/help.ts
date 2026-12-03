@@ -83,9 +83,9 @@ opencode()). Alone, it says your id and your name.
   },
   check: {
     usage: '[<page|file>…]',
-    summary: "what is wrong on pages, as they render: a block nobody brings, an input outside its form, a block's error, a broken link",
+    summary: "what is wrong on pages, as they render: a block nobody brings, an input outside its form, a block's error, a broken link, a chat the page no longer shows",
     details:
-      "Every page of the project, or those named. Per page, one line for each problem: a config or frontmatter that doesn't parse, a block that reports an error (a diagram that doesn't parse, a form's name used twice), a block nobody brings (`:::tabz`), a form's input or button outside any form (a block inside the form one colon short), an attribute a block doesn't read, a link to an anchor that isn't there: on the same page (`#form:logger`, which the page shows above it too) or on another page of the project (`decisions.md#form:logger`), with the nearest anchors it does have; a link to a page that doesn't exist. Links to other projects and sites aren't checked. Exits 1 when there is any. Run it after writing a page.",
+      "Every page of the project, or those named. Per page, one line for each problem: a config or frontmatter that doesn't parse, a block that reports an error (a diagram that doesn't parse, a form's name used twice), a block nobody brings (`:::tabz`), a form's input or button outside any form (a block inside the form one colon short), an attribute a block doesn't read, a link to an anchor that isn't there: on the same page (`#form:logger`, which the page shows above it too) or on another page of the project (`decisions.md#form:logger`), with the nearest anchors it does have; a link to a page that doesn't exist; a chat with messages that no form or chat block on the page shows any more (its form rewritten away), until it is back or pruned (`workpad chat prune`). Links to other projects and sites aren't checked. Exits 1 when there is any. Run it after writing a page.",
   },
   anchors: {
     usage: '<page|file>',
