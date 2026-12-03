@@ -1383,7 +1383,8 @@ plugins/<name>/   the built-in plugins (./plugins), and the opt-in ones: termina
 bin/              the `workpad` command
 solid/            ./solid: write block clients as Solid 2 components
 build.ts          builds dist/: what the package ships as JavaScript (`npm run dev` watches)
-skills/workpad the agent skill: where to write pages, how to listen for input
+skills/workpad the agent skill: what every page needs; the rest it names as `workpad docs <topic>`
+docs/          the core's docs topics (`workpad docs listen`): what the skill leaves out
 .workpad/      this repository as a workpad project (dogfooding)
 ```
 

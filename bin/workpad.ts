@@ -1243,7 +1243,21 @@ switch (cmd) {
   }
   case 'docs': {
     // how pages are written and the menu: a line per block, grouped by what an agent wants to do.
-    // `workpad docs <block|plugin>`: the docs of the plugin that brings it; --all: every plugin's
+    // `workpad docs <topic>`: one of the core's topics (docs/<topic>.md in the package), read
+    // without a server; `workpad docs <block|plugin>`: the docs of the plugin that brings it;
+    // --all: every topic and every plugin's
+    const topicsDir = packagePath('docs')
+    const topics = fs
+      .readdirSync(topicsDir)
+      .filter(f => f.endsWith('.md'))
+      .map(f => f.slice(0, -3))
+      .sort()
+    const topic = (name: string) => fs.readFileSync(path.join(topicsDir, `${name}.md`), 'utf8').trim()
+    if (positionals[0] && topics.includes(positionals[0])) {
+      if (opts.all) throw new Error('docs takes a topic, a block or a plugin, or --all, not both')
+      console.log(topic(positionals[0]))
+      break
+    }
     const info = await api('/api/docs')
     for (const e of info.errors) console.error(`config error: ${e}`)
     const plugins: { name: string; blocks?: string[]; menu?: boolean }[] = info.plugins ?? []
@@ -1252,7 +1266,7 @@ switch (cmd) {
     const only = asked && (plugins.find(x => x.name === asked) ?? plugins.find(x => x.blocks?.includes(asked)))
     if (asked && !only)
       throw new Error(
-        `no block or plugin named "${asked}" here: the blocks are on the menu (workpad docs), the plugins are ${plugins.map(x => x.name).join(', ')}`,
+        `no topic, block or plugin named "${asked}" here: the topics are ${topics.join(', ')}, the blocks are on the menu (workpad docs), the plugins are ${plugins.map(x => x.name).join(', ')}`,
       )
     const shown = (x: { name: string }) => (only ? x.name === only.name : !!opts.all)
     if (!only)
@@ -1263,9 +1277,10 @@ switch (cmd) {
       const rest = plugins.filter(x => !x.menu).map(x => x.name)
       if (rest.length) console.log(`Plugins with nothing on the menu: ${rest.join(', ')}.\n`)
       console.log(
-        'How to write a block: workpad docs <block>, the docs of the plugin that brings it (a plugin by its name too). Everything at once: workpad docs --all.',
+        `How to write a block: workpad docs <block>, the docs of the plugin that brings it (a plugin by its name too). Working with the board: workpad docs <topic>, the topics ${topics.join(', ')}. Everything at once: workpad docs --all.`,
       )
     }
+    if (opts.all) for (const t of topics) console.log(`<!-- topic: ${t} -->\n${topic(t)}\n`)
     for (const e of (info.plugins ?? []).filter(shown)) {
       console.log(`<!-- plugin: ${e.name} -->\n# Plugin: ${e.name}\n`)
       if (e.error) console.log(`It failed to load: ${e.error}\n`)

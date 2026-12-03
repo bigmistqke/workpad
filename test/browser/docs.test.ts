@@ -1,5 +1,5 @@
 // `workpad docs`: the menu, a line per block under what an agent wants to do; a block's or a
-// plugin's name prints that plugin's docs; --all prints every plugin's.
+// plugin's name prints that plugin's docs, a topic's the core's topic; --all prints them all.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { project } from './project.ts'
@@ -34,10 +34,16 @@ test('docs: the menu by what an agent wants to do, a block by its name, everythi
   assert.match(proj.cli('docs', 'form'), /^<!-- plugin: form -->/)
   const unknown = proj.run(['docs', 'tabz'])
   assert.equal(unknown.status, 1)
-  assert.match(unknown.stderr, /no block or plugin named "tabz"/)
+  assert.match(unknown.stderr, /no topic, block or plugin named "tabz"/)
+
+  // a topic of the core's, named on the menu, read without asking the server
+  assert.match(menu, /workpad docs <topic>, the topics .*\blisten\b/)
+  for (const topic of ['agents', 'browser', 'listen', 'review', 'status'])
+    assert.match(proj.cli('docs', topic), /^# /, `${topic} is a topic`)
 
   // everything
   const all = proj.cli('docs', '--all')
   assert.match(all, /\n {2}form +questions/)
   for (const plugin of ['form', 'window', 'tabs', 'toc']) assert.match(all, new RegExp(`# Plugin: ${plugin}\\n`))
+  assert.match(all, /<!-- topic: listen -->\n# Listening for answers/)
 })

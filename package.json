@@ -105,6 +105,7 @@
     "bin",
     "src",
     "dist",
+    "docs",
     "plugins",
     "solid",
     "skills",
