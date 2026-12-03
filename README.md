@@ -747,9 +747,10 @@ Not started.
   It shows none of the chats' messages: a new one from the agent is
   counted in the dock, as for any chat, and opens nothing. A form you are
   writing in a chat of doesn't fold from under you. An open
-  question says "● unanswered" in its bar; a pill at the top right goes
-  to the next unread message ("unread", whose ✕ puts it away until another
-  comes), a shift-click to the one before, saying where you are among
+  question says "● unanswered" in its bar. The pills at the top right,
+  one per kind, go to the next open question ("open questions") and the
+  next unread message ("unread", whose ✕ puts it away until another
+  comes), a shift-click to the one before, each saying where you are among
   them ("2 of 5"); the tab title gets a `(!n)` prefix.
 - **Where what you sent went.** Beside an answer, a chat message or a
   comment, in a small line: "no one follows this page — it waits until an

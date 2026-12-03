@@ -49,9 +49,9 @@ reporting them.
 The page shows the user what waits for them: every question without an
 answer says "● unanswered" in its bar, and a message
 from you they haven't read is marked as waiting for them (a reply in a
-comment thread, a chat message). A pill at the top right of the page
-("unread – of 2") goes from one message to the next (shift-click: the one
-before),
+comment thread, a chat message). Pills at the top right of the page
+("open questions 1 of 3", "unread – of 2") go from one to the next
+(shift-click: the one before),
 and the tab title and the header count them. Whether you listen doesn't
 change that, so answers given while nobody listens wait in the log, and the
 user is told nobody listens.

@@ -1,4 +1,4 @@
-// A pill in the page's corner for one kind of thing that waits (unread, not received,
+// A pill in the page's corner for one kind of thing that waits (open questions, unread, not received,
 // new): it names the kind and says where the reader is among them ("2 of 5", "– of 5" before the
 // first jump or once they scrolled away). A click goes to the next, a shift-click to the one before,
 // round at either end. What the list is, top to bottom, and how to go to one, are the caller's.

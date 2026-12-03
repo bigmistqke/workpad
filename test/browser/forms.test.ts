@@ -30,12 +30,14 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   const state = () =>
     page.evaluate(() => {
       const f = document.querySelector('form[name=pick]')!
-      const pill = document.querySelector<HTMLElement>('#wp-corner .wp-toast:not([hidden])')
+      const pill = document.querySelector<HTMLElement>('#wp-corner [data-toast=questions]:not([hidden])')
       return {
         attrs: [...f.attributes].map(a => a.name).filter(n => n.startsWith('data-wp')),
         summary: !!document.querySelector('.wp-summary'),
         title: document.title,
-        pill: pill?.textContent ?? null,
+        pill: pill
+          ? `${pill.querySelector('.wp-toast-text')!.textContent} ${pill.querySelector('.wp-toast-meta')?.textContent}`
+          : null,
       }
     })
 
@@ -51,7 +53,11 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
     const x = await state()
     return x.title.startsWith('(!1) ') ? x : null
   })
-  assert.equal(s.pill, null, 'no pill: the form says it is unanswered')
+  s = await until('the corner pill', async () => {
+    const x = await state()
+    return x.pill ? x : null
+  })
+  assert.equal(s.pill, 'open questions – of 1', 'corner pill, not named "unanswered": that read as unreplied messages')
 
   // a window: framed, and where it stands is a quiet word in its bar, after the title, in the accent
   const look = () => page.$eval('form[name=pick]', f => {

@@ -1319,12 +1319,14 @@ interface above; in the browser, the page module (`src/client/page/`).
    until a newer decision; its bar's ↩, or Esc in it, folds it back to the
    answer as it was, sending nothing, so looking or starting to change it
    commits to nothing. A form whose chat box (any of them) has the focus or
-   unsent text doesn't fold from under it. A pill in the
-   page's corner goes from one unread message to the next (a message not
-   shown, such as a reply in a closed thread, is found by the element
-   holding it, `data-wp-holds`, which is sent `wp-reveal` to show it). An
-   open question has no pill: its form says "● unanswered" where it is, and
-   a pill for it said again what the page already showed. The tab title gets a `(!n)`
+   unsent text doesn't fold from under it. Two pills in
+   the page's corner go from one open question to the next and from one
+   unread message to the next (a message not shown, such as a reply in a
+   closed thread, is found by the element holding it, `data-wp-holds`,
+   which is sent `wp-reveal` to show it). The first says "open questions",
+   not "unanswered" as the form's own mark does: alone in the corner,
+   "unanswered" read as messages nobody had replied to, and the pill was
+   once removed for it. The tab title gets a `(!n)`
    badge, and the header and the overview mark the other
    pages with something waiting. No line above the page counts them as
    well: it said what the toasts say.
@@ -1334,7 +1336,7 @@ interface above; in the browser, the page module (`src/client/page/`).
    there. One goes after a few seconds, for a one-off ("no agent is
    listening"); one with `ms: 0` stays and changes, hides and shows again.
    The page and the plugins use the same one, so they look and stack alike.
-   What waits is one pill per kind (unread, not received, new:
+   What waits is one pill per kind (open questions, unread, not received, new:
    `page/cycle.ts`): a click goes to the next, a shift-click to the one
    before, round at either end, and the pill says where the reader is among
    them ("2 of 5"; "– of 5" before the first jump or once they scrolled
