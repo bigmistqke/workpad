@@ -80,7 +80,8 @@ test("workpad append: the data from a file or stdin, a chat reply's text from a 
     // edit takes it the same way
     const edited = p.run(['edit', appended.id, '--text-file', '-'], 'Reworked.\n')
     assert.equal(edited.status, 0, edited.stderr)
-    assert.deepEqual(JSON.parse(edited.stdout).data, { chat: 'page', text: 'Reworked.' })
+    assert.equal(edited.stdout, `edited ${appended.id}\n`)
+    assert.deepEqual(p.logged(edited.stdout).data, { chat: 'page', text: 'Reworked.' })
 
     const both = p.run(['append', '--page', 'plan', '--type', 'x', '--data', '{}', '--file', json])
     assert.equal(both.status, 1)

@@ -160,7 +160,7 @@ One chat's messages: workpad chat prune <page|file> <chat>.`,
     summary: "change an agent's own event in place (merged into its data)",
     details: `Keeps its id, so what refers to it still does. What the reader sent can't be edited.
 The data is taken as append takes it: --data, --file (JSON from a file, or - for standard input),
---text-file (markdown as its text).`,
+--text-file (markdown as its text). It prints \`edited <id>\`.`,
   },
   scroll: {
     usage: '<page|file> <where>',

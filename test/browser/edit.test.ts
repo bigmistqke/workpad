@@ -31,7 +31,7 @@ test(
     )
     await page.waitForSelector('.wp-chat-bubble >> text=a rough draft')
 
-    const edited = JSON.parse(proj.cli('edit', message.id, '--data', JSON.stringify({ text: 'a **formatted** reply' })))
+    const edited = proj.logged(proj.cli('edit', message.id, '--data', JSON.stringify({ text: 'a **formatted** reply' })))
     assert.equal(edited.id, message.id)
     assert.deepEqual(edited.data, { chat: 'q', text: 'a **formatted** reply' })
     await page.waitForSelector('.wp-chat-bubble[data-md] strong >> text=formatted')

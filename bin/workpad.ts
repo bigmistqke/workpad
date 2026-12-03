@@ -1185,7 +1185,8 @@ switch (cmd) {
       )
     const proj = needProject()
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('the data must be a JSON object')
-    console.log(JSON.stringify(editEvent(proj.eventsFile, eventId, data as Record<string, unknown>)))
+    // its id, as append prints it: the agent just wrote what changed
+    console.log(`edited ${editEvent(proj.eventsFile, eventId, data as Record<string, unknown>).id}`)
     break
   }
   case 'scroll': {
