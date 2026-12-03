@@ -15,5 +15,5 @@
     "verbatimModuleSyntax": true,
     "customConditions": ["source"]
   },
-  "include": ["src/**/*", "bin/**/*", "build.ts", "solid/**/*", "test/**/*", "plugins/**/*"]
+  "include": ["src/**/*", "bin/**/*", "build.ts", "solid/**/*", "test/**/*", "plugins/**/*", "scripts/**/*"]
 }

@@ -801,11 +801,13 @@ changes only when you run `npm run build`. Without a global command,
 - `npm run check`: type-check everything
 - `npm run build`: build `dist/`, what the package ships; `node
   dist/bin/workpad.js` runs it as an installed copy would
-- `npm run release`: type-check and test, then ask for the new version
-  ([bumpp](https://github.com/antfu-collective/bumpp)), commit and tag it as
-  `Release vX.Y.Z`, push, and publish to npm. Publishing reads the token from
-  `NPM_TOKEN` (`.npmrc`); it needs a granular token that may publish without
-  a one-time password
+- `npm run release`: type-check and test, then release the version at the top
+  of `CHANGELOG.md`: bump `package.json` to it, commit and tag it as
+  `Release vX.Y.Z`, push, publish to npm, and make the GitHub release with that
+  section as its notes (`gh`). Write the section first, for the people who use
+  workpad: what they can do now, not how it was built. Publishing reads the
+  token from `NPM_TOKEN` (`.npmrc`); it needs a granular token that may publish
+  without a one-time password
 
 ## Design
 

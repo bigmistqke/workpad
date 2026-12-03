@@ -116,7 +116,7 @@
     "dev": "node build.ts --watch",
     "prepare": "node build.ts",
     "prepublishOnly": "npm run check && npm test",
-    "release": "npm run check && npm test && bumpp --commit 'Release v%s' && npm publish --access public",
+    "release": "npm run check && npm test && node scripts/release.ts",
     "start": "node bin/workpad.ts serve",
     "check": "tsc -p tsconfig.json",
     "format": "prettier --write .",
