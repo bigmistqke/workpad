@@ -228,7 +228,10 @@ confirmed channel takes these pages on (none becomes yours) and it exits.`,
 
   workpad append --page plan --type chat:message --data '{"chat":"page"}' --text-file - <<'EOF'
   It's **done**: see [the logger question](#form:logger).
-  EOF`,
+  EOF
+
+It prints the new event's id (\`appended <id>\`): what \`workpad edit\` and a message's "replaces"
+take.`,
   },
   handled: {
     usage: '<event id> [<event id>…]',

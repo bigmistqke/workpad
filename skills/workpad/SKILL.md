@@ -285,6 +285,8 @@ decided or explained: that stays prose you rework (above).
   EOF
   ```
 
+  It prints the message's id (`appended <id>`), for `workpad edit`.
+
   For talk about one part of a
   page, put a chat there: `:::chat{name=…}`, in its section. It is the same
   chat as under a form, without the question.

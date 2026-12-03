@@ -40,6 +40,8 @@ export interface Project {
   spawnWith(extra: Record<string, string>, ...args: string[]): ChildProcess & { output(): string }
   /** the project's events, as the log has them */
   events(): Record<string, any>[]
+  /** the event a command's output names by its id last (`appended <id>`), as the log has it */
+  logged(output: string): Record<string, any>
   /** an agent acted on the reader's answers of `type`: once one is in the log, mark them all handled */
   handle(type: string): Promise<void>
   /** write a page */
@@ -120,6 +122,12 @@ export async function project({
     spawn: (...args: string[]) => spawnWith({}, ...args),
     spawnWith,
     events,
+    logged(output) {
+      const id = output.trim().split(/\s+/).at(-1)
+      const event = events().find(e => e.id === id)
+      if (!event) throw new Error(`no event ${id} in the log (the output was ${JSON.stringify(output)})`)
+      return event
+    },
     page,
     async handle(type) {
       const ids = await until(`an answer of ${type}`, () => {

@@ -85,7 +85,7 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
   assert.equal(proj.events().filter(e => e.type === 'chat:message').length, 1, 'only the old one')
 
   // a whole message, out of view: unread, counted, and the toast goes to it
-  const sent = JSON.parse(
+  const sent = proj.logged(
     proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'hello' })),
   )
   await toast.waitFor({ state: 'visible' })

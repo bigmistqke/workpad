@@ -24,7 +24,13 @@ function project() {
     fs.rmSync(dir, { recursive: true, force: true })
     fs.rmSync(home, { recursive: true, force: true })
   }
-  return { dir, run, close, file: path.join(dir, '.workpad', 'pages', 'plan.md') }
+  /** The event a command named by its id (`appended <id>`), as the log has it. */
+  const logged = (stdout: string) => {
+    const id = stdout.trim().split(' ').at(-1)
+    const events = fs.readFileSync(path.join(dir, '.workpad', 'events.ndjson'), 'utf8').trim().split('\n')
+    return events.map(l => JSON.parse(l)).find(e => e.id === id)
+  }
+  return { dir, run, close, logged, file: path.join(dir, '.workpad', 'pages', 'plan.md') }
 }
 
 test("workpad append: the data from a file or stdin, a chat reply's text from a file", () => {
@@ -36,14 +42,16 @@ test("workpad append: the data from a file or stdin, a chat reply's text from a 
     fs.writeFileSync(json, JSON.stringify({ chat: 'page', text }))
     const fromFile = p.run(['append', '--page', 'plan', '--type', 'chat:message', '--file', json])
     assert.equal(fromFile.status, 0, fromFile.stderr)
-    assert.deepEqual(JSON.parse(fromFile.stdout).data, { chat: 'page', text })
+    // only its id comes back: the agent just wrote the rest
+    assert.match(fromFile.stdout, /^appended [\w-]+\n$/)
+    assert.deepEqual(p.logged(fromFile.stdout).data, { chat: 'page', text })
 
     const fromStdin = p.run(
       ['append', '--page', 'plan', '--type', 'chat:message', '--file', '-'],
       JSON.stringify({ chat: 'page', text }),
     )
     assert.equal(fromStdin.status, 0, fromStdin.stderr)
-    assert.deepEqual(JSON.parse(fromStdin.stdout).data, { chat: 'page', text })
+    assert.deepEqual(p.logged(fromStdin.stdout).data, { chat: 'page', text })
 
     const md = path.join(p.dir, 'reply.md')
     fs.writeFileSync(md, text)
@@ -59,14 +67,14 @@ test("workpad append: the data from a file or stdin, a chat reply's text from a 
       md,
     ])
     assert.equal(textFile.status, 0, textFile.stderr)
-    assert.deepEqual(JSON.parse(textFile.stdout).data, { chat: 'page', text: text.trimEnd() })
+    assert.deepEqual(p.logged(textFile.stdout).data, { chat: 'page', text: text.trimEnd() })
 
     const textStdin = p.run(
       ['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"page"}', '--text-file', '-'],
       text,
     )
     assert.equal(textStdin.status, 0, textStdin.stderr)
-    const appended = JSON.parse(textStdin.stdout)
+    const appended = p.logged(textStdin.stdout)
     assert.deepEqual(appended.data, { chat: 'page', text: text.trimEnd() })
 
     // edit takes it the same way

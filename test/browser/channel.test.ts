@@ -347,7 +347,7 @@ function say(proj: Project, page: string, text: string, env: Record<string, stri
     env,
   })
   assert.equal(r.status, 0, r.stderr)
-  return JSON.parse(r.stdout) as { id: string; by?: string; session?: string }
+  return proj.logged(r.stdout) as { id: string; by?: string; session?: string }
 }
 
 test(

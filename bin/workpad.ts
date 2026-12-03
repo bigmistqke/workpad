@@ -1510,9 +1510,10 @@ switch (cmd) {
         `${refused}\nNothing was appended. Pass it so the shell's quoting can't lose it: the JSON in a file with --file message.json, or the text on standard input with --text-file -`,
       )
     const { me, session } = await whoAmIWithSession(proj)
-    console.log(
-      JSON.stringify(appendEvent(proj.eventsFile, { page: pageId(proj, pageOpt), type: opts.type, data }, 'cli', me, session)),
-    )
+    // its id alone, for `workpad edit` or a `replaces`: the agent just wrote the rest, and an agent
+    // pays for every byte printed (a chat reply echoed back cost its length twice)
+    const event = appendEvent(proj.eventsFile, { page: pageId(proj, pageOpt), type: opts.type, data }, 'cli', me, session)
+    console.log(`appended ${event.id}`)
     break
   }
   case 'status':

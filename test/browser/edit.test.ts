@@ -18,7 +18,7 @@ test(
     await page.fill('input[name=why]', 'my answer')
     await page.click('form[name=q] button')
     await page.waitForSelector('form[name=q][data-wp-state=sent]')
-    const message = JSON.parse(
+    const message = proj.logged(
       proj.cli(
         'append',
         '--page',

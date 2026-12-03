@@ -11,7 +11,7 @@ test('identity: --agent, then WORKPAD_AGENT, then a plugin’s session, else non
   const proj = await project({ config: CONFIG, pages: { p: '# P\n' } })
   t.after(() => proj.close())
   const append = (args: string[], env: Record<string, string> = {}) =>
-    JSON.parse(
+    proj.logged(
       proj.run(['append', '--page', 'p', '--type', 'chat:message', '--data', '{"chat":"c","text":"hi"}', ...args], {
         env: { CLAUDE_CODE_SESSION_ID: '', WORKPAD_AGENT: '', ...env },
       }).stdout,
