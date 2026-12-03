@@ -47,9 +47,17 @@ test("a page's chats: every form's, and the chat blocks, not one in a fence", ()
 
 test("a page's asks, from one parse, are its form names, chats and form details", () => {
   const page =
-    ':::form{name=pick}\nWhich one?\n:radio[A]{name=x}\n:::\n\n:::form{name=quiet chat=false}\n:button[Go]\n:::\n\n:::chat{name=notes}\n:::\n'
+    ':::form{name=pick}\nWhich one?\n:radio[A]{name=x}\n:::\n\n:::form{name=quiet chat=false parked}\n:button[Go]\n:::\n\n:::chat{name=notes}\n:::\n'
   assert.deepEqual(pageAsks(page), { questions: formNames(page), chats: chatNames(page), forms: formDetails(page) })
   assert.deepEqual(pageAsks(page).chats, ['pick', 'notes'])
+  // a parked form is still one of its questions, marked so
+  assert.deepEqual(
+    pageAsks(page).forms.map(f => [f.name, f.parked]),
+    [
+      ['pick', false],
+      ['quiet', true],
+    ],
+  )
 })
 
 test('a page or message asked about again is not parsed again', () => {

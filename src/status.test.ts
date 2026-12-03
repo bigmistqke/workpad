@@ -135,6 +135,33 @@ test('projectStatus: a held question is not open, unheard or awaiting; it is lis
   assert.ok(!statusLines(s, 'p.md').join('\n').includes('pick'))
 })
 
+test('projectStatus: a parked question is not open, unheard or awaiting until answered; answered, it is a question like any', () => {
+  const status = (events: WpEvent[]) =>
+    projectStatus({
+      pages: [{ id: 'p', file: '/x/p.md', title: 'P', asks: ['later', 'other'], parked: ['later'] }],
+      events,
+      listeners: () => [],
+      forAgent: () => true,
+      forReader: new Map(),
+    }).pages[0]!
+  const s = status([])
+  assert.deepEqual(s.open, ['other'])
+  assert.deepEqual(s.unheard, ['other'])
+  assert.deepEqual(
+    s.questions.map(q => q.state),
+    ['parked', 'open'],
+  )
+  assert.equal(awaiting(s), 1)
+  assert.ok(!statusLines(s, 'p.md').join('\n').includes('later'))
+  // pressed: its answer waits for an agent, as any form's does
+  const pressed = status([event('a1', 'later')])
+  assert.deepEqual(
+    pressed.questions.map(q => q.state),
+    ['pending', 'open'],
+  )
+  assert.deepEqual(pressed.unreceived.map(e => e.id), ['a1'])
+})
+
 test('questionState gives the latest answer', () => {
   assert.equal(
     questionState('pick', [answer, newer, reply], [], { received: () => false, handled: () => false }).last?.id,

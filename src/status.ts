@@ -82,7 +82,7 @@ export function pressText(e: WpEvent): string {
 }
 
 /** The states, in the order a reader should see them: what waits on them first. */
-export const STATES: FormState[] = ['open', 'pending', 'received', 'handled', 'held', 'settled']
+export const STATES: FormState[] = ['open', 'pending', 'received', 'handled', 'held', 'settled', 'parked']
 
 /** Why a question is held, who held it and when (HOLD). */
 export interface Hold {
@@ -156,13 +156,15 @@ export function settleOf(name: string, events: WpEvent[]): WpEvent | null {
  * Where the question `name` stands. `events` are the page's, `listeners` the running waits and
  * watches that cover the page (only one asking for it by name counts: it asks again), `marks`
  * what became of each answer. `last` is its latest answer: the reader's latest event of its name.
- * Open, and settled (SETTLE) since that answer or without one: settled.
+ * Open, and settled (SETTLE) since that answer or without one: settled. Open, and written `parked`
+ * (`:::form{name=… parked}`): parked, an idea set aside that waits for no one.
  */
 export function questionState(
   name: string,
   events: WpEvent[],
   listeners: Listener[],
   marks: Marks,
+  parked = false,
 ): { state: FormState; last: WpEvent | undefined; hold: Hold | null } {
   const last = events.findLast(e => e.type === name && fromReader(e))
   const askedAgain = listeners.some(l => l.type === name)
@@ -181,7 +183,7 @@ export function questionState(
   // does a settle
   const hold = holdOf(name, last ? events.slice(events.lastIndexOf(last) + 1) : events)
   // only a question that waits for the reader settles or is held: an answer in stays the agent's to see to
-  return { state: state !== 'open' ? state : hold ? 'held' : shut ? 'settled' : 'open', last, hold }
+  return { state: state !== 'open' ? state : hold ? 'held' : shut ? 'settled' : parked ? 'parked' : 'open', last, hold }
 }
 
 /** Does anyone listen for the answer to question `name`? Not: it is unheard. */
@@ -485,6 +487,8 @@ export interface StatusPage {
   asks: string[]
   /** the chats it shows (a form's, a chat block's); without them, every chat's messages count */
   chats?: string[]
+  /** its forms written `parked`: set aside, they wait for no one while unanswered */
+  parked?: string[]
 }
 
 /** What a project's status is made of: no disk in it, the server reads and hands it over. */
@@ -556,7 +560,8 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
       const own = byPage.get(p.id) ?? []
       const listening = listeners(p.id)
       // where each question stands, as the page shows it
-      const states = p.asks.map(name => ({ name, ...questionState(name, own, listening, marks) }))
+      const parked = new Set(p.parked)
+      const states = p.asks.map(name => ({ name, ...questionState(name, own, listening, marks, parked.has(name)) }))
       const questions = settleNested(states.map(({ name, state }) => ({ name, state })))
       const open = questions.filter(q => q.state === 'open').map(q => q.name)
       const held = states.flatMap(q => (q.state === 'held' && q.hold ? [{ name: q.name, ...q.hold }] : []))

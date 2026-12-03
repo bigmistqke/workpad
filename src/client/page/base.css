@@ -1048,7 +1048,8 @@ form[data-wp-just-sent] {
    (.wp-form-state, plugins/form), in the colour of the state: "● unanswered" (the accent) while it
    waits for the reader, or the agent asks again; "● sending" (grey) while the answer is on its way
    and "● waiting for an agent" while no agent has received it; "● received" (a muted green) once
-   one is on it; "● not sent" (red) when it never got there. Nothing once the agent handled it. */
+   one is on it; "● not sent" (red) when it never got there; "● parked" (muted) for an idea set
+   aside, which waits for no one. Nothing once the agent handled it. */
 form.wp-form {
   position: relative;
 }
@@ -1072,8 +1073,12 @@ form.wp-form[data-wp-state='failed'] {
   --wp-state-text: '● not sent';
   --wp-window-state-color: var(--bad);
 }
+form.wp-form[data-wp-parked] {
+  --wp-state-text: '● parked';
+  --wp-window-state-color: var(--muted);
+}
 /* its own state only: a form in a chat message in it has its own */
-form.wp-form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-state='sending'], [data-wp-state='failed'])
+form.wp-form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-parked], [data-wp-state='sending'], [data-wp-state='failed'])
   > .wp-form-bar
   > .wp-form-state::before {
   content: var(--wp-state-text);

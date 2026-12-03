@@ -338,7 +338,7 @@ A form as a list gave it is a reference to it (`wp.hold(form, …)`), as is
 | --- | --- |
 | `projects()` | the projects: `base` (their path), `name`, `label`, `dir`, `entry` |
 | `pages(scope?)` | each page: `title`, `url`, `file`, `modified`, `subscribers`, its questions (`forms`), how much `awaiting` the reader |
-| `forms({ project?, page?, state?, name? })` | each question: `name`, `question` (its text), `options` (`field`, `label`, `value`, `kind`, `recommended`, `other`), `buttons`, `anchor` (`form:<name>`, or `message:<id>` for one in a chat message), `url`, `askedAt`, `state` (open, pending, received, handled, held, settled), `hold` (`reason`, `since`, `by`), the latest `answer`, its `chat` |
+| `forms({ project?, page?, state?, name? })` | each question: `name`, `question` (its text), `options` (`field`, `label`, `value`, `kind`, `recommended`, `other`), `buttons`, `anchor` (`form:<name>`, or `message:<id>` for one in a chat message), `url`, `askedAt`, `state` (open, pending, received, handled, held, settled, parked), `hold` (`reason`, `since`, `by`), the latest `answer`, its `chat` |
 | `form(ref)` | one form, or null |
 | `status(scope?)` | what `workpad status` reports, per page (`PageStatus`) |
 | `chats({ project?, page?, chat? })` | each chat's `messages`, and whether it is `awaitingReply` |

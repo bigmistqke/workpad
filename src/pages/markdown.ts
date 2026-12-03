@@ -408,6 +408,8 @@ export interface FormDetail {
   options: FormOption[]
   /** the labels of its buttons (`:button[…]`); a form without one has a Send button */
   buttons: string[]
+  /** written `parked`: set aside, it waits for no one while unanswered */
+  parked: boolean
 }
 
 /** The text of nodes without the inline blocks in them (a form's inputs). */
@@ -450,6 +452,7 @@ function describeForm(node: MdNode): FormDetail {
     question: label || (first ? plainText(first.children ?? []) : null),
     options,
     buttons,
+    parked: 'parked' in attrs,
   }
 }
 

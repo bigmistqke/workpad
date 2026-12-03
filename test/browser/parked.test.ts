@@ -1,0 +1,87 @@
+// A parked form (`:::form{name=… parked}`): an idea set aside. Its window is folded to its bar, which
+// says "● parked" and not "● unanswered"; a click on the bar unfolds it, and that stays across an
+// update of the page. It counts nowhere as waiting (the tab title, `workpad status`); answered, it is
+// a form like any other.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { browser, project, until } from './project.ts'
+
+const PAGE = `# Follow-ups
+
+:::form[Time travel through a page]{name=start-history chat=false parked}
+Keep each version of a page.
+
+:button[Start it]
+:::
+
+:::form[Which logger?]{name=logger chat=false}
+:radio[pino]{name=x} :radio[console]{name=x}
+:::
+`
+
+test('parked: folded to its bar with only "parked", unfolds, not counted as open; answered, a form again', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: PAGE } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('p'))
+  const parked = page.locator('form[name=start-history]')
+  await until('parked', () => page.locator('form[name=start-history][data-wp-parked]').count().then(n => n === 1 || null))
+  assert.equal(await parked.getAttribute('data-wp-open'), null, 'not open')
+  // its state, the only word in its bar: "parked", in the muted colour
+  const state = () =>
+    parked.locator('.wp-form-state').evaluate(el => {
+      const before = getComputedStyle(el, '::before')
+      return { text: before.content, color: before.color, muted: getComputedStyle(document.body).getPropertyValue('--muted') }
+    })
+  const s = await state()
+  assert.equal(s.text, '"● parked"')
+  assert.equal(await parked.locator('.wp-form-bar').innerText().then(t => t.includes('unanswered')), false)
+  assert.equal(await parked.locator('.wp-badge').count(), 0, 'no badge in its title')
+  // folded: the bar shows, the body and its button don't
+  assert.equal(await parked.locator('.wp-form-bar').isVisible(), true)
+  assert.equal(await parked.locator('.wp-form-body').isVisible(), false)
+  assert.equal(await parked.locator('button[name=action]').isVisible(), false)
+  assert.equal(await parked.locator('[data-wp-unfold]').getAttribute('aria-expanded'), 'false')
+
+  // only the other form counts: the tab title, status
+  await until('one counted', async () => (await page.title()).startsWith('(!1) ') || null)
+  const status = proj.cli('status', '--page', 'p')
+  assert.match(status, /logger/)
+  assert.ok(!status.includes('start-history'), status)
+  // the API says where it stands: parked
+  const forms = (await page.evaluate(() => fetch('/api/forms?page=p').then(r => r.json()))) as { name: string; state: string }[]
+  assert.deepEqual(
+    forms.map(f => [f.name, f.state]),
+    [
+      ['start-history', 'parked'],
+      ['logger', 'open'],
+    ],
+  )
+
+  // a click on its bar unfolds it: its body and button show, the chevron turned
+  await parked.locator('.wp-window-title').click()
+  assert.equal(await parked.locator('.wp-form-body').isVisible(), true)
+  assert.equal(await parked.locator('button[name=action]').isVisible(), true)
+  assert.equal(await parked.locator('[data-wp-unfold]').getAttribute('aria-expanded'), 'true')
+  assert.equal((await state()).text, '"● parked"', 'still parked, unfolded')
+  // unfolded across an update of the page
+  proj.page('p', PAGE.replace('Keep each version', 'Keep every version'))
+  await page.waitForSelector('text=Keep every version')
+  assert.equal(await parked.locator('.wp-form-body').isVisible(), true, 'still unfolded after an update')
+  // the chevron folds it again, and unfolds it
+  await parked.locator('[data-wp-unfold]').click()
+  assert.equal(await parked.locator('.wp-form-body').isVisible(), false)
+  await parked.locator('[data-wp-unfold]').click()
+  assert.equal(await parked.locator('.wp-form-body').isVisible(), true)
+
+  // pressed: an answer like any form's, no longer parked, its body shown, no chevron
+  await parked.locator('button[name=action]').click()
+  await until('pending', () => parked.getAttribute('data-wp-pending').then(v => v != null || null))
+  assert.equal(await parked.getAttribute('data-wp-parked'), null)
+  assert.equal(await parked.locator('[data-wp-unfold]').isVisible(), false)
+  assert.ok(proj.events().some(e => e.type === 'start-history' && e.action === 'Start it'))
+  assert.deepEqual(errors, [])
+})

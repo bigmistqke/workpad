@@ -283,6 +283,10 @@ message keeps its form's answers while the form keeps its name.
   `workpad hold <file> <form> "waits for !2145"`. It shows held, with the
   reason, counts nowhere as waiting, and isn't settled: `workpad release
   <file> <form>` opens it again, and an answer from the user ends the hold.
+- An idea set aside for later (a follow-up card with `:button[Start it]`):
+  write the form `parked`, `:::form[Title]{name=start-x chat=false parked}`.
+  It shows folded to its bar with "● parked", counts nowhere as waiting,
+  and the user's press on it reaches you as any answer does.
 
 ### Pointing and linking
 

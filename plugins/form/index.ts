@@ -57,6 +57,11 @@ function markExplained(nodes: Node[]) {
   nodes.forEach(walk)
 }
 
+// a parked form's chevron: › folded, turned down unfolded (style.css)
+const UNFOLD = raw(
+  '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>',
+)
+
 const recommendedTag = html`<span class="wp-form-recommended">recommended</span>`
 
 /** A node's plain words. */
@@ -207,10 +212,16 @@ const form: Block = {
     const title = titleHtml
       ? html`<span class="wp-window-title" data-wp-title ${c.label ? raw(' data-wp-label') : ''}>${raw(titleHtml)}</span>`
       : ''
+    // parked (`parked`): an idea set aside, which waits for no one until answered (the core marks it
+    // data-wp-parked then: src/client/forms.ts). Its window is folded to its bar, which unfolds it, as
+    // its chevron does (src/client/page/window.ts)
+    const parked = 'parked' in c.attrs
     return html`${!id ? anchorTaken('form', name) : ''}
-      <form name="${name}" class="wp-form wp-window" ${id ? html` id="${id}"` : ''}>
+      <form name="${name}" class="wp-form wp-window" ${id ? html` id="${id}"` : ''}${parked ? raw(' data-parked') : ''}>
         <div class="wp-window-bar wp-form-bar">
-          <span class="wp-window-name">${title}</span><span class="wp-window-state wp-form-state"></span>
+          <span class="wp-window-name">${title}</span><span class="wp-window-state wp-form-state"></span>${parked
+            ? html`<button type="button" class="wp-window-button wp-form-unfold" data-wp-unfold aria-expanded="false" title="Unfold" aria-label="Unfold">${UNFOLD}</button>`
+            : ''}
         </div>
         <div class="wp-window-body wp-form-body">
           ${raw(body)}${!hasButton && html`<p><button class="wp-primary">Send</button></p>`}${thread}

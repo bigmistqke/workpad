@@ -446,7 +446,7 @@ export interface PageStatus {
   subscribers: string[]
   /** the event types the page waits on the reader for: its named forms */
   asks: string[]
-  /** where each of them stands, as the page shows it: open, pending, received, handled, held or settled */
+  /** where each of them stands, as the page shows it: open, pending, received, handled, held, settled or parked */
   questions: { name: string; state: FormState }[]
   /** those waiting for the reader: no answer yet, or a running wait asks for a new one */
   open: string[]
@@ -951,8 +951,10 @@ export interface Delivery {
  *   something else, not on the reader; released (`workpad release`), it is open again
  * - settled: answered elsewhere, not by the form: an agent settled it (`workpad settle`), or it is
  *   a form in a message in the chat under a form that is decided (handled); it asks nothing any more
+ * - parked: written so (`:::form{name=… parked}`) and not answered: an idea set aside, which waits
+ *   for no one until the reader answers it
  */
-export type FormState = 'open' | 'pending' | 'received' | 'handled' | 'held' | 'settled'
+export type FormState = 'open' | 'pending' | 'received' | 'handled' | 'held' | 'settled' | 'parked'
 
 /** What became of an answer: received (a wait or watch printed it, or the agent said so), handled (the agent acted on it). */
 export interface Marks {

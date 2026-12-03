@@ -136,6 +136,22 @@ for each of its chats
 (name, "(n)", the last message, ↘), which opens that chat in the page's
 dock.
 
+**Parked: an idea set aside.** A form written `parked` waits for no one
+until it is answered: a card on a page of follow-ups whose button starts
+the work. It shows folded to its bar, its title and "● parked" (muted, no
+"● unanswered"); a click on the bar, or its chevron, unfolds it, button and
+all. It is not counted as open anywhere (the page's counts, the overview,
+`workpad status`, the turn-end check); an answer to it is handed out as any
+form's, and from then on it is a form like any other.
+
+```markdown
+:::form[Delete a page from the overview]{name=start-overview-delete chat=false parked}
+A card's menu could archive it, destroy behind a confirm.
+
+:button[Start it]
+:::
+```
+
 Forms don't nest, and inputs belong inside a form: outside one they show
 but send nothing.
 

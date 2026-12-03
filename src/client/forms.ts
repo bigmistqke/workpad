@@ -19,6 +19,8 @@
 //                       said on the form too (`.wp-form-held`), as it doesn't wait for the reader now
 //     data-wp-settled   answered elsewhere (`workpad settle`); settled by a chat message
 //                       (`workpad append --settles`), it links to it at its top (`.wp-form-settled`)
+//     data-wp-parked    written parked (the form marked `data-parked`) and not answered: an idea
+//                       set aside, which waits for no one
 // and, for a few seconds after a send went through, `data-wp-just-sent`, to confirm it
 //
 // How that looks is the page's: it styles the attributes, and can follow `api.forms.on`. A form
@@ -424,6 +426,7 @@ const ATTR: Record<FormState, string> = {
   handled: 'data-wp-handled',
   held: 'data-wp-held',
   settled: 'data-wp-settled',
+  parked: 'data-wp-parked',
 }
 
 /**
@@ -503,7 +506,7 @@ function mark() {
   const listening = api.listeners()
   const found = forms().map(form => {
     const name = form.getAttribute('name')!
-    return { form, name, ...questionState(name, api.events(), listening, api.marks) }
+    return { form, name, ...questionState(name, api.events(), listening, api.marks, form.hasAttribute('data-parked')) }
   })
   // a form in a message under a decided form asks nothing any more (settleNested, as the server says)
   const holds = new Map(found.map(f => [f.form, f.hold]))

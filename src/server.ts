@@ -542,7 +542,8 @@ export function createServer(
       const page = { id: p.id, file: p.file, ...questionsOf(renderer, p.id, p.file) }
       // the forms in the agent's messages in the page's chats are its questions too
       const forms = messageForms(messages.get(p.id) ?? [], p.id, page.chats ?? [])
-      return { ...page, asks: [...page.asks, ...forms] }
+      const parked = page.details.filter(d => d.parked).map(d => d.name)
+      return { ...page, asks: [...page.asks, ...forms], parked }
     })
     return projectStatus({
       pages,
