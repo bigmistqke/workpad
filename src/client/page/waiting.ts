@@ -13,7 +13,8 @@
 import type { Api, FormState, FormStatus, Toast, WpEvent } from '../../define.ts'
 import { isQuestionName } from '../../status.ts'
 import { answerParts } from '../forms'
-import { revealInScrollers, viewBottom } from './view'
+import { viewBottom } from './view'
+import { land } from '../scroll'
 import { WAITING_HASH } from './elsewhere'
 
 let main: HTMLElement
@@ -224,23 +225,27 @@ function jump(what: 'open' | 'messages' | 'late') {
 
 function jumpTo(target: HTMLElement) {
   current = target
-  // in a part that scrolls on its own (a long chat's messages): centred there first
-  revealInScrollers(target, { center: true })
-  // centred in the part of the window the page is seen in (above the terminal drawer), as far as
-  // the page allows
-  const r = target.getBoundingClientRect()
-  scrolledTo = Math.max(
-    0,
-    Math.min(scrollY + r.top + r.height / 2 - viewBottom() / 2, document.documentElement.scrollHeight - innerHeight),
-  )
-  // at once, not scrolled to: the reader asked to be there (the overview's count, a toast)
-  scrollTo({ top: scrolledTo, behavior: 'instant' })
   if (target instanceof HTMLFormElement) {
+    // centred in the part of the window the page is seen in (above the terminal drawer), as far as
+    // the page allows
+    const r = target.getBoundingClientRect()
+    scrolledTo = Math.max(
+      0,
+      Math.min(scrollY + r.top + r.height / 2 - viewBottom() / 2, document.documentElement.scrollHeight - innerHeight),
+    )
+    // at once, not scrolled to: the reader asked to be there (the overview's count, a toast)
+    scrollTo({ top: scrolledTo, behavior: 'instant' })
     if (target.hasAttribute('data-wp-open'))
       target
         .querySelector<HTMLElement>('input:not([type=hidden]), textarea, select, button')
         ?.focus({ preventScroll: true })
-  } else target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true }))
+    return
+  }
+  // a message: shown first (what holds it opens), then landed on as a link lands, not its chat
+  // centred around it
+  target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true }))
+  land(target)
+  scrolledTo = scrollY
 }
 
 export function trackWaiting(root: HTMLElement, core: Api) {

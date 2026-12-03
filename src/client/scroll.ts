@@ -75,20 +75,27 @@ function goTo(target: HTMLElement | null): boolean {
     d = d.parentElement?.closest('details')
   )
     d.open = true
-  requestAnimationFrame(() => {
-    // in a part that scrolls on its own (a long chat's messages): that part first, to show it
-    revealInScrollers(target)
-    // below the header, and below the titles of the open details around it, which stick
-    let offset = (document.querySelector<HTMLElement>('.wp-nav')?.getBoundingClientRect().height ?? 0) + 12
-    for (let d = target.parentElement?.closest('details'); d; d = d.parentElement?.closest('details')) {
-      const summary = d.querySelector<HTMLElement>(':scope > summary')
-      if (summary && summary !== target) offset += summary.getBoundingClientRect().height
-    }
-    scrollTo({ top: Math.max(0, scrollY + target.getBoundingClientRect().top - offset), behavior: 'instant' })
-    target.classList.remove('wp-flash')
-    void target.offsetWidth
-    target.classList.add('wp-flash')
-    setTimeout(() => target.classList.remove('wp-flash'), 2000)
-  })
+  requestAnimationFrame(() => land(target))
   return true
+}
+
+/**
+ * Bring `target` to the top of the view and light it up a moment: what a link, `workpad scroll` and
+ * the page's toasts (unread, new) land on, the same way. Its start is what is read first: just
+ * below the header and the titles of the open details around it, which stick; in a part that
+ * scrolls on its own (a long chat's messages), that part is scrolled to it first. At once, not
+ * animated: the reader asked to be there.
+ */
+export function land(target: HTMLElement) {
+  revealInScrollers(target)
+  let offset = (document.querySelector<HTMLElement>('.wp-nav')?.getBoundingClientRect().height ?? 0) + 12
+  for (let d = target.parentElement?.closest('details'); d; d = d.parentElement?.closest('details')) {
+    const summary = d.querySelector<HTMLElement>(':scope > summary')
+    if (summary && summary !== target) offset += summary.getBoundingClientRect().height
+  }
+  scrollTo({ top: Math.max(0, scrollY + target.getBoundingClientRect().top - offset), behavior: 'instant' })
+  target.classList.remove('wp-flash')
+  void target.offsetWidth
+  target.classList.add('wp-flash')
+  setTimeout(() => target.classList.remove('wp-flash'), 2000)
 }

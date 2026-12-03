@@ -42,14 +42,9 @@ export function shownRect(el: Element): { top: number; bottom: number; height: n
 
 /**
  * Scroll the parts around `el` that scroll on their own so it shows in them: its top `margin` below
- * theirs, or centred when it fits and `center` is asked. The page itself is left to the caller.
+ * theirs. The page itself is left to the caller.
  */
-export function revealInScrollers(el: Element, { margin = 12, center = false } = {}) {
-  for (const s of scrollersOf(el)) {
-    const box = s.getBoundingClientRect()
-    const r = el.getBoundingClientRect()
-    const by =
-      center && r.height < box.height ? r.top + r.height / 2 - (box.top + box.height / 2) : r.top - box.top - margin
-    s.scrollTop += by
-  }
+export function revealInScrollers(el: Element, margin = 12) {
+  for (const s of scrollersOf(el))
+    s.scrollTop += el.getBoundingClientRect().top - s.getBoundingClientRect().top - margin
 }

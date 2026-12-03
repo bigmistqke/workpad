@@ -8,6 +8,7 @@ import { html } from '../../html.ts'
 import type { Api, Toast } from '../../define.ts'
 import { scrollersOf, shownRect, viewBottom } from './view'
 import { storageKey } from '../base.ts'
+import { land } from '../scroll'
 
 const DWELL_MS = 600
 const FADE_MS = 2500
@@ -389,7 +390,9 @@ function update() {
 
 function go(dir: 'up' | 'down') {
   const { above, below } = split()
-  ;(dir === 'up' ? above : below)[0]?.scrollIntoView({ behavior: 'instant', block: 'start' })
+  // landed on as a link lands: below the header, inside a part that scrolls on its own, lit up
+  const to = (dir === 'up' ? above : below)[0]
+  if (to) land(to as HTMLElement)
 }
 const seeAll = () => {
   for (const el of [...unseen]) markSeen(el)
