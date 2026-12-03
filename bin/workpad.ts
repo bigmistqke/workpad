@@ -1393,12 +1393,21 @@ switch (cmd) {
     const events = readEvents(proj.eventsFile)
     const handled = handledIds(events)
     const me = await whoAmI(proj)
+    // every id known first, so a typo among them handles none; then the ids it handled now, in one
+    // line: the marks themselves are the log's
+    for (const id of positionals)
+      if (!events.some(e => e.id === id)) throw new Error(`no event ${id} in ${proj.eventsFile}`)
+    const done: string[] = []
     for (const id of positionals) {
-      const event = events.find(e => e.id === id)
-      if (!event) throw new Error(`no event ${id} in ${proj.eventsFile}`)
+      const event = events.find(e => e.id === id)!
       if (handled.has(id)) console.error(`workpad: ${id} was handled already`)
-      else console.log(JSON.stringify(handle(proj.eventsFile, event, me)))
+      else {
+        handle(proj.eventsFile, event, me)
+        handled.add(id)
+        done.push(id)
+      }
     }
+    if (done.length) console.log(`handled ${done.join(' ')}`)
     break
   }
   case 'listen': {

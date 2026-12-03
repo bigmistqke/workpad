@@ -22,8 +22,14 @@ test('identity: --agent, then WORKPAD_AGENT, then a plugin’s session, else non
   assert.equal(append([]).by, undefined, 'nobody said who')
 
   const answer = append(['--agent', 'reviewer'])
-  const handled = JSON.parse(proj.run(['handled', answer.id], { env: { WORKPAD_AGENT: 'lead' } }).stdout)
+  // it names what it handled, in one line; the mark in the log says by whom
+  assert.equal(proj.run(['handled', answer.id], { env: { WORKPAD_AGENT: 'lead' } }).stdout, `handled ${answer.id}\n`)
+  const handled = proj.events().find(e => e.type === 'workpad:handled' && e.data.event === answer.id)!
   assert.equal(handled.by, 'lead', 'handled says by whom')
+  // again: nothing handled now, said on stderr
+  const again = proj.run(['handled', answer.id])
+  assert.equal(again.stdout, '')
+  assert.match(again.stderr, /was handled already/)
 })
 
 test('workpad agent: who you are, one name each that replaces the last, everyone on the board', { timeout: 60000 }, async t => {
