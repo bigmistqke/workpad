@@ -314,6 +314,9 @@ export function probe() {
     snapshot() {
       markedSince = new Set()
       for (const el of document.querySelectorAll('.wp-new:not(.wp-new-seen)')) seenOnce.delete(el)
+      // what each mark marks now: an update can reuse a marked element for other content and mark
+      // it for that, its class never off for the observer to see
+      for (const el of document.querySelectorAll('#wp-main .wp-new')) markedAs.set(el, norm(el, !isItem(el)))
       const m = main()
       before = {
         blocks: tally([...m.children].map(c => [norm(c), stamp(c)])),
