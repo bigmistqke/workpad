@@ -1258,12 +1258,13 @@ form[data-wp-just-sent] .wp-folded-how {
 }
 /* the shared server's overview (/, src/pages/board.ts): columns side by side, scrolled sideways,
    the page as wide as the window. A column per state or per project, the switch shows one
-   (client/page/board.ts, on <html>); projects without pages fold into a last column. */
+   (client/page/board.ts, on <html>); projects without pages fold into a last column. No heading:
+   the top bar names it, and its switch and columns start right under that bar. */
 #wp-main:has(> .wp-board) {
   --indent: 0px;
   max-width: none;
   left: 0;
-  padding-top: 64px;
+  padding-top: var(--space-lg);
 }
 /* above the columns: the switch, and the search beside it */
 .wp-board-bar {

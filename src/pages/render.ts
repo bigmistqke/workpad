@@ -728,8 +728,8 @@ export function createRender(
           <a href="${ctx.base ?? ''}/_/docs">how to write pages</a>
         </p>`
         if (page.projects) {
-          const view = html`<h1>${project.name}</h1>
-            ${board(page.projects, Date.now())}
+          // no heading: the page's top bar names it, and the board starts right under that bar
+          const view = html`${board(page.projects, Date.now())}
             ${page.note ? html`<p class="wp-meta">${page.note}</p>` : html`${project.files && documentList(ctx)}${footer}`}`
           return { html: view, title: project.name, islands: {}, styles: [] }
         }

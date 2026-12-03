@@ -11,7 +11,8 @@ import type { AddressInfo } from 'node:net'
 import { createHub } from '../../src/hub.ts'
 import { browser, until } from './project.ts'
 
-const QUESTION = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n`
+// a parked form beside the question: set aside, it waits for no one, so the page counts one open
+const QUESTION = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n\n:::form[Later]{name=later chat=false parked}\n:button[Start it]\n:::\n`
 
 test(
   'overview: columns by state, the switch to a column per project, projects without pages folded; live and kept',
@@ -60,6 +61,13 @@ test(
     })
     await tab.setViewportSize({ width: 1200, height: 800 })
     await tab.goto(`${base}/`)
+
+    // no heading: the switch and the search start right under the page's top bar, which names it
+    assert.equal(await tab.locator('#wp-main h1').count(), 0)
+    assert.equal((await tab.textContent('.wp-nav'))?.includes('workpad'), true)
+    const navBottom = await tab.locator('.wp-nav').evaluate(el => el.getBoundingClientRect().bottom)
+    const barTop = await tab.locator('.wp-board-bar').evaluate(el => el.getBoundingClientRect().top)
+    assert.ok(barTop - navBottom >= 0 && barTop - navBottom <= 24, `the bar starts under the top bar: ${barTop - navBottom}px`)
 
     // a column per state: each card a page, with its project and what waits on it
     const columns = (view: string) =>
