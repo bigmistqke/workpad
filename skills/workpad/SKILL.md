@@ -162,10 +162,19 @@ hides as much as one that is all prose. Content of one kind gets one form,
 the problems included: the names that don't fit go in the same table as
 those that do, with a column that marks them.
 
+**A question shows its choices inside its form.** What the reader needs
+to decide goes in the form, not above it or behind a link: a choice about
+how something looks or behaves gets **one sketch per option**, as `tabs`
+inside the form, each tab named like its option, clickable where the idea
+is interaction. The reader tries each answer, then picks it. A control in
+a sketch that only plays an event (the agent replying, a message arriving)
+says so in its label (`▶ try it: …`).
+
 When you rework a page into this shape, keep every fact; change only where
-it sits. In your summary in the terminal, link to the section or form
-instead of retelling it (a reply in a chat is different: it carries its
-answer itself).
+it sits. In your summary in the terminal, and in a chat reply about
+something on the page, **link to the section or form** (`[the
+options](#form:shape)`) instead of retelling it; a reply carries its
+answer itself only when the answer isn't on the page.
 
 ### The page is the Now
 
