@@ -151,7 +151,9 @@ what a picture or a structure would show at a glance: an order, a
 relation, a state, a comparison. So notice what a passage is really
 carrying, and take the first form that carries that:
 
-1. **How something looks**: an image, a screenshot.
+1. **How something looks**: an image, a screenshot; for an interface
+   that doesn't exist yet, a sketch in HTML, not ASCII
+   (`:::iframe[label]` around the HTML, `workpad docs iframe`).
 2. **A change**, where it comes from and where it goes: two pictures,
    before → after.
 3. **A choice between versions**: a picture each, side by side or in

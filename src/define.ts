@@ -1144,6 +1144,11 @@ export interface DirectiveContext extends BaseContext {
   labelText: string | null
   /** the block's content as mdast nodes */
   children: unknown[]
+  /**
+   * A container's content as written: the lines between its opening and closing `:::`, not read as
+   * markdown (an iframe's HTML). Null for a line or an inline block.
+   */
+  source: string | null
   /** the content as items: its `:::item[Title]` containers, and a form or a details directly in it (Item) */
   items(): Promise<Item[]>
 }

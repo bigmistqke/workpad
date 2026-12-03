@@ -5,6 +5,16 @@
   min-height: 120px;
   background: #fff;
 }
+/* a sketch (`:::iframe` around HTML): the page's own background, which its document has too */
+.wp-iframe-frame[data-wp-sketch] {
+  background: var(--bg);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.wp-window-body > .wp-iframe-frame[data-wp-sketch] {
+  border: 0;
+  border-radius: 0;
+}
 .wp-iframe-frame iframe {
   display: block;
   width: 100%;

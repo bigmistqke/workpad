@@ -615,6 +615,28 @@ config keeping the rules.
   `setup`, running a config's command on the server, and pushing to the
   open pages.
 
+### Sketches (`plugins/iframe/`)
+
+An interface that doesn't exist yet was drawn in ASCII, or written to an
+HTML file beside the page and framed with `::iframe{src}`. Now its HTML
+goes in the page: `:::iframe[label]` around it shows it in a frame, as its
+`srcdoc`.
+
+- **Taken as written.** A container's content is markdown to every other
+  block; here it is the lines between the fences (`source` on a
+  container's context, which the core keeps from the parse), so blank
+  lines and indentation in HTML mean nothing to markdown.
+- **Sandboxed like a live block**, without the page's origin: scripts,
+  popovers and forms work; the page, its cookies and its API are out of
+  reach.
+- **The page's theme goes in first**: base.css's `:root` variables, each
+  a light-dark() pair, and the page's background, colour and font on html
+  and body, so a sketch matches the page without copying colours. A
+  frame's prefers-color-scheme is the system's, not the page's
+  color-scheme, so a theme the reader pinned is not seen inside; a page
+  module rewrites the sketch's color-scheme then (which loads it again).
+  Without it, the sketch follows the system.
+
 ### Comments (`plugins/comments/`)
 
 A plugin too, so any page can be commented on. Selecting text in the

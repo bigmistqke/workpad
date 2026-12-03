@@ -95,10 +95,31 @@ export function slug(text: string, taken: Map<string, number>): string {
   return id
 }
 
+/**
+ * Each container's content as written (DirectiveContext.source): the lines between its opening
+ * and its closing `:::`, without the indent the container itself has (in a list item). Kept on the
+ * node, from the source the tree was parsed from.
+ */
+function keepSources(node: MdNode, source: string) {
+  for (const child of node.children ?? []) {
+    const [start, end] = [child.position?.start?.offset, child.position?.end?.offset]
+    if (child.type === 'containerDirective' && start != null && end != null) {
+      const lines = source.slice(start, end).split('\n').slice(1)
+      // not closed: it runs to the end of what holds it, its last line content
+      if (lines.length && /^\s*:{3,}\s*$/.test(lines[lines.length - 1]!)) lines.pop()
+      const indent = (child.position.start.column ?? 1) - 1
+      const unindent = (line: string) => line.replace(new RegExp(`^[ \\t]{0,${indent}}`), '')
+      child.data = { ...child.data, source: lines.map(unindent).join('\n') }
+    }
+    keepSources(child, source)
+  }
+}
+
 /** Markdown → mdast: GFM and directives, with code fences safe inside containers. */
 export function parseMarkdown(source: string): MdNode {
   const tree = parser.parse(hideColonsInFences(source)) as MdNode
   showColons(tree)
+  keepSources(tree, source)
   return tree
 }
 const toHast = unified()
@@ -975,6 +996,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
       label: labelHtml,
       labelText: label ? toString({ type: 'root', children: label } as any) : null,
       children,
+      source: node.type === 'containerDirective' ? ((node.data?.source as string | undefined) ?? null) : null,
       node,
       // what is outside an item is a problem for a block that takes items, not for one whose
       // client gets them only by default (defaults())

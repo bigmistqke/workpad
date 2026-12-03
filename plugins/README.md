@@ -134,7 +134,8 @@ export default function mount(root, page, api) {
 ## What a plugin can have
 
 - **`blocks`**, by name. A block has `html(ctx)` (the server's HTML; `ctx`
-  has the block's attributes, label, content as mdast nodes, `toHtml`,
+  has the block's attributes, label, content as mdast nodes (and a
+  container's as written, `source`: an iframe's HTML), `toHtml`,
   `items()` (its `:::item[Title]` containers, as a grid's cards and tabs
   are), `fileUrl(src)` for the address of a file beside the page, and
   more), `props(ctx)` (JSON for its client), `client` (a

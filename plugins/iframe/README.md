@@ -16,3 +16,52 @@ length, default 480), `compose=window`, `wide` (wider than the text column).
 A site that forbids being framed (most large ones do, with
 `X-Frame-Options` or `frame-ancestors`) shows as a blank or refused frame;
 link to it instead.
+
+## A sketch: HTML in the page
+
+To show how an interface could look, write it in HTML, not ASCII: put the
+HTML in a `:::iframe` container, and it shows in a frame, with no file of
+its own.
+
+```markdown
+:::iframe[Chat dock]{height=320 compose=window}
+<style>
+  .dock { position: fixed; inset: auto 16px 16px auto; width: 280px;
+          border: 1px solid var(--border); border-radius: var(--radius);
+          background: var(--surface); box-shadow: var(--shadow-pop) }
+  .dock header { padding: 8px 12px; border-bottom: 1px solid var(--border) }
+  .dock p { margin: 0; padding: 12px; color: var(--muted) }
+</style>
+
+<div class="dock">
+  <header>Chat <button popovertarget="menu">⋯</button></header>
+  <p>No messages yet.</p>
+</div>
+<div id="menu" popover>Mute · Close</div>
+:::
+```
+
+- **It looks like the page by itself.** Before your HTML comes the page's
+  theme: its variables (`--bg`, `--surface`, `--text`, `--muted`,
+  `--border`, `--accent`, `--accent-text`, `--code-bg`, the fonts `--sans`,
+  `--serif`, `--mono`, `--radius-*`, `--shadow-pop`, the spacing
+  `--space-*`), light and dark as the page is, and the page's background,
+  text colour and font on `html` and `body`. Use the variables instead of
+  colours of your own; your own styles come after, so they win.
+- **The HTML is taken as written**, not as markdown: blank lines, `*`,
+  `:` and indentation are yours. A fragment is put in a document; a whole
+  document (`<!doctype html>`, `<html>`) gets the theme first in its
+  `<head>`.
+- **It is sandboxed** (`allow-scripts allow-popups allow-forms`, never the
+  page's origin): scripts, popovers, forms and `<dialog>` work, but the
+  sketch can't reach the page, its cookies or workpad's API. Use the
+  browser's own parts (`popover`, `<details>`, `<dialog>`, `:has()`) before
+  a script.
+- **Editing it** updates the frame (it loads again).
+- **A line of only colons** (`:::`) in the HTML ends the container: give
+  the container more colons than any such line (`::::iframe` … `::::`). No
+  line of the HTML may start with `:::` and a name, which would open a
+  block inside it.
+
+Attributes: the label (`[Chat dock]`, the window's title), `height`,
+`compose=window`, `wide`; `src` is for `::iframe` on one line.
