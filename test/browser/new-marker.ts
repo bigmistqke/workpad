@@ -210,6 +210,8 @@ export function probe() {
   let markedSince = new Set<Element>()
   // and a mark taken away before it was seen, though what it marked is still there unchanged
   const markedAs = new Map<Element, string>()
+  // marked elements the reader saw (the mark fading); an element reused for other content and
+  // marked for it is unseen again (the snapshot forgets it)
   const seenOnce = new WeakSet<Element>()
   new MutationObserver(records => {
     for (const r of records) {
@@ -311,6 +313,7 @@ export function probe() {
     keys: () => [...main().children].map(c => (c as HTMLElement).dataset.wpBlock ?? '').join(' '),
     snapshot() {
       markedSince = new Set()
+      for (const el of document.querySelectorAll('.wp-new:not(.wp-new-seen)')) seenOnce.delete(el)
       const m = main()
       before = {
         blocks: tally([...m.children].map(c => [norm(c), stamp(c)])),
