@@ -151,7 +151,10 @@ function markSeen(el: Element) {
   const k = markedAs.get(el)
   if (k) seenShowing.set(k, (seenShowing.get(k) ?? 0) + 1)
   el.classList.add('wp-new-seen')
-  setTimeout(() => el.classList.remove(...MARKS), FADE_MS)
+  // faded, unless marked again meanwhile (reused for new content): that mark is not yet seen
+  setTimeout(() => {
+    if (!unseen.has(el)) el.classList.remove(...MARKS)
+  }, FADE_MS)
   saveSeen(mainEl)
   update()
 }
