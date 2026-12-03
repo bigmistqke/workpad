@@ -24,7 +24,7 @@ test('a short form card in a tall row: its content at the top, the room below', 
     const card = form.getBoundingClientRect()
     const tall = document.querySelector('form[name=tall]')!.getBoundingClientRect()
     const button = form.querySelector('button')!.getBoundingClientRect()
-    const title = form.querySelector('.wp-form-title')!.getBoundingClientRect()
+    const title = form.querySelector('.wp-form-bar')!.getBoundingClientRect()
     return { cardHeight: card.height, tallHeight: tall.height, titleToButton: button.top - title.bottom, below: card.bottom - button.bottom }
   })
   assert.ok(Math.abs(m.cardHeight - m.tallHeight) <= 1, 'the short card is as tall as its row')

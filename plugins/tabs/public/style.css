@@ -101,6 +101,6 @@
 }
 
 /* a form that is an item: its tab is its title, not shown again over it */
-.wp-tabs-item > form.wp-form > .wp-form-title {
+.wp-tabs-item > form.wp-form > .wp-form-bar [data-wp-label] {
   display: none;
 }

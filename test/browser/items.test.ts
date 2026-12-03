@@ -55,7 +55,7 @@ test('items: cards, a form or a details as a card, tabs from labels, steps; head
 
   // the grid: three cells; the form and the details are cells themselves, not inside a card
   const cells = await page.$$eval('.wp-grid > *', els =>
-    els.map(e => ({ tag: e.tagName.toLowerCase(), cls: e.className, title: e.querySelector('h3, .wp-form-title, summary')?.textContent?.trim() })),
+    els.map(e => ({ tag: e.tagName.toLowerCase(), cls: e.className, title: e.querySelector('h3, .wp-form-bar .wp-window-title, summary')?.textContent?.trim() })),
   )
   assert.deepEqual(
     cells.map(c => [c.tag, c.title]),
@@ -95,7 +95,7 @@ test('items: cards, a form or a details as a card, tabs from labels, steps; head
     "the anchor is the label's slug, without the badge that ends it",
   )
   assert.equal(await page.locator('.wp-tabs-item h3', { hasText: 'Inside the tab' }).count(), 1)
-  assert.equal(await page.locator('.wp-tabs-item form .wp-form-title').isVisible(), false)
+  assert.equal(await page.locator('.wp-tabs-item form [data-wp-label]').isVisible(), false)
   // a link to a tab shows it
   await page.goto(proj.url('p') + '#tab:pick')
   await page.waitForFunction(() => getComputedStyle(document.getElementById('tab:pick')!).visibility === 'visible')

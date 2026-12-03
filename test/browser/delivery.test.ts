@@ -78,7 +78,7 @@ test(
     await until('the wait got them', () => wait.output())
     await until('the folded form says who received it', () =>
       page.evaluate(
-        () => document.querySelector('.wp-folded-change')?.textContent === 'received by Helper · change' || null,
+        () => document.querySelector('.wp-folded-how')?.textContent === 'received by Helper' || null,
       ),
     )
     await until(
@@ -91,7 +91,7 @@ test(
     // handled: the form is decided; the chat message, acknowledged, says handled
     await proj.handle('pick')
     await until('decided', () =>
-      page.evaluate(() => document.querySelector('.wp-folded-change')?.textContent === 'decided · change' || null),
+      page.evaluate(() => document.querySelector('.wp-folded-how')?.textContent === '' || null),
     )
     const message = proj.events().find(e => e.type === 'chat:message')!
     // the command line wants a reply for it; the API, a script's, still marks it

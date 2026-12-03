@@ -76,7 +76,7 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
   assert.equal(message.data.text, 'Pino, for its speed.')
   assert.deepEqual(settle.data, { form: 'logger', message: message.id })
   await until('logger settled', () => page.locator('form[name=logger][data-wp-settled]').count().then(n => n === 1 || null))
-  assert.equal(await page.locator('form[name=logger] > .wp-form-settled a').getAttribute('href'), `#message:${message.id}`)
+  assert.equal(await page.locator('form[name=logger] .wp-form-settled a').getAttribute('href'), `#message:${message.id}`)
   await until('it reads Reopen', () => button('logger', 'Reopen').count().then(n => n === 1 || null))
   assert.equal(await button('logger', 'Settle').count(), 0)
 
@@ -86,12 +86,12 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
 
   // settled, it is a finished question's box; its chat, in the dock, has Reopen: open again, Settle back
   await page.waitForSelector('form[name=logger][data-wp-folded] .wp-folded')
-  await page.locator('form[name=logger] .wp-folded-chatbar').click()
+  await page.locator('form[name=logger] .wp-folded-chat').click()
   const panel = page.locator('.wp-chat-panel[data-chat=logger]')
   await panel.locator('.wp-chat-settle', { hasText: 'Reopen' }).click()
   await until('logger open', () => page.locator('form[name=logger][data-wp-open]').count().then(n => n === 1 || null))
   await until('Settle back', () => button('logger', 'Settle').count().then(n => n === 1 || null))
-  assert.equal(await page.locator('form[name=logger] > .wp-form-settled').count(), 0)
+  assert.equal(await page.locator('form[name=logger] .wp-form-settled').count(), 0)
   assert.ok(proj.events().some(e => e.type === 'form:reopen' && e.data.form === 'logger'))
   // handed to the agent too, and counted received
   const reopened = proj.run(['listen', '--wait', '--page', 'p', '--timeout', '10'])
@@ -158,7 +158,7 @@ test('append --settles: the reply settles its form, which links to the message',
   assert.equal(out.status, 0, out.stderr)
   const id = out.stdout.split('\n')[0]!.split(' ')[1]
   await until('logger settled', () => page.locator('form[name=logger][data-wp-settled]').count().then(n => n === 1 || null))
-  const link = page.locator('form[name=logger] > .wp-form-settled a')
+  const link = page.locator('form[name=logger] .wp-form-settled a')
   await until('the link', () => link.count().then(n => n === 1 || null))
   assert.equal(await link.getAttribute('href'), `#message:${id}`)
   await until('the message it links to', () => page.locator(`[id="message:${id}"]`).count().then(n => n === 1 || null))

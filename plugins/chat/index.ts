@@ -21,6 +21,8 @@ const style = 'style.css'
  */
 export interface ChatProps {
   chat: string
+  /** its title, the block's label (`:::chat[A title]{name=…}`); none: its name is its title */
+  title: string | null
   form: string | null
   choices: string[]
 }
@@ -30,6 +32,7 @@ const thread: Block<ChatProps> = {
   style,
   props: ctx => ({
     chat: (ctx as DirectiveContext).attrs.chat ?? '',
+    title: (ctx as DirectiveContext).attrs.title || null,
     form: (ctx as DirectiveContext).attrs.form || null,
     choices: ((ctx as DirectiveContext).attrs.choices ?? '').split(' ').filter(Boolean),
   }),
@@ -42,15 +45,25 @@ const thread: Block<ChatProps> = {
 const quote = (s: string) => s.replace(/"/g, '&quot;')
 
 /**
- * The chat thread for `chat`, as markup: for the chat block, and for the form plugin under a form,
- * which gives it its id (`anchor`: `chat:<name>`, so `#chat:<name>` reaches a form's chat too).
+ * The chat thread for `chat`, as markup: for the chat block, and for a form's chats, which are the
+ * form's (`form`: its name and choices) and get their id (`anchor`: `chat:<name>`, so `#chat:<name>`
+ * reaches a form's chat too).
  */
-export const chatThread = (c: DirectiveContext, chat: string, form?: { choices: string[]; anchor?: string | null }) =>
+export const chatThread = (
+  c: DirectiveContext,
+  chat: string,
+  form?: { form: string; choices: string[]; anchor?: string | null },
+  title?: string | null,
+) =>
   c.markdown(
-    `::chat-thread{chat="${quote(chat)}"${form ? ` form="${quote(chat)}" choices="${form.choices.join(' ')}"` : ''}${form?.anchor ? ` anchor="${quote(form.anchor)}"` : ''}}`,
+    `::chat-thread{chat="${quote(chat)}"${title ? ` title="${quote(title)}"` : ''}${form ? ` form="${quote(form.form)}" choices="${form.choices.join(' ')}"` : ''}${form?.anchor ? ` anchor="${quote(form.anchor)}"` : ''}}`,
   )
 
-/** `:::chat{name=…}`: a chat on its own, after whatever the block says above it. */
+/**
+ * `:::chat{name=…}`: a chat on its own, after whatever the block says above it. In a form, one of
+ * the form's chats: the form named it (`<form>/<name>`, or the form's own, plugins/form) and marked
+ * it `wp-form`; it is a band across the form's window, what it says above its bar.
+ */
 const chat: Block = {
   style,
   async html(ctx) {
@@ -60,10 +73,20 @@ const chat: Block = {
     if (!isQuestionName(name))
       throw new Error(`chat name "${name}" has a colon: those names are reserved for events of workpad and plugins`)
     const body = c.children.length ? await c.toHtml(c.children) : ''
+    // its label is its title, in its window's bar; without one, its name is
+    const title = c.labelText?.trim() || null
+    const form = c.attrs['wp-form']
+    if (form) {
+      const choices = (c.attrs['wp-choices'] ?? '').split(' ').filter(Boolean)
+      const anchor = c.anchor('chat', name)
+      return html`${!anchor ? anchorTaken('chat', name) : ''}${raw(body)}<div class="wp-form-chat">
+          ${raw(await chatThread(c, name, { form, choices, anchor }, title))}
+        </div>`
+    }
     // #chat:<name> goes to it (src/anchors.ts)
     const id = c.anchor('chat', name)
     return html`<section class="wp-chat-block" data-chat="${name}" ${id ? html` id="${id}"` : ''}>
-      ${!id ? anchorTaken('chat', name) : ''}${raw(body)}${raw(await chatThread(c, name))}
+      ${!id ? anchorTaken('chat', name) : ''}${raw(body)}${raw(await chatThread(c, name, undefined, title))}
     </section>`
   },
 }
@@ -94,7 +117,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
       if (!pageChat || page.id.startsWith('-/')) return null
       const own = (page.frontmatter.plugins as Record<string, unknown> | undefined)?.chat
       if (own === false || (mayName(page.body, PAGE_CHAT) && chatNames(page.body).includes(PAGE_CHAT))) return null
-      return `:::chat{name=${PAGE_CHAT}}\nQuestions or remarks about this page:\n:::`
+      return `::chat[Questions or remarks about this page]{name=${PAGE_CHAT}}`
     },
     public: builtinPublic('chat'),
     blocks: { chat: { ...chat, menu: { group: 'ask', summary: 'a conversation, on the page or under a form' } }, 'chat-thread': thread },

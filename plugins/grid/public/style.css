@@ -50,18 +50,20 @@
 }
 
 
-/* a form or a details that is an item is the card itself, never a frame in a frame: framed as a
-   card */
-.wp-grid > :is(form.wp-form, details.wp-details) {
+/* a form or a details that is an item is the card itself, never a frame in a frame: a form is a
+   window (plugins/form), its frame the card's; a details is framed as a card */
+.wp-grid > form.wp-form {
+  background: var(--surface);
+  margin: 0;
+  min-width: 0;
+}
+.wp-grid > details.wp-details {
   background: var(--surface);
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius);
   padding: var(--space-2xl);
   margin: 0;
   min-width: 0;
-}
-.wp-grid > form.wp-form > .wp-form-title {
-  font-size: 1.02rem;
 }
 .wp-grid > details.wp-details > summary {
   padding: 0;
@@ -75,12 +77,4 @@
 .wp-grid > details.wp-details[open] > :last-child {
   margin-bottom: 0;
 }
-/* a finished form: its box is the card (base.css .wp-folded), never a frame in a frame */
-.wp-grid > form.wp-form[data-wp-folded] {
-  background: none;
-  border: 0;
-  padding: 0;
-}
-.wp-grid > form.wp-form[data-wp-folded] > .wp-folded {
-  background: var(--surface);
-}
+

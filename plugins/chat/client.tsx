@@ -5,7 +5,8 @@
 // text, for an answer the two settled on in the chat that is none of the form's options. Under an
 // open form, Settle beside Ask settles it, by what is in the box if anything; settled, Reopen.
 //
-// A chat is a window where it is: a title bar with its name, how many of its messages are new, and a
+// A chat is a window where it is (the page's .wp-window; in a form, a band across the form's window):
+// a title bar with its name, how many messages it has, "(3)", how many of them are new, and a
 // button that adds it to the page's dock at the bottom right (src/client/page/dock.ts) and opens its
 // panel there. Under the bar, its last few messages (LAST) and the box to reply in; more than that,
 // a line above them says how many came earlier and opens the panel, which has them all. The window
@@ -45,6 +46,8 @@ interface Message {
   earlier?: boolean
   /** the first the window shows: its header shown there, even when it follows one not shown */
   firstShown?: boolean
+  /** text the reader wrote in a submit of the form, shown as theirs before the answer to it: no message of the chat's */
+  asked?: boolean
 }
 
 /**
@@ -89,7 +92,7 @@ function Chat(props: ChatProps) {
         props.form && e.data.replyTo ? events.find(x => x.id === e.data.replyTo && x.type === props.form) : undefined
       const asked = to ? written(to, props.choices) : ''
       if (to && asked && !out.some(m => m.id === to.id))
-        out.push({ id: to.id, from: 'you', text: asked, at: new Date(to.ts) })
+        out.push({ id: to.id, from: 'you', text: asked, at: new Date(to.ts), asked: true })
       out.push({
         id: e.id,
         from: e.from === 'cli' ? 'agent' : 'you',
@@ -205,6 +208,9 @@ function Chat(props: ChatProps) {
   })
   // how many of its messages the reader hasn't read: in its title bar, and its bubble's badge
   const fresh = createMemo(() => wp.unread().filter(e => e.type === MESSAGE && e.data.chat === props.chat).length)
+  // how many messages it has, as the dock and a finished form's bar count them: its own, not the
+  // submits shown in it
+  const count = createMemo(() => messages().filter(m => !m.asked).length)
   // how many the window doesn't show (the dock's panel does)
   const earlier = createMemo(() => Math.max(0, messages().length - LAST))
 
@@ -311,16 +317,26 @@ function Chat(props: ChatProps) {
   }
 
   return (
-    <div ref={el => (win = el)} class="wp-chat-window" data-chat={props.chat} data-form={props.form ?? undefined}>
-      <div class="wp-chat-bar">
-        <span class="wp-chat-name">
-          <span class="wp-chat-title">{props.chat}</span>
-          <Show when={fresh()}>{n => <span class="wp-chat-fresh">{n()} new</span>}</Show>
+    // the page's window (base.css .wp-window): on its own, a framed window; in a form, a band across
+    // the form's window, edge to edge
+    <div
+      ref={el => (win = el)}
+      class={props.form ? 'wp-window wp-window-band wp-chat-window' : 'wp-window wp-chat-window'}
+      data-chat={props.chat}
+      data-title={props.title ?? undefined}
+      data-form={props.form ?? undefined}
+    >
+      <div class="wp-window-bar">
+        <span class="wp-window-name">
+          {/* its title: its label, else its name */}
+          <span class="wp-window-title">{props.title ?? props.chat}</span>
+          <span class="wp-window-count">({count()})</span>
         </span>
+        <Show when={fresh()}>{n => <span class="wp-window-fresh">{n()} new</span>}</Show>
         {/* lit while it is in the dock (dock.ts marks the window `data-wp-docked`) */}
         <button
           type="button"
-          class="wp-chat-button"
+          class="wp-window-button"
           data-wp-chat-dock
           title="Add it to the dock, bottom right"
           aria-label="dock"

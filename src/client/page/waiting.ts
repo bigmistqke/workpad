@@ -1,7 +1,7 @@
 // How the page shows what waits for the reader: its open questions and the agent's messages they
 // haven't read (status.ts). The core marks each named form with where it stands (open, pending, received,
 // handled, settled; see `api.forms.on`); the page styles those marks (base.css), folds a finished
-// form into a box with its question, its answer and its chat's bar, counts them in the tab title, and puts a pill in the page's corner
+// form's window to its question, its answer and a bar for each of its chats, counts them in the tab title, and puts a pill in the page's corner
 // (cycle.ts), "unread" for the messages, going from one to the next (shift-click: the one before),
 // saying where the reader is among them ("2 of 5"), with a ✕ that puts it away until another message
 // comes. An open question has no pill: its form says "● unanswered" where it is. A message is found on the page by its
@@ -16,7 +16,7 @@ import { isQuestionName, settleOf } from '../../status.ts'
 import { answerParts } from '../forms'
 import { land, reveal } from '../scroll'
 import { cycle, topOf, type Cycle } from './cycle'
-import { byChat, oneLine } from './dock'
+import { byChat, count, oneLine } from './dock'
 import { WAITING_HASH } from './elsewhere'
 
 let main: HTMLElement
@@ -66,17 +66,18 @@ let unreadShown = false
 // stay unread (the tab title still counts them)
 let dismissed: Set<string> | null = null
 
-// A finished question folds into one box, whether the reader answered it with the form (an agent
-// received it, or handled it) or it was settled in its chat (or elsewhere: `workpad settle`). The box
-// has a title bar (✓, the question, and how it was decided: "received by …", "decided", "decided in
-// the chat", then "change", which opens the form again), the answer, large, and, when the form has a
-// chat, that chat's own title bar at its foot: its name, how many messages, its last one on one line,
-// and its ↘, lit while the chat is in the dock (base.css). A click on that bar puts the chat in the
-// dock and opens its panel (page/dock.ts); the box holds none of its messages. The chat's window stays
-// in the form, hidden, so the dock still knows it: an agent's new message counts on its bubble or on
-// (…), as for any chat, and opens nothing. A click anywhere else on the box opens the form again, its
-// chat window with it, until a newer decision comes. The box is the page's, put back in the form
-// after each update.
+// A finished question folds, whether the reader answered it with the form (an agent received it, or
+// handled it) or it was settled in its chat (or elsewhere: `workpad settle`). The form is a window
+// (plugins/form); folded, it shows instead its bar (✓, the question's first sentence, how it was
+// decided when that says more than the ✓, "received by …" or "in the chat", and ✎, which opens the
+// form again), the answer after a ↳, and a bar at its foot for each of its chats (base.css .wp-window-foot): its name,
+// how many messages, "(3)", how many are new, its last one on one line, and its ↘, lit while the
+// chat is in the dock (page/dock.ts marks it). A click on a chat's bar puts that chat in the dock
+// and opens its panel; the window holds none of their messages. The chats stay in the form, hidden,
+// so the dock still knows them: an agent's new message counts on its bubble or on (…), as for any
+// chat, and opens nothing. A click anywhere else on the window opens the form again, its chats with
+// it, until a newer decision comes. What it shows folded (.wp-folded) is the page's, put back in the
+// form after each update.
 
 /** What decided a finished form, so it stays open again until a newer one: its answer, or its settle. */
 function decidedBy(name: string, state: FormState, last: WpEvent | null | undefined): string | null {
@@ -84,19 +85,27 @@ function decidedBy(name: string, state: FormState, last: WpEvent | null | undefi
   return last?.id ?? null
 }
 
-/** The question a form asks, short: its title, else its first block's words. */
+/** The question a form asks, short: the title in its bar, else its first block's first sentence. */
 function question(form: HTMLFormElement) {
-  const own = '.wp-folded, .wp-form-held, .wp-form-settled, .wp-form-status, [data-block=chat-thread]'
+  const own = '.wp-folded, .wp-form-bar, .wp-form-held, .wp-form-settled, .wp-form-status, .wp-form-chat'
+  const body = form.querySelector<HTMLElement>(':scope > .wp-form-body') ?? form
   const first =
-    form.querySelector<HTMLElement>(':scope > .wp-form-title') ??
-    [...form.children].find(
+    form.querySelector<HTMLElement>(':scope > .wp-form-bar .wp-window-title') ??
+    [...body.children].find(
       (el): el is HTMLElement => el instanceof HTMLElement && !el.matches(own) && !!el.textContent?.trim(),
     )
   const text = (first?.textContent ?? '').replace(/\s+/g, ' ').trim()
-  return text.length > 160 ? `${text.slice(0, 160)}…` : text
+  // up to and with the first "?" or "." that ends a sentence
+  const sentence = /^.*?[?.](?=\s|$)/.exec(text)?.[0] ?? text
+  return sentence.length > 160 ? `${sentence.slice(0, 160)}…` : sentence
 }
 
 const plural = (n: number) => `${n} message${n === 1 ? '' : 's'}`
+
+/** A form's chats, in their order in it: its own and those written in it (plugins/form). */
+const chatsOf = (form: HTMLFormElement) => [
+  ...form.querySelectorAll<HTMLElement>(`.wp-chat-window[data-form="${CSS.escape(form.getAttribute('name') ?? '')}"]`),
+]
 
 function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefined, state: FormState) {
   let el = form.querySelector<HTMLElement>(':scope > .wp-folded')
@@ -104,18 +113,17 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
     el = document.createElement('div')
     el.className = 'wp-folded'
     el.innerHTML =
-      // the title bar: ✓, the question, how it was decided · change
-      '<div class="wp-folded-head"><span class="wp-folded-tick" aria-hidden="true">✓</span><span class="wp-folded-question"></span>' +
-      '<span class="wp-folded-change"><span class="wp-folded-how"></span> · <button type="button" class="wp-folded-reopen" title="Open the question again">change</button></span></div>' +
-      // the answer
-      '<div class="wp-folded-answer"><div class="wp-folded-choice"></div><ul class="wp-folded-choices"></ul><div class="wp-folded-text"></div></div>' +
-      // its chat's title bar
-      '<button type="button" class="wp-folded-chatbar" title="Read it in the dock"><span class="wp-folded-chat-name"></span><span class="wp-folded-chat-count"></span>' +
-      '<span class="wp-folded-chat-fresh"></span><span class="wp-folded-chat-last"></span><span class="wp-folded-chat-dock" aria-hidden="true">↘</span></button>'
+      // the window's bar: ✓ (it is decided), the question, how, when that says more, and ✎
+      '<div class="wp-window-bar wp-folded-bar"><span class="wp-folded-tick" aria-hidden="true">✓</span>' +
+      '<span class="wp-window-name"><span class="wp-window-title wp-folded-question"></span></span>' +
+      '<span class="wp-window-state wp-folded-how"></span>' +
+      '<button type="button" class="wp-window-button wp-folded-reopen" title="Change the answer" aria-label="change">✎</button></div>' +
+      // the answer, after a ↳, as a reply to it
+      '<div class="wp-folded-answer"><span class="wp-folded-arrow" aria-hidden="true">↳</span><div class="wp-folded-what">' +
+      '<div class="wp-folded-choice"></div><ul class="wp-folded-choices"></ul><div class="wp-folded-text"></div></div></div>'
     form.prepend(el)
   }
-  const thread = form.querySelector<HTMLElement>(':scope > [data-block=chat-thread]')
-  const win = thread?.querySelector<HTMLElement>('.wp-chat-window[data-chat]') ?? null
+  const chats = chatsOf(form)
   el.querySelector('.wp-folded-question')!.textContent = question(form)
   // The answer. One answer and no button: it is the answer. Else the button it was sent with (or
   // "answered"), and each answer a line under it. Nothing chosen, only written: the text, said once.
@@ -133,17 +141,17 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
       ? line.length > 280
         ? `${line.slice(0, 280)}…`
         : line
-      : thread
+      : chats.length
         ? 'settled in the chat'
         : 'answered elsewhere'
-    how = thread ? 'decided in the chat' : 'settled'
+    how = chats.length ? 'in the chat' : ''
   } else {
     const parts = answerParts(last!.data, last!.action)
     written = parts.written
     list = parts.action || parts.chosen.length > 1 ? parts.chosen : []
     head = parts.action ?? (parts.chosen.length > 1 ? 'answered' : (parts.chosen[0] ?? written.shift() ?? 'answered'))
-    // who has it, when it said ("received by …")
-    how = state === 'received' ? (api.delivery().get(last!.id)?.text ?? 'received') : 'decided'
+    // who has it, while one has it ("received by …"); handled, the ✓ says it all
+    how = state === 'received' ? (api.delivery().get(last!.id)?.text ?? 'received') : ''
   }
   el.querySelector('.wp-folded-how')!.textContent = how
   el.querySelector('.wp-folded-choice')!.textContent = head
@@ -153,29 +161,53 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
   const text = el.querySelector<HTMLElement>('.wp-folded-text')!
   text.textContent = written.join('\n\n')
   text.hidden = !written.length
-  // its chat's title bar; none without a chat
-  const bar = el.querySelector<HTMLButtonElement>('.wp-folded-chatbar')!
-  bar.hidden = !win
-  if (!win) return
-  const chat = win.dataset.chat!
-  const messages = byChat(api.events()).get(chat) ?? []
-  const fresh = api.unread().filter(e => e.type === 'chat:message' && e.data.chat === chat).length
-  const latest = messages.at(-1)
-  bar.querySelector('.wp-folded-chat-name')!.textContent = chat
-  bar.querySelector('.wp-folded-chat-count')!.textContent = messages.length ? plural(messages.length) : 'no messages yet'
-  const freshEl = bar.querySelector<HTMLElement>('.wp-folded-chat-fresh')!
-  freshEl.textContent = fresh ? `${fresh} new` : ''
-  freshEl.hidden = !fresh
-  bar.querySelector('.wp-folded-chat-last')!.textContent = latest
-    ? `${latest.from === 'cli' ? 'agent' : 'you'}: ${oneLine(String(latest.data.text ?? ''))}`
-    : ''
-  bar.setAttribute('aria-label', `chat ${chat}, ${plural(messages.length)}: read it in the dock`)
+  // a bar at its foot for each of its chats, in their order; none without a chat
+  const events = api.events()
+  const byName = byChat(events)
+  const unread = api.unread()
+  const bars = chats.map(win => {
+    const chat = win.dataset.chat!
+    let bar = el.querySelector<HTMLButtonElement>(`:scope > .wp-folded-chat[data-chat="${CSS.escape(chat)}"]`)
+    if (!bar) {
+      bar = document.createElement('button')
+      bar.type = 'button'
+      bar.className = 'wp-window-foot wp-folded-chat'
+      bar.dataset.chat = chat
+      bar.title = 'Read it in the dock'
+      bar.innerHTML =
+        '<span class="wp-window-name"><span class="wp-window-title"></span><span class="wp-window-count"></span></span>' +
+        '<span class="wp-window-fresh" hidden></span><span class="wp-window-last"></span>' +
+        '<span class="wp-window-button wp-folded-chat-dock" aria-hidden="true">↘</span>'
+    }
+    const messages = byName.get(chat) ?? []
+    const fresh = unread.filter(e => e.type === 'chat:message' && e.data.chat === chat).length
+    const latest = messages.at(-1)
+    // its title: its label, else its name (plugins/chat)
+    bar.querySelector('.wp-window-title')!.textContent = win.dataset.title || chat
+    bar.querySelector('.wp-window-count')!.textContent = count(messages.length)
+    const freshEl = bar.querySelector<HTMLElement>('.wp-window-fresh')!
+    freshEl.textContent = fresh ? `${fresh} new` : ''
+    freshEl.hidden = !fresh
+    bar.querySelector('.wp-window-last')!.textContent = latest
+      ? `${latest.from === 'cli' ? 'agent' : 'you'}: ${oneLine(String(latest.data.text ?? ''))}`
+      : ''
+    // lit while it is in the dock, as its window's ↘ (dock.ts marks both)
+    bar.toggleAttribute('data-wp-docked', win.hasAttribute('data-wp-docked'))
+    bar.setAttribute('aria-label', `chat ${chat}, ${plural(messages.length)}: read it in the dock`)
+    return bar
+  })
+  for (const old of el.querySelectorAll(':scope > .wp-folded-chat')) if (!bars.includes(old as HTMLButtonElement)) old.remove()
+  bars.forEach((bar, i) => {
+    if (el.children[2 + i] !== bar) el.insertBefore(bar, el.children[2 + i] ?? null)
+  })
 }
 
 /** A form's chat being written in: its box has the focus, or text not sent yet. It doesn't fold from under that. */
 function writing(form: HTMLFormElement) {
-  const box = form.querySelector<HTMLTextAreaElement>(':scope > [data-block=chat-thread] .wp-chat-home textarea')
-  return !!box && (document.activeElement === box || box.value.trim() !== '')
+  return chatsOf(form).some(win => {
+    const box = win.querySelector<HTMLTextAreaElement>('.wp-chat-home textarea')
+    return !!box && (document.activeElement === box || box.value.trim() !== '')
+  })
 }
 
 function show(list: FormStatus[] = forms) {
@@ -284,17 +316,18 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     order: -1,
     when: () => lateAnswers().length > 0,
   })
-  const chatOf = (form: HTMLFormElement) =>
-    form.querySelector<HTMLElement>(':scope > [data-block=chat-thread] .wp-chat-window[data-chat]')
-  // a finished form's box: its chat's bar puts the chat in the dock and opens it there; anywhere else
-  // opens the form again, to change the answer
+  const dockIt = (win: HTMLElement | null | undefined) =>
+    win?.dispatchEvent(new CustomEvent('wp-chat-dock', { bubbles: true }))
+  // a finished form: a chat's bar puts that chat in the dock and opens it there; anywhere else opens
+  // the form again, to change the answer
   main.addEventListener('click', e => {
     const target = e.target as HTMLElement
     const form = target.closest<HTMLFormElement>('form[data-wp-folded]')
-    if (!form || target.closest('[data-block=chat-thread]')) return
+    if (!form || target.closest('.wp-chat-window')) return
     e.preventDefault()
-    if (target.closest('.wp-folded-chatbar')) {
-      chatOf(form)?.dispatchEvent(new CustomEvent('wp-chat-dock', { bubbles: true }))
+    const bar = target.closest<HTMLElement>('.wp-folded-chat')
+    if (bar) {
+      dockIt(chatsOf(form).find(w => w.dataset.chat === bar.dataset.chat))
       return
     }
     const name = form.getAttribute('name')!
@@ -304,19 +337,26 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     show(forms)
     form.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')?.focus({ preventScroll: true })
   })
-  // a link to a finished form's chat (#chat:…): its chat opens in the dock, and the page goes to its
-  // box. A message in it (#message:…) is the dock's to show (page/dock.ts)
+  // a link to one of a finished form's chats (#chat:…): that chat opens in the dock, and the page goes
+  // to the form. A message in it (#message:…) is the dock's to show (page/dock.ts)
   main.addEventListener('wp-reveal', e => {
     const target = e.target as HTMLElement
     const form = target.closest<HTMLFormElement>('form[data-wp-folded]')
-    if (!form || !target.closest('[data-block=chat-thread]') || target.closest('[data-wp-id]')) return
-    chatOf(form)?.dispatchEvent(new CustomEvent('wp-chat-dock', { bubbles: true }))
+    if (!form || target.closest('[data-wp-id]')) return
+    // the chat the link is to: the element with its id holds its window (not the form, whose own
+    // link goes to the form)
+    const win =
+      target.closest<HTMLElement>('.wp-chat-window') ??
+      target.closest('[data-block=chat-thread]')?.querySelector<HTMLElement>('.wp-chat-window') ??
+      null
+    if (!win || !chatsOf(form).includes(win)) return
+    dockIt(win)
     const detail = (e as CustomEvent<{ land?: HTMLElement } | null>).detail
     if (detail) detail.land = form
   })
   // a chat's box left with nothing in it: its form folds if it was decided meanwhile
   main.addEventListener('focusout', e => {
-    if ((e.target as HTMLElement).matches?.('form > [data-block=chat-thread] textarea')) setTimeout(() => show())
+    if ((e.target as HTMLElement).matches?.('form .wp-chat-window[data-form] textarea')) setTimeout(() => show())
   })
   // a form's chat drawn: its bar knows it
   document.addEventListener('wp-chat-window', () => show())

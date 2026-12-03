@@ -53,35 +53,33 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   })
   assert.equal(s.pill, null, 'no pill: the form says it is unanswered')
 
-  // no frame around it: it says so in a quiet word at the right of its first line, in the accent
-  const mark = await page.$eval('form[name=pick]', f => {
-    const first = f.firstElementChild as HTMLElement
-    const word = getComputedStyle(first, '::before')
-    const text = document.createRange()
-    text.selectNodeContents(first)
+  // a window: framed, and where it stands is a quiet word in its bar, after the title, in the accent
+  const look = () => page.$eval('form[name=pick]', f => {
+    const bar = f.querySelector<HTMLElement>(':scope > .wp-form-bar')!
+    const state = bar.querySelector<HTMLElement>('.wp-form-state')!
+    const word = getComputedStyle(state, '::before')
     const probe = document.body.appendChild(document.createElement('i'))
     probe.style.color = 'var(--accent)'
     const accent = getComputedStyle(probe).color
     probe.remove()
-    const box = first.getBoundingClientRect()
+    const title = bar.querySelector('.wp-window-title')?.getBoundingClientRect()
+    const box = state.getBoundingClientRect()
     return {
-      ring: getComputedStyle(f, '::before').content,
-      rules: getComputedStyle(f).borderTopStyle,
+      frame: getComputedStyle(f).borderLeftStyle,
       word: word.content,
-      color: word.color === accent,
-      right: word.float,
-      width: parseFloat(word.width),
-      // the question's text stays left of the word, on the same line
-      clear: text.getBoundingClientRect().right <= box.right - parseFloat(word.width) + 1,
-      line: Math.round(text.getClientRects()[0].top - box.top),
+      color: getComputedStyle(state).color === accent,
+      after: !title || box.left >= title.right - 1,
     }
   })
-  assert.equal(mark.ring, 'none', 'no ring around the form')
-  assert.equal(mark.rules, 'solid', 'its rules above and below, as any form')
+  // its colour eases in (a transition): as it ends
+  const mark = await until('in the accent', async () => {
+    const m = await look()
+    return m.color ? m : null
+  })
+  assert.equal(mark.frame, 'solid', 'framed all round: a window')
   assert.equal(mark.word, '"● unanswered"')
   assert.equal(mark.color, true, 'in the accent')
-  assert.equal(mark.right, 'right')
-  assert.ok(mark.width > 40 && mark.clear, `beside the question, at the right (${JSON.stringify(mark)})`)
+  assert.ok(mark.after, 'after the title')
 
   // the header's dot: live, and whether an agent listens
   const dot = () => page.$eval('.wp-live', d => [d.hasAttribute('data-agent'), d.getAttribute('title') ?? ''] as const)
@@ -121,7 +119,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
     return x.attrs.includes('data-wp-folded') && x.attrs.includes('data-wp-received') ? x : null
   })
   await until('says received', () =>
-    page.evaluate(() => document.querySelector('.wp-folded-change')?.textContent === 'received · change' || null),
+    page.evaluate(() => document.querySelector('.wp-folded-how')?.textContent === 'received' || null),
   )
   // the agent acted on it: handled, the form is decided
   proj.cli('handled', got.id)
@@ -431,7 +429,7 @@ Nothing to answer.
   assert.deepEqual(await dots(), [true, false], 'the step with the question, filled; the other not')
   // the form in it says so too
   assert.equal(
-    await page.$eval('form[name=ask] > :first-child', el => getComputedStyle(el, '::before').content),
+    await page.$eval('form[name=ask] .wp-form-state', el => getComputedStyle(el, '::before').content),
     '"● unanswered"',
   )
   // answered: the dot is plain again

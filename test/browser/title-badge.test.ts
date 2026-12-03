@@ -31,7 +31,7 @@ test('a badge ending a title: on its first line at the right, the title wrapping
       const t = title.getBoundingClientRect()
       const e = end.getBoundingClientRect()
       const line = parseFloat(getComputedStyle(title).lineHeight)
-      const next = title.closest('header, .wp-tl-title, .wp-form-title, h2')!.nextElementSibling ?? title.parentElement!.nextElementSibling
+      const next = title.closest('header, .wp-tl-title, .wp-form-bar, h2')!.nextElementSibling ?? title.parentElement!.nextElementSibling
       return {
         text: end.textContent!.trim(),
         // on the first line: its middle within the title's first line

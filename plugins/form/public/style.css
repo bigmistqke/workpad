@@ -1,10 +1,16 @@
-/* a form reads as a set-off part of the article: hairline rules above and below, no box */
+/* A form is a window (base.css .wp-window): its bar holds its title and where it stands
+   (.wp-form-state, said by base.css from the core's marks), its body the question, ordinary
+   markdown, set out as a set-off part of the article is. A chat in it is a band across the window
+   (.wp-form-chat): edge to edge, its bar ruled above and below, its messages and box under it.
+   A form without the window (an action: plugins/action) is ruled above and below, no box. */
 .wp-form {
-  /* a block; where it stands is a word at the right of its first line (base.css) */
   margin: var(--gap-block) 0;
   padding: 1.6em 0 1.7em;
   border-top: var(--hairline) solid var(--border);
   border-bottom: var(--hairline) solid var(--border);
+}
+.wp-form,
+.wp-form-body {
   display: grid;
   /* one column, as wide as the form: wide content (a code block) scrolls inside it, not past it */
   grid-template-columns: minmax(0, 1fr);
@@ -13,21 +19,51 @@
      room is left below it, instead of spread between its parts */
   align-content: start;
 }
+/* the window: its frame, not rules; nothing clipped at its edges (a select's focus ring, the mark
+   of a new block), so its bar has the corners itself */
+form.wp-form.wp-window {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: var(--hairline) solid var(--border);
+  overflow: visible;
+}
+.wp-form-bar {
+  border-radius: var(--radius, 6px) var(--radius, 6px) 0 0;
+}
+/* its body: its own spacing, no scrolling of its own */
+.wp-window-body.wp-form-body {
+  overflow: visible;
+  flex: 1 1 auto;
+}
 .wp-form-pending {
   min-height: 72px;
 }
-/* the form's body is markdown: its first and last blocks sit flush with the rules */
-.wp-form > :first-child {
+/* the form's body is markdown: its first and last blocks sit flush with its edges */
+:is(.wp-form, .wp-form-body) > :first-child {
   margin-top: 0;
 }
-.wp-form > :last-child {
+:is(.wp-form, .wp-form-body) > :last-child {
   margin-bottom: 0;
 }
-.wp-form > :is(p, ul, ol, table, .wp-grid, div) {
+:is(.wp-form, .wp-form-body) > :is(p, ul, ol, table, .wp-grid, div) {
   margin-top: 0;
   margin-bottom: 0;
 }
-/* its label, `:::form[Title]`: its title, as a heading of the page's third level (base.css) */
+/* its title, in its bar: the whole question, wrapping (a badge ending it at its right, base.css
+   .wp-title-end); where it stands on its first line */
+.wp-form-bar {
+  align-items: baseline;
+}
+.wp-form-bar > .wp-window-name {
+  white-space: normal;
+}
+.wp-form-bar .wp-window-title {
+  flex: 1;
+  overflow: visible;
+  padding-block: var(--space-2xs);
+}
+/* an action's label (plugins/action), as a heading of the page's third level (base.css) */
 .wp-form-title {
   font-family: var(--serif);
   font-weight: 500;
@@ -36,10 +72,23 @@
   letter-spacing: -0.01em;
   margin: 0;
 }
-/* the question: a first paragraph all in bold, as the form's docs write it, reads as its title */
-.wp-form > p:first-child:has(> strong:only-child) {
-  font-size: 1.3em;
-  line-height: 1.3;
+/* a chat in the form: a band across its window (base.css .wp-window-band), from edge to edge; at
+   the form's foot, down to its edge, and its corners the form's */
+.wp-form-chat > * {
+  display: block;
+}
+.wp-form-body > .wp-form-chat:last-child {
+  margin-bottom: calc(-1 * var(--wp-window-pad));
+}
+.wp-form-body > .wp-form-chat:last-child .wp-window-band {
+  border-bottom: 0;
+  border-radius: 0 0 var(--radius, 6px) var(--radius, 6px);
+}
+.wp-form-body > .wp-form-chat:first-child {
+  margin-top: calc(-1 * var(--wp-window-pad));
+}
+.wp-form-body > .wp-form-chat:first-child .wp-window-band {
+  border-top: 0;
 }
 
 /* an inline option, :radio[…] or :checkbox[…]: the input and its label read as one */
@@ -165,7 +214,7 @@
   color: var(--accent-text);
   border-color: var(--accent);
 }
-.wp-card .wp-form {
+.wp-card .wp-form:not(.wp-window) {
   padding: 0;
   border: 0;
   margin: 0.6em 0 0;

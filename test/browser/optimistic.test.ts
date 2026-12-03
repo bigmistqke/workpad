@@ -44,9 +44,9 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
       button: f.querySelector('button')!.textContent,
       send: f.querySelector('button')!.getAttribute('data-wp-send'),
       fill: getComputedStyle(f.querySelector('button')!).backgroundColor,
-      // the word at the right of its first line saying where it stands, and its colour
-      word: getComputedStyle(f.firstElementChild!, '::before').content,
-      outline: getComputedStyle(f.firstElementChild!, '::before').color,
+      // the word in its bar saying where it stands, and its colour
+      word: getComputedStyle(f.querySelector('.wp-form-state')!, '::before').content,
+      outline: getComputedStyle(f.querySelector('.wp-form-state')!, '::before').color,
     }))
   const color = (name: string) =>
     page.evaluate(name => {

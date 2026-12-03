@@ -6,6 +6,10 @@
    overrides a colour for both at once: `--accent: light-dark(#c2410c, #fb923c)`. */
 :root {
   color-scheme: light dark;
+  /* a window's title (.wp-window-title): its face, size and weight, the same in every window */
+  --wp-window-title-font: var(--serif);
+  --wp-window-title-size: 1rem;
+  --wp-window-title-weight: 500;
   --bg: light-dark(#fdfdfc, #131417);
   --surface: light-dark(#ffffff, #191a1e);
   --text: light-dark(#1b1c1e, #e4e5e7);
@@ -147,12 +151,12 @@ main > :first-child {
 /* what follows a heading is the heading's step away, a heading too: headings one after another
    don't add up their space */
 #wp-main > :is(h1, h2, h3, h4, h5, h6) + *,
-:is(.wp-form, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > :is(h1, h2, h3, h4, h5, h6) + * {
+:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > :is(h1, h2, h3, h4, h5, h6) + * {
   margin-top: 0;
 }
 /* a heading right under a heading heads the same thing: closer, the group step */
 #wp-main > :is(h1, h2, h3, h4, h5, h6):has(+ :is(h2, h3, h4, h5, h6)),
-:is(.wp-form, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > :is(h1, h2, h3, h4, h5, h6):has(+ :is(h2, h3, h4, h5, h6)) {
+:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > :is(h1, h2, h3, h4, h5, h6):has(+ :is(h2, h3, h4, h5, h6)) {
   margin-bottom: var(--gap-heading-next);
 }
 
@@ -243,7 +247,7 @@ li > :is(ul, ol) {
    half (below), so the same order holds at every level: a container's parts are closer to each
    other than its headings are to them, and those closer than a heading is to what came before. */
 :root,
-:is(.wp-form, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > * {
+:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > * {
   --gap-section: calc(var(--rhythm) * 4); /* above a section's heading (h2) */
   --gap-subsection: calc(var(--rhythm) * 3); /* above a subsection's heading (h3), between steps */
   --gap-heading: calc(var(--rhythm) * 2); /* under a heading or a step's title, to what it heads */
@@ -258,7 +262,7 @@ li > :is(ul, ol) {
    is part of it, so it is spaced at half the article's rhythm, by the same steps. A wide block
    keeps to it, and a grid takes its columns from the room it has (--wp-room). Set on the
    children, so the container's own margins stay those of a block. */
-:is(.wp-form, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > * {
+:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > * {
   --rhythm: calc(var(--text-size) * 0.6);
   /* a heading in a container is closer to what it heads than in the article: a third of the space
      before it, not a half */
@@ -985,13 +989,6 @@ button:hover {
   transition: --wp-new-color 1.2s ease 1s;
 }
 
-/* finished and folded into its box (.wp-folded): the box is its frame, no rules above and below */
-form.wp-form[data-wp-folded] {
-  padding: 0;
-  border: 0;
-  gap: 0;
-  margin: var(--gap-block) 0;
-}
 /* named forms: the core marks where each stands (data-wp-open, -pending, -received, -handled); this is how that looks */
 /* the button a form was sent with says how that goes (forms.ts): the answer is the form's already
    (optimistic), the button grey while the server hasn't confirmed it, green a moment once it has,
@@ -1047,60 +1044,44 @@ form[data-wp-just-sent] {
   font-weight: var(--weight-strong);
 }
 
-/* where a question stands, said in a quiet word at the right of its first line (its title, or the
-   first line of its question), in the colour of the state: "● unanswered" (the accent) while it
+/* where a question stands, said in a quiet word in its window's bar, after its title
+   (.wp-form-state, plugins/form), in the colour of the state: "● unanswered" (the accent) while it
    waits for the reader, or the agent asks again; "● sending" (grey) while the answer is on its way
    and "● waiting for an agent" while no agent has received it; "● received" (a muted green) once
-   one is on it; "● not sent" (red) when it never got there. Gone once the agent handled it. No
-   frame around the form: it keeps its rules above and below, in a timeline as anywhere.
-   The word is a float in the first block's ::before, so a long title wraps beside it, as a badge
-   ending a title does (.wp-title-end); --wp-title-line centres it on that block's first line. Only
-   blocks that flow text take it: in a grid or a code block a float has no line to sit on. */
+   one is on it; "● not sent" (red) when it never got there. Nothing once the agent handled it. */
 form.wp-form {
   position: relative;
 }
 form.wp-form[data-wp-open] {
   --wp-state-text: '● unanswered';
-  --wp-state-color: var(--accent);
+  --wp-window-state-color: var(--accent);
 }
 form.wp-form[data-wp-received] {
   --wp-state-text: '● received';
-  --wp-state-color: color-mix(in srgb, var(--ok) 70%, var(--muted));
+  --wp-window-state-color: color-mix(in srgb, var(--ok) 70%, var(--muted));
 }
 form.wp-form[data-wp-pending] {
   --wp-state-text: '● waiting for an agent';
-  --wp-state-color: var(--wp-sending);
+  --wp-window-state-color: var(--wp-sending);
 }
 form.wp-form[data-wp-state='sending'] {
   --wp-state-text: '● sending';
-  --wp-state-color: var(--wp-sending);
+  --wp-window-state-color: var(--wp-sending);
 }
 form.wp-form[data-wp-state='failed'] {
   --wp-state-text: '● not sent';
-  --wp-state-color: var(--bad);
+  --wp-window-state-color: var(--bad);
 }
+/* its own state only: a form in a chat message in it has its own */
 form.wp-form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-state='sending'], [data-wp-state='failed'])
-  > :first-child:is(.wp-form-title, p, h2, h3, h4, h5, h6, ul, ol, blockquote) {
-  --wp-title-line: 1lh;
-}
-form.wp-form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-state='sending'], [data-wp-state='failed'])
-  > :first-child:is(.wp-form-title, p, h2, h3, h4, h5, h6, ul, ol, blockquote)::before {
+  > .wp-form-bar
+  > .wp-form-state::before {
   content: var(--wp-state-text);
-  float: right;
-  display: flex;
-  align-items: center;
-  height: var(--wp-title-line);
-  margin-left: var(--space-lg);
-  font: 500 0.75rem/1 var(--sans);
-  letter-spacing: 0;
-  color: var(--wp-state-color);
-  white-space: nowrap;
-  transition: color 0.2s;
 }
 /* settled: answered elsewhere (`workpad settle`), or a question in a message under a form decided
    before it was answered; it asks nothing,
    so no word for its state, and it steps back (folded, it is a finished question's box: below) */
-form[data-wp-settled] > :not(.wp-form-settled, .wp-form-title, [data-block='chat-thread'], .wp-folded) {
+form[data-wp-settled] > .wp-form-body > :not(.wp-form-settled, .wp-form-chat) {
   opacity: 0.55;
 }
 /* settled by a chat message: a line at its top links to it */
@@ -1111,7 +1092,7 @@ form[data-wp-settled] > :not(.wp-form-settled, .wp-form-title, [data-block='chat
 }
 /* held: an agent put it on hold (`workpad hold`); it waits on something else, not on the reader,
    so no word for its state; it steps back, and says why at its top */
-form[data-wp-held] > :not(.wp-form-held, .wp-form-title, [data-block='chat-thread']) {
+form[data-wp-held] > .wp-form-body > :not(.wp-form-held, .wp-form-chat) {
   opacity: 0.55;
 }
 .wp-form-held {
@@ -1121,9 +1102,9 @@ form[data-wp-held] > :not(.wp-form-held, .wp-form-title, [data-block='chat-threa
 }
 
 /* A finished question (answered with the form and received or handled, or settled in its chat) folds
-   into one box, framed as a chat's window is: a title bar with ✓, the question, how it was decided ·
-   change; the answer, large; and its chat's own title bar at its foot (waiting.ts). Nothing else of
-   the form shows; a click on the box opens it again. */
+   (waiting.ts): its window shows instead its bar with ✓, the question's first sentence, how it was
+   decided when that says more ("received by …", "in the chat") and ✎; the answer after a ↳; and a bar at its foot for each of its chats (.wp-window-foot). Nothing else of
+   the form shows; a click on it opens it again. */
 form[data-wp-folded] {
   cursor: pointer;
 }
@@ -1131,69 +1112,47 @@ form[data-wp-folded] > :not(.wp-folded) {
   display: none !important;
 }
 .wp-folded {
-  border: var(--hairline) solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
-  overflow: hidden;
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
-/* its title bar, as a window's (.wp-window-bar) */
-.wp-folded-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-xs) var(--space-xl);
-  min-height: 32px;
-  box-sizing: border-box;
-  border-bottom: var(--hairline) solid var(--border);
-  background: var(--tint, var(--bg));
-  font: var(--ui-small)/var(--ui-line-height) var(--sans);
-  color: var(--muted);
+.wp-folded-bar {
+  border-radius: var(--radius, 6px) var(--radius, 6px) 0 0;
 }
 .wp-folded-tick {
   flex: none;
   color: var(--ok);
   font-weight: var(--weight-strong);
 }
-.wp-folded-question {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--text);
-  font-weight: var(--weight-strong);
-}
-.wp-folded-change {
-  flex: none;
-  font-size: var(--ui-tiny);
-}
+.wp-folded-tick,
 .wp-folded-reopen {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  font-family: var(--sans);
 }
-/* the box opens the form again on a click, its chat's bar aside: "change" says so on hover */
-.wp-folded:hover:not(:has(.wp-folded-chatbar:hover)) .wp-folded-change {
+/* the form opens again on a click, its chats' bars aside: its ✎ says so on hover */
+.wp-folded:hover:not(:has(.wp-folded-chat:hover)) .wp-folded-reopen {
   color: var(--accent);
 }
-form[data-wp-just-sent] .wp-folded-change {
+form[data-wp-just-sent] .wp-folded-how {
   color: var(--ok);
   font-weight: var(--weight-strong);
 }
-/* the answer: what was chosen, large; what was written under it */
+/* the answer, after a muted ↳: what was chosen; what was written under it */
 .wp-folded-answer {
   display: grid;
-  gap: var(--space-sm);
+  grid-template-columns: 1.2em minmax(0, 1fr);
+  gap: 0 var(--space-sm);
   padding: var(--space-lg) var(--space-xl);
 }
+.wp-folded-arrow {
+  color: var(--muted);
+  font: var(--ui-small) / 1 var(--sans);
+  padding-top: 0.35em;
+}
+.wp-folded-what {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+}
 .wp-folded-choice {
-  font: 500 calc(var(--text-size) * 1.2) / 1.35 var(--serif);
+  font: 600 calc(var(--text-size) * 1.1) / 1.4 var(--serif);
   color: var(--text);
   display: -webkit-box;
   -webkit-line-clamp: 4;
@@ -1209,8 +1168,6 @@ form[data-wp-just-sent] .wp-folded-change {
   overflow: hidden;
 }
 .wp-folded-text[hidden],
-.wp-folded-chatbar[hidden],
-.wp-folded-chat-fresh[hidden],
 .wp-folded-choices[hidden] {
   display: none;
 }
@@ -1235,57 +1192,12 @@ form[data-wp-just-sent] .wp-folded-change {
   left: -0.8em;
   color: var(--muted);
 }
-/* its chat's title bar, as the chat's window has it: its name, how many messages, its last one, the
-   ↘ (lit while it is in the dock); a click reads it in the dock */
-.wp-folded-chatbar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  width: 100%;
-  min-height: 32px;
-  box-sizing: border-box;
-  padding: var(--space-xs) var(--space-xl);
-  margin: 0;
-  border: 0;
-  border-top: var(--hairline) solid var(--border);
-  border-radius: 0;
-  background: var(--tint, var(--bg));
-  color: var(--muted);
-  font: var(--ui-small)/var(--ui-line-height) var(--sans);
-  text-align: left;
-  cursor: pointer;
+/* the last chat's bar has the window's lower corners */
+.wp-folded-chat:last-child {
+  border-radius: 0 0 var(--radius, 6px) var(--radius, 6px);
 }
-.wp-folded-chat-name {
-  flex: none;
-  color: var(--text);
-  font-weight: var(--weight-strong);
-}
-.wp-folded-chat-count {
-  flex: none;
-  font-size: var(--ui-tiny);
-}
-.wp-folded-chat-fresh {
-  flex: none;
-  color: var(--accent);
-  font-weight: var(--weight-strong);
-  font-size: var(--ui-tiny);
-}
-.wp-folded-chat-last {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-style: italic;
-}
-.wp-folded-chat-dock {
-  flex: none;
-}
-.wp-folded-chatbar:hover {
-  color: var(--text);
-}
-/* in the dock: its ↘ lit, as the window's (only a colour: no display turns on :has()) */
-form:has(> [data-block='chat-thread'] .wp-chat-window[data-wp-docked]) .wp-folded-chat-dock {
+/* in the dock: its ↘ lit, as its window's (dock.ts marks it) */
+.wp-folded-chat[data-wp-docked] .wp-folded-chat-dock {
   color: var(--accent);
   font-weight: var(--weight-strong);
 }
@@ -1801,6 +1713,10 @@ a.wp-count:hover {
   cursor: pointer;
   white-space: nowrap;
 }
+/* a chat's name: in the windows' title face (.wp-window-title) */
+.wp-chat-dock-bubble:not(.wp-chat-more) > .wp-chat-dock-name {
+  font: var(--wp-window-title-weight) var(--wp-window-title-size) / 1.2 var(--wp-window-title-font);
+}
 /* the ×: takes the chat out of the dock (dock.ts) */
 .wp-chat-dock-close {
   padding: var(--space-sm) var(--space-lg) var(--space-sm) var(--space-sm);
@@ -1890,12 +1806,20 @@ a.wp-count:hover {
   background: var(--tint, var(--surface));
 }
 .wp-chat-list-name {
-  font-weight: var(--weight-strong);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: flex;
+  gap: var(--space-sm);
+  align-items: baseline;
+  min-width: 0;
+  color: var(--muted);
   white-space: nowrap;
 }
-.wp-chat-list-row[data-orphan] .wp-chat-list-name {
+.wp-chat-list-title {
+  color: var(--text);
+  font: var(--wp-window-title-weight) var(--wp-window-title-size) / 1.35 var(--wp-window-title-font);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wp-chat-list-row[data-orphan] .wp-chat-list-title {
   color: var(--muted);
 }
 .wp-chat-list-in {
@@ -1909,8 +1833,9 @@ a.wp-count:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* a chat's panel: fixed above the bubbles, its messages scrolling inside it, never the page */
-.wp-chat-panel {
+/* a chat's panel: a window (.wp-window) fixed above the bubbles, its messages scrolling inside it,
+   never the page */
+.wp-chat-panel.wp-window {
   position: fixed;
   inset: auto 16px calc(16px + var(--wp-inset-bottom, 0px) + 46px) auto;
   margin: 0;
@@ -1930,43 +1855,9 @@ a.wp-count:hover {
 .wp-chat-panel:popover-open {
   display: flex;
 }
-.wp-chat-panel-bar {
+/* its bar is the window's (.wp-window-bar): its name, "(n)", ↖ and ✕ */
+.wp-chat-panel > .wp-window-bar {
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-xs) var(--space-xl);
-  min-height: 34px;
-  box-sizing: border-box;
-  border-bottom: var(--hairline) solid var(--border);
-  background: var(--tint, var(--bg));
-  font: var(--ui-small)/var(--ui-line-height) var(--sans);
-  color: var(--muted);
-}
-.wp-chat-panel-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text);
-  font-weight: var(--weight-strong);
-}
-/* its icons (↖, ✕): nothing around them, the last one's glyph where the messages end */
-.wp-chat-panel-button {
-  flex: none;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: var(--ui-small)/1 var(--sans);
-  cursor: pointer;
-}
-.wp-chat-panel-button[hidden] {
-  display: none;
-}
-.wp-chat-panel-button:hover {
-  color: var(--text);
 }
 .wp-chat-panel-note {
   flex: none;
@@ -2040,9 +1931,23 @@ a.wp-count:hover {
   border: var(--hairline) solid var(--border);
 }
 
-/* a window around a block (src/pages/window.ts, window.ts here): a header like a browser window's,
-   with its label, open on its own, fill the window */
+/* The window: the one frame of workpad's boxes. A window around a block (src/pages/window.ts, the
+   `:window` block, compose=window), a chat (plugins/chat), a form, open or finished (plugins/form,
+   waiting.ts), and a chat's panel in the dock (dock.ts) are each one:
+     .wp-window          the frame
+     .wp-window-bar      the bar on top: .wp-window-name (its .wp-window-title, and a quiet
+                         .wp-window-count after it), then .wp-window-state (a word in
+                         --wp-window-state-color, or .wp-window-fresh in the accent), then its
+                         .wp-window-button icons, flush right, nothing around them
+     .wp-window-body     what it shows
+     .wp-window-foot     a bar at its foot, for what hangs off it (a finished form's chats): the
+                         bar's look, a rule above it, .wp-window-last for its last line
+     .wp-window-band     a window drawn as a band across the window it is in (a chat in a form):
+                         edge to edge, no frame of its own, its bar ruled above and below
+   The bar is padded as far on the right as on the left, so its last icon ends where the body's text
+   does. */
 .wp-window {
+  --wp-window-pad: var(--space-xl);
   margin: var(--gap-block) 0;
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius, 6px);
@@ -2056,7 +1961,7 @@ a.wp-count:hover {
   margin-bottom: 0;
 }
 .wp-window-body {
-  padding: var(--space-xl) var(--space-xl);
+  padding: var(--wp-window-pad);
   overflow: auto;
 }
 .wp-window-body img,
@@ -2066,32 +1971,92 @@ a.wp-count:hover {
   height: auto;
   margin: 0 auto;
 }
-.wp-window-bar {
+.wp-window-bar,
+.wp-window-foot {
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-xl);
+  gap: var(--space-md);
+  padding: var(--space-xs) var(--wp-window-pad, var(--space-xl));
   min-height: 32px;
   box-sizing: border-box;
-  border-bottom: var(--hairline) solid var(--border);
   background: var(--tint, var(--bg));
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
+}
+.wp-window-bar {
+  border-bottom: var(--hairline) solid var(--border);
+}
+/* at the foot: a button across the window, a rule above it */
+.wp-window-foot {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: var(--hairline) solid var(--border);
+  border-radius: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.wp-window-foot:hover {
+  color: var(--text);
+  background: var(--tint, var(--bg));
+  border-color: var(--border);
+}
+.wp-window-foot[hidden] {
+  display: none;
 }
 .wp-window-name {
   flex: 1;
   min-width: 0;
   display: flex;
-  gap: var(--space-md);
+  gap: var(--space-sm);
   align-items: baseline;
   overflow: hidden;
   white-space: nowrap;
 }
+/* a foot bar's name keeps to its words: its last line takes the room */
+.wp-window-foot > .wp-window-name {
+  flex: none;
+  max-width: 50%;
+}
+/* a window's title: one face for every window (--wp-window-title-font, set on :root, so the dock's
+   bubbles and list name chats in it too), in the text's colour; what else the bar says, its state
+   and icons, in the UI's */
 .wp-window-title {
   color: var(--text);
-  font-weight: var(--weight-strong);
+  font: var(--wp-window-title-weight) var(--wp-window-title-size) / 1.35 var(--wp-window-title-font);
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* how many messages, "(3)", right after the name */
+.wp-window-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.wp-window-state {
+  flex: none;
+  font-size: var(--ui-tiny);
+  white-space: nowrap;
+  color: var(--wp-window-state-color, var(--muted));
+  transition: color 0.2s;
+}
+/* how many are new: the accent */
+.wp-window-fresh {
+  flex: none;
+  color: var(--accent);
+  font-weight: var(--weight-strong);
+  font-size: var(--ui-tiny);
+}
+.wp-window-fresh[hidden] {
+  display: none;
+}
+/* a foot bar's last line: what was said last, on one line */
+.wp-window-last {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-style: italic;
 }
 .wp-window-address {
   font-family: var(--mono, monospace);
@@ -2099,22 +2064,43 @@ a.wp-count:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* its icons: nothing around them, only the glyph; its name is its aria-label, what it does its title */
 .wp-window-button {
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 26px;
+  min-width: 1em;
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-sm);
   background: none;
   color: var(--muted);
+  font: var(--ui-small)/1 var(--sans);
   cursor: pointer;
 }
+.wp-window-button[hidden] {
+  display: none;
+}
 .wp-window-button:hover {
-  background: color-mix(in srgb, var(--text) var(--tint-faint), transparent);
+  background: none;
   color: var(--text);
+}
+/* on (a chat in the dock): lit */
+.wp-window-button[aria-pressed='true']:not([data-wp-maximize]) {
+  color: var(--accent);
+  font-weight: var(--weight-strong);
+}
+/* a band across the window it is in: as wide as that window, edge to edge, its bar ruled above
+   and below, no frame of its own */
+.wp-window.wp-window-band {
+  margin: 0 calc(-1 * var(--wp-window-pad));
+  border-width: var(--hairline) 0;
+  border-radius: 0;
+  overflow: visible;
+  background: none;
+}
+.wp-window-band > .wp-window-bar {
+  border-radius: 0;
 }
 .wp-window-restore,
 .wp-window[data-wp-maximized] .wp-window-max {
@@ -2160,7 +2146,7 @@ a.wp-count:hover {
 }
 @media (prefers-reduced-motion: reduce) {
   form button[data-wp-send],
-  form.wp-form > :first-child::before {
+  .wp-window-state {
     transition: none;
   }
 }

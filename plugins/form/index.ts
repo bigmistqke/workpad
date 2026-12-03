@@ -59,6 +59,107 @@ function markExplained(nodes: Node[]) {
 
 const recommendedTag = html`<span class="wp-form-recommended">recommended</span>`
 
+/** A node's plain words. */
+const wordsOf = (node: Node & { value?: string }): string =>
+  node.value ?? (node.children ?? []).map(n => wordsOf(n)).join('')
+
+/** Only whitespace: no content of its own. */
+const blank = (node: Node & { value?: string }) => node.type === 'text' && !node.value?.trim()
+
+/**
+ * Its first sentence (up to and with the first "?" or "." that ends one), and what follows it: the
+ * nodes split in the first text among them (not inside a link or code) where a sentence ends. All of
+ * it, and nothing after, when none ends before its end.
+ */
+function firstSentence(nodes: Node[]): [Node[], Node[]] {
+  for (const [k, n] of nodes.entries()) {
+    const value = (n as { value?: string }).value
+    if (n.type !== 'text' || !value) continue
+    const end = /[?.](?=\s+\S)/.exec(value)
+    if (!end) continue
+    const head = { ...n, value: value.slice(0, end.index + 1) } as Node
+    const tail = { ...n, value: value.slice(end.index + 1).replace(/^\s+/, '') } as Node
+    return [
+      [...nodes.slice(0, k), head],
+      [tail, ...nodes.slice(k + 1)],
+    ]
+  }
+  return [nodes, []]
+}
+
+/**
+ * The title for the form's bar, taken out of its first block (the form's label goes before it):
+ * a heading; a paragraph all in bold (`**Which logger?**`, as the docs write a question); or a
+ * paragraph that starts with a question in bold (`**Is this it?** More words…`), which keeps the
+ * words after it. Only its first sentence is the title: what follows it stays at the top of the
+ * form, as written (in bold, for a bold one). Anything else starts no title: the bar has only where
+ * the form stands.
+ */
+function takeTitle(children: Node[]): Node[] | null {
+  const i = children.findIndex(n => !blank(n))
+  const first = children[i] as (Node & { depth?: number }) | undefined
+  if (!first) return null
+  // the rest of the block, after its first sentence, in its place (or nothing)
+  const keep = (rest: Node[], wrap: (nodes: Node[]) => Node[]) =>
+    children.splice(i, 1, ...(rest.some(n => !blank(n)) ? [{ type: 'paragraph', children: wrap(rest) } as Node] : []))
+  if (first.type === 'heading') {
+    const [title, rest] = firstSentence(first.children ?? [])
+    keep(rest, nodes => nodes)
+    return title
+  }
+  if (first.type !== 'paragraph') return null
+  const parts = (first.children ?? []).filter(n => !blank(n) && n.type !== 'break')
+  const lead = first.children?.[0]
+  if (parts.length === 1 && parts[0].type === 'strong') {
+    const [title, rest] = firstSentence(parts[0].children ?? [])
+    keep(rest, nodes => [{ type: 'strong', children: nodes } as Node])
+    return title
+  }
+  if (lead?.type === 'strong' && wordsOf(lead).trim().endsWith('?')) {
+    const [title, more] = firstSentence(lead.children ?? [])
+    const rest = [...(more.some(n => !blank(n)) ? [{ type: 'strong', children: more } as Node] : []), ...(first.children ?? []).slice(1)]
+    // the words after it start the paragraph: no space or line break left before them
+    while (rest[0] && (rest[0].type === 'break' || blank(rest[0]))) rest.shift()
+    const head = rest[0] as (Node & { value?: string }) | undefined
+    if (head?.type === 'text') rest[0] = { ...head, value: head.value!.replace(/^\s+/, '') } as Node
+    first.children = rest
+    return title
+  }
+  return null
+}
+
+/**
+ * The chats written in a form (`::chat`, `:::chat{name=…}`), forms in it aside: each named in the
+ * form, `<form>/<name>`, and a bare `::chat` is the form's own chat, named as the form, put there
+ * instead of at its foot. Each gets what it needs to draw as the form's (`wp-form`, `wp-choices`).
+ * Whether the form placed its own.
+ */
+function nameChats(nodes: Node[], form: string, choices: string[]) {
+  let own = false
+  const walk = (node: Node) => {
+    if (node.type === 'containerDirective' && node.name === 'form') return
+    if ((node.type === 'containerDirective' || node.type === 'leafDirective') && node.name === 'chat') {
+      const attrs = node.attributes ?? {}
+      const written = attrs.name || attrs.id || ''
+      if (written.includes('/'))
+        throw new Error(
+          `chat name "${written}" in the form ${form} has a slash: it is named in the form, as ${form}/<name>`,
+        )
+      if (!written) own = true
+      node.attributes = {
+        ...attrs,
+        name: written ? `${form}/${written}` : form,
+        'wp-form': form,
+        'wp-choices': choices.join(' '),
+      }
+      delete node.attributes.id
+    }
+    for (const child of node.children ?? []) walk(child)
+  }
+  nodes.forEach(walk)
+  return own
+}
+
 const form: Block = {
   style,
   async html(ctx) {
@@ -77,6 +178,11 @@ const form: Block = {
     markExplained(c.children as Node[])
     const choices = [...new Set(inputs.filter(i => CHOICES.has(i.name) && i.attrs.name).map(i => i.attrs.name))]
     const hasButton = inputs.some(i => i.name === 'button')
+    // its chats: those written in it, and its own at its foot unless it placed it (or has none)
+    const noChat = !!c.chat || c.attrs.chat === 'false'
+    const placed = c.chat ? false : nameChats(c.children as Node[], name, choices)
+    // the bar's title: its label, else its first block when that is a title (takeTitle)
+    const titleNodes = c.label ? null : takeTitle(c.children as Node[])
     // the first button is the form's primary one; the markup is the button block's own
     const body = (await c.toHtml(c.children)).replace(
       '<button name="action"',
@@ -84,16 +190,31 @@ const form: Block = {
     )
     // #form:<name> goes to it, #chat:<name> to its chat (src/anchors.ts)
     const id = c.anchor('form', name)
-    // the form's chat: talk about the question, named after the form (see ../chat); one in a chat
-    // message has the chat it is in, and `chat=false` has none (a button that only starts something)
+    // the form's own chat: talk about the question, named after the form (see ../chat), at its foot
+    // unless written in it; one in a chat message has the chat it is in, and `chat=false` has none (a
+    // button that only starts something)
     const thread =
-      c.chat || c.attrs.chat === 'false' ? '' : await chatThread(c, name, { choices, anchor: c.anchor('chat', name) })
-    // its label is its title (a grid's card, when the form is an item of one); a badge ending it at
-    // its right (data-wp-title, base.css)
-    const title = c.label && html`<div class="wp-form-title" data-wp-title>${raw(c.label)}</div>`
+      noChat || placed
+        ? ''
+        : html`<div class="wp-form-chat">
+            ${raw(await chatThread(c, name, { form: name, choices, anchor: c.anchor('chat', name) }))}
+          </div>`
+    // the form is a window (base.css .wp-window): its bar holds its title (its label, a grid's card's
+    // when the form is an item of one; else takeTitle) and where it stands (.wp-form-state, said by
+    // the page from the core's marks); its body the rest, its chats bands across it
+    const titleHtml = c.label ?? (titleNodes ? await c.toHtml(titleNodes) : '')
+    // its label marked so (data-wp-label): a tab that is the form shows it as its tab already
+    const title = titleHtml
+      ? html`<span class="wp-window-title" data-wp-title ${c.label ? raw(' data-wp-label') : ''}>${raw(titleHtml)}</span>`
+      : ''
     return html`${!id ? anchorTaken('form', name) : ''}
-      <form name="${name}" class="wp-form" ${id ? html` id="${id}"` : ''}>
-        ${title}${raw(body)}${!hasButton && html`<p><button class="wp-primary">Send</button></p>`}${raw(thread)}
+      <form name="${name}" class="wp-form wp-window" ${id ? html` id="${id}"` : ''}>
+        <div class="wp-window-bar wp-form-bar">
+          <span class="wp-window-name">${title}</span><span class="wp-window-state wp-form-state"></span>
+        </div>
+        <div class="wp-window-body wp-form-body">
+          ${raw(body)}${!hasButton && html`<p><button class="wp-primary">Send</button></p>`}${thread}
+        </div>
       </form>`
   },
 }

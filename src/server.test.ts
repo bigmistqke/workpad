@@ -723,7 +723,7 @@ test("an agent's chat message is a small page: every block, its forms named in i
   const { html } = (await res.json()) as { html: string[] }
   assert.match(
     html[0]!,
-    /<form name="talk\/1" class="wp-form"\s+id="form:talk\/1">/,
+    /<form name="talk\/1" class="wp-form wp-window"\s+id="form:talk\/1">/,
     'an unnamed form numbered in its chat',
   )
   assert.equal(html[1], '', "the reader's message is no page")

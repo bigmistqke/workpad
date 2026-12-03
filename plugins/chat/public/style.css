@@ -6,72 +6,15 @@
   gap: var(--space-lg);
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
-/* A chat as a window where it is (client.tsx): a title bar like a :window's (base.css .wp-window-bar)
-   with its name, how many are new, and a button that adds it to the dock, lit while it is there. */
+/* A chat as a window where it is (client.tsx): the page's window (base.css .wp-window), its bar
+   with its name, "(n)", how many are new, and a button that adds it to the dock, lit while it is
+   there. On its own it is framed; in a form, a band across the form's window. */
 .wp-chat-window {
-  border: var(--hairline) solid var(--border);
-  border-radius: var(--radius, 6px);
-  background: var(--bg);
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
-/* under a form: a little way under the question */
-.wp-chat-window[data-form] {
-  margin-top: var(--space-xl);
-}
-.wp-chat-bar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  /* as far in on the right as on the left, as the messages below are: the last icon's glyph ends
-     where they do */
-  padding: var(--space-xs) var(--space-xl);
-  min-height: 32px;
-  box-sizing: border-box;
-  border-bottom: var(--hairline) solid var(--border);
-  border-radius: var(--radius, 6px) var(--radius, 6px) 0 0;
-  background: var(--tint, var(--bg));
-  font: var(--ui-small)/var(--ui-line-height) var(--sans);
-  color: var(--muted);
-}
-.wp-chat-name {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  gap: var(--space-md);
-  align-items: baseline;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.wp-chat-title {
-  color: var(--text);
-  font-weight: var(--weight-strong);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.wp-chat-fresh {
-  color: var(--accent);
-  font-weight: var(--weight-strong);
-}
-.wp-chat-button {
-  flex: none;
-  /* an icon only, nothing around it: its name is its aria-label, what it does its title */
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: var(--ui-small)/1 var(--sans);
-  height: 1.4rem;
-  display: inline-grid;
-  place-items: center;
-  cursor: pointer;
-}
-.wp-chat-button:hover {
-  color: var(--text);
-}
-/* in the dock: lit */
-.wp-chat-button[aria-pressed='true'] {
-  color: var(--accent);
-  font-weight: var(--weight-strong);
+/* on its own (a chat block): no margin of a block, the block spaces it */
+.wp-chat-block .wp-chat-window {
+  margin: 0;
 }
 /* its messages and box, in the window */
 .wp-chat-home > .wp-chat {

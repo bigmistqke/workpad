@@ -5,7 +5,7 @@
 // agent writes, the bubble's count goes up. A bubble's × takes its chat out of the dock. Which chats
 // are in it is the reader's, kept per page in this browser.
 //
-// At the end of the row, a (…) pill opens a list of every chat on the page, each with its last line
+// At the end of the row, a (…) pill opens a list of every chat on the page, each with "(n)" and its last line
 // and how many of its messages are unread; a click on one adds it to the dock and opens its panel.
 // The pill counts what is unread in the chats not in the dock.
 //
@@ -15,8 +15,8 @@
 // asked of the window with `wp-chat-view`. The window's ↘, and its "n earlier" line, add it to the
 // dock and open its panel (`wp-chat-dock`). A chat no longer on the page (its form removed or
 // renamed) is in the list too, marked: its talk, read-only, a record (read.ts: nothing in it is
-// unread). A finished question's box (page/waiting.ts) hides its chat's window, and its chat bar
-// docks it as the ↘ does. A message the window leaves out (earlier than the few it shows,
+// unread). A finished question (page/waiting.ts) hides its chats' windows, and the bar at its
+// foot for each docks it as the ↘ does (lit as the ↘ is: marked `data-wp-docked` here too). A message the window leaves out (earlier than the few it shows,
 // `data-earlier`, or any, in a finished question's box), asked for
 // by a link, a toast or a jump (wp-reveal), adds its chat to the dock and opens its panel, and land()
 // (scroll.ts) brings that message into view in there.
@@ -38,6 +38,9 @@ interface Entry {
 }
 
 const panelId = (name: string) => `wp-chat-panel:${name}`
+
+/** What a chat is called where it shows: its title (its block's label, plugins/chat), else its name. */
+const titleOf = (e: Entry) => e.window?.dataset.title || e.name
 
 let main: HTMLElement
 let api: Api
@@ -118,22 +121,28 @@ export const oneLine = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
+/** How many messages a chat has, as every bar and the list say it: "(3)", "(0)". */
+export const count = (n: number) => `(${n})`
+
 /** The panel for a chat: a popover with its name, the way to it on the page, and its messages. */
 function panelFor(name: string): HTMLElement {
   let panel = panels.get(name)
   if (panel) return panel
   panel = document.createElement('section')
-  panel.className = 'wp-chat-panel'
+  // the page's window (base.css .wp-window), as the chat's own on the page
+  panel.className = 'wp-window wp-chat-panel'
   panel.id = panelId(name)
   panel.popover = 'auto'
   panel.dataset.chat = name
   panel.setAttribute('aria-label', `chat ${name}`)
   panel.innerHTML = String(
-    html`<header class="wp-chat-panel-bar">
-        <span class="wp-chat-panel-name">${name}</span>
+    html`<header class="wp-window-bar">
+        <span class="wp-window-name"
+          ><span class="wp-window-title">${name}</span><span class="wp-window-count"></span
+        ></span>
         <button
           type="button"
-          class="wp-chat-panel-button"
+          class="wp-window-button"
           data-wp-chat-goto
           title="Go to where it is on the page"
           aria-label="go to it on the page"
@@ -142,7 +151,7 @@ function panelFor(name: string): HTMLElement {
         </button>
         <button
           type="button"
-          class="wp-chat-panel-button"
+          class="wp-window-button"
           popovertarget="${panelId(name)}"
           popovertargetaction="hide"
           title="Close (Esc)"
@@ -188,6 +197,8 @@ function fill(panel: HTMLElement, entry: Entry) {
   panel.toggleAttribute('data-orphan', !entry.window)
   panel.querySelector<HTMLElement>('.wp-chat-panel-note')!.hidden = !!entry.window
   panel.querySelector<HTMLElement>('[data-wp-chat-goto]')!.hidden = !entry.window
+  panel.querySelector('.wp-window-count')!.textContent = count(entry.messages.length)
+  panel.querySelector('.wp-window-title')!.textContent = titleOf(entry)
   if (!entry.window) return drawOrphan(host, entry.messages)
   delete host.dataset.drawn
   const ask = new CustomEvent<{ view?: HTMLElement }>('wp-chat-view', { detail: {} })
@@ -217,22 +228,19 @@ function drawOrphan(host: HTMLElement, messages: WpEvent[]) {
 function drawList(all: Entry[], inDock: Set<string>) {
   const rows = list.querySelector<HTMLElement>('.wp-chat-list-rows')!
   const key = JSON.stringify(
-    all.map(e => [e.name, !!e.window, inDock.has(e.name), e.unread, e.messages.length, e.messages.at(-1)?.from, e.messages.at(-1)?.data.text]),
+    all.map(e => [e.name, titleOf(e), !!e.window, inDock.has(e.name), e.unread, e.messages.length, e.messages.at(-1)?.from, e.messages.at(-1)?.data.text]),
   )
   if (rows.dataset.drawn === key) return
   rows.dataset.drawn = key
   rows.innerHTML = String(
     html`${all.map(e => {
       const last = e.messages.at(-1)
-      const line = last
-        ? `${last.from === 'cli' ? 'agent' : 'you'}: ${oneLine(String(last.data.text ?? ''))}`
-        : 'no messages yet'
-      const n = e.messages.length
+      const line = last ? `${last.from === 'cli' ? 'agent' : 'you'}: ${oneLine(String(last.data.text ?? ''))}` : ''
       const status = inDock.has(e.name)
         ? html`<span class="wp-chat-list-in">in the dock</span>`
         : e.unread
           ? html`<span class="wp-chat-dock-badge">${String(e.unread)}</span>`
-          : html`<span class="wp-chat-list-in">${n ? `${n} message${n === 1 ? '' : 's'}` : ''}</span>`
+          : html`<span class="wp-chat-list-in"></span>`
       return html`<button
         type="button"
         class="wp-chat-list-row"
@@ -240,7 +248,10 @@ function drawList(all: Entry[], inDock: Set<string>) {
         ${e.window ? '' : html`data-orphan`}
         title="${e.window ? 'Add it to the dock' : `${e.name}: no longer on this page`}"
       >
-        <span class="wp-chat-list-name">${e.window ? e.name : `⚑ ${e.name}`}</span>${status}<span
+        <span class="wp-chat-list-name"
+          ><span class="wp-chat-list-title">${e.window ? titleOf(e) : `⚑ ${e.name}`}</span>
+          <span class="wp-window-count">${count(e.messages.length)}</span></span
+        >${status}<span
           class="wp-chat-list-last"
           >${line}</span
         >
@@ -275,6 +286,9 @@ function draw() {
     win.toggleAttribute('data-wp-docked', on)
     win.querySelector('[data-wp-chat-dock]')?.setAttribute('aria-pressed', String(on))
   }
+  // a finished question's bar for the chat (page/waiting.ts): its ↘ lit too
+  for (const bar of main.querySelectorAll<HTMLElement>('.wp-folded-chat[data-chat]'))
+    bar.toggleAttribute('data-wp-docked', dockSet.has(bar.dataset.chat!))
   for (const [name, panel] of panels) fill(panel, known.get(name)!)
   shown.forEach((entry, i) => {
     const panel = panelFor(entry.name)
@@ -282,7 +296,7 @@ function draw() {
     const bubble = bubbleFor(entry.name)
     bubble.toggleAttribute('data-orphan', !entry.window)
     bubble.title = entry.window ? `open the chat ${entry.name}` : `${entry.name}: no longer on this page`
-    bubble.querySelector('.wp-chat-dock-name')!.textContent = entry.window ? entry.name : `⚑ ${entry.name}`
+    bubble.querySelector('.wp-chat-dock-name')!.textContent = entry.window ? titleOf(entry) : `⚑ ${entry.name}`
     const badge = bubble.querySelector<HTMLElement>('.wp-chat-dock-badge')!
     badge.textContent = String(entry.unread)
     badge.hidden = !entry.unread

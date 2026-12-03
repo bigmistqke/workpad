@@ -142,7 +142,7 @@ test('tabs: a row too long for the header scrolls sideways, to the tab showing; 
   const fits = await row.evaluate(r => r.scrollWidth <= r.clientWidth)
   assert.equal(fits, false, 'too many to fit: the row overflows')
   // inside the window's bar, not past it
-  const bar = await page.locator('.wp-window-bar').boundingBox()
+  const bar = await page.locator('.wp-tabs-window > .wp-window-bar').boundingBox()
   const box = await row.boundingBox()
   assert.ok(box!.x + box!.width <= bar!.x + bar!.width + 1, 'the row stays in the bar')
   // to the last: the row scrolls it into view, the page doesn't move

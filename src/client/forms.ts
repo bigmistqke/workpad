@@ -427,36 +427,36 @@ const ATTR: Record<FormState, string> = {
 }
 
 /**
- * A held form says why at its top, under its title: "⏸ on hold: waits for !2145". The line is the
+ * A held form says why at its top, under its bar: "⏸ on hold: waits for !2145". The line is the
  * page's, put back after each update; it goes once the form is released.
  */
 function showHold(form: HTMLFormElement, reason: string | null) {
-  let el = form.querySelector<HTMLElement>(':scope > .wp-form-held')
+  // at the top of its body (a form of the form plugin is a window: plugins/form), else of the form
+  const body = form.querySelector<HTMLElement>(':scope > .wp-form-body') ?? form
+  let el = body.querySelector<HTMLElement>(':scope > .wp-form-held')
   if (reason == null) return void el?.remove()
   if (!el) {
     el = Object.assign(document.createElement('p'), { className: 'wp-form-held' })
     el.setAttribute('role', 'note')
-    const title = form.querySelector(':scope > .wp-form-title')
-    if (title) title.after(el)
-    else form.prepend(el)
+    body.prepend(el)
   }
   el.textContent = reason ? `⏸ on hold: ${reason}` : '⏸ on hold'
 }
 
 /**
- * A form a chat message settled (`workpad append --settles`) says so at its top, under its title,
+ * A form a chat message settled (`workpad append --settles`) says so at its top, under its bar,
  * with a link to the message: "settled by a message in the chat". The line is the page's, put back
  * after each update; it goes once the form is open again.
  */
 function showSettled(form: HTMLFormElement, message: string | null) {
-  let el = form.querySelector<HTMLElement>(':scope > .wp-form-settled')
+  // at the top of its body (a form of the form plugin is a window: plugins/form), else of the form
+  const body = form.querySelector<HTMLElement>(':scope > .wp-form-body') ?? form
+  let el = body.querySelector<HTMLElement>(':scope > .wp-form-settled')
   if (!message) return void el?.remove()
   if (!el) {
     el = Object.assign(document.createElement('p'), { className: 'wp-form-settled' })
     el.setAttribute('role', 'note')
-    const title = form.querySelector(':scope > .wp-form-title')
-    if (title) title.after(el)
-    else form.prepend(el)
+    body.prepend(el)
   }
   const href = `#message:${message}`
   if (el.querySelector('a')?.getAttribute('href') === href) return

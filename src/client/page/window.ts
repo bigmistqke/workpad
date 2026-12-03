@@ -3,7 +3,9 @@
 // updates, which can write the block anew: by its place among the page's windows.
 import type { Api } from '../../define.ts'
 
-const windows = () => [...document.querySelectorAll<HTMLElement>('#wp-main .wp-window')]
+// those that can fill it: the windows with the button (a chat's or a form's has none)
+const windows = () =>
+  [...document.querySelectorAll<HTMLElement>('#wp-main [data-wp-maximize]')].map(b => b.closest<HTMLElement>('.wp-window')!)
 let maximized: number | null = null
 
 function apply() {
@@ -12,7 +14,7 @@ function apply() {
   all.forEach((win, i) => {
     const on = i === maximized
     win.toggleAttribute('data-wp-maximized', on)
-    const button = win.querySelector<HTMLButtonElement>('[data-wp-maximize]')
+    const button = win.querySelector<HTMLButtonElement>(':scope > .wp-window-bar [data-wp-maximize]')
     if (button) {
       button.title = on ? 'Back into the page (Esc)' : 'Fill the window'
       button.setAttribute('aria-label', button.title)

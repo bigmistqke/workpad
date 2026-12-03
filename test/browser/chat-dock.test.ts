@@ -70,7 +70,7 @@ test('a chat in the dock stays in the page: ↘ docks it and opens its panel, ×
   await page.goto(proj.url('q'))
   const win = page.locator('form[name=pick] .wp-chat-window')
   await until('its message', () => win.locator('.wp-chat-message').count())
-  assert.equal(await win.locator('.wp-chat-title').textContent(), 'pick')
+  assert.equal(await win.locator('.wp-window-title').textContent(), 'pick')
   assert.deepEqual(await bubbles(page), [], 'the dock holds only what the reader put there')
   assert.ok(await page.locator('#wp-chat-dock .wp-chat-more').isVisible(), 'the (…) is there')
   const dockButton = win.locator('[data-wp-chat-dock]')
@@ -90,7 +90,7 @@ test('a chat in the dock stays in the page: ↘ docks it and opens its panel, ×
   assert.equal(look.border, '0px')
   assert.equal(look.background, 'rgba(0, 0, 0, 0)')
   assert.equal(look.gap, look.inset, 'flush with the content below')
-  await until('read once in view', async () => (await win.locator('.wp-chat-fresh').count()) === 0 || null)
+  await until('read once in view', async () => (await win.locator('.wp-window-fresh').count()) === 0 || null)
   await shoot(page, 'chat-window-open')
 
   // ↘: a bubble in the dock, its panel open, and the window where it was, its ↘ lit
@@ -144,7 +144,7 @@ test('a chat in the dock stays in the page: ↘ docks it and opens its panel, ×
   assert.deepEqual(await openPanels(page), [], 'a reload opens nothing')
   await until('lit', async () => (await dockButton.getAttribute('aria-pressed')) === 'true' || null)
   // settled, the question is a finished box: its chat bar is the way to the chat
-  const chatBar = page.locator('form[name=pick][data-wp-folded] .wp-folded-chatbar')
+  const chatBar = page.locator('form[name=pick][data-wp-folded] .wp-folded-chat')
   await chatBar.click()
   assert.deepEqual(await openPanels(page), ['pick'])
   // ×: out of the dock, the ↘ no longer lit, and so after a reload
@@ -206,7 +206,7 @@ test(
       return l[0]?.chat === 'older' && l[0].badge === '2' ? l : null
     })
     assert.deepEqual(await openPanels(page), [], 'nothing opened')
-    assert.equal(await page.locator('.wp-chat-window[data-chat=older] .wp-chat-fresh').textContent(), '2 new')
+    assert.equal(await page.locator('.wp-chat-window[data-chat=older] .wp-window-fresh').textContent(), '2 new')
 
     // a click opens its panel; read there, its badge goes
     await page.setViewportSize({ width: 1000, height: 700 })
@@ -244,7 +244,7 @@ test(
     await page.goto(proj.url('p'))
     const more = page.locator('#wp-chat-dock .wp-chat-more')
     await more.waitFor()
-    await until('talk read, in view', async () => ((await page.locator('[data-chat=talk] .wp-chat-fresh').count()) === 0 || null))
+    await until('talk read, in view', async () => ((await page.locator('[data-chat=talk] .wp-window-fresh').count()) === 0 || null))
     assert.equal(await moreBadge(page), '')
     // the agent writes in a chat out of view and not in the dock: the (…) counts it, nothing opens
     say(proj, 'p', 'storage', 'One log per project?')
@@ -262,14 +262,15 @@ test(
       list.locator('.wp-chat-list-row').evaluateAll(rows =>
         rows.map(r => [
           (r as HTMLElement).dataset.chat,
+          r.querySelector('.wp-window-count')!.textContent,
           r.querySelector('.wp-chat-dock-badge, .wp-chat-list-in')?.textContent ?? '',
           r.querySelector('.wp-chat-list-last')!.textContent,
         ]),
       )
     assert.deepEqual(await rows(), [
-      ['talk', '1 message', 'agent: About the logger: pino.'],
-      ['storage', '2', 'agent: And rotate them daily?'],
-      ['page', '', 'no messages yet'],
+      ['talk', '(1)', '', 'agent: About the logger: pino.'],
+      ['storage', '(2)', '2', 'agent: And rotate them daily?'],
+      ['page', '(0)', '', ''],
     ])
     await shoot(page, 'chat-dock-list')
     // a click: into the dock, its panel open, the list closed
@@ -283,7 +284,7 @@ test(
     // read in its panel: the (…) count goes
     await until('read in the panel', async () => ((await moreBadge(page)) === '' || null))
     await more.click()
-    assert.deepEqual((await rows())[1].slice(0, 2), ['storage', 'in the dock'])
+    assert.deepEqual((await rows())[1].slice(0, 3), ['storage', '(2)', 'in the dock'])
     await page.keyboard.press('Escape')
     assert.deepEqual(errors, [])
   },
@@ -362,7 +363,7 @@ test(
     await page.click('#wp-chat-dock .wp-chat-more')
     const row = page.locator('#wp-chat-list .wp-chat-list-row[data-chat=pick]')
     await until('marked', async () => ((await row.getAttribute('data-orphan')) === '' || null))
-    assert.equal(await row.locator('.wp-chat-list-name').textContent(), '⚑ pick')
+    assert.equal(await row.locator('.wp-chat-list-title').textContent(), '⚑ pick')
     assert.equal(await page.locator('.wp-orphans').count(), 0, 'no list after the page')
     await row.click()
     const bubble = page.locator('#wp-chat-dock .wp-chat-dock-bubble[data-chat=pick]')

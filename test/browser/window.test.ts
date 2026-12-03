@@ -35,7 +35,7 @@ test(
       await proj.close()
     })
     await page.goto(proj.url('w'))
-    const windows = page.locator('#wp-main .wp-window')
+    const windows = page.locator('#wp-main .wp-window:not(.wp-chat-window)')
     await windows.first().waitFor()
     const info = await windows.evaluateAll(ws =>
       ws.map(w => ({
