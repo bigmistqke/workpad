@@ -1742,8 +1742,10 @@ input.wp-board-search::placeholder {
    One accent pill with the number, only while there are any; in a bar, right-aligned, left of its ↘ */
 .wp-unread-badge {
   flex: none;
-  min-width: 1.2em;
-  padding: 0 6px;
+  min-width: 1.6em;
+  padding: 0 5px;
+  font-size: var(--ui-tiny);
+  line-height: 1.6;
   box-sizing: border-box;
   border-radius: var(--radius-pill);
   background: var(--accent);
