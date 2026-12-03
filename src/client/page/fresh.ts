@@ -497,6 +497,7 @@ const copy = (tally: Tally): Tally => new Map([...tally].map(([k, v]) => [k, [..
 let itemsBefore: Tally = new Map()
 let skeletonsBefore: Tally = new Map()
 let blocksBefore: Tally = new Map()
+let seenShowing = new Map<string, number>()
 export function countItems(main: HTMLElement) {
   mainEl = main
   itemsBefore = new Map()
@@ -506,6 +507,16 @@ export function countItems(main: HTMLElement) {
   for (const block of main.children)
     if (itemsOf(block).length) add(skeletonsBefore, skeleton(block, false))
     else add(blocksBefore, blockLook(block))
+  // how many seen copies there are of what is marked and unseen: a mark the next update takes off
+  // goes back only on a copy beyond those
+  seenShowing = new Map()
+  const pending = new Set([...unseen].map(el => markedAs.get(el)))
+  if (pending.size)
+    for (const el of [...main.children, ...itemsOf(main)]) {
+      if ([...unseen].some(u => u.contains(el))) continue
+      const k = contentOf(el)
+      if (pending.has(k)) seenShowing.set(k, (seenShowing.get(k) ?? 0) + 1)
+    }
 }
 
 /** The new items in a block that changed: the outermost ones, as what is new in a new item is new with it. */
@@ -575,13 +586,25 @@ export function trackUpdate(main: HTMLElement, previous: string[], next: string[
       if (was) lost.push(was)
     }
   if (lost.length) {
-    const left = new Map<string, number>()
-    for (const k of lost) left.set(k, (left.get(k) ?? 0) + 1)
-    for (const el of [...changed, ...changed.flatMap(itemsOf)]) {
-      if (el.closest('.wp-new')) continue
+    // of each content, as many marked as there are copies beyond those the reader had seen: the
+    // marked copy of a card edited, its seen original is still nothing new
+    const showing = new Map<string, Element[]>()
+    for (const el of [...blocks, ...itemsOf(main)]) {
       const k = contentOf(el)
-      const n = left.get(k) ?? 0
-      if (n) left.set(k, n - 1), markNew(el)
+      if (lost.includes(k)) showing.set(k, [...(showing.get(k) ?? []), el])
+    }
+    for (const k of new Set(lost)) {
+      const els = showing.get(k) ?? []
+      let room = Math.min(
+        lost.filter(l => l === k).length,
+        els.length - (seenShowing.get(k) ?? 0) - els.filter(el => el.closest('.wp-new')).length,
+      )
+      for (const el of els) {
+        if (room <= 0) break
+        if (el.closest('.wp-new') || !changed.some(b => b.contains(el))) continue
+        markNew(el)
+        room--
+      }
     }
     lost = []
   }

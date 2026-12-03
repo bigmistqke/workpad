@@ -354,7 +354,9 @@ export function probe() {
         // the overview: its news is in its cards, the board as a whole is everything
         if (el.matches('.wp-board')) problems.push(`the whole ${describe(el)} is marked new`)
         // a column of it only when it is new: not for a card coming or going
-        if (el.matches('.wp-board-column') && before.columns.includes(el.querySelector('h2')?.textContent ?? ''))
+        // (or one new and not yet seen, its mark gone along with it into another element)
+        const carried = before.unseen.some(([u, k]) => k === key(el) && !seenOnce.has(u))
+        if (el.matches('.wp-board-column') && !carried && before.columns.includes(el.querySelector('h2')?.textContent ?? ''))
           problems.push(`the column ${describe(el)} is marked new, but it was there before`)
         // a block or an item (a card) marked as a whole: something in it outside its items changed;
         // not when its items only changed, moved (in it, or from one of its lists to another) or went
@@ -399,12 +401,22 @@ export function probe() {
           problems.push(`${describe(group[0])} is new, but not marked (${marks} of ${extra} more copies)`)
       }
       // what was marked and not yet seen stays marked while it is on the page, wherever the update
-      // put it (its element reused for something else, it in another)
+      // put it (its element reused for something else, it in another): of each content, as many
+      // marked as are shown beyond the copies the reader had seen
       const shows = new Map<string, Element[]>()
       for (const el of [...items(m), ...m.children]) shows.set(key(el), [...(shows.get(key(el)) ?? []), el])
+      const unseenOf = new Map<string, { all: number; unseen: number }>()
       for (const [el, k] of before.unseen) {
-        if (seenOnce.has(el) || !shows.has(k)) continue
-        if (!shows.get(k)!.some(covered)) problems.push(`${describe(shows.get(k)![0])} lost its mark, though it was not seen`)
+        const u = unseenOf.get(k) ?? { all: 0, unseen: 0 }
+        u.all++
+        if (!seenOnce.has(el)) u.unseen++
+        unseenOf.set(k, u)
+      }
+      for (const [k, u] of unseenOf) {
+        const now = shows.get(k) ?? []
+        const seen = (before.blocks.get(k) ?? before.items.get(k) ?? []).length - u.all
+        const want = Math.min(u.unseen, now.length - seen)
+        if (now.filter(covered).length < want) problems.push(`${describe(now[0])} lost its mark, though it was not seen`)
       }
       for (const el of m.querySelectorAll<HTMLElement>('.wp-new')) {
         if (!shown(el)) continue

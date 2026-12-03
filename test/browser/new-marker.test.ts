@@ -174,6 +174,20 @@ test('new marker: a new form card stays marked when a form put in above takes it
   assert.deepEqual(problems(await runPage(edits, undefined, 480)), [])
 })
 
+test('new marker: a marked copy of a card edited leaves its seen original unmarked', { timeout: 60000 }, async () => {
+  // the fuzz test's seed 16, 480px: the grid of cards copied (its cards marked), then the copy's
+  // "Card two" edited: the mark goes with the edit, and the original, seen, stays unmarked
+  const edits = [
+    { op: 'card-dup', a: 144, b: 752, text: 'echo 1', kind: 'p' },
+    { op: 'insert-block', a: 937, b: 513, text: 'bravo 2', kind: 'grid' },
+    { op: 'card-insert', a: 549, b: 664, text: 'tango 8', kind: 'p' },
+    { op: 'remove-block', a: 291, b: 496, text: 'delta 12', kind: 'list' },
+    { op: 'block-dup', a: 207, b: 177, text: 'echo 13', kind: 'h' },
+    { op: 'card-body', a: 401, b: 445, text: 'zulu 14', kind: 'list' },
+  ]
+  assert.deepEqual(problems(await runPage(edits, undefined, 480)), [])
+})
+
 test('new marker: two form cards swapped mark nothing', { timeout: 60000 }, async () => {
   assert.deepEqual(problems(await runPage([{ op: 'card-swap', a: 1, b: 0, text: '' }])), [])
 })
