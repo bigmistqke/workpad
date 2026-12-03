@@ -209,6 +209,18 @@ test('new marker: a mark that follows its content counts a copy seen, its mark f
   assert.deepEqual(problems(await runPage(edits, undefined, 900)), [])
 })
 
+test('new marker: a card copied is the new one, not a card like it with another list', { timeout: 60000 }, async () => {
+  const edits = [
+    // Form two twice, its list edited in the first; then that one copied above itself
+    { op: 'card-dup', a: 1, b: 1, text: '' },
+    { op: 'card-list-edit', a: 2, b: 1, text: 'edited' },
+    { op: 'card-dup', a: 1, b: 1, text: '' },
+  ]
+  // three cards titled Form two, before two: the new one is a copy of the edited one, though by
+  // what they show outside their lists the third, which kept its list, could be it
+  assert.deepEqual(problems(await runPage(edits)), [])
+})
+
 test('new marker: two form cards swapped mark nothing', { timeout: 60000 }, async () => {
   assert.deepEqual(problems(await runPage([{ op: 'card-swap', a: 1, b: 0, text: '' }])), [])
 })

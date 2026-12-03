@@ -501,12 +501,19 @@ let itemsBefore: Tally = new Map()
 let skeletonsBefore: Tally = new Map()
 let blocksBefore: Tally = new Map()
 let seenShowing = new Map<string, number>()
+/** of each item's whole content (with the items in it), how many there are */
+let wholeBefore = new Map<string, number>()
 export function countItems(main: HTMLElement) {
   mainEl = main
   itemsBefore = new Map()
   skeletonsBefore = new Map()
   blocksBefore = new Map()
-  for (const it of itemsOf(main)) add(itemsBefore, itemLook(it))
+  wholeBefore = new Map()
+  for (const it of itemsOf(main)) {
+    add(itemsBefore, itemLook(it))
+    const k = contentOf(it)
+    wholeBefore.set(k, (wholeBefore.get(k) ?? 0) + 1)
+  }
   for (const block of main.children)
     if (itemsOf(block).length) add(skeletonsBefore, skeleton(block, false))
     else add(blocksBefore, blockLook(block))
@@ -523,9 +530,34 @@ export function countItems(main: HTMLElement) {
 }
 
 /** The new items in a block that changed: the outermost ones, as what is new in a new item is new with it. */
-function newItems(block: Element, before: Tally) {
-  const fresh = itemsOf(block).filter(it => !take(before, itemLook(it)))
-  return fresh.filter(it => !fresh.some(other => other !== it && other.contains(it)))
+function newItems(block: Element, fresh: Set<Element>) {
+  const own = itemsOf(block).filter(it => fresh.has(it))
+  return own.filter(it => !own.some(other => other !== it && other.contains(it)))
+}
+
+/**
+ * Which of `its` (the items of the blocks that changed) are new: not on the page before by their
+ * look. Items of one look are told apart by the rest of their content: those shown whole before
+ * take the looks there were first (a card copied whose list was edited since: the copy is the new
+ * one, not the card that kept its list).
+ */
+function freshItems(its: Element[], items: Tally, kept: Element[]) {
+  const whole = new Map(wholeBefore)
+  // the items of the blocks that did not change hold theirs first
+  for (const it of kept) {
+    const k = contentOf(it)
+    whole.set(k, (whole.get(k) ?? 0) - 1)
+  }
+  const known = new Set(
+    its.filter(it => {
+      const k = contentOf(it)
+      const n = whole.get(k) ?? 0
+      if (n) whole.set(k, n - 1)
+      return n > 0
+    }),
+  )
+  const order = [...its.filter(it => known.has(it)), ...its.filter(it => !known.has(it))]
+  return new Set(order.filter(it => !take(items, itemLook(it))))
 }
 
 /**
@@ -555,9 +587,11 @@ export function trackUpdate(main: HTMLElement, previous: string[], next: string[
     if (itemsOf(el).length) take(skeletons, skeleton(el, false))
     else take(looks, blockLook(el))
   }
+  const kept = blocks.filter(el => !changed.includes(el)).flatMap(itemsOf)
+  const freshSet = freshItems(changed.flatMap(itemsOf), items, kept)
   const judged = changed.map(el => {
     const all = itemsOf(el)
-    const fresh = all.length ? newItems(el, items) : []
+    const fresh = all.length ? newItems(el, freshSet) : []
     return { el, all, fresh, whole: !!fresh.length && all.every(it => fresh.some(f => f.contains(it))), own: false }
   })
   // the blocks holding items that were there take their skeletons first: a new grid with the
