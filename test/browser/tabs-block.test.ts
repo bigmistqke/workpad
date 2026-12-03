@@ -1,6 +1,7 @@
 // Tabs: one item at a time in a window, its tabs, ‹ › and ← → between them; ARIA's tabs; the pane
-// keeps its height; the item showing stays when the page updates, and switching is not a change to
-// the page; a row too long for the header scrolls, never the page.
+// as tall as the item showing, the header staying where it is on the screen across a switch, or, with
+// `same-height`, as tall as the tallest; the item showing stays when the page updates, and switching
+// is not a change to the page; a row too long for the header scrolls, never the page.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, project } from './project.ts'
@@ -41,7 +42,7 @@ And a third.
 ${extra}`
 
 test(
-  'tabs: titles or numbers; ARIA; buttons, tabs and arrows; the same height; kept across an update, not new',
+  'tabs: titles or numbers; ARIA; buttons, tabs and arrows; the height of the item showing; kept across an update, not new',
   { timeout: 60000 },
   async t => {
     const proj = await project({ pages: { s: PAGE() } })
@@ -78,12 +79,17 @@ test(
     assert.deepEqual(await showing(ab), ['Short.'])
     assert.equal(await selected(ab), 0)
 
-    // the pane is as tall as its tallest item, whichever shows
-    const tall = (await ab.locator('.wp-tabs').boundingBox())!.height
+    // the pane is as tall as the item showing
+    const pane = () => ab.locator('.wp-tabs').evaluate(e => e.getBoundingClientRect().height)
+    const item = (i: number) => ab.locator('.wp-tabs-item').nth(i).evaluate(e => e.getBoundingClientRect().height)
+    const short = await pane()
+    assert.equal(short, await item(0))
     await ab.locator('[role=tab]', { hasText: 'B' }).click()
     assert.deepEqual(await showing(ab), ['Much longer.'])
     assert.equal(await selected(ab), 1)
-    assert.equal((await ab.locator('.wp-tabs').boundingBox())!.height, tall)
+    const long = await pane()
+    assert.equal(long, await item(1))
+    assert.ok(long > short, `taller with the longer item: ${short} → ${long}`)
 
     // the buttons, the edges, and the arrows once it has the focus
     await five.locator('[data-tabs=next]').click()
@@ -174,5 +180,103 @@ test('a grid in a tab keeps to the pane, as in any container, not to the page', 
   assert.equal(cards.length, 3)
   for (const c of cards) assert.ok(c.left >= pane.left - 1 && c.right <= pane.right + 1, `a card ${JSON.stringify(c)} outside the pane ${JSON.stringify(pane)}`)
   assert.equal(new Set(cards.map(c => Math.round(c.left))).size, 3, 'three columns, side by side')
+  assert.deepEqual(errors, [])
+})
+
+const LONG = Array.from({ length: 30 }, (_, i) => `Line ${i + 1} of the long item.`).join('\n\n')
+const FILLER = (n: number) => Array.from({ length: n }, (_, i) => `After ${i}.`).join('\n\n')
+const SHORT_LONG = ({ attr = '', after = 40, more = '' } = {}) =>
+  `# Keep\n\n${FILLER(10)}\n\n::::tabs[Short or long]${attr}\n:::item[Short]\nOne line.\n:::\n\n:::item[Long]\n${LONG}${more}\n:::\n::::\n\n${FILLER(after)}\n`
+
+test('tabs: a switch keeps the header where it is on the screen, scrolled into a long item too', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: SHORT_LONG(), end: SHORT_LONG({ after: 0 }) } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.setViewportSize({ width: 900, height: 600 })
+  await page.goto(proj.url('p'))
+  const win = page.locator('.wp-tabs-window')
+  await win.waitFor()
+  const top = () => win.locator('.wp-window-bar').evaluate(e => Math.round(e.getBoundingClientRect().top))
+  const tab = (name: string) => win.locator('[role=tab]', { hasText: name })
+  const pane = () => win.locator('.wp-tabs').evaluate(e => e.getBoundingClientRect().height)
+
+  // the header on the screen, short to long and back: the pane changes, the header doesn't move
+  await page.evaluate(() => {
+    const bar = document.querySelector('.wp-window-bar')!
+    scrollTo({ top: scrollY + bar.getBoundingClientRect().top - 200, behavior: 'instant' })
+  })
+  const at = await top()
+  assert.equal(at, 200)
+  const short = await pane()
+  await tab('Long').click()
+  assert.ok((await pane()) > short * 5, 'the pane grew to the long item')
+  assert.equal(await top(), at, 'short → long')
+  await tab('Short').click()
+  assert.equal(await pane(), short, 'and shrank back')
+  assert.equal(await top(), at, 'long → short')
+
+  // scrolled down into the long item, the header above the screen: back to the short one and on to
+  // the long one again, the header stays where it was (the page is not thrown elsewhere)
+  await tab('Long').click()
+  await page.evaluate(() => scrollBy({ top: 600, behavior: 'instant' }))
+  const into = await top()
+  assert.ok(into < 0, `the header above the screen: ${into}`)
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await tab('Short').getAttribute('aria-selected'), 'true', '← on the focused tab')
+  assert.equal(await top(), into, 'long → short, scrolled into the long item')
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await top(), into, 'short → long')
+  // ‹ and ›, the header on the screen
+  await page.evaluate(() => scrollBy({ top: -500, behavior: 'instant' }))
+  const seen = await top()
+  assert.ok(seen > 0, `on the screen: ${seen}`)
+  await win.locator('[data-tabs=prev]').click()
+  assert.equal(await top(), seen, '‹')
+  await win.locator('[data-tabs=next]').click()
+  assert.equal(await top(), seen, '›')
+
+  // the item showing grows with the page's update: the pane grows with it
+  const before = await pane()
+  proj.page('p', SHORT_LONG({ more: '\n\nOne line more.\n\nAnd another.' }))
+  await page.waitForSelector('text=And another.')
+  assert.ok((await pane()) > before, 'the pane grew with the item')
+
+  // the tabs end the page, scrolled to its end in the long item: the page can't stay that long, it
+  // ends after the short one, and the header is on the screen
+  await page.goto(proj.url('end'))
+  await win.waitFor()
+  await tab('Long').click()
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+  await tab('Short').click()
+  const end = await top()
+  assert.ok(end >= 0 && end < 600, `the header on the screen: ${end}`)
+  assert.deepEqual(errors, [])
+})
+
+test('tabs{same-height}: the items laid over each other, as tall as the tallest; a switch moves nothing', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: SHORT_LONG({ attr: '{same-height}' }) } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.setViewportSize({ width: 900, height: 600 })
+  await page.goto(proj.url('p'))
+  const win = page.locator('.wp-tabs-window')
+  await win.waitFor()
+  const pane = () => win.locator('.wp-tabs').evaluate(e => e.getBoundingClientRect().height)
+  const tall = await pane()
+  const longest = await win.locator('.wp-tabs-item').nth(1).evaluate(e => e.getBoundingClientRect().height)
+  assert.equal(tall, longest, 'as tall as the long item, the short one showing')
+  await page.evaluate(() => scrollTo({ top: 300, behavior: 'instant' }))
+  await win.locator('[role=tab]', { hasText: 'Long' }).click()
+  assert.equal(await pane(), tall)
+  assert.equal(await page.evaluate(() => scrollY), 300, 'the page did not scroll')
+  // workpad check knows the attribute
+  const checked = proj.run(['check', 'p'])
+  assert.doesNotMatch(checked.stdout + checked.stderr, /same-height/)
   assert.deepEqual(errors, [])
 })

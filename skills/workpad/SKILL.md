@@ -153,7 +153,8 @@ carrying, and take the first form that carries that:
 2. **A change**, where it comes from and where it goes: two pictures,
    before → after.
 3. **A choice between versions**: a picture each, side by side or in
-   `tabs`.
+   `tabs` (`tabs{same-height}` to flip between versions of one design in
+   place).
 4. **What happens after what**: a sequence diagram, a `timeline`.
 5. **What something can be, and what moves it on**: a state diagram.
    Many problems hide one: "once", "until", "while", "again" are its

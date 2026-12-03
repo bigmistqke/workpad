@@ -11,15 +11,22 @@ A row of tabs too long for the header scrolls sideways; ‹ › step through
 the items, and so do ← and → when the block has the focus (a click in it)
 or fills the window.
 
-The items are laid over each other, so the pane is as tall as the tallest
-and switching doesn't move the page. Which item shows stays when the page
-updates, even when an item is added before it.
+The pane is as tall as the item showing, so a short tab is not left in the
+room of a long one. Switching keeps the tab header where it is on the
+screen: the page moves under it, not the header. Which item shows stays
+when the page updates, even when an item is added before it.
+
+With `same-height` the items are laid over each other: the pane is as tall
+as the tallest, and switching moves nothing. Use it for versions of one
+design to flip between in place, where what changes should be all that
+moves. `height=` gives the pane a fixed height instead, what is taller
+scrolling inside it.
 
 A link to an item, `#tab:<its title as a slug>` (`#tab:switch-the-reads`;
 a badge or a `:when` in the title is not in it), or `#tab:<its number>` for an
 untitled one, shows that item.
 
-Attributes: `wide`, `height`.
+Attributes: `wide`, `height`, `same-height`.
 
 ```markdown
 ::::tabs[Two headers]
