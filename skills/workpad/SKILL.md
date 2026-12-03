@@ -116,6 +116,8 @@ attribute on the block it changes. `workpad docs <block>` has the rest, and
 - :checkbox[Android]{name=phones}   several choices
 :::
 
+:action[Investigate]{name=investigate call=c-8812}   a button that has you do something; its attributes are its data
+
 :::chat{name=notes}                 talk about one part of the page
 :::
 
@@ -267,6 +269,13 @@ decided or explained: that stays prose you rework (above).
   the form, each option with its meaning right under it, not in a section
   above it: the user decides where they read. Keep `:::details` for real
   depth, not for the options.
+- A form is a question: it waits for the reader until answered. A button the
+  reader triggers to have you do something (Investigate an event on a
+  dashboard, Retry a job) is an `:action` instead: it never counts as
+  waiting, can be pressed again, and can be on every item of a list under
+  one name, its attributes saying which item. Its presses reach you as
+  answers do (`at` says where it was pressed); handle each
+  (`workpad handled <id>`) once you acted on it.
 - A send is a choice, and only that. Questions and remarks about a form go
   in the chat under it (`chat:message` events, see the chat plugin's docs):
   answer them there, and never read a chat message, or a note sent along

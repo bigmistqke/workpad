@@ -122,5 +122,11 @@ for questions to a decision form. A form that asks nothing to talk about (a
 lone button that starts something) can leave its chat out:
 `:::form{name=start chat=false}`.
 
+**A button that is an action, not a question.** A form is a question: until
+it is answered it waits for the reader. A button that only has the agent do
+something (Investigate, Retry, Redeploy), maybe once per item of a list, is an
+`action` (see the action plugin): never open, pressable again, and its data
+says which item it is about.
+
 A hand-written `<form name="…">` (no `action` attribute) is recorded the same
 way; this block only saves typing.
