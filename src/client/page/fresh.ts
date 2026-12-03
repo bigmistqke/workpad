@@ -532,23 +532,31 @@ export function trackUpdate(main: HTMLElement, previous: string[], next: string[
     if (itemsOf(el).length) take(skeletons, skeleton(el, false))
     else take(looks, blockLook(el))
   }
-  changed.forEach(el => {
+  const judged = changed.map(el => {
     const all = itemsOf(el)
+    const fresh = all.length ? newItems(el, items) : []
+    return { el, all, fresh, whole: !!fresh.length && all.every(it => fresh.some(f => f.contains(it))), own: false }
+  })
+  // the blocks holding items that were there take their skeletons first: a new grid with the
+  // skeleton of one further down (an empty grid of as many columns) is the new one of the two
+  for (const j of [...judged.filter(j => !j.whole), ...judged.filter(j => j.whole)])
+    if (j.all.length) j.own = !take(skeletons, skeleton(j.el, false))
+  for (const { el, all, fresh, whole, own } of judged) {
     // a block without items: its content is what changed, unless the reader saw it as it is now
     // (only what names it changed: a form renamed, as one went in above it)
-    if (!all.length) return take(looks, blockLook(el)) ? undefined : markNew(el)
-    const fresh = newItems(el, items)
-    const own = !take(skeletons, skeleton(el, false))
+    if (!all.length) {
+      if (!take(looks, blockLook(el))) markNew(el)
+      continue
+    }
     // a new block, nothing in it there before: the block (a new list); but when it shows nothing of
     // its own and its items are cards (a new grid), each card, on its own edge, as anywhere
-    if (own && fresh.length && all.every(it => fresh.some(f => f.contains(it)))) {
-      if (fresh.every(isCard) && !bare(el).textContent!.trim()) return fresh.forEach(markNew)
-      return markNew(el)
-    }
-    if (fresh.length) return fresh.forEach(markNew)
+    if (own && whole) {
+      if (fresh.every(isCard) && !bare(el).textContent!.trim()) fresh.forEach(markNew)
+      else markNew(el)
+    } else if (fresh.length) fresh.forEach(markNew)
     // nothing new in its items: they moved or went, and the block is news only if it changed itself
-    if (own) markNew(el)
-  })
+    else if (own) markNew(el)
+  }
   countItems(main)
   for (const el of [...unseen]) if (!el.isConnected) unseen.delete(el)
   for (const el of unseen) placeBar(el)

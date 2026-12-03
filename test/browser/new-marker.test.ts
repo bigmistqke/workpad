@@ -141,6 +141,13 @@ test('new marker: a new grid of cards marks each card, not the grid', { timeout:
   assert.deepEqual(problems(await runPage([{ op: 'insert-block', a: 0, b: 0, text: 'New', kind: 'grid' }], GRID)), [])
 })
 
+test('new marker: a new grid like one further down marks its own cards, not that grid', { timeout: 60000 }, async () => {
+  // a grid of three cards above the forms' grid of three: both an empty grid of three columns
+  // without their cards; the forms are renamed besides
+  const edits = [{ op: 'insert-block', a: 653, b: 381, text: 'New', kind: 'grid' }]
+  assert.deepEqual(problems(await runPage(edits, undefined, 900)), [])
+})
+
 test('new marker: a new list is marked as a whole', { timeout: 60000 }, async () => {
   assert.deepEqual(problems(await runPage([{ op: 'insert-block', a: 0, b: 2, text: 'New', kind: 'list' }], GRID)), [])
 })
