@@ -7,8 +7,9 @@ its questions. A page turns that one off with `plugins: { chat: false }` in
 its frontmatter, a project with `chat({ page: false })` in its config, and a
 page with a chat named `page` of its own keeps just that.
 
-On the page a chat is a window, its name in its title bar with how many of
-its messages are new. It shows its last four messages and the box to reply
+On the page a chat is a window, its name in its title bar with how many
+messages it has, "(3)", and how many of them are new. In a form it is a
+band across the form's window instead, edge to edge, the same bar on top. It shows its last four messages and the box to reply
 in; with more, a line above them ("12 earlier · open in the dock") opens
 them all in the dock. The reader can add it to the dock at the bottom right
 of the window (its panel opens there); the window stays where it is, its ↘
@@ -17,7 +18,7 @@ browser, the newest first, each with a count of the messages not read yet
 and an × that takes it out; a click opens that chat in a panel above it, one
 at a time, with ↖ to go to where it is on the page. Nothing opens when you
 write: the count goes up. A (…) at the end of the dock lists every chat on
-the page with its last line, and counts what is unread in the chats not in
+the page with "(n)" and its last line, and counts what is unread in the chats not in
 the dock; a click on one adds it. A link or a jump to a message earlier
 than its window shows adds its chat to the dock and opens it there, at the
 message.
@@ -54,10 +55,17 @@ Anything about the plan that isn't a decision: write it here.
 :::
 
 What the block says above the chat is ordinary markdown, and optional:
-`::chat{name=page}` alone is a bare chat. Give each chat on a page its own
+`::chat{name=page}` alone is a bare chat. Its label is its title, in its
+window's bar, in the dock and in the (…) list: `::chat[Naming the logger]{name=naming}`;
+without one, its name is its title. The chat at the bottom of every page
+is `::chat[Questions or remarks about this page]{name=page}`. Give each chat on a page its own
 name, other than the page's forms' names: a form's chat has the form's name.
-A link to a chat is `#chat:<name>`, to a form's chat `#chat:<form name>`, and to one
-message `#message:<its event id>`; a finished form's chat opens in the page's dock for it.
+A chat block written inside a form is one of the form's chats, named in it:
+`::chat{name=speed}` in the form `logger` is the chat `logger/speed`, and a
+bare `::chat` there is the form's own (the form plugin's docs). A link to a
+chat is `#chat:<name>`, to a form's chat `#chat:<form name>` (or
+`#chat:<form>/<name>`), and to one message `#message:<its event id>`; a
+finished form's chat opens in the page's dock for it.
 
 A message is a `chat:message` event, `{ "chat": "<name>", "text": "…" }`,
 never an answer: under a form it never makes a choice (only the reader can,
@@ -85,7 +93,7 @@ Two more fields, both optional:
 
 When a reply in a form's chat decides the question, settle the form with it:
 `--settles` on the `workpad append` settles the form whose chat the message is
-in, `--settles logger,storage` those forms of the page. Each links to your
+in (its own, or one written in it), `--settles logger,storage` those forms of the page. Each links to your
 message. A name the page doesn't have appends nothing (exit 1). Without it,
 the form keeps waiting for the reader. The reader can do the same from the
 chat: **Settle** beside Ask, while the form is open, settles it by what is in

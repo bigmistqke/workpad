@@ -713,8 +713,11 @@ Not started.
   so a choice is only made by picking it. What you type is kept until you
   send it, across live updates and reloads. Sending confirms itself.
 - **A chat under every form,** to ask about a question without answering
-  it: a message is never a submit. `:::chat{name=…}` puts one anywhere.
-  Each chat is a window where it is, showing its last four messages and
+  it: a message is never a submit. `:::chat{name=…}` puts one anywhere,
+  and in a form adds another chat to it, between its prose. A form is a
+  window: its bar holds the question and where it stands ("● unanswered").
+  Each chat is a window where it is (in a form, a band across the form's),
+  its name and "(n)" in its bar, showing its last four messages and
   the box to reply in ("12 earlier · open in the dock" above them opens
   the rest). Its ↘ adds it to the dock at the bottom right and opens it
   there, the window staying where it is: a bubble per chat you put there,
@@ -729,18 +732,17 @@ Not started.
   message). A message is read once it has been in view, and that is
   recorded in the log, so it holds in every browser. An answered form waits
   for an agent to receive it; once one has it, the question is finished and
-  folds into one box. Its title bar has a ✓, the question, and how it was
-  decided: "received by <agent>" while the agent is on it, "decided" once
-  it handled it, "decided in the chat" for one settled in its chat;
-  "change" (or a click on the box) opens the form again. Under it, the
-  answer, large: what you chose (several answers each on a line, under the
+  its window folds. Its bar has a ✓, the question's first sentence, and,
+  when there is more to say, "received by <agent>" while the agent is on
+  it or "in the chat" for one settled in its chat; its ✎ (or a click on
+  it) opens the form again. Under it, after a ↳, the answer: what you chose (several answers each on a line, under the
   button you pressed) and what you wrote, or the message that settled it.
-  At its foot, the chat's own title bar: its name, how many messages, the
-  last one, and ↘; a click puts the chat in the dock and opens it there.
-  The box shows none of the chat's messages: a new one from the agent is
+  At its foot, a bar for each of its chats: its name, "(n)", the last
+  message, and ↘; a click puts that chat in the dock and opens it there.
+  It shows none of the chats' messages: a new one from the agent is
   counted in the dock, as for any chat, and opens nothing. A form you are
-  writing in the chat of doesn't fold from under you. An open
-  question says "● unanswered" where it is; a pill at the top right goes
+  writing in a chat of doesn't fold from under you. An open
+  question says "● unanswered" in its bar; a pill at the top right goes
   to the next unread message ("unread", whose ✕ puts it away until another
   comes), a shift-click to the one before, saying where you are among
   them ("2 of 5"); the tab title gets a `(!n)` prefix.

@@ -486,6 +486,22 @@ around it, and says what it shows on its own (`open`) for a window's ↗. So
 an image, a video and a frame are themselves, and in a window when asked:
 the window was theirs before, with `bare` to leave it out.
 
+Workpad's boxes are one window. A `:window` (and `compose=window`), a chat,
+a form, open or finished, and a chat's panel in the dock share one frame
+and one set of classes (`.wp-window` in `base.css`): a bar on top with a
+title (in one face for every window, the serif at the text's size, a
+variable: `--wp-window-title-font`; the dock names chats in it too), a quiet count after it ("(3)"), a state ("● unanswered", "2 new"),
+and icons flush right with nothing around them; a body; bars at its foot
+for what hangs off it (a finished form's chats); and a band, a window
+drawn across the one it is in, edge to edge (a chat in a form). Each was
+designed on its own before, with its own copy of the bar, and they had
+drifted apart: the image window's icons had a hover background, the
+chat's none, the finished question's box was a third copy. A form holds
+several chats, each named in it (`<form>/<name>`, a bare `::chat` its own
+chat put there), so a question can go prose, chat, prose, chat; a chat in
+it is a band rather than a window in a window, which nested two frames
+for what reads as one thing.
+
 The lightbox is composed the same way, around a container rather than one
 block: `:::grid{compose=lightbox}` makes the pictures in it open large and
 step through the container's pictures and videos. Stepping is the
@@ -730,7 +746,7 @@ Workpad's one interaction primitive, so the core's, on every page
   agent gave itself); handled. One no agent received after ten minutes
   (`NOT_RECEIVED_AFTER`) is late: said in the warning colour, and counted
   in the corner ("→ not received (n)"). Forms say it in their line beside
-  the send button (and the finished question's box, "received by … · change"); a chat
+  the send button (and the finished question's bar, "received by …"); a chat
   and a comment thread under the reader's latest message, while the agent
   hasn't answered after it, and under any late one. A small muted line,
   not a toast: the toast after a send that nobody listened for went after
@@ -1203,9 +1219,12 @@ interface above; in the browser, the page module (`src/client/page/`).
    text it answers (`replyTo`), shown as the reader's message before it.
 
    A chat is a window where its question is (`plugins/chat/client.tsx`): a
-   title bar like a `:window`'s with its name, how many of its messages are
+   title bar with its name, how many messages it has ("(3)", one format in
+   every bar and the dock's list, "(0)" for none), how many of them are
    new, and an icon (↘, no border or background, flush with the content's
-   right edge) that adds it to the dock and opens its panel there. Under
+   right edge) that adds it to the dock and opens its panel there. In a
+   form it is no window in a window but a band across the form's, edge to
+   edge, the same bar ruled above and below it. Under
    the bar, only its last four messages and the box to reply in, so a long
    talk never pushes the document away; with more, a quiet line above them
    ("12 earlier · open in the dock") does the same as ↘: the panel has them
@@ -1262,24 +1281,30 @@ interface above; in the browser, the page module (`src/client/page/`).
    (exit 1), so an agent that rewrote a page away from its forms notices
    and puts each back or prunes it.
 7. Shows what waits for the reader: open questions and unread messages. An
-   open form is outlined (without a label: one laid into the form landed on
-   its content in some layouts). A finished question, one an agent received
-   or handled, or one settled in its chat, folds into one box the page puts
-   in it, since it is no longer the reader's to do. Both ways look the same,
-   so a decision is found the same way: a title bar (✓, the question, how
-   it was decided: "received by …", "decided", "decided in the chat" ·
-   change), the answer, large (what was chosen, with several answers the
+   open form is a window (`plugins/form`): its bar holds the question's
+   title and where it stands, "● unanswered" and the rest, said there
+   rather than floated at the right of the form's first line. The title is
+   the form's label, else its first block when that is a title (a heading,
+   a paragraph all in bold, or one that starts with a bold question, whose
+   other words stay): that block moves into the bar, so it isn't said
+   twice. A finished question, one an agent received
+   or handled, or one settled in its chat, folds, since it is no longer the
+   reader's to do: the page puts what the window then shows in it. Both ways look the same,
+   so a decision is found the same way: the bar (✓, the question's first
+   sentence in the windows' serif title face, and only what the ✓ doesn't
+   say, "received by …" or "in the chat", then ✎), the answer after a
+   muted ↳, as a reply to it (what was chosen, with several answers the
    button and each answer a line; what was written; for a settled one the
-   message that settled it), and the chat's own title bar at its foot (its
-   name, how many messages, its last one, ↘). The box is framed as a chat
-   window is. It holds none of the chat's messages: the chat bar puts the
-   chat in the dock and opens its panel, and a new message from the agent
-   is counted there, as for any chat, opening nothing. Before this the
+   message that settled it), and a bar at its foot for each of the form's
+   chats (its name, "(n)", its last line, ↘). It holds none of the chats'
+   messages: a chat's bar puts that chat in the dock and opens its panel,
+   and a new message from the agent is counted there, as for any chat,
+   opening nothing. Before this the
    answered form folded to one line with an "n messages ▸" chip that the
    agent's reply unfolded under it, and a settled one kept its options
    greyed with the whole chat open below, which hid what was decided.
-   "change", or a click on the box, opens the form again with its chat
-   window until a newer decision. A form whose chat box has the focus or
+   ✎, or a click on the window, opens the form again with its chats
+   until a newer decision. A form whose chat box (any of them) has the focus or
    unsent text doesn't fold from under it. A pill in the
    page's corner goes from one unread message to the next (a message not
    shown, such as a reply in a closed thread, is found by the element

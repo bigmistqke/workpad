@@ -47,7 +47,7 @@ reporting them.
 ## What the page shows while nobody listens
 
 The page shows the user what waits for them: every question without an
-answer says "● unanswered" at the right of its first line, and a message
+answer says "● unanswered" in its bar, and a message
 from you they haven't read is marked as waiting for them (a reply in a
 comment thread, a chat message). A pill at the top right of the page
 ("unread – of 2") goes from one message to the next (shift-click: the one
@@ -59,17 +59,17 @@ user is told nobody listens.
 An answer goes through three states:
 
 - **not received**: nobody has it yet; the form waits, marked "● waiting for
-  an agent" in grey at the right of its first line.
+  an agent" in grey in its bar.
 - **received**: it was brought to someone, or a listen handed it to
-  someone. The form folds into a box: the question, the answer, marked
-  "received", and its chat's title bar, which opens the chat in the
+  someone. The form folds: the question, the answer, marked
+  "received", and a bar for each of its chats, which opens that chat in the
   page's dock. Your messages there count on the dock for the user;
   they open nothing.
 - **handled**: someone replied in its chat or ran `workpad handled <id>`.
-  The box says "decided", and by whom.
+  The form keeps its ✓, and says no more.
 
 A form settled in its chat (`workpad append --settles`, `workpad settle`)
-folds into the same box, saying "decided in the chat", with the message
+folds the same way, saying "in the chat", with the message
 that settled it as its answer.
 
 Listening on a handled form by name (`--type`) asks the user again: it is

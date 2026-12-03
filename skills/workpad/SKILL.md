@@ -224,7 +224,13 @@ explained stays prose.
   you didn't list, add `:radio[Other]{name=… other}`.
 - A send is a choice, and only that. Questions and remarks about a form go
   in the chat under it: answer them there, and never read a chat message,
-  or a note sent with a submit, as a choice. Don't add a notes field.
+  or a note sent with a submit, as a choice. Don't add a notes field. A
+  form can hold more chats, between its prose: `::chat{name=speed}` in the
+  form `logger` is the chat `logger/speed` (a bare `::chat` there places the
+  form's own); `--settles` from any of them settles the form.
+- Start a form with its question in bold (`**Which logger?**`) or a
+  heading: its first sentence becomes the title in the form's bar. A chat
+  block's label is its title (`::chat[Naming the logger]{name=naming}`).
 - A button the reader presses to have you do something (Retry a job,
   Investigate an event) is an `:action`, not a form: it never counts as
   waiting, can be pressed again, and can sit on every item of a list under
@@ -286,7 +292,7 @@ an anchor: a heading by its slug, as on GitHub (`## Open questions` is
 `#open-questions`; a badge or `:when` in it is not part of it, so
 `## Parser :badge[done]` is `#parser`), the rest as `#<type>:<name>`:
 `#form:logger`, `#chat:notes` (`#chat:logger` for the chat under the
-`logger` form), `#tab:intro`, `#details:why-not-mdx`, a chat message as
+`logger` form, `#chat:logger/speed` for one written in it), `#tab:intro`, `#details:why-not-mdx`, a chat message as
 `#message:<event id>`.
 
 `workpad anchors <file>` lists a page's anchors. `workpad url <file>

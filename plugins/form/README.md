@@ -113,21 +113,68 @@ The migration is reversible.
 :button[Approve] :button[Hold]
 :::::
 
-**A form as a card.** A form's label is its title, `:::form[Title]{name=…}`.
-Directly in a grid, tabs or a timeline, a form is an item as it is, the
-label its title: in a grid the form is the card, not a card around a form.
+**A form is a window.** On the page a form is a framed window: a bar on
+top with the question's title and where it stands ("● unanswered",
+"● sending", "● waiting for an agent", "● received", "● not sent"), and the
+form under it. The title is its label, `:::form[Title]{name=…}`; without
+one, its first block when that is a title: a heading, a paragraph all in
+bold (`**Which logger?**`), or a paragraph that starts with a question in
+bold (`**Is this it?** More words…`, the words after it staying in the
+form). Its first sentence (up to the first "?" or ".") moves into the bar,
+the rest of the block staying at the top of the form; anything else stays
+in the form and the bar has only where it stands. Every window's title, a
+form's as a chat's, is set in the same face (`--wp-window-title-font`, the
+serif). Directly in a grid, tabs or a timeline, a
+form is an item as it is, the label its title: in a grid the form is the
+card, not a card around a form.
+
+Finished (an agent received or handled the answer, or it was settled), the
+window folds: its bar says ✓ and the question's first sentence ("received
+by …" while an agent is on it, "in the chat" for one settled there), with
+✎ to change the answer; then the answer after a ↳, and a bar at its foot
+for each of its chats
+(name, "(n)", the last message, ↘), which opens that chat in the page's
+dock.
 
 Forms don't nest, and inputs belong inside a form: outside one they show
 but send nothing.
 
 **A chat under every form.** The reader can ask about a question without
-answering it: under every form is a chat (see the chat plugin), named
-after the form, whose messages are never a submit, so talking about a choice
-never makes it. Answer there with `workpad append --type chat:message
+answering it: at the foot of every form is a chat (see the chat plugin),
+named after the form, whose messages are never a submit, so talking about a
+choice never makes it. Answer there with `workpad append --type chat:message
 --data '{"chat":"<form name>"}' --text-file -` (the text on standard input), and don't add a free-text field
 for questions to a decision form. A form that asks nothing to talk about (a
 lone button that starts something) can leave its chat out:
 `:::form{name=start chat=false}`.
+
+**More chats in a form**, between its prose: a chat block written in a form
+is one of its chats, named in the form, `<form>/<name>`. A bare `::chat`
+there is the form's own chat, put there instead of at its foot. Each shows
+as a band across the form, edge to edge: its bar (name, "(n)", how many are
+new, ↘), its last four messages and its box. Settle works from any of
+them, and `workpad append --settles` without names settles the form from
+any of them.
+
+```markdown
+:::form{name=logger}
+**Which logger?**
+
+Pino writes JSON lines; jq reads them back.
+
+::chat{name=speed}
+
+Whichever we pick, the name goes in the config.
+
+::chat
+
+:radio[pino]{name=x} :radio[console + jq]{name=x}
+:::
+```
+
+Here the chats are `logger/speed` and `logger` (the form's own, placed
+above the options); `#chat:logger/speed` links to the first. A chat's name
+in a form has no `/`.
 
 **A button that is an action, not a question.** A form is a question: until
 it is answered it waits for the reader. A button that only has the agent do
