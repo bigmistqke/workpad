@@ -189,13 +189,13 @@ test('a chat whose form is gone shows after the page, until the form is back', {
       return !box.hidden && box.querySelector('[data-chat=pick]')?.textContent?.includes('about pick')
     }),
   )
-  // folded, saying how many
+  // folded, saying how many and which
   assert.deepEqual(
     await page.$eval('.wp-orphans details', d => [
       (d as HTMLDetailsElement).open,
       d.querySelector('summary')!.textContent!.trim(),
     ]),
-    [false, '1 chat no longer on this page'],
+    [false, '1 chat no longer on this page: pick (1)'],
   )
   // and the agent can still answer in it
   proj.cli(
@@ -259,6 +259,49 @@ test('the list of chats no longer on the page sits right under the content', { t
   assert.deepEqual(got.between, ['wp-orphan-comments', true])
   // the page's bottom space goes below the list, not between them
   assert.ok(got.gap > 0 && got.gap < 100, `the list right under the content (${got.gap}px)`)
+  assert.deepEqual(errors, [])
+})
+
+test('the list of chats no longer on the page names them in one line', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { q: '# Q\n\nThe questions are gone.\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  const say = (chat: string, text: string) =>
+    proj.cli('append', '--page', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
+  say('run-section-with-a-long-name', 'one')
+  say('run-section-with-a-long-name', 'two')
+  say('picker-row', 'one')
+  await page.setViewportSize({ width: 600, height: 800 })
+  await page.goto(proj.url('q'))
+  const summary = page.locator('.wp-orphans summary')
+  await until('the list', () => page.$('.wp-orphans:not([hidden])'))
+  assert.equal(
+    (await summary.textContent())!.trim(),
+    '2 chats no longer on this page: run-section-with-a-long-name (2), picker-row (1)',
+  )
+  // many: the first few by name, the rest counted
+  for (const chat of ['c', 'd', 'e']) say(chat, 'one')
+  await until('five', () => summary.evaluate(s => s.textContent!.includes('5 chats')))
+  assert.equal(
+    (await summary.textContent())!.trim(),
+    '5 chats no longer on this page: run-section-with-a-long-name (2), picker-row (1), c (1) and 2 more',
+  )
+  assert.equal(
+    await summary.getAttribute('title'),
+    '5 chats no longer on this page: run-section-with-a-long-name (2), picker-row (1), c (1), d (1), e (1)',
+  )
+  // one line, cut short where it doesn't fit
+  const lines = await summary.evaluate(s => {
+    const title = s.querySelector('.wp-orphans-title')!
+    return [
+      title.getBoundingClientRect().height / parseFloat(getComputedStyle(title).lineHeight),
+      title.scrollWidth > title.clientWidth,
+    ]
+  })
+  assert.deepEqual([Math.round(lines[0] as number), lines[1]], [1, true])
   assert.deepEqual(errors, [])
 })
 

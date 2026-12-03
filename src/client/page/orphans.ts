@@ -4,12 +4,13 @@
 // content instead, read-only and folded: the agent can still answer in one (`workpad append --type
 // chat:message`), and prunes one it is done with (`workpad chat prune <page> <name>`). What the
 // agent wrote in one is not unread (read.ts): the list is a record, nothing waits for the reader there.
-import type { Api, WpEvent } from '../../define.ts'
+import type { Api } from '../../define.ts'
 import { html, raw } from '../../html.ts'
+import { chatsNotShown } from '../../status.ts'
 import { chatsShown } from '../read.ts'
 
-/** A message in a chat: the chat block's event. */
-const isMessage = (e: WpEvent) => e.type === 'chat:message' && typeof e.data.chat === 'string'
+/** How many chats the folded list's line names; the rest it counts. */
+const NAMED = 3
 
 export function trackOrphanThreads(main: HTMLElement, api: Api) {
   // after the page's content, not in it: #wp-main is compared block by block on every update
@@ -19,41 +20,34 @@ export function trackOrphanThreads(main: HTMLElement, api: Api) {
   main.after(box)
 
   function draw() {
-    const onPage = chatsShown() ?? new Set()
-    const threads = new Map<string, WpEvent[]>()
-    for (const e of api.events()) {
-      const chat = String(e.data.chat)
-      if (!isMessage(e) || onPage.has(chat)) continue
-      threads.set(chat, [...(threads.get(chat) ?? []), e])
-    }
+    const threads = chatsNotShown(api.events(), chatsShown() ?? new Set())
     box.hidden = threads.size === 0
     if (box.hidden) return box.replaceChildren()
-    // folded: talk left over from questions taken off the page, kept for whoever wants it
+    // folded: talk left over from questions taken off the page, kept for whoever wants it; its line
+    // names them and how long each is, so a reader looking for one sees it is here
     const open = box.querySelector('details')?.open ?? false
+    const named = [...threads].map(([chat, messages]) => `${chat} (${messages.length})`)
+    const more = named.length - NAMED
+    const which = more > 1 ? `${named.slice(0, NAMED).join(', ')} and ${more} more` : named.join(', ')
+    const title = `${threads.size} chat${threads.size === 1 ? '' : 's'} no longer on this page`
     box.innerHTML = String(
       html`<details ${open ? raw('open') : ''}>
-        <summary>${threads.size} chat${threads.size === 1 ? '' : 's'} no longer on this page</summary>
-        ${[...threads].map(([chat, messages]) => {
-          // a message can take the place of an earlier one (`replaces`), to correct it
-          const replaced = new Set(
-            messages
-              .map(m => m.data.replaces)
-              .filter(Boolean)
-              .map(String),
-          )
-          return html`<div class="wp-orphan" data-chat="${chat}">
-            <h3>${chat}</h3>
-            ${messages
-              .filter(m => !replaced.has(m.id))
-              .map(m => {
+        <summary title="${title}: ${named.join(', ')}">
+          <span class="wp-orphans-title">${title}: ${which}</span>
+        </summary>
+        ${[...threads].map(
+          ([chat, messages]) =>
+            html`<div class="wp-orphan" data-chat="${chat}">
+              <h3>${chat}</h3>
+              ${messages.map(m => {
                 const who = m.from === 'cli' ? 'agent' : 'you'
                 return html`<div class="wp-orphan-message" data-from="${who}">
                   <span class="wp-orphan-who">${who}</span
                   ><span class="wp-orphan-text">${String(m.data.text ?? '')}</span>
                 </div>`
               })}
-          </div>`
-        })}
+            </div>`,
+        )}
       </details>`,
     )
   }

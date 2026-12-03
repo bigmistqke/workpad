@@ -1106,7 +1106,9 @@ interface above; in the browser, the page module (`src/client/page/`).
    text it answers (`replyTo`), shown as the reader's message before it. A
    chat no longer on the page (its form or block removed or renamed) is
    listed after the page's content, read-only and folded into a details
-   that says how many, until one of its name is back
+   whose one line names them with how many messages each has (a reader
+   looking for one missed the list when it only counted them), until one
+   of its name is back
    (`src/client/page/orphans.ts`). It is a record, not something to read:
    what the agent wrote in a chat no longer on the page is not unread,
    neither in the page's corner nor in the server's counts (which take

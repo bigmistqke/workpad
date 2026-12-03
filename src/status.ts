@@ -565,3 +565,30 @@ export function agentMessagesIn(events: WpEvent[], page: string, chat: string): 
   )
   return own.filter(e => !replaced.has(e.id))
 }
+
+/**
+ * The chats of a page with messages that nothing on it shows any more (`shown`: the chats its
+ * content shows, by name), in the order of their first message, each with its messages as they
+ * show: in order, those a later one replaced (`replaces`) left out. The page lists them after its
+ * content (page/orphans.ts); `workpad check` names them.
+ */
+export function chatsNotShown(events: WpEvent[], shown: ReadonlySet<string>): Map<string, WpEvent[]> {
+  const chats = new Map<string, WpEvent[]>()
+  for (const e of events) {
+    if (e.type !== CHAT_MESSAGE || typeof e.data?.chat !== 'string' || shown.has(e.data.chat)) continue
+    chats.set(e.data.chat, [...(chats.get(e.data.chat) ?? []), e])
+  }
+  for (const [chat, messages] of chats) {
+    const replaced = new Set(
+      messages
+        .map(m => m.data.replaces)
+        .filter(Boolean)
+        .map(String),
+    )
+    chats.set(
+      chat,
+      messages.filter(m => !replaced.has(m.id)),
+    )
+  }
+  return chats
+}

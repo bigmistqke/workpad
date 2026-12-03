@@ -1688,6 +1688,13 @@ a.wp-count:hover {
 .wp-orphans > details {
   margin: var(--gap-section) 0 0;
 }
+/* the line names the chats: one line, cut short where it doesn't fit (its title has them all) */
+.wp-orphans-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* the page's own bottom space moves below the list; a sibling, not the next one: the comments
    plugin's list of comments on text no longer on the page comes between, mostly hidden */
 main:has(~ .wp-orphans:not([hidden])) {
