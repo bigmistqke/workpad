@@ -63,7 +63,8 @@ export async function stopReminder(
   const log = read(ctx.eventsFile).events
   // what is on its way to the session is no reason to hold the turn up (see `inFlight`)
   const events = inFlight.size ? log : []
-  // the open forms whose chat talked this turn: since its last end (turns.ts), when recorded
+  // the open forms whose chat talked this turn: since its last end (turns.ts), when recorded. They
+  // only mark a reminder that is said anyway: a chat that talked is no reason to go on by itself
   const since = turnStart(ctx.project.wp, session)
   const talkedOn = (p: PageStatus) =>
     since === null ? [] : talkedForms(log, p.page, p.open, e => Date.parse(e.ts) > since)
@@ -81,11 +82,7 @@ export async function stopReminder(
         awaitingReply: p.awaitingReply.filter(chat => !inFlight.has(lastFromReader.get(chat) ?? '')),
       }
     })
-  const talked = new Map(mine.map(p => [p.page, talkedOn(p)]))
-  const loose = mine.filter(
-    p =>
-      p.unheard.length || p.unreceived.length || p.unhandled.length || p.awaitingReply.length || talked.get(p.page)!.length,
-  )
+  const loose = mine.filter(p => p.unheard.length || p.unreceived.length || p.unhandled.length || p.awaitingReply.length)
   // the session's progress gone stale (plugins/progress), on any page: it moved it last
   const now = Date.now()
   const stale = running(log).filter(p => p.by === session && isStale(p, now))
@@ -93,7 +90,7 @@ export async function stopReminder(
   // what is left, without the command line: the reason says what to do
   const said = (p: PageStatus) => {
     const lines = openOn(p, { waiting: false }).filter(l => !l.startsWith('→'))
-    const these = talked.get(p.page)!
+    const these = talkedOn(p)
     if (these.length) lines.push(`still open: ${talkedMark(these, these)}`)
     return lines.join('; ')
   }

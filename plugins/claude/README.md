@@ -115,11 +115,12 @@ hooks there.
 
 A Stop hook in the project's `.claude/settings.json`: when a turn ends with
 something left on the session's pages (a question nobody listens for, an
-answer the agent didn't handle, a chat waiting for its reply, an open form
-whose chat talked this turn: it may have decided it, and `workpad append
---settles` closes it), the turn
+answer the agent didn't handle, a chat waiting for its reply), the turn
 goes on once, telling the agent what to do about it (agents forget). A turn
-the hook already continued ends, and you see what is open. It is the safety
+the hook already continued ends, and you see what is open. The open forms
+whose chat talked this turn are marked in it (the talk may have decided
+one, and `workpad append --settles` closes it); a chat that talked is no
+reason by itself to go on. It is the safety
 net for a session started without the channel, and for an answer the agent
 received and then forgot. An answer the channel sent that hasn't reached
 the conversation yet (Claude Code holds a channel's message until the turn

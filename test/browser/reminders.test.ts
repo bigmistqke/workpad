@@ -138,6 +138,34 @@ test('the Stop hook: open forms whose chat talked this turn are marked, once per
   assert.doesNotMatch(stop(false).stdout, /its chat talked/)
 })
 
+test('the Stop hook: a form whose chat talked is no reason by itself to go on', { timeout: 60000 }, async t => {
+  const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
+  const proj = await project({ config: CONFIG })
+  t.after(() => proj.close())
+  const session = 'session-quiet'
+  const env = { env: { CLAUDE_CODE_SESSION_ID: session } }
+  const file = proj.run(['new', 'mine'], env).stdout.trim()
+  fs.writeFileSync(file, `# Mine\n\n${FORM('logger')}`)
+  proj.run(['claude', 'hook', 'session'], { input: JSON.stringify({ session_id: session }) })
+  const stop = (active: boolean) =>
+    proj.run(['claude', 'hook', 'stop'], { input: JSON.stringify({ session_id: session, stop_hook_active: active }) })
+  // the agent talks in logger's chat this turn
+  const said = proj.run(['append', '--page', 'mine', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--text-file', '-'], {
+    ...env,
+    input: 'Pino, then?\n',
+  })
+  assert.equal(said.status, 0, said.stderr)
+  // nobody listens for logger: the turn goes on for that, and the reminder marks it
+  assert.match(
+    JSON.parse(stop(false).stdout).hookSpecificOutput.additionalContext,
+    /nobody listens for logger; still open: logger \(its chat talked: --settles if it decided it\)/,
+  )
+  // a wait listens for it: nothing else is left, and the turn ends, though its chat talked
+  const wait = proj.spawn('listen', '--wait', '--page', 'mine')
+  t.after(() => wait.kill())
+  await until('the turn ends', async () => !stop(false).stdout.trim() || null)
+})
+
 test('the Stop hook: several pages nobody listens on get one wait for all of them', { timeout: 60000 }, async t => {
   const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
   const proj = await project({ config: CONFIG })
