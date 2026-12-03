@@ -1903,8 +1903,10 @@ a.wp-count:hover {
 .wp-chat-panel-note[hidden] {
   display: none;
 }
+/* flex-basis auto, not 0: in a column whose height is only capped (max-height), WebKit sizes a
+   0-basis child to nothing; auto takes the content's height and min-height 0 lets it shrink */
 .wp-chat-panel-body {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -1912,7 +1914,7 @@ a.wp-count:hover {
 /* the messages scroll, and their scroll stops at their ends (it doesn't pass to the page); the box
    stays at the bottom */
 .wp-chat-panel-body > * {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
