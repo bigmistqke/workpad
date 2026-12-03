@@ -5,9 +5,14 @@
 // agent writes, the bubble's count goes up. A bubble's × takes its chat out of the dock. Which chats
 // are in it is the reader's, kept per page in this browser.
 //
-// At the end of the row, a (…) pill opens a list of every chat on the page, each with "(n)" and its last line
-// and how many of its messages are unread; a click on one adds it to the dock and opens its panel.
+// At the end of the row, a (…) pill opens a list of every chat on the page, each with its title and
+// how many of its messages are unread; a click on one adds it to the dock and opens its panel.
 // The pill counts what is unread in the chats not in the dock.
+//
+// How many are unread is said the same everywhere a chat is named: the badge (`badge()`, base.css
+// .wp-unread-badge), an accent pill with the number, only while there are any: on a bubble, the
+// (…), a row of the list, a panel's bar, a chat window's bar and a finished question's bar for it
+// (right-aligned, left of its ↘). A bar names its chat by its title only: no count, no last line.
 //
 // A chat is the chat plugin's window where its question is (plugins/chat/client.tsx, marked
 // `.wp-chat-window[data-chat]`). It stays there while the chat is in the dock (marked
@@ -77,7 +82,7 @@ function setDocked(names: string[]) {
 }
 
 /** Each chat's messages as shown: a correction in the place of what it corrects. */
-export function byChat(events: WpEvent[]) {
+function byChat(events: WpEvent[]) {
   const all = events.filter(e => e.type === MESSAGE && typeof e.data?.chat === 'string')
   const replaced = new Set(
     all
@@ -112,7 +117,7 @@ function entries(): Entry[] {
   return out
 }
 
-/** A message as one line, for the list (and a decided form's chat bar): its words, without markdown's marks. */
+/** A message as one line, for a settled question's box (waiting.ts): its words, without markdown's marks. */
 export const oneLine = (text: string) =>
   text
     .replace(/^\s*:{2,}.*$/gm, '')
@@ -121,8 +126,11 @@ export const oneLine = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-/** How many messages a chat has, as every bar and the list say it: "(3)", "(0)". */
-export const count = (n: number) => `(${n})`
+/** Set a chat's unread badge (base.css .wp-unread-badge): its number, shown only while there are any. */
+export function badge(el: HTMLElement, unread: number) {
+  el.textContent = unread ? String(unread) : ''
+  el.hidden = !unread
+}
 
 /** The panel for a chat: a popover with its name, the way to it on the page, and its messages. */
 function panelFor(name: string): HTMLElement {
@@ -138,8 +146,8 @@ function panelFor(name: string): HTMLElement {
   panel.innerHTML = String(
     html`<header class="wp-window-bar">
         <span class="wp-window-name"
-          ><span class="wp-window-title">${name}</span><span class="wp-window-count"></span
-        ></span>
+          ><span class="wp-window-title">${name}</span></span
+        ><span class="wp-unread-badge" hidden></span>
         <button
           type="button"
           class="wp-window-button"
@@ -197,7 +205,7 @@ function fill(panel: HTMLElement, entry: Entry) {
   panel.toggleAttribute('data-orphan', !entry.window)
   panel.querySelector<HTMLElement>('.wp-chat-panel-note')!.hidden = !!entry.window
   panel.querySelector<HTMLElement>('[data-wp-chat-goto]')!.hidden = !entry.window
-  panel.querySelector('.wp-window-count')!.textContent = count(entry.messages.length)
+  badge(panel.querySelector<HTMLElement>(':scope > .wp-window-bar > .wp-unread-badge')!, entry.unread)
   panel.querySelector('.wp-window-title')!.textContent = titleOf(entry)
   if (!entry.window) return drawOrphan(host, entry.messages)
   delete host.dataset.drawn
@@ -224,23 +232,18 @@ function drawOrphan(host: HTMLElement, messages: WpEvent[]) {
   )
 }
 
-/** The list of every chat (the (…) pill's): its name, how it stands, and its last line. */
+/** The list of every chat (the (…) pill's): its title, and how many are unread or that it is in the dock. */
 function drawList(all: Entry[], inDock: Set<string>) {
   const rows = list.querySelector<HTMLElement>('.wp-chat-list-rows')!
   const key = JSON.stringify(
-    all.map(e => [e.name, titleOf(e), !!e.window, inDock.has(e.name), e.unread, e.messages.length, e.messages.at(-1)?.from, e.messages.at(-1)?.data.text]),
+    all.map(e => [e.name, titleOf(e), !!e.window, inDock.has(e.name), e.unread]),
   )
   if (rows.dataset.drawn === key) return
   rows.dataset.drawn = key
   rows.innerHTML = String(
     html`${all.map(e => {
-      const last = e.messages.at(-1)
-      const line = last ? `${last.from === 'cli' ? 'agent' : 'you'}: ${oneLine(String(last.data.text ?? ''))}` : ''
-      const status = inDock.has(e.name)
-        ? html`<span class="wp-chat-list-in">in the dock</span>`
-        : e.unread
-          ? html`<span class="wp-chat-dock-badge">${String(e.unread)}</span>`
-          : html`<span class="wp-chat-list-in"></span>`
+      const status = inDock.has(e.name) ? html`<span class="wp-chat-list-in">in the dock</span>` : ''
+      const unread = e.unread ? html`<span class="wp-unread-badge">${String(e.unread)}</span>` : ''
       return html`<button
         type="button"
         class="wp-chat-list-row"
@@ -248,13 +251,7 @@ function drawList(all: Entry[], inDock: Set<string>) {
         ${e.window ? '' : html`data-orphan`}
         title="${e.window ? 'Add it to the dock' : `${e.name}: no longer on this page`}"
       >
-        <span class="wp-chat-list-name"
-          ><span class="wp-chat-list-title">${e.window ? titleOf(e) : `⚑ ${e.name}`}</span>
-          <span class="wp-window-count">${count(e.messages.length)}</span></span
-        >${status}<span
-          class="wp-chat-list-last"
-          >${line}</span
-        >
+        <span class="wp-chat-list-title">${e.window ? titleOf(e) : `⚑ ${e.name}`}</span>${status}${unread}
       </button>`
     })}`,
   )
@@ -297,9 +294,7 @@ function draw() {
     bubble.toggleAttribute('data-orphan', !entry.window)
     bubble.title = entry.window ? `open the chat ${entry.name}` : `${entry.name}: no longer on this page`
     bubble.querySelector('.wp-chat-dock-name')!.textContent = entry.window ? titleOf(entry) : `⚑ ${entry.name}`
-    const badge = bubble.querySelector<HTMLElement>('.wp-chat-dock-badge')!
-    badge.textContent = String(entry.unread)
-    badge.hidden = !entry.unread
+    badge(bubble.querySelector<HTMLElement>('.wp-unread-badge')!, entry.unread)
     bubble.setAttribute('aria-label', `chat ${entry.name}${entry.unread ? `, ${entry.unread} unread` : ''}`)
     bubble.nextElementSibling!.setAttribute('aria-label', `remove ${entry.name} from the dock`)
     // in their order after the (…), moving only what is out of it (a bubble with the focus keeps it
@@ -309,9 +304,7 @@ function draw() {
   })
   // the (…): what is unread in the chats not in the dock
   const elsewhere = all.filter(e => !dockSet.has(e.name)).reduce((n, e) => n + e.unread, 0)
-  const badge = more.querySelector<HTMLElement>('.wp-chat-dock-badge')!
-  badge.textContent = String(elsewhere)
-  badge.hidden = !elsewhere
+  badge(more.querySelector<HTMLElement>('.wp-unread-badge')!, elsewhere)
   more.setAttribute('aria-label', `all chats${elsewhere ? `, ${elsewhere} unread elsewhere` : ''}`)
   drawList(all, dockSet)
   dock.hidden = !all.length
@@ -325,7 +318,7 @@ function bubbleFor(name: string): HTMLButtonElement {
   bubble.className = 'wp-chat-dock-bubble'
   bubble.dataset.chat = name
   bubble.setAttribute('popovertarget', panelId(name))
-  bubble.innerHTML = '<span class="wp-chat-dock-name"></span><span class="wp-chat-dock-badge" hidden></span>'
+  bubble.innerHTML = '<span class="wp-chat-dock-name"></span><span class="wp-unread-badge" hidden></span>'
   // the bubble and its ×, side by side in one pill (a button can't hold another)
   const item = document.createElement('span')
   item.className = 'wp-chat-dock-item'
@@ -395,7 +388,7 @@ export function trackDock(root: HTMLElement, core: Api) {
   more.className = 'wp-chat-dock-bubble wp-chat-more'
   more.title = 'All the chats on this page'
   more.setAttribute('popovertarget', LIST)
-  more.innerHTML = '<span class="wp-chat-dock-name">…</span><span class="wp-chat-dock-badge" hidden></span>'
+  more.innerHTML = '<span class="wp-chat-dock-name">…</span><span class="wp-unread-badge" hidden></span>'
   item.append(more)
   row.append(item)
   list = document.createElement('section')

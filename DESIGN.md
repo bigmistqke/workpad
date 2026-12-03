@@ -490,7 +490,7 @@ Workpad's boxes are one window. A `:window` (and `compose=window`), a chat,
 a form, open or finished, and a chat's panel in the dock share one frame
 and one set of classes (`.wp-window` in `base.css`): a bar on top with a
 title (in one face for every window, the serif at the text's size, a
-variable: `--wp-window-title-font`; the dock names chats in it too), a quiet count after it ("(3)"), a state ("● unanswered", "2 new"),
+variable: `--wp-window-title-font`; the dock names chats in it too), a state ("● unanswered") or a chat's unread badge,
 and icons flush right with nothing around them; a body; bars at its foot
 for what hangs off it (a finished form's chats); and a band, a window
 drawn across the one it is in, edge to edge (a chat in a form). Each was
@@ -1219,9 +1219,12 @@ interface above; in the browser, the page module (`src/client/page/`).
    text it answers (`replyTo`), shown as the reader's message before it.
 
    A chat is a window where its question is (`plugins/chat/client.tsx`): a
-   title bar with its name, how many messages it has ("(3)", one format in
-   every bar and the dock's list, "(0)" for none), how many of them are
-   new, and an icon (↘, no border or background, flush with the content's
+   title bar with its title only (its label, else its name in its form,
+   `pick` and not `logger/pick`; the form's own chat, the form's name),
+   how many of its messages are unread as the dock's bubbles say it (one
+   badge, `.wp-unread-badge`: an accent pill with the number, right-aligned
+   left of the ↘, only while there are any; it replaced a "(3)" count, an
+   "n new" and, in a finished question, the last message), and an icon (↘, no border or background, flush with the content's
    right edge) that adds it to the dock and opens its panel there. In a
    form it is no window in a window but a band across the form's, edge to
    edge, the same bar ruled above and below it. Under
@@ -1240,7 +1243,7 @@ interface above; in the browser, the page module (`src/client/page/`).
    takes it out. It used to hold every chat with talk in it, which filled
    up with chats the reader was done with. A (…) at the end of the row
    opens a list of every chat on the page (the chats not on it too,
-   marked), each with its last line and its unread count; a click on one
+   marked), each with its title and its unread badge; a click on one
    adds it to the dock. Its badge counts what is unread in the chats not in
    the dock, so a reply elsewhere is not missed. A click on a bubble opens
    the chat as a panel above the bubbles; each panel is the browser's own popover (auto),
@@ -1296,7 +1299,7 @@ interface above; in the browser, the page module (`src/client/page/`).
    muted ↳, as a reply to it (what was chosen, with several answers the
    button and each answer a line; what was written; for a settled one the
    message that settled it), and a bar at its foot for each of the form's
-   chats (its name, "(n)", its last line, ↘). It holds none of the chats'
+   chats (its title, its unread badge, ↘). It holds none of the chats'
    messages: a chat's bar puts that chat in the dock and opens its panel,
    and a new message from the agent is counted there, as for any chat,
    opening nothing. Before this the

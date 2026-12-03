@@ -43,16 +43,16 @@ const bubbles = (page: Page) =>
   page.$$eval('#wp-chat-dock .wp-chat-dock-bubble[data-chat]', list =>
     list.map(b => ({
       chat: (b as HTMLElement).dataset.chat,
-      badge: (b.querySelector('.wp-chat-dock-badge') as HTMLElement).hidden
+      badge: (b.querySelector('.wp-unread-badge') as HTMLElement).hidden
         ? ''
-        : b.querySelector('.wp-chat-dock-badge')!.textContent,
+        : b.querySelector('.wp-unread-badge')!.textContent,
       x: Math.round(b.getBoundingClientRect().left),
     })),
   )
 
 /** The (…)'s badge: what is unread in the chats not in the dock ('' for none). */
 const moreBadge = (page: Page) =>
-  page.$eval('#wp-chat-dock .wp-chat-more .wp-chat-dock-badge', b => ((b as HTMLElement).hidden ? '' : b.textContent))
+  page.$eval('#wp-chat-dock .wp-chat-more .wp-unread-badge', b => ((b as HTMLElement).hidden ? '' : b.textContent))
 
 test('a chat in the dock stays in the page: ↘ docks it and opens its panel, × takes it out', { timeout: 60000 }, async t => {
   const proj = await project({
@@ -90,7 +90,7 @@ test('a chat in the dock stays in the page: ↘ docks it and opens its panel, ×
   assert.equal(look.border, '0px')
   assert.equal(look.background, 'rgba(0, 0, 0, 0)')
   assert.equal(look.gap, look.inset, 'flush with the content below')
-  await until('read once in view', async () => (await win.locator('.wp-window-fresh').count()) === 0 || null)
+  await until('read once in view', async () => (await win.locator('.wp-unread-badge').count()) === 0 || null)
   await shoot(page, 'chat-window-open')
 
   // ↘: a bubble in the dock, its panel open, and the window where it was, its ↘ lit
@@ -206,7 +206,15 @@ test(
       return l[0]?.chat === 'older' && l[0].badge === '2' ? l : null
     })
     assert.deepEqual(await openPanels(page), [], 'nothing opened')
-    assert.equal(await page.locator('.wp-chat-window[data-chat=older] .wp-window-fresh').textContent(), '2 new')
+    // its window's bar: the same badge, the number alone, left of its ↘
+    const older = page.locator('.wp-chat-window[data-chat=older] > .wp-window-bar')
+    assert.equal(await older.locator('.wp-unread-badge').textContent(), '2')
+    assert.deepEqual(await older.evaluate(bar => [...bar.children].map(c => c.className)), [
+      'wp-window-name',
+      'wp-unread-badge',
+      'wp-window-button',
+    ])
+    assert.equal((await older.textContent())!.replace(/\s+/g, ''), 'older2↘', 'no count, no "new"')
 
     // a click opens its panel; read there, its badge goes
     await page.setViewportSize({ width: 1000, height: 700 })
@@ -244,7 +252,7 @@ test(
     await page.goto(proj.url('p'))
     const more = page.locator('#wp-chat-dock .wp-chat-more')
     await more.waitFor()
-    await until('talk read, in view', async () => ((await page.locator('[data-chat=talk] .wp-window-fresh').count()) === 0 || null))
+    await until('talk read, in view', async () => ((await page.locator('[data-chat=talk] .wp-unread-badge').count()) === 0 || null))
     assert.equal(await moreBadge(page), '')
     // the agent writes in a chat out of view and not in the dock: the (…) counts it, nothing opens
     say(proj, 'p', 'storage', 'One log per project?')
@@ -254,7 +262,7 @@ test(
     assert.deepEqual(await openPanels(page), [])
     assert.deepEqual(await bubbles(page), [], 'nothing docked by itself')
 
-    // the list: every chat on the page, its last line, how it stands
+    // the list: every chat on the page, its title, how it stands (no count, no last line)
     await more.click()
     const list = page.locator('#wp-chat-list')
     assert.ok(await list.isVisible())
@@ -262,15 +270,16 @@ test(
       list.locator('.wp-chat-list-row').evaluateAll(rows =>
         rows.map(r => [
           (r as HTMLElement).dataset.chat,
-          r.querySelector('.wp-window-count')!.textContent,
-          r.querySelector('.wp-chat-dock-badge, .wp-chat-list-in')?.textContent ?? '',
-          r.querySelector('.wp-chat-list-last')!.textContent,
+          r.querySelector('.wp-chat-list-title')!.textContent,
+          r.querySelector('.wp-chat-list-in')?.textContent ?? '',
+          r.querySelector('.wp-unread-badge')?.textContent ?? '',
+          r.textContent!.replace(/\s+/g, ' ').trim(),
         ]),
       )
     assert.deepEqual(await rows(), [
-      ['talk', '(1)', '', 'agent: About the logger: pino.'],
-      ['storage', '(2)', '2', 'agent: And rotate them daily?'],
-      ['page', '(0)', '', ''],
+      ['talk', 'talk', '', '', 'talk'],
+      ['storage', 'storage', '', '2', 'storage2'],
+      ['page', 'Questions or remarks about this page', '', '', 'Questions or remarks about this page'],
     ])
     await shoot(page, 'chat-dock-list')
     // a click: into the dock, its panel open, the list closed
@@ -281,10 +290,11 @@ test(
       (await bubbles(page)).map(b => b.chat),
       ['storage'],
     )
-    // read in its panel: the (…) count goes
-    await until('read in the panel', async () => ((await moreBadge(page)) === '' || null))
+    // in the dock: the (…) no longer counts it; read in its panel, its row's badge goes too
+    await until('not counted on the (…)', async () => ((await moreBadge(page)) === '' || null))
+    await until('read in the panel', async () => (await bubbles(page))[0].badge === '' || null)
     await more.click()
-    assert.deepEqual((await rows())[1].slice(0, 3), ['storage', '(2)', 'in the dock'])
+    assert.deepEqual((await rows())[1].slice(0, 4), ['storage', 'storage', 'in the dock', ''])
     await page.keyboard.press('Escape')
     assert.deepEqual(errors, [])
   },
@@ -375,7 +385,7 @@ test(
     // the agent can still answer in it; a record, not something to read
     say(proj, 'q', 'pick', 'still here')
     await until('the answer shows', async () => (await panel.textContent())!.includes('still here') || null)
-    assert.ok(await bubble.locator('.wp-chat-dock-badge').isHidden(), 'no badge')
+    assert.ok(await bubble.locator('.wp-unread-badge').isHidden(), 'no badge')
     assert.equal(await moreBadge(page), '', 'nothing counted on the (…)')
     assert.ok(await page.locator('[data-toast=unread]').isHidden(), 'no pill for it')
     assert.doesNotMatch(await page.title(), /\(!/, 'no badge in the tab title')

@@ -133,7 +133,7 @@ window folds: its bar says ✓ and the question's first sentence ("received
 by …" while an agent is on it, "in the chat" for one settled there), with
 ✎ to change the answer; then the answer after a ↳, and a bar at its foot
 for each of its chats
-(name, "(n)", the last message, ↘), which opens that chat in the page's
+(its title, the dock's unread badge while there is any, ↘), which opens that chat in the page's
 dock.
 
 **Parked: an idea set aside.** A form written `parked` waits for no one
@@ -167,8 +167,9 @@ lone button that starts something) can leave its chat out:
 **More chats in a form**, between its prose: a chat block written in a form
 is one of its chats, named in the form, `<form>/<name>`. A bare `::chat`
 there is the form's own chat, put there instead of at its foot. Each shows
-as a band across the form, edge to edge: its bar (name, "(n)", how many are
-new, ↘), its last four messages and its box. Settle works from any of
+as a band across the form, edge to edge: its bar (its title, `pick` for
+`logger/pick`, and the dock's unread badge while there is any, ↘), its last
+four messages and its box. Settle works from any of
 them, and `workpad append --settles` without names settles the form from
 any of them.
 

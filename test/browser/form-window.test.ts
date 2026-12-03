@@ -1,6 +1,6 @@
 // A form is a window (base.css .wp-window): a bar with its question's title and where it stands
 // ("● unanswered", "● waiting for an agent", …), and its body. A chat in it is no window of its own:
-// a band across the form, edge to edge, its bar (name, "(n)", how many are new, ↘) and its last
+// a band across the form, edge to edge, its bar (its title, the unread badge, ↘) and its last
 // four messages and box under it; a form can hold several, prose between them, each named in the
 // form (`<form>/<name>`; a bare `::chat` is the form's own, put there). Folded (finished), the window
 // shows its bar, the answer, and a bar at its foot for each chat, which docks that chat. With
@@ -128,14 +128,15 @@ test('form window: its bar holds the title and the state; chats are bands across
   }
   const pick = chats.nth(0)
   assert.ok(await pick.evaluate(c => c.classList.contains('wp-window-band')))
-  assert.equal(await pick.locator('.wp-window-bar .wp-window-title').textContent(), 'logger/pick')
-  assert.equal(await pick.locator('.wp-window-bar .wp-window-count').textContent(), '(6)')
+  // its title without the form's name, and no count
+  assert.equal(await pick.locator('.wp-window-bar .wp-window-title').textContent(), 'pick')
+  assert.equal(await pick.locator('.wp-window-bar .wp-window-count').count(), 0)
   // its last four, and its box
   await until('drawn', async () => (await pick.locator('.wp-chat-home .wp-chat-message').count()) === 6 || null)
   assert.equal(await pick.locator('.wp-chat-home .wp-chat-message:visible').count(), 4)
   assert.ok(await pick.locator('.wp-chat-home textarea').isVisible())
   // the own chat, placed: Settle in its box, as in every chat of the form
-  assert.equal(await chats.nth(1).locator('.wp-window-count').textContent(), '(1)')
+  assert.equal(await chats.nth(1).locator('.wp-window-bar .wp-window-title').textContent(), 'logger')
   assert.ok(await pick.locator('.wp-chat-settle').isVisible(), 'a chat written in the form settles it too')
   await shoot(page, 'form-window-open', 'form[name=logger]')
 
@@ -172,13 +173,13 @@ test('form window: its bar holds the title and the state; chats are bands across
     await feet.evaluateAll(fs =>
       fs.map(f => [
         f.querySelector('.wp-window-title')!.textContent,
-        f.querySelector('.wp-window-count')!.textContent,
-        f.querySelector('.wp-window-last')!.textContent,
+        // nothing but its title, an unread badge and ↘
+        [...f.children].map(c => c.className).join(' '),
       ]),
     ),
     [
-      ['logger/pick', '(6)', 'agent: more 6'],
-      ['logger', '(1)', 'agent: is pino fast?'],
+      ['pick', 'wp-window-name wp-unread-badge wp-window-button wp-folded-chat-dock'],
+      ['logger', 'wp-window-name wp-unread-badge wp-window-button wp-folded-chat-dock'],
     ],
   )
   assert.ok(await form.locator('.wp-chat-window').first().isHidden(), 'no messages folded')
@@ -193,11 +194,11 @@ test('form window: its bar holds the title and the state; chats are bands across
   await page.keyboard.press('Escape')
   await feet.nth(0).click()
   await until('pick in the dock', async () => ((await openPanels(page)).join() === 'logger/pick' || null))
-  // the panel is a window: its bar, its name and "(6)"
+  // the panel is a window: its bar, its title, no count
   const panel = page.locator('.wp-chat-panel[data-chat="logger/pick"]')
   assert.ok(await panel.evaluate(p => p.classList.contains('wp-window')))
-  assert.equal(await panel.locator('.wp-window-bar .wp-window-title').textContent(), 'logger/pick')
-  assert.equal(await panel.locator('.wp-window-bar .wp-window-count').textContent(), '(6)')
+  assert.equal(await panel.locator('.wp-window-bar .wp-window-title').textContent(), 'pick')
+  assert.equal(await panel.locator('.wp-window-bar .wp-window-count').count(), 0)
   await until('all six in the panel', async () => (await panel.locator('.wp-chat-message').count()) === 6 || null)
   await shoot(page, 'dock-panel')
   wait.kill()

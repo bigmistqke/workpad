@@ -717,7 +717,9 @@ Not started.
   and in a form adds another chat to it, between its prose. A form is a
   window: its bar holds the question and where it stands ("● unanswered").
   Each chat is a window where it is (in a form, a band across the form's),
-  its name and "(n)" in its bar, showing its last four messages and
+  its title in its bar (its label, else its name: `pick`, not
+  `logger/pick`) and, while you have unread messages there, the dock's
+  badge with how many, left of its ↘; it shows its last four messages and
   the box to reply in ("12 earlier · open in the dock" above them opens
   the rest). Its ↘ adds it to the dock at the bottom right and opens it
   there, the window staying where it is: a bubble per chat you put there,
@@ -737,8 +739,9 @@ Not started.
   it or "in the chat" for one settled in its chat; its ✎ (or a click on
   it) opens the form again. Under it, after a ↳, the answer: what you chose (several answers each on a line, under the
   button you pressed) and what you wrote, or the message that settled it.
-  At its foot, a bar for each of its chats: its name, "(n)", the last
-  message, and ↘; a click puts that chat in the dock and opens it there.
+  At its foot, a bar for each of its chats: its title, the dock's badge
+  while it has unread messages, and ↘; a click puts that chat in the dock
+  and opens it there.
   It shows none of the chats' messages: a new one from the agent is
   counted in the dock, as for any chat, and opens nothing. A form you are
   writing in a chat of doesn't fold from under you. An open

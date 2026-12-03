@@ -7,8 +7,9 @@ its questions. A page turns that one off with `plugins: { chat: false }` in
 its frontmatter, a project with `chat({ page: false })` in its config, and a
 page with a chat named `page` of its own keeps just that.
 
-On the page a chat is a window, its name in its title bar with how many
-messages it has, "(3)", and how many of them are new. In a form it is a
+On the page a chat is a window, its title in its bar (its label, else its
+name; in a form, its name there, `pick` and not `logger/pick`) and, while it
+has messages not read yet, the dock's badge with how many, left of its ↘. In a form it is a
 band across the form's window instead, edge to edge, the same bar on top. It shows its last four messages and the box to reply
 in; with more, a line above them ("12 earlier · open in the dock") opens
 them all in the dock. The reader can add it to the dock at the bottom right
@@ -18,7 +19,7 @@ browser, the newest first, each with a count of the messages not read yet
 and an × that takes it out; a click opens that chat in a panel above it, one
 at a time, with ↖ to go to where it is on the page. Nothing opens when you
 write: the count goes up. A (…) at the end of the dock lists every chat on
-the page with "(n)" and its last line, and counts what is unread in the chats not in
+the page, each with its title and unread badge, and counts what is unread in the chats not in
 the dock; a click on one adds it. A link or a jump to a message earlier
 than its window shows adds its chat to the dock and opens it there, at the
 message.

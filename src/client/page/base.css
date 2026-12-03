@@ -1744,7 +1744,11 @@ a.wp-count:hover {
 .wp-chat-dock-bubble[data-orphan] {
   color: var(--muted);
 }
-.wp-chat-dock-badge {
+/* how many of a chat's messages are unread, wherever it is named (dock.ts badge()): on a bubble,
+   the (…), a row of the list, a panel's bar, a chat window's bar, a finished question's bar for it.
+   One accent pill with the number, only while there are any; in a bar, right-aligned, left of its ↘ */
+.wp-unread-badge {
+  flex: none;
   min-width: 1.2em;
   padding: 0 6px;
   box-sizing: border-box;
@@ -1755,7 +1759,7 @@ a.wp-count:hover {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.wp-chat-dock-badge[hidden] {
+.wp-unread-badge[hidden] {
   display: none;
 }
 /* the (…): no ×, round on both ends */
@@ -1791,10 +1795,9 @@ a.wp-count:hover {
   color: var(--muted);
 }
 .wp-chat-list-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
-  gap: var(--space-2xs) var(--space-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
   width: 100%;
   padding: var(--space-md) var(--space-xl);
   border: 0;
@@ -1811,15 +1814,10 @@ a.wp-count:hover {
 .wp-chat-list-row:hover {
   background: var(--tint, var(--surface));
 }
-.wp-chat-list-name {
-  display: flex;
-  gap: var(--space-sm);
-  align-items: baseline;
-  min-width: 0;
-  color: var(--muted);
-  white-space: nowrap;
-}
 .wp-chat-list-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
   color: var(--text);
   font: var(--wp-window-title-weight) var(--wp-window-title-size) / 1.35 var(--wp-window-title-font);
   overflow: hidden;
@@ -1829,15 +1827,9 @@ a.wp-count:hover {
   color: var(--muted);
 }
 .wp-chat-list-in {
+  flex: none;
   color: var(--muted);
   font-size: var(--ui-tiny);
-}
-.wp-chat-list-last {
-  grid-column: 1 / -1;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 /* a chat's panel: a window (.wp-window) fixed above the bubbles, its messages scrolling inside it,
    never the page */
@@ -1861,7 +1853,7 @@ a.wp-count:hover {
 .wp-chat-panel:popover-open {
   display: flex;
 }
-/* its bar is the window's (.wp-window-bar): its name, "(n)", ↖ and ✕ */
+/* its bar is the window's (.wp-window-bar): its title, its unread badge, ↖ and ✕ */
 .wp-chat-panel > .wp-window-bar {
   flex: none;
 }
@@ -1941,13 +1933,13 @@ a.wp-count:hover {
    `:window` block, compose=window), a chat (plugins/chat), a form, open or finished (plugins/form,
    waiting.ts), and a chat's panel in the dock (dock.ts) are each one:
      .wp-window          the frame
-     .wp-window-bar      the bar on top: .wp-window-name (its .wp-window-title, and a quiet
-                         .wp-window-count after it), then .wp-window-state (a word in
-                         --wp-window-state-color, or .wp-window-fresh in the accent), then its
-                         .wp-window-button icons, flush right, nothing around them
+     .wp-window-bar      the bar on top: .wp-window-name (its .wp-window-title), then
+                         .wp-window-state (a word in --wp-window-state-color) or a chat's
+                         .wp-unread-badge, then its .wp-window-button icons, flush right,
+                         nothing around them
      .wp-window-body     what it shows
      .wp-window-foot     a bar at its foot, for what hangs off it (a finished form's chats): the
-                         bar's look, a rule above it, .wp-window-last for its last line
+                         bar's look, a rule above it
      .wp-window-band     a window drawn as a band across the window it is in (a chat in a form):
                          edge to edge, no frame of its own, its bar ruled above and below
    The bar is padded as far on the right as on the left, so its last icon ends where the body's text
@@ -2019,11 +2011,6 @@ a.wp-count:hover {
   overflow: hidden;
   white-space: nowrap;
 }
-/* a foot bar's name keeps to its words: its last line takes the room */
-.wp-window-foot > .wp-window-name {
-  flex: none;
-  max-width: 50%;
-}
 /* a window's title: one face for every window (--wp-window-title-font, set on :root, so the dock's
    bubbles and list name chats in it too), in the text's colour; what else the bar says, its state
    and icons, in the UI's */
@@ -2033,36 +2020,12 @@ a.wp-count:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* how many messages, "(3)", right after the name */
-.wp-window-count {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-}
 .wp-window-state {
   flex: none;
   font-size: var(--ui-tiny);
   white-space: nowrap;
   color: var(--wp-window-state-color, var(--muted));
   transition: color 0.2s;
-}
-/* how many are new: the accent */
-.wp-window-fresh {
-  flex: none;
-  color: var(--accent);
-  font-weight: var(--weight-strong);
-  font-size: var(--ui-tiny);
-}
-.wp-window-fresh[hidden] {
-  display: none;
-}
-/* a foot bar's last line: what was said last, on one line */
-.wp-window-last {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-style: italic;
 }
 .wp-window-address {
   font-family: var(--mono, monospace);

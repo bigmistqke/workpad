@@ -16,7 +16,7 @@ import { isQuestionName, settleOf } from '../../status.ts'
 import { answerParts } from '../forms'
 import { land, reveal } from '../scroll'
 import { cycle, topOf, type Cycle } from './cycle'
-import { byChat, count, oneLine } from './dock'
+import { badge, oneLine } from './dock'
 import { WAITING_HASH } from './elsewhere'
 
 let main: HTMLElement
@@ -100,8 +100,6 @@ function question(form: HTMLFormElement) {
   return sentence.length > 160 ? `${sentence.slice(0, 160)}…` : sentence
 }
 
-const plural = (n: number) => `${n} message${n === 1 ? '' : 's'}`
-
 /** A form's chats, in their order in it: its own and those written in it (plugins/form). */
 const chatsOf = (form: HTMLFormElement) => [
   ...form.querySelectorAll<HTMLElement>(`.wp-chat-window[data-form="${CSS.escape(form.getAttribute('name') ?? '')}"]`),
@@ -162,8 +160,6 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
   text.textContent = written.join('\n\n')
   text.hidden = !written.length
   // a bar at its foot for each of its chats, in their order; none without a chat
-  const events = api.events()
-  const byName = byChat(events)
   const unread = api.unread()
   const bars = chats.map(win => {
     const chat = win.dataset.chat!
@@ -175,25 +171,18 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
       bar.dataset.chat = chat
       bar.title = 'Read it in the dock'
       bar.innerHTML =
-        '<span class="wp-window-name"><span class="wp-window-title"></span><span class="wp-window-count"></span></span>' +
-        '<span class="wp-window-fresh" hidden></span><span class="wp-window-last"></span>' +
+        '<span class="wp-window-name"><span class="wp-window-title"></span></span>' +
+        '<span class="wp-unread-badge" hidden></span>' +
         '<span class="wp-window-button wp-folded-chat-dock" aria-hidden="true">↘</span>'
     }
-    const messages = byName.get(chat) ?? []
     const fresh = unread.filter(e => e.type === 'chat:message' && e.data.chat === chat).length
-    const latest = messages.at(-1)
-    // its title: its label, else its name (plugins/chat)
-    bar.querySelector('.wp-window-title')!.textContent = win.dataset.title || chat
-    bar.querySelector('.wp-window-count')!.textContent = count(messages.length)
-    const freshEl = bar.querySelector<HTMLElement>('.wp-window-fresh')!
-    freshEl.textContent = fresh ? `${fresh} new` : ''
-    freshEl.hidden = !fresh
-    bar.querySelector('.wp-window-last')!.textContent = latest
-      ? `${latest.from === 'cli' ? 'agent' : 'you'}: ${oneLine(String(latest.data.text ?? ''))}`
-      : ''
+    // its title, as its window names it (plugins/chat), and how many are unread: the dock's badge
+    const title = win.dataset.title || chat
+    bar.querySelector('.wp-window-title')!.textContent = title
+    badge(bar.querySelector<HTMLElement>('.wp-unread-badge')!, fresh)
     // lit while it is in the dock, as its window's ↘ (dock.ts marks both)
     bar.toggleAttribute('data-wp-docked', win.hasAttribute('data-wp-docked'))
-    bar.setAttribute('aria-label', `chat ${chat}, ${plural(messages.length)}: read it in the dock`)
+    bar.setAttribute('aria-label', `chat ${title}${fresh ? `, ${fresh} unread` : ''}: read it in the dock`)
     return bar
   })
   for (const old of el.querySelectorAll(':scope > .wp-folded-chat')) if (!bars.includes(old as HTMLButtonElement)) old.remove()
