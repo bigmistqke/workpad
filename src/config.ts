@@ -6,7 +6,7 @@
 //   pages/         the pages, served at /<page>
 //   events.ndjson  the events: form submits, chat messages, comments, and what agents received and handled
 //   token          the secret for what runs code (the terminal), made on first use
-//   server.json    the port and process of this project's running server
+//   server.json    the port of this project's server, and its process while it runs
 //   server.log     that server's output
 // Each project runs its own server; nothing is shared between projects.
 import path from 'node:path'

@@ -50,7 +50,7 @@ one shared server serves, and that server's state folder (see Entries):
   pages/        the project's pages, served at /<page>
   events.ndjson the project's events: form submits, threads, comments, and what agents received and handled
   token         the secret for what runs code (the terminal)
-  server.json   the port and process of the project's running server (and its URL, with $WORKPAD_URL)
+  server.json   the port of the project's server, its process while it runs (and its URL, with $WORKPAD_URL)
   server.log    that server's output
   .gitignore    everything but config.ts: remove a line to keep it in git
 ```
@@ -80,12 +80,31 @@ it, through the config alone. No setting in the project can be the boundary,
 because an agent can change the project.
 
 Each project runs its own server. `workpad show` starts it in the
-background when it is not running: it takes the port it had last time, else
-4777 (`$WORKPAD_PORT`), else the next free one, and records it in
-`server.json`. The command line checks that the server on that port is this
-project's before using it. Two projects open at once are two servers on two
-ports; nothing coordinates them, and `/` lists only this project's pages.
+background when it is not running: it takes its own port, else 4777
+(`$WORKPAD_PORT`), else the next free one, and records it in `server.json`,
+which keeps the port when the server stops. The command line checks that the
+server on that port is this project's before using it. Two projects open at
+once are two servers on two ports, and `/` lists only this project's pages.
 Unless the machine config gathers them under one server: see Entries.
+
+**A port is whose had it first** (`src/ports.ts`). Two projects used to swap
+ports: a server whose port was taken fell back to 4777, the other's, and a tab
+open at a port showed another project's pages. So a port, once a server took
+it, is that project's: a file per port in the claims folder names its owner
+(the project's `.workpad/`, or the shared server's state folder), made only
+when absent, so of two servers starting at once one gets it. A server starting
+up takes its own port, or one nobody has; never another project's, also when
+that one is free at the moment (its server stopped, or still starting). When
+something else listens on its own port, it takes a new one, which is its port
+from then on. An owner gone for good (its folder removed: a project deleted, a
+worktree cleaned up) has no port: the next server to look at that claim takes
+it. The claims folder is in the user's temp folder (`workpad-<uid>/ports`),
+which servers started inside an agent's sandbox can write as well as ones
+started outside it; a throwaway machine (`$WORKPAD_STATE` or `$WORKPAD_HOME`
+set) keeps it in its state folder. The claims are a help, not a lock: where
+they can't be written every port counts as nobody's, and should the system
+clear them, each project's `server.json` still names its port, which it takes
+again unless another has it since.
 
 ### Entries: one server for many projects
 
@@ -1352,7 +1371,9 @@ module in `dist/` sits at another depth than its source.
 - The shared server's state folder (`$WORKPAD_STATE`, else
   `$XDG_STATE_HOME/workpad`, else `~/.local/state/workpad`):
   `server.json`, `server.log`, `server.lock` and `overview/`, the overview's
-  project. There are no other files.
+  project; with `$WORKPAD_STATE` or `$WORKPAD_HOME` set, also `ports/`.
+- The claims of ports (see Projects): `workpad-<uid>/ports/` in the user's
+  temp folder, a file per port naming its owner. There are no other files.
 - `$WORKPAD_PORT` (default 4777): the port a project's server tries first,
   and the shared server when its config names none.
 - `$WORKPAD_HOST` (else the machine config's `host`, else 127.0.0.1): the

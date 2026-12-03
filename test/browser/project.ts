@@ -60,7 +60,10 @@ export async function project({
   // short: the terminal's socket lives in it
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-'))
   const port = await freePort()
-  const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_PORT: String(port) }
+  // its own state folder: the claims of ports (src/ports.ts) of this machine's projects don't
+  // count, so the server takes the port it is given
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-state-'))
+  const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_PORT: String(port), WORKPAD_STATE: state }
   delete env.CLAUDE_CODE_SESSION_ID
   delete env.OPENCODE_SESSION_ID
   const children: ChildProcess[] = []
@@ -143,6 +146,7 @@ export async function project({
         /* gone already */
       }
       fs.rmSync(dir, { recursive: true, force: true })
+      fs.rmSync(state, { recursive: true, force: true })
     },
   }
 }

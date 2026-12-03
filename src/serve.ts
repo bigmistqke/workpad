@@ -1,6 +1,7 @@
 // Running a project's server as a process of its own (`workpad serve`, which `workpad show`
-// starts in the background): one server per project, on the port it had last time, else the
-// default, else the next free one, recorded in .workpad/server.json so the command line finds it
+// starts in the background): one server per project, on its own port (the first it took: see
+// ports.ts), else the default, else the next free one that no other project has, recorded in
+// .workpad/server.json so the command line finds it
 // (with $WORKPAD_URL, where it is reached instead of at localhost: see serverUrl in entries.ts).
 import fs from 'node:fs'
 import http from 'node:http'
@@ -27,6 +28,7 @@ import {
   stateDir,
 } from './entries.ts'
 import { createHub } from './hub.ts'
+import { claimPort, holdPort, ownedPorts, portsDir, releasePort } from './ports.ts'
 import { compareVersions, VERSION } from './package.ts'
 
 /** Listen on the previous port, else the default, else the next free one; then record it in server.json. */
@@ -56,16 +58,27 @@ export async function start(project: Project): Promise<number> {
     void wp.handle(req, res)
   })
   server.on('upgrade', (req, conn, head) => wp.upgrade(req, conn, head))
+  // its own port (see ports.ts), else the one it had last time unless another has it since, else the
+  // first free one that is nobody's
+  const owner = project.wp
   const candidates = [
     ...new Set(
-      [recordedPort(project), DEFAULT_PORT, ...Array.from({ length: 50 }, (_, i) => DEFAULT_PORT + 1 + i)].filter(
-        (p): p is number => !!p,
-      ),
+      [
+        ownedPorts(owner)[0],
+        recordedPort(project),
+        DEFAULT_PORT,
+        ...Array.from({ length: 50 }, (_, i) => DEFAULT_PORT + 1 + i),
+      ].filter((p): p is number => !!p),
     ),
   ]
-  for (const port of candidates) {
-    const ok = await listenOn(server, port, host)
-    if (!ok) continue
+  // its own port taken: by a server of this project started at the same moment, which serves it
+  // then; else by something else, and this one moves
+  const port = await listenOwn(server, candidates, host, owner, async taken => {
+    if (!(await servesProject(taken, project.dir))) return
+    console.log(`workpad: ${project.name} is already served at http://localhost:${taken}`)
+    process.exit(0)
+  })
+  if (port) {
     fs.writeFileSync(
       project.serverFile,
       JSON.stringify({ port, pid: process.pid, ...(url && { url }) }, null, 2) + '\n',
@@ -77,10 +90,14 @@ export async function start(project: Project): Promise<number> {
     try {
       fs.unlinkSync(path.join(project.wp, 'server.lock'))
     } catch {}
+    // gone: the record keeps the port, without a process, so the next server knows its port even
+    // where the claims (ports.ts) can't be kept
     const cleanup = () => {
       try {
-        if (JSON.parse(fs.readFileSync(project.serverFile, 'utf8')).pid === process.pid)
-          fs.unlinkSync(project.serverFile)
+        const record = JSON.parse(fs.readFileSync(project.serverFile, 'utf8'))
+        if (record.pid !== process.pid) return
+        delete record.pid
+        fs.writeFileSync(project.serverFile, JSON.stringify(record, null, 2) + '\n')
       } catch {}
     }
     process.on('exit', cleanup)
@@ -91,6 +108,7 @@ export async function start(project: Project): Promise<number> {
         console.log('workpad: another server of this project took over')
         process.exit(0)
       }
+      holdPort(port, owner)
     }
     setTimeout(yieldToOther, 1500).unref()
     setInterval(yieldToOther, 30000).unref()
@@ -98,7 +116,48 @@ export async function start(project: Project): Promise<number> {
     console.log(`workpad: ${project.name} (${project.dir}) at ${url ?? `http://localhost:${port}`}`)
     return port
   }
-  throw new Error(`no free port from ${DEFAULT_PORT} to ${DEFAULT_PORT + 50}`)
+  throw new Error(`no free port from ${DEFAULT_PORT} to ${DEFAULT_PORT + 50} that no other project has`)
+}
+
+/**
+ * Listen on the first of `candidates` that is `owner`'s or nobody's (see ports.ts), and keep it as
+ * `owner`'s from then on: one it had before and now left (something else listens there) is let go.
+ * `ownTaken`: called with `owner`'s own port when something else listens there, before moving on.
+ * Null when none is free.
+ */
+export async function listenOwn(
+  server: http.Server,
+  candidates: number[],
+  host: string,
+  owner: string,
+  ownTaken?: (port: number) => Promise<void>,
+  dir = portsDir(),
+): Promise<number | null> {
+  for (const port of candidates) {
+    const claim = claimPort(port, owner, dir)
+    if (claim === 'taken') continue
+    if (!(await listenOn(server, port, host))) {
+      if (claim === 'new') releasePort(port, owner, dir)
+      else if (claim === 'held') await ownTaken?.(port)
+      continue
+    }
+    holdPort(port, owner, dir)
+    for (const old of ownedPorts(owner, dir)) if (old !== port) releasePort(old, owner, dir)
+    return port
+  }
+  return null
+}
+
+/** Is what listens on `port` at localhost the server of the project in `dir`? Asked a few times: one just started may not answer yet. */
+async function servesProject(port: number, dir: string): Promise<boolean> {
+  for (let i = 0; i < 5; i++) {
+    try {
+      const res = await fetch(`http://localhost:${port}/api/health`, { signal: AbortSignal.timeout(1000) })
+      return res.ok && (await res.json())?.dir === dir
+    } catch {}
+    await new Promise(r => setTimeout(r, 300))
+  }
+  return false
 }
 
 // ---- the shared server ---------------------------------------------------------------------------
@@ -133,14 +192,16 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
     ...new Set(
       [
         other ? Number(new URL(other.origin).port) : null,
+        ownedPorts(state)[0],
         recordedSharedPort(file),
         first,
         ...Array.from({ length: 50 }, (_, i) => first + 1 + i),
       ].filter((p): p is number => !!p),
     ),
   ]
-  for (const port of candidates) {
-    if (!(await listenOn(server, port, listenHost(config)))) continue
+  // a port is whose had it first, as a project's own server's (see ports.ts): the owner here is the state folder
+  const port = await listenOwn(server, candidates, listenHost(config), state)
+  if (port) {
     fs.writeFileSync(
       file,
       JSON.stringify({ port, pid: process.pid, version: VERSION, ...(url && { url }) }, null, 2) + '\n',
@@ -162,6 +223,7 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
         console.log('workpad: another shared server took over')
         process.exit(0)
       }
+      holdPort(port, state)
     }
     setTimeout(yieldToOther, 1500).unref()
     setInterval(yieldToOther, 30000).unref()
@@ -171,7 +233,7 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
     for (const p of hub.projects()) console.log(`  ${origin}${p.base}/  ${p.dir}`)
     return port
   }
-  throw new Error(`no free port from ${first} to ${first + 50}`)
+  throw new Error(`no free port from ${first} to ${first + 50} that no project has`)
 }
 
 /** Ask an older shared server to make way, and wait until it has (else end its process). */
