@@ -13,6 +13,9 @@ length, default 480), `compose=window`, `wide` (wider than the text column).
 ::iframe[The app as it runs now]{src="http://localhost:5173" height=600 compose=window wide}
 ```
 
+A file beside the pages is live: when it, or a file it loads from there
+(its `.css`, its `.js`), changes, the frame loads it again, in place.
+
 A site that forbids being framed (most large ones do, with
 `X-Frame-Options` or `frame-ancestors`) shows as a blank or refused frame;
 link to it instead.

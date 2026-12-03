@@ -914,7 +914,8 @@ export function createServer(
   // ---- live changes ------------------------------------------------------------------------------
   // The browser listens on a WebSocket at /api/live, each message `{ event, data }`. `change`: its
   // page changed; `events`: the log grew; `listeners`: an agent started or stopped waiting; `style`:
-  // a stylesheet changed; `reload`: browser code changed; `scroll`: an agent shows the reader a place
+  // a stylesheet changed; `files`: files beside the pages that are no pages changed ({ urls }, their
+  // addresses); `reload`: browser code changed; `scroll`: an agent shows the reader a place
   // on the page ({ to }); `elsewhere`: under a shared server, what waits in another project changed.
   // /api/watch says the same as server-sent events, for a tab opened before
   // /api/live: it tells it to reload first, so it moves to the WebSocket (see ws.ts for why).
@@ -968,6 +969,23 @@ export function createServer(
     for (const c of clients) if (c.isDir && !c.page) notify(c, 'change')
   }
 
+  // A file beside the pages that is no page changed (a framed .html, the .css or .js it loads): the
+  // open pages hear its address, `files` { urls }, and a frame that shows it loads again (the iframe
+  // plugin's client.ts). A burst of writes (an agent's, an editor's save) is told once.
+  const changedFiles = new Set<string>()
+  let filesTimer: ReturnType<typeof setTimeout> | undefined
+  function servedFileChanged(abs: string) {
+    const url = site.urlOf(abs)
+    if (!url) return
+    changedFiles.add(url)
+    clearTimeout(filesTimer)
+    filesTimer = setTimeout(() => {
+      const urls = [...changedFiles]
+      changedFiles.clear()
+      for (const c of clients) c.send('files', { urls })
+    }, 100)
+  }
+
   /** A file in the project changed; `f` is its path relative to the project folder, with / separators. */
   function fileChanged(f: string) {
     if (!f.startsWith('.workpad/') && !FILTER.shows(f)) return
@@ -985,6 +1003,7 @@ export function createServer(
       }
       if (inner.startsWith('pages/')) {
         if (inner.endsWith('.md')) pageChanged(inner.slice('pages/'.length).replace(/\.md$/, ''))
+        else servedFileChanged(path.join(project.dir, f))
         return
       }
       if (OWN_FILES.has(inner) || pluginDirs.has(inner.split('/')[0]!)) return

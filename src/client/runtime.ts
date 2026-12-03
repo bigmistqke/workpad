@@ -404,6 +404,9 @@ const onLive: Record<string, (data: unknown) => void> = {
   },
   // under a shared server: what waits in another project changed (the page's menu of it listens)
   elsewhere: () => document.dispatchEvent(new Event('wp-elsewhere')),
+  // files beside the pages that are no pages changed (a framed .html, its .css): their addresses,
+  // for what shows them to load them again (the iframe plugin's frames)
+  files: data => document.dispatchEvent(new CustomEvent('wp-files', { detail: (data as { urls: string[] }).urls })),
   // browser code changed; the page keeps what matters across a reload itself. Reload only once
   // the server answers: reloading while it restarts would leave the browser's error page, which
   // has nothing left in it to recover with.
