@@ -9,7 +9,7 @@ export function viewBottom(): number {
 }
 
 // Some parts of a page scroll on their own (a long chat's messages): what is scrolled out of such a
-// part is out of view even while the part itself is on screen, and going to it scrolls the part too.
+// part is out of view even while the part itself is on screen.
 
 /** The parts around `el` that scroll on their own (overflow auto or scroll, with more than fits), innermost first. */
 export function scrollersOf(el: Element): HTMLElement[] {
@@ -38,14 +38,4 @@ export function shownRect(el: Element): { top: number; bottom: number; height: n
     bottom = Math.min(bottom, box.bottom)
   }
   return { top, bottom, height: Math.max(0, bottom - top) }
-}
-
-/**
- * Scroll the parts around `el` that scroll on their own so it shows in them: its top `margin` below
- * theirs, clear of the fade a chat's box has at its top while there is more above (plugins/chat).
- * The page itself is left to the caller.
- */
-export function revealInScrollers(el: Element, margin = 40) {
-  for (const s of scrollersOf(el))
-    s.scrollTop += el.getBoundingClientRect().top - s.getBoundingClientRect().top - margin
 }

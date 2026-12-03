@@ -9,7 +9,6 @@ import type { ChatProps } from './index'
 import type { Delivery, WpEvent } from '@bigmistqke/workpad'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
-import { followNewest } from './follow'
 
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
@@ -87,8 +86,6 @@ function Chat(props: ChatProps) {
     })
   })
   let box: HTMLTextAreaElement | undefined
-  // a long chat scrolls in its own box, at its newest message (follow.ts)
-  const follow = followNewest()
   // what the reader is typing, kept until it is sent: a reload, the page's tab sent elsewhere or the
   // chat drawn again loses nothing; per page and chat, as forms keep theirs (the path tells pages,
   // and on a shared server projects, apart)
@@ -125,8 +122,6 @@ function Chat(props: ChatProps) {
       box!.dispatchEvent(new Event('input'))
     }
     write('')
-    // their own message: in view, whatever they had scrolled to
-    follow.end()
     try {
       await wp.append(MESSAGE, { chat: props.chat, text })
     } catch (err) {
@@ -146,7 +141,7 @@ function Chat(props: ChatProps) {
       {/* keyed by id: a new message adds its own element and leaves the others be (the list is
           built anew on every event, so by identity each message would be drawn again, and its
           markdown with it, moving the page under the reader) */}
-      <div class="wp-chat-messages" ref={follow.ref}>
+      <div class="wp-chat-messages">
         <div class="wp-chat-list">
           <For each={messages()} keyed={m => m.id}>
             {m => (

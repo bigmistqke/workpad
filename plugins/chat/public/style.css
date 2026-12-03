@@ -6,21 +6,15 @@
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
 /* the messages, in a box as tall as --wp-chat-max-height at most (the chat plugin's maxHeight, or
-   the block's max-height), scrolling inside it; the box to write in stays below. The box reaches a
-   step out past the column on either side, so what is drawn beside a message (the bar marking it
-   new) isn't cut off by it, and its scrollbar is beside the messages, not over them */
+   the block's max-height), scrolling inside it: plain overflow, no script, so it opens at its top
+   (the oldest messages) and the box to write in stays below. The box reaches a step out past the
+   column on either side, so what is drawn beside a message (the bar marking it new) isn't cut off
+   by it, and its scrollbar is beside the messages, not over them */
 .wp-chat-messages {
   max-height: var(--wp-chat-max-height, none);
   overflow-y: auto;
   margin-inline: calc(0px - var(--space-2xl));
   padding-inline: var(--space-2xl);
-}
-/* earlier messages above what shows (follow.ts): the box fades in over its top 2rem, to whatever is
-   behind it (a mask, not a colour laid over it: right on any background, in either theme, and
-   clicks still reach what is under it). A message gone to (a link, a toast) lands below it */
-.wp-chat-messages[data-wp-earlier] {
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 2rem);
-  mask-image: linear-gradient(to bottom, transparent, #000 2rem);
 }
 /* no messages yet: no box, nor the gap after it */
 .wp-chat-messages:not(:has(.wp-chat-message)) {

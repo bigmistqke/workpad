@@ -10,8 +10,6 @@
 // closed details). Something drawn after the page (a chat's messages) is waited for a moment. The
 // page's own hashes (`#wp-waiting`) are left to theirs.
 
-import { revealInScrollers } from './page/view'
-
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
 
 export function findTarget(root: ParentNode, where: string): HTMLElement | null {
@@ -82,12 +80,12 @@ function goTo(target: HTMLElement | null): boolean {
 /**
  * Bring `target` to the top of the view and light it up a moment: what a link, `workpad scroll` and
  * the page's toasts (unread, new) land on, the same way. Its start is what is read first: just
- * below the header and the titles of the open details around it, which stick; in a part that
- * scrolls on its own (a long chat's messages), that part is scrolled to it first. At once, not
- * animated: the reader asked to be there.
+ * below the header and the titles of the open details around it, which stick. The browser scrolls
+ * it into view first, a part that scrolls on its own (a long chat's messages) included; the page
+ * is then set below the header. At once, not animated: the reader asked to be there.
  */
 export function land(target: HTMLElement) {
-  revealInScrollers(target)
+  target.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
   let offset = (document.querySelector<HTMLElement>('.wp-nav')?.getBoundingClientRect().height ?? 0) + 12
   for (let d = target.parentElement?.closest('details'); d; d = d.parentElement?.closest('details')) {
     const summary = d.querySelector<HTMLElement>(':scope > summary')

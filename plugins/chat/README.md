@@ -13,9 +13,12 @@ Yesterday, the weekday, then the date): from the time the server logged it,
 in English on a 24-hour clock, in the reader's own time zone.
 
 A long chat doesn't take over the page: its messages grow to 28rem (or most
-of the window, if that is less), then scroll in their own box, opening at the
-newest, the box to write in below them. A project sets its own height in the
-config, or none, and a chat block its own with `max-height`:
+of the window, if that is less), then scroll in their own box, the box to
+write in below them. The box is plain CSS overflow, with no script: it opens
+at its top, the oldest messages showing, and stays where the reader scrolls
+it as new messages come in below. A link or a toast to a message scrolls the
+box to it. A project sets its own height in the config, or none, and a chat
+block its own with `max-height`:
 
 ```ts
 import chat from '@bigmistqke/workpad/chat'

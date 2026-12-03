@@ -60,8 +60,8 @@ for (const [kind, config] of [
       await b.close()
       await proj.close()
     })
-    // the unread one near the top of the chat, many messages under it
-    seed(proj, 'p', 'talk', 24, 'm2')
+    // the unread one near the end of the chat: scrolled out of its box, which opens at its top
+    seed(proj, 'p', 'talk', 24, 'm20')
     await page.setViewportSize({ width: 1000, height: 700 })
     await page.goto(proj.url('p'))
     await until('the messages', () =>
@@ -77,7 +77,7 @@ for (const [kind, config] of [
     const at = await until(
       'the message in view',
       async () => {
-        const w = await where(page, 'm2')
+        const w = await where(page, 'm20')
         return w.inWindow && w.inBox ? w : null
       },
       2000,
