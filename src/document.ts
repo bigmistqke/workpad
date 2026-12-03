@@ -114,9 +114,11 @@ const json = (s: unknown) => JSON.stringify(s).replace(/</g, '\\u003c')
 // the page's corner (the corner slot): the one thing the core puts on every page, empty, for the
 // page's and the plugins' floating buttons and toasts; above what covers the bottom of the window.
 // Above the page and what floats on it (comment threads: 20), under what fills the window (a
-// maximized frame: 40, a lightbox or the terminal drawer: 50)
+// maximized frame: 40, a lightbox or the terminal drawer: 50). Always laid out, even with nothing
+// in it (then it has no size): hidden while empty by a :has() rule, WebKit made no box for it once
+// something came in, so a page whose corner started empty never showed its toasts there
 const DOCK_STYLE =
-  '#wp-dock{position:fixed;right:16px;bottom:calc(16px + var(--wp-inset-bottom,0px));z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:6px}#wp-dock:not(:has(> :not(:empty))){display:none}' +
+  '#wp-dock{position:fixed;right:16px;bottom:calc(16px + var(--wp-inset-bottom,0px));z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:6px}' +
   // the slots (SlotName) and each plugin's element in one: laid out as what is in them says, as if
   // that were where the slot is (a fixed drawer, a panel, a button in the header bar)
   '[data-wp-slot]:not(#wp-dock),[data-wp-slot]>[data-plugin]{display:contents}' +
