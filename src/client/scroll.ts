@@ -81,8 +81,8 @@ function goTo(target: HTMLElement | null): boolean {
  * Bring `target` to the top of the view and light it up a moment: what a link, `workpad scroll` and
  * the page's toasts (unread, new) land on, the same way. Its start is what is read first: just
  * below the header and the titles of the open details around it, which stick. The browser scrolls
- * it into view first, a part that scrolls on its own (a long chat's messages) included; the page
- * is then set below the header. At once, not animated: the reader asked to be there.
+ * it into view first (a box around it that scrolls, a code block's, included); the page is then
+ * set below the header. At once, not animated: the reader asked to be there.
  */
 export function land(target: HTMLElement) {
   target.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })

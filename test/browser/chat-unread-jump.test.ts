@@ -1,5 +1,5 @@
-// The unread toast goes to the message itself: a chat message unread lands in view, inside its
-// chat's box when the chat is long enough to scroll, and lit up a moment, not just its chat.
+// The unread toast goes to the message itself: a chat message unread lands at the top of the view,
+// under the header, and lit up a moment, not just its chat.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -29,63 +29,53 @@ function seed(proj: Project, page: string, chat: string, n: number, unread: stri
   )
 }
 
-/** Where the message is: in the window, and in its chat's box. */
+/** Where the message is in the window. */
 const where = (page: Page, id: string) =>
   page.$eval(`[id="message:${id}"]`, el => {
     const r = el.getBoundingClientRect()
-    const b = el.closest('.wp-chat-messages')?.getBoundingClientRect()
     return {
       inWindow: r.top >= 0 && r.bottom <= innerHeight,
-      inBox: !b || (r.top >= b.top - 1 && r.bottom <= b.bottom + 1),
       top: Math.round(r.top),
       lit: el.classList.contains('wp-flash'),
     }
   })
 
-for (const [kind, config] of [
-  ['a long chat, held to a height', undefined],
-  [
-    'a chat that grows',
-    `import chat from '@bigmistqke/workpad/chat'\nexport default { plugins: [chat({ maxHeight: false })] }\n`,
-  ],
-] as const)
-  test(`the unread toast goes to the unread message in ${kind}, not to its chat`, { timeout: 60000 }, async t => {
-    const filler = 'Text before the chat.\n\n'.repeat(60)
-    const proj = await project({
-      config,
-      pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${'Text after.\n\n'.repeat(60)}` },
-    })
-    const { browser: b, page, errors } = await browser()
-    t.after(async () => {
-      await b.close()
-      await proj.close()
-    })
-    // the unread one near the end of the chat: scrolled out of its box, which opens at its top
-    seed(proj, 'p', 'talk', 24, 'm20')
-    await page.setViewportSize({ width: 1000, height: 700 })
-    await page.goto(proj.url('p'))
-    await until('the messages', () =>
-      page
-        .locator('.wp-chat-message')
-        .count()
-        .then(n => n === 24 || null),
-    )
-    const toast = page.locator('[data-toast=unread]')
-    await toast.waitFor({ state: 'visible' })
-    assert.equal(await toast.locator('.wp-toast-text').textContent(), '→ unread (1)')
-    await toast.click()
-    const at = await until(
-      'the message in view',
-      async () => {
-        const w = await where(page, 'm20')
-        return w.inWindow && w.inBox ? w : null
-      },
-      2000,
-    )
-    // its start read first: at the top of the view, below the header, not its chat centred
-    const nav = await page.$eval('.wp-nav', el => el.getBoundingClientRect().height)
-    assert.ok(Math.abs(at.top - (nav + 12)) <= 2, `at the top, under the header (${at.top} vs ${nav + 12})`)
-    assert.ok(at.lit, 'lit up, as what a jump lands on is')
-    await until('read once in view', () => toast.isHidden().then(h => h || null))
-    assert.deepEqual(errors, [])
+test('the unread toast goes to the unread message in a long chat, not to its chat', { timeout: 60000 }, async t => {
+  const filler = 'Text before the chat.\n\n'.repeat(60)
+  const proj = await project({
+    pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${'Text after.\n\n'.repeat(60)}` },
   })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  // the unread one near the end of a chat longer than the window
+  seed(proj, 'p', 'talk', 24, 'm20')
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.goto(proj.url('p'))
+  await until('the messages', () =>
+    page
+      .locator('.wp-chat-message')
+      .count()
+      .then(n => n === 24 || null),
+  )
+  const toast = page.locator('[data-toast=unread]')
+  await toast.waitFor({ state: 'visible' })
+  assert.equal(await toast.locator('.wp-toast-text').textContent(), '→ unread (1)')
+  await toast.click()
+  const at = await until(
+    'the message in view',
+    async () => {
+      const w = await where(page, 'm20')
+      return w.inWindow ? w : null
+    },
+    2000,
+  )
+  // its start read first: at the top of the view, below the header, not its chat centred
+  const nav = await page.$eval('.wp-nav', el => el.getBoundingClientRect().height)
+  assert.ok(Math.abs(at.top - (nav + 12)) <= 2, `at the top, under the header (${at.top} vs ${nav + 12})`)
+  assert.ok(at.lit, 'lit up, as what a jump lands on is')
+  await until('read once in view', () => toast.isHidden().then(h => h || null))
+  assert.deepEqual(errors, [])
+})

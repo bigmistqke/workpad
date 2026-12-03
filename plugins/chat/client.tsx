@@ -153,53 +153,49 @@ function Chat(props: ChatProps) {
       {/* keyed by id: a new message adds its own element and leaves the others be (the list is
           built anew on every event, so by identity each message would be drawn again, and its
           markdown with it, moving the page under the reader) */}
-      <div class="wp-chat-messages">
-        <div class="wp-chat-list">
-          <For each={messages()} keyed={m => m.id}>
-            {m => (
-              // the reader's messages on the right, the agent's on the left
-              // the agent's: read once in view (the core marks it, see EventSpec.forReader)
-              // #message:<id> goes to it (src/anchors.ts); one still sending has no id in the log yet
-              <>
-                <Show when={m().newDay && m().at}>
+      <For each={messages()} keyed={m => m.id}>
+        {m => (
+          // the reader's messages on the right, the agent's on the left
+          // the agent's: read once in view (the core marks it, see EventSpec.forReader)
+          // #message:<id> goes to it (src/anchors.ts); one still sending has no id in the log yet
+          <>
+            <Show when={m().newDay && m().at}>
+              {at => (
+                // a new day: named as short as it can be (Today, Yesterday, Monday, Tue 3 Sep), as of now
+                <div class="wp-chat-day" role="separator">
+                  <span>{dayLabel(at(), new Date())}</span>
+                </div>
+              )}
+            </Show>
+            <div
+              id={m().sending ? undefined : `message:${m().id}`}
+              class="wp-chat-message"
+              data-from={m().from}
+              data-sending={m().sending ? '' : undefined}
+              data-wp-message={m().from === 'agent' ? m().id : undefined}
+            >
+              <span class="wp-chat-head">
+                <span class="wp-chat-who">{m().from}</span>
+                <Show when={m().at}>
                   {at => (
-                    // a new day: named as short as it can be (Today, Yesterday, Monday, Tue 3 Sep), as of now
-                    <div class="wp-chat-day" role="separator">
-                      <span>{dayLabel(at(), new Date())}</span>
-                    </div>
+                    <time class="wp-chat-time" datetime={at().toISOString()} title={fullTime(at())}>
+                      {clock(at())}
+                    </time>
                   )}
                 </Show>
-                <div
-                  id={m().sending ? undefined : `message:${m().id}`}
-                  class="wp-chat-message"
-                  data-from={m().from}
-                  data-sending={m().sending ? '' : undefined}
-                  data-wp-message={m().from === 'agent' ? m().id : undefined}
-                >
-                  <span class="wp-chat-head">
-                    <span class="wp-chat-who">{m().from}</span>
-                    <Show when={m().at}>
-                      {at => (
-                        <time class="wp-chat-time" datetime={at().toISOString()} title={fullTime(at())}>
-                          {clock(at())}
-                        </time>
-                      )}
-                    </Show>
+              </span>
+              <Bubble text={m().text} event={m().event} />
+              <Show when={m().delivery}>
+                {d => (
+                  <span class="wp-chat-delivery" role="status" data-wp-delivery={d().state}>
+                    {d().text}
                   </span>
-                  <Bubble text={m().text} event={m().event} />
-                  <Show when={m().delivery}>
-                    {d => (
-                      <span class="wp-chat-delivery" role="status" data-wp-delivery={d().state}>
-                        {d().text}
-                      </span>
-                    )}
-                  </Show>
-                </div>
-              </>
-            )}
-          </For>
-        </div>
-      </div>
+                )}
+              </Show>
+            </div>
+          </>
+        )}
+      </For>
       <div class="wp-chat-new">
         <textarea
           ref={[el => (box = el), autosize({ maxRows: 10 }), restore]}

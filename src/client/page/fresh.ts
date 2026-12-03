@@ -6,7 +6,7 @@
 
 import { html } from '../../html.ts'
 import type { Api, Toast } from '../../define.ts'
-import { scrollersOf, shownRect, viewBottom } from './view'
+import { viewBottom } from './view'
 import { storageKey } from '../base.ts'
 import { land } from '../scroll'
 
@@ -101,23 +101,12 @@ function saveSeen(main: HTMLElement) {
 
 let mainEl: HTMLElement
 
-/**
- * In view enough to count as read: half the block, or half the screen for blocks taller than that
- * (half the part it scrolls in, in one that scrolls on its own).
- */
+/** In view enough to count as read: half the block, or half the screen for blocks taller than that. */
 function inView(el: Element) {
-  // what a part that scrolls on its own (a long chat) has scrolled out of is not in view
-  const r = shownRect(el)
+  const r = el.getBoundingClientRect()
   const bottom = viewBottom()
   const overlap = Math.min(r.bottom, bottom) - Math.max(r.top, 0)
-  return overlap > 0 && overlap >= Math.min(el.getBoundingClientRect().height, visibleRoom(el, bottom)) * 0.5
-}
-
-/** The most of `el` that can show at once: the window's height, or less in a part that scrolls on its own. */
-function visibleRoom(el: Element, bottom: number) {
-  let room = bottom
-  for (const s of scrollersOf(el)) room = Math.min(room, s.clientHeight)
-  return room
+  return overlap > 0 && overlap >= Math.min(r.height, bottom) * 0.5
 }
 
 /** Start the dwell timer of unseen blocks in view; stop it for blocks that left the view. */
@@ -150,8 +139,7 @@ const scheduleCheck = () => {
   cancelAnimationFrame(checkFrame)
   checkFrame = requestAnimationFrame(check)
 }
-// captured: a part of the page that scrolls on its own (a long chat) sends its scroll events to no one else
-addEventListener('scroll', scheduleCheck, { capture: true, passive: true })
+addEventListener('scroll', scheduleCheck, { passive: true })
 addEventListener('resize', scheduleCheck)
 document.addEventListener('visibilitychange', scheduleCheck)
 setInterval(() => {
@@ -355,13 +343,9 @@ function split() {
       unseen.delete(el)
       continue
     }
-    // scrolled out of a part that scrolls on its own (a long chat): where that part is, and while
-    // it is in view, the way it went out
-    const r = shownRect(el)
+    const r = el.getBoundingClientRect()
     if (r.bottom < 60) above.push(el)
     else if (r.top > viewBottom()) below.push(el)
-    else if (r.hidden === 'above') above.push(el)
-    else if (r.hidden === 'below') below.push(el)
   }
   const top = (el: Element) => el.getBoundingClientRect().top
   above.sort((a, b) => top(b) - top(a)) // nearest first
@@ -390,14 +374,14 @@ function update() {
 
 function go(dir: 'up' | 'down') {
   const { above, below } = split()
-  // landed on as a link lands: below the header, inside a part that scrolls on its own, lit up
+  // landed on as a link lands: below the header, lit up
   const to = (dir === 'up' ? above : below)[0]
   if (to) land(to as HTMLElement)
 }
 const seeAll = () => {
   for (const el of [...unseen]) markSeen(el)
 }
-addEventListener('scroll', update, { capture: true, passive: true })
+addEventListener('scroll', update, { passive: true })
 addEventListener('resize', update)
 
 // ---- entry points ------------------------------------------------------------------------------

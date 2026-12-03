@@ -1718,13 +1718,10 @@ main:has(~ .wp-orphans:not([hidden])) {
   font: var(--weight-strong) var(--ui-small)/var(--ui-line-height) var(--mono, monospace);
   margin: var(--rhythm) 0 0.5em;
 }
-.wp-orphan-messages {
+.wp-orphan {
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
-  /* a long chat scrolls in its own box, as one on the page does (plugins/chat sets the height) */
-  max-height: var(--wp-chat-max-height, none);
-  overflow-y: auto;
 }
 .wp-orphan-message {
   display: flex;

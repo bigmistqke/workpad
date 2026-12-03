@@ -39,15 +39,13 @@ export function trackOrphanThreads(main: HTMLElement, api: Api) {
           ([chat, messages]) =>
             html`<div class="wp-orphan" data-chat="${chat}">
               <h3>${chat}</h3>
-              <div class="wp-orphan-messages">
-                ${messages.map(m => {
-                  const who = m.from === 'cli' ? 'agent' : 'you'
-                  return html`<div class="wp-orphan-message" data-from="${who}">
-                    <span class="wp-orphan-who">${who}</span
-                    ><span class="wp-orphan-text">${String(m.data.text ?? '')}</span>
-                  </div>`
-                })}
-              </div>
+              ${messages.map(m => {
+                const who = m.from === 'cli' ? 'agent' : 'you'
+                return html`<div class="wp-orphan-message" data-from="${who}">
+                  <span class="wp-orphan-who">${who}</span
+                  ><span class="wp-orphan-text">${String(m.data.text ?? '')}</span>
+                </div>`
+              })}
             </div>`,
         )}
       </details>`,
