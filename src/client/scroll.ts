@@ -7,7 +7,7 @@
 // A link does the same with its hash: `<page>#<id>` opens the page at the element with that id
 // (src/anchors.ts: a heading by its slug, `#form:logger`, `#chat:notes`, `#tab:intro`,
 // `#details:…`, `#message:<id>`), and what hides it shows it (wp-reveal: a step not showing, a
-// closed details, a chat's earlier message or a docked chat: page/dock.ts). Something drawn after the page (a
+// closed details, a chat's earlier message: page/dock.ts). Something drawn after the page (a
 // chat's messages) is waited for a moment. The page's own hashes (`#wp-waiting`) are left to theirs.
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
@@ -62,10 +62,20 @@ export function scrollToTarget(root: ParentNode, where: string): boolean {
   return goTo(findTarget(root, where))
 }
 
-function goTo(target: HTMLElement | null): boolean {
-  if (!target) return false
-  // what hides it shows it (a step not showing): told by an event from it, which bubbles
-  target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true }))
+/**
+ * What hides `target` shows it (a step not showing, a chat's earlier message): told by an event from
+ * it, which bubbles. What to land on: `target`, or what shows it instead, said in the event's detail
+ * (`land`: a chat's message drawn in its panel in the dock, page/dock.ts).
+ */
+export function reveal(target: HTMLElement): HTMLElement {
+  const detail: { land?: HTMLElement } = {}
+  target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true, detail }))
+  return detail.land ?? target
+}
+
+function goTo(found: HTMLElement | null): boolean {
+  if (!found) return false
+  const target = reveal(found)
   // a <details> around it opens (a summary's own details stays as it is)
   for (
     let d = (target.tagName === 'SUMMARY' ? target.parentElement?.parentElement : target)?.closest('details');

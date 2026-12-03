@@ -1204,39 +1204,52 @@ interface above; in the browser, the page module (`src/client/page/`).
 
    A chat is a window where its question is (`plugins/chat/client.tsx`): a
    title bar like a `:window`'s with its name, how many of its messages are
-   new, and a button that moves it to the dock (its panel opens there).
-   Under the bar, only its last four messages and the box to reply in, so
-   a long talk never pushes the document away; with more, a quiet line
-   above them ("12 earlier · open in the dock") opens its panel, which has
-   them all. A message whose author's run starts among the hidden ones
-   says who wrote it all the same. Docked, a line stays in its place ("
-   logger is in the dock ↘ · bring it back"). It replaced a fold to one line (a peek at the last message), a third place
-   that the four messages make unneeded. Open or docked is the reader's,
-   kept per page and chat in localStorage, like drafts. The dock
-   (`src/client/page/dock.ts`) is fixed at the bottom right of the window:
-   a bubble per chat with talk in it (or moved there), the newest first,
-   each with a count of its unread messages. A click opens the chat as a
-   panel above the bubbles; each panel is the browser's own popover (auto),
+   new, and an icon (↘, no border or background, flush with the content's
+   right edge) that adds it to the dock and opens its panel there. Under
+   the bar, only its last four messages and the box to reply in, so a long
+   talk never pushes the document away; with more, a quiet line above them
+   ("12 earlier · open in the dock") does the same as ↘: the panel has them
+   all. A message whose author's run starts among the hidden ones says who
+   wrote it all the same. It replaced a fold to one line (a peek at the
+   last message), a third place that the four messages make unneeded. The
+   window stays where it is while the chat is in the dock, its ↘ lit
+   (`aria-pressed`): it used to leave a line in its place, which took the
+   chat away from its question. The dock (`src/client/page/dock.ts`) is
+   fixed at the bottom right of the window and holds only the chats the
+   reader put there (kept per page in localStorage): a bubble each, the
+   newest first, each with a count of its unread messages and an × that
+   takes it out. It used to hold every chat with talk in it, which filled
+   up with chats the reader was done with. A (…) at the end of the row
+   opens a list of every chat on the page (the chats not on it too,
+   marked), each with its last line and its unread count; a click on one
+   adds it to the dock. Its badge counts what is unread in the chats not in
+   the dock, so a reply elsewhere is not missed. A click on a bubble opens
+   the chat as a panel above the bubbles; each panel is the browser's own popover (auto),
    so one is open at a time, and Esc and a click outside close it, with no
    script of ours. The panel is fixed to the window, not a box in the
    scrolling page, so there is no wheel to fight over; its messages scroll
    inside it with `overscroll-behavior: contain`. It replaced a scroll box
    with a max-height inside the page, which fought the page's scroll. When
-   the agent writes, nothing opens: the bubble's count goes up. The chat's
-   messages and box (`.wp-chat`) are one element, moved into the panel while
-   the chat is docked or its panel open and back after, so what is typed,
-   read and new goes along; what is in it listens on its own elements
-   (Solid listens for its handlers on the island's element, which it
-   leaves). The dock sits in `#wp-root`, after the content, so the core's
-   forms and anchors hold in a panel too. A link, a pill or a jump to a
-   message in a chat that doesn't show (earlier than its window shows, or
-   docked) sends it
-   `wp-reveal`, which opens its panel, and `land()` scrolls the panel to
+   the agent writes, nothing opens: the bubble's count goes up. The panel's
+   ↖ closes it and goes to where the chat is on the page (a form's chat to
+   its question). The panel draws the chat's messages and box a second
+   time, from the same messages: the chat's island hands the dock that
+   drawing (`wp-chat-view`), made under its own owner, so it goes when the
+   chat does. The two boxes are one draft. The window's drawing keeps the
+   ids a link goes to; the panel's marks each message `data-wp-id`, and
+   only the window's says an edited message is new. What is in it listens
+   on its own elements (Solid listens for its handlers on the island's
+   element, which the panel is outside of). The dock sits in `#wp-root`,
+   after the content, so the core's forms and anchors hold in a panel too.
+   A link, a pill or a jump to a message the window leaves out (earlier
+   than its last four) sends it `wp-reveal`, which adds its chat to the
+   dock, opens its panel and says, in the event's detail, to land on the
+   panel's drawing of the message instead; `land()` scrolls the panel to
    it, leaving the page where it is.
 
    A chat no longer on the page (its form or block removed or renamed) is
-   a bubble in the dock too, marked (⚑, dashed), read-only, until one of
-   its name is back. It used to be a list after the page's content, which
+   in the (…) list too, marked (⚑), and in the dock if the reader put it
+   there (dashed), read-only, until one of its name is back. It used to be a list after the page's content, which
    a reader had to scroll to the end to find. It is a record, not something to read:
    what the agent wrote in a chat no longer on the page is not unread,
    neither in the page's corner nor in the server's counts (which take

@@ -716,11 +716,13 @@ Not started.
   it: a message is never a submit. `:::chat{name=…}` puts one anywhere.
   Each chat is a window where it is, showing its last four messages and
   the box to reply in ("12 earlier · open in the dock" above them opens
-  the rest). Its title bar moves it to the dock at the bottom right, a
-  bubble per chat with talk in it, the newest first, with a count of what
-  you haven't read (docking opens its panel). A click on a bubble opens that chat in a panel
-  above the dock, one at a time; nothing opens by itself when the agent
-  writes. Docked stays so in your browser.
+  the rest). Its ↘ adds it to the dock at the bottom right and opens it
+  there, the window staying where it is: a bubble per chat you put there,
+  the newest first, with a count of what you haven't read. A click on a
+  bubble opens that chat in a panel above the dock, one at a time; nothing
+  opens by itself when the agent writes. A (…) at the end lists every chat
+  on the page and counts what is unread in the others. What is in the dock
+  stays so in your browser.
 - **What waits for you.** Your to-do, not whether an agent's process runs:
   a question you haven't answered (or one the agent asks again), and a
   message from the agent you haven't read (a reply to your comment, a chat

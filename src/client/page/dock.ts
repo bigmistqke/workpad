@@ -1,22 +1,23 @@
-// The chats' dock, at the bottom right of the window: a bubble for every chat on the page with talk
-// in it (and every one the reader moved here), the newest first, with how many of its messages are
-// unread; a click opens that chat as a panel above the bubbles. One panel at a time: each is the
-// browser's own popover (auto), so opening another closes it, and Esc or a click outside closes it
-// too. Nothing opens by itself: when the agent writes, the bubble's count goes up. What the reader
-// asks for opens one: a chat they dock, or a chat's "n earlier" line.
+// The chats' dock, at the bottom right of the window: a bubble for every chat the reader put there,
+// the newest first, with how many of its messages are unread; a click opens that chat as a panel
+// above the bubbles. One panel at a time: each is the browser's own popover (auto), so opening
+// another closes it, and Esc or a click outside closes it too. Nothing opens by itself: when the
+// agent writes, the bubble's count goes up. A bubble's × takes its chat out of the dock. Which chats
+// are in it is the reader's, kept per page in this browser.
+//
+// At the end of the row, a (…) pill opens a list of every chat on the page, each with its last line
+// and how many of its messages are unread; a click on one adds it to the dock and opens its panel.
+// The pill counts what is unread in the chats not in the dock.
 //
 // A chat is the chat plugin's window where its question is (plugins/chat/client.tsx, marked
-// `.wp-chat-window[data-chat]`, its place in `data-place`: open or docked). Its messages and box
-// (`.wp-chat`) are moved here whole while it is docked or its panel is open, and back into the
-// window after: one element, so what is typed, what is read and what is new go along. The window
-// says so with `data-wp-away`, and shows a line in its place. A chat no longer on the page (its form
-// removed or renamed) has a bubble too, marked: its talk, read-only, a record (read.ts: nothing in it
-// is unread). Something in a chat that doesn't show (in the dock with its
-// panel closed, or a message earlier than the few its window shows: `data-earlier`), asked for by a
-// link, a toast or a jump (wp-reveal), opens its panel; land() (scroll.ts) brings it into view there.
-//
-// A bubble's × takes the chat out of the dock: a docked chat goes back into the page, and the bubble
-// stays away until the chat has a new message (remembered per reader, by the last message it had).
+// `.wp-chat-window[data-chat]`). It stays there while the chat is in the dock (marked
+// `data-wp-docked`, its ↘ lit); its panel holds a second drawing of the chat's messages and box,
+// asked of the window with `wp-chat-view`. The window's ↘, and its "n earlier" line, add it to the
+// dock and open its panel (`wp-chat-dock`). A chat no longer on the page (its form removed or
+// renamed) is in the list too, marked: its talk, read-only, a record (read.ts: nothing in it is
+// unread). A message the window leaves out (earlier than the few it shows, `data-earlier`), asked for
+// by a link, a toast or a jump (wp-reveal), adds its chat to the dock and opens its panel, and land()
+// (scroll.ts) brings that message into view in there.
 import type { Api, WpEvent } from '../../define.ts'
 import { html } from '../../html.ts'
 import { chatsNotShown } from '../../status.ts'
@@ -24,8 +25,9 @@ import { chatsShown } from '../read.ts'
 import { land, scrollToTarget } from '../scroll'
 
 const MESSAGE = 'chat:message'
+const LIST = 'wp-chat-list'
 
-/** A chat in the dock: its window on the page, or none (no longer on the page). */
+/** A chat on the page, or one no longer on it (`window` none). */
 interface Entry {
   name: string
   window: HTMLElement | null
@@ -39,26 +41,35 @@ let main: HTMLElement
 let api: Api
 let dock: HTMLElement
 let row: HTMLElement
+let more: HTMLButtonElement
+let list: HTMLElement
 const panels = new Map<string, HTMLElement>()
 const bubbles = new Map<string, HTMLButtonElement>()
-// a chat's messages and box, and the window they belong in
-const homeOf = new WeakMap<HTMLElement, HTMLElement>()
 // what a reveal opened a panel for: land() takes it there, not the panel's own first place
 let revealed: HTMLElement | null = null
 
 const windows = () => [...main.querySelectorAll<HTMLElement>('.wp-chat-window[data-chat]')]
 const windowOf = (name: string) => windows().find(w => w.dataset.chat === name) ?? null
-const bodyIn = (el: Element) => el.querySelector<HTMLElement>(':scope > .wp-chat')
-const dismissKey = (name: string) => `wp-chat-dismissed:${location.pathname}|${name}`
-const lastId = (messages: WpEvent[]) => messages[messages.length - 1]?.id ?? ''
-const dismissed = (name: string, messages: WpEvent[]) => {
+const panelBody = (panel: HTMLElement) => panel.querySelector<HTMLElement>('.wp-chat-panel-body')!
+
+// the chats in the dock, the last added first: per page, in this browser
+const dockKey = () => `wp-chat-dock:${location.pathname}`
+function docked(): string[] {
   try {
-    return localStorage.getItem(dismissKey(name)) === lastId(messages)
+    const v = JSON.parse(localStorage.getItem(dockKey()) ?? '[]')
+    return Array.isArray(v) ? v.filter((n): n is string => typeof n === 'string') : []
   } catch {
-    return false
+    return []
   }
 }
-const panelBody = (panel: HTMLElement) => panel.querySelector<HTMLElement>('.wp-chat-panel-body')!
+function setDocked(names: string[]) {
+  try {
+    if (names.length) localStorage.setItem(dockKey(), JSON.stringify(names))
+    else localStorage.removeItem(dockKey())
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 /** Each chat's messages as shown: a correction in the place of what it corrects. */
 function byChat(events: WpEvent[]) {
@@ -78,7 +89,34 @@ function byChat(events: WpEvent[]) {
   return chats
 }
 
-/** The panel for a chat: a popover with its name, the way back into the page, and its messages. */
+/** Every chat: those on the page in their order, then those no longer on it. */
+function entries(): Entry[] {
+  const events = api.events()
+  const chats = byChat(events)
+  const unread = new Map<string, number>()
+  for (const e of api.unread())
+    if (e.type === MESSAGE) unread.set(String(e.data.chat), (unread.get(String(e.data.chat)) ?? 0) + 1)
+  const out: Entry[] = []
+  for (const win of windows()) {
+    const name = win.dataset.chat!
+    if (out.some(e => e.name === name)) continue
+    out.push({ name, window: win, messages: chats.get(name) ?? [], unread: unread.get(name) ?? 0 })
+  }
+  for (const [name, messages] of chatsNotShown(events, chatsShown() ?? new Set()))
+    if (messages.length && !out.some(e => e.name === name)) out.push({ name, window: null, messages, unread: 0 })
+  return out
+}
+
+/** A message as one line, for the list: its words, without markdown's marks. */
+const oneLine = (text: string) =>
+  text
+    .replace(/^\s*:{2,}.*$/gm, '')
+    .replace(/[`*_#>|~]/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+/** The panel for a chat: a popover with its name, the way to it on the page, and its messages. */
 function panelFor(name: string): HTMLElement {
   let panel = panels.get(name)
   if (panel) return panel
@@ -91,10 +129,18 @@ function panelFor(name: string): HTMLElement {
   panel.innerHTML = String(
     html`<header class="wp-chat-panel-bar">
         <span class="wp-chat-panel-name">${name}</span>
-        <span class="wp-chat-panel-tools"></span>
         <button
           type="button"
-          class="wp-chat-panel-close"
+          class="wp-chat-panel-button"
+          data-wp-chat-goto
+          title="Go to where it is on the page"
+          aria-label="go to it on the page"
+        >
+          ↖
+        </button>
+        <button
+          type="button"
+          class="wp-chat-panel-button"
           popovertarget="${panelId(name)}"
           popovertargetaction="hide"
           title="Close (Esc)"
@@ -106,10 +152,6 @@ function panelFor(name: string): HTMLElement {
       <p class="wp-chat-panel-note" hidden>⚑ Its question is no longer on this page. The talk is kept here.</p>
       <div class="wp-chat-panel-body"></div>`,
   )
-  panel.addEventListener('beforetoggle', e => {
-    if ((e as ToggleEvent).newState === 'open') place(name, true)
-    else place(name, false)
-  })
   panel.addEventListener('toggle', e => {
     if ((e as ToggleEvent).newState !== 'open') return
     // where to read from: the first message not read yet, else the latest
@@ -125,53 +167,35 @@ function panelFor(name: string): HTMLElement {
     else scroller.scrollTop = scroller.scrollHeight
   })
   panel.addEventListener('click', e => {
-    const target = e.target as HTMLElement
-    // back into the page: no longer docked, and the reader taken to where it is
-    if (target.closest('[data-wp-chat-undock]')) {
-      const win = windowOf(name)
-      win?.dispatchEvent(new CustomEvent('wp-chat-undock'))
-      panel!.hidePopover()
-      if (win) requestAnimationFrame(() => land(win))
-    }
-    // to its question
-    const link = target.closest<HTMLAnchorElement>('a.wp-chat-panel-question')
-    if (link) {
-      e.preventDefault()
-      panel!.hidePopover()
-      scrollToTarget(document, decodeURIComponent(link.hash.slice(1)))
-    }
+    if (!(e.target as HTMLElement).closest('[data-wp-chat-goto]')) return
+    // to where it is on the page: a form's chat to its question, another to its window
+    const win = windowOf(name)
+    panel!.hidePopover()
+    if (!win) return
+    if (win.dataset.form) scrollToTarget(document, `form:${win.dataset.form}`)
+    else land(win)
   })
   dock.append(panel)
   panels.set(name, panel)
   return panel
 }
 
-/**
- * Where a chat's messages and box are: in its panel (`toPanel`) or in its window. Docked, they stay in
- * the panel while it is closed.
- */
-function place(name: string, open: boolean) {
-  const panel = panels.get(name)
-  const win = windowOf(name)
-  if (!panel || !win) return
+/** What is in a chat's panel: its window's drawing of it (asked for, `wp-chat-view`), or an orphan's talk. */
+function fill(panel: HTMLElement, entry: Entry) {
   const host = panelBody(panel)
-  const home = win.querySelector<HTMLElement>(':scope > .wp-chat-home')
-  if (!home) return
-  const toPanel = open || win.dataset.place === 'docked'
-  // the window's own (a window drawn anew has a new one): what is in the panel of another goes
-  for (const old of host.querySelectorAll<HTMLElement>(':scope > .wp-chat'))
-    if (homeOf.get(old) !== win || !win.isConnected) old.remove()
-  const body = bodyIn(home) ?? bodyIn(host)
-  if (!body) return
-  homeOf.set(body, win)
-  if (toPanel && body.parentElement !== host) host.append(body)
-  if (!toPanel && body.parentElement !== home) home.append(body)
-  win.toggleAttribute('data-wp-away', toPanel)
+  panel.toggleAttribute('data-orphan', !entry.window)
+  panel.querySelector<HTMLElement>('.wp-chat-panel-note')!.hidden = !!entry.window
+  panel.querySelector<HTMLElement>('[data-wp-chat-goto]')!.hidden = !entry.window
+  if (!entry.window) return drawOrphan(host, entry.messages)
+  delete host.dataset.drawn
+  const ask = new CustomEvent<{ view?: HTMLElement }>('wp-chat-view', { detail: {} })
+  entry.window.dispatchEvent(ask)
+  const view = ask.detail.view
+  if (view && host.firstElementChild !== view) host.replaceChildren(view)
 }
 
 /** An orphan's panel: its messages, read-only. Drawn again only when they changed. */
-function drawOrphan(panel: HTMLElement, messages: WpEvent[]) {
-  const host = panelBody(panel)
+function drawOrphan(host: HTMLElement, messages: WpEvent[]) {
   const key = messages.map(m => `${m.id}:${String(m.data.text ?? '')}`).join('\n')
   if (host.dataset.drawn === key) return
   host.dataset.drawn = key
@@ -187,70 +211,72 @@ function drawOrphan(panel: HTMLElement, messages: WpEvent[]) {
   )
 }
 
-/** What a panel's bar offers: back into the page, and to a form's question; an orphan neither. */
-function drawTools(panel: HTMLElement, entry: Entry) {
-  const form = entry.window?.dataset.form
-  const kind = !entry.window ? 'orphan' : form ? `form` : 'chat'
-  const tools = panel.querySelector<HTMLElement>('.wp-chat-panel-tools')!
-  if (tools.dataset.kind === kind) return
-  tools.dataset.kind = kind
-  panel.toggleAttribute('data-orphan', !entry.window)
-  panel.querySelector<HTMLElement>('.wp-chat-panel-note')!.hidden = !!entry.window
-  tools.innerHTML = String(
-    kind === 'orphan'
-      ? html``
-      : html`${
-            form
-              ? html`<a class="wp-chat-panel-question" href="#form:${encodeURIComponent(form)}">↑ the question</a>`
-              : ''
-          }<button type="button" class="wp-chat-panel-button" data-wp-chat-undock title="Back into the page">
-            ↖ page
-          </button>`,
+/** The list of every chat (the (…) pill's): its name, how it stands, and its last line. */
+function drawList(all: Entry[], inDock: Set<string>) {
+  const rows = list.querySelector<HTMLElement>('.wp-chat-list-rows')!
+  const key = JSON.stringify(
+    all.map(e => [e.name, !!e.window, inDock.has(e.name), e.unread, e.messages.length, e.messages.at(-1)?.from, e.messages.at(-1)?.data.text]),
   )
-  // an orphan's panel had its messages drawn by the dock; a chat's are its window's
-  if (entry.window) delete panelBody(panel).dataset.drawn
-  if (entry.window) panelBody(panel).querySelector(':scope > .wp-orphan')?.remove()
+  if (rows.dataset.drawn === key) return
+  rows.dataset.drawn = key
+  rows.innerHTML = String(
+    html`${all.map(e => {
+      const last = e.messages.at(-1)
+      const line = last
+        ? `${last.from === 'cli' ? 'agent' : 'you'}: ${oneLine(String(last.data.text ?? ''))}`
+        : 'no messages yet'
+      const n = e.messages.length
+      const status = inDock.has(e.name)
+        ? html`<span class="wp-chat-list-in">in the dock</span>`
+        : e.unread
+          ? html`<span class="wp-chat-dock-badge">${String(e.unread)}</span>`
+          : html`<span class="wp-chat-list-in">${n ? `${n} message${n === 1 ? '' : 's'}` : ''}</span>`
+      return html`<button
+        type="button"
+        class="wp-chat-list-row"
+        data-chat="${e.name}"
+        ${e.window ? '' : html`data-orphan`}
+        title="${e.window ? 'Add it to the dock' : `${e.name}: no longer on this page`}"
+      >
+        <span class="wp-chat-list-name">${e.window ? e.name : `⚑ ${e.name}`}</span>${status}<span
+          class="wp-chat-list-last"
+          >${line}</span
+        >
+      </button>`
+    })}`,
+  )
 }
 
 function draw() {
-  const events = api.events()
-  const chats = byChat(events)
-  const unread = new Map<string, number>()
-  for (const e of api.unread())
-    if (e.type === MESSAGE) unread.set(String(e.data.chat), (unread.get(String(e.data.chat)) ?? 0) + 1)
-  const entries: Entry[] = []
-  for (const win of windows()) {
-    const name = win.dataset.chat!
-    if (entries.some(e => e.name === name)) continue
-    const messages = chats.get(name) ?? []
-    const open = panels.get(name)?.matches(':popover-open')
-    const docked = win.dataset.place === 'docked'
-    if (!docked && !open && dismissed(name, messages)) continue
-    if (messages.length || docked || open)
-      entries.push({ name, window: win, messages, unread: unread.get(name) ?? 0 })
-  }
-  for (const [name, messages] of chatsNotShown(events, chatsShown() ?? new Set()))
-    if (messages.length && !entries.some(e => e.name === name) && !dismissed(name, messages))
-      entries.push({ name, window: null, messages, unread: 0 })
-  // the newest first: those with something unread, then by their latest message
+  const all = entries()
+  const known = new Map(all.map(e => [e.name, e]))
+  const inDock = docked().filter(name => known.has(name))
+  const dockSet = new Set(inDock)
+  // the dock's own: those with something unread, then by their latest message
   const latest = (e: Entry) => (e.messages.length ? Date.parse(e.messages[e.messages.length - 1].ts) : Infinity)
-  entries.sort((a, b) => Number(b.unread > 0) - Number(a.unread > 0) || latest(b) - latest(a))
+  const shown = inDock.map(name => known.get(name)!)
+  shown.sort((a, b) => Number(b.unread > 0) - Number(a.unread > 0) || latest(b) - latest(a))
 
-  const names = new Set(entries.map(e => e.name))
   for (const [name, panel] of panels) {
-    if (names.has(name)) continue
+    if (known.has(name)) continue
     if (panel.matches(':popover-open')) panel.hidePopover()
-    place(name, false)
     panel.remove()
     panels.delete(name)
-    bubbles.get(name)?.parentElement?.remove()
+  }
+  for (const [name, bubble] of bubbles) {
+    if (dockSet.has(name)) continue
+    bubble.parentElement?.remove()
     bubbles.delete(name)
   }
-  entries.forEach((entry, i) => {
+  for (const win of windows()) {
+    const on = dockSet.has(win.dataset.chat!)
+    win.toggleAttribute('data-wp-docked', on)
+    win.querySelector('[data-wp-chat-dock]')?.setAttribute('aria-pressed', String(on))
+  }
+  for (const [name, panel] of panels) fill(panel, known.get(name)!)
+  shown.forEach((entry, i) => {
     const panel = panelFor(entry.name)
-    drawTools(panel, entry)
-    if (entry.window) place(entry.name, panel.matches(':popover-open'))
-    else drawOrphan(panel, entry.messages)
+    fill(panel, entry)
     const bubble = bubbleFor(entry.name)
     bubble.toggleAttribute('data-orphan', !entry.window)
     bubble.title = entry.window ? `open the chat ${entry.name}` : `${entry.name}: no longer on this page`
@@ -260,11 +286,19 @@ function draw() {
     badge.hidden = !entry.unread
     bubble.setAttribute('aria-label', `chat ${entry.name}${entry.unread ? `, ${entry.unread} unread` : ''}`)
     bubble.nextElementSibling!.setAttribute('aria-label', `remove ${entry.name} from the dock`)
-    // in their order, moving only what is out of it (a bubble with the focus keeps it otherwise)
+    // in their order after the (…), moving only what is out of it (a bubble with the focus keeps it
+    // otherwise)
     const item = bubble.parentElement!
-    if (row.children[i] !== item) row.insertBefore(item, row.children[i] ?? null)
+    if (row.children[i + 1] !== item) row.insertBefore(item, row.children[i + 1] ?? null)
   })
-  dock.hidden = !entries.length
+  // the (…): what is unread in the chats not in the dock
+  const elsewhere = all.filter(e => !dockSet.has(e.name)).reduce((n, e) => n + e.unread, 0)
+  const badge = more.querySelector<HTMLElement>('.wp-chat-dock-badge')!
+  badge.textContent = String(elsewhere)
+  badge.hidden = !elsewhere
+  more.setAttribute('aria-label', `all chats${elsewhere ? `, ${elsewhere} unread elsewhere` : ''}`)
+  drawList(all, dockSet)
+  dock.hidden = !all.length
 }
 
 function bubbleFor(name: string): HTMLButtonElement {
@@ -284,55 +318,46 @@ function bubbleFor(name: string): HTMLButtonElement {
   close.className = 'wp-chat-dock-close'
   close.title = 'Remove it from the dock'
   close.textContent = '×'
-  close.addEventListener('click', () => dismiss(name))
+  close.addEventListener('click', () => undock(name))
   item.append(bubble, close)
   bubbles.set(name, bubble)
   return bubble
 }
 
-/** The ×: out of the dock, back into the page if it was docked, until a new message comes. */
-function dismiss(name: string) {
+/** Into the dock (first), its panel open; the list closes as it opens (one popover at a time). */
+function add(name: string) {
+  setDocked([name, ...docked().filter(n => n !== name)])
+  draw()
+  const panel = panels.get(name)
+  if (panel && !panel.matches(':popover-open')) panel.showPopover()
+}
+
+/** The ×: out of the dock. */
+function undock(name: string) {
   const panel = panels.get(name)
   if (panel?.matches(':popover-open')) panel.hidePopover()
-  const messages = byChat(api.events()).get(name) ?? []
-  try {
-    localStorage.setItem(dismissKey(name), lastId(messages))
-  } catch {}
-  const win = windowOf(name)
-  if (win?.dataset.place === 'docked') win.dispatchEvent(new CustomEvent('wp-chat-undock'))
+  setDocked(docked().filter(n => n !== name))
   draw()
 }
 
 /**
- * Something asked for in a chat that doesn't show (in the dock with its panel closed, or a message
- * earlier than its window shows), or a docked chat itself (a link to it): its panel opens. land()
- * then scrolls to it there.
+ * A message the window leaves out (earlier than the few it shows), asked for by a link, a pill or a
+ * jump: its chat into the dock, its panel open, and the panel's drawing of the message is what to
+ * land on (the event's detail: scroll.ts reveal).
  */
 function reveal(e: Event) {
   const target = e.target as HTMLElement
-  const chatOwn = target.closest<HTMLElement>('.wp-chat')
-  const win = chatOwn
-    ? (homeOf.get(chatOwn) ?? chatOwn.closest<HTMLElement>('.wp-chat-window'))
-    : target.matches('[data-block=chat-thread], .wp-chat-block')
-      ? target.querySelector<HTMLElement>('.wp-chat-window')
-      : null
-  if (!win) return
+  if (!target.closest?.('.wp-chat-home [data-earlier]')) return
+  const win = target.closest<HTMLElement>('.wp-chat-window[data-chat]')
+  const id = target.closest<HTMLElement>('[data-wp-id]')?.dataset.wpId
+  if (!win || !id) return
   const name = win.dataset.chat!
-  // shown where it is (a form's chat folded with its form opens there: waiting.ts), unless the
-  // window leaves it out for being earlier than the few it shows
-  const earlier = !!target.closest('[data-earlier]')
-  if (win.dataset.place === 'open' && !win.hasAttribute('data-wp-away') && !earlier) return
-  revealed = target
-  openPanel(name)
-}
-
-/** A chat's panel, open: one the reader asked for (wp-chat-open: docked, its earlier ones), or a reveal. */
-function openPanel(name: string) {
-  draw()
-  const panel = panels.get(name) ?? panelFor(name)
-  if (!panel.matches(':popover-open')) panel.showPopover()
-  // its bubble too, for a chat that had none (no talk yet, or taken out with ×)
-  draw()
+  add(name)
+  const copy = panels.get(name)?.querySelector<HTMLElement>(`[data-wp-id="${CSS.escape(id)}"]`)
+  if (!copy) return
+  revealed = copy
+  const detail = (e as CustomEvent<{ land?: HTMLElement } | null>).detail
+  if (detail) detail.land = copy
 }
 
 export function trackDock(root: HTMLElement, core: Api) {
@@ -344,17 +369,38 @@ export function trackDock(root: HTMLElement, core: Api) {
   row = document.createElement('nav')
   row.className = 'wp-chat-dock-row'
   row.setAttribute('aria-label', 'chats')
-  dock.append(row)
+  // the (…): first in the row, so at its end, in the corner (the row runs from the right)
+  const item = document.createElement('span')
+  item.className = 'wp-chat-dock-item'
+  more = document.createElement('button')
+  more.type = 'button'
+  more.className = 'wp-chat-dock-bubble wp-chat-more'
+  more.title = 'All the chats on this page'
+  more.setAttribute('popovertarget', LIST)
+  more.innerHTML = '<span class="wp-chat-dock-name">…</span><span class="wp-chat-dock-badge" hidden></span>'
+  item.append(more)
+  row.append(item)
+  list = document.createElement('section')
+  list.id = LIST
+  list.className = 'wp-chat-list'
+  list.popover = 'auto'
+  list.setAttribute('aria-label', 'chats on this page')
+  list.innerHTML = '<h2 class="wp-chat-list-head">Chats on this page</h2><div class="wp-chat-list-rows"></div>'
+  list.addEventListener('click', e => {
+    const pick = (e.target as HTMLElement).closest<HTMLElement>('.wp-chat-list-row')
+    if (pick) add(pick.dataset.chat!)
+  })
+  dock.append(row, list)
   // in the page's root, after its content: what the core does with the page's forms and anchors (a
   // form in an agent's message, a link to a message) holds in a panel too; #wp-main alone is drawn
   // anew on an update
   ;(main.closest('#wp-root') ?? document.body).append(dock)
-  // a window drawn, docked or brought back (plugins/chat)
+  // a window drawn (plugins/chat)
   document.addEventListener('wp-chat-window', () => draw())
-  // its panel asked for (plugins/chat: docked, or its "n earlier" line)
-  document.addEventListener('wp-chat-open', e => {
+  // a window's ↘ or "n earlier": into the dock, its panel open
+  document.addEventListener('wp-chat-dock', e => {
     const name = (e.target as HTMLElement).dataset?.chat
-    if (name) openPanel(name)
+    if (name) add(name)
   })
   document.addEventListener('wp-reveal', reveal)
   api.events.on(() => draw())

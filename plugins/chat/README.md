@@ -10,13 +10,17 @@ page with a chat named `page` of its own keeps just that.
 On the page a chat is a window, its name in its title bar with how many of
 its messages are new. It shows its last four messages and the box to reply
 in; with more, a line above them ("12 earlier · open in the dock") opens
-them all in the dock. The reader can move it to the dock at the bottom right
-of the window (its panel opens there), leaving a line in its place; which one is kept in their browser. The
-dock has a bubble for every chat with talk in it, the newest first, with a
-count of the messages not read yet; a click opens that chat in a panel above
-it, one at a time. Nothing opens when you write: the count goes up. A link
-or a jump to a message in a docked chat, or one earlier than its window
-shows, opens it there, at the message.
+them all in the dock. The reader can add it to the dock at the bottom right
+of the window (its panel opens there); the window stays where it is, its ↘
+lit. The dock holds only the chats the reader put there, kept in their
+browser, the newest first, each with a count of the messages not read yet
+and an × that takes it out; a click opens that chat in a panel above it, one
+at a time, with ↖ to go to where it is on the page. Nothing opens when you
+write: the count goes up. A (…) at the end of the dock lists every chat on
+the page with its last line, and counts what is unread in the chats not in
+the dock; a click on one adds it. A link or a jump to a message earlier
+than its window shows adds its chat to the dock and opens it there, at the
+message.
 
 Each message shows when it was written, right after who wrote it (`09:14`,
 the full date on hover), and a divider names each new day (Today,

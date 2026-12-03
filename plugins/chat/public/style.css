@@ -7,7 +7,7 @@
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
 /* A chat as a window where it is (client.tsx): a title bar like a :window's (base.css .wp-window-bar)
-   with its name, how many are new, and a button to move it to the dock. */
+   with its name, how many are new, and a button that adds it to the dock, lit while it is there. */
 .wp-chat-window {
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius, 6px);
@@ -22,7 +22,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-xs);
-  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-xl);
+  /* as far in on the right as on the left, as the messages below are: the last icon's glyph ends
+     where they do */
+  padding: var(--space-xs) var(--space-xl);
   min-height: 32px;
   box-sizing: border-box;
   border-bottom: var(--hairline) solid var(--border);
@@ -52,14 +54,12 @@
 }
 .wp-chat-button {
   flex: none;
-  padding: 1px var(--space-md);
-  border: var(--hairline) solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
+  /* an icon only, nothing around it: its name is its aria-label, what it does its title */
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--muted);
   font: var(--ui-small)/1 var(--sans);
-  /* an icon only: its name is its aria-label, what it does its title */
-  width: 1.6rem;
   height: 1.4rem;
   display: inline-grid;
   place-items: center;
@@ -67,7 +67,11 @@
 }
 .wp-chat-button:hover {
   color: var(--text);
-  border-color: var(--muted);
+}
+/* in the dock: lit */
+.wp-chat-button[aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: var(--weight-strong);
 }
 /* its messages and box, in the window */
 .wp-chat-home > .wp-chat {
@@ -103,31 +107,6 @@
 .wp-chat-earlier:hover {
   color: var(--text);
   text-decoration: underline;
-}
-/* in the dock (docked, or opened from its bubble): one line in its place, saying so */
-.wp-chat-away {
-  display: none;
-  padding: var(--space-md) var(--space-xl);
-  color: var(--muted);
-  font-size: var(--ui-small);
-}
-.wp-chat-back {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: var(--accent);
-  text-decoration: underline;
-  cursor: pointer;
-}
-.wp-chat-window:is([data-wp-away], [data-place='docked']) {
-  border-style: dashed;
-}
-.wp-chat-window:is([data-wp-away], [data-place='docked']) > :not(.wp-chat-away) {
-  display: none;
-}
-.wp-chat-window:is([data-wp-away], [data-place='docked']) > .wp-chat-away {
-  display: block;
 }
 .wp-chat-message {
   display: flex;

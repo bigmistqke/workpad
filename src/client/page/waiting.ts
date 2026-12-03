@@ -14,7 +14,7 @@
 import type { Api, FormState, FormStatus, WpEvent } from '../../define.ts'
 import { isQuestionName } from '../../status.ts'
 import { answerParts } from '../forms'
-import { land } from '../scroll'
+import { land, reveal } from '../scroll'
 import { cycle, topOf, type Cycle } from './cycle'
 import { WAITING_HASH } from './elsewhere'
 
@@ -207,7 +207,7 @@ function jumpTo(target: HTMLElement) {
   // a message shown first (what holds it opens); then landed on as a link lands: its start at the
   // top of the view, so a question is read from its beginning, not from its middle (a tall form),
   // and a message is not its chat centred around it
-  if (!(target instanceof HTMLFormElement)) target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true }))
+  if (!(target instanceof HTMLFormElement)) target = reveal(target)
   land(target)
   if (target instanceof HTMLFormElement && target.hasAttribute('data-wp-open'))
     target
