@@ -27,7 +27,7 @@
 // (scroll.ts) brings that message into view in there.
 import type { Api, WpEvent } from '../../define.ts'
 import { html } from '../../html.ts'
-import { SPEECH_BUBBLE } from '../chat-icon.ts'
+import { CHAT_ICON } from '../../icons.ts'
 import { chatsNotShown } from '../../status.ts'
 import { chatsShown } from '../read.ts'
 import { land, scrollToTarget } from '../scroll'
@@ -410,7 +410,7 @@ export function trackDock(root: HTMLElement, core: Api) {
   more.className = 'wp-chat-dock-bubble wp-chat-more'
   more.title = 'All the chats on this page'
   more.setAttribute('popovertarget', LIST)
-  more.innerHTML = `<span class="wp-chat-dock-name wp-chat-more-icon">${SPEECH_BUBBLE}</span><span class="wp-unread-badge" hidden></span>`
+  more.innerHTML = `<span class="wp-chat-dock-name wp-chat-more-icon">${CHAT_ICON}</span><span class="wp-unread-badge" hidden></span>`
   item.append(more)
   row.append(item)
   list = document.createElement('section')

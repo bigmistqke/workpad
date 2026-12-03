@@ -17,7 +17,7 @@ import { answerParts } from '../forms'
 import { land, reveal } from '../scroll'
 import { cycle, topOf, type Cycle } from './cycle'
 import { badge, oneLine } from './dock'
-import { WAITING_HASH } from './elsewhere'
+import { QUESTIONS_HASH, UNREAD_HASH, WAITING_HASH } from './elsewhere'
 
 let main: HTMLElement
 let api: Api
@@ -43,15 +43,18 @@ function messageTarget(id: string): HTMLElement | null {
   )
 }
 
-/** What waits for the reader, top to bottom: open forms and unread messages. */
-function targets(kind: 'all' | 'messages' = 'all'): HTMLElement[] {
+/** What waits for the reader, top to bottom: open forms and unread messages, or one of the two. */
+function targets(kind: 'all' | 'questions' | 'messages' = 'all'): HTMLElement[] {
   // one for each message: an element holding several (a comment's badge) is there for each
   const list = [
-    ...(kind === 'all' ? inState('open') : []),
-    ...api
-      .unread()
-      .map(e => messageTarget(e.id))
-      .filter((el): el is HTMLElement => !!el),
+    ...(kind !== 'messages' ? inState('open') : []),
+    ...(kind === 'questions' ? lateTargets().filter(el => el.matches('form')) : []),
+    ...(kind !== 'questions'
+      ? api
+          .unread()
+          .map(e => messageTarget(e.id))
+          .filter((el): el is HTMLElement => !!el)
+      : []),
   ]
   return list.sort((a, b) => topOf(a) - topOf(b))
 }
@@ -263,10 +266,11 @@ function show(list: FormStatus[] = forms) {
   })
   // arrived to answer: the first thing waiting, once the page knows (the log loads after the page)
   if (arriving && n) {
+    const kind = arriving
     arriving = false
     history.replaceState(history.state, '', location.pathname + location.search)
     requestAnimationFrame(() => {
-      const first = targets()[0]
+      const first = targets(kind)[0] ?? targets()[0]
       if (first) jumpTo(first)
     })
   }
@@ -297,7 +301,9 @@ function lateTargets(): HTMLElement[] {
   ].sort((a, b) => topOf(a) - topOf(b))
 }
 
-let arriving = location.hash === WAITING_HASH
+// arrived by a link to what waits (the header's menu, the overview's pills): which of it to go to
+const ARRIVING = { [WAITING_HASH]: 'all', [QUESTIONS_HASH]: 'questions', [UNREAD_HASH]: 'messages' } as const
+let arriving: 'all' | 'questions' | 'messages' | false = ARRIVING[location.hash as keyof typeof ARRIVING] ?? false
 // a page whose questions were answered meanwhile has none left to go to
 setTimeout(() => {
   arriving = false

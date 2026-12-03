@@ -798,7 +798,15 @@ details[open] > :last-child {
   border-radius: var(--radius);
   box-shadow: var(--shadow-pop);
 }
-.wp-nav .wp-elsewhere-list a {
+.wp-nav .wp-elsewhere-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: var(--space-md);
+}
+.wp-nav .wp-elsewhere-list a:not(.wp-board-pill) {
+  flex: 1 1 auto;
+  min-width: 0;
   display: block;
   padding: var(--space-sm) var(--space-lg);
   border-radius: var(--radius-sm);
@@ -1383,14 +1391,16 @@ input.wp-board-search::placeholder {
   margin: 0;
   padding: 0;
 }
-/* a page: its title (its project under it, where projects mix), the badge, how old, small */
+/* a page: its title, then a grey line: when it last changed, its project where projects mix, and
+   what waits on it as the dock's badge */
 .wp-board-cards > li {
   position: relative;
   list-style: none;
   margin: 0;
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-sm) var(--space-md);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 2px var(--space-md);
   padding: var(--space-md) var(--wp-window-pad);
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
@@ -1401,13 +1411,6 @@ input.wp-board-search::placeholder {
 }
 .wp-board-cards > li:hover {
   background: color-mix(in srgb, var(--accent) 6%, transparent);
-}
-.wp-board-main {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 /* the title, and the projects without pages' names: in the windows' title face, the whole row a
    link to it (the badge above that, to where on the page it waits) */
@@ -1423,20 +1426,56 @@ input.wp-board-search::placeholder {
   position: absolute;
   inset: 0;
 }
-.wp-board-badge {
-  position: relative;
-  text-decoration: none;
-}
-.wp-board-project,
-.wp-board-when {
+.wp-board-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-sm);
   font-size: var(--ui-tiny);
   color: var(--muted);
-  overflow-wrap: anywhere;
+}
+.wp-board-project::before {
+  content: '· ';
 }
 .wp-board-when {
-  flex: none;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+/* what waits on the page, top right of its row: a solid pill per kind, one under the other, the
+   whole height of the row's text beside them */
+.wp-board-cards > li > :not(.wp-board-pills) {
+  grid-column: 1;
+}
+.wp-board-cards > li > .wp-board-pills {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+}
+.wp-board-pills {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  padding-top: 0.2em;
+}
+.wp-board-head .wp-board-pills {
+  flex-direction: row;
+  padding-top: 0;
+}
+.wp-board-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  text-decoration: none;
+}
+.wp-nav .wp-elsewhere-list .wp-board-pill {
+  flex: none;
+  color: var(--accent-text);
+}
+.wp-board-pill > svg {
+  width: 11px;
+  height: 11px;
+  flex: none;
 }
 /* nothing in it: a muted row */
 .wp-board-none {

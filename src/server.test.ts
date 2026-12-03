@@ -930,7 +930,10 @@ test("a project's own overview is a board of its pages, its rows without the pro
   assert.match(html, /class="wp-board" data-board="state"/)
   // q holds an open question: its card waits for the reader, linked to where it waits
   assert.match(html, /<section class="wp-board-column wp-window wp-board-waiting wp-board-waits">[\s\S]*href="\/q"/)
-  assert.match(html, /<a class="wp-unread-badge wp-board-badge" href="\/q#wp-waiting" title="1 question waiting for you">1</)
+  assert.match(
+    html,
+    /<a class="wp-unread-badge wp-board-pill" href="\/q#wp-questions" title="1 question waiting for you" data-kind="questions"\s*><svg[\s\S]*?<\/svg>1</,
+  )
   assert.doesNotMatch(html, /wp-board-project/)
   // under it, where the project is, as under the list it had
   assert.match(html, /how to write pages/)

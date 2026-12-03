@@ -3,12 +3,14 @@
 // lists those pages, each with how many; a click goes to the page, which goes to the first of them
 // (`#wp-waiting`, see waiting.ts). This page's own are in its corner, not here.
 import type { Api, PageHandle, PageStatus } from '../../define.ts'
-import { INBOX_ICON, awaitingLabel } from '../../icons.ts'
-import { awaiting } from '../../status.ts'
+import { CHAT_ICON, INBOX_ICON, QUESTION_ICON, awaitingLabel } from '../../icons.ts'
 import { base, url } from '../base.ts'
 
 /** A link to a page that scrolls it to its first waiting question. */
 export const WAITING_HASH = '#wp-waiting'
+/** The first open question on the page, or the first message not read (the overview's pills). */
+export const QUESTIONS_HASH = '#wp-questions'
+export const UNREAD_HASH = '#wp-unread'
 
 const box = document.createElement('div')
 box.className = 'wp-elsewhere'
@@ -30,22 +32,24 @@ let current = ''
 
 /** A page with something waiting, in a group of the menu (its project, under a shared server). */
 interface Waiting {
+  /** the page's address, without a hash */
   href: string
   title: string
-  n: number
+  /** its open questions, and the agent's messages not read */
+  questions: number
+  unread: number
 }
+
+const pageHref = (page: string) => `${base}/${page.split('/').map(encodeURIComponent).join('/')}`
+const waiting = (w: Waiting) => w.questions + w.unread
 
 /** This project's pages with something waiting, but this one. */
 async function here(): Promise<Waiting[]> {
   const pages = (await (await fetch(url('/api/status'), { cache: 'no-store' })).json()) as PageStatus[]
   return pages
     .filter(p => p.page !== current)
-    .map(p => ({
-      href: `${base}/${p.page.split('/').map(encodeURIComponent).join('/')}${WAITING_HASH}`,
-      title: p.title,
-      n: awaiting(p),
-    }))
-    .filter(w => w.n > 0)
+    .map(p => ({ href: pageHref(p.page), title: p.title, questions: p.open.length, unread: p.unread.length }))
+    .filter(w => waiting(w) > 0)
 }
 
 /**
@@ -68,8 +72,8 @@ async function others(): Promise<{ label: string; pages: Waiting[] }[]> {
       .map(p => ({
         label: p.label,
         pages: p.pages
-          .map(x => ({ href: `${x.url}${WAITING_HASH}`, title: x.title, n: x.open.length + x.unread }))
-          .filter(w => w.n > 0),
+          .map(x => ({ href: x.url, title: x.title, questions: x.open.length, unread: x.unread }))
+          .filter(w => waiting(w) > 0),
       }))
       .filter(g => g.pages.length)
   } catch {
@@ -86,7 +90,7 @@ async function load() {
     return
   }
   const all = [...mine, ...rest.flatMap(g => g.pages)]
-  const total = all.reduce((sum, w) => sum + w.n, 0)
+  const total = all.reduce((sum, w) => sum + waiting(w), 0)
   box.hidden = total === 0
   if (!total) open(false)
   count.textContent = String(total)
@@ -94,10 +98,24 @@ async function load() {
   toggle.setAttribute('aria-label', toggle.title)
   const item = (w: Waiting) => {
     const li = document.createElement('li')
+    li.className = 'wp-elsewhere-item'
     const a = document.createElement('a')
-    a.href = w.href
-    a.textContent = `${w.title} (${w.n})`
+    a.href = `${w.href}${WAITING_HASH}`
+    a.textContent = w.title
     li.append(a)
+    // what waits on it, as on the overview's rows: a pill per kind, each to the first of its kind
+    const pill = (n: number, icon: string, hash: string, title: string) => {
+      if (!n) return
+      const p = document.createElement('a')
+      p.className = 'wp-unread-badge wp-board-pill'
+      p.href = `${w.href}${hash}`
+      p.title = title
+      p.innerHTML = `${icon}${n}`
+      li.append(p)
+    }
+    const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
+    pill(w.questions, QUESTION_ICON, QUESTIONS_HASH, plural(w.questions, 'question waiting for you', 'questions waiting for you'))
+    pill(w.unread, CHAT_ICON, UNREAD_HASH, plural(w.unread, 'message you haven’t read', 'messages you haven’t read'))
     return li
   }
   const heading = (text: string) =>

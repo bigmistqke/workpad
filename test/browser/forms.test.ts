@@ -311,20 +311,32 @@ test(
     )
     assert.ok(await page.locator('.wp-elsewhere-list').isHidden(), 'closed until clicked')
     await page.click('.wp-elsewhere-toggle')
-    assert.deepEqual(await page.$$eval('.wp-elsewhere-list a', as => as.map(a => a.textContent)), ['Over there (2)'])
+    // each page by its title, what waits on it as the overview's pills: a count per kind, each a link
+    // to the first of its kind on that page
+    assert.deepEqual(await page.$$eval('.wp-elsewhere-item > a:not(.wp-board-pill)', as => as.map(a => a.textContent)), [
+      'Over there',
+    ])
+    const pills = await page.$$eval('.wp-elsewhere-item > .wp-board-pill', as =>
+      as.map(a => [a.textContent, new URL((a as HTMLAnchorElement).href).hash]),
+    )
+    assert.equal(
+      pills.reduce((n, [count]) => n + Number(count), 0),
+      2,
+    )
+    for (const [, hash] of pills) assert.match(hash!, /^#wp-(questions|unread)$/)
 
     // the overview: the same inbox, after the page's title, and no word on who listens elsewhere
     const overview = await b.newPage()
     await overview.goto(proj.url(''))
     // every page with something for the reader, this one too: the overview is no page of its own
-    // a board of its pages: both wait for the reader, the one with more first
+    // a board of its pages: both wait for the reader, the one with more first; a pill to its first question
     assert.deepEqual(
-      await overview.$$eval('.wp-board[data-board=state] .wp-board-waiting .wp-unread-badge', as =>
+      await overview.$$eval('.wp-board[data-board=state] .wp-board-waiting .wp-board-card .wp-board-pill', as =>
         as.map(a => [a.textContent, a.getAttribute('href')]),
       ),
       [
-        ['2', '/there#wp-waiting'],
-        ['1', '/here#wp-waiting'],
+        ['2', '/there#wp-questions'],
+        ['1', '/here#wp-questions'],
       ],
     )
     assert.ok(!(await overview.textContent('.wp-board'))!.includes('agent waiting'))

@@ -23,7 +23,7 @@ import type { Delivery, WpEvent } from '@bigmistqke/workpad'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
-import { SPEECH_BUBBLE } from '../../src/client/chat-icon.ts'
+import { CHAT_ICON } from '../../src/icons.ts'
 
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
@@ -342,7 +342,7 @@ function Chat(props: ChatProps) {
               role="img"
               aria-label={`chat ${chatTitle(props)}`}
               title={chatTitle(props)}
-              innerHTML={SPEECH_BUBBLE}
+              innerHTML={CHAT_ICON}
             />
           </Show>
         </span>

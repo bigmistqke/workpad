@@ -12,7 +12,7 @@ import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { renderMarkdown, type Island, type MdNode } from './markdown.ts'
 import { html, raw, type Html } from '../html.ts'
-import { INBOX_ICON, awaitingLabel } from '../icons.ts'
+import { CHAT_ICON, INBOX_ICON, QUESTION_ICON, awaitingLabel } from '../icons.ts'
 import type { BlockGroup, IndexPage, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
 import { isWorkpadFile } from './theme.ts'
@@ -86,7 +86,6 @@ function crumbs(id: string, name: string, base: string, entry?: RenderContext['e
 
 const time = (ts: number) => html`<time data-ts="${ts}"></time>`
 /** A time said short ("4h", "12/1"), as the overview's rows say how old a page is (main.ts tickTimes). */
-const shortTime = (ts: number) => html`<time data-ts="${ts}" data-wp-short></time>`
 
 function pageList(pages: PagesPage['pages'], base: string) {
   return html`<ul class="wp-index">
@@ -397,25 +396,42 @@ function documentsOf(
 type BoardProject = NonNullable<PagesPage['projects']>[number]
 
 /**
- * What waits on a page or a project, as the dock's round badge (base.css .wp-unread-badge): one
- * number, open questions, unread messages and answers no agent received together, its title saying
- * which; nothing when nothing waits. On a page's row it links to where on the page it waits; in a
- * column's bar, without a link, it is the sum of its rows', so quiet: no news of its own (fresh.ts).
+ * What waits on a page, as solid pills stacked at the top right of its row: one for its open
+ * questions (with the answers no agent received, which wait on a form too) and one for the agent's
+ * messages not read, each with its icon and count, each a link to the first of its kind on the page
+ * (waiting.ts: #wp-questions, #wp-unread). In a column's bar, without links, they are the sum of
+ * its rows', so quiet: no news of their own (fresh.ts).
  */
-function waitingBadge(w: Waiting, href: string | null) {
-  const n = total(w)
-  if (!n) return ''
+function waitingPills(w: Waiting, url: string | null) {
   const plural = (k: number, one: string, many: string) => (k === 1 ? `1 ${one}` : `${k} ${many}`)
-  const title = [
-    w.open > 0 && plural(w.open, 'question waiting for you', 'questions waiting for you'),
-    w.unread > 0 && plural(w.unread, 'message you haven’t read', 'messages you haven’t read'),
-    w.unreceived > 0 && plural(w.unreceived, 'answer no agent received', 'answers no agent received'),
-  ]
-    .filter(Boolean)
-    .join(', ')
-  return href
-    ? html`<a class="wp-unread-badge wp-board-badge" href="${href}" title="${title}">${String(n)}</a>`
-    : html`<span class="wp-unread-badge wp-board-badge" title="${title}" data-wp-quiet>${String(n)}</span>`
+  const questions = w.open + w.unreceived
+  const pill = (kind: 'questions' | 'unread', n: number, icon: string, title: string) =>
+    url
+      ? html`<a class="wp-unread-badge wp-board-pill" href="${url}#wp-${kind}" title="${title}" data-kind="${kind}"
+          >${raw(icon)}${String(n)}</a
+        >`
+      : html`<span class="wp-unread-badge wp-board-pill" title="${title}" data-kind="${kind}" data-wp-quiet
+          >${raw(icon)}${String(n)}</span
+        >`
+  const pills = [
+    questions > 0 &&
+      pill(
+        'questions',
+        questions,
+        QUESTION_ICON,
+        [
+          w.open > 0 && plural(w.open, 'question waiting for you', 'questions waiting for you'),
+          w.unreceived > 0 && plural(w.unreceived, 'answer no agent received', 'answers no agent received'),
+        ]
+          .filter(Boolean)
+          .join(', '),
+      ),
+    w.unread > 0 &&
+      pill('unread', w.unread, CHAT_ICON, plural(w.unread, 'message you haven’t read', 'messages you haven’t read')),
+  ].filter(Boolean)
+  return pills.length
+    ? html`<span class="wp-board-pills"${url ? '' : html` data-wp-quiet`}>${pills}</span>`
+    : ''
 }
 
 /** A page's running progress on its card: a small bar (or a dot, without a count), its id, count and note. */
@@ -436,19 +452,20 @@ function progressLine(p: NonNullable<IndexPage['progress']>) {
 }
 
 /**
- * A page on the board, a row in its column's window: its title (and, in a column of states, its
- * project under it), what waits on it as the dock's badge, and how long ago it changed, short.
- * data-wp-row: the window clips what is beside it, so a mark of new goes on the row's own edge.
+ * A page on the board, a row in its column's window: its title, and under it in grey when it last
+ * changed ("updated 4h ago") and its project where projects mix; what waits on it at the top right,
+ * a pill for each kind (waitingPills). data-wp-row: the window clips what is beside it, so a mark of new goes on the row's own edge.
  */
 function card(c: Card<BoardProject>, withProject: boolean) {
   return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}" data-wp-row>
-    <span class="wp-board-main">
-      <a class="wp-board-title" href="${c.page.url}">${c.page.title}</a>
-      ${withProject && html`<span class="wp-board-project">${c.project.label}</span>`}
-      ${c.page.progress && progressLine(c.page.progress)}
-    </span>
-    ${waitingBadge(c.waiting, `${c.page.url}#wp-waiting`)}
-    <span class="wp-board-when">${shortTime(c.page.updated)}</span>
+    <a class="wp-board-title" href="${c.page.url}">${c.page.title}</a>
+    ${waitingPills(c.waiting, c.page.url)}
+    <span class="wp-board-meta"
+      ><span class="wp-board-when">updated ${time(c.page.updated)}</span>${
+        withProject && html`<span class="wp-board-project">${c.project.label}</span>`
+      }</span
+    >
+    ${c.page.progress && progressLine(c.page.progress)}
   </li>`
 }
 
@@ -516,7 +533,7 @@ function board(projects: BoardProject[], now: number) {
     return html`<section class="wp-board-column wp-window${total(col.waiting) > 0 ? ' wp-board-waits' : ''}">
       ${columnBar(p.label, pagesCount(col.cards.length), {
         note: p.dir.replace(os.homedir(), '~'),
-        badge: waitingBadge(col.waiting, null),
+        badge: waitingPills(col.waiting, null),
       })}
       ${cards(col.cards, false)} ${p.files && documentsOf(p.dir, p.base, () => null, true)}
     </section>`

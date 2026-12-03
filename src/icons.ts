@@ -13,6 +13,14 @@ export const COPY_ICON =
 export const CHECK_ICON =
   '<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
+/** A chat: a speech bubble (a form's chat bar, the dock's pill of every chat, a row of the overview). */
+export const CHAT_ICON =
+  '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M3 3h10a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5H7.5L4.5 14v-2.5H3A1.5 1.5 0 0 1 1.5 10V4.5A1.5 1.5 0 0 1 3 3z"/></svg>'
+
+/** An open question: a box with a tick (a row of the overview, before how many wait on its page). */
+export const QUESTION_ICON =
+  '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.5 8.2l1.8 1.8 3.2-3.6"/></svg>'
+
 /** "Awaiting you: 2 things", and where: what the inbox says to a reader who hovers it. */
 export const awaitingLabel = (n: number, where = '') =>
   `Awaiting you: ${n === 1 ? '1 question or message' : `${n} questions and messages`}${where}`
