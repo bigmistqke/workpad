@@ -150,6 +150,8 @@ export function probe() {
     blocks: new Map() as Tally,
     items: new Map() as Tally,
     marked: new Map<Element, string>(),
+    /** marked and not yet seen at the snapshot, with what it showed */
+    unseen: [] as (readonly [Element, string])[],
     skeletons: new Map() as Tally,
     columns: [] as string[],
   }
@@ -314,6 +316,7 @@ export function probe() {
         blocks: tally([...m.children].map(c => [norm(c), stamp(c)])),
         items: tally(items(m).map(li => [norm(li, false), stamp(li)])),
         marked: new Map([...m.querySelectorAll('.wp-new')].map(el => [el, norm(el, !isItem(el))])),
+        unseen: [...m.querySelectorAll('.wp-new:not(.wp-new-seen)')].map(el => [el, norm(el, !isItem(el))] as const),
         skeletons: skeletons(m),
         columns: [...m.querySelectorAll('.wp-board-column h2')].map(h => h.textContent ?? ''),
       }
@@ -370,7 +373,11 @@ export function probe() {
       }
       for (const group of groups.values()) {
         const newly = group.filter(el => newlyMarked.includes(el)).length
-        if (newly > surplus(group[0])) problems.push(`${describe(group[0])} is marked new, but it was on the page before`)
+        // a mark on content not yet seen goes along with it, into another element
+        const k = key(group[0])
+        const carried = before.unseen.filter(([el, was]) => was === k && !seenOnce.has(el) && !group.includes(el)).length
+        if (newly > surplus(group[0]) + carried)
+          problems.push(`${describe(group[0])} is marked new, but it was on the page before`)
       }
       // and what is new is marked, it or what it is in: a block without items when its content is
       // new, an item when its own content is (outside the items in it)
@@ -390,6 +397,14 @@ export function probe() {
         const marks = group.filter(covered).length
         if (marks < Math.min(extra, group.length))
           problems.push(`${describe(group[0])} is new, but not marked (${marks} of ${extra} more copies)`)
+      }
+      // what was marked and not yet seen stays marked while it is on the page, wherever the update
+      // put it (its element reused for something else, it in another)
+      const shows = new Map<string, Element[]>()
+      for (const el of [...items(m), ...m.children]) shows.set(key(el), [...(shows.get(key(el)) ?? []), el])
+      for (const [el, k] of before.unseen) {
+        if (seenOnce.has(el) || !shows.has(k)) continue
+        if (!shows.get(k)!.some(covered)) problems.push(`${describe(shows.get(k)![0])} lost its mark, though it was not seen`)
       }
       for (const el of m.querySelectorAll<HTMLElement>('.wp-new')) {
         if (!shown(el)) continue

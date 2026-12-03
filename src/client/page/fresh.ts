@@ -279,7 +279,8 @@ function contentOf(el: Element) {
 export function carryMark(from: HTMLElement, to: HTMLElement) {
   if (!from.classList.contains('wp-new')) return
   if (contentOf(from) !== contentOf(to)) {
-    unseen.delete(from)
+    // the content it marked is unseen still, wherever it went (trackUpdate finds it)
+    if (unseen.delete(from)) lost.push(markedAs.get(from) ?? contentOf(from))
     clearTimeout(timers.get(from))
     timers.delete(from)
     return
@@ -293,6 +294,13 @@ export function carryMark(from: HTMLElement, to: HTMLElement) {
   }
 }
 
+// what each unseen mark marks (contentOf): unchanged while it is marked, as a mark goes along only
+// with the same content (carryMark)
+const markedAs = new WeakMap<Element, string>()
+// marks an update took off content the reader had not seen: its element went, or was reused for
+// other content (a form moved by its id into another's place); trackUpdate puts them back on it
+let lost: string[] = []
+
 function markNew(el: Element) {
   // a block that is quiet as a whole is never news
   if (el.matches('[data-wp-quiet]')) return
@@ -300,6 +308,7 @@ function markNew(el: Element) {
   el.classList.add('wp-new')
   placeBar(el)
   unseen.add(el)
+  markedAs.set(el, contentOf(el))
   scheduleCheck()
 }
 
@@ -557,8 +566,26 @@ export function trackUpdate(main: HTMLElement, previous: string[], next: string[
     // nothing new in its items: they moved or went, and the block is news only if it changed itself
     else if (own) markNew(el)
   }
+  // a mark the update took off content the reader had not seen goes back on it, in a block that
+  // changed: its element went or was reused for other content, and it is elsewhere now
+  for (const el of [...unseen])
+    if (!el.isConnected) {
+      unseen.delete(el)
+      const was = markedAs.get(el)
+      if (was) lost.push(was)
+    }
+  if (lost.length) {
+    const left = new Map<string, number>()
+    for (const k of lost) left.set(k, (left.get(k) ?? 0) + 1)
+    for (const el of [...changed, ...changed.flatMap(itemsOf)]) {
+      if (el.closest('.wp-new')) continue
+      const k = contentOf(el)
+      const n = left.get(k) ?? 0
+      if (n) left.set(k, n - 1), markNew(el)
+    }
+    lost = []
+  }
   countItems(main)
-  for (const el of [...unseen]) if (!el.isConnected) unseen.delete(el)
   for (const el of unseen) placeBar(el)
   saveSeen(main)
   update()

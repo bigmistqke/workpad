@@ -162,6 +162,18 @@ test('new marker: a form card taken out marks nothing, though the forms after it
   assert.deepEqual(problems(await runPage([{ op: 'card-remove', a: 1, b: 0, text: '' }])), [])
 })
 
+test('new marker: a new form card stays marked when a form put in above takes its element', { timeout: 60000 }, async () => {
+  const edits = [
+    // a form card first in the forms' grid: f1, marked
+    { op: 'card-insert', a: 1, b: 0, text: 'Delta' },
+    // then one first in the grid above, before the first is seen: it is f1 now, and the update
+    // patches the element of form:f1, marked, into it; Delta, f2, goes into another
+    { op: 'card-insert', a: 0, b: 0, text: 'Bravo' },
+  ]
+  // a phone's width: the forms' grid below the fold, so Delta is not seen in between
+  assert.deepEqual(problems(await runPage(edits, undefined, 480)), [])
+})
+
 test('new marker: two form cards swapped mark nothing', { timeout: 60000 }, async () => {
   assert.deepEqual(problems(await runPage([{ op: 'card-swap', a: 1, b: 0, text: '' }])), [])
 })

@@ -1070,7 +1070,10 @@ interface above; in the browser, the page module (`src/client/page/`).
      cards (a column's count of pages, its "Nothing here.") is quiet, so a
      card going from one column to another marks neither. A mark stays on
      its content: when an update reuses a marked element for other content,
-     the mark does not go along. The bar fades in and out in its place; it
+     the mark does not go along; not yet seen, it goes with its content to
+     the element that shows it now (a form put in above a marked one takes
+     its element by the form's name, and the marked form moves into
+     another). The bar fades in and out in its place; it
      never slides. Only what the reader sees counts: an item's own
      attributes (its place in a sort), what names an element (a form's name
      and its fields', ids, what a label is for), hidden fields and the value
