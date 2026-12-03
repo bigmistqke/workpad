@@ -51,9 +51,9 @@ export interface ResolvedBlocks {
   alert: ResolvedBlock | null
 }
 
-const GROUPS: readonly BlockGroup[] = ['ask', 'show', 'arrange', 'mark']
+const GROUPS: readonly BlockGroup[] = ['ask', 'act', 'show', 'arrange', 'mark']
 
-/** A block's line on the docs menu, checked: a group of the four, and a summary. */
+/** A block's line on the docs menu, checked: a group of the five, and a summary. */
 function menuOf(menu: unknown, where: string): { group: BlockGroup; summary: string } | null {
   if (menu == null) return null
   const m = menu as { group?: unknown; summary?: unknown }

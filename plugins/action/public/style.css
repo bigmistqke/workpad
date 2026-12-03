@@ -1,0 +1,7 @@
+/* an action is a plain button (base.css styles it); after a press, the line beside it saying where
+   the press went is the forms' own (`.wp-form-status`, base.css). The container, around inputs, is
+   a block whose parts are spaced as a form's are, also when no input of the form plugin is in it */
+form.wp-action {
+  display: grid;
+  gap: var(--space-2xl);
+}

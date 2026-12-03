@@ -843,6 +843,7 @@ export function createRender(
 /** The menu's groups, in order: what an agent writing a page is trying to do. */
 const GROUPS: [BlockGroup, string][] = [
   ['ask', 'Ask: get something back from the reader'],
+  ['act', 'Act: do something now, at the press of a button'],
   ['show', 'Show: put something in front of the reader'],
   ['arrange', 'Arrange: several things, or one out of the way'],
   ['mark', 'Mark: how something stands, or how much it counts'],

@@ -32,7 +32,7 @@
 // no longer counts, nor one without the data its type requires (a chat message with no chat or
 // no text: nothing shows it), nor one in a chat no longer on the page (its form or block taken off): the page
 // keeps those folded after its content, as a record, not as something to read.
-import type { Delivery, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
+import type { ActionPlace, Delivery, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
 
 /**
  * Can this be a question's name, the type of its answers? Not with a colon: types with one belong
@@ -40,6 +40,35 @@ import type { Delivery, FormState, Listener, Marks, PageStatus, WpEvent } from '
  * named after its owner, so a form's answers never mix with their events.
  */
 export const isQuestionName = (name: string): boolean => !!name && !name.includes(':')
+
+/**
+ * Is this the press of an action (the action plugin), not a form's answer? Only a press carries
+ * where it was pressed (`at`). An action asks nothing: its presses are handed out and handled as
+ * answers are, but nothing about it is ever open, and its name is never a question of the page.
+ */
+export const isAction = (e: WpEvent): boolean => fromReader(e) && !!e.at && typeof e.at === 'object'
+
+/**
+ * Where an action was pressed, in words: `"Call c-8812" under "Calls today" (#calls-today)`; ''
+ * when the page knew nothing of it.
+ */
+export function placeText(at: ActionPlace | undefined): string {
+  if (!at) return ''
+  const parts = [at.item && `"${at.item}"`, at.heading && `under "${at.heading}"`, at.anchor && `(${at.anchor})`]
+  return parts.filter(Boolean).join(' ')
+}
+
+/** A press of an action in one line: its name, its button, its data and where it was pressed. */
+export function pressText(e: WpEvent): string {
+  const d = (e.data ?? {}) as Record<string, unknown>
+  const fields = Object.entries(d).filter(([, v]) => v !== '' && v != null && !(Array.isArray(v) && !v.length))
+  const place = placeText(e.at)
+  return [
+    `action ${e.type}: pressed ${e.action ?? 'it'}`,
+    ...fields.map(([k, v]) => `${k}: ${JSON.stringify(v)}`),
+    ...(place ? [`at ${place}`] : []),
+  ].join(', ')
+}
 
 /** The states, in the order a reader should see them: what waits on them first. */
 export const STATES: FormState[] = ['open', 'pending', 'received', 'handled', 'held', 'settled']

@@ -8,7 +8,7 @@
 // script can import them (`@bigmistqke/workpad/log`) to use the log in ways of its own.
 import fs from 'node:fs'
 import crypto from 'node:crypto'
-import type { WpEvent } from './define.ts'
+import type { ActionPlace, WpEvent } from './define.ts'
 import {
   SETTLE,
   HANDLED,
@@ -49,6 +49,19 @@ export interface EventInput {
   type?: unknown
   action?: string | null
   data?: Record<string, unknown>
+  /** where an action was pressed (WpEvent.at): kept only as an object of strings */
+  at?: unknown
+}
+
+/** An action's place as sent (WpEvent.at): its string parts, or null when it is none. */
+function placeOf(at: unknown): ActionPlace | null {
+  if (!at || typeof at !== 'object' || Array.isArray(at)) return null
+  const out: ActionPlace = {}
+  for (const k of ['anchor', 'heading', 'item'] as const) {
+    const v = (at as Record<string, unknown>)[k]
+    if (typeof v === 'string' && v.trim()) out[k] = v.trim()
+  }
+  return out
 }
 
 /** Which events: `page` (and the pages below it) and `type`, as `workpad listen` takes them. */
@@ -88,6 +101,7 @@ export function appendEvent(
     type: String(input.type ?? ''),
     action: input.action ?? null,
     data: input.data ?? {},
+    ...(placeOf(input.at) ? { at: placeOf(input.at)! } : {}),
     ...(from ? { from } : {}),
     ...(by ? { by } : {}),
     ...(session && session !== by ? { session } : {}),

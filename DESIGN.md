@@ -680,6 +680,19 @@ Workpad's one interaction primitive, so the core's, on every page
   `:::form{name=…}` blocks and hand-written `<form name>` without an action,
   parsed, so a form shown as an example in a code block doesn't count.
 
+- **Actions are not questions.** Every named form waits for the reader
+  until answered, which is wrong for a button that only has the agent do
+  something (Investigate on each event of a dashboard). The action plugin
+  (`:action[Investigate]{name=investigate call=c-8812}`, or `:::action`
+  around inputs) renders a button, or a form without a `name`, marked
+  `data-wp-action`: the page's named forms never include it, so nothing
+  about it is open, drafted or restored, and many of one name on a page
+  are fine. The same `forms.ts` sends its press, with the forms' button
+  states and delivery line: an event of the action's name, its attributes
+  (or inputs) as `data`, and `at`, where on the page it was pressed (item
+  title, heading, anchor), which only an action's press carries
+  (`isAction`). It is handed out, received and handled as an answer is.
+
 An earlier version made this a plugin. It held half of a core
 protocol and half of the page's look, so it was split between the two.
 

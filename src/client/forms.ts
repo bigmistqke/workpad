@@ -23,7 +23,7 @@
 // How that looks is the page's: it styles the attributes, and can follow `api.forms.on`. A form
 // marked `data-wp-self` (or inside an element that is) keeps its own fields: no drafts and no last
 // answer are written into it, for a block's component that shows them itself.
-import type { Api, FormState, FormStatus } from '../define'
+import type { ActionPlace, Api, FormState, FormStatus } from '../define'
 import { STATES, settleNested, isQuestionName, questionState } from '../status.ts'
 import { reactive } from './reactive'
 import { storageKey } from './base.ts'
@@ -204,6 +204,10 @@ function sendState(button: HTMLButtonElement | null, state: Send | null) {
 // the form had before, the draft kept.
 async function onSubmit(e: SubmitEvent) {
   const form = e.target as HTMLFormElement
+  if (form.hasAttribute('data-wp-action') && root.contains(form)) {
+    e.preventDefault()
+    return void press(form, e.submitter as HTMLButtonElement | null, readForm(form))
+  }
   if (!managed(form) || !root.contains(form)) return
   e.preventDefault()
   const button = e.submitter as HTMLButtonElement | null
@@ -250,6 +254,132 @@ async function onSubmit(e: SubmitEvent) {
   }
 }
 
+// ---- actions -----------------------------------------------------------------------------------
+
+// An action (the action plugin): a button the reader presses to have the agent do something now,
+// `data-wp-action="<name>"`, on a button of its own (its data in `data-wp-data`) or on a form around
+// inputs (its data what they hold). Not a question: it is no managed form (it has no `name`), so
+// nothing about it is ever open, it keeps no draft and gets no last answer back. Each press is an
+// event of its own, of the action's name, with where on the page it was pressed (`at`); the button
+// says how the send went (sendState), and a line beside it where the press went then (received,
+// handled), which goes a few seconds after it was handled.
+
+/** An element's text as the reader reads it, on one line. */
+const textOf = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+
+/**
+ * Where on the page `el` is: the title of the item it is in (the nearest element around it with a
+ * title of its own, `data-wp-title`: a timeline's step, a grid's card), the heading before it, and
+ * the `#…` that goes there (the nearest element around it with an id, else that heading's).
+ */
+function placeOf(el: Element): ActionPlace {
+  const at: ActionPlace = {}
+  for (let p = el.parentElement; p && p !== root; p = p.parentElement) {
+    const title = p.querySelector(':scope > [data-wp-title]')
+    if (title && !at.item) at.item = textOf(title)
+    if (p.id && !p.id.startsWith('wp-') && !at.anchor) at.anchor = `#${p.id}`
+  }
+  let heading: Element | undefined
+  for (const h of root.querySelectorAll('h1, h2, h3, h4, h5, h6'))
+    if (!h.contains(el) && h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) heading = h
+    else break
+  if (heading) {
+    at.heading = textOf(heading)
+    if (heading.id && !at.anchor) at.anchor = `#${heading.id}`
+  }
+  return at
+}
+
+/** What an action sends besides its inputs: its data as written (`data-wp-data`). */
+function writtenData(el: Element): Data {
+  try {
+    return JSON.parse(el.getAttribute('data-wp-data') ?? '{}')
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * Which action this is, across re-renders: its name and data as written, and for one of several
+ * containers of a name, its place among them.
+ */
+function actionKey(el: Element): string {
+  const name = el.getAttribute('data-wp-action') ?? ''
+  if (el instanceof HTMLFormElement) {
+    const same = [...root.querySelectorAll(`form[data-wp-action="${CSS.escape(name)}"]`)]
+    return `form\n${name}\n${same.indexOf(el)}`
+  }
+  return `button\n${name}\n${el.getAttribute('data-wp-data') ?? ''}\n${el.getAttribute('value') ?? ''}`
+}
+
+/** Each action's latest press, by actionKey: its event, and when the page saw it handled. */
+const presses = new Map<string, { id: string; handledAt?: number }>()
+/** The actions being pressed now: a second click while the first is on its way is the same press. */
+const pressing = new Set<string>()
+/** How long the line beside an action stays once its press was handled, in ms. */
+const HANDLED_SHOWN = 4000
+
+async function press(source: HTMLElement, button: HTMLButtonElement | null, inputs: Data = {}) {
+  const key = actionKey(source)
+  if (pressing.has(key)) return
+  pressing.add(key)
+  const name = source.getAttribute('data-wp-action')!
+  const label = button ? (labels.get(button) ? labelOf(button) : button.textContent?.trim()) : null
+  const action = button ? button.value || label || null : null
+  sendState(button, 'sending')
+  showPresses()
+  try {
+    const event = await api.append(name, { ...writtenData(source), ...inputs }, action, placeOf(source))
+    presses.set(key, { id: event.id })
+    sendState(button, 'sent')
+  } catch (err) {
+    sendState(button, 'failed')
+    console.error(err)
+  } finally {
+    pressing.delete(key)
+    showPresses()
+  }
+}
+
+function onActionClick(e: MouseEvent) {
+  const button = (e.target as Element | null)?.closest?.('button[data-wp-action]') as HTMLButtonElement | null
+  if (!button || !root.contains(button)) return
+  e.preventDefault()
+  void press(button, button)
+}
+
+/** Beside each action pressed lately, where its latest press went; gone a while after it was handled. */
+function showPresses() {
+  const delivery = api.delivery()
+  const now = Date.now()
+  for (const el of root.querySelectorAll<HTMLElement>('[data-wp-action]')) {
+    const key = actionKey(el)
+    const last = presses.get(key)
+    const d = last ? delivery.get(last.id) : undefined
+    if (d?.state === 'handled' && last && !last.handledAt) {
+      last.handledAt = now
+      setTimeout(showPresses, HANDLED_SHOWN + 50)
+    }
+    const gone = !!last?.handledAt && now - last.handledAt >= HANDLED_SHOWN
+    const after = el instanceof HTMLFormElement ? sendButtons(el).at(-1) : el
+    const next = after?.nextElementSibling
+    let line = next instanceof HTMLElement && next.classList.contains('wp-action-status') ? next : null
+    if (!d || d.state === 'sending' || pressing.has(key) || gone || !after) {
+      line?.remove()
+      continue
+    }
+    if (!line) {
+      line = Object.assign(document.createElement('span'), { className: 'wp-form-status wp-action-status' })
+      line.setAttribute('role', 'status')
+      after.after(line)
+    }
+    line.textContent = d.text
+    line.dataset.wpDelivery = d.state
+    if (d.state === 'late') line.dataset.kind = 'warn'
+    else delete line.dataset.kind
+  }
+}
+
 // ---- where each form stands --------------------------------------------------------------------
 
 // What a sent answer came to, said beside the form's last send button, where the eye is when it is
@@ -273,7 +403,7 @@ function showStatus(form: HTMLFormElement) {
       : form.dataset.wpState === 'sending' || !answered || !delivery || delivery.state === 'sending'
         ? null
         : ([delivery.text, delivery.state === 'late' ? 'warn' : null] as const)
-  let el = form.querySelector<HTMLElement>('.wp-form-status')
+  let el = form.querySelector<HTMLElement>('.wp-form-status:not(.wp-action-status)')
   const button = sendButtons(form).at(-1)
   if (!text || !button) return void el?.remove()
   if (!el) el = Object.assign(document.createElement('span'), { className: 'wp-form-status' })
@@ -389,6 +519,9 @@ export function trackForms(el: HTMLElement, pageId: string, core: Api) {
   // as it goes down, not up: a submit from a form inside another (one in an agent's message, in
   // the chat under a form) bubbles no further than that form, so the document never hears it
   document.addEventListener('submit', onSubmit, { capture: true })
+  document.addEventListener('click', onActionClick)
+  api.delivery.on(showPresses)
+  api.onRendered(showPresses)
   api.onRendered(refresh)
   api.listeners.on(mark)
   // an answer waiting turned late, or who received it is known

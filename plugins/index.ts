@@ -11,6 +11,7 @@ import comments from './comments/index.ts'
 import details from './details/index.ts'
 import forge from './forge/index.ts'
 import form from './form/index.ts'
+import action from './action/index.ts'
 import grid from './grid/index.ts'
 import iframe from './iframe/index.ts'
 import mermaid from './mermaid/index.ts'
@@ -35,6 +36,7 @@ export function builtins(): Plugin[] {
     details(),
     forge(),
     form(),
+    action(),
     grid(),
     iframe(),
     mermaid(),

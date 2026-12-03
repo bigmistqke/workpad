@@ -2,10 +2,10 @@
 // line, the channel's message) is the answer alone; to act on it, the agent needs what was asked and
 // what was said around it. For a form's answer or a chat message: the page, the form as written
 // under its heading (its options, the chosen ones marked), the answers given to it, and its chat, in
-// order. Read from the page's markdown and the log, so it needs no server.
+// order. For an action's press: where it was pressed and the action as written there. Read from the page's markdown and the log, so it needs no server.
 import type { WpEvent } from './define.ts'
-import { fromReader, isQuestionName } from './status.ts'
-import { chatForms, formSource } from './pages/markdown.ts'
+import { fromReader, isAction, isQuestionName, placeText } from './status.ts'
+import { actionSource, chatForms, formSource } from './pages/markdown.ts'
 
 const who = (e: WpEvent) => (fromReader(e) ? 'reader' : 'agent')
 const when = (e: WpEvent) => e.ts.replace('T', ' ').slice(0, 16)
@@ -48,6 +48,30 @@ function marked(markdown: string, answer: WpEvent | undefined): string {
 }
 
 /**
+ * A press of an action, with where it was pressed: the action as written (with the item it is in),
+ * and the presses of it with the same data, this one marked. An action asks nothing, so there is
+ * no question and no chat.
+ */
+function pressed(event: WpEvent, events: WpEvent[], source: string): string {
+  const data = (event.data ?? {}) as Record<string, unknown>
+  const out = [`page ${event.page}`, '', `action ${event.type}, pressed ${event.action ?? ''} ${when(event)} (${event.id}):`]
+  const place = placeText(event.at)
+  if (Object.keys(data).length) out.push(`  data: ${JSON.stringify(data)}`)
+  if (place) out.push(`  at: ${place}`)
+  const written = actionSource(source, event.type, data)
+  if (written)
+    out.push('', `as written${written.heading ? `, under "${written.heading}"` : ''}:`, indent(written.markdown))
+  else out.push('', `action ${event.type}: no longer on the page with this data`)
+  const same = JSON.stringify(data)
+  const presses = events.filter(e => e.type === event.type && isAction(e) && JSON.stringify(e.data ?? {}) === same)
+  if (presses.length > 1) {
+    out.push('', 'presses with the same data:')
+    for (const p of presses) out.push(`  ${when(p)}${p.id === event.id ? ' (this one)' : ''}: pressed ${p.action ?? ''}`)
+  }
+  return out.join('\n')
+}
+
+/**
  * The thread of `id` on its page, as lines to print: the event, its form and its chat. `source` is
  * the page's markdown ('' when it is gone); `events` the page's events.
  */
@@ -55,6 +79,7 @@ export function thread(id: string, events: WpEvent[], source: string): string {
   const event = events.find(e => e.id === id)
   if (!event) throw new Error(`no event ${id}`)
   const d = (event.data ?? {}) as Record<string, unknown>
+  if (isAction(event)) return pressed(event, events, source)
   // the form and chat it belongs to: a form's answer is its form's, whose chat is named after it; a
   // chat message is its chat's, which may be a form's
   const name = isQuestionName(event.type) ? event.type : typeof d.chat === 'string' ? d.chat : null

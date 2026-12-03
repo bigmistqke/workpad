@@ -694,6 +694,18 @@ export interface PageHandle {
 
 // ---- events ------------------------------------------------------------------------------------
 
+/**
+ * Where on a page an action was pressed, as the page knew it then: each part there is one of.
+ */
+export interface ActionPlace {
+  /** the `#…` that goes there: the nearest element around it with an id (a tab, a form), else the nearest heading's */
+  anchor?: string
+  /** the text of the heading it is under: the nearest before it */
+  heading?: string
+  /** the title of the item it is in (a timeline's step, a grid's card, a tab) */
+  item?: string
+}
+
 export interface WpEvent {
   id: string
   ts: string
@@ -703,6 +715,11 @@ export interface WpEvent {
   /** the button that submitted a form; null for other events */
   action: string | null
   data: Record<string, unknown>
+  /**
+   * where on the page an action was pressed (the action plugin): set on every press of one, and on
+   * nothing else, so it also tells an action's event from a form's answer
+   */
+  at?: ActionPlace
   /** 'cli' for events the command line appended (`workpad append`), such as an agent's reply */
   from?: 'cli'
   /**
@@ -828,8 +845,11 @@ export interface Api {
   events: Reactive<WpEvent[]>
   /** the latest event of a type, e.g. the last submit of a form */
   last(type: string): WpEvent | undefined
-  /** record an event for this page: it lands in the log, where the agent reads it */
-  append(type: string, data?: Record<string, unknown>, action?: string | null): Promise<WpEvent>
+  /**
+   * record an event for this page: it lands in the log, where the agent reads it; `at` for an
+   * action's press, where it was pressed (WpEvent.at)
+   */
+  append(type: string, data?: Record<string, unknown>, action?: string | null, at?: ActionPlace): Promise<WpEvent>
   /** what became of the reader's event: received by an agent, handled by the agent */
   marks: Marks
   /**
@@ -972,10 +992,10 @@ export interface FormStatus {
  */
 /**
  * What an agent writing a page is trying to do, the menu `workpad docs` groups blocks by: ask the
- * reader something, show them something, arrange several things (or one out of the way), mark how
+ * reader something, let them have the agent do something now, show them something, arrange several things (or one out of the way), mark how
  * something stands or how much it counts.
  */
-export type BlockGroup = 'ask' | 'show' | 'arrange' | 'mark'
+export type BlockGroup = 'ask' | 'act' | 'show' | 'arrange' | 'mark'
 
 export interface Block<Props = unknown> {
   /**

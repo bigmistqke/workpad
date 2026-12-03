@@ -1,7 +1,7 @@
 // The core in the browser: the page's events, the live channel, and handing the page to the page
 // module (./page: markdown live, the blocks' islands) and the plugins' modules. When the config failed
 // to load, the page is its raw text: the server's HTML, replaced when it changes.
-import type { Api, PluginMount, Listener, PageHandle, RenderedPage, SlotName, StoredPage, WpEvent } from '../define'
+import type { ActionPlace, Api, PluginMount, Listener, PageHandle, RenderedPage, SlotName, StoredPage, WpEvent } from '../define'
 import { html } from '../html.ts'
 import { formsApi, trackForms } from './forms'
 import { trackDelivery } from './delivery'
@@ -104,13 +104,14 @@ async function append(
   type: string,
   data: Record<string, unknown> = {},
   action: string | null = null,
+  at?: ActionPlace,
 ): Promise<WpEvent> {
   if (!live) throw new Error('a built page is a file: there is no log to append to')
   const id = newId()
-  const shown: WpEvent = { id, ts: new Date().toISOString(), page, type, action, data, sending: true }
+  const shown: WpEvent = { id, ts: new Date().toISOString(), page, type, action, data, ...(at && { at }), sending: true }
   sending.set(id, shown)
   setEvents([...events, shown])
-  const body = JSON.stringify({ id, page, type, action, data })
+  const body = JSON.stringify({ id, page, type, action, data, ...(at && { at }) })
   let failure: unknown
   for (let attempt = 0; attempt < TRIES; attempt++) {
     if (attempt) await new Promise(r => setTimeout(r, 500 * 2 ** attempt))

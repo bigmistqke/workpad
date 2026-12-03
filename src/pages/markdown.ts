@@ -565,6 +565,46 @@ export function formSource(source: string, name: string): { heading: string | nu
   return found
 }
 
+/**
+ * An action as written (the action plugin), with the heading it is under: for a press of `name`
+ * with `data`, the container `:::action{name=…}` of that name, or the inline one whose attributes
+ * are that data (one per item of a list, the data telling them apart), shown with the item it is in
+ * (an `:::item`, else its paragraph or list item). Null when the page has none such.
+ */
+export function actionSource(
+  source: string,
+  name: string,
+  data: Record<string, unknown>,
+): { heading: string | null; markdown: string } | null {
+  const text = String(source ?? '')
+  const slice = (node: MdNode) => {
+    const [start, end] = [node.position?.start?.offset, node.position?.end?.offset]
+    return typeof start === 'number' ? text.slice(start, end) : ''
+  }
+  const RESERVED = ['name', 'compose', 'title', 'id', 'class']
+  const same = (attrs: Record<string, string>) => {
+    const own = Object.entries(attrs).filter(([k]) => !RESERVED.includes(k))
+    return own.length === Object.keys(data).length && own.every(([k, v]) => data[k] === v)
+  }
+  let heading: string | null = null
+  let found: { heading: string | null; markdown: string } | null = null
+  const walk = (node: MdNode, around: MdNode[]) => {
+    if (found) return
+    if (node.type === 'heading') heading = toString(node as any)
+    if (node.name === 'action' && node.type.endsWith('Directive') && node.attributes?.name === name) {
+      if (node.type === 'containerDirective') return void (found = { heading, markdown: slice(node) })
+      if (same(node.attributes ?? {})) {
+        const item = around.findLast(n => n.type === 'containerDirective' && n.name === 'item')
+        const block = around.findLast(n => ['paragraph', 'listItem', 'tableRow'].includes(n.type))
+        return void (found = { heading, markdown: slice(item ?? block ?? node) })
+      }
+    }
+    for (const child of node.children ?? []) walk(child, [...around, node])
+  }
+  walk(parseMarkdown(text), [])
+  return found
+}
+
 export interface RenderOptions {
   page: string
   file: string
@@ -874,7 +914,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   }
 
   /**
-   * Before rendering, what only the whole tree shows: a form's input outside any form (a container
+   * Before rendering, what only the whole tree shows: a form's input outside any form or action (a container
    * inside the form one colon short closes it early: what follows shows, and sends nothing), and the
    * links to an anchor on this page (checked once the page is rendered).
    */
@@ -883,7 +923,9 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     const form = resolve('form')
     for (const child of node.children ?? []) {
       if (child.type === 'link' && typeof child.url === 'string' && child.url.startsWith('#')) links.push(child.url)
-      const within = inForm || (child.type === 'containerDirective' && child.name === 'form')
+      // an action around inputs sends them as a form does (the action plugin)
+      const within =
+        inForm || (child.type === 'containerDirective' && (child.name === 'form' || child.name === 'action'))
       if (child.type === 'textDirective' && !within && form && child.name !== 'form') {
         const block = resolve(child.name)
         if (block && block.source === form.source)

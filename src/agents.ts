@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import type { CommandContext, PageStatus, WpEvent } from './define.ts'
-import { CHAT_MESSAGE, fromReader, statusLines } from './status.ts'
+import { CHAT_MESSAGE, fromReader, isAction, pressText, statusLines } from './status.ts'
 import { read } from './events.ts'
 import { isStale, line, running } from '../plugins/progress/state.ts'
 
@@ -112,6 +112,8 @@ export function describe(e: WpEvent): string {
   if (e.type === CHAT_MESSAGE) return `chat ${d.chat}: "${d.text}"`
   // a nudge (a stale progress): it says itself what to do
   if (typeof d.nudge === 'string') return d.nudge
+  // an action pressed: what to do, on which item (its data), and where
+  if (isAction(e)) return pressText(e)
   if (e.type === 'comments:new') return `comment on "${d.quote ?? d.at ?? ''}": "${d.text}"`
   // what was chosen or written; the button only when it is the answer itself (no fields)
   const fields = Object.entries(d).filter(([, v]) => v !== '' && v != null && !(Array.isArray(v) && !v.length))
@@ -142,7 +144,7 @@ export const pong = (code: string) =>
 
 /** An answer a channel pushes into its session, in one line: the page, what the reader did, how to see its question. */
 export const answerLine = (e: WpEvent, again = false) =>
-  `${e.page}: ${describe(e)}${again ? ' (received before, not handled yet)' : ''} (id ${e.id}; \`workpad thread ${e.id}\` shows it with its question)`
+  `${e.page}: ${describe(e)}${again ? ' (received before, not handled yet)' : ''} (id ${e.id}; \`workpad thread ${e.id}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'})`
 
 /**
  * An answer a channel brings from a page no one follows (`workpad listen --unfollowed --channel`):
