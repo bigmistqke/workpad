@@ -152,7 +152,8 @@ relation, a state, a comparison. So notice what a passage is really
 carrying, and take the first form that carries that:
 
 1. **How something looks**: an image, a screenshot; for an interface
-   that doesn't exist yet, a sketch in HTML, not ASCII
+   that doesn't exist yet, a sketch in HTML, not ASCII, linking
+   `@workpad/theme.css` for the page's look
    (`:::iframe[label]` around the HTML, `workpad docs iframe`).
 2. **A change**, where it comes from and where it goes: two pictures,
    before → after.

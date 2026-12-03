@@ -15,6 +15,7 @@ import { html, raw, type Html } from '../html.ts'
 import { INBOX_ICON, awaitingLabel } from '../icons.ts'
 import type { BlockGroup, IndexPage, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
+import { isWorkpadFile } from './theme.ts'
 import { ACTIVE_FOR, byProject, byState, total, withoutPages, type Card, type ProjectColumn, type Waiting } from './board.ts'
 
 type PagesPage = Extract<StoredPage, { kind: 'pages' }>
@@ -589,6 +590,7 @@ export function createAgentMessageRender(
       code,
       alert: alert?.name ?? null,
       linkFor: ctx.urlFor,
+      workpadUrl: workpadUrlOf(ctx),
       textLinks: textLinks(ctx.project.dir),
       composers,
       chat: { name: where.chat, first: where.first, prefix: where.prefix },
@@ -616,6 +618,7 @@ export function createBlocksRender(
       code,
       alert: alert?.name ?? null,
       linkFor: ctx.urlFor,
+      workpadUrl: workpadUrlOf(ctx),
       textLinks: textLinks(ctx.project.dir),
       composers,
       prefix: where.prefix,
@@ -646,6 +649,12 @@ export function createMessageRender(
     return { html: out.html, styles: out.styles.map(s => ctx.asset(s)) }
   }
 }
+
+/** Where a page loads `@workpad/<name>` from (BaseContext.workpadUrl): the server's `/_/<name>` under its base, or the build's copy. */
+const workpadUrlOf =
+  (ctx: RenderContext) =>
+  (name: string): string | null =>
+    !isWorkpadFile(name) ? null : (ctx.workpadUrl?.(name) ?? `${ctx.base ?? ''}/_/${name}`)
 
 /** What a block left out of a build (RenderContext.skip) is: nothing, for its directives and fences alike. */
 const skipped = (name: string): ResolvedBlock => ({
@@ -693,6 +702,7 @@ export function createRender(
       code,
       alert: alert?.name ?? null,
       linkFor: ctx.urlFor,
+      workpadUrl: workpadUrlOf(ctx),
       textLinks: textLinks(ctx.project.dir),
       // a build leaves out a skipped plugin's composing too: the block as it is
       composers: skip
@@ -772,6 +782,7 @@ export function createRender(
           resolve: () => null,
           code,
           linkFor: ctx.urlFor,
+          workpadUrl: workpadUrlOf(ctx),
         })
         const view = html`<h1 class="wp-code-title wp-wide">${page.id.slice(2)}</h1>
           <div class="wp-code wp-wide">${raw(out.html)}</div>`

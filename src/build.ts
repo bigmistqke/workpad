@@ -11,6 +11,7 @@ import { RUNTIME, pageDocument, pluginParts, type SetUp } from './document.ts'
 import { toPath, type LoadedConfig } from './loader.ts'
 import { PACKAGE_DIR } from './package.ts'
 import { pageSource, within } from './site.ts'
+import { workpadFile } from './pages/theme.ts'
 
 const ENGINE_DIR = PACKAGE_DIR
 const TYPESCRIPT = /\.m?ts$/i
@@ -119,6 +120,15 @@ export async function build(
     }
     return dest
   }
+  /** one of workpad's files a page's HTML links as `@workpad/<name>` (pages/theme.ts), written once under _/ */
+  function writeWorkpadFile(name: string): string {
+    const dest = path.join(outDir, '_', name)
+    if (!fs.existsSync(dest)) {
+      fs.mkdirSync(path.dirname(dest), { recursive: true })
+      fs.writeFileSync(dest, workpadFile(name) ?? '')
+    }
+    return dest
+  }
   /** a file beside the pages (an image), copied to its place below the site */
   function copyBeside(file: string): string | null {
     if (!within(file, base)) return null
@@ -177,6 +187,7 @@ export async function build(
       project: { name: project.name, dir: project.dir, files: served() },
       asset: assetHere,
       urlFor,
+      workpadUrl: (name: string) => relTo(writeWorkpadFile(name)),
       live: false,
       skip,
     }

@@ -629,13 +629,22 @@ goes in the page: `:::iframe[label]` around it shows it in a frame, as its
 - **Sandboxed like a live block**, without the page's origin: scripts,
   popovers and forms work; the page, its cookies and its API are out of
   reach.
-- **The page's theme goes in first**: base.css's `:root` variables, each
-  a light-dark() pair, and the page's background, colour and font on html
-  and body, so a sketch matches the page without copying colours. A
-  frame's prefers-color-scheme is the system's, not the page's
-  color-scheme, so a theme the reader pinned is not seen inside; a page
-  module rewrites the sketch's color-scheme then (which loads it again).
-  Without it, the sketch follows the system.
+- **The sketch links the page's look itself; nothing is put in it.**
+  `<link rel="stylesheet" href="@workpad/theme.css">`: base.css's `:root`
+  variables, each a light-dark() pair, and the page's background, colour
+  and font on html and body (`@workpad/base.css`: the whole base
+  stylesheet). The block points each `href`/`src` of a tag that starts
+  `@workpad/` at where the page loads it from: the server's `/_/theme.css`
+  under the project's base, or a build's copy under `_/`; `workpad check`
+  names one workpad hasn't. Served without the token, as pages are: a
+  sandboxed frame asks from no origin and sends no cookie. Weighed against
+  injecting the theme: a link is the sketch's own choice, shows in its
+  source, and leaves a sketch that wants the browser's defaults alone.
+- **Light or dark follows the system.** A frame's prefers-color-scheme is
+  the system's, not the page's color-scheme, and the sandbox lets nothing
+  of the page in, so the page's theme button doesn't reach a sketch.
+  Following it would take a script rewriting every sketch (and reloading
+  it) on each toggle; not worth it for a sketch.
 
 ### Comments (`plugins/comments/`)
 

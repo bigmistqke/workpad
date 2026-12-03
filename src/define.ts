@@ -648,6 +648,12 @@ export interface RenderContext {
    * server (see Entries). Every URL the server makes starts with it; `asset` and `urlFor` add it.
    */
   base?: string
+  /**
+   * The address of one of workpad's own files that a page's HTML links as `@workpad/<name>`
+   * (`theme.css`, `base.css`: src/pages/theme.ts). Without it, `<base>/_/<name>`, where the server
+   * serves them; a build writes them beside its pages and says where.
+   */
+  workpadUrl?(name: string): string
   /** under a shared server: the entry the project is in, and how the project is known in it (`worktrees › cmux`) */
   entry?: { name: string; label?: string }
 }
@@ -1102,6 +1108,12 @@ interface BaseContext {
    * there comes back as written.
    */
   fileUrl(src: string): string
+  /**
+   * The address of one of workpad's own files, as HTML in the page names it after `@workpad/`
+   * (`theme.css`, `base.css`): where this page loads it from, the project's base included. Null for a
+   * name workpad has no file of.
+   */
+  workpadUrl(name: string): string | null
   /**
    * This block's id, for links to it: `<type>:<name>` (`form:logger`, `tab:intro`), so `#form:logger`
    * goes to it. A heading's id is its slug, which never holds a colon, so the two never meet; ids

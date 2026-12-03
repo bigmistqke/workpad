@@ -172,3 +172,14 @@ test("build: what plugins put in their slots is there, asked with no request; no
   assert.match(guide, /<meta name="probe" content="build">/)
   assert.doesNotMatch(guide, /name="gone"/)
 })
+
+test("build: a sketch's @workpad/theme.css is written under _/, linked relative from each page", async () => {
+  const { dir, server, read } = docsProject()
+  const sketch = ':::iframe[A sketch]\n<link rel="stylesheet" href="@workpad/theme.css">\n<p>hi</p>\n:::\n'
+  fs.writeFileSync(path.join(dir, 'docs/README.md'), `# Top\n\n${sketch}`)
+  fs.writeFileSync(path.join(dir, 'docs/api/forms.md'), `# Deeper\n\n${sketch}`)
+  await server.build({ pages: ['docs/README.md', 'docs/api/forms.md'], out: 'site' })
+  assert.match(read('site/_/theme.css'), /--bg: light-dark\(/)
+  assert.match(read('site/index.html'), /srcdoc="[^"]*href=&quot;_\/theme\.css&quot;/)
+  assert.match(read('site/api/forms.html'), /srcdoc="[^"]*href=&quot;\.\.\/_\/theme\.css&quot;/)
+})

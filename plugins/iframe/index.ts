@@ -4,23 +4,18 @@
 // label, open on its own, fill the browser window.
 //
 // Or a sketch: `:::iframe[label]{height}` around HTML, taken as written (DirectiveContext.source),
-// shown as the frame's `srcdoc`. Sandboxed without the page's origin, so it can't reach the page or
-// its API. The page's theme goes in before its own styles (themeStyle): the colours, fonts and
-// sizes of src/client/page/base.css, light and dark, so a sketch looks like the page unasked.
-// Light or dark follows the system inside the frame (a frame's prefers-color-scheme is the
-// system's, not the page's color-scheme); client.ts pins it when the reader pinned the page's.
+// shown as the frame's `srcdoc`, in a window unless it says otherwise. Sandboxed without the page's
+// origin, so it can't reach the page or its API. Nothing is put in it: for the page's look it links
+// `@workpad/theme.css` itself (or `@workpad/base.css`), which this block points at where this page
+// loads them from (BaseContext.workpadUrl: the server's `/_/theme.css` under its base, a build's
+// copy). Light or dark follows the system: a frame doesn't see the page's theme toggle.
 import fs from 'node:fs'
-import { builtinPublic, packagePath } from '../../src/package.ts'
-import { definePlugin, type Block, type Plugin } from '@bigmistqke/workpad'
+import { builtinPublic } from '../../src/package.ts'
+import { definePlugin, type Plugin } from '@bigmistqke/workpad'
 import { html, type DirectiveContext } from '@bigmistqke/workpad'
 
-// The choices about sketches, each one line:
-/** the container's name: `:::iframe` (one block with `::iframe{src}`), or a block of its own */
-export const SKETCH = 'iframe'
 /** what a sketch may do: scripts, popups and forms; never the page's origin (allow-same-origin) */
 export const SANDBOX = 'allow-scripts allow-popups allow-forms'
-/** besides the theme's variables, the page's background, text colour and font on html and body */
-export const BASE_RULES = true
 /** what a sketch is composed in when it says nothing (a window), or null; its own `compose` wins, `compose=""` for none */
 export const SKETCH_COMPOSE: string | null = 'window'
 
@@ -34,53 +29,50 @@ export function height(value: string | undefined): string {
   return '480px'
 }
 
-/**
- * The `:root` rule of the page's base stylesheet, its comments left out: the theme's variables. Not
- * its color-scheme, which themeStyle sets.
- */
-export function rootRule(css: string): string {
-  const rule = /^:root\s*\{[\s\S]*?^\}/m.exec(css.replace(/\/\*[\s\S]*?\*\//g, ''))?.[0] ?? ':root{}'
-  return rule
-    .split('\n')
-    .map(l => l.trim())
-    .filter(l => l && !l.startsWith('color-scheme:'))
-    .join('')
-}
-
-let root: string | undefined
-/**
- * The style a sketch gets first, marked `data-wp-theme` (client.ts sets its color-scheme when the
- * reader pinned the page's theme): the page's variables, each a light-dark() pair, and its look on
- * html and body. The sketch's own styles come after it, so they win.
- */
-export function themeStyle(scheme = 'light dark'): string {
-  root ??= rootRule(fs.readFileSync(packagePath('src', 'client', 'page', 'base.css'), 'utf8'))
-  const base = BASE_RULES
-    ? 'html,body{margin:0;background:var(--bg);color:var(--text);font:var(--text-size)/var(--ui-line-height) var(--sans)}'
-    : ''
-  // color-scheme first in the rule: the one thing client.ts rewrites
-  return `<style data-wp-theme>:root{color-scheme:${scheme}}${root}${base}</style>`
-}
+// a start tag, its attributes one by one: a value quoted either way, or bare. Each attribute after
+// whitespace, so a run of letters has one reading (no backtracking through the ways to split it)
+const START_TAG = /<[a-zA-Z][^\s/>]*(?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?|\s*\/)*\s*>/g
+const ATTRIBUTE = /(\s*)([^\s"'>/=]+)(?:(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g
+const PREFIX = '@workpad/'
 
 /**
- * The sketch's HTML as a document, the theme first: a fragment goes in a document of its own; a
- * whole document (one with <html> or a doctype) gets it at the start of its <head>, or right after
- * <html> without one.
+ * The sketch's references to workpad's own files: each `href` or `src` of a start tag whose value
+ * starts `@workpad/` points at where this page loads that file from (`url(name)`). One that names no
+ * file of workpad's stays as written, and is `missing(name)`. Only attributes of tags change, never
+ * text (a script's strings, a paragraph that mentions one).
  */
-export function sketchDocument(source: string, scheme?: string): string {
-  const style = themeStyle(scheme)
-  if (!/^\s*(<!--[\s\S]*?-->\s*)*<(!doctype|html)\b/i.test(source))
-    return `<!doctype html><html><head><meta charset="utf-8">${style}</head><body>${source}</body></html>`
-  const head = /<head\b[^>]*>/i.exec(source)
-  if (head) return source.slice(0, head.index + head[0].length) + style + source.slice(head.index + head[0].length)
-  const tag = /<html\b[^>]*>/i.exec(source)
-  if (tag)
-    return (
-      source.slice(0, tag.index + tag[0].length) + `<head>${style}</head>` + source.slice(tag.index + tag[0].length)
-    )
-  // a doctype, and no <html>: the parser makes the rest of it
-  const doctype = /<!doctype[^>]*>/i.exec(source)!
-  return source.slice(0, doctype.index + doctype[0].length) + style + source.slice(doctype.index + doctype[0].length)
+export function workpadRefs(
+  source: string,
+  url: (name: string) => string | null,
+  missing: (name: string) => void = () => {},
+): string {
+  return source.replace(START_TAG, tag => {
+    const name = /^<[^\s/>]+/.exec(tag)![0]
+    const rest = tag
+      .slice(name.length)
+      .replace(ATTRIBUTE, (whole, space: string, attr: string, eq?: string, quoted?: string) => {
+        if (!eq || !quoted || !/^(href|src)$/i.test(attr)) return whole
+        const quote = quoted[0] === '"' || quoted[0] === "'" ? quoted[0] : ''
+        const value = quote ? quoted.slice(1, -1) : quoted
+        if (!value.startsWith(PREFIX)) return whole
+        const [, file, after] = /^([^?#]*)(.*)$/s.exec(value.slice(PREFIX.length))!
+        const address = url(file!)
+        if (address == null) {
+          missing(file!)
+          return whole
+        }
+        const q = quote || '"'
+        return `${space}${attr}${eq}${q}${address}${after}${q}`
+      })
+    return name + rest
+  })
+}
+
+/** The sketch's HTML as a document: a fragment gets a doctype (no quirks mode) and its charset; a whole document stays as written. */
+export function sketchDocument(source: string): string {
+  return /^\s*(<!--[\s\S]*?-->\s*)*<(!doctype|html)\b/i.test(source)
+    ? source
+    : `<!doctype html><meta charset="utf-8">\n${source}`
 }
 
 /** `::iframe{src}`: the page at an address. */
@@ -88,7 +80,7 @@ function page(ctx: DirectiveContext) {
   const src = (ctx.attrs.src ?? '').trim()
   if (!src)
     return html`<pre class="wp-error">
-iframe: needs a src, like ::iframe{src="http://localhost:5173"}, or HTML in :::${SKETCH} … :::</pre>`
+iframe: needs a src, like ::iframe{src="http://localhost:5173"}, or HTML in :::iframe … :::</pre>`
   if (!safeSrc(src))
     return html`<pre class="wp-error">iframe: src must be an http(s) URL or a path, not ${src.split(':')[0]}:</pre>`
   const title = ctx.labelText ?? ctx.attrs.title ?? src
@@ -100,16 +92,24 @@ iframe: needs a src, like ::iframe{src="http://localhost:5173"}, or HTML in :::$
 
 /** `:::iframe[label]` around HTML: a sketch, its HTML the frame's document. */
 function sketch(ctx: DirectiveContext) {
-  if (ctx.attrs.src) ctx.problem(`\`:::${SKETCH}\` shows the HTML in it; \`src\` is for \`::iframe{src}\`, on one line`)
+  if (ctx.attrs.src) ctx.problem('`:::iframe` shows the HTML in it; `src` is for `::iframe{src}`, on one line')
   if (SKETCH_COMPOSE) ctx.attrs.compose ??= SKETCH_COMPOSE
   const title = ctx.labelText ?? ctx.attrs.title ?? 'sketch'
+  const missing = (name: string) =>
+    ctx.problem(
+      `\`@workpad/${name}\` in \`:::iframe\`: workpad has no such file, only \`@workpad/theme.css\` and \`@workpad/base.css\``,
+    )
   return html`<div class="wp-iframe-frame" data-wp-sketch style="height: ${height(ctx.attrs.height)}">
-    <iframe srcdoc="${sketchDocument(ctx.source ?? '')}" sandbox="${SANDBOX}" title="${title}"></iframe>
+    <iframe
+      srcdoc="${sketchDocument(workpadRefs(ctx.source ?? '', ctx.workpadUrl, missing))}"
+      sandbox="${SANDBOX}"
+      title="${title}"
+    ></iframe>
   </div>`
 }
 
 export function render(ctx: DirectiveContext) {
-  return ctx.kind === 'containerDirective' && SKETCH === 'iframe' ? sketch(ctx) : page(ctx)
+  return ctx.kind === 'containerDirective' ? sketch(ctx) : page(ctx)
 }
 
 /** What it shows on its own, for the ↗ of a window around it: its address; a sketch has none. */
@@ -119,26 +119,18 @@ export function open(ctx: DirectiveContext) {
 }
 
 export default function iframe(): Plugin {
-  const frame: Block = {
-    menu: { group: 'show', summary: 'another page, live: the running app; or a sketch in HTML' },
-    attrs: ['src', 'height', 'title', 'wide'],
-    html: ctx => render(ctx as DirectiveContext),
-    open: ctx => open(ctx as DirectiveContext),
-    style: 'style.css',
-  }
-  const own: Block = {
-    menu: { group: 'show', summary: 'a sketch in HTML: how an interface could look' },
-    attrs: ['height', 'title', 'wide'],
-    html: ctx => sketch(ctx as DirectiveContext),
-    open: () => null,
-    style: 'style.css',
-  }
   return definePlugin({
     name: 'iframe',
     public: builtinPublic('iframe'),
-    blocks: SKETCH === 'iframe' ? { iframe: frame } : { iframe: frame, [SKETCH]: own },
-    // pins a sketch's light or dark to the page's when the reader chose one (client.ts)
-    setup: () => ({ client: 'client.js' }),
+    blocks: {
+      iframe: {
+        menu: { group: 'show', summary: 'another page, live: the running app; or a sketch in HTML' },
+        attrs: ['src', 'height', 'title', 'wide'],
+        html: ctx => render(ctx as DirectiveContext),
+        open: ctx => open(ctx as DirectiveContext),
+        style: 'style.css',
+      },
+    },
     docs: () => fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8'),
   })
 }

@@ -25,6 +25,7 @@ its own.
 
 ```markdown
 :::iframe[Chat dock]{height=320}
+<link rel="stylesheet" href="@workpad/theme.css">
 <style>
   .dock { position: fixed; inset: auto 16px 16px auto; width: 280px;
           border: 1px solid var(--border); border-radius: var(--radius);
@@ -41,17 +42,22 @@ its own.
 :::
 ```
 
-- **It looks like the page by itself.** Before your HTML comes the page's
-  theme: its variables (`--bg`, `--surface`, `--text`, `--muted`,
-  `--border`, `--accent`, `--accent-text`, `--code-bg`, the fonts `--sans`,
-  `--serif`, `--mono`, `--radius-*`, `--shadow-pop`, the spacing
-  `--space-*`), light and dark as the page is, and the page's background,
-  text colour and font on `html` and `body`. Use the variables instead of
-  colours of your own; your own styles come after, so they win.
+- **For the page's look, link `@workpad/theme.css`**: the page's
+  variables (`--bg`, `--surface`, `--text`, `--muted`, `--border`,
+  `--accent`, `--accent-text`, `--code-bg`, the fonts `--sans`, `--serif`,
+  `--mono`, `--radius-*`, `--shadow-pop`, the spacing `--space-*`), and the
+  page's background, text colour and font on `html` and `body`. Use the
+  variables instead of colours of your own; styles after the link win.
+  `@workpad/base.css` is the page's whole stylesheet: its buttons, inputs
+  and tables too. Without a link, the sketch is a blank document.
+- **Light or dark follows the system**, not the page's theme button: the
+  frame can't see the page.
+- **`@workpad/…` works in any `href` or `src`** and points at where the
+  page loads it from (under a shared server's path, or beside a built
+  site). `workpad check` names one that isn't there.
 - **The HTML is taken as written**, not as markdown: blank lines, `*`,
-  `:` and indentation are yours. A fragment is put in a document; a whole
-  document (`<!doctype html>`, `<html>`) gets the theme first in its
-  `<head>`.
+  `:` and indentation are yours. A fragment gets a doctype; a whole
+  document (`<!doctype html>`, `<html>`) is used as it is.
 - **It is sandboxed** (`allow-scripts allow-popups allow-forms`, never the
   page's origin): scripts, popovers, forms and `<dialog>` work, but the
   sketch can't reach the page, its cookies or workpad's API. Use the

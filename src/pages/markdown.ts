@@ -17,6 +17,7 @@ import { html, raw, type Html } from '../html.ts'
 import { anchorsOf, nearest, slugText } from '../anchors.ts'
 import { agentMessagesIn, isQuestionName } from '../status.ts'
 import type { ResolvedBlock } from './blocks.ts'
+import { isWorkpadFile } from './theme.ts'
 import type { Plugin, TextLink, WpEvent } from '../define.ts'
 
 /**
@@ -637,6 +638,8 @@ export interface RenderOptions {
   alert?: string | null
   /** the URL that serves a file on disk, for relative links */
   linkFor?: LinkFor
+  /** BaseContext.workpadUrl: the address of `@workpad/<name>`; without it, `/_/<name>` for a file workpad has */
+  workpadUrl?: (name: string) => string | null
   /** the plugins' text links (`#12` → an issue), applied to plain text */
   textLinks?: TextLink[]
   /**
@@ -670,7 +673,7 @@ export interface Island {
  */
 export async function renderMarkdown(
   source: string | MdNode,
-  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat, prefix }: RenderOptions,
+  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat, prefix, workpadUrl }: RenderOptions,
 ) {
   let nextId = 0
   const islands: Record<string, Island> = {}
@@ -914,6 +917,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     markdown,
     inline,
     fileUrl,
+    workpadUrl: (name: string) => (workpadUrl ? workpadUrl(name) : isWorkpadFile(name) ? `/_/${name}` : null),
     anchor,
     chat: inChat,
     problem,

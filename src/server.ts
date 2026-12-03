@@ -89,6 +89,7 @@ const WATCH_BY_FOLDER = process.env.WORKPAD_WATCH
   ? process.env.WORKPAD_WATCH === 'folders'
   : process.platform !== 'darwin' && process.platform !== 'win32'
 import { titleOf } from './pages/render.ts'
+import { isWorkpadFile, workpadFile } from './pages/theme.ts'
 import { createRegistry, follows, holdStream, listenerOf } from './listeners.ts'
 import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
@@ -1268,6 +1269,10 @@ export function createServer(
         return
       }
       if (p === '/_/runtime.js') return sendFile(res, RUNTIME)
+      // workpad's stylesheets a page's HTML links as @workpad/<name> (a sketch): like pages, no token,
+      // since a sandboxed frame asks from no origin and sends no cookie
+      if (p.startsWith('/_/') && isWorkpadFile(p.slice(3)))
+        return send(res, 200, workpadFile(p.slice(3))!, 'text/css; charset=utf-8')
       if (auth.handle(req, res, p, q)) return
       if (p.startsWith('/api/')) {
         const hooks = await pluginHooks()

@@ -137,8 +137,9 @@ export default function mount(root, page, api) {
   has the block's attributes, label, content as mdast nodes (and a
   container's as written, `source`: an iframe's HTML), `toHtml`,
   `items()` (its `:::item[Title]` containers, as a grid's cards and tabs
-  are), `fileUrl(src)` for the address of a file beside the page, and
-  more), `props(ctx)` (JSON for its client), `client` (a
+  are), `fileUrl(src)` for the address of a file beside the page,
+  `workpadUrl(name)` for that of workpad's own `@workpad/theme.css` and
+  `base.css`, and more), `props(ctx)` (JSON for its client), `client` (a
   browser module, mounted per block), `style` (linked on pages that use it),
   `fence: true` to also take the code fences of its name (```` ```mermaid ````),
   `fence: 'any'` for the block that takes every code fence nobody else
