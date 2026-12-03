@@ -730,7 +730,7 @@ Workpad's one interaction primitive, so the core's, on every page
   agent gave itself); handled. One no agent received after ten minutes
   (`NOT_RECEIVED_AFTER`) is late: said in the warning colour, and counted
   in the corner ("→ not received (n)"). Forms say it in their line beside
-  the send button (and the folded card, "received by … · change"); a chat
+  the send button (and the finished question's box, "received by … · change"); a chat
   and a comment thread under the reader's latest message, while the agent
   hasn't answered after it, and under any late one. A small muted line,
   not a toast: the toast after a send that nobody listened for went after
@@ -1263,14 +1263,24 @@ interface above; in the browser, the page module (`src/client/page/`).
    and puts each back or prunes it.
 7. Shows what waits for the reader: open questions and unread messages. An
    open form is outlined (without a label: one laid into the form landed on
-   its content in some layouts), one an agent received folds
-   into a card the page puts in it, since it is no longer the reader's to
-   do: what was chosen (with several answers, the button as title and each
-   answer a line), what was written, "received · change" while the agent is
-   on it and "decided · change" once it handled it (a click on the card opens the form again). Its chat folds into
-   "n messages", opened by a click, by an unread message from the agent,
-   and kept open while its box has the focus or unsent text. It used to be
-   drawn in CSS around the form, which couldn't be laid out. A pill in the
+   its content in some layouts). A finished question, one an agent received
+   or handled, or one settled in its chat, folds into one box the page puts
+   in it, since it is no longer the reader's to do. Both ways look the same,
+   so a decision is found the same way: a title bar (✓, the question, how
+   it was decided: "received by …", "decided", "decided in the chat" ·
+   change), the answer, large (what was chosen, with several answers the
+   button and each answer a line; what was written; for a settled one the
+   message that settled it), and the chat's own title bar at its foot (its
+   name, how many messages, its last one, ↘). The box is framed as a chat
+   window is. It holds none of the chat's messages: the chat bar puts the
+   chat in the dock and opens its panel, and a new message from the agent
+   is counted there, as for any chat, opening nothing. Before this the
+   answered form folded to one line with an "n messages ▸" chip that the
+   agent's reply unfolded under it, and a settled one kept its options
+   greyed with the whole chat open below, which hid what was decided.
+   "change", or a click on the box, opens the form again with its chat
+   window until a newer decision. A form whose chat box has the focus or
+   unsent text doesn't fold from under it. A pill in the
    page's corner goes from one unread message to the next (a message not
    shown, such as a reply in a closed thread, is found by the element
    holding it, `data-wp-holds`, which is sent `wp-reveal` to show it). An

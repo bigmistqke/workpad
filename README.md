@@ -728,11 +728,18 @@ Not started.
   message from the agent you haven't read (a reply to your comment, a chat
   message). A message is read once it has been in view, and that is
   recorded in the log, so it holds in every browser. An answered form waits
-  for an agent to receive it; once one has it, the form folds into a card:
-  what you chose (several answers each on a line, under the button you
-  pressed), what you wrote, and "received by <agent> · change" while the agent is on
-  it, "decided · change" once it handled it; a click opens it again. Its chat folds into "n messages", and opens when the agent
-  writes there, or stays open while you are writing in it. An open
+  for an agent to receive it; once one has it, the question is finished and
+  folds into one box. Its title bar has a ✓, the question, and how it was
+  decided: "received by <agent>" while the agent is on it, "decided" once
+  it handled it, "decided in the chat" for one settled in its chat;
+  "change" (or a click on the box) opens the form again. Under it, the
+  answer, large: what you chose (several answers each on a line, under the
+  button you pressed) and what you wrote, or the message that settled it.
+  At its foot, the chat's own title bar: its name, how many messages, the
+  last one, and ↘; a click puts the chat in the dock and opens it there.
+  The box shows none of the chat's messages: a new one from the agent is
+  counted in the dock, as for any chat, and opens nothing. A form you are
+  writing in the chat of doesn't fold from under you. An open
   question says "● unanswered" where it is; a pill at the top right goes
   to the next unread message ("unread", whose ✕ puts it away until another
   comes), a shift-click to the one before, saying where you are among

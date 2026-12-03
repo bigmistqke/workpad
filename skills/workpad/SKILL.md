@@ -266,7 +266,9 @@ message keeps its form's answers while the form keeps its name.
 
 - A reply that decides a form settles it, or it stays "unanswered" for
   good: `--settles` on that `workpad append` (the form whose chat it is;
-  `--settles a,b` names forms of the page). The form links to your message.
+  `--settles a,b` names forms of the page). The form folds into a finished
+  box with your message as its answer, so make that message say the
+  decision first.
 - Moot without a reply: `workpad settle <file> <form>` (or `--all`); to put
   the decision in the form's place in one step, `--replace-with -` with
   the decided line (`**Decided:** …`) on standard input. A settled form

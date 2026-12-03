@@ -61,11 +61,16 @@ An answer goes through three states:
 - **not received**: nobody has it yet; the form waits, marked "● waiting for
   an agent" in grey at the right of its first line.
 - **received**: it was brought to someone, or a listen handed it to
-  someone. The form folds into a card showing the answer, marked
-  "received", with its chat folded into "n messages"; your messages
-  there still open it for the user.
+  someone. The form folds into a box: the question, the answer, marked
+  "received", and its chat's title bar, which opens the chat in the
+  page's dock. Your messages there count on the dock for the user;
+  they open nothing.
 - **handled**: someone replied in its chat or ran `workpad handled <id>`.
-  The card says "decided", and by whom.
+  The box says "decided", and by whom.
+
+A form settled in its chat (`workpad append --settles`, `workpad settle`)
+folds into the same box, saying "decided in the chat", with the message
+that settled it as its answer.
 
 Listening on a handled form by name (`--type`) asks the user again: it is
 open again.

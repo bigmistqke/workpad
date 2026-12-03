@@ -985,11 +985,12 @@ button:hover {
   transition: --wp-new-color 1.2s ease 1s;
 }
 
-/* answered and folded into one line: closer to what is around it, like a paragraph */
+/* finished and folded into its box (.wp-folded): the box is its frame, no rules above and below */
 form.wp-form[data-wp-folded] {
-  padding: 1em 0;
+  padding: 0;
+  border: 0;
   gap: 0;
-  margin: var(--gap-prose) 0;
+  margin: var(--gap-block) 0;
 }
 /* named forms: the core marks where each stands (data-wp-open, -pending, -received, -handled); this is how that looks */
 /* the button a form was sent with says how that goes (forms.ts): the answer is the form's already
@@ -1098,8 +1099,8 @@ form.wp-form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-
 }
 /* settled: answered elsewhere (`workpad settle`), or a question in a message under a form decided
    before it was answered; it asks nothing,
-   so no word for its state, and it steps back */
-form[data-wp-settled] > :not(.wp-form-settled, .wp-form-title, [data-block='chat-thread']) {
+   so no word for its state, and it steps back (folded, it is a finished question's box: below) */
+form[data-wp-settled] > :not(.wp-form-settled, .wp-form-title, [data-block='chat-thread'], .wp-folded) {
   opacity: 0.55;
 }
 /* settled by a chat message: a line at its top links to it */
@@ -1119,50 +1120,85 @@ form[data-wp-held] > :not(.wp-form-held, .wp-form-title, [data-block='chat-threa
   color: var(--muted);
 }
 
-/* handled: the agent is done with the latest answer; the form folds into one line quoting it */
+/* A finished question (answered with the form and received or handled, or settled in its chat) folds
+   into one box, framed as a chat's window is: a title bar with ✓, the question, how it was decided ·
+   change; the answer, large; and its chat's own title bar at its foot (waiting.ts). Nothing else of
+   the form shows; a click on the box opens it again. */
 form[data-wp-folded] {
   cursor: pointer;
 }
-form[data-wp-folded] > :not([data-block='chat-thread'], .wp-folded, .wp-form-title) {
+form[data-wp-folded] > :not(.wp-folded) {
   display: none !important;
 }
-/* the chat of a handled form folds into "n messages", until opened (waiting.ts) */
-form[data-wp-folded]:not([data-wp-chat-open]) > [data-block='chat-thread'] {
-  display: none !important;
-}
-/* the question's chat stays with it, under the answer and the line that reopens it */
-form[data-wp-folded] > [data-block='chat-thread'] {
-  order: 1;
-  margin-top: var(--space-xl);
-  cursor: auto;
-}
-/* a handled form as a card: what was chosen, what was written, decided · change, its chat folded */
 .wp-folded {
-  display: grid;
-  gap: var(--space-sm);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  overflow: hidden;
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
+/* its title bar, as a window's (.wp-window-bar) */
 .wp-folded-head {
   display: flex;
-  gap: var(--space-xl);
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-xs) var(--space-xl);
+  min-height: 32px;
+  box-sizing: border-box;
+  border-bottom: var(--hairline) solid var(--border);
+  background: var(--tint, var(--bg));
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  color: var(--muted);
 }
-.wp-folded-choice {
+.wp-folded-tick {
+  flex: none;
+  color: var(--ok);
   font-weight: var(--weight-strong);
+}
+.wp-folded-question {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--text);
+  font-weight: var(--weight-strong);
 }
 .wp-folded-change {
   flex: none;
-  color: var(--muted);
   font-size: var(--ui-tiny);
 }
-form[data-wp-folded]:hover .wp-folded-change {
+.wp-folded-reopen {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+/* the box opens the form again on a click, its chat's bar aside: "change" says so on hover */
+.wp-folded:hover:not(:has(.wp-folded-chatbar:hover)) .wp-folded-change {
   color: var(--accent);
 }
 form[data-wp-just-sent] .wp-folded-change {
   color: var(--ok);
   font-weight: var(--weight-strong);
+}
+/* the answer: what was chosen, large; what was written under it */
+.wp-folded-answer {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-lg) var(--space-xl);
+}
+.wp-folded-choice {
+  font: 500 calc(var(--text-size) * 1.2) / 1.35 var(--serif);
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .wp-folded-text {
   color: var(--muted);
@@ -1173,7 +1209,8 @@ form[data-wp-just-sent] .wp-folded-change {
   overflow: hidden;
 }
 .wp-folded-text[hidden],
-.wp-folded-chat[hidden],
+.wp-folded-chatbar[hidden],
+.wp-folded-chat-fresh[hidden],
 .wp-folded-choices[hidden] {
   display: none;
 }
@@ -1185,12 +1222,12 @@ form[data-wp-just-sent] .wp-folded-change {
   display: grid;
   gap: var(--space-2xs);
   color: var(--text);
+  font: 500 var(--text-size) / 1.4 var(--serif);
 }
 .wp-folded-choices li {
   position: relative;
   margin: 0;
   padding: 0;
-  line-height: var(--ui-line-height);
 }
 .wp-folded-choices li::before {
   content: '·';
@@ -1198,20 +1235,59 @@ form[data-wp-just-sent] .wp-folded-change {
   left: -0.8em;
   color: var(--muted);
 }
-.wp-folded-chat {
-  justify-self: start;
-  margin-top: var(--space-2xs);
-  padding: var(--space-2xs) var(--space-lg);
-  border-radius: var(--radius-pill);
-  border: var(--hairline) solid var(--border);
-  background: none;
+/* its chat's title bar, as the chat's window has it: its name, how many messages, its last one, the
+   ↘ (lit while it is in the dock); a click reads it in the dock */
+.wp-folded-chatbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: var(--space-xs) var(--space-xl);
+  margin: 0;
+  border: 0;
+  border-top: var(--hairline) solid var(--border);
+  border-radius: 0;
+  background: var(--tint, var(--bg));
   color: var(--muted);
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  text-align: left;
   cursor: pointer;
 }
-.wp-folded-chat:hover {
+.wp-folded-chat-name {
+  flex: none;
   color: var(--text);
-  border-color: var(--muted);
+  font-weight: var(--weight-strong);
+}
+.wp-folded-chat-count {
+  flex: none;
+  font-size: var(--ui-tiny);
+}
+.wp-folded-chat-fresh {
+  flex: none;
+  color: var(--accent);
+  font-weight: var(--weight-strong);
+  font-size: var(--ui-tiny);
+}
+.wp-folded-chat-last {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-style: italic;
+}
+.wp-folded-chat-dock {
+  flex: none;
+}
+.wp-folded-chatbar:hover {
+  color: var(--text);
+}
+/* in the dock: its ↘ lit, as the window's (only a colour: no display turns on :has()) */
+form:has(> [data-block='chat-thread'] .wp-chat-window[data-wp-docked]) .wp-folded-chat-dock {
+  color: var(--accent);
+  font-weight: var(--weight-strong);
 }
 
 @media (max-width: 600px) {

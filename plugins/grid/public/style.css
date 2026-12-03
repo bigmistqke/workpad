@@ -75,14 +75,12 @@
 .wp-grid > details.wp-details[open] > :last-child {
   margin-bottom: 0;
 }
-/* an answered form as a card: its title first, as an unanswered card has it, the answer line under */
-.wp-grid > form.wp-form[data-wp-folded] > .wp-form-title {
-  order: -1;
+/* a finished form: its box is the card (base.css .wp-folded), never a frame in a frame */
+.wp-grid > form.wp-form[data-wp-folded] {
+  background: none;
+  border: 0;
+  padding: 0;
 }
 .wp-grid > form.wp-form[data-wp-folded] > .wp-folded {
-  margin-top: var(--space-sm);
-}
-.wp-grid > form.wp-form[data-wp-folded] .wp-folded-choice {
-  font: var(--ui-small)/var(--ui-line-height) var(--sans);
-  color: var(--muted);
+  background: var(--surface);
 }

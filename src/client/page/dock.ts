@@ -15,7 +15,9 @@
 // asked of the window with `wp-chat-view`. The window's ↘, and its "n earlier" line, add it to the
 // dock and open its panel (`wp-chat-dock`). A chat no longer on the page (its form removed or
 // renamed) is in the list too, marked: its talk, read-only, a record (read.ts: nothing in it is
-// unread). A message the window leaves out (earlier than the few it shows, `data-earlier`), asked for
+// unread). A finished question's box (page/waiting.ts) hides its chat's window, and its chat bar
+// docks it as the ↘ does. A message the window leaves out (earlier than the few it shows,
+// `data-earlier`, or any, in a finished question's box), asked for
 // by a link, a toast or a jump (wp-reveal), adds its chat to the dock and opens its panel, and land()
 // (scroll.ts) brings that message into view in there.
 import type { Api, WpEvent } from '../../define.ts'
@@ -72,7 +74,7 @@ function setDocked(names: string[]) {
 }
 
 /** Each chat's messages as shown: a correction in the place of what it corrects. */
-function byChat(events: WpEvent[]) {
+export function byChat(events: WpEvent[]) {
   const all = events.filter(e => e.type === MESSAGE && typeof e.data?.chat === 'string')
   const replaced = new Set(
     all
@@ -107,8 +109,8 @@ function entries(): Entry[] {
   return out
 }
 
-/** A message as one line, for the list: its words, without markdown's marks. */
-const oneLine = (text: string) =>
+/** A message as one line, for the list (and a decided form's chat bar): its words, without markdown's marks. */
+export const oneLine = (text: string) =>
   text
     .replace(/^\s*:{2,}.*$/gm, '')
     .replace(/[`*_#>|~]/g, '')
@@ -347,7 +349,9 @@ function undock(name: string) {
  */
 function reveal(e: Event) {
   const target = e.target as HTMLElement
-  if (!target.closest?.('.wp-chat-home [data-earlier]')) return
+  // or any of its messages, when the window is in a finished question's box, which shows none of them
+  // (page/waiting.ts)
+  if (!target.closest?.('.wp-chat-home [data-earlier], form[data-wp-folded] .wp-chat-home [data-wp-id]')) return
   const win = target.closest<HTMLElement>('.wp-chat-window[data-chat]')
   const id = target.closest<HTMLElement>('[data-wp-id]')?.dataset.wpId
   if (!win || !id) return

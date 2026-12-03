@@ -1,5 +1,5 @@
-// `workpad settle`: questions answered elsewhere stop counting as unanswered, on the page (dimmed,
-// no counter) and for agents (status); an answer opens one again.
+// `workpad settle`: questions answered elsewhere stop counting as unanswered, on the page (folded into
+// a finished box, no counter) and for agents (status); an answer opens one again.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -45,7 +45,8 @@ test('settle: the open questions, or those named; dimmed, uncounted, out of stat
   assert.match(proj.cli('status', '--page', 'p'), /nothing open/)
   assert.equal(proj.run(['settle', 'p', '--all']).stdout.trim(), 'nothing to settle on p')
 
-  // the reader answers one after all: it counts again, as an answer
+  // the reader answers one after all ("change" opens its box): it counts again, as an answer
+  await page.locator('form[name=two] .wp-folded-reopen').click()
   await page.locator('form[name=two] label', { hasText: 'Yes' }).click()
   await page.locator('form[name=two] button', { hasText: 'Send' }).click()
   await until('two answered', () => proj.events().find(e => e.type === 'two') ?? null)
@@ -83,8 +84,11 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
   const heard = proj.run(['listen', '--wait', '--page', 'p', '--timeout', '10'])
   assert.ok(heard.stdout.split('\n').some(l => l && JSON.parse(l).type === 'form:settle'), heard.stdout)
 
-  // Reopen: open again, Settle back
-  await button('logger', 'Reopen').click()
+  // settled, it is a finished question's box; its chat, in the dock, has Reopen: open again, Settle back
+  await page.waitForSelector('form[name=logger][data-wp-folded] .wp-folded')
+  await page.locator('form[name=logger] .wp-folded-chatbar').click()
+  const panel = page.locator('.wp-chat-panel[data-chat=logger]')
+  await panel.locator('.wp-chat-settle', { hasText: 'Reopen' }).click()
   await until('logger open', () => page.locator('form[name=logger][data-wp-open]').count().then(n => n === 1 || null))
   await until('Settle back', () => button('logger', 'Settle').count().then(n => n === 1 || null))
   assert.equal(await page.locator('form[name=logger] > .wp-form-settled').count(), 0)

@@ -143,14 +143,16 @@ test('a chat in the dock stays in the page: ↘ docks it and opens its panel, ×
   await bubble.waitFor()
   assert.deepEqual(await openPanels(page), [], 'a reload opens nothing')
   await until('lit', async () => (await dockButton.getAttribute('aria-pressed')) === 'true' || null)
-  await dockButton.click()
+  // settled, the question is a finished box: its chat bar is the way to the chat
+  const chatBar = page.locator('form[name=pick][data-wp-folded] .wp-folded-chatbar')
+  await chatBar.click()
   assert.deepEqual(await openPanels(page), ['pick'])
   // ×: out of the dock, the ↘ no longer lit, and so after a reload
   await page.click('#wp-chat-dock .wp-chat-dock-item:has([data-chat=pick]) .wp-chat-dock-close')
   await until('out', async () => ((await bubbles(page)).length === 0 || null))
   assert.equal(await dockButton.getAttribute('aria-pressed'), 'false')
   await page.reload()
-  await win.locator('.wp-chat-message').first().waitFor()
+  await win.locator('.wp-chat-message').first().waitFor({ state: 'attached' })
   await page.waitForTimeout(300)
   assert.deepEqual(await bubbles(page), [])
   assert.deepEqual(errors, [])
