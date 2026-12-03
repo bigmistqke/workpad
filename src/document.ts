@@ -30,7 +30,7 @@ export interface Render {
   notices: string[]
 }
 
-/** The slots at the end of <body>, in the order they are there; `corner` is the page's dock. */
+/** The slots at the end of <body>, in the order they are there; `corner` is the page's corner (its toasts). */
 const BODY_SLOTS = ['aside', 'bottom', 'overlay'] as const
 
 /** A plugin's markup in a slot. */
@@ -112,19 +112,21 @@ export const frontmatterOf = (page: StoredPage): Record<string, unknown> =>
 const json = (s: unknown) => JSON.stringify(s).replace(/</g, '\\u003c')
 
 // the page's corner (the corner slot): the one thing the core puts on every page, empty, for the
-// page's and the plugins' floating buttons and toasts; above what covers the bottom of the window.
-// Above the page and what floats on it (comment threads: 20), under what fills the window (a
-// maximized frame: 40, a lightbox or the terminal drawer: 50). Always laid out, even with nothing
-// in it (then it has no size): hidden while empty by a :has() rule, WebKit made no box for it once
-// something came in, so a page whose corner started empty never showed its toasts there
-const DOCK_STYLE =
-  '#wp-dock{position:fixed;right:16px;bottom:calc(16px + var(--wp-inset-bottom,0px));z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:6px}' +
+// page's and the plugins' floating labels and toasts; at the top right, under the page's header
+// (its height measured into --wp-nav-height, page/sticky.ts), clear of the bottom right, which is
+// the chats' dock (page/dock.ts). Above the page and what floats on it (comment threads: 20), under
+// what fills the window (a maximized frame: 40, a lightbox or the terminal drawer: 50). Always laid
+// out, even with nothing in it (then it has no size): hidden while empty by a :has() rule, WebKit
+// made no box for it once something came in, so a page whose corner started empty never showed its
+// toasts there
+const CORNER_STYLE =
+  '#wp-corner{position:fixed;right:16px;top:calc(var(--wp-nav-height,0px) + 10px);z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:6px}' +
   // the slots (SlotName) and each plugin's element in one: laid out as what is in them says, as if
   // that were where the slot is (a fixed drawer, a panel, a button in the header bar)
-  '[data-wp-slot]:not(#wp-dock),[data-wp-slot]>[data-plugin]{display:contents}' +
+  '[data-wp-slot]:not(#wp-corner),[data-wp-slot]>[data-plugin]{display:contents}' +
   // toasts (api.toast): labels in the corner, in the page's theme colours where it has them
   '.wp-toasts{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.wp-toasts:empty{display:none}' +
-  '.wp-toast{display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:5px 14px;border-radius:99px;font:600 .8rem/1.4 var(--sans,system-ui,sans-serif);background:var(--accent,#1d5bbf);color:var(--accent-text,#fff);border:1px solid transparent;box-shadow:0 2px 10px rgb(0 0 0/.18)}' +
+  '.wp-toast{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;-webkit-user-select:none;padding:5px 14px;border-radius:99px;font:600 .8rem/1.4 var(--sans,system-ui,sans-serif);background:var(--accent,#1d5bbf);color:var(--accent-text,#fff);border:1px solid transparent;box-shadow:0 2px 10px rgb(0 0 0/.18)}' +
   '.wp-toast[hidden]{display:none}.wp-toast[data-kind=warn]{background:var(--warn,#6b4fc0)}.wp-toast[data-kind=alert]{background:var(--bad,#c4352b);color:#fff}' +
   // where an agent scrolled the page to, lit up a moment
   '@keyframes wp-flash{from{outline-color:var(--accent,#1d5bbf)}to{outline-color:transparent}}.wp-flash{outline:3px solid transparent;outline-offset:6px;border-radius:4px;animation:wp-flash 2s ease-out}' +
@@ -139,7 +141,9 @@ const DOCK_STYLE =
   // and ✕ are centred there, in a box of their own
   '.wp-toast-icon{display:inline-block;width:1.2em;text-align:center}.wp-toast:has(>.wp-toast-text>.wp-toast-icon){padding-left:calc(14px - .6em)}' +
   '.wp-toast[data-kind=quiet] .wp-toast-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-  '.wp-toast-meta{color:var(--muted,#696e76);font-weight:400;font-size:.94em;white-space:nowrap}' +
+  '.wp-toast-meta{color:var(--muted,#696e76);font-weight:400;font-size:.94em;white-space:nowrap;font-variant-numeric:tabular-nums}' +
+  // on a coloured toast (a pill that goes from one to the next: "unread 2 of 5"), in its own colour
+  '.wp-toast:not([data-kind=quiet]) .wp-toast-meta{color:inherit;opacity:.8}' +
   '.wp-toast-bar{position:absolute;left:0;right:0;bottom:0;height:2px;overflow:hidden;background:color-mix(in srgb,var(--muted,#696e76) 22%,transparent)}' +
   '.wp-toast-bar span{position:absolute;inset:0 auto 0 0;width:var(--wp-toast-bar,0%);border-radius:inherit;background:var(--accent,#1d5bbf)}.wp-toast-bar[data-tone=good] span{background:var(--ok,#1a7a49)}.wp-toast-bar[data-tone=bad] span{background:var(--bad,#c4352b)}' +
   '@keyframes wp-toast-stripe{from{left:-30%}to{left:100%}}.wp-toast-bar[data-indeterminate] span{width:30%;animation:wp-toast-stripe 1.6s ease-in-out infinite}' +
@@ -196,14 +200,14 @@ export function pageDocument(
           <meta name="viewport" content="width=device-width,initial-scale=1" />
           <title>${out.title || page.id || o.title}</title>
           <style>
-            ${raw(DOCK_STYLE)}
+            ${raw(CORNER_STYLE)}
           </style>
           ${raw(String(out.head ?? ''))}${parts.head}
         </head>
         <body data-page="${page.id}" data-kind="${page.kind}">
           ${notices.map(n => html`<pre class="wp-error" role="alert">${n}</pre>`)}
           <div id="wp-root">${raw(String(out.html))}</div>
-          <div id="wp-dock" data-wp-slot="corner">${slotted(parts.slots.corner)}</div>
+          <div id="wp-corner" data-wp-slot="corner">${slotted(parts.slots.corner)}</div>
           <script type="application/json" id="wp-page">
             ${raw(json(handoff))}
           </script>

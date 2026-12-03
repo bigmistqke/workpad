@@ -102,6 +102,6 @@ test("pluginParts: a plugin's slot markup, in its own element in each slot, in p
     doc,
     /<div data-wp-slot="bottom"><div data-plugin="a"><aside id=a-drawer><\/aside><\/div><div data-plugin="b"><aside id=b-drawer><\/aside><\/div><\/div>/,
   )
-  assert.match(doc, /<div id="wp-dock" data-wp-slot="corner"><div data-plugin="a"><b>a<\/b><\/div><\/div>/)
+  assert.match(doc, /<div id="wp-corner" data-wp-slot="corner"><div data-plugin="a"><b>a<\/b><\/div><\/div>/)
   assert.match(doc, /<div data-wp-slot="aside"><\/div>/, 'a slot nobody filled is there, empty')
 })

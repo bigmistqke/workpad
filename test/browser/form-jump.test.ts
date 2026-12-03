@@ -28,7 +28,8 @@ test(
     )
     const toast = page.locator('[data-toast=waiting]')
     await toast.waitFor({ state: 'visible' })
-    assert.equal(await toast.locator('.wp-toast-text').textContent(), '→ unanswered (1)')
+    assert.equal(await toast.locator('.wp-toast-text').textContent(), 'unanswered')
+    assert.equal(await toast.locator('.wp-toast-meta').textContent(), '– of 1')
     await toast.click()
     const nav = await page.$eval('.wp-nav', el => el.getBoundingClientRect().height)
     const top = await until('scrolled to it', () =>

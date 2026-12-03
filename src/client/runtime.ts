@@ -165,8 +165,8 @@ const pushListeners = new Map<string, Set<(data: unknown) => void>>()
 
 // the server puts it in the page; a page from a server older than this runtime has none
 const corner =
-  document.getElementById('wp-dock') ??
-  document.body.appendChild(Object.assign(document.createElement('div'), { id: 'wp-dock' }))
+  document.getElementById('wp-corner') ??
+  document.body.appendChild(Object.assign(document.createElement('div'), { id: 'wp-corner' }))
 let baseTitle = document.title
 const badges = new Map<string, { text: string; order: number; since: number }>()
 let badgeCount = 0

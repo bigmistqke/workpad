@@ -2,11 +2,13 @@
 // page last time the reader saw it: since the previous live update, or since their previous
 // visit (remembered per page in localStorage). New blocks get .wp-new (a bar on their left; a card's
 // own left edge) until they
-// have been in view for a moment with the tab visible. Floating buttons jump to unseen blocks.
+// have been in view for a moment with the tab visible. A pill in the page's corner goes from one
+// unseen block to the next (cycle.ts).
 
 import { html } from '../../html.ts'
-import type { Api, Toast } from '../../define.ts'
+import type { Api } from '../../define.ts'
 import { viewBottom } from './view'
+import { cycle, topOf, type Cycle } from './cycle'
 import { storageKey } from '../base.ts'
 import { land } from '../scroll'
 
@@ -330,54 +332,27 @@ export function markChanged(el: Element) {
 
 // ---- navigator ---------------------------------------------------------------------------------
 
-// the "new" toasts, in the page's corner (api.toast): one for what is new above, one for below,
-// each going to the nearest; their ✕ counts everything new as seen. Their count is in the tab title.
-let upToast: Toast | null = null
-let downToast: Toast | null = null
+// the "new" pill, in the page's corner (cycle.ts): from one unseen block to the next, top to bottom;
+// its ✕ counts everything new as seen. Their count is in the tab title.
+let pill: Cycle | null = null
 
-function split() {
-  const above: Element[] = [],
-    below: Element[] = []
-  for (const el of unseen) {
-    if (!el.isConnected) {
-      unseen.delete(el)
-      continue
-    }
-    const r = el.getBoundingClientRect()
-    if (r.bottom < 60) above.push(el)
-    else if (r.top > viewBottom()) below.push(el)
-  }
-  const top = (el: Element) => el.getBoundingClientRect().top
-  above.sort((a, b) => top(b) - top(a)) // nearest first
-  below.sort((a, b) => top(a) - top(b))
-  return { above, below }
+/** What is new and not seen yet, top to bottom. */
+function unseenList(): HTMLElement[] {
+  for (const el of unseen) if (!el.isConnected) unseen.delete(el)
+  return ([...unseen] as HTMLElement[]).sort((a, b) => topOf(a) - topOf(b))
 }
 
 let raf = 0
 function update() {
   cancelAnimationFrame(raf)
   raf = requestAnimationFrame(() => {
-    const { above, below } = split()
-    for (const [toast, list, arrow] of [
-      [upToast, above, '↑'],
-      [downToast, below, '↓'],
-    ] as const) {
-      if (!toast) continue
-      if (list.length) {
-        toast.update(`new (${list.length})`, { icon: arrow })
-        toast.show()
-      } else toast.hide()
-    }
+    pill?.refresh()
     core?.badge('new', unseen.size ? String(unseen.size) : null)
   })
 }
 
-function go(dir: 'up' | 'down') {
-  const { above, below } = split()
-  // landed on as a link lands: below the header, lit up
-  const to = (dir === 'up' ? above : below)[0]
-  if (to) land(to as HTMLElement)
-}
+/** Landed on as a link lands: below the header, lit up. */
+const go = (to: HTMLElement) => land(to)
 const seeAll = () => {
   for (const el of [...unseen]) markSeen(el)
 }
@@ -396,24 +371,7 @@ const RECOGNISED_MIN = 0.25
  */
 export function trackInitial(main: HTMLElement, page: string, api: Api) {
   core = api
-  upToast = api.toast('', {
-    ms: 0,
-    kind: 'alert',
-    name: 'new-up',
-    order: 1,
-    onClick: () => go('up'),
-    onDismiss: seeAll,
-  })
-  downToast = api.toast('', {
-    ms: 0,
-    kind: 'alert',
-    name: 'new-down',
-    order: 2,
-    onClick: () => go('down'),
-    onDismiss: seeAll,
-  })
-  upToast.hide()
-  downToast.hide()
+  pill = cycle(api, 'new', unseenList, go, { kind: 'alert', name: 'new', order: 1, onDismiss: seeAll })
   mainEl = main
   storeKey = storageKey(`wp-seen:${page}`)
   const blocks = [...main.children]

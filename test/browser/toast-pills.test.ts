@@ -1,0 +1,77 @@
+// The corner's pills sit at the top right, under the header, one per kind: a click goes to the next
+// of its kind, a shift-click to the one before, round at either end, and the pill says where the
+// reader is among them ("2 of 3").
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { browser, project, until } from './project.ts'
+
+const filler = (n: number) => 'A paragraph between the questions.\n\n'.repeat(n)
+const form = (name: string) =>
+  `:::form{name=${name}}\nWhich one for ${name}?\n\n:radio[yes]{name=pick}\n:radio[no]{name=pick}\n:::\n\n`
+
+test(
+  'the corner pills: top right, one per kind, click for the next and shift-click for the one before',
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({
+      pages: {
+        p: `# P\n\n${filler(30)}${form('one')}${filler(30)}${form('two')}${filler(30)}${form('three')}${filler(30)}`,
+      },
+    })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    await page.setViewportSize({ width: 1000, height: 700 })
+    await page.goto(proj.url('p'))
+    const pill = page.locator('#wp-corner [data-toast=waiting]')
+    await pill.waitFor({ state: 'visible' })
+    assert.equal(await pill.locator('.wp-toast-text').textContent(), 'unanswered')
+    assert.equal(await pill.locator('.wp-toast-meta').textContent(), '– of 3', 'not at any yet')
+    assert.equal(await pill.getAttribute('title'), 'click: next · shift-click: previous')
+    assert.equal(await page.locator('#wp-corner .wp-toast:not([hidden])').count(), 1, 'one pill for the kind')
+
+    // at the top right, under the header
+    const at = await page.evaluate(() => {
+      const r = document.querySelector('#wp-corner [data-toast=waiting]')!.getBoundingClientRect()
+      return {
+        top: r.top,
+        right: innerWidth - r.right,
+        nav: document.querySelector('.wp-nav')!.getBoundingClientRect().bottom,
+      }
+    })
+    assert.ok(at.top >= at.nav && at.top < at.nav + 30, `under the header (${at.top} vs ${at.nav})`)
+    assert.ok(at.right < 40, `at the right (${at.right}px from it)`)
+
+    const meta = () => pill.locator('.wp-toast-meta').textContent()
+    const landed = async (name: string) => {
+      await until(`at ${name}`, () =>
+        page.evaluate(n => {
+          const top = document.querySelector(`form[name=${n}]`)!.getBoundingClientRect().top
+          return top > 0 && top < innerHeight / 2
+        }, name),
+      )
+    }
+    await pill.click()
+    await landed('one')
+    assert.equal(await meta(), '1 of 3')
+    await pill.click()
+    await landed('two')
+    assert.equal(await meta(), '2 of 3')
+    await pill.click({ modifiers: ['Shift'] })
+    await landed('one')
+    assert.equal(await meta(), '1 of 3', 'shift-click: the one before')
+    await pill.click({ modifiers: ['Shift'] })
+    await landed('three')
+    assert.equal(await meta(), '3 of 3', 'round from the first to the last')
+    await pill.click()
+    await landed('one')
+    assert.equal(await meta(), '1 of 3', 'and from the last to the first')
+
+    // scrolled away: it no longer says where the reader is
+    await page.mouse.wheel(0, 1500)
+    await until('not at one any more', async () => (await meta()) === '– of 3' || null)
+    assert.deepEqual(errors, [])
+  },
+)

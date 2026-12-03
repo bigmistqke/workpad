@@ -16,7 +16,7 @@ test('hold: shown on the form with its reason, uncounted, out of status; release
   await page.goto(proj.url('p'))
   await until('two open', () => page.locator('form[data-wp-open]').count().then(n => n === 2 || null))
   const toast = page.locator('.wp-toast', { hasText: 'unanswered' })
-  await until('counted', async () => ((await toast.textContent())?.includes('(2)') ? true : null))
+  await until('counted', async () => ((await toast.textContent())?.includes('of 2') ? true : null))
 
   // what the command refuses: no reason, a form the page doesn't have, a release of one not held
   const bare = proj.run(['hold', 'p', 'merge'])
@@ -35,7 +35,7 @@ test('hold: shown on the form with its reason, uncounted, out of status; release
   assert.equal(await held.getAttribute('data-wp-held'), 'waits for !2145')
   assert.equal((await page.locator('form[name=merge] .wp-form-held').textContent())?.trim(), '⏸ on hold: waits for !2145')
   assert.equal(await page.locator('form[name=merge][data-wp-open]').count(), 0)
-  await until('one counted', async () => ((await toast.textContent())?.includes('(1)') ? true : null))
+  await until('one counted', async () => ((await toast.textContent())?.includes('of 1') ? true : null))
   // status says only the other is waiting for the reader
   const status = proj.cli('status', '--page', 'p')
   assert.match(status, /nobody listens for other/)
@@ -49,6 +49,6 @@ test('hold: shown on the form with its reason, uncounted, out of status; release
   assert.equal(proj.cli('release', 'p', 'merge').trim(), 'released on p: merge')
   await until('merge open again', () => page.locator('form[name=merge][data-wp-open]').count().then(n => n === 1 || null))
   assert.equal(await page.locator('form[name=merge] .wp-form-held').count(), 0)
-  await until('two counted', async () => ((await toast.textContent())?.includes('(2)') ? true : null))
+  await until('two counted', async () => ((await toast.textContent())?.includes('of 2') ? true : null))
   assert.deepEqual(errors, [])
 })

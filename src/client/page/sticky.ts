@@ -2,13 +2,16 @@
 // a summary of details inside details stacks below the summaries of the details around it. CSS
 // makes them sticky (base.css); this says how far from the top each sticks: the header's height,
 // then each open summary around it, measured, as a summary can take more than one line. Measured
-// again when a details opens or closes, the window resizes, or the page updates. Closing a details by
+// again when a details opens or closes, the window resizes, or the page updates. The header's height
+// is the page's too (--wp-nav-height): the corner's toasts sit under it. Closing a details by
 // its title while the title is stuck (its start is above the view) scrolls back to it, so the
 // reader lands at the title, not somewhere far below where the content was.
 
 function place(body: HTMLElement) {
   const nav = document.querySelector<HTMLElement>('.wp-nav')
   const base = nav ? nav.getBoundingClientRect().height : 0
+  // the corner's toasts sit under it too (document.ts)
+  document.documentElement.style.setProperty('--wp-nav-height', `${base}px`)
   for (const summary of body.querySelectorAll<HTMLElement>('details > summary')) {
     let top = base,
       depth = 0

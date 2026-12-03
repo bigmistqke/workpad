@@ -18,7 +18,7 @@ test('settle: the open questions, or those named; dimmed, uncounted, out of stat
   await page.goto(proj.url('p'))
   await until('three open', () => page.locator('form[data-wp-open]').count().then(n => n === 3 || null))
   const toast = page.locator('.wp-toast', { hasText: 'unanswered' })
-  await until('counted', async () => ((await toast.textContent())?.includes('(3)') ? true : null))
+  await until('counted', async () => ((await toast.textContent())?.includes('of 3') ? true : null))
 
   // one named; one that isn't there is refused, saying what is
   const wrong = proj.run(['settle', 'p', 'nope'])
@@ -26,7 +26,7 @@ test('settle: the open questions, or those named; dimmed, uncounted, out of stat
   assert.match(wrong.stderr, /no form nope on p: its questions are one, two, three/)
   assert.equal(proj.run(['settle', 'p', 'one']).stdout.trim(), 'settled on p: one')
   await until('one dimmed', () => page.locator('form[name=one][data-wp-settled]').count().then(n => n === 1 || null))
-  await until('two counted', async () => ((await toast.textContent())?.includes('(2)') ? true : null))
+  await until('two counted', async () => ((await toast.textContent())?.includes('of 2') ? true : null))
 
   // no forms named: nothing settles, it asks for --all and says which are open
   const bare = proj.run(['settle', 'p'])

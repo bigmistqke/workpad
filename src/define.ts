@@ -269,7 +269,7 @@ export type FieldType = 'string' | 'number' | 'boolean' | 'string[]' | 'string?'
  * each, in plugin order; see Api.slot): `header`, in the page's header bar before the theme button;
  * `aside`, `bottom` and `overlay`, at the end of <body>, laid out as their content says (a panel
  * beside the text, a drawer, something over the page); `corner`, the column of floating labels at
- * the bottom right.
+ * the top right, under the header.
  */
 export type SlotName = 'header' | 'aside' | 'bottom' | 'overlay' | 'corner'
 
@@ -785,8 +785,13 @@ export interface ToastOptions {
   kind?: 'info' | 'warn' | 'alert' | 'quiet'
   /** milliseconds before it goes, 7000 by default; 0: it stays until closed through its `Toast` */
   ms?: number
-  /** what a click on it does (go to what it is about); a toast that goes by itself also closes */
-  onClick?: () => void
+  /**
+   * what a click on it does (go to what it is about), told the click (a shift-click can go the
+   * other way); a toast that goes by itself also closes
+   */
+  onClick?: (click: MouseEvent) => void
+  /** what it says on hover: what a click does, say */
+  title?: string
   /** gives it a ✕, which runs this and closes it */
   onDismiss?: () => void
   /** a name to find it by (`data-toast`), for its styles and for tests */
@@ -908,7 +913,7 @@ export interface Api {
   /** the page's own title, behind the badges */
   title(title: string): void
   /**
-   * A short label in the page's corner that says what is going on and takes the reader there:
+   * A short label in the page's corner (top right, under the header) that says what is going on and takes the reader there:
    * what waits for them, what is new, an answer nobody listens for. It goes after a few seconds,
    * or on a click, which runs `onClick` (go to what it is about); with `ms: 0` it stays, and what
    * this returns changes its text, hides and shows it, or closes it.

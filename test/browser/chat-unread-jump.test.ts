@@ -62,7 +62,8 @@ test('the unread toast goes to the unread message in a long chat, not to its cha
   )
   const toast = page.locator('[data-toast=unread]')
   await toast.waitFor({ state: 'visible' })
-  assert.equal(await toast.locator('.wp-toast-text').textContent(), '→ unread (1)')
+  assert.equal(await toast.locator('.wp-toast-text').textContent(), 'unread')
+  assert.equal(await toast.locator('.wp-toast-meta').textContent(), '– of 1')
   await toast.click()
   const at = await until(
     'the message in view',

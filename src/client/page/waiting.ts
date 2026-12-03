@@ -1,20 +1,21 @@
 // How the page shows what waits for the reader: its open questions and the agent's messages they
 // haven't read (status.ts). The core marks each named form with where it stands (open, pending, received,
 // handled; see `api.forms.on`); the page styles those marks (base.css), folds a handled form into
-// one line quoting its answer, counts them in the tab title, and puts two toasts in the page's corner, "→ unanswered (n)" for the questions and "→ unread
-// (n)" for the messages, each going from one to the next; the second has a ✕ that puts it away
-// until another message comes. A message is found on the page by its
+// one line quoting its answer, counts them in the tab title, and puts two pills in the page's corner
+// (cycle.ts), "unanswered" for the questions and "unread" for the messages, each going from one to
+// the next (shift-click: the one before) and saying where the reader is among them ("2 of 5"); the
+// second has a ✕ that puts it away until another message comes. A message is found on the page by its
 // element (`data-wp-message`), or, when it isn't shown, by the element that holds it
 // (`data-wp-holds`: a comment's badge), which is sent `wp-reveal` to show it. Arriving by a link that
 // ends in `#wp-waiting` (the header's menu, the overview), the page goes to the first. Where an
 // answer went is said beside it (api.delivery: forms.ts, the chat, the comments); one no agent
-// received for long (late) is counted in a third toast, "→ not received (n)", in the warning colour,
+// received for long (late) is counted in a third pill, "not received", in the warning colour,
 // which goes to each: an element marked `data-wp-delivery="late"`.
-import type { Api, FormState, FormStatus, Toast, WpEvent } from '../../define.ts'
+import type { Api, FormState, FormStatus, WpEvent } from '../../define.ts'
 import { isQuestionName } from '../../status.ts'
 import { answerParts } from '../forms'
-import { viewBottom } from './view'
 import { land } from '../scroll'
+import { cycle, topOf, type Cycle } from './cycle'
 import { WAITING_HASH } from './elsewhere'
 
 let main: HTMLElement
@@ -40,24 +41,22 @@ function messageTarget(id: string): HTMLElement | null {
 
 /** What waits for the reader, top to bottom: open forms and unread messages. */
 function targets(kind: 'all' | 'messages' = 'all'): HTMLElement[] {
+  // one for each message: an element holding several (a comment's badge) is there for each
   const list = [
-    ...new Set([
-      ...(kind === 'all' ? inState('open') : []),
-      ...api
-        .unread()
-        .map(e => messageTarget(e.id))
-        .filter((el): el is HTMLElement => !!el),
-    ]),
+    ...(kind === 'all' ? inState('open') : []),
+    ...api
+      .unread()
+      .map(e => messageTarget(e.id))
+      .filter((el): el is HTMLElement => !!el),
   ]
-  const top = (el: HTMLElement) => el.getBoundingClientRect().top
-  return list.sort((a, b) => top(a) - top(b))
+  return list.sort((a, b) => topOf(a) - topOf(b))
 }
 
-// the corner's toasts: the questions waiting, the agent's messages unread, and the reader's answers
+// the corner's pills: the questions waiting, the agent's messages unread, and the reader's answers
 // no agent received for long; each goes to the next
-let waitingToast: Toast
-let unreadToast: Toast
-let lateToast: Toast
+let waitingPill: Cycle
+let unreadPill: Cycle
+let latePill: Cycle
 let toastTimer = 0
 let unreadShown = false
 // closed by its ✕: the messages unread then, by id. The toast stays away until one more comes; they
@@ -137,34 +136,28 @@ function show(list: FormStatus[] = forms) {
   }
   const unread = api.unread().length
   const n = inState('open').length + unread
-  const questions = inState('open').length
-  if (questions) {
-    waitingToast.update(`unanswered (${questions})`)
-    waitingToast.show()
-  } else waitingToast.hide()
+  waitingPill.refresh()
   api.badge('waiting', n ? `!${n}` : null, -1)
-  const late = lateAnswers().length
-  if (late) {
-    lateToast.update(`not received (${late})`)
-    lateToast.show()
-  } else lateToast.hide()
-  // the agent's messages: a toast while there are any. It comes a moment late: a message that
+  latePill.refresh()
+  // the agent's messages: a pill while there are any. It comes a moment late: a message that
   // arrives in view (an open thread) is read before it would show.
   clearTimeout(toastTimer)
   const ids = api.unread().map(e => e.id)
   if (dismissed && (!unread || ids.some(id => !dismissed!.has(id)))) dismissed = null
-  if (dismissed) unreadToast.hide()
-  else if (!unread) unreadToast.hide()
-  else if (unreadShown) unreadToast.update(`unread (${unread})`)
+  if (!unread) unreadShown = false
+  if (dismissed || !unread || unreadShown) unreadPill.refresh()
   else
     toastTimer = window.setTimeout(() => {
-      const left = api.unread().length
-      if (!left) return
-      unreadToast.update(`unread (${left})`)
-      unreadToast.show()
+      if (!api.unread().length) return
       unreadShown = true
+      unreadPill.refresh()
     }, 1000)
-  if (!unread) unreadShown = false
+  // once what draws them has (a chat's messages, their delivery lines), counted again
+  requestAnimationFrame(() => {
+    waitingPill.refresh()
+    latePill.refresh()
+    unreadPill.refresh()
+  })
   // arrived to answer: the first thing waiting, once the page knows (the log loads after the page)
   if (arriving && n) {
     arriving = false
@@ -189,14 +182,13 @@ function lateAnswers(): WpEvent[] {
 
 /** Where the late answers are on the page, top to bottom: a form's line goes to its form. */
 function lateTargets(): HTMLElement[] {
-  const top = (el: HTMLElement) => el.getBoundingClientRect().top
   return [
     ...new Set(
       [...document.querySelectorAll<HTMLElement>('[data-wp-delivery=late]')]
         .filter(el => el.getClientRects().length)
         .map(el => el.closest<HTMLElement>('form') ?? el),
     ),
-  ].sort((a, b) => top(a) - top(b))
+  ].sort((a, b) => topOf(a) - topOf(b))
 }
 
 let arriving = location.hash === WAITING_HASH
@@ -205,32 +197,12 @@ setTimeout(() => {
   arriving = false
 }, 5000)
 
-// What a jump went to last, and where the page was scrolled then: jumping again goes to the one
-// after it, round to the first. Once the reader scrolled themselves, the next one is the first
-// below where they are.
-let current: HTMLElement | null = null
-let scrolledTo = 0
-
-function next(list: HTMLElement[]) {
-  const i = current ? list.indexOf(current) : -1
-  if (i >= 0 && Math.abs(scrollY - scrolledTo) < 40) return list[(i + 1) % list.length]
-  return list.find(f => f.getBoundingClientRect().top > viewBottom() / 2) ?? list[0]
-}
-
-function jump(what: 'open' | 'messages' | 'late') {
-  const list = what === 'messages' ? targets('messages') : what === 'late' ? lateTargets() : inState('open')
-  const target = next(list)
-  if (target) jumpTo(target)
-}
-
 function jumpTo(target: HTMLElement) {
-  current = target
   // a message shown first (what holds it opens); then landed on as a link lands: its start at the
   // top of the view, so a question is read from its beginning, not from its middle (a tall form),
   // and a message is not its chat centred around it
   if (!(target instanceof HTMLFormElement)) target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true }))
   land(target)
-  scrolledTo = scrollY
   if (target instanceof HTMLFormElement && target.hasAttribute('data-wp-open'))
     target
       .querySelector<HTMLElement>('input:not([type=hidden]), textarea, select, button')
@@ -240,29 +212,22 @@ function jumpTo(target: HTMLElement) {
 export function trackWaiting(root: HTMLElement, core: Api) {
   main = root
   api = core
-  waitingToast = api.toast('', { ms: 0, icon: '→', name: 'waiting', order: -2, onClick: () => jump('open') })
-  unreadToast = api.toast('', {
-    ms: 0,
-    icon: '→',
+  waitingPill = cycle(api, 'unanswered', () => inState('open'), jumpTo, { name: 'waiting', order: -2 })
+  unreadPill = cycle(api, 'unread', () => targets('messages'), jumpTo, {
     name: 'unread',
     order: -1,
-    onClick: () => jump('messages'),
+    when: () => !dismissed && unreadShown,
     onDismiss: () => {
       dismissed = new Set(api.unread().map(e => e.id))
       unreadShown = false
     },
   })
-  lateToast = api.toast('', {
-    ms: 0,
-    icon: '→',
+  latePill = cycle(api, 'not received', lateTargets, jumpTo, {
     kind: 'warn',
     name: 'not-received',
     order: -1,
-    onClick: () => jump('late'),
+    when: () => lateAnswers().length > 0,
   })
-  waitingToast.hide()
-  unreadToast.hide()
-  lateToast.hide()
   // a folded form opens again on a click, to change the answer; not on one in its thread, which
   // stays open under it
   main.addEventListener('click', e => {

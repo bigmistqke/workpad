@@ -1,6 +1,6 @@
-// Toasts (api.toast): short labels in the page's corner (its element in the corner slot, above what covers the bottom
-// of the window) that say what is going on and take the reader there: "→ unanswered (2)",
-// "↓ new (3)", "Sent, but no agent is listening". One goes after a few seconds, or on a click; one
+// Toasts (api.toast): short labels in the page's corner (its element in the corner slot, at the top
+// right under the header) that say what is going on and take the reader there: "unanswered 1 of 2",
+// "new – of 3", "Sent, but no agent is listening". One goes after a few seconds, or on a click; one
 // with `ms: 0` stays until closed, and changes its text, or hides and shows again, through what
 // toast() returns. A click runs `onClick` (and closes a toast that goes by itself); `onDismiss`
 // adds a ✕ that runs it and closes the toast. A toast stays short: what more there is to say goes in
@@ -22,7 +22,7 @@ function place(corner: HTMLElement) {
 export function createToast(corner: () => HTMLElement) {
   return function toast(
     text: string,
-    { kind = 'info', ms = 7000, onClick, onDismiss, name, order = 0, details, icon, meta, bar }: ToastOptions = {},
+    { kind = 'info', ms = 7000, onClick, onDismiss, name, order = 0, details, icon, meta, bar, title }: ToastOptions = {},
   ): Toast {
     const el = document.createElement('button')
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -34,6 +34,7 @@ export function createToast(corner: () => HTMLElement) {
     el.className = 'wp-toast'
     el.dataset.kind = kind
     if (name) el.dataset.toast = name
+    if (title) el.title = title
     el.style.order = String(order)
     // the label: its icon (if any) in a box of its own, centred on the pill's round end, then a
     // space, so that the label still reads "→ unread (2)"
@@ -116,7 +117,7 @@ export function createToast(corner: () => HTMLElement) {
       // the ▸, or the details themselves: fold or unfold, nothing else
       if (details && target.closest('.wp-toast-more, .wp-toast-details')) return fold(!el.hasAttribute('data-open'))
       if (ms) close()
-      onClick?.()
+      onClick?.(e)
     })
     if (ms && !details) timer = setTimeout(close, ms)
     place(corner()).append(el)

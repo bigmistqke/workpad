@@ -89,7 +89,8 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
     proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'hello' })),
   )
   await toast.waitFor({ state: 'visible' })
-  assert.equal(await toast.locator('.wp-toast-text').textContent(), '→ unread (1)')
+  assert.equal(await toast.locator('.wp-toast-text').textContent(), 'unread')
+  assert.equal(await toast.locator('.wp-toast-meta').textContent(), '– of 1')
   assert.equal(await awaiting(), 1)
   await toast.click()
   const message = page.locator(`[data-wp-message="${sent.id}"]`)

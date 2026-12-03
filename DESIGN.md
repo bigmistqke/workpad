@@ -447,7 +447,7 @@ things on the page by hand:
 | `aside` | at the end of `<body>`: a panel beside the text (toc) |
 | `bottom` | at the end of `<body>`: a drawer the page makes room for (the terminal, through `--wp-inset-bottom`) |
 | `overlay` | at the end of `<body>`: what goes over the page (comments, the lightbox) |
-| `corner` | the dock at the bottom right: floating buttons and toasts |
+| `corner` | the top right, under the header: floating labels and toasts |
 
 Each plugin has its own element in each slot, in plugin order, and a slot
 and its elements are laid out as if what is in them were where the slot is
@@ -1166,9 +1166,8 @@ interface above; in the browser, the page module (`src/client/page/`).
      one) does not count: it can appear, change or go without marking its
      block, and a block that is quiet as a whole is never marked. It is for
      what changes without being news to the reader.
-   - **Navigator.** Floating `↑ new (n)` / `↓ new (n)` buttons in the
-     page's corner jump to the nearest unseen block; the tab title gets a
-     `(n)` badge.
+   - **Navigator.** A `new` pill in the page's corner goes from one unseen
+     block to the next, top to bottom; the tab title gets a `(n)` badge.
 5. Leaves comments to the comments plugin, which works on its `<main>`.
 6. Forms are written as markdown with the `form` plugin's blocks; sending
    them and drafts are the core's. Chats are the `chat` plugin: a chat
@@ -1203,7 +1202,7 @@ interface above; in the browser, the page module (`src/client/page/`).
    on it and "decided · change" once it handled it (a click on the card opens the form again). Its chat folds into
    "💬 n messages", opened by a click, by an unread message from the agent,
    and kept open while its box has the focus or unsent text. It used to be
-   drawn in CSS around the form, which couldn't be laid out. Two toasts in
+   drawn in CSS around the form, which couldn't be laid out. Two pills in
    the page's corner go from one open question to the next and from one
    unread message to the next (a message not shown, such as a reply in a
    closed thread, is found by the element holding it, `data-wp-holds`,
@@ -1212,11 +1211,18 @@ interface above; in the browser, the page module (`src/client/page/`).
    pages with something waiting. No line above the page counts them as
    well: it said what the toasts say.
 
-   Toasts are the core's (`api.toast`): labels in the corner that say what
-   is going on and take the reader there. One goes after a few seconds, for
-   a one-off ("no agent is listening"); one with `ms: 0` stays and changes
-   its count, hides and shows again ("↓ new (3)", "→ unread (2)"). The page
-   and the plugins use the same one, so they look and stack alike.
+   Toasts are the core's (`api.toast`): labels in the corner, at the top
+   right under the header, that say what is going on and take the reader
+   there. One goes after a few seconds, for a one-off ("no agent is
+   listening"); one with `ms: 0` stays and changes, hides and shows again.
+   The page and the plugins use the same one, so they look and stack alike.
+   What waits is one pill per kind (unanswered, unread, not received, new:
+   `page/cycle.ts`): a click goes to the next, a shift-click to the one
+   before, round at either end, and the pill says where the reader is among
+   them ("2 of 5"; "– of 5" before the first jump or once they scrolled
+   away). Separate up and down pills, and counts without a place, left the
+   reader guessing which one they were at. The corner moved from the bottom
+   right to the top right so the bottom right is the chats' dock alone.
 
 Containers are parsed as written: a `:::` closes the first open container
 whose fence is no longer than its own, so a container around another needs
