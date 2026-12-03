@@ -67,6 +67,9 @@ test(
         .count()
         .then(n => n === 6 || null),
     )
+    // the window shows the last four; its panel in the dock has them all
+    await page.click('.wp-chat-earlier')
+    await page.locator('.wp-chat-panel[data-chat=talk] .wp-chat-message').first().waitFor()
     const got = await heads(page, '.wp-chat-message', '.wp-chat-head')
     assert.deepEqual(
       got.map(h => [h.shown, h.follows]),

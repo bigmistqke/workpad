@@ -29,8 +29,8 @@ const reopened = new Map<string, string>()
 const inState = (state: FormState) => forms.filter(f => f.state === state && f.form.isConnected).map(f => f.form)
 
 /**
- * Where an unread message is on the page: its own element (also in a chat folded to a line or in the
- * dock, which opens for it: page/dock.ts), else the one holding it.
+ * Where an unread message is on the page: its own element (also one its chat's window leaves out, or one
+ * in the dock, which opens for it: page/dock.ts), else the one holding it.
  */
 function messageTarget(id: string): HTMLElement | null {
   const own = document.querySelector<HTMLElement>(`[data-wp-message="${CSS.escape(id)}"]`)
@@ -185,7 +185,7 @@ function lateAnswers(): WpEvent[] {
 
 /**
  * Where the late answers are on the page, top to bottom: a form's line goes to its form; one in a chat
- * folded or in the dock to itself, which opens its chat (page/dock.ts).
+ * that doesn't show it (earlier than its window shows, or in the dock) to itself, which opens its chat (page/dock.ts).
  */
 function lateTargets(): HTMLElement[] {
   return [

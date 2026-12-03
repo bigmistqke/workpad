@@ -5,11 +5,13 @@
 // text, for an answer the two settled on in the chat that is none of the form's options. Under an
 // open form, Settle beside Ask settles it, by what is in the box if anything; settled, Reopen.
 //
-// A chat is a window where it is: a title bar with its name, how many of its messages are new, and
-// buttons that fold it to one line (a peek at its last message and the box to reply in), open it
-// again, or move it to the page's dock at the bottom right (src/client/page/dock.ts), leaving a line
-// in its place. Which of the three is the reader's, kept per page and chat in this browser. The dock
-// shows the chat's messages and box (`.wp-chat`, moved there whole) in a panel above its bubble.
+// A chat is a window where it is: a title bar with its name, how many of its messages are new, and a
+// button that moves it to the page's dock at the bottom right (src/client/page/dock.ts) and opens its
+// panel there. Under the bar, its last few messages (LAST) and the box to reply in; more than that,
+// a line above them says how many came earlier and opens the panel, which has them all. Docked, a
+// line stays in its place, with a way back. Open or docked is the reader's, kept per page and chat in
+// this browser. The dock shows the chat's messages and box (`.wp-chat`, moved there whole) in a panel
+// above its bubble.
 import { createEffect, createMemo, createSignal, flush, For, Loading, onSettled, Show } from 'solid-js'
 import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from './index'
@@ -20,6 +22,9 @@ import { follows } from '../../src/runs.ts'
 
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
+
+/** How many of its messages a chat's window shows: the last ones; the dock's panel has them all. */
+const LAST = 4
 
 interface Message {
   id: string
@@ -37,6 +42,10 @@ interface Message {
   newDay?: boolean
   /** written by the same author soon after the one before (src/runs.ts): no header of its own */
   follows?: boolean
+  /** before the last LAST: not shown in the window, only in the dock's panel */
+  earlier?: boolean
+  /** the first the window shows: its header shown there, even when it follows one not shown */
+  firstShown?: boolean
 }
 
 /**
@@ -60,17 +69,8 @@ const on =
   (el: HTMLElement) =>
     el.addEventListener(type, fn as EventListener)
 
-/** Where a chat is: open in the page, folded to a line there, or in the dock. */
-type Place = 'open' | 'folded' | 'docked'
-
-/** A message as one line, for the peek of a folded chat: its words, without markdown's marks. */
-const oneLine = (text: string) =>
-  text
-    .replace(/^\s*:{2,}.*$/gm, '')
-    .replace(/[`*_#>|~]/g, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\s+/g, ' ')
-    .trim()
+/** Where a chat is: open in the page, or in the dock. */
+type Place = 'open' | 'docked'
 
 function Chat(props: ChatProps) {
   const wp = useWorkpad()
@@ -117,7 +117,10 @@ function Chat(props: ChatProps) {
       const run = (x: Message) => ({ from: x.from, at: x.at?.getTime() })
       const together = !starts[i] && i > 0 && follows(run(out[i - 1]), run(m), now)
       const withDay = starts[i] ? { ...m, newDay: true } : together ? { ...m, follows: true } : m
-      return d && (d.state === 'late' || (i === lastOwn && i > lastAgent)) ? { ...withDay, delivery: d } : withDay
+      // the window shows the last LAST (the dock's panel all)
+      const first = out.length - LAST
+      const shown = i < first ? { ...withDay, earlier: true } : i === first ? { ...withDay, firstShown: true } : withDay
+      return d && (d.state === 'late' || (i === lastOwn && i > lastAgent)) ? { ...shown, delivery: d } : shown
     })
   })
   let box: HTMLTextAreaElement | undefined
@@ -187,7 +190,7 @@ function Chat(props: ChatProps) {
   const stored = (): Place => {
     try {
       const v = localStorage.getItem(placeKey)
-      return v === 'folded' || v === 'docked' ? v : 'open'
+      return v === 'docked' ? v : 'open'
     } catch {
       return 'open'
     }
@@ -205,7 +208,11 @@ function Chat(props: ChatProps) {
     setPlace(to)
     flush()
     win?.dispatchEvent(new CustomEvent('wp-chat-window', { bubbles: true }))
+    // docked: its panel opens at once
+    if (to === 'docked') openPanel()
   }
+  /** Its panel in the dock, open (dock.ts). */
+  const openPanel = () => win?.dispatchEvent(new CustomEvent('wp-chat-open', { bubbles: true }))
   /** Back into the page from the dock: its panel closes too. */
   const bringBack = () => {
     moveTo('open')
@@ -220,11 +227,8 @@ function Chat(props: ChatProps) {
   })
   // how many of its messages the reader hasn't read: in its title bar, and its bubble's badge
   const fresh = createMemo(() => wp.unread().filter(e => e.type === MESSAGE && e.data.chat === props.chat).length)
-  // folded: the last message, as one line
-  const peek = createMemo(() => {
-    const last = messages().at(-1)
-    return last ? `${last.from}: ${oneLine(last.text)}` : 'no messages yet'
-  })
+  // how many the window doesn't show (the dock's panel does)
+  const earlier = createMemo(() => Math.max(0, messages().length - LAST))
 
   const body = (
     // a div, not a form: forms don't nest, and the box has no name, so it is never part of an answer
@@ -241,7 +245,7 @@ function Chat(props: ChatProps) {
             <Show when={m().newDay && m().at}>
               {at => (
                 // a new day: named as short as it can be (Today, Yesterday, Monday, Tue 3 Sep), as of now
-                <div class="wp-chat-day" role="separator">
+                <div class="wp-chat-day" role="separator" data-earlier={m().earlier ? '' : undefined}>
                   <span>{dayLabel(at(), new Date())}</span>
                 </div>
               )}
@@ -253,6 +257,9 @@ function Chat(props: ChatProps) {
               data-sending={m().sending ? '' : undefined}
               // the same author's again, soon after: its header is there for a screen reader, not shown
               data-follows={m().follows ? '' : undefined}
+              // before the last LAST: in the window not shown (style.css), in the dock's panel shown
+              data-earlier={m().earlier ? '' : undefined}
+              data-first-shown={m().firstShown ? '' : undefined}
               data-wp-message={m().from === 'agent' ? m().id : undefined}
             >
               <span class="wp-chat-head">
@@ -329,30 +336,6 @@ function Chat(props: ChatProps) {
           <span class="wp-chat-title">{props.chat}</span>
           <Show when={fresh()}>{n => <span class="wp-chat-fresh">{n()} new</span>}</Show>
         </span>
-        <Show when={place() === 'open'}>
-          <button
-            type="button"
-            class="wp-chat-button"
-            data-wp-chat-fold
-            title="Fold it to one line"
-            aria-label="fold"
-            onClick={() => moveTo('folded')}
-          >
-            ▁
-          </button>
-        </Show>
-        <Show when={place() === 'folded'}>
-          <button
-            type="button"
-            class="wp-chat-button"
-            data-wp-chat-unfold
-            title="Open it here"
-            aria-label="open"
-            onClick={() => moveTo('open')}
-          >
-            ▢
-          </button>
-        </Show>
         <button
           type="button"
           class="wp-chat-button"
@@ -364,8 +347,14 @@ function Chat(props: ChatProps) {
           ↘
         </button>
       </div>
-      {/* folded: its last message, as one line */}
-      <div class="wp-chat-peek">{peek()}</div>
+      {/* more than the window shows: how many came before, and the panel that has them */}
+      <Show when={earlier()}>
+        {n => (
+          <button type="button" class="wp-chat-earlier" onClick={openPanel}>
+            {n()} earlier · open in the dock
+          </button>
+        )}
+      </Show>
       {/* in the dock (docked, or opened from its bubble there): a line in its place */}
       <div class="wp-chat-away">
         {props.chat} is in the dock ↘ ·{' '}

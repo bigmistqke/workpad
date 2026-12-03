@@ -2,17 +2,18 @@
 // in it (and every one the reader moved here), the newest first, with how many of its messages are
 // unread; a click opens that chat as a panel above the bubbles. One panel at a time: each is the
 // browser's own popover (auto), so opening another closes it, and Esc or a click outside closes it
-// too. Nothing opens by itself: when the agent writes, the bubble's count goes up.
+// too. Nothing opens by itself: when the agent writes, the bubble's count goes up. What the reader
+// asks for opens one: a chat they dock, or a chat's "n earlier" line.
 //
 // A chat is the chat plugin's window where its question is (plugins/chat/client.tsx, marked
-// `.wp-chat-window[data-chat]`, its place in `data-place`: open, folded or docked). Its messages and
-// box (`.wp-chat`) are moved here whole while it is docked or its panel is open, and back into the
+// `.wp-chat-window[data-chat]`, its place in `data-place`: open or docked). Its messages and box
+// (`.wp-chat`) are moved here whole while it is docked or its panel is open, and back into the
 // window after: one element, so what is typed, what is read and what is new go along. The window
 // says so with `data-wp-away`, and shows a line in its place. A chat no longer on the page (its form
 // removed or renamed) has a bubble too, marked: its talk, read-only, a record (read.ts: nothing in it
-// is unread). Something in a chat that doesn't show (folded, or in the dock with its panel closed),
-// asked for by a link, a toast or a jump (wp-reveal), opens its panel; land() (scroll.ts) brings it
-// into view in there.
+// is unread). Something in a chat that doesn't show (in the dock with its
+// panel closed, or a message earlier than the few its window shows: `data-earlier`), asked for by a
+// link, a toast or a jump (wp-reveal), opens its panel; land() (scroll.ts) brings it into view there.
 //
 // A bubble's × takes the chat out of the dock: a docked chat goes back into the page, and the bubble
 // stays away until the chat has a new message (remembered per reader, by the last message it had).
@@ -303,8 +304,9 @@ function dismiss(name: string) {
 }
 
 /**
- * Something asked for in a chat that doesn't show (folded to a line, or in the dock with its panel
- * closed), or a docked chat itself (a link to it): its panel opens. land() then scrolls to it there.
+ * Something asked for in a chat that doesn't show (in the dock with its panel closed, or a message
+ * earlier than its window shows), or a docked chat itself (a link to it): its panel opens. land()
+ * then scrolls to it there.
  */
 function reveal(e: Event) {
   const target = e.target as HTMLElement
@@ -316,12 +318,21 @@ function reveal(e: Event) {
       : null
   if (!win) return
   const name = win.dataset.chat!
-  // shown where it is (a form's chat folded with its form opens there: waiting.ts)
-  if (win.dataset.place === 'open' && !win.hasAttribute('data-wp-away')) return
+  // shown where it is (a form's chat folded with its form opens there: waiting.ts), unless the
+  // window leaves it out for being earlier than the few it shows
+  const earlier = !!target.closest('[data-earlier]')
+  if (win.dataset.place === 'open' && !win.hasAttribute('data-wp-away') && !earlier) return
+  revealed = target
+  openPanel(name)
+}
+
+/** A chat's panel, open: one the reader asked for (wp-chat-open: docked, its earlier ones), or a reveal. */
+function openPanel(name: string) {
   draw()
   const panel = panels.get(name) ?? panelFor(name)
-  revealed = target
   if (!panel.matches(':popover-open')) panel.showPopover()
+  // its bubble too, for a chat that had none (no talk yet, or taken out with ×)
+  draw()
 }
 
 export function trackDock(root: HTMLElement, core: Api) {
@@ -338,8 +349,13 @@ export function trackDock(root: HTMLElement, core: Api) {
   // form in an agent's message, a link to a message) holds in a panel too; #wp-main alone is drawn
   // anew on an update
   ;(main.closest('#wp-root') ?? document.body).append(dock)
-  // a window drawn, folded, docked or brought back (plugins/chat)
+  // a window drawn, docked or brought back (plugins/chat)
   document.addEventListener('wp-chat-window', () => draw())
+  // its panel asked for (plugins/chat: docked, or its "n earlier" line)
+  document.addEventListener('wp-chat-open', e => {
+    const name = (e.target as HTMLElement).dataset?.chat
+    if (name) openPanel(name)
+  })
   document.addEventListener('wp-reveal', reveal)
   api.events.on(() => draw())
   api.unread.on(() => draw())

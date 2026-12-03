@@ -714,12 +714,13 @@ Not started.
   send it, across live updates and reloads. Sending confirms itself.
 - **A chat under every form,** to ask about a question without answering
   it: a message is never a submit. `:::chat{name=…}` puts one anywhere.
-  Each chat is a window where it is: its title bar folds it to one line
-  (its last message and the box to reply in) or moves it to the dock at
-  the bottom right, a bubble per chat with talk in it, the newest first,
-  with a count of what you haven't read. A click on a bubble opens that
-  chat in a panel above the dock, one at a time; nothing opens by itself
-  when the agent writes. Folded or docked stays so in your browser.
+  Each chat is a window where it is, showing its last four messages and
+  the box to reply in ("12 earlier · open in the dock" above them opens
+  the rest). Its title bar moves it to the dock at the bottom right, a
+  bubble per chat with talk in it, the newest first, with a count of what
+  you haven't read (docking opens its panel). A click on a bubble opens that chat in a panel
+  above the dock, one at a time; nothing opens by itself when the agent
+  writes. Docked stays so in your browser.
 - **What waits for you.** Your to-do, not whether an agent's process runs:
   a question you haven't answered (or one the agent asks again), and a
   message from the agent you haven't read (a reply to your comment, a chat

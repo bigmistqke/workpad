@@ -7,7 +7,7 @@
 // A link does the same with its hash: `<page>#<id>` opens the page at the element with that id
 // (src/anchors.ts: a heading by its slug, `#form:logger`, `#chat:notes`, `#tab:intro`,
 // `#details:…`, `#message:<id>`), and what hides it shows it (wp-reveal: a step not showing, a
-// closed details, a chat folded or in the dock: page/dock.ts). Something drawn after the page (a
+// closed details, a chat's earlier message or a docked chat: page/dock.ts). Something drawn after the page (a
 // chat's messages) is waited for a moment. The page's own hashes (`#wp-waiting`) are left to theirs.
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()

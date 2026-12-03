@@ -1,9 +1,11 @@
-// A chat is a window where its question is: its title bar folds it to one line (a peek and the box),
-// opens it again, or moves it to the dock at the bottom right, and the reader's choice is kept. The
-// dock has a bubble per chat with talk in it, the newest first, with how many are unread; a click
-// opens its panel, one at a time. When the agent writes, nothing opens: the badge counts it. A chat
-// whose form is gone is a bubble too, marked. A jump to a message in a docked or folded chat opens
-// its panel at the message. With WORKPAD_SHOTS set, screenshots, light and dark.
+// A chat is a window where its question is: its last four messages and the box, a line saying how
+// many came earlier (which opens its panel in the dock), and a title bar that moves it to the dock at
+// the bottom right (its panel opens) and back, the reader's choice kept. Docked, a line stays in its
+// place. The dock has a bubble per chat with talk in it, the newest first, with how many
+// are unread; a click opens its panel, one at a time. When the agent writes, nothing opens: the badge
+// counts it. A chat whose form is gone is a bubble too, marked. A jump to a message in a docked chat,
+// or one earlier than its window shows, opens its panel at the message. With WORKPAD_SHOTS set,
+// screenshots, light and dark.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
@@ -36,7 +38,7 @@ const openPanels = (page: Page) =>
     [...document.querySelectorAll<HTMLElement>('.wp-chat-panel:popover-open')].map(p => p.dataset.chat),
   )
 
-test('a chat as a window: fold, open, dock, and back, kept across a reload', { timeout: 60000 }, async t => {
+test('a chat as a window: dock (its panel opens), and back, kept across a reload', { timeout: 60000 }, async t => {
   const proj = await project({
     pages: {
       q: '# Q\n\n:::form{name=pick}\nWhich logger?\n\n:radio[pino]{name=x}\n:radio[console + jq]{name=x}\n:::\n\nStorage: one log per project.\n',
@@ -54,41 +56,27 @@ test('a chat as a window: fold, open, dock, and back, kept across a reload', { t
   await until('its message', () => win.locator('.wp-chat-message').count())
   assert.equal(await win.locator('.wp-chat-title').textContent(), 'pick')
   assert.equal(await win.getAttribute('data-place'), 'open')
+  assert.equal(await win.locator('.wp-chat-earlier').count(), 0, 'nothing earlier')
   await until('read once in view', async () => (await win.locator('.wp-chat-fresh').count()) === 0 || null)
   await shoot(page, 'chat-window-open')
-
-  // folded: one line, the last message as a peek, and the box to reply in
-  await win.locator('[data-wp-chat-fold]').click()
-  assert.equal(await win.getAttribute('data-place'), 'folded')
-  assert.ok(await win.locator('.wp-chat-message').isHidden(), 'its messages hidden')
-  assert.equal(await win.locator('.wp-chat-peek').textContent(), 'agent: It is, but its transports run in a worker.')
-  assert.ok(await win.locator('textarea').isVisible(), 'the box still there')
-  // and the reader can still talk from there
+  // the reader talks from there
   await win.locator('textarea').fill('and winston?')
   await win.locator('textarea').press('Enter')
   await until('sent', () => proj.events().find(e => e.data?.text === 'and winston?') ?? null)
-  await until(
-    'the peek follows',
-    async () => (await win.locator('.wp-chat-peek').textContent()) === 'you: and winston?' || null,
-  )
-  await shoot(page, 'chat-window-folded')
-  await page.reload()
-  await until('still folded after a reload', async () => (await win.getAttribute('data-place')) === 'folded' || null)
-  await win.locator('[data-wp-chat-unfold]').click()
-  assert.equal(await win.getAttribute('data-place'), 'open')
-  assert.ok(await win.locator('.wp-chat-message').first().isVisible(), 'open again')
 
-  // docked: a line in its place, a bubble in the dock, its messages there, nothing open
+  // docked: a line in its place, a bubble in the dock, and its panel open at once
   await win.locator('[data-wp-chat-dock]').click()
   assert.equal(await win.getAttribute('data-place'), 'docked')
   assert.equal((await win.locator('.wp-chat-away').innerText()).trim(), 'pick is in the dock ↘ · bring it back')
   assert.ok(await win.locator('.wp-chat-bar').isHidden(), 'only the line')
   const bubble = page.locator('#wp-chat-dock .wp-chat-dock-bubble[data-chat=pick]')
   await bubble.waitFor()
-  assert.deepEqual(await openPanels(page), [], 'nothing opens by itself')
+  assert.deepEqual(await openPanels(page), ['pick'], 'its panel opens at once')
   assert.equal(await page.locator('.wp-chat-panel[data-chat=pick] .wp-chat').count(), 1, 'its messages in the panel')
+  await page.keyboard.press('Escape')
   await page.reload()
   await until('still docked after a reload', async () => (await win.getAttribute('data-place')) === 'docked' || null)
+  assert.deepEqual(await openPanels(page), [], 'a reload opens nothing')
   await bubble.click()
   assert.deepEqual(await openPanels(page), ['pick'])
   const panel = page.locator('.wp-chat-panel[data-chat=pick]')
@@ -124,9 +112,11 @@ test('a chat as a window: fold, open, dock, and back, kept across a reload', { t
   assert.equal(await win.locator('.wp-chat-message').count(), 3, 'its messages back in the window')
   assert.ok(await win.locator('.wp-chat-message').first().isVisible())
 
-  // bring it back from the line in its place
+  // bring it back from the line in its place: the panel closes too
   await win.locator('[data-wp-chat-dock]').click()
+  assert.deepEqual(await openPanels(page), ['pick'])
   await win.locator('.wp-chat-back').click()
+  assert.deepEqual(await openPanels(page), [])
   assert.equal(await win.getAttribute('data-place'), 'open')
   assert.ok(await win.locator('.wp-chat-message').first().isVisible())
   await page.reload()
@@ -160,7 +150,11 @@ test(
           x: Math.round(b.getBoundingClientRect().left),
         })),
       )
-    let list = await until('both bubbles', async () => ((await bubbles()).length === 2 ? bubbles() : null))
+    // both, once what is unread is known (it comes after the page's first draw)
+    let list = await until('both bubbles', async () => {
+      const l = await bubbles()
+      return l.length === 2 && l.every(b => b.badge) ? l : null
+    })
     assert.deepEqual(
       list.map(b => [b.chat, b.badge]),
       [
@@ -200,6 +194,66 @@ test(
     await page.click('#wp-chat-dock .wp-chat-dock-bubble[data-chat=newer]')
     await page.mouse.click(200, 200)
     assert.deepEqual(await openPanels(page), [])
+    assert.deepEqual(errors, [])
+  },
+)
+
+test(
+  'a chat window shows its last four messages; "n earlier" opens them all in the dock',
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({ pages: { p: '# P\n\nSome text.\n\n:::chat{name=talk}\n:::\n' } })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    // one run of the agent's: the first the window shows follows one it doesn't
+    for (let i = 0; i < 4; i++) say(proj, 'p', 'talk', `An earlier note ${i}`)
+    for (let i = 0; i < 8; i++) say(proj, 'p', 'talk', `Message ${i}: a line of talk from the agent.`)
+    await page.setViewportSize({ width: 1000, height: 800 })
+    await page.goto(proj.url('p'))
+    const win = page.locator('.wp-chat-window[data-chat=talk]')
+    await until('its messages', async () => ((await win.locator('.wp-chat-message').count()) === 12 || null))
+    const shown = () =>
+      win.locator('.wp-chat-home .wp-chat-message').evaluateAll(list =>
+        list.filter(m => m.getClientRects().length).map(m => m.querySelector('.wp-chat-bubble')!.textContent!.trim()),
+      )
+    assert.deepEqual(await shown(), [4, 5, 6, 7].map(i => `Message ${i}: a line of talk from the agent.`), 'the last four')
+    // the first shown says who wrote it, though it follows the same author's
+    const first = win.locator('.wp-chat-home .wp-chat-message[data-first-shown]')
+    assert.equal(await first.getAttribute('data-follows'), '', 'it follows one not shown')
+    assert.ok(await first.locator('.wp-chat-who').isVisible(), 'its author shown')
+    assert.equal(
+      await win.locator('.wp-chat-home .wp-chat-message[data-follows]:not([data-first-shown]) .wp-chat-who').first().isVisible(),
+      false,
+      'the others follow it',
+    )
+    const earlier = win.locator('.wp-chat-earlier')
+    assert.equal((await earlier.textContent())!.trim(), '8 earlier · open in the dock')
+    await shoot(page, 'chat-window-last-four')
+    // a new message: still four, one more earlier
+    say(proj, 'p', 'talk', 'Message 8: one more.')
+    await until('one more earlier', async () => ((await earlier.textContent())!.trim() === '9 earlier · open in the dock' || null))
+    assert.equal((await shown()).length, 4)
+    // the line opens its panel, which has them all
+    await earlier.click()
+    assert.deepEqual(await openPanels(page), ['talk'])
+    const panel = page.locator('.wp-chat-panel[data-chat=talk]')
+    const inPanel = await panel
+      .locator('.wp-chat-message')
+      .evaluateAll(list => list.filter(m => m.getClientRects().length).length)
+    assert.equal(inPanel, 13, 'all of them in the panel')
+    assert.ok(await win.locator('.wp-chat-away').isVisible(), 'the window: a line in its place')
+    // closed, they are back in the window, four of them
+    await page.keyboard.press('Escape')
+    assert.equal(await win.getAttribute('data-place'), 'open')
+    assert.equal((await shown()).length, 4)
+    // a stored 'folded' (an older place) is just open
+    await page.evaluate(() => localStorage.setItem(`wp-chat-place:${location.pathname}|talk`, 'folded'))
+    await page.reload()
+    await until('open', async () => (await win.getAttribute('data-place')) === 'open' || null)
+    await until('four shown', async () => ((await shown()).length === 4 || null))
     assert.deepEqual(errors, [])
   },
 )
@@ -251,7 +305,7 @@ test(
   },
 )
 
-test('a jump to a message in a docked or folded chat opens its panel at the message', { timeout: 60000 }, async t => {
+test('a jump to a message in a docked chat, or earlier than a window shows, opens its panel there', { timeout: 60000 }, async t => {
   const filler = 'Text before the chat.\n\n'.repeat(40)
   const proj = await project({ pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n:::chat{name=side}\n:::\n` } })
   const { browser: b, page, errors } = await browser()
@@ -259,15 +313,14 @@ test('a jump to a message in a docked or folded chat opens its panel at the mess
     await b.close()
     await proj.close()
   })
-  await keep(page, { talk: 'docked', side: 'folded' })
+  await keep(page, { talk: 'docked' })
   for (let i = 0; i < 14; i++)
     say(proj, 'p', 'talk', `Message ${i}: a line of talk, long enough to wrap once or twice in the panel.`)
-  const sideMessage = say(proj, 'p', 'side', 'A message in a folded chat.')
   await page.setViewportSize({ width: 1000, height: 700 })
   await page.goto(proj.url('p'))
   const pill = page.locator('[data-toast=unread]')
   await pill.waitFor({ state: 'visible' })
-  assert.equal(await pill.locator('.wp-toast-meta').textContent(), '– of 15')
+  assert.equal(await pill.locator('.wp-toast-meta').textContent(), '– of 14')
   const scroll0 = await page.evaluate(() => scrollY)
   await pill.click()
   // the first: in the dock, its panel opens at it, lit, and the page stays where it was
@@ -283,7 +336,13 @@ test('a jump to a message in a docked or folded chat opens its panel at the mess
   assert.ok(first.lit, 'lit up')
   assert.equal(await page.evaluate(() => scrollY), scroll0, 'the page not scrolled')
 
-  // a link to the folded chat's message opens its panel there (the folded chat stays folded)
+  // a link to an open chat's message earlier than its last four opens its panel there (the chat stays open)
+  await page.keyboard.press('Escape')
+  const sideMessage = say(proj, 'p', 'side', 'An older message, not among the last four.')
+  for (let i = 0; i < 4; i++) say(proj, 'p', 'side', `Later ${i}`)
+  const side = page.locator('.wp-chat-window[data-chat=side]')
+  await until('its messages', async () => ((await side.locator('.wp-chat-message').count()) === 5 || null))
+  assert.ok(await side.locator('.wp-chat-message').first().isHidden(), 'the oldest not shown in the window')
   await page.evaluate(id => (location.hash = `#message:${id}`), sideMessage.id)
   await until('its panel', async () => (await openPanels(page))[0] === 'side' || null)
   await until('the message in view there', () =>
@@ -293,7 +352,7 @@ test('a jump to a message in a docked or folded chat opens its panel at the mess
     }, sideMessage.id),
   )
   await page.keyboard.press('Escape')
-  assert.equal(await page.locator('.wp-chat-window[data-chat=side]').getAttribute('data-place'), 'folded')
+  assert.equal(await page.locator('.wp-chat-window[data-chat=side]').getAttribute('data-place'), 'open')
   assert.ok(await page.locator('.wp-chat-window[data-chat=side] .wp-chat-home .wp-chat').count(), 'back in its window')
   assert.deepEqual(errors, [])
 })

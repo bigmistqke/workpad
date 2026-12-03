@@ -7,7 +7,7 @@
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
 /* A chat as a window where it is (client.tsx): a title bar like a :window's (base.css .wp-window-bar)
-   with its name, how many are new, and buttons to fold it, open it, or move it to the dock. */
+   with its name, how many are new, and a button to move it to the dock. */
 .wp-chat-window {
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius, 6px);
@@ -73,24 +73,36 @@
 .wp-chat-home > .wp-chat {
   padding: var(--space-xl);
 }
-/* folded to one line: the last message, cut short, and the box to reply in */
-.wp-chat-peek {
+/* the window shows the last few (client.tsx LAST); its panel in the dock has them all */
+.wp-chat-home > .wp-chat > [data-earlier] {
   display: none;
-  padding: var(--space-md) var(--space-xl) 0;
-  color: var(--muted);
-  font-style: italic;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.wp-chat-window[data-place='folded'] > .wp-chat-peek {
+/* the first shown says who wrote it, even after one of the same author's not shown */
+.wp-chat-home .wp-chat-message[data-first-shown][data-follows] {
+  margin-top: 0;
+}
+.wp-chat-home .wp-chat-message[data-first-shown][data-follows] > .wp-chat-head {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
+/* how many came before them: a quiet line that opens the panel */
+.wp-chat-earlier {
   display: block;
+  width: 100%;
+  padding: var(--space-md) var(--space-xl) 0;
+  border: 0;
+  background: none;
+  text-align: center;
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  color: var(--muted);
+  cursor: pointer;
 }
-.wp-chat-window[data-place='folded'] > .wp-chat-home > .wp-chat > :not(.wp-chat-new) {
-  display: none;
-}
-.wp-chat-window[data-place='folded'] > .wp-chat-home > .wp-chat {
-  padding-top: var(--space-md);
+.wp-chat-earlier:hover {
+  color: var(--text);
+  text-decoration: underline;
 }
 /* in the dock (docked, or opened from its bubble): one line in its place, saying so */
 .wp-chat-away {

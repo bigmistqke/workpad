@@ -1204,11 +1204,15 @@ interface above; in the browser, the page module (`src/client/page/`).
 
    A chat is a window where its question is (`plugins/chat/client.tsx`): a
    title bar like a `:window`'s with its name, how many of its messages are
-   new, and buttons that fold it to one line (a peek at its last message
-   and the box to reply in, so the reader can talk without leaving the
-   document) or move it to the dock, leaving a line in its place ("
-   logger is in the dock ↘ · bring it back"). Which of the three is the
-   reader's, kept per page and chat in localStorage, like drafts. The dock
+   new, and a button that moves it to the dock (its panel opens there).
+   Under the bar, only its last four messages and the box to reply in, so
+   a long talk never pushes the document away; with more, a quiet line
+   above them ("12 earlier · open in the dock") opens its panel, which has
+   them all. A message whose author's run starts among the hidden ones
+   says who wrote it all the same. Docked, a line stays in its place ("
+   logger is in the dock ↘ · bring it back"). It replaced a fold to one line (a peek at the last message), a third place
+   that the four messages make unneeded. Open or docked is the reader's,
+   kept per page and chat in localStorage, like drafts. The dock
    (`src/client/page/dock.ts`) is fixed at the bottom right of the window:
    a bubble per chat with talk in it (or moved there), the newest first,
    each with a count of its unread messages. A click opens the chat as a
@@ -1225,7 +1229,8 @@ interface above; in the browser, the page module (`src/client/page/`).
    (Solid listens for its handlers on the island's element, which it
    leaves). The dock sits in `#wp-root`, after the content, so the core's
    forms and anchors hold in a panel too. A link, a pill or a jump to a
-   message in a chat that doesn't show (folded, or docked) sends it
+   message in a chat that doesn't show (earlier than its window shows, or
+   docked) sends it
    `wp-reveal`, which opens its panel, and `land()` scrolls the panel to
    it, leaving the page where it is.
 

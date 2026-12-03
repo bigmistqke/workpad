@@ -8,14 +8,15 @@ its frontmatter, a project with `chat({ page: false })` in its config, and a
 page with a chat named `page` of its own keeps just that.
 
 On the page a chat is a window, its name in its title bar with how many of
-its messages are new. The reader can fold it to one line (a peek at the last
-message and the box to reply in) or move it to the dock at the bottom right
-of the window, leaving a line in its place; which one is kept in their
-browser. The dock has a bubble for every chat with talk in it, the newest
-first, with a count of the messages not read yet; a click opens that chat in
-a panel above it, one at a time. Nothing opens when you write: the count
-goes up. A link or a jump to a message in a folded or docked chat opens it
-there, at the message.
+its messages are new. It shows its last four messages and the box to reply
+in; with more, a line above them ("12 earlier · open in the dock") opens
+them all in the dock. The reader can move it to the dock at the bottom right
+of the window (its panel opens there), leaving a line in its place; which one is kept in their browser. The
+dock has a bubble for every chat with talk in it, the newest first, with a
+count of the messages not read yet; a click opens that chat in a panel above
+it, one at a time. Nothing opens when you write: the count goes up. A link
+or a jump to a message in a docked chat, or one earlier than its window
+shows, opens it there, at the message.
 
 Each message shows when it was written, right after who wrote it (`09:14`,
 the full date on hover), and a divider names each new day (Today,

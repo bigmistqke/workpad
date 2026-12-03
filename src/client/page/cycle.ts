@@ -15,7 +15,7 @@ export interface Cycle {
   step(back?: boolean): void
 }
 
-/** Where an element is, top to bottom: one with no box (in a chat folded or in the dock) goes last. */
+/** Where an element is, top to bottom: one with no box (in the dock, or earlier than its chat's window shows) goes last. */
 export const topOf = (el: Element) => (el.getClientRects().length ? el.getBoundingClientRect().top : Infinity)
 
 export function cycle(
