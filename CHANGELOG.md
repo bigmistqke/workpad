@@ -56,3 +56,784 @@ What changed for you in each release: as the person reading pages, and as the ag
   context goes on reading back what you just wrote.
 - **No extra turn for talk.** A form whose chat talked is marked in the turn-end reminder, but no
   longer keeps you going on its own.
+
+## 0.20.2
+
+### Better
+
+- **Jumps land at once.** Going to a place on the page, from the overview's counts, a toast, the
+  table of contents or a link, no longer scrolls there slowly. The target still flashes, so you
+  see where the page went.
+- **A shared server over many checkouts loads much faster**, most of all without git (as in a
+  container): it looks for documents only in the folders your files setting shows.
+
+### Fixed
+
+- **Running out of file watches no longer stops the shared server.** It says so once per project,
+  with what to do, and what it could not watch just doesn't update live.
+
+## 0.20.1
+
+### Fixed
+
+- **The shared server no longer freezes on a big install.** Folders such as `node_modules` and
+  `.git` are now left out inside dot folders too (such as worktrees under `.claude/worktrees`),
+  and the overview refreshes at most once a second during a burst of changes.
+- **Linux watches only the folders it shows.** Ten checkouts no longer take over 100,000 file
+  watches. A machine config entry's `files` takes `{ include, exclude }`, as a project's config
+  does, so a container can serve files without watching everything.
+- **A slow shared server is called slow**, instead of the command saying it doesn't serve your
+  project.
+- **`workpad claude doctor` understands `${VAR:-default}`** in the channel's command, as Claude
+  Code does, so it no longer reports a working channel as broken.
+
+## 0.20.0
+
+### New
+
+- **See how far long work is.** `:progress{id=probe}` shows a bar with the count, a note, the
+  time left and when it last moved; a card in the corner keeps it in view while it runs. The
+  agent moves it with `workpad progress <page> <id> <n>/<total> "<note>"`, and ends it with
+  `done` or `failed`. One that stops moving greys out, and the agent is nudged. The overview
+  shows it on the page's card.
+- **The page says where your answer went.** Beside each answer, chat message or comment you send,
+  a small line says whether no one follows the page, it waits for an agent, an agent received it
+  (and which), or it was handled. One nobody received after 10 minutes is shown in the warning
+  colour, and a toast in the corner counts them.
+
+### Better
+
+- **No more double answers** when the server restarts just as you send.
+- **`workpad check` finds broken links to other pages**: a link to an anchor that page doesn't
+  have, or to a page that doesn't exist, with the nearest anchors it does have.
+
+### Fixed
+
+- **An agent no longer gets its own messages back**, after a clear or resume, or when it writes
+  under a name its channel doesn't know.
+- **Old messages from other agents no longer come back** each time a channel or listen starts
+  again.
+- **The "unread" toast no longer points at an empty message** that nothing on the page shows.
+- **The corner hides when it has nothing in it**, and plugin elements in it lay out as meant.
+
+### For agents
+
+- **Replace one block of a page by its name.** `workpad set <page> form:logger --file -` swaps
+  that form (or a heading's section, a chat, a details) for new markdown and leaves the rest
+  byte for byte. `workpad settle <page> <form> --replace-with -` settles a form and puts the
+  decision in its place in one step.
+- **Replies without shell quoting.** `workpad append` and `workpad edit` take `--file` (JSON) and
+  `--text-file` (the markdown text), each from a file or `-` for standard input.
+- **`workpad append` refuses an event missing what its type needs**, such as a chat message
+  without its text, and says how to fix it.
+- **The skill asks for shorter pages**: a TL;DR first that links each question, a split past
+  about 1,000 words, every question in a form, edits with file tools, the reader's words quoted
+  with a link. A short cheat sheet covers the syntax that is easy to get wrong.
+- **A plugin's command knows who runs it** (`ctx.agent`), and a plugin can show a quiet toast,
+  with a time at the right and a thin bar under it.
+
+## 0.19.0
+
+### New
+
+- **Badges in colour.** A badge takes `color`, `background` and `border` from a palette (red,
+  orange, yellow, green, blue, violet, pink, grey), and `live` makes its dot pulse. Name looks in
+  the config as presets, `badge({ presets: { you: { background: 'red' } } })`, and a badge takes
+  the preset of its word or the one it names with `preset=`. Built-in words such as `done` and
+  `todo` keep grey text with a coloured dot.
+- **A coordinator for pages nobody follows.** `workpad listen --unfollowed` hears the reader's
+  answers on every page no session listens on, including new ones, so an answer on a page whose
+  agent is gone still reaches someone. With `--channel`, a session's channel takes them on.
+
+### Better
+
+- **The overview puts what needs you first**: pages with something waiting, then the most
+  recently updated, where an agent's new message or question counts as an update. A card says
+  when it was updated.
+- **Faster status** on projects with many pages and messages.
+- **`workpad agent ping --wait` waits for your turn to end** before it gives up, so a pong that
+  arrives after long work is not reported as missing.
+
+### Fixed
+
+- **"Nobody listens" when someone did.** A command that found the server busy started its own,
+  which knew no listeners, and the turn-end reminder asked for a listen already running. It now
+  waits for the busy server.
+- **`workpad claude doctor` checks the folder Claude Code runs in**, not the pages' project, when
+  the two differ (such as a worktree). `workpad claude install --claude-dir` writes the channel
+  and hooks there.
+
+### For agents
+
+- **A block can report what is wrong with it**, shown above the page and by `workpad check`, such
+  as an unknown colour on a badge.
+
+## 0.18.1
+
+### Fixed
+
+- **The overview no longer stalls on many checkouts.** It read every markdown file of every
+  project without pages on each render, which froze the shared server for up to a minute. A
+  project's files now load when you open its fold.
+
+### For agents
+
+- **`workpad agent ping --wait`**, run in the background, ends when the channel is confirmed or
+  no pong came, so you are woken either way instead of waiting for the user.
+
+## 0.18.0
+
+### Changes to make
+
+whiteboard is now **workpad**, so it is no longer confused with Claude's own whiteboard. Nothing
+reads the old names, so move each project over:
+
+- **Package:** install `@bigmistqke/workpad` instead of `@bigmistqke/whiteboard`.
+- **Command:** `workpad` instead of `whiteboard`.
+- **Move a project:** stop its server, then run `workpad migrate --write` in it. `.whiteboard/`
+  becomes `.workpad/` (with its `.gitignore` line), the log's `whiteboard:*` events become
+  `workpad:*`, and the config and plugins import the new package, with `ctx.wb` → `ctx.wp` and
+  `wb-` classes → `wp-`. It also moves the machine's `~/.config/whiteboard` and
+  `~/.local/state/whiteboard` to `workpad`.
+- **Elsewhere:** environment variables are `WORKPAD_*`, the token header is `x-workpad-token`,
+  page attributes are `data-wp-*`, and in code `useWorkpad` and `WpEvent`.
+- **Agent setup:** the skill and the MCP server are both called `workpad`. Run
+  `workpad claude doctor` to set them up again.
+
+## 0.17.0
+
+### New
+
+- **Put a question on hold.** When a question waits on something other than you, the agent can
+  hold it with a reason: `whiteboard hold <page> <form> "waits for !2145"`. It shows "on hold" and
+  stops counting as waiting for you; `whiteboard release` opens it again, and answering it anyway
+  ends the hold.
+- **The shared overview is columns.** By default: Waiting for you, Active and Quiet; or switch to
+  a column per project. A search narrows it (`/` to focus, Escape to clear), and a project with
+  only files, such as a README and docs, gets a column for them.
+- **Your own commands.** `defineConfig({ commands: { mr: { description, run } } })` adds
+  `whiteboard mr` to a project, listed in `whiteboard help`.
+- **Scripts can read and change the board** through `@bigmistqke/whiteboard/api`: `connect()`,
+  then read projects, pages, forms and chats, follow events live, and hold, release or settle
+  forms, from any process or machine. A command gets the same client as `ctx.wb`.
+
+### Better
+
+- **An answered card reads as its question**, title first, the answer a quiet line under it.
+
+### Fixed
+
+- **A plugin added to the config while a listen runs** now has its events reach the agent.
+
+### For agents
+
+- **Rework the page, don't append to it.** The skill says to replace what is superseded, close
+  questions it made moot, and fold the history into one "How we got here".
+- **A plugin can render real blocks**, such as a chat, inside what it draws (`api.blocks`).
+
+## 0.16.1
+
+### Fixed
+
+- **`whiteboard listen` and the Claude Code channel work against a server at an `https://`
+  address.** They failed with "Protocol https: not supported", so a ping found no channel. A
+  private certificate authority can be trusted through `NODE_EXTRA_CA_CERTS`.
+
+## 0.16.0
+
+### New
+
+- **`whiteboard migrate` brings pages up to the current syntax.** It lists each page written the
+  old way and what would change, and `--write` rewrites them. It covers everything 0.15 renamed:
+  `:::steps`, `:::callout`, items started by headings or `---`, `:check`, and ansi windows. Code
+  examples in a page are left alone, and a second run changes nothing.
+- **Run a shared server in a container.** The machine config takes `host` (or
+  `$WHITEBOARD_HOST`, such as `0.0.0.0`) for the address to listen on, `url` (or
+  `$WHITEBOARD_URL`) for the address it is reached at, and `origins` for other addresses allowed
+  to open pages live and use the terminal. An entry can also set `files: false` for all of its
+  projects; a project's own config still wins.
+- **`whiteboard claude doctor`** checks, one line each with what to do, everything the Claude Code
+  channel needs: its entry in `.mcp.json`, that it isn't disabled in a settings file, the channels
+  flag, the server, the ping, and which pages it follows.
+- **`whiteboard agent unsubscribe <agent>`** takes an agent that is gone for good off its pages.
+  `whiteboard agent list` points out agents that are subscribed but no longer listening.
+
+### Better
+
+- **A heading's link is its own words.** A badge or `:when` in a heading is no longer part of its
+  anchor, so a link keeps working when the badge changes. The same goes for a tab's anchor.
+- **A page written into a brand-new folder goes live** in the open tab, also on file systems that
+  missed it before, such as a container mount.
+- **A short form card in a grid row** keeps its content together at the top instead of spread
+  down the card.
+- **A stuck server is told from a stopped one.** The command line and `whiteboard claude doctor`
+  say to restart a server that accepts connections but doesn't answer, and the server logs stalls,
+  slow requests and socket errors.
+- **A config that failed to load is tried again** after a few seconds, so fixing an install no
+  longer needs a restart. A config importing a part the package doesn't have names that part.
+
+### Changes to make
+
+- **`whiteboard listen` keeps running now**, printing each answer as it comes; `--follow` is gone.
+  For a listen that returns with the first answer, use `listen --wait` (with `--timeout` if you
+  need one).
+- **Links to headings with a badge or `:when` in them change.** `## Slice 4 :badge[done]` is now
+  `#slice-4`, not `#slice-4-done`. `whiteboard check` reports links that point to an old anchor.
+
+### For agents
+
+- **`listen --channel` hands pages to your channel** and exits at once: the session's channel then
+  brings their answers, and nothing has to keep running. It needs a confirmed ping. It skips other
+  agents' old talk that someone already received, so taking over a busy board doesn't flood the
+  session; the reader's answers always come.
+- **The ping's reply says which pages your channel follows**, and which pages with open questions
+  aren't yours yet, with the listen that takes them on.
+
+## 0.15.0
+
+### New
+
+- **Agents' chat messages are small pages.** A message can hold any block a page can, so an agent
+  can ask a follow-up question as a form right in the chat. Those forms count as the page's
+  questions, and their answers reach the agent like any other.
+- **Diagrams draw in chats and comments.** A ```` ```mermaid ```` fence in a message or comment
+  shows the diagram, as GitHub and GitLab do.
+- **Every page ends with a chat** for questions or remarks about the page as a whole. Turn it off
+  with `plugins: { chat: false }` in a page's frontmatter, or `chat({ page: false })` in the
+  project config.
+- **Link to anything on a page.** Headings get anchors the way GitHub makes them
+  (`#open-questions`), and forms, chats, tabs, details and single chat messages get their own:
+  `#form:<name>`, `#chat:<name>`, `#tab:<title>`, `#details:<label>`, `#message:<id>`. Opening one
+  scrolls to it and opens what hides it. Clicking a section's number copies its link.
+- **`whiteboard check`** lists what is wrong on pages as they render: an unknown block, a form
+  input outside any form, an attribute a block doesn't read, a link to a missing anchor. The same
+  problems show above the page.
+- **opencode support.** `whiteboard opencode install` sets up a plugin that brings the reader's
+  answers into opencode sessions, no flag needed.
+- **Several agents can share a board.** Any number of agents can listen on a page, each hears
+  everything, and they talk to each other in the same chats the reader uses. Click a page's green
+  dot to see who listens, by name; click a row to copy that agent's id (what `claude --resume`
+  takes).
+- **Close a question that got settled elsewhere.** `whiteboard settle <page> <form>…` marks forms
+  that a chat or a later decision answered; they show dimmed and stop counting as unanswered.
+- **Choose which project files are served** with `files: { include, exclude }` globs in the config.
+  `node_modules` and `.git` are always left out and no longer watched.
+- **Form titles.** `:::form[Docs]{name=docs}` shows its label as the form's title, also once
+  folded. A form that only starts something can drop its chat with `chat=false`.
+
+### Better
+
+- **Tabs are always tabs.** A long row of tabs scrolls sideways instead of turning into a pager,
+  and the tabs work with screen readers and the keyboard.
+- **Callouts are written as alerts**, the way GitHub and Obsidian read them: `> [!WARNING] A
+  title`.
+- **Grid cards, tabs and timeline steps are written as `:::item[Title]`**, so headings and `---`
+  inside an item are just its content. A form or details placed directly in the block is the item
+  itself.
+- **What you type in a chat is kept** until you send it, across a reload or a page change.
+- **The page holds still around what you are reading** when something changes, now going by the
+  middle of the view, and no longer by a field that has scrolled away.
+- **An edited agent message is marked new** until you have seen it; untouched messages no longer
+  flash as new on every load.
+- **A chat moved off the page no longer counts as unread.**
+- **Badges at the end of a title** stay on its first line when the title wraps.
+- **Grids and wide blocks fit** beside a docked table of contents and inside tabs and windows.
+- **A server that is still starting is waited for**, instead of a second one being started on
+  another port.
+
+### Fixed
+
+- **A form inside a chat message under a form** sent its answer instead of reloading the page.
+- **A chat box shows a scrollbar only when it is full height.**
+
+### Changes to make
+
+- **Page syntax changed** (`whiteboard migrate` in 0.16 rewrites it for you): `:::steps` is
+  `:::tabs` and `#step:` links are `#tab:`, with `count` gone; `:::callout` is `> [!TYPE] Title`;
+  grid, tabs and timeline items are `:::item[Title]` containers, with the block one colon longer
+  (`::::grid`); `:check` is `:checkbox`; an ansi fence shown as a window needs `compose=window`.
+- **`whiteboard wait` and `watch` are `whiteboard listen`.** `whiteboard claim` is gone: listen on
+  a page to take it over.
+- **The Claude Code plugin is called `claude`.** Import it from `@bigmistqke/whiteboard/claude`
+  and run `whiteboard claude install`, which now sets up the channel and its hooks together
+  (`install channel` and `install reminders` are gone). Take out the old `whiteboard claude-code`
+  hooks from `.claude/settings.json` first.
+- **`answer: true` on chat messages is gone.** Put a form in the message instead, with a single
+  button when one press should do.
+
+### For agents
+
+- **Check that answers reach you** with `whiteboard agent ping`: the channel sends back a pong,
+  and you confirm its code. Until then the channel listens on nothing.
+- **Give yourself a name** with `whiteboard agent name <name>`; it shows in the list of who
+  listens. Your id comes from the session, or `--agent` / `WHITEBOARD_AGENT`.
+  `whiteboard agent list` shows everyone on the board.
+- **`whiteboard thread <event id>`** prints an answer together with its question, the options
+  chosen, every answer the form got and its chat.
+- **`whiteboard anchors <page>`** lists what a page can be linked to, and `whiteboard url <page>
+  <anchor>` checks the anchor before printing the link.
+- **`whiteboard docs` prints a short menu**, a line per block, and `whiteboard docs <block>` the
+  details for one.
+- **Handling an answer takes one step**: a reply in its chat, or `whiteboard handled`. A reply in
+  the chat a message's form sits in handles that form's answer too.
+- **Fewer interruptions.** The hooks on each prompt and at session start are gone, and the
+  turn-end check no longer holds up a turn for an answer that is already on its way.
+- **`whiteboard settle` needs `--all`** to settle every open question on a page.
+
+## 0.14.0
+
+### New
+
+- **Archive a page and keep its answers.** `whiteboard archive <page>` removes the page but first
+  saves it as `.whiteboard/archive/<page>-<date>.md`: the page, then every answer, chat message
+  and comment thread on it. It reads without a server. `whiteboard destroy <page>` removes a
+  throwaway page without a record.
+- **Answer a form from its chat.** When the reader and agent settle on an answer in a form's chat,
+  the agent's message can offer an "Answer with this" button that answers the form with it.
+- **Name the forge's repository in the config.** Import the plugin from
+  `@bigmistqke/whiteboard/forge` to set `repo` and `host`, for projects that aren't a git
+  checkout, so `#12` and `!34` become links.
+
+### Better
+
+- **The form you are answering stays put** while a form above it changes or folds.
+
+### Changes to make
+
+- **`whiteboard close` is gone.** Use `whiteboard archive` to keep a record, or
+  `whiteboard destroy` to throw a page away.
+
+## 0.13.2
+
+### Better
+
+- **Two install choices, named for what they do.** `whiteboard claude-code install channel` sets
+  up the channel along with the small hook it needs after a resume; `install reminders` adds the
+  hooks that remind the agent of what is open. Both can be installed together.
+- **Installed hooks can be committed.** They run the project's own copy of whiteboard when it
+  depends on it, so they work for everyone with the pinned version.
+
+### Fixed
+
+- **The `npx` fallback fetched the wrong package.** It now runs `npx @bigmistqke/whiteboard`.
+
+### Changes to make
+
+- **`install hooks` is now `install reminders`** (and the same for `uninstall`).
+
+## 0.13.1
+
+### Fixed
+
+- **The Claude Code channel works after resuming a session.** It followed no pages until the
+  server was reconnected; it now picks up the resumed session.
+
+## 0.13.0
+
+### New
+
+- **`whiteboard claim <page>`** makes an existing page this session's, so its answers come to this
+  session's channel.
+
+### Better
+
+- **Comment threads keep their width** when a reply holds a long line; code scrolls on its own and
+  long words wrap.
+- **The list of chats no longer on the page** keeps its title at the top while you read it.
+
+### Fixed
+
+- **Code blocks stopped working on a long-running server** with "fail to memory allocation". The
+  server no longer runs out of memory as its config reloads.
+
+## 0.12.0
+
+### New
+
+- **`whiteboard --version`** prints the version that runs.
+- **One wait for several pages.** `wait` and `watch` take `--page` more than once, and each page
+  shows the agent listening.
+
+### Better
+
+- **Your place on the page holds** whatever moves the content above it: a chat message, an image
+  loading, a block appearing. This works in Safari too.
+- **A new message in one chat no longer shifts the page** while you read another.
+- **In a list that changed, only the new items are marked**, not the whole list.
+- **A comment whose passage was rewritten** waits where the passage was, not at the top of the
+  page. Comments with nothing left of their place are listed after the page, each with its quote.
+
+### Fixed
+
+- **A page with an image folder of the same name** could not be opened; the folder hid it.
+
+### For agents
+
+- **Never poll `whiteboard events`** for answers: it listens to nothing, so pages show no agent.
+  Wait on all your pages in one wait.
+
+## 0.11.0
+
+### New
+
+- **Answers come straight into a Claude Code session.** The channel pushes each answer on the
+  session's pages into the conversation, so the agent needs no wait. `whiteboard claude-code
+  install` sets it up in `.mcp.json` along with the hooks; Claude Code needs its
+  development-channels flag. `whiteboard claude-code uninstall` takes it out again, and both can
+  act on only the hooks or only the channel.
+- **A `:when` works in any heading**, showing the time above it as on a timeline step.
+
+### Better
+
+- **A form folds as soon as the agent has its answer**, marked "received" with a ring of its own,
+  then "decided" once the agent is done with it.
+- **Channel messages say what was chosen**, not which button sent the form.
+
+### Changes to make
+
+- **`whiteboard ack` is now `whiteboard handled`.** Existing logs are converted on their own.
+
+## 0.10.0
+
+### New
+
+- **`whiteboard status` is the inbox.** Across all pages it lists answers still to handle, chats
+  waiting for a reply, and questions still open.
+
+### Better
+
+- **Answers are no longer lost.** An answer stays until the agent has handled it, by replying or by
+  `whiteboard ack <id>`. A wait prints every answer not handled yet at once, and one seen before
+  comes back marked `"again": true`.
+- **One wait per page.** A second wait on the same page is refused and says what holds it;
+  `--force` takes it over.
+- **With the table of contents docked**, the page centres in the space beside it.
+
+### Fixed
+
+- **The "unread" toast** for a message in a chat no longer on the page now opens that list and
+  shows the message.
+
+### Changes to make
+
+- **`whiteboard pick` is now `whiteboard ack`**, and `wait --count` is gone.
+
+## 0.9.3
+
+### Better
+
+- **Chats no longer on a page are folded.** The chats whose form or block left the page sit in a
+  closed details under the page, which says how many there are, instead of taking a screen of
+  their own.
+
+### Fixed
+
+- **`--help` never runs the command.** `whiteboard wait --help` used to wait, hand out the next
+  answer and mark it picked up. Now `--help` (or `-h`) after any command, a plugin's commands
+  included, prints its help and does nothing else. `whiteboard help <command>` says the same.
+
+### For agents
+
+- **Clear one chat's messages:** `whiteboard chat prune <page> <chat>` removes that chat's
+  messages from the log and keeps the page. Run it when a question or chat block goes off a page
+  for good, so its talk doesn't linger.
+
+## 0.9.2
+
+### Better
+
+- **Space inside a container follows the page's order.** In a form, card, callout, details or
+  timeline step, a heading now sits closer to its own text than to what came before, and a nested
+  timeline gets a step's space around it, so content there no longer reads as one cramped block.
+
+## 0.9.1
+
+### Better
+
+- **Space follows what belongs together.** A heading sits closer to what it heads than to the
+  section before, paragraphs sit closer to each other than to a table or code block, and headings
+  in a row don't add up their gaps. Code is set slightly smaller than the text, so it reads the
+  same size.
+- **An answered form sits like a paragraph**, without the extra room an open form's ring needs.
+
+## 0.9.0
+
+### Better
+
+- **One text size for the page and its controls.** The article's text is no longer oversized next
+  to buttons and inputs, lines are a little tighter, headings are clear steps above the text, and a
+  form's question reads as its title.
+- **Even spacing.** The space between parts of a page comes from a few named steps instead of
+  dozens of one-off numbers, and lists, callouts and blocks inside list items sit closer.
+- **Forms read as one set.** Field labels look like option labels, one-line fields are all the
+  same height, selects match the other fields, and an option's explanation hangs under its label.
+  The ring around an open form has small, neat corners.
+- **Wide blocks stay inside their container.** A wide grid or code block in a form, list item,
+  card, details or callout keeps to its width, and a grid takes as many columns as fit.
+- **No count line above the page.** The corner's toasts, the tab title and the header already say
+  what is unanswered and unread.
+- **The unread toast can be closed** with its ✕, without marking the messages read. It comes back
+  with the next new message.
+
+## 0.8.0
+
+### Better
+
+- **Long code lines stay whole.** A code block keeps its lines and scrolls sideways, in a chat
+  message too. Write `{wrap}` on the fence to wrap them instead.
+- **Tables in a chat message keep their words whole** and scroll sideways when too wide, instead
+  of squeezing columns to a letter each.
+- **Faster status.** A page's questions are read again only when its file changes, so status, page
+  lists and the overview answer in milliseconds instead of hundreds.
+
+### Fixed
+
+- **A tab catches up after a server restart.** A tab that was in the background while the server
+  restarted now picks up new browser code, new styles and a `whiteboard scroll` it missed, once it
+  is back.
+- **Code in chats, in Safari and other WebKit browsers:** a scrollbar no longer hangs over the
+  line after the block, and a chat or form no longer grows past the page's edge.
+- **The fallback never takes an answer another wait already picked up.**
+
+### Changes to make
+
+- **Plugins put their parts in slots.** A plugin of your own that used `shell`, the `asset` from
+  `setup`, or `api.corner()` moves its markup to `slots` (`header`, `aside`, `bottom`, `overlay`,
+  `corner`, and `head`) and its browser module to `client`, then mounts with `api.slot(name, el =>
+  …)`.
+
+## 0.7.0
+
+### New
+
+- **Timelines are built in.** Steps in order down a line, with a time and a badge per step. A
+  timeline inside a step is that step's sub steps, drawn a level in, to any depth. A quote in a
+  step is an ordinary quote.
+- **What you send shows at once.** An answer, chat message or comment appears right away in grey
+  while it is on its way, takes its own colour once the server has it, and turns red if it never
+  got there. A send that hears nothing back is tried again, never sent twice. A form's button says
+  "Sending…", "✓ Sent" or "Try again".
+- **Toasts are short**, with any further explanation folded under a ▸.
+
+### Better
+
+- **The table of contents is built in**, and lists headings down to `######`, nested under their
+  sections. Its header button shows when the panel is open, and a heading's badge is left out of
+  its entry.
+- **A badge at the end of any heading** sits at its right edge, level with the text.
+- **A form says where its answer stands** beside its send button and in its outline: blue while
+  unanswered, grey while on its way or waiting for the agent, red when it couldn't be sent.
+- **The shared server stays fast with many tabs open.** What waits in other projects is pushed to
+  pages, instead of every tab asking every few seconds.
+
+### Fixed
+
+- **Seven or more tabs work.** With six tabs of the shared server open, a seventh didn't load and
+  a form's answer could hang on "sending". Pages now listen over a WebSocket.
+- **A chat message taller than the window** is marked read once you scroll through it.
+- **A failed resend** says it couldn't send, rather than that the last answer waits.
+
+### Changes to make
+
+- **Timeline steps:** a heading below a step's level is now an ordinary heading in the step. Write
+  sub steps as a nested timeline (the outer one with more colons), and a takeaway as a callout
+  rather than a quote.
+
+## 0.6.1
+
+### Fixed
+
+- **An unreadable machine config is an error**, naming what to grant, instead of being taken as no
+  config, which made a command start a project server beside the shared one.
+
+## 0.6.0
+
+### New
+
+- **One server for many projects.** A machine config (`~/.config/whiteboard/config.json`) groups
+  projects into entries by include and exclude globs, and one shared server serves them all under
+  their paths. Start it yourself with `whiteboard serve`, outside the agents' sandboxes;
+  `whiteboard paths` prints what a sandbox wrapper should grant it. Commands never start it.
+- **An overview of every project** at `/` of the shared server, with what waits first, each
+  project's documents folded by folder. A page's menu of what waits lists the entry's other
+  projects.
+- **Terminal output on a page.** An `ansi` fence draws output as its terminal showed it, colours
+  and all. `title=` puts it in a window.
+- **Badges anywhere:** `:badge[done]` works in any heading, table cell, list item or sentence.
+- **A lightbox around any block.** `:::grid{compose=lightbox}` opens its pictures large on a click,
+  with ← → stepping through them.
+- **A window around any block** with `compose=window`: `::image{src compose=window}`, a mermaid
+  fence, a grid.
+
+### Better
+
+- **Diff fences** take a bare `@@` hunk and `---`/`+++` file names without `diff --git`.
+- **Code in a chat message wraps** at the bubble's edge instead of widening the chat and page.
+- **Steps remember the step you were on** when one is added before it.
+
+### Fixed
+
+- **A busy machine no longer takes a running server for gone**: it gets 5 seconds to answer, not
+  800 ms.
+
+### For agents
+
+- **The fallback covers a whole entry.** A `wait` or `watch` without `--page` in a project of an
+  entry takes what no other listener in any of its projects would, and says which project each
+  answer is from.
+
+### Changes to make
+
+- **Badges:** a grid card's `{done}` at the end of its heading becomes `:badge[done]`.
+- **The gallery block is gone:** use `:::grid{compose=lightbox}`.
+- **Windows:** `bare` is gone; `::image`, `::video` and `::iframe` are plain without
+  `compose=window`. A window's title comes from `title` or the block's label.
+- **Plugin authors:** `ctx.sections()` is now `ctx.items()`, where a heading or a `---` starts an
+  item.
+
+## 0.5.0
+
+### New
+
+- **Build a static site:** `whiteboard build` renders pages once as plain HTML with their images
+  and styles, leaving out what is only for writing them (forms, chats, comments, drafts). The
+  config's `build` names the pages, what to skip and where it goes.
+- **Drafts:** `:::draft[label] … :::` marks content as a draft while a page is written. A build
+  leaves it out.
+- **Steps:** `:::steps[label]` shows one item at a time, with tabs or ‹ › between them, for an A/B,
+  a procedure or design versions.
+
+### Better
+
+- **Frontmatter is YAML**, as other markdown tools read it: nested fields, lists and `true` work.
+  Frontmatter that doesn't parse is said on the page.
+- **The table of contents fits its entries**, between a minimum and maximum width you can set with
+  `toc({ minWidth, maxWidth })` or per page.
+
+### Fixed
+
+- **Closing a page** no longer flashes an error now and then as it goes.
+
+### Changes to make
+
+- **Plugin settings live under `plugins:`** in a page's frontmatter: write `plugins: { toc: true }`
+  (or its settings) instead of a top-level `toc:`.
+
+## 0.4.0
+
+### New
+
+- **Windows for any content:** `:::window[label] … :::` puts markdown in a window, and
+  `::image[label]{src}` and `::video[label]{src loop autoplay muted poster}` show one file in one.
+  A window can fill the browser and go back with Esc.
+- **A decided form folds into a card**: what was chosen in bold, what was written under it, and
+  "decided · change" to open it again. Its chat folds with it into "💬 n messages", and opens by
+  itself when the agent's reply is unread.
+- **Theme with fewer lines.** Sizes, spacing, corners and layers are CSS variables, and each colour
+  is one `light-dark()` pair, so `--accent: light-dark(#c2410c, #fb923c)` sets both themes.
+- **Plugin browser code can be TypeScript**, served with its types stripped.
+
+### Better
+
+- **Selects open in the page's look** where the browser allows it (Chromium).
+
+### Fixed
+
+- **What you type survives the page's first update** after it loads.
+- **A chat being written in** no longer folds away when its form is decided.
+- **A page written while its tab was connecting** shows up instead of staying "Not found".
+
+### Changes to make
+
+- **Plugin authors:** a plugin's browser files go in its `public/` folder; only that is served.
+  Values on the browser api are now called to read and `.on(fn)` to follow:
+  `api.events.on(…)` replaces `onEvents`, likewise `onListeners`, `onForms` and `onTheme`.
+  A plugin reads frontmatter with `page.frontmatter()`.
+
+## 0.3.1
+
+### Fixed
+
+- **Toasts show above comment threads**, which could cover them.
+
+### Changes to make
+
+- **The table of contents is per page:** add `toc: true` to a page's frontmatter, or use
+  `toc({ always: true })` in the config for every page.
+
+## 0.3.0
+
+### New
+
+- **A table of contents beside the page**, with the section being read marked and a dot where
+  something waits. Turn it on with `toc()` in the config.
+- **An answer not on the list.** Mark an option `other` (`:radio[Other]{name=when other}`) and it
+  gets a text box for the reader's own answer.
+- **Sections that stay in view.** An open details keeps its title at the top while you scroll it,
+  nested ones stacked, and closing it from there takes you back to its title.
+- **A styled "Not found" page** that turns into the page once it is written.
+
+### Better
+
+- **One kind of toast** in the corner for everything: "→ unanswered (n)", "→ unread (n)", "↓ new",
+  each taking you to the next one.
+- **Typing keeps its place.** New content above a form, chat or comment thread no longer takes the
+  focus from the box you type in, or moves it on screen.
+- **An unanswered form is outlined** without a label, and new-content marks no longer squeeze a
+  folded form's text.
+- **The overview's sort control** matches the header's buttons, and a sorted list stays sorted
+  through updates.
+
+### Fixed
+
+- **An answer can't go to the wrong question.** On a page with two similar forms, an update could
+  move one form's picked option onto the other.
+- **The fallback no longer steals an answer** from a wait that just started.
+
+### For agents
+
+- **Close a page that did its job:** `whiteboard close <page>` removes it and its events.
+- **Change the log without editing it by hand:** `whiteboard prune <page>` removes a page's events
+  (or one type, or one event); `whiteboard edit <event id> --data <json>` changes your own event.
+- **Point the reader at a place:** `whiteboard scroll <page> <where>` scrolls open tabs to a
+  heading, form or text and lights it up.
+- **Reminders to wait again.** A `wait` says what is still unanswered and how to wait again, and the
+  Claude Code Stop hook continues the turn once when questions have nobody listening.
+
+## 0.2.1
+
+### Fixed
+
+- **A form's chat stays** when new content is added before the form, instead of coming back empty
+  until a reload.
+
+## 0.2.0
+
+The first release of `@bigmistqke/whiteboard`: a whiteboard for you and your agent. The agent
+writes markdown pages, you read them live in the browser next to the conversation, and when it
+needs something from you it puts a form on the page and waits for your answer.
+
+### New
+
+- **Live markdown pages.** `whiteboard show <page>` starts the project's server and prints the
+  page's address. Every save updates the open tab, and what changed is marked until you've seen it.
+- **Forms and answers.** `:::form` with radios, checkboxes, fields and buttons; `whiteboard wait`
+  hands the agent the answer. Each form has a chat under it, and a decided form folds into its
+  answer.
+- **Comments and chats.** Comment on any line of a page, in threads the agent answers. Messages
+  are markdown.
+- **Blocks for showing things:** grids of cards, diagrams, highlighted code and diff fences for
+  reviews, iframes in a window of their own, and repository files and folders rendered under
+  `/-/`. `#12` and `!34` link to issues and pull requests.
+- **What waits for you, wherever you are:** a header inbox, an overview of the project's pages, and
+  toasts for unanswered questions and unread messages. The header's dot says whether an agent is
+  listening.
+- **Plugins.** Every block is a plugin, and a project can add its own in `.whiteboard/config.ts`.
+  Opt-in plugins add a terminal drawer at the bottom of every page and Claude Code hooks.
+
+### For agents
+
+- **A skill** (`whiteboard skill`) tells the agent how to write pages and wait for answers.
+- **Several agents in one project.** `whiteboard new <name>` claims a page under a free name, and
+  each agent's wait only gets its own pages' answers. A `wait` without `--page` is the fallback for
+  what nobody else listens for.
