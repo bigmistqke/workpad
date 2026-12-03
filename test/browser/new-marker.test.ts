@@ -188,6 +188,27 @@ test('new marker: a marked copy of a card edited leaves its seen original unmark
   assert.deepEqual(problems(await runPage(edits, undefined, 480)), [])
 })
 
+test('new marker: a mark that follows its content counts a copy seen, its mark fading, as seen', { timeout: 60000 }, async () => {
+  // the fuzz test's seed 31, 900px: copies of "Card one", some marked and unseen, one seen with its
+  // mark fading; then an update replaces the marked copies' elements: one mark goes back on a copy
+  const edits = [
+    { op: 'card-title', a: 835, b: 749, text: 'alpha 1', kind: 'p' },
+    { op: 'list-edit', a: 75, b: 931, text: 'tango 2', kind: 'list' },
+    { op: 'list-remove', a: 730, b: 572, text: 'echo 3', kind: 'list' },
+    { op: 'insert-block', a: 713, b: 760, text: 'tango 4', kind: 'p' },
+    { op: 'card-list-edit', a: 833, b: 772, text: 'tango 5', kind: 'grid' },
+    { op: 'card-dup', a: 634, b: 34, text: 'bravo 6', kind: 'h' },
+    { op: 'card-title', a: 278, b: 277, text: 'oscar 7', kind: 'list' },
+    { op: 'block-dup', a: 818, b: 833, text: 'tango 8', kind: 'p' },
+    { op: 'list-edit', a: 373, b: 68, text: 'tango 9', kind: 'h' },
+    { op: 'list-swap', a: 45, b: 449, text: 'tango 10', kind: 'grid' },
+    { op: 'card-dup', a: 817, b: 538, text: 'echo 11', kind: 'h' },
+    { op: 'block-dup', a: 724, b: 962, text: 'tango 12', kind: 'p' },
+    { op: 'card-list-insert', a: 408, b: 870, text: 'tango 13', kind: 'grid' },
+  ]
+  assert.deepEqual(problems(await runPage(edits, undefined, 900)), [])
+})
+
 test('new marker: two form cards swapped mark nothing', { timeout: 60000 }, async () => {
   assert.deepEqual(problems(await runPage([{ op: 'card-swap', a: 1, b: 0, text: '' }])), [])
 })

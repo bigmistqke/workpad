@@ -147,6 +147,9 @@ setInterval(() => {
 
 function markSeen(el: Element) {
   if (!unseen.delete(el)) return
+  // a seen copy of its content now (trackUpdate)
+  const k = markedAs.get(el)
+  if (k) seenShowing.set(k, (seenShowing.get(k) ?? 0) + 1)
   el.classList.add('wp-new-seen')
   setTimeout(() => el.classList.remove(...MARKS), FADE_MS)
   saveSeen(mainEl)
@@ -597,7 +600,8 @@ export function trackUpdate(main: HTMLElement, previous: string[], next: string[
       const els = showing.get(k) ?? []
       let room = Math.min(
         lost.filter(l => l === k).length,
-        els.length - (seenShowing.get(k) ?? 0) - els.filter(el => el.closest('.wp-new')).length,
+        // less those marked unseen already (one seen, its mark fading, is a seen copy)
+        els.length - (seenShowing.get(k) ?? 0) - els.filter(el => [...unseen].some(u => u.contains(el))).length,
       )
       for (const el of els) {
         if (room <= 0) break
