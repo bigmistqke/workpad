@@ -1487,6 +1487,9 @@ export function createServer(
       if (p === '/api/status') return sendJson(res, 200, await status(q.page || null))
       if (p === '/api/listeners') return sendJson(res, 200, listenersFor(q.page ?? null))
       if (p === '/api/stamps') return sendJson(res, 200, stamps())
+      // the plugins' event types handed to an agent, as this server counts them in its status: a
+      // hand-out that runs for long (a channel) takes them from here too (liveForAgent in bin/workpad.ts)
+      if (p === '/api/handed-out') return sendJson(res, 200, [...(await config()).handedOut])
       if (p === '/api/listen' && url.searchParams.has('unfollowed')) {
         // on the pages no one follows, told which they are as they change
         const stop = unfollowed(listenerOf(url.searchParams), pages =>

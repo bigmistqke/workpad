@@ -160,8 +160,9 @@ test('the Stop hook: a form whose chat talked is no reason by itself to go on', 
     JSON.parse(stop(false).stdout).hookSpecificOutput.additionalContext,
     /nobody listens for logger; still open: logger \(its chat talked: --settles if it decided it\)/,
   )
-  // a wait listens for it: nothing else is left, and the turn ends, though its chat talked
-  const wait = proj.spawn('listen', '--wait', '--page', 'mine')
+  // a wait listens for it: nothing else is left, and the turn ends, though its chat talked. The
+  // session's own wait: one without it would be handed the session's message and stop at once
+  const wait = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: session }, 'listen', '--wait', '--page', 'mine')
   t.after(() => wait.kill())
   await until('the turn ends', async () => !stop(false).stdout.trim() || null)
 })

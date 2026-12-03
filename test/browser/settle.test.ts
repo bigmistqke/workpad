@@ -85,6 +85,10 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
   await until('Settle back', () => button('logger', 'Settle').count().then(n => n === 1 || null))
   assert.equal(await page.locator('form[name=logger] > .wp-form-settled').count(), 0)
   assert.ok(proj.events().some(e => e.type === 'form:reopen' && e.data.form === 'logger'))
+  // handed to the agent too, and counted received
+  const reopened = proj.run(['listen', '--wait', '--page', 'p', '--timeout', '10'])
+  assert.ok(reopened.stdout.split('\n').some(l => l && JSON.parse(l).type === 'form:reopen'), reopened.stdout)
+  assert.doesNotMatch(proj.cli('status', '--page', 'p'), /no agent received/)
 
   // an empty box: it just settles
   await button('cache', 'Settle').click()

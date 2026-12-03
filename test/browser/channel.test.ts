@@ -510,3 +510,70 @@ test(
     assert.equal(count(theirs.id, again), 0, "the other agent's message it had")
   },
 )
+
+test("the channel pushes the reader's settle and reopen from a form's chat, as received", { timeout: 60000 }, async t => {
+  const proj = await project({ config: CONFIG })
+  t.after(() => proj.close())
+  pageOf(proj, 's1', 'mine')
+  const ch = await channel(proj, 's1')
+  await pingpong(proj, ch, 's1')
+  await until('it listens on its page', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
+  const reader = (id: string, type: string) =>
+    fs.appendFileSync(
+      path.join(proj.dir, '.workpad', 'events.ndjson'),
+      JSON.stringify({ id, ts: new Date().toISOString(), page: 'mine', type, action: null, data: { form: 'q' } }) + '\n',
+    )
+  reader('settle1', 'form:settle')
+  const settled = await until('the settle pushed', () => pushed(ch).find(m => m.meta.id === 'settle1'))
+  assert.equal(
+    settled.content,
+    'mine: settled form q from its chat (id settle1; `workpad thread settle1` shows it with its question)',
+  )
+  assert.deepEqual(settled.meta, { page: 'mine', id: 'settle1', type: 'form:settle' })
+  reader('reopen1', 'form:reopen')
+  const reopened = await until('the reopen pushed', () => pushed(ch).find(m => m.meta.id === 'reopen1'))
+  assert.match(reopened.content, /^mine: reopened form q \(id reopen1;/)
+  await until('both received', () =>
+    ['settle1', 'reopen1'].every(id => proj.events().some(e => e.type === 'workpad:received' && e.data.event === id)) || null,
+  )
+  assert.doesNotMatch(proj.cli('status', '--page', 'mine'), /no agent received/)
+})
+
+test(
+  'a channel that runs older plugin code than the server still pushes what the server hands out to an agent',
+  { timeout: 60000 },
+  async t => {
+    // the channel lives as long as its session; the server restarted since on code whose plugin hands
+    // out an event the channel's own copy doesn't know. Here: the config gives the plugin only to a
+    // process without OLD_CODE, so the server has it and the channel doesn't
+    const proj = await project({
+      config:
+        `import claude from '@bigmistqke/workpad/claude'\n` +
+        `const notes = { name: 'notes', events: { 'notes:new': { handOut: true } } }\n` +
+        `export default { plugins: [claude(), ...(process.env.OLD_CODE ? [] : [notes])] }\n`,
+    })
+    t.after(() => proj.close())
+    pageOf(proj, 's1', 'mine')
+    const child = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: 's1', OLD_CODE: '1' }, 'claude', 'channel')
+    const sent = () =>
+      child
+        .output()
+        .split('\n')
+        .filter(Boolean)
+        .map(l => JSON.parse(l))
+    const call = (msg: object) => child.stdin!.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n')
+    call({ id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {} } })
+    await until('initialized', () => sent().find(m => m.id === 1) ?? null)
+    call({ method: 'notifications/initialized' })
+    const ch = { sent, call, child }
+    await pingpong(proj, ch, 's1')
+    await until('it listens on its page', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
+    fs.appendFileSync(
+      path.join(proj.dir, '.workpad', 'events.ndjson'),
+      JSON.stringify({ id: 'n1', ts: new Date().toISOString(), page: 'mine', type: 'notes:new', action: null, data: {} }) + '\n',
+    )
+    await until('the note pushed', () => pushed(ch).find(m => m.meta.id === 'n1'))
+    await until('received', () => proj.events().some(e => e.type === 'workpad:received' && e.data.event === 'n1') || null)
+    assert.doesNotMatch(proj.cli('status', '--page', 'mine'), /no agent received/)
+  },
+)

@@ -539,12 +539,36 @@ function configStamp(proj: Project): string {
 /**
  * Which event types reach an agent, kept up to date for as long as `signal` doesn't abort: a hand-out
  * that runs for long (the channel, a `listen` without --wait) hears of a plugin added to the config
- * after it started, rather than leaving that plugin's events for nobody.
+ * after it started, rather than leaving that plugin's events for nobody. It also takes those of the
+ * running server, which counts them in its status: a channel runs as long as its session, with the
+ * plugins' code it loaded then, so a server restarted on newer code (a plugin that hands out a new
+ * event) would count as unreceived what the channel, by its own types, never hands out.
  */
 async function liveForAgent(proj: Project, signal?: AbortSignal): Promise<(type: string) => boolean> {
   let handed = (await projectConfig(proj)).handedOut
   let stamp = configStamp(proj)
+  let served: ReadonlySet<string> = new Set()
+  let asking = false
+  const askServer = async () => {
+    if (asking) return
+    asking = true
+    try {
+      const base = await running(proj)
+      if (!base) return
+      const res = await fetch(`${base}/api/handed-out`, { signal: AbortSignal.timeout(5000) })
+      // a server from before this route answers 404: its types are this process's own
+      if (res.ok) served = new Set((await res.json()) as string[])
+    } catch {
+      // no server, or a busy one: the types from before
+    } finally {
+      asking = false
+    }
+  }
+  await askServer()
+  // the server's change only with a restart: asked less often than the config is looked at
+  let ticks = 0
   const timer = setInterval(() => {
+    if (++ticks % 5 === 0) void askServer()
     const now = configStamp(proj)
     if (now === stamp) return
     stamp = now
@@ -556,7 +580,7 @@ async function liveForAgent(proj: Project, signal?: AbortSignal): Promise<(type:
   }, 2000)
   timer.unref()
   signal?.addEventListener('abort', () => clearInterval(timer))
-  return type => forAgent(handed)(type)
+  return type => forAgent(handed)(type) || served.has(type)
 }
 
 /**
@@ -1838,14 +1862,14 @@ async function holdUnfollowed(
     const there = p.dir === proj.dir ? proj : projectAt(p.dir)
     if (!there) return
     reading.push(
-      projectConfig(there).then(({ handedOut }) => {
+      liveForAgent(there, signal ? AbortSignal.any([stop, signal]) : stop).then(isForAgent => {
         if (stop.aborted) return
         void handOut(
           there.eventsFile,
           { page: p.page, exact: true, type },
           (e, again) => onEvent(e, again, shared ? { project: p.dir, url: `${origin}${p.base}/${address(e.page)}` } : null),
           {
-            forAgent: forAgent(handedOut),
+            forAgent: isForAgent,
             agent,
             mark,
             readerOnly: true,
@@ -1964,7 +1988,7 @@ async function entryListen(entry: string, f: EventFilter, agent: string | null, 
   const update = everyProject((p, signal) => {
     const proj = projectAt(p.dir)
     if (!proj) return
-    void projectConfig(proj).then(({ handedOut }) =>
+    void liveForAgent(proj, signal).then(isForAgent =>
       handOut(
         proj.eventsFile,
         { type: f.type },
@@ -1972,7 +1996,7 @@ async function entryListen(entry: string, f: EventFilter, agent: string | null, 
           console.log(JSON.stringify({ ...e, project: p.dir, url: `${origin}${p.base}/${page(e.page)}` }))
           if (++total >= count) done.abort()
         },
-        { forAgent: forAgent(handedOut), agent, aliases, signal: AbortSignal.any([signal, done.signal]) },
+        { forAgent: isForAgent, agent, aliases, signal: AbortSignal.any([signal, done.signal]) },
       ),
     )
   })
