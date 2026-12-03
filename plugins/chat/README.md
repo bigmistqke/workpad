@@ -8,9 +8,12 @@ its frontmatter, a project with `chat({ page: false })` in its config, and a
 page with a chat named `page` of its own keeps just that.
 
 On the page a chat is a window, its title in its bar (its label, else its
-name; in a form, its name there, `pick` and not `logger/pick`) and, while it
-has messages not read yet, the dock's badge with how many, left of its ↘. In a form it is a
-band across the form's window instead, edge to edge, the same bar on top. It shows its last four messages and the box to reply
+name) and, while it has messages not read yet, the dock's badge with how
+many, left of its ↘. In a form it is a band across the form's window
+instead, edge to edge, the same bar on top, with a speech bubble where the
+title is (the form's bar names the question; the title is said on hover, to
+a screen reader, and in the dock, as its name in the form: `pick`, not
+`logger/pick`). It shows its last four messages and the box to reply
 in; with more, a line above them ("12 earlier · open in the dock") opens
 them all in the dock. The reader can add it to the dock at the bottom right
 of the window (its panel opens there); the window stays where it is, its ↘

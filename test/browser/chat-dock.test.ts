@@ -70,7 +70,7 @@ test('a chat in the dock stays in the page: ↘ docks it and opens its panel, ×
   await page.goto(proj.url('q'))
   const win = page.locator('form[name=pick] .wp-chat-window')
   await until('its message', () => win.locator('.wp-chat-message').count())
-  assert.equal(await win.locator('.wp-window-title').textContent(), 'pick')
+  assert.equal(await win.getAttribute('data-title'), 'pick')
   assert.deepEqual(await bubbles(page), [], 'the dock holds only what the reader put there')
   assert.ok(await page.locator('#wp-chat-dock .wp-chat-more').isVisible(), 'the (…) is there')
   const dockButton = win.locator('[data-wp-chat-dock]')

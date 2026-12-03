@@ -10,7 +10,9 @@
 // there are any), and a button that adds it to the page's dock at the bottom right
 // (src/client/page/dock.ts) and opens its panel there. Its title is its label, else its name: in a
 // form, its own name in it (`pick`, not `logger/pick`; the form's own chat, the form's name). The
-// window carries it (`data-title`), so the dock and a finished question's bars name it the same. Under the bar, its last few messages (LAST) and the box to reply in; more than that,
+// window carries it (`data-title`), so the dock and a finished question's bars name it the same.
+// In a form its bar shows a speech bubble instead of the title (the form's bar names the question),
+// its title on hover and to a screen reader. Under the bar, its last few messages (LAST) and the box to reply in; more than that,
 // a line above them says how many came earlier and opens the panel, which has them all. The window
 // stays where it is while the chat is in the dock: the panel draws the chat's messages and box again
 // (`view`), from the same messages, with the same draft.
@@ -330,7 +332,24 @@ function Chat(props: ChatProps) {
     >
       <div class="wp-window-bar">
         <span class="wp-window-name">
-          <span class="wp-window-title">{chatTitle(props)}</span>
+          {/* in a form, a speech bubble for its title: the form's bar names the question; its
+              title is said to a screen reader and on hover, and in the dock */}
+          <Show when={props.form} fallback={<span class="wp-window-title">{chatTitle(props)}</span>}>
+            <span class="wp-chat-icon" role="img" aria-label={`chat ${chatTitle(props)}`} title={chatTitle(props)}>
+              <svg
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+                stroke-linejoin="round"
+              >
+                <path d="M3 3h10a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5H7.5L4.5 14v-2.5H3A1.5 1.5 0 0 1 1.5 10V4.5A1.5 1.5 0 0 1 3 3z" />
+              </svg>
+            </span>
+          </Show>
         </span>
         {/* how many are unread: the dock's badge (base.css .wp-unread-badge), left of the ↘ */}
         <Show when={fresh()}>{n => <span class="wp-unread-badge">{n()}</span>}</Show>

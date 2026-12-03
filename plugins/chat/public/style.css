@@ -240,3 +240,11 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* a chat in a form: a speech bubble in its bar for its title (client.tsx), the bar's muted colour */
+.wp-chat-icon {
+  display: inline-grid;
+  place-items: center;
+  height: 24px;
+  color: var(--muted);
+}

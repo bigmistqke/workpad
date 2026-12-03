@@ -131,15 +131,25 @@ test('form window: its bar holds the title and the state; chats are bands across
   }
   const pick = chats.nth(0)
   assert.ok(await pick.evaluate(c => c.classList.contains('wp-window-band')))
-  // its title without the form's name, and no count
-  assert.equal(await pick.locator('.wp-window-bar .wp-window-title').textContent(), 'pick')
+  // in a form: a speech bubble for its title (the form's bar names the question), no count
+  assert.equal(await pick.locator('.wp-window-bar .wp-window-title').count(), 0)
+  const icon = pick.locator('.wp-window-bar .wp-chat-icon')
+  assert.equal(await icon.getAttribute('aria-label'), 'chat pick')
+  assert.equal(await icon.locator('svg').getAttribute('stroke'), 'currentColor')
+  assert.equal(await pick.getAttribute('data-title'), 'pick', 'the dock still names it')
   assert.equal(await pick.locator('.wp-window-bar .wp-window-count').count(), 0)
   // its last four, and its box
   await until('drawn', async () => (await pick.locator('.wp-chat-home .wp-chat-message').count()) === 6 || null)
   assert.equal(await pick.locator('.wp-chat-home .wp-chat-message:visible').count(), 4)
   assert.ok(await pick.locator('.wp-chat-home textarea').isVisible())
   // the own chat, placed: Settle in its box, as in every chat of the form
-  assert.equal(await chats.nth(1).locator('.wp-window-bar .wp-window-title').textContent(), 'logger')
+  assert.equal(await chats.nth(1).locator('.wp-window-bar .wp-chat-icon').getAttribute('aria-label'), 'chat logger')
+  // the box and its buttons: one height
+  const heights = await chats
+    .nth(1)
+    .locator('.wp-chat-new')
+    .evaluate(row => [...row.querySelectorAll('textarea, button')].map(el => el.getBoundingClientRect().height))
+  assert.equal(new Set(heights).size, 1, `one height: ${heights.join(' ')}`)
   assert.ok(await pick.locator('.wp-chat-settle').isVisible(), 'a chat written in the form settles it too')
   await shoot(page, 'form-window-open', 'form[name=logger]')
 

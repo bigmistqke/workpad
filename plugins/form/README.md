@@ -167,8 +167,9 @@ lone button that starts something) can leave its chat out:
 **More chats in a form**, between its prose: a chat block written in a form
 is one of its chats, named in the form, `<form>/<name>`. A bare `::chat`
 there is the form's own chat, put there instead of at its foot. Each shows
-as a band across the form, edge to edge: its bar (its title, `pick` for
-`logger/pick`, and the dock's unread badge while there is any, ↘), its last
+as a band across the form, edge to edge: its bar (a speech bubble, the
+form's bar naming the question; the dock names it `pick` for `logger/pick`;
+and the dock's unread badge while there is any, ↘), its last
 four messages and its box. Settle works from any of
 them, and `workpad append --settles` without names settles the form from
 any of them.

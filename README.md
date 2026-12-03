@@ -716,9 +716,9 @@ Not started.
   it: a message is never a submit. `:::chat{name=…}` puts one anywhere,
   and in a form adds another chat to it, between its prose. A form is a
   window: its bar holds the question and where it stands ("● unanswered").
-  Each chat is a window where it is (in a form, a band across the form's),
-  its title in its bar (its label, else its name: `pick`, not
-  `logger/pick`) and, while you have unread messages there, the dock's
+  Each chat is a window where it is (in a form, a band across the form's,
+  a speech bubble in its bar for its title), its title in its bar (its
+  label, else its name) and, while you have unread messages there, the dock's
   badge with how many, left of its ↘; it shows its last four messages and
   the box to reply in ("12 earlier · open in the dock" above them opens
   the rest). Its ↘ adds it to the dock at the bottom right and opens it

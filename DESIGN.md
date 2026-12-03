@@ -1227,7 +1227,10 @@ interface above; in the browser, the page module (`src/client/page/`).
    "n new" and, in a finished question, the last message), and an icon (↘, no border or background, flush with the content's
    right edge) that adds it to the dock and opens its panel there. In a
    form it is no window in a window but a band across the form's, edge to
-   edge, the same bar ruled above and below it. Under
+   edge, the same bar ruled above and below it, a speech bubble (an
+   inline SVG in the bar's colour) where its title would be: the form's
+   bar already names the question, and the title said again added nothing;
+   the dock, which has no form around it, names it. Under
    the bar, only its last four messages and the box to reply in, so a long
    talk never pushes the document away; with more, a quiet line above them
    ("12 earlier · open in the dock") does the same as ↘: the panel has them
