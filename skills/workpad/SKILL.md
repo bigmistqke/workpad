@@ -178,15 +178,16 @@ don't fit go in the same table as those that do, with a column that marks
 them.
 
 When you rework a page into this shape, keep every fact; change only
-where it sits. And in a message (a chat reply, your summary in the
-terminal), link to the section or form instead of retelling it.
+where it sits. And in your summary in the terminal, link to the section
+or form instead of retelling it. A reply in a chat is different: it
+carries its answer itself (see Getting answers).
 
 ### The page is the Now
 
 A page shows where things stand, not how they got there. When something
-supersedes part of a page (a chat reply settles a question, a comment
-changes the plan, the user decides in the terminal), rework the page in the
-same turn, before you end it:
+settles part of a page (a chat ends in a decision, a comment changes the
+plan, the user decides in the terminal), rework the page in the same turn,
+before you end it:
 
 - **Replace** the text it supersedes. Don't append "Update:" under the old
   version: the reader would have to work out which one holds.
@@ -205,8 +206,8 @@ same turn, before you end it:
 - **Fold the path** into one `:::details[How we got here]` at the end: the
   options weighed and why each went, in a few lines, not the transcript.
 
-Keep every fact, as above: only where it sits changes. In your reply in the
-chat, link the section you changed instead of retelling it.
+Keep every fact, as above: only where it sits changes. When a chat
+settled it, end your reply there with a link to the section you changed.
 
 ### While long work runs
 
@@ -257,9 +258,9 @@ decided or explained: that stays prose you rework (above).
   it: a short page with the state and the questions, linking to pages for
   the depth. A reader who calls a page "unreadable" or "too much noise"
   doesn't come back to it.
-- Every question for the reader goes in a form on a page, never only in the
-  terminal or a chat message, so it shows where the reader looks for what
-  waits on them.
+- Every question for the reader goes in a form, on the page or in your
+  chat message, never only in the terminal or in a message's prose, so it
+  shows where the reader looks for what waits on them.
 - Update your page rather than starting a new one for the same topic; changed
   blocks are highlighted for the user, unchanged ones stay quiet.
 - Put the things you need from the user in forms, one form per decision, each
@@ -518,18 +519,27 @@ Each submit of a named form appends one line to the project's
 {"id":"…","ts":"2026-…","page":"plan","type":"deploy-review","action":"Approve","data":{"notes":"…"}}
 ```
 
-**Handle every answer you're given,** however it reached you, with **one**
-of these, once you acted on it:
+**Answer in the chat, whole; the page changes only for what the talk
+settled.** A chat message (a comment: in its thread) gets its answer in
+its chat: the explanation, the options, a diagram go in your reply, not
+on the page. When the talk settled something (a decision, a changed
+plan), rework the page too (The page is the Now) and end the reply with a
+link to the section you changed. A question for the reader that comes up
+there goes in your reply as a form.
 
-- you have something to say about it: **reply in its chat** (a comment: in
-  its thread). The reply handles it; nothing more is needed.
-- you have nothing to say: **`workpad handled <id>`**.
+**Handle every answer you're given,** however it reached you, once you
+acted on it:
+
+- a chat message or a comment: **your reply** handles it.
+  `workpad handled` refuses one.
+- a form's answer: **reply in its chat** when you have something to say
+  about it; else **`workpad handled <id>`**.
 
 Until then it counts as received, not done: you are reminded of it, it is
 handed to you again (marked `"again": true`), and the page shows
-"received" instead of decided. Neither needs the page changed: change it
-only when what you did changes what it says (a plan step done, a
-question taken off).
+"received" instead of decided. A form's answer changes the page only when
+what you did changes what it says (a plan step done, a question taken
+off).
 
 ### Who you are, and your pages
 

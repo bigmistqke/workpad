@@ -16,13 +16,15 @@ can say where its parts are from with a `data-wp-at` attribute.
 
 Replies to a thread come as `comments:reply` (`data.replyTo` is the comment's
 id), and `comments:resolve` when the reader closed it. A thread stays on the
-page until the reader closes it. Answer a comment the way it asks:
+page until the reader closes it. Answer every comment in its thread,
+whole, the reply's markdown on standard input:
+`workpad append --page <file> --type comments:reply --data '{"replyTo":"<comment id>"}' --text-file -`.
+The reply handles it; `workpad handled` refuses a comment.
 
-- **It asks for a change:** edit the page. The thread stays, so say what you
-  changed in a reply if it is not obvious.
-- **It asks a question:** reply in the thread:
-  `workpad append --page <file> --type comments:reply --data '{"replyTo":"<comment id>"}' --text-file -`,
-  the reply's markdown on standard input
+- **It asks a question:** the answer (the explanation, the options, a
+  diagram) goes in the reply, not on the page.
+- **It asks for a change, or the talk settled one:** edit the page, and end
+  the reply with a link to the section you changed.
 
 Your replies show as the agent's, and your own `listen` skips what you
 append, so you don't hear your own replies. Comments and replies are

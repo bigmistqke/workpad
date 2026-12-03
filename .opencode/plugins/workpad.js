@@ -6,7 +6,7 @@ import readline from 'node:readline'
 
 const WORKPAD = ["workpad"]
 const MARK = '[workpad]'
-const ANSWERS_NOTE = "Act on each as on an answer from `workpad listen`. Then handle it with one of: a reply in its chat (`workpad append`), when you have something to say; else `workpad handled <id>`. Nothing more is needed."
+const ANSWERS_NOTE = "Act on each as on an answer from `workpad listen`, then handle it. A chat message or a comment: answer it in its chat or thread, whole (`workpad append`): the answer goes in the reply, not on the page; change the page only for what the talk settled, and end the reply with a link to the section you changed. A form's answer: a reply in its chat when you have something to say, else `workpad handled <id>`. Nothing more is needed."
 
 export const Workpad = async ({ client, directory }) => {
   const env = session => ({ ...process.env, ...(session ? { OPENCODE_SESSION_ID: session } : {}) })

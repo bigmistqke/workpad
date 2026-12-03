@@ -64,9 +64,13 @@ message `#message:<its event id>`; a folded form's chat opens for it.
 
 A message is a `chat:message` event, `{ "chat": "<name>", "text": "…" }`,
 never an answer: under a form it never makes a choice (only the reader can,
-with a message of yours marked `answer`, below). Answer in the same chat, the
-text from standard input (a quoted heredoc: no shell quoting in the markdown)
-or a file (`--text-file reply.md`):
+with a message of yours marked `answer`, below). Answer in the same chat,
+whole: the explanation, the options, a diagram go in your reply, not on the
+page. The page changes only when the talk settled something (a decision, a
+changed plan); then end your reply with a link to the section you changed.
+The reply handles the reader's message; `workpad handled` refuses one. The
+text comes from standard input (a quoted heredoc: no shell quoting in the
+markdown) or a file (`--text-file reply.md`):
 
 ```sh
 workpad append --page <file> --type chat:message --data '{"chat":"<name>"}' --text-file - <<'EOF'
