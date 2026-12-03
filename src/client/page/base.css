@@ -10,6 +10,9 @@
   --wp-window-title-font: var(--serif);
   --wp-window-title-size: 1rem;
   --wp-window-title-weight: 500;
+  /* a one-line field and a button in a row with it: one height (see input, button below), in whole
+     pixels, as a chat's box measures itself (plugins/chat/autosize.ts rounds up) */
+  --wp-control-height: round(up, calc(var(--ui-text) * var(--ui-line-height) + 2 * var(--space-md) + 2 * var(--hairline)), 1px);
   --bg: light-dark(#fdfdfc, #131417);
   --surface: light-dark(#ffffff, #191a1e);
   --text: light-dark(#1b1c1e, #e4e5e7);
@@ -868,11 +871,17 @@ select {
   padding: var(--space-md) var(--space-lg);
   max-width: 100%;
 }
-/* every one-line field the same height, whatever the browser draws inside it (a date's parts, a
-   select's own button) */
+/* every one-line field the same height (--wp-control-height), whatever the browser draws inside it
+   (a date's parts, a select's own button); a textarea at least that, so one of one row (a chat's
+   box) is as tall as a field */
 input:not([type='checkbox'], [type='radio'], [type='range']),
 select {
-  height: calc(var(--ui-text) * var(--ui-line-height) + 2 * var(--space-md) + 2 * var(--hairline));
+  box-sizing: border-box;
+  height: var(--wp-control-height);
+}
+textarea {
+  box-sizing: border-box;
+  min-height: var(--wp-control-height);
 }
 input::-webkit-datetime-edit,
 input::-webkit-datetime-edit-fields-wrapper {
@@ -916,6 +925,16 @@ button {
 }
 button:hover {
   border-color: var(--muted);
+}
+/* a button in a row with a field (beside it, or beside its label): the field's height, whatever its
+   own font and padding, so the two line up (a chat's box and its Ask, a form's field and button) */
+:is(
+    :has(> :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='hidden']), textarea, select)),
+    :has(> label > :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='hidden']), select))
+  )
+  > button {
+  box-sizing: border-box;
+  height: var(--wp-control-height);
 }
 
 /* new content since the reader last saw the page */
