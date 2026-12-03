@@ -69,7 +69,7 @@ test(
     const frame = page.frameLocator('[data-wp-sketch] iframe')
     await frame.locator('#text').waitFor()
     assert.equal(
-      await page.locator('.wp-window .wp-window-title').textContent(),
+      await page.locator('.wp-window:not(.wp-chat-window) .wp-window-title').textContent(),
       'Chat dock',
       'in a window, its label the title',
     )
@@ -92,7 +92,7 @@ test(
     assert.deepEqual(await inside(page), { bg: LIGHT, margin: '0px', border: 'rgb(227, 229, 233)' })
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), LIGHT)
     const shots = process.env.WORKPAD_SHOTS
-    if (shots) await page.locator('.wp-window').screenshot({ path: path.join(shots, 'sketch-light.png') })
+    if (shots) await page.locator('.wp-window:not(.wp-chat-window)').screenshot({ path: path.join(shots, 'sketch-light.png') })
 
     // an edit updates the frame
     proj.page('s', SKETCH('Two new messages.'))
@@ -113,7 +113,7 @@ test(
     assert.equal((await inside(dark)).border, 'rgb(43, 46, 52)')
     if (shots) {
       await dark.frameLocator('[data-wp-sketch] iframe').locator('#more').click()
-      await dark.locator('.wp-window').screenshot({ path: path.join(shots, 'sketch-dark.png') })
+      await dark.locator('.wp-window:not(.wp-chat-window)').screenshot({ path: path.join(shots, 'sketch-dark.png') })
     }
 
     // without the link: a blank document, the browser's own look

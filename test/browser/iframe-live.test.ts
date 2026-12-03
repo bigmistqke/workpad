@@ -29,7 +29,7 @@ test('iframe: a file beside the pages that changes loads again in its frame, wit
   const pages = path.join(proj.dir, '.workpad', 'pages')
 
   await page.goto(proj.url('f'))
-  const design = page.frameLocator('div.wp-window iframe')
+  const design = page.frameLocator('div.wp-window:not(.wp-chat-window) iframe')
   const other = page.frameLocator('#wp-main > .wp-iframe-frame iframe')
   await design.locator('#text').waitFor()
   await other.locator('#other').waitFor()
@@ -40,8 +40,8 @@ test('iframe: a file beside the pages that changes loads again in its frame, wit
   const frames = () => page.frames()
   const otherFrame = () => frames().find(f => f.url().endsWith('/other.html'))!
   await otherFrame().evaluate(() => ((window as any).__kept = true))
-  await page.locator('div.wp-window [data-wp-maximize]').click()
-  const filling = async () => (await page.locator('div.wp-window').boundingBox())!.height === page.viewportSize()!.height
+  await page.locator('div.wp-window:not(.wp-chat-window) [data-wp-maximize]').click()
+  const filling = async () => (await page.locator('div.wp-window:not(.wp-chat-window)').boundingBox())!.height === page.viewportSize()!.height
   assert.ok(await filling(), 'the window fills the browser')
 
   // the agent rewrites the file, in a burst

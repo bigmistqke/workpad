@@ -28,7 +28,7 @@ test(
     })
 
     await page.goto(proj.url('f'))
-    const fig = page.locator('div.wp-window').first()
+    const fig = page.locator('div.wp-window:not(.wp-chat-window)').first()
     await fig.waitFor()
     assert.equal(await fig.locator('.wp-window-title').textContent(), 'The demo')
     assert.equal(await fig.locator('.wp-window-address').count(), 0, 'with a label, no address')
@@ -37,17 +37,17 @@ test(
       '/demo.html',
       'the address on hover: where the server serves it',
     )
-    assert.equal(await page.locator('div.wp-window').count(), 2, 'without compose=window, no window')
+    assert.equal(await page.locator('div.wp-window:not(.wp-chat-window)').count(), 2, 'without compose=window, no window')
     assert.equal(await page.locator('#wp-main > .wp-iframe-frame').count(), 1, 'the frame alone')
     assert.equal(
-      await page.locator('div.wp-window').nth(1).locator('.wp-window-name').textContent(),
+      await page.locator('div.wp-window:not(.wp-chat-window)').nth(1).locator('.wp-window-name').textContent(),
       '/demo.html?unlabelled',
       'without a label, the address',
     )
     await until(
       'the file loads in the frame',
       async () =>
-        (await page.frameLocator('div.wp-window >> nth=0 >> iframe').locator('#inside').count()) === 1 || null,
+        (await page.frameLocator('div.wp-window:not(.wp-chat-window) >> nth=0 >> iframe').locator('#inside').count()) === 1 || null,
     )
 
     const viewport = page.viewportSize()!
