@@ -183,3 +183,17 @@
   flex: 1;
   border-top: var(--hairline) solid var(--border);
 }
+/* the same author again, soon after the one before (src/runs.ts): close under it, its header kept
+   for a screen reader but not shown */
+.wp-chat-message[data-follows] {
+  position: relative;
+  margin-top: calc(var(--space-xs) - var(--space-lg));
+}
+.wp-chat-message[data-follows] > .wp-chat-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

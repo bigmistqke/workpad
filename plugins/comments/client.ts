@@ -18,6 +18,7 @@
 // so updates and new-content marks don't see comments at all.
 import type { Api, PluginMount, PageHandle, WpEvent } from '../../src/define'
 import { html, raw } from '../../src/html.ts'
+import { follows } from '../../src/runs.ts'
 
 const NEW = 'comments:new',
   REPLY = 'comments:reply',
@@ -328,7 +329,10 @@ function renderPopover() {
   }
   // the quote and every message are text from the reader or the agent: `html` escapes them
   // a message is markdown: as rendered, once the server has (api.markdown), as plain text till then
-  const message = (e: WpEvent) => {
+  // a run of one author's messages (src/runs.ts): only its first says who wrote it; one being sent counts as now
+  const now = Date.now()
+  const run = (e: WpEvent) => ({ from: who(e), at: e.sending ? undefined : Date.parse(e.ts) || undefined })
+  const message = (e: WpEvent, i: number) => {
     const text = String(e.data.text ?? '')
     const md = rendered.get(text)
     const d = deliveryOf(e)
@@ -338,6 +342,7 @@ function renderPopover() {
       data-from="${who(e)}"
       data-wp-message="${e.id}"
       ${e.sending ? raw(' data-sending') : ''}
+      ${i > 0 && follows(run(all[i - 1]), run(e), now) ? raw(' data-follows') : ''}
     >
       <span class="wp-thread-who">${who(e)}</span>
       <div class="wp-thread-text" ${md != null ? raw(' data-md') : ''}>${md != null ? raw(md) : text}</div>
@@ -352,8 +357,7 @@ function renderPopover() {
   popover.innerHTML = String(
     html` <blockquote class="wp-thread-quote">${t.comment.data.quote ?? ''}</blockquote>
       ${t.comment.data.at && html`<p class="wp-thread-at">${t.comment.data.at}</p>`}
-      ${!t.range && html`<p class="wp-thread-detached">This passage is no longer on the page.</p>`}
-      ${[t.comment, ...t.replies].map(message)}
+      ${!t.range && html`<p class="wp-thread-detached">This passage is no longer on the page.</p>`} ${all.map(message)}
       <form class="wp-thread-reply">
         <textarea rows="2" placeholder="Reply (Shift+Enter for a new line)"></textarea>
         <div class="wp-thread-actions">

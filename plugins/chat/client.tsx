@@ -10,6 +10,7 @@ import type { ChatProps } from './index'
 import type { Delivery, WpEvent } from '@bigmistqke/workpad'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
+import { follows } from '../../src/runs.ts'
 
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
@@ -28,6 +29,8 @@ interface Message {
   at?: Date
   /** the first message of its day: a divider above it names the day */
   newDay?: boolean
+  /** written by the same author soon after the one before (src/runs.ts): no header of its own */
+  follows?: boolean
 }
 
 /**
@@ -80,9 +83,13 @@ function Chat(props: ChatProps) {
     const lastOwn = out.findLastIndex(m => m.from === 'you' && !m.sending)
     // where a new day starts, from the message before it: a divider there names the day
     const starts = dayStarts(out.map(m => m.at ?? null))
+    const now = Date.now()
     return out.map((m, i) => {
       const d = m.from === 'you' && !m.sending ? delivery.get(m.id) : undefined
-      const withDay = starts[i] ? { ...m, newDay: true } : m
+      // a run of one author's messages: only its first says who and when; a new day starts a run
+      const run = (x: Message) => ({ from: x.from, at: x.at?.getTime() })
+      const together = !starts[i] && i > 0 && follows(run(out[i - 1]), run(m), now)
+      const withDay = starts[i] ? { ...m, newDay: true } : together ? { ...m, follows: true } : m
       return d && (d.state === 'late' || (i === lastOwn && i > lastAgent)) ? { ...withDay, delivery: d } : withDay
     })
   })
@@ -172,6 +179,8 @@ function Chat(props: ChatProps) {
               class="wp-chat-message"
               data-from={m().from}
               data-sending={m().sending ? '' : undefined}
+              // the same author's again, soon after: its header is there for a screen reader, not shown
+              data-follows={m().follows ? '' : undefined}
               data-wp-message={m().from === 'agent' ? m().id : undefined}
             >
               <span class="wp-chat-head">
@@ -213,7 +222,12 @@ function Chat(props: ChatProps) {
           {props.form ? 'Ask' : 'Send'}
         </button>
         <Show when={state() === 'open'}>
-          <button type="button" class="wp-chat-settle" onClick={settle} title="Settle this question; what is in the box says how">
+          <button
+            type="button"
+            class="wp-chat-settle"
+            onClick={settle}
+            title="Settle this question; what is in the box says how"
+          >
             Settle
           </button>
         </Show>

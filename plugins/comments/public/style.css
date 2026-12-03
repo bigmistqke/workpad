@@ -245,3 +245,18 @@ main:has(~ .wp-orphan-comments:not([hidden])),
   cursor: pointer;
   margin: 0 0 var(--space-md);
 }
+
+/* the same author again, soon after the one before (src/runs.ts): close under it, who wrote it
+   kept for a screen reader but not shown */
+.wp-thread-message[data-follows] {
+  position: relative;
+  margin-top: calc(var(--space-xs) - var(--space-lg));
+}
+.wp-thread-message[data-follows] > .wp-thread-who {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
