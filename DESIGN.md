@@ -1466,8 +1466,11 @@ block or plugin stylesheet follows them by using the variables in
    `--gap-attach` (8px, a label to its explanation, a title to its card)
    is the same everywhere.
 5. **Space comes from one place.** Decoration takes no space and nothing
-   is counted twice: a form's state is a word floated at the right of its
-   first line, and the form keeps its rules and spacing whatever its state.
+   is counted twice: a form's state is a word at the right of its bar,
+   centred in it as the bar's icons, however many lines the title takes,
+   and the form keeps its rules and spacing whatever its state. A one-line
+   field and the buttons in a row with it are one height
+   (`--wp-control-height`), a chat's box beside Ask and Settle too.
 6. **One size for text, multiples of it for the rest.** The article, its
    buttons, inputs and tables are one `--text-size`; headings are
    multiples of it, never smaller. Only small labels (`--ui-tiny`) are

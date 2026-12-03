@@ -101,6 +101,9 @@ test('form window: its bar holds the title and the state; chats are bands across
   ])
   assert.ok(word!.x > title!.x + title!.width - 1, 'the state after the title')
   assert.ok(Math.abs(word!.y + word!.height / 2 - (title!.y + title!.height / 2)) < 4, 'on one line')
+  // centred in the bar, as its icons
+  const barBox = (await bar.boundingBox())!
+  assert.ok(Math.abs(word!.y + word!.height / 2 - (barBox.y + barBox.height / 2)) < 1.5, 'centred in the bar')
 
   // a heading as the title; a bold question leading a paragraph, the rest kept
   assert.equal(await page.textContent('form[name=plain] .wp-form-bar .wp-window-title'), 'A heading as the title')

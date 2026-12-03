@@ -51,9 +51,10 @@ form.wp-form.wp-window {
   margin-bottom: 0;
 }
 /* its title, in its bar: the whole question, wrapping (a badge ending it at its right, base.css
-   .wp-title-end); where it stands on its first line */
+   .wp-title-end); where it stands centred in the bar, as the bar's icons, however many lines the
+   title takes */
 .wp-form-bar {
-  align-items: baseline;
+  align-items: center;
 }
 .wp-form-bar > .wp-window-name {
   white-space: normal;
