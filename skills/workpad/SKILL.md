@@ -191,8 +191,10 @@ before you end it:
 
 - **Replace** the text it supersedes. Don't append "Update:" under the old
   version: the reader would have to work out which one holds.
-- **Close the questions it made moot**: say in its chat what settled it,
-  then `workpad settle <file> <form>`; or, when it waits on something
+- **Close the questions it made moot**: the reply that decides a form
+  settles it, `workpad append … --settles` (that form's chat) or
+  `--settles a,b` (any forms of the page); without a reply,
+  `workpad settle <file> <form>`. When it waits on something
   else, `workpad hold <file> <form> "<what it waits for>"`. To settle it
   and put the decision in the form's place in one step:
   `workpad settle <file> <form> --replace-with -`, the decided line
@@ -308,12 +310,12 @@ decided or explained: that stays prose you rework (above).
   form with a single `:button[…]` is a one-press answer. Rework a message
   with `workpad edit <id> --text-file -` (the new text on standard input);
   its form keeps its answers while it keeps its name.
-- When a question is settled without its form (a chat reached the answer,
-  the design moved past it), settle it, so it doesn't stay "unanswered" for
-  good: say in its chat what settled it, then `workpad settle <file>
-  <form>`. `workpad settle <file> --all` settles every open question on the
-  page. A settled form counts nowhere; if the user answers it after all, it
-  is open again.
+- When a chat decides a question, settle it with the reply that says so,
+  or it stays "unanswered" for good: `--settles` on that `workpad append`
+  (the form whose chat it is; `--settles a,b` names forms). The form links
+  to your message. Moot without a reply (the design moved past it):
+  `workpad settle <file> <form>`, or `--all`. A settled form counts
+  nowhere; if the user answers it after all, it is open again.
 - When a question can't be answered yet because it waits on something else
   (another merge request, a decision elsewhere), hold it rather than
   settle it: `workpad hold <file> <form> "waits for !2145"`. The form

@@ -46,3 +46,27 @@ test('settle: the open questions, or those named; dimmed, uncounted, out of stat
   await until('no longer settled', () => page.locator('form[name=two][data-wp-settled]').count().then(n => n === 0 || null))
   assert.deepEqual(errors, [])
 })
+
+test('append --settles: the reply settles its form, which links to the message', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: `# P\n\n${FORM('logger')}\n${FORM('storage')}` } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('p'))
+  await until('two open', () => page.locator('form[data-wp-open]').count().then(n => n === 2 || null))
+  const out = proj.run(
+    ['append', '--page', 'p', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--settles', '--text-file', '-'],
+    { input: 'Pino, then.\n' },
+  )
+  assert.equal(out.status, 0, out.stderr)
+  const id = out.stdout.split('\n')[0]!.split(' ')[1]
+  await until('logger settled', () => page.locator('form[name=logger][data-wp-settled]').count().then(n => n === 1 || null))
+  const link = page.locator('form[name=logger] > .wp-form-settled a')
+  await until('the link', () => link.count().then(n => n === 1 || null))
+  assert.equal(await link.getAttribute('href'), `#message:${id}`)
+  await until('the message it links to', () => page.locator(`[id="message:${id}"]`).count().then(n => n === 1 || null))
+  assert.equal(await page.locator('form[name=storage] .wp-form-settled').count(), 0)
+  assert.deepEqual(errors, [])
+})

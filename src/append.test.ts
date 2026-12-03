@@ -93,3 +93,55 @@ test("workpad append: the data from a file or stdin, a chat reply's text from a 
     p.close()
   }
 })
+
+test('workpad append --settles: the reply settles its form, or the forms named; an unknown name appends nothing', () => {
+  const p = project()
+  try {
+    const form = (name: string) => `:::form{name=${name}}\n:radio[Yes]{name=x} :radio[No]{name=x}\n:::\n`
+    fs.writeFileSync(p.file, `# Plan\n\n${form('logger')}\n${form('storage')}\n${form('db')}`)
+    const log = () =>
+      fs
+        .readFileSync(path.join(p.dir, '.workpad', 'events.ndjson'), 'utf8')
+        .trim()
+        .split('\n')
+        .map(l => JSON.parse(l))
+    const reply = (chat: string, ...rest: string[]) =>
+      p.run(
+        ['append', '--page', 'plan', '--type', 'chat:message', '--data', JSON.stringify({ chat }), '--text-file', '-', ...rest],
+        'Pino it is.\n',
+      )
+
+    // bare: the form whose chat it is in, recorded with the message that settled it
+    const bare = p.run(
+      ['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--settles', '--text-file', '-'],
+      'Pino it is.\n',
+    )
+    assert.equal(bare.status, 0, bare.stderr)
+    const [appended, settled] = bare.stdout.trim().split('\n')
+    assert.match(appended!, /^appended [\w-]+$/)
+    assert.equal(settled, 'settled logger')
+    const id = appended!.split(' ')[1]
+    const settle = log().findLast(e => e.type === 'workpad:settle')
+    assert.deepEqual(settle.data, { forms: ['logger'], message: id })
+    assert.equal(settle.from, 'cli')
+
+    // named, from another chat: those forms
+    const named = reply('page', '--settles', 'storage,db')
+    assert.equal(named.status, 0, named.stderr)
+    assert.match(named.stdout, /\nsettled storage, db\n$/)
+
+    // bare in a chat that is no form's: refused, nothing appended
+    const before = log().length
+    const notForm = reply('page', '--settles')
+    assert.equal(notForm.status, 1)
+    assert.match(notForm.stderr, /page is no form's chat on plan/)
+    // a name the page lacks: refused, listing the open forms, nothing appended
+    fs.writeFileSync(p.file, `# Plan\n\n${form('logger')}\n${form('cache')}`)
+    const unknown = reply('logger', '--settles', 'cache,nope')
+    assert.equal(unknown.status, 1)
+    assert.match(unknown.stderr, /no form nope on plan: open on plan are cache\. Nothing was appended\./)
+    assert.equal(log().length, before)
+  } finally {
+    p.close()
+  }
+})

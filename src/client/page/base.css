@@ -1091,8 +1091,14 @@ form[data-wp-received] {
 /* settled: answered elsewhere (`workpad settle`), or a question in a message under a form decided
    before it was answered; it asks nothing,
    so no ring, and it steps back */
-form[data-wp-settled] {
+form[data-wp-settled] > :not(.wp-form-settled, .wp-form-title, [data-block='chat-thread']) {
   opacity: 0.55;
+}
+/* settled by a chat message: a line at its top links to it */
+.wp-form-settled {
+  margin: 0 0 var(--space-sm);
+  font: var(--ui-text)/var(--ui-line-height) var(--sans);
+  color: var(--muted);
 }
 /* held: an agent put it on hold (`workpad hold`); it waits on something else, not on the reader,
    so no ring; it steps back, and says why at its top */

@@ -69,7 +69,7 @@ opencode()). Alone, it says your id and your name.
     usage: '<page|file> <form>… | --all | <form> --replace-with <file|->',
     summary: 'settle questions answered elsewhere (a chat, the design moving on): no longer unanswered',
     details:
-      "A form a chat settled, or the design moved past, would otherwise stay \"unanswered\" for good: in `workpad status`, the page's counter, the turn-end check. Settled, it counts as answered elsewhere. With `--all`, every open (or held) question on the page; without forms or `--all` it settles nothing and says which are open. A form with an answer in is left as it is. If the reader answers a settled form after all, it is open again. Say what settled it in its chat first, so the reader sees why.\n\n  --replace-with <file|->  also replace the form on the page with this markdown (a file, or - for\n                           standard input), such as a line saying what was decided: one form, named.\n                           The form is found as `workpad set` finds it; one the page lacks settles\n                           nothing. Its chat goes to the page's folded list of chats no longer on it\n                           (`workpad chat prune` removes it).\n\n  workpad settle plan logger --replace-with - <<'EOF'\n  **Decided:** pino, for its speed.\n  EOF",
+      "A form a chat settled, or the design moved past, would otherwise stay \"unanswered\" for good: in `workpad status`, the page's counter, the turn-end check. Settled, it counts as answered elsewhere. A chat reply that decided it settles it in the same step: `workpad append … --settles`. With `--all`, every open (or held) question on the page; without forms or `--all` it settles nothing and says which are open. A form with an answer in is left as it is. If the reader answers a settled form after all, it is open again.\n\n  --replace-with <file|->  also replace the form on the page with this markdown (a file, or - for\n                           standard input), such as a line saying what was decided: one form, named.\n                           The form is found as `workpad set` finds it; one the page lacks settles\n                           nothing. Its chat goes to the page's folded list of chats no longer on it\n                           (`workpad chat prune` removes it).\n\n  workpad settle plan logger --replace-with - <<'EOF'\n  **Decided:** pino, for its speed.\n  EOF",
   },
   hold: {
     usage: '<page|file> <form>… "<reason>"',
@@ -220,19 +220,22 @@ follower goes, as do new pages. What it hands out counts as received by you. Wit
 confirmed channel takes these pages on (none becomes yours) and it exits.`,
   },
   append: {
-    usage: '--page <p> --type <t> [--data <json> | --file <file|->] [--text-file <file|->]',
+    usage: '--page <p> --type <t> [--data <json> | --file <file|->] [--text-file <file|->] [--settles [<form>,…]]',
     summary: "add an event to a page's log, as the agent (a reply, a chat message)",
     details: `  --data <json>          its data, as JSON on the command line: for short data without markdown
   --file <file|->        its data, as JSON from a file, or - for standard input
   --text-file <file|->   markdown from a file, or - for standard input, as the data's "text" (with
                          --data or --file for the rest): a chat reply, without shell quoting
+  --settles [<form>,…]   a chat reply that decides questions settles them: alone, the form whose
+                         chat it is in; with names, those forms of the page. Each links to the
+                         message. A name the page lacks appends nothing (exit 1)
 
   workpad append --page plan --type chat:message --data '{"chat":"page"}' --text-file - <<'EOF'
   It's **done**: see [the logger question](#form:logger).
   EOF
 
 It prints the new event's id (\`appended <id>\`): what \`workpad edit\` and a message's "replaces"
-take.`,
+take; with --settles, then \`settled <forms>\`.`,
   },
   handled: {
     usage: '<event id> [<event id>…]',

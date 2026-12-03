@@ -86,6 +86,12 @@ Two more fields, both optional:
   text you answer (a remark typed into one of its text fields). That text
   shows as the reader's message, right before yours.
 
+When a reply in a form's chat decides the question, settle the form with it:
+`--settles` on the `workpad append` settles the form whose chat the message is
+in, `--settles logger,storage` those forms of the page. Each links to your
+message. A name the page doesn't have appends nothing (exit 1). Without it,
+the form keeps waiting for the reader.
+
 When you settle on an answer in a chat that is none of the form's options,
 put it to the reader as a form in your message: one with a single
 `:button[…]` is a choice they can make with one press, and it is a question

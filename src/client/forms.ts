@@ -17,14 +17,15 @@
 //     data-wp-handled   the agent handled its latest answer; data-wp-outcome quotes it in one line
 //     data-wp-held      an agent put it on hold (`workpad hold`): the attribute is the reason,
 //                       said on the form too (`.wp-form-held`), as it doesn't wait for the reader now
-//     data-wp-settled   answered elsewhere (`workpad settle`)
+//     data-wp-settled   answered elsewhere (`workpad settle`); settled by a chat message
+//                       (`workpad append --settles`), it links to it at its top (`.wp-form-settled`)
 // and, for a few seconds after a send went through, `data-wp-just-sent`, to confirm it
 //
 // How that looks is the page's: it styles the attributes, and can follow `api.forms.on`. A form
 // marked `data-wp-self` (or inside an element that is) keeps its own fields: no drafts and no last
 // answer are written into it, for a block's component that shows them itself.
 import type { ActionPlace, Api, FormState, FormStatus } from '../define'
-import { STATES, settleNested, isQuestionName, questionState } from '../status.ts'
+import { STATES, settleNested, settleOf, isQuestionName, questionState } from '../status.ts'
 import { reactive } from './reactive'
 import { storageKey } from './base.ts'
 
@@ -442,6 +443,26 @@ function showHold(form: HTMLFormElement, reason: string | null) {
   el.textContent = reason ? `⏸ on hold: ${reason}` : '⏸ on hold'
 }
 
+/**
+ * A form a chat message settled (`workpad append --settles`) says so at its top, under its title,
+ * with a link to the message: "settled by a message in the chat". The line is the page's, put back
+ * after each update; it goes once the form is open again.
+ */
+function showSettled(form: HTMLFormElement, message: string | null) {
+  let el = form.querySelector<HTMLElement>(':scope > .wp-form-settled')
+  if (!message) return void el?.remove()
+  if (!el) {
+    el = Object.assign(document.createElement('p'), { className: 'wp-form-settled' })
+    el.setAttribute('role', 'note')
+    const title = form.querySelector(':scope > .wp-form-title')
+    if (title) title.after(el)
+    else form.prepend(el)
+  }
+  const href = `#message:${message}`
+  if (el.querySelector('a')?.getAttribute('href') === href) return
+  el.replaceChildren('✓ settled by ', Object.assign(document.createElement('a'), { href, textContent: 'a message' }), ' in the chat')
+}
+
 /** One line quoting an answer: what was chosen, then what was written. */
 /**
  * An answer, told apart: the button it was sent with (none for a plain Send), what was chosen
@@ -492,6 +513,9 @@ function mark() {
     // held: the attribute says why
     if (hold) form.setAttribute(ATTR.held, hold.reason)
     showHold(form, hold ? hold.reason : null)
+    // settled by a chat message: the link to it
+    const by = state === 'settled' ? settleOf(name, api.events())?.data?.message : null
+    showSettled(form, typeof by === 'string' ? by : null)
     if (state === 'received' || state === 'handled') form.dataset.wpOutcome = outcome(last!.data, last!.action)
     else delete form.dataset.wpOutcome
     showStatus(form)

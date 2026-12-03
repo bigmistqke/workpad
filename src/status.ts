@@ -123,6 +123,20 @@ export const covers = (l: Listener, page: string): boolean =>
   !l.page || page === l.page || page.startsWith(l.page + '/')
 
 /**
+ * The settle of question `name` in force (SETTLE), or null: the latest naming it, unless an answer
+ * came after it. Its `data.message`, when there is one, is the chat message that settled it
+ * (`workpad append --settles`).
+ */
+export function settleOf(name: string, events: WpEvent[]): WpEvent | null {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]!
+    if (e.type === name && fromReader(e)) return null
+    if (names(e, SETTLE, name)) return e
+  }
+  return null
+}
+
+/**
  * Where the question `name` stands. `events` are the page's, `listeners` the running waits and
  * watches that cover the page (only one asking for it by name counts: it asks again), `marks`
  * what became of each answer. `last` is its latest answer: the reader's latest event of its name.
@@ -137,8 +151,7 @@ export function questionState(
   const last = events.findLast(e => e.type === name && fromReader(e))
   const askedAgain = listeners.some(l => l.type === name)
   // settled by an agent (`workpad settle`) since its last answer: an answer after it opens it again
-  const settled = events.findLastIndex(e => names(e, SETTLE, name))
-  const shut = settled >= 0 && settled > (last ? events.lastIndexOf(last) : -1)
+  const shut = !!settleOf(name, events)
   const state: FormState = !last
     ? 'open'
     : marks.handled(last.id)
@@ -271,7 +284,8 @@ export const awaiting = (p: Pick<PageStatus, 'open' | 'unread'>): number => p.op
 export const HANDLED = 'workpad:handled'
 
 /**
- * The type of the event that settles questions (`workpad settle`): `{ forms: [<name>…] }`. An
+ * The type of the event that settles questions (`workpad settle`): `{ forms: [<name>…] }`, and
+ * `message`, the id of the chat message that settled them (`workpad append --settles`). An
  * agent settles those a conclusion reached elsewhere (in a chat, the design moving on) answered:
  * open, they'd stay "unanswered" for good. Only the command line's count, as with RECEIVED.
  */

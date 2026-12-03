@@ -32,16 +32,23 @@ export interface Settled {
 }
 
 /**
- * Settle questions (`workpad settle`): those named, or every open and held one (`all`). Only what
+ * Settle questions (`workpad settle`, `append --settles`): those named, or every open and held one (`all`). Only what
  * waits for the reader, or is held, settles: an answer in stays the agent's to see to.
  */
-export function settleForms(file: string, p: PageStatus, named: string[] | 'all', by: string | null): Settled {
+export function settleForms(
+  file: string,
+  p: PageStatus,
+  named: string[] | 'all',
+  by: string | null,
+  /** the chat message that settled them (`workpad append --settles`), which the page links to */
+  message?: string,
+): Settled {
   const unsettled = (name: string) => p.open.includes(name) || p.held.some(h => h.name === name)
   if (named !== 'all') check(p, named)
   const forms = named === 'all' ? [...p.open, ...p.held.map(h => h.name)] : named.filter(unsettled)
   const skipped =
     named === 'all' ? [] : named.filter(n => !unsettled(n)).map(name => ({ name, state: stateOf(p, name) ?? '' }))
-  const event = forms.length ? appendEvent(file, { page: p.page, type: SETTLE, data: { forms } }, 'cli', by) : null
+  const event = forms.length ? appendEvent(file, { page: p.page, type: SETTLE, data: message ? { forms, message } : { forms } }, 'cli', by) : null
   return { event, forms, skipped }
 }
 

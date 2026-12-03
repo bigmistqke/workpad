@@ -7,6 +7,7 @@ import {
   chatsNotShown,
   deliveryOf,
   settleNested,
+  settleOf,
   heard,
   projectStatus,
   questionState,
@@ -306,6 +307,15 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
   assert.equal(s.lastAnswered('notes'), '6', 'the reader’s last event, of any type')
   assert.equal(s.lastAnswered('plan'), '2', 'the agent’s pick and subscriptions do not count')
   assert.equal(s.lastAnswered('gone'), null)
+})
+
+test('settleOf: the settle in force, with the message that settled it; an answer after it ends it', () => {
+  const bySay: WpEvent = { ...settle('s1', ['pick']), data: { forms: ['pick'], message: 'm1' } }
+  assert.equal(settleOf('pick', [bySay])?.data.message, 'm1')
+  assert.equal(settleOf('other', [bySay]), null)
+  assert.equal(settleOf('pick', [bySay, answer]), null, 'answered after it')
+  assert.equal(settleOf('pick', [answer, bySay])?.id, 's1')
+  assert.equal(settleOf('pick', [settle('s2', ['pick'], false)]), null, "the reader's page can't append one")
 })
 
 test('settleNested: a form in a message under a decided form asks nothing any more', () => {

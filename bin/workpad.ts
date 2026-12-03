@@ -109,7 +109,11 @@ const { values: opts, positionals } =
   cmd && !BUILTIN_COMMANDS.has(cmd)
     ? { values: {}, positionals: [] }
     : parseArgs({
-        args: rest,
+        // `append --settles` without names takes none: the form whose chat the message is in
+        args:
+          cmd === 'append'
+            ? rest.map((a, i) => (a === '--settles' && (i === rest.length - 1 || rest[i + 1]!.startsWith('-')) ? '--settles=' : a))
+            : rest,
         allowPositionals: true,
         options: {
           // more than once for listen only: several pages at a time
@@ -136,6 +140,7 @@ const { values: opts, positionals } =
           file: { type: 'string' },
           'text-file': { type: 'string' },
           'replace-with': { type: 'string' },
+          settles: { type: 'string' },
         },
       })
 
@@ -1520,7 +1525,7 @@ switch (cmd) {
     const proj = needProject()
     if (!pageOpt || !opts.type)
       throw new Error(
-        "usage: workpad append --page <page|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->]",
+        "usage: workpad append --page <page|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->] [--settles [<form>,…]]",
       )
     const data = (eventData() ?? {}) as Record<string, unknown>
     // an event without the data its type requires shows nowhere (a chat message with no text):
@@ -1530,11 +1535,37 @@ switch (cmd) {
       throw new Error(
         `${refused}\nNothing was appended. Pass it so the shell's quoting can't lose it: the JSON in a file with --file message.json, or the text on standard input with --text-file -`,
       )
+    // --settles: the reply decided forms of the page; they are settled by it in the same step, each
+    // with this message as what settled it. Checked before anything is written: a name the page
+    // lacks appends nothing
+    let settles: { p: PageStatus; forms: string[] } | null = null
+    if (opts.settles !== undefined) {
+      if (opts.type !== 'chat:message') throw new Error('--settles goes with a chat message (--type chat:message)')
+      const p = await pageStatus(proj, pageOpt)
+      const open = `open on ${p.page} ${p.open.length ? `are ${p.open.join(', ')}` : 'is none'}`
+      const named = String(opts.settles)
+        .split(',')
+        .map(n => n.trim())
+        .filter(Boolean)
+      if (!named.length && !p.asks.includes(String(data.chat)))
+        throw new Error(
+          `--settles without names settles the form whose chat the message is in, and ${data.chat} is no form's chat on ${p.page}: name the forms (--settles a,b); ${open}. Nothing was appended.`,
+        )
+      const unknown = named.filter(n => !p.asks.includes(n))
+      if (unknown.length)
+        throw new Error(`no form ${unknown.join(', ')} on ${p.page}: ${open}. Nothing was appended.`)
+      settles = { p, forms: named.length ? named : [String(data.chat)] }
+    }
     const { me, session } = await whoAmIWithSession(proj)
     // its id alone, for `workpad edit` or a `replaces`: the agent just wrote the rest, and an agent
     // pays for every byte printed (a chat reply echoed back cost its length twice)
     const event = appendEvent(proj.eventsFile, { page: pageId(proj, pageOpt), type: opts.type, data }, 'cli', me, session)
     console.log(`appended ${event.id}`)
+    if (settles) {
+      const { forms, skipped } = settleForms(proj.eventsFile, settles.p, settles.forms, me, event.id)
+      for (const { name, state } of skipped) console.error(`workpad: ${name} isn't open (${state}): left as it is`)
+      if (forms.length) console.log(`settled ${forms.join(', ')}`)
+    }
     break
   }
   case 'status':
