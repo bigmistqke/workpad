@@ -620,7 +620,7 @@ config keeping the rules.
 An interface that doesn't exist yet was drawn in ASCII, or written to an
 HTML file beside the page and framed with `::iframe{src}`. Now its HTML
 goes in the page: `:::iframe[label]` around it shows it in a frame, as its
-`srcdoc`.
+`srcdoc`, in a window unless it says otherwise (`compose=""`).
 
 - **Taken as written.** A container's content is markdown to every other
   block; here it is the lines between the fences (`source` on a

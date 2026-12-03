@@ -24,7 +24,7 @@ HTML in a `:::iframe` container, and it shows in a frame, with no file of
 its own.
 
 ```markdown
-:::iframe[Chat dock]{height=320 compose=window}
+:::iframe[Chat dock]{height=320}
 <style>
   .dock { position: fixed; inset: auto 16px 16px auto; width: 280px;
           border: 1px solid var(--border); border-radius: var(--radius);
@@ -63,5 +63,9 @@ its own.
   line of the HTML may start with `:::` and a name, which would open a
   block inside it.
 
-Attributes: the label (`[Chat dock]`, the window's title), `height`,
-`compose=window`, `wide`; `src` is for `::iframe` on one line.
+A sketch is in a window without saying `compose=window`: its label the
+window's title, with a button that fills the browser window with it.
+`compose=""` shows it without one.
+
+Attributes: the label (`[Chat dock]`), `height`, `compose`, `wide`; `src`
+is for `::iframe` on one line.

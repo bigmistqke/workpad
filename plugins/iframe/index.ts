@@ -21,8 +21,8 @@ export const SKETCH = 'iframe'
 export const SANDBOX = 'allow-scripts allow-popups allow-forms'
 /** besides the theme's variables, the page's background, text colour and font on html and body */
 export const BASE_RULES = true
-/** what a sketch is composed in when it says nothing (`'window'`), or nothing */
-export const SKETCH_COMPOSE: string | null = null
+/** what a sketch is composed in when it says nothing (a window), or null; its own `compose` wins, `compose=""` for none */
+export const SKETCH_COMPOSE: string | null = 'window'
 
 /** http(s), protocol-relative, or a path on this server; never `javascript:` or `data:`. */
 export const safeSrc = (src: string) => /^(https?:)?\/\//i.test(src) || !/^[a-z][a-z0-9+.-]*:/i.test(src)

@@ -138,6 +138,15 @@ test("iframe: workpad check reads a sketch's attributes; ::iframe{src} stays a p
   assert.doesNotMatch(out.html, /srcdoc|sandbox/)
 })
 
+test('iframe: a sketch is in a window unless it says otherwise', async () => {
+  const composers = new Map([['window', ({ children }: { children: unknown }) => `<section class="win">${children}</section>`]])
+  const out = (source: string) =>
+    renderMarkdown(source, { page: 'p', file: '', resolve, composers: composers as any }).then(r => r.html)
+  assert.match(await out(':::iframe[A]\n<p>x</p>\n:::\n'), /^<section class="win"><div class="wp-iframe-frame" data-wp-sketch/)
+  assert.doesNotMatch(await out(':::iframe{compose=""}\n<p>x</p>\n:::\n'), /class="win"/, 'compose="": no window')
+  assert.doesNotMatch(await out('::iframe{src="demo.html"}\n'), /class="win"/, 'a page at an address: as before')
+})
+
 test("iframe: the theme rule is base.css's :root, on one line, without comments", () => {
   assert.equal(
     rootRule(

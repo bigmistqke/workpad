@@ -8,7 +8,7 @@ import { browser, project, until } from './project.ts'
 
 const SKETCH = (text: string) => `# Sketch
 
-:::iframe[Chat dock]{height=260 compose=window}
+:::iframe[Chat dock]{height=260}
 <style>
   .dock { margin: 16px; width: 280px; border: 1px solid var(--border); border-radius: var(--radius);
           background: var(--surface); box-shadow: var(--shadow-pop) }
