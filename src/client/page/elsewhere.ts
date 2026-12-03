@@ -26,6 +26,8 @@ const list = box.querySelector('ul')!
 function open(yes: boolean) {
   list.hidden = !yes
   toggle.setAttribute('aria-expanded', String(yes))
+  // open, the header rises over the corner's pills (#wp-corner), so the menu is not under them
+  box.closest('.wp-nav')?.toggleAttribute('data-wp-menu-open', yes)
 }
 
 let current = ''

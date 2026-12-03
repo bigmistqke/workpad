@@ -602,6 +602,10 @@ details[open] > :last-child {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
+/* its inbox menu open: above the corner's pills (z-index 30, document.ts), below a full-screen window */
+.wp-nav[data-wp-menu-open] {
+  z-index: calc(var(--layer-window) - 1);
+}
 .wp-nav > span:first-child {
   flex: 1;
   min-width: 0;
