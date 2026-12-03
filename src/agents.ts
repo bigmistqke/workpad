@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import type { CommandContext, PageStatus, WpEvent } from './define.ts'
-import { CHAT_MESSAGE, fromReader, isAction, pressText, statusLines } from './status.ts'
+import { CHAT_MESSAGE, fromReader, isAction, pressText, statusLines, toHandle } from './status.ts'
 import { read } from './events.ts'
 import { isStale, line, running } from '../plugins/progress/state.ts'
 
@@ -83,10 +83,13 @@ export async function stopReminder(
       const todo: string[] = []
       if (toWait.length === 1 && toWait[0] === p)
         todo.push(`${PING} run \`workpad listen --wait --page ${relFile(p.file)}\` in the background`)
-      if (p.unhandled.length)
+      const { answers, comments } = toHandle(p)
+      if (answers.length)
         todo.push(
-          `act on the answers you were given and reply in their chat, or \`workpad handled ${p.unhandled.map(e => e.id).join(' ')}\``,
+          `act on the answers you were given and reply in their chat, or \`workpad handled ${answers.map(e => e.id).join(' ')}\``,
         )
+      if (comments.length)
+        todo.push(`reply in the thread of the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`)
       if (p.awaitingReply.length)
         todo.push(`reply in the chat${p.awaitingReply.length > 1 ? 's' : ''} ${p.awaitingReply.join(', ')}`)
       return `On your workpad page ${p.page}: ${said(p)}.${todo.length ? ` Before ending your turn: ${todo.join('; ')}.` : ''}`

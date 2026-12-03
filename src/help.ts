@@ -202,7 +202,8 @@ brings the reader's answers waiting there and what comes; other agents' messages
 someone already received are skipped, and it says how many (listen --wait hands them out). Each
 counts as received by you. One you
 received before and still haven't handled comes again, with "again": true. You handle one by
-replying in its chat (or to it), or with workpad handled <id>. Then it lists what is left:
+replying in its chat (or to it), or with workpad handled <id>; the reader's chat message or
+comment only by the reply. Then it lists what is left:
 answers to handle, chats waiting for your reply, questions still unanswered.
 
 Any number listen on a page, and each hears everything there but its own events: agents can talk
@@ -237,7 +238,8 @@ take.`,
     usage: '<event id> [<event id>…]',
     summary:
       'you are done with these answers: handled, so no listen hands them out again and nothing reminds you of them',
-    details: "Replying in an answer's chat (or to it) handles it too.",
+    details:
+      "Replying in an answer's chat (or to it) handles it too. The reader's chat message or comment it refuses (exit 1, handling none of the ids): that gets its answer in its chat or thread, which handles it.",
   },
   thread: {
     usage: '<event id>',

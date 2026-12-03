@@ -279,7 +279,8 @@ workpad events --page plan --last 1      # what was already submitted
 received* (nobody has it yet), *received* (someone has it: a listen printed
 it, `workpad:received` in the log, saying by whom) and *handled* (someone
 is done with it: replied in its chat or thread, or ran `workpad handled
-<id>`, `workpad:handled` in the log). A log from 0.10 or older, with
+<id>`, `workpad:handled` in the log; the reader's chat message or comment
+only by a reply, which `workpad handled` asks for instead). A log from 0.10 or older, with
 `workpad:taken` and `workpad:picked`, is converted once, the first
 time it is read. A listen prints everything on its page not handled yet,
 including what came before it started and what it was handed before (marked
@@ -454,7 +455,7 @@ commands answer it too.
 | `workpad events [filters] [--follow]` | print recorded events; with `--follow`, then each new one as it comes, marking nothing |
 | `workpad listen [filters] [--wait \| --channel] [--agent <who>]` | print everything matching you haven't handled (the reader's answers, other agents' messages; one handed out before with `"again": true`), then each as it comes, never exiting; with `--wait`, exit once it printed what there is, or with nothing there the next; with `--channel`, make the pages yours and exit, your session's confirmed channel bringing their answers (without `--page`, every page, also later ones); any number listen on a page; with `--page`, subscribes you to it; without, every page (in a project of the machine config's entries, every page of the entry, each event with its `project` and `url`) |
 | `workpad append --page <p> --type <t> [--data <json> \| --file <file\|->] [--text-file <file\|->]` | add an event to a page's log, such as a reply to a comment: its data as JSON on the command line, or from a file or standard input (`--file`), with markdown from a file or standard input as its `text` (`--text-file`); prints only its id (`appended <id>`) |
-| `workpad handled <event id…>` | you handled these answers (a reply in their chat does it too): no listen hands them out again |
+| `workpad handled <event id…>` | you handled these answers (a reply in their chat does it too): no listen hands them out again; the reader's chat message or comment it refuses, naming the reply to write |
 | `workpad agent [name <n> \| name --clear \| list \| unsubscribe <agent> [--page <p>…] \| ping [<code>]]` | who you are (your id, `--agent`): alone, your id and name; `name` names you (one per agent, shown in the list of who listens and in `status`); `list` everyone on the board, saying who is subscribed and not listening; `unsubscribe` takes an agent (id or name) off the pages named, else off all; `ping` checks that an agent plugin's channel reaches you (it pushes a pong with a code; with the code, confirms it, and the channel then brings the answers on your pages, as received) |
 | `workpad status [--page <p>]` | per page: who is subscribed, questions without an answer, answers nobody received, answers received and not handled, chats waiting for a reply, who is listening |
 | `workpad build [globs…] [--out <dir>] [--skip <a,b>]` | pages as a static site (see [Building a site](#building-a-site)) |

@@ -303,7 +303,11 @@ printed it, or a channel that delivered it), and *handled* once someone is
 done with it: said so (`workpad handled`, a `workpad:handled` naming
 it, also with `by`), or replied to it after it: an event of an agent's whose
 `replyTo` is the event or its thread, or whose `chat` is its chat or, for a
-form's answer, the form's name (`handledIds` in `src/status.ts`). Handled is
+form's answer, the form's name (`handledIds` in `src/status.ts`). The reader's
+chat message or comment is handled only by the reply: `workpad handled`
+refuses one and names the reply to write (`replyTo` in `src/status.ts`),
+since agents answered in the page and left the chat a bare "added it to the
+page", or nothing, where the reader had asked. Handled is
 one for everyone; received is per listener, so each identity is handed what
 it hasn't had, and what it had before comes again, marked `again`. The log is
 the only record. The marks were once called taken and picked

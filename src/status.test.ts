@@ -11,6 +11,7 @@ import {
   projectStatus,
   questionState,
   refusal,
+  replyTo,
   statusLines,
   unreadMessages,
   subscriptions,
@@ -155,6 +156,30 @@ test('statusLines: what is open, the command once, then what an agent waits on',
     'waiting for the reader: b',
   ])
   assert.deepEqual(statusLines(p, 'p.md', { waiting: false }).at(-1), '→ workpad listen --wait --page p.md')
+})
+
+test("replyTo: the reader's chat message or comment wants a reply where it was asked; statusLines leaves it out of `handled`", () => {
+  const said = (id: string, type: string, data: Record<string, unknown>, from?: 'cli') => ({ ...event(id, type, from), data })
+  const message = said('c1', 'chat:message', { chat: 'talk', text: 'why?' })
+  const comment = said('m1', 'comments:new', { text: 'why?' })
+  const inThread = said('m2', 'comments:reply', { replyTo: 'm1', text: 'well?' })
+  assert.equal(
+    replyTo(message),
+    `a chat message wants a reply in its chat: workpad append --page p --type chat:message --data '{"chat":"talk"}' --text-file -`,
+  )
+  const thread = `a comment wants a reply in its thread: workpad append --page p --type comments:reply --data '{"replyTo":"m1"}' --text-file -`
+  assert.equal(replyTo(comment), thread)
+  assert.equal(replyTo(inThread), thread)
+  // a form's answer, an agent's message, a thread closed: `handled` takes them
+  assert.equal(replyTo(answer), null)
+  assert.equal(replyTo(said('c2', 'chat:message', { chat: 'talk', text: 'hi' }, 'cli')), null)
+  assert.equal(replyTo(said('r1', 'comments:resolve', { replyTo: 'm1' })), null)
+
+  assert.deepEqual(statusLines(page({ unhandled: [answer, message, comment], awaitingReply: ['talk'] }), 'p.md'), [
+    `1 answer handed out and not handled → reply in its chat, or workpad handled ${answer.id}`,
+    'waiting for a reply in its thread: the comment m1',
+    'waiting for a reply: the chat talk',
+  ])
 })
 
 test('statusLines: nothing open says nothing', () => {

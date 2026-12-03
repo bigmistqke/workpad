@@ -552,11 +552,15 @@ export function statusLines(p: PageStatus, file: string, { waiting = true } = {}
     )
   if (p.unheard.length) lines.push(`nobody listens for ${p.unheard.join(', ')}`)
   if (lines.length) lines.push(`→ workpad listen --wait --page ${file}`)
-  // handed out, not yet acted on: the agent replies, or acks them; a wait hands them out again
-  if (p.unhandled.length)
+  // handed out, not yet acted on: the agent replies, or acks them; a wait hands them out again. The
+  // reader's messages only by a reply: a chat's are its waiting chats below, a comment's said here
+  const { answers, comments } = toHandle(p)
+  if (answers.length)
     lines.push(
-      `${p.unhandled.length} answer${p.unhandled.length > 1 ? 's' : ''} handed out and not handled → reply in its chat, or workpad handled ${p.unhandled.map(e => e.id).join(' ')}`,
+      `${answers.length} answer${answers.length > 1 ? 's' : ''} handed out and not handled → reply in its chat, or workpad handled ${answers.map(e => e.id).join(' ')}`,
     )
+  if (comments.length)
+    lines.push(`waiting for a reply in its thread: the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`)
   if (p.awaitingReply.length)
     lines.push(`waiting for a reply: the chat${p.awaitingReply.length > 1 ? 's' : ''} ${p.awaitingReply.join(', ')}`)
   const listened = p.open.filter(t => !p.unheard.includes(t))
@@ -575,6 +579,33 @@ export const whose = (p: PageStatus, me: string | null, names: Map<string, strin
 
 /** The type of a chat message: `{ chat, text }` (the chat plugin's; the core shows the agent's as small pages). */
 export const CHAT_MESSAGE = 'chat:message'
+
+/**
+ * How to reply to the reader's message, or null when it is no message (a form's answer, an agent's
+ * event, a thread closed). A chat message or a comment gets its answer where it was asked, so
+ * `workpad handled` doesn't take one, and the reminders name the reply instead.
+ */
+export function replyTo(e: WpEvent): string | null {
+  if (!fromReader(e)) return null
+  const d = e.data ?? {}
+  const append = (type: string, data: object) =>
+    `workpad append --page ${e.page} --type ${type} --data '${JSON.stringify(data)}' --text-file -`
+  if (e.type === CHAT_MESSAGE && typeof d.chat === 'string')
+    return `a chat message wants a reply in its chat: ${append(CHAT_MESSAGE, { chat: d.chat })}`
+  if (e.type === 'comments:new' || (e.type === 'comments:reply' && typeof d.replyTo === 'string'))
+    return `a comment wants a reply in its thread: ${append('comments:reply', { replyTo: e.type === 'comments:new' ? e.id : d.replyTo })}`
+  return null
+}
+
+/**
+ * A page's answers handed out and not handled, split by how they are handled: the answers (a reply,
+ * or `workpad handled`) and the reader's comments (a reply in the thread). The reader's chat
+ * messages are in neither: their chats wait for a reply (`awaitingReply`).
+ */
+export const toHandle = (p: Pick<PageStatus, 'unhandled'>): { answers: WpEvent[]; comments: WpEvent[] } => ({
+  answers: p.unhandled.filter(e => !replyTo(e)),
+  comments: p.unhandled.filter(e => replyTo(e) && e.type !== CHAT_MESSAGE),
+})
 
 /** Is this a chat message of the agent's, which shows as a small page (forms and all)? */
 export const isAgentMessage = (e: WpEvent): boolean =>

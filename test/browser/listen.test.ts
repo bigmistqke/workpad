@@ -37,8 +37,17 @@ test('listen: a batch, again until handled', { timeout: 60000 }, async t => {
     ],
     'all at once',
   )
-  assert.match(first.stderr, /handle these on p .*workpad handled a1 a2 c1/)
+  // the reader's chat message is not among those `handled` takes: its chat waits for a reply
+  assert.match(first.stderr, /handle these on p .*workpad handled a1 a2`/)
   assert.match(first.stderr, /waiting for your reply on p: the chat talk/)
+  // nor does `handled` take it, with others or alone: it names the reply, and marks none of them
+  const refused = proj.run(['handled', 'a1', 'c1'])
+  assert.equal(refused.status, 1)
+  assert.equal(
+    refused.stderr,
+    `workpad: a chat message wants a reply in its chat: workpad append --page p --type chat:message --data '{"chat":"talk"}' --text-file -\n`,
+  )
+  assert.ok(!proj.events().some(e => e.type === 'workpad:handled'), 'none marked')
 
   // not handled: they come again, marked; a reply in the chat handles its question, `handled` the others
   assert.deepEqual(
@@ -58,6 +67,24 @@ test('listen: a batch, again until handled', { timeout: 60000 }, async t => {
   )
   assert.doesNotMatch(third.stderr, /waiting for your reply/)
   proj.cli('handled', 'a2')
+
+  // a comment, and the reader's reply in its thread, the same: a reply in the thread handles both
+  answer('m1', { quote: 'P', text: 'why?' }, 'comments:new')
+  answer('m2', { replyTo: 'm1', text: 'well?' }, 'comments:reply')
+  const comments = proj.run(['listen', '--wait', '--page', 'p'])
+  assert.deepEqual(lines(comments.stdout).map(e => e.id), ['m1', 'm2'])
+  assert.match(comments.stderr, /waiting for your reply on p in the thread of the comments m1, m2/)
+  assert.doesNotMatch(comments.stderr, /workpad handled/)
+  for (const id of ['m1', 'm2']) {
+    const r = proj.run(['handled', id])
+    assert.equal(r.status, 1)
+    assert.equal(
+      r.stderr,
+      `workpad: a comment wants a reply in its thread: workpad append --page p --type comments:reply --data '{"replyTo":"m1"}' --text-file -\n`,
+    )
+  }
+  proj.cli('append', '--page', 'p', '--type', 'comments:reply', '--data', JSON.stringify({ replyTo: 'm1', text: 'because' }))
+  assert.equal(proj.run(['listen', '--wait', '--page', 'p', '--timeout', '2']).status, 2, 'nothing left')
 
 })
 

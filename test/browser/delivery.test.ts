@@ -4,6 +4,8 @@
 // appended twice, and one that never got there says so.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import { browser, project, until } from './project.ts'
 
 const PAGE = `# Delivery
@@ -92,7 +94,15 @@ test(
       page.evaluate(() => document.querySelector('.wp-folded-change')?.textContent === 'decided · change' || null),
     )
     const message = proj.events().find(e => e.type === 'chat:message')!
-    proj.cli('handled', message.id)
+    // the command line wants a reply for it; the API, a script's, still marks it
+    assert.equal(proj.run(['handled', message.id]).status, 1)
+    const token = fs.readFileSync(path.join(proj.dir, '.workpad', 'token'), 'utf8').trim()
+    const marked = await fetch(proj.url('api/handled'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-workpad-token': token },
+      body: JSON.stringify({ ids: [message.id] }),
+    })
+    assert.equal(marked.status, 200)
     await until('the chat says handled', async () => (await chatLine.textContent()) === 'handled' || null)
     // and once the agent answers in the chat, the answer says it all: no line
     proj.cli(

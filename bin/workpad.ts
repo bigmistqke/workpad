@@ -61,7 +61,7 @@ import {
   stateDir,
 } from '../src/entries.ts'
 import { compareVersions, VERSION } from '../src/package.ts'
-import { chatsNotShown, refusal, statusLines, whose } from '../src/status.ts'
+import { chatsNotShown, refusal, replyTo, statusLines, toHandle, whose } from '../src/status.ts'
 import { holdForms, releaseForms, settleForms } from '../src/formstate.ts'
 import { client, probe } from '../src/api.ts'
 import { everyPage, everyProject, holdChannel, listen } from '../src/listen.ts'
@@ -1393,10 +1393,15 @@ switch (cmd) {
     const events = readEvents(proj.eventsFile)
     const handled = handledIds(events)
     const me = await whoAmI(proj)
-    // every id known first, so a typo among them handles none; then the ids it handled now, in one
-    // line: the marks themselves are the log's
-    for (const id of positionals)
-      if (!events.some(e => e.id === id)) throw new Error(`no event ${id} in ${proj.eventsFile}`)
+    // every id known first, so a typo among them handles none, nor one of the reader's messages: a
+    // chat message or a comment gets its answer where it was asked, a reply that handles it. Then
+    // the ids it handled now, in one line: the marks themselves are the log's
+    for (const id of positionals) {
+      const event = events.find(e => e.id === id)
+      if (!event) throw new Error(`no event ${id} in ${proj.eventsFile}`)
+      const reply = replyTo(event)
+      if (reply) throw new Error(reply)
+    }
     const done: string[] = []
     for (const id of positionals) {
       const event = events.find(e => e.id === id)!
@@ -1482,9 +1487,15 @@ switch (cmd) {
           ).flat() as PageStatus[]
           for (const p of statuses) {
             const again = `\`workpad listen --wait --page ${relFile(p.file)}\``
-            if (p.unhandled.length)
+            // the reader's messages only by a reply: a chat's are its waiting chats below
+            const { answers, comments } = toHandle(p)
+            if (answers.length)
               console.error(
-                `workpad: handle these on ${p.page} once you acted on them: reply in their chat, or \`workpad handled ${p.unhandled.map(e => e.id).join(' ')}\`; until then each listen hands them out again`,
+                `workpad: handle these on ${p.page} once you acted on them: reply in their chat, or \`workpad handled ${answers.map(e => e.id).join(' ')}\`; until then each listen hands them out again`,
+              )
+            if (comments.length)
+              console.error(
+                `workpad: waiting for your reply on ${p.page} in the thread of the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`,
               )
             if (p.awaitingReply.length)
               console.error(
