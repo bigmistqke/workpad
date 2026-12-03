@@ -52,7 +52,7 @@ test('a chat as a window: fold, open, dock, and back, kept across a reload', { t
   await page.goto(proj.url('q'))
   const win = page.locator('form[name=pick] .wp-chat-window')
   await until('its message', () => win.locator('.wp-chat-message').count())
-  assert.equal(await win.locator('.wp-chat-title').textContent(), '💬 pick')
+  assert.equal(await win.locator('.wp-chat-title').textContent(), 'pick')
   assert.equal(await win.getAttribute('data-place'), 'open')
   await until('read once in view', async () => (await win.locator('.wp-chat-fresh').count()) === 0 || null)
   await shoot(page, 'chat-window-open')
@@ -81,7 +81,7 @@ test('a chat as a window: fold, open, dock, and back, kept across a reload', { t
   // docked: a line in its place, a bubble in the dock, its messages there, nothing open
   await win.locator('[data-wp-chat-dock]').click()
   assert.equal(await win.getAttribute('data-place'), 'docked')
-  assert.equal((await win.locator('.wp-chat-away').innerText()).trim(), '💬 pick is in the dock ↘ · bring it back')
+  assert.equal((await win.locator('.wp-chat-away').innerText()).trim(), 'pick is in the dock ↘ · bring it back')
   assert.ok(await win.locator('.wp-chat-bar').isHidden(), 'only the line')
   const bubble = page.locator('#wp-chat-dock .wp-chat-dock-bubble[data-chat=pick]')
   await bubble.waitFor()

@@ -713,7 +713,7 @@ Not started.
   for an agent to receive it; once one has it, the form folds into a card:
   what you chose (several answers each on a line, under the button you
   pressed), what you wrote, and "received by <agent> · change" while the agent is on
-  it, "decided · change" once it handled it; a click opens it again. Its chat folds into "💬 n messages", and opens when the agent
+  it, "decided · change" once it handled it; a click opens it again. Its chat folds into "n messages", and opens when the agent
   writes there, or stays open while you are writing in it. The pills at
   the top right, one per kind, go to the next question ("unanswered") and
   the next unread message ("unread", whose ✕ puts it away until another

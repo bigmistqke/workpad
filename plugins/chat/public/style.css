@@ -57,7 +57,12 @@
   border-radius: var(--radius-sm);
   background: var(--bg);
   color: var(--muted);
-  font: var(--ui-tiny)/1.6 var(--sans);
+  font: var(--ui-small)/1 var(--sans);
+  /* an icon only: its name is its aria-label, what it does its title */
+  width: 1.6rem;
+  height: 1.4rem;
+  display: inline-grid;
+  place-items: center;
   cursor: pointer;
 }
 .wp-chat-button:hover {

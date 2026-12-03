@@ -77,7 +77,7 @@ function panelFor(name: string): HTMLElement {
   panel.setAttribute('aria-label', `chat ${name}`)
   panel.innerHTML = String(
     html`<header class="wp-chat-panel-bar">
-        <span class="wp-chat-panel-name">💬 ${name}</span>
+        <span class="wp-chat-panel-name">${name}</span>
         <span class="wp-chat-panel-tools"></span>
         <button
           type="button"

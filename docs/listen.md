@@ -62,7 +62,7 @@ An answer goes through three states:
   an agent" in grey at the right of its first line.
 - **received**: it was brought to someone, or a listen handed it to
   someone. The form folds into a card showing the answer, marked
-  "received", with its chat folded into "💬 n messages"; your messages
+  "received", with its chat folded into "n messages"; your messages
   there still open it for the user.
 - **handled**: someone replied in its chat or ran `workpad handled <id>`.
   The card says "decided", and by whom.

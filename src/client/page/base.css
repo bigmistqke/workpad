@@ -1125,7 +1125,7 @@ form[data-wp-folded] {
 form[data-wp-folded] > :not([data-block='chat-thread'], .wp-folded, .wp-form-title) {
   display: none !important;
 }
-/* the chat of a handled form folds into "💬 n messages", until opened (waiting.ts) */
+/* the chat of a handled form folds into "n messages", until opened (waiting.ts) */
 form[data-wp-folded]:not([data-wp-chat-open]) > [data-block='chat-thread'] {
   display: none !important;
 }

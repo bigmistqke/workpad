@@ -326,7 +326,7 @@ function Chat(props: ChatProps) {
     >
       <div class="wp-chat-bar">
         <span class="wp-chat-name">
-          <span class="wp-chat-title">💬 {props.chat}</span>
+          <span class="wp-chat-title">{props.chat}</span>
           <Show when={fresh()}>{n => <span class="wp-chat-fresh">{n()} new</span>}</Show>
         </span>
         <Show when={place() === 'open'}>
@@ -335,9 +335,10 @@ function Chat(props: ChatProps) {
             class="wp-chat-button"
             data-wp-chat-fold
             title="Fold it to one line"
+            aria-label="fold"
             onClick={() => moveTo('folded')}
           >
-            ▁ fold
+            ▁
           </button>
         </Show>
         <Show when={place() === 'folded'}>
@@ -346,9 +347,10 @@ function Chat(props: ChatProps) {
             class="wp-chat-button"
             data-wp-chat-unfold
             title="Open it here"
+            aria-label="open"
             onClick={() => moveTo('open')}
           >
-            ▢ open
+            ▢
           </button>
         </Show>
         <button
@@ -356,16 +358,17 @@ function Chat(props: ChatProps) {
           class="wp-chat-button"
           data-wp-chat-dock
           title="Move it to the dock, bottom right"
+          aria-label="dock"
           onClick={() => moveTo('docked')}
         >
-          ↘ dock
+          ↘
         </button>
       </div>
       {/* folded: its last message, as one line */}
       <div class="wp-chat-peek">{peek()}</div>
       {/* in the dock (docked, or opened from its bubble there): a line in its place */}
       <div class="wp-chat-away">
-        💬 {props.chat} is in the dock ↘ ·{' '}
+        {props.chat} is in the dock ↘ ·{' '}
         <button type="button" class="wp-chat-back" onClick={bringBack}>
           bring it back
         </button>

@@ -1182,7 +1182,7 @@ interface above; in the browser, the page module (`src/client/page/`).
    title bar like a `:window`'s with its name, how many of its messages are
    new, and buttons that fold it to one line (a peek at its last message
    and the box to reply in, so the reader can talk without leaving the
-   document) or move it to the dock, leaving a line in its place ("💬
+   document) or move it to the dock, leaving a line in its place ("
    logger is in the dock ↘ · bring it back"). Which of the three is the
    reader's, kept per page and chat in localStorage, like drafts. The dock
    (`src/client/page/dock.ts`) is fixed at the bottom right of the window:
@@ -1226,7 +1226,7 @@ interface above; in the browser, the page module (`src/client/page/`).
    do: what was chosen (with several answers, the button as title and each
    answer a line), what was written, "received · change" while the agent is
    on it and "decided · change" once it handled it (a click on the card opens the form again). Its chat folds into
-   "💬 n messages", opened by a click, by an unread message from the agent,
+   "n messages", opened by a click, by an unread message from the agent,
    and kept open while its box has the focus or unsent text. It used to be
    drawn in CSS around the form, which couldn't be laid out. Two pills in
    the page's corner go from one open question to the next and from one

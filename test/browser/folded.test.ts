@@ -63,7 +63,7 @@ test(
     await until('read', () => proj.events().some(e => e.type === 'workpad:read') || null)
     await page.waitForTimeout(400)
     assert.ok(await page.$eval('form[name=go]', f => f.hasAttribute('data-wp-chat-open')), 'still open once read')
-    assert.equal(await page.textContent('form[name=go] .wp-folded-chat'), '💬 1 message ▾')
+    assert.equal(await page.textContent('form[name=go] .wp-folded-chat'), '1 message ▾')
 
     // folded by the reader, and opened again; neither opens the form
     await page.click('form[name=go] .wp-folded-chat')

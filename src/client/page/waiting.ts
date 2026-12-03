@@ -69,7 +69,7 @@ let dismissed: Set<string> | null = null
 // A form an agent received folds into a card, since it is no longer the reader's to do: what was
 // chosen, what was written under it (a few lines), and "received · change" while the agent is on it,
 // "decided · change" once it handled it (a click on the card opens the form again). Its chat folds too, into
-// "💬 n messages", opened by a click; a message from the agent the reader hasn't read opens it, and
+// "n messages", opened by a click; a message from the agent the reader hasn't read opens it, and
 // it stays open once read, until the reader folds it, so a reply never hides in the fold. The card is the page's, put back in the
 // form after each update.
 const chatsOpen = new Set<string>()
@@ -120,7 +120,7 @@ function card(form: HTMLFormElement, name: string, last: WpEvent, state: FormSta
   form.toggleAttribute('data-wp-chat-open', open)
   const chat = el.querySelector<HTMLButtonElement>('.wp-folded-chat')!
   chat.hidden = !messages
-  chat.textContent = `💬 ${messages} message${messages === 1 ? '' : 's'} ${open ? '▾' : '▸'}`
+  chat.textContent = `${messages} message${messages === 1 ? '' : 's'} ${open ? '▾' : '▸'}`
   chat.setAttribute('aria-expanded', String(open))
 }
 
