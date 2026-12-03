@@ -154,7 +154,9 @@ carrying, and take the first form that carries that:
 1. **How something looks**: an image, a screenshot; for an interface
    that doesn't exist yet, a sketch in HTML, not ASCII, linking
    `@workpad/theme.css` for the page's look
-   (`:::iframe[label]` around the HTML, `workpad docs iframe`).
+   (`:::iframe[label]` around the HTML, `workpad docs iframe`). Designing
+   with the reader: write the sketch yourself and edit it per remark;
+   no builds, no screenshots, no other agent.
 2. **A change**, where it comes from and where it goes: two pictures,
    before → after.
 3. **A choice between versions**: a picture each, side by side or in
