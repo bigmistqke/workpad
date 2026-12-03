@@ -131,7 +131,8 @@ card, not a card around a form.
 Finished (an agent received or handled the answer, or it was settled), the
 window folds: its bar says ✓ and the question's first sentence ("received
 by …" while an agent is on it, "in the chat" for one settled there), with
-✎ to change the answer; then the answer after a ↳, and a bar at its foot
+✎ to change the answer (opened again, its bar's ↩, or Esc, folds it back to
+the answer as it was, sending nothing); then the answer after a ↳, and a bar at its foot
 for each of its chats
 (its title, the dock's unread badge while there is any, ↘), which opens that chat in the page's
 dock.

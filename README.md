@@ -738,7 +738,8 @@ Not started.
   its window folds. Its bar has a ✓, the question's first sentence, and,
   when there is more to say, "received by <agent>" while the agent is on
   it or "in the chat" for one settled in its chat; its ✎ (or a click on
-  it) opens the form again. Under it, after a ↳, the answer: what you chose (several answers each on a line, under the
+  it) opens the form again, and there its ↩ (or Esc) folds it back to the
+  answer as it was, sending nothing. Under it, after a ↳, the answer: what you chose (several answers each on a line, under the
   button you pressed) and what you wrote, or the message that settled it.
   At its foot, a bar for each of its chats: its title, the dock's badge
   while it has unread messages, and ↘; a click puts that chat in the dock

@@ -191,6 +191,33 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
   })
 }
 
+/**
+ * A finished question opened again (its ✎): in its bar, a way back to its answer as it was, sending
+ * nothing (`back`). Esc in the form does the same.
+ */
+function backButton(form: HTMLFormElement, on: boolean) {
+  const bar = form.querySelector<HTMLElement>(':scope > .wp-form-bar')
+  let button = bar?.querySelector<HTMLButtonElement>(':scope > .wp-form-back')
+  if (!on || !bar) return button?.remove()
+  if (button) return
+  button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'wp-window-button wp-form-back'
+  button.title = 'Back to the answer, changing nothing (Esc)'
+  button.setAttribute('aria-label', 'back to the answer')
+  button.textContent = '↩'
+  bar.append(button)
+}
+
+/** Fold a question opened again back to its answer, as it was: nothing sent. */
+function back(form: HTMLFormElement) {
+  const name = form.getAttribute('name')!
+  if (!reopened.delete(name)) return
+  // folded at once, also with something left in its chat's box (kept there for when it opens again)
+  form.toggleAttribute('data-wp-folded', true)
+  show(forms)
+}
+
 /** A form's chat being written in: its box has the focus, or text not sent yet. It doesn't fold from under that. */
 function writing(form: HTMLFormElement) {
   return chatsOf(form).some(win => {
@@ -210,6 +237,7 @@ function show(list: FormStatus[] = forms) {
     form.toggleAttribute('data-wp-folded', folded)
     if (folded) card(form, name, last, state)
     else form.querySelector(':scope > .wp-folded')?.remove()
+    backButton(form, !folded && !!by && reopened.has(name))
   }
   const unread = api.unread().length
   const n = inState('open').length + unread
@@ -325,6 +353,21 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     if (by) reopened.set(name, by)
     show(forms)
     form.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')?.focus({ preventScroll: true })
+  })
+  // a question opened again: its ↩, or Esc in it, back to its answer as it was
+  main.addEventListener('click', e => {
+    const button = (e.target as HTMLElement).closest('.wp-form-back')
+    const form = button?.closest<HTMLFormElement>('form')
+    if (!form) return
+    e.preventDefault()
+    back(form)
+  })
+  main.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return
+    const form = (e.target as HTMLElement).closest?.<HTMLFormElement>('form[name]')
+    if (!form || !form.querySelector(':scope > .wp-form-bar > .wp-form-back')) return
+    e.preventDefault()
+    back(form)
   })
   // a link to one of a finished form's chats (#chat:…): that chat opens in the dock, and the page goes
   // to the form. A message in it (#message:…) is the dock's to show (page/dock.ts)

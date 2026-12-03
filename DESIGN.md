@@ -1310,7 +1310,9 @@ interface above; in the browser, the page module (`src/client/page/`).
    agent's reply unfolded under it, and a settled one kept its options
    greyed with the whole chat open below, which hid what was decided.
    ✎, or a click on the window, opens the form again with its chats
-   until a newer decision. A form whose chat box (any of them) has the focus or
+   until a newer decision; its bar's ↩, or Esc in it, folds it back to the
+   answer as it was, sending nothing, so looking or starting to change it
+   commits to nothing. A form whose chat box (any of them) has the focus or
    unsent text doesn't fold from under it. A pill in the
    page's corner goes from one unread message to the next (a message not
    shown, such as a reply in a closed thread, is found by the element

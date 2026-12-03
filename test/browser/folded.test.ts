@@ -155,6 +155,21 @@ test(
     assert.ok(await form.locator('.wp-chat-window').isVisible())
     assert.equal(await form.locator('.wp-chat-home .wp-chat-message:visible').count(), 3)
     assert.ok(await form.locator('.wp-chat-home textarea').isVisible())
+    // and back: its ↩ folds it to the answer as it was, a choice changed meanwhile sent nowhere
+    const sent = proj.events().length
+    await form.locator('input[value="Not yet"]').check()
+    const back = form.locator(':scope > .wp-form-bar > .wp-form-back')
+    assert.equal(await back.getAttribute('aria-label'), 'back to the answer')
+    await back.click()
+    await until('folded again', async () => (await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
+    assert.equal(await box.locator('.wp-folded-choice').textContent(), 'Yes, build it')
+    assert.equal(await back.count(), 0)
+    // Esc in it does the same
+    await box.locator('.wp-folded-reopen').click()
+    await until('reopened', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
+    await page.keyboard.press('Escape')
+    await until('folded by Esc', async () => (await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
+    assert.equal(proj.events().length, sent, 'nothing sent')
     wait.kill()
     assert.deepEqual(errors, [])
   },
