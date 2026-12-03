@@ -204,6 +204,14 @@
 .wp-chat-bubble[data-md] :is(p, ul, ol, pre, blockquote, table) {
   margin: 0 0 0.5em;
 }
+/* a quote in a message: the message's own size and face, set off by its rule (base.css's variables) */
+.wp-chat-bubble[data-md] {
+  --quote-size: 1em;
+  --quote-style: normal;
+  --quote-indent: 0.75em;
+  --quote-rule-color: color-mix(in srgb, currentColor 35%, transparent);
+  --quote-color: inherit;
+}
 /* a table's cells wrap between words, not inside them (the bubble's own wrapping anywhere would
    squeeze its columns down to a letter); one too wide for the bubble scrolls sideways */
 .wp-chat-bubble[data-md] table {

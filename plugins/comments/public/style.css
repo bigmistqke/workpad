@@ -137,6 +137,14 @@
 .wp-thread-text[data-md] :is(p, ul, ol, pre, blockquote) {
   margin: 0 0 0.5em;
 }
+/* a quote in a message: its own size and face (base.css's variables) */
+.wp-thread-text[data-md] {
+  --quote-size: 1em;
+  --quote-style: normal;
+  --quote-indent: 0.75em;
+  --quote-rule-color: color-mix(in srgb, currentColor 35%, transparent);
+  --quote-color: inherit;
+}
 .wp-thread-text[data-md] pre {
   font-size: var(--ui-small);
   padding: var(--space-md) var(--space-lg);
