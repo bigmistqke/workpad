@@ -1813,25 +1813,38 @@ a.wp-count:hover {
   text-transform: uppercase;
   color: var(--muted);
 }
+/* a row: the chat (a click docks it), then its ↖ to where it is on the page */
+.wp-chat-list-item {
+  display: flex;
+  align-items: center;
+  border-bottom: var(--hairline) solid var(--border);
+}
+.wp-chat-list-item:last-child {
+  border-bottom: 0;
+}
+.wp-chat-list-item:hover {
+  background: var(--tint, var(--surface));
+}
+.wp-chat-list-goto {
+  margin-right: var(--space-lg);
+}
+.wp-chat-list-goto:hover {
+  color: var(--accent);
+}
 .wp-chat-list-row {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  width: 100%;
   padding: var(--space-md) var(--space-xl);
   border: 0;
-  border-bottom: var(--hairline) solid var(--border);
+  border-radius: 0;
   background: none;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-}
-.wp-chat-list-row:last-child {
-  border-bottom: 0;
-}
-.wp-chat-list-row:hover {
-  background: var(--tint, var(--surface));
 }
 .wp-chat-list-title {
   flex: 1;

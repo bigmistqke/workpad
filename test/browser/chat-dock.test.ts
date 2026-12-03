@@ -282,6 +282,17 @@ test(
       ['page', 'Questions or remarks about this page', '', '', 'Questions or remarks about this page'],
     ])
     await shoot(page, 'chat-dock-list')
+    // its ↖: to where the chat is on the page, the list closed, nothing docked
+    assert.equal(await list.locator('.wp-chat-list-goto').count(), 3)
+    await list.locator('.wp-chat-list-goto[data-chat=storage]').click()
+    assert.ok(await list.isHidden(), 'the list closes')
+    await until('storage in view', async () => {
+      const top = await page.locator('.wp-chat-window[data-chat=storage]').evaluate(w => w.getBoundingClientRect().top)
+      return (top >= 0 && top < 700) || null
+    })
+    assert.deepEqual(await bubbles(page), [], 'nothing docked')
+    assert.deepEqual(await openPanels(page), [])
+    await more.click()
     // a click: into the dock, its panel open, the list closed
     await list.locator('.wp-chat-list-row[data-chat=storage]').click()
     assert.ok(await list.isHidden(), 'the list closes')

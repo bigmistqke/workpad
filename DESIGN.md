@@ -1257,7 +1257,7 @@ interface above; in the browser, the page module (`src/client/page/`).
    with a max-height inside the page, which fought the page's scroll. When
    the agent writes, nothing opens: the bubble's count goes up. The panel's
    ↖ closes it and goes to where the chat is on the page (a form's chat to
-   its question). The panel draws the chat's messages and box a second
+   its question); each row of the (…) list has the same ↖ beside it. The panel draws the chat's messages and box a second
    time, from the same messages: the chat's island hands the dock that
    drawing (`wp-chat-view`), made under its own owner, so it goes when the
    chat does. The two boxes are one draft. The window's drawing keeps the

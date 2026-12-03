@@ -726,7 +726,8 @@ Not started.
   the newest first, with a count of what you haven't read. A click on a
   bubble opens that chat in a panel above the dock, one at a time; nothing
   opens by itself when the agent writes. A (…) at the end lists every chat
-  on the page and counts what is unread in the others. What is in the dock
+  on the page, each with a ↖ to where it is, and counts what is unread in
+  the others. What is in the dock
   stays so in your browser.
 - **What waits for you.** Your to-do, not whether an agent's process runs:
   a question you haven't answered (or one the agent asks again), and a

@@ -23,7 +23,7 @@ and an × that takes it out; a click opens that chat in a panel above it, one
 at a time, with ↖ to go to where it is on the page. Nothing opens when you
 write: the count goes up. A (…) at the end of the dock lists every chat on
 the page, each with its title and unread badge, and counts what is unread in the chats not in
-the dock; a click on one adds it. A link or a jump to a message earlier
+the dock; a click on one adds it, its ↖ goes to where it is on the page. A link or a jump to a message earlier
 than its window shows adds its chat to the dock and opens it there, at the
 message.
 

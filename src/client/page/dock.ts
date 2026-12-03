@@ -187,16 +187,20 @@ function panelFor(name: string): HTMLElement {
   })
   panel.addEventListener('click', e => {
     if (!(e.target as HTMLElement).closest('[data-wp-chat-goto]')) return
-    // to where it is on the page: a form's chat to its question, another to its window
-    const win = windowOf(name)
     panel!.hidePopover()
-    if (!win) return
-    if (win.dataset.form) scrollToTarget(document, `form:${win.dataset.form}`)
-    else land(win)
+    goTo(name)
   })
   dock.append(panel)
   panels.set(name, panel)
   return panel
+}
+
+/** To where a chat is on the page: a form's chat to its question, another to its window. */
+function goTo(name: string) {
+  const win = windowOf(name)
+  if (!win) return
+  if (win.dataset.form) scrollToTarget(document, `form:${win.dataset.form}`)
+  else land(win)
 }
 
 /** What is in a chat's panel: its window's drawing of it (asked for, `wp-chat-view`), or an orphan's talk. */
@@ -232,7 +236,11 @@ function drawOrphan(host: HTMLElement, messages: WpEvent[]) {
   )
 }
 
-/** The list of every chat (the (…) pill's): its title, and how many are unread or that it is in the dock. */
+/**
+ * The list of every chat (the (…) pill's): its title, and how many are unread or that it is in the
+ * dock; a click on it docks it. Beside it a ↖, as a panel's, to where it is on the page (none for a
+ * chat no longer on it).
+ */
 function drawList(all: Entry[], inDock: Set<string>) {
   const rows = list.querySelector<HTMLElement>('.wp-chat-list-rows')!
   const key = JSON.stringify(
@@ -244,7 +252,7 @@ function drawList(all: Entry[], inDock: Set<string>) {
     html`${all.map(e => {
       const status = inDock.has(e.name) ? html`<span class="wp-chat-list-in">in the dock</span>` : ''
       const unread = e.unread ? html`<span class="wp-unread-badge">${String(e.unread)}</span>` : ''
-      return html`<button
+      return html`<div class="wp-chat-list-item"><button
         type="button"
         class="wp-chat-list-row"
         data-chat="${e.name}"
@@ -252,7 +260,17 @@ function drawList(all: Entry[], inDock: Set<string>) {
         title="${e.window ? 'Add it to the dock' : `${e.name}: no longer on this page`}"
       >
         <span class="wp-chat-list-title">${e.window ? titleOf(e) : `⚑ ${e.name}`}</span>${status}${unread}
-      </button>`
+      </button>${e.window
+        ? html`<button
+            type="button"
+            class="wp-window-button wp-chat-list-goto"
+            data-chat="${e.name}"
+            title="Go to where it is on the page"
+            aria-label="go to ${titleOf(e)} on the page"
+          >
+            ↖
+          </button>`
+        : ''}</div>`
     })}`,
   )
 }
@@ -398,7 +416,13 @@ export function trackDock(root: HTMLElement, core: Api) {
   list.setAttribute('aria-label', 'chats on this page')
   list.innerHTML = '<h2 class="wp-chat-list-head">Chats on this page</h2><div class="wp-chat-list-rows"></div>'
   list.addEventListener('click', e => {
-    const pick = (e.target as HTMLElement).closest<HTMLElement>('.wp-chat-list-row')
+    const target = e.target as HTMLElement
+    const goto = target.closest<HTMLElement>('.wp-chat-list-goto')
+    if (goto) {
+      list.hidePopover()
+      return goTo(goto.dataset.chat!)
+    }
+    const pick = target.closest<HTMLElement>('.wp-chat-list-row')
     if (pick) add(pick.dataset.chat!)
   })
   dock.append(row, list)
