@@ -225,27 +225,16 @@ function jump(what: 'open' | 'messages' | 'late') {
 
 function jumpTo(target: HTMLElement) {
   current = target
-  if (target instanceof HTMLFormElement) {
-    // centred in the part of the window the page is seen in (above the terminal drawer), as far as
-    // the page allows
-    const r = target.getBoundingClientRect()
-    scrolledTo = Math.max(
-      0,
-      Math.min(scrollY + r.top + r.height / 2 - viewBottom() / 2, document.documentElement.scrollHeight - innerHeight),
-    )
-    // at once, not scrolled to: the reader asked to be there (the overview's count, a toast)
-    scrollTo({ top: scrolledTo, behavior: 'instant' })
-    if (target.hasAttribute('data-wp-open'))
-      target
-        .querySelector<HTMLElement>('input:not([type=hidden]), textarea, select, button')
-        ?.focus({ preventScroll: true })
-    return
-  }
-  // a message: shown first (what holds it opens), then landed on as a link lands, not its chat
-  // centred around it
-  target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true }))
+  // a message shown first (what holds it opens); then landed on as a link lands: its start at the
+  // top of the view, so a question is read from its beginning, not from its middle (a tall form),
+  // and a message is not its chat centred around it
+  if (!(target instanceof HTMLFormElement)) target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true }))
   land(target)
   scrolledTo = scrollY
+  if (target instanceof HTMLFormElement && target.hasAttribute('data-wp-open'))
+    target
+      .querySelector<HTMLElement>('input:not([type=hidden]), textarea, select, button')
+      ?.focus({ preventScroll: true })
 }
 
 export function trackWaiting(root: HTMLElement, core: Api) {
