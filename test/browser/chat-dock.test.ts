@@ -298,6 +298,35 @@ test('a jump to a message in a docked or folded chat opens its panel at the mess
   assert.deepEqual(errors, [])
 })
 
+test('a bubble\'s × takes the chat out of the dock until it has a new message', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: '# P\n\n:::chat{name=docked}\n:::\n\n:::chat{name=talk}\n:::\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  say(proj, 'p', 'docked', 'one')
+  say(proj, 'p', 'talk', 'two')
+  await page.goto(proj.url('p'))
+  await page.click('.wp-chat-window[data-chat=docked] [data-wp-chat-dock]')
+  const names = () => page.$$eval('#wp-chat-dock .wp-chat-dock-bubble', l => l.map(b => (b as HTMLElement).dataset.chat).sort())
+  await until('both bubbles', async () => ((await names()).length === 2 || null))
+  // a docked chat: back into the page, its bubble gone
+  await page.click('#wp-chat-dock .wp-chat-dock-item:has([data-chat=docked]) .wp-chat-dock-close')
+  await until('docked one gone', async () => (String(await names()) === 'talk' || null))
+  assert.equal(await page.getAttribute('.wp-chat-window[data-chat=docked]', 'data-place'), 'open')
+  // a chat with talk: its bubble goes, and stays gone across a reload
+  await page.click('#wp-chat-dock .wp-chat-dock-item:has([data-chat=talk]) .wp-chat-dock-close')
+  await until('dock empty', async () => ((await page.isHidden('#wp-chat-dock')) || null))
+  await page.reload()
+  await page.waitForTimeout(500)
+  assert.deepEqual(await names(), [])
+  // a new message brings it back
+  say(proj, 'p', 'talk', 'three')
+  await until('back with the new message', async () => (String(await names()) === 'talk' || null))
+  assert.deepEqual(errors, [])
+})
+
 test('screenshots: the toasts at the top right with the dock', { timeout: 60000 }, async t => {
   if (!SHOTS) return t.skip('WORKPAD_SHOTS is not set')
   const filler = 'A paragraph of the page.\n\n'.repeat(30)

@@ -1699,27 +1699,50 @@ a.wp-count:hover {
   gap: var(--space-md);
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
 }
+.wp-chat-dock-item {
+  display: inline-flex;
+  align-items: center;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  box-shadow: var(--shadow-pop);
+}
+.wp-chat-dock-item:has(> :hover) {
+  border-color: var(--accent);
+}
 .wp-chat-dock-bubble {
   display: inline-flex;
   align-items: center;
   gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-xl);
-  border: var(--hairline) solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--bg);
+  padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-xl);
+  border: 0;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+  background: none;
   color: var(--text);
   font: inherit;
-  box-shadow: var(--shadow-pop);
   cursor: pointer;
   white-space: nowrap;
 }
-.wp-chat-dock-bubble:hover {
-  border-color: var(--accent);
+/* the ×: takes the chat out of the dock (dock.ts) */
+.wp-chat-dock-close {
+  padding: var(--space-sm) var(--space-lg) var(--space-sm) var(--space-sm);
+  border: 0;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+.wp-chat-dock-close:hover {
+  color: var(--text);
 }
 /* no longer on the page: dashed and muted */
+.wp-chat-dock-item:has(> [data-orphan]) {
+  border-style: dashed;
+}
 .wp-chat-dock-bubble[data-orphan] {
   color: var(--muted);
-  border-style: dashed;
 }
 .wp-chat-dock-badge {
   min-width: 1.2em;

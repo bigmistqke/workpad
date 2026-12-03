@@ -13,6 +13,9 @@
 // is unread). Something in a chat that doesn't show (folded, or in the dock with its panel closed),
 // asked for by a link, a toast or a jump (wp-reveal), opens its panel; land() (scroll.ts) brings it
 // into view in there.
+//
+// A bubble's × takes the chat out of the dock: a docked chat goes back into the page, and the bubble
+// stays away until the chat has a new message (remembered per reader, by the last message it had).
 import type { Api, WpEvent } from '../../define.ts'
 import { html } from '../../html.ts'
 import { chatsNotShown } from '../../status.ts'
@@ -45,6 +48,15 @@ let revealed: HTMLElement | null = null
 const windows = () => [...main.querySelectorAll<HTMLElement>('.wp-chat-window[data-chat]')]
 const windowOf = (name: string) => windows().find(w => w.dataset.chat === name) ?? null
 const bodyIn = (el: Element) => el.querySelector<HTMLElement>(':scope > .wp-chat')
+const dismissKey = (name: string) => `wp-chat-dismissed:${location.pathname}|${name}`
+const lastId = (messages: WpEvent[]) => messages[messages.length - 1]?.id ?? ''
+const dismissed = (name: string, messages: WpEvent[]) => {
+  try {
+    return localStorage.getItem(dismissKey(name)) === lastId(messages)
+  } catch {
+    return false
+  }
+}
 const panelBody = (panel: HTMLElement) => panel.querySelector<HTMLElement>('.wp-chat-panel-body')!
 
 /** Each chat's messages as shown: a correction in the place of what it corrects. */
@@ -211,11 +223,13 @@ function draw() {
     if (entries.some(e => e.name === name)) continue
     const messages = chats.get(name) ?? []
     const open = panels.get(name)?.matches(':popover-open')
-    if (messages.length || win.dataset.place === 'docked' || open)
+    const docked = win.dataset.place === 'docked'
+    if (!docked && !open && dismissed(name, messages)) continue
+    if (messages.length || docked || open)
       entries.push({ name, window: win, messages, unread: unread.get(name) ?? 0 })
   }
   for (const [name, messages] of chatsNotShown(events, chatsShown() ?? new Set()))
-    if (messages.length && !entries.some(e => e.name === name))
+    if (messages.length && !entries.some(e => e.name === name) && !dismissed(name, messages))
       entries.push({ name, window: null, messages, unread: 0 })
   // the newest first: those with something unread, then by their latest message
   const latest = (e: Entry) => (e.messages.length ? Date.parse(e.messages[e.messages.length - 1].ts) : Infinity)
@@ -228,7 +242,7 @@ function draw() {
     place(name, false)
     panel.remove()
     panels.delete(name)
-    bubbles.get(name)?.remove()
+    bubbles.get(name)?.parentElement?.remove()
     bubbles.delete(name)
   }
   entries.forEach((entry, i) => {
@@ -244,8 +258,10 @@ function draw() {
     badge.textContent = String(entry.unread)
     badge.hidden = !entry.unread
     bubble.setAttribute('aria-label', `chat ${entry.name}${entry.unread ? `, ${entry.unread} unread` : ''}`)
+    bubble.nextElementSibling!.setAttribute('aria-label', `remove ${entry.name} from the dock`)
     // in their order, moving only what is out of it (a bubble with the focus keeps it otherwise)
-    if (row.children[i] !== bubble) row.insertBefore(bubble, row.children[i] ?? null)
+    const item = bubble.parentElement!
+    if (row.children[i] !== item) row.insertBefore(item, row.children[i] ?? null)
   })
   dock.hidden = !entries.length
 }
@@ -259,8 +275,31 @@ function bubbleFor(name: string): HTMLButtonElement {
   bubble.dataset.chat = name
   bubble.setAttribute('popovertarget', panelId(name))
   bubble.innerHTML = '<span class="wp-chat-dock-name"></span><span class="wp-chat-dock-badge" hidden></span>'
+  // the bubble and its ×, side by side in one pill (a button can't hold another)
+  const item = document.createElement('span')
+  item.className = 'wp-chat-dock-item'
+  const close = document.createElement('button')
+  close.type = 'button'
+  close.className = 'wp-chat-dock-close'
+  close.title = 'Remove it from the dock'
+  close.textContent = '×'
+  close.addEventListener('click', () => dismiss(name))
+  item.append(bubble, close)
   bubbles.set(name, bubble)
   return bubble
+}
+
+/** The ×: out of the dock, back into the page if it was docked, until a new message comes. */
+function dismiss(name: string) {
+  const panel = panels.get(name)
+  if (panel?.matches(':popover-open')) panel.hidePopover()
+  const messages = byChat(api.events()).get(name) ?? []
+  try {
+    localStorage.setItem(dismissKey(name), lastId(messages))
+  } catch {}
+  const win = windowOf(name)
+  if (win?.dataset.place === 'docked') win.dispatchEvent(new CustomEvent('wp-chat-undock'))
+  draw()
 }
 
 /**
