@@ -47,7 +47,54 @@ test('settle: the open questions, or those named; dimmed, uncounted, out of stat
   assert.deepEqual(errors, [])
 })
 
-test('append --settles: the reply settles its form, which links to the message', { timeout: 60000 }, async t => {
+test("the reader's Settle in a form's chat: by their message or none; handed to the agent; Reopen opens it again", { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: `# P\n\n${FORM('logger')}\n${FORM('cache')}` } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('p'))
+  const composer = (form: string) => page.locator(`form[name=${form}] .wp-chat-new`)
+  const button = (form: string, text: string) => composer(form).locator('button', { hasText: text })
+  await until('Settle beside Ask', () => button('logger', 'Settle').count().then(n => n === 1 || null))
+  assert.equal(await button('logger', 'Ask').count(), 1)
+  assert.equal(await page.locator('.wp-chat-block .wp-chat-new button', { hasText: 'Settle' }).count(), 0, 'not in a chat of no form')
+
+  // with text: the message is theirs, and it settled the form
+  await composer('logger').locator('textarea').fill('Pino, for its speed.')
+  await button('logger', 'Settle').click()
+  const settle = await until('the settle', () => proj.events().find(e => e.type === 'form:settle') ?? null)
+  const message = proj.events().find(e => e.type === 'chat:message' && e.data.chat === 'logger')!
+  assert.equal(message.data.text, 'Pino, for its speed.')
+  assert.deepEqual(settle.data, { form: 'logger', message: message.id })
+  await until('logger settled', () => page.locator('form[name=logger][data-wp-settled]').count().then(n => n === 1 || null))
+  assert.equal(await page.locator('form[name=logger] > .wp-form-settled a').getAttribute('href'), `#message:${message.id}`)
+  await until('it reads Reopen', () => button('logger', 'Reopen').count().then(n => n === 1 || null))
+  assert.equal(await button('logger', 'Settle').count(), 0)
+
+  // the agent is handed it like an answer
+  const heard = proj.run(['listen', '--wait', '--page', 'p', '--timeout', '10'])
+  assert.ok(heard.stdout.split('\n').some(l => l && JSON.parse(l).type === 'form:settle'), heard.stdout)
+
+  // Reopen: open again, Settle back
+  await button('logger', 'Reopen').click()
+  await until('logger open', () => page.locator('form[name=logger][data-wp-open]').count().then(n => n === 1 || null))
+  await until('Settle back', () => button('logger', 'Settle').count().then(n => n === 1 || null))
+  assert.equal(await page.locator('form[name=logger] > .wp-form-settled').count(), 0)
+  assert.ok(proj.events().some(e => e.type === 'form:reopen' && e.data.form === 'logger'))
+
+  // an empty box: it just settles
+  await button('cache', 'Settle').click()
+  await until('cache settled', () => page.locator('form[name=cache][data-wp-settled]').count().then(n => n === 1 || null))
+  assert.deepEqual(proj.events().findLast(e => e.type === 'form:settle')!.data, { form: 'cache' })
+  assert.ok(!proj.events().some(e => e.type === 'chat:message' && e.data.chat === 'cache'))
+  assert.match(proj.cli('status', '--page', 'p'), /logger/)
+  assert.doesNotMatch(proj.cli('status', '--page', 'p'), /waiting for the reader: .*cache/)
+  assert.deepEqual(errors, [])
+})
+
+test('append --settles: the reply settles its form, which links to the message',{ timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: `# P\n\n${FORM('logger')}\n${FORM('storage')}` } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {

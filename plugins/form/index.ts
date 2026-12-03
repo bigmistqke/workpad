@@ -195,5 +195,19 @@ export default function formPlugin(): Plugin {
       ...Object.fromEntries(inputs),
     },
     docs: () => fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8'),
+    // the reader settles a question in its chat, or opens it again (src/status.ts): handed to the
+    // agent like an answer, so it reworks the page
+    events: {
+      'form:settle': {
+        handOut: true,
+        requires: ['form'],
+        description: 'the reader settled a form in its chat: `{ form, message? }`, message the id of their chat message that settled it',
+      },
+      'form:reopen': {
+        handOut: true,
+        requires: ['form'],
+        description: 'the reader opened a settled form again: `{ form }`',
+      },
+    },
   })
 }

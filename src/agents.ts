@@ -143,6 +143,8 @@ export function describe(e: WpEvent): string {
   if (typeof d.nudge === 'string') return d.nudge
   // an action pressed: what to do, on which item (its data), and where
   if (isAction(e)) return pressText(e)
+  if (e.type === 'form:settle') return `settled form ${d.form}${d.message ? ` by their chat message ${d.message}` : ''}`
+  if (e.type === 'form:reopen') return `reopened form ${d.form}`
   if (e.type === 'comments:new') return `comment on "${d.quote ?? d.at ?? ''}": "${d.text}"`
   // what was chosen or written; the button only when it is the answer itself (no fields)
   const fields = Object.entries(d).filter(([, v]) => v !== '' && v != null && !(Array.isArray(v) && !v.length))

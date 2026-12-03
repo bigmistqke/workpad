@@ -90,7 +90,10 @@ When a reply in a form's chat decides the question, settle the form with it:
 `--settles` on the `workpad append` settles the form whose chat the message is
 in, `--settles logger,storage` those forms of the page. Each links to your
 message. A name the page doesn't have appends nothing (exit 1). Without it,
-the form keeps waiting for the reader.
+the form keeps waiting for the reader. The reader can do the same from the
+chat: **Settle** beside Ask, while the form is open, settles it by what is in
+the box (posted as their message) or with nothing; settled, it reads
+**Reopen**. You get `form:settle` / `form:reopen` (the form plugin's docs).
 
 When you settle on an answer in a chat that is none of the form's options,
 put it to the reader as a form in your message: one with a single

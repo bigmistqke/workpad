@@ -6,6 +6,13 @@ second form with the same name on a page gets no link and says so. A name has
 no `:` (those are event types') and no `/` (those are forms in a chat message,
 `<chat>/<name>`: see the chat plugin).
 
+The reader can settle an open form from its chat (**Settle**, beside Ask),
+by what they typed there if anything, and open a settled one again
+(**Reopen**). You are handed these like answers: `form:settle`,
+`{ form, message? }` (`message`: their chat message that settled it), and
+`form:reopen`, `{ form }`. Rework the page for a settle; reply in the form's
+chat, or `workpad handled <id>`.
+
 The body of `:::form{name=…}` is ordinary markdown, and inputs are inline
 directives that can sit anywhere in it: in a paragraph, a list, a table
 cell, a heading, a grid card. So a question sits with everything that

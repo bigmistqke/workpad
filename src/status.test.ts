@@ -8,6 +8,7 @@ import {
   deliveryOf,
   settleNested,
   settleOf,
+  handledIds,
   heard,
   projectStatus,
   questionState,
@@ -43,6 +44,10 @@ const hold = (id: string, forms: string[], reason = 'waits for !2145', byAgent =
   data: { forms, reason },
 })
 const release = (id: string, forms: string[]): WpEvent => ({ ...event(id, 'workpad:release', 'cli'), data: { forms } })
+
+/** The reader's Settle and Reopen in a form's chat. */
+const readerSettle = (id: string, form = 'pick'): WpEvent => ({ ...event(id, 'form:settle'), data: { form } })
+const reopen = (id: string, form = 'pick'): WpEvent => ({ ...event(id, 'form:reopen'), data: { form } })
 
 const answer = event('a1', 'pick')
 const newer = event('a2', 'pick')
@@ -82,6 +87,13 @@ const cases: [string, WpEvent[], Listener[], string[], string][] = [
   ['held, answered, handled, asked again: open, the hold ended with the answer', [hold('h1', ['pick']), answer], [wait('pick')], ['a1'], 'open'],
   ['answered, handled, asked again, then held: held', [answer, hold('h1', ['pick'])], [wait('pick')], ['a1'], 'held'],
   ["a hold the reader's page appended: not held", [hold('h1', ['pick'], 'x', false)], [], [], 'open'],
+  ['the reader settled it: settled', [readerSettle('s1')], [], [], 'settled'],
+  ['the reader settled another: open', [readerSettle('s1', 'other')], [], [], 'open'],
+  ['the reader settled it, then reopened it: open', [readerSettle('s1'), reopen('o1')], [], [], 'open'],
+  ['reopened, then settled by an agent: settled', [readerSettle('s1'), reopen('o1'), settle('c1', ['pick'])], [], [], 'settled'],
+  ['settled by an agent, reopened by the reader: open', [settle('c1', ['pick']), reopen('o1')], [], [], 'open'],
+  ['the reader settled it, then answered after all: the answer counts', [readerSettle('s1'), answer], [], [], 'pending'],
+  ["the agent can't settle it as the reader: open", [{ ...readerSettle('s1'), from: 'cli' }], [], [], 'open'],
 ]
 
 for (const [what, events, listeners, picked, expected] of cases) {
@@ -307,6 +319,12 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
   assert.equal(s.lastAnswered('notes'), '6', 'the reader’s last event, of any type')
   assert.equal(s.lastAnswered('plan'), '2', 'the agent’s pick and subscriptions do not count')
   assert.equal(s.lastAnswered('gone'), null)
+})
+
+test("handledIds: a reply in a form's chat handles the reader's settle and reopen of it", () => {
+  const replyIn = (id: string, chat: string): WpEvent => ({ ...event(id, 'chat:message', 'cli'), data: { chat, text: 'ok' } })
+  const done = handledIds([readerSettle('s1'), reopen('o1'), readerSettle('s2', 'other'), replyIn('r1', 'pick')])
+  assert.deepEqual([...done].sort(), ['o1', 's1'])
 })
 
 test('settleOf: the settle in force, with the message that settled it; an answer after it ends it', () => {

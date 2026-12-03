@@ -14,7 +14,8 @@
 //   held      an agent put it on hold, with a reason ("waits for !2145"): it doesn't wait for the
 //             reader now, and it isn't settled either: released, it is open again (HOLD, RELEASE);
 //             an answer after all ends the hold, as it does a settle
-//   settled   answered elsewhere: an agent settled it (SETTLE)
+//   settled   answered elsewhere: an agent settled it (SETTLE), or the reader did (READER_SETTLE);
+//             the reader's REOPEN, or an answer, opens it again
 //
 // An answer (any event of the reader's an agent is handed) is received once a wait or watch printed
 // it, or the agent said it has it (`workpad:received`), so no other one takes it too; it is
@@ -122,16 +123,21 @@ export const fromReader = (event: WpEvent): boolean => event.from !== 'cli'
 export const covers = (l: Listener, page: string): boolean =>
   !l.page || page === l.page || page.startsWith(l.page + '/')
 
+/** Is this the reader's event of `type` (READER_SETTLE, REOPEN) about question `name`? */
+const readerOn = (e: WpEvent, type: string, name: string): boolean =>
+  e.type === type && fromReader(e) && e.data?.form === name
+
 /**
- * The settle of question `name` in force (SETTLE), or null: the latest naming it, unless an answer
- * came after it. Its `data.message`, when there is one, is the chat message that settled it
- * (`workpad append --settles`).
+ * The settle of question `name` in force, or null: the latest naming it, the agent's (SETTLE) or
+ * the reader's (READER_SETTLE), unless an answer or the reader's REOPEN came after it. Its
+ * `data.message`, when there is one, is the chat message that settled it (`workpad append
+ * --settles`, the reader's Settle with text in the box).
  */
 export function settleOf(name: string, events: WpEvent[]): WpEvent | null {
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i]!
-    if (e.type === name && fromReader(e)) return null
-    if (names(e, SETTLE, name)) return e
+    if ((e.type === name && fromReader(e)) || readerOn(e, REOPEN, name)) return null
+    if (names(e, SETTLE, name) || readerOn(e, READER_SETTLE, name)) return e
   }
   return null
 }
@@ -292,6 +298,20 @@ export const HANDLED = 'workpad:handled'
 export const SETTLE = 'workpad:settle'
 
 /**
+ * The type of the event the reader appends to settle a question themselves (the Settle button in
+ * its chat): `{ form, message? }`, `message` the id of their chat message that settled it. Handed
+ * to the agent like an answer (the form plugin declares it), so it reworks the page; a reply in
+ * the form's chat handles it.
+ */
+export const READER_SETTLE = 'form:settle'
+
+/**
+ * The type of the event the reader appends to open a settled question again (the Reopen button):
+ * `{ form }`. It ends any settle before it, the agent's or theirs, as an answer does.
+ */
+export const REOPEN = 'form:reopen'
+
+/**
  * The type of the event that holds questions (`workpad hold`): `{ forms: [<name>…], reason }`. A
  * held question waits on something other than the reader (another merge request, a decision
  * elsewhere): it doesn't count as waiting for them, and it isn't settled: once released (RELEASE)
@@ -423,6 +443,8 @@ export function handledIds(events: WpEvent[]): Set<string> {
       file(`id:${e.id}`, e.id)
       if (d.replyTo) file(`id:${d.replyTo}`, e.id)
       if (typeof d.chat === 'string') file(`chat:${d.chat}`, e.id)
+      // the reader's settle or reopen of a form: the form's chat
+      else if (typeof d.form === 'string' && (e.type === READER_SETTLE || e.type === REOPEN)) file(`chat:${d.form}`, e.id)
       // a form's answer: its chat is the form's name; a form in a message (`<chat>/<name>`) has no
       // chat of its own, the chat it is in is its chat
       else file(`chat:${e.type.includes('/') ? e.type.slice(0, e.type.indexOf('/')) : e.type}`, e.id)

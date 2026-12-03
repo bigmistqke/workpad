@@ -2,7 +2,8 @@
 // answers (`workpad append --type chat:message --data '{"chat":"<name>","text":"…"}'`). A message
 // is a `chat:message` event, never an answer, so talking about a form's choice never makes it. But
 // under a form, an agent's message marked `answer` has a button that answers the form with its
-// text, for an answer the two settled on in the chat that is none of the form's options.
+// text, for an answer the two settled on in the chat that is none of the form's options. Under an
+// open form, Settle beside Ask settles it, by what is in the box if anything; settled, Reopen.
 import { createEffect, createMemo, For, Loading, Show } from 'solid-js'
 import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from './index'
@@ -111,30 +112,41 @@ function Chat(props: ChatProps) {
       /* storage unavailable */
     }
   }
-  const post = async () => {
+  const write = (value: string) => {
+    box!.value = value
+    // measure again: a value set from code fires no input event
+    box!.dispatchEvent(new Event('input'))
+  }
+  /**
+   * Send what is in the box, then `after` with the message's id (none when the box was empty).
+   * Optimistic: the message is in the chat at once, grey until the server has it, and the box is
+   * empty, so a second press has nothing to send again.
+   */
+  const post = async (after?: (message: string | undefined) => Promise<unknown>) => {
     const text = box?.value.trim()
-    if (!text) return
-    // optimistic: the message is in the chat at once, grey until the server has it, and the box is
-    // empty, so a second Send has nothing to send again
-    const write = (value: string) => {
-      box!.value = value
-      // measure again: a value set from code fires no input event
-      box!.dispatchEvent(new Event('input'))
-    }
-    write('')
+    if (!text && !after) return
+    if (text) write('')
     try {
-      await wp.append(MESSAGE, { chat: props.chat, text })
+      const message = text ? (await wp.append(MESSAGE, { chat: props.chat, text })).id : undefined
+      await after?.(message)
     } catch (err) {
       console.error(err)
       // it never got there: back into the box, unless something else was written meanwhile
-      if (!box!.value.trim()) write(text)
-      wp.toast("Couldn't send the message", {
+      if (text && !box!.value.trim()) write(text)
+      wp.toast(after ? "Couldn't settle the question" : "Couldn't send the message", {
         kind: 'alert',
         name: 'chat-failed',
-        details: "It's back in the box: send it again.",
+        details: text ? "It's back in the box: send it again." : 'Press it again.',
       })
     }
   }
+  // Under a form: where it stands, for Settle (while it waits for the reader) or Reopen (settled).
+  // The reader's settle is handed to the agent like an answer (status.ts, READER_SETTLE); with
+  // text in the box, that message is what settled it
+  const state = () => (props.form ? wp.forms().find(f => f.name === props.form)?.state : undefined)
+  const settle = () =>
+    post(message => wp.append('form:settle', message ? { form: props.form, message } : { form: props.form }))
+  const reopen = () => wp.append('form:reopen', { form: props.form }).catch(err => console.error(err))
   return (
     // a div, not a form: forms don't nest, and the box has no name, so it is never part of an answer
     <div class="wp-chat" data-under-form={props.form ? '' : undefined}>
@@ -201,9 +213,19 @@ function Chat(props: ChatProps) {
             }
           }}
         />
-        <button type="button" onClick={post}>
+        <button type="button" onClick={() => post()}>
           {props.form ? 'Ask' : 'Send'}
         </button>
+        <Show when={state() === 'open'}>
+          <button type="button" class="wp-chat-settle" onClick={settle} title="Settle this question; what is in the box says how">
+            Settle
+          </button>
+        </Show>
+        <Show when={state() === 'settled'}>
+          <button type="button" class="wp-chat-settle" onClick={reopen} title="Open this question again">
+            Reopen
+          </button>
+        </Show>
       </div>
     </div>
   )
