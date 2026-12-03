@@ -6,7 +6,7 @@
 //                      a project of the server's own (overview/ in the machine folder), rendered and
 //                      live like any project's overview
 //   /<entry>/<path>/…  a project, as its own server serves it at / (createServer with a base)
-//   /api/health        { hub: true, pid, version, projects }; `?rescan` looks for projects first
+//   /api/health        { hub: true, pid, version, overview, projects }; `?rescan` looks for projects first
 //   /api/index         every project's pages and what is open on them, as JSON (?entry=: one entry's),
 //                      for a page's menu of what waits elsewhere
 //   /api/shutdown      POST { version }: a newer workpad takes over; an older one is refused
@@ -186,7 +186,8 @@ export function createHub({
   // lists every project's pages; rendered and live like any project's, so it looks like one
   const overviewDir = path.join(state, 'overview')
   fs.mkdirSync(path.join(overviewDir, '.workpad', 'pages'), { recursive: true })
-  const root = createServer(projectAt(overviewDir)!, {
+  const overview = projectAt(overviewDir)!
+  const root = createServer(overview, {
     name: 'workpad',
     files: false,
     origins: allowed,
@@ -293,7 +294,16 @@ export function createHub({
       const p = decodeURIComponent(url.pathname)
       if (p === '/api/health') {
         if (url.searchParams.has('rescan')) entries.rescan()
-        return sendJson(res, 200, { ok: true, hub: true, pid: process.pid, version, dir, projects: list() })
+        // overview: the folder of the project at /, as a page of it knows it (see strayed in client/runtime.ts)
+        return sendJson(res, 200, {
+          ok: true,
+          hub: true,
+          pid: process.pid,
+          version,
+          dir,
+          overview: overview.dir,
+          projects: list(),
+        })
       }
       if (p === '/api/index') {
         const entry = url.searchParams.get('entry')

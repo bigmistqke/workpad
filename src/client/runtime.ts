@@ -31,6 +31,8 @@ interface Handoff {
   live?: boolean
   /** what the browser runs and how it looks, as the server served them (see /api/stamps) */
   stamps?: { code: string; style: string }
+  /** the project's folder, as its server's health says it */
+  project?: string
 }
 
 const handoff: Handoff = JSON.parse(document.getElementById('wp-page')!.textContent!)
@@ -340,12 +342,51 @@ if (!handoff.client)
 // src/ws.ts). A WebSocket doesn't reconnect by itself: this does, sooner at first, then every few
 // seconds, and at once when the tab is shown or the network comes back.
 const reloadWhenUp = async () => {
+  if (stray) return
   try {
-    if ((await fetch(url('/api/health'), { cache: 'no-store' })).ok) return location.reload()
+    const res = await fetch(url('/api/health'), { cache: 'no-store' })
+    if (res.ok) return ownServer(await res.json()) ? location.reload() : strayed()
   } catch {
     /* not up yet */
   }
   setTimeout(reloadWhenUp, 500)
+}
+
+// The server at this page's address may not be its project's any more: its own stopped or moved,
+// and another project's took the port. That one's pages are not this page's, nor are answers sent
+// to it this page's: the page stops its live channel and says so, rather than reloading into
+// another project or showing it as if it were this one.
+let stray = false
+// (the shared server's own health, at /, names the project there as `overview`)
+const ownServer = (health: { dir?: string; overview?: string } | null) =>
+  !handoff.project || (health?.overview ?? health?.dir) === handoff.project
+
+/** Does the server at this page's address still serve its project? True when it can't be told. */
+async function stillOwn(): Promise<boolean> {
+  try {
+    return ownServer(await (await fetch(url('/api/health'), { cache: 'no-store' })).json())
+  } catch {
+    return true
+  }
+}
+
+function strayed() {
+  if (stray) return
+  stray = true
+  clearTimeout(retryTimer)
+  const ws = socket
+  socket = null
+  ws?.close()
+  delete document.documentElement.dataset.wpLive
+  const name = handoff.project!.split(/[\\/]/).pop()
+  api.toast(`This tab was ${name}'s; its server at ${location.host} moved or stopped`, {
+    kind: 'alert',
+    ms: 0,
+    name: 'stray',
+    details:
+      `Another project's server is at ${location.host} now, so this tab is no longer live: what is sent ` +
+      `from it would reach that project. Run \`workpad show\` in ${handoff.project} for where ${name} is served now.`,
+  })
 }
 
 /** What the server says on the live channel, by its name. */
@@ -403,11 +444,18 @@ let retryTimer: ReturnType<typeof setTimeout> | undefined
 
 function connect() {
   clearTimeout(retryTimer)
-  if (socket && socket.readyState <= WebSocket.OPEN) return
+  if (stray || (socket && socket.readyState <= WebSocket.OPEN)) return
   const at = new URL(url(`/api/live?page=${encodeURIComponent(page)}${isDir ? '&dir' : ''}`), location.href)
   at.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   const ws = (socket = new WebSocket(at))
-  ws.onopen = () => {
+  // what the server says before it is known to be this page's project's waits for that
+  let held: { event?: string; data?: unknown }[] | null = []
+  // back on a server: its project's, or another's that has the port now (see strayed)
+  ws.onopen = async () => {
+    if (!(await stillOwn())) return strayed()
+    if (socket !== ws) return
+    for (const message of held ?? []) onLive[message.event!]?.(message.data)
+    held = null
     retries = 0
     document.documentElement.dataset.wpLive = ''
     // after a server restart: who is listening now, and what was answered meanwhile, here and
@@ -428,10 +476,12 @@ function connect() {
     } catch {
       return
     }
-    if (message.event) onLive[message.event]?.(message.data)
+    if (!message.event || stray) return
+    if (held) held.push(message)
+    else onLive[message.event]?.(message.data)
   }
   ws.onclose = () => {
-    if (socket !== ws) return
+    if (socket !== ws || stray) return
     socket = null
     delete document.documentElement.dataset.wpLive
     retryTimer = setTimeout(connect, Math.min(250 * 2 ** retries++, 5000))

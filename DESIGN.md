@@ -106,6 +106,13 @@ they can't be written every port counts as nobody's, and should the system
 clear them, each project's `server.json` still names its port, which it takes
 again unless another has it since.
 
+A page knows its project: its handoff names the project's folder, as the
+server's health does. A tab whose live channel comes back to a server of
+another project (one that took the port without asking, a workpad from
+before the claims) doesn't take it for its own: it stops its live channel,
+doesn't reload, and says in a toast that its server moved or stopped, rather
+than showing another project's pages or sending its answers there.
+
 ### Entries: one server for many projects
 
 Someone running many checkouts at once (git worktrees, job folders, with an

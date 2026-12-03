@@ -387,6 +387,7 @@ export function createServer(
       runtime: `${base}/_/runtime.js`,
       title: projectName(),
       stamps: stamps(),
+      project: project.dir,
     })
   }
 

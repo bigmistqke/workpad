@@ -157,6 +157,8 @@ export interface Output {
   title: string
   /** what the browser runs and how it looks, compared again when the live channel is back */
   stamps?: { code: string; style: string }
+  /** the project's folder, as its server's health says it: a page back on its live channel checks it is still its project's server */
+  project?: string
 }
 
 /** Each plugin's own element in a slot, with what it rendered there. */
@@ -181,6 +183,7 @@ export function pageDocument(
     messages: parts.messages,
     handedOut: parts.handedOut,
     ...(o.stamps && { stamps: o.stamps }),
+    ...(o.project && { project: o.project }),
   }
   // the page's head and html are HTML already; the handoff is JSON made safe for a script tag
   return String(
