@@ -1688,8 +1688,9 @@ a.wp-count:hover {
 .wp-orphans > details {
   margin: var(--gap-section) 0 0;
 }
-/* the page's own bottom space moves below the list */
-main:has(+ .wp-orphans:not([hidden])) {
+/* the page's own bottom space moves below the list; a sibling, not the next one: the comments
+   plugin's list of comments on text no longer on the page comes between, mostly hidden */
+main:has(~ .wp-orphans:not([hidden])) {
   padding-bottom: 0;
 }
 @media (max-width: 860px) {

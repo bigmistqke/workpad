@@ -223,8 +223,8 @@
   display: none;
 }
 /* the page's bottom space goes below the last list after the page */
-main:has(+ .wp-orphan-comments:not([hidden])),
-.wp-orphan-comments:has(+ .wp-orphans:not([hidden])) {
+main:has(~ .wp-orphan-comments:not([hidden])),
+.wp-orphan-comments:has(~ .wp-orphans:not([hidden])) {
   padding-bottom: 0;
 }
 .wp-orphan-comments .wp-thread-quote {

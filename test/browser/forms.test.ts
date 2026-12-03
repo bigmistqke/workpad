@@ -226,6 +226,42 @@ test('a chat whose form is gone shows after the page, until the form is back', {
   assert.deepEqual(errors, [], 'no console errors')
 })
 
+test('the list of chats no longer on the page sits right under the content', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { q: '# Q\n\nThe question is gone.\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  proj.cli(
+    'append',
+    '--page',
+    'q',
+    '--type',
+    'chat:message',
+    '--data',
+    JSON.stringify({ chat: 'pick', text: 'about pick' }),
+  )
+  await page.goto(proj.url('q'))
+  await until('the list', () => page.$('.wp-orphans:not([hidden])'))
+  const got = await page.evaluate(() => {
+    const main = document.getElementById('wp-main')!
+    const box = document.querySelector<HTMLElement>('.wp-orphans')!
+    // the comments plugin's own list after the page, hidden, comes between the two
+    const between = main.nextElementSibling as HTMLElement
+    return {
+      between: [between.className, between.hidden],
+      gap:
+        box.querySelector('summary')!.getBoundingClientRect().top -
+        main.lastElementChild!.getBoundingClientRect().bottom,
+    }
+  })
+  assert.deepEqual(got.between, ['wp-orphan-comments', true])
+  // the page's bottom space goes below the list, not between them
+  assert.ok(got.gap > 0 && got.gap < 100, `the list right under the content (${got.gap}px)`)
+  assert.deepEqual(errors, [])
+})
+
 test(
   'a chat block: the reader writes, the agent answers, and a wait hands the message out',
   { timeout: 60000 },
