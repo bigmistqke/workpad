@@ -2,6 +2,8 @@
 // no counter) and for agents (status); an answer opens one again.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import { browser, project, until } from './project.ts'
 
 const FORM = (name: string) => `:::form{name=${name}}\n:radio[Yes]{name=x} :radio[No]{name=x}\n:::\n`
@@ -91,6 +93,40 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
   assert.ok(!proj.events().some(e => e.type === 'chat:message' && e.data.chat === 'cache'))
   assert.match(proj.cli('status', '--page', 'p'), /logger/)
   assert.doesNotMatch(proj.cli('status', '--page', 'p'), /waiting for the reader: .*cache/)
+  assert.deepEqual(errors, [])
+})
+
+test('settle --replace-with keeps a form chat that talked where the form was; check passes', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: `# P\n\n${FORM('logger')}\n${FORM('cache')}\n${FORM('quiet')}\nAfter.\n` } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  const file = path.join(proj.dir, '.workpad', 'pages', 'p.md')
+  const say = (chat: string) =>
+    proj.run(['append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat }), '--text-file', '-'], {
+      input: 'Pino?\n',
+    })
+  say('logger')
+  say('cache')
+  // talked: its chat goes after the decision
+  const r = proj.run(['settle', 'p', 'logger', '--replace-with', '-'], { input: '**Decided:** pino.\n' })
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(fs.readFileSync(file, 'utf8'), /\*\*Decided:\*\* pino\.\n\n::chat\{name=logger\}\n/)
+  // the decision brings a chat of that name: none added
+  proj.run(['settle', 'p', 'cache', '--replace-with', '-'], { input: ':::chat{name=cache}\n**Decided:** none.\n:::\n' })
+  assert.equal(fs.readFileSync(file, 'utf8').match(/chat\{name=cache\}/g)?.length, 1)
+  // no messages: no chat
+  proj.run(['settle', 'p', 'quiet', '--replace-with', '-'], { input: '**Decided:** quiet.\n' })
+  assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /name=quiet/)
+  const check = proj.run(['check', 'p'])
+  assert.equal(check.status, 0, check.stdout + check.stderr)
+  await page.goto(proj.url('p'))
+  await until('the chat in place', () =>
+    page.locator('.wp-chat-block[data-chat=logger] .wp-chat-message').count().then(n => n === 1 || null),
+  )
+  assert.equal(await page.locator('text=chats no longer on this page').count(), 0)
   assert.deepEqual(errors, [])
 })
 

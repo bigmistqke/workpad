@@ -40,6 +40,7 @@ import { markdownFiles, migrate } from '../src/migrate.ts'
 import { OLD, machineSteps, oldProjectDir, projectSteps } from '../src/rename.ts'
 import { anchorsOf, hashOf, nearest, type Anchor } from '../src/anchors.ts'
 import { findBlock, setBlock } from '../src/set.ts'
+import { chatNames } from '../src/pages/markdown.ts'
 import { projectToken } from '../src/auth.ts'
 import { PACKAGE_DIR, packagePath } from '../src/package.ts'
 import {
@@ -1355,8 +1356,16 @@ switch (cmd) {
     let replaced: string | null = null
     if (opts['replace-with'] !== undefined) {
       if (opts.all || named.length !== 1) throw new Error('--replace-with replaces one form: name it, without --all')
+      const name = named[0]!
       const source = fs.readFileSync(p.file, 'utf8')
-      replaced = setBlock(source, `form:${named[0]}`, readInput(opts['replace-with'], '--replace-with'))
+      let markdown = readInput(opts['replace-with'], '--replace-with')
+      // the form's chat stays where the form was, when it has messages: a chat block of its name
+      // after the decision (unless the decision brings one), so it isn't left off the page
+      const talked = readEvents(proj.eventsFile).some(
+        e => e.page === p.page && e.type === 'chat:message' && e.data?.chat === name,
+      )
+      if (talked && !chatNames(markdown).includes(name)) markdown = `${markdown.trimEnd()}\n\n::chat{name=${name}}\n`
+      replaced = setBlock(source, `form:${name}`, markdown)
     }
     const { forms, skipped } = settleForms(proj.eventsFile, p, opts.all ? 'all' : named, await whoAmI(proj))
     for (const { name, state } of skipped) console.error(`workpad: ${name} isn't open (${state}): left as it is`)
