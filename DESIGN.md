@@ -178,7 +178,7 @@ config only says what the server serves, and so what boxes it may be given
   windows' title face, how many pages where a form says where it stands,
   what it holds said on hover. Its pages are rows in it, ruled apart, no box
   each: the page's title in the same face, its project under it small and
-  muted, what waits on it as the dock's badge (one number: open questions,
+  muted, what waits on it as a chat's unread badge (one number: open questions,
   unread messages and answers no agent received together, its tooltip
   saying which), and how old it is, short ("4h", "12/1"). A switch shows a
   **column per project** instead: the project changed last first, its pages
@@ -492,10 +492,10 @@ an image, a video and a frame are themselves, and in a window when asked:
 the window was theirs before, with `bare` to leave it out.
 
 Workpad's boxes are one window. A `:window` (and `compose=window`), a chat,
-a form, open or finished, and a chat's panel in the dock share one frame
+a form, open or finished, and the docked chat's panel share one frame
 and one set of classes (`.wp-window` in `base.css`): a bar on top with a
 title (in one face for every window, the serif at the text's size, a
-variable: `--wp-window-title-font`; the dock names chats in it too), a state ("● unanswered") or a chat's unread badge,
+variable: `--wp-window-title-font`; ☰ and the dock name chats in it too), a state ("● unanswered") or a chat's unread badge,
 and icons flush right with nothing around them; a body; bars at its foot
 for what hangs off it (a finished form's chats); and a band, a window
 drawn across the one it is in, edge to edge (a chat in a form). Each was
@@ -750,7 +750,7 @@ Workpad's one interaction primitive, so the core's, on every page
   (the server marks each event with who received it first, by the name the
   agent gave itself); handled. One no agent received after ten minutes
   (`NOT_RECEIVED_AFTER`) is late: said in the warning colour, and counted
-  in the corner ("→ not received (n)"). Forms say it in their line beside
+  in the page's bar (a clock and how many). Forms say it in their line beside
   the send button (and the finished question's bar, "received by …"); a chat
   and a comment thread under the reader's latest message, while the agent
   hasn't answered after it, and under any late one. A small muted line,
@@ -1212,7 +1212,7 @@ interface above; in the browser, the page module (`src/client/page/`).
      one) does not count: it can appear, change or go without marking its
      block, and a block that is quiet as a whole is never marked. It is for
      what changes without being news to the reader.
-   - **Navigator.** A `new` pill in the page's corner goes from one unseen
+   - **Navigator.** A `new` pill in the page's bar goes from one unseen
      block to the next, top to bottom; the tab title gets a `(n)` badge.
 5. Leaves comments to the comments plugin, which works on its `<main>`.
 6. Forms are written as markdown with the `form` plugin's blocks; sending
@@ -1227,73 +1227,58 @@ interface above; in the browser, the page module (`src/client/page/`).
    A chat is a window where its question is (`plugins/chat/client.tsx`): a
    title bar with its title only (its label, else its name in its form,
    `pick` and not `logger/pick`; the form's own chat, the form's name),
-   how many of its messages are unread as the dock's bubbles say it (one
-   badge, `.wp-unread-badge`: an accent pill with the number, right-aligned
-   left of the ↘, only while there are any; it replaced a "(3)" count, an
-   "n new" and, in a finished question, the last message), and an icon (↘, no border or background, flush with the content's
-   right edge) that adds it to the dock and opens its panel there. In a
-   form it is no window in a window but a band across the form's, edge to
-   edge, the same bar ruled above and below it, a speech bubble (an
-   inline SVG in the bar's colour) where its title would be: the form's
-   bar already names the question, and the title said again added nothing;
-   the dock, which has no form around it, names it. Under
-   the bar, only its last four messages and the box to reply in, so a long
-   talk never pushes the document away; with more, a quiet line above them
-   ("12 earlier · open in the dock") does the same as ↘: the panel has them
-   all. A message whose author's run starts among the hidden ones says who
-   wrote it all the same. It replaced a fold to one line (a peek at the
-   last message), a third place that the four messages make unneeded. The
-   window stays where it is while the chat is in the dock, its ↘ lit
-   (`aria-pressed`): it used to leave a line in its place, which took the
-   chat away from its question. The dock (`src/client/page/dock.ts`) is
-   fixed at the bottom right of the window and holds only the chats the
-   reader put there (kept per page in localStorage): a bubble each, the
-   newest first, each with a count of its unread messages and an × that
-   takes it out. It used to hold every chat with talk in it, which filled
-   up with chats the reader was done with. A (…) at the end of the row
-   opens a list of every chat on the page (the chats not on it too,
-   marked), each with its title and its unread badge; a click on one
-   adds it to the dock. It counts what is unread in the chats not in the
-   dock, so a reply elsewhere is not missed: while there is any, the pill
-   is the overview's count pill (solid, the number beside its speech
-   bubble), not a neutral pill with a separate badge. A click on a bubble opens
-   the chat as a panel above the bubbles; each panel is the browser's own popover (auto),
-   so one is open at a time, and Esc and a click outside close it, with no
-   script of ours. The panel is fixed to the window, not a box in the
+   how many of its messages are unread (one badge, `.wp-unread-badge`: an
+   accent pill with the number, right-aligned left of the ↘, only while
+   there are any; it replaced a "(3)" count, an "n new" and, in a finished
+   question, the last message), and an icon (↘, no border or background,
+   flush with the content's right edge) that docks it. In a form it is no
+   window in a window but a band across the form's, edge to edge, the same
+   bar ruled above and below it, a speech bubble (an inline SVG in the
+   bar's colour) where its title would be: the form's bar already names
+   the question, and the title said again added nothing; ☰ and the dock,
+   which have no form around it, name it. Under the bar, every message and
+   the box to reply in: the reader reads and answers a chat where it is,
+   and the page is the flow. It used to show only the last four, with
+   "12 earlier · open in the dock" above them, which made the dock a
+   necessity for any long talk.
+
+   Docking is something the reader asks for, sometimes handy, never
+   needed: ↘ lifts the chat into one panel above the page's bar at the
+   bottom right (`src/client/page/dock.ts`), which stays while the page
+   scrolls, to keep talking while reading elsewhere (say, while the agent
+   adds sketches further up). Its place in the page is a slim bar, "in
+   the dock"; a click on it, or ↘ again, brings it back, as does the
+   panel's ✕. One chat at a time: docking another puts the first back. It
+   used to be a row of bubbles, a panel each, a (…) pill with a list of
+   every chat, and docking on its own when a message was asked for: a
+   second flow beside the page, two speech bubbles in two corners. When
+   the agent writes, nothing opens. Which chat is docked is kept per page
+   in localStorage. The panel is fixed to the window, not a box in the
    scrolling page, so there is no wheel to fight over; its messages scroll
-   inside it with `overscroll-behavior: contain`. It replaced a scroll box
-   with a max-height inside the page, which fought the page's scroll. When
-   the agent writes, nothing opens: the bubble's count goes up. The panel's
-   ↖ closes it and goes to where the chat is on the page (a form's chat to
-   its question); each row of the (…) list has the same ↖ beside it. The panel draws the chat's messages and box a second
-   time, from the same messages: the chat's island hands the dock that
-   drawing (`wp-chat-view`), made under its own owner, so it goes when the
-   chat does. The two boxes are one draft. The window's drawing keeps the
-   ids a link goes to; the panel's marks each message `data-wp-id`, and
-   only the window's says an edited message is new. What is in it listens
-   on its own elements (Solid listens for its handlers on the island's
-   element, which the panel is outside of). The dock sits in `#wp-root`,
-   after the content, so the core's forms and anchors hold in a panel too.
-   A link, a pill or a jump to a message the window leaves out (earlier
-   than its last four) sends it `wp-reveal`, which adds its chat to the
-   dock, opens its panel and says, in the event's detail, to land on the
-   panel's drawing of the message instead; `land()` scrolls the panel to
-   it, leaving the page where it is.
+   inside it with `overscroll-behavior: contain`. It draws the chat's
+   messages and box a second time, from the same messages: the chat's
+   island hands the dock that drawing (`wp-chat-view`), made under its own
+   owner, so it goes when the chat does. The two boxes are one draft. The
+   window's drawing keeps the ids a link goes to; the panel's marks each
+   message `data-wp-id`, and only the window's says an edited message is
+   new. What is in it listens on its own elements (Solid listens for its
+   handlers on the island's element, which the panel is outside of). The
+   panel sits in `#wp-root`, after the content, so the core's forms and
+   anchors hold in it too. A link, a pill or a jump to a message of the
+   docked chat sends it `wp-reveal`, which says, in the event's detail, to
+   land on the panel's drawing of the message instead; `land()` scrolls
+   the panel to it, leaving the page where it is.
 
    A chat no longer on the page (its form or block removed or renamed) is
-   in the (…) list too, marked (⚑), and in the dock if the reader put it
-   there (dashed), read-only, until one of its name is back. It used to be a list after the page's content, which
-   a reader had to scroll to the end to find. It is a record, not something to read:
-   what the agent wrote in a chat no longer on the page is not unread,
-   neither in the page's corner nor in the server's counts (which take
-   a page's chats from its markdown, `chatNames`). An agent's last word
-   before it took a question off (an "I passed that on") would otherwise
-   wait for the reader in the dock. An agent that takes a question
-   off for good prunes its chat (`workpad chat prune <page> <name>`,
-   the chat plugin's command), so the dock holds only what was left
-   behind; `workpad check` names each such chat as something wrong
-   (exit 1), so an agent that rewrote a page away from its forms notices
-   and puts each back or prunes it.
+   not shown, its talk kept in the log, until one of its name is back. It
+   used to be listed and dockable, marked, read-only. It is a record, not
+   something to read: what the agent wrote in a chat no longer on the page
+   is not unread, neither in the page's bar nor in the server's counts
+   (which take a page's chats from its markdown, `chatNames`). An agent
+   that takes a question off for good prunes its chat (`workpad chat prune
+   <page> <name>`, the chat plugin's command); `workpad check` names each
+   such chat as something wrong (exit 1), so an agent that rewrote a page
+   away from its forms notices and puts each back or prunes it.
 7. Shows what waits for the reader: open questions and unread messages. An
    open form is a window (`plugins/form`): its bar holds the question's
    title and where it stands, "● unanswered" and the rest, said there
@@ -1311,9 +1296,12 @@ interface above; in the browser, the page module (`src/client/page/`).
    button and each answer a line; what was written; for a settled one the
    message that settled it), and a bar at its foot for each of the form's
    chats (its title, its unread badge, ↘). It holds none of the chats'
-   messages: a chat's bar puts that chat in the dock and opens its panel,
-   and a new message from the agent is counted there, as for any chat,
-   opening nothing. Before this the
+   messages: a click on a chat's bar opens that chat under it, every
+   message and its box, the form still folded, to talk in there (the way
+   to the chat's window marked `data-wp-path`, the rest hidden); a click on
+   the chat's own bar folds it again, and its ↘ docks it. A new message
+   from the agent is counted on the bar, as for any chat, opening nothing.
+   Before this the
    answered form folded to one line with an "n messages ▸" chip that the
    agent's reply unfolded under it, and a settled one kept its options
    greyed with the whole chat open below, which hid what was decided.
@@ -1322,33 +1310,51 @@ interface above; in the browser, the page module (`src/client/page/`).
    answer as it was, sending nothing, so looking or starting to change it
    commits to nothing. A form whose chat box (any of them) has the focus or
    unsent text doesn't fold from under it. Two pills in
-   the page's corner go from one open question to the next and from one
-   unread message to the next (a message not shown, such as a reply in a
+   the page's bar at the bottom right go from one open question to the
+   next and from one unread message to the next (a message not shown, such as a reply in a
    closed thread, is found by the element holding it, `data-wp-holds`,
    which is sent `wp-reveal` to show it). They are drawn as the
    overview's rows show what waits (base.css `.wp-count-pill`): a solid
    pill with an icon and the number, a box with a tick for the open
    questions and a speech bubble for the unread, so one thing has one
    look everywhere. (Named, as in their title, "open questions", not
-   "unanswered" as the form's own mark: alone in the corner, "unanswered"
+   "unanswered" as the form's own mark: alone in a pill, "unanswered"
    read as messages nobody had replied to.) The tab title gets a `(!n)`
    badge, and the header and the overview mark the other
    pages with something waiting. No line above the page counts them as
    well: it said what the toasts say.
+
+   Everything the reader uses often is at the bottom right, in one place:
+   the page's bar (`page/bar.ts`), one floating pill. What waits is one
+   pill per kind in it, side by side, each only while there is any (open
+   questions, unread, not received, new: `page/cycle.ts`): a click goes to
+   the next, a shift-click to the one before, round at either end. Its
+   number is how many; once the reader went to one, and while they stay
+   there, it says where they are among them ("2/5"), and its title and its
+   name for a screen reader say both. Separate up and down pills, and
+   counts without a place, left the reader guessing which one they were
+   at. After a rule, ☰ (`page/outline.ts`) opens the page's structure
+   above the bar: its sections (its h2s, small and muted), the questions in
+   each (the form's title, a pill while it waits), each one's chats
+   indented under it (how many are unread), and the page's own chat under
+   "Page" at the end. At its foot, right-aligned, **Needs you | All**, the
+   overview's switch: Needs you (the default) leaves out settled questions
+   and chats with nothing unread, All shows them muted, a finished
+   question with ✓; the choice is kept in localStorage. A row takes the
+   reader to the thing in place: the panel closes, the page goes to the
+   question (as a pill does), a chat's row to its question with the chat
+   open there (a finished question's chat opened under it) and its unread
+   messages marked. The panel is the browser's own popover (auto), so Esc
+   and a click outside close it with no script of ours; while it is open
+   the docked chat waits under it. These pills used to be toasts in the
+   top-right corner, and the bottom right the dock's: two places, two
+   speech bubbles.
 
    Toasts are the core's (`api.toast`): labels in the corner, at the top
    right under the header, that say what is going on and take the reader
    there. One goes after a few seconds, for a one-off ("no agent is
    listening"); one with `ms: 0` stays and changes, hides and shows again.
    The page and the plugins use the same one, so they look and stack alike.
-   What waits is one pill per kind (open questions, unread, not received, new:
-   `page/cycle.ts`): a click goes to the next, a shift-click to the one
-   before, round at either end. Its number is how many; once the reader
-   went to one, and while they stay there, it says where they are among
-   them ("2/5"), and its title and its name for a screen reader say both.
-   Separate up and down pills, and counts without a place, left the
-   reader guessing which one they were at. The corner moved from the bottom
-   right to the top right so the bottom right is the chats' dock alone.
 
 Containers are parsed as written: a `:::` closes the first open container
 whose fence is no longer than its own, so a container around another needs

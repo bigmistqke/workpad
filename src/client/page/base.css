@@ -1868,9 +1868,143 @@ input.wp-board-search::placeholder {
   display: block;
 }
 
+/* ☰'s panel (outline.ts): the page's structure above the bar, right-aligned, its filter at its foot.
+   The browser's popover: Esc and a click outside close it. */
+.wp-outline {
+  position: fixed;
+  inset: auto 16px calc(16px + var(--wp-inset-bottom, 0px) + 46px) auto;
+  margin: 0;
+  padding: 0;
+  width: min(22rem, calc(100vw - 32px));
+  max-height: min(34rem, calc(100vh - var(--wp-nav-height, 0px) - var(--wp-inset-bottom, 0px) - 90px));
+  box-sizing: border-box;
+  flex-direction: column;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+  font: var(--ui-small) / var(--ui-line-height) var(--sans);
+  overflow: hidden;
+}
+.wp-outline:popover-open {
+  display: flex;
+}
+.wp-outline-rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-sm) 0;
+}
+/* a section: the page's h2, small and muted */
+.wp-outline-section {
+  padding: var(--space-md) var(--space-xl) var(--space-2xs);
+  font: var(--weight-strong) var(--ui-tiny) / 1.3 var(--sans);
+  letter-spacing: var(--caps-spacing);
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* a question, or a chat (indented under its question): its icon, its title in the windows' face,
+   and on the right what waits */
+.wp-outline-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  padding: var(--space-xs) var(--space-xl) var(--space-xs) calc(var(--space-xl) + var(--space-md));
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wp-outline-row[data-nested] {
+  padding-left: calc(var(--space-xl) + 2.2rem);
+}
+.wp-outline-row:hover {
+  background: color-mix(in srgb, var(--accent) var(--tint-faint), transparent);
+}
+.wp-outline-icon {
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
+}
+.wp-outline-icon > svg {
+  display: block;
+  width: 13px;
+  height: 13px;
+}
+.wp-outline-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: var(--wp-window-title-weight) var(--wp-window-title-size) / 1.35 var(--wp-window-title-font);
+}
+/* what needs nothing of the reader (All): muted */
+.wp-outline-row[data-quiet] .wp-outline-title {
+  color: var(--muted);
+}
+.wp-outline-done {
+  color: var(--ok);
+  font-weight: var(--weight-strong);
+}
+.wp-outline-note {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--ui-tiny);
+}
+.wp-outline-empty {
+  margin: 0;
+  padding: var(--space-md) var(--space-xl);
+  color: var(--muted);
+}
+/* its foot: Needs you | All, right-aligned, as the overview's By state | By project */
+.wp-outline-foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-md) var(--space-xl);
+  border-top: var(--hairline) solid var(--border);
+}
+.wp-outline-filter {
+  display: inline-flex;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+.wp-outline-filter button {
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  /* square halves: the switch's own outline rounds the ends, a straight rule parts them */
+  border-radius: 0;
+  padding: var(--space-2xs) var(--space-xl);
+  cursor: pointer;
+}
+.wp-outline-filter button + button {
+  border-left: var(--hairline) solid var(--border);
+}
+.wp-outline-filter button:hover {
+  color: var(--text);
+}
+.wp-outline-filter button[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) var(--tint-soft), transparent);
+}
+
 /* a count of what waits, as one solid accent pill wherever it is shown.
    .wp-count-pill: an icon (src/icons.ts) and the number beside it, for what it counts: the overview's
-   rows and the inbox menu (open questions, unread messages), the page's bar (cycle.ts).
+   rows and the inbox menu (open questions, unread messages), the page's bar (cycle.ts) and the rows
+   of ☰ (outline.ts).
    .wp-unread-badge: the number alone, where what it counts is already named, a chat's unread
    messages (dock.ts badge()): the docked chat's bar, a chat window's bar, a finished question's bar
    for it. Only while there are any; in a bar, right-aligned, left of its ↘ */

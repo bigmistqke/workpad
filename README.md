@@ -718,18 +718,15 @@ Not started.
   window: its bar holds the question and where it stands ("● unanswered").
   Each chat is a window where it is (in a form, a band across the form's,
   a speech bubble in its bar for its title), its title in its bar (its
-  label, else its name) and, while you have unread messages there, the dock's
-  badge with how many, left of its ↘; it shows its last four messages and
-  the box to reply in ("12 earlier · open in the dock" above them opens
-  the rest). Its ↘ adds it to the dock at the bottom right and opens it
-  there, the window staying where it is: a bubble per chat you put there,
-  the newest first, with a count of what you haven't read. A click on a
-  bubble opens that chat in a panel above the dock, one at a time; nothing
-  opens by itself when the agent writes. A (…) at the end lists every chat
-  on the page, each with a ↖ to where it is; while the others have unread
-  messages it turns solid with their number beside its speech bubble, as
-  the overview's pills. What is in the dock
-  stays so in your browser.
+  label, else its name) and, while you have unread messages there, a
+  badge with how many, left of its ↘; it shows every message and the box
+  to reply in. You read and answer a chat where it is. Its ↘ docks it,
+  when you want to keep talking while you read elsewhere: the chat lifts
+  into one panel above the bar at the bottom right, which stays while you
+  scroll, and its place says "in the dock" (a click on that brings it
+  back). One chat at a time: docking another puts the first back, and the
+  panel's ✕ does too. Nothing docks by itself when the agent writes. The
+  docked chat stays docked in your browser.
 - **What waits for you.** Your to-do, not whether an agent's process runs:
   a question you haven't answered (or one the agent asks again), and a
   message from the agent you haven't read (a reply to your comment, a chat
@@ -742,24 +739,36 @@ Not started.
   it) opens the form again, and there its ↩ (or Esc) folds it back to the
   answer as it was, sending nothing. Under it, after a ↳, the answer: what you chose (several answers each on a line, under the
   button you pressed) and what you wrote, or the message that settled it.
-  At its foot, a bar for each of its chats: its title, the dock's badge
-  while it has unread messages, and ↘; a click puts that chat in the dock
-  and opens it there.
-  It shows none of the chats' messages: a new one from the agent is
-  counted in the dock, as for any chat, and opens nothing. A form you are
+  At its foot, a bar for each of its chats: its title, its badge while it
+  has unread messages, and ↘; a click on the bar opens that chat under the
+  question, every message and its box, to talk in there (a click on its
+  own bar folds it again); its ↘ docks it.
+  Folded, it shows none of the chats' messages: a new one from the agent
+  is counted on the chat's bar and in ☰, and opens nothing. A form you are
   writing in a chat of doesn't fold from under you. An open
-  question says "● unanswered" in its bar. The pills at the top right,
-  one per kind and drawn as the overview's (an icon and how many), go to
-  the next open question (a box with a tick) and the next unread message
-  (a speech bubble, whose ✕ puts it away until another comes), a
-  shift-click to the one before; once you went to one, the number says
-  where you are among them ("2/5"). The tab title gets a `(!n)` prefix.
+  question says "● unanswered" in its bar.
+- **The bar at the bottom right.** One floating pill: what waits for you,
+  one pill per kind and drawn as the overview's (an icon and how many),
+  each only while there is any, then ☰. The pills go to the next open
+  question (a box with a tick), the next unread message (a speech bubble,
+  whose ✕ puts it away until another comes), the next answer not received
+  (a clock) and the next new block ("new"); a shift-click to the one
+  before; once you went to one, the number says where you are among them
+  ("2/5"). ☰ opens the page's structure above the bar: its sections, the
+  questions in each (a pill while one waits for you), each question's
+  chats under it with how many are unread, and the page's own chat under
+  "Page". **Needs you | All** at its foot: Needs you (the default) leaves
+  out settled questions and chats with nothing unread, All shows them
+  muted (a finished question with ✓); your choice is kept. A row takes you
+  there: the page goes to the question, its chat open in place with the
+  new messages marked. Esc or a click outside closes it. The tab title
+  gets a `(!n)` prefix.
 - **Where what you sent went.** Beside an answer, a chat message or a
   comment, in a small line: "no one follows this page — it waits until an
   agent listens" (it stays in the log for whoever listens next), "waiting
   for an agent to receive it", "received by <agent>", "handled". One no
   agent received after 10 minutes says "not received after 10 min" in the
-  warning colour, and a pill at the top right goes to each (a clock: "not received"). A send
+  warning colour, and a pill in the bar at the bottom right goes to each (a clock: "not received"). A send
   the server doesn't answer is tried again a few times (never appended
   twice); one that never gets through says so, with a button to try again.
 - **Who listens.** The dot at the end of the header is green while the page

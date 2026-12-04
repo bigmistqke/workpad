@@ -17,6 +17,7 @@ import { beforeUpdate, trackPlace } from './place'
 import { trackWindows } from './window'
 import { trackHeadingLinks } from './heading-link'
 import { trackDock } from './dock'
+import { trackOutline } from './outline'
 import { html } from '../../html.ts'
 
 interface Island {
@@ -391,7 +392,11 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   trackPlace(main)
   trackHeadingLinks(main)
   trackWindows(core)
-  if (!isDir) trackDock(main, core)
+  // the bar at the bottom right: what waits (above), ☰ for the page's structure, the docked chat
+  if (!isDir) {
+    trackDock(main, core)
+    trackOutline(main, core)
+  }
   await mountIslands()
   tickTimes()
 }
