@@ -298,7 +298,12 @@ comes, until the stream ends (or Ctrl-C). An answer that isn't 2xx goes to stand
   help: { usage: '[command]', summary: "this overview, with the config's routes; with a command, its help (as <command> --help)" },
 }
 
-/** `workpad <name> --help`: its usage, what it does, and its options. */
+/** What every command takes: the folder it works from. */
+export const GLOBAL_HELP = `  -C <folder>          run as if started in that folder (as git -C): its project's board, without cd;
+                       before the command (after it too, for the built-in ones). WORKPAD_PROJECT=<folder>
+                       does the same for scripts and spawned agents; -C wins over it`
+
+/** `workpad <name> --help`: its usage, what it does, its options, and what every command takes. */
 export function commandHelp(name: string): string {
   const h = COMMAND_HELP[name]
   if (!h) throw new Error(`no command ${name}`)
@@ -307,6 +312,7 @@ export function commandHelp(name: string): string {
     '',
     h.summary,
     h.details ? `\n${h.details}` : '',
+    `\nevery command:\n${GLOBAL_HELP}`,
   ]
     .join('\n')
     .trimEnd()

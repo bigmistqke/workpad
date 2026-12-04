@@ -100,6 +100,38 @@ export function findProjectDir(from: string = process.cwd()): string | null {
   return own
 }
 
+/**
+ * The folder a command works from, as `git -C` has it: `-C <folder>` when given, else
+ * `WORKPAD_PROJECT`, else the current folder. A relative one is read from the current folder. With
+ * the project found from it (findProjectDir: the nearest `.workpad/` upward, the git worktree rule),
+ * or null when there is none. A folder that isn't there is an error that names it. Links resolved.
+ */
+export function resolveProject(options: { flag?: string; env?: NodeJS.ProcessEnv; cwd?: string } = {}): {
+  folder: string
+  via: '-C' | 'WORKPAD_PROJECT' | null
+  dir: string | null
+} {
+  const { flag, env = process.env, cwd = process.cwd() } = options
+  const via = flag !== undefined ? '-C' : env.WORKPAD_PROJECT ? 'WORKPAD_PROJECT' : null
+  const given = via === '-C' ? flag! : via === 'WORKPAD_PROJECT' ? env.WORKPAD_PROJECT! : cwd
+  if (via && !given) throw new Error('-C needs a folder')
+  const resolved = path.resolve(cwd, given)
+  if (!isDir(resolved))
+    throw new Error(
+      `${via === '-C' ? `-C ${given}` : `WORKPAD_PROJECT=${given}`}: ${fs.existsSync(resolved) ? 'not a folder' : 'no such folder'} (${resolved})`,
+    )
+  // as the folder is when a command runs in it (its current folder), whatever links lead there: a
+  // server says which project it serves by that name
+  const folder = fs.realpathSync(resolved)
+  return { folder, via, dir: findProjectDir(folder) }
+}
+
+/** What to say when no project was found from `folder` (resolveProject), and how it was given. */
+export function noProject(folder: string, via: '-C' | 'WORKPAD_PROJECT' | null): string {
+  const where = via ? `${folder} (from ${via})` : folder
+  return `not inside a project (no .workpad/ folder in ${where} or above it)`
+}
+
 /** Everything about the project in `dir`, or null when `dir` is not one. */
 export function project(dir: string | null | undefined): Project | null {
   if (!dir) return null

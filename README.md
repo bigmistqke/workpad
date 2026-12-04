@@ -329,7 +329,7 @@ or another machine as well as from the project's folder.
 ```ts
 import { connect } from '@bigmistqke/workpad/api'
 
-const wp = await connect()   // this folder's project (its server, or the shared server's path for it), else the shared server
+const wp = await connect()   // $WORKPAD_PROJECT's project, else this folder's (its server, or the shared server's path for it), else the shared server
 // or: connect('/path/to/project'), connect('http://localhost:4777'),
 //     connect('https://workpad.local/rg/develop'), connect({ shared: true, agent: 'mini' })
 
@@ -441,7 +441,16 @@ and needs no flag. See [its README](plugins/opencode/README.md).
 ## Commands
 
 Every command works on the project of the current folder: the nearest folder
-upward with a `.workpad/` folder.
+upward with a `.workpad/` folder (in a git worktree, its main checkout's,
+unless the worktree's `.workpad/` has a `pages/` folder of its own).
+`workpad -C <folder> <command> …` runs a command as if started in that
+folder, as `git -C` does: another project's board, without `cd`
+(`workpad -C ../round_table append …`). Its pages, its log, its server
+(started there when none runs), its channel; paths on the command line are
+read from that folder too. `-C` goes before the command, or after it for
+the built-in ones. `WORKPAD_PROJECT=<folder>` in the environment does the
+same, for scripts and spawned agents; `-C` wins over it. A folder that
+isn't there, or isn't in a project, is an error that names it.
 `workpad <command> --help` (or `workpad help <command>`) says what a
 command takes and does, its options included, and runs nothing; a plugin's
 commands answer it too.

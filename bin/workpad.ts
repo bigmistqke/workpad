@@ -6,7 +6,16 @@ import { spawn } from 'node:child_process'
 import http from 'node:http'
 import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
-import { pageId, findProjectDir, linkedWorktree, project as projectAt, configFileIn, type Project } from '../src/config.ts'
+import {
+  pageId,
+  findProjectDir,
+  linkedWorktree,
+  noProject,
+  project as projectAt,
+  configFileIn,
+  resolveProject,
+  type Project,
+} from '../src/config.ts'
 import {
   appendEvent,
   read,
@@ -89,7 +98,10 @@ ${commandList()}
 \`workpad --version\` prints the version of workpad that runs.
 
 Every command works on the project of the current folder: the nearest folder upward with a
-.workpad/ folder. A project needs no config: .workpad/config.ts only says what differs from
+.workpad/ folder (in a git worktree, its main checkout's, unless it has pages of its own).
+\`workpad -C <folder> <command>\` runs as if started in that folder, as \`git -C\` does: another
+project's board, without cd. \`WORKPAD_PROJECT=<folder>\` does the same for scripts and spawned
+agents; -C wins over it. A project needs no config: .workpad/config.ts only says what differs from
 the defaults (markdown with the built-in plugins). Each project runs its own server; its port is in .workpad/server.json.
 A project the machine config's entries include (${machineDir()}/config.json) is served by the one shared
 server instead, under its path (/<entry>/<folder>), with an index of every entry at /. It is started
@@ -100,7 +112,18 @@ which types it sends is up to its plugins (\`workpad docs\` says). The project's
 can add commands of their own, and its config routes (\`workpad fetch <route>\`); \`workpad help\`
 in a project lists them.`
 
-const [first, ...rest] = process.argv.slice(2)
+// `workpad -C <folder> <command> …` (or `-C<folder>`): the command runs as if started there
+let argv = process.argv.slice(2)
+let leadingC: string | undefined
+if (argv[0] === '-C') {
+  if (argv.length < 2) fail(new Error('-C needs a folder'))
+  leadingC = argv[1]
+  argv = argv.slice(2)
+} else if (argv[0]?.startsWith('-C')) {
+  leadingC = argv[0].slice(2)
+  argv = argv.slice(1)
+}
+const [first, ...rest] = argv
 // `workpad --version` (or -v): which workpad runs, and nothing else (a linked checkout and an
 // installed one look alike otherwise)
 if (first === '--version' || first === '-v') {
@@ -148,6 +171,8 @@ const { values: opts, positionals } =
           'text-file': { type: 'string' },
           'replace-with': { type: 'string' },
           settles: { type: 'string' },
+          // -C after the command, as before it
+          C: { type: 'string', short: 'C' },
         },
       })
 
@@ -159,7 +184,16 @@ if (cmd && cmd !== 'help' && BUILTIN_COMMANDS.has(cmd) && (opts.help || (cmd ===
   process.exit(0)
 }
 
-const project = projectAt(findProjectDir())
+// The folder the command works from: -C, else WORKPAD_PROJECT, else the current one. The command
+// runs there, as `git -C` does: every lookup of the project (its pages, its server, the files
+// named on the command line) starts from it, and what it starts runs there too. The variable is
+// read once: what this command starts finds the folder as its own current one.
+const trailingC = (opts as { C?: string }).C
+if (leadingC !== undefined && trailingC !== undefined) fail(new Error('-C is given twice'))
+const start = resolveProject({ flag: leadingC ?? trailingC })
+process.chdir(start.folder)
+delete process.env.WORKPAD_PROJECT
+const project = projectAt(start.dir)
 
 /** Every --page given; only listen takes more than one. */
 const pagesGiven: string[] = (opts.page as string[] | undefined) ?? []
@@ -173,7 +207,7 @@ const pageOpt: string | undefined = pagesGiven[0]
 /** The current project, or exit with how to make one. */
 function needProject(): Project {
   if (project) return project
-  console.error(`workpad: not inside a project (no .workpad/ folder in ${process.cwd()} or above it).
+  console.error(`workpad: ${noProject(start.folder, start.via)}.
 Run \`workpad init\` in the folder that should become one.`)
   process.exit(1)
 }

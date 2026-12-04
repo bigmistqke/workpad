@@ -28,7 +28,7 @@
 // reads, resumed after a dropped connection from the last event it had (`since`).
 import fs from 'node:fs'
 import path from 'node:path'
-import { findProjectDir, project as projectAt } from './config.ts'
+import { findProjectDir, project as projectAt, resolveProject } from './config.ts'
 import { machineServerFile } from './entries.ts'
 import { projectServer, recordedOrigin, sharedServer } from './running.ts'
 import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
@@ -171,9 +171,9 @@ export interface Target {
 
 /**
  * Connect to a workpad server: a URL (`'http://localhost:4777'`, `'https://workpad.local/rg/develop'`),
- * a project's folder, or options. Without any: the project of the current folder (its own server, or
- * the shared server's path for it), else the shared server. It asks the server once, to know what it
- * is; a server that doesn't run is an error that says so.
+ * a project's folder, or options. Without any: the project of `WORKPAD_PROJECT` when set, else of the
+ * current folder (its own server, or the shared server's path for it), else the shared server. It
+ * asks the server once, to know what it is; a server that doesn't run is an error that says so.
  */
 export async function connect(target?: string | ConnectOptions): Promise<Workpad> {
   const options: ConnectOptions =
@@ -184,10 +184,11 @@ export async function connect(target?: string | ConnectOptions): Promise<Workpad
   return wp
 }
 
-/** Where `options` point: a URL as it is; a folder's project; else this folder's, else the shared server. */
+/** Where `options` point: a URL as it is; a folder's project; else this folder's (or WORKPAD_PROJECT's), else the shared server. */
 async function locate(options: ConnectOptions): Promise<Target> {
   if (options.url) return probe(options.url)
-  const dir = options.shared ? null : findProjectDir(options.dir ?? process.cwd())
+  // without a folder, this one's: WORKPAD_PROJECT, else the current folder
+  const dir = options.shared ? null : options.dir ? findProjectDir(options.dir) : resolveProject().dir
   if (options.dir && !dir)
     throw new Error(`${options.dir} is not in a workpad project (no .workpad/ folder in it or above it)`)
   if (dir) {

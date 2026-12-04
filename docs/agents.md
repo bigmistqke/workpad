@@ -47,6 +47,11 @@ A session in a git worktree of the project uses the main checkout's board
 folder of its own (`workpad init` there makes one). So write pages where
 `workpad new` says, not into the worktree's `.workpad/pages/`.
 
+An agent started elsewhere that should work on this board gets
+`WORKPAD_PROJECT=<the project's folder>` in its environment: its commands,
+hooks and channel then use that board. One command does the same with
+`workpad -C <folder> <command>`, which wins over the variable.
+
 ## Pages someone else writes
 
 A page someone else writes for you (a helper agent, a script that exits)

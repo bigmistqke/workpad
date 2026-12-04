@@ -19,6 +19,8 @@ PATH, run them as `npx workpad …`. `workpad <command> --help` says what any
 command takes and does (the project's plugins' commands too) and runs
 nothing; `workpad help` lists them all. This skill holds what every page
 needs; the rest is in `workpad docs <topic>`, named where you'd need it.
+Another project's board, without `cd`: `workpad -C <its folder> <command>`
+(or `WORKPAD_PROJECT=<its folder>` in your environment).
 
 ## Writing a page
 
