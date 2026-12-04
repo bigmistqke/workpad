@@ -19,6 +19,7 @@ import { trackHeadingLinks } from './heading-link'
 import { trackDock } from './dock'
 import { trackOutline } from './outline'
 import { html } from '../../html.ts'
+import { bare } from '../base'
 
 interface Island {
   block: string
@@ -392,8 +393,9 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   trackPlace(main)
   trackHeadingLinks(main)
   trackWindows(core)
-  // the bar at the bottom right: what waits (above), ☰ for the page's structure, the docked chat
-  if (!isDir) {
+  // the bar at the bottom right: what waits (above), ☰ for the page's structure, the docked chat;
+  // none on a page without its chrome
+  if (!isDir && !bare()) {
     trackDock(main, core)
     trackOutline(main, core)
   }

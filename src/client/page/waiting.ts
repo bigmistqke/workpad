@@ -16,6 +16,7 @@ import type { Api, FormState, FormStatus, WpEvent } from '../../define.ts'
 import { CHAT_ICON, LATE_ICON, QUESTION_ICON } from '../../icons.ts'
 import { isQuestionName, settleOf } from '../../status.ts'
 import { answerParts } from '../forms'
+import { bare } from '../base'
 import { land, reveal } from '../scroll'
 import { cycle, topOf, type Cycle } from './cycle'
 import { badge, isDocked, oneLine, undock } from './dock'
@@ -180,8 +181,11 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
         `<span class="wp-window-name"><span class="wp-folded-chat-icon" aria-hidden="true">${CHAT_ICON}</span>` +
         '<span class="wp-window-title"></span><span class="wp-chat-docked-note">in the dock</span></span>' +
         '<span class="wp-unread-badge" hidden></span></button>' +
-        '<button type="button" class="wp-window-button wp-folded-chat-dock" data-wp-chat-dock ' +
-        'title="Dock it: keep it at the bottom right while you scroll" aria-label="dock">↘</button>'
+        // no dock on a page without its chrome
+        (bare()
+          ? ''
+          : '<button type="button" class="wp-window-button wp-folded-chat-dock" data-wp-chat-dock ' +
+            'title="Dock it: keep it at the bottom right while you scroll" aria-label="dock">↘</button>')
     }
     const fresh = unread.filter(e => e.type === 'chat:message' && e.data.chat === chat).length
     // its title, as its window names it (plugins/chat), and how many are unread: the chats' badge

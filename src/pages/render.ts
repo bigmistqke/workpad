@@ -31,12 +31,13 @@ interface Content {
 
 const BASE_CSS = new URL('../client/page/base.css', import.meta.url)
 
-// before the stylesheets, so the page never flashes the wrong theme, nor the shared server's
+// before the stylesheets, so the page never flashes the wrong theme (`?theme=light|dark` pins one
+// for the visit, over the reader's choice), nor the shared server's
 // overview the wrong columns (client/page/board.ts). A plain string, not part of an
 // `html` template: the bundler writes `</script` in strings as `<\/script`, which in a tagged
 // template would change the raw text the tag gets, so it rewrites the template into a helper call
 const THEME_SCRIPT = raw(
-  `<script>try{const t=localStorage.getItem('wp-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;const b=new URLSearchParams(location.search).get('columns')||localStorage.getItem('wp-board');if(b==='project')document.documentElement.dataset.wpBoard=b}catch{}</script>`,
+  `<script>try{const t=new URLSearchParams(location.search).get('theme')||localStorage.getItem('wp-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;const b=new URLSearchParams(location.search).get('columns')||localStorage.getItem('wp-board');if(b==='project')document.documentElement.dataset.wpBoard=b}catch{}</script>`,
 )
 
 const CODE_LANG: Record<string, string> = {
@@ -886,6 +887,11 @@ export function createRender(
       Object.entries(out.islands).map(([id, island]) => [id, { ...island, client: ctx.asset(island.client) }]),
     )
     const styles = out.styles.map(s => ctx.asset(s))
+    // without its chrome (`chrome: none` in its frontmatter, or `?chrome=none`): no header at all
+    const chrome = page.kind === 'page' ? page.frontmatter.chrome : undefined
+    if (chrome !== undefined && chrome !== 'none')
+      (out.problems ??= []).push(`frontmatter: \`chrome\` takes \`none\` (no header, bar or dock), not \`${String(chrome)}\``)
+    const bare = ctx.chrome === 'none' || chrome === 'none'
     // a built page: the project's name and the theme; nothing of the server's (crumbs into its
     // folders, when it was updated, whether it is live)
     const nav =
@@ -925,8 +931,8 @@ export function createRender(
       // the page's content is HTML already: markdown's output, or what was built above
       // the reading area: the content, and what the browser lists after it (chats and comments no
       // longer on the page), which go in it as the content's siblings
-      html: html`${nav}
-        <div class="wp-body"><main id="wp-main">${raw(out.html)}</main></div>`,
+      html: html`${!bare && nav}
+        <div class="wp-body" ${bare ? raw('data-wp-chrome="none"') : ''}><main id="wp-main">${raw(out.html)}</main></div>`,
       // the client mounts `islands` and links `styles`
       data: { islands, styles, mtime: page.mtime },
       problems: out.problems ?? [],

@@ -131,6 +131,14 @@ main {
   /* under the header, which takes its own room (sticky): a little air, not a band */
   padding: 48px var(--space-2xl) 220px;
 }
+/* a page without its chrome (`chrome: none`, render.ts): no padding and no reading width, its content
+   edge to edge */
+.wp-body[data-wp-chrome='none'] > main {
+  --indent: 0px;
+  max-width: none;
+  left: 0;
+  padding: 0;
+}
 main > :first-child {
   margin-top: 0;
 }

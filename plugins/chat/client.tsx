@@ -24,6 +24,7 @@ import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
 import { CHAT_ICON } from '../../src/icons.ts'
+import { bare } from '../../src/client/base.ts'
 
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
@@ -404,17 +405,19 @@ function Chat(props: ChatProps) {
         </span>
         {/* how many are unread: the badge (base.css .wp-unread-badge), left of the ↘ */}
         <Show when={fresh()}>{n => <span class="wp-unread-badge">{n()}</span>}</Show>
-        {/* lit while it is in the dock */}
-        <button
-          type="button"
-          class="wp-window-button"
-          data-wp-chat-dock
-          title="Dock it: keep it at the bottom right while you scroll"
-          aria-label="dock"
-          onClick={dock}
-        >
-          ↘
-        </button>
+        {/* lit while it is in the dock; a page without its chrome has no dock */}
+        {!bare() && (
+          <button
+            type="button"
+            class="wp-window-button"
+            data-wp-chat-dock
+            title="Dock it: keep it at the bottom right while you scroll"
+            aria-label="dock"
+            onClick={dock}
+          >
+            ↘
+          </button>
+        )}
       </div>
       <div class="wp-chat-home">{view(false)}</div>
     </div>

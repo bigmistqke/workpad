@@ -8,6 +8,7 @@
 // theme colours.
 import type { Toast, ToastBar, ToastOptions } from '../define.ts'
 import { CLOSE_ICON } from '../icons.ts'
+import { bare } from './base'
 
 let box: HTMLElement | null = null
 function place(corner: HTMLElement) {
@@ -137,7 +138,9 @@ export function createToast(corner: () => HTMLElement) {
       onClick?.(e)
     })
     if (ms && !details) timer = setTimeout(close, ms)
-    place(corner()).append(el)
+    // a page without its chrome shows only what failed
+    const shows = kind === 'alert' || !bare()
+    if (shows) place(corner()).append(el)
     return {
       close,
       update: (next, more) => {
@@ -155,7 +158,7 @@ export function createToast(corner: () => HTMLElement) {
         el.hidden = true
       },
       show: () => {
-        if (!el.isConnected) place(corner()).append(el)
+        if (!el.isConnected && shows) place(corner()).append(el)
         el.hidden = false
       },
     }

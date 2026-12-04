@@ -17,3 +17,10 @@ export const url = (path: string): string => base + path
 
 /** A localStorage key, kept apart from other projects' on the same origin. */
 export const storageKey = (key: string): string => (base ? `${base}|${key}` : key)
+
+/**
+ * Whether the page is shown without its chrome (`chrome: none`, `?chrome=none`; the server marks the
+ * reading area): no header, no bar at the bottom right, no dock, and only the toasts that say
+ * something failed.
+ */
+export const bare = (): boolean => document.querySelector('.wp-body')?.getAttribute('data-wp-chrome') === 'none'

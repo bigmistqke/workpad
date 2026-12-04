@@ -104,6 +104,7 @@ import type {
   PageSource,
   PageStatus,
   Rendered,
+  RenderContext,
   StoredPage,
   PagesSource,
   BuildConfig,
@@ -443,14 +444,14 @@ export function createServer(
   })
 
   /** Render a stored page as markdown, with the plugins' blocks, and anything the reader should be told. */
-  async function render(page: StoredPage): Promise<Render> {
+  async function render(page: StoredPage, view: Pick<RenderContext, 'chrome'> = {}): Promise<Render> {
     const { pages, errors } = await config()
     const notices = errors.map(e => `config: ${(e as Error).message}`)
     if (page.kind === 'page' && page.frontmatterError) notices.push(`frontmatter: ${page.frontmatterError}`)
     let out: Rendered
     let rendered = !!pages
     try {
-      out = pages ? await pages.render(page, context()) : rawRender(page)
+      out = pages ? await pages.render(page, { ...context(), ...view }) : rawRender(page)
     } catch (err) {
       console.error('render:', err)
       notices.push(`the page failed to render: ${(err as Error).message}`)
@@ -1621,6 +1622,8 @@ export function createServer(
         return
       }
 
+      // how the page is shown: `?chrome=none`, the page without the document around it
+      const view: Pick<RenderContext, 'chrome'> = q.chrome === 'none' ? { chrome: 'none' } : {}
       const path_ = p.replace(/^\/+/, '').replace(/\/+$/, '')
       // a page is named without .md; a repository path is the file's own
       const id = isRepoId(path_) ? path_ : path_.replace(/\.md$/, '')
@@ -1638,9 +1641,9 @@ export function createServer(
         const said = r.notFound.replace(/[\\`*_[\]{}()<>#!:|~&-]/g, '\\$&')
         const md = `# Not found\n\n${said}\n`
         const missing: PageSource = { kind: 'page', id, file: '', mtime: null, source: md, body: md, frontmatter: {} }
-        return send(res, 404, await page(req, missing, await render(missing)))
+        return send(res, 404, await page(req, missing, await render(missing, view)))
       }
-      return send(res, 200, await page(req, r.page, await render(r.page)))
+      return send(res, 200, await page(req, r.page, await render(r.page, view)))
     } catch (err) {
       console.error(err)
       send(res, 500, String((err as Error)?.stack || err), 'text/plain')
