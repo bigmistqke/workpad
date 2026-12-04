@@ -1691,7 +1691,9 @@ export function createServer(
       // (a part of a folder is no redirect to the folder: there is none, and it says so)
       const r = await resolve(id, split ? `/${path_}/` : p)
       if ('redirect' in r) {
-        res.writeHead(302, { location: r.redirect + url.search })
+        // a moved page's part goes to the same part where the page is now
+        const part = split ? p.slice(p.indexOf('/~')) : ''
+        res.writeHead(302, { location: r.redirect + part + url.search })
         res.end()
         return
       }
