@@ -24,9 +24,9 @@ function seed(proj: Project, events: (Record<string, unknown> & { minutesAgo: nu
 const say = (proj: Project, page: string, chat: string, text: string) =>
   proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
 
-/** The rows as the reader sees them: page, chat label, last line, unread. */
-const rows = (page: Page) =>
-  page.$$eval('.wp-convos .wp-convo', lis =>
+/** The rows as the reader sees them (in the board's state view by default): page, chat label, last line, unread. */
+const rows = (page: Page, where = '[data-board=state] ') =>
+  page.$$eval(`${where}.wp-convos .wp-convo`, lis =>
     lis.map(li => ({
       page: li.querySelector('.wp-board-title')!.textContent!.trim(),
       chat: li.querySelector('.wp-convo-chat')?.textContent?.trim() ?? '',
@@ -60,17 +60,16 @@ test(
     say(proj, 'a', 'page', 'Done: **one line** per tool call.\n\nAnd more after it.')
 
     await page.goto(proj.url(''))
-    await page.waitForSelector('.wp-convos')
+    await page.waitForSelector('[data-board=state] .wp-convos')
     assert.deepEqual(await rows(page), [
       { page: 'Page A', chat: '', last: 'Done: one line per tool call.', unread: '1' },
       { page: 'Page B', chat: 'Which way do we go?', last: 'why left?', unread: '' },
     ])
-    // above the pages
-    const order = await page.$$eval('#wp-main > *', els => els.map(e => e.className))
-    assert.ok(
-      order.findIndex(c => c.includes('wp-convos')) < order.findIndex(c => c.includes('wp-board-bar')),
-      'the conversations come before the board',
+    // a column of the board, after what waits for the reader
+    const columns = await page.$$eval('.wp-board[data-board=state] > .wp-board-column', els =>
+      els.map(e => e.querySelector('.wp-window-title')!.textContent!.trim()),
     )
+    assert.deepEqual(columns.slice(0, 2), ['Waiting for you', 'Chats'])
     assert.match((await page.textContent('.wp-convo .wp-convo-side time'))!, /just now|s ago/)
     assert.deepEqual(errors, [])
   },
@@ -156,14 +155,14 @@ test('conversations: past eight, the rest fold under "Show all"; an archived pag
     })),
   )
   await page.goto(proj.url(''))
-  await page.waitForSelector('.wp-convos')
-  assert.equal(await page.locator('.wp-convos > .wp-board-cards > .wp-convo').count(), 8)
-  assert.equal(await page.textContent('.wp-convos-more > summary'), 'Show all 10')
-  assert.equal(await page.locator('.wp-convos-more .wp-convo').count(), 2)
+  await page.waitForSelector('[data-board=state] .wp-convos')
+  assert.equal(await page.locator('[data-board=state] .wp-convos > .wp-board-cards > .wp-convo').count(), 8)
+  assert.equal(await page.textContent('[data-board=state] .wp-convos-more > summary'), 'Show all 10')
+  assert.equal(await page.locator('[data-board=state] .wp-convos-more .wp-convo').count(), 2)
   proj.cli('archive', 'p0')
   await until('p0 gone', async () => ((await rows(page)).some(r => r.page === 'Page 0') ? null : true))
-  assert.equal(await page.textContent('.wp-convos-more > summary'), 'Show all 9')
-  assert.equal(await page.locator('.wp-convos-more .wp-convo').count(), 1)
+  assert.equal(await page.textContent('[data-board=state] .wp-convos-more > summary'), 'Show all 9')
+  assert.equal(await page.locator('[data-board=state] .wp-convos-more .wp-convo').count(), 1)
   assert.deepEqual(errors, [])
 })
 
@@ -179,7 +178,8 @@ test("conversations: a folder's overview lists its own folder's chats", { timeou
   await page.goto(proj.url('f/'))
   await page.waitForSelector('.wp-convos')
   assert.deepEqual(
-    (await rows(page)).map(r => [r.page, r.last]),
+    // a folder's list has no board: the chats are a window of their own above it
+    (await rows(page, '')).map(r => [r.page, r.last]),
     [['In f', 'in the folder']],
   )
   assert.equal(await page.getAttribute('.wp-convo .wp-board-title', 'href'), '/f/x#chat:page')

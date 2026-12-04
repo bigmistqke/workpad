@@ -555,7 +555,7 @@ function emptyColumn(projects: BoardProject[]) {
  * of either. The shared server's has every project; a project's own server's has that one, whose
  * cards don't repeat its name.
  */
-function board(projects: BoardProject[], now: number) {
+function board(projects: BoardProject[], now: number, chats: Html | string = '') {
   const states = byState(projects, now)
   // of the projects without pages, those with documents to read get a column of their own in the
   // per-project view (a worktree's README and docs), and only the truly empty fold at the end. Which
@@ -606,11 +606,12 @@ function board(projects: BoardProject[], now: number) {
     <p class="wp-board-nomatch" hidden>Nothing here matches.</p>
     <div class="wp-board" data-board="state" data-wp-items>
       ${stateColumn('waiting', 'Waiting for you', 'Pages with a question for you, a message you haven’t read or an answer no agent received')}
+      ${chats}
       ${stateColumn('active', 'Active', `Pages changed in the last ${hours} hours or with work running, nothing waiting on them`)}
       ${stateColumn('quiet', 'Quiet', `Pages not changed in the last ${hours} hours, nothing waiting on them`)} ${emptyColumn(empty)}
     </div>
     <div class="wp-board" data-board="project" data-wp-items>
-      ${byProject(projects).map(projectColumn)} ${withDocs.map(docsColumn)} ${emptyColumn(bare)}
+      ${chats} ${byProject(projects).map(projectColumn)} ${withDocs.map(docsColumn)} ${emptyColumn(bare)}
     </div>`
 }
 
@@ -830,7 +831,8 @@ export function createRender(
           const chats = page.projects.flatMap(p =>
             p.chats.map(c => ({ ...c, project: page.projects!.length > 1 ? p.label : undefined })),
           )
-          const view = html`${conversations(chats)}${board(page.projects, Date.now())}
+          // the chats are a column of the board, beside the pages, in either view
+          const view = html`${board(page.projects, Date.now(), conversations(chats))}
             ${page.note ? html`<p class="wp-meta">${page.note}</p>` : html`${project.files && documentList(ctx)}${footer}`}`
           return { html: view, title: project.name, islands: {}, styles: [] }
         }

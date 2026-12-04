@@ -1657,60 +1657,52 @@ input.wp-board-search::placeholder {
 .wp-board-empty .wp-board-cards a:hover {
   text-decoration: underline;
 }
-/* the overview's conversations (pages/conversations.ts): a window above the pages, a row each in
-   two lines: the page and the chat on one line, cut short, when and what's unread at its right; the
-   last message under it, muted, one line. The whole row goes to the chat; the rest fold under
-   "Show all" */
-.wp-convos.wp-window {
+/* the overview's chats (pages/conversations.ts): a column of the board, beside the pages; a row
+   each: the page, with when and what's unread at its right; the chat under it when it isn't the
+   page's own; the last message's first line, muted, cut to one line. The whole row goes to the
+   chat; the rest fold under "Show all". Outside a board (a folder's list) it is a window of its own */
+:not(.wp-board) > .wp-convos.wp-window {
   max-width: 44rem;
   margin: 0 0 var(--rhythm);
 }
 .wp-convos .wp-board-cards > .wp-convo {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: var(--space-xl);
   row-gap: 0;
   align-items: baseline;
-  padding-block: var(--space-sm);
 }
-.wp-convos .wp-board-cards > .wp-convo > .wp-convo-where {
-  grid-column: 1;
-  grid-row: 1;
-}
-.wp-convos .wp-board-cards > .wp-convo > .wp-convo-side {
-  grid-column: 2;
-  grid-row: 1;
-}
-.wp-convo-where {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.wp-convo-where > .wp-board-title {
-  font-size: var(--ui-text);
-}
-.wp-convo-chat {
-  font: var(--ui-small)/var(--ui-line-height) var(--sans);
-  color: var(--muted);
-}
-.wp-convo-chat::before {
-  content: ' · ';
-}
-.wp-convo-side {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-md);
-  font: var(--ui-tiny)/var(--ui-line-height) var(--sans);
-  color: var(--muted);
-  white-space: nowrap;
-}
-.wp-convo-last {
+.wp-convos .wp-board-cards > .wp-convo > * {
   grid-column: 1 / -1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.wp-convos .wp-board-cards > .wp-convo > .wp-convo-where {
+  grid-column: 1;
+  grid-row: 1;
+  white-space: normal;
+}
+.wp-convos .wp-board-cards > .wp-convo > .wp-convo-side {
+  grid-column: 2;
+  grid-row: 1;
+  overflow: visible;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+  font: var(--ui-tiny)/var(--ui-line-height) var(--sans);
+  color: var(--muted);
+}
+.wp-convo-chat {
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  color: var(--muted);
+}
+.wp-convo-chat > svg {
+  width: 0.9em;
+  height: 0.9em;
+  margin-right: 0.35em;
+  vertical-align: -0.1em;
+}
+.wp-convo-last {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
