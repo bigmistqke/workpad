@@ -83,3 +83,28 @@ test('overview: when one page of the list changes, only its item is marked new',
   assert.deepEqual(marked, ['LI B, changed'])
   assert.deepEqual(errors, [])
 })
+
+test('overview: past eight documents, the rest wait under "Show all"; a search finds them still', { timeout: 60000 }, async t => {
+  const files = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [`d${String(i).padStart(2, '0')}.md`, `# Doc ${i}\n`]))
+  const proj = await project({ pages: { p: '# A page\n' }, files })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url(''))
+  const column = page.locator('[data-board=state] .wp-documents')
+  const shown = () => column.locator('.wp-board-cards > li:visible').count()
+  assert.equal(await shown(), 8)
+  assert.equal(await column.locator('.wp-more > summary').innerText(), 'Show all 11')
+  await column.locator('.wp-more > summary').click()
+  assert.equal(await shown(), 11)
+  assert.equal(await column.locator('.wp-more > summary').innerText(), 'Show fewer')
+  await column.locator('.wp-more > summary').click()
+  assert.equal(await shown(), 8)
+  // a search reaches past the fold
+  await page.fill('.wp-board-search', 'doc 10')
+  await until('found', async () => (await column.locator('.wp-board-cards > li:visible').allTextContents()).length === 1 || null)
+  assert.match((await column.locator('.wp-board-cards > li:visible').textContent())!, /Doc 10/)
+  assert.deepEqual(errors, [])
+})

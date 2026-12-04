@@ -38,7 +38,8 @@ export function applyBoard(view: View = (document.documentElement.dataset.wpBoar
 
 let query = new URLSearchParams(location.search).get('q') ?? ''
 
-const ITEMS = '.wp-board-card, .wp-folded-documents .wp-index li, .wp-board-empty li'
+const ITEMS =
+  '.wp-board-card, .wp-folded-documents .wp-index li, .wp-board-empty li, .wp-convos .wp-convo, .wp-documents > .wp-board-cards > li'
 
 /** Narrow the overview to `query` (all of it with none); asked again after each live update. */
 export function applySearch() {

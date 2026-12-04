@@ -162,20 +162,27 @@ const MARKDOWN = /\.(md|markdown)$/i
 
 /**
  * Every markdown file in the project, which renders as a page: the top folder's first,
- * then by path. In a git repository, the files git knows (tracked, or new and not ignored), so
- * built copies and dependencies stay out; elsewhere a walk that skips the usual build and
+ * then by path. In a git repository, the files git knows (tracked, or new, not ignored and not in a
+ * hidden folder), so built copies, dependencies and agents' worktrees stay out; elsewhere a walk that skips the usual build and
  * dependency folders. The project's own pages (.workpad/) are listed apart.
  */
 function documentsIn(dir: string, { shows, mayHold }: Pick<FileFilter, 'shows'> & Partial<Pick<FileFilter, 'mayHold'>> = fileFilter()) {
   let files: string[]
   try {
-    files = execFileSync(
-      'git',
-      ['ls-files', '--cached', '--others', '--exclude-standard', '--', ':(icase)*.md', ':(icase)*.markdown'],
-      { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    const git = (which: string) =>
+      execFileSync('git', ['ls-files', which, '--exclude-standard', '--', ':(icase)*.md', ':(icase)*.markdown'], {
+        cwd: dir,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
+        .split('\n')
+        .filter(Boolean)
+    // tracked files wherever they are; new ones not in a hidden folder, as the walk below skips
+    // those: an agent's worktree under .claude/ is a copy of the project, not more of its documents
+    const hidden = (f: string) => f.split('/').slice(0, -1).some(s => s.startsWith('.'))
+    files = [...git('--cached'), ...git('--others').filter(f => !hidden(f))].filter(
+      f => !f.startsWith('.workpad/') && fs.existsSync(path.join(dir, f)),
     )
-      .split('\n')
-      .filter(f => f && !f.startsWith('.workpad/') && fs.existsSync(path.join(dir, f)))
   } catch {
     files = []
     const walk = (rel: string) => {
@@ -419,8 +426,18 @@ function documentsOf(
     <ul class="wp-board-cards">
       ${rows}
     </ul>
+    ${docs.length > DOCUMENTS_SHOWN &&
+    html`<details class="wp-more">
+      <summary><span class="wp-more-all">Show all ${String(docs.length)}</span><span class="wp-more-fewer">Show fewer</span></summary>
+    </details>`}
   </section>`
 }
+
+/**
+ * How many documents the column shows before the rest fold away (base.css hides them while its
+ * "Show all" is closed and no search runs): one list still, so sorting it sorts them all.
+ */
+const DOCUMENTS_SHOWN = 8
 
 type BoardProject = NonNullable<PagesPage['projects']>[number]
 
@@ -822,7 +839,7 @@ export function createRender(
         return markdown(page.body, page.id, page.file, ctx, ctx.part ? { id: ctx.part, end: body(page.source).trimEnd().length } : undefined)
       case 'pages': {
         // the overview as a board: the shared server's of every project, a project's own of its pages;
-        // under a project's own, its documents and where it is, as under a list of pages
+        // under a list of pages (no board), its documents and where it is
         const footer = html`<p class="wp-meta">
           <code>${project.dir}</code>${project.files && html` · <a href="${ctx.base ?? ''}/-/">files</a>`} ·
           <a href="${ctx.base ?? ''}/_/docs">how to write pages</a>
@@ -836,8 +853,10 @@ export function createRender(
           // the project's documents are a column of the state view, after its pages (the project
           // view has them in the project's column already)
           const docs = !page.note && project.files ? documentList(ctx) : ''
+          // nothing under the board: it takes the window's height (the folder and the links that
+          // stood there are a follow-up, for the header)
           const view = html`${board(page.projects, Date.now(), conversations(chats), docs)}
-            ${page.note ? html`<p class="wp-meta">${page.note}</p>` : footer}`
+            ${page.note ? html`<p class="wp-meta">${page.note}</p>` : ''}`
           return { html: view, title: project.name, islands: {}, styles: [] }
         }
         const list = page.pages.length

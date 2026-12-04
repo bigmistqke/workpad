@@ -388,6 +388,22 @@ test("the project's documents are looked for only in the folders its files can s
   assert.ok(!into('src') && !into('services'), `no folder the include can't reach is walked: ${read.join(', ')}`)
 })
 
+test("in a git repository, the documents are git's, without new ones in a hidden folder (an agent's worktree)", async () => {
+  const { base, dir } = await serve()
+  execFileSync('git', ['init', '-q'], { cwd: dir })
+  const write = (file: string) => {
+    fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
+    fs.writeFileSync(path.join(dir, file), `# ${path.basename(file, '.md')}\n`)
+  }
+  for (const file of ['README.md', 'docs/guide.md', '.github/tracked.md', '.claude/worktrees/agent-x/docs/guide.md'])
+    write(file)
+  execFileSync('git', ['add', '.github/tracked.md'], { cwd: dir })
+  const front = await (await fetch(`${base}/`)).text()
+  assert.match(front, /docs\/guide\.md/, 'a new document is listed')
+  assert.match(front, /\.github\/tracked\.md/, 'a tracked one in a hidden folder is too')
+  assert.doesNotMatch(front, /worktrees/, "a new one in a hidden folder isn't")
+})
+
 test('every page ends with a chat, unless it says not to or has one of that name; a repository file has none', async () => {
   const { base, dir, server } = await serve()
   const pages = path.join(dir, '.workpad', 'pages')
@@ -935,8 +951,8 @@ test("a project's own overview is a board of its pages, its rows without the pro
     /<a class="wp-count-pill" href="\/q#wp-questions" title="1 question waiting for you" data-kind="questions"\s*><svg[\s\S]*?<\/svg>1</,
   )
   assert.doesNotMatch(html, /wp-board-project/)
-  // under it, where the project is, as under the list it had
-  assert.match(html, /how to write pages/)
+  // nothing under it: the board takes the window's height
+  assert.doesNotMatch(html, /how to write pages/)
 })
 
 test('a project without pages keeps the plain overview', async () => {

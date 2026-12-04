@@ -112,9 +112,9 @@ test(
       [['docs/notes', 'talk']],
     )
     await page.goto(proj.url(''))
-    await page.waitForSelector('.wp-convos .wp-convo')
+    await page.waitForSelector('[data-board=state] .wp-convos .wp-convo')
     assert.deepEqual(
-      await page.$$eval('.wp-convos .wp-convo .wp-board-title', ts => ts.map(t => t.textContent!.trim())),
+      await page.$$eval('[data-board=state] .wp-convos .wp-convo .wp-board-title', ts => ts.map(t => t.textContent!.trim())),
       ['Notes'],
     )
     const pages = (await (await fetch(proj.url('api/pages'))).json()) as { page?: string; id?: string }[]

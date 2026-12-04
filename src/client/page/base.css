@@ -4,6 +4,12 @@
    The theme: every colour is a light-dark(light, dark) pair, so it follows the page's color-scheme:
    the system's, unless <html data-theme="light|dark"> pins one (the header's toggle). A project
    overrides a colour for both at once: `--accent: light-dark(#c2410c, #fb923c)`. */
+/* every scrollbar thin, the page's and each box's that scrolls (it isn't inherited, so each
+   element says it); one that hides its bar (a tab strip) still says none */
+* {
+  scrollbar-width: thin;
+}
+
 :root {
   color-scheme: light dark;
   /* a window's title (.wp-window-title): its face, size and weight, the same in every window */
@@ -339,8 +345,6 @@ table {
   display: block;
   overflow-x: auto;
   max-width: 100%;
-  /* a slim scrollbar when it is wider than its column, not a bar as thick as a line of text */
-  scrollbar-width: thin;
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
 th,
@@ -1396,6 +1400,14 @@ form[data-wp-folded] .wp-chat-window[data-wp-unfolded][data-wp-docked] {
 .wp-documents.wp-board-column .wp-sort select:hover {
   color: var(--text);
 }
+/* past the first eight, the documents wait under "Show all", unless a search is narrowing them */
+:root:not([data-wp-searching]) .wp-documents:not(:has(> .wp-more[open])) > .wp-board-cards > li:nth-child(n + 9) {
+  display: none;
+}
+.wp-more[open] .wp-more-all,
+.wp-more:not([open]) .wp-more-fewer {
+  display: none;
+}
 .wp-documents .wp-board-meta code {
   font-size: 0.95em;
 }
@@ -1408,6 +1420,46 @@ form[data-wp-folded] .wp-chat-window[data-wp-unfolded][data-wp-docked] {
   max-width: none;
   left: 0;
   padding-top: var(--space-lg);
+}
+/* the overview doesn't scroll as a page: it is the window's height, the board takes what the bar
+   above and the line below leave, and scrolls itself, both ways, its columns side by side */
+:root:has(#wp-main > .wp-board),
+:root:has(#wp-main > .wp-board) body {
+  height: 100%;
+  overflow: hidden;
+}
+:root:has(#wp-main > .wp-board) #wp-root {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+:root:has(#wp-main > .wp-board) .wp-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#wp-main:has(> .wp-board) {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  /* the board runs to the window's bottom edge, its scrollbar the last thing */
+  padding-bottom: 0;
+  /* the board runs to the window's right edge, its columns scrolling under it, not cut short */
+  padding-right: 0;
+}
+#wp-main:has(> .wp-board) > * {
+  flex: none;
+}
+#wp-main:has(> .wp-board) > .wp-board {
+  flex: 1;
+  min-height: 0;
+}
+#wp-main:has(> .wp-board) > p.wp-meta {
+  margin: var(--space-sm) 0 0;
 }
 /* above the columns: the switch, and the search beside it */
 .wp-board-bar {
@@ -1476,10 +1528,26 @@ input.wp-board-search::placeholder {
   display: flex;
   align-items: flex-start;
   gap: var(--space-xl);
+  /* sideways only: each column scrolls itself, its bar staying on top (below) */
   overflow-x: auto;
+  overflow-y: hidden;
   margin-top: var(--rhythm);
-  padding-bottom: var(--space-xl);
-  overscroll-behavior-x: contain;
+  padding-bottom: var(--space-md);
+  overscroll-behavior: contain;
+}
+#wp-main:has(> .wp-board) > .wp-board > .wp-board-column {
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#wp-main:has(> .wp-board) > .wp-board > .wp-board-column > .wp-board-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+/* the room the page's padding gave, inside the scroll: after the last column */
+#wp-main > .wp-board > :last-child {
+  margin-right: var(--space-2xl);
 }
 :root:not([data-wp-board='project']) #wp-main > .wp-board[data-board='project'],
 :root[data-wp-board='project'] #wp-main > .wp-board[data-board='state'] {
@@ -1724,12 +1792,15 @@ input.wp-board-search::placeholder {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
-.wp-convos-more {
+.wp-convos-more,
+.wp-more {
   margin: 0;
   border: 0;
 }
 .wp-convos-more > summary,
-.wp-body .wp-convos-more[open] > summary {
+.wp-body .wp-convos-more[open] > summary,
+.wp-more > summary,
+.wp-body .wp-more[open] > summary {
   position: static;
   background: none;
   padding: var(--space-sm) var(--wp-window-pad);
@@ -1738,6 +1809,7 @@ input.wp-board-search::placeholder {
   color: var(--accent);
   cursor: pointer;
 }
+.wp-more > summary:hover,
 .wp-convos-more > summary:hover {
   color: var(--text);
 }
