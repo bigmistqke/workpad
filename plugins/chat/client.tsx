@@ -297,7 +297,7 @@ function Chat(props: ChatProps) {
               }),
             ]}
             rows={1}
-            placeholder={props.form ? "Ask about this question (doesn't choose anything)" : 'Write a message'}
+            placeholder={props.form ? 'Ask about this question' : 'Write a message'}
           />
           <button type="button" ref={on('click', () => post(box))}>
             {props.form ? 'Ask' : 'Send'}
