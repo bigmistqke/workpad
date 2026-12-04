@@ -55,6 +55,7 @@ import {
 } from './state.ts'
 import { FormStateError, holdForms, releaseForms, settleForms } from './formstate.ts'
 import { anchorsOf } from './anchors.ts'
+import { checkRole, rolesOf, ROLE, sameRole } from './roles.ts'
 import type { FormDetail } from './pages/markdown.ts'
 import { html, raw } from './html.ts'
 import { createConfigLoader, pluginDir, toPath, type LoadedConfig } from './loader.ts'
@@ -543,7 +544,7 @@ export function createServer(
   }
 
   async function snapshot(listed: PagesSource['pages']): Promise<ProjectStatus> {
-    const { pages: renderer, handedOut, forReader } = await config()
+    const { pages: renderer, handedOut, forReader, roles } = await config()
     const events = readEvents(project.eventsFile)
     // each page's messages, the log gone through once instead of once for every chat of every page
     const messages = new Map<string, WpEvent[]>()
@@ -569,6 +570,7 @@ export function createServer(
       listeners: listenersFor,
       forAgent: forAgent(handedOut),
       forReader,
+      roles,
     })
   }
 
@@ -743,7 +745,7 @@ export function createServer(
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, markdown)
     if (created && w.by && !subscriptions(readEvents(project.eventsFile)).some(e => e.page === name && e.by === w.by))
-      appendEvent(project.eventsFile, { page: name, type: SUBSCRIBE }, 'cli', w.by)
+      appendEvent(project.eventsFile, { page: name, type: SUBSCRIBE, data: { own: true } }, 'cli', w.by)
     return sendJson(res, 200, { page: name, file, url: pageUrl(base, name), created })
   }
 
@@ -1527,9 +1529,26 @@ export function createServer(
         return
       }
       // { session }: ping its channels → { sent } or { confirmed } (one is already); { code }: the
-      // agent got the pong → { confirmed }
+      // agent got the pong → { confirmed }. With { role, values }: the agent's role from now on
+      // (roles.ts), checked against the config's; a confirmed channel without one, none: every page
       if (p === '/api/ping' && req.method === 'POST') {
-        const body = JSON.parse(await readBody(req)) as { session?: unknown; code?: unknown }
+        const body = JSON.parse(await readBody(req)) as { session?: unknown; code?: unknown; role?: unknown; values?: unknown }
+        const given = typeof body.role === 'string' ? body.role : null
+        const values = (typeof body.values === 'object' && body.values !== null ? body.values : {}) as Record<string, string>
+        if (given !== null) {
+          try {
+            checkRole((await config()).roles, given, values)
+          } catch (err) {
+            return sendJson(res, 400, { error: (err as Error).message })
+          }
+        }
+        /** Keep the agent's role: the one given, else (`confirmed`) none, unless it has one */
+        const keepRole = (agent: string, confirmed: boolean) => {
+          const now = rolesOf(readEvents(project.eventsFile)).get(agent)
+          const role = given ?? (confirmed && !now ? null : undefined)
+          if (role === undefined || sameRole(now, role, given === null ? {} : values)) return
+          appendEvent(project.eventsFile, { page: '', type: ROLE, data: { role, values: given === null ? {} : values } }, 'cli', agent)
+        }
         if (typeof body.code === 'string') {
           const id = pings.get(body.code)
           const channel = id ? channels.get(id) : undefined
@@ -1537,17 +1556,22 @@ export function createServer(
           for (const [code, to] of pings) if (to === id) pings.delete(code)
           channel.confirmed = true
           channel.send('confirmed', {})
-          return sendJson(res, 200, { confirmed: true })
+          keepRole(channel.session, true)
+          return sendJson(res, 200, { confirmed: true, agent: channel.session })
         }
         if (typeof body.session !== 'string') return sendJson(res, 400, { error: 'session or code required' })
+        keepRole(body.session, false)
         const theirs = [...channels].filter(([, c]) => c.session === body.session)
-        if (theirs.some(([, c]) => c.confirmed)) return sendJson(res, 200, { confirmed: true })
+        if (theirs.some(([, c]) => c.confirmed)) {
+          keepRole(body.session, true)
+          return sendJson(res, 200, { confirmed: true, agent: body.session })
+        }
         for (const [id, c] of theirs) {
           const code = pingCode()
           pings.set(code, id)
           c.send('ping', { code })
         }
-        return sendJson(res, 200, { sent: theirs.length })
+        return sendJson(res, 200, { sent: theirs.length, agent: body.session })
       }
       if (p === '/api/page' || p === '/api/render') {
         const r = await resolve(q.page ?? '', '/')

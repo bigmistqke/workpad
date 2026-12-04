@@ -11,6 +11,7 @@ import { createPages, type Pages } from './pages/index.ts'
 import { pluginCommands } from './plugins.ts'
 import { configRoutes, type NamedRoute } from './routes.ts'
 import { inPublic, publicDirOf } from './public.ts'
+import { checkRoles, type Roles } from './roles.ts'
 import type { BuildConfig, Config, Plugin } from './define.ts'
 import type { Project } from './config.ts'
 
@@ -37,6 +38,8 @@ export interface LoadedConfig {
   build: BuildConfig
   /** the config's own routes (`routes`), checked: `/api/routes/<name>`, `workpad fetch <name>` */
   routes: NamedRoute[]
+  /** the config's `roles`, checked: what an agent given one hears (roles.ts) */
+  roles: Roles
   /** the config as written, checked: what a plugin reads of it (PluginContext.config) */
   config: Config
   errors: unknown[]
@@ -215,6 +218,7 @@ export function createConfigLoader(
       fileFilter: fileFilter(config?.files ?? filesDefault),
       build: config?.build ?? {},
       routes: configRoutes(config?.routes, configFile),
+      roles: checkRoles(config?.roles, configFile),
       config: checkLive(config ?? {}, configFile),
     }
   }
@@ -239,6 +243,7 @@ export function createConfigLoader(
         fileFilter: fileFilter(),
         build: {},
         routes: [],
+        roles: new Map(),
         config: {},
         errors: [error],
       }

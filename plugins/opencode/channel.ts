@@ -22,8 +22,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
-import type { CommandContext, WpEvent } from '../../src/define.ts'
-import { channelSince, read, receive, receivedBy, takesUnfollowed } from '../../src/events.ts'
+import type { CommandContext, Hearing, WpEvent } from '../../src/define.ts'
+import { read, receive, receivedBy, takesUnfollowed } from '../../src/events.ts'
 import { answerLine, identity, pong, unfollowedLine } from '../../src/agents.ts'
 import { project as projectAt } from '../../src/config.ts'
 import { recordTurn } from '../../src/turns.ts'
@@ -53,7 +53,7 @@ export async function channel(ctx: CommandContext) {
     })
   }
   // each page followed on its own, so another session's answers are never handed out here
-  const followed = new Set<string>()
+  const followed = new Map<string, { agent: string; stop: AbortController }>()
   // the sessions that took the pages no one follows on (`workpad listen --unfollowed --channel`),
   // and the log each answer they were given from another project is in, to mark it received there
   const unfollowed = new Map<string, AbortController>()
@@ -85,13 +85,24 @@ export async function channel(ctx: CommandContext) {
     for (const [session, confirmed] of sessions) if (confirmed) who.set(identity(session)!, session)
     if (!who.size) return
     for (const [agent, session] of who) takeUnfollowed(agent, session)
-    for (const p of await ctx.status()) {
+    const statuses = await ctx.status()
+    // a page its agent no longer hears (its role changed, it was unsubscribed): let go
+    for (const [page, f] of followed)
+      if (!statuses.some(p => p.page === page && p.subscribers.includes(f.agent))) {
+        f.stop.abort()
+        followed.delete(page)
+      }
+    // what the sessions hear, read once a round, when one takes a page on
+    let heard: Hearing | null = null
+    for (const p of statuses) {
       const agent = p.subscribers.find(s => who.has(s))
       if (!agent || followed.has(p.page)) continue
       const page = p.page
       const session = who.get(agent)!
-      followed.add(page)
-      await ctx.listen(page, { agent })
+      const stop = new AbortController()
+      const { signal } = stop
+      followed.set(page, { agent, stop })
+      await ctx.listen(page, { agent, signal })
       const push = (e: WpEvent, again: boolean) =>
         say({
           session,
@@ -101,10 +112,11 @@ export async function channel(ctx: CommandContext) {
           text: answerLine(e, again),
         })
       // a page taken on through the channel: what is new, not the past someone already received
-      const since = channelSince(read(ctx.eventsFile).events, agent, page) ?? undefined
+      heard ??= await ctx.hearing()
+      const since = heard.since(agent, page) ?? undefined
       void ctx
         // what it wrote in its session, when WORKPAD_AGENT names it, is its own too
-        .handOut({ page, exact: true }, push, { mark: false, agent, aliases: new Set([session]), skipReceivedBefore: since })
+        .handOut({ page, exact: true }, push, { mark: false, agent, aliases: new Set([session]), skipReceivedBefore: since, signal })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
     }
   }

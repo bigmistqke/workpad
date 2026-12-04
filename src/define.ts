@@ -17,6 +17,8 @@ export { sse, type Send } from './routes.ts'
 export { anchorTaken, slugText } from './anchors.ts'
 export type { FilesConfig } from './files.ts'
 import type { FilesConfig } from './files.ts'
+import type { Hearing, RoleConfig } from './roles.ts'
+export type { Hearing, RoleConfig } from './roles.ts'
 
 // ---- config ------------------------------------------------------------------------------------
 
@@ -54,6 +56,16 @@ export interface Config {
   routes?: Record<string, ConfigRoute>
   /** what a page's live blocks may do (```` ```js live ````) */
   live?: LiveConfig
+  /**
+   * Roles, by name, each saying what an agent given it hears: whose answers reach it through its
+   * channel, and are its to see to. `hears` is `'*'` (every page, also those made later), a page id,
+   * a folder ending in `/` (the pages below it), `'own'` (the pages the agent made, showed or
+   * checked), or a list of them; `{name}` is filled from the values the agent was given:
+   * `{ coordinator: { hears: '*' }, worker: { hears: ['jobs/{job}/', 'own'] } }`, and `workpad agent
+   * ping --role worker --set job=42` (or `WORKPAD_ROLE`, `WORKPAD_SET`). An agent given no role
+   * hears every page once its channel is confirmed.
+   */
+  roles?: Record<string, RoleConfig>
 }
 
 /** One of the config's routes: a Request in, a Response out; `description` for `workpad help`. */
@@ -383,6 +395,11 @@ export interface CommandContext {
   /** what is open on each page (or on `page` and the pages below it), as `workpad status` reports it */
   status(page?: string): Promise<PageStatus[]>
   /**
+   * What the project's agents hear now, by its log and its config's roles (roles.ts): who hears a
+   * page, and where a channel catches up from on it (`since`, for handOut's skipReceivedBefore)
+   */
+  hearing(): Promise<Hearing>
+  /**
    * Hand the events on `page` (and below it, unless `exact`) or of `type` to `onEvent`, as `workpad
    * listen` does, for agent `agent`: the reader's and other agents', never its own (nor those of its
    * `aliases`); also those from before, each counted as received (by `agent`) from then on; a reader's
@@ -401,7 +418,7 @@ export interface CommandContext {
       agent?: string | null
       /** the other ids the agent goes by (its sessions before, the session beside WORKPAD_AGENT), read as events come */
       aliases?: ReadonlySet<string>
-      /** an event id: of the backlog before it, what someone received is skipped, the reader's aside (channelSince) */
+      /** an event id: of the backlog before it, what someone received is skipped, the reader's aside (Hearing.since) */
       skipReceivedBefore?: string
     },
   ): Promise<number>
@@ -447,7 +464,10 @@ export interface PageStatus {
   badges: string
   /** the page's file */
   file: string
-  /** who subscribed to the page (`workpad new`, `workpad listen --page`), in the order they did */
+  /**
+   * who hears the page, in the order they came to: subscribed to it (`workpad new`, `show`, `check`,
+   * `workpad listen --page`), or given a role that hears it (src/roles.ts)
+   */
   subscribers: string[]
   /** the event types the page waits on the reader for: its named forms */
   asks: string[]

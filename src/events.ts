@@ -16,7 +16,6 @@ import {
   RECEIVED,
   SUBSCRIBE,
   UNSUBSCRIBE,
-  channelSince,
   fromReader,
   handledIds,
   namesOf,
@@ -24,15 +23,17 @@ import {
   subscriptions,
   takesUnfollowed,
 } from './status.ts'
+import { ROLE, hearing } from './roles.ts'
 
 export {
+  ROLE,
+  hearing,
   SETTLE,
   HANDLED,
   NAME,
   RECEIVED,
   SUBSCRIBE,
   UNSUBSCRIBE,
-  channelSince,
   fromReader,
   handledIds,
   namesOf,
@@ -394,7 +395,7 @@ export interface HandOutOptions {
    */
   mark?: boolean
   /**
-   * An event's id (a channel's subscription, see channelSince): of the backlog before it, what
+   * An event's id (a channel catches up from it: Hearing.since, roles.ts): of the backlog before it, what
    * someone already received is skipped, unless it is the reader's. A session that takes pages on
    * gets what is new, not other agents' talk from before; `listen --wait` still hands it all out.
    */

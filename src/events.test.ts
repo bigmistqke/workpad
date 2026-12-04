@@ -18,7 +18,7 @@ import {
   prune,
   read,
   readEvents,
-  channelSince,
+  hearing,
   SUBSCRIBE,
 } from './events.ts'
 import type { WpEvent } from './define.ts'
@@ -343,7 +343,7 @@ test('a channel catching up skips the past someone received, never the reader’
   receive(log, answer, 'c')
   const sub = appendEvent(log, { page: '', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'a')
   const fresh = said('b')
-  const since = channelSince(readEvents(log), 'a', 'p')
+  const since = hearing(readEvents(log)).since('a', 'p')
   assert.equal(since, sub.id)
   const got = (await backlog(log, {}, { agent: 'a', forAgent: chat, skipReceivedBefore: since! })).map(e => e.id)
   assert.deepEqual(got, [unread.id, answer.id, fresh.id])
@@ -375,14 +375,14 @@ test('the pages no one follows: only the reader’s answers, and none another ag
   ])
 })
 
-test('channelSince: a subscription through the channel, on the page, above it or on every page; none when the page is also the agent’s otherwise', () => {
+test('Hearing.since: a subscription through the channel, on the page, above it or on every page; none when the page is also the agent’s otherwise', () => {
   const log = tempLog()
   const sub = (page: string, data: Record<string, unknown> = {}) => appendEvent(log, { page, type: SUBSCRIBE, data }, 'cli', 'a')
-  assert.equal(channelSince(readEvents(log), 'a', 'design/x'), null, 'not subscribed')
+  assert.equal(hearing(readEvents(log)).since('a', 'design/x'), null, 'not subscribed')
   const above = sub('design', { channel: true })
-  assert.equal(channelSince(readEvents(log), 'a', 'design/x'), above.id)
-  assert.equal(channelSince(readEvents(log), 'a', 'designer'), null, 'design does not cover designer')
+  assert.equal(hearing(readEvents(log)).since('a', 'design/x'), above.id)
+  assert.equal(hearing(readEvents(log)).since('a', 'designer'), null, 'design does not cover designer')
   sub('design/x')
-  assert.equal(channelSince(readEvents(log), 'a', 'design/x'), null, 'made or listened on by name: all of it')
-  assert.equal(channelSince(readEvents(log), 'b', 'design'), null, 'another agent')
+  assert.equal(hearing(readEvents(log)).since('a', 'design/x'), null, 'made or listened on by name: all of it')
+  assert.equal(hearing(readEvents(log)).since('b', 'design'), null, 'another agent')
 })

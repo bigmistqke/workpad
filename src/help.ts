@@ -31,7 +31,8 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
   },
 
   agent: {
-    usage: '[name <name> | name --clear | list | unsubscribe <agent> [--page <p>…] | ping [<code> | --wait [--timeout <s>]]]',
+    usage:
+      '[name <name> | name --clear | list | unsubscribe <agent> [--page <p>…] | ping [<code> | --wait [--timeout <s>]] [--role <role> [--set <name>=<value>…]]]',
     summary: 'who you are on the boards: your id and name; name yourself, see who else is around, check a channel reaches you',
     details: `Your id is --agent, else WORKPAD_AGENT, else the session an agent plugin names (claude(),
 opencode()). Alone, it says your id and your name.
@@ -39,10 +40,12 @@ opencode()). Alone, it says your id and your name.
   name <name>          the name you show as (the list on a page's dot, status), one per agent: a new
                        one takes the old one's place; --clear drops it. Kept on no page, so deleting a
                        page keeps it
-  list                 everyone on this board: their name and id, what each is subscribed to, what
-                       each listens on now; subscribed and not listening is said
+  list                 everyone on this board: their name and id, their role and what it hears, what
+                       each is subscribed to, what each listens on now; subscribed and not listening
+                       is said
   unsubscribe <agent>  take an agent (its id or name) off the pages named with --page, else off all
-                       of them: one that is gone (a relay that stopped) stays a subscriber otherwise
+                       of them and its role: one that is gone (a relay that stopped) stays a
+                       subscriber otherwise
   ping [<code>]        does what a plugin pushes reach you? It pings your channel, which pushes a pong
                        into the session, the way answers will, with the code to confirm with. Once
                        confirmed, the channel listens on your pages, and the answers it brings count
@@ -51,7 +54,12 @@ opencode()). Alone, it says your id and your name.
                        the pong is confirmed (exit 0), or --timeout seconds (120) after the
                        session's turn ended without one (exit 1): then listen. A pong comes only
                        once the turn ends, so it waits while the turn runs, 30 minutes at most;
-                       where its plugin records no turn ends, it counts from the ping.`,
+                       where its plugin records no turn ends, it counts from the ping.
+  --role <role>        with ping: your role from now on, one the config's roles name: what you hear
+                       (whose answers your channel brings). Also WORKPAD_ROLE. Without one, a
+                       confirmed channel hears every page
+  --set <name>=<value> with --role: a value its {name}s take (--set job=42); also WORKPAD_SET,
+                       pairs separated by spaces or commas`,
   },
 
   show: {

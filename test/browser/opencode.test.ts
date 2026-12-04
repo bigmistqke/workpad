@@ -11,7 +11,7 @@ import { shimSource } from '../../plugins/opencode/shim.ts'
 import { project, until, type Project } from './project.ts'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
-const CONFIG = `import opencode from '@bigmistqke/workpad/opencode'\nexport default { plugins: [opencode()] }\n`
+const CONFIG = `import opencode from '@bigmistqke/workpad/opencode'\nexport default { plugins: [opencode()], roles: { solo: { hears: 'own' } } }\n`
 const FORM = '# P\n\n:::form{name=q}\n:radio[Pears]{name=fruit} :radio[Apples]{name=fruit}\n:::\n'
 
 function pageOf(proj: Project, session: string, name: string) {
@@ -66,8 +66,9 @@ test(
     pageOf(proj, 's1', 'mine')
     pageOf(proj, 's2', 'theirs')
 
-    // the agent pings: the pong comes in once its turn ends, and it confirms
-    const env1 = { OPENCODE_SESSION_ID: 's1' }
+    // the agent pings: the pong comes in once its turn ends, and it confirms. Its role hears its
+    // own pages (without one it would hear every page)
+    const env1 = { OPENCODE_SESSION_ID: 's1', WORKPAD_ROLE: 'solo' }
     await until(
       'the channel answers a ping',
       () => (proj.run(['agent', 'ping'], { env: env1 }).status === 0 ? true : null),

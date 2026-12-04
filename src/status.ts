@@ -34,6 +34,7 @@
 // no text: nothing shows it), nor one in a chat no longer on the page (its form or block taken off): the page
 // keeps those folded after its content, as a record, not as something to read.
 import type { ActionPlace, Delivery, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
+import { hearing, type Roles } from './roles.ts'
 
 /**
  * Can this be a question's name, the type of its answers? Not with a colon: types with one belong
@@ -339,11 +340,12 @@ export const RECEIVED = 'workpad:received'
 
 /**
  * The type of the event that subscribes an identity to a page (its `by`): `workpad new` for the
- * page it makes, `workpad listen --page` for the pages it listens on (and `listen --channel` without
- * a page for every page, on the page `''`; a subscription covers the pages below it), when it is someone (`--agent`,
- * `WORKPAD_AGENT`, a plugin's session). A subscription outlasts the command: what is left on the page
- * is the subscriber's to see to (the turn-end check), and a channel follows it. The colon keeps it
- * apart from form names, which are event types too.
+ * page it makes, and `show` and `check` for the page they name (data `{ own: true }`: the pages a
+ * role's `own` hears, roles.ts); `workpad listen --page` for the pages it listens on (and `listen
+ * --channel` without a page for every page, on the page `''`; a subscription covers the pages below
+ * it), when it is someone (`--agent`, `WORKPAD_AGENT`, a plugin's session). A subscription outlasts
+ * the command: what is left on the page is the subscriber's to see to (the turn-end check), and a
+ * channel follows it. The colon keeps it apart from form names, which are event types too.
  */
 export const SUBSCRIBE = 'workpad:subscribe'
 
@@ -401,24 +403,6 @@ export const agentLabel = (id: string, names: Map<string, string> = new Map()): 
 /** The ids of the answers a wait or watch printed. Only the command line's marks count. */
 export function receivedIds(events: WpEvent[]): Set<string> {
   return new Set(events.filter(e => e.type === RECEIVED && !fromReader(e)).map(e => String(e.data?.event)))
-}
-
-/**
- * Where a channel catches up from, for `agent` on `page`: the subscription it took the page on with
- * through its channel (`workpad listen --channel`, data `{ channel: true }`, on the page, one above
- * it, or every page `''`). Before it, what someone already received is the past, and is skipped
- * (handOut's skipReceivedBefore); the reader's answers never are. Null when the page is the agent's
- * otherwise too (it made it, or listened on it by name): then it has all of it.
- */
-export function channelSince(events: WpEvent[], agent: string, page: string): string | null {
-  let since: string | null = null
-  for (const e of subscriptions(events)) {
-    if (e.by !== agent || e.data?.unfollowed) continue
-    if (!(e.page === '' || e.page === page || page.startsWith(`${e.page}/`))) continue
-    if (!e.data?.channel) return null
-    since ??= e.id
-  }
-  return since
 }
 
 /**
@@ -504,6 +488,8 @@ export interface StatusInput {
   forAgent: (type: string) => boolean
   /** the event types that are messages for the reader (declared forReader), each with the `data` fields it requires */
   forReader: ReadonlyMap<string, readonly string[]>
+  /** the config's roles: what an agent given one hears (roles.ts) */
+  roles?: Roles
 }
 
 /** A project's status at one moment: what `workpad status`, the page lists and the log's marks take. */
@@ -524,35 +510,18 @@ export interface ProjectStatus {
  * and who listens; which events were received; when each page was last answered. The log is
  * gone through once.
  */
-/**
- * Who is subscribed to page `id`: to it, to a page above it (`design` covers `design/items`, as a
- * listen on it does), or to every page (`''`, `workpad listen --channel` without a page), each once.
- */
-function subscribersOf(subscribers: Map<string, string[]>, id: string): string[] {
-  const all = new Set<string>()
-  for (const [page, who] of subscribers)
-    if (page === '' || page === id || id.startsWith(`${page}/`)) for (const s of who) all.add(s)
-  return [...all]
-}
-
-export function projectStatus({ pages, events, listeners, forAgent, forReader }: StatusInput): ProjectStatus {
+export function projectStatus({ pages, events, listeners, forAgent, forReader, roles }: StatusInput): ProjectStatus {
   const received = receivedIds(events)
   const handled = handledIds(events)
   const marks: Marks = { received: id => received.has(id), handled: id => handled.has(id) }
   const byPage = new Map<string, WpEvent[]>()
-  const subscribers = new Map<string, string[]>()
+  const hears = hearing(events, roles)
   const last = new Map<string, string>()
   for (const e of events) {
     let list = byPage.get(e.page)
     if (!list) byPage.set(e.page, (list = []))
     list.push(e)
     if (fromReader(e)) last.set(e.page, e.ts)
-  }
-  for (const e of subscriptions(events)) {
-    // taking the unfollowed pages makes none of them the agent's (takesUnfollowed)
-    if (e.data?.unfollowed) continue
-    const now = subscribers.get(e.page) ?? []
-    if (!now.includes(e.by!)) subscribers.set(e.page, [...now, e.by!])
   }
   return {
     received,
@@ -572,7 +541,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
         title: p.title,
         badges: p.badges ?? '',
         file: p.file,
-        subscribers: subscribersOf(subscribers, p.id),
+        subscribers: hears.of(p.id),
         asks: p.asks,
         questions,
         open,

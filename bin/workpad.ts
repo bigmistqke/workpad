@@ -26,11 +26,11 @@ import {
   forAgent,
   fromReader,
   receivedIds,
-  channelSince,
   subscriptions,
   takesUnfollowed,
   UNSUBSCRIBE,
 } from '../src/events.ts'
+import { checkRole, hearing, heardText, parseValues, ROLE, sameRole, type Roles } from '../src/roles.ts'
 import { BUILTIN_COMMANDS, createConfigLoader, pluginDir } from '../src/loader.ts'
 import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } from '../src/plugins.ts'
 import { commandHelp, commandList } from '../src/help.ts'
@@ -136,6 +136,8 @@ const { values: opts, positionals } =
           read: { type: 'boolean' },
           full: { type: 'boolean' },
           agent: { type: 'string' },
+          role: { type: 'string' },
+          set: { type: 'string', multiple: true },
           clear: { type: 'boolean' },
           wait: { type: 'boolean' },
           channel: { type: 'boolean' },
@@ -590,12 +592,24 @@ async function liveForAgent(proj: Project, signal?: AbortSignal): Promise<(type:
  * when none says (a bare process). Any harness, a shell or a script can name itself with the first
  * two: a plugin only fills it in for the agent programs it knows.
  */
-/** Subscribe `agent` to `page`, unless it is already (or nobody says who it is). */
+/**
+ * Subscribe `agent` to `page`, unless it is already (or nobody says who it is). `{ own: true }`: a
+ * page it made, showed or checked, which a role hears only with `own` (roles.ts); a subscription by
+ * name (a listen) covers that one, not the other way round.
+ */
 function subscribe(proj: Project, page: string, agent: string | null, data?: Record<string, unknown>) {
   if (!agent) return
-  const already = subscriptions(readEvents(proj.eventsFile)).some(e => e.page === page && e.by === agent)
+  const already = subscriptions(readEvents(proj.eventsFile)).some(
+    e => e.page === page && e.by === agent && (!!data?.own || !e.data?.own),
+  )
   if (!already) appendEvent(proj.eventsFile, { page, type: SUBSCRIBE, ...(data ? { data } : {}) }, 'cli', agent)
 }
+
+/** The config's roles (roles.ts): none when it names none, or fails to load. */
+const rolesOf = async (proj: Project): Promise<Roles> => (await projectConfig(proj)).roles
+
+/** What the agents of `proj` hear now, by its log and its config's roles. */
+const hearingIn = async (proj: Project) => hearing(readEvents(proj.eventsFile), await rolesOf(proj))
 
 /**
  * An agent that shows or checks a page follows it, as one that made it does (`workpad new`): a page
@@ -609,11 +623,18 @@ async function followPage(proj: Project, base: string, page: string) {
   if (!page) return
   const agent = await whoAmI(proj)
   if (!agent || !fs.existsSync(fileOf(proj, page))) return
-  // followed already: by name, from a page above it, or every page (`listen --channel`)
-  const already = subscriptions(readEvents(proj.eventsFile)).some(
-    e => e.by === agent && !e.data?.unfollowed && (e.page === '' || e.page === page || page.startsWith(`${e.page}/`)),
-  )
-  if (!already) subscribe(proj, page, agent)
+  // heard already: by its role, or a subscription (by name, from a page above it, every page)
+  const already = (await hearingIn(proj)).hears(agent, page)
+  if (!already) subscribe(proj, page, agent, { own: true })
+  const heard = await hearingIn(proj)
+  if (!heard.hears(agent, page)) {
+    // a role that doesn't hear its own pages: the page is its own, and nothing of it reaches it
+    const r = heard.role(agent)!
+    console.error(
+      `you don't hear ${page}: your role ${r.role} hears ${heardText(heard.entries(agent) ?? [])}, not the pages you made, showed or checked`,
+    )
+    return
+  }
   const get = async (route: string) => {
     try {
       const res = await fetch(`${base}${route}`, { signal: AbortSignal.timeout(5000) })
@@ -787,7 +808,7 @@ switch (cmd) {
       try {
         fs.writeFileSync(file, '', { flag: 'wx' })
         // who made the page is subscribed to it: what is left on it is theirs to see to
-        subscribe(proj, id, await whoAmI(proj))
+        subscribe(proj, id, await whoAmI(proj), { own: true })
         console.log(file)
         break
       } catch (err) {
@@ -831,6 +852,7 @@ switch (cmd) {
       // listens now
       const events = readEvents(proj.eventsFile)
       const names = namesOf(events)
+      const heard = hearing(events, await rolesOf(proj))
       const subscribed = new Map<string, string[]>()
       const seen = new Set<string>()
       for (const e of events) if (e.by) seen.add(e.by)
@@ -854,6 +876,13 @@ switch (cmd) {
       for (const id of seen) {
         const who = `${names.get(id) ?? id}${names.has(id) ? ` (${id})` : ''}${id === me ? ' · you' : ''}`
         console.log(who)
+        const r = heard.role(id)
+        if (r)
+          console.log(
+            r.role === null
+              ? '  no role: hears every page, also those made later'
+              : `  role ${r.role}${Object.keys(r.values).length ? ` (${Object.entries(r.values).map(([k, v]) => `${k}=${v}`).join(', ')})` : ''}: hears ${heardText(heard.entries(id) ?? [])}`,
+          )
         if (subscribed.has(id)) console.log(`  subscribed: ${[...new Set(subscribed.get(id))].join(', ')}`)
         if (listening.has(id)) console.log(`  listening: ${[...new Set(listening.get(id))].join(', ')}`)
         // subscribed and not listening: gone, or between turns; one that is gone is taken off with unsubscribe
@@ -870,7 +899,8 @@ switch (cmd) {
       const byName = [...namesOf(events)].find(([, name]) => name === arg)?.[0]
       const agent = subscriptions(events).some(e => e.by === arg) ? arg : (byName ?? arg)
       const mine = subscriptions(events).filter(e => e.by === agent)
-      if (!mine.length) throw new Error(`${arg} is subscribed to no page here`)
+      const role = hearing(events).role(agent)
+      if (!mine.length && (pagesGiven.length || !role)) throw new Error(`${arg} is subscribed to no page here`)
       const pages = [...new Set(pagesGiven.map(p => pageId(proj, p)))]
       for (const page of pages)
         if (!mine.some(e => e.page === page))
@@ -879,36 +909,56 @@ switch (cmd) {
         for (const page of pages) appendEvent(proj.eventsFile, { page: '', type: UNSUBSCRIBE, data: { agent, page } }, 'cli', me)
       else appendEvent(proj.eventsFile, { page: '', type: UNSUBSCRIBE, data: { agent } }, 'cli', me)
       const off = pages.length ? pages : [...new Set(mine.map(e => e.page || 'every page'))]
-      console.log(`${arg} is off ${off.length === 1 ? off[0] : `${off.length} pages: ${off.join(', ')}`}`)
+      if (off.length) console.log(`${arg} is off ${off.length === 1 ? off[0] : `${off.length} pages: ${off.join(', ')}`}`)
+      // its role goes with all of them: it hears nothing more here until its next ping
+      if (!pages.length && role) console.log(`${arg} has no role now${role.role ? ` (was ${role.role})` : ''}`)
       break
     }
     if (sub === 'ping') {
       // Does what a plugin pushes reach you? Without a code: ping your channels, which push a pong
       // with a code into the session; with the code from the pong: confirm it came
+      // With --role (or WORKPAD_ROLE), and its values (--set name=value, WORKPAD_SET): what you hear
+      // from now on (roles.ts). Without, a confirmed channel hears every page
       const code = arg
       if (!code && !me) throw nobody()
+      const role = (opts.role as string | undefined) || process.env.WORKPAD_ROLE || null
+      const values = parseValues((opts.set as string[] | undefined) ?? [], process.env.WORKPAD_SET)
+      if (role) {
+        // a config that fails to load names no roles: say why, not that there are none
+        const { roles, errors } = await projectConfig(proj)
+        if (errors.length) throw new Error(`the config failed to load: ${(errors[0] as Error)?.message ?? errors[0]}`)
+        checkRole(roles, role, values)
+      } else checkRole(new Map(), null, values)
       const base = await ensureServer()
       const pinged = Date.now()
       const res = await fetch(`${base}/api/ping`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(code ? { code } : { session: me }),
+        body: JSON.stringify({ ...(code ? { code } : { session: me }), ...(role && { role, values }) }),
       })
-      const body = (await res.json()) as { sent?: number; confirmed?: boolean; error?: string }
-      if (!res.ok) throw new Error(`${body.error ?? res.statusText}: \`workpad agent ping\` sends a new one`)
-      // which pages that covers: the session's own, and those with something waiting that aren't,
-      // so "your pages" isn't taken for every page
+      const body = (await res.json()) as { sent?: number; confirmed?: boolean; error?: string; agent?: string }
+      if (!res.ok) throw new Error(code ? `${body.error ?? res.statusText}: \`workpad agent ping\` sends a new one` : (body.error ?? res.statusText))
+      const who = body.agent ?? me
+      // which pages that covers: what the agent hears (its role, or every page), the pages heard
+      // now, and those with something waiting it doesn't hear, so "your pages" isn't taken for every page
       const covers = async () => {
-        if (!me) return ''
+        if (!who) return ''
         const pages = (await api('/api/status')) as PageStatus[]
-        const mine = pages.filter(p => p.subscribers.includes(me)).map(p => p.page)
+        const heard = await hearingIn(proj)
+        const r = heard.role(who)
+        const mine = pages.filter(p => p.subscribers.includes(who)).map(p => p.page)
         const others = pages
-          .filter(p => !p.subscribers.includes(me) && (p.open.length || p.unreceived.length))
+          .filter(p => !p.subscribers.includes(who) && (p.open.length || p.unreceived.length))
           .map(p => p.page)
+        const what = !r
+          ? 'the pages you made, showed, checked or listened on'
+          : r.role === null
+            ? 'every page, also those made later'
+            : `what your role ${r.role}${Object.keys(r.values).length ? ` (${Object.entries(r.values).map(([k, v]) => `${k}=${v}`).join(', ')})` : ''} hears: ${heardText(heard.entries(who) ?? [])}`
         return [
-          ` The channel follows ${mine.length} page${mine.length === 1 ? '' : 's'}, those you made or listened on${mine.length ? `: ${mine.join(', ')}` : ''}.`,
+          ` You hear ${what}: ${mine.length} page${mine.length === 1 ? '' : 's'} now${mine.length ? `: ${mine.join(', ')}` : ''}.`,
           others.length
-            ? ` Not yours, with questions waiting: ${others.join(', ')}. \`workpad listen --channel --page <page>\` takes one on; \`workpad listen --channel\` every page, also those made later.`
+            ? ` Not yours, with questions waiting: ${others.join(', ')}. \`workpad listen --channel --page <page>\` takes one on.`
             : '',
         ].join('')
       }
@@ -1799,6 +1849,7 @@ switch (cmd) {
         page: page => pageId(project, page),
         pagePath: page => `/${pageId(project, page ?? '')}`,
         status: async page => api(`/api/status${page ? `?page=${encodeURIComponent(pageId(project, page))}` : ''}`),
+        hearing: () => hearingIn(project),
         handOut: async (filter, onEvent, options) =>
           handOut(project.eventsFile, { ...filter, page: filter.page ? pageId(project, filter.page) : null }, onEvent, {
             ...options,
@@ -1847,9 +1898,10 @@ async function channelListen(proj: Project, who: string | null) {
   const agent = await confirmedChannel(who)
   const pages = [...new Set(pagesGiven.map(p => pageId(proj, p)))]
   // taken on through the channel: it brings what is new, and the reader's answers still waiting;
-  // what other agents said before that someone already received is skipped (channelSince)
+  // what other agents said before that someone already received is skipped (Hearing.since)
   for (const page of pages.length ? pages : ['']) subscribe(proj, page, agent, { channel: true })
   const { events } = read(proj.eventsFile)
+  const heard = hearing(events, await rolesOf(proj))
   const { handedOut } = await projectConfig(proj)
   const isForAgent = forAgent(handedOut)
   const handled = handledIds(events)
@@ -1858,7 +1910,7 @@ async function channelListen(proj: Project, who: string | null) {
     if (fromReader(e) || !e.by || e.by === agent || e.session === agent || !isForAgent(e.type) || handled.has(e.id))
       return false
     if (!received.has(e.id)) return false
-    const since = channelSince(events, agent, e.page)
+    const since = heard.since(agent, e.page)
     if (!since) return false
     return events.findIndex(x => x.id === e.id) < events.findIndex(x => x.id === since)
   })

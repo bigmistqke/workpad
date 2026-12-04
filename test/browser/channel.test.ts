@@ -8,7 +8,9 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { project, until, type Project } from './project.ts'
 
-const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
+// `solo`: a role that hears only the agent's own pages, for what following page by page does
+const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()], roles: { solo: { hears: 'own' } } }\n`
+const SOLO = { WORKPAD_ROLE: 'solo' }
 const FORM = '# P\n\n:::form{name=q}\n:radio[Pears]{name=fruit} :radio[Apples]{name=fruit}\n:::\n'
 
 /** A page made by `session`, so it is that session's. */
@@ -53,9 +55,9 @@ const pushed = (ch: Awaited<ReturnType<typeof channel>>) =>
     .filter(m => m.method === 'notifications/claude/channel')
     .map(m => m.params as { content: string; meta: Record<string, string> })
 
-/** The agent pings its channel, gets the pong, and confirms it. */
-async function pingpong(proj: Project, ch: Awaited<ReturnType<typeof channel>>, session: string) {
-  const env = { CLAUDE_CODE_SESSION_ID: session }
+/** The agent pings its channel, gets the pong, and confirms it; `extra`: its role. */
+async function pingpong(proj: Project, ch: Awaited<ReturnType<typeof channel>>, session: string, extra: Record<string, string> = {}) {
+  const env = { CLAUDE_CODE_SESSION_ID: session, ...extra }
   const ping = await until('the channel answers a ping', () => {
     const r = proj.run(['agent', 'ping'], { env })
     return r.status === 0 ? r : null
@@ -68,7 +70,7 @@ async function pingpong(proj: Project, ch: Awaited<ReturnType<typeof channel>>, 
 }
 
 test(
-  "the channel: listens on nothing until pinged and confirmed, then on the session's pages, pushing their answers as received",
+  "the channel: listens on nothing until pinged and confirmed, then on every page (no role), pushing their answers as received",
   { timeout: 60000 },
   async t => {
     const proj = await project({ config: CONFIG })
@@ -85,14 +87,16 @@ test(
     assert.equal((await listeners(proj, 'mine')).length, 0, 'unconfirmed, it listens on nothing')
     await pingpong(proj, ch, 's1')
     await until('it listens on its page', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
-    assert.equal((await listeners(proj, 'theirs')).length, 0, "not on another session's page")
+    await until("and on another session's page: it has no role", async () =>
+      (await listeners(proj, 'theirs')).length === 1 ? true : null,
+    )
 
     answer(proj.dir, 'theirs', 'b1')
     answer(proj.dir, 'mine', 'a1')
     const note = await until('the answer pushed', () => pushed(ch).find(m => m.meta.id === 'a1'))
     assert.equal(note.content, 'mine: form q: "Pears" (id a1; `workpad thread a1` shows it with its question)')
     assert.deepEqual(note.meta, { page: 'mine', id: 'a1', type: 'q' })
-    assert.ok(!pushed(ch).some(m => m.meta.id === 'b1'), "another session's answer stays")
+    await until("another session's answer too", () => pushed(ch).find(m => m.meta.id === 'b1'))
     await until('received as it is sent', () =>
       proj.events().some(e => e.type === 'workpad:received' && e.data.event === 'a1'),
     )
@@ -135,11 +139,11 @@ test('a listen beside the channel on the same page: both hear the answer', { tim
   await until('the channel pushed it', () => (pushed(ch).some(m => m.meta.id === 'a1') ? true : null))
 })
 
-test('listen --channel: refused without a confirmed channel; with one, every page is the session’s, also later ones', { timeout: 60000 }, async t => {
+test('listen --channel: refused without a confirmed channel; with one, every page is the session’s, also later ones, whatever its role', { timeout: 60000 }, async t => {
   const proj = await project({ config: CONFIG })
   t.after(() => proj.close())
   pageOf(proj, 's2', 'theirs')
-  const env = { CLAUDE_CODE_SESSION_ID: 's1' }
+  const env = { CLAUDE_CODE_SESSION_ID: 's1', ...SOLO }
   const ch = await channel(proj, 's1')
 
   // unconfirmed: nothing taken on, and it says what to do
@@ -148,10 +152,10 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   assert.match(early.stderr, /no confirmed channel .*workpad agent ping/)
   assert.ok(!proj.events().some(e => e.type === 'workpad:subscribe' && e.by === 's1'), 'nothing taken on')
 
-  await pingpong(proj, ch, 's1')
+  await pingpong(proj, ch, 's1', SOLO)
   // the ping says what the channel covers: none of the pages yet, and which wait elsewhere
   const before = proj.run(['agent', 'ping'], { env }).stdout
-  assert.match(before, /follows 0 pages/)
+  assert.match(before, /You hear what your role solo hears: own: 0 pages now\./)
   assert.match(before, /Not yours, with questions waiting: theirs\. `workpad listen --channel --page <page>`/)
   // the past on their page: another session's message, which a third one received; and the
   // reader's answer, still waiting
@@ -170,7 +174,7 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   await new Promise(r => setTimeout(r, 1500))
   assert.ok(!pushed(ch).some(m => m.meta.id === old.id), 'the old message is skipped')
   const after = proj.run(['agent', 'ping'], { env }).stdout
-  assert.match(after, /follows 1 page, those you made or listened on: theirs\./)
+  assert.match(after, /: 1 page now: theirs\./)
   assert.doesNotMatch(after, /Not yours/)
 
   // another session's page, and one made after it: the channel brings their answers
@@ -197,7 +201,8 @@ test('listen --unfollowed --channel: the channel brings the answers on pages no 
   assert.equal(early.status, 1, 'refused without a confirmed channel')
   assert.match(early.stderr, /no confirmed channel/)
 
-  await pingpong(proj, ch, 's1')
+  // a role that hears its own pages: theirs is no one's
+  await pingpong(proj, ch, 's1', SOLO)
   answer(proj.dir, 'theirs', 'b0')
   const taken = proj.run(['listen', '--unfollowed', '--channel'], { env })
   assert.equal(taken.status, 0, taken.stderr)
@@ -580,14 +585,14 @@ test(
 
 for (const via of ['show', 'check'])
   test(
-    `a page written directly and answered before anyone follows it: ${via} follows it, and the channel brings the answer that waited, once`,
+    `a page written directly and answered before anyone follows it: ${via} follows it, and the channel of a role that hears its own brings the answer that waited, once`,
     { timeout: 60000 },
     async t => {
       const proj = await project({ config: CONFIG })
       t.after(() => proj.close())
       const env = { CLAUDE_CODE_SESSION_ID: 's1' }
       const ch = await channel(proj, 's1')
-      await pingpong(proj, ch, 's1')
+      await pingpong(proj, ch, 's1', SOLO)
       // written, not made with `workpad new`: nobody follows it, and the reader answers all the same
       proj.page('written', FORM)
       answer(proj.dir, 'written', 'w1')

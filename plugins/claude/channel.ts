@@ -11,9 +11,9 @@
 // Claude Code starts the server without the flag too, and then drops what it sends without a word,
 // so the channel is a channel of the core's (`ctx.channel`): it listens on nothing until the agent
 // ran `workpad agent ping` and confirmed the pong it pushed. From then on its pages are those the
-// session is subscribed to (`workpad new`, `listen --page`), also later ones; for each it holds
-// a listener at the server, as a `listen` does, and hands out the reader's answers there, as
-// received.
+// session hears (src/roles.ts): every page without a role, else what its role hears, also pages
+// made later; for each it holds a listener at the server, as a `listen` does, and hands out the
+// reader's answers there, as received. A page it no longer hears (its role changed) is let go.
 //
 // The session is the one the hooks last recorded for this claude process (session.ts), else
 // `CLAUDE_CODE_SESSION_ID`, read again every round: a resume switches it after start. Problems (a
@@ -22,9 +22,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
-import type { CommandContext, WpEvent } from '../../src/define.ts'
+import type { CommandContext, Hearing, WpEvent } from '../../src/define.ts'
 import { ANSWERS_NOTE, answerLine, identity, pong, unfollowedLine } from '../../src/agents.ts'
-import { channelSince, read, takesUnfollowed } from '../../src/events.ts'
+import { read, takesUnfollowed } from '../../src/events.ts'
 import { claudeProcess, recordedSession } from './session.ts'
 
 const INSTRUCTIONS = [
@@ -88,7 +88,7 @@ export async function channel(ctx: CommandContext) {
   // Each page followed on its own, so another session's answers are never handed out here; as the
   // session it is followed for, until that moves on (a resume, a clear): then its pages are let go,
   // and the new session's followed as its own
-  const followed = new Set<string>()
+  const followed = new Map<string, AbortController>()
   let followedFor: { session: string; stop: AbortController } | null = null
   // the pages no one follows, when the session took them on (`workpad listen --unfollowed --channel`)
   let unfollowed: { session: string; stop: AbortController } | null = null
@@ -123,16 +123,28 @@ export async function channel(ctx: CommandContext) {
       followed.clear()
       followedFor = { session, stop: new AbortController() }
     }
-    const { signal } = followedFor.stop
+    const all = followedFor.stop.signal
     const pages = (await ctx.status()).filter(p => p.subscribers.includes(session)).map(p => p.page)
+    // a page it no longer hears (its role changed, it was unsubscribed): let go
+    for (const [page, stop] of followed)
+      if (!pages.includes(page)) {
+        stop.abort()
+        followed.delete(page)
+      }
+    // what the session hears, read once a round, when it takes a page on
+    let heard: Hearing | null = null
     for (const page of pages) {
-      if (followed.has(page) || signal.aborted) continue
-      followed.add(page)
+      if (followed.has(page) || all.aborted) continue
+      const stop = new AbortController()
+      all.addEventListener('abort', () => stop.abort(), { once: true })
+      const { signal } = stop
+      followed.set(page, stop)
       await ctx.listen(page, { agent: session, signal })
       // received as it is sent: the agent confirmed that what this sends reaches it
       const push = (e: WpEvent, again: boolean) => notify(answerLine(e, again), { page: e.page, id: e.id, type: e.type })
       // a page taken on through the channel: what is new, not the past someone already received
-      const since = channelSince(read(ctx.eventsFile).events, session, page) ?? undefined
+      heard ??= await ctx.hearing()
+      const since = heard.since(session, page) ?? undefined
       void ctx
         .handOut({ page, exact: true }, push, { agent: session, aliases: selves, skipReceivedBefore: since, signal })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
