@@ -1,10 +1,10 @@
 // A form is a window (base.css .wp-window): a bar with its question's title and where it stands
 // ("● unanswered", "● waiting for an agent", …), and its body. A chat in it is no window of its own:
-// a band across the form, edge to edge, its bar (its title, the unread badge, ↘) and its last
-// four messages and box under it; a form can hold several, prose between them, each named in the
-// form (`<form>/<name>`; a bare `::chat` is the form's own, put there). Folded (finished), the window
-// shows its bar, the answer, and a bar at its foot for each chat, which docks that chat. With
-// WORKPAD_SHOTS set, screenshots, light and dark.
+// a band across the form, edge to edge, its bar (its title, the unread badge, ↘) and every message
+// and its box under it; a form can hold several, prose between them, each named in the form
+// (`<form>/<name>`; a bare `::chat` is the form's own, put there). Folded (finished), the window
+// shows its bar, the answer, and a bar at its foot for each chat, which opens that chat under it; its
+// ↘ docks it. With WORKPAD_SHOTS set, screenshots, light and dark.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
@@ -26,10 +26,8 @@ const shoot = async (page: Page, name: string, clip?: string) => {
 const say = (proj: Project, page: string, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
-const openPanels = (page: Page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('.wp-chat-panel:popover-open')].map(p => p.dataset.chat),
-  )
+/** The docked chat, or none. */
+const docked = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('#wp-dock:not([hidden])')?.dataset.chat ?? '')
 
 const PAGE = `# Logging
 
@@ -138,9 +136,9 @@ test('form window: its bar holds the title and the state; chats are bands across
   assert.equal(await icon.locator('svg').getAttribute('stroke'), 'currentColor')
   assert.equal(await pick.getAttribute('data-title'), 'pick', 'the dock still names it')
   assert.equal(await pick.locator('.wp-window-bar .wp-window-count').count(), 0)
-  // its last four, and its box
+  // every message, and its box
   await until('drawn', async () => (await pick.locator('.wp-chat-home .wp-chat-message').count()) === 6 || null)
-  assert.equal(await pick.locator('.wp-chat-home .wp-chat-message:visible').count(), 4)
+  assert.equal(await pick.locator('.wp-chat-home .wp-chat-message:visible').count(), 6)
   assert.ok(await pick.locator('.wp-chat-home textarea').isVisible())
   // the own chat, placed: Settle in its box, as in every chat of the form
   assert.equal(await chats.nth(1).locator('.wp-window-bar .wp-chat-icon').getAttribute('aria-label'), 'chat logger')
@@ -186,29 +184,34 @@ test('form window: its bar holds the title and the state; chats are bands across
     await feet.evaluateAll(fs =>
       fs.map(f => [
         f.querySelector('.wp-window-title')!.textContent,
-        // nothing but its title, an unread badge and ↘
+        // what opens it (its title, an unread badge), then ↘
         [...f.children].map(c => c.className).join(' '),
+        [...f.firstElementChild!.children].map(c => c.className).join(' '),
       ]),
     ),
     [
-      ['pick', 'wp-window-name wp-unread-badge wp-window-button wp-folded-chat-dock'],
-      ['logger', 'wp-window-name wp-unread-badge wp-window-button wp-folded-chat-dock'],
+      ['pick', 'wp-folded-chat-open wp-window-button wp-folded-chat-dock', 'wp-window-name wp-unread-badge'],
+      ['logger', 'wp-folded-chat-open wp-window-button wp-folded-chat-dock', 'wp-window-name wp-unread-badge'],
     ],
   )
   assert.ok(await form.locator('.wp-chat-window').first().isHidden(), 'no messages folded')
   await shoot(page, 'form-window-folded', 'form[name=logger]')
 
-  // each bar docks its own chat
-  await feet.nth(1).click()
-  await until('logger in the dock', async () => ((await openPanels(page)).join() === 'logger' || null))
+  // each bar opens its own chat under the question, the form still folded
+  await feet.nth(0).locator('.wp-folded-chat-open').click()
+  await until('pick open', async () => (await pick.locator('.wp-chat-home textarea').isVisible()) || null)
   assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-folded')), 'still folded')
+  assert.ok(await form.locator('.wp-chat-window[data-chat=logger]').isHidden(), 'the other stays in its bar')
+  assert.equal(await docked(page), '', 'nothing docked')
+  // each bar's ↘ docks its own chat, lit
+  await feet.nth(1).locator('.wp-folded-chat-dock').click()
+  await until('logger in the dock', async () => ((await docked(page)) === 'logger' || null))
   await until('lit', async () => (await feet.nth(1).evaluate(f => f.hasAttribute('data-wp-docked'))) || null)
   assert.equal(await feet.nth(0).evaluate(f => f.hasAttribute('data-wp-docked')), false)
-  await page.keyboard.press('Escape')
-  await feet.nth(0).click()
-  await until('pick in the dock', async () => ((await openPanels(page)).join() === 'logger/pick' || null))
-  // the panel is a window: its bar, its title, no count
-  const panel = page.locator('.wp-chat-panel[data-chat="logger/pick"]')
+  await pick.locator('[data-wp-chat-dock]').click()
+  await until('pick in the dock', async () => ((await docked(page)) === 'logger/pick' || null))
+  // the panel is a window: its bar, its title (a chat written in the form: its own), no count
+  const panel = page.locator('#wp-dock')
   assert.ok(await panel.evaluate(p => p.classList.contains('wp-window')))
   assert.equal(await panel.locator('.wp-window-bar .wp-window-title').textContent(), 'pick')
   assert.equal(await panel.locator('.wp-window-bar .wp-window-count').count(), 0)

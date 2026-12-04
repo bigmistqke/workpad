@@ -67,10 +67,7 @@ test(
         .count()
         .then(n => n === 6 || null),
     )
-    // the window shows the last four; its panel in the dock has them all (what follows looks there)
-    await page.click('.wp-chat-earlier')
-    await page.locator('.wp-chat-panel[data-chat=talk] .wp-chat-message').first().waitFor()
-    const got = await heads(page, '.wp-chat-panel .wp-chat-message', '.wp-chat-head')
+    const got = await heads(page, '.wp-chat-home .wp-chat-message', '.wp-chat-head')
     assert.deepEqual(
       got.map(h => [h.shown, h.follows]),
       [
@@ -86,30 +83,30 @@ test(
     assert.match(got[1].text, /^you/)
     assert.match(got[3].text, /^agent/)
     // close under the one before: less room than between runs
-    const gaps = await page.$$eval('.wp-chat-panel .wp-chat-message', els =>
+    const gaps = await page.$$eval('.wp-chat-home .wp-chat-message', els =>
       els.slice(1).map((el, i) => el.getBoundingClientRect().top - els[i].getBoundingClientRect().bottom),
     )
     assert.ok(gaps[0] < gaps[1], `a follower sits closer (${gaps[0]}px) than a new run (${gaps[1]}px)`)
 
     // live: the reader's new message joins their run, while it is sent and once it is in the log
-    await page.fill('.wp-chat-panel textarea', 'And one more')
-    await page.press('.wp-chat-panel textarea', 'Enter')
+    await page.fill('.wp-chat-home textarea', 'And one more')
+    await page.press('.wp-chat-home textarea', 'Enter')
     await until('the new message, in the run', () =>
       page.evaluate(() => {
-        const all = document.querySelectorAll('.wp-chat-panel .wp-chat-message')
+        const all = document.querySelectorAll('.wp-chat-home .wp-chat-message')
         return (all.length === 7 && all[6].hasAttribute('data-follows')) || null
       }),
     )
     await until('confirmed, still in the run', () =>
       page.evaluate(() => {
-        const last = [...document.querySelectorAll('.wp-chat-panel .wp-chat-message')].at(-1)!
+        const last = [...document.querySelectorAll('.wp-chat-home .wp-chat-message')].at(-1)!
         return (!last.hasAttribute('data-sending') && last.hasAttribute('data-follows')) || null
       }),
     )
     // where it went, under the last message only, as before
     await until('the delivery line under the last', () =>
       page.evaluate(() => {
-        const all = [...document.querySelectorAll('.wp-chat-panel .wp-chat-message')]
+        const all = [...document.querySelectorAll('.wp-chat-home .wp-chat-message')]
         return (
           (all.at(-1)!.querySelector('.wp-chat-delivery') && !all.at(-2)!.querySelector('.wp-chat-delivery')) || null
         )

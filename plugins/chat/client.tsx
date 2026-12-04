@@ -6,16 +6,16 @@
 // open form, Settle beside Ask settles it, by what is in the box if anything; settled, Reopen.
 //
 // A chat is a window where it is (the page's .wp-window; in a form, a band across the form's window):
-// a title bar with its title, how many of its messages are unread (the dock's badge, only while
-// there are any), and a button that adds it to the page's dock at the bottom right
-// (src/client/page/dock.ts) and opens its panel there. Its title is its label, else its name: in a
-// form, its own name in it (`pick`, not `logger/pick`; the form's own chat, the form's name). The
-// window carries it (`data-title`), so the dock and a finished question's bars name it the same.
-// In a form its bar shows a speech bubble instead of the title (the form's bar names the question),
-// its title on hover and to a screen reader. Under the bar, its last few messages (LAST) and the box to reply in; more than that,
-// a line above them says how many came earlier and opens the panel, which has them all. The window
-// stays where it is while the chat is in the dock: the panel draws the chat's messages and box again
-// (`view`), from the same messages, with the same draft.
+// a title bar with its title, how many of its messages are unread (the badge, only while there are
+// any), and ↘, which docks it: lifts it into the one panel above the page's bar at the bottom right
+// (src/client/page/dock.ts), which stays while the page scrolls. Its title is its label, else its
+// name: in a form, its own name in it (`pick`, not `logger/pick`; the form's own chat, the form's
+// name). The window carries it (`data-title`), so the dock, ☰ and a finished question's bars name it
+// the same. In a form its bar shows a speech bubble instead of the title (the form's bar names the
+// question), its title on hover and to a screen reader. Under the bar, every one of its messages and
+// the box to reply in. Docked, the window is a slim bar saying "in the dock" (dock.ts marks it
+// `data-wp-docked`); a click on it, or ↘ again, brings it back. The panel draws the chat's messages
+// and box again (`view`), from the same messages, with the same draft.
 import { createEffect, createMemo, For, getOwner, Loading, onSettled, runWithOwner, Show } from 'solid-js'
 import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from './index'
@@ -27,9 +27,6 @@ import { CHAT_ICON } from '../../src/icons.ts'
 
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
-
-/** How many of its messages a chat's window shows: the last ones; the dock's panel has them all. */
-const LAST = 4
 
 interface Message {
   id: string
@@ -47,10 +44,6 @@ interface Message {
   newDay?: boolean
   /** written by the same author soon after the one before (src/runs.ts): no header of its own */
   follows?: boolean
-  /** before the last LAST: not shown in the window, only in the dock's panel */
-  earlier?: boolean
-  /** the first the window shows: its header shown there, even when it follows one not shown */
-  firstShown?: boolean
   /** text the reader wrote in a submit of the form, shown as theirs before the answer to it: no message of the chat's */
   asked?: boolean
 }
@@ -124,10 +117,7 @@ function Chat(props: ChatProps) {
       // a run of one author's messages: only its first says who and when; a new day starts a run
       const run = (x: Message) => ({ from: x.from, at: x.at?.getTime() })
       const together = !starts[i] && i > 0 && follows(run(out[i - 1]), run(m), now)
-      const withDay = starts[i] ? { ...m, newDay: true } : together ? { ...m, follows: true } : m
-      // the window shows the last LAST (the dock's panel all)
-      const first = out.length - LAST
-      const shown = i < first ? { ...withDay, earlier: true } : i === first ? { ...withDay, firstShown: true } : withDay
+      const shown = starts[i] ? { ...m, newDay: true } : together ? { ...m, follows: true } : m
       return d && (d.state === 'late' || (i === lastOwn && i > lastAgent)) ? { ...shown, delivery: d } : shown
     })
   })
@@ -200,7 +190,7 @@ function Chat(props: ChatProps) {
   const reopen = () => wp.append('form:reopen', { form: props.form }).catch(err => console.error(err))
 
   let win: HTMLElement | undefined
-  /** Into the dock, its panel open there (dock.ts). */
+  /** Into the dock (dock.ts), or back from it when it is there. */
   const dock = () => win?.dispatchEvent(new CustomEvent('wp-chat-dock', { bubbles: true }))
   // the dock asks for the chat's view for its panel: drawn once, owned by this chat (so it goes when
   // the chat goes), and given in the event's detail
@@ -217,13 +207,11 @@ function Chat(props: ChatProps) {
   })
   // how many of its messages the reader hasn't read: in its title bar, and its bubble's badge
   const fresh = createMemo(() => wp.unread().filter(e => e.type === MESSAGE && e.data.chat === props.chat).length)
-  // how many the window doesn't show (the dock's panel does)
-  const earlier = createMemo(() => Math.max(0, messages().length - LAST))
 
   /**
    * The messages and the box: in the window, and drawn again for its panel in the dock (`panel`).
    * The window's are what a link goes to (their ids); the panel's say which message each is in
-   * `data-wp-id`, so a jump to one the window leaves out lands there (dock.ts).
+   * `data-wp-id`, so a jump to one of a docked chat lands there (dock.ts).
    */
   const view = (panel: boolean) => {
     let box!: HTMLTextAreaElement
@@ -242,7 +230,7 @@ function Chat(props: ChatProps) {
               <Show when={m().newDay && m().at}>
                 {at => (
                   // a new day: named as short as it can be (Today, Yesterday, Monday, Tue 3 Sep), as of now
-                  <div class="wp-chat-day" role="separator" data-earlier={m().earlier ? '' : undefined}>
+                  <div class="wp-chat-day" role="separator">
                     <span>{dayLabel(at(), new Date())}</span>
                   </div>
                 )}
@@ -255,9 +243,6 @@ function Chat(props: ChatProps) {
                 data-sending={m().sending ? '' : undefined}
                 // the same author's again, soon after: its header is there for a screen reader, not shown
                 data-follows={m().follows ? '' : undefined}
-                // before the last LAST: in the window not shown (style.css), in the dock's panel shown
-                data-earlier={m().earlier ? '' : undefined}
-                data-first-shown={m().firstShown ? '' : undefined}
                 data-wp-message={m().from === 'agent' ? m().id : undefined}
               >
                 <span class="wp-chat-head">
@@ -345,29 +330,24 @@ function Chat(props: ChatProps) {
               innerHTML={CHAT_ICON}
             />
           </Show>
+          {/* docked: what is left of it here says where it is (shown while dock.ts marks the
+              window `data-wp-docked`); a click on the bar brings it back */}
+          <span class="wp-chat-docked-note">in the dock</span>
         </span>
-        {/* how many are unread: the dock's badge (base.css .wp-unread-badge), left of the ↘ */}
+        {/* how many are unread: the badge (base.css .wp-unread-badge), left of the ↘ */}
         <Show when={fresh()}>{n => <span class="wp-unread-badge">{n()}</span>}</Show>
-        {/* lit while it is in the dock (dock.ts marks the window `data-wp-docked`) */}
+        {/* lit while it is in the dock */}
         <button
           type="button"
           class="wp-window-button"
           data-wp-chat-dock
-          title="Add it to the dock, bottom right"
+          title="Dock it: keep it at the bottom right while you scroll"
           aria-label="dock"
           onClick={dock}
         >
           ↘
         </button>
       </div>
-      {/* more than the window shows: how many came before, and the panel that has them */}
-      <Show when={earlier()}>
-        {n => (
-          <button type="button" class="wp-chat-earlier" onClick={dock}>
-            {n()} earlier · open in the dock
-          </button>
-        )}
-      </Show>
       <div class="wp-chat-home">{view(false)}</div>
     </div>
   )

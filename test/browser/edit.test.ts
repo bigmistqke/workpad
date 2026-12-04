@@ -29,14 +29,14 @@ test(
         JSON.stringify({ chat: 'q', text: 'a rough draft' }),
       ),
     )
-    // the agent's reply decides the answer: the form folds into its box, whose chat bar opens the chat in the dock
-    await page.locator('form[name=q][data-wp-folded] .wp-folded-chat').click()
-    await page.waitForSelector('.wp-chat-panel .wp-chat-bubble >> text=a rough draft')
+    // the agent's reply decides the answer: the form folds into its box, whose chat bar opens the chat under it
+    await page.locator('form[name=q][data-wp-folded] .wp-folded-chat-open').click()
+    await page.waitForSelector('form[name=q] .wp-chat-home .wp-chat-bubble >> text=a rough draft')
 
     const edited = proj.logged(proj.cli('edit', message.id, '--data', JSON.stringify({ text: 'a **formatted** reply' })))
     assert.equal(edited.id, message.id)
     assert.deepEqual(edited.data, { chat: 'q', text: 'a **formatted** reply' })
-    await page.waitForSelector('.wp-chat-panel .wp-chat-bubble[data-md] strong >> text=formatted')
+    await page.waitForSelector('form[name=q] .wp-chat-home .wp-chat-bubble[data-md] strong >> text=formatted')
     assert.equal(await page.locator('text=a rough draft').count(), 0)
 
     // the reader's answer is theirs

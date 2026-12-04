@@ -134,8 +134,8 @@ by …" while an agent is on it, "in the chat" for one settled there), with
 ✎ to change the answer (opened again, its bar's ↩, or Esc, folds it back to
 the answer as it was, sending nothing); then the answer after a ↳, and a bar at its foot
 for each of its chats
-(its title, the dock's unread badge while there is any, ↘), which opens that chat in the page's
-dock.
+(its title, its unread badge while there is any, ↘), which opens that chat under the question,
+every message and its box, to talk in there; its ↘ docks it.
 
 **Parked: an idea set aside.** A form written `parked` waits for no one
 until it is answered: a card on a page of follow-ups whose button starts
@@ -169,9 +169,8 @@ lone button that starts something) can leave its chat out:
 is one of its chats, named in the form, `<form>/<name>`. A bare `::chat`
 there is the form's own chat, put there instead of at its foot. Each shows
 as a band across the form, edge to edge: its bar (a speech bubble, the
-form's bar naming the question; the dock names it `pick` for `logger/pick`;
-and the dock's unread badge while there is any, ↘), its last
-four messages and its box. Settle works from any of
+form's bar naming the question; ☰ and the dock name it `pick` for `logger/pick`;
+and its unread badge while there is any, ↘), every message and its box. Settle works from any of
 them, and `workpad append --settles` without names settles the form from
 any of them.
 

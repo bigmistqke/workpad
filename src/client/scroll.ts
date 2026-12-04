@@ -7,8 +7,8 @@
 // A link does the same with its hash: `<page>#<id>` opens the page at the element with that id
 // (src/anchors.ts: a heading by its slug, `#form:logger`, `#chat:notes`, `#tab:intro`,
 // `#details:…`, `#message:<id>`), and what hides it shows it (wp-reveal: a step not showing, a
-// closed details, a chat's earlier message: page/dock.ts). Something drawn after the page (a
-// chat's messages) is waited for a moment. The page's own hashes (`#wp-waiting`) are left to theirs.
+// closed details, a finished question's chat: page/waiting.ts, a docked chat's message:
+// page/dock.ts). Something drawn after the page (a chat's messages) is waited for a moment. The page's own hashes (`#wp-waiting`) are left to theirs.
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
 
@@ -63,9 +63,9 @@ export function scrollToTarget(root: ParentNode, where: string): boolean {
 }
 
 /**
- * What hides `target` shows it (a step not showing, a chat's earlier message): told by an event from
+ * What hides `target` shows it (a step not showing, a finished question's chat): told by an event from
  * it, which bubbles. What to land on: `target`, or what shows it instead, said in the event's detail
- * (`land`: a chat's message drawn in its panel in the dock, page/dock.ts).
+ * (`land`: a docked chat's message drawn in its panel, page/dock.ts).
  */
 export function reveal(target: HTMLElement): HTMLElement {
   const detail: { land?: HTMLElement } = {}
@@ -95,7 +95,7 @@ function goTo(found: HTMLElement | null): boolean {
  * set below the header. At once, not animated: the reader asked to be there.
  */
 export function land(target: HTMLElement) {
-  // in a chat's panel in the dock (page/dock.ts): at the top of the panel's messages, the page left
+  // in the docked chat's panel (page/dock.ts): at the top of the panel's messages, the page left
   // where it is
   const scroller = target.closest('.wp-chat-panel') && target.closest<HTMLElement>('.wp-chat-panel-body > *')
   if (scroller) {

@@ -306,7 +306,7 @@ paste it as `[the logger question](…)`. `--full` prints the whole URL, for
 outside a board. Within a page, `[see below](#open-questions)` is enough;
 within a project, a relative link to the page's file
 (`decisions.md#form:logger`). The page opens at the link and shows what
-hides it (a closed details, a docked chat, a chat's earlier messages).
+hides it (a closed details, a docked chat, a finished question's chat).
 
 `workpad scroll <file> <where>` scrolls the page's open tabs to an anchor,
 a heading, a form or any text and lights it up: to point at a part of a

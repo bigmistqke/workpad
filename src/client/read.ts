@@ -2,8 +2,8 @@
 // element marked `data-wp-message="<event id>"` (a reply in an open thread, a chat bubble) reads
 // its message once it has been mostly in view (most of it on screen, or filling most of the window)
 // while the tab is visible. Reads are sent together, a
-// moment later, as one `workpad:read` event. A message in a chat no longer on the page (a marked
-// bubble in the dock, see page/dock.ts) is not unread: it is kept there as a record.
+// moment later, as one `workpad:read` event. A message in a chat no longer on the page is not
+// unread: it is kept in the log as a record.
 import type { WpEvent } from '../define.ts'
 import { READ, unreadMessages } from '../status.ts'
 

@@ -8,24 +8,18 @@ its frontmatter, a project with `chat({ page: false })` in its config, and a
 page with a chat named `page` of its own keeps just that.
 
 On the page a chat is a window, its title in its bar (its label, else its
-name) and, while it has messages not read yet, the dock's badge with how
-many, left of its ↘. In a form it is a band across the form's window
-instead, edge to edge, the same bar on top, with a speech bubble where the
-title is (the form's bar names the question; the title is said on hover, to
-a screen reader, and in the dock, as its name in the form: `pick`, not
-`logger/pick`). It shows its last four messages and the box to reply
-in; with more, a line above them ("12 earlier · open in the dock") opens
-them all in the dock. The reader can add it to the dock at the bottom right
-of the window (its panel opens there); the window stays where it is, its ↘
-lit. The dock holds only the chats the reader put there, kept in their
-browser, the newest first, each with a count of the messages not read yet
-and an × that takes it out; a click opens that chat in a panel above it, one
-at a time, with ↖ to go to where it is on the page. Nothing opens when you
-write: the count goes up. A (…) at the end of the dock lists every chat on
-the page, each with its title and unread badge, and counts what is unread in the chats not in
-the dock; a click on one adds it, its ↖ goes to where it is on the page. A link or a jump to a message earlier
-than its window shows adds its chat to the dock and opens it there, at the
-message.
+name) and, while it has messages not read yet, a badge with how many, left
+of its ↘. In a form it is a band across the form's window instead, edge to
+edge, the same bar on top, with a speech bubble where the title is (the
+form's bar names the question; the title is said on hover, to a screen
+reader, and in ☰, as its name in the form: `pick`, not `logger/pick`). It
+shows every message and the box to reply in: the reader reads and answers a
+chat where it is. Nothing opens when you write: the counts go up, on the
+chat's bar, in the page's bar at the bottom right and in its ☰, whose rows
+take the reader to each chat. The reader can dock a chat (its ↘) to keep
+talking while reading elsewhere: it lifts into one panel above the page's
+bar, which stays while the page scrolls, and its place says "in the dock".
+One at a time, kept in their browser; ✕ puts it back.
 
 Each message shows when it was written, right after who wrote it (`09:14`,
 the full date on hover), and a divider names each new day (Today,
@@ -60,7 +54,7 @@ Anything about the plan that isn't a decision: write it here.
 
 What the block says above the chat is ordinary markdown, and optional:
 `::chat{name=page}` alone is a bare chat. Its label is its title, in its
-window's bar, in the dock and in the (…) list: `::chat[Naming the logger]{name=naming}`;
+window's bar, in the dock and in ☰: `::chat[Naming the logger]{name=naming}`;
 without one, its name is its title. The chat at the bottom of every page
 is `::chat[Questions or remarks about this page]{name=page}`. Give each chat on a page its own
 name, other than the page's forms' names: a form's chat has the form's name.
@@ -69,7 +63,7 @@ A chat block written inside a form is one of the form's chats, named in it:
 bare `::chat` there is the form's own (the form plugin's docs). A link to a
 chat is `#chat:<name>`, to a form's chat `#chat:<form name>` (or
 `#chat:<form>/<name>`), and to one message `#message:<its event id>`; a
-finished form's chat opens in the page's dock for it.
+finished form's chat opens under it for it.
 
 A message is a `chat:message` event, `{ "chat": "<name>", "text": "…" }`,
 never an answer: under a form it never makes a choice (only the reader can,
@@ -117,14 +111,13 @@ for questions or remarks to a decision form: its chat is for that, and a
 submit stays a choice.
 
 A chat is found by its name. Remove or rename a form or a chat block and its
-chat stays in the page's dock, a bubble marked as no longer on the page,
-read-only for the reader (you can still answer there); bring it back under
+chat is no longer on the page, its talk kept in the log; bring it back under
 its name and the chat is in its place again. `workpad check` names each
 such chat until it is back or pruned. So rework a question in its form rather than
 replacing the form.
 
 When you take a question or a chat off a page for good, remove its talk too,
-so it doesn't stay behind in the dock:
+so it doesn't stay behind in the log:
 
 ```sh
 workpad chat prune <file> <name>

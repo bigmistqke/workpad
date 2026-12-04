@@ -1,5 +1,5 @@
-/* A chat: the reader's messages on the right, the agent's on the left; never part of an answer. Its
-   panel in the dock is the page's (base.css .wp-chat-panel). */
+/* A chat: the reader's messages on the right, the agent's on the left; never part of an answer. The
+   dock's panel for it is the page's (base.css .wp-chat-panel). */
 .wp-chat {
   display: flex;
   flex-direction: column;
@@ -7,8 +7,8 @@
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
 /* A chat as a window where it is (client.tsx): the page's window (base.css .wp-window), its bar
-   with its name, "(n)", how many are new, and a button that adds it to the dock, lit while it is
-   there. On its own it is framed; in a form, a band across the form's window. */
+   with its name, how many are unread, and ↘, which docks it (dock.ts), lit while it is there. On its
+   own it is framed; in a form, a band across the form's window. */
 .wp-chat-window {
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
@@ -29,36 +29,29 @@
 .wp-chat-home > .wp-chat {
   padding: var(--space-xl);
 }
-/* the window shows the last few (client.tsx LAST); its panel in the dock has them all */
-.wp-chat-home > .wp-chat > [data-earlier] {
+/* docked (dock.ts marks it): a slim bar saying so, its messages in the dock's panel; a click on the
+   bar brings it back */
+.wp-chat-docked-note {
+  display: none;
+  font: var(--ui-small) / var(--ui-line-height) var(--sans);
+  color: var(--muted);
+}
+[data-wp-docked] .wp-chat-docked-note {
+  display: inline;
+}
+.wp-chat-window[data-wp-docked] > .wp-chat-home {
   display: none;
 }
-/* the first shown says who wrote it, even after one of the same author's not shown */
-.wp-chat-home .wp-chat-message[data-first-shown][data-follows] {
-  margin-top: 0;
-}
-.wp-chat-home .wp-chat-message[data-first-shown][data-follows] > .wp-chat-head {
-  position: static;
-  width: auto;
-  height: auto;
-  overflow: visible;
-  clip-path: none;
-}
-/* how many came before them: a quiet line that opens the panel */
-.wp-chat-earlier {
-  display: block;
-  width: 100%;
-  padding: var(--space-md) var(--space-xl) 0;
-  border: 0;
-  background: none;
-  text-align: center;
-  font: var(--ui-small)/var(--ui-line-height) var(--sans);
-  color: var(--muted);
+.wp-chat-window[data-wp-docked] > .wp-window-bar {
+  border-bottom: 0;
   cursor: pointer;
 }
-.wp-chat-earlier:hover {
+.wp-chat-window[data-wp-docked] > .wp-window-bar:hover .wp-chat-docked-note {
   color: var(--text);
-  text-decoration: underline;
+}
+/* the messages the reader came for (☰'s row for the chat, outline.ts): marked on their left */
+.wp-chat-message.wp-chat-fresh {
+  box-shadow: -6px 0 0 -4px color-mix(in srgb, var(--bad) 55%, transparent);
 }
 .wp-chat-message {
   display: flex;

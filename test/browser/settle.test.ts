@@ -84,10 +84,10 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
   const heard = proj.run(['listen', '--wait', '--page', 'p', '--timeout', '10'])
   assert.ok(heard.stdout.split('\n').some(l => l && JSON.parse(l).type === 'form:settle'), heard.stdout)
 
-  // settled, it is a finished question's box; its chat, in the dock, has Reopen: open again, Settle back
+  // settled, it is a finished question's box; its chat, opened under it, has Reopen: open again, Settle back
   await page.waitForSelector('form[name=logger][data-wp-folded] .wp-folded')
-  await page.locator('form[name=logger] .wp-folded-chat').click()
-  const panel = page.locator('.wp-chat-panel[data-chat=logger]')
+  await page.locator('form[name=logger] .wp-folded-chat-open').click()
+  const panel = page.locator('form[name=logger] .wp-chat-window[data-chat=logger]')
   await panel.locator('.wp-chat-settle', { hasText: 'Reopen' }).click()
   await until('logger open', () => page.locator('form[name=logger][data-wp-open]').count().then(n => n === 1 || null))
   await until('Settle back', () => button('logger', 'Settle').count().then(n => n === 1 || null))
@@ -138,7 +138,6 @@ test('settle --replace-with keeps a form chat that talked where the form was; ch
   await until('the chat in place', () =>
     page.locator('.wp-chat-block[data-chat=logger] .wp-chat-message').count().then(n => n === 1 || null),
   )
-  assert.equal(await page.locator('#wp-chat-dock [data-orphan]').count(), 0, 'no chat left without its place')
   assert.deepEqual(errors, [])
 })
 

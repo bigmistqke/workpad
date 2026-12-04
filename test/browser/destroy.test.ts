@@ -40,9 +40,9 @@ test(
       JSON.stringify({ chat: 'quick', text: 'noted' }),
     )
     await until('the watch had both answers', () => (watch.output().match(/\n/g) ?? []).length === 2 || null)
-    // the open tab reads the agent's message (its form finished, in the dock, opened from the form's
-    // chat bar): that, too, is an event of the page, before it closes
-    await page.locator('form[name=quick][data-wp-folded] .wp-folded-chat').click()
+    // the open tab reads the agent's message (its form finished, its chat opened under it from the
+    // form's chat bar): that, too, is an event of the page, before it closes
+    await page.locator('form[name=quick][data-wp-folded] .wp-folded-chat-open').click()
     await until(
       'the message was read',
       () => proj.events().some(e => e.page === 'temp' && e.type === 'workpad:read') || null,
