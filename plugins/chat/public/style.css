@@ -39,6 +39,10 @@
 [data-wp-docked] .wp-chat-docked-note {
   display: inline;
 }
+/* in a form, its name is the speech bubble alone: "in the dock" centred on it, not on its baseline */
+.wp-chat-window[data-form] > .wp-window-bar > .wp-window-name {
+  align-items: center;
+}
 .wp-chat-window[data-wp-docked] > .wp-chat-home {
   display: none;
 }
