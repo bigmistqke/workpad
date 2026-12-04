@@ -5,8 +5,11 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
+import { spawn, spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { project, until, type Project } from './project.ts'
 
+const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 const ROLES = `roles: { coordinator: { hears: '*' }, worker: { hears: ['jobs/{job}/', 'own'] } }`
 const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()], ${ROLES} }\n`
 const FORM = '# P\n\n:::form{name=q}\n:radio[Pears]{name=fruit} :radio[Apples]{name=fruit}\n:::\n'
@@ -181,3 +184,53 @@ test('a role changed: the answer waiting on a page the agent hears now comes onc
   const stop = proj.run(['claude', 'hook', 'stop'], { input: JSON.stringify({ session_id: 'w', stop_hook_active: false }) })
   assert.doesNotMatch(stop.stdout, /jobs\/42/)
 })
+
+test('a git worktree of the project uses its board: its commands and its channel reach the main checkout’s server', { timeout: 60000 }, async t => {
+  const proj = await project({ config: CONFIG })
+  t.after(() => proj.close())
+  // what `git worktree add` leaves, and the config git checks out into it
+  const wt = fs.mkdtempSync(path.join(path.dirname(proj.dir), 'wp-wt-'))
+  t.after(() => fs.rmSync(wt, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(proj.dir, '.git', 'worktrees', 'job-42'), { recursive: true })
+  fs.writeFileSync(path.join(proj.dir, '.git', 'worktrees', 'job-42', 'commondir'), '../..\n')
+  fs.writeFileSync(path.join(wt, '.git'), `gitdir: ${path.join(proj.dir, '.git', 'worktrees', 'job-42')}\n`)
+  fs.mkdirSync(path.join(wt, '.workpad'))
+  fs.copyFileSync(path.join(proj.dir, '.workpad', 'config.ts'), path.join(wt, '.workpad', 'config.ts'))
+  fs.mkdirSync(path.join(wt, 'src'))
+  const env: NodeJS.ProcessEnv = { ...proj.env, CLAUDE_CODE_SESSION_ID: 'w42' }
+  for (const name of ['OPENCODE_SESSION_ID', 'WORKPAD_AGENT', 'WORKPAD_ROLE', 'WORKPAD_SET']) delete env[name]
+  const run = (cwd: string, ...args: string[]) => spawnSync(process.execPath, [CLI, ...args], { cwd, env, encoding: 'utf8' })
+
+  const root = run(path.join(wt, 'src'), 'root')
+  assert.equal(fs.realpathSync(root.stdout.trim()), fs.realpathSync(path.join(proj.dir, '.workpad', 'pages')))
+  const made = run(wt, 'new', 'jobs/42/plan')
+  assert.equal(made.status, 0, made.stderr)
+  assert.equal(fs.realpathSync(made.stdout.trim()), fs.realpathSync(path.join(proj.dir, '.workpad', 'pages', 'jobs', '42', 'plan.md')))
+  const shown = run(wt, 'show', 'jobs/42/plan')
+  assert.equal(shown.stdout.trim(), proj.url('jobs/42/plan'), shown.stderr)
+  assert.ok(!fs.existsSync(path.join(wt, '.workpad', 'server.json')), 'no server of its own')
+
+  // the channel started in the worktree reaches the board: a ping there finds it
+  const child = spawnSync(process.execPath, [CLI, 'agent', 'ping'], { cwd: wt, env, encoding: 'utf8' })
+  assert.match(child.stdout, /nothing brings answers to this session/, 'no channel yet, at the board')
+  const ch = spawnChannel(wt, env)
+  t.after(() => ch.kill())
+  await until('the channel at the board answers a ping', () => {
+    const r = spawnSync(process.execPath, [CLI, 'agent', 'ping'], { cwd: wt, env, encoding: 'utf8' })
+    return r.status === 0 ? r : null
+  }, 15000)
+
+  // `workpad init` there gives it a board of its own
+  const init = run(wt, 'init')
+  assert.match(init.stdout, /a board of its own now/)
+  assert.equal(fs.realpathSync(run(wt, 'root').stdout.trim()), path.join(fs.realpathSync(wt), '.workpad', 'pages'))
+})
+
+/** The channel, started in `cwd`, past the handshake. */
+function spawnChannel(cwd: string, env: NodeJS.ProcessEnv) {
+  const child = spawn(process.execPath, [CLI, 'claude', 'channel'], { cwd, env })
+  const call = (msg: object) => child.stdin!.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n')
+  call({ id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {} } })
+  call({ method: 'notifications/initialized' })
+  return child
+}

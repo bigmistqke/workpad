@@ -23,6 +23,8 @@ function freePort(): Promise<number> {
 
 export interface Project {
   dir: string
+  /** the environment its commands run with (its port, its state folder) */
+  env: NodeJS.ProcessEnv
   /** the URL the server serves a page at */
   url(page: string): string
   /** run a command of the command line in the project; its standard output */
@@ -106,6 +108,7 @@ export async function project({
   cli('show', Object.keys(pages)[0] ?? '/')
   return {
     dir,
+    env,
     url: name => `http://localhost:${port}/${name}`,
     cli,
     cliWith: (extra, ...args) =>

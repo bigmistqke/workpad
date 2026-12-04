@@ -47,15 +47,57 @@ const isDir = (p: string) => {
   }
 }
 
-/** The project folder a path is in: the nearest folder upward with a `.workpad/` folder. */
-export function findProjectDir(from: string = process.cwd()): string | null {
+/** The nearest folder upward from `from` (itself included) that has `name` in it, or null. */
+function nearest(from: string, name: string, is: (p: string) => boolean): string | null {
   let dir = path.resolve(from)
   for (;;) {
-    if (isDir(path.join(dir, '.workpad'))) return dir
+    if (is(path.join(dir, name))) return dir
     const up = path.dirname(dir)
     if (up === dir) return null
     dir = up
   }
+}
+
+/**
+ * The linked git worktree a path is in (`git worktree add`): its folder, and its main checkout's.
+ * Null in a main checkout, a bare repository's worktree, or outside git. Read from the files git
+ * keeps, without running it: the worktree's `.git` file names its folder in the main `.git`, and
+ * that folder's `commondir` the main `.git` itself.
+ */
+export function linkedWorktree(from: string = process.cwd()): { root: string; main: string } | null {
+  const root = nearest(from, '.git', p => fs.existsSync(p))
+  if (!root) return null
+  try {
+    const dotGit = path.join(root, '.git')
+    if (fs.statSync(dotGit).isDirectory()) return null
+    const gitdir = /^gitdir:\s*(.+)$/m.exec(fs.readFileSync(dotGit, 'utf8'))?.[1]?.trim()
+    if (!gitdir) return null
+    const at = path.resolve(root, gitdir)
+    const common = path.resolve(at, fs.readFileSync(path.join(at, 'commondir'), 'utf8').trim())
+    if (path.basename(common) !== '.git') return null
+    // as the folder is when a command runs in it: the same project, whatever links lead there
+    return { root, main: fs.realpathSync(path.dirname(common)) }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The project folder a path is in: the nearest folder upward with a `.workpad/` folder. In a linked
+ * git worktree, the board is the main checkout's: a `.workpad/` there without a `pages/` folder of
+ * its own is only the config git checked out, so the same folder in the main checkout is the
+ * project, when that has a `.workpad/`. A worktree whose `.workpad/` has `pages/` (`workpad init`
+ * there makes it) is a board of its own.
+ */
+export function findProjectDir(from: string = process.cwd()): string | null {
+  const own = nearest(from, '.workpad', isDir)
+  if (own && isDir(path.join(own, '.workpad', 'pages'))) return own
+  const worktree = linkedWorktree(from)
+  if (worktree && (!own || own === worktree.root || own.startsWith(worktree.root + path.sep))) {
+    const main = path.join(worktree.main, path.relative(worktree.root, own ?? worktree.root))
+    if (isDir(path.join(main, '.workpad'))) return main
+  }
+  return own
 }
 
 /** Everything about the project in `dir`, or null when `dir` is not one. */

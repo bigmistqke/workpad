@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import http from 'node:http'
 import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
-import { pageId, findProjectDir, project as projectAt, configFileIn, type Project } from '../src/config.ts'
+import { pageId, findProjectDir, linkedWorktree, project as projectAt, configFileIn, type Project } from '../src/config.ts'
 import {
   appendEvent,
   read,
@@ -463,6 +463,14 @@ function init(name: string | undefined) {
   const dir = process.cwd()
   const wp = path.join(dir, '.workpad')
   if (fs.existsSync(wp)) {
+    // a git worktree whose .workpad/ came with the checkout uses its main checkout's board
+    // (findProjectDir): its own pages folder makes it a board of its own
+    const worktree = linkedWorktree(dir)
+    if (worktree?.root === dir && !fs.existsSync(path.join(wp, 'pages'))) {
+      fs.mkdirSync(path.join(wp, 'pages'), { recursive: true })
+      console.log(`project: ${wp}\n  a board of its own now, not ${worktree.main}'s: its pages go in ${path.join(wp, 'pages')}`)
+      return
+    }
     console.log(`already a project: ${wp}`)
     return
   }
