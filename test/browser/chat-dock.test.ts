@@ -317,3 +317,33 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test('the dock opens at the newest message and keeps to it, unless the reader scrolled back', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { q: '# Q\n\n:::form{name=pick}\nWhich logger?\n\n:radio[pino]{name=x}\n:::\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 1; i <= 24; i++) say(proj, 'q', 'pick', `message ${i}: ${'a line of text that takes room. '.repeat(3)}`)
+  await keep(page, 'pick')
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto(proj.url('q'))
+  const scroller = page.locator('#wp-dock .wp-chat-panel-body > *').first()
+  await until('the dock holds them', () => page.locator('#wp-dock .wp-chat-message').count().then(n => n >= 24 || null))
+  const gap = () => scroller.evaluate(s => s.scrollHeight - s.scrollTop - s.clientHeight)
+  // opened: at the bottom, the newest in view, not somewhere among the unread
+  await until('at the newest', async () => ((await gap()) < 2 ? true : null))
+  // a message comes in while the reader is at the bottom: they stay at the bottom
+  say(proj, 'q', 'pick', 'the newest one')
+  await until('the new one', () => page.locator('#wp-dock .wp-chat-message', { hasText: 'the newest one' }).count())
+  await until('still at the newest', async () => ((await gap()) < 2 ? true : null))
+  // scrolled back to read: a new message leaves them where they are
+  await scroller.evaluate(s => (s.scrollTop = 0))
+  await page.waitForTimeout(100)
+  say(proj, 'q', 'pick', 'one more')
+  await until('one more', () => page.locator('#wp-dock .wp-chat-message', { hasText: 'one more' }).count())
+  await page.waitForTimeout(200)
+  assert.equal(await scroller.evaluate(s => s.scrollTop), 0, 'reading back: not moved')
+  assert.deepEqual(errors, [])
+})

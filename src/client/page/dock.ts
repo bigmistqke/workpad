@@ -110,19 +110,34 @@ function draw() {
   const ask = new CustomEvent<{ view?: HTMLElement }>('wp-chat-view', { detail: {} })
   win.dispatchEvent(ask)
   const view = ask.detail.view
-  if (view && body().firstElementChild !== view) body().replaceChildren(view)
+  if (view && body().firstElementChild !== view) {
+    body().replaceChildren(view)
+    follow(view)
+  }
 }
 
-/** Where to read from, once it is in the panel: the first message not read yet, else the latest. */
-function scrollToFirstUnread() {
+/**
+ * The panel keeps to the newest message as a chat does: while the reader is at the bottom, a message
+ * that comes in (or grows, as an answer streams) keeps them there; scrolled up to read back, they
+ * stay where they are.
+ */
+let following: MutationObserver | null = null
+function follow(scroller: HTMLElement) {
+  following?.disconnect()
+  let atBottom = true
+  scroller.addEventListener('scroll', () => {
+    atBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40
+  })
+  following = new MutationObserver(() => {
+    if (atBottom) scroller.scrollTop = scroller.scrollHeight
+  })
+  following.observe(scroller, { childList: true, subtree: true, characterData: true })
+}
+
+/** Opened, the panel shows the newest message, at its bottom, as a chat opens (the ones not read yet are marked). */
+function scrollToLatest() {
   const scroller = body().firstElementChild as HTMLElement | null
-  if (!scroller) return
-  const unread = new Set(api.unread().map(m => m.id))
-  const first = [...scroller.querySelectorAll<HTMLElement>('[data-wp-message]')].find(m =>
-    unread.has(m.dataset.wpMessage!),
-  )
-  if (first) scroller.scrollTop += first.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8
-  else scroller.scrollTop = scroller.scrollHeight
+  if (scroller) scroller.scrollTop = scroller.scrollHeight
 }
 
 /** Into the dock, in the place of the one there (which goes back to its own). */
@@ -131,7 +146,7 @@ export function dock(name: string) {
   current = name
   store(name)
   draw()
-  if (was !== name) requestAnimationFrame(scrollToFirstUnread)
+  if (was !== name) requestAnimationFrame(scrollToLatest)
 }
 
 /** Out of the dock, back where it is on the page. */
@@ -214,5 +229,5 @@ export function trackDock(root: HTMLElement, core: Api) {
   api.unread.on(() => draw())
   api.onRendered(() => draw())
   draw()
-  if (current) requestAnimationFrame(scrollToFirstUnread)
+  if (current) requestAnimationFrame(scrollToLatest)
 }
