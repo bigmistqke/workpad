@@ -331,6 +331,8 @@ table {
   display: block;
   overflow-x: auto;
   max-width: 100%;
+  /* a slim scrollbar when it is wider than its column, not a bar as thick as a line of text */
+  scrollbar-width: thin;
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
 th,

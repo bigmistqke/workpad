@@ -157,6 +157,10 @@
 .wp-chat-bubble[data-md] table {
   overflow-wrap: normal;
 }
+/* one that scrolls: its scrollbar under its last row, clear of the text after it */
+.wp-chat-bubble[data-md] table:not(:last-child) {
+  margin-bottom: 1em;
+}
 /* code keeps its lines whole and scrolls sideways, as on a page (code/style.css: {wrap} wraps it) */
 .wp-chat-bubble[data-md] pre {
   font-size: var(--ui-small);
