@@ -158,12 +158,63 @@ function Chat(props: ChatProps) {
       /* storage unavailable */
     }
   }
+  // Pictures pasted or dropped into a box: each is kept for the chat (POST /api/chat/upload,
+  // uploads.ts) and named in the text as `![](<its address>)` where the cursor was. Meanwhile a
+  // placeholder stands there; one refused (not a picture a chat takes, too large) says so, and goes
+  const uploading = new Set<Promise<void>>()
+  let uploads = 0
+  /** Put `mark` in place of `old` in whichever box has it (the boxes are one draft); none: it was sent. */
+  const swap = (old: string, mark: string) => {
+    const box = [...boxes].find(b => b.value.includes(old))
+    if (!box) return
+    const at = box.value.indexOf(old)
+    const { selectionStart: start, selectionEnd: end } = box
+    write(box, box.value.slice(0, at) + mark + box.value.slice(at + old.length))
+    // the cursor stays where it was in the text around it
+    const moved = (i: number) => (i >= at + old.length ? i + mark.length - old.length : Math.min(i, at + mark.length))
+    box.setSelectionRange(moved(start), moved(end))
+  }
+  const attach = (box: HTMLTextAreaElement, files: File[]) => {
+    const marks = files.map(() => `![uploading ${++uploads}…]()`)
+    const { selectionStart: start, selectionEnd: end, value } = box
+    const text = marks.join('\n')
+    write(box, value.slice(0, start) + text + value.slice(end))
+    box.setSelectionRange(start + text.length, start + text.length)
+    files.forEach((file, i) => {
+      const mark = marks[i]!
+      const job = fetch(wp.url('/api/chat/upload'), {
+        method: 'POST',
+        headers: { 'content-type': file.type || 'application/octet-stream' },
+        body: file,
+      })
+        .then(async res => {
+          const out = (await res.json().catch(() => ({}))) as { url?: string; error?: string }
+          if (!res.ok || !out.url) throw new Error(out.error ?? `the server answered ${res.status}`)
+          swap(mark, `![](${wp.url(out.url)})`)
+        })
+        .catch((err: Error) => {
+          swap(mark, '')
+          wp.toast(`Couldn't add ${file.name || 'the picture'}`, {
+            kind: 'alert',
+            name: 'chat-upload',
+            details: err.message,
+          })
+        })
+        .finally(() => uploading.delete(job))
+      uploading.add(job)
+    })
+  }
+  /** The files a paste or a drop brings, if any. */
+  const filesOf = (data: DataTransfer | null) => [...(data?.files ?? [])]
+
   /**
    * Send what is in the box, then `after` with the message's id (none when the box was empty).
    * Optimistic: the message is in the chat at once, grey until the server has it, and the box is
    * empty, so a second press has nothing to send again.
    */
   const post = async (box: HTMLTextAreaElement, after?: (message: string | undefined) => Promise<unknown>) => {
+    // a picture still uploading goes with it, once it is there
+    if (uploading.size) await Promise.allSettled([...uploading])
     const text = box.value.trim()
     if (!text && !after) return
     if (text) write(box, '')
@@ -280,6 +331,23 @@ function Chat(props: ChatProps) {
                   post(box)
                 }
               }),
+              // a picture pasted or dropped: uploaded, and named in the text where the cursor is
+              on('paste', e => {
+                const files = filesOf(e.clipboardData)
+                if (!files.length) return
+                e.preventDefault()
+                attach(box, files)
+              }),
+              on('dragover', e => {
+                if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
+              }),
+              on('drop', e => {
+                const files = filesOf(e.dataTransfer)
+                if (!files.length) return
+                e.preventDefault()
+                box.focus()
+                attach(box, files)
+              }),
             ]}
             rows={1}
             placeholder={props.form ? 'Ask about this question' : 'Write a message'}
@@ -374,7 +442,8 @@ function Bubble(props: { text: string; event?: WpEvent; quiet?: boolean }) {
   )
   return (
     <Loading fallback={<div class="wp-chat-bubble">{props.text}</div>}>
-      <div ref={e => (el = e)} class="wp-chat-bubble" data-md="" innerHTML={md()} />
+      {/* a picture in it opens large on a click (the lightbox plugin, when the page has it) */}
+      <div ref={e => (el = e)} class="wp-chat-bubble" data-md="" data-lightbox="" innerHTML={md()} />
     </Loading>
   )
 }

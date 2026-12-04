@@ -853,6 +853,11 @@ Not started.
 - **Messages are markdown.** Comments, replies and chat messages, yours
   and the agent's: code, lists, links, `#12`, rendered like a page, but raw
   HTML and blocks show as written.
+- **Pictures in a chat.** Paste or drop a screenshot into a chat's box: it
+  is uploaded to the project's `.workpad/uploads/` and put in your message
+  as `![](…)`, where the cursor was; a click on it opens it large. The
+  agent is handed the file's path with your message, so it can look at it,
+  and shows you one by naming a file in its own message (`![](shot.png)`).
 - **Comments.** Select any passage and comment on it; the agent replies in
   the thread or edits the page. Passages are found again after edits. A
   thread with a reply you haven't read has a dot on its badge.

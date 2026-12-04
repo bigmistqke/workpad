@@ -36,6 +36,8 @@ export interface Workpad {
   message: ClientApi['message']
   /** a short note in the page's corner (see Api.toast) */
   toast: ClientApi['toast']
+  /** a path of the project's server as this page requests it, its base first (see Api.url) */
+  url: ClientApi['url']
 }
 
 const WorkpadContext = createContext<Workpad>()
@@ -74,6 +76,7 @@ export function solid<Props extends object>(Component: Component<Props>): Mount<
         markdown: api.markdown,
         message: api.message,
         toast: api.toast,
+        url: api.url,
       }
       return (
         <WorkpadContext value={value}>

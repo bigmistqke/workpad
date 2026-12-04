@@ -30,6 +30,26 @@ Your messages are small pages: write them as you write a page, with any
 block (a form, a details, tabs, a diagram). The reader's are plain markdown:
 what they type as `:::…` or `:button` shows as written.
 
+A picture goes in a message as a markdown image. The reader pastes or drops
+one into the box (png, jpeg, gif or webp, up to 20 MB): it is uploaded,
+kept in the project's `.workpad/uploads/` under a name made from its
+content (the same picture twice is one file), and `![](…)` takes its place
+in the text where the cursor was, a placeholder standing there while it
+uploads. One the chat doesn't take says so and leaves the text as it was.
+The message shows it as wide as its bubble at most, and a click opens it
+large. Uploading takes the project's token, as the link the command line
+gives sets it; the pictures are served by the chat plugin
+(`GET /api/chat/upload?file=<name>`), whatever the config's `files` shows.
+
+You are handed such a message with the path of each picture on disk after
+its text, a line `images: /…/.workpad/uploads/3f9a….png`, so you can read
+it; the log keeps the text as written. To show a picture yourself, name
+the file in your message: `![](shot.png)` (from the folder you run the
+command in) or `![](/abs/path/shot.png)`. `workpad append` (and `workpad
+edit`) keeps it in `.workpad/uploads/` and puts its address in the text, so
+it shows wherever the page is read and stays when the file goes. A path
+that is no picture here stays as written.
+
 A form in your message is a question like one on the page, named in its
 chat: `:::form{name=scope}` in the chat `logger` is the form `logger/scope`,
 its answers are events of that type, and a link to it is

@@ -130,6 +130,13 @@
   background: var(--tint);
   border: var(--hairline) solid var(--border);
 }
+/* a picture in a message: as wide as the bubble at most, as it is beside it */
+.wp-chat-bubble[data-md] img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+}
 /* rendered from markdown: its paragraphs and code carry the spacing */
 .wp-chat-bubble[data-md] {
   white-space: normal;

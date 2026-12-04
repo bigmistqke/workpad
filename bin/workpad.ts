@@ -70,6 +70,7 @@ import { everyPage, everyProject, holdChannel, listen } from '../src/listen.ts'
 import { lastTurnEnd, turnStart } from '../src/turns.ts'
 import { talkedForms, talkedMark } from '../src/agents.ts'
 import { line as progressLine, running as runningProgress } from '../plugins/progress/state.ts'
+import { keepLocalImages, withImagePaths } from '../plugins/chat/uploads.ts'
 import type { Listener, PageStatus, WpEvent } from '../src/define.ts'
 
 // a failing command prints its message, not a stack trace
@@ -184,6 +185,18 @@ const MAX_WAIT = 30 * 60_000
 
 /** The running server of this project: the URL it is served at, or null (see projectServer). */
 const running = (proj: Project): Promise<string | null> => projectServer(proj)
+
+/**
+ * The pictures a message's text names on disk (`![](shot.png)`, from the working folder, or an
+ * absolute path) kept for the chat (plugins/chat/uploads.ts), so they show on the page: at an
+ * address under the base the server serves the project at.
+ */
+async function keepImages(proj: Project, data: Record<string, unknown>) {
+  if (typeof data.text !== 'string' || !data.text.includes('![')) return
+  const at = await running(proj).catch(() => null)
+  const base = at ? new URL(at).pathname.replace(/\/$/, '') : ''
+  data.text = keepLocalImages(data.text, { cwd: process.cwd(), wp: proj.wp, base })
+}
 
 /**
  * This project's server, started in the background when it is not running. Under the shared server
@@ -1325,6 +1338,7 @@ switch (cmd) {
       )
     const proj = needProject()
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('the data must be a JSON object')
+    await keepImages(proj, data as Record<string, unknown>)
     // its id, as append prints it: the agent just wrote what changed
     console.log(`edited ${editEvent(proj.eventsFile, eventId, data as Record<string, unknown>).id}`)
     break
@@ -1478,7 +1492,8 @@ switch (cmd) {
     console.log(
       thread(
         eventId,
-        events.filter(e => e.page === event.page),
+        // the pictures its messages name, with where they are on disk (plugins/chat/uploads.ts)
+        events.filter(e => e.page === event.page).map(e => withImagePaths(e, proj.wp)),
         source,
       ),
     )
@@ -1696,6 +1711,7 @@ switch (cmd) {
         "usage: workpad append --page <page|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->] [--settles [<form>,…]]",
       )
     const data = (eventData() ?? {}) as Record<string, unknown>
+    if (opts.type === 'chat:message') await keepImages(proj, data)
     // an event without the data its type requires shows nowhere (a chat message with no text):
     // most often its JSON was lost to the shell's quoting
     const refused = refusal(opts.type, data as Record<string, unknown>, (await projectConfig(proj)).requires)

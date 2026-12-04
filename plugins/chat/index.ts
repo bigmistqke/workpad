@@ -12,6 +12,7 @@ import { builtinPublic } from '../../src/package.ts'
 import { isQuestionName } from '../../src/status.ts'
 import { chatNames } from '../../src/pages/markdown.ts'
 import { item, when } from '../../src/archive.ts'
+import { readUpload, storeUpload, uploadedFile, IMAGE_TYPES } from './uploads.ts'
 
 const style = 'style.css'
 
@@ -120,6 +121,36 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
       return `::chat[Questions or remarks about this page]{name=${PAGE_CHAT}}`
     },
     public: builtinPublic('chat'),
+    // a picture pasted or dropped into a chat's box (uploads.ts): kept in .workpad/uploads/, and
+    // served from there by its name, whatever the config's `files` shows of the project
+    setup: ctx => ({
+      routes: {
+        'POST /upload': {
+          description:
+            'keep a picture for a chat message: the raw bytes, sent as image/png, image/jpeg, image/gif or image/webp, at most 20 MB → { file, path, url }; `url` under the project\'s server, for `![](…)`',
+          auth: true,
+          raw: true,
+          run: async ({ req }) => {
+            const type = (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase()
+            return storeUpload(ctx.project.wp, await readUpload(req), type)
+          },
+        },
+        'GET /upload': {
+          description: 'a picture kept for a chat message, by its name (`?file=<name>`)',
+          query: { file: 'string' },
+          stream: true,
+          run: ({ query, res }) => {
+            const file = uploadedFile(ctx.project.wp, query.file)
+            if (!file) throw Object.assign(new Error(`no picture ${String(query.file)}`), { status: 404 })
+            const ext = file.slice(file.lastIndexOf('.') + 1)
+            const type = Object.keys(IMAGE_TYPES).find(t => IMAGE_TYPES[t] === ext)!
+            // named by its content: the same name is the same picture, for good
+            res!.writeHead(200, { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable' })
+            res!.end(fs.readFileSync(file))
+          },
+        },
+      },
+    }),
     blocks: { chat: { ...chat, menu: { group: 'ask', summary: 'a conversation, on the page or under a form' } }, 'chat-thread': thread },
     events: {
       'chat:message': {

@@ -8,6 +8,7 @@
 // script can import them (`@bigmistqke/workpad/log`) to use the log in ways of its own.
 import fs from 'node:fs'
 import crypto from 'node:crypto'
+import path from 'node:path'
 import type { ActionPlace, WpEvent } from './define.ts'
 import {
   SETTLE,
@@ -24,6 +25,7 @@ import {
   takesUnfollowed,
 } from './status.ts'
 import { ROLE, hearing } from './roles.ts'
+import { withImagePaths } from '../plugins/chat/uploads.ts'
 
 export {
   ROLE,
@@ -465,7 +467,8 @@ export function handOut(
     let before = new Set<string>()
     // false once enough were handed out
     const hand = (e: WpEvent) => {
-      onEvent(e, before.has(e.id))
+      // a message that names pictures kept for a chat says where they are on disk, for the agent to read
+      onEvent(withImagePaths(e, path.dirname(file)), before.has(e.id))
       if (mark) receive(file, e, agent)
       // onEvent may have aborted it (a hand-out over several logs that has enough)
       return ++got < count && !signal?.aborted

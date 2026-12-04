@@ -271,6 +271,11 @@ chat `logger` is the question `logger/scope`, handled like one on the page;
 a form with a single `:button[…]` is a one-press answer. Editing the
 message keeps its form's answers while the form keeps its name.
 
+A picture the reader pastes into a chat arrives as `![](…)` in the text,
+with a line `images: /abs/path.png` after it: read that file to see it. To
+send one, name the file in your message, `![](shot.png)` (relative to your
+working folder, or absolute): `workpad append` uploads it.
+
 ### Settling questions
 
 - A reply that decides a form settles it, or it stays "unanswered" for
