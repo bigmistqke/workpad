@@ -1501,19 +1501,24 @@ input.wp-board-search::placeholder {
   position: absolute;
   inset: 0;
 }
-/* the title and, after its words, its heading's badges as the page draws them (a status in a word),
-   on the title's line, wrapping with it */
+/* the title, in the windows' title face */
 .wp-board-heading {
   font: var(--wp-window-title-weight) var(--wp-window-title-size) / 1.35 var(--wp-window-title-font);
 }
-.wp-board-badges {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-sm);
-  vertical-align: 0.1em;
+/* its marks at the right (render.ts marks()): its heading's badges as the page draws them, then
+   the pills for what waits, one under the other */
+.wp-board-marks {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  padding-top: 0.2em;
 }
-.wp-board-badges > .wp-badge {
-  vertical-align: baseline;
+.wp-board-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
 }
 .wp-board-meta {
   display: flex;
@@ -1532,10 +1537,10 @@ input.wp-board-search::placeholder {
 }
 /* what waits on the page, top right of its row: a solid pill per kind, one under the other, the
    whole height of the row's text beside them */
-.wp-board-cards > li > :not(.wp-board-pills) {
+.wp-board-cards > li > :not(.wp-board-marks) {
   grid-column: 1;
 }
-.wp-board-cards > li > .wp-board-pills {
+.wp-board-cards > li > .wp-board-marks {
   grid-column: 2;
   grid-row: 1 / span 3;
 }
@@ -1544,7 +1549,6 @@ input.wp-board-search::placeholder {
   flex-direction: column;
   align-items: flex-end;
   gap: 3px;
-  padding-top: 0.2em;
 }
 .wp-board-head .wp-board-pills {
   flex-direction: row;

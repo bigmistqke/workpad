@@ -470,12 +470,8 @@ function progressLine(p: NonNullable<IndexPage['progress']>) {
  */
 function card(c: Card<BoardProject>, withProject: boolean) {
   return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}" data-wp-row>
-    <span class="wp-board-heading"
-      ><a class="wp-board-title" href="${c.page.url}">${c.page.title}</a>${
-        c.page.badges && html` <span class="wp-board-badges">${raw(c.page.badges)}</span>`
-      }</span
-    >
-    ${waitingPills(c.waiting, c.page.url)}
+    <span class="wp-board-heading"><a class="wp-board-title" href="${c.page.url}">${c.page.title}</a></span>
+    ${marks(c)}
     <span class="wp-board-meta"
       ><span class="wp-board-when">updated ${time(c.page.updated)}</span>${
         withProject && html`<span class="wp-board-project">${c.project.label}</span>`
@@ -483,6 +479,19 @@ function card(c: Card<BoardProject>, withProject: boolean) {
     >
     ${c.page.progress && progressLine(c.page.progress)}
   </li>`
+}
+
+/**
+ * A row's right column, as a form's bar has it: its title's badges first (what the page is), then
+ * the pills for what waits on it, one under the other.
+ */
+function marks(c: Card<BoardProject>) {
+  const pills = waitingPills(c.waiting, c.page.url)
+  return c.page.badges || pills
+    ? html`<span class="wp-board-marks"
+        >${c.page.badges && html`<span class="wp-board-badges">${raw(c.page.badges)}</span>`}${pills}</span
+      >`
+    : ''
 }
 
 function cards(list: Card<BoardProject>[], withProject: boolean) {

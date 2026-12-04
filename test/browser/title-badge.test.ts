@@ -118,35 +118,29 @@ test("a page title's badges: out of its text, after it on the overview's row and
   assert.equal(await row.locator('.wp-board-title').textContent(), 'workspace · rt/3111860b')
   // the same badges as on the page, in the order written
   assert.deepEqual(await row.locator('.wp-board-badges > .wp-badge').evaluateAll(bs => bs.map(b => b.outerHTML)), onPage)
+  // at the row's right, as a form's bar has them: the badges first, the pills (where any) under
+  // them, right-aligned, the first on the title's first line; the title keeps the room beside them
   const layout = (href: string) =>
     page.locator('.wp-board-card', { has: page.locator(`a[href$="${href}"]`) }).first().evaluate(li => {
       const box = (s: string) => li.querySelector(s)!.getBoundingClientRect()
       const title = box('.wp-board-title')
       const badges = box('.wp-board-badges')
-      const meta = box('.wp-board-meta')
+      const row = li.getBoundingClientRect()
       const line = parseFloat(getComputedStyle(li.querySelector('.wp-board-heading')!).lineHeight)
+      const first = li.querySelector('.wp-board-badges > .wp-badge')!.getBoundingClientRect()
       return {
-        // right after the title's words, on its last line: its middle within that line's
-        after: badges.left >= title.right - 1,
-        middle: badges.top + badges.height / 2 - (title.bottom - line),
+        right: badges.left >= title.right - 1 && row.right - badges.right < 20,
+        middle: first.top + first.height / 2 - title.top,
         line,
-        // under the title when they don't fit beside it, at the line's start
-        wrapped: badges.top >= title.bottom - 1 && Math.abs(badges.left - title.left) <= 1,
-        // the grey line under them, the pills (where any) right of them
-        under: meta.top >= badges.bottom - 1,
-        beside: !li.querySelector('.wp-board-pills') || box('.wp-board-pills').left >= badges.right,
+        under: !li.querySelector('.wp-board-pills') || box('.wp-board-pills').top >= badges.bottom - 1,
       }
     })
-  // a short title: on its line
-  const short = await layout('/notes')
-  assert.ok(short.after, 'after the title')
-  assert.ok(short.middle > 0 && short.middle < short.line, `on the title's line (${short.middle}px down)`)
-  assert.ok(short.under, "the grey line under the title's")
-  // one that fills its line beside the pills: on the next, the pills still right of them
-  const full = await layout('/lost')
-  assert.ok((full.after && full.middle > 0 && full.middle < full.line) || full.wrapped, JSON.stringify(full))
-  assert.ok(full.under, "the grey line under the badges")
-  assert.ok(full.beside, 'the pills right of the badges')
+  for (const href of ['/notes', '/lost']) {
+    const l = await layout(href)
+    assert.ok(l.right, `${href}: at the row's right, beside the title (${JSON.stringify(l)})`)
+    assert.ok(l.middle > 0 && l.middle < l.line, `${href}: on the title's first line (${l.middle}px down)`)
+    assert.ok(l.under, `${href}: the pills under the badges`)
+  }
   // coloured as the page colours it
   const colours = async (where: string) =>
     page.$$eval(where, bs => bs.map(b => [getComputedStyle(b).color, getComputedStyle(b).backgroundColor].join(' ')))
