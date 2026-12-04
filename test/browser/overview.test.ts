@@ -34,30 +34,30 @@ test(
     at('docs/c.md', 10)
 
     await page.goto(proj.url(''))
-    const titles = () => page.$$eval('.wp-documents li > a', as => as.map(a => a.textContent))
+    const titles = () => page.$$eval('[data-board=state] .wp-documents li > a', as => as.map(a => a.textContent))
     assert.deepEqual(
       await titles(),
       ['Zulu', 'Beta', 'Alpha', 'README.md'],
       'by folder: the top folder first, then by path',
     )
-    assert.match((await page.textContent('.wp-documents li'))!, /edited \d+m ago/)
+    assert.match((await page.textContent('[data-board=state] .wp-documents li'))!, /edited \d+m ago/)
     // without a heading: its file's name, and the folder it is in under it
-    assert.equal(await page.textContent('.wp-documents li:last-child code'), 'docs/notes/')
+    assert.equal(await page.textContent('[data-board=state] .wp-documents li:last-child code'), 'docs/notes/')
 
-    await page.selectOption('select[data-wp-sort=documents]', 'updated')
+    await page.selectOption('[data-board=state] select[data-wp-sort=documents]', 'updated')
     assert.deepEqual(await titles(), ['Alpha', 'Beta', 'Zulu', 'README.md'], 'last updated first')
-    await page.selectOption('select[data-wp-sort=documents]', 'title')
+    await page.selectOption('[data-board=state] select[data-wp-sort=documents]', 'title')
     assert.deepEqual(await titles(), ['Alpha', 'Beta', 'README.md', 'Zulu'], 'by title')
-    await page.selectOption('select[data-wp-sort=documents]', 'updated')
+    await page.selectOption('[data-board=state] select[data-wp-sort=documents]', 'updated')
 
     // kept across a reload, and across a live update of the overview
     await page.reload()
-    assert.equal(await page.inputValue('select[data-wp-sort=documents]'), 'updated')
+    assert.equal(await page.inputValue('[data-board=state] select[data-wp-sort=documents]'), 'updated')
     assert.deepEqual(await titles(), ['Alpha', 'Beta', 'Zulu', 'README.md'])
     proj.page('p2', '# Another page\n')
     await page.waitForSelector('text=Another page')
     assert.deepEqual(await titles(), ['Alpha', 'Beta', 'Zulu', 'README.md'], 'still sorted after an update')
-    assert.equal(await page.inputValue('select[data-wp-sort=documents]'), 'updated')
+    assert.equal(await page.inputValue('[data-board=state] select[data-wp-sort=documents]'), 'updated')
     assert.deepEqual(errors, [])
   },
 )

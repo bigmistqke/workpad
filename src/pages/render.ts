@@ -396,27 +396,27 @@ function documentsOf(
     // a file without a heading goes by its name, and the line under it says the folder it is in
     const name = path.posix.basename(f)
     const where = title === name ? path.posix.dirname(f) : f
-    return html`<li data-order="${i}" data-updated="${mtime}" data-title="${title.toLowerCase()}">
-      <a href="${ctx.urlFor(abs) ?? `${ctx.base ?? ''}/-/${f}`}">${title}</a>
-      <span class="wp-meta"
+    return html`<li data-wp-row data-order="${i}" data-updated="${mtime}" data-title="${title.toLowerCase()}">
+      <a class="wp-board-title" href="${ctx.urlFor(abs) ?? `${ctx.base ?? ''}/-/${f}`}">${title}</a>
+      <span class="wp-board-meta"
         >${where !== '.' && html`<code>${where === f ? f : `${where}/`}</code> · `}edited ${time(mtime)}</span
       >
     </li>`
   })
-  // in a section, so the heading isn't numbered like the page's own sections
-  return html`<section class="wp-documents">
-    <div class="wp-list-head">
-      <h2>Documents</h2>
-      <label class="wp-sort"
-        >sort
-        <select data-wp-sort="documents" aria-label="Sort the documents">
+  // a column of the board, beside the pages: its bar the title and how to sort it (sort.ts sorts
+  // the list in this section)
+  return html`<section class="wp-board-column wp-window wp-documents">
+    <header class="wp-board-head wp-window-bar" title="The project's documents: its markdown files outside .workpad">
+      <span class="wp-window-name"><h2 class="wp-window-title">Documents</h2></span>
+      <label class="wp-sort wp-window-state"
+        ><select data-wp-sort="documents" aria-label="Sort the documents">
           <option value="order">by folder</option>
           <option value="updated">last updated</option>
           <option value="title">by title</option>
         </select></label
       >
-    </div>
-    <ul class="wp-index">
+    </header>
+    <ul class="wp-board-cards">
       ${rows}
     </ul>
   </section>`
@@ -555,7 +555,7 @@ function emptyColumn(projects: BoardProject[]) {
  * of either. The shared server's has every project; a project's own server's has that one, whose
  * cards don't repeat its name.
  */
-function board(projects: BoardProject[], now: number, chats: Html | string = '') {
+function board(projects: BoardProject[], now: number, chats: Html | string = '', documents: Html | string = '') {
   const states = byState(projects, now)
   // of the projects without pages, those with documents to read get a column of their own in the
   // per-project view (a worktree's README and docs), and only the truly empty fold at the end. Which
@@ -608,7 +608,8 @@ function board(projects: BoardProject[], now: number, chats: Html | string = '')
       ${stateColumn('waiting', 'Waiting for you', 'Pages with a question for you, a message you haven’t read or an answer no agent received')}
       ${chats}
       ${stateColumn('active', 'Active', `Pages changed in the last ${hours} hours or with work running, nothing waiting on them`)}
-      ${stateColumn('quiet', 'Quiet', `Pages not changed in the last ${hours} hours, nothing waiting on them`)} ${emptyColumn(empty)}
+      ${stateColumn('quiet', 'Quiet', `Pages not changed in the last ${hours} hours, nothing waiting on them`)}
+      ${documents} ${emptyColumn(empty)}
     </div>
     <div class="wp-board" data-board="project" data-wp-items>
       ${chats} ${byProject(projects).map(projectColumn)} ${withDocs.map(docsColumn)} ${emptyColumn(bare)}
@@ -832,8 +833,11 @@ export function createRender(
             p.chats.map(c => ({ ...c, project: page.projects!.length > 1 ? p.label : undefined })),
           )
           // the chats are a column of the board, beside the pages, in either view
-          const view = html`${board(page.projects, Date.now(), conversations(chats))}
-            ${page.note ? html`<p class="wp-meta">${page.note}</p>` : html`${project.files && documentList(ctx)}${footer}`}`
+          // the project's documents are a column of the state view, after its pages (the project
+          // view has them in the project's column already)
+          const docs = !page.note && project.files ? documentList(ctx) : ''
+          const view = html`${board(page.projects, Date.now(), conversations(chats), docs)}
+            ${page.note ? html`<p class="wp-meta">${page.note}</p>` : footer}`
           return { html: view, title: project.name, islands: {}, styles: [] }
         }
         const list = page.pages.length

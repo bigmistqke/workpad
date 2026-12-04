@@ -189,6 +189,11 @@ without the machine config.
   form's chat, and the first line of that message. A click opens the chat in
   place. The eight latest show, the rest fold under *Show all*; a folder's
   overview lists its own above its pages.
+- **A project's documents are a column too,** after *Quiet* in a project's
+  own overview: its markdown files, each with its folder and when it was
+  edited, sorted from the column's bar (by folder, last updated, by title;
+  your choice is kept). By project, they are folded under the project's
+  pages.
 - **Every page's menu of what waits elsewhere** (the inbox in its header)
   lists the other projects of its entry too, under each project's name.
 - **Commands work as before,** in the project's folder: `show`, `url`,
