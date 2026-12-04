@@ -6,7 +6,6 @@
 //   dist/bin/, dist/src/           the engine: the command line and the server, module for module
 //   dist/src/client/page/main.js   the page in the browser, one module (morphdom included), and
 //                                  its base.css
-//   dist/plugins/live/public/frame.js  what runs in a live block's frame, as one script
 //   dist/plugins/<name>/…          each plugin, module for module, with its readme; in its public/,
 //                                  its browser files: its styles, and its browser code as one module
 //                                  (Solid included for a client.tsx)
@@ -66,13 +65,6 @@ const builds: BuildOptions[] = [
     platform: 'browser',
     output: { file: path.join(DIST, 'plugins', name, 'public', 'client.js'), format: 'esm', minify: true },
   })),
-  // what runs inside a live block's sandboxed frame: one script, which the block writes into the
-  // frame itself (the frame may load nothing)
-  {
-    input: at('plugins/live/frame.ts'),
-    platform: 'browser',
-    output: { file: path.join(DIST, 'plugins/live/public/frame.js'), format: 'iife', minify: true },
-  },
   // the page in the browser
   {
     input: at('src/client/page/main.ts'),

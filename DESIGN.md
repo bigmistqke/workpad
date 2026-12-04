@@ -596,7 +596,7 @@ that name, so two plugins can't collide:
 
 The built-in plugins are in `plugins/<name>/`: ansi, alert, chat, code,
 comments, details, draft, form (with its input blocks), grid, iframe,
-lightbox, live, mermaid, quiet, tabs and window. Every project has them (`builtins()` in `plugins/index.ts`); a
+lightbox, mermaid, quiet, tabs and window. Every project has them (`builtins()` in `plugins/index.ts`); a
 config's `plugins` add to them, and one with a built-in's name replaces it
 in its place, so options are given by replacing (`code({ themes })`, from
 `@bigmistqke/workpad/code`). The terminal (`/terminal`) and the Claude
@@ -628,58 +628,39 @@ config, like what a config imports itself.
   a page's look is neither: named forms are the core's protocol, and how
   they look is the page's.
 
-### Live blocks (`plugins/live/`)
+### Live blocks, removed
 
-Data that changes while a page is open (open merge requests, a count) was
-kept true by an agent rewriting the page, a turn each time, stale in
-between. A ```` ```js live ```` block holds a script that fetches and shows
-it, again when what it read changed. Of the ways weighed (a source in the
-config, rows pushed from outside, a command written in the page, a script
-in the page), the script in the page won: written where it shows, with the
-config keeping the rules.
-
-- **The page is not trusted; the config is.** An agent can write any
-  script into a page, so it runs in the reader's browser, never on the
-  server, in a frame sandboxed without the page's origin (no cookies, no
-  token) and with a content policy that lets it load and fetch nothing.
-  Its `fetch` and `EventSource` are workpad's own: each request is a
-  message the page carries to the server, and only to the config's routes
-  (a relative URL) or workpad's API (`@workpad/…`, reads, and writes only
-  under `live: { workpad: 'write' }`); anything else is refused. No host
-  list: it would be a second, weaker door. (It was a `ctx` with
-  `ctx.run(name)` for the config's commands marked `live: true` and
-  `ctx.wb` for the API; see Routes below.)
-- **Nothing polls.** A route whose data changes pushes it, as server-sent
-  events, and a block shows each event as it comes (it yields them). One
-  that read `@workpad/…` runs again when the log or the page changes, at
-  most every two seconds, so a script that writes can't spin.
-- **The core gained only what any plugin could use:** a fence named by a
-  bare attribute (`fence: 'attr'`), the config and the project's state in
-  `setup`, and the config's routes.
+A ```` ```js live ```` block once held a script that ran in the reader's
+browser, in a sandboxed frame, and showed what it fetched from the
+config's routes or workpad's API, again when that changed. It went, with
+no shim: it put code in a page or a chat message where a fact belongs.
+Something like it is a plugin's, with its own block, routes and browser
+code. A page that still has such a fence shows it as code. The fence
+named by a bare attribute (`fence: 'attr'`) that only it used went with
+it, and so did the config's `live`.
 
 ### Routes (`routes` in the config)
 
-Live blocks first reached the server through commands of the config's:
-`ctx.run(name)` ran one marked `live: true`, without arguments, and `every:
-'30s'` had the server run it again for the open pages. That is a shape of
-its own, which takes nothing in (one command per question) and can only
-poll.
+The project's own code that answers requests: what a plugin's browser
+code or the command line asks of the project. They replaced the config's
+commands marked `live: true`, run without arguments and again `every:
+'30s'`: a shape of its own, which takes nothing in (one command per
+question) and can only poll.
 
 - **A route is `req => Response`**, like `fetch` turned around: one shape
   everyone knows. The request carries arguments (a sub-path, a query, a
-  body), so one route serves many blocks; the response can stream, so a
+  body), so one route serves many questions; the response can stream, so a
   route pushes each new value the moment it exists (`sse(async send =>
   …)`), and `every` goes: a route that wants a pace writes its own loop.
 - **Routes only.** The config's `commands`, `live: true` and `every` went
   with no shim; a command of the project's own is a plugin's.
-- **One URL everywhere.** A block writes `fetch('commits?n=5')` or `new
-  EventSource('build')`; the command line `workpad fetch 'commits?n=5'`,
-  with curl's flags (`-X`, `-d`, `-H`), which are fetch's options by another
-  name. `@workpad/…` is workpad's API in both.
+- **One URL.** The command line asks `workpad fetch 'commits?n=5'`, with
+  curl's flags (`-X`, `-d`, `-H`), which are fetch's options by another
+  name; `@workpad/…` is workpad's API there.
 - **A route is the project's code**, so it answers only a request with the
-  project's token, from the command line or a browser that has it; the
-  page can only name one. Mounted at `/api/routes/<name>`, beside the
-  plugins' `/api/<plugin>/` (a plugin can't be named `routes`).
+  project's token, from the command line or a browser that has it.
+  Mounted at `/api/routes/<name>`, beside the plugins' `/api/<plugin>/` (a
+  plugin can't be named `routes`).
 
 ### Sketches (`plugins/iframe/`)
 
@@ -692,7 +673,7 @@ goes in the page: `:::iframe[label]` around it shows it in a frame, as its
   block; here it is the lines between the fences (`source` on a
   container's context, which the core keeps from the parse), so blank
   lines and indentation in HTML mean nothing to markdown.
-- **Sandboxed like a live block**, without the page's origin: scripts,
+- **Sandboxed**, without the page's origin: scripts,
   popovers and forms work; the page, its cookies and its API are out of
   reach.
 - **The sketch links the page's look itself; nothing is put in it.**

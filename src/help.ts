@@ -172,7 +172,7 @@ One chat's messages: workpad chat prune <page|file> <chat>.`,
     usage: '[globs…] [--out <dir>] [--skip <a,b>]',
     summary: 'pages as a static site: plain HTML, links relative',
     details: `  --out <dir>          where to write it (default: the config's build.out)
-  --skip <a,b>         plugins or blocks to leave out (default: form, chat, comments, draft, live)`,
+  --skip <a,b>         plugins or blocks to leave out (default: form, chat, comments, draft)`,
   },
   edit: {
     usage: '<event id> --data <json> | --file <file|-> | --text-file <file|->',
@@ -290,8 +290,8 @@ take; with --settles, then \`settled <forms>\`.`,
   fetch: {
     usage: FETCH_USAGE,
     summary: "ask one of the config's routes (`commits?n=5`) or workpad's API (`@workpad/forms`), like curl; print the answer",
-    details: `The URL is written as in a live block: a relative URL is one of the config's routes (\`workpad help\`
-lists them), with its sub-path and query; @workpad/<call> is workpad's own API (@workpad/forms?state=open,
+    details: `A relative URL is one of the config's routes (\`workpad help\` lists them), with its
+sub-path and query; @workpad/<call> is workpad's own API (@workpad/forms?state=open,
 @workpad/stream for the log as it grows). Anything else is refused. The project's server is started if
 it isn't running, and the request carries the project's token.
 

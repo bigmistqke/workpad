@@ -771,7 +771,6 @@ const skipped = (name: string): ResolvedBlock => ({
   name,
   code: false,
   fences: true,
-  flag: false,
   alerts: false,
   attrs: null,
   menu: null,
@@ -806,7 +805,7 @@ export function createRender(
       resolve: name => {
         const block = set.get(name) ?? null
         if (skip && (skip.has(name) || (block && skip.has(block.source))))
-          return { ...skipped(name), alerts: block?.alerts ?? false, flag: block?.flag ?? false }
+          return { ...skipped(name), alerts: block?.alerts ?? false }
         return block
       },
       code,

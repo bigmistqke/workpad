@@ -525,7 +525,7 @@ export default defineConfig({
   style: new URL('./site.css', import.meta.url),   // a stylesheet on every page, after the others
   files: true,                   // serve and watch the rest of the project at /-/ (default: true, or its machine config entry's files)
   build: { pages: ['docs/**/*.md'] },   // what `workpad build` makes (see Building a site)
-  routes: {                      // the project's own routes: fetch('open-mrs') in a live block, `workpad fetch open-mrs`
+  routes: {                      // the project's own routes: `workpad fetch open-mrs`
     'open-mrs': Object.assign(
       () => Response.json(JSON.parse(execSync('glab mr list --output json', { encoding: 'utf8' }))),
       { description: 'the open merge requests' },   // what `workpad help` says of it
@@ -538,7 +538,6 @@ export default defineConfig({
       }
     }),
   },
-  live: { workpad: 'read' },     // what a live block may do with @workpad/…: 'read' (the default) or 'write'
   roles: {                       // what an agent given a role hears (see Roles)
     coordinator: { hears: '*' },
     worker: { hears: ['jobs/{job}/', 'own'] },
@@ -559,17 +558,21 @@ one of server-sent events, each `send(value)` an event whose data is
 (`signal` aborts). A name is letters, digits, `-` and `_`; a `description`
 on the function is what `workpad help` says of it.
 
-A page's live blocks (```` ```js live ````, a script run in the reader's
-browser that shows what it returns; `workpad docs live`) reach a route
-with `fetch('open-mrs')` or `new EventSource('clock')`: relative URLs,
-which name only the config's routes. `@workpad/…` reaches workpad's own
-API there (`fetch('@workpad/forms?state=open')`); anything else is
-refused, and the block's frame can't reach out by itself. So the config
-says which doors a page has; the page names one, and never runs code on
-the server itself. `live: { workpad }` says what a block may do with
-workpad's API: `'read'`, the default, or `'write'` to also hold, release
-and settle forms, mark answers handled and write pages, from a browser
-with the project's token.
+The command line reaches a route with `workpad fetch`, with curl's flags;
+`@workpad/…` there is workpad's own API:
+
+```sh
+workpad fetch 'open-mrs'
+workpad fetch clock                         # one event's data per line, as they come
+git diff | workpad fetch review -X POST -d @- -H 'content-type: text/plain'
+workpad fetch '@workpad/forms?state=open'   # workpad's API, with the project's token
+```
+
+`-X` is the method, `-d` the body (`-d @file`, `-d @-` for standard
+input; a body makes it a POST), `-H` a header, as often as needed. The
+body is printed as it comes; an answer that isn't 2xx goes to standard
+error, and it exits 1. `workpad help` lists the config's routes. A
+plugin's browser code asks one at `api.url('/api/routes/<name>')`.
 
 ### Roles: who hears what
 
@@ -622,20 +625,6 @@ its own gets one with `workpad init` there, which makes that `pages/`
 folder; write pages where `workpad new` and `workpad root` say, never into
 a worktree's `.workpad/pages/` by hand.
 
-The command line reaches a route the same way, with curl's flags:
-
-```sh
-workpad fetch 'open-mrs'
-workpad fetch clock                         # one event's data per line, as they come
-git diff | workpad fetch review -X POST -d @- -H 'content-type: text/plain'
-workpad fetch '@workpad/forms?state=open'   # workpad's API, with the project's token
-```
-
-`-X` is the method, `-d` the body (`-d @file`, `-d @-` for standard
-input; a body makes it a POST), `-H` a header, as often as needed. The
-body is printed as it comes; an answer that isn't 2xx goes to standard
-error, and it exits 1. `workpad help` lists the config's routes.
-
 A command of the project's own is a plugin's: a plugin in
 `.workpad/plugins/` with `commands` (see
 [plugins/README.md](plugins/README.md)).
@@ -677,7 +666,7 @@ Every colour is a `light-dark()` pair, so one line sets it for both themes:
 ```
 
 The built-in plugins are alert, ansi, badge, chat, code, comments, details, draft,
-forge, form, grid, iframe, lightbox, live, mermaid, progress, quiet, tabs, timeline, toc and window: every
+forge, form, grid, iframe, lightbox, mermaid, progress, quiet, tabs, timeline, toc and window: every
 project has them, and `workpad docs` shows how to write each. A config's `plugins` add to
 them, and one with a built-in's name replaces it. The table of contents (`toc`) shows on a page
 that asks for it in its frontmatter (`plugins: { toc: true }`), or on every page with
@@ -719,7 +708,7 @@ file host.
 export default defineConfig({
   build: {
     pages: ['docs/**/*.md', '!docs/notes/**'],    // which pages, as globs; ! leaves out
-    skip: ['form', 'chat', 'comments', 'draft', 'live'],   // plugins or blocks left out (this is the default)
+    skip: ['form', 'chat', 'comments', 'draft'],   // plugins or blocks left out (this is the default)
     out: 'site',                                   // where it goes (default: site)
   },
 })

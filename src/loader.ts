@@ -119,19 +119,6 @@ function checkPlugin(e: Plugin, where: string | null) {
       throw new Error(`plugin ${e.name}: event type "${type}" must be named after it: ${e.name}:<what>`)
 }
 
-/** The config, its `live` checked: `{ workpad: 'read' | 'write' }`. */
-function checkLive(config: Config, where: string | null): Config {
-  const live = config.live
-  if (live === undefined) return config
-  if (typeof live !== 'object' || live === null || Array.isArray(live))
-    throw new Error(`live in ${where}: an object, { workpad: 'read' } or { workpad: 'write' }`)
-  for (const key of Object.keys(live))
-    if (key !== 'workpad') throw new Error(`live in ${where}: unknown field ${key} (it has workpad)`)
-  if (live.workpad !== undefined && live.workpad !== 'read' && live.workpad !== 'write')
-    throw new Error(`live.workpad in ${where}: 'read' or 'write', not ${JSON.stringify(live.workpad)}`)
-  return config
-}
-
 /**
  * The config, cached until invalidate() (which loads it afresh). Errors are returned, not thrown:
  * a config that fails to load leaves the project without its plugins, so pages show as raw text,
@@ -220,7 +207,7 @@ export function createConfigLoader(
       build: config?.build ?? {},
       routes: configRoutes(config?.routes, configFile),
       roles: checkRoles(config?.roles, configFile),
-      config: checkLive(config ?? {}, configFile),
+      config: config ?? {},
     }
   }
 

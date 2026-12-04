@@ -22,10 +22,8 @@ export interface ResolvedBlock {
   name: string
   /** the block for code in general (`fence: 'any'`) */
   code: boolean
-  /** it renders the code fences of its name (`fence: true`, `'any'` or `'attr'`) */
+  /** it renders the code fences of its name (`fence: true` or `'any'`) */
   fences: boolean
-  /** it renders a fence of any language that names it as a bare attribute (`fence: 'attr'`: ```` ```js live ````) */
-  flag: boolean
   /** it renders `> [!TYPE]` alerts, and is no directive (Block.alert) */
   alerts: boolean
   /** the attributes it reads, when it says (Block.attrs) */
@@ -77,8 +75,7 @@ function normalize({ name, block: b, plugin, public: dir }: BlockEntry): Resolve
   return {
     name,
     code: b.fence === 'any',
-    fences: b.fence === true || b.fence === 'any' || b.fence === 'attr',
-    flag: b.fence === 'attr',
+    fences: b.fence === true || b.fence === 'any',
     alerts: b.alert === true,
     attrs: Array.isArray(b.attrs) ? b.attrs.map(String) : null,
     menu: menuOf(b.menu, `plugin ${plugin}, block "${name}"`),

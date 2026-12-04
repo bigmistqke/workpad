@@ -143,8 +143,7 @@ export default function mount(root, page, api) {
   browser module, mounted per block), `style` (linked on pages that use it),
   `fence: true` to also take the code fences of its name (```` ```mermaid ````),
   `fence: 'any'` for the block that takes every code fence nobody else
-  claims, `fence: 'attr'` to also take a fence of any language that names
-  it as a bare attribute (```` ```js live ````), `open(ctx)`: what it shows on its own, for a window around it,
+  claims, `open(ctx)`: what it shows on its own, for a window around it,
   and `quiet: true` for a client block whose island is not the page's news
   (it changes on its own and says so itself, as a chat's thread does): the
   page's marker for new content passes over it.

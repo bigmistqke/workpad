@@ -1177,18 +1177,10 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     // not the text field of the same name
     const named = lang ? resolve(lang) : null
     const attrs = parseAttrs(node.meta)
-    // or to a block it names as a bare attribute, when that block takes such fences: ```js live
-    const flag = named?.fences
-      ? null
-      : (Object.keys(attrs)
-          .filter(word => attrs[word] === '')
-          .map(word => resolve(word))
-          .find(b => b?.flag) ?? null)
-    if (flag) delete attrs[flag.name]
-    const block = (named?.fences ? named : null) || flag || code
+    const block = (named?.fences ? named : null) || code
     if (!block) return htmlNode(await plain())
-    const name = flag ? flag.name : code && block === code && lang !== code.name ? code.name : lang
-    if (named?.fences || flag) unread(block, attrs, flag ? `\`\`\`${lang} ${flag.name}` : `\`\`\`${lang}`)
+    const name = code && block === code && lang !== code.name ? code.name : lang
+    if (named?.fences) unread(block, attrs, `\`\`\`${lang}`)
     const ctx = {
       ...base,
       kind: 'fence',

@@ -1,8 +1,8 @@
 // The config's routes: `routes: { name: req => Response }`, each a function of the project's own
 // that takes a web Request and returns a Response, like `fetch` turned around. The server mounts them
 // at `/api/routes/<name>`, with what follows the name (a sub-path, a query) left in the Request's
-// URL, and only for a request with the project's token. A live block reaches one with `fetch('<name>…')`
-// or `new EventSource('<name>')`, the command line with `workpad fetch '<name>…'`.
+// URL, and only for a request with the project's token. The command line reaches one with `workpad fetch
+// '<name>…'`.
 //
 // A Response's body is streamed as it comes, so a route can push: `sse(async send => …)` makes one of
 // server-sent events, each `send(value)` an event whose data is the value as JSON, ended when the

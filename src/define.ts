@@ -46,16 +46,13 @@ export interface Config {
   /**
    * Routes of the project's own, by name: each a function that takes a web `Request` and returns a
    * `Response` (or a promise of one), like `fetch` turned around. Mounted at
-   * `/api/routes/<name>`, with the project's token: a page's live blocks reach one with
-   * `fetch('<name>…')` or `new EventSource('<name>')`, the command line with `workpad fetch
-   * '<name>…'`. What follows the name, a sub-path or a query, is in the Request's URL. A body
+   * `/api/routes/<name>`, with the project's token: the command line reaches one with `workpad
+   * fetch '<name>…'`, a plugin's browser code with a request to that path. What follows the name, a sub-path or a query, is in the Request's URL. A body
    * streams as it comes: `sse(async send => …)` makes a Response of server-sent events. A
    * `description` on the function (`Object.assign(req => …, { description })`) is what `workpad
    * help` says of it. A name is letters, digits, - and _.
    */
   routes?: Record<string, ConfigRoute>
-  /** what a page's live blocks may do (```` ```js live ````) */
-  live?: LiveConfig
   /**
    * Roles, by name, each saying what an agent given it hears: whose answers reach it through its
    * channel, and are its to see to. `hears` is `'*'` (every page, also those made later), a page id,
@@ -71,20 +68,6 @@ export interface Config {
 /** One of the config's routes: a Request in, a Response out; `description` for `workpad help`. */
 export type ConfigRoute = ((req: Request) => Response | Promise<Response>) & { description?: string }
 
-/**
- * What a page's live blocks (```` ```js live ````) may do. Their script runs in the reader's
- * browser, in a sandboxed frame, and reaches out only through its `fetch` and `EventSource`: a
- * relative URL is one of the config's routes, `@workpad/…` is workpad's own API.
- */
-export interface LiveConfig {
-  /**
-   * `@workpad/…`: `'read'` (the default) lets a script read forms, pages, chats, events and agents;
-   * `'write'` also lets it write (hold, release, settle, mark handled, write a page), from a
-   * browser that has the project's token.
-   */
-  workpad?: 'read' | 'write'
-}
-
 export interface BuildConfig {
   /**
    * Which pages, as globs from the project's folder; `!` leaves out: `['docs/**\/*.md', '!docs/notes/**']`.
@@ -92,7 +75,7 @@ export interface BuildConfig {
    * `api/forms.html`); a README.md or index.md is its folder's index.html.
    */
   pages?: string[]
-  /** plugins or blocks left out of the site (default: form, chat, comments, draft, live) */
+  /** plugins or blocks left out of the site (default: form, chat, comments, draft) */
   skip?: string[]
   /** the folder the site goes to, from the project's folder (default: site) */
   out?: string
@@ -245,7 +228,7 @@ export interface PluginContext {
   project: Project
   /** the plugin's own folder, `.workpad/<name>/` (made, and ignored in git) */
   dataDir: string
-  /** the project's config as it is written (its `routes`, its `live`): read it, never change it */
+  /** the project's config as it is written (its `routes`, its `roles`): read it, never change it */
   config: Config
   /**
    * The project's state as data, through its server: the client of `@bigmistqke/workpad/api`, as
@@ -1098,11 +1081,9 @@ export interface Block<Props = unknown> {
    * Which code fences it renders. `true`: those of its name (```` ```mermaid ````). `'any'`: those
    * too, and every fence no block claims by name, and the code view of repository files: the block
    * for code in general, such as a syntax highlighter (when several set it, the last plugin's wins).
-   * `'attr'`: those of its name, and a fence of any language that names it as a bare attribute
-   * (```` ```js live ````), whose language its context has in `lang`.
    * Without it, a fence of its name is code like any other: ```` ```text ```` is no text field.
    */
-  fence?: boolean | 'any' | 'attr'
+  fence?: boolean | 'any'
   /**
    * It renders the alerts markdown writes as a quote that starts with its type, as GitHub, Obsidian
    * and most markdown tools read them: `> [!WARNING] A title` and the quote's lines below. Such a

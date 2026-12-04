@@ -210,12 +210,7 @@ a decision made, the page says so.
 Work that takes more than a few minutes (a test run, a build) gets a
 `:progress{id=…}` where the page talks about it, moved with `workpad
 progress <file> <id> 287/1413 "note" --eta 20m` and ended with `done` or
-`failed`; a stale one nudges you (`workpad docs progress`). Data that
-changes by itself while the page is open (open merge requests, a pipeline)
-goes in a live block that fetches it from one of the config's routes
-(`workpad docs live`; `workpad fetch <route>` asks one from the command
-line), not in prose you rewrite every few turns; what you decided or
-explained stays prose.
+`failed`; a stale one nudges you (`workpad docs progress`).
 
 ### Write for a reader who comes back later
 

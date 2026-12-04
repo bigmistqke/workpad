@@ -128,28 +128,6 @@ test('parseAttrs: a fence attributes, in braces too; an unquoted value ends at t
   assert.deepEqual(parseAttrs('{compose=lightbox,window title="A b"}'), { compose: 'lightbox,window', title: 'A b' })
 })
 
-test('a fence that names a block as a bare attribute goes to it when it takes such fences (fence: attr); else it is code', async () => {
-  const seen: { name: string; lang: string | null; attrs: Record<string, string> }[] = []
-  const live = {
-    name: 'live',
-    fences: true,
-    flag: true,
-    attrs: ['title'],
-    html: (ctx: any) => {
-      seen.push({ name: ctx.name, lang: ctx.lang, attrs: ctx.attrs })
-      return '<div>live</div>'
-    },
-  } as any
-  const plain = { name: 'mermaid', fences: true, flag: false, html: () => '<div>diagram</div>' } as any
-  const code = { name: 'code', html: (ctx: any) => `<pre>${ctx.lang}</pre>` } as any
-  const resolve = (name: string) => (name === 'live' ? live : name === 'mermaid' ? plain : null)
-  const render = (md: string) => renderMarkdown(md, { page: 'p', file: '', resolve, code }).then(r => r.html)
-  assert.equal(await render('```js live title="Open MRs"\nreturn 1\n```\n'), '<div>live</div>')
-  assert.deepEqual(seen, [{ name: 'live', lang: 'js', attrs: { title: 'Open MRs' } }], 'the flag is not among its attributes')
-  assert.equal(await render('```js mermaid\nx\n```\n'), '<pre>js</pre>', 'a block that takes only fences of its name')
-  assert.equal(await render('```js live=1\nx\n```\n'), '<pre>js</pre>', 'only a bare attribute names it')
-})
-
 test('items: each :::item is one, its label the title; headings in it are content; a form or a details is one as it is', async () => {
   let got: any[] = []
   const block = (name: string) =>

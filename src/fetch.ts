@@ -1,7 +1,7 @@
 // `workpad fetch <url>`: a request to one of the config's routes (`commits?n=5`) or to workpad's API
-// (`@workpad/forms`), as a live block's `fetch` makes it, from the command line. It takes curl's
-// flags, which are fetch's options by another name: -X is the method, -d the body (`-d @file`,
-// `-d @-` for standard input), -H a header (as often as needed). The body is printed as it comes;
+// (`@workpad/forms`), from the command line. It takes curl's flags, which are fetch's options by
+// another name: -X is the method, -d the body (`-d @file`, `-d @-` for standard input), -H a header
+// (as often as needed). The body is printed as it comes;
 // server-sent events one event's data per line; an answer that isn't 2xx goes to standard error,
 // and the command exits 1.
 import fs from 'node:fs'

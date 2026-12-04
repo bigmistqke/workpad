@@ -1,8 +1,7 @@
-// What a URL written in a live block (`fetch`, `EventSource`) or given to `workpad fetch` reaches:
-// a relative URL is one of the config's routes (`commits?n=5` → /api/routes/commits?n=5), and
-// `@workpad/…` is workpad's own API (`@workpad/forms?state=open` → /api/forms?state=open), both on
-// the project's server, below its base. Anything else (another site, a path of the server's own) is
-// refused. Shared by the page, which carries a live block's requests, and the command line.
+// What a URL given to `workpad fetch` reaches: a relative URL is one of the config's routes
+// (`commits?n=5` → /api/routes/commits?n=5), and `@workpad/…` is workpad's own API
+// (`@workpad/forms?state=open` → /api/forms?state=open), both on the project's server, below its
+// base. Anything else (another site, a path of the server's own) is refused.
 
 export type Reach =
   /** one of the config's routes: `path` below the project's base, `name` the route's */
