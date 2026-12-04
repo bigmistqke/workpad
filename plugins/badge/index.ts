@@ -151,12 +151,14 @@ export default function badge(options: BadgeOptions = {}): Plugin {
   return definePlugin({
     name: 'badge',
     public: builtinPublic('badge'),
+    // on every page, not only where a page uses one: a page's title badges show on the overview's
+    // rows and in the header's menu of what waits elsewhere
+    style: 'style.css',
     blocks: {
       badge: {
         menu: { group: 'mark', summary: 'a status in a word: done, todo, waiting' },
         attrs: ['color', 'background', 'border', 'live', 'preset'],
         html: ctx => render(ctx as DirectiveContext, presets),
-        style: 'style.css',
       },
     },
     docs: () => {

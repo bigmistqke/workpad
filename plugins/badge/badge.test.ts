@@ -1,6 +1,28 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
 import badge, { BUILTIN_PRESETS, lookOf, presetsOf, render, tone } from './index.ts'
+import { createPages } from '../../src/pages/index.ts'
+
+test("badge: a page title's badges, drawn as on the page, the project's presets included", async () => {
+  const plugin = badge({ presets: { lost: { background: 'red' } } })
+  const pages = createPages({
+    blocks: Object.entries(plugin.blocks!).map(([name, block]) => ({
+      name,
+      block,
+      plugin: plugin.name,
+      public: fileURLToPath(new URL('./public', import.meta.url)),
+    })),
+  })
+  const where = { page: 'p', file: '/x/p.md' }
+  assert.equal(
+    await pages.titleBadges('workspace · rt/3111860b :badge[lost] :badge[done] :badge[x]{color=red}', where),
+    '<span class="wp-badge" data-badge="lost" data-background="red">lost</span> <span class="wp-badge" data-badge="done" data-color="green" data-dot>done</span> <span class="wp-badge" data-badge="x" data-color="red">x</span>',
+  )
+  assert.equal(await pages.titleBadges('No badge :kbd[here]', where), '')
+  // without a badge block, none: the title's text still leaves them out
+  assert.equal(await createPages({ blocks: [] }).titleBadges('T :badge[lost]', where), '')
+})
 
 test('badge: its word is its text, lowercased, other characters a dash', () => {
   assert.equal(tone('Done'), 'done')

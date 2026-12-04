@@ -172,6 +172,7 @@ test('questionState gives the latest answer', () => {
 const page = (over: Partial<PageStatus>): PageStatus => ({
   page: 'p',
   title: 'p',
+  badges: '',
   file: '/x/p.md',
   subscribers: [],
   asks: [],

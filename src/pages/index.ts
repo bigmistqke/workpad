@@ -2,7 +2,14 @@
 // project's plugins bring (`:::name`, `::name`, `:name`, ```` ```name ````). The loader makes one per
 // loaded config (see loader.ts); the server renders with it.
 import { resolveBlocks, type BlockEntry } from './blocks.ts'
-import { createAgentMessageRender, createBlocksRender, createDocs, createMessageRender, createRender } from './render.ts'
+import {
+  createAgentMessageRender,
+  createBlocksRender,
+  createDocs,
+  createMessageRender,
+  createRender,
+  createTitleBadges,
+} from './render.ts'
 import { pageAsks, type Island, type PageAsks } from './markdown.ts'
 import type { PageSource, RenderContext, Rendered, StoredPage } from '../define.ts'
 import type { Plugin, TextLink } from '../define.ts'
@@ -55,6 +62,11 @@ export interface Pages {
     ctx: RenderContext,
     where: { page: string; file: string; prefix: string },
   ): Promise<{ html: string; islands: Record<string, Island>; styles: string[] }>
+  /**
+   * The badges of a page's first heading (`heading`: what follows its `#`) as HTML, as the page
+   * draws them: what the overview shows after the page's title. Empty without one.
+   */
+  titleBadges(heading: string, where: { page: string; file: string }): Promise<string>
 }
 
 export function createPages(options: PagesOptions): Pages {
@@ -72,6 +84,7 @@ export function createPages(options: PagesOptions): Pages {
     agentMessage: createAgentMessageRender(blocks, options.links ?? [], options.composers),
     blocks: createBlocksRender(blocks, options.links ?? [], options.composers),
     docs: createDocs(blocks),
+    titleBadges: createTitleBadges(blocks),
     asks: page => pageAsks(ended(page).body),
   }
 }

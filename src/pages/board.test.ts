@@ -16,6 +16,7 @@ function page(
   return {
     page: name,
     title: name,
+    badges: '',
     url: `/x/${name}`,
     mtime: NOW - minutesAgo * MIN,
     updated: NOW - Math.min(minutesAgo, updatedAgo) * MIN,

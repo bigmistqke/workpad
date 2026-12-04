@@ -333,6 +333,71 @@ export function titleWords(nodes: MdNode[], resolve: (name: string) => unknown):
 }
 
 /**
+ * A title as text, where it is said rather than drawn (the tab, the overview, a menu, search, an
+ * agent's status): a badge leaves it, it marks the title; any other inline directive keeps its
+ * label (`:kbd[Enter]` says Enter), and one without a label or attributes is words as written
+ * (the `:59` in `19:59`). One that ended the heading on the page (endTitles moved it to the
+ * front) is said last, where it was written. Spaces trimmed and run together.
+ */
+export function titleText(nodes: MdNode[]): string {
+  const said = (node: MdNode): string => {
+    if (node.type === 'textDirective') {
+      if (node.name === 'badge') return ' '
+      // an inline directive's children are its label
+      if (node.children?.length) return node.children.map(said).join('')
+      return Object.keys(node.attributes ?? {}).length ? ' ' : literalDirective(node, null)
+    }
+    if (typeof node.value === 'string') return node.value
+    if (typeof node.alt === 'string') return node.alt
+    return (node.children ?? []).map(said).join('')
+  }
+  const ended = nodes.filter(n => n.data?.titleEnd)
+  return [...nodes.filter(n => !n.data?.titleEnd), { type: 'text', value: ' ' }, ...ended]
+    .map(said)
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** A badge in a title, as written: its word and its attributes. */
+export interface TitleBadge {
+  label: string
+  attrs: Record<string, string>
+}
+
+/** A heading's line (`# …`, without the `#`) as mdast: its inline nodes. */
+function headingNodes(heading: string): MdNode[] {
+  const h = parseMarkdown(`# ${heading}`).children?.find(n => n.type === 'heading')
+  return h?.children ?? []
+}
+
+/**
+ * A heading's line (what follows its `#`): its text (titleText), and its badges in order, each
+ * with its word and attributes; they look as they do on the page once a project's badge block
+ * draws them (Pages.titleBadges).
+ */
+export function headingTitle(heading: string): { text: string; badges: TitleBadge[] } {
+  const nodes = headingNodes(heading)
+  return {
+    text: titleText(nodes),
+    badges: badgesIn(nodes).map(b => ({ label: toString(b as any).trim(), attrs: { ...b.attributes } })),
+  }
+}
+
+/** The badge directives in inline nodes, in order, nested ones (in a link, in emphasis) too. */
+function badgesIn(nodes: MdNode[]): MdNode[] {
+  return nodes.flatMap(n => (n.type === 'textDirective' && n.name === 'badge' ? [n] : badgesIn(n.children ?? [])))
+}
+
+/**
+ * A heading's badges as their own inline nodes, a space between each: what Pages.titleBadges
+ * renders through the project's blocks. Empty without a badge.
+ */
+export function headingBadgeNodes(heading: string): MdNode[] {
+  return badgesIn(headingNodes(heading)).flatMap((b, i) => (i ? [{ type: 'text', value: ' ' }, b] : [b]))
+}
+
+/**
  * The forms a page asks the reader to answer, by name: `:::form{name=…}` containers and
  * hand-written <form name="…"> without an action. Parsed, so a form shown as an example inside a
  * code block doesn't count.
@@ -1085,7 +1150,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
 
   const tree = typeof source === 'string' ? parse(source) : source
   const h1 = tree.children?.find(n => n.type === 'heading' && n.depth === 1)
-  const title = h1 ? toString(h1 as any) : null
+  const title = h1 ? titleText(h1.children ?? []) || null : null
   if (!message && !chat) survey(tree, false)
   await transform(tree)
   const out = stringify(tree.children ?? [])

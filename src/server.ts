@@ -76,7 +76,7 @@ import {
   refusal,
   type ProjectStatus,
 } from './status.ts'
-import { formsIn, messageForms } from './pages/markdown.ts'
+import { formsIn, headingTitle, messageForms } from './pages/markdown.ts'
 import { projectIndex } from './project-index.ts'
 import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
 
@@ -89,7 +89,7 @@ import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
 const WATCH_BY_FOLDER = process.env.WORKPAD_WATCH
   ? process.env.WORKPAD_WATCH === 'folders'
   : process.platform !== 'darwin' && process.platform !== 'win32'
-import { titleOf } from './pages/render.ts'
+import { headingIn } from './pages/render.ts'
 import { isWorkpadFile, workpadFile } from './pages/theme.ts'
 import { createRegistry, follows, holdStream, listenerOf } from './listeners.ts'
 import { inPublic } from './public.ts'
@@ -474,6 +474,7 @@ export function createServer(
       size: number
       renderer: unknown
       title: string
+      badges: Promise<string>
       asks: string[]
       chats?: string[]
       details: FormDetail[]
@@ -484,12 +485,19 @@ export function createServer(
     renderer: LoadedConfig['pages'],
     id: string,
     file: string,
-  ): { title: string; asks: string[]; chats?: string[]; details: FormDetail[]; born?: number } {
+  ): {
+    title: string
+    badges: Promise<string>
+    asks: string[]
+    chats?: string[]
+    details: FormDetail[]
+    born?: number
+  } {
     let stat: fs.Stats
     try {
       stat = fs.statSync(file)
     } catch {
-      return { title: path.basename(id), asks: [], details: [] }
+      return { title: path.basename(id), badges: Promise.resolve(''), asks: [], details: [] }
     }
     const kept = asked.get(id)
     if (
@@ -511,12 +519,19 @@ export function createServer(
     } catch (err) {
       console.error('questions:', err)
     }
+    // the title as text, and its badges as the page draws them (the overview shows them after it)
+    const heading = headingIn(file)
+    const badges = (heading && renderer?.titleBadges(heading, { page: id, file })) || Promise.resolve('')
     const now = {
       file,
       mtime: stat.mtimeMs,
       size: stat.size,
       renderer,
-      title: titleOf(file, path.basename(id)),
+      title: (heading && headingTitle(heading).text) || path.basename(id),
+      badges: badges.catch(err => {
+        console.error('title badges:', err)
+        return ''
+      }),
       asks,
       chats,
       details,
@@ -538,13 +553,16 @@ export function createServer(
       if (own) own.push(e)
       else messages.set(e.page, [e])
     }
-    const pages = listed.map(p => {
-      const page = { id: p.id, file: p.file, ...questionsOf(renderer, p.id, p.file) }
-      // the forms in the agent's messages in the page's chats are its questions too
-      const forms = messageForms(messages.get(p.id) ?? [], p.id, page.chats ?? [])
-      const parked = page.details.filter(d => d.parked).map(d => d.name)
-      return { ...page, asks: [...page.asks, ...forms], parked }
-    })
+    const pages = await Promise.all(
+      listed.map(async p => {
+        const { badges, ...said } = questionsOf(renderer, p.id, p.file)
+        const page = { id: p.id, file: p.file, ...said, badges: await badges }
+        // the forms in the agent's messages in the page's chats are its questions too
+        const forms = messageForms(messages.get(p.id) ?? [], p.id, page.chats ?? [])
+        const parked = page.details.filter(d => d.parked).map(d => d.name)
+        return { ...page, asks: [...page.asks, ...forms], parked }
+      }),
+    )
     return projectStatus({
       pages,
       events,

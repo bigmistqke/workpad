@@ -37,6 +37,8 @@ interface Waiting {
   /** the page's address, without a hash */
   href: string
   title: string
+  /** its title's badges as HTML, as the page draws them (PageStatus.badges) */
+  badges: string
   /** its open questions, and the agent's messages not read */
   questions: number
   unread: number
@@ -50,7 +52,13 @@ async function here(): Promise<Waiting[]> {
   const pages = (await (await fetch(url('/api/status'), { cache: 'no-store' })).json()) as PageStatus[]
   return pages
     .filter(p => p.page !== current)
-    .map(p => ({ href: pageHref(p.page), title: p.title, questions: p.open.length, unread: p.unread.length }))
+    .map(p => ({
+      href: pageHref(p.page),
+      title: p.title,
+      badges: p.badges,
+      questions: p.open.length,
+      unread: p.unread.length,
+    }))
     .filter(w => waiting(w) > 0)
 }
 
@@ -67,14 +75,14 @@ async function others(): Promise<{ label: string; pages: Waiting[] }[]> {
     const projects = (await res.json()) as {
       label: string
       base: string
-      pages: { title: string; url: string; open: string[]; unread: number }[]
+      pages: { title: string; badges: string; url: string; open: string[]; unread: number }[]
     }[]
     return projects
       .filter(p => p.base !== base)
       .map(p => ({
         label: p.label,
         pages: p.pages
-          .map(x => ({ href: x.url, title: x.title, questions: x.open.length, unread: x.unread }))
+          .map(x => ({ href: x.url, title: x.title, badges: x.badges, questions: x.open.length, unread: x.unread }))
           .filter(w => waiting(w) > 0),
       }))
       .filter(g => g.pages.length)
@@ -105,6 +113,13 @@ async function load() {
     a.href = `${w.href}${WAITING_HASH}`
     a.textContent = w.title
     li.append(a)
+    // after the title, its badges as on the page (the server drew them, from the page's heading)
+    if (w.badges) {
+      const badges = document.createElement('span')
+      badges.className = 'wp-elsewhere-badges'
+      badges.innerHTML = w.badges
+      li.append(badges)
+    }
     // what waits on it, as on the overview's rows: a pill per kind, each to the first of its kind
     const pill = (n: number, icon: string, hash: string, title: string) => {
       if (!n) return

@@ -438,8 +438,13 @@ export interface CommandContext {
 /** What is open on one page. */
 export interface PageStatus {
   page: string
-  /** what the reader knows it by: its first heading, else its name */
+  /**
+   * what the reader knows it by: its first heading as text, else its name. A badge in the heading
+   * is not in it, another inline directive is its label: `# Deploy :badge[lost]{color=red}` is `Deploy`
+   */
   title: string
+  /** the badges of its first heading as HTML, as the page draws them (`.wp-badge`); empty without one */
+  badges: string
   /** the page's file */
   file: string
   /** who subscribed to the page (`workpad new`, `workpad listen --page`), in the order they did */
@@ -535,7 +540,10 @@ export interface FolderSource extends StoredBase {
 /** A page, as the shared server's index gives it (/api/index, the overview). */
 export interface IndexPage {
   page: string
+  /** its title as text (PageStatus.title) */
   title: string
+  /** its title's badges as HTML, as the page draws them: the overview shows them after the title */
+  badges: string
   url: string
   /** when its file last changed, in ms */
   mtime: number

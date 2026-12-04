@@ -834,6 +834,12 @@ details[open] > :last-child {
   margin-top: var(--space-xs);
   border-top: var(--hairline) solid var(--border);
 }
+.wp-nav .wp-elsewhere-badges {
+  flex: none;
+  display: flex;
+  gap: var(--space-sm);
+  margin-right: var(--space-sm);
+}
 .wp-elsewhere-list {
   max-height: min(70vh, 480px);
   overflow-y: auto;
@@ -1494,6 +1500,20 @@ input.wp-board-search::placeholder {
   content: '';
   position: absolute;
   inset: 0;
+}
+/* the title and, after its words, its heading's badges as the page draws them (a status in a word),
+   on the title's line, wrapping with it */
+.wp-board-heading {
+  font: var(--wp-window-title-weight) var(--wp-window-title-size) / 1.35 var(--wp-window-title-font);
+}
+.wp-board-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  vertical-align: 0.1em;
+}
+.wp-board-badges > .wp-badge {
+  vertical-align: baseline;
 }
 .wp-board-meta {
   display: flex;

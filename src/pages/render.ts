@@ -10,7 +10,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
-import { renderMarkdown, type Island, type MdNode } from './markdown.ts'
+import { headingBadgeNodes, headingTitle, renderMarkdown, type Island, type MdNode } from './markdown.ts'
 import { html, raw, type Html } from '../html.ts'
 import { CHAT_ICON, INBOX_ICON, QUESTION_ICON, awaitingLabel } from '../icons.ts'
 import type { BlockGroup, IndexPage, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
@@ -61,19 +61,31 @@ const CODE_LANG: Record<string, string> = {
 /** Frontmatter is the core's; the page starts after it (a page's own is cut off by the site: PageSource.body). */
 const body = (source: string) => source.replace(FRONTMATTER, '')
 
-/** A page's title: its first heading, else its name. */
+/** A page's title as text: its first heading's (headingTitle: no badges, directives their labels), else its name. */
 export function titleOf(file: string, fallback: string) {
+  const heading = headingIn(file)
+  return (heading && headingTitle(heading).text) || fallback
+}
+
+/** A page's first heading as written (what follows its `#`); null without one, or without the file. */
+export function headingIn(file: string): string | null {
   try {
-    return headingOf(fs.readFileSync(file, 'utf8')) ?? fallback
+    return headingOf(fs.readFileSync(file, 'utf8'))
   } catch {
-    return fallback
+    return null
   }
 }
 
-/** The first heading of a page's markdown, past its frontmatter; null when it has none. */
+/** The first heading of a page's markdown as written, past its frontmatter; null when it has none. */
 function headingOf(source: string): string | null {
   const h1 = /^#\s+(.+)$/m.exec(body(source))
-  return h1 ? h1[1].replace(/[*_`]/g, '') : null
+  return h1 ? h1[1] : null
+}
+
+/** The first heading of a page's markdown as text (as titleOf says it); null when it has none. */
+function headingText(source: string): string | null {
+  const heading = headingOf(source)
+  return (heading && headingTitle(heading).text) || null
 }
 
 function crumbs(id: string, name: string, base: string, entry?: RenderContext['entry']) {
@@ -252,7 +264,7 @@ export async function filesFold(dir: string, base: string): Promise<{ count: num
             const buf = Buffer.alloc(8192)
             const { bytesRead } = await handle.read(buf, 0, buf.length, 0)
             const name = path.posix.basename(file)
-            return { file, title: headingOf(buf.toString('utf8', 0, bytesRead)) ?? name, mtime: mtimeMs }
+            return { file, title: headingText(buf.toString('utf8', 0, bytesRead)) ?? name, mtime: mtimeMs }
           } finally {
             await handle.close()
           }
@@ -452,13 +464,17 @@ function progressLine(p: NonNullable<IndexPage['progress']>) {
 }
 
 /**
- * A page on the board, a row in its column's window: its title, and under it in grey when it last
- * changed ("updated 4h ago") and its project where projects mix; what waits on it at the top right,
- * a pill for each kind (waitingPills). data-wp-row: the window clips what is beside it, so a mark of new goes on the row's own edge.
+ * A page on the board, a row in its column's window: its title, its heading's badges after it as the
+ * page draws them, and under it in grey when it last changed ("updated 4h ago") and its project
+ * where projects mix; what waits on it at the top right, a pill for each kind (waitingPills). data-wp-row: the window clips what is beside it, so a mark of new goes on the row's own edge.
  */
 function card(c: Card<BoardProject>, withProject: boolean) {
   return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}" data-wp-row>
-    <a class="wp-board-title" href="${c.page.url}">${c.page.title}</a>
+    <span class="wp-board-heading"
+      ><a class="wp-board-title" href="${c.page.url}">${c.page.title}</a>${
+        c.page.badges && html` <span class="wp-board-badges">${raw(c.page.badges)}</span>`
+      }</span
+    >
     ${waitingPills(c.waiting, c.page.url)}
     <span class="wp-board-meta"
       ><span class="wp-board-when">updated ${time(c.page.updated)}</span>${
@@ -657,6 +673,27 @@ export function createBlocksRender(
       prefix: where.prefix,
     })
     return { html: String(out.html), islands: served(out.islands, ctx), styles: out.styles.map(s => ctx.asset(s)) }
+  }
+}
+
+/**
+ * A page's title badges (`# Title :badge[lost]{color=red}`) as HTML, drawn by the project's badge
+ * block as on the page (its presets included), a space between each: what the overview shows after
+ * the title. Empty without a badge, or without a badge block.
+ */
+export function createTitleBadges(blocks: () => ResolvedBlocks) {
+  return async (heading: string, where: { page: string; file: string }): Promise<string> => {
+    const { blocks: set } = blocks()
+    const badge = set.get('badge')
+    const nodes = headingBadgeNodes(heading)
+    if (!badge || !nodes.length) return ''
+    const out = await renderMarkdown(
+      { type: 'root', children: [{ type: 'paragraph', children: nodes }] },
+      { page: where.page, file: where.file, resolve: name => (name === 'badge' ? badge : null) },
+    )
+    return String(out.html)
+      .replace(/^<p>([\s\S]*)<\/p>\s*$/, '$1')
+      .trim()
   }
 }
 

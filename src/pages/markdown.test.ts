@@ -1,6 +1,39 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chatNames, formDetails, formNames, formsIn, pageAsks, renderMarkdown, parseAttrs, slug } from './markdown.ts'
+import { chatNames, formDetails, formNames, formsIn, headingTitle, pageAsks, renderMarkdown, parseAttrs, slug } from './markdown.ts'
+
+test('a title as text: a badge leaves it, another inline directive keeps its label, spaces run together', () => {
+  assert.deepEqual(headingTitle('workspace · rt/3111860b :badge[lost]{color=red}'), {
+    text: 'workspace · rt/3111860b',
+    badges: [{ label: 'lost', attrs: { color: 'red' } }],
+  })
+  assert.deepEqual(headingTitle('Plain'), { text: 'Plain', badges: [] })
+  // a badge anywhere, more than one, in order; emphasis and code said as words
+  assert.deepEqual(headingTitle('  :badge[new]  The *big*   `plan` :badge[blocked]{preset=x} '), {
+    text: 'The big plan',
+    badges: [
+      { label: 'new', attrs: {} },
+      { label: 'blocked', attrs: { preset: 'x' } },
+    ],
+  })
+  // another directive: its label, its attributes not; without a label, as written
+  assert.equal(headingTitle('Press :kbd[Enter]{size=big} to go').text, 'Press Enter to go')
+  assert.equal(headingTitle('Standup at 19:59').text, 'Standup at 19:59')
+  assert.equal(headingTitle('Due :when{date=2026-12-04} soon').text, 'Due soon')
+  // only badges: no words
+  assert.equal(headingTitle(':badge[lost]').text, '')
+})
+
+test("a page's title (the tab's) is its heading as text: no badge, the label of another directive", async () => {
+  const badge = { name: 'badge', html: () => '<span class="wp-badge">x</span>' } as any
+  const kbd = { name: 'kbd', html: (ctx: any) => `<kbd>${ctx.label}</kbd>` } as any
+  const { title } = await renderMarkdown('# Deploy :kbd[now] :badge[lost]{color=red}\n\nText.\n', {
+    page: 'p',
+    file: '',
+    resolve: name => (name === 'badge' ? badge : name === 'kbd' ? kbd : null),
+  })
+  assert.equal(title, 'Deploy now')
+})
 
 test('a code fence inside a container keeps its ::: lines, and the container stays open around it', async () => {
   const fences: string[] = []

@@ -31,6 +31,7 @@ export async function projectIndex(
     .map((p): IndexPage => ({
       page: p.page,
       title: p.title,
+      badges: p.badges,
       url: `${at.base}/${p.page.split('/').map(encodeURIComponent).join('/')}`,
       mtime: mtimeOf(p.file),
       updated: Math.max(mtimeOf(p.file), p.updated ? Date.parse(p.updated) : 0),

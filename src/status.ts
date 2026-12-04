@@ -484,6 +484,8 @@ export interface StatusPage {
   id: string
   file: string
   title: string
+  /** its title's badges as HTML, as the page draws them (PageStatus.badges); none without */
+  badges?: string
   asks: string[]
   /** the chats it shows (a form's, a chat block's); without them, every chat's messages count */
   chats?: string[]
@@ -568,6 +570,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader }:
       return {
         page: p.id,
         title: p.title,
+        badges: p.badges ?? '',
         file: p.file,
         subscribers: subscribersOf(subscribers, p.id),
         asks: p.asks,
