@@ -101,3 +101,20 @@ test('overview: every document is listed, the column scrolling; a search finds o
   assert.match((await column.locator('.wp-board-cards > li:visible').textContent())!, /Doc 10/)
   assert.deepEqual(errors, [])
 })
+
+test('overview: one project has no By state | By project switch, and its columns show even if the other view was chosen', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: '# A page\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url(''))
+  await page.waitForSelector('[data-board=state] .wp-board-column')
+  assert.equal(await page.locator('.wp-board-switch').count(), 0, 'no switch')
+  assert.equal(await page.locator('.wp-board[data-board=project]').count(), 0, 'no view by project')
+  // a choice made on a board of several projects doesn't hide this one's columns
+  await page.evaluate(() => (document.documentElement.dataset.wpBoard = 'project'))
+  assert.ok(await page.locator('[data-board=state]').isVisible())
+  assert.deepEqual(errors, [])
+})

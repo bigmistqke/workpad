@@ -194,6 +194,8 @@ without the machine config.
   edited, sorted from the column's bar (by folder, last updated, by title;
   your choice is kept). By project, they are folded under the project's
   pages.
+- **One project, no switch.** A board of a single project has no *By state
+  | By project*: its columns are the state view.
 - **Every page's menu of what waits elsewhere** (the inbox in its header)
   lists the other projects of its entry too, under each project's name.
 - **Commands work as before,** in the project's folder: `show`, `url`,

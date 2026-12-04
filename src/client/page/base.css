@@ -1543,7 +1543,8 @@ input.wp-board-search::placeholder {
   margin-right: var(--space-2xl);
 }
 :root:not([data-wp-board='project']) #wp-main > .wp-board[data-board='project'],
-:root[data-wp-board='project'] #wp-main > .wp-board[data-board='state'] {
+/* (by project only where there is that view: one project has none, and its state view always shows) */
+:root[data-wp-board='project'] #wp-main:has(> .wp-board[data-board='project']) > .wp-board[data-board='state'] {
   display: none;
 }
 /* a column: the shared window (.wp-window, below), its bar the column's title in the windows' title

@@ -597,11 +597,14 @@ function board(projects: BoardProject[], now: number, chats: Html | string = '',
         <summary>Files <span class="wp-meta"></span></summary>
       </details>
     </section>`
+  // with one project, its own columns are the state's: no switch, and no view by project
+  const many = projects.length > 1
   return html`<div class="wp-board-bar">
-      <div class="wp-board-switch" role="group" aria-label="Columns">
+      ${many &&
+      html`<div class="wp-board-switch" role="group" aria-label="Columns">
         <button type="button" data-wp-board="state">By state</button
         ><button type="button" data-wp-board="project">By project</button>
-      </div>
+      </div>`}
       <input
         type="search"
         class="wp-board-search"
@@ -619,9 +622,10 @@ function board(projects: BoardProject[], now: number, chats: Html | string = '',
       ${stateColumn('quiet', 'Quiet', `Pages not changed in the last ${hours} hours, nothing waiting on them`)}
       ${documents} ${emptyColumn(empty)}
     </div>
-    <div class="wp-board" data-board="project" data-wp-items>
+    ${many &&
+    html`<div class="wp-board" data-board="project" data-wp-items>
       ${chats} ${byProject(projects).map(projectColumn)} ${withDocs.map(docsColumn)} ${emptyColumn(bare)}
-    </div>`
+    </div>`}`
 }
 
 /** The plugins' text links for a project folder, asked once per folder. */
