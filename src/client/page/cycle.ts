@@ -90,7 +90,8 @@ export function cycle(
   function refresh() {
     const all = when() ? list() : []
     if (!all.length) return hide()
-    const i = here(all)
+    // where the reader is among them, only when there is more than one: "1/1" says nothing
+    const i = all.length > 1 ? here(all) : -1
     const n = i < 0 ? String(all.length) : `${i + 1}/${all.length}`
     if (n !== shown) {
       const said = `${label}: ${all.length}${i < 0 ? '' : `, at ${i + 1}`}`
