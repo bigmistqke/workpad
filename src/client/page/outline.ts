@@ -8,14 +8,15 @@
 // A row takes the reader to the thing where it is: the panel closes, the page goes to the question
 // (as the bar's pill does: waiting.ts jumpTo), or to a chat's question with the chat open in place
 // (a finished question opens again around it) and the messages they came for marked. A docked chat's
-// row shows it in the dock. The panel is the browser's own popover (auto): Esc and a click outside
+// row shows it in the dock. Beside a row with a chat, its ↘ docks that chat, or puts it back, as the
+// chat's own ↘ on the page does. The panel is the browser's own popover (auto): Esc and a click outside
 // close it. While it is open the docked chat waits under it (dock.ts).
 import type { Api, FormState } from '../../define.ts'
 import { html, raw } from '../../html.ts'
 import { CHAT_ICON, QUESTION_ICON } from '../../icons.ts'
 import { land } from '../scroll'
 import { bottomBar } from './bar'
-import { coverDock, isDocked } from './dock'
+import { coverDock, dock, isDocked, undock } from './dock'
 import { chatsOf, jumpTo, openInPlace, question } from './waiting'
 
 const ID = 'wp-outline'
@@ -129,7 +130,31 @@ const chatCount = (row: Extract<Row, { kind: 'chat' }>, icon = false) =>
       ? html`<span class="wp-outline-note" title="messages">${icon ? raw(CHAT_ICON) : ''}${String(row.messages)}</span>`
       : ''
 
+/**
+ * A row, and beside it the ↘ of the chat it stands for (a chat's, or a question's own chat with
+ * messages): the same as the chat's ↘ on the page, so ☰ docks it and puts it back too.
+ */
 function drawRow(row: Row, i: number) {
+  if (row.kind === 'section') return rowButton(row, i)
+  const chat = row.kind === 'chat' ? row : row.own?.messages ? row.own : undefined
+  if (!chat) return html`<div class="wp-outline-item">${rowButton(row, i)}</div>`
+  const name = chat.win.dataset.chat!
+  const docked = isDocked(name)
+  return html`<div class="wp-outline-item">
+    ${rowButton(row, i)}<button
+      type="button"
+      class="wp-outline-dock"
+      data-dock="${name}"
+      aria-pressed="${String(docked)}"
+      title="${docked ? 'Put it back on the page' : 'Dock it: keep it at the bottom right while you scroll'}"
+      aria-label="${docked ? 'put back' : 'dock'}"
+    >
+      ↘
+    </button>
+  </div>`
+}
+
+function rowButton(row: Row, i: number) {
   if (row.kind === 'section') return html`<div class="wp-outline-section">${row.text}</div>`
   if (row.kind === 'form') {
     const done = !!row.state && DONE.includes(row.state)
@@ -242,6 +267,15 @@ export function trackOutline(root: HTMLElement, core: Api) {
     if (pick) {
       setFilter(pick.dataset.filter === 'all' ? 'all' : 'needs')
       return draw()
+    }
+    // a row's ↘: the chat into the dock, or back; the panel closes on the dock
+    const dockIt = target.closest<HTMLElement>('.wp-outline-dock')
+    if (dockIt) {
+      const name = dockIt.dataset.dock!
+      panel.hidePopover()
+      if (isDocked(name)) undock()
+      else dock(name)
+      return
     }
     const row = shown[Number(target.closest<HTMLElement>('.wp-outline-row')?.dataset.row)]
     if (!row || row.kind === 'section') return

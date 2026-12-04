@@ -37,7 +37,7 @@ const PAGE =
 
 /** The rows of ☰ as they read: a section by its text, a row by its title, its kind and what it says on the right. */
 const rows = (page: Page) =>
-  page.$$eval('#wp-outline .wp-outline-rows > *', els =>
+  page.$$eval('#wp-outline :is(.wp-outline-section, .wp-outline-row)', els =>
     els.map(el =>
       el.classList.contains('wp-outline-section')
         ? `§ ${el.textContent!.trim()}`
@@ -196,6 +196,16 @@ test(
     assert.equal(await page.locator('form[name=strategy] .wp-chat-message.wp-chat-fresh').count(), 2, 'its new marked')
     assert.equal(await page.locator('#wp-dock:not([hidden])').count(), 0, 'nothing docked')
     await shoot(page, 'row-clicked')
+
+    // a row's ↘ docks its chat, as the chat's own ↘ does; again, it goes back
+    await menu.click()
+    await panel.locator('.wp-outline-dock[data-dock=strategy]').click()
+    assert.ok(await panel.isHidden(), 'the panel closes on the dock')
+    await page.locator('#wp-dock[data-chat=strategy]:not([hidden])').waitFor()
+    await menu.click()
+    assert.equal(await panel.locator('.wp-outline-dock[data-dock=strategy]').getAttribute('aria-pressed'), 'true')
+    await panel.locator('.wp-outline-dock[data-dock=strategy]').click()
+    await until('back on the page', async () => (await page.locator('#wp-dock:not([hidden])').count()) === 0 || null)
     assert.deepEqual(errors, [])
   },
 )

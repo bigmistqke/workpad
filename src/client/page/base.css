@@ -2031,6 +2031,34 @@ input.wp-board-search::placeholder {
 }
 /* a question, or a chat (indented under its question): its icon, its title in the windows' face,
    and on the right what waits */
+.wp-outline-item {
+  display: flex;
+  align-items: center;
+}
+.wp-outline-item > .wp-outline-row {
+  flex: 1;
+  min-width: 0;
+  padding-right: var(--space-sm);
+}
+/* a row's ↘: muted, the accent while its chat is docked (as the chat's own ↘) */
+.wp-outline-dock {
+  flex: none;
+  margin-right: var(--space-md);
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.wp-outline-dock:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.wp-outline-dock[aria-pressed='true'] {
+  color: var(--accent);
+}
 .wp-outline-row {
   display: flex;
   align-items: center;
