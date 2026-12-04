@@ -1657,13 +1657,38 @@ input.wp-board-search::placeholder {
 .wp-board-empty .wp-board-cards a:hover {
   text-decoration: underline;
 }
-/* the overview's conversations (pages/conversations.ts): a window above the pages, its rows the
-   board's: the page in the windows' title face, the chat after it, the last message's first line
-   muted and cut to one line, when it came under it; the unread pill and whether an agent hears the
-   page at the right. The whole row goes to the chat; the rest fold under "Show all" */
+/* the overview's conversations (pages/conversations.ts): a window above the pages, a row each in
+   two lines: the page and the chat on one line, cut short, when and what's unread at its right; the
+   last message under it, muted, one line. The whole row goes to the chat; the rest fold under
+   "Show all" */
 .wp-convos.wp-window {
   max-width: 44rem;
   margin: 0 0 var(--rhythm);
+}
+.wp-convos .wp-board-cards > .wp-convo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-xl);
+  row-gap: 0;
+  align-items: baseline;
+  padding-block: var(--space-sm);
+}
+.wp-convos .wp-board-cards > .wp-convo > .wp-convo-where {
+  grid-column: 1;
+  grid-row: 1;
+}
+.wp-convos .wp-board-cards > .wp-convo > .wp-convo-side {
+  grid-column: 2;
+  grid-row: 1;
+}
+.wp-convo-where {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wp-convo-where > .wp-board-title {
+  font-size: var(--ui-text);
 }
 .wp-convo-chat {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
@@ -1672,19 +1697,21 @@ input.wp-board-search::placeholder {
 .wp-convo-chat::before {
   content: ' · ';
 }
+.wp-convo-side {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-md);
+  font: var(--ui-tiny)/var(--ui-line-height) var(--sans);
+  color: var(--muted);
+  white-space: nowrap;
+}
 .wp-convo-last {
+  grid-column: 1 / -1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.wp-convo-listens {
-  font-size: var(--ui-tiny);
-  line-height: 1.6;
-  padding: 0 6px;
-  white-space: nowrap;
-  border: var(--hairline) solid var(--border);
-  border-radius: var(--radius-pill);
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
 .wp-convos-more {

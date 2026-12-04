@@ -1,8 +1,8 @@
 // The overview's conversations: the chats with messages across its pages (src/conversations.ts),
 // a window above the pages, a row each, the latest active first. A row says its page (and the
-// chat, when it isn't the page's own), the first line of its last message, when that came, the
-// messages the reader hasn't read and whether an agent hears the page; the whole row goes to the
-// chat in place on its page (#chat:<name>). The first few show; the rest fold under "Show all".
+// chat, when it isn't the page's own), when its last message came and the messages the reader
+// hasn't read, then that message's first line; the whole row goes to the chat in place on its page
+// (#chat:<name>). The first few show; the rest fold under "Show all".
 import { html, raw } from '../html.ts'
 import { CHAT_ICON } from '../icons.ts'
 import type { IndexChat } from '../define.ts'
@@ -16,28 +16,25 @@ type Row = IndexChat & { project?: string }
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
 
 function row(c: Row) {
+  // two lines: where it is (the page, the chat when it isn't the page's own) with when and what's
+  // unread at its right; under it, the last message
   return html`<li class="wp-convo" data-wp-row data-page="${c.page}" data-chat="${c.chat}">
-    <span class="wp-board-heading"
+    <span class="wp-convo-where"
       ><a class="wp-board-title" href="${c.url}">${c.title}</a>${c.label &&
       html`<span class="wp-convo-chat">${c.label}</span>`}</span
     >
-    ${(c.unread > 0 || c.hears.length > 0) &&
-    html`<span class="wp-board-marks"
-      >${c.unread > 0 &&
+    <span class="wp-convo-side"
+      >${c.project && html`<span class="wp-board-project">${c.project}</span>`}<time data-ts="${c.ts}"></time>${c.unread >
+        0 &&
       html`<a
         class="wp-count-pill"
         href="${c.url}"
         data-kind="unread"
         title="${plural(c.unread, 'message you haven’t read', 'messages you haven’t read')}"
         >${raw(CHAT_ICON)}${String(c.unread)}</a
-      >`}${c.hears.length > 0 &&
-      html`<span class="wp-convo-listens" title="heard by ${c.hears.join(', ')}">agent listens</span>`}</span
-    >`}
-    <span class="wp-convo-last">${c.last}</span>
-    <span class="wp-board-meta"
-      ><span class="wp-board-when"><time data-ts="${c.ts}"></time></span>${c.project &&
-      html`<span class="wp-board-project">${c.project}</span>`}</span
+      >`}</span
     >
+    <span class="wp-convo-last">${c.last}</span>
   </li>`
 }
 

@@ -1,5 +1,5 @@
 // The overview's conversations: a row per chat with messages across the pages, newest first, with
-// its last line, its unread messages as a pill, whether an agent hears its page, a click to the chat
+// its last line, its unread messages as a pill, a click to the chat
 // in place, and kept up to date as messages come.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -24,7 +24,7 @@ function seed(proj: Project, events: (Record<string, unknown> & { minutesAgo: nu
 const say = (proj: Project, page: string, chat: string, text: string) =>
   proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text }))
 
-/** The rows as the reader sees them: page, chat label, last line, unread, listens. */
+/** The rows as the reader sees them: page, chat label, last line, unread. */
 const rows = (page: Page) =>
   page.$$eval('.wp-convos .wp-convo', lis =>
     lis.map(li => ({
@@ -32,12 +32,11 @@ const rows = (page: Page) =>
       chat: li.querySelector('.wp-convo-chat')?.textContent?.trim() ?? '',
       last: li.querySelector('.wp-convo-last')!.textContent!.trim(),
       unread: li.querySelector('.wp-count-pill')?.textContent?.trim() ?? '',
-      listens: !!li.querySelector('.wp-convo-listens'),
     })),
   )
 
 test(
-  'conversations: a chat with messages shows on the overview with its last line, newest first, the unread as a pill, who hears it',
+  'conversations: a chat with messages shows on the overview with its last line, newest first, the unread as a pill',
   { timeout: 60000 },
   async t => {
     const proj = await project({
@@ -63,8 +62,8 @@ test(
     await page.goto(proj.url(''))
     await page.waitForSelector('.wp-convos')
     assert.deepEqual(await rows(page), [
-      { page: 'Page A', chat: '', last: 'Done: one line per tool call.', unread: '1', listens: false },
-      { page: 'Page B', chat: 'Which way do we go?', last: 'why left?', unread: '', listens: true },
+      { page: 'Page A', chat: '', last: 'Done: one line per tool call.', unread: '1' },
+      { page: 'Page B', chat: 'Which way do we go?', last: 'why left?', unread: '' },
     ])
     // above the pages
     const order = await page.$$eval('#wp-main > *', els => els.map(e => e.className))
@@ -72,8 +71,7 @@ test(
       order.findIndex(c => c.includes('wp-convos')) < order.findIndex(c => c.includes('wp-board-bar')),
       'the conversations come before the board',
     )
-    assert.equal(await page.getAttribute('.wp-convo-listens', 'title'), 'heard by ab57')
-    assert.match((await page.textContent('.wp-convo .wp-board-when'))!, /just now|s ago/)
+    assert.match((await page.textContent('.wp-convo .wp-convo-side time'))!, /just now|s ago/)
     assert.deepEqual(errors, [])
   },
 )

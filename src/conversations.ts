@@ -5,10 +5,15 @@ import type { IndexChat, WpEvent } from './define.ts'
 import { pageUrl, type StateSource } from './state.ts'
 import { CHAT_MESSAGE, agentLabel, formOfChat, namesOf } from './status.ts'
 
-/** The first line of a message with text in it, its markdown's marks of emphasis and code left out. */
+/**
+ * The first line of a message with text in it, as words: a link or a picture its text ("picture"
+ * for one without), its markdown's marks of emphasis and code left out.
+ */
 const firstLine = (text: string): string =>
   (text.split('\n').find(l => l.trim()) ?? '')
     .replace(/^\s*(?:#+|[-*>]|\d+\.)\s+/, '')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt: string) => alt || 'picture')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/[*_`]+/g, '')
     .trim()
     .slice(0, 200)
