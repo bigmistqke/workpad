@@ -2,7 +2,7 @@
 // page last time the reader saw it: since the previous live update, or since their previous
 // visit (remembered per page in localStorage). New blocks get .wp-new (a bar on their left; a card's
 // own left edge) until they
-// have been in view for a moment with the tab visible. A pill in the page's corner goes from one
+// have been in view for a moment with the tab visible. A pill in the page's bar (bottom right) goes from one
 // unseen block to the next (cycle.ts).
 
 import { html } from '../../html.ts'
@@ -336,7 +336,7 @@ export function markChanged(el: Element) {
 
 // ---- navigator ---------------------------------------------------------------------------------
 
-// the "new" pill, in the page's corner (cycle.ts): from one unseen block to the next, top to bottom;
+// the "new" pill, in the page's bar at the bottom right (cycle.ts): from one unseen block to the next, top to bottom;
 // its ✕ counts everything new as seen. Their count is in the tab title.
 let pill: Cycle | null = null
 
@@ -377,7 +377,7 @@ const RECOGNISED_MIN = 0.25
  */
 export function trackInitial(main: HTMLElement, page: string, api: Api) {
   core = api
-  pill = cycle(api, 'new', unseenList, go, { kind: 'alert', name: 'new', order: 1, onDismiss: seeAll })
+  pill = cycle('new', unseenList, go, { tone: 'alert', name: 'new', order: 1, onDismiss: seeAll })
   mainEl = main
   storeKey = storageKey(`wp-seen:${page}`)
   const blocks = [...main.children]

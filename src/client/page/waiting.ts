@@ -1,8 +1,8 @@
 // How the page shows what waits for the reader: its open questions and the agent's messages they
 // haven't read (status.ts). The core marks each named form with where it stands (open, pending, received,
 // handled, settled; see `api.forms.on`); the page styles those marks (base.css), folds a finished
-// form's window to its question, its answer and a bar for each of its chats, counts them in the tab title, and puts two pills in the page's corner
-// (cycle.ts), as the overview's rows show them: a box with a tick and how many forms wait for an
+// form's window to its question, its answer and a bar for each of its chats, counts them in the tab title, and puts two pills in the page's bar
+// at the bottom right (cycle.ts, bar.ts), as the overview's rows show them: a box with a tick and how many forms wait for an
 // answer ("open questions"), and a speech bubble and how many messages are unread, each going from
 // one to the next (shift-click: the one before) and saying where the reader is among them ("2/5");
 // the second has a ✕ that puts it away until another message comes. A message is found on the page by its
@@ -61,7 +61,7 @@ function targets(kind: 'all' | 'questions' | 'messages' = 'all'): HTMLElement[] 
   return list.sort((a, b) => topOf(a) - topOf(b))
 }
 
-// the corner's pills: the questions waiting, the agent's messages unread, and the reader's answers
+// the bar's pills: the questions waiting, the agent's messages unread, and the reader's answers
 // no agent received for long; each goes to the next
 let questionsPill: Cycle
 let unreadPill: Cycle
@@ -330,12 +330,12 @@ function jumpTo(target: HTMLElement) {
 export function trackWaiting(root: HTMLElement, core: Api) {
   main = root
   api = core
-  questionsPill = cycle(api, 'open questions', () => inState('open'), jumpTo, {
+  questionsPill = cycle('open questions', () => inState('open'), jumpTo, {
     name: 'questions',
     order: -2,
     icon: QUESTION_ICON,
   })
-  unreadPill = cycle(api, 'unread', () => targets('messages'), jumpTo, {
+  unreadPill = cycle('unread', () => targets('messages'), jumpTo, {
     name: 'unread',
     icon: CHAT_ICON,
     order: -1,
@@ -345,8 +345,8 @@ export function trackWaiting(root: HTMLElement, core: Api) {
       unreadShown = false
     },
   })
-  latePill = cycle(api, 'not received', lateTargets, jumpTo, {
-    kind: 'warn',
+  latePill = cycle('not received', lateTargets, jumpTo, {
+    tone: 'warn',
     name: 'not-received',
     icon: LATE_ICON,
     order: -1,

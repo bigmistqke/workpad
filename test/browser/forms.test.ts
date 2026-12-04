@@ -30,13 +30,13 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   const state = () =>
     page.evaluate(() => {
       const f = document.querySelector('form[name=pick]')!
-      const pill = document.querySelector<HTMLElement>('#wp-corner [data-toast=questions]:not([hidden])')
+      const pill = document.querySelector<HTMLElement>('#wp-bar [data-pill=questions]:not([hidden])')
       return {
         attrs: [...f.attributes].map(a => a.name).filter(n => n.startsWith('data-wp')),
         summary: !!document.querySelector('.wp-summary'),
         title: document.title,
         pill: pill
-          ? `${pill.getAttribute('aria-label')} ${pill.querySelector('.wp-toast-text svg') ? '(icon)' : ''}${pill.querySelector('.wp-toast-text')!.textContent}`
+          ? `${pill.getAttribute('aria-label')} ${pill.querySelector(':scope > svg') ? '(icon) ' : ''}${pill.querySelector('.wp-bar-pill-count')!.textContent}`
           : null,
       }
     })
@@ -48,18 +48,18 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   })
   // unanswered, it waits for the reader, whether or not an agent listens
   assert.ok(s.attrs.includes('data-wp-open'), 'open without an answer')
-  assert.equal(s.summary, false, 'no line above the page: the corner says what waits')
+  assert.equal(s.summary, false, 'no line above the page: the bar says what waits')
   s = await until('the title badge', async () => {
     const x = await state()
     return x.title.startsWith('(!1) ') ? x : null
   })
-  s = await until('the corner pill', async () => {
+  s = await until('the bar pill', async () => {
     const x = await state()
     return x.pill ? x : null
   })
   // the box with a tick and the number, as the overview's rows show it; named, not "unanswered":
   // that read as unreplied messages
-  assert.equal(s.pill, 'open questions: 1 (icon) 1', 'corner pill')
+  assert.equal(s.pill, 'open questions: 1 (icon) 1', 'bar pill')
 
   // a window: framed, and where it stands is a quiet word in its bar, after the title, in the accent
   const look = () => page.$eval('form[name=pick]', f => {
@@ -350,7 +350,7 @@ test(
     assert.ok(!(await overview.textContent('.wp-board'))!.includes('agent waiting'))
     await overview.close()
 
-    // its page has no menu for itself: what waits there is in its corner
+    // its page has no menu for itself: what waits there is in its bar
     await page.click('.wp-elsewhere-list a')
     await page.waitForURL(u => u.pathname === '/there')
     const first = page.locator('form[name=first]')

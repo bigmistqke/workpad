@@ -120,7 +120,7 @@ test(
 )
 
 test(
-  'an answer no agent received after 10 minutes is flagged beside it, and counted in the corner',
+  'an answer no agent received after 10 minutes is flagged beside it, and counted in the bar',
   { timeout: 60000 },
   async t => {
     const proj = await project({ pages: { q: PAGE } })
@@ -137,13 +137,13 @@ test(
     await page.check('input[value=Apples]')
     await page.click('form[name=pick] button')
     await until('sent', async () => (await status(page))?.state === 'unfollowed' || null)
-    const toast = page.locator('[data-toast=not-received]')
+    const toast = page.locator('[data-pill=not-received]')
     assert.equal(await toast.isVisible(), false, 'nothing late yet')
 
     // nine minutes on: still just waiting
     await page.clock.fastForward('09:00')
     assert.equal((await status(page))?.state, 'unfollowed')
-    // past ten: late, in the warning colour, and the corner counts it
+    // past ten: late, in the warning colour, and the bar counts it
     await page.clock.fastForward('01:30')
     const late = await until('late', async () => {
       const s = await status(page)
@@ -161,7 +161,7 @@ test(
     assert.equal(colours[0], colours[1], 'in the warning colour')
     await toast.waitFor({ state: 'visible' })
     assert.equal(await toast.getAttribute('aria-label'), 'not received: 1')
-    assert.equal(await toast.locator('.wp-toast-icon svg').count(), 1, 'a clock, no word')
+    assert.equal(await toast.locator('svg').count(), 1, 'a clock, no word')
     await shoot(page, 'late-form', 'form[name=pick]')
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/late-page.png` })
 

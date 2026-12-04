@@ -66,7 +66,7 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
       const pages = (await (await fetch('/api/pages')).json()) as { page: string; awaiting: number }[]
       return pages.find(p => p.page === 'p')!.awaiting
     })
-  const toast = page.locator('[data-toast=unread]')
+  const toast = page.locator('[data-pill=unread]')
   await page.waitForTimeout(1500)
   assert.ok(await toast.isHidden(), 'no toast for a message nothing shows')
   assert.equal(await awaiting(), 0, 'nor does the server count it')

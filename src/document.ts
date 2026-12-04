@@ -114,7 +114,7 @@ const json = (s: unknown) => JSON.stringify(s).replace(/</g, '\\u003c')
 // the page's corner (the corner slot): the one thing the core puts on every page, empty, for the
 // page's and the plugins' floating labels and toasts; at the top right, under the page's header
 // (its height measured into --wp-nav-height, page/sticky.ts), clear of the bottom right, which is
-// the chats' dock (page/dock.ts). Above the page and what floats on it (comment threads: 20), under
+// the page's bar (page/bar.ts). Above the page and what floats on it (comment threads: 20), under
 // what fills the window (a maximized frame: 40, a lightbox or the terminal drawer: 50). Always laid
 // out, even with nothing in it (then it has no size): hidden while empty by a :has() rule, WebKit
 // made no box for it once something came in, so a page whose corner started empty never showed its
@@ -141,7 +141,7 @@ const CORNER_STYLE =
   // ends: a pill's text starts and ends one radius (half its height) from its edges, and its icon
   // and ✕ are centred there, in a box of their own
   '.wp-toast-icon{display:inline-block;width:1.2em;text-align:center}.wp-toast:has(>.wp-toast-text>.wp-toast-icon){padding-left:calc(14px - .6em)}' +
-  // an icon drawn (an SVG: the corner's pills, an icon and a number) on the text's middle
+  // an icon drawn (an SVG, src/icons.ts) on the text's middle
   '.wp-toast-icon>svg{width:1.05em;height:1.05em;vertical-align:-.2em}' +
   '.wp-toast[data-kind=quiet] .wp-toast-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
   '.wp-toast-meta{color:var(--muted,#696e76);font-weight:400;font-size:.94em;white-space:nowrap;font-variant-numeric:tabular-nums}' +

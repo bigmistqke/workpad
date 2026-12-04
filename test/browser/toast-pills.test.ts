@@ -1,6 +1,6 @@
-// The corner's pills sit at the top right, under the header, one per kind: a click goes to the next
-// of its kind, a shift-click to the one before, round at either end. Each is an icon and how many;
-// once the reader went to one, the number says where they are among them ("2/3").
+// The pills sit in the page's bar at the bottom right, one per kind: a click goes to the next of its
+// kind, a shift-click to the one before, round at either end. Each is an icon and how many; once the
+// reader went to one, the number says where they are among them ("2/3").
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, project, until } from './project.ts'
@@ -9,7 +9,7 @@ const filler = (n: number) => 'A paragraph between the questions.\n\n'.repeat(n)
 const chat = (name: string) => `:::chat{name=${name}}\n:::\n\n`
 
 test(
-  'the corner pills: top right, one per kind, click for the next and shift-click for the one before',
+  'the pills: in the bar at the bottom right, one per kind, click for the next and shift-click for the one before',
   { timeout: 60000 },
   async t => {
     const proj = await project({
@@ -28,28 +28,30 @@ test(
     await page.addInitScript(() => Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' }))
     await page.setViewportSize({ width: 1000, height: 700 })
     await page.goto(proj.url('p'))
-    const pill = page.locator('#wp-corner [data-toast=unread]')
+    const pill = page.locator('#wp-bar [data-pill=unread]')
     await pill.waitFor({ state: 'visible' })
     // a speech bubble and the number, as the overview's rows say it; the kind in its name
-    assert.equal(await pill.locator('.wp-toast-icon svg').count(), 1, 'its icon')
-    assert.equal((await pill.locator('.wp-toast-text').textContent())!.trim(), '3', 'not at any yet')
+    assert.equal(await pill.locator('svg').count(), 2, 'its icon, and its ✕')
+    assert.equal((await pill.locator('.wp-bar-pill-count').textContent())!.trim(), '3', 'not at any yet')
     assert.equal(await pill.getAttribute('aria-label'), 'unread: 3')
     assert.equal(await pill.getAttribute('title'), 'unread: 3 · click: next · shift-click: previous')
-    assert.equal(await page.locator('#wp-corner .wp-toast:not([hidden])').count(), 1, 'one pill for the kind')
+    assert.equal(await page.locator('#wp-bar [data-pill]:not([hidden])').count(), 1, 'one pill for the kind')
+    assert.equal(await page.locator('#wp-corner [data-pill]').count(), 0, 'none in the top corner')
 
-    // at the top right, under the header
+    // at the bottom right, before ☰
     const at = await page.evaluate(() => {
-      const r = document.querySelector('#wp-corner [data-toast=unread]')!.getBoundingClientRect()
+      const r = document.querySelector('#wp-bar [data-pill=unread]')!.getBoundingClientRect()
       return {
-        top: r.top,
+        bottom: innerHeight - r.bottom,
         right: innerWidth - r.right,
-        nav: document.querySelector('.wp-nav')!.getBoundingClientRect().bottom,
+        menu: document.querySelector('#wp-bar .wp-bar-menu')!.getBoundingClientRect().left,
+        r: r.right,
       }
     })
-    assert.ok(at.top >= at.nav && at.top < at.nav + 30, `under the header (${at.top} vs ${at.nav})`)
-    assert.ok(at.right < 40, `at the right (${at.right}px from it)`)
+    assert.ok(at.bottom < 40, `at the bottom (${at.bottom}px from it)`)
+    assert.ok(at.right < 80 && at.r < at.menu, `at the right, before ☰ (${at.right}px from it)`)
 
-    const meta = async () => (await pill.locator('.wp-toast-text').textContent())!.trim()
+    const meta = async () => (await pill.locator('.wp-bar-pill-count').textContent())!.trim()
     const landed = async (name: string) => {
       await until(`at ${name}`, () =>
         page.evaluate(n => {

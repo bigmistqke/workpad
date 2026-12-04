@@ -60,7 +60,7 @@ test('the unread toast goes to the unread message in a long chat, not to its cha
       .count()
       .then(n => n === 24 || null),
   )
-  const toast = page.locator('[data-toast=unread]')
+  const toast = page.locator('[data-pill=unread]')
   await toast.waitFor({ state: 'visible' })
   assert.equal(await toast.getAttribute('aria-label'), 'unread: 1')
   await toast.click()

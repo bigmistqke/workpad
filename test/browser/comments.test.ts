@@ -71,7 +71,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     page.$eval('.wp-comment-badge', b => b.hasAttribute('data-agent') && b.textContent === '2'),
   )
   await page.waitForTimeout(1300)
-  assert.ok(await page.locator('[data-toast=unread]').isHidden(), 'no toast: the reply shows in the open thread')
+  assert.ok(await page.locator('[data-pill=unread]').isHidden(), 'no toast: the reply shows in the open thread')
 
   // with the thread closed, the agent's replies are unread: counted in a toast that stays, and a dot
   // on the badge; a click opens the thread, and once the replies are in view there, they are read
@@ -87,7 +87,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     '--data',
     JSON.stringify({ replyTo: comment.id, text: 'and also\nthis' }),
   )
-  const toast = page.locator('[data-toast=unread]')
+  const toast = page.locator('[data-pill=unread]')
   const count = () => toast.getAttribute('aria-label')
   await toast.waitFor({ state: 'visible' })
   assert.equal(await count(), 'unread: 1')
@@ -105,7 +105,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await page.waitForTimeout(7500)
   assert.ok(await toast.isVisible(), 'it stays')
   // its ✕ puts it away, the replies still unread; it comes back with the next one
-  await toast.locator('.wp-toast-dismiss').click()
+  await toast.locator('.wp-bar-pill-dismiss').click()
   await toast.waitFor({ state: 'hidden' })
   await page.waitForTimeout(1300)
   assert.ok(await toast.isHidden(), 'it stays away')
@@ -148,7 +148,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await page.reload()
   await page.waitForSelector('.wp-comment-badge')
   await page.waitForTimeout(500)
-  assert.ok(await page.locator('[data-toast=unread]').isHidden(), 'no toast for replies read before')
+  assert.ok(await page.locator('[data-pill=unread]').isHidden(), 'no toast for replies read before')
 
   // a double-click outside the open thread closes it
   await page.click('.wp-comment-badge')

@@ -1708,13 +1708,118 @@ input.wp-board-search::placeholder {
   }
 }
 
+/* The page's bar (bar.ts): one floating pill at the bottom right of the window, what waits for the
+   reader side by side (cycle.ts: .wp-bar-pill, each a count pill), then a rule and ☰. Above the page
+   and what floats on it (comment threads: 20), under what fills the window (a maximized frame: 40, a
+   lightbox or the terminal drawer: 50). */
+#wp-bar {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + var(--wp-inset-bottom, 0px));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: var(--space-xs);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  box-shadow: var(--shadow-pop);
+  font: var(--ui-small) / var(--ui-line-height) var(--sans);
+  color: var(--muted);
+}
+.wp-bar-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.wp-bar-pills[hidden],
+.wp-bar-rule[hidden],
+.wp-bar-pill[hidden] {
+  display: none;
+}
+/* a pill in the bar: a count pill at the bar's size, a button */
+.wp-count-pill.wp-bar-pill {
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: var(--space-2xs) var(--space-lg);
+  border: 0;
+  font: var(--weight-strong) var(--ui-small) / var(--ui-line-height) var(--sans);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.wp-count-pill.wp-bar-pill > svg {
+  width: 13px;
+  height: 13px;
+}
+.wp-bar-pill[data-tone='warn'] {
+  background: var(--warn);
+}
+.wp-bar-pill[data-tone='alert'] {
+  background: var(--bad);
+  color: #fff;
+}
+.wp-bar-pill:hover {
+  filter: brightness(1.08);
+}
+/* its ✕ (the unread's, new's): a round button at its right end */
+.wp-bar-pill-dismiss {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: calc(-1 * var(--space-sm));
+  border-radius: 50%;
+  opacity: 0.75;
+}
+.wp-bar-pill-dismiss:hover {
+  opacity: 1;
+  background: rgb(255 255 255 / 0.22);
+}
+.wp-bar-pill-dismiss > svg {
+  display: block;
+}
+.wp-bar-rule {
+  width: var(--hairline);
+  align-self: stretch;
+  margin: var(--space-2xs) var(--space-xs);
+  background: var(--border);
+}
+/* ☰: an icon, nothing around it until hovered or open */
+.wp-bar-menu {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.wp-bar-menu:hover,
+.wp-bar-menu[data-open] {
+  background: color-mix(in srgb, var(--text) var(--tint-faint), transparent);
+}
+.wp-bar-menu[data-open] {
+  color: var(--accent);
+}
+.wp-bar-menu > svg {
+  display: block;
+}
+
 /* the chats' dock (dock.ts): at the bottom right of the window, the (…) in the corner and a bubble
    per chat the reader put there, the newest nearest it; a click opens its panel above them (a
    popover: one at a time) */
 #wp-chat-dock {
   position: fixed;
   right: 16px;
-  bottom: calc(16px + var(--wp-inset-bottom, 0px));
+  bottom: calc(16px + var(--wp-inset-bottom, 0px) + 46px);
   z-index: 30;
   max-width: calc(100vw - 32px);
 }
@@ -1780,8 +1885,7 @@ input.wp-board-search::placeholder {
 /* a count of what waits, as one solid accent pill wherever it is shown.
    .wp-count-pill: an icon (src/icons.ts) and the number beside it, for what it counts: the overview's
    rows and the inbox menu (open questions, unread messages), the dock's pill of every chat while
-   chats not in the dock have unread messages; the corner's pills (waiting.ts) are toasts drawn the
-   same way.
+   chats not in the dock have unread messages, the page's bar (cycle.ts).
    .wp-unread-badge: the number alone, where what it counts is already named, a chat's unread
    messages (dock.ts badge()): on a bubble, a row of the list, a panel's bar, a chat window's bar, a
    finished question's bar for it. Only while there are any; in a bar, right-aligned, left of its ↘ */
@@ -1844,7 +1948,7 @@ input.wp-board-search::placeholder {
 /* the list of every chat on the page, above the dock */
 .wp-chat-list {
   position: fixed;
-  inset: auto 16px calc(16px + var(--wp-inset-bottom, 0px) + 46px) auto;
+  inset: auto 16px calc(16px + var(--wp-inset-bottom, 0px) + 92px) auto;
   margin: 0;
   padding: 0;
   width: min(20rem, calc(100vw - 32px));
@@ -1927,7 +2031,7 @@ input.wp-board-search::placeholder {
    never the page */
 .wp-chat-panel.wp-window {
   position: fixed;
-  inset: auto 16px calc(16px + var(--wp-inset-bottom, 0px) + 46px) auto;
+  inset: auto 16px calc(16px + var(--wp-inset-bottom, 0px) + 92px) auto;
   margin: 0;
   padding: 0;
   width: min(28rem, calc(100vw - 32px));
