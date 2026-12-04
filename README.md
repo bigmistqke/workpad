@@ -803,8 +803,8 @@ Not started.
   a speech bubble in its bar for its title), its title in its bar (its
   label, else its name) and, while you have unread messages there, a
   badge with how many, left of its ↘; it shows every message and the box
-  to reply in. You read and answer a chat where it is. Its ↘ docks it,
-  when you want to keep talking while you read elsewhere: the chat lifts
+  to reply in. You read and answer a chat where it is. Its ↘ (or the
+  same ↘ by its row in ☰) docks it, when you want to keep talking while you read elsewhere: the chat lifts
   into one panel above the bar at the bottom right, which stays while you
   scroll, and its place says "in the dock" (a click on that brings it
   back). One chat at a time: docking another puts the first back, and the
