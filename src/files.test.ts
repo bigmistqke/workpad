@@ -52,3 +52,15 @@ test("files: a setting's key tells whether a new one changes anything", () => {
   assert.equal(fileFilter(true).key, fileFilter(undefined).key)
   assert.notEqual(fileFilter({ exclude: ['dist'] }).key, fileFilter(true).key)
 })
+
+test("files: workpad's own state is never shown, its pages are", () => {
+  for (const f of [fileFilter(), fileFilter({ include: ['**'] })]) {
+    assert.equal(f.shows('.workpad/token'), false)
+    assert.equal(f.shows('.workpad/events.ndjson'), false)
+    assert.equal(f.shows('.workpad/uploads/3f9a.png'), false)
+    assert.equal(f.shows('sub/.workpad/token'), false)
+    assert.equal(f.shows('.workpad/pages/a.png'), true)
+    assert.equal(f.mayHold('.workpad'), true)
+    assert.equal(f.mayHold('.workpad/claude'), false)
+  }
+})

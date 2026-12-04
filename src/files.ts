@@ -91,6 +91,16 @@ function reachesInto(g: string, rel: string): boolean {
 }
 
 /** The filter for a project's `files` setting (anything but an object: everything but the always-excluded). */
+/**
+ * Inside a `.workpad/` folder, at any depth: anything but its pages. That is workpad's own state:
+ * the project's token, the log, plugins' data, uploads (served by the chat itself). Never shown or
+ * served as a file, whatever the config says; the pages folder stays, for pictures beside a page.
+ */
+export function ownState(rel: string): boolean {
+  const segs = rel.split('/')
+  return segs.some((s, i) => s === '.workpad' && i + 1 < segs.length && segs[i + 1] !== 'pages')
+}
+
 export function fileFilter(files?: boolean | FilesConfig): FileFilter {
   const config = typeof files === 'object' && files ? files : {}
   const exclude = [...ALWAYS_EXCLUDED, ...(config.exclude ?? [])]
@@ -109,8 +119,9 @@ export function fileFilter(files?: boolean | FilesConfig): FileFilter {
   }
   const excludes = memo(p => exclude.some(g => glob(p, g)))
   const includes = memo(p => !!include?.some(g => glob(p, g)))
-  // left out: it, or a folder it is in, matches an exclude
-  const excluded = (rel: string) => rel.split('/').some(s => ALWAYS_NAMES.has(s)) || [...upward(rel)].some(excludes)
+  // left out: workpad's own state, or it, or a folder it is in, matches an exclude
+  const excluded = (rel: string) =>
+    ownState(rel) || rel.split('/').some(s => ALWAYS_NAMES.has(s)) || [...upward(rel)].some(excludes)
   // taken in: it, or a folder it is in, matches an include
   const included = (rel: string) => !include || [...upward(rel)].some(includes)
   return {
