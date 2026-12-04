@@ -1915,7 +1915,7 @@ input.wp-board-search::placeholder {
   align-items: center;
   gap: var(--space-md);
   width: 100%;
-  padding: var(--space-xs) var(--space-xl) var(--space-xs) calc(var(--space-xl) + var(--space-md));
+  padding: var(--space-xs) var(--space-xl) var(--space-xs) var(--space-md);
   border: 0;
   border-radius: 0;
   background: none;
@@ -1930,12 +1930,18 @@ input.wp-board-search::placeholder {
 .wp-outline-row:hover {
   background: color-mix(in srgb, var(--accent) var(--tint-faint), transparent);
 }
+/* its icon says what it is, and, as a count pill around it, that it waits for the reader (a
+   question open, a chat's unread with their number): one slot wide enough for the pill, so the
+   titles line up */
 .wp-outline-icon {
-  display: inline-grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 2.6rem;
   color: var(--muted);
 }
-.wp-outline-icon > svg {
+.wp-outline-icon svg {
   display: block;
   width: 13px;
   height: 13px;

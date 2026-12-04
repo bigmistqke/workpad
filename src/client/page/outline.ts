@@ -126,15 +126,12 @@ function drawRow(row: Row, i: number) {
       data-form="${row.form.getAttribute('name') ?? ''}"
       ${open ? '' : html`data-quiet`}
     >
-      <span class="wp-outline-icon">${raw(QUESTION_ICON)}</span
-      ><span class="wp-outline-title">${question(row.form)}</span>
-      ${
-        open
+      <span class="wp-outline-icon"
+        >${open
           ? html`<span class="wp-count-pill" title="waiting for your answer">${raw(QUESTION_ICON)}</span>`
-          : done
-            ? html`<span class="wp-outline-done" title="decided">✓</span>`
-            : ''
-      }
+          : raw(QUESTION_ICON)}</span
+      ><span class="wp-outline-title">${question(row.form)}</span>
+      ${done && !open ? html`<span class="wp-outline-done" title="decided">✓</span>` : ''}
     </button>`
   }
   const docked = isDocked(row.win.dataset.chat!)
@@ -147,17 +144,13 @@ function drawRow(row: Row, i: number) {
     ${row.nested ? html`data-nested` : ''}
     ${row.unread ? '' : html`data-quiet`}
   >
-    <span class="wp-outline-icon">${raw(CHAT_ICON)}</span><span class="wp-outline-title">${chatName(row.win)}</span>
+    <span class="wp-outline-icon"
+      >${row.unread
+        ? html`<span class="wp-count-pill" title="${`${row.unread} unread`}">${raw(CHAT_ICON)}${String(row.unread)}</span>`
+        : raw(CHAT_ICON)}</span
+    ><span class="wp-outline-title">${chatName(row.win)}</span>
     ${docked ? html`<span class="wp-outline-note">in the dock</span>` : ''}
-    ${
-      row.unread
-        ? html`<span class="wp-count-pill" title="${`${row.unread} unread`}"
-            >${raw(CHAT_ICON)}${String(row.unread)}</span
-          >`
-        : row.messages
-          ? html`<span class="wp-outline-note" title="messages">${String(row.messages)}</span>`
-          : ''
-    }
+    ${!row.unread && row.messages ? html`<span class="wp-outline-note" title="messages">${String(row.messages)}</span>` : ''}
   </button>`
 }
 
