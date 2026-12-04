@@ -116,6 +116,72 @@ test(
   },
 )
 
+test(
+  'chat: two agents in one chat each show as themselves: their own name, their own run, their own colour',
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({ pages: { p: '# P\n\n:::chat{name=talk}\n:::\n' } })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    // two sessions whose ids fall on different hues (authors.ts); one named, one not
+    const named = 'aaaa0000-0000-0000-0000-000000000001'
+    const unnamed = 'ab57c0de-0000-0000-0000-000000000002'
+    const msg = (id: string, min: number, by: string) => ({
+      id,
+      min,
+      page: 'p',
+      type: 'chat:message',
+      from: 'cli',
+      by,
+      data: { chat: 'talk', text: `Message ${id}` },
+    })
+    seed(proj, [
+      { id: 'n', min: 31, page: '', type: 'workpad:name', from: 'cli', by: named, data: { name: 'planner' } },
+      msg('a', 30, named),
+      msg('b', 29.8, named), // the same agent again: follows
+      msg('c', 29.6, unnamed), // another agent, right after: a new run all the same
+      msg('d', 29.4, unnamed),
+      msg('e', 29.2, named), // back to the first: a new run
+    ])
+    await page.goto(proj.url('p'))
+    await until('the messages', () =>
+      page
+        .locator('.wp-chat-home .wp-chat-message')
+        .count()
+        .then(n => n === 5 || null),
+    )
+    const got = await heads(page, '.wp-chat-home .wp-chat-message', '.wp-chat-head')
+    const names = await page.$$eval('.wp-chat-home .wp-chat-who', els => els.map(el => el.textContent!.trim()))
+    assert.deepEqual(
+      got.map((h, i) => [h.shown, h.follows, names[i]]),
+      [
+        [true, false, 'planner'],
+        [false, true, 'planner'],
+        [true, false, 'ab57'],
+        [false, true, 'ab57'],
+        [true, false, 'planner'],
+      ],
+    )
+    // each agent has its colour, on its name and its bubble's edge; the same agent the same one
+    const colours = await page.$$eval('.wp-chat-home .wp-chat-message', els =>
+      els.map(el => ({
+        hue: el.getAttribute('data-wp-hue'),
+        name: getComputedStyle(el.querySelector('.wp-chat-who')!).color,
+        edge: getComputedStyle(el.querySelector('.wp-chat-bubble')!).borderLeftColor,
+      })),
+    )
+    assert.equal(colours[0].hue, colours[4].hue)
+    assert.notEqual(colours[0].hue, colours[2].hue)
+    assert.equal(colours[0].name, colours[4].name)
+    assert.notEqual(colours[0].name, colours[2].name, 'two agents, two colours on their names')
+    assert.notEqual(colours[0].edge, colours[2].edge, 'two agents, two colours on their bubbles')
+    assert.deepEqual(errors, [])
+  },
+)
+
 const CONFIG = `import { defineConfig } from '@bigmistqke/workpad'
 import comments from '@bigmistqke/workpad/comments'
 export default defineConfig({ plugins: [comments()] })

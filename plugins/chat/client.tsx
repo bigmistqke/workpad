@@ -26,6 +26,7 @@ import { follows } from '../../src/runs.ts'
 import { CHAT_ICON } from '../../src/icons.ts'
 import { bare } from '../../src/client/base.ts'
 import { follow } from '../../src/client/follow.ts'
+import { authorHue, authorName } from './authors'
 
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
@@ -33,6 +34,12 @@ const MESSAGE = 'chat:message'
 interface Message {
   id: string
   from: 'you' | 'agent'
+  /**
+   * an agent's: who wrote it, as the chat names it (authors.ts), and the agent's id (the event's
+   * `by`), which tells its run and its colour; none when the log doesn't say which agent
+   */
+  name?: string
+  by?: string
   text: string
   /** shown at once, but the server hasn't confirmed it yet */
   sending?: boolean
@@ -97,12 +104,14 @@ function Chat(props: ChatProps) {
       const asked = to ? written(to, props.choices) : ''
       if (to && asked && !out.some(m => m.id === to.id))
         out.push({ id: to.id, from: 'you', text: asked, at: new Date(to.ts), asked: true })
+      const agent = e.from === 'cli'
       out.push({
         id: e.id,
-        from: e.from === 'cli' ? 'agent' : 'you',
+        from: agent ? 'agent' : 'you',
+        ...(agent && { name: authorName(e), by: e.by }),
         text: String(e.data.text ?? ''),
         sending: !!e.sending,
-        event: e.from === 'cli' ? e : undefined,
+        event: agent ? e : undefined,
         at: e.sending ? undefined : new Date(e.ts),
       })
     }
@@ -116,8 +125,9 @@ function Chat(props: ChatProps) {
     const now = Date.now()
     return out.map((m, i) => {
       const d = m.from === 'you' && !m.sending ? delivery.get(m.id) : undefined
-      // a run of one author's messages: only its first says who and when; a new day starts a run
-      const run = (x: Message) => ({ from: x.from, at: x.at?.getTime() })
+      // a run of one author's messages: only its first says who and when; a new day starts a run,
+      // and so does another agent, two agents talking in a chat being two authors
+      const run = (x: Message) => ({ from: x.from === 'agent' ? `agent:${x.by ?? ''}` : x.from, at: x.at?.getTime() })
       const together = !starts[i] && i > 0 && follows(run(out[i - 1]), run(m), now)
       const shown = starts[i] ? { ...m, newDay: true } : together ? { ...m, follows: true } : m
       return d && (d.state === 'late' || (i === lastOwn && i > lastAgent)) ? { ...shown, delivery: d } : shown
@@ -304,9 +314,13 @@ function Chat(props: ChatProps) {
                 // the same author's again, soon after: its header is there for a screen reader, not shown
                 data-follows={m().follows ? '' : undefined}
                 data-wp-message={m().from === 'agent' ? m().id : undefined}
+                // the agent's colour (style.css), on its name and its bubble's edge
+                data-wp-hue={m().by ? authorHue(m().by!) : undefined}
               >
                 <span class="wp-chat-head">
-                  <span class="wp-chat-who">{m().from}</span>
+                  <span class="wp-chat-who" title={m().by}>
+                    {m().name ?? m().from}
+                  </span>
                   <Show when={m().at}>
                     {at => (
                       <time class="wp-chat-time" datetime={at().toISOString()} title={fullTime(at())}>

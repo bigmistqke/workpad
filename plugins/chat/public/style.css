@@ -108,7 +108,31 @@
   padding: 0 var(--space-xs);
 }
 .wp-chat-message[data-from='agent'] .wp-chat-who {
-  color: var(--accent);
+  color: var(--wp-agent, var(--accent));
+}
+/* Each agent's colour (authors.ts picks one from its id), so two agents in a chat are told apart at
+   a glance: on its name, and as a quiet edge on its bubble, never a fill. Each a light-dark pair,
+   readable as small text on the page's background in either theme. */
+.wp-chat-message[data-wp-hue='0'] {
+  --wp-agent: light-dark(#1d5bbf, #82aaff);
+}
+.wp-chat-message[data-wp-hue='1'] {
+  --wp-agent: light-dark(#1a7a49, #57c48c);
+}
+.wp-chat-message[data-wp-hue='2'] {
+  --wp-agent: light-dark(#a8500c, #f0a060);
+}
+.wp-chat-message[data-wp-hue='3'] {
+  --wp-agent: light-dark(#7046b8, #b9a0ff);
+}
+.wp-chat-message[data-wp-hue='4'] {
+  --wp-agent: light-dark(#0f6f7a, #5cc8d4);
+}
+.wp-chat-message[data-wp-hue='5'] {
+  --wp-agent: light-dark(#b0305f, #f285ad);
+}
+.wp-chat-message[data-wp-hue] > .wp-chat-bubble {
+  border-left: 2px solid color-mix(in srgb, var(--wp-agent) 55%, var(--border));
 }
 /* where the reader's message went (api.delivery), quietly under it; not received for long: the warning colour */
 .wp-chat-delivery {

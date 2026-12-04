@@ -1540,6 +1540,8 @@ export function createServer(
                 ...(received.has(e.id) && { received: true }),
                 // who, as the page says it ("received by …")
                 ...(by && { receivedBy: agentLabel(by, names) }),
+                // who wrote it, by name: a chat shows each agent as itself (plugins/chat/authors.ts)
+                ...(e.by && names.has(e.by) && { byName: names.get(e.by) }),
                 ...(handled.has(e.id) && { handled: true }),
               }
             }),

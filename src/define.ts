@@ -803,6 +803,11 @@ export interface WpEvent {
    * (`workpad agent name`), else its id (a long one cut short); absent when it gave neither
    */
   receivedBy?: string
+  /**
+   * in the browser: the name the agent who wrote it (`by`) gave itself (`workpad agent name`), as
+   * of now; absent when it gave none
+   */
+  byName?: string
   /** in the browser: the agent handled this event (acknowledged it, or replied to it) */
   handled?: true
   /**
