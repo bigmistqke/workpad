@@ -1802,7 +1802,7 @@ input.wp-board-search::placeholder {
   min-width: 0;
   padding: var(--space-2xs) var(--space-lg);
   border: 0;
-  font: var(--weight-strong) var(--ui-small) / var(--ui-line-height) var(--sans);
+  font: var(--ui-small) / var(--ui-line-height) var(--sans);
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
@@ -2019,7 +2019,6 @@ input.wp-board-search::placeholder {
   border-radius: var(--radius-pill);
   background: var(--accent);
   color: var(--accent-text);
-  font-weight: var(--weight-strong);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
