@@ -195,6 +195,8 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
     const said = api.events().filter(e => e.type === 'chat:message' && e.data.chat === chat).length
     const title = own ? (said ? `${said} message${said === 1 ? '' : 's'}` : '') : win.dataset.title || chat
     bar.querySelector('.wp-window-title')!.textContent = title
+    // the count of the question's own chat reads as a note, not as a title (base.css)
+    bar.toggleAttribute('data-wp-own', own)
     badge(bar.querySelector<HTMLElement>('.wp-unread-badge')!, fresh)
     // "in the dock" while it is there, as its window says it (dock.ts marks both)
     const docked = win.hasAttribute('data-wp-docked')

@@ -1253,6 +1253,11 @@ form[data-wp-just-sent] .wp-folded-how {
   left: -0.8em;
   color: var(--muted);
 }
+/* the question's own chat: the bubble, then how many messages, small and in the interface's face */
+.wp-folded-chat[data-wp-own] .wp-window-title {
+  font: var(--ui-small) / var(--ui-line-height) var(--sans);
+  color: var(--muted);
+}
 /* the last chat's bar has the window's lower corners */
 .wp-folded-chat:last-child {
   border-radius: 0 0 var(--radius, 6px) var(--radius, 6px);
