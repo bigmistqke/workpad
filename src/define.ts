@@ -325,6 +325,11 @@ export interface Route {
   /** writes to `res` itself, for as long as it likes (server-sent events): `run` gets `res`, its result is ignored */
   stream?: boolean
   /**
+   * takes a body that isn't JSON (an upload's bytes): the core reads none, and `run` reads `req`
+   * itself; `body` is empty. A route without it is sent JSON, and its `body` fields checked
+   */
+  raw?: boolean
+  /**
    * What the route does. Its result is sent as JSON (`{ ok: true }` for none); an error it throws is
    * sent as `{ error }` with the error's `status` (default 500).
    */

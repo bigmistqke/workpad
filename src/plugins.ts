@@ -159,7 +159,7 @@ export async function dispatch(
       return true
     }
     let body: Record<string, unknown> = {}
-    if (hit.method !== 'GET' && hit.method !== 'DELETE') {
+    if (hit.method !== 'GET' && hit.method !== 'DELETE' && !route.raw) {
       const input = await readJson(req)
       const bodyError = checkFields(route.body, input, 'body')
       if (bodyError) {
