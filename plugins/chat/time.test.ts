@@ -27,9 +27,13 @@ test("a message's time of day, as the locale writes it", () => {
 })
 
 test('a divider where the day changes, and before the first; one still being sent starts none', () => {
-  const starts = dayStarts([at(11, 1, 9), at(11, 1, 16), null, at(11, 2, 8), at(11, 2, 9)])
+  const starts = dayStarts([at(11, 1, 9), at(11, 1, 16), null, at(11, 2, 8), at(11, 2, 9)], at(11, 2, 12))
   assert.deepEqual(
     starts.map(s => s !== null),
     [true, false, false, true, false],
   )
+})
+
+test('a chat all of today has no divider: Today only shows after an earlier day', () => {
+  assert.deepEqual(dayStarts([at(11, 2, 8), null, at(11, 2, 9)], at(11, 2, 12)), [null, null, null])
 })

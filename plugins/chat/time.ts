@@ -47,9 +47,12 @@ export function dayLabel(at: Date, now: Date, locale = LOCALE): string {
 /**
  * Where the days change in a list of moments: for each, the day it starts (its divider's key), or
  * null when it is on the same day as the one before. One without a moment (still being sent) starts
- * none and is passed over.
+ * none and is passed over. A chat all of today has none: today goes without saying until an
+ * earlier day is there to tell it from.
  */
-export function dayStarts(moments: (Date | null)[]): (string | null)[] {
+export function dayStarts(moments: (Date | null)[], now = new Date()): (string | null)[] {
+  const today = dayOf(now)
+  if (moments.every(at => !at || dayOf(at) === today)) return moments.map(() => null)
   let last: string | null = null
   return moments.map(at => {
     if (!at) return null
