@@ -1,6 +1,8 @@
 .wp-grid {
   display: grid;
   gap: var(--space-3xl);
+  /* each card as tall as its own content, not stretched to the tallest in its row */
+  align-items: start;
   margin: var(--gap-block) 0;
   /* columns for the room it has: in the article, as wide as a wide block is there (narrower beside
      a docked table of contents, --wp-aside), in a container its width (--wp-room, see base.css's
