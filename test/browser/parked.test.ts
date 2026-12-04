@@ -77,11 +77,12 @@ test('parked: folded to its bar with only "parked", unfolds, not counted as open
   await parked.locator('[data-wp-unfold]').click()
   assert.equal(await parked.locator('.wp-form-body').isVisible(), true)
 
-  // pressed: an answer like any form's, no longer parked, its body shown, no chevron
+  // pressed: an answer like any form's, no longer parked, its body shown
   await parked.locator('button[name=action]').click()
   await until('pending', () => parked.getAttribute('data-wp-pending').then(v => v != null || null))
   assert.equal(await parked.getAttribute('data-wp-parked'), null)
-  assert.equal(await parked.locator('[data-wp-unfold]').isVisible(), false)
+  assert.equal(await parked.getAttribute('data-wp-collapsed'), null, 'unfolded, as the reader left it')
+  assert.equal(await parked.locator('.wp-form-body').isVisible(), true)
   assert.ok(proj.events().some(e => e.type === 'start-history' && e.action === 'Start it'))
   assert.deepEqual(errors, [])
 })

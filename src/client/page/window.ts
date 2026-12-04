@@ -2,14 +2,26 @@
 // browser window, and back: its header's button, or Esc. Which one is kept across the page's
 // updates, which can write the block anew: by its place among the page's windows.
 //
-// A parked form's window (plugins/form, marked data-wp-parked by the core) is folded to its bar; a
-// click on the bar, or its chevron, unfolds it (data-wp-unfolded), and folds it again. Which are
-// unfolded is kept across the page's updates, by the form's name.
+// An open form's window (plugins/form) and a chat's (plugins/chat) fold to their bar: the chevron at
+// the bar's end, or a click on the bar's empty part or its title, folds it (data-wp-collapsed) and
+// unfolds it. A parked form (marked data-wp-parked by the core) starts folded. The bar's other
+// controls keep their own meaning, and so does a bar that has one already: a docked chat's (dock.ts
+// brings it back) and a chat opened under a finished question (waiting.ts folds it back; a finished
+// form folds its own way). Folding only hides: a folded open form still waits for its answer, and a
+// folded chat still counts its unread messages in its bar. Which are folded is the reader's, kept in
+// this browser per page and window (`form:<name>`, `chat:<name>`), across reloads and the page's
+// updates. Going to a window (☰, the bar's pills, a link) unfolds it and what holds it
+// (`unfoldTo`). Nothing folds on a page without its chrome or on one part shown alone, nor a window
+// in a chat's messages.
 import type { Api } from '../../define.ts'
+import { partOfPath } from '../../parts.ts'
+import { bare } from '../base'
 
 // those that can fill it: the windows with the button (a chat's or a form's has none)
 const windows = () =>
-  [...document.querySelectorAll<HTMLElement>('#wp-main [data-wp-maximize]')].map(b => b.closest<HTMLElement>('.wp-window')!)
+  [...document.querySelectorAll<HTMLElement>('#wp-main [data-wp-maximize]')].map(b =>
+    b.closest<HTMLElement>('.wp-window')!,
+  )
 let maximized: number | null = null
 
 function apply() {
@@ -28,32 +40,111 @@ function apply() {
   document.documentElement.toggleAttribute('data-wp-window-maximized', maximized != null)
 }
 
-// the parked forms the reader unfolded, by name
-const unfolded = new Set<string>()
-
-function applyFolds() {
-  for (const form of document.querySelectorAll<HTMLFormElement>('#wp-main form[data-parked]')) {
-    const open = unfolded.has(form.getAttribute('name') ?? '')
-    form.toggleAttribute('data-wp-unfolded', open)
-    const chevron = form.querySelector<HTMLButtonElement>(':scope > .wp-window-bar [data-wp-unfold]')
-    if (chevron) {
-      chevron.setAttribute('aria-expanded', String(open))
-      chevron.title = open ? 'Fold' : 'Unfold'
-      chevron.setAttribute('aria-label', chevron.title)
-    }
+// the windows the reader folded (true) or unfolded (false) against how they start: per page, in this browser
+const foldKey = () => `wp-fold:${location.pathname}`
+let folds: Record<string, boolean> = {}
+function loadFolds() {
+  try {
+    const v = JSON.parse(localStorage.getItem(foldKey()) ?? '{}')
+    folds = v && typeof v === 'object' && !Array.isArray(v) ? v : {}
+  } catch {
+    folds = {}
+  }
+}
+function storeFolds() {
+  try {
+    if (Object.keys(folds).length) localStorage.setItem(foldKey(), JSON.stringify(folds))
+    else localStorage.removeItem(foldKey())
+  } catch {
+    /* storage unavailable */
   }
 }
 
+/** Whether windows fold on this view: not without its chrome, nor on one part alone. */
+const folding = () => !bare() && partOfPath(location.pathname) == null
+
+const FOLDABLE = 'form.wp-form.wp-window, .wp-chat-window:not([data-wp-fill])'
+/** A window that folds: an open form's or a chat's on the page, not one in a chat's messages. */
+const foldable = (el: Element | null): el is HTMLElement =>
+  !!el?.matches(FOLDABLE) && !!el.closest('#wp-main') && !el.closest('.wp-chat')
+const foldables = () => [...document.querySelectorAll<HTMLElement>(`#wp-main :is(${FOLDABLE})`)].filter(foldable)
+
+/** Its key in what is kept: `form:<name>` or `chat:<name>`. */
+const keyOf = (win: HTMLElement) =>
+  win.matches('form') ? `form:${win.getAttribute('name') ?? ''}` : `chat:${win.dataset.chat ?? ''}`
+/** How it starts: a parked form folded, every other unfolded. */
+const startsFolded = (win: HTMLElement) => win.hasAttribute('data-wp-parked')
+const isFolded = (win: HTMLElement) => folds[keyOf(win)] ?? startsFolded(win)
+
+function setFolded(win: HTMLElement, on: boolean) {
+  const key = keyOf(win)
+  if (on === startsFolded(win)) delete folds[key]
+  else folds[key] = on
+  storeFolds()
+}
+
+function applyFolds() {
+  const on = folding()
+  document.documentElement.toggleAttribute('data-wp-no-fold', !on)
+  for (const win of foldables()) {
+    const folded = on && isFolded(win)
+    win.toggleAttribute('data-wp-collapsed', folded)
+    const chevron = win.querySelector<HTMLButtonElement>(':scope > .wp-window-bar > [data-wp-unfold]')
+    if (!chevron) continue
+    // a chat a finished question opened under it shows whole (waiting.ts)
+    const open = !folded || !!win.closest('form[data-wp-folded]')
+    chevron.setAttribute('aria-expanded', String(open))
+    chevron.title = open ? 'Fold' : 'Unfold'
+    chevron.setAttribute('aria-label', chevron.title)
+  }
+}
+
+/**
+ * Unfold `el` and every folded window around it: going to it (☰, a pill, a link, a finished
+ * question opened again). A docked chat keeps its fold for when it is back.
+ */
+export function unfoldTo(el: Element | null) {
+  if (!folding()) return
+  let changed = false
+  for (let win = el?.closest(FOLDABLE) ?? null; win; win = win.parentElement?.closest(FOLDABLE) ?? null) {
+    if (!foldable(win) || win.hasAttribute('data-wp-docked') || !isFolded(win)) continue
+    setFolded(win, false)
+    changed = true
+  }
+  if (changed) applyFolds()
+}
+
 export function trackWindows(api: Api) {
-  // a parked form's bar (not a link in its title) folds and unfolds it
-  document.addEventListener('click', e => {
-    const target = e.target as Element
-    const bar = target.closest?.('form[data-wp-parked] > .wp-window-bar')
-    if (!bar || (target.closest('a') && !target.closest('[data-wp-unfold]'))) return
-    const name = bar.parentElement!.getAttribute('name') ?? ''
-    if (!unfolded.delete(name)) unfolded.add(name)
-    applyFolds()
+  loadFolds()
+  // a window's chevron, or a click on its bar (not on a link or another of its controls), folds and
+  // unfolds it; a bar that means something else already keeps that. Before the page's other clicks:
+  // a docked chat's bar, which dock.ts brings back, is not folded too
+  document.addEventListener(
+    'click',
+    e => {
+      if (!folding()) return
+      const target = e.target as Element
+      const win = target.closest?.('.wp-window-bar')?.parentElement ?? null
+      if (!foldable(win)) return
+      const chevron = target.closest('[data-wp-unfold]')
+      if (!chevron && target.closest('a, button, input, select, textarea, label, [contenteditable]')) return
+      if (win.hasAttribute('data-wp-docked') || win.closest('form[data-wp-folded]')) return
+      setFolded(win, !isFolded(win))
+      applyFolds()
+    },
+    { capture: true },
+  )
+  // the chevron is a span acting as a button (plugins/form): Enter and Space press it
+  document.addEventListener('keydown', e => {
+    const chevron = (e.target as Element).closest?.<HTMLElement>('[data-wp-unfold]')
+    if (!chevron || (e.key !== 'Enter' && e.key !== ' ')) return
+    e.preventDefault()
+    chevron.click()
   })
+  // going to something by a link (#form:…, #chat:…, #message:…), a pill's jump: what folds it unfolds
+  document.addEventListener('wp-reveal', e => unfoldTo(e.target as Element))
+  // a chat drawn (plugins/chat): its fold
+  document.addEventListener('wp-chat-window', () => applyFolds())
   document.addEventListener('click', e => {
     const win = (e.target as Element).closest?.('[data-wp-maximize]')?.closest<HTMLElement>('.wp-window')
     if (!win) return

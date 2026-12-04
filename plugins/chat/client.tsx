@@ -15,7 +15,8 @@
 // question), its title on hover and to a screen reader. Under the bar, every one of its messages and
 // the box to reply in. Docked, the window is a slim bar saying "in the dock" (dock.ts marks it
 // `data-wp-docked`); a click on it, or ↘ again, brings it back. The panel draws the chat's messages
-// and box again (`view`), from the same messages, with the same draft.
+// and box again (`view`), from the same messages, with the same draft. Its chevron, last in the bar,
+// folds it to its bar and unfolds it (src/client/page/window.ts).
 import { createEffect, createMemo, For, getOwner, Loading, onSettled, runWithOwner, Show } from 'solid-js'
 import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from './index'
@@ -23,7 +24,7 @@ import type { Delivery, WpEvent } from '@bigmistqke/workpad'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
-import { CHAT_ICON } from '../../src/icons.ts'
+import { CHAT_ICON, FOLD_ICON } from '../../src/icons.ts'
 import { bare } from '../../src/client/base.ts'
 import { follow } from '../../src/client/follow.ts'
 import { authorHue, authorName } from './authors'
@@ -444,6 +445,19 @@ function Chat(props: ChatProps) {
               ↘
             </button>
           )}
+          {/* folds the window to its bar and unfolds it, as a click on the bar does: the reader's,
+            kept in this browser (src/client/page/window.ts, which also hides it where nothing folds); a
+            span as a button, as a form's chevron is (plugins/form), the chat being in a form too */}
+          <span
+            role="button"
+            tabindex="0"
+            class="wp-window-button wp-window-fold"
+            data-wp-unfold
+            aria-expanded="true"
+            title="Fold"
+            aria-label="Fold"
+            innerHTML={FOLD_ICON}
+          />
         </div>
       </Show>
       <div class="wp-chat-home">{home}</div>

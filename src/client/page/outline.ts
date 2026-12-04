@@ -18,6 +18,7 @@ import { land } from '../scroll'
 import { bottomBar } from './bar'
 import { coverDock, dock, isDocked, undock } from './dock'
 import { chatsOf, jumpTo, openInPlace, question } from './waiting'
+import { unfoldTo } from './window'
 
 const ID = 'wp-outline'
 const FILTER_KEY = 'wp-outline-filter'
@@ -229,6 +230,8 @@ function draw(opening = false) {
 function goToChat(win: HTMLElement) {
   if (isDocked(win.dataset.chat!)) return
   openInPlace(win)
+  // folded by the reader (page/window.ts), and the form it is in: unfolded, to read it
+  unfoldTo(win)
   const unread = new Set(api.unread().map(e => e.id))
   for (const m of document.querySelectorAll('.wp-chat-message.wp-chat-fresh')) m.classList.remove('wp-chat-fresh')
   const fresh = [...win.querySelectorAll<HTMLElement>('.wp-chat-home [data-wp-message]')].filter(m =>

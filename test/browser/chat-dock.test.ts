@@ -58,7 +58,7 @@ test(
     assert.equal(await docked(page), '', 'nothing docked')
     const dockButton = win.locator('[data-wp-chat-dock]')
     assert.equal(await dockButton.getAttribute('aria-pressed'), 'false')
-    // an icon, nothing around it, its glyph where the messages below end
+    // an icon, nothing around it; the bar's last icon (the chevron, after it) where the messages below end
     const look = await dockButton.evaluate(el => {
       const s = getComputedStyle(el)
       const bar = el.parentElement!.getBoundingClientRect()
@@ -66,7 +66,7 @@ test(
       return {
         border: s.borderTopWidth,
         background: s.backgroundColor,
-        gap: Math.round(bar.right - el.getBoundingClientRect().right),
+        gap: Math.round(bar.right - el.parentElement!.lastElementChild!.getBoundingClientRect().right),
         inset: Math.round(bar.right - messages.right),
       }
     })
@@ -164,11 +164,12 @@ test(
     const newer = page.locator('.wp-chat-window[data-chat=newer] > .wp-window-bar')
     await until('counted', async () => (await newer.locator('.wp-unread-badge').textContent()) === '2' || null)
     assert.equal(await docked(page), 'older', 'nothing docked by itself')
-    // its window's bar: the badge, the number alone, left of its ↘
+    // its window's bar: the badge, the number alone, left of its ↘, then the chevron that folds it
     assert.deepEqual(await newer.evaluate(bar => [...bar.children].map(c => c.className)), [
       'wp-window-name',
       'wp-unread-badge',
       'wp-window-button',
+      'wp-window-button wp-window-fold',
     ])
     assert.equal((await newer.innerText()).replace(/\s+/g, ''), 'newer2↘', 'no count, no "new"')
 

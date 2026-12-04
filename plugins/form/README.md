@@ -125,6 +125,16 @@ serif). Directly in a grid, tabs or a timeline, a
 form is an item as it is, the label its title: in a grid the form is the
 card, not a card around a form.
 
+**Folding an open form.** The chevron at the end of an open form's bar,
+or a click on the bar (not on a link in its title), folds the form to its
+bar, and unfolds it. Folded, it keeps its title and where it stands
+("● unanswered"), and it still waits for an answer: it is counted in the
+page's bar, ☰ and the overview, and going to it from there, or by a
+`#form:<name>` link, unfolds it. What the reader folded is theirs, kept
+in their browser per page across reloads and the page's updates. One part
+shown alone (`/<page>/~form:<name>`) or a page without its chrome has no
+chevron. A finished form folds its own way (below).
+
 Finished (an agent received or handled the answer, or it was settled), the
 window folds: its bar says ✓ and the question's first sentence ("received
 by …" while an agent is on it, "in the chat" for one settled there), with
@@ -140,7 +150,7 @@ the bar opens that chat under the question, every message and its box, to talk i
 until it is answered: a card on a page of follow-ups whose button starts
 the work. It shows folded to its bar, its title and "● parked" (muted, no
 "● unanswered"); a click on the bar, or its chevron, unfolds it, button and
-all. It is not counted as open anywhere (the page's counts, the overview,
+all, as for any open form. It is not counted as open anywhere (the page's counts, the overview,
 `workpad status`, the turn-end check); an answer to it is handed out as any
 form's, and from then on it is a form like any other.
 

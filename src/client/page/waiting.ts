@@ -20,6 +20,7 @@ import { bare } from '../base'
 import { land, reveal } from '../scroll'
 import { cycle, topOf, type Cycle } from './cycle'
 import { badge, isDocked, oneLine, undock } from './dock'
+import { unfoldTo } from './window'
 import { QUESTIONS_HASH, UNREAD_HASH, WAITING_HASH } from './elsewhere'
 
 let main: HTMLElement
@@ -244,6 +245,8 @@ function reopen(form: HTMLFormElement) {
   const by = status ? decidedBy(name, status.state, status.last) : null
   if (by) reopened.set(name, by)
   for (const win of chatsOf(form)) unfolded.delete(win.dataset.chat!)
+  // the reader folded it while it was open: open again, it shows whole (page/window.ts)
+  unfoldTo(form)
   show(forms)
 }
 
@@ -386,7 +389,9 @@ export function jumpTo(target: HTMLElement) {
   // a message shown first (what holds it opens); then landed on as a link lands: its start at the
   // top of the view, so a question is read from its beginning, not from its middle (a tall form),
   // and a message is not its chat centred around it
+  // a form the reader folded unfolds (page/window.ts); what holds a message does on its reveal
   if (!(target instanceof HTMLFormElement)) target = reveal(target)
+  else unfoldTo(target)
   land(target)
   if (target instanceof HTMLFormElement && target.hasAttribute('data-wp-open'))
     target

@@ -814,7 +814,13 @@ Not started.
   scroll, and its place says "in the dock" (a click on that brings it
   back). One chat at a time: docking another puts the first back, and the
   panel's ✕ does too. Nothing docks by itself when the agent writes. The
-  docked chat stays docked in your browser.
+  docked chat stays docked in your browser. An open form and a chat fold
+  to their bar: the chevron at the bar's end, or a click on the bar, folds
+  it and unfolds it. Folded, an open form still says "● unanswered" and
+  still waits for you; a folded chat's bar still counts its unread
+  messages, and a new one unfolds nothing. Your browser keeps what you
+  folded, per page; going to it from ☰, a pill or a link unfolds it. One
+  part shown alone, or a page without its chrome, folds nothing.
 - **What waits for you.** Your to-do, not whether an agent's process runs:
   a question you haven't answered (or one the agent asks again), and a
   message from the agent you haven't read (a reply to your comment, a chat

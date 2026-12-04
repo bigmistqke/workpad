@@ -10,6 +10,7 @@ import { definePlugin, type Plugin } from '@bigmistqke/workpad'
 import { anchorTaken, html, raw, type Block, type DirectiveContext } from '@bigmistqke/workpad'
 import { chatThread } from '../chat/index.ts'
 import { isQuestionName } from '../../src/status.ts'
+import { FOLD_ICON } from '../../src/icons.ts'
 import { builtinPublic } from '../../src/package.ts'
 
 const style = 'style.css'
@@ -57,10 +58,10 @@ function markExplained(nodes: Node[]) {
   nodes.forEach(walk)
 }
 
-// a parked form's chevron: › folded, turned down unfolded (style.css)
-const UNFOLD = raw(
-  '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>',
-)
+// a form's chevron: folds its window to its bar and unfolds it (src/client/page/window.ts). A span
+// acting as a button, not a <button>: the first button of a form is taken for its send button (Enter
+// in a field, a script's `form button`), and this one sends nothing
+const FOLD = raw(FOLD_ICON)
 
 const recommendedTag = html`<span class="wp-form-recommended">recommended</span>`
 
@@ -215,15 +216,15 @@ const form: Block = {
       ? html`<span class="wp-window-title" data-wp-title ${c.label ? raw(' data-wp-label') : ''}>${raw(titleHtml)}</span>`
       : ''
     // parked (`parked`): an idea set aside, which waits for no one until answered (the core marks it
-    // data-wp-parked then: src/client/forms.ts). Its window is folded to its bar, which unfolds it, as
-    // its chevron does (src/client/page/window.ts)
+    // data-wp-parked then: src/client/forms.ts). Its window starts folded to its bar. Any form's
+    // chevron, or a click on its bar, folds and unfolds it, the reader's choice kept in this browser
+    // (src/client/page/window.ts)
     const parked = 'parked' in c.attrs
     return html`${!id ? anchorTaken('form', name) : ''}
       <form name="${name}" class="wp-form wp-window" ${id ? html` id="${id}"` : ''}${parked ? raw(' data-parked') : ''}>
         <div class="wp-window-bar wp-form-bar">
-          <span class="wp-window-name">${title}</span><span class="wp-form-marks">${badges && raw(badges)}<span class="wp-window-state wp-form-state"></span></span>${parked
-            ? html`<button type="button" class="wp-window-button wp-form-unfold" data-wp-unfold aria-expanded="false" title="Unfold" aria-label="Unfold">${UNFOLD}</button>`
-            : ''}
+          <span class="wp-window-name">${title}</span><span class="wp-form-marks">${badges && raw(badges)}<span class="wp-window-state wp-form-state"></span></span
+          ><span role="button" tabindex="0" class="wp-window-button wp-window-fold" data-wp-unfold aria-expanded="true" title="Fold" aria-label="Fold">${FOLD}</span>
         </div>
         <div class="wp-window-body wp-form-body">
           ${raw(body)}${!hasButton && html`<p><button class="wp-primary">Send</button></p>`}${thread}

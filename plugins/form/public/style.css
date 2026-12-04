@@ -90,31 +90,19 @@ form.wp-form.wp-window {
   overflow: visible;
   padding-block: var(--space-2xs);
 }
-/* parked (`parked`, marked data-wp-parked while unanswered): folded to its bar, which unfolds it
-   (src/client/page/window.ts sets data-wp-unfolded), its chevron turned down then. Answered, it is
-   an open form again, without the chevron */
-form.wp-form[data-wp-parked] > .wp-form-bar {
-  cursor: pointer;
-}
-form.wp-form[data-wp-parked]:not([data-wp-unfolded]) > .wp-form-body {
+/* folded to its bar (src/client/page/window.ts marks it data-wp-collapsed: the reader's chevron or a
+   click on the bar; a parked form, marked data-wp-parked while unanswered, starts so). Its bar keeps
+   its title and where it stands; a finished form folds its own way (base.css form[data-wp-folded]) */
+form.wp-form[data-wp-collapsed]:not([data-wp-folded]) > .wp-form-body {
   display: none;
 }
 /* folded, a card of a grid is only as tall as its bar, not the row an unfolded one stretches */
-form.wp-form[data-wp-parked]:not([data-wp-unfolded]) {
+form.wp-form[data-wp-collapsed]:not([data-wp-folded]) {
   align-self: start;
 }
-form.wp-form[data-wp-parked]:not([data-wp-unfolded]) > .wp-form-bar {
+form.wp-form[data-wp-collapsed]:not([data-wp-folded]) > .wp-form-bar {
   border-bottom: 0;
   border-radius: var(--radius, 6px);
-}
-form.wp-form:not([data-wp-parked]) > .wp-form-bar > .wp-form-unfold {
-  display: none;
-}
-.wp-form-unfold svg {
-  transition: rotate 0.15s;
-}
-form.wp-form[data-wp-unfolded] > .wp-form-bar > .wp-form-unfold svg {
-  rotate: 90deg;
 }
 /* an action's label (plugins/action), as a heading of the page's third level (base.css) */
 .wp-form-title {

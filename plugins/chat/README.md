@@ -21,6 +21,13 @@ talking while reading elsewhere: it lifts into one panel above the page's
 bar, which stays while the page scrolls, and its place says "in the dock".
 One at a time, kept in their browser; ✕ puts it back.
 
+The chevron at the end of a chat's bar, or a click on the bar, folds the
+chat to its bar and unfolds it, kept in the reader's browser per page. A
+folded chat's bar still shows its unread badge, and a new message unfolds
+nothing; ☰'s row for it, or a `#chat:<name>` link, does. Docked, it stays
+folded for when it is back. A chat in a message, one on a part shown
+alone, or one on a page without its chrome, has no chevron.
+
 Each message shows when it was written, right after who wrote it (`09:14`,
 the full date on hover), and a divider names each new day (Today,
 Yesterday, the weekday, then the date): from the time the server logged it,
