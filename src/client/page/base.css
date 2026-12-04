@@ -2029,7 +2029,12 @@ input.wp-board-search::placeholder {
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 3px;
+  /* as tall as one with a number, when it holds its icon alone (a row of ☰'s panel): no line of
+     text then gives it its height, so it shrank to the icon's */
+  min-height: 1.6em;
+  padding-inline: 6px;
   text-decoration: none;
 }
 .wp-count-pill > svg {
