@@ -2040,6 +2040,22 @@ input.wp-board-search::placeholder {
   min-width: 0;
   padding-right: var(--space-sm);
 }
+/* a question's chat count: a target of its own, to the chat */
+.wp-outline-talk {
+  flex: none;
+  padding: 0 var(--space-xs);
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.wp-outline-talk:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.wp-outline-talk:hover .wp-outline-note {
+  color: var(--text);
+}
 /* a row's ↘: muted, the accent while its chat is docked (as the chat's own ↘) */
 .wp-outline-dock {
   flex: none;

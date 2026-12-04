@@ -131,8 +131,9 @@ const chatCount = (row: Extract<Row, { kind: 'chat' }>, icon = false) =>
       : ''
 
 /**
- * A row, and beside it the ↘ of the chat it stands for (a chat's, or a question's own chat with
- * messages): the same as the chat's ↘ on the page, so ☰ docks it and puts it back too.
+ * A row, and beside it what its chat takes: a question's row goes to the question; its own chat's
+ * count, beside it, to that chat; the ↘ docks the chat (a chat's, or a question's own chat with
+ * messages), as the chat's ↘ on the page does, and puts it back.
  */
 function drawRow(row: Row, i: number) {
   if (row.kind === 'section') return rowButton(row, i)
@@ -140,8 +141,19 @@ function drawRow(row: Row, i: number) {
   if (!chat) return html`<div class="wp-outline-item">${rowButton(row, i)}</div>`
   const name = chat.win.dataset.chat!
   const docked = isDocked(name)
+  const talk =
+    row.kind === 'form' && row.own && (row.own.unread || row.own.messages)
+      ? html`<button
+          type="button"
+          class="wp-outline-talk"
+          data-row="${String(i)}"
+          title="${row.own.unread ? 'Open its chat at what you haven’t read' : 'Open its chat'}"
+        >
+          ${chatCount(row.own, true)}
+        </button>`
+      : ''
   return html`<div class="wp-outline-item">
-    ${rowButton(row, i)}<button
+    ${rowButton(row, i)}${talk}<button
       type="button"
       class="wp-outline-dock"
       data-dock="${name}"
@@ -172,7 +184,6 @@ function rowButton(row: Row, i: number) {
           ? html`<span class="wp-count-pill" title="waiting for your answer">${raw(QUESTION_ICON)}</span>`
           : raw(QUESTION_ICON)}</span
       ><span class="wp-outline-title">${question(row.form)}</span>
-      ${row.own ? chatCount(row.own, true) : ''}
       ${done && !open ? html`<span class="wp-outline-done" title="decided">✓</span>` : ''}
     </button>`
   }
@@ -277,11 +288,17 @@ export function trackOutline(root: HTMLElement, core: Api) {
       else dock(name)
       return
     }
+    // a question's chat count: its chat, open in place
+    const talk = target.closest<HTMLElement>('.wp-outline-talk')
+    const talked = talk && shown[Number(talk.dataset.row)]
+    if (talked && talked.kind === 'form' && talked.own) {
+      panel.hidePopover()
+      return goToChat(talked.own.win)
+    }
     const row = shown[Number(target.closest<HTMLElement>('.wp-outline-row')?.dataset.row)]
     if (!row || row.kind === 'section') return
     panel.hidePopover()
-    // a question with unread talk opens at its chat, as its chat's own row did
-    if (row.kind === 'form') row.own?.unread ? goToChat(row.own.win) : jumpTo(row.form)
+    if (row.kind === 'form') jumpTo(row.form)
     else goToChat(row.win)
   })
   api.forms.on(() => draw())

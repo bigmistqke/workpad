@@ -41,7 +41,7 @@ const rows = (page: Page) =>
     els.map(el =>
       el.classList.contains('wp-outline-section')
         ? `§ ${el.textContent!.trim()}`
-        : `${(el as HTMLElement).dataset.nested !== undefined ? '  ' : ''}${(el as HTMLElement).dataset.kind} ${el.querySelector('.wp-outline-title')!.textContent!.trim()}${el.hasAttribute('data-quiet') ? ' (quiet)' : ''}${el.querySelector('.wp-count-pill') ? ` [${[...el.querySelectorAll('.wp-count-pill')].map(p => p.textContent!.trim() || 'pill').join(' ')}]` : ''}${el.querySelector('.wp-outline-done') ? ' ✓' : ''}`,
+        : `${(el as HTMLElement).dataset.nested !== undefined ? '  ' : ''}${(el as HTMLElement).dataset.kind} ${el.querySelector('.wp-outline-title')!.textContent!.trim()}${el.hasAttribute('data-quiet') ? ' (quiet)' : ''}${(el.closest('.wp-outline-item') ?? el).querySelector('.wp-count-pill') ? ` [${[...(el.closest('.wp-outline-item') ?? el).querySelectorAll('.wp-count-pill')].map(p => p.textContent!.trim() || 'pill').join(' ')}]` : ''}${el.querySelector('.wp-outline-done') ? ' ✓' : ''}`,
     ),
   )
 
@@ -181,11 +181,11 @@ test(
     await page.mouse.click(300, 300)
     assert.ok(await panel.isHidden(), 'a click outside closes it')
 
-    // a question with unread talk: the panel closes, the page at the question, its chat open there,
+    // a question's chat count: the panel closes, the page at the question, its chat open there,
     // its new marked
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
     await menu.click()
-    await panel.locator('.wp-outline-row[data-form=strategy]').click()
+    await panel.locator('.wp-outline-item:has(.wp-outline-row[data-form=strategy]) .wp-outline-talk').click()
     assert.ok(await panel.isHidden())
     await until('at its question', () =>
       page.evaluate(() => {

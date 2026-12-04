@@ -844,9 +844,10 @@ Not started.
   question under it, and the page's own chat under
   "Page". **Needs you | All** at its foot: Needs you (the default) leaves
   out settled questions and chats with nothing unread, All shows them
-  muted (a finished question with ✓); your choice is kept. A row takes you
-  there: the page goes to the question, its chat open in place with the
-  new messages marked. Esc or a click outside closes it. The tab title
+  muted (a finished question with ✓); your choice is kept. A question's row
+  takes you to the question; its chat's count, beside it, to that chat, open
+  in place with the new messages marked; its ↘ docks the chat, or puts it
+  back. Esc or a click outside closes it. The tab title
   gets a `(!n)` prefix.
 - **Where what you sent went.** Beside an answer, a chat message or a
   comment, in a small line: "no one follows this page — it waits until an
