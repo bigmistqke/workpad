@@ -48,7 +48,7 @@ test('a badge ending a title: on its first line at the right, the title wrapping
   const long = places.filter(p => p.text !== 'ok')
   assert.deepEqual(
     long.map(p => p.text),
-    ['done', 'parked', 'asked', 'waiting'],
+    ['done', 'parked', 'waiting'],
   )
   for (const p of places) {
     assert.ok(p.firstLine, `${p.text}: on the title's first line`)
@@ -56,6 +56,26 @@ test('a badge ending a title: on its first line at the right, the title wrapping
     assert.ok(p.clear, `${p.text}: nothing under the title before it ends`)
   }
   for (const p of long) assert.ok(p.wraps, `${p.text}: the long title wraps`)
+  // a form's badge leaves its title for the bar's marks, at the right of the title, centred on the
+  // title's first line, with where the form stands under it
+  const form = await page.$eval('form[name=q] > .wp-form-bar', bar => {
+    const title = bar.querySelector('.wp-window-title')!.getBoundingClientRect()
+    const badge = bar.querySelector('.wp-form-marks > .wp-badge')!.getBoundingClientRect()
+    const line = parseFloat(getComputedStyle(bar.querySelector('.wp-window-title')!).lineHeight)
+    return {
+      text: bar.querySelector('.wp-form-marks > .wp-badge')!.textContent,
+      inTitle: !!bar.querySelector('.wp-window-title .wp-badge'),
+      middle: badge.top + badge.height / 2 - title.top,
+      line,
+      right: badge.left >= title.right,
+      wraps: title.height > line * 1.5,
+    }
+  })
+  assert.equal(form.text, 'asked')
+  assert.ok(!form.inTitle, "the form's badge is not in its title")
+  assert.ok(form.middle > 0 && form.middle < form.line, `on the title's first line (${form.middle}px down)`)
+  assert.ok(form.right, 'right of the title')
+  assert.ok(form.wraps, "the form's long title wraps")
   // the heading's id: its own words, without the badge, so a link to it holds while the badge changes
   assert.equal(await page.$eval('h2', h => h.id), 'a-rather-long-title-that-cannot-fit-on-one-line-in-a-narrow-card-at-all-nor-in-a-timeline-step-nor-in-a-heading-of-the-page')
   assert.deepEqual(errors, [])
