@@ -292,8 +292,12 @@ test(
     const bar = form.locator('.wp-folded-chat')
     const win = form.locator('.wp-chat-window')
     assert.ok(await win.isHidden(), 'folded: no messages')
+    const before = await page.evaluate(() => scrollY)
     await bar.locator('.wp-folded-chat-open').click()
     await win.locator('textarea').waitFor({ state: 'visible' })
+    // it opens where its bar was: the page does not scroll it to the top
+    await page.waitForTimeout(300)
+    assert.equal(await page.evaluate(() => scrollY), before, 'the page stays where it was')
     assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-folded')), 'still folded')
     assert.ok(await form.locator('input[type=radio]').first().isHidden(), 'its options still hidden')
     assert.ok(await win.locator('.wp-chat-message').first().isVisible(), 'every message')

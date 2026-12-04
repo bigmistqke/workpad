@@ -409,7 +409,7 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     order: -1,
     when: () => lateAnswers().length > 0,
   })
-  // a finished form: a chat's bar opens that chat under it, every message and its box (back from the
+  // a finished form: a chat's bar opens that chat in its place, every message and its box (back from the
   // dock when it is there), its ↘ docks it; the chat's own bar, clicked, folds it again. Anywhere else
   // opens the form again, to change the answer
   main.addEventListener('click', e => {
@@ -432,8 +432,8 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     }
     if (win) {
       if (isDocked(win.dataset.chat!)) undock()
+      // it opens where its bar was, under the reader's pointer: the page doesn't move
       openInPlace(win)
-      land(win)
       return
     }
     reopen(form)
