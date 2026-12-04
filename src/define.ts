@@ -592,6 +592,33 @@ export interface IndexProgress {
   stale: boolean
 }
 
+/**
+ * A chat with messages, as the overview's conversations list it (src/conversations.ts): on which
+ * page, what was said last and when, what the reader hasn't read, and who hears its page.
+ */
+export interface IndexChat {
+  page: string
+  /** its page's title as text (PageStatus.title) */
+  title: string
+  /** the chat's name (`page`: the page's own chat) */
+  chat: string
+  /**
+   * what the row names it after its page: nothing for the page's own chat, the question for a
+   * form's (its text, else its name), the chat's name for any other
+   */
+  label: string
+  /** where it is: its page's address and `#chat:<name>` */
+  url: string
+  /** the first line of its last message */
+  last: string
+  /** when its last message came, in ms */
+  ts: number
+  /** the agent's messages in it the reader hasn't read */
+  unread: number
+  /** who hears its page (PageStatus.subscribers), each by the name they gave themselves, else their id */
+  hears: string[]
+}
+
 /** A project, as the shared server's index gives it (/api/index, the overview). */
 export interface IndexProject {
   entry: string
@@ -605,6 +632,8 @@ export interface IndexProject {
   pages: IndexPage[]
   /** when one of its pages was last updated (IndexPage.updated); 0 without pages */
   active: number
+  /** its chats with messages, the latest active first: the overview's conversations */
+  chats: IndexChat[]
   error?: string
 }
 
@@ -620,6 +649,8 @@ export interface PagesSource extends StoredBase {
    */
   projects?: (IndexProject & { files: boolean })[]
   note?: string
+  /** a folder's own chats with messages, the latest active first: its overview's conversations */
+  chats?: IndexChat[]
 }
 
 /** What the core offers the pages on the server: how files are served and linked. */

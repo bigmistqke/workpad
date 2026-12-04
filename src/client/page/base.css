@@ -1642,6 +1642,59 @@ input.wp-board-search::placeholder {
 .wp-board-empty .wp-board-cards a:hover {
   text-decoration: underline;
 }
+/* the overview's conversations (pages/conversations.ts): a window above the pages, its rows the
+   board's: the page in the windows' title face, the chat after it, the last message's first line
+   muted and cut to one line, when it came under it; the unread pill and whether an agent hears the
+   page at the right. The whole row goes to the chat; the rest fold under "Show all" */
+.wp-convos.wp-window {
+  max-width: 44rem;
+  margin: 0 0 var(--rhythm);
+}
+.wp-convo-chat {
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  color: var(--muted);
+}
+.wp-convo-chat::before {
+  content: ' · ';
+}
+.wp-convo-last {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wp-convo-listens {
+  font-size: var(--ui-tiny);
+  line-height: 1.6;
+  padding: 0 6px;
+  white-space: nowrap;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+}
+.wp-convos-more {
+  margin: 0;
+  border: 0;
+}
+.wp-convos-more > summary,
+.wp-body .wp-convos-more[open] > summary {
+  position: static;
+  background: none;
+  padding: var(--space-sm) var(--wp-window-pad);
+  border-top: var(--hairline) solid var(--border);
+  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  color: var(--accent);
+  cursor: pointer;
+}
+.wp-convos-more > summary:hover {
+  color: var(--text);
+}
+.wp-convos-more > :not(summary) {
+  margin-left: 0;
+}
+.wp-convos-more > .wp-board-cards {
+  border-top: var(--hairline) solid var(--border);
+}
 /* a project's files in its column (the shared server's overview): rows like its pages above them,
    the fold and its folders a quiet row each, none of a details' band or indent */
 .wp-folded-documents,

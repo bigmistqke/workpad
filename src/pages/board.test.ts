@@ -38,6 +38,7 @@ function project(label: string, pages: IndexPage[]): IndexProject {
     base: `/rg/${label}`,
     pages: sorted,
     active: sorted[0]?.updated ?? 0,
+    chats: [],
   }
 }
 

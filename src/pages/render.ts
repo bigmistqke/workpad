@@ -17,6 +17,7 @@ import type { BlockGroup, IndexPage, Plugin, RenderContext, Rendered, StoredPage
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
 import { isWorkpadFile } from './theme.ts'
 import { ACTIVE_FOR, byProject, byState, total, withoutPages, type Card, type ProjectColumn, type Waiting } from './board.ts'
+import { conversations } from './conversations.ts'
 
 type PagesPage = Extract<StoredPage, { kind: 'pages' }>
 type FolderPage = Extract<StoredPage, { kind: 'folder' }>
@@ -808,7 +809,10 @@ export function createRender(
         </p>`
         if (page.projects) {
           // no heading: the page's top bar names it, and the board starts right under that bar
-          const view = html`${board(page.projects, Date.now())}
+          const chats = page.projects.flatMap(p =>
+            p.chats.map(c => ({ ...c, project: page.projects!.length > 1 ? p.label : undefined })),
+          )
+          const view = html`${conversations(chats)}${board(page.projects, Date.now())}
             ${page.note ? html`<p class="wp-meta">${page.note}</p>` : html`${project.files && documentList(ctx)}${footer}`}`
           return { html: view, title: project.name, islands: {}, styles: [] }
         }
@@ -817,7 +821,7 @@ export function createRender(
           : html`<p class="wp-meta">No pages yet.</p>`
         const view = page.id
           ? html`<h1>${page.id}</h1>
-              ${list}
+              ${conversations(page.chats ?? [])}${list}
               <p class="wp-meta">${page.file}</p>`
           : html`<h1>${project.name}</h1>
               ${list}${project.files && documentList(ctx)}${footer}`

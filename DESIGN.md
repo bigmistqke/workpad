@@ -211,6 +211,18 @@ config only says what the server serves, and so what boxes it may be given
   column rather than marked down a list. Its rows leave out the project's
   name, the one project there is; its documents and where it is stay under
   the board. A project without pages keeps the plain "No pages yet".
+- **Conversations above the pages.** Many sessions at once each talk on a
+  page of their own, so the overview lists the chats going on across them
+  first (`src/conversations.ts` from the status and the log, drawn by
+  `src/pages/conversations.ts`): a window of rows in the board's style, the
+  latest message first, each its page and (unless it is the page's own chat)
+  the chat, as its question for a form's; the first line of its last message,
+  when it came, the unread as the shared `.wp-count-pill`, and "agent listens"
+  when the page's subscribers (who hears it, roles included) aren't empty.
+  The row is a link to `page#chat:<name>`. The eight latest show, the rest
+  fold under *Show all*: a count, not a window of days, so a quiet week still
+  shows where the talk stopped. An archived page has left the pages and the
+  log, so its chats are gone too. A folder's overview lists its own folder's.
 - **What waits elsewhere, by project.** A page's menu of other pages with
   something waiting (`src/client/page/elsewhere.ts`) asks the shared server
   for its entry (`/api/index?entry=`) as well as its own project, and lists

@@ -79,6 +79,7 @@ import {
 } from './status.ts'
 import { formsIn, headingTitle, messageForms } from './pages/markdown.ts'
 import { projectIndex } from './project-index.ts'
+import { conversationsOf } from './conversations.ts'
 import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
 
 /**
@@ -98,6 +99,7 @@ import { build, type BuildResult } from './build.ts'
 import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pluginParts, type Render, type SetUp } from './document.ts'
 import { inside, isRepoId, pageSource, servedSite, within } from './site.ts'
 import type {
+  IndexChat,
   Listener,
   PageSource,
   PageStatus,
@@ -147,6 +149,8 @@ export interface WorkpadServer {
   upgrade(req: IncomingMessage, conn: Duplex, head: Buffer): void
   /** what is open on each page (or on `page` and below), as /api/status gives it */
   status(page?: string | null): Promise<PageStatus[]>
+  /** the same, with the chats with messages on those pages, the latest active first (src/conversations.ts) */
+  conversations(page?: string | null): Promise<{ statuses: PageStatus[]; chats: IndexChat[] }>
   /**
    * A list the API answers with (state.ts), as GET /api/<what> gives it: `projects`, `pages`,
    * `forms`, `chats`, `subscriptions` or `agents`, filtered by the query. The shared server asks
@@ -579,7 +583,7 @@ export function createServer(
   const ownIndex = async () => ({
     ...(await projectIndex(
       { entry: entry ?? '', group: '', name: projectName(), label: projectName(), dir: project.dir, base },
-      () => status(null),
+      () => conversations(null),
       project.eventsFile,
     )),
     // its documents are listed under the board, as under the list it had (render.ts)
@@ -587,6 +591,12 @@ export function createServer(
   })
   const status = async (only: string | null): Promise<PageStatus[]> =>
     (await snapshot(pagesIn(project.pagesDir).filter(p => !only || p.id === only || p.id.startsWith(only + '/')))).pages
+
+  /** The status of the pages below `only`, and their chats with messages (src/conversations.ts), from one snapshot. */
+  const conversations = async (only: string | null) => {
+    const source = await stateSource(only)
+    return { statuses: source.statuses, chats: conversationsOf(source) }
+  }
 
   /** A list of pages, with when each was last answered and how much waits on it, from one status. */
   async function withStatus(pages: PagesSource['pages']): Promise<PagesSource['pages']> {
@@ -1255,6 +1265,8 @@ export function createServer(
       if (!found.id && overview) Object.assign(found, await overview())
       // a project's own overview is a board as well, of its own pages: the same columns by state
       else if (!found.id && found.pages.length) Object.assign(found, { projects: [await ownIndex()] })
+      // a folder's lists its own chats above its pages
+      else if (found.id) found.chats = (await conversations(found.id)).chats
     }
     return { page: found }
   }
@@ -1674,6 +1686,7 @@ export function createServer(
     onListeners: fn => registry.onChange(fn),
     unfollowed,
     status: (page = null) => status(page),
+    conversations: (page = null) => conversations(page),
     read: readList,
     stream,
     config,

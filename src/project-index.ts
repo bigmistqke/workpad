@@ -1,25 +1,27 @@
 // A project as the board gives it (src/pages/board.ts): its pages, the latest changed first, with
-// what waits on each and the progress running on it. The shared server's overview has one per
-// project it serves; a project's own server has its own at `/`, a board of one.
+// what waits on each and the progress running on it, and its conversations (src/conversations.ts).
+// The shared server's overview has one per project it serves; a project's own server has its own at
+// `/`, a board of one.
 import fs from 'node:fs'
 import { readEvents } from './events.ts'
 import { isStale, running } from '../plugins/progress/state.ts'
-import type { IndexPage, IndexProject, PageStatus } from './define.ts'
+import type { IndexChat, IndexPage, IndexProject, PageStatus } from './define.ts'
 
 /** Who the project is on the board: everything of an IndexProject but its pages. */
 export type ProjectLabel = Pick<IndexProject, 'entry' | 'group' | 'name' | 'label' | 'dir' | 'base'>
 
-/** A project's pages and what waits on each, from its pages' status and its log. */
+/** A project's pages and what waits on each, from its pages' status and its log; its chats as they come. */
 export async function projectIndex(
   at: ProjectLabel,
-  status: () => Promise<PageStatus[]>,
+  status: () => Promise<{ statuses: PageStatus[]; chats: IndexChat[] }>,
   eventsFile: string,
 ): Promise<IndexProject> {
   let statuses: PageStatus[]
+  let chats: IndexChat[]
   try {
-    statuses = await status()
+    ;({ statuses, chats } = await status())
   } catch (err) {
-    return { ...at, pages: [], active: 0, error: (err as Error).message }
+    return { ...at, pages: [], active: 0, chats: [], error: (err as Error).message }
   }
   // each page's running progress, the one moved last (plugins/progress): its line on the card
   const now = Date.now()
@@ -41,7 +43,7 @@ export async function projectIndex(
       progress: runs.get(p.page) ?? null,
     }))
     .toSorted((a, b) => b.updated - a.updated)
-  return { ...at, pages, active: pages[0]?.updated ?? 0 }
+  return { ...at, pages, active: pages[0]?.updated ?? 0, chats }
 }
 
 const mtimeOf = (file: string) => {

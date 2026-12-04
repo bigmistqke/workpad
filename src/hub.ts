@@ -261,7 +261,7 @@ export function createHub({
         dir: s.dir,
         base: s.base,
       },
-      () => s.server.status(),
+      () => s.server.conversations(),
       s.project.eventsFile,
     )
   const index = () => Promise.all([...served.values()].map(indexOf))

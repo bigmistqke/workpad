@@ -182,6 +182,11 @@ without the machine config.
   and what waits on it, or, with the switch, a column per project, its
   documents folded under its pages. Projects without pages are folded at the
   end, under the server's version and the folders it is boxed to.
+- **Conversations sit above the pages:** every chat with messages, the newest
+  first, each with its page (and its question, for a form's chat), the first
+  line of its last message, when that was, how many you haven't read and
+  whether an agent listens. A click opens the chat in place. The eight latest
+  show, the rest fold under *Show all*; a folder's overview lists its own.
 - **Every page's menu of what waits elsewhere** (the inbox in its header)
   lists the other projects of its entry too, under each project's name.
 - **Commands work as before,** in the project's folder: `show`, `url`,
