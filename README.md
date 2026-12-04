@@ -882,6 +882,15 @@ Not started.
   `?theme=dark` pins the theme. `::chat{name=page fill}` alone on such a
   page fills the window: a chat without a frame or bar, its messages
   scrolling above the box.
+- **One part alone.** `/<page>/~<part>` shows one part of a page, by the
+  name a link uses: `~chat:notes` (a chat block, filling the window),
+  `~form:pick`, or a heading's anchor, `~the-pieces`, for that heading and
+  what follows it up to the next heading of its level. Only that part is
+  rendered, live, its forms and chats working. The header stays, its path
+  going on into the part (`workpad / design / round-table / The pieces`),
+  the page's name a link back to all of it; add `?chrome=none` for the part
+  bare. A part the page doesn't have lists those it has.
+  `workpad show <page>/~<part>` prints its address.
 - **Reading.** Updates keep your place: focus, typed values, open
   `<details>` and scroll. A frame with breadcrumbs, the time of the last
   update and a theme toggle. Numbered headings. An overview of the

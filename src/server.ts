@@ -5,6 +5,7 @@
 //
 //   /                the overview: the project's pages
 //   /<page>          a page from .workpad/pages/<page>.md
+//   /<page>/~<part>  one part of it alone: chat:<name>, form:<name>, or a heading's section (parts.ts)
 //   /-/<path>        a file of the project, from the repository (unless the config sets files: false)
 //   /_/docs          how to write pages here: markdown, and each plugin's docs
 //   /_/file/<path>   a file a plugin asked to serve (its client, a stylesheet)
@@ -55,6 +56,7 @@ import {
 } from './state.ts'
 import { FormStateError, holdForms, releaseForms, settleForms } from './formstate.ts'
 import { anchorsOf } from './anchors.ts'
+import { splitPart } from './parts.ts'
 import { checkRole, rolesOf, ROLE, sameRole } from './roles.ts'
 import type { FormDetail } from './pages/markdown.ts'
 import { html, raw } from './html.ts'
@@ -444,7 +446,7 @@ export function createServer(
   })
 
   /** Render a stored page as markdown, with the plugins' blocks, and anything the reader should be told. */
-  async function render(page: StoredPage, view: Pick<RenderContext, 'chrome'> = {}): Promise<Render> {
+  async function render(page: StoredPage, view: Pick<RenderContext, 'chrome' | 'part'> = {}): Promise<Render> {
     const { pages, errors } = await config()
     const notices = errors.map(e => `config: ${(e as Error).message}`)
     if (page.kind === 'page' && page.frontmatterError) notices.push(`frontmatter: ${page.frontmatterError}`)
@@ -1590,7 +1592,8 @@ export function createServer(
         const r = await resolve(q.page ?? '', '/')
         if (!('page' in r)) return sendJson(res, 404, { error: 'notFound' in r ? r.notFound : 'not a page' })
         if (p === '/api/page') return sendJson(res, 200, r.page)
-        const { out, notices } = await render(r.page)
+        // a page's part alone (`/<page>/~<part>`) updates as itself
+        const { out, notices } = await render(r.page, q.part ? { part: q.part } : {})
         return sendJson(res, 200, { ...out, notices, mtime: r.page.mtime, frontmatter: frontmatterOf(r.page) })
       }
       if (p === '/api/watch') {
@@ -1622,12 +1625,18 @@ export function createServer(
         return
       }
 
-      // how the page is shown: `?chrome=none`, the page without the document around it
-      const view: Pick<RenderContext, 'chrome'> = q.chrome === 'none' ? { chrome: 'none' } : {}
-      const path_ = p.replace(/^\/+/, '').replace(/\/+$/, '')
+      // how the page is shown: `?chrome=none`, the page without the document around it; and one
+      // part of it alone, `/<page>/~<part>` (parts.ts)
+      const split = splitPart(p.replace(/^\/+/, ''))
+      const view: Pick<RenderContext, 'chrome' | 'part'> = {
+        ...(q.chrome === 'none' && { chrome: 'none' }),
+        ...(split && { part: split.part }),
+      }
+      const path_ = (split ? split.page : p).replace(/^\/+/, '').replace(/\/+$/, '')
       // a page is named without .md; a repository path is the file's own
       const id = isRepoId(path_) ? path_ : path_.replace(/\.md$/, '')
-      const r = await resolve(id, p)
+      // (a part of a folder is no redirect to the folder: there is none, and it says so)
+      const r = await resolve(id, split ? `/${path_}/` : p)
       if ('redirect' in r) {
         res.writeHead(302, { location: r.redirect + url.search })
         res.end()
@@ -1641,9 +1650,10 @@ export function createServer(
         const said = r.notFound.replace(/[\\`*_[\]{}()<>#!:|~&-]/g, '\\$&')
         const md = `# Not found\n\n${said}\n`
         const missing: PageSource = { kind: 'page', id, file: '', mtime: null, source: md, body: md, frontmatter: {} }
-        return send(res, 404, await page(req, missing, await render(missing, view)))
+        return send(res, 404, await page(req, missing, await render(missing, { chrome: view.chrome })))
       }
-      return send(res, 200, await page(req, r.page, await render(r.page, view)))
+      const shown = await render(r.page, view)
+      return send(res, shown.out.notFound ? 404 : 200, await page(req, r.page, shown))
     } catch (err) {
       console.error(err)
       send(res, 500, String((err as Error)?.stack || err), 'text/plain')

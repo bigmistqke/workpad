@@ -10,6 +10,7 @@ import { markRead, messagesChanged, readsArrived, trackReading, unread as unread
 import { READ, SCROLL, fromReader } from '../status.ts'
 import { blocks, markdown, message } from './markdown'
 import { scrollToAnchor, scrollToTarget } from './scroll'
+import { partOfPath } from '../parts.ts'
 import { reactive } from './reactive'
 import { url } from './base.ts'
 
@@ -38,6 +39,9 @@ interface Handoff {
 const handoff: Handoff = JSON.parse(document.getElementById('wp-page')!.textContent!)
 const root = document.getElementById('wp-root')!
 const page = handoff.id
+// one part of the page alone (`/<page>/~<part>`): its render is the part's
+const part = partOfPath(location.pathname)
+const renderUrl = () => url(`/api/render?page=${encodeURIComponent(page)}${part ? `&part=${encodeURIComponent(part)}` : ''}`)
 const isDir = handoff.kind === 'pages' || handoff.kind === 'folder'
 // a built page has no server: no events, no listeners, no live channel, nothing to record
 const live = handoff.live !== false
@@ -307,7 +311,7 @@ const handle: PageHandle = {
     return () => changeListeners.delete(fn)
   },
   render: async () => {
-    const next = await getJson<RenderedPage>(url(`/api/render?page=${encodeURIComponent(page)}`))
+    const next = await getJson<RenderedPage>(renderUrl())
     nextData = next.data ?? null
     nextFrontmatter = next.frontmatter ?? {}
     return next
@@ -320,7 +324,7 @@ async function caughtUp() {
   let now: number | null
   try {
     now =
-      (await getJson<RenderedPage & { mtime: number | null }>(url(`/api/render?page=${encodeURIComponent(page)}`)))
+      (await getJson<RenderedPage & { mtime: number | null }>(renderUrl()))
         .mtime ?? null
   } catch {
     now = null

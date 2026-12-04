@@ -516,6 +516,8 @@ export interface Rendered {
    * form's input outside any form. Shown above the page, and listed by `workpad check`.
    */
   problems?: string[]
+  /** the part of the page asked for (RenderContext.part) isn't there: served as not found */
+  notFound?: boolean
 }
 
 /** A render as the browser gets it: the core has turned its HTML into strings. */
@@ -706,6 +708,11 @@ export interface RenderContext {
    * and read marks stay, and toasts for errors.
    */
   chrome?: 'none'
+  /**
+   * One part of the page, shown alone (`/<page>/~<part>`): `chat:<name>`, `form:<name>`, or a
+   * heading's anchor (its section). Only it is rendered, and the header's path goes on into it.
+   */
+  part?: string
 }
 
 /**

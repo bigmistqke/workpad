@@ -63,10 +63,10 @@ opencode()). Alone, it says your id and your name.
   },
 
   show: {
-    usage: '<page|file> [<anchor>]',
+    usage: '<page|file>[/~<part>] [<anchor>]',
     summary: "start this project's server if needed, print the page's URL",
     details:
-      "Any file of the project renders too (README.md). Under a shared server that isn't running, says so and starts nothing. With an anchor (`form:logger`, a heading's slug: see `workpad anchors`), the URL opens the page there; one the page doesn't have exits 1. Whoever runs it (--agent, WORKPAD_AGENT, a plugin's session) follows the page, as one that made it with `workpad new` does: it says so on standard error (`you follow <page>`), with what brings its answers (your channel, a listen of yours, or the listen to run), those that waited before you followed it first.",
+      "Any file of the project renders too (README.md). `<page>/~<part>` prints the address of one part of the page alone: `~chat:<name>`, `~form:<name>`, or a heading's slug for its section. Under a shared server that isn't running, says so and starts nothing. With an anchor (`form:logger`, a heading's slug: see `workpad anchors`), the URL opens the page there; one the page doesn't have exits 1. Whoever runs it (--agent, WORKPAD_AGENT, a plugin's session) follows the page, as one that made it with `workpad new` does: it says so on standard error (`you follow <page>`), with what brings its answers (your channel, a listen of yours, or the listen to run), those that waited before you followed it first.",
   },
   url: {
     usage: '<page|file> [<anchor>] [--full]',

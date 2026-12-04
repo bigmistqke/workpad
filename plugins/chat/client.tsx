@@ -128,7 +128,8 @@ function Chat(props: ChatProps) {
   // what the reader is typing, kept until it is sent: a reload, the page's tab sent elsewhere or the
   // chat drawn again loses nothing; per page and chat, as forms keep theirs (the path tells pages,
   // and on a shared server projects, apart)
-  const draftKey = `wp-chat-draft:${location.pathname}|${props.chat}`
+  // (a part of the page alone, `/<page>/~<part>`, is the page's: one draft)
+  const draftKey = `wp-chat-draft:${location.pathname.replace(/\/~[^/]*\/?$/, '')}|${props.chat}`
   const keep = (text: string) => {
     try {
       if (text.trim()) localStorage.setItem(draftKey, text)
