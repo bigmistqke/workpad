@@ -187,7 +187,7 @@ without the machine config.
   view: every chat with messages, the newest first, each with its page, when
   its last message came and how many you haven't read, its question for a
   form's chat, and the first line of that message. A click opens the chat in
-  place. The eight latest show, the rest fold under *Show all*; a folder's
+  place. All of them, the column scrolling; a folder's
   overview lists its own above its pages.
 - **A project's documents are a column too,** after *Quiet* in a project's
   own overview: its markdown files, each with its folder and when it was

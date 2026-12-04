@@ -2,13 +2,11 @@
 // of the board beside its pages, a row each, the latest active first. A row says its page, when its
 // last message came and the messages the reader hasn't read; the chat under it when it isn't the
 // page's own; then that message's first line. The whole row goes to the chat in place on its page
-// (#chat:<name>). The first few show; the rest fold under "Show all".
+// (#chat:<name>). All of them: the column scrolls.
 import { html, raw } from '../html.ts'
 import { CHAT_ICON } from '../icons.ts'
 import type { IndexChat } from '../define.ts'
 
-/** How many rows show before the rest fold away. */
-export const CONVERSATIONS_SHOWN = 8
 
 /** A chat, and the project it is in where projects mix (the shared server's overview). */
 type Row = IndexChat & { project?: string }
@@ -38,22 +36,13 @@ function row(c: Row) {
 export function conversations(chats: Row[]) {
   if (!chats.length) return ''
   const sorted = chats.toSorted((a, b) => b.ts - a.ts)
-  const shown = sorted.slice(0, CONVERSATIONS_SHOWN)
-  const rest = sorted.slice(CONVERSATIONS_SHOWN)
   return html`<section class="wp-board-column wp-convos wp-window" aria-label="Chats">
     <header class="wp-board-head wp-window-bar" title="The chats with messages on these pages, the latest first">
       <span class="wp-window-name"><h2 class="wp-window-title">Chats</h2></span>
       <span class="wp-window-state" data-wp-quiet>${plural(chats.length, 'chat', 'chats')}</span>
     </header>
     <ul class="wp-board-cards">
-      ${shown.map(row)}
+      ${sorted.map(row)}
     </ul>
-    ${rest.length > 0 &&
-    html`<details class="wp-convos-more">
-      <summary>Show all ${String(chats.length)}</summary>
-      <ul class="wp-board-cards">
-        ${rest.map(row)}
-      </ul>
-    </details>`}
   </section>`
 }

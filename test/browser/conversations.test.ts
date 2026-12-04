@@ -137,7 +137,7 @@ test('conversations: a message that comes while the overview is open shows at on
   assert.deepEqual(errors, [])
 })
 
-test('conversations: past eight, the rest fold under "Show all"; an archived page\'s chats are not listed', { timeout: 60000 }, async t => {
+test("conversations: every chat is listed, the column scrolling; an archived page's chats are not", { timeout: 60000 }, async t => {
   const pages = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`p${i}`, `# Page ${i}\n`]))
   const proj = await project({ pages })
   const { browser: b, page, errors } = await browser()
@@ -156,13 +156,11 @@ test('conversations: past eight, the rest fold under "Show all"; an archived pag
   )
   await page.goto(proj.url(''))
   await page.waitForSelector('[data-board=state] .wp-convos')
-  assert.equal(await page.locator('[data-board=state] .wp-convos > .wp-board-cards > .wp-convo').count(), 8)
-  assert.equal(await page.textContent('[data-board=state] .wp-convos-more > summary'), 'Show all 10')
-  assert.equal(await page.locator('[data-board=state] .wp-convos-more .wp-convo').count(), 2)
+  assert.equal((await rows(page)).length, 10)
+  assert.equal(await page.locator('[data-board=state] .wp-convos details').count(), 0, 'nothing folded away')
   proj.cli('archive', 'p0')
   await until('p0 gone', async () => ((await rows(page)).some(r => r.page === 'Page 0') ? null : true))
-  assert.equal(await page.textContent('[data-board=state] .wp-convos-more > summary'), 'Show all 9')
-  assert.equal(await page.locator('[data-board=state] .wp-convos-more .wp-convo').count(), 1)
+  assert.equal((await rows(page)).length, 9)
   assert.deepEqual(errors, [])
 })
 

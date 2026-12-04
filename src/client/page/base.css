@@ -1400,14 +1400,6 @@ form[data-wp-folded] .wp-chat-window[data-wp-unfolded][data-wp-docked] {
 .wp-documents.wp-board-column .wp-sort select:hover {
   color: var(--text);
 }
-/* past the first eight, the documents wait under "Show all", unless a search is narrowing them */
-:root:not([data-wp-searching]) .wp-documents:not(:has(> .wp-more[open])) > .wp-board-cards > li:nth-child(n + 9) {
-  display: none;
-}
-.wp-more[open] .wp-more-all,
-.wp-more:not([open]) .wp-more-fewer {
-  display: none;
-}
 .wp-documents .wp-board-meta code {
   font-size: 0.95em;
 }
@@ -1747,7 +1739,7 @@ input.wp-board-search::placeholder {
 /* the overview's chats (pages/conversations.ts): a column of the board, beside the pages; a row
    each: the page, with when and what's unread at its right; the chat under it when it isn't the
    page's own; the last message's first line, muted, cut to one line. The whole row goes to the
-   chat; the rest fold under "Show all". Outside a board (a folder's list) it is a window of its own */
+   chat; the column scrolls. Outside a board (a folder's list) it is a window of its own */
 :not(.wp-board) > .wp-convos.wp-window {
   max-width: 44rem;
   margin: 0 0 var(--rhythm);
@@ -1792,33 +1784,6 @@ input.wp-board-search::placeholder {
 .wp-convo-last {
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
-}
-.wp-convos-more,
-.wp-more {
-  margin: 0;
-  border: 0;
-}
-.wp-convos-more > summary,
-.wp-body .wp-convos-more[open] > summary,
-.wp-more > summary,
-.wp-body .wp-more[open] > summary {
-  position: static;
-  background: none;
-  padding: var(--space-sm) var(--wp-window-pad);
-  border-top: var(--hairline) solid var(--border);
-  font: var(--ui-small)/var(--ui-line-height) var(--sans);
-  color: var(--accent);
-  cursor: pointer;
-}
-.wp-more > summary:hover,
-.wp-convos-more > summary:hover {
-  color: var(--text);
-}
-.wp-convos-more > :not(summary) {
-  margin-left: 0;
-}
-.wp-convos-more > .wp-board-cards {
-  border-top: var(--hairline) solid var(--border);
 }
 /* a project's files in its column (the shared server's overview): rows like its pages above them,
    the fold and its folders a quiet row each, none of a details' band or indent */

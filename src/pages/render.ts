@@ -426,18 +426,9 @@ function documentsOf(
     <ul class="wp-board-cards">
       ${rows}
     </ul>
-    ${docs.length > DOCUMENTS_SHOWN &&
-    html`<details class="wp-more">
-      <summary><span class="wp-more-all">Show all ${String(docs.length)}</span><span class="wp-more-fewer">Show fewer</span></summary>
-    </details>`}
   </section>`
 }
 
-/**
- * How many documents the column shows before the rest fold away (base.css hides them while its
- * "Show all" is closed and no search runs): one list still, so sorting it sorts them all.
- */
-const DOCUMENTS_SHOWN = 8
 
 type BoardProject = NonNullable<PagesPage['projects']>[number]
 
