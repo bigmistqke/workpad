@@ -391,11 +391,13 @@ workpad agent ping --wait
 - It pinged this session's channel: a message `workpad: pong` comes the
   way answers will, maybe only once your turn has ended, so don't start a
   `listen`; end your turn if you have nothing else to do. Run the `workpad
-  agent ping <code>` it names: from then on the answers on your pages come
-  to you, received already. To take on other pages, `workpad listen
-  --channel --page <file>`, or `workpad listen --channel` for every page
-  (also those made later), as when the user asks you to listen to the
-  boards. It exits at once; what other agents already received is skipped
+  agent ping <code>` it names: from then on the answers on the pages you
+  hear come to you, received already. With no role that is every page,
+  also those made later. With a role (`WORKPAD_ROLE` in your environment,
+  or `--role`), what the config says it hears, such as a worker's job
+  folder and its own pages; the confirm says what you hear (`workpad docs
+  agents`). To take on another page, `workpad listen --channel --page
+  <file>`. It exits at once; what other agents already received is skipped
   (it says how many; `workpad listen --wait --page <file>` catches up). No
   pong confirmed within two minutes after your turn ended: the ping exits
   1 and wakes you: listen, below, and in Claude Code tell the user what

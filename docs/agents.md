@@ -18,6 +18,35 @@ summary: a paraphrase turns "min padding" into "grow toward the edges".
 Going the other way, put another agent's terms in plain words before they
 reach the reader.
 
+## What you hear
+
+Your channel brings the answers on the pages you hear, and the turn-end
+check reminds you of what is left on them. With no role, you hear every
+page once your channel is confirmed. With a role (`workpad agent ping
+--role worker --set job=42`, or `WORKPAD_ROLE=worker WORKPAD_SET="job=42"`
+in your environment), you hear what the project's config says the role
+hears: `'*'` every page, a page id, a folder ending in `/`, `'own'` the
+pages you made, showed or checked; `{job}` is filled from your values.
+`workpad agent ping` says what you hear, `workpad agent list` what everyone
+does. A page made later in a folder you hear reaches you too.
+
+A coordinator spawning job agents gives itself the role that hears every
+page, and each job agent the worker role with its job:
+
+```ts
+// .workpad/config.ts
+roles: { coordinator: { hears: '*' }, worker: { hears: ['jobs/{job}/', 'own'] } }
+```
+
+```sh
+WORKPAD_ROLE=worker WORKPAD_SET="job=42" claude …   # in the job's worktree
+```
+
+A session in a git worktree of the project uses the main checkout's board
+(its pages, its server), unless the worktree's `.workpad/` has a `pages/`
+folder of its own (`workpad init` there makes one). So write pages where
+`workpad new` says, not into the worktree's `.workpad/pages/`.
+
 ## Pages someone else writes
 
 A page someone else writes for you (a helper agent, a script that exits)

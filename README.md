@@ -98,6 +98,13 @@ writing into each other's pages, or on one page together: any number listen
 on a page, and each hears the reader's answers and the other agents'
 messages there.
 
+What an agent **hears** (the answers its channel brings, and the pages it
+is reminded of) follows from its role. With no role, an agent hears every
+page once its channel is confirmed (`workpad agent ping`): one agent, one
+workpad, nothing more to do. Several agents on one board get roles from the
+config (`roles`, [below](#roles-who-hears-what)): a coordinator hears every
+page, a worker its job's pages and its own.
+
 ## How it works
 
 A project is a folder with a `.workpad/` folder in it. Everything workpad keeps of a project is there; outside a project it
@@ -459,7 +466,7 @@ commands answer it too.
 | `workpad listen [filters] [--wait \| --channel] [--agent <who>]` | print everything matching you haven't handled (the reader's answers, other agents' messages; one handed out before with `"again": true`), then each as it comes, never exiting; with `--wait`, exit once it printed what there is, or with nothing there the next; with `--channel`, make the pages yours and exit, your session's confirmed channel bringing their answers (without `--page`, every page, also later ones); any number listen on a page; with `--page`, subscribes you to it; without, every page (in a project of the machine config's entries, every page of the entry, each event with its `project` and `url`) |
 | `workpad append --page <p> --type <t> [--data <json> \| --file <file\|->] [--text-file <file\|->]` | add an event to a page's log, such as a reply to a comment: its data as JSON on the command line, or from a file or standard input (`--file`), with markdown from a file or standard input as its `text` (`--text-file`); prints only its id (`appended <id>`) |
 | `workpad handled <event id…>` | you handled these answers (a reply in their chat does it too): no listen hands them out again; the reader's chat message or comment it refuses, naming the reply to write |
-| `workpad agent [name <n> \| name --clear \| list \| unsubscribe <agent> [--page <p>…] \| ping [<code>]]` | who you are (your id, `--agent`): alone, your id and name; `name` names you (one per agent, shown in the list of who listens and in `status`); `list` everyone on the board, saying who is subscribed and not listening; `unsubscribe` takes an agent (id or name) off the pages named, else off all; `ping` checks that an agent plugin's channel reaches you (it pushes a pong with a code; with the code, confirms it, and the channel then brings the answers on your pages, as received) |
+| `workpad agent [name <n> \| name --clear \| list \| unsubscribe <agent> [--page <p>…] \| ping [<code>] [--role <r> [--set <k>=<v>…]]]` | who you are (your id, `--agent`): alone, your id and name; `name` names you (one per agent, shown in the list of who listens and in `status`); `list` everyone on the board, with each one's role and what it hears, saying who is subscribed and not listening; `unsubscribe` takes an agent (id or name) off the pages named, else off all, its role too; `ping` checks that an agent plugin's channel reaches you (it pushes a pong with a code; with the code, confirms it, and the channel then brings the answers on the pages you hear, as received); `--role` (or `WORKPAD_ROLE`, values `WORKPAD_SET`) gives you a role of the config's ([Roles](#roles-who-hears-what)) |
 | `workpad status [--page <p>]` | per page: who is subscribed, questions without an answer, answers nobody received, answers received and not handled, chats waiting for a reply, who is listening |
 | `workpad build [globs…] [--out <dir>] [--skip <a,b>]` | pages as a static site (see [Building a site](#building-a-site)) |
 | `workpad serve` | run the server in the foreground; for a project of the machine config's entries, or outside any project, the shared server |
@@ -508,6 +515,10 @@ export default defineConfig({
     }),
   },
   live: { workpad: 'read' },     // what a live block may do with @workpad/…: 'read' (the default) or 'write'
+  roles: {                       // what an agent given a role hears (see Roles)
+    coordinator: { hears: '*' },
+    worker: { hears: ['jobs/{job}/', 'own'] },
+  },
 })
 ```
 
@@ -535,6 +546,57 @@ the server itself. `live: { workpad }` says what a block may do with
 workpad's API: `'read'`, the default, or `'write'` to also hold, release
 and settle forms, mark answers handled and write pages, from a browser
 with the project's token.
+
+### Roles: who hears what
+
+`roles` names roles by what an agent given one hears: whose answers its
+channel brings, and which pages it is reminded of when its turn ends. A
+`hears` entry is one of:
+
+- `'*'`: every page, also those made later;
+- a page id: that page (`inbox`);
+- a folder ending in `/`: the pages below it (`jobs/42/`);
+- `'own'`: the pages the agent made, showed or checked.
+
+`{name}` is filled from the values the agent was given. An agent gets its
+role with its ping, `workpad agent ping --role worker --set job=42`, or
+from the environment, so a spawner needn't touch the command:
+`WORKPAD_ROLE=worker WORKPAD_SET="job=42"` (`WORKPAD_SET` takes pairs
+separated by spaces or commas; `--set` wins). The role is kept with the
+agent, `workpad agent list` shows it, and a later ping with another role
+changes it. A role the config doesn't name is an error that lists those
+it does. What an agent hears is worked out when an answer comes, so a page
+made later under `jobs/42/` reaches the worker for job 42; the reader's
+answers waiting on a page an agent starts to hear come to it once.
+
+Without a role, an agent hears every page once its channel is confirmed;
+before that, the pages it made, showed, checked or listened on. Besides
+its role, an agent always hears what it listened on by name (`workpad
+listen --channel --page <file>`).
+
+A coordinator with job agents, each in a git worktree of the project:
+
+```sh
+# the coordinator, in the main checkout
+WORKPAD_ROLE=coordinator claude --dangerously-load-development-channels server:workpad
+# each job agent it spawns, in the job's worktree
+git worktree add ../jobs/42 && cd ../jobs/42
+WORKPAD_ROLE=worker WORKPAD_SET="job=42" claude --dangerously-load-development-channels server:workpad
+```
+
+Each confirms its channel with its first `workpad agent ping`, which
+gives it its role; the worker then hears `jobs/42/…` and the pages it
+writes. A worktree reaches the main checkout's board (below), so all of
+them are on one board.
+
+**A git worktree uses its main checkout's board.** Commands and a channel
+started in a linked git worktree (`git worktree add`) use the main
+checkout's project when that has a `.workpad/`: its pages, its log, its
+server. A `.workpad/` in the worktree without a `pages/` folder of its own
+is only the config git checked out. A worktree that should have a board of
+its own gets one with `workpad init` there, which makes that `pages/`
+folder; write pages where `workpad new` and `workpad root` say, never into
+a worktree's `.workpad/pages/` by hand.
 
 The command line reaches a route the same way, with curl's flags:
 

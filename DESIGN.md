@@ -56,7 +56,16 @@ one shared server serves, and that server's state folder (see Entries):
 ```
 
 `workpad init` creates it. Every command works on the project of the
-current folder: the nearest folder upward with a `.workpad/` folder.
+current folder: the nearest folder upward with a `.workpad/` folder. In a
+linked git worktree, that is the main checkout's project when it has a
+`.workpad/`, unless the worktree's own `.workpad/` has a `pages/` folder.
+A repository that commits its `config.ts` checks it out into every
+worktree, so a `.workpad/` there says nothing about wanting a board apart:
+a session started in a worktree (Claude Code's channel starts where the
+session does) found that copy and ran a server of its own, which the
+reader never had open. `pages/` is gitignored, so it is there only when
+someone made it (`workpad init` in the worktree does): a rule read off the
+folder, the same for every command and the channel, with no setting.
 Without a config the project has the defaults: the built-in plugins and
 the folder's name. `init` writes a config only for what differs (a name, or
 `files: false` in the home folder); the config is looked up on every load,
@@ -932,8 +941,30 @@ page, and what brings its answers: its confirmed channel at this server,
 a listen of its own there, or else the listen to run. That last line
 matters: a session started in another folder (a worktree) has its channel
 on that folder's server, so the pages here get nothing from it. A subscription outlasts the command: the turn-end check
-looks at the session's subscriptions, a channel follows them, and `status`
-names each page's subscribers. They replaced claims (`workpad claim`, a
+looks at the pages the session hears, a channel follows them, and `status`
+names each page's subscribers.
+
+What an agent *hears* is its subscriptions and its role. In nearly every
+project it is one agent and one workpad, where following page by page is
+a thing to get wrong; on a coordinator's machine it is a coordinator and an
+agent per job. So roles in the config say what an agent hears (`roles: {
+worker: { hears: ['jobs/{job}/', 'own'] } }`): `'*'`, a page id, a folder
+ending in `/`, and `'own'`, the pages it subscribed to by making, showing
+or checking them (`{ own: true }` on the subscription; one by name, a
+listen, counts whatever the role). An agent gets its role with its ping
+(`--role`, `--set`, or `WORKPAD_ROLE` and `WORKPAD_SET`, which a spawner
+sets without touching the command), kept in the log as `workpad:role`
+`by` it; the server checks it against the config and writes it, since it
+knows whose channel a code confirmed. A confirmed channel without a role
+gets a role event with none: every page. The role is kept, not what it
+matched: who hears a page is worked out from the log and the config each
+time it is asked (`hearing()`, src/roles.ts), so a page made later is
+heard, and the channel, the pages' follower lists, the overview and the
+turn-end check all read the one answer (`subscribers` in the status). A
+channel catches up on a page its role brings from the role event on
+(Hearing.since), as from a `listen --channel`: the reader's answers
+waiting there come once, other agents' talk someone received before
+doesn't. A page it no longer hears is let go. They replaced claims (`workpad claim`, a
 page's one owner), which said whose answers they were; with broadcast, who
 gets an answer is whoever listens, and a subscription only says what is
 yours to see to.
@@ -978,6 +1009,8 @@ agent forgetting to listen is caught from outside it:
   from form names. Who that is comes from `--agent` or `WORKPAD_AGENT` first;
   else the session, which only the agent's tooling knows, so the core asks
   the project's plugins (`session()`); with none, nobody is subscribed.
+  A page's subscribers in the status are who hears it: those subscribed,
+  and those whose role hears it (see Listeners).
 - **Status.** `/api/status` and `workpad status` give, per page: its open
   questions, those no listener covers (unheard), the agent's messages the
   reader hasn't read, the reader's events for an agent (see Events) nobody
