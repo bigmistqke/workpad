@@ -333,7 +333,10 @@ hides it (a closed details, a docked chat, a finished question's chat).
 A part of a page has an address of its own: `/<page>/~<part>`, by the same
 names (`~chat:notes`, `~form:logger`, `~open-questions` for that section),
 shows that part alone; `workpad show <file>/~<part>` prints it. Add
-`?chrome=none` to show it without the header, as a window of its own would.
+`?chrome=none` to show it without the header, as a window of its own would
+(`chrome: none` in a page's frontmatter does it for the whole page). A
+chat that should take the whole height of such a window says so:
+`::chat[…]{name=page fill}`.
 
 `workpad scroll <file> <where>` scrolls the page's open tabs to an anchor,
 a heading, a form or any text and lights it up: to point at a part of a
@@ -379,7 +382,10 @@ You are an **agent** of the board, with an id: `--agent <id>`, else
 (Claude Code, opencode). With none of these you are unnamed: you can
 listen, but nothing is kept for you. `workpad agent` says who you are.
 Once a session, give yourself a short name for what you are doing, the way
-a colleague would say it; name yourself again when your work changes:
+a colleague would say it; name yourself again when your work changes. A
+chat shows your messages under it, in a colour of your own, so where
+several agents talk in one chat the reader sees who said what (unnamed,
+you are the first four characters of your session):
 
 ```sh
 workpad agent name "logger fix"

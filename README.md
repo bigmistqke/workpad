@@ -874,6 +874,13 @@ Not started.
   as `![](…)`, where the cursor was; a click on it opens it large. The
   agent is handed the file's path with your message, so it can look at it,
   and shows you one by naming a file in its own message (`![](shot.png)`).
+  It needs no token, as a message doesn't.
+- **Who said what.** Each agent in a chat shows as itself: its messages
+  under the name it gave itself (`workpad agent name`), else the first four
+  characters of its session, the whole id on hover; a new run where the
+  author changes, and a colour of its own, the same on every page, on its
+  name and its bubble's left edge. Two agents in one chat are told apart at
+  a glance.
 - **Comments.** Select any passage and comment on it; the agent replies in
   the thread or edits the page. Passages are found again after edits. A
   thread with a reply you haven't read has a dot on its badge.
