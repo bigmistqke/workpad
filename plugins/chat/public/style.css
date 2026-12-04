@@ -177,6 +177,15 @@
 .wp-chat-message[data-from='you'] .wp-chat-bubble[data-md] a {
   color: inherit;
 }
+/* code in the reader's message: a tint of the bubble's own text over its colour, not the page's
+   code background, which is dark on the bubble in either theme */
+.wp-chat-message[data-from='you'] .wp-chat-bubble[data-md] :is(code, pre) {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  color: inherit;
+}
+.wp-chat-message[data-from='you'] .wp-chat-bubble[data-md] pre code {
+  background: none;
+}
 .wp-chat-message[data-from='you'] .wp-chat-bubble {
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
   background: var(--accent);
