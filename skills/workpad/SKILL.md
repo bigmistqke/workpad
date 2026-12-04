@@ -104,8 +104,10 @@ counts lines of colons inside a code block too: a code example containing
 attribute (`compose`, `cols`): put the attribute on the block it changes.
 
 ````md
-:::form{name=deploy}                one decision, a distinct name
-- :radio[Ship it]{name=go value=yes}
+:::form[Ship the new header this week?]{name=deploy}   one decision: its question as its label, a distinct name
+- :radio[Ship it]{name=go recommended}   each option a list item; it sends its own label
+  What shipping means, right under it.
+- :radio[Hold it]{name=go}
 - :radio[Other]{name=go other}      a text box for an answer you didn't list
 - :checkbox[Android]{name=phones}   several choices
 :::
@@ -233,9 +235,17 @@ explained stays prose.
   form can hold more chats, between its prose: `::chat{name=speed}` in the
   form `logger` is the chat `logger/speed` (a bare `::chat` there places the
   form's own); `--settles` from any of them settles the form.
-- Start a form with its question in bold (`**Which logger?**`) or a
-  heading: its first sentence becomes the title in the form's bar. A chat
-  block's label is its title (`::chat[Naming the logger]{name=naming}`).
+- Say what things are with the syntax, not with formatting: workpad reads
+  it, and the bar, ☰, the folded question and the agent all show it.
+  - The question is the form's label, `:::form[Which logger do we use?]{name=logger}`,
+    a whole question that stands on its own: no "1.", no "Q3", nothing that
+    only makes sense next to the form above it. A chat block's label is its
+    title too (`::chat[Naming the logger]{name=naming}`).
+  - Each option is a list item whose label says the choice in words. It
+    sends that label, so leave out `value=`: `value=a` makes the answer read
+    "a" in the log, to the agent and on the finished question.
+  - Mark the option you'd pick `recommended` (shown, never preselected);
+    `checked` preselects and is for defaults, not decisions.
 - A button the reader presses to have you do something (Retry a job,
   Investigate an event) is an `:action`, not a form: it never counts as
   waiting, can be pressed again, and can sit on every item of a list under

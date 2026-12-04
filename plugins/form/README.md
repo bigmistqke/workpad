@@ -33,7 +33,10 @@ explains it.
 
 - The label in `[…]` is markdown. An option sends its label as plain text
   (`:radio[This **week**]` sends `This week`), unless `value=…` says what
-  to send instead.
+  to send instead. Let the label be the answer: it is what the log, the
+  agent and the finished question read. A `value=` that says less
+  (`value=a`) makes the answer say less; the finished question still
+  shows the option's label for it, while the option is on the page.
 - `other` makes an option for an answer not on the list: it has a text box,
   typing in it picks the option, and it sends what was typed (`placeholder`
   says what goes in the box). Prefer it to a separate free-text field.
@@ -50,9 +53,7 @@ explaining, put each one at the start of a list item, with its explanation
 under it. Such an item reads as a row to pick:
 
 ````markdown
-:::form{name=storage}
-**Where are answers kept?**
-
+:::form[Where are answers kept?]{name=storage}
 - :radio[One log per project]{name=where recommended}
   Simple, and the agent waits on one file.
 - :radio[One log per page]{name=where}
@@ -61,9 +62,7 @@ under it. Such an item reads as a row to pick:
 :::
 ````
 
-:::form{name=storage}
-**Where are answers kept?**
-
+:::form[Where are answers kept?]{name=storage}
 - :radio[One log per project]{name=where recommended}
   Simple, and the agent waits on one file.
 - :radio[One log per page]{name=where}
@@ -80,9 +79,7 @@ write the form as `::::form` around a `:::details`.
 can hold one: a card per option in a grid, a checkbox per row of a table.
 
 `````markdown
-:::::form{name=deploy-review}
-Ship **v2.3** to production?
-
+:::::form[Ship v2.3 to production?]{name=deploy-review}
 ::::grid{cols=2}
 :::item[:radio[Staging]{name=env}]
 Runs the migration on a copy first.
@@ -97,9 +94,7 @@ The migration is reversible.
 :::::
 `````
 
-:::::form{name=deploy-review}
-Ship **v2.3** to production?
-
+:::::form[Ship v2.3 to production?]{name=deploy-review}
 ::::grid{cols=2}
 :::item[:radio[Staging]{name=env}]
 Runs the migration on a copy first.
@@ -116,8 +111,10 @@ The migration is reversible.
 **A form is a window.** On the page a form is a framed window: a bar on
 top with the question's title and where it stands ("● unanswered",
 "● sending", "● waiting for an agent", "● received", "● not sent"), and the
-form under it. The title is its label, `:::form[Title]{name=…}`; without
-one, its first block when that is a title: a heading, a paragraph all in
+form under it. The title is its label, `:::form[Which logger do we use?]{name=…}`:
+the way to write it, a whole question that stands on its own (no "1."),
+since ☰, the finished question and the agent show it with nothing around
+it. Without one, the title is taken from its first block when that is a title: a heading, a paragraph all in
 bold (`**Which logger?**`), or a paragraph that starts with a question in
 bold (`**Is this it?** More words…`, the words after it staying in the
 form). Its first sentence (up to the first "?" or ".") moves into the bar,
@@ -132,10 +129,12 @@ Finished (an agent received or handled the answer, or it was settled), the
 window folds: its bar says ✓ and the question's first sentence ("received
 by …" while an agent is on it, "in the chat" for one settled there), with
 ✎ to change the answer (opened again, its bar's ↩, or Esc, folds it back to
-the answer as it was, sending nothing); then the answer after a ↳, and a bar at its foot
-for each of its chats
-(its title, its unread badge while there is any, ↘), which opens that chat under the question,
-every message and its box, to talk in there; its ↘ docks it.
+the answer as it was, sending nothing); then the answer after a ↳, in the
+options' own words (an option sent as `value=a` shows its label), and a bar at its foot
+for each of its chats: the form's own one is the speech bubble and how many
+messages it holds ("3 messages"), as the open form's bar is the bubble alone,
+another its title; then its unread badge while there is any, and ↘. A click on
+the bar opens that chat under the question, every message and its box, to talk in there; its ↘ docks it.
 
 **Parked: an idea set aside.** A form written `parked` waits for no one
 until it is answered: a card on a page of follow-ups whose button starts

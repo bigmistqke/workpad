@@ -68,8 +68,9 @@ Not started.
 :::
 ::::
 
-:::form{name=ship}
-Ship it this week? :radio[this week]{name=when} :radio[next week]{name=when}
+:::form[When do we ship the docs?]{name=ship}
+- :radio[This week]{name=when recommended}
+- :radio[Next week]{name=when}
 
 :button[Decide]
 :::
@@ -778,9 +779,7 @@ Not started.
 :::
 ::::
 
-:::form{name=ship}
-**When do we ship?**
-
+:::form[When do we ship the docs?]{name=ship}
 - :radio[This week]{name=when recommended}
   The docs are small; ship and follow up.
 - :radio[Next week]{name=when}
@@ -788,7 +787,10 @@ Not started.
 :::
 ````
 
-- **Forms.** The writer's recommended option is tagged, never preselected,
+- **Forms.** A form's label is its question (`:::form[When do we ship?]`),
+  each option a list item that sends its own label: the question and the
+  answer read the same in the bar, in ☰, on the finished question and to
+  the agent. The writer's recommended option is tagged, never preselected,
   so a choice is only made by picking it. What you type is kept until you
   send it, across live updates and reloads. Sending confirms itself.
 - **A chat under every form,** to ask about a question without answering
@@ -812,13 +814,14 @@ Not started.
   message). A message is read once it has been in view, and that is
   recorded in the log, so it holds in every browser. An answered form waits
   for an agent to receive it; once one has it, the question is finished and
-  its window folds. Its bar has a ✓, the question's first sentence, and,
+  its window folds. Its bar has a ✓, the question, and,
   when there is more to say, "received by <agent>" while the agent is on
   it or "in the chat" for one settled in its chat; its ✎ (or a click on
   it) opens the form again, and there its ↩ (or Esc) folds it back to the
-  answer as it was, sending nothing. Under it, after a ↳, the answer: what you chose (several answers each on a line, under the
+  answer as it was, sending nothing. Under it, after a ↳, the answer: what you chose, in the options' words (several answers each on a line, under the
   button you pressed) and what you wrote, or the message that settled it.
-  At its foot, a bar for each of its chats: its title, its badge while it
+  At its foot, a bar for each of its chats: the question's own is the speech
+  bubble and how many messages it holds, another its title; its badge while it
   has unread messages, and ↘; a click on the bar opens that chat under the
   question, every message and its box, to talk in there (a click on its
   own bar folds it again); its ↘ docks it.
