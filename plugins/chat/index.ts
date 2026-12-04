@@ -127,13 +127,14 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
     },
     public: builtinPublic('chat'),
     // a picture pasted or dropped into a chat's box (uploads.ts): kept in .workpad/uploads/, and
-    // served from there by its name, whatever the config's `files` shows of the project
+    // served from there by its name, whatever the config's `files` shows of the project. No token,
+    // as a chat message needs none: it runs nothing, only a picture is kept (its bytes checked), and
+    // another site's page can't send one, since an image/* body asks a CORS preflight never answered
     setup: ctx => ({
       routes: {
         'POST /upload': {
           description:
             'keep a picture for a chat message: the raw bytes, sent as image/png, image/jpeg, image/gif or image/webp, at most 20 MB → { file, path, url }; `url` under the project\'s server, for `![](…)`',
-          auth: true,
           raw: true,
           run: async ({ req }) => {
             const type = (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase()

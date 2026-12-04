@@ -43,9 +43,8 @@ test('a picture pasted or dropped into a chat is uploaded, shown, and handed to 
     await b.close()
     await proj.close()
   })
-  // uploading takes the project's token, as the link the command line gives sets it
-  const token = fs.readFileSync(path.join(proj.dir, '.workpad', 'token'), 'utf8').trim()
-  await page.goto(proj.url(`_/auth?token=${token}&to=/p`))
+  // a plain link, without the project's token: a picture needs none, as a message doesn't
+  await page.goto(proj.url('p'))
   await page.waitForSelector('[data-chat=talk] textarea')
   const box = page.locator('[data-chat=talk] textarea')
 

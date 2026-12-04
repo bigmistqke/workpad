@@ -37,8 +37,7 @@ content (the same picture twice is one file), and `![](…)` takes its place
 in the text where the cursor was, a placeholder standing there while it
 uploads. One the chat doesn't take says so and leaves the text as it was.
 The message shows it as wide as its bubble at most, and a click opens it
-large. Uploading takes the project's token, as the link the command line
-gives sets it; the pictures are served by the chat plugin
+large. Uploading needs no token, as a chat message doesn't; the pictures are served by the chat plugin
 (`GET /api/chat/upload?file=<name>`), whatever the config's `files` shows.
 
 You are handed such a message with the path of each picture on disk after

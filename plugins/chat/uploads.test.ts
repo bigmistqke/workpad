@@ -9,7 +9,6 @@ import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { project as projectAt } from '../../src/config.ts'
 import { createServer } from '../../src/server.ts'
-import { projectToken } from '../../src/auth.ts'
 import type { WpEvent } from '../../src/define.ts'
 import {
   MAX_UPLOAD,
@@ -125,7 +124,7 @@ test("an agent's message keeps the pictures it names on disk, and leaves the res
   assert.throws(() => keepLocalImages('![](big.png)', { cwd, wp, base: '' }), /big\.png: the picture is larger than 20 MB/)
 })
 
-test('the chat plugin keeps a picture with the project token, and serves it to anyone', async () => {
+test('the chat plugin keeps a picture without the project token, as a chat message, and serves it to anyone', async () => {
   const dir = tmp('wp-upload-server-')
   fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
   fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '# Q\n')
@@ -139,15 +138,9 @@ test('the chat plugin keeps a picture with the project token, and serves it to a
     http_.close()
   })
   const base = `http://127.0.0.1:${(http_.address() as AddressInfo).port}`
-  const token = projectToken(project.wp)
-  const upload = (body: Buffer, type: string, auth = true) =>
-    fetch(`${base}/api/chat/upload`, {
-      method: 'POST',
-      headers: { 'content-type': type, ...(auth && { 'x-workpad-token': token }) },
-      body: new Uint8Array(body),
-    })
+  const upload = (body: Buffer, type: string) =>
+    fetch(`${base}/api/chat/upload`, { method: 'POST', headers: { 'content-type': type }, body: new Uint8Array(body) })
 
-  assert.equal((await upload(PNG, 'image/png', false)).status, 403)
   const res = await upload(PNG, 'image/png')
   assert.equal(res.status, 200)
   const out = (await res.json()) as { file: string; path: string; url: string }
