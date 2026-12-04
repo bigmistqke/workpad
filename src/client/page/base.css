@@ -2088,6 +2088,12 @@ input.wp-board-search::placeholder {
   color: var(--muted);
   font-size: var(--ui-tiny);
 }
+.wp-outline-note > svg {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.25em;
+  vertical-align: -0.15em;
+}
 .wp-outline-empty {
   margin: 0;
   padding: var(--space-md) var(--space-xl);

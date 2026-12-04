@@ -1,6 +1,6 @@
 // ☰ in the page's bar (bar.ts) opens the page's structure above it: its sections (its h2s), the
-// questions in each (a form's title, and a pill while it waits for the reader), each one's chats
-// under it (how many of their messages are unread), and the page's own chat under "Page" at the end.
+// questions in each (a form's title, and a pill while it waits for the reader; its own chat's count
+// in its row, any other chat of it under it), and the page's own chat under "Page" at the end.
 // At its foot, Needs you | All: Needs you (the default) leaves out the questions that are settled
 // and the chats with nothing unread; All shows them too, muted, a finished question with ✓. Which one
 // is the reader's, kept in this browser.
@@ -49,7 +49,14 @@ function setFilter(to: Filter) {
 /** A row of the structure, before it is drawn. */
 type Row =
   | { kind: 'section'; text: string }
-  | { kind: 'form'; form: HTMLFormElement; state: FormState | undefined; needs: boolean }
+  | {
+      kind: 'form'
+      form: HTMLFormElement
+      state: FormState | undefined
+      needs: boolean
+      /** its own chat, drawn in its row: a question's talk is the question's, not a row of its own */
+      own?: Extract<Row, { kind: 'chat' }>
+    }
   | { kind: 'chat'; win: HTMLElement; unread: number; messages: number; nested: boolean; needs: boolean }
 
 const DONE: FormState[] = ['received', 'handled', 'settled']
@@ -85,7 +92,9 @@ function structure(): Row[] {
     else if (el instanceof HTMLFormElement) {
       const state = states.get(el)
       const chats = chatsOf(el).map(win => chatRow(win, true))
-      out.push({ kind: 'form', form: el, state, needs: state === 'open' || chats.some(c => c.needs) }, ...chats)
+      const own = chats.find(c => c.win.dataset.chat === el.getAttribute('name'))
+      const others = chats.filter(c => c !== own)
+      out.push({ kind: 'form', form: el, state, own, needs: state === 'open' || chats.some(c => c.needs) }, ...others)
     } else if (el.dataset.chat === PAGE_CHAT) pageChat = el
     else out.push(chatRow(el, false))
   }
@@ -109,9 +118,16 @@ function kept(all: Row[], which: Filter): Row[] {
   return out
 }
 
-/** A chat's name in the structure: a form's own chat is "chat", another its title. */
-const chatName = (win: HTMLElement) =>
-  win.dataset.form && win.dataset.chat === win.dataset.form ? 'chat' : win.dataset.title || win.dataset.chat!
+/** A chat's name in the structure: its title, else its name. */
+const chatName = (win: HTMLElement) => win.dataset.title || win.dataset.chat!
+
+/** A chat's count at a row's end: its unread messages as a pill, else how many it holds, muted. */
+const chatCount = (row: Extract<Row, { kind: 'chat' }>, icon = false) =>
+  row.unread
+    ? html`<span class="wp-count-pill" title="${`${row.unread} unread`}">${raw(CHAT_ICON)}${String(row.unread)}</span>`
+    : row.messages
+      ? html`<span class="wp-outline-note" title="messages">${icon ? raw(CHAT_ICON) : ''}${String(row.messages)}</span>`
+      : ''
 
 function drawRow(row: Row, i: number) {
   if (row.kind === 'section') return html`<div class="wp-outline-section">${row.text}</div>`
@@ -131,6 +147,7 @@ function drawRow(row: Row, i: number) {
           ? html`<span class="wp-count-pill" title="waiting for your answer">${raw(QUESTION_ICON)}</span>`
           : raw(QUESTION_ICON)}</span
       ><span class="wp-outline-title">${question(row.form)}</span>
+      ${row.own ? chatCount(row.own, true) : ''}
       ${done && !open ? html`<span class="wp-outline-done" title="decided">✓</span>` : ''}
     </button>`
   }
@@ -229,7 +246,8 @@ export function trackOutline(root: HTMLElement, core: Api) {
     const row = shown[Number(target.closest<HTMLElement>('.wp-outline-row')?.dataset.row)]
     if (!row || row.kind === 'section') return
     panel.hidePopover()
-    if (row.kind === 'form') jumpTo(row.form)
+    // a question with unread talk opens at its chat, as its chat's own row did
+    if (row.kind === 'form') row.own?.unread ? goToChat(row.own.win) : jumpTo(row.form)
     else goToChat(row.win)
   })
   api.forms.on(() => draw())

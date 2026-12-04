@@ -839,8 +839,9 @@ Not started.
   (a clock) and the next new block ("new"); a shift-click to the one
   before; once you went to one, the number says where you are among them
   ("2/5"). ☰ opens the page's structure above the bar: its sections, the
-  questions in each (a pill while one waits for you), each question's
-  chats under it with how many are unread, and the page's own chat under
+  questions in each (a pill while one waits for you; its own chat's unread,
+  or how many messages it holds, at the row's end), another chat of a
+  question under it, and the page's own chat under
   "Page". **Needs you | All** at its foot: Needs you (the default) leaves
   out settled questions and chats with nothing unread, All shows them
   muted (a finished question with ✓); your choice is kept. A row takes you

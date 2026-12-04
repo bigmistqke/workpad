@@ -41,7 +41,7 @@ const rows = (page: Page) =>
     els.map(el =>
       el.classList.contains('wp-outline-section')
         ? `§ ${el.textContent!.trim()}`
-        : `${(el as HTMLElement).dataset.nested !== undefined ? '  ' : ''}${(el as HTMLElement).dataset.kind} ${el.querySelector('.wp-outline-title')!.textContent!.trim()}${el.hasAttribute('data-quiet') ? ' (quiet)' : ''}${el.querySelector('.wp-count-pill') ? ` [${el.querySelector('.wp-count-pill')!.textContent!.trim() || 'pill'}]` : ''}${el.querySelector('.wp-outline-done') ? ' ✓' : ''}`,
+        : `${(el as HTMLElement).dataset.nested !== undefined ? '  ' : ''}${(el as HTMLElement).dataset.kind} ${el.querySelector('.wp-outline-title')!.textContent!.trim()}${el.hasAttribute('data-quiet') ? ' (quiet)' : ''}${el.querySelector('.wp-count-pill') ? ` [${[...el.querySelectorAll('.wp-count-pill')].map(p => p.textContent!.trim() || 'pill').join(' ')}]` : ''}${el.querySelector('.wp-outline-done') ? ' ✓' : ''}`,
     ),
   )
 
@@ -141,8 +141,8 @@ test(
     await panel.waitFor({ state: 'visible' })
     assert.deepEqual(await rows(page), [
       '§ The strategy',
-      'form Which strategy? [pill]',
-      '  chat chat [2]',
+      // its own chat's unread in the question's row, not a row of its own
+      'form Which strategy? [pill 2]',
       '§ Chat bars',
       'form Name or icon? [pill]',
       '§ Page',
@@ -161,13 +161,10 @@ test(
     await panel.locator('.wp-outline-filter [data-filter=all]').click()
     assert.deepEqual(await rows(page), [
       '§ The strategy',
-      'form Which strategy? [pill]',
-      '  chat chat [2]',
+      'form Which strategy? [pill 2]',
       'form Serif titles? (quiet) ✓',
-      '  chat chat (quiet)',
       '§ Chat bars',
       'form Name or icon? [pill]',
-      '  chat chat (quiet)',
       '§ Small fixes',
       '§ Page',
       '  chat Questions or remarks about this page [1]',
@@ -184,10 +181,11 @@ test(
     await page.mouse.click(300, 300)
     assert.ok(await panel.isHidden(), 'a click outside closes it')
 
-    // a chat's row: the panel closes, the page at its question, the chat open there, its new marked
+    // a question with unread talk: the panel closes, the page at the question, its chat open there,
+    // its new marked
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
     await menu.click()
-    await panel.locator('.wp-outline-row[data-chat=strategy]').click()
+    await panel.locator('.wp-outline-row[data-form=strategy]').click()
     assert.ok(await panel.isHidden())
     await until('at its question', () =>
       page.evaluate(() => {
