@@ -1,0 +1,51 @@
+Columns side by side, as on a kanban board: one per item, an
+`:::item[Title]` container, a window with its title in the bar (without a
+label, a column without a bar). The column's body is any markdown, other
+blocks included. The block takes one colon more than its items:
+`::::columns` around `:::item`. A column per follow-up, per stage, per
+person.
+
+The row runs wider than the text, up to the page's width, and scrolls
+sideways when its columns don't fit. A column taller than its cap scrolls
+itself, its bar staying on top. The overview's board is laid out the same.
+
+A `:::form` directly in the block is a column as it is, its bar the
+column's: it folds, answers and folds up finished as anywhere on the page.
+Write it without an `:::item` around it. A `:::details` directly in it is
+in a column of its own.
+
+Attributes: `width`, each column's width (default `300`; a number is
+pixels, or a CSS length: `20rem`), and `height`, the cap a column scrolls
+past (default `70vh`; a number is pixels, or a CSS length: `500`, `60vh`).
+
+```markdown
+::::columns{width=280 height=60vh}
+:::item[Parser :badge[done]]
+- remark + remark-directive
+- tests pass
+:::
+
+:::item[Islands :badge[active]]
+Solid components mounted per block.
+:::
+
+:::form[Docs :badge[todo]]{name=docs chat=false}
+Start on them? :button[Start it]
+:::
+::::
+```
+
+::::columns{width=280 height=60vh}
+:::item[Parser :badge[done]]
+- remark + remark-directive
+- tests pass
+:::
+
+:::item[Islands :badge[active]]
+Solid components mounted per block.
+:::
+
+:::form[Docs :badge[todo]]{name=docs chat=false}
+Start on them? :button[Start it]
+:::
+::::

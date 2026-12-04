@@ -665,7 +665,7 @@ Every colour is a `light-dark()` pair, so one line sets it for both themes:
 :root { --text-size: 14px; --rhythm: 1em; }
 ```
 
-The built-in plugins are alert, ansi, badge, chat, code, comments, details, draft,
+The built-in plugins are alert, ansi, badge, chat, code, columns, comments, details, draft,
 forge, form, grid, iframe, lightbox, mermaid, progress, quiet, tabs, timeline, toc and window: every
 project has them, and `workpad docs` shows how to write each. A config's `plugins` add to
 them, and one with a built-in's name replaces it. The table of contents (`toc`) shows on a page

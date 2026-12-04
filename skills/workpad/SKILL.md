@@ -119,7 +119,13 @@ attribute (`compose`, `cols`): put the attribute on the block it changes.
 :::chat{name=notes}                 talk about one part of the page
 :::
 
-::::grid{cols=2}                    cards: each an :::item (or a :::form); tabs and timeline too
+::::grid{cols=2}                    cards: each an :::item (or a :::form); tabs, timeline and columns too
+:::item[Parser :badge[done]]
+…
+:::
+::::
+
+::::columns{width=300 height=70vh}  columns that scroll, kanban-style: a column per :::item (or :::form)
 :::item[Parser :badge[done]]
 …
 :::

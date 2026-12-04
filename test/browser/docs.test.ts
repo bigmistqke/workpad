@@ -22,6 +22,7 @@ test('docs: the menu by what an agent wants to do, a block by its name, everythi
   assert.equal(under('image'), 'Show')
   assert.equal(under('window'), 'Arrange')
   assert.equal(under('tabs'), 'Arrange')
+  assert.equal(under('columns'), 'Arrange')
   assert.equal(under('badge'), 'Mark')
   // a form's inputs are in its docs, not on the menu; no plugin's docs either
   assert.doesNotMatch(menu, /\n {2}radio /)

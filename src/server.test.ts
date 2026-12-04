@@ -944,7 +944,7 @@ test('compose: a block goes in what the plugins its compose attribute names comp
 test("a project's own overview is a board of its pages, its rows without the project's name", async () => {
   const { base } = await serve()
   const html = await (await fetch(`${base}/`)).text()
-  assert.match(html, /class="wp-board" data-board="state"/)
+  assert.match(html, /class="wp-board wp-columns" data-board="state"/)
   // q holds an open question: its card waits for the reader, linked to where it waits
   assert.match(html, /<section class="wp-board-column wp-window wp-board-waiting wp-board-waits">[\s\S]*href="\/q"/)
   assert.match(
@@ -970,5 +970,5 @@ test('a project without pages keeps the plain overview', async () => {
   })
   const html = await (await fetch(`http://127.0.0.1:${(http_.address() as AddressInfo).port}/`)).text()
   assert.match(html, /No pages yet/)
-  assert.doesNotMatch(html, /class="wp-board"/)
+  assert.doesNotMatch(html, /class="wp-board[ "]/)
 })

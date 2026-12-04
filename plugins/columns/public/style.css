@@ -1,0 +1,17 @@
+/* The columns block: base.css's .wp-columns (the overview's board is one too) in the page. Its row
+   runs out of the reading measure to the page's width, as a wide block does, but only as wide as
+   its columns: fewer than fit sit centred on the text, more scroll sideways. In a container (a tab,
+   a window, a card) it keeps to the container (--wp-room, base.css's containers). Each column
+   scrolls itself past its cap (--wp-column-height, 70vh unless the block says). */
+.wp-columns-block {
+  --wp-column-height: 70vh;
+  margin: var(--gap-block) 0;
+}
+.wp-columns-block.wp-wide {
+  width: fit-content;
+  max-width: var(--wp-room, calc(100vw - 32px - var(--wp-aside, 0px)));
+}
+.wp-column-body {
+  font-size: var(--ui-text);
+  line-height: 1.6;
+}

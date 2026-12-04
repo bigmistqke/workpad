@@ -169,12 +169,12 @@ main > :first-child {
 /* what follows a heading is the heading's step away, a heading too: headings one after another
    don't add up their space */
 #wp-main > :is(h1, h2, h3, h4, h5, h6) + *,
-:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > :is(h1, h2, h3, h4, h5, h6) + * {
+:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-column-body, .wp-details-body, .wp-alert, .wp-tl-body) > :is(h1, h2, h3, h4, h5, h6) + * {
   margin-top: 0;
 }
 /* a heading right under a heading heads the same thing: closer, the group step */
 #wp-main > :is(h1, h2, h3, h4, h5, h6):has(+ :is(h2, h3, h4, h5, h6)),
-:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > :is(h1, h2, h3, h4, h5, h6):has(+ :is(h2, h3, h4, h5, h6)) {
+:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-column-body, .wp-details-body, .wp-alert, .wp-tl-body) > :is(h1, h2, h3, h4, h5, h6):has(+ :is(h2, h3, h4, h5, h6)) {
   margin-bottom: var(--gap-heading-next);
 }
 
@@ -265,7 +265,7 @@ li > :is(ul, ol) {
    half (below), so the same order holds at every level: a container's parts are closer to each
    other than its headings are to them, and those closer than a heading is to what came before. */
 :root,
-:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > * {
+:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-column-body, .wp-details-body, .wp-alert, .wp-tl-body) > * {
   --gap-section: calc(var(--rhythm) * 4); /* above a section's heading (h2) */
   --gap-subsection: calc(var(--rhythm) * 3); /* above a subsection's heading (h3), between steps */
   --gap-heading: calc(var(--rhythm) * 2); /* under a heading or a step's title, to what it heads */
@@ -280,7 +280,7 @@ li > :is(ul, ol) {
    is part of it, so it is spaced at half the article's rhythm, by the same steps. A wide block
    keeps to it, and a grid takes its columns from the room it has (--wp-room). Set on the
    children, so the container's own margins stay those of a block. */
-:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-details-body, .wp-alert, .wp-tl-body) > * {
+:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-column-body, .wp-details-body, .wp-alert, .wp-tl-body) > * {
   --rhythm: calc(var(--text-size) * 0.6);
   /* a heading in a container is closer to what it heads than in the article: a third of the space
      before it, not a half */
@@ -1516,27 +1516,57 @@ input.wp-board-search::placeholder {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) var(--tint-soft), transparent);
 }
-#wp-main > .wp-board {
+/* Columns: a row of windows side by side, each as wide as the others, the row scrolled sideways
+   when wider than its room, each column scrolling itself when taller than its cap, its bar staying
+   on top. The overview's board and the columns block (plugins/columns) are each one:
+     .wp-columns         the row; --wp-column-width a column's width, --wp-column-height its cap
+     > *                 a column: a window (.wp-window), its bar (.wp-window-bar) on top; a form
+                         (plugins/form) is one as it is, its bar the column's, and a finished one's
+                         folded bar (.wp-folded-bar) too
+   CSS only: the browser scrolls both ways. No overscroll-behavior on a column: contained, a column
+   keeps a sideways scroll to itself (Safari), and the row, under it, would only scroll from between
+   the columns. */
+.wp-columns {
   display: flex;
   align-items: flex-start;
   gap: var(--space-xl);
-  /* sideways only: each column scrolls itself, its bar staying on top (below) */
   overflow-x: auto;
   overflow-y: hidden;
-  margin-top: var(--rhythm);
+  /* room for the sideways scrollbar under the columns */
   padding-bottom: var(--space-md);
-  overscroll-behavior: contain;
 }
-/* no overscroll-behavior here: contained, a column keeps a sideways scroll to itself (Safari),
-   and the board, under it, would only scroll from between the columns */
-#wp-main:has(> .wp-board) > .wp-board > .wp-board-column {
-  max-height: 100%;
+/* (the form's own selector too, as specific as its window's rules in plugins/form) */
+.wp-columns > :is(*, form.wp-form.wp-window) {
+  flex: 0 0 var(--wp-column-width, 300px);
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  max-height: var(--wp-column-height, none);
   overflow-y: auto;
 }
-#wp-main:has(> .wp-board) > .wp-board > .wp-board-column > .wp-board-head {
+.wp-columns > * > .wp-window-bar,
+.wp-columns > form[data-wp-folded] > .wp-folded > .wp-folded-bar {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
+}
+.wp-columns > * > .wp-window-bar .wp-window-title {
+  margin: 0;
+}
+/* a form's parts keep their height in a column that scrolls, not squeezed to its cap */
+.wp-columns > form.wp-form > * {
+  flex-shrink: 0;
+}
+/* a chat in a form that is a column: its bar stays in place, not stuck under the column's */
+.wp-columns > form .wp-chat-window > .wp-window-bar {
+  position: static;
+}
+/* the overview's board: as tall as the window lets it be (above), its columns as tall as it */
+#wp-main > .wp-board {
+  --wp-column-width: 280px;
+  --wp-column-height: 100%;
+  margin-top: var(--rhythm);
+  overscroll-behavior: contain;
 }
 /* the room the page's padding gave, inside the scroll: after the last column */
 #wp-main > .wp-board > :last-child {
@@ -1547,18 +1577,9 @@ input.wp-board-search::placeholder {
 :root[data-wp-board='project'] #wp-main:has(> .wp-board[data-board='project']) > .wp-board[data-board='state'] {
   display: none;
 }
-/* a column: the shared window (.wp-window, below), its bar the column's title in the windows' title
-   face, what waits in it as the dock's badge (a project's), and how many pages where a form says
-   where it stands; its pages rows in it, ruled apart, as a finished question's chat bars are */
-.wp-board-column.wp-window {
-  flex: 0 0 280px;
-  box-sizing: border-box;
-  min-width: 0;
-  margin: 0;
-}
-.wp-board-head h2.wp-window-title {
-  margin: 0;
-}
+/* a column (.wp-columns, above): its bar the column's title in the windows' title face, what waits
+   in it as the dock's badge (a project's), and how many pages where a form says where it stands; its
+   pages rows in it, ruled apart, as a finished question's chat bars are */
 .wp-board-head h2 a {
   color: inherit;
   text-decoration: none;

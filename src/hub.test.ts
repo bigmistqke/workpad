@@ -89,7 +89,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
     assert.match(index, /src="\/_\/runtime\.js"/)
     assert.match(index, /<title>workpad<\/title>/)
     const board = (view: string) =>
-      new RegExp(`<div class="wp-board" data-board="${view}" data-wp-items>([\\s\\S]*?)</div>\\s*(<div|<p)`).exec(index)?.[1] ?? ''
+      new RegExp(`<div class="wp-board wp-columns" data-board="${view}" data-wp-items>([\\s\\S]*?)</div>\\s*(<div|<p)`).exec(index)?.[1] ?? ''
     const columns = (html: string) =>
       [...html.matchAll(/<section class="wp-board-column[^"]*">([\s\S]*?)<\/section>/g)].map(m => m[1]!)
     // a column's title, in its window's bar

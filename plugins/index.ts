@@ -7,6 +7,7 @@ import type { Plugin } from '../src/define.ts'
 import alert from './alert/index.ts'
 import chat from './chat/index.ts'
 import code from './code/index.ts'
+import columns from './columns/index.ts'
 import comments from './comments/index.ts'
 import details from './details/index.ts'
 import forge from './forge/index.ts'
@@ -31,6 +32,7 @@ export function builtins(): Plugin[] {
     alert(),
     chat(),
     code(),
+    columns(),
     comments(),
     details(),
     forge(),
