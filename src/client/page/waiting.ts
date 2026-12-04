@@ -151,7 +151,7 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
         : 'answered elsewhere'
     how = chats.length ? 'in the chat' : ''
   } else {
-    const parts = answerParts(last!.data, last!.action)
+    const parts = answerParts(last!.data, last!.action, form)
     written = parts.written
     list = parts.action || parts.chosen.length > 1 ? parts.chosen : []
     head = parts.action ?? (parts.chosen.length > 1 ? 'answered' : (parts.chosen[0] ?? written.shift() ?? 'answered'))
@@ -189,7 +189,11 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
     }
     const fresh = unread.filter(e => e.type === 'chat:message' && e.data.chat === chat).length
     // its title, as its window names it (plugins/chat), and how many are unread: the chats' badge
-    const title = win.dataset.title || chat
+    // the form's own chat: the speech bubble alone, as in the open form's bar, and how much was said;
+    // another chat goes by its title
+    const own = chat === win.dataset.form
+    const said = api.events().filter(e => e.type === 'chat:message' && e.data.chat === chat).length
+    const title = own ? (said ? `${said} message${said === 1 ? '' : 's'}` : '') : win.dataset.title || chat
     bar.querySelector('.wp-window-title')!.textContent = title
     badge(bar.querySelector<HTMLElement>('.wp-unread-badge')!, fresh)
     // "in the dock" while it is there, as its window says it (dock.ts marks both)
@@ -201,7 +205,7 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
       .querySelector('.wp-folded-chat-open')!
       .setAttribute(
         'aria-label',
-        `chat ${title}${fresh ? `, ${fresh} unread` : ''}${docked ? ', in the dock: bring it back' : ': open it here'}`,
+        `chat${own ? ' about this question' : ` ${title}`}${fresh ? `, ${fresh} unread` : ''}${docked ? ', in the dock: bring it back' : ': open it here'}`,
       )
     bar.querySelector('.wp-folded-chat-dock')!.setAttribute('aria-pressed', String(docked))
     return bar

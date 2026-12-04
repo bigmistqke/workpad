@@ -466,7 +466,18 @@ function showSettled(form: HTMLFormElement, message: string | null) {
   el.replaceChildren('✓ settled by ', Object.assign(document.createElement('a'), { href, textContent: 'a message' }), ' in the chat')
 }
 
-/** One line quoting an answer: what was chosen, then what was written. */
+/** The label of the form's option `field` = `value` (a radio's or a checkbox's), or null. */
+function optionLabel(form: HTMLFormElement, field: string, value: string): string | null {
+  const input = [...form.querySelectorAll<HTMLInputElement>(`input[name="${CSS.escape(field)}"]`)].find(
+    i => (i.type === 'radio' || i.type === 'checkbox') && i.value === value,
+  )
+  const label = input?.closest('label')?.cloneNode(true) as HTMLElement | undefined
+  // its words alone: not the "recommended" tag beside them
+  label?.querySelectorAll('.wp-form-recommended').forEach(tag => tag.remove())
+  const text = label?.textContent?.replace(/\s+/g, ' ').trim()
+  return text || null
+}
+
 /**
  * An answer, told apart: the button it was sent with (none for a plain Send), what was chosen
  * (options, short values), and what was written.
@@ -474,17 +485,20 @@ function showSettled(form: HTMLFormElement, message: string | null) {
 export function answerParts(
   data: Data,
   action: string | null,
+  form?: HTMLFormElement,
 ): { action: string | null; chosen: string[]; written: string[] } {
   const chosen: string[] = [],
     written: string[] = []
+  // an option's value (`value=a`) said as its label, when the form has that option
+  const said = (field: string, v: unknown) => (form ? optionLabel(form, field, String(v)) : null) ?? String(v)
   // a key with a colon is no field's: it says where the answer came from (a chat's message), not what
   for (const [k, v] of Object.entries(data)) {
     if (k.includes(':') || v == null || v === '' || v === false) continue
     if (Array.isArray(v)) {
-      if (v.length) chosen.push(v.join(', '))
+      if (v.length) chosen.push(v.map(x => said(k, x)).join(', '))
     } else if (v === true) continue
     else if (String(v).length > 60 || String(v).includes('\n')) written.push(String(v))
-    else chosen.push(String(v))
+    else chosen.push(said(k, v))
   }
   return { action: action && !['Send', 'Submit'].includes(action) ? action : null, chosen, written }
 }

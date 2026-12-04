@@ -191,7 +191,7 @@ test('form window: its bar holds the title and the state; chats are bands across
     ),
     [
       ['pick', 'wp-folded-chat-open wp-window-button wp-folded-chat-dock', 'wp-window-name wp-unread-badge'],
-      ['logger', 'wp-folded-chat-open wp-window-button wp-folded-chat-dock', 'wp-window-name wp-unread-badge'],
+      ['1 message', 'wp-folded-chat-open wp-window-button wp-folded-chat-dock', 'wp-window-name wp-unread-badge'],
     ],
   )
   assert.ok(await form.locator('.wp-chat-window').first().isHidden(), 'no messages folded')

@@ -94,9 +94,10 @@ test(
     // its chat's title bar: its title only (nothing unread: no badge), ↘ not lit
     const bar = box.locator('.wp-folded-chat')
     assert.ok(await bar.isVisible())
-    assert.equal(await bar.locator('.wp-window-title').textContent(), 'go')
+    // the form's own chat: the bubble and how much was said, not its name
+    assert.equal(await bar.locator('.wp-window-title').textContent(), '2 messages')
     assert.ok(await bar.locator('.wp-unread-badge').isHidden(), 'nothing unread, no badge')
-    assert.equal(await reads(bar), 'go↘', 'no count, no last message')
+    assert.equal(await reads(bar), '2messages↘', 'how many messages, not its name nor its last message')
     const lit = () => bar.locator('.wp-folded-chat-dock').evaluate(el => getComputedStyle(el).fontWeight)
     const unlit = await lit()
     // the bar is one line
@@ -130,7 +131,7 @@ test(
     })
     assert.ok(at.badge.right <= at.dock.left + 0.5 && at.dock.left - at.badge.right < 16, `left of the ↘: ${JSON.stringify(at)}`)
     assert.ok(at.badge.left > at.bar.left + at.bar.width / 2, 'on the right')
-    assert.equal(await reads(bar), 'go1↘', 'no count, no last message')
+    assert.equal(await reads(bar), '3messages1↘', 'how many messages and the unread badge, not its last message')
     assert.ok(await form.locator('.wp-chat-window').isHidden(), 'nothing opens')
     assert.equal(await docked(page), '')
 
@@ -152,7 +153,7 @@ test(
     assert.equal(await page.locator('#wp-dock .wp-chat-message').count(), 3)
     assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-folded')), 'the form stays decided')
     assert.notEqual(await lit(), unlit, 'lit while in the dock')
-    assert.equal(await reads(bar), 'gointhedock↘', 'it says where the chat is')
+    assert.equal(await reads(bar), '3messagesinthedock↘', 'it says where the chat is')
     await page.locator('#wp-dock .wp-chat-panel-close').click()
 
     // change: the form again, with its chat window (its last messages and the box)
@@ -212,7 +213,7 @@ test('folded: a question settled in its chat is the same box: the settling line,
   assert.equal(await box.locator('.wp-folded-choice').textContent(), 'Pino, for its speed; console + jq stays for scripts.')
   assert.ok(await form.locator('input[value=pino]').isHidden(), 'no greyed options')
   assert.ok(await form.locator('.wp-chat-window').isHidden(), 'no chat open below')
-  assert.equal(await box.locator('.wp-folded-chat .wp-window-title').textContent(), 'logger')
+  assert.equal(await box.locator('.wp-folded-chat .wp-window-title').textContent(), '2 messages')
   assert.equal(await box.locator('.wp-folded-chat .wp-window-last').count(), 0, 'no last message in the bar')
   // not dimmed as a settled form's parts are
   assert.equal(await box.evaluate(el => getComputedStyle(el).opacity), '1')
@@ -222,7 +223,7 @@ test('folded: a question settled in its chat is the same box: the settling line,
   await page.locator('form[name=cache] .wp-chat-settle').click()
   await page.waitForSelector('form[name=cache][data-wp-folded] .wp-folded')
   assert.equal(await page.textContent('form[name=cache] .wp-folded-choice'), 'settled in the chat')
-  assert.equal(await reads(page.locator('form[name=cache] .wp-folded-chat')), 'cache↘', 'its title, no "(0)"')
+  assert.equal(await reads(page.locator('form[name=cache] .wp-folded-chat')), '↘', 'the bubble alone: no title, no "0 messages"')
 
   // change: the form again, its options and its chat window, Reopen there
   await form.locator('.wp-folded-reopen').click()
@@ -292,7 +293,7 @@ test("folded: a chat being written in doesn't fold when its form is decided; it 
   await until('sent', () => proj.events().find(e => e.data?.text === 'one more thing') ?? null)
   await page.locator('h1').click()
   await page.waitForSelector('form[name=ask][data-wp-folded] .wp-folded')
-  assert.equal(await reads(page.locator('form[name=ask] .wp-folded-chat')), 'ask↘')
+  assert.equal(await reads(page.locator('form[name=ask] .wp-folded-chat')), '1message↘')
   wait.kill()
   assert.deepEqual(errors, [])
 })
