@@ -552,7 +552,9 @@ details[open] > :last-child {
   position: sticky;
   top: var(--wp-sticky-top, 0px);
   z-index: var(--wp-sticky-z, 3);
-  background: var(--bg);
+  /* the header's glass: the page shows faintly through it, blurred */
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px);
 }
 
 /* figures: an image alone in its paragraph, an HTML <figure>, or anything with .wp-figure (blocks
@@ -2038,7 +2040,9 @@ input.wp-board-search::placeholder {
   margin: var(--gap-block) 0;
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius, 6px);
-  overflow: hidden;
+  /* clip, not hidden: rounds its corners the same, without being a scroll box, so a bar inside it
+     (a chat's) can stick to the top of the view */
+  overflow: clip;
   background: var(--bg);
 }
 .wp-window-body > :first-child {

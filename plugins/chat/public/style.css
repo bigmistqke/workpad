@@ -12,6 +12,15 @@
 .wp-chat-window {
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
+/* its bar stays at the top of the view while its messages are read, under the page's header
+   (sticky.ts measures it), in the header's glass */
+.wp-chat-window > .wp-window-bar {
+  position: sticky;
+  top: var(--wp-nav-height, 0px);
+  z-index: 2;
+  background: color-mix(in srgb, var(--tint) 88%, transparent);
+  backdrop-filter: blur(10px);
+}
 /* on its own (a chat block): no margin of a block, the block spaces it */
 .wp-chat-block .wp-chat-window {
   margin: 0;
