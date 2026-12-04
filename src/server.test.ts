@@ -401,7 +401,8 @@ test("in a git repository, the documents are git's, without new ones in a hidden
   const front = await (await fetch(`${base}/`)).text()
   assert.match(front, /docs\/guide\.md/, 'a new document is listed')
   assert.match(front, /\.github\/tracked\.md/, 'a tracked one in a hidden folder is too')
-  assert.doesNotMatch(front, /worktrees/, "a new one in a hidden folder isn't")
+  // (by the copy's own folder: the checkout running the test may itself be in a worktrees/ folder)
+  assert.doesNotMatch(front, /agent-x/, "a new one in a hidden folder isn't")
 })
 
 test('every page ends with a chat, unless it says not to or has one of that name; a repository file has none', async () => {
