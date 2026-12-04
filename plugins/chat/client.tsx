@@ -25,6 +25,7 @@ import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
 import { CHAT_ICON } from '../../src/icons.ts'
 import { bare } from '../../src/client/base.ts'
+import { follow } from '../../src/client/follow.ts'
 
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
@@ -255,7 +256,13 @@ function Chat(props: ChatProps) {
     }
     win!.addEventListener('wp-chat-view', give)
     win!.dispatchEvent(new CustomEvent('wp-chat-window', { bubbles: true }))
-    return () => win?.removeEventListener('wp-chat-view', give)
+    // filling what holds it, its messages scroll: it opens at the newest, and keeps to it
+    const stop = props.fill ? follow(home) : undefined
+    if (props.fill) home.scrollTop = home.scrollHeight
+    return () => {
+      win?.removeEventListener('wp-chat-view', give)
+      stop?.()
+    }
   })
   // how many of its messages the reader hasn't read: in its title bar, and its bubble's badge
   const fresh = createMemo(() => wp.unread().filter(e => e.type === MESSAGE && e.data.chat === props.chat).length)
@@ -375,51 +382,56 @@ function Chat(props: ChatProps) {
       </div>
     ) as HTMLElement
   }
+  // its messages and box where it is
+  const home = view(false)
 
   return (
     // the page's window (base.css .wp-window): on its own, a framed window; in a form, a band across
-    // the form's window, edge to edge
+    // the form's window, edge to edge. Filling what holds it (`fill`): no frame and no bar
     <div
       ref={el => (win = el)}
       class={props.form ? 'wp-window wp-window-band wp-chat-window' : 'wp-window wp-chat-window'}
       data-chat={props.chat}
       data-title={chatTitle(props)}
       data-form={props.form ?? undefined}
+      data-wp-fill={props.fill ? '' : undefined}
     >
-      <div class="wp-window-bar">
-        <span class="wp-window-name">
-          {/* in a form, a speech bubble for its title: the form's bar names the question; its
+      <Show when={!props.fill}>
+        <div class="wp-window-bar">
+          <span class="wp-window-name">
+            {/* in a form, a speech bubble for its title: the form's bar names the question; its
               title is said to a screen reader and on hover, and in the dock */}
-          <Show when={props.form} fallback={<span class="wp-window-title">{chatTitle(props)}</span>}>
-            <span
-              class="wp-chat-icon"
-              role="img"
-              aria-label={`chat ${chatTitle(props)}`}
-              title={chatTitle(props)}
-              innerHTML={CHAT_ICON}
-            />
-          </Show>
-          {/* docked: what is left of it here says where it is (shown while dock.ts marks the
+            <Show when={props.form} fallback={<span class="wp-window-title">{chatTitle(props)}</span>}>
+              <span
+                class="wp-chat-icon"
+                role="img"
+                aria-label={`chat ${chatTitle(props)}`}
+                title={chatTitle(props)}
+                innerHTML={CHAT_ICON}
+              />
+            </Show>
+            {/* docked: what is left of it here says where it is (shown while dock.ts marks the
               window `data-wp-docked`); a click on the bar brings it back */}
-          <span class="wp-chat-docked-note">in the dock</span>
-        </span>
-        {/* how many are unread: the badge (base.css .wp-unread-badge), left of the ↘ */}
-        <Show when={fresh()}>{n => <span class="wp-unread-badge">{n()}</span>}</Show>
-        {/* lit while it is in the dock; a page without its chrome has no dock */}
-        {!bare() && (
-          <button
-            type="button"
-            class="wp-window-button"
-            data-wp-chat-dock
-            title="Dock it: keep it at the bottom right while you scroll"
-            aria-label="dock"
-            onClick={dock}
-          >
-            ↘
-          </button>
-        )}
-      </div>
-      <div class="wp-chat-home">{view(false)}</div>
+            <span class="wp-chat-docked-note">in the dock</span>
+          </span>
+          {/* how many are unread: the badge (base.css .wp-unread-badge), left of the ↘ */}
+          <Show when={fresh()}>{n => <span class="wp-unread-badge">{n()}</span>}</Show>
+          {/* lit while it is in the dock; a page without its chrome has no dock */}
+          {!bare() && (
+            <button
+              type="button"
+              class="wp-window-button"
+              data-wp-chat-dock
+              title="Dock it: keep it at the bottom right while you scroll"
+              aria-label="dock"
+              onClick={dock}
+            >
+              ↘
+            </button>
+          )}
+        </div>
+      </Show>
+      <div class="wp-chat-home">{home}</div>
     </div>
   )
 }

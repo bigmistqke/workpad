@@ -17,6 +17,7 @@
 import type { Api } from '../../define.ts'
 import { html, raw } from '../../html.ts'
 import { CHAT_ICON } from '../../icons.ts'
+import { follow } from '../follow'
 import { bottomBar } from './bar'
 // (each needs the other only once the page runs: waiting.ts asks whether a chat is docked)
 import { question } from './waiting'
@@ -29,7 +30,8 @@ let current: string | null = null
 // ☰ is open over where the panel is: the panel waits under it (outline.ts)
 let covered = false
 
-const windows = () => [...main.querySelectorAll<HTMLElement>('.wp-chat-window[data-chat]')]
+// a chat that fills what holds it (plugins/chat `fill`) has no bar to dock it from
+const windows = () => [...main.querySelectorAll<HTMLElement>('.wp-chat-window[data-chat]:not([data-wp-fill])')]
 const windowOf = (name: string) => windows().find(w => w.dataset.chat === name) ?? null
 const body = () => panel.querySelector<HTMLElement>('.wp-chat-panel-body')!
 
@@ -112,27 +114,13 @@ function draw() {
   const view = ask.detail.view
   if (view && body().firstElementChild !== view) {
     body().replaceChildren(view)
-    follow(view)
+    following?.()
+    following = follow(view)
   }
 }
 
-/**
- * The panel keeps to the newest message as a chat does: while the reader is at the bottom, a message
- * that comes in (or grows, as an answer streams) keeps them there; scrolled up to read back, they
- * stay where they are.
- */
-let following: MutationObserver | null = null
-function follow(scroller: HTMLElement) {
-  following?.disconnect()
-  let atBottom = true
-  scroller.addEventListener('scroll', () => {
-    atBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40
-  })
-  following = new MutationObserver(() => {
-    if (atBottom) scroller.scrollTop = scroller.scrollHeight
-  })
-  following.observe(scroller, { childList: true, subtree: true, characterData: true })
-}
+// the panel keeps to the newest message as a chat does (../follow.ts): the chat in it now
+let following: (() => void) | null = null
 
 /** Opened, the panel shows the newest message, at its bottom, as a chat opens (the ones not read yet are marked). */
 function scrollToLatest() {

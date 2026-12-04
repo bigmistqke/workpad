@@ -278,3 +278,79 @@
   height: 24px;
   color: var(--muted);
 }
+
+/* `fill` (::chat{name=… fill}): the chat takes the height of what holds it (a card, a tab, a page
+   that is only it), without a frame or bar of its own; its messages scroll, and the box stays at the
+   bottom (client.tsx keeps to the newest message, src/client/follow.ts) */
+.wp-chat-block[data-fill] {
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.wp-chat-block[data-fill] > [data-block='chat-thread'] {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wp-chat-window[data-wp-fill] {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+}
+.wp-chat-window[data-wp-fill] > .wp-chat-home {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wp-chat-window[data-wp-fill] > .wp-chat-home > .wp-chat {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+/* the box at the bottom: pushed there while the messages are few, held there while they scroll */
+.wp-chat-window[data-wp-fill] .wp-chat-new {
+  margin-top: auto;
+  position: sticky;
+  bottom: calc(-1 * var(--space-xl));
+  margin-inline: calc(-1 * var(--space-xl));
+  margin-bottom: calc(-1 * var(--space-xl));
+  padding: var(--space-md) var(--space-xl) var(--space-xl);
+  background: var(--bg);
+  border-top: var(--hairline) solid var(--border);
+}
+/* a page whose content is only such a chat: the window's height, under the header when it has one */
+#wp-main:has(> .wp-chat-block[data-fill]:only-child) {
+  height: calc(100dvh - var(--wp-nav-height, 0px));
+  padding-top: 0;
+  padding-bottom: 0;
+}
+/* in a grid's card: the card as high as its row, the chat all of it under the card's title */
+.wp-card:has(> .wp-card-body > .wp-chat-block[data-fill]) {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+.wp-card-body:has(> .wp-chat-block[data-fill]) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wp-chat-block[data-fill] {
+  flex: 1 1 auto;
+}

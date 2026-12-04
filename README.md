@@ -879,7 +879,9 @@ Not started.
   reading width. It stays live, with its forms, chats, comments and read
   marks; only toasts that say something failed show. For a page shown
   inside something else, such as a window of its own. `?theme=light` or
-  `?theme=dark` pins the theme.
+  `?theme=dark` pins the theme. `::chat{name=page fill}` alone on such a
+  page fills the window: a chat without a frame or bar, its messages
+  scrolling above the box.
 - **Reading.** Updates keep your place: focus, typed values, open
   `<details>` and scroll. A frame with breadcrumbs, the time of the last
   update and a theme toggle. Numbered headings. An overview of the

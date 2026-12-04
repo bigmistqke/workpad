@@ -1335,6 +1335,14 @@ interface above; in the browser, the page module (`src/client/page/`).
    land on the panel's drawing of the message instead; `land()` scrolls
    the panel to it, leaving the page where it is.
 
+   A chat with `fill` is the panel's layout where it is: no frame or bar
+   (so nothing to dock it from), the height of what holds it (a card, a
+   tab, a page that is only the chat: the window's height, less the
+   header's), its messages scrolling with the box held at the bottom. It
+   and the panel keep to the newest message the same way
+   (`src/client/follow.ts`): while the reader is at the bottom, what
+   comes in or grows keeps them there.
+
    A chat no longer on the page (its form or block removed or renamed) is
    not shown, its talk kept in the log, until one of its name is back. It
    used to be listed and dockable, marked, read-only. It is a record, not

@@ -85,6 +85,23 @@ chat is `#chat:<name>`, to a form's chat `#chat:<form name>` (or
 `#chat:<form>/<name>`), and to one message `#message:<its event id>`; a
 finished form's chat opens under it for it.
 
+`fill` makes a chat take the height of what holds it: a grid's card, a tab,
+or a page that is only the chat, which it fills to the window's height. It
+has no frame or bar of its own (no title, no ↘); its messages scroll, the box
+stays at the bottom, and it keeps to the newest message while the reader is
+there. A session's window that is just its conversation:
+
+```markdown
+---
+chrome: none
+---
+
+::chat{name=page fill}
+```
+
+Named `page`, it is the page's own chat, so the one every page ends with
+isn't added besides. `fill` does nothing on a chat inside a form.
+
 A message is a `chat:message` event, `{ "chat": "<name>", "text": "…" }`,
 never an answer: under a form it never makes a choice (only the reader can,
 with a message of yours marked `answer`, below). Answer in the same chat,
