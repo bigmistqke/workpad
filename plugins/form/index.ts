@@ -207,7 +207,9 @@ const form: Block = {
     // the form is a window (base.css .wp-window): its bar holds its title (its label, a grid's card's
     // when the form is an item of one; else takeTitle) and where it stands (.wp-form-state, said by
     // the page from the core's marks); its body the rest, its chats bands across it
-    const titleHtml = c.label ?? (titleNodes ? await c.toHtml(titleNodes) : '')
+    // the badges that end a title (base.css .wp-title-end) leave it for the bar's right, stacked over
+    // where the form stands: two marks side by side crowded the title
+    const [badges, titleHtml] = titleEnd(c.label ?? (titleNodes ? await c.toHtml(titleNodes) : ''))
     // its label marked so (data-wp-label): a tab that is the form shows it as its tab already
     const title = titleHtml
       ? html`<span class="wp-window-title" data-wp-title ${c.label ? raw(' data-wp-label') : ''}>${raw(titleHtml)}</span>`
@@ -219,7 +221,7 @@ const form: Block = {
     return html`${!id ? anchorTaken('form', name) : ''}
       <form name="${name}" class="wp-form wp-window" ${id ? html` id="${id}"` : ''}${parked ? raw(' data-parked') : ''}>
         <div class="wp-window-bar wp-form-bar">
-          <span class="wp-window-name">${title}</span><span class="wp-window-state wp-form-state"></span>${parked
+          <span class="wp-window-name">${title}</span><span class="wp-form-marks">${badges && raw(badges)}<span class="wp-window-state wp-form-state"></span></span>${parked
             ? html`<button type="button" class="wp-window-button wp-form-unfold" data-wp-unfold aria-expanded="false" title="Unfold" aria-label="Unfold">${UNFOLD}</button>`
             : ''}
         </div>
@@ -342,4 +344,20 @@ export default function formPlugin(): Plugin {
       },
     },
   })
+}
+
+/** A title's leading `<span class="wp-title-end">…</span>` (its badges) apart from the rest. */
+function titleEnd(html: string): [string, string] {
+  const open = '<span class="wp-title-end">'
+  if (!html.startsWith(open)) return ['', html]
+  // to its closing tag: spans nest inside it (a badge)
+  let depth = 0
+  for (const m of html.matchAll(/<span\b|<\/span>/g)) {
+    depth += m[0] === '</span>' ? -1 : 1
+    if (depth === 0) {
+      const end = m.index! + m[0].length
+      return [html.slice(open.length, m.index), html.slice(end)]
+    }
+  }
+  return ['', html]
 }

@@ -53,15 +53,16 @@ test('items: cards, a form or a details as a card, tabs from labels, steps; head
   await page.goto(proj.url('p'))
   await page.waitForSelector('.wp-grid')
 
-  // the grid: three cells; the form and the details are cells themselves, not inside a card
+  // the grid: three cells; the form and the details are cells themselves, not inside a card. A form's
+  // badge stands in its bar's marks, at the right, after the title in the bar's text
   const cells = await page.$$eval('.wp-grid > *', els =>
-    els.map(e => ({ tag: e.tagName.toLowerCase(), cls: e.className, title: e.querySelector('h3, .wp-form-bar .wp-window-title, summary')?.textContent?.trim() })),
+    els.map(e => ({ tag: e.tagName.toLowerCase(), cls: e.className, title: e.querySelector('h3, .wp-form-bar, summary')?.textContent?.trim() })),
   )
   assert.deepEqual(
     cells.map(c => [c.tag, c.title]),
     [
       ['article', 'doneParser'],
-      ['form', 'todoDocs'],
+      ['form', 'Docstodo'],
       ['details', 'Why'],
     ],
   )

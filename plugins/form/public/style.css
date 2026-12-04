@@ -54,7 +54,33 @@ form.wp-form.wp-window {
    .wp-title-end); where it stands centred in the bar, as the bar's icons, however many lines the
    title takes */
 .wp-form-bar {
+  /* a title that wraps grows the bar downwards; what is beside it (the state, the buttons) stays
+     centred on its first line: each is the height of that line (the title's line, or the bar's own
+     least height, whichever is more) and centres what it holds */
+  --wp-form-bar-line: max(
+    calc(var(--wp-window-title-size) * 1.35 + 2 * var(--space-2xs)),
+    32px - 2 * var(--space-xs) - var(--hairline)
+  );
+  align-items: flex-start;
+}
+.wp-form-bar > :not([hidden]) {
+  min-height: var(--wp-form-bar-line);
+  display: flex;
   align-items: center;
+}
+/* its marks (a title's badges, then where it stands) one under the other at the right, the first
+   on the title's first line */
+.wp-form-bar > .wp-form-marks {
+  min-height: 0;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.wp-form-marks > * {
+  display: flex;
+  align-items: center;
+}
+.wp-form-marks > :first-child {
+  min-height: var(--wp-form-bar-line);
 }
 .wp-form-bar > .wp-window-name {
   white-space: normal;
@@ -83,9 +109,6 @@ form.wp-form[data-wp-parked]:not([data-wp-unfolded]) > .wp-form-bar {
 }
 form.wp-form:not([data-wp-parked]) > .wp-form-bar > .wp-form-unfold {
   display: none;
-}
-.wp-form-unfold {
-  align-self: center;
 }
 .wp-form-unfold svg {
   transition: rotate 0.15s;

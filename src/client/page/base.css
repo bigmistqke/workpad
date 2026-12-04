@@ -1118,6 +1118,7 @@ form.wp-form[data-wp-parked] {
 /* its own state only: a form in a chat message in it has its own */
 form.wp-form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-parked], [data-wp-state='sending'], [data-wp-state='failed'])
   > .wp-form-bar
+  > .wp-form-marks
   > .wp-form-state::before {
   content: var(--wp-state-text);
 }
