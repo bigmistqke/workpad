@@ -234,3 +234,63 @@ test('listen --unfollowed in a project of its own: its pages no one follows; --w
   assert.equal(code, 0)
   assert.equal(JSON.parse(next.output().trim()).id, 'a2')
 })
+
+test(
+  'a page written directly and answered before anyone follows it: show and check follow it, and listen hands the answer that waited once',
+  { timeout: 60000 },
+  async t => {
+    const proj = await project()
+    t.after(() => proj.close())
+    const FORM = '# W\n\n:::form{name=q}\n:button[Go]\n:::\n'
+    const answer = (page: string, id: string) =>
+      fs.appendFileSync(
+        path.join(proj.dir, '.workpad', 'events.ndjson'),
+        JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Go', data: {} }) + '\n',
+      )
+    const subscribed = (page: string, by: string) =>
+      proj.events().filter(e => e.type === 'workpad:subscribe' && e.page === page && e.by === by).length
+    for (const via of ['show', 'check']) {
+      const page = `by-${via}`
+      proj.page(page, FORM)
+      answer(page, `${via}1`)
+      // nobody says who runs it: it follows nothing, and says nothing about it
+      const anon = proj.run([via, page])
+      assert.equal(anon.status, 0, anon.stderr)
+      assert.doesNotMatch(anon.stderr, /follow/)
+      assert.ok(!proj.events().some(e => e.type === 'workpad:subscribe' && e.page === page))
+
+      const env = { WORKPAD_AGENT: 'a1' }
+      const first = proj.run([via, page], { env })
+      assert.equal(first.status, 0, first.stderr)
+      assert.equal(
+        first.stderr,
+        `you follow ${page} now; nothing of yours listens on it here: \`workpad listen --wait --page .workpad/pages/${page}.md\` brings the 1 answer waiting there, then what the reader sends\n`,
+      )
+      assert.equal(subscribed(page, 'a1'), 1)
+      const status = (await (await fetch(proj.url(`api/status?page=${page}`))).json()) as { subscribers: string[] }[]
+      assert.deepEqual(status[0]!.subscribers, ['a1'])
+
+      // a second time: followed already, one subscription
+      assert.match(proj.run([via, page], { env }).stderr, new RegExp(`^you follow ${page}; `))
+      assert.equal(subscribed(page, 'a1'), 1)
+
+      // the answer that waited comes in the next batch, once
+      const got = proj.run(['listen', '--wait', '--page', page, '--timeout', '3'], { env })
+      assert.equal(got.status, 0, got.stderr)
+      const lines = got.stdout
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .map(l => JSON.parse(l))
+      assert.deepEqual(
+        lines.map(e => [e.id, !!e.again]),
+        [[`${via}1`, false]],
+      )
+      proj.run(['handled', `${via}1`], { env })
+      assert.equal(proj.run(['listen', '--wait', '--page', page, '--timeout', '2'], { env }).status, 2, 'nothing left')
+    }
+    // a check of every page follows none of them
+    assert.equal(proj.run(['check'], { env: { WORKPAD_AGENT: 'a2' } }).status, 0)
+    assert.ok(!proj.events().some(e => e.type === 'workpad:subscribe' && e.by === 'a2'))
+  },
+)

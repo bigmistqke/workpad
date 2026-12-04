@@ -90,7 +90,10 @@ runs `listen`; you read and answer.
 Agents make their pages with `workpad new <name>`, which creates the file
 under a name no other page has: `plan`, else `plan-2`, and so on, and
 subscribes whoever runs it (`--agent`, `WORKPAD_AGENT`, or the session an
-agent plugin names) to it. Several agents can work in one project without
+agent plugin names) to it. `workpad show <page>` and `workpad check
+<page>` do too, so a page an agent writes is a page it follows, also one
+it wrote straight into `.workpad/pages/`: following it hands the agent
+what the reader answered there before, then each new answer. Several agents can work in one project without
 writing into each other's pages, or on one page together: any number listen
 on a page, and each hears the reader's answers and the other agents'
 messages there.
@@ -436,12 +439,12 @@ commands answer it too.
 | `workpad init [name]` | make this folder a project |
 | `workpad root` | print the folder pages go into |
 | `workpad new <name>` | create a page under a name no other page has (`name`, else `name-2`, …), print its path |
-| `workpad show <page\|file> [<anchor>]` | start the project's server if needed (never the shared one), print the page's URL; with an anchor, one that opens the page there |
+| `workpad show <page\|file> [<anchor>]` | start the project's server if needed (never the shared one), print the page's URL; with an anchor, one that opens the page there; whoever runs it follows the page, and is told so on stderr with what brings its answers |
 | `workpad url <page\|file> [<anchor>] [--full]` | a link to a page or a place on it, from the server's root (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; `--full` for the whole URL; checks the anchor |
 | `workpad settle <page\|file> <form>… \| --all` | settle questions answered elsewhere (a chat, the design moving on): no longer unanswered; an answer opens one again. With one form and `--replace-with <file\|->`, the form on the page is replaced with that markdown (what was decided) in the same step |
 | `workpad hold <page\|file> <form>… "<reason>"` | hold questions that wait on something else ("waits for !2145"): shown held with the reason, not waiting for the reader, not settled; an answer ends the hold |
 | `workpad release <page\|file> <form>…` | release held questions: they wait for the reader again |
-| `workpad check [<page\|file>…]` | what is wrong on pages as they render, a line each, links to an anchor that isn't there included (on the page, or on another page of the project, with the nearest it has) and chats the page no longer shows; exits 1 when there is any |
+| `workpad check [<page\|file>…]` | what is wrong on pages as they render, a line each, links to an anchor that isn't there included (on the page, or on another page of the project, with the nearest it has) and chats the page no longer shows; exits 1 when there is any; whoever runs it follows the pages named, as with `show` |
 | `workpad migrate [<folder\|file>…] [--write]` | after updating workpad, pages written in an older syntax in the current one (0.15: items as `:::item`, `steps` → `tabs`, callouts → alerts, `:check` → `:checkbox`, an ansi fence's title window); code is left alone, a second run changes nothing. Before that, a project or machine still under the old name, whiteboard, moves to the new one (see above). A dry run lists each page and what would change, exiting 1 when any would; `--write` rewrites them. Default: `.workpad/pages` |
 | `workpad anchors <page\|file>` | what a page can be linked to: `#open-questions` (a heading), `#form:logger`, `#chat:notes`, `#tab:intro`, `#details:why` |
 | `workpad set <page\|file> <anchor\|form> --file <file\|->` | replace one block of a page, found by parsing it: a form (`form:logger`), a heading's section (`open-questions`, up to the next heading of its level), a named block (`chat:notes`), with markdown from a file or standard input; the rest of the page stays byte for byte; a name the page lacks exits 1, listing what it has |

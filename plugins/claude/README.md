@@ -13,7 +13,7 @@ export default defineConfig({
 
 With it, the Claude Code session is who runs workpad's commands (unless
 `WORKPAD_AGENT` names it otherwise): `workpad new` subscribes it to the
-page it makes, and `workpad status` marks that session's pages.
+page it makes, `workpad show` and `workpad check` to the page they name, and `workpad status` marks that session's pages.
 `workpad claude install` sets it up for the project: the channel, which
 pushes your answers into the session, and the turn-end check, which sends a
 turn on once when it ends with something left on its pages. `uninstall`
@@ -37,7 +37,11 @@ them:
 4. In the session, the agent runs `workpad agent ping`, and confirms the
    pong with `workpad agent ping <code>`.
 5. The channel then follows the session's pages: those it makes with
-   `workpad new`, also later ones. `workpad claude doctor` says what
+   `workpad new` or shows or checks by name, also later ones, and brings
+   what waited on them first. The channel belongs to the project of the
+   folder Claude Code started in: a session started in another folder (a
+   worktree) gets nothing from this project's pages, and `workpad show`
+   says so (`nothing of yours listens on it here`). `workpad claude doctor` says what
    is missing when answers don't arrive.
 
 ## The channel

@@ -914,9 +914,24 @@ no page, so deleting a page keeps it, and setting one drops the one before
 you are is under one command, `workpad agent` (`name`, `list`, `ping`),
 so nothing reads as naming a board.
 
-Who is *subscribed* to a page is kept in the log: `workpad new` and
-`listen --page` subscribe who runs them (`workpad:subscribe`, `by` the
-identity), once. A subscription outlasts the command: the turn-end check
+Who is *subscribed* to a page is kept in the log: `workpad new`,
+`listen --page`, and `show` and `check` naming the page subscribe who runs
+them (`workpad:subscribe`, `by` the identity), once; a page an agent
+follows already, by name, from a page above it or every page, adds none.
+Agents write page files directly and then show and check them, as the
+skill says, so a page an agent writes is a page it follows: a page left
+unfollowed had its answers sit "waiting until an agent listens" while its
+agent went on. Following is an explicit command, not guessed: the server
+can't tell who wrote a file, and with several agents on a board, or
+worktrees beside it, guessing would give a page to the wrong session.
+Following hands out what waits already: a channel takes a page on at its
+next round and hands out its backlog, as a listen does, so the answers the
+reader gave before come first; nothing marks an answer given while no one
+followed. `show` and `check` say on stderr that the agent follows the
+page, and what brings its answers: its confirmed channel at this server,
+a listen of its own there, or else the listen to run. That last line
+matters: a session started in another folder (a worktree) has its channel
+on that folder's server, so the pages here get nothing from it. A subscription outlasts the command: the turn-end check
 looks at the session's subscriptions, a channel follows them, and `status`
 names each page's subscribers. They replaced claims (`workpad claim`, a
 page's one owner), which said whose answers they were; with broadcast, who
@@ -958,8 +973,8 @@ agent forgetting to listen is caught from outside it:
   open while it waits for the reader: it has no answer, or a running
   listen asks for it by name (the agent wants a new answer). Only the reader's
   events answer it.
-- **Subscriptions.** `workpad new` and `listen --page` append a
-  `workpad:subscribe` event, `by` who runs them; the colon keeps it apart
+- **Subscriptions.** `workpad new`, `listen --page`, and `show` and
+  `check` naming a page append a `workpad:subscribe` event, `by` who runs them; the colon keeps it apart
   from form names. Who that is comes from `--agent` or `WORKPAD_AGENT` first;
   else the session, which only the agent's tooling knows, so the core asks
   the project's plugins (`session()`); with none, nobody is subscribed.

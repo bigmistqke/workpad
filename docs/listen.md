@@ -3,6 +3,12 @@
 When nothing brings the answers to you (`workpad agent ping` says so, or no
 pong came), listen for them.
 
+A page you write is a page you follow: `workpad new` makes it yours, and so
+do `workpad show <file>` and `workpad check <file>`, also for a page you
+wrote straight into the pages folder. They say `you follow <page>` on
+standard error, and what brings its answers, those the reader gave before
+you followed it first: your channel, or the `listen` below to run.
+
 Pass your page's file path as `--page`, so you only hear about your own
 page (`--page plan` also works, and includes the pages below `plan/`).
 With several pages, give `--page` once for each, in one listen

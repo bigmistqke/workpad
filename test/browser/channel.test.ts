@@ -577,3 +577,46 @@ test(
     assert.doesNotMatch(proj.cli('status', '--page', 'mine'), /no agent received/)
   },
 )
+
+for (const via of ['show', 'check'])
+  test(
+    `a page written directly and answered before anyone follows it: ${via} follows it, and the channel brings the answer that waited, once`,
+    { timeout: 60000 },
+    async t => {
+      const proj = await project({ config: CONFIG })
+      t.after(() => proj.close())
+      const env = { CLAUDE_CODE_SESSION_ID: 's1' }
+      const ch = await channel(proj, 's1')
+      await pingpong(proj, ch, 's1')
+      // written, not made with `workpad new`: nobody follows it, and the reader answers all the same
+      proj.page('written', FORM)
+      answer(proj.dir, 'written', 'w1')
+      await new Promise(r => setTimeout(r, 1500))
+      assert.ok(!pushed(ch).some(m => m.meta.id === 'w1'), 'not followed: not brought')
+
+      const first = proj.run([via, 'written'], { env })
+      assert.equal(first.status, 0, first.stderr)
+      assert.equal(
+        first.stderr,
+        'you follow written now; your channel brings what the reader sends there, the 1 answer waiting there first\n',
+      )
+      const note = await until('the waiting answer pushed', () => pushed(ch).find(m => m.meta.id === 'w1'))
+      assert.equal(note.content, 'written: form q: "Pears" (id w1; `workpad thread w1` shows it with its question)')
+
+      // followed already: a second time adds nothing, and nothing comes twice, over the channel's next rounds
+      assert.match(proj.run([via, 'written'], { env }).stderr, /^you follow written; your channel brings/)
+      assert.equal(
+        proj.events().filter(e => e.type === 'workpad:subscribe' && e.page === 'written' && e.by === 's1').length,
+        1,
+      )
+      await new Promise(r => setTimeout(r, 6000))
+      assert.equal(pushed(ch).filter(m => m.meta.id === 'w1').length, 1, 'once')
+      assert.equal(
+        proj.events().filter(e => e.type === 'workpad:received' && e.data.event === 'w1' && e.by === 's1').length,
+        1,
+      )
+      // a new answer comes as it is sent
+      answer(proj.dir, 'written', 'w2')
+      await until('the next answer pushed', () => pushed(ch).find(m => m.meta.id === 'w2'))
+    },
+  )

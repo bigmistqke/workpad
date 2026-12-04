@@ -50,7 +50,9 @@ needs; the rest is in `workpad docs <topic>`, named where you'd need it.
    ```
 
 4. Run `workpad show <file>`: it starts the project's server if needed and
-   prints the URL. Give the user the URL the first time, opened beside the
+   prints the URL. It also makes you follow the page (`you follow <page>`,
+   on standard error, with what brings you its answers: your channel, or
+   the `listen` to run). Give the user the URL the first time, opened beside the
    conversation where you can (`workpad docs browser`: workpad's terminal
    drawer, cmux, herdr); after that, just keep editing the file. When the
    project is served by the user's shared server and that isn't running,
@@ -64,7 +66,8 @@ needs; the rest is in `workpad docs <topic>`, named where you'd need it.
    form because a block is one colon short, a diagram that doesn't parse,
    an attribute a block doesn't read, a link to an anchor that isn't there,
    a chat whose form you removed: put it back or prune it) and exits 1. Fix
-   it before telling the user the page is ready. After an update that
+   it before telling the user the page is ready. Like `show`, it makes you
+   follow the pages you name: a page you write is a page you follow. After an update that
    changed the syntax, `workpad migrate` lists the pages written the old
    way and `workpad migrate --write` rewrites them.
 6. A page that has done its job, once you've acted on its answers:
@@ -358,10 +361,15 @@ a colleague would say it; name yourself again when your work changes:
 workpad agent name "logger fix"
 ```
 
-You are **subscribed** to a page you make with `workpad new`, and to one
-you listen on with `workpad listen --page`: the page is yours to see to (a
-plugin reminds you of what is left on it), and a plugin's channel brings
-you its answers. When the user hands you a page that already exists,
+You are **subscribed** to (you follow) a page you make with `workpad new`,
+one you show or check by name (`workpad show <file>`, `workpad check
+<file>`), and one you listen on with `workpad listen --page`: a page you
+write is a page you follow. The page is yours to see to (a plugin reminds
+you of what is left on it), and a plugin's channel brings you its answers,
+also those the reader gave before you followed it. `show` and `check` say
+`you follow <page>` and what brings its answers; when they say nothing of
+yours listens there (no channel, or your session's channel is on another
+project's server), run the `listen` they name. When the user hands you a page that already exists,
 listen on it once and it is yours too (with a confirmed channel, `workpad
 listen --channel --page <file>`, which exits at once); never copy it with
 `workpad new`. A page someone else writes for you needs a follower before

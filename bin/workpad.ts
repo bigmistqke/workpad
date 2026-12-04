@@ -597,6 +597,47 @@ function subscribe(proj: Project, page: string, agent: string | null, data?: Rec
   if (!already) appendEvent(proj.eventsFile, { page, type: SUBSCRIBE, ...(data ? { data } : {}) }, 'cli', agent)
 }
 
+/**
+ * An agent that shows or checks a page follows it, as one that made it does (`workpad new`): a page
+ * an agent writes is never left unfollowed. Without an agent (nobody says who runs this), for the
+ * board's overview, or for a page that has no file yet: nothing. Following hands it what waits
+ * there already: a channel follows the session's pages and hands out their backlog, a listen on it
+ * does too. Says on standard error that it follows, and what brings its answers: an agent whose
+ * channel is on another project's server (a session started in another folder) is told to listen.
+ */
+async function followPage(proj: Project, base: string, page: string) {
+  if (!page) return
+  const agent = await whoAmI(proj)
+  if (!agent || !fs.existsSync(fileOf(proj, page))) return
+  // followed already: by name, from a page above it, or every page (`listen --channel`)
+  const already = subscriptions(readEvents(proj.eventsFile)).some(
+    e => e.by === agent && !e.data?.unfollowed && (e.page === '' || e.page === page || page.startsWith(`${e.page}/`)),
+  )
+  if (!already) subscribe(proj, page, agent)
+  const get = async (route: string) => {
+    try {
+      const res = await fetch(`${base}${route}`, { signal: AbortSignal.timeout(5000) })
+      return res.ok ? await res.json() : null
+    } catch {
+      return null
+    }
+  }
+  const [status, channels, listening] = (await Promise.all([
+    get(`/api/status?page=${encodeURIComponent(page)}`),
+    get('/api/channels'),
+    get(`/api/listeners?page=${encodeURIComponent(page)}`),
+  ])) as [PageStatus[] | null, { session: string; confirmed: boolean }[] | null, Listener[] | null]
+  const p = status?.find(s => s.page === page)
+  const waiting = p ? p.unreceived.length + p.unhandled.length : 0
+  const answers = `${waiting} answer${waiting === 1 ? '' : 's'} waiting there`
+  const how = channels?.some(c => c.session === agent && c.confirmed)
+    ? `your channel brings what the reader sends there${waiting ? `, the ${answers} first` : ''}`
+    : listening?.some(l => l.agent === agent && !l.unfollowed)
+      ? `your listen there brings what the reader sends${waiting ? `, the ${answers} first` : ''}`
+      : `nothing of yours listens on it here: \`workpad listen --wait --page ${relFile(fileOf(proj, page))}\` brings ${waiting ? `the ${answers}, then ` : ''}what the reader sends`
+  console.error(`you follow ${page}${already ? '' : ' now'}; ${how}`)
+}
+
 async function whoAmI(proj: Project): Promise<string | null> {
   return (opts.agent as string | undefined) || process.env.WORKPAD_AGENT || (await currentSession(proj))
 }
@@ -933,6 +974,8 @@ switch (cmd) {
     const anchor = positionals.slice(1).join(' ').trim()
     if (anchor) await checkAnchor(project!, base, id, anchor)
     console.log(`${base}/${id}${anchor ? hashOf(anchor) : ''}`)
+    // an agent shows its page: it follows it
+    await followPage(project!, base, id)
     break
   }
   case 'url': {
@@ -1066,6 +1109,12 @@ switch (cmd) {
     }
     for (const n of config) console.log(n)
     found += config.size
+    // an agent checks the page it wrote: it follows it. Only the pages named: a check of every
+    // page makes none of them the agent's
+    for (const p of positionals) {
+      const { proj: of, id } = pageIn(p)
+      await followPage(of, of.dir === proj.dir ? base : await serverOf(of), id)
+    }
     if (!found) console.log(`nothing wrong on ${ids.length === 1 ? ids[0] : `${ids.length} pages`}`)
     else process.exit(1)
     break

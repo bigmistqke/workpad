@@ -58,7 +58,7 @@ opencode()). Alone, it says your id and your name.
     usage: '<page|file> [<anchor>]',
     summary: "start this project's server if needed, print the page's URL",
     details:
-      "Any file of the project renders too (README.md). Under a shared server that isn't running, says so and starts nothing. With an anchor (`form:logger`, a heading's slug: see `workpad anchors`), the URL opens the page there; one the page doesn't have exits 1.",
+      "Any file of the project renders too (README.md). Under a shared server that isn't running, says so and starts nothing. With an anchor (`form:logger`, a heading's slug: see `workpad anchors`), the URL opens the page there; one the page doesn't have exits 1. Whoever runs it (--agent, WORKPAD_AGENT, a plugin's session) follows the page, as one that made it with `workpad new` does: it says so on standard error (`you follow <page>`), with what brings its answers (your channel, a listen of yours, or the listen to run), those that waited before you followed it first.",
   },
   url: {
     usage: '<page|file> [<anchor>] [--full]',
@@ -86,7 +86,7 @@ opencode()). Alone, it says your id and your name.
     usage: '[<page|file>…]',
     summary: "what is wrong on pages, as they render: a block nobody brings, an input outside its form, a block's error, a broken link, a chat the page no longer shows",
     details:
-      "Every page of the project, or those named. Per page, one line for each problem: a config or frontmatter that doesn't parse, a block that reports an error (a diagram that doesn't parse, a form's name used twice), a block nobody brings (`:::tabz`), a form's input or button outside any form (a block inside the form one colon short), an attribute a block doesn't read, a link to an anchor that isn't there: on the same page (`#form:logger`, which the page shows above it too) or on another page of the project (`decisions.md#form:logger`), with the nearest anchors it does have; a link to a page that doesn't exist; a chat with messages that no form or chat block on the page shows any more (its form rewritten away), until it is back or pruned (`workpad chat prune`). Links to other projects and sites aren't checked. Exits 1 when there is any. Run it after writing a page.",
+      "Every page of the project, or those named. Per page, one line for each problem: a config or frontmatter that doesn't parse, a block that reports an error (a diagram that doesn't parse, a form's name used twice), a block nobody brings (`:::tabz`), a form's input or button outside any form (a block inside the form one colon short), an attribute a block doesn't read, a link to an anchor that isn't there: on the same page (`#form:logger`, which the page shows above it too) or on another page of the project (`decisions.md#form:logger`), with the nearest anchors it does have; a link to a page that doesn't exist; a chat with messages that no form or chat block on the page shows any more (its form rewritten away), until it is back or pruned (`workpad chat prune`). Links to other projects and sites aren't checked. Exits 1 when there is any. Run it after writing a page. Whoever runs it (--agent, WORKPAD_AGENT, a plugin's session) follows the pages named, as `show` does, and says so on standard error: a page you write is a page you follow. A check of every page follows none.",
   },
   anchors: {
     usage: '<page|file>',
