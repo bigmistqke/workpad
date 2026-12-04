@@ -823,6 +823,39 @@ shorter, reads it again and goes on after the last event it passed on, so
 it hands nothing out twice. A tab on a page archived or destroyed reloads to the "Not
 found" page, which becomes the page again if it is written back.
 
+A move is no exception: it is an event. `workpad mv <from> <to>` moves the
+page's file (only that: a file beside it stays) and appends
+`workpad:moved` on `<to>` with `{ from }`. Rewriting every old event to
+name the new id would have needed nothing else to know about moves, but it
+edits the log in place, and a listener holding an event would name a page
+that is gone. Instead the log is read through its moves in one place,
+where it is read (`read` in `src/events.ts`, the resolver in
+`src/moves.ts`): each event is given its page as it is now, so status,
+unread, the overview and its conversations, `/api/events`, a listen,
+the subscriptions and roles, archive, destroy and `thread` see a moved
+page's past as its own without knowing a move happened. Normalizing there,
+not in each consumer, was the choice because nearly everything reads the
+log through `read`, and a consumer patched by hand is one forgotten. What
+follows the log live (`follow`) gets events as they are appended, after
+every move, so they need no resolving; a filter on a page (a listen,
+`/api/stream`) moves along when a move event passes.
+
+The rule is by position in the log, never by what is on disk when it is
+read: an event follows the moves after it (a → b → c), an event written
+after a move with the old id stays with the old id, so a page made again
+there is a new page with none of the moved one's events. A cycle is no
+loop: each move applies once, in order. On the writing side, an event
+appended for an id that has no page and that a page moved away from is
+written with the moved page's id (`appendEvent`), and a command given the
+old id (`listen --page`, `archive`, `status`) takes it as the page's new
+id the same way: an agent or a tab that still knows the old id reaches the
+page, not nobody, until a page is made there again. The old address
+redirects (`/<from>` and `/<from>/~<part>` to the same under `<to>`, the
+query kept, the hash kept by the browser) while no page is at `<from>`, so
+links in other pages still lead there, and a tab open on the page reloads
+into the redirect. Archive and destroy take the page as it is now: its
+events from before the move, and the moves, go with it.
+
 Events the command line appends (`workpad append`, an agent's reply,
 say) carry `from: "cli"`; waits skip them, so an agent never wakes on its
 own events, and the page and plugins can tell the two sides apart.

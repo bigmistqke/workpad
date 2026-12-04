@@ -38,7 +38,9 @@ import {
   subscriptions,
   takesUnfollowed,
   UNSUBSCRIBE,
+  currentId,
 } from '../src/events.ts'
+import { movePage, movedLine, type Followed } from '../src/move.ts'
 import { checkRole, hearing, heardText, parseValues, ROLE, sameRole, type Roles } from '../src/roles.ts'
 import { BUILTIN_COMMANDS, createConfigLoader, pluginDir } from '../src/loader.ts'
 import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } from '../src/plugins.ts'
@@ -213,7 +215,17 @@ Run \`workpad init\` in the folder that should become one.`)
   process.exit(1)
 }
 
-const filter = (): EventFilter => ({ page: pageOpt ? pageId(needProject(), pageOpt) : undefined, type: opts.type })
+const filter = (): EventFilter => ({ page: pageOpt ? pageNow(needProject(), pageOpt) : undefined, type: opts.type })
+
+/**
+ * The page a page or file named on the command line is now: as pageId, and for an id a page was
+ * moved away from (`workpad mv`) with no page there now, where the page went (src/moves.ts).
+ */
+function pageNow(proj: Project, target: string): string {
+  const id = pageId(proj, target)
+  if (!id || id === '-' || id.startsWith('-/')) return id
+  return currentId(readEvents(proj.eventsFile), id, x => fs.existsSync(path.join(proj.pagesDir, `${x}.md`)))
+}
 
 /** The longest `workpad agent ping --wait` waits, turn or no turn: a background process never lingers. */
 const MAX_WAIT = 30 * 60_000
@@ -749,7 +761,7 @@ async function currentSession(proj: Project): Promise<string | null> {
 
 /** The status of one page, as the server says it; an error when there is no such page. */
 async function pageStatus(proj: Project, target: string): Promise<PageStatus> {
-  const id = pageId(proj, target)
+  const id = pageNow(proj, target)
   const p = ((await api(`/api/status?page=${encodeURIComponent(id)}`)) as PageStatus[]).find(s => s.page === id)
   if (!p) throw new Error(`no page ${id}`)
   return p
@@ -758,7 +770,7 @@ async function pageStatus(proj: Project, target: string): Promise<PageStatus> {
 async function status() {
   const proj = needProject()
   const [pages, me]: [PageStatus[], string | null] = await Promise.all([
-    api(`/api/status${pageOpt ? `?page=${encodeURIComponent(pageId(proj, pageOpt))}` : ''}`),
+    api(`/api/status${pageOpt ? `?page=${encodeURIComponent(pageNow(proj, pageOpt))}` : ''}`),
     whoAmI(proj),
   ])
   const events = readEvents(proj.eventsFile)
@@ -957,7 +969,7 @@ switch (cmd) {
       const mine = subscriptions(events).filter(e => e.by === agent)
       const role = hearing(events).role(agent)
       if (!mine.length && (pagesGiven.length || !role)) throw new Error(`${arg} is subscribed to no page here`)
-      const pages = [...new Set(pagesGiven.map(p => pageId(proj, p)))]
+      const pages = [...new Set(pagesGiven.map(p => pageNow(proj, p)))]
       for (const page of pages)
         if (!mine.some(e => e.page === page))
           throw new Error(`${arg} isn't subscribed to ${page}: its pages are ${mine.map(e => e.page || 'every page').join(', ')}`)
@@ -1304,7 +1316,7 @@ switch (cmd) {
     const target = positionals[0]
     if (!target) throw new Error(`usage: workpad ${cmd} <page|file>`)
     const proj = needProject()
-    const id = pageId(proj, target)
+    const id = pageNow(proj, target)
     if (id.startsWith('-/'))
       throw new Error(
         `${target} is a file of the repository, not a page: ${cmd} is for the pages in ${relFile(proj.pagesDir)}`,
@@ -1347,13 +1359,38 @@ switch (cmd) {
     )
     break
   }
+  case 'mv': {
+    // a page to another id, with everything said on it: its file moves, and the log says so in one
+    // event, through which what it holds of the page follows it (src/moves.ts). Through the
+    // server when one runs, so who listens on the page goes along and open tabs follow it
+    const [fromArg, toArg] = positionals
+    if (!fromArg || !toArg || positionals.length > 2) throw new Error('usage: workpad mv <page|file> <new page>')
+    const proj = needProject()
+    const from = pageId(proj, fromArg)
+    const to = pageId(proj, toArg)
+    const me = await whoAmI(proj)
+    const base = await running(proj)
+    let moved: { from: string; to: string; follows: Followed }
+    if (base) {
+      const res = await fetch(`${base}/api/move`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-workpad-token': projectToken(proj.wp) },
+        body: JSON.stringify({ from, to, ...(me ? { agent: me } : {}) }),
+      })
+      const body = await res.json()
+      if (!res.ok) throw new Error(body.error ?? res.statusText)
+      moved = body
+    } else moved = movePage(proj, from, to, me)
+    console.log(movedLine(moved.from, moved.to, moved.follows))
+    break
+  }
   case 'prune': {
     // a page's events, gone from the log, the page kept: all of them (it starts over), or one type,
     // or one event
     const target = positionals[0]
     if (!target) throw new Error('usage: workpad prune <page|file> [--type <type>] [--id <event id>]')
     const proj = needProject()
-    const id = pageId(proj, target)
+    const id = pageNow(proj, target)
     const removed = prune(
       proj.eventsFile,
       id,
@@ -1386,7 +1423,7 @@ switch (cmd) {
     const to = where.join(' ').trim()
     if (!target || !to) throw new Error('usage: workpad scroll <page|file> <heading, form name or text>')
     const proj = needProject()
-    const id = pageId(proj, target)
+    const id = pageNow(proj, target)
     const base = await needServer()
     // what the page shows, to say now when nothing on it matches
     const rendered = (await (
@@ -1666,7 +1703,7 @@ switch (cmd) {
     const isForAgent = await liveForAgent(proj)
     // the pages it listens on: each --page, so an agent with several pages needs one listen; who
     // listens on a page is subscribed to it (once), so it outlasts this listen
-    const pages = [...new Set(pagesGiven.map(p => pageId(proj, p)))]
+    const pages = [...new Set(pagesGiven.map(p => pageNow(proj, p)))]
     for (const page of pages) subscribe(proj, page, agent)
     const queryFor = (page?: string) => ({
       ...(page ? { page } : {}),
@@ -1957,7 +1994,7 @@ switch (cmd) {
  */
 async function channelListen(proj: Project, who: string | null) {
   const agent = await confirmedChannel(who)
-  const pages = [...new Set(pagesGiven.map(p => pageId(proj, p)))]
+  const pages = [...new Set(pagesGiven.map(p => pageNow(proj, p)))]
   // taken on through the channel: it brings what is new, and the reader's answers still waiting;
   // what other agents said before that someone already received is skipped (Hearing.since)
   for (const page of pages.length ? pages : ['']) subscribe(proj, page, agent, { channel: true })

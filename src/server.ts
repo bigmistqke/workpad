@@ -55,6 +55,8 @@ import {
   type StateSource,
 } from './state.ts'
 import { FormStateError, holdForms, releaseForms, settleForms } from './formstate.ts'
+import { MOVED, afterMove, currentId, movedTo } from './moves.ts'
+import { movePage } from './move.ts'
 import { anchorsOf } from './anchors.ts'
 import { splitPart } from './parts.ts'
 import { checkRole, rolesOf, ROLE, sameRole } from './roles.ts'
@@ -669,12 +671,54 @@ export function createServer(
     return formsOf(source).filter(f => (!states.length || states.includes(f.state)) && (!names.length || names.includes(f.name)))
   }
 
-  function stream(q: EventQuery, send: (event: LiveEvent) => void): () => void {
+  function stream(asked: EventQuery, send: (event: LiveEvent) => void): () => void {
     const { events, end } = readLog(project.eventsFile)
+    // on the page as it is now, and on along with it when it moves while it streams
+    let q = asked.page ? { ...asked, page: nowId(asked.page, events) } : asked
     if (q.since) for (const e of after(events, q.since)) if (matchesQuery(e, q)) send(live(e, base))
     return follow(project.eventsFile, end, e => {
+      if (e.type === MOVED && q.page) q = { ...q, page: afterMove(e, q.page) }
       if (matchesQuery(e, q)) send(live(e, base))
     })
+  }
+
+  /**
+   * The page an id names now (moves.ts, currentId): the page at `id`, else the page that moved
+   * away from it, wherever it went. A repository file's id and the server's own are as given.
+   */
+  function nowId(id: string, events: WpEvent[] = readEvents(project.eventsFile)): string {
+    if (isRepoId(id) || id.startsWith('_/')) return id
+    return currentId(events, id, x => fs.existsSync(path.join(project.pagesDir, `${x}.md`)))
+  }
+
+  /**
+   * Where the address of a page that moved away points, while no page is there: the page's new
+   * address, with what followed the page id in the path (a part, `/~<part>`) kept. Null for any other.
+   */
+  function movedAddress(id: string): string | null {
+    if (isRepoId(id) || id.startsWith('_/')) return null
+    const cut = id.indexOf('/~')
+    const page = cut < 0 ? id : id.slice(0, cut)
+    const to = movedTo(readEvents(project.eventsFile), page)
+    if (!to || !fs.existsSync(path.join(project.pagesDir, `${to}.md`))) return null
+    return pageUrl(base, to + (cut < 0 ? '' : id.slice(cut)))
+  }
+
+  /** POST /api/move: { from, to, agent? } → { from, to, event, follows }. The page's listeners go along. */
+  async function moveWrite(req: IncomingMessage, res: ServerResponse) {
+    const w = await writeOf(req, res)
+    if (!w) return
+    const { from, to } = w.body
+    if (typeof from !== 'string' || typeof to !== 'string')
+      return sendJson(res, 400, { error: 'from and to: the page and the id it moves to' })
+    let moved: ReturnType<typeof movePage>
+    try {
+      moved = movePage(project, from, to, w.by)
+    } catch (err) {
+      return sendJson(res, 409, { error: (err as Error).message })
+    }
+    registry.move(from, to)
+    return sendJson(res, 200, moved)
   }
 
   /** A write of the API: it needs the project's token; its JSON body; and who writes it (`agent`). */
@@ -1254,6 +1298,9 @@ export function createServer(
       }
     }
     const found = stored(id)
+    // a page that moved: its old address leads to it (a part's too), while no page is there
+    const moved = found ? null : movedAddress(id)
+    if (moved) return { redirect: moved }
     if (!found)
       return {
         notFound: `${isRepoId(id) ? id.slice(2) : id} does not exist${isRepoId(id) ? '' : ' yet. This page loads as soon as it does'}.`,
@@ -1447,6 +1494,7 @@ export function createServer(
         return formWrite(p.slice('/api/forms/'.length), req, res)
       if (p === '/api/handled' && req.method === 'POST') return handledWrite(req, res)
       if (p === '/api/page' && req.method === 'POST') return pageWrite(req, res)
+      if (p === '/api/move' && req.method === 'POST') return moveWrite(req, res)
       if (p === '/api/anchors') {
         const r = await resolve(q.page ?? '', '/')
         if (!('page' in r)) return sendJson(res, 404, { error: 'notFound' in r ? r.notFound : 'not a page' })
@@ -1472,7 +1520,10 @@ export function createServer(
         return
       }
       if (p === '/api/events') {
-        const all = after(readEvents(project.eventsFile), q.since)
+        const log = readEvents(project.eventsFile)
+        // an old id of a page that moved: the page it is now
+        if (q.page) q.page = nowId(q.page, log)
+        const all = after(log, q.since)
         // what became of each: received by a wait, handled by the agent (status.ts)
         const received = receivers(all)
         const handled = handledIds(all)
@@ -1515,7 +1566,9 @@ export function createServer(
       }
       if (p === '/api/listen') {
         // any number listen on a page; each is a listener for as long as its connection is open
-        const remove = registry.add(listenerOf(url.searchParams))
+        // on a page that moved, as the page it is now
+        const l = listenerOf(url.searchParams)
+        const remove = registry.add(l.page ? { ...l, page: nowId(l.page) } : l)
         const stream = holdStream(req, res, () => {
           remove()
           streams.delete(stream.end)

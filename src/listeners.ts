@@ -16,6 +16,8 @@ export interface Registry {
   add(l: Listener): () => void
   /** call `fn` whenever a listener comes or goes; returns what stops it */
   onChange(fn: () => void): () => void
+  /** a page moved (`workpad mv`): who listened on it listens on its new id */
+  move(from: string, to: string): void
 }
 
 export function createRegistry(): Registry {
@@ -39,6 +41,15 @@ export function createRegistry(): Registry {
     onChange(fn) {
       watchers.add(fn)
       return () => watchers.delete(fn)
+    },
+    move(from, to) {
+      let moved = false
+      for (const l of listeners)
+        if (l.page === from) {
+          l.page = to
+          moved = true
+        }
+      if (moved) changed()
     },
   }
 }

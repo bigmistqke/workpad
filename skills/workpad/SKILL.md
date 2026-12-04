@@ -77,7 +77,9 @@ Another project's board, without `cd`: `workpad -C <its folder> <command>`
    answered on it, out of the overview and `workpad status`. A throwaway
    page (a check, a demo): `workpad destroy <file>`, which keeps nothing.
    Keep pages the user may come back to (plans, reviews, decisions);
-   archive or destroy only your own, and ask when unsure.
+   archive or destroy only your own, and ask when unsure. To move or
+   rename a page, `workpad mv <page> <new page>`, never `git mv` or `mv`:
+   only `workpad mv` takes its comments, chats and answers along.
 
 Never edit `.workpad/events.ndjson` yourself: an answer arriving while you
 write is lost, and running listens stumble over it. To change your own

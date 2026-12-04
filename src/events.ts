@@ -26,8 +26,13 @@ import {
 } from './status.ts'
 import { ROLE, hearing } from './roles.ts'
 import { withImagePaths } from '../plugins/chat/uploads.ts'
+import { MOVED, afterMove, currentId, followMoves, movedTo } from './moves.ts'
 
 export {
+  MOVED,
+  currentId,
+  followMoves,
+  movedTo,
   ROLE,
   hearing,
   SETTLE,
@@ -100,7 +105,7 @@ export function appendEvent(
   const event: WpEvent = {
     id: isEventId(input.id) ? input.id : `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
     ts: new Date().toISOString(),
-    page: String(input.page ?? ''),
+    page: writtenFor(file, String(input.page ?? '')),
     type: String(input.type ?? ''),
     action: input.action ?? null,
     data: input.data ?? {},
@@ -111,6 +116,18 @@ export function appendEvent(
   }
   fs.appendFileSync(file, JSON.stringify(event) + '\n')
   return event
+}
+
+/**
+ * The page an event is written for: `page`, unless no page is there and a page was moved away from
+ * it (moves.ts): then the id it moved to, so what still names the old id reaches the page. The
+ * pages are the folder beside the log (`.workpad/pages`); a repository file's id (`-/…`), the
+ * server's own (`_/…`) and no page (`''`) are as given.
+ */
+function writtenFor(file: string, page: string): string {
+  if (!page || page.startsWith('-/') || page.startsWith('_/')) return page
+  const pages = path.join(path.dirname(file), 'pages')
+  return currentId(read(file).events, page, id => fs.existsSync(path.join(pages, `${id}.md`)))
 }
 
 export function parseLines(text: string): WpEvent[] {
@@ -162,7 +179,10 @@ export function read(file: string): { events: WpEvent[]; end: number } {
     }
   }
   const end = buf.lastIndexOf(0x0a) + 1
-  return { events: parseLines(buf.subarray(0, end).toString('utf8')), end }
+  // each event on its page as it is now, the moves followed (moves.ts): here, where the log is read,
+  // so whatever reads it (status, the overview, a listen, the server's lists) sees a moved page's
+  // past as its own, and nothing needs to know a move happened
+  return { events: followMoves(parseLines(buf.subarray(0, end).toString('utf8'))), end }
 }
 
 /**
@@ -304,9 +324,15 @@ export function rewrite(
 }
 
 /** Remove a page's events from the log (`workpad archive` and `destroy`, `workpad prune`): those of exactly
- *  that page, and of them only those `which` says (all by default). Returns how many. */
+ *  that page, and of them only those `which` says (all by default). Returns how many. Its page as it is
+ *  now: what it had before it moved, and its moves, go with it. */
 export function prune(file: string, page: string, which: (event: WpEvent) => boolean = () => true): number {
-  return rewrite(file, e => (e.page === page && which(e) ? null : e)).removed
+  // each event's page now, by id (`read` follows the moves); one appended meanwhile is on its page now
+  const now = new Map(read(file).events.map(e => [e.id, e]))
+  return rewrite(file, raw => {
+    const e = now.get(raw.id) ?? raw
+    return e.page === page && which(e) ? null : raw
+  }).removed
 }
 
 /**
@@ -462,7 +488,9 @@ export function handOut(
     const own = (e: WpEvent) => me(e.by) || me(e.session)
     const fromOthers = (e: WpEvent) => fromReader(e) || (!readerOnly && !!e.by && !own(e))
     // of those, the ones for an agent, unless the filter names a type
-    const wanted = (e: WpEvent) => fromOthers(e) && matches(e, filter) && (!!filter.type || isForAgent(e.type))
+    // the pages it is on: a page that moves while it follows is followed on to its new id (moves.ts)
+    let on = filter
+    const wanted = (e: WpEvent) => fromOthers(e) && matches(e, on) && (!!on.type || isForAgent(e.type))
     // what this identity received before, by id: handed out again, it says so
     let before = new Set<string>()
     // false once enough were handed out
@@ -503,6 +531,8 @@ export function handOut(
       file,
       end,
       e => {
+        if (e.type === MOVED)
+          on = { ...on, page: on.page ? afterMove(e, on.page) : on.page, pages: on.pages?.map(p => afterMove(e, p)) }
         if (got < count && wanted(e) && !hand(e)) return finish()
         // a batch ends with the first that came, once the events read with it are handed out too
         if (batch && got) queueMicrotask(finish)

@@ -138,6 +138,16 @@ otherwise it exits 0.
 
 ${MIGRATIONS.map(m => `  ${m.name.padEnd(20)} ${m.description}`).join('\n')}`,
   },
+  mv: {
+    usage: '<page|file> <new page>',
+    summary: 'move a page to another id, with everything said on it: its comments, chats and answers follow it',
+    details: `The page's file moves (folders made as needed; refused when a page is there already), and one
+event says so in the log (workpad:moved, on the new id, { from }): the log is never rewritten, and
+whatever reads it follows the move. Only the page's file moves: a file beside it that it links to
+stays where it is. The old address redirects to the new one while no page is there; who listens
+on the old id goes on hearing the page. A page made at the old id later is a new page.
+Use it for pages, never git mv or mv: those move the file and leave its history behind.`,
+  },
   archive: {
     usage: '<page|file>',
     summary:
