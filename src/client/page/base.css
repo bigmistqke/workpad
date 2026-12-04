@@ -1777,8 +1777,7 @@ input.wp-board-search::placeholder {
   gap: var(--space-xs);
   max-width: calc(100vw - 32px);
   box-sizing: border-box;
-  /* room all round, so a pill sits clearly inside the bar's outline, never on it */
-  padding: var(--space-sm);
+  padding: var(--space-xs);
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--bg);
@@ -1790,7 +1789,7 @@ input.wp-board-search::placeholder {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-xs);
 }
 .wp-bar-pills[hidden],
 .wp-bar-rule[hidden],
