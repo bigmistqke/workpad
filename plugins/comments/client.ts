@@ -54,6 +54,16 @@ startButton.hidden = true
 const popover = document.createElement('div')
 popover.className = 'wp-thread'
 popover.hidden = true
+// a thread reads as a chat does: opened at its newest message, and kept there while the reader is
+// at the bottom as replies come in (or a message's text is rendered and grows); scrolled back to
+// read, the reader is left where they are
+let atBottom = true
+popover.addEventListener('scroll', () => {
+  atBottom = popover.scrollHeight - popover.scrollTop - popover.clientHeight < 40
+})
+new MutationObserver(() => {
+  if (atBottom && !popover.hidden) popover.scrollTop = popover.scrollHeight
+}).observe(popover, { childList: true, subtree: true, characterData: true })
 
 // Comments on text no longer on the page, with nothing of where it was left to place them by: listed
 // after the page's content, each with its quote, its badge beside it
@@ -411,6 +421,8 @@ function openPopover(id: string) {
   popover.querySelector('textarea')?.replaceWith(document.createElement('textarea'))
   renderPopover()
   draw()
+  atBottom = true
+  popover.scrollTop = popover.scrollHeight
   popover.querySelector('textarea')?.focus({ preventScroll: true })
 }
 

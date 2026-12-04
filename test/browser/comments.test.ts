@@ -378,3 +378,55 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test('a long thread opens at its newest message and keeps to it, unless the reader scrolled back', { timeout: 60000 }, async t => {
+  const proj = await project({ config: CONFIG, pages: { q: PAGE } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.setViewportSize({ width: 1100, height: 700 })
+  await page.goto(proj.url('q'))
+  await page.waitForSelector('.wp-comment-start', { state: 'attached' })
+  await page.evaluate(() => {
+    const t = [...document.querySelectorAll('main p')].find(x => x.textContent!.includes('some words'))!
+      .firstChild as Text
+    const i = t.data.indexOf('some words')
+    const r = document.createRange()
+    r.setStart(t, i)
+    r.setEnd(t, i + 10)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(r)
+  })
+  await page.waitForSelector('.wp-comment-start', { state: 'visible' })
+  await page.click('.wp-comment-start')
+  await page.fill('.wp-comment-new textarea', 'why these words?')
+  await page.press('.wp-comment-new textarea', 'Enter')
+  const comment = await until('the comment is in the log', () => proj.events().find(e => e.type === 'comments:new'))
+  const reply = (text: string) =>
+    proj.cli('append', '--page', 'q', '--type', 'comments:reply', '--data', JSON.stringify({ replyTo: comment.id, text }))
+  for (let i = 1; i <= 16; i++) reply(`reply ${i}: ${'a sentence that takes some room. '.repeat(3)}`)
+  const thread = page.locator('.wp-thread:not(.wp-comment-new)')
+  await until('the replies are in', () => thread.locator('.wp-thread-message').count().then(n => n >= 17 || null))
+  const gap = () => thread.evaluate(s => s.scrollHeight - s.scrollTop - s.clientHeight)
+  // opened anew (closed, then its badge): at the newest, not in the middle
+  await page.keyboard.press('Escape')
+  await page.mouse.dblclick(5, 400)
+  await thread.waitFor({ state: 'hidden' }).catch(() => {})
+  await page.click('.wp-comment-badge')
+  await thread.waitFor({ state: 'visible' })
+  await until('opened at the newest', async () => ((await gap()) < 2 ? true : null))
+  // a reply comes in while the reader is at the bottom: they stay there
+  reply('the newest one')
+  await until('the new one', () => thread.locator('.wp-thread-message', { hasText: 'the newest one' }).count())
+  await until('still at the newest', async () => ((await gap()) < 2 ? true : null))
+  // scrolled back to read: a reply leaves them where they are
+  await thread.evaluate(s => (s.scrollTop = 0))
+  await page.waitForTimeout(100)
+  reply('one more')
+  await until('one more', () => thread.locator('.wp-thread-message', { hasText: 'one more' }).count())
+  await page.waitForTimeout(200)
+  assert.equal(await thread.evaluate(s => s.scrollTop), 0, 'reading back: not moved')
+  assert.deepEqual(errors, [])
+})
