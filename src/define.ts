@@ -236,12 +236,6 @@ export interface PluginContext {
    */
   wp: Workpad
   /**
-   * Send `data` (JSON) to this plugin's browser modules on every page of the project open now,
-   * over the page's live channel: they hear it with `api.onPush(<plugin name>, fn)`. Nothing waits
-   * for a page that isn't open.
-   */
-  push(data: unknown): void
-  /**
    * whether a request carries the project's token: for a check of its own, beyond a route's `auth`.
    * No request (`slots` for a page being built) has none.
    */
@@ -995,11 +989,6 @@ export interface Api {
    * log, with who listens, and as an answer waits long enough to be late (NOT_RECEIVED_AFTER).
    */
   delivery: Reactive<ReadonlyMap<string, Delivery>>
-  /**
-   * Hear what plugin `plugin`'s server side sends the open pages (PluginContext.push), each as it
-   * comes; returns an unsubscribe. Nothing of what came before.
-   */
-  onPush(plugin: string, fn: (data: unknown) => void): () => void
 }
 
 /**

@@ -174,9 +174,7 @@ export default function mount(root, page, api) {
 - **`setup(ctx)`**, which runs once per loaded config on the server. Its
   `ctx` has the project, the plugin's folder, `authorized(req)`, the
   config as written (`config`), the project's state through its server
-  (`wp`, as a command's), and `push(data)`, which sends the plugin's browser
-  modules on every open page something over the live channel (they hear it
-  with `api.onPush('<name>', fn)`). It returns:
+  (`wp`, as a command's). It returns:
   - `routes`, by method and path (`'POST /start'` is mounted at
     `/api/<name>/start`), each with what it does, whether it needs the
     project's token (`auth`), and the types of its body and query; the core

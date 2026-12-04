@@ -301,9 +301,6 @@ export function createServer(
                   authorized: auth.authorized,
                   config: c.config,
                   wp: self,
-                  push: data => {
-                    for (const client of clients) client.send('plugin', { plugin: e.name, data })
-                  },
                 })) ?? {}
               const client = hooks.client != null ? inPublic(dir, hooks.client, `plugin ${e.name}: client`) : undefined
               return { name: e.name, ...hooks, client, table: mountRoutes(e.name, hooks.routes), plugin: e }
