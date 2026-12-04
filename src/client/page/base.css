@@ -1535,10 +1535,11 @@ input.wp-board-search::placeholder {
   padding-bottom: var(--space-md);
   overscroll-behavior: contain;
 }
+/* no overscroll-behavior here: contained, a column keeps a sideways scroll to itself (Safari),
+   and the board, under it, would only scroll from between the columns */
 #wp-main:has(> .wp-board) > .wp-board > .wp-board-column {
   max-height: 100%;
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 #wp-main:has(> .wp-board) > .wp-board > .wp-board-column > .wp-board-head {
   position: sticky;
