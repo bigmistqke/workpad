@@ -1253,8 +1253,10 @@ interface above; in the browser, the page module (`src/client/page/`).
    up with chats the reader was done with. A (…) at the end of the row
    opens a list of every chat on the page (the chats not on it too,
    marked), each with its title and its unread badge; a click on one
-   adds it to the dock. Its badge counts what is unread in the chats not in
-   the dock, so a reply elsewhere is not missed. A click on a bubble opens
+   adds it to the dock. It counts what is unread in the chats not in the
+   dock, so a reply elsewhere is not missed: while there is any, the pill
+   is the overview's count pill (solid, the number beside its speech
+   bubble), not a neutral pill with a separate badge. A click on a bubble opens
    the chat as a panel above the bubbles; each panel is the browser's own popover (auto),
    so one is open at a time, and Esc and a click outside close it, with no
    script of ours. The panel is fixed to the window, not a box in the
@@ -1323,10 +1325,13 @@ interface above; in the browser, the page module (`src/client/page/`).
    the page's corner go from one open question to the next and from one
    unread message to the next (a message not shown, such as a reply in a
    closed thread, is found by the element holding it, `data-wp-holds`,
-   which is sent `wp-reveal` to show it). The first says "open questions",
-   not "unanswered" as the form's own mark does: alone in the corner,
-   "unanswered" read as messages nobody had replied to, and the pill was
-   once removed for it. The tab title gets a `(!n)`
+   which is sent `wp-reveal` to show it). They are drawn as the
+   overview's rows show what waits (base.css `.wp-count-pill`): a solid
+   pill with an icon and the number, a box with a tick for the open
+   questions and a speech bubble for the unread, so one thing has one
+   look everywhere. (Named, as in their title, "open questions", not
+   "unanswered" as the form's own mark: alone in the corner, "unanswered"
+   read as messages nobody had replied to.) The tab title gets a `(!n)`
    badge, and the header and the overview mark the other
    pages with something waiting. No line above the page counts them as
    well: it said what the toasts say.
@@ -1338,9 +1343,10 @@ interface above; in the browser, the page module (`src/client/page/`).
    The page and the plugins use the same one, so they look and stack alike.
    What waits is one pill per kind (open questions, unread, not received, new:
    `page/cycle.ts`): a click goes to the next, a shift-click to the one
-   before, round at either end, and the pill says where the reader is among
-   them ("2 of 5"; "– of 5" before the first jump or once they scrolled
-   away). Separate up and down pills, and counts without a place, left the
+   before, round at either end. Its number is how many; once the reader
+   went to one, and while they stay there, it says where they are among
+   them ("2/5"), and its title and its name for a screen reader say both.
+   Separate up and down pills, and counts without a place, left the
    reader guessing which one they were at. The corner moved from the bottom
    right to the top right so the bottom right is the chats' dock alone.
 

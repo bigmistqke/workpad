@@ -36,7 +36,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
         summary: !!document.querySelector('.wp-summary'),
         title: document.title,
         pill: pill
-          ? `${pill.querySelector('.wp-toast-text')!.textContent} ${pill.querySelector('.wp-toast-meta')?.textContent}`
+          ? `${pill.getAttribute('aria-label')} ${pill.querySelector('.wp-toast-text svg') ? '(icon)' : ''}${pill.querySelector('.wp-toast-text')!.textContent}`
           : null,
       }
     })
@@ -57,7 +57,9 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
     const x = await state()
     return x.pill ? x : null
   })
-  assert.equal(s.pill, 'open questions – of 1', 'corner pill, not named "unanswered": that read as unreplied messages')
+  // the box with a tick and the number, as the overview's rows show it; named, not "unanswered":
+  // that read as unreplied messages
+  assert.equal(s.pill, 'open questions: 1 (icon) 1', 'corner pill')
 
   // a window: framed, and where it stands is a quiet word in its bar, after the title, in the accent
   const look = () => page.$eval('form[name=pick]', f => {
@@ -319,10 +321,10 @@ test(
     await page.click('.wp-elsewhere-toggle')
     // each page by its title, what waits on it as the overview's pills: a count per kind, each a link
     // to the first of its kind on that page
-    assert.deepEqual(await page.$$eval('.wp-elsewhere-item > a:not(.wp-board-pill)', as => as.map(a => a.textContent)), [
+    assert.deepEqual(await page.$$eval('.wp-elsewhere-item > a:not(.wp-count-pill)', as => as.map(a => a.textContent)), [
       'Over there',
     ])
-    const pills = await page.$$eval('.wp-elsewhere-item > .wp-board-pill', as =>
+    const pills = await page.$$eval('.wp-elsewhere-item > .wp-count-pill', as =>
       as.map(a => [a.textContent, new URL((a as HTMLAnchorElement).href).hash]),
     )
     assert.equal(
@@ -337,7 +339,7 @@ test(
     // every page with something for the reader, this one too: the overview is no page of its own
     // a board of its pages: both wait for the reader, the one with more first; a pill to its first question
     assert.deepEqual(
-      await overview.$$eval('.wp-board[data-board=state] .wp-board-waiting .wp-board-card .wp-board-pill', as =>
+      await overview.$$eval('.wp-board[data-board=state] .wp-board-waiting .wp-board-card .wp-count-pill', as =>
         as.map(a => [a.textContent, a.getAttribute('href')]),
       ),
       [

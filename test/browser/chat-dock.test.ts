@@ -50,9 +50,17 @@ const bubbles = (page: Page) =>
     })),
   )
 
-/** The (…)'s badge: what is unread in the chats not in the dock ('' for none). */
+/**
+ * The (…)'s count: what is unread in the chats not in the dock ('' for none), the number beside its
+ * speech bubble, the whole pill solid (a count pill) only while there is one.
+ */
 const moreBadge = (page: Page) =>
-  page.$eval('#wp-chat-dock .wp-chat-more .wp-unread-badge', b => ((b as HTMLElement).hidden ? '' : b.textContent))
+  page.$eval('#wp-chat-dock .wp-chat-more', more => {
+    const count = more.querySelector<HTMLElement>('.wp-chat-more-count')!
+    const solid = more.classList.contains('wp-count-pill')
+    if (solid === count.hidden) throw new Error(`solid ${solid} but count hidden ${count.hidden}`)
+    return count.hidden ? '' : count.textContent
+  })
 
 test('a chat in the dock stays in the page: ↘ docks it and opens its panel, × takes it out', { timeout: 60000 }, async t => {
   const proj = await project({
@@ -448,7 +456,7 @@ test('a jump to a message earlier than a window shows docks its chat and opens t
   await page.goto(proj.url('p'))
   const pill = page.locator('[data-toast=unread]')
   await pill.waitFor({ state: 'visible' })
-  assert.equal(await pill.locator('.wp-toast-meta').textContent(), '– of 14')
+  assert.equal(await pill.getAttribute('aria-label'), 'unread: 14')
   const scroll0 = await page.evaluate(() => scrollY)
   await pill.click()
   // the first: its chat in the dock, its panel open at it, lit, and the page where it was

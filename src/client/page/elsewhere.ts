@@ -109,7 +109,7 @@ async function load() {
     const pill = (n: number, icon: string, hash: string, title: string) => {
       if (!n) return
       const p = document.createElement('a')
-      p.className = 'wp-unread-badge wp-board-pill'
+      p.className = 'wp-count-pill'
       p.href = `${w.href}${hash}`
       p.title = title
       p.innerHTML = `${icon}${n}`

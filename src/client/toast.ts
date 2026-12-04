@@ -1,12 +1,13 @@
 // Toasts (api.toast): short labels in the page's corner (its element in the corner slot, at the top
-// right under the header) that say what is going on and take the reader there: "unread 1 of 2",
-// "new – of 3", "Sent, but no agent is listening". One goes after a few seconds, or on a click; one
+// right under the header) that say what is going on and take the reader there: a speech bubble
+// and "2" (the messages unread), "new 3", "Sent, but no agent is listening". One goes after a few seconds, or on a click; one
 // with `ms: 0` stays until closed, and changes its text, or hides and shows again, through what
 // toast() returns. A click runs `onClick` (and closes a toast that goes by itself); `onDismiss`
 // adds a ✕ that runs it and closes the toast. A toast stays short: what more there is to say goes in
 // `details`, which a ▸ unfolds under it; unfolded, it doesn't go by itself until folded again. Their look is the core's (server.ts), in the page's
 // theme colours.
 import type { Toast, ToastBar, ToastOptions } from '../define.ts'
+import { CLOSE_ICON } from '../icons.ts'
 
 let box: HTMLElement | null = null
 function place(corner: HTMLElement) {
@@ -22,7 +23,20 @@ function place(corner: HTMLElement) {
 export function createToast(corner: () => HTMLElement) {
   return function toast(
     text: string,
-    { kind = 'info', ms = 7000, onClick, onDismiss, name, order = 0, details, icon, meta, bar, title }: ToastOptions = {},
+    {
+      kind = 'info',
+      ms = 7000,
+      onClick,
+      onDismiss,
+      name,
+      order = 0,
+      details,
+      icon,
+      meta,
+      bar,
+      title,
+      label: called,
+    }: ToastOptions = {},
   ): Toast {
     const el = document.createElement('button')
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -35,6 +49,7 @@ export function createToast(corner: () => HTMLElement) {
     el.dataset.kind = kind
     if (name) el.dataset.toast = name
     if (title) el.title = title
+    if (called) el.ariaLabel = called
     el.style.order = String(order)
     // the label: its icon (if any) in a box of its own, centred on the pill's round end, then a
     // space, so that the label still reads "→ unread (2)"
@@ -51,7 +66,9 @@ export function createToast(corner: () => HTMLElement) {
         return
       }
       iconEl ??= Object.assign(document.createElement('span'), { className: 'wp-toast-icon' })
-      iconEl.textContent = to
+      // a symbol as text, or an icon's SVG (src/icons.ts)
+      if (to.startsWith('<svg')) iconEl.innerHTML = to
+      else iconEl.textContent = to
       if (iconEl.parentNode !== label) label.prepend(iconEl)
       if (!words.data.startsWith(' ')) words.data = ` ${words.data}`
     }
@@ -103,7 +120,7 @@ export function createToast(corner: () => HTMLElement) {
     if (onDismiss) {
       const x = document.createElement('span')
       x.className = 'wp-toast-dismiss'
-      x.textContent = '✕'
+      x.innerHTML = CLOSE_ICON
       x.title = x.ariaLabel = 'Dismiss'
       el.append(x)
     }
@@ -129,6 +146,10 @@ export function createToast(corner: () => HTMLElement) {
         if (more && 'icon' in more) setIcon(more.icon)
         if (more && 'meta' in more) setMeta(more.meta)
         if (more && 'bar' in more) setBar(more.bar)
+        if (more?.title !== undefined) el.title = more.title ?? ''
+        if (more?.label !== undefined)
+          if (more.label) el.setAttribute('aria-label', more.label)
+          else el.removeAttribute('aria-label')
       },
       hide: () => {
         el.hidden = true

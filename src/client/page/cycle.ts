@@ -1,7 +1,9 @@
 // A pill in the page's corner for one kind of thing that waits (open questions, unread, not received,
-// new): it names the kind and says where the reader is among them ("2 of 5", "– of 5" before the
-// first jump or once they scrolled away). A click goes to the next, a shift-click to the one before,
-// round at either end. What the list is, top to bottom, and how to go to one, are the caller's.
+// new): its icon (or, without one, its name) and how many there are, as the overview's rows say it
+// (base.css .wp-count-pill). Once the reader went to one, and while they stay there, the number says
+// where they are among them ("2/5"); its title and what a screen reader hears say both ("open
+// questions: 5, at 2"). A click goes to the next, a shift-click to the one before, round at either
+// end. What the list is, top to bottom, and how to go to one, are the caller's.
 import type { Api, Toast, ToastOptions } from '../../define.ts'
 import { viewBottom } from './view'
 
@@ -25,8 +27,9 @@ export function cycle(
   go: (el: HTMLElement) => void,
   {
     when = () => true,
+    icon,
     ...options
-  }: Omit<ToastOptions, 'onClick' | 'title' | 'ms'> & {
+  }: Omit<ToastOptions, 'onClick' | 'title' | 'label' | 'ms'> & {
     /** whether it may show at all (the unread pill: not while put away by its ✕) */
     when?: () => boolean
   } = {},
@@ -43,8 +46,8 @@ export function cycle(
   }
   const toast = api.toast('', {
     ...options,
+    icon,
     ms: 0,
-    title: HINT,
     onClick: e => step(e.shiftKey),
   })
   toast.hide()
@@ -57,9 +60,12 @@ export function cycle(
       return toast.hide()
     }
     const i = here(all)
-    const meta = `${i < 0 ? '–' : i + 1} of ${all.length}`
-    if (meta !== shown) toast.update(label, { meta })
-    shown = meta
+    const count = i < 0 ? String(all.length) : `${i + 1}/${all.length}`
+    if (count !== shown) {
+      const said = `${label}: ${all.length}${i < 0 ? '' : `, at ${i + 1}`}`
+      toast.update(icon ? count : `${label} ${count}`, { title: `${said} · ${HINT}`, label: said })
+    }
+    shown = count
     toast.show()
   }
   function step(back = false) {

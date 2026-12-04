@@ -772,6 +772,11 @@ export interface ToastOptions {
   onClick?: (click: MouseEvent) => void
   /** what it says on hover: what a click does, say */
   title?: string
+  /**
+   * what a screen reader calls it, where its text alone doesn't say (an icon and a number:
+   * "open questions: 3")
+   */
+  label?: string
   /** gives it a ✕, which runs this and closes it */
   onDismiss?: () => void
   /** a name to find it by (`data-toast`), for its styles and for tests */
@@ -784,8 +789,9 @@ export interface ToastOptions {
    */
   details?: string
   /**
-   * a symbol before its text (`→`, `↑`, `✓`): centred in the pill's round left end, where the text
-   * of a toast without one starts. Keep it out of `text`.
+   * a symbol before its text (`→`, `↑`, `✓`), or an icon's SVG markup (`<svg …>`, src/icons.ts):
+   * centred in the pill's round left end, where the text of a toast without one starts. Keep it out
+   * of `text`.
    */
   icon?: string
   /** a few muted words at the right of its line: a time (`~20 min left`, `just now`) */
@@ -806,8 +812,17 @@ export interface ToastBar {
 /** A toast on the screen: change what it says (a count), hide it and show it again, or close it. */
 export interface Toast {
   close(): void
-  /** its text, and its `icon`, `meta` and `bar` when given (null takes one away) */
-  update(text: string, more?: { icon?: string | null; meta?: string | null; bar?: ToastBar | null }): void
+  /** its text, and its `icon`, `meta`, `bar`, `title` and `label` when given (null takes one away) */
+  update(
+    text: string,
+    more?: {
+      icon?: string | null
+      meta?: string | null
+      bar?: ToastBar | null
+      title?: string | null
+      label?: string | null
+    },
+  ): void
   hide(): void
   show(): void
 }

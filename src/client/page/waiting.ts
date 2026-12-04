@@ -2,18 +2,18 @@
 // haven't read (status.ts). The core marks each named form with where it stands (open, pending, received,
 // handled, settled; see `api.forms.on`); the page styles those marks (base.css), folds a finished
 // form's window to its question, its answer and a bar for each of its chats, counts them in the tab title, and puts two pills in the page's corner
-// (cycle.ts), "open questions" for the forms waiting for an answer and "unread" for the messages,
-// each going from one to the next (shift-click: the one before) and saying where the reader is
-// among them ("2 of 5"); the second has a ✕ that puts it away until another message comes. The
-// first is not named "unanswered", as the form's own mark is: in the corner that read as messages
-// nobody had replied to. A message is found on the page by its
+// (cycle.ts), as the overview's rows show them: a box with a tick and how many forms wait for an
+// answer ("open questions"), and a speech bubble and how many messages are unread, each going from
+// one to the next (shift-click: the one before) and saying where the reader is among them ("2/5");
+// the second has a ✕ that puts it away until another message comes. A message is found on the page by its
 // element (`data-wp-message`), or, when it isn't shown, by the element that holds it
 // (`data-wp-holds`: a comment's badge), which is sent `wp-reveal` to show it. Arriving by a link that
 // ends in `#wp-waiting` (the header's menu, the overview), the page goes to the first. Where an
 // answer went is said beside it (api.delivery: forms.ts, the chat, the comments); one no agent
-// received for long (late) is counted in a third pill, "not received", in the warning colour,
-// which goes to each: an element marked `data-wp-delivery="late"`.
+// received for long (late) is counted in a third pill, a clock in the warning colour ("not
+// received"), which goes to each: an element marked `data-wp-delivery="late"`.
 import type { Api, FormState, FormStatus, WpEvent } from '../../define.ts'
+import { CHAT_ICON, LATE_ICON, QUESTION_ICON } from '../../icons.ts'
 import { isQuestionName, settleOf } from '../../status.ts'
 import { answerParts } from '../forms'
 import { land, reveal } from '../scroll'
@@ -330,9 +330,14 @@ function jumpTo(target: HTMLElement) {
 export function trackWaiting(root: HTMLElement, core: Api) {
   main = root
   api = core
-  questionsPill = cycle(api, 'open questions', () => inState('open'), jumpTo, { name: 'questions', order: -2 })
+  questionsPill = cycle(api, 'open questions', () => inState('open'), jumpTo, {
+    name: 'questions',
+    order: -2,
+    icon: QUESTION_ICON,
+  })
   unreadPill = cycle(api, 'unread', () => targets('messages'), jumpTo, {
     name: 'unread',
+    icon: CHAT_ICON,
     order: -1,
     when: () => !dismissed && unreadShown,
     onDismiss: () => {
@@ -343,6 +348,7 @@ export function trackWaiting(root: HTMLElement, core: Api) {
   latePill = cycle(api, 'not received', lateTargets, jumpTo, {
     kind: 'warn',
     name: 'not-received',
+    icon: LATE_ICON,
     order: -1,
     when: () => lateAnswers().length > 0,
   })

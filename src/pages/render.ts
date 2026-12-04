@@ -407,10 +407,10 @@ function waitingPills(w: Waiting, url: string | null) {
   const questions = w.open + w.unreceived
   const pill = (kind: 'questions' | 'unread', n: number, icon: string, title: string) =>
     url
-      ? html`<a class="wp-unread-badge wp-board-pill" href="${url}#wp-${kind}" title="${title}" data-kind="${kind}"
+      ? html`<a class="wp-count-pill" href="${url}#wp-${kind}" title="${title}" data-kind="${kind}"
           >${raw(icon)}${String(n)}</a
         >`
-      : html`<span class="wp-unread-badge wp-board-pill" title="${title}" data-kind="${kind}" data-wp-quiet
+      : html`<span class="wp-count-pill" title="${title}" data-kind="${kind}" data-wp-quiet
           >${raw(icon)}${String(n)}</span
         >`
   const pills = [

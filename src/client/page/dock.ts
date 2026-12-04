@@ -7,11 +7,12 @@
 //
 // At the end of the row, a pill with a speech bubble opens a list of every chat on the page, each with its title and
 // how many of its messages are unread; a click on one adds it to the dock and opens its panel.
-// The pill counts what is unread in the chats not in the dock.
+// The pill counts what is unread in the chats not in the dock: while there are any, it is the
+// overview's count pill (base.css .wp-count-pill), solid, the number beside the speech bubble.
 //
 // How many are unread is said the same everywhere a chat is named: the badge (`badge()`, base.css
-// .wp-unread-badge), an accent pill with the number, only while there are any: on a bubble, the
-// (…), a row of the list, a panel's bar, a chat window's bar and a finished question's bar for it
+// .wp-unread-badge), an accent pill with the number, only while there are any: on a bubble, a row
+// of the list, a panel's bar, a chat window's bar and a finished question's bar for it
 // (right-aligned, left of its ↘). A bar names its chat by its title only: no count, no last line.
 //
 // A chat is the chat plugin's window where its question is (plugins/chat/client.tsx, marked
@@ -326,7 +327,8 @@ function draw() {
   })
   // the (…): what is unread in the chats not in the dock
   const elsewhere = all.filter(e => !dockSet.has(e.name)).reduce((n, e) => n + e.unread, 0)
-  badge(more.querySelector<HTMLElement>('.wp-unread-badge')!, elsewhere)
+  badge(more.querySelector<HTMLElement>('.wp-chat-more-count')!, elsewhere)
+  more.classList.toggle('wp-count-pill', elsewhere > 0)
   more.setAttribute('aria-label', `all chats${elsewhere ? `, ${elsewhere} unread elsewhere` : ''}`)
   drawList(all, dockSet)
   dock.hidden = !all.length
@@ -410,7 +412,7 @@ export function trackDock(root: HTMLElement, core: Api) {
   more.className = 'wp-chat-dock-bubble wp-chat-more'
   more.title = 'All the chats on this page'
   more.setAttribute('popovertarget', LIST)
-  more.innerHTML = `<span class="wp-chat-dock-name wp-chat-more-icon">${CHAT_ICON}</span><span class="wp-unread-badge" hidden></span>`
+  more.innerHTML = `<span class="wp-chat-dock-name wp-chat-more-icon">${CHAT_ICON}</span><span class="wp-chat-more-count" hidden></span>`
   item.append(more)
   row.append(item)
   list = document.createElement('section')

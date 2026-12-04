@@ -160,8 +160,8 @@ test(
     })
     assert.equal(colours[0], colours[1], 'in the warning colour')
     await toast.waitFor({ state: 'visible' })
-    assert.equal(await toast.locator('.wp-toast-text').textContent(), 'not received')
-    assert.equal(await toast.locator('.wp-toast-meta').textContent(), '– of 1')
+    assert.equal(await toast.getAttribute('aria-label'), 'not received: 1')
+    assert.equal(await toast.locator('.wp-toast-icon svg').count(), 1, 'a clock, no word')
     await shoot(page, 'late-form', 'form[name=pick]')
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/late-page.png` })
 

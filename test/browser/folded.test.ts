@@ -116,14 +116,14 @@ test(
     const barBadge = bar.locator('.wp-unread-badge')
     await until('counted', async () => ((await barBadge.isVisible()) && (await barBadge.textContent()) === '1') || null)
     await until('on the (…)', () =>
-      page.$eval('#wp-chat-dock .wp-chat-more .wp-unread-badge', b => (!(b as HTMLElement).hidden && b.textContent === '1') || null),
+      page.$eval('#wp-chat-dock .wp-chat-more-count', b => (!(b as HTMLElement).hidden && b.textContent === '1') || null),
     )
-    // the badge is the dock's: the same look
+    // the badge is the dock's count pill's: the same look
     const look = (el: Element) => {
       const s = getComputedStyle(el)
       return [s.backgroundColor, s.color, s.borderRadius, s.fontWeight].join()
     }
-    assert.equal(await barBadge.evaluate(look), await page.locator('#wp-chat-dock .wp-chat-more .wp-unread-badge').evaluate(look))
+    assert.equal(await barBadge.evaluate(look), await page.locator('#wp-chat-dock .wp-chat-more.wp-count-pill').evaluate(look))
     // right-aligned, just left of the ↘
     const at = await bar.evaluate(el => {
       const r = (s: string) => el.querySelector(s)!.getBoundingClientRect()

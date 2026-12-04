@@ -1,6 +1,6 @@
 // The corner's pills sit at the top right, under the header, one per kind: a click goes to the next
-// of its kind, a shift-click to the one before, round at either end, and the pill says where the
-// reader is among them ("2 of 3").
+// of its kind, a shift-click to the one before, round at either end. Each is an icon and how many;
+// once the reader went to one, the number says where they are among them ("2/3").
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, project, until } from './project.ts'
@@ -30,9 +30,11 @@ test(
     await page.goto(proj.url('p'))
     const pill = page.locator('#wp-corner [data-toast=unread]')
     await pill.waitFor({ state: 'visible' })
-    assert.equal(await pill.locator('.wp-toast-text').textContent(), 'unread')
-    assert.equal(await pill.locator('.wp-toast-meta').textContent(), '– of 3', 'not at any yet')
-    assert.equal(await pill.getAttribute('title'), 'click: next · shift-click: previous')
+    // a speech bubble and the number, as the overview's rows say it; the kind in its name
+    assert.equal(await pill.locator('.wp-toast-icon svg').count(), 1, 'its icon')
+    assert.equal((await pill.locator('.wp-toast-text').textContent())!.trim(), '3', 'not at any yet')
+    assert.equal(await pill.getAttribute('aria-label'), 'unread: 3')
+    assert.equal(await pill.getAttribute('title'), 'unread: 3 · click: next · shift-click: previous')
     assert.equal(await page.locator('#wp-corner .wp-toast:not([hidden])').count(), 1, 'one pill for the kind')
 
     // at the top right, under the header
@@ -47,7 +49,7 @@ test(
     assert.ok(at.top >= at.nav && at.top < at.nav + 30, `under the header (${at.top} vs ${at.nav})`)
     assert.ok(at.right < 40, `at the right (${at.right}px from it)`)
 
-    const meta = () => pill.locator('.wp-toast-meta').textContent()
+    const meta = async () => (await pill.locator('.wp-toast-text').textContent())!.trim()
     const landed = async (name: string) => {
       await until(`at ${name}`, () =>
         page.evaluate(n => {
@@ -58,23 +60,24 @@ test(
     }
     await pill.click()
     await landed('one')
-    assert.equal(await meta(), '1 of 3')
+    assert.equal(await meta(), '1/3')
+    assert.equal(await pill.getAttribute('aria-label'), 'unread: 3, at 1')
     await pill.click()
     await landed('two')
-    assert.equal(await meta(), '2 of 3')
+    assert.equal(await meta(), '2/3')
     await pill.click({ modifiers: ['Shift'] })
     await landed('one')
-    assert.equal(await meta(), '1 of 3', 'shift-click: the one before')
+    assert.equal(await meta(), '1/3', 'shift-click: the one before')
     await pill.click({ modifiers: ['Shift'] })
     await landed('three')
-    assert.equal(await meta(), '3 of 3', 'round from the first to the last')
+    assert.equal(await meta(), '3/3', 'round from the first to the last')
     await pill.click()
     await landed('one')
-    assert.equal(await meta(), '1 of 3', 'and from the last to the first')
+    assert.equal(await meta(), '1/3', 'and from the last to the first')
 
     // scrolled away: it no longer says where the reader is
     await page.mouse.wheel(0, 1500)
-    await until('not at one any more', async () => (await meta()) === '– of 3' || null)
+    await until('not at one any more', async () => (await meta()) === '3' || null)
     assert.deepEqual(errors, [])
   },
 )

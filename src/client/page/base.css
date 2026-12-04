@@ -808,7 +808,7 @@ details[open] > :last-child {
   gap: 4px;
   padding-right: var(--space-md);
 }
-.wp-nav .wp-elsewhere-list a:not(.wp-board-pill) {
+.wp-nav .wp-elsewhere-list a:not(.wp-count-pill) {
   flex: 1 1 auto;
   min-width: 0;
   display: block;
@@ -1472,21 +1472,8 @@ input.wp-board-search::placeholder {
   flex-direction: row;
   padding-top: 0;
 }
-.wp-board-pill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  text-decoration: none;
-}
-.wp-nav .wp-elsewhere-list .wp-board-pill {
-  flex: none;
+.wp-nav .wp-elsewhere-list .wp-count-pill {
   color: var(--accent-text);
-}
-.wp-board-pill > svg {
-  width: 11px;
-  height: 11px;
-  flex: none;
 }
 /* nothing in it: a muted row */
 .wp-board-none {
@@ -1787,10 +1774,16 @@ input.wp-board-search::placeholder {
 .wp-chat-dock-bubble[data-orphan] {
   color: var(--muted);
 }
-/* how many of a chat's messages are unread, wherever it is named (dock.ts badge()): on a bubble,
-   the (…), a row of the list, a panel's bar, a chat window's bar, a finished question's bar for it.
-   One accent pill with the number, only while there are any; in a bar, right-aligned, left of its ↘ */
-.wp-unread-badge {
+/* a count of what waits, as one solid accent pill wherever it is shown.
+   .wp-count-pill: an icon (src/icons.ts) and the number beside it, for what it counts: the overview's
+   rows and the inbox menu (open questions, unread messages), the dock's pill of every chat while
+   chats not in the dock have unread messages; the corner's pills (waiting.ts) are toasts drawn the
+   same way.
+   .wp-unread-badge: the number alone, where what it counts is already named, a chat's unread
+   messages (dock.ts badge()): on a bubble, a row of the list, a panel's bar, a chat window's bar, a
+   finished question's bar for it. Only while there are any; in a bar, right-aligned, left of its ↘ */
+.wp-unread-badge,
+.wp-count-pill {
   flex: none;
   min-width: 1.6em;
   padding: 0 5px;
@@ -1807,10 +1800,36 @@ input.wp-board-search::placeholder {
 .wp-unread-badge[hidden] {
   display: none;
 }
-/* the pill of every chat (a speech bubble): no ×, round on both ends */
+.wp-count-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  text-decoration: none;
+}
+.wp-count-pill > svg {
+  width: 11px;
+  height: 11px;
+  flex: none;
+}
+/* the pill of every chat (a speech bubble): no ×, round on both ends. With unread messages in chats
+   not in the dock, a count pill (dock.ts): solid, the number beside the bubble, at the dock's size */
 .wp-chat-more {
   padding: var(--space-sm) var(--space-xl);
   border-radius: var(--radius-pill);
+}
+.wp-chat-more.wp-count-pill {
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-sm) var(--space-xl);
+  font-size: inherit;
+  line-height: inherit;
+}
+.wp-chat-dock-item:has(> .wp-chat-more.wp-count-pill) {
+  border-color: var(--accent);
+}
+.wp-chat-more-count[hidden] {
+  display: none;
 }
 .wp-chat-more-icon {
   display: inline-grid;

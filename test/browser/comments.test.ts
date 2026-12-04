@@ -88,10 +88,9 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     JSON.stringify({ replyTo: comment.id, text: 'and also\nthis' }),
   )
   const toast = page.locator('[data-toast=unread]')
-  const count = () => toast.locator('.wp-toast-meta').textContent()
+  const count = () => toast.getAttribute('aria-label')
   await toast.waitFor({ state: 'visible' })
-  assert.equal(await toast.locator('.wp-toast-text').textContent(), 'unread')
-  assert.equal(await count(), '– of 1')
+  assert.equal(await count(), 'unread: 1')
   assert.ok(await page.$eval('.wp-comment-badge', b => b.hasAttribute('data-unread')), 'a dot on the badge')
   proj.cli(
     'append',
@@ -102,7 +101,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     '--data',
     JSON.stringify({ replyTo: comment.id, text: 'one **more**\n\n```sh\ncd /a/path/that/goes/on/' + 'and-on-'.repeat(30) + '\n```' }),
   )
-  await until('the count goes up', async () => (await count()) === '– of 2' || null)
+  await until('the count goes up', async () => (await count()) === 'unread: 2' || null)
   await page.waitForTimeout(7500)
   assert.ok(await toast.isVisible(), 'it stays')
   // its ✕ puts it away, the replies still unread; it comes back with the next one
@@ -121,7 +120,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     JSON.stringify({ replyTo: comment.id, text: 'last one' }),
   )
   await toast.waitFor({ state: 'visible' })
-  assert.equal(await count(), '– of 3')
+  assert.equal(await count(), 'unread: 3')
   await toast.click()
   await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
   // a message is markdown, shown as such once the server rendered it

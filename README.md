@@ -726,8 +726,9 @@ Not started.
   the newest first, with a count of what you haven't read. A click on a
   bubble opens that chat in a panel above the dock, one at a time; nothing
   opens by itself when the agent writes. A (…) at the end lists every chat
-  on the page, each with a ↖ to where it is, and counts what is unread in
-  the others. What is in the dock
+  on the page, each with a ↖ to where it is; while the others have unread
+  messages it turns solid with their number beside its speech bubble, as
+  the overview's pills. What is in the dock
   stays so in your browser.
 - **What waits for you.** Your to-do, not whether an agent's process runs:
   a question you haven't answered (or one the agent asks again), and a
@@ -748,16 +749,17 @@ Not started.
   counted in the dock, as for any chat, and opens nothing. A form you are
   writing in a chat of doesn't fold from under you. An open
   question says "● unanswered" in its bar. The pills at the top right,
-  one per kind, go to the next open question ("open questions") and the
-  next unread message ("unread", whose ✕ puts it away until another
-  comes), a shift-click to the one before, each saying where you are among
-  them ("2 of 5"); the tab title gets a `(!n)` prefix.
+  one per kind and drawn as the overview's (an icon and how many), go to
+  the next open question (a box with a tick) and the next unread message
+  (a speech bubble, whose ✕ puts it away until another comes), a
+  shift-click to the one before; once you went to one, the number says
+  where you are among them ("2/5"). The tab title gets a `(!n)` prefix.
 - **Where what you sent went.** Beside an answer, a chat message or a
   comment, in a small line: "no one follows this page — it waits until an
   agent listens" (it stays in the log for whoever listens next), "waiting
   for an agent to receive it", "received by <agent>", "handled". One no
   agent received after 10 minutes says "not received after 10 min" in the
-  warning colour, and a pill at the top right goes to each ("not received"). A send
+  warning colour, and a pill at the top right goes to each (a clock: "not received"). A send
   the server doesn't answer is tried again a few times (never appended
   twice); one that never gets through says so, with a button to try again.
 - **Who listens.** The dot at the end of the header is green while the page
