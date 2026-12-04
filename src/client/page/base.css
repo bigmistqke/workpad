@@ -128,7 +128,8 @@ main {
   margin: 0 auto;
   position: relative;
   left: calc(var(--wp-aside, 0px) / 2);
-  padding: 120px var(--space-2xl) 220px;
+  /* under the header, which takes its own room (sticky): a little air, not a band */
+  padding: 48px var(--space-2xl) 220px;
 }
 main > :first-child {
   margin-top: 0;
