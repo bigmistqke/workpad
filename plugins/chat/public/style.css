@@ -232,6 +232,10 @@
   flex: 1;
   border-top: var(--hairline) solid var(--border);
 }
+/* the chat's first line: its padding alone above it, as below its box */
+.wp-chat > .wp-chat-day:first-child {
+  margin-top: 0;
+}
 /* the same author again, soon after the one before (src/runs.ts): close under it, its header kept
    for a screen reader but not shown */
 .wp-chat-message[data-follows] {

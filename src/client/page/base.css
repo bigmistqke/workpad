@@ -1285,6 +1285,10 @@ form[data-wp-just-sent] .wp-folded-how {
    box, where it is in the form, the rest of the form still folded; the way to it is marked
    (data-wp-path), everything beside that way stays hidden. Its own bar stands for its bar here, so
    that one goes; docked, the bar stays, saying so, and the window goes */
+/* right under the answer: the form's gap between its parts stays out */
+form[data-wp-folded]:has(> [data-wp-path]:not(.wp-folded)) {
+  gap: 0;
+}
 form[data-wp-folded] > [data-wp-path]:not(.wp-folded) {
   display: block !important;
   padding: 0;
@@ -1296,6 +1300,11 @@ form[data-wp-folded] [data-wp-path] > :not([data-wp-path], .wp-chat-window[data-
 form[data-wp-folded] .wp-chat-window[data-wp-unfolded] {
   margin: 0;
   border-top: var(--hairline) solid var(--border);
+}
+/* the folded body has no padding to pull its last chat into: the chat ends at the form's edge,
+   its own padding kept, not clipped by the form */
+form[data-wp-folded] > .wp-form-body > .wp-form-chat:last-child {
+  margin-bottom: 0;
 }
 form[data-wp-folded] .wp-chat-window[data-wp-unfolded] > .wp-window-bar {
   cursor: pointer;
