@@ -4,8 +4,8 @@
 // a line per question (a form) and per chat that is not a question's own, muted, starting where the
 // heading's text starts. A question's own chat is on the question's line: its unread as a pill, or
 // how many messages it holds. At a line's end, flush with the panel's edge, the page's pills: a
-// question that waits, unread messages; a decided question's ✓. The page's own chat last, after a
-// gap. The section the reader is reading is lit at the panel's left edge, following the scroll
+// question that waits, unread messages; a decided question's ✓. The page's own chat last. The
+// section the reader is reading is lit at the panel's left edge, following the scroll
 // while the panel is open.
 //
 // At its foot, All | Questions & chats | Needs you: All, every heading; Questions & chats, only the
@@ -255,8 +255,7 @@ function drawLine(line: Line, i: number) {
     </div>`
   }
   const name = chatName(line.win)
-  return html`${line.page && i > 0 ? html`<div class="wp-outline-gap"></div>` : ''}
-    <div class="wp-outline-line" data-row="${String(i)}" data-kind="chat" data-chat="${line.win.dataset.chat!}">
+  return html`<div class="wp-outline-line" data-row="${String(i)}" data-kind="chat" data-chat="${line.win.dataset.chat!}">
       <button type="button" class="wp-outline-title" title="${name}">${name}</button>${dockButton(line)}<span
         class="wp-outline-end"
         >${chatCount(line)}</span

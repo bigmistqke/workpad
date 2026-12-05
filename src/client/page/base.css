@@ -2250,9 +2250,6 @@ input.wp-board-search::placeholder {
   font-size: var(--ui-tiny);
   font-variant-numeric: tabular-nums;
 }
-.wp-outline-gap {
-  height: var(--space-md);
-}
 .wp-outline-empty {
   margin: 0;
   padding: var(--space-md) var(--space-xl);
