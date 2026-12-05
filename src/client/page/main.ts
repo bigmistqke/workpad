@@ -246,6 +246,19 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
   keyBlocks(next, sigs.to)
   for (const [el, key] of detailsKeys(next)) el.open = open.has(key)
   const drawn = new Set<Element>()
+  // An element the patch moves is taken out of the page for a moment, and forgets how far it was
+  // scrolled (a chat's message list, a code block): so what is scrolled is noted here and put back
+  // below, before anything is drawn. The dock's panel is outside `main` and not patched.
+  const scrolled: { el: Element; top: number; left: number; bottom: boolean }[] = []
+  for (const el of main.querySelectorAll('*'))
+    if (el.scrollTop || el.scrollLeft)
+      scrolled.push({
+        el,
+        top: el.scrollTop,
+        left: el.scrollLeft,
+        // at its newest: stays there if what it holds grew meanwhile
+        bottom: el.scrollHeight - el.scrollTop - el.clientHeight < 2,
+      })
   morphdom(main, next, {
     getNodeKey: n =>
       (n as HTMLElement).dataset?.wpKey || (n as HTMLElement).dataset?.wpBlock || (n as HTMLElement).id || undefined,
@@ -290,6 +303,12 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
       dispose()
       disposers.delete(el)
     }
+  }
+  for (const { el, top, left, bottom } of scrolled) {
+    if (!el.isConnected) continue
+    const to = bottom ? el.scrollHeight : top
+    if (el.scrollTop !== to) el.scrollTop = to
+    if (el.scrollLeft !== left) el.scrollLeft = left
   }
   giveFocusBack(focus)
 }
