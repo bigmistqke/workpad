@@ -588,7 +588,7 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   trackPlace(main)
   trackHeadingLinks(main)
   trackWindows(core)
-  // the bar at the bottom right: what waits (above), ☰ for the page's structure, the docked chat;
+  // the bar at the bottom right: what waits (above), ☰ for the page's contents, the docked chat;
   // none on a page without its chrome
   if (!isDir && !bare()) {
     trackDock(main, core)

@@ -877,16 +877,17 @@ Not started.
   whose ✕ puts it away until another comes), the next answer not received
   (a clock) and the next new block ("new"); a shift-click to the one
   before; once you went to one, the number says where you are among them
-  ("2/5"). ☰ opens the page's structure above the bar: its sections, the
-  questions in each (a pill while one waits for you; its own chat's unread,
-  or how many messages it holds, at the row's end), another chat of a
-  question under it, and the page's own chat under
-  "Page". **Needs you | All** at its foot: Needs you (the default) leaves
-  out settled questions and chats with nothing unread, All shows them
-  muted (a finished question with ✓); your choice is kept. A question's row
-  takes you to the question; its chat's count, beside it, to that chat, open
-  in place with the new messages marked; its ↘ docks the chat, or puts it
-  back. Esc or a click outside closes it. The tab title
+  ("2/5"). ☰ opens the page's table of contents above the bar, numbered as
+  the page is: its `##` and `###` (2, 2.1), and under them its questions
+  (a pill while one waits for you, ✓ once decided; its own chat's unread,
+  or how many messages it holds, on the same line) and its other chats,
+  the page's own chat last; the section you are reading is lit.
+  **All | Questions & chats | Needs you** at its foot: every heading; only
+  the headings that hold a question or chat, and those; only what waits
+  for you (the default); your choice is kept. A heading's line takes you
+  to the heading, a question's to the question; its chat's count to that
+  chat, open in place with the new messages marked; ↘, on hover, docks
+  the chat, or puts it back. Esc or a click outside closes it. The tab title
   gets a `(!n)` prefix.
 - **Where what you sent went.** Beside an answer, a chat message or a
   comment, in a small line: "no one follows this page — it waits until an

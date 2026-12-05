@@ -1,6 +1,6 @@
 // The page's bar, at the bottom right of the window: one floating pill holding what waits for the
 // reader, side by side (open questions, unread, not received, new: cycle.ts, each shown only while
-// it counts something), then a rule and ☰, which opens the page's structure above it (outline.ts).
+// it counts something), then a rule and ☰, which opens the page's table of contents above it (outline.ts).
 // A chat the reader docked (dock.ts) is a panel above it too. What is in it is the callers'; this
 // makes the bar once, the first time it is asked for, in the page's root, after its content.
 import { STRUCTURE_ICON } from '../../icons.ts'
@@ -10,7 +10,7 @@ export interface Bar {
   el: HTMLElement
   /** where the count pills go, side by side, in their `order` */
   pills: HTMLElement
-  /** ☰: it opens the page's structure (outline.ts gives it its popover) */
+  /** ☰: it opens the page's table of contents (outline.ts gives it its popover) */
   menu: HTMLButtonElement
   /** the rule between the pills and ☰, shown while a pill is */
   sync(): void
@@ -33,7 +33,7 @@ export function bottomBar(): Bar {
   menu.type = 'button'
   menu.className = 'wp-bar-menu'
   menu.title = "The page's sections, questions and chats"
-  menu.setAttribute('aria-label', "the page's structure")
+  menu.setAttribute('aria-label', "the page's contents")
   menu.innerHTML = STRUCTURE_ICON
   el.append(pills, rule, menu)
   // in the page's root, after its content: #wp-main alone is drawn anew on an update

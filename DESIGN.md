@@ -1445,18 +1445,25 @@ interface above; in the browser, the page module (`src/client/page/`).
    there, it says where they are among them ("2/5"), and its title and its
    name for a screen reader say both. Separate up and down pills, and
    counts without a place, left the reader guessing which one they were
-   at. After a rule, ☰ (`page/outline.ts`) opens the page's structure
-   above the bar: its sections (its h2s, small and muted), the questions in
-   each (the form's title, a pill while it waits), each one's chats
-   indented under it (how many are unread), and the page's own chat under
-   "Page" at the end. At its foot, right-aligned, **Needs you | All**, the
-   overview's switch: Needs you (the default) leaves out settled questions
-   and chats with nothing unread, All shows them muted, a finished
-   question with ✓; the choice is kept in localStorage. A row takes the
-   reader to the thing in place: the panel closes, the page goes to the
-   question (as a pill does), a chat's row to its question with the chat
-   open there (a finished question's chat opened under it) and its unread
-   messages marked. The panel is the browser's own popover (auto), so Esc
+   at. After a rule, ☰ (`page/outline.ts`) opens the page's table of
+   contents above the bar, numbered as the page is: a line per `##` and
+   `###`, its number (2, 2.1) in a column of its own and its text in the
+   page's serif; under a heading, muted and in the sans, a line per
+   question and per chat that is not a question's own, starting where the
+   heading's text starts (the numbers pay for the indent, so a title loses
+   nothing to it). A question's own chat is on its line (its unread pill,
+   or how many messages it holds). The page's pills at a line's end, ↘ on
+   hover in a column of its own, and the page's own chat last after a gap.
+   The section being read is lit at the panel's left edge, following the
+   scroll. At its foot, right-aligned, **All | Questions & chats | Needs
+   you**: every heading; only the headings that hold a question or chat,
+   and those; only what waits (the default), with its headings. The choice
+   is kept in localStorage. A heading's line goes to the heading; a
+   question's to the question (as a pill does), a chat's to the chat open
+   in place (a finished question's chat opened under it) with its unread
+   messages marked. It was the page's structure first: sections in small
+   capitals that weren't links, two type systems and indents that didn't
+   line up (design/outline). The panel is the browser's own popover (auto), so Esc
    and a click outside close it with no script of ours; while it is open
    the docked chat waits under it. These pills used to be toasts in the
    top-right corner, and the bottom right the dock's: two places, two

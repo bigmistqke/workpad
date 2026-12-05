@@ -110,12 +110,12 @@ test(
     await until('unfolded by a link', () => form.getAttribute('data-wp-collapsed').then(v => v == null || null))
     assert.equal(await shown(page, 'form[name=pick] > .wp-form-body'), true)
 
-    // ☰'s row for it too
+    // ☰'s line for it too
     await formChevron.click()
     assert.equal(await form.getAttribute('data-wp-collapsed'), '')
     await page.locator('#wp-bar .wp-bar-menu').click()
     await page.locator('#wp-outline').waitFor({ state: 'visible' })
-    await page.locator('#wp-outline .wp-outline-row[data-form=pick]').first().click()
+    await page.locator('#wp-outline .wp-outline-line[data-form=pick] .wp-outline-title').first().click()
     await until('unfolded by ☰', () => form.getAttribute('data-wp-collapsed').then(v => v == null || null))
 
     // and the chat's chevron unfolds it again

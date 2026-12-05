@@ -1,7 +1,8 @@
 // The page's bar at the bottom right: what waits, side by side (open questions, unread), then ☰.
-// ☰ opens the page's structure (sections, their questions, each one's chats, the page's chat under
-// "Page"), filtered by Needs you | All at its foot, remembered. A row takes the reader there: the
-// panel closes, the page goes to the question, the chat open in place with what is new marked.
+// ☰ opens the page's table of contents (its numbered headings, their questions, each one's chats,
+// the page's chat last), filtered by All | Questions & chats | Needs you at its foot, remembered. A
+// line takes the reader there: the panel closes, the page goes to the question, the chat open in
+// place with what is new marked.
 // Docking is on request, one chat at a time: ↘ lifts a chat into the panel above the bar, its place
 // a slim "in the dock" bar; another replaces it; ✕ puts it back; ☰ hides it while open. A finished
 // question's chat opens under it from its bar, there to talk in, without docking. With
@@ -35,14 +36,17 @@ const PAGE =
   `## Chat bars\n\n:::form{name=naming}\n**Name or icon?**\n\n:radio[Name]{name=pick} :radio[Icon]{name=pick}\n:::\n\n${filler(6)}` +
   `## Small fixes\n\n${filler(4)}`
 
-/** The rows of ☰ as they read: a section by its text, a row by its title, its kind and what it says on the right. */
+/** The lines of ☰ as they read: a heading by its number and text, a line by its kind, its title and what its end says. */
 const rows = (page: Page) =>
-  page.$$eval('#wp-outline :is(.wp-outline-section, .wp-outline-row)', els =>
-    els.map(el =>
-      el.classList.contains('wp-outline-section')
-        ? `§ ${el.textContent!.trim()}`
-        : `${(el as HTMLElement).dataset.nested !== undefined ? '  ' : ''}${(el as HTMLElement).dataset.kind} ${el.querySelector('.wp-outline-title')!.textContent!.trim()}${el.hasAttribute('data-quiet') ? ' (quiet)' : ''}${(el.closest('.wp-outline-item') ?? el).querySelector('.wp-count-pill') ? ` [${[...(el.closest('.wp-outline-item') ?? el).querySelectorAll('.wp-count-pill')].map(p => p.textContent!.trim() || 'pill').join(' ')}]` : ''}${el.querySelector('.wp-outline-done') ? ' ✓' : ''}`,
-    ),
+  page.$$eval('#wp-outline .wp-outline-line', els =>
+    els.map(el => {
+      const line = el as HTMLElement
+      const title = el.querySelector('.wp-outline-title')!.textContent!.trim()
+      if (line.dataset.kind === 'heading') return `${el.querySelector('.wp-outline-no')!.textContent} ${title}`
+      const pills = [...el.querySelectorAll('.wp-count-pill')].map(p => p.textContent!.trim() || 'pill')
+      const note = el.querySelector('.wp-outline-note')?.textContent!.trim()
+      return `  ${line.dataset.kind} ${title}${pills.length ? ` [${pills.join(' ')}]` : ''}${note ? ` (${note})` : ''}${el.querySelector('.wp-outline-done') ? ' ✓' : ''}`
+    }),
   )
 
 async function setUp(t: { after(fn: () => Promise<void>): void }) {
@@ -126,7 +130,7 @@ test(
 )
 
 test(
-  '☰: the structure, Needs you and All, remembered; a row goes to the chat open in place',
+  "☰: the contents, Needs you and All, remembered; a question's chat count goes to the chat open in place",
   { timeout: 60000 },
   async t => {
     const { proj, page, errors } = await setUp(t)
@@ -149,12 +153,11 @@ test(
     await menu.click()
     await panel.waitFor({ state: 'visible' })
     assert.deepEqual(await rows(page), [
-      '§ The strategy',
-      // its own chat's unread in the question's row, not a row of its own
-      'form Which strategy? [pill 2]',
-      '§ Chat bars',
-      'form Name or icon? [pill]',
-      '§ Page',
+      '1 The strategy',
+      // its own chat's unread on the question's line, not a line of its own
+      '  form Which strategy? [2 pill]',
+      '2 Chat bars',
+      '  form Name or icon? [pill]',
       '  chat Questions or remarks about this page [1]',
     ])
     assert.equal(await panel.locator('.wp-outline-filter [aria-pressed=true]').textContent(), 'Needs you')
@@ -169,13 +172,12 @@ test(
 
     await panel.locator('.wp-outline-filter [data-filter=all]').click()
     assert.deepEqual(await rows(page), [
-      '§ The strategy',
-      'form Which strategy? [pill 2]',
-      'form Serif titles? (quiet) ✓',
-      '§ Chat bars',
-      'form Name or icon? [pill]',
-      '§ Small fixes',
-      '§ Page',
+      '1 The strategy',
+      '  form Which strategy? [2 pill]',
+      '  form Serif titles? ✓',
+      '2 Chat bars',
+      '  form Name or icon? [pill]',
+      '3 Small fixes',
       '  chat Questions or remarks about this page [1]',
     ])
     await shoot(page, 'outline-all')
@@ -194,7 +196,7 @@ test(
     // its new marked
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
     await menu.click()
-    await panel.locator('.wp-outline-item:has(.wp-outline-row[data-form=strategy]) .wp-outline-talk').click()
+    await panel.locator('.wp-outline-line[data-form=strategy] .wp-outline-talk').click()
     assert.ok(await panel.isHidden())
     await until('at its question', () =>
       page.evaluate(() => {
@@ -206,8 +208,9 @@ test(
     assert.equal(await page.locator('#wp-dock:not([hidden])').count(), 0, 'nothing docked')
     await shoot(page, 'row-clicked')
 
-    // a row's ↘ docks its chat, as the chat's own ↘ does; again, it goes back
+    // a line's ↘ (on hover) docks its chat, as the chat's own ↘ does; again, it goes back
     await menu.click()
+    await panel.locator('.wp-outline-line[data-form=strategy]').hover()
     await panel.locator('.wp-outline-dock[data-dock=strategy]').click()
     assert.ok(await panel.isHidden(), 'the panel closes on the dock')
     await page.locator('#wp-dock[data-chat=strategy]:not([hidden])').waitFor()

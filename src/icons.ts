@@ -25,7 +25,7 @@ export const QUESTION_ICON =
 export const LATE_ICON =
   '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.6"/></svg>'
 
-/** The page's structure: three lines (the bottom bar's ☰, which opens its sections, forms and chats). */
+/** The page's contents: three lines (the bottom bar's ☰, which opens its headings, questions and chats). */
 export const STRUCTURE_ICON =
   '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 4.5h10M3 8h10M3 11.5h10"/></svg>'
 

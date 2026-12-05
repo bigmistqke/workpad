@@ -1,16 +1,25 @@
-// ☰ in the page's bar (bar.ts) opens the page's structure above it: its sections (its h2s), the
-// questions in each (a form's title, and a pill while it waits for the reader; its own chat's count
-// in its row, any other chat of it under it), and the page's own chat under "Page" at the end.
-// At its foot, Needs you | All: Needs you (the default) leaves out the questions that are settled
-// and the chats with nothing unread; All shows them too, muted, a finished question with ✓. Which one
-// is the reader's, kept in this browser.
+// ☰ in the page's bar (bar.ts) opens the page's table of contents above it, numbered as the page is
+// (base.css counts the page's own headings): a line per `##` and `###`, its number (2, 2.1) in a
+// column of its own and its text in the page's serif, a `##` in the strong weight. Under a heading,
+// a line per question (a form) and per chat that is not a question's own, muted, starting where the
+// heading's text starts. A question's own chat is on the question's line: its unread as a pill, or
+// how many messages it holds. At a line's end, flush with the panel's edge, the page's pills: a
+// question that waits, unread messages; a decided question's ✓. The page's own chat last, after a
+// gap. The section the reader is reading is lit at the panel's left edge, following the scroll
+// while the panel is open.
 //
-// A row takes the reader to the thing where it is: the panel closes, the page goes to the question
-// (as the bar's pill does: waiting.ts jumpTo), or to a chat's question with the chat open in place
-// (a finished question opens again around it) and the messages they came for marked. A docked chat's
-// row shows it in the dock. Beside a row with a chat, its ↘ docks that chat, or puts it back, as the
-// chat's own ↘ on the page does. The panel is the browser's own popover (auto): Esc and a click outside
-// close it. While it is open the docked chat waits under it (dock.ts).
+// At its foot, All | Questions & chats | Needs you: All, every heading; Questions & chats, only the
+// headings that hold a question or a chat, and those; Needs you (the default), only what waits for
+// the reader (an open question, unread messages) and its headings. Which one is the reader's, kept
+// in this browser.
+//
+// A heading's line goes to the heading. A question's line goes to the question (as the bar's pill
+// does: waiting.ts jumpTo); its chat's count, and a chat's line, to the chat, open in place (a
+// finished question opens again around it), the messages they came for marked. A docked chat's
+// line shows it in the dock. On hover of a line with a chat, its ↘ docks that chat, or puts it
+// back, as the chat's own ↘ on the page does. The panel closes on a pick. It is the browser's own
+// popover (auto): Esc and a click outside close it. While it is open the docked chat waits under
+// it (dock.ts).
 import type { Api, FormState } from '../../define.ts'
 import { html, raw } from '../../html.ts'
 import { CHAT_ICON, QUESTION_ICON } from '../../icons.ts'
@@ -26,7 +35,12 @@ const FILTER_KEY = 'wp-outline-filter'
 // the chat at the bottom of every page (plugins/chat PAGE_CHAT)
 const PAGE_CHAT = 'page'
 
-type Filter = 'needs' | 'all'
+type Filter = 'all' | 'talk' | 'needs'
+const FILTERS: { which: Filter; label: string }[] = [
+  { which: 'all', label: 'All' },
+  { which: 'talk', label: 'Questions & chats' },
+  { which: 'needs', label: 'Needs you' },
+]
 
 let main: HTMLElement
 let api: Api
@@ -35,32 +49,35 @@ let rows: HTMLElement
 
 function filter(): Filter {
   try {
-    return localStorage.getItem(FILTER_KEY) === 'all' ? 'all' : 'needs'
+    const kept = localStorage.getItem(FILTER_KEY)
+    return kept === 'all' || kept === 'talk' ? kept : 'needs'
   } catch {
     return 'needs'
   }
 }
 function setFilter(to: Filter) {
   try {
-    if (to === 'all') localStorage.setItem(FILTER_KEY, 'all')
-    else localStorage.removeItem(FILTER_KEY)
+    if (to === 'needs') localStorage.removeItem(FILTER_KEY)
+    else localStorage.setItem(FILTER_KEY, to)
   } catch {
     /* storage unavailable */
   }
 }
 
-/** A row of the structure, before it is drawn. */
-type Row =
-  | { kind: 'section'; text: string }
+type Chat = { kind: 'chat'; win: HTMLElement; unread: number; messages: number; needs: boolean; page?: boolean }
+
+/** A line of the contents, before it is drawn. */
+type Line =
+  | { kind: 'heading'; el: HTMLElement; level: 2 | 3; number: string; text: string }
   | {
       kind: 'form'
       form: HTMLFormElement
       state: FormState | undefined
       needs: boolean
-      /** its own chat, drawn in its row: a question's talk is the question's, not a row of its own */
-      own?: Extract<Row, { kind: 'chat' }>
+      /** its own chat, drawn on its line: a question's talk is the question's, not a line of its own */
+      own?: Chat
     }
-  | { kind: 'chat'; win: HTMLElement; unread: number; messages: number; nested: boolean; needs: boolean }
+  | Chat
 
 const DONE: FormState[] = ['received', 'handled', 'settled']
 
@@ -69,8 +86,28 @@ const ofPage = (el: Element) => !el.closest('.wp-chat')
 
 const before = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
 
-/** The page's structure, top to bottom, with what needs the reader marked. */
-function structure(): Row[] {
+const textOf = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()
+
+/** The page's own `##` and `###` (direct children of main, as base.css numbers them). */
+const headingEls = () => [...main.querySelectorAll<HTMLElement>(':scope > h2, :scope > h3')]
+
+/** The page's own `##` and `###`, with their numbers as the page shows them. */
+function headings(): Extract<Line, { kind: 'heading' }>[] {
+  let h2 = 0
+  let h3 = 0
+  return headingEls().map(el => {
+    if (el.tagName === 'H2') {
+      h2++
+      h3 = 0
+      return { kind: 'heading', el, level: 2, number: String(h2), text: textOf(el) }
+    }
+    h3++
+    return { kind: 'heading', el, level: 3, number: `${h2}.${h3}`, text: textOf(el) }
+  })
+}
+
+/** The page's contents, top to bottom, with what needs the reader marked; the page's chat last. */
+function contents(): Line[] {
   const states = new Map(api.forms().map(f => [f.form as Element, f.state]))
   const unread = new Map<string, number>()
   for (const e of api.unread())
@@ -79,152 +116,197 @@ function structure(): Row[] {
   for (const e of api.events())
     if (e.type === 'chat:message' && !e.data.replaces)
       messages.set(String(e.data.chat), (messages.get(String(e.data.chat)) ?? 0) + 1)
-  const chatRow = (win: HTMLElement, nested: boolean): Extract<Row, { kind: 'chat' }> => {
+  const chatLine = (win: HTMLElement): Chat => {
     const n = unread.get(win.dataset.chat!) ?? 0
-    return { kind: 'chat', win, unread: n, messages: messages.get(win.dataset.chat!) ?? 0, nested, needs: n > 0 }
+    return { kind: 'chat', win, unread: n, messages: messages.get(win.dataset.chat!) ?? 0, needs: n > 0 }
   }
   // headings, questions and chats of their own, in the page's order
-  const items = [
-    ...main.querySelectorAll<HTMLElement>('h2, form[name], .wp-chat-window[data-chat]:not([data-form])'),
-  ].filter(ofPage)
-  items.sort((a, b) => (a === b ? 0 : before(a, b) ? -1 : 1))
-  const out: Row[] = []
-  let pageChat: HTMLElement | null = null
-  for (const el of items) {
-    if (el.tagName === 'H2') out.push({ kind: 'section', text: (el.textContent ?? '').replace(/\s+/g, ' ').trim() })
+  const items: { el: HTMLElement; line?: Line }[] = [
+    ...headings().map(line => ({ el: line.el, line })),
+    ...[...main.querySelectorAll<HTMLElement>('form[name], .wp-chat-window[data-chat]:not([data-form])')]
+      .filter(ofPage)
+      .map(el => ({ el })),
+  ]
+  items.sort((a, b) => (a.el === b.el ? 0 : before(a.el, b.el) ? -1 : 1))
+  const out: Line[] = []
+  let pageChat: Chat | null = null
+  for (const { el, line } of items) {
+    if (line) out.push(line)
     else if (el instanceof HTMLFormElement) {
       const state = states.get(el)
-      const chats = chatsOf(el).map(win => chatRow(win, true))
+      const chats = chatsOf(el).map(chatLine)
       const own = chats.find(c => c.win.dataset.chat === el.getAttribute('name'))
       const others = chats.filter(c => c !== own)
-      out.push({ kind: 'form', form: el, state, own, needs: state === 'open' || chats.some(c => c.needs) }, ...others)
-    } else if (el.dataset.chat === PAGE_CHAT) pageChat = el
-    else out.push(chatRow(el, false))
+      out.push({ kind: 'form', form: el, state, own, needs: state === 'open' || !!own?.needs }, ...others)
+    } else if (el.dataset.chat === PAGE_CHAT) pageChat = { ...chatLine(el), page: true }
+    else out.push(chatLine(el))
   }
-  if (pageChat) out.push({ kind: 'section', text: 'Page' }, chatRow(pageChat, true))
+  if (pageChat) out.push(pageChat)
   return out
 }
-
-/** What a filter keeps: with Needs you, only what needs the reader, and the sections that hold it. */
-function kept(all: Row[], which: Filter): Row[] {
-  if (which === 'all') return all
-  const out: Row[] = []
-  let section: Row | null = null
-  for (const row of all) {
-    if (row.kind === 'section') section = row
-    else if (row.needs) {
-      if (section) out.push(section)
-      section = null
-      out.push(row)
-    }
-  }
-  return out
-}
-
-/** A chat's name in the structure: its title, else its name. */
-const chatName = (win: HTMLElement) => win.dataset.title || win.dataset.chat!
-
-/** A chat's count at a row's end: its unread messages as a pill, else how many it holds, muted. */
-const chatCount = (row: Extract<Row, { kind: 'chat' }>, icon = false) =>
-  row.unread
-    ? html`<span class="wp-count-pill" data-kind="unread" title="${`${row.unread} unread`}">${raw(CHAT_ICON)}${String(row.unread)}</span>`
-    : row.messages
-      ? html`<span class="wp-outline-note" title="messages">${icon ? raw(CHAT_ICON) : ''}${String(row.messages)}</span>`
-      : ''
 
 /**
- * A row, and beside it what its chat takes: a question's row goes to the question; its own chat's
- * count, beside it, to that chat; the ↘ docks the chat (a chat's, or a question's own chat with
- * messages), as the chat's ↘ on the page does, and puts it back.
+ * What a filter keeps: with All, everything; else the questions and chats it keeps (with Needs you,
+ * only those that wait for the reader) and the headings above them, a `##` with its `###`.
  */
-function drawRow(row: Row, i: number) {
-  if (row.kind === 'section') return rowButton(row, i)
-  const chat = row.kind === 'chat' ? row : row.own?.messages ? row.own : undefined
-  if (!chat) return html`<div class="wp-outline-item">${rowButton(row, i)}</div>`
-  const name = chat.win.dataset.chat!
-  const docked = isDocked(name)
-  const talk =
-    row.kind === 'form' && row.own && (row.own.unread || row.own.messages)
-      ? html`<button
-          type="button"
-          class="wp-outline-talk"
-          data-row="${String(i)}"
-          title="${row.own.unread ? 'Open its chat at what you haven’t read' : 'Open its chat'}"
-        >
-          ${chatCount(row.own, true)}
-        </button>`
-      : ''
-  return html`<div class="wp-outline-item">
-    ${rowButton(row, i)}${talk}<button
-      type="button"
-      class="wp-outline-dock"
-      data-dock="${name}"
-      aria-pressed="${String(docked)}"
-      title="${docked ? 'Put it back on the page' : 'Dock it: keep it at the bottom right while you scroll'}"
-      aria-label="${docked ? 'put back' : 'dock'}"
-    >
-      ↘
-    </button>
-  </div>`
+function kept(all: Line[], which: Filter): Line[] {
+  if (which === 'all') return all
+  const out: Line[] = []
+  let h2: Line | null = null
+  let h3: Line | null = null
+  for (const line of all) {
+    if (line.kind === 'heading') {
+      if (line.level === 2) [h2, h3] = [line, null]
+      else h3 = line
+      continue
+    }
+    if (which === 'needs' && !line.needs) continue
+    // the page's chat is under none of them
+    if (!(line.kind === 'chat' && line.page)) {
+      if (h2) out.push(h2)
+      if (h3) out.push(h3)
+      h2 = h3 = null
+    }
+    out.push(line)
+  }
+  return out
 }
 
-function rowButton(row: Row, i: number) {
-  if (row.kind === 'section') return html`<div class="wp-outline-section">${row.text}</div>`
-  if (row.kind === 'form') {
-    const done = !!row.state && DONE.includes(row.state)
-    const open = row.state === 'open'
-    return html`<button
-      type="button"
-      class="wp-outline-row"
-      data-row="${String(i)}"
-      data-kind="form"
-      data-form="${row.form.getAttribute('name') ?? ''}"
-      ${open ? '' : html`data-quiet`}
-    >
-      <span class="wp-outline-icon"
-        >${open
-          ? html`<span class="wp-count-pill" data-kind="question" title="waiting for your answer">${raw(QUESTION_ICON)}</span>`
-          : raw(QUESTION_ICON)}</span
-      ><span class="wp-outline-title">${question(row.form)}</span>
-      ${done && !open ? html`<span class="wp-outline-done" title="decided">✓</span>` : ''}
-    </button>`
-  }
-  const docked = isDocked(row.win.dataset.chat!)
+/** A chat's name in the contents: its title, else its name. */
+const chatName = (win: HTMLElement) => win.dataset.title || win.dataset.chat!
+
+/** A chat's count at a line's end: its unread messages as the page's pill, else how many it holds, muted. */
+const chatCount = (chat: Chat) =>
+  chat.unread
+    ? html`<span class="wp-count-pill" data-kind="unread" title="${`${chat.unread} unread`}"
+        >${raw(CHAT_ICON)}${String(chat.unread)}</span
+      >`
+    : chat.messages
+      ? html`<span class="wp-outline-note" title="${`${chat.messages} messages`}"
+          >${raw(CHAT_ICON)}${String(chat.messages)}</span
+        >`
+      : ''
+
+/** The ↘ of a line with a chat: docks it, or puts it back; shown on hover, or while it is docked. */
+function dockButton(chat: Chat | undefined) {
+  if (!chat) return html`<span></span>`
+  const name = chat.win.dataset.chat!
+  const docked = isDocked(name)
   return html`<button
     type="button"
-    class="wp-outline-row"
-    data-row="${String(i)}"
-    data-kind="chat"
-    data-chat="${row.win.dataset.chat!}"
-    ${row.nested ? html`data-nested` : ''}
-    ${row.unread ? '' : html`data-quiet`}
+    class="wp-outline-dock"
+    data-dock="${name}"
+    aria-pressed="${String(docked)}"
+    title="${docked ? 'Put it back on the page' : 'Dock it: keep it at the bottom right while you scroll'}"
+    aria-label="${docked ? 'put back' : 'dock'}"
   >
-    <span class="wp-outline-icon"
-      >${row.unread
-        ? html`<span class="wp-count-pill" data-kind="unread" title="${`${row.unread} unread`}">${raw(CHAT_ICON)}${String(row.unread)}</span>`
-        : raw(CHAT_ICON)}</span
-    ><span class="wp-outline-title">${chatName(row.win)}</span>
-    ${docked ? html`<span class="wp-outline-note">in the dock</span>` : ''}
-    ${!row.unread && row.messages ? html`<span class="wp-outline-note" title="messages">${String(row.messages)}</span>` : ''}
+    ↘
   </button>`
 }
 
-let shown: Row[] = []
+/** A line: its number (a heading's), its text, its ↘, and what it says at its end. */
+function drawLine(line: Line, i: number) {
+  if (line.kind === 'heading') {
+    const id = line.el.id
+    return html`<div
+      class="wp-outline-line"
+      data-row="${String(i)}"
+      data-kind="heading"
+      data-level="${String(line.level)}"
+    >
+      <span class="wp-outline-no">${line.number}</span
+      ><a class="wp-outline-title" ${id ? html`href="${`#${id}`}"` : ''} title="${line.text}">${line.text}</a>
+    </div>`
+  }
+  if (line.kind === 'form') {
+    const done = !!line.state && DONE.includes(line.state)
+    const open = line.state === 'open'
+    const own = line.own && (line.own.unread || line.own.messages) ? line.own : undefined
+    const title = question(line.form)
+    return html`<div
+      class="wp-outline-line"
+      data-row="${String(i)}"
+      data-kind="form"
+      data-form="${line.form.getAttribute('name') ?? ''}"
+      ${done && !open ? html`data-done` : ''}
+    >
+      <button type="button" class="wp-outline-title" title="${title}">${title}</button>${dockButton(own)}<span
+        class="wp-outline-end"
+        >${
+          own
+            ? html`<button
+                type="button"
+                class="wp-outline-talk"
+                title="${own.unread ? 'Open its chat at what you haven’t read' : 'Open its chat'}"
+              >
+                ${chatCount(own)}
+              </button>`
+            : ''
+        }${
+          open
+            ? html`<span class="wp-count-pill" data-kind="question" title="waiting for your answer"
+                >${raw(QUESTION_ICON)}</span
+              >`
+            : done
+              ? html`<span class="wp-outline-done" title="decided">✓</span>`
+              : ''
+        }</span
+      >
+    </div>`
+  }
+  const name = chatName(line.win)
+  return html`${line.page && i > 0 ? html`<div class="wp-outline-gap"></div>` : ''}
+    <div class="wp-outline-line" data-row="${String(i)}" data-kind="chat" data-chat="${line.win.dataset.chat!}">
+      <button type="button" class="wp-outline-title" title="${name}">${name}</button>${dockButton(line)}<span
+        class="wp-outline-end"
+        >${chatCount(line)}</span
+      >
+    </div>`
+}
+
+let shown: Line[] = []
+
+/** The heading the reader is reading: the last whose top is in the view's top quarter, or above it. */
+function reading(): HTMLElement | null {
+  const nav = document.querySelector<HTMLElement>('.wp-nav')?.getBoundingClientRect().height ?? 0
+  const top = Math.max(nav + 24, innerHeight / 4)
+  let at: HTMLElement | null = null
+  for (const h of headingEls()) {
+    if (h.getBoundingClientRect().top > top) break
+    at = h
+  }
+  return at
+}
+
+/** The section being read, lit; when its line is not shown (a filter), the `##` it is under. */
+function light() {
+  for (const l of rows.querySelectorAll('.wp-outline-line[data-here]')) l.removeAttribute('data-here')
+  let h = reading()
+  while (h) {
+    const at = shown.findIndex(l => l.kind === 'heading' && l.el === h)
+    if (at >= 0) return rows.querySelector(`.wp-outline-line[data-row="${at}"]`)?.setAttribute('data-here', '')
+    if (h.tagName !== 'H3') return
+    let up = h.previousElementSibling
+    while (up && up.tagName !== 'H2') up = up.previousElementSibling
+    h = up as HTMLElement | null
+  }
+}
 
 /** Drawn while it is open, and as it opens (`opening`: not open yet). */
 function draw(opening = false) {
   if (!opening && !panel.matches(':popover-open')) return
   const which = filter()
-  shown = kept(structure(), which)
+  shown = kept(contents(), which)
   rows.innerHTML = String(
     shown.length
-      ? html`${shown.map(drawRow)}`
+      ? html`${shown.map(drawLine)}`
       : html`<p class="wp-outline-empty">
           ${which === 'needs' ? 'Nothing waits for you here.' : 'No questions or chats on this page.'}
         </p>`,
   )
   for (const b of panel.querySelectorAll<HTMLElement>('.wp-outline-filter button'))
     b.setAttribute('aria-pressed', String(b.dataset.filter === which))
+  light()
 }
 
 /** A chat open where it is, the messages the reader came for marked; the page at its question. */
@@ -255,13 +337,12 @@ export function trackOutline(root: HTMLElement, core: Api) {
   panel.dataset.wpFrame = 'outline'
   panel.className = 'wp-outline'
   panel.popover = 'auto'
-  panel.setAttribute('aria-label', "the page's structure")
+  panel.setAttribute('aria-label', "the page's contents")
   panel.innerHTML = String(
-    html`<div class="wp-outline-rows"></div>
+    html`<nav class="wp-outline-rows"></nav>
       <div class="wp-outline-foot">
         <div class="wp-outline-filter" role="group" aria-label="Show">
-          <button type="button" data-filter="needs">Needs you</button
-          ><button type="button" data-filter="all">All</button>
+          ${FILTERS.map(f => html`<button type="button" data-filter="${f.which}">${f.label}</button>`)}
         </div>
       </div>`,
   )
@@ -269,25 +350,44 @@ export function trackOutline(root: HTMLElement, core: Api) {
   bar.el.before(panel)
   bar.menu.setAttribute('popovertarget', ID)
   bar.menu.setAttribute('aria-expanded', 'false')
+  // the lit section follows the page's scroll while it is open, once a frame at most
+  let frame = 0
+  const follow = () => {
+    if (!frame)
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        light()
+      })
+  }
   // before it shows or goes (toggle comes a task later): the docked chat under it at once
   panel.addEventListener('beforetoggle', e => {
     const open = (e as ToggleEvent).newState === 'open'
     bar.menu.setAttribute('aria-expanded', String(open))
     bar.menu.toggleAttribute('data-open', open)
     coverDock(open)
-    if (open) draw(true)
+    if (open) {
+      draw(true)
+      addEventListener('scroll', follow, { passive: true })
+    } else removeEventListener('scroll', follow)
   })
   // the toasts sit above it while it is open (lift.ts)
   const lift = liftToasts(panel, '--wp-outline-top')
-  panel.addEventListener('toggle', lift)
+  panel.addEventListener('toggle', e => {
+    lift()
+    // the lit line in view in a long contents
+    const here = rows.querySelector<HTMLElement>('[data-here]')
+    if ((e as ToggleEvent).newState !== 'open' || !here) return
+    const [r, h] = [rows.getBoundingClientRect(), here.getBoundingClientRect()]
+    if (h.top < r.top || h.bottom > r.bottom) rows.scrollTop += h.top - r.top - (r.height - h.height) / 2
+  })
   panel.addEventListener('click', e => {
     const target = e.target as HTMLElement
     const pick = target.closest<HTMLElement>('.wp-outline-filter button')
     if (pick) {
-      setFilter(pick.dataset.filter === 'all' ? 'all' : 'needs')
+      setFilter(pick.dataset.filter as Filter)
       return draw()
     }
-    // a row's ↘: the chat into the dock, or back; the panel closes on the dock
+    // a line's ↘: the chat into the dock, or back; the panel closes on the dock
     const dockIt = target.closest<HTMLElement>('.wp-outline-dock')
     if (dockIt) {
       const name = dockIt.dataset.dock!
@@ -296,18 +396,15 @@ export function trackOutline(root: HTMLElement, core: Api) {
       else dock(name)
       return
     }
-    // a question's chat count: its chat, open in place
-    const talk = target.closest<HTMLElement>('.wp-outline-talk')
-    const talked = talk && shown[Number(talk.dataset.row)]
-    if (talked && talked.kind === 'form' && talked.own) {
-      panel.hidePopover()
-      return goToChat(talked.own.win)
-    }
-    const row = shown[Number(target.closest<HTMLElement>('.wp-outline-row')?.dataset.row)]
-    if (!row || row.kind === 'section') return
+    const line = shown[Number(target.closest<HTMLElement>('.wp-outline-line')?.dataset.row)]
+    if (!line) return
+    e.preventDefault()
     panel.hidePopover()
-    if (row.kind === 'form') jumpTo(row.form)
-    else goToChat(row.win)
+    // a question's chat count: its chat, open in place
+    if (line.kind === 'form' && line.own && target.closest('.wp-outline-talk')) return goToChat(line.own.win)
+    if (line.kind === 'heading') land(line.el)
+    else if (line.kind === 'form') jumpTo(line.form)
+    else goToChat(line.win)
   })
   api.forms.on(() => draw())
   api.unread.on(() => draw())

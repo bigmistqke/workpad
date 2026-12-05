@@ -18,7 +18,11 @@
   --wp-window-title-weight: 500;
   /* a one-line field and a button in a row with it: one height (see input, button below), in whole
      pixels, as a chat's box measures itself (plugins/chat/autosize.ts rounds up) */
-  --wp-control-height: round(up, calc(var(--ui-text) * var(--ui-line-height) + 2 * var(--space-md) + 2 * var(--hairline)), 1px);
+  --wp-control-height: round(
+    up,
+    calc(var(--ui-text) * var(--ui-line-height) + 2 * var(--space-md) + 2 * var(--hairline)),
+    1px
+  );
   --bg: light-dark(#fdfdfc, #131417);
   --surface: light-dark(#ffffff, #191a1e);
   --text: light-dark(#1b1c1e, #e4e5e7);
@@ -174,12 +178,15 @@ main > :first-child {
 /* what follows a heading is the heading's step away, a heading too: headings one after another
    don't add up their space */
 #wp-main > :is(h1, h2, h3, h4, h5, h6) + *,
-:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-column-body, .wp-details-body, .wp-alert, .wp-tl-body) > :is(h1, h2, h3, h4, h5, h6) + * {
+:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-column-body, .wp-details-body, .wp-alert, .wp-tl-body)
+  > :is(h1, h2, h3, h4, h5, h6)
+  + * {
   margin-top: 0;
 }
 /* a heading right under a heading heads the same thing: closer, the group step */
 #wp-main > :is(h1, h2, h3, h4, h5, h6):has(+ :is(h2, h3, h4, h5, h6)),
-:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-column-body, .wp-details-body, .wp-alert, .wp-tl-body) > :is(h1, h2, h3, h4, h5, h6):has(+ :is(h2, h3, h4, h5, h6)) {
+:is(.wp-form, .wp-form-body, li, .wp-card-body, .wp-column-body, .wp-details-body, .wp-alert, .wp-tl-body)
+  > :is(h1, h2, h3, h4, h5, h6):has(+ :is(h2, h3, h4, h5, h6)) {
   margin-bottom: var(--gap-heading-next);
 }
 
@@ -1149,7 +1156,14 @@ form.wp-form[data-wp-parked] {
   --wp-window-state-color: var(--muted);
 }
 /* its own state only: a form in a chat message in it has its own */
-form.wp-form:is([data-wp-open], [data-wp-pending], [data-wp-received], [data-wp-parked], [data-wp-state='sending'], [data-wp-state='failed'])
+form.wp-form:is(
+    [data-wp-open],
+    [data-wp-pending],
+    [data-wp-received],
+    [data-wp-parked],
+    [data-wp-state='sending'],
+    [data-wp-state='failed']
+  )
   > .wp-form-bar
   > .wp-form-marks
   > .wp-form-state::before {
@@ -2072,23 +2086,24 @@ input.wp-board-search::placeholder {
   display: block;
 }
 
-/* ☰'s panel (outline.ts): the page's structure above the bar, right-aligned, its filter at its foot.
-   The browser's popover: Esc and a click outside close it. */
+/* ☰'s panel (outline.ts): the page's table of contents above the bar, right-aligned, its filter at
+   its foot. The browser's popover: Esc and a click outside close it. One size of the UI's sans
+   throughout, the headings in the page's serif. */
 .wp-outline {
   position: fixed;
   inset: auto 16px calc(16px + var(--wp-inset-bottom, 0px) + 46px) auto;
   margin: 0;
   padding: 0;
-  width: min(22rem, calc(100vw - 32px));
+  width: min(23rem, calc(100vw - 32px));
   max-height: min(34rem, calc(100vh - var(--wp-nav-height, 0px) - var(--wp-inset-bottom, 0px) - 90px));
   box-sizing: border-box;
   flex-direction: column;
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--bg);
+  background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-pop);
-  font: var(--ui-small) / var(--ui-line-height) var(--sans);
+  font: 0.8125rem / var(--ui-line-height) var(--sans);
   overflow: hidden;
 }
 .wp-outline:popover-open {
@@ -2099,148 +2114,144 @@ input.wp-board-search::placeholder {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-sm) 0;
+  padding: var(--space-md) 0;
 }
-/* a section: the page's h2, small and muted */
-.wp-outline-section {
-  padding: var(--space-md) var(--space-xl) var(--space-2xs);
-  font: var(--weight-strong) var(--ui-tiny) / 1.3 var(--sans);
-  letter-spacing: var(--caps-spacing);
-  text-transform: uppercase;
+/* a line: a heading's number in a column of its own; its text, or a question's or a chat's, where
+   the heading's text starts; the ↘, shown on hover, in its own column so nothing shifts; the
+   pills at the end, flush with the panel's edge */
+.wp-outline-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.4em minmax(0, 1fr) 16px auto;
+  align-items: center;
+  column-gap: var(--space-sm);
+  padding: 3px var(--space-xl) 3px 14px;
   color: var(--muted);
+  cursor: pointer;
+}
+.wp-outline-line:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+/* the section being read: lit against the panel's left edge */
+.wp-outline-line[data-here]::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: var(--accent);
+}
+.wp-outline-no {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.wp-outline-title {
+  grid-column: 2;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-/* a question, or a chat (indented under its question): its icon, its title in the windows' face,
-   and on the right what waits */
-.wp-outline-item {
-  display: flex;
-  align-items: center;
-}
-.wp-outline-item > .wp-outline-row {
-  flex: 1;
-  min-width: 0;
-  padding-right: var(--space-sm);
-}
-/* a question's chat count: a target of its own, to the chat */
-.wp-outline-talk {
-  flex: none;
-  display: flex;
-  align-items: center;
-  padding: 3px var(--space-sm);
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  font: inherit;
   cursor: pointer;
 }
-/* the bubble and the number centred on one line, inside the pill's height */
-.wp-outline-talk > .wp-outline-note,
-.wp-outline-talk > .wp-count-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3em;
-  line-height: 1;
-}
-.wp-outline-talk > .wp-outline-note > svg {
-  margin: 0;
-  vertical-align: 0;
-}
-.wp-outline-talk:hover {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-.wp-outline-talk:hover .wp-outline-note {
+.wp-outline-line[data-kind='heading'] {
   color: var(--text);
 }
-/* a row's ↘: muted, the accent while its chat is docked (as the chat's own ↘) */
+.wp-outline-line[data-kind='heading'] > .wp-outline-no {
+  color: var(--muted);
+}
+.wp-outline-line[data-kind='heading'] > .wp-outline-title {
+  grid-column: 2 / -1;
+  font-family: var(--serif);
+  font-size: 1.115em;
+}
+.wp-outline-line[data-level='2'] > .wp-outline-title {
+  font-weight: var(--weight-strong);
+}
+.wp-outline-line:not([data-kind='heading']):hover > .wp-outline-title {
+  color: var(--text);
+}
+.wp-outline-line[data-done] > .wp-outline-title {
+  opacity: 0.75;
+}
+.wp-outline-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+/* a line's ↘: on hover, and while its chat is docked, in the accent (as the chat's own ↘) */
 .wp-outline-dock {
-  flex: none;
-  margin-right: var(--space-md);
-  padding: 0 var(--space-sm);
+  grid-column: 3;
+  padding: 0;
   border: 0;
   border-radius: var(--radius);
   background: none;
   color: var(--muted);
   font: inherit;
+  line-height: 1;
+  text-align: center;
   cursor: pointer;
+  visibility: hidden;
+}
+.wp-outline-line:hover > .wp-outline-dock,
+.wp-outline-dock:focus-visible,
+.wp-outline-dock[aria-pressed='true'] {
+  visibility: visible;
 }
 .wp-outline-dock:hover {
   color: var(--text);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .wp-outline-dock[aria-pressed='true'] {
   color: var(--accent);
 }
-.wp-outline-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  width: 100%;
-  padding: var(--space-xs) var(--space-xl) var(--space-xs) var(--space-md);
-  border: 0;
-  border-radius: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.wp-outline-row[data-nested] {
-  padding-left: calc(var(--space-xl) + 2.2rem);
-}
-.wp-outline-row:hover {
-  background: color-mix(in srgb, var(--accent) var(--tint-faint), transparent);
-}
-/* its icon says what it is, and, as a count pill around it, that it waits for the reader (a
-   question open, a chat's unread with their number): one slot wide enough for the pill, so the
-   titles line up */
-.wp-outline-icon {
+.wp-outline-end {
+  grid-column: 4;
+  justify-self: end;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex: none;
-  min-width: 2.6rem;
-  color: var(--muted);
+  gap: var(--space-xs);
 }
-.wp-outline-icon svg {
-  display: block;
-  width: 13px;
-  height: 13px;
+.wp-outline-end svg {
+  width: 12px;
+  height: 12px;
 }
-.wp-outline-title {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font: var(--wp-window-title-weight) var(--wp-window-title-size) / 1.35 var(--wp-window-title-font);
+/* a question's chat count: a target of its own, to the chat */
+.wp-outline-talk {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
-/* what needs nothing of the reader (All): muted */
-.wp-outline-row[data-quiet] .wp-outline-title {
-  color: var(--muted);
+.wp-outline-talk:hover .wp-outline-note {
+  color: var(--text);
 }
+/* how many messages a chat holds, all read; a decided question's ✓: muted */
+.wp-outline-note,
 .wp-outline-done {
-  color: var(--ok);
-  font-weight: var(--weight-strong);
-}
-.wp-outline-note {
-  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   color: var(--muted);
   font-size: var(--ui-tiny);
+  font-variant-numeric: tabular-nums;
 }
-.wp-outline-note > svg {
-  width: 1em;
-  height: 1em;
-  margin-right: 0.25em;
-  vertical-align: -0.15em;
+.wp-outline-gap {
+  height: var(--space-md);
 }
 .wp-outline-empty {
   margin: 0;
   padding: var(--space-md) var(--space-xl);
   color: var(--muted);
 }
-/* its foot: Needs you | All, right-aligned, as the overview's By state | By project */
+/* its foot: All | Questions & chats | Needs you, right-aligned, as the overview's By state | By project */
 .wp-outline-foot {
   flex: none;
   display: flex;
@@ -2259,9 +2270,9 @@ input.wp-board-search::placeholder {
   color: var(--muted);
   background: none;
   border: 0;
-  /* square halves: the switch's own outline rounds the ends, a straight rule parts them */
+  /* square parts: the switch's own outline rounds the ends, a straight rule parts them */
   border-radius: 0;
-  padding: var(--space-2xs) var(--space-xl);
+  padding: var(--space-2xs) var(--space-lg);
   cursor: pointer;
 }
 .wp-outline-filter button + button {
@@ -2282,7 +2293,7 @@ input.wp-board-search::placeholder {
    hovered or focused (the colour as its background, the page's as its text), briefly, not when
    motion is reduced.
    .wp-count-pill: an icon (src/icons.ts) and the number beside it, for what it counts: the overview's
-   rows and the inbox menu (open questions, unread messages), the page's bar (cycle.ts) and the rows
+   rows and the inbox menu (open questions, unread messages), the page's bar (cycle.ts) and the lines
    of ☰ (outline.ts).
    .wp-unread-badge: the number alone, where what it counts is already named, a chat's unread
    messages (dock.ts badge()): the docked chat's bar, a chat window's bar, a finished question's bar
