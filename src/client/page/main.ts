@@ -259,6 +259,9 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
         // at its newest: stays there if what it holds grew meanwhile
         bottom: el.scrollHeight - el.scrollTop - el.clientHeight < 2,
       })
+  // which top-level blocks the patch moved, added or took away: told to whoever listens (below)
+  const blocks = new MutationObserver(() => {})
+  blocks.observe(main, { childList: true })
   morphdom(main, next, {
     getNodeKey: n =>
       (n as HTMLElement).dataset?.wpKey || (n as HTMLElement).dataset?.wpBlock || (n as HTMLElement).id || undefined,
@@ -311,6 +314,25 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
     if (el.scrollLeft !== left) el.scrollLeft = left
   }
   giveFocusBack(focus)
+  // The page says it has patched, to a plugin that wants to know what moved (shifts): a DOM event
+  // only, never in the event log, which holds what happened to the document and not how it was shown.
+  const gone = new Set<string>()
+  const came = new Set<string>()
+  for (const r of blocks.takeRecords()) {
+    for (const n of r.removedNodes) if (n instanceof HTMLElement && n.dataset.wpBlock) gone.add(n.dataset.wpBlock)
+    for (const n of r.addedNodes) if (n instanceof HTMLElement && n.dataset.wpBlock) came.add(n.dataset.wpBlock)
+  }
+  blocks.disconnect()
+  const moved = [...gone].filter(key => came.has(key))
+  document.dispatchEvent(
+    new CustomEvent('wp-patched', {
+      detail: {
+        moved,
+        added: [...came].filter(key => !gone.has(key)),
+        removed: [...gone].filter(key => !came.has(key)),
+      },
+    }),
+  )
 }
 
 /** The new render of the page, patched in. */
