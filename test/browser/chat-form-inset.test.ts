@@ -64,3 +64,24 @@ test('a form in a chat message: its body spaced as the same form on the page', {
     assert.ok(Math.abs(gap - gaps(onPage)[n]) <= 1, `gap ${n}: ${gap} vs ${gaps(onPage)[n]}`)
   assert.deepEqual(errors, [])
 })
+
+test("a message's text sits as far from the bubble's bottom edge as from its top", { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: '# P\n\n:::chat{name=talk}\n:::\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('p'))
+  await page.waitForSelector('[data-chat=talk] textarea')
+  proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'One line.' }))
+  const bubble = page.locator('[data-chat=talk] .wp-chat-bubble', { has: page.locator('p', { hasText: 'One line.' }) })
+  await bubble.waitFor()
+  const { top, bottom } = await bubble.evaluate(el => {
+    const box = el.getBoundingClientRect()
+    const p = el.querySelector('p')!.getBoundingClientRect()
+    return { top: Math.round(p.top - box.top), bottom: Math.round(box.bottom - p.bottom) }
+  })
+  assert.equal(bottom, top)
+  assert.deepEqual(errors, [])
+})

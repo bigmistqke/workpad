@@ -177,8 +177,9 @@
   margin-bottom: 0;
 }
 /* the message's own prose, not a form's in it: a form spaces its body itself (plugins/form), as on
-   the page */
-.wp-chat-bubble[data-md] :is(p, ul, ol, pre, blockquote, table):not(.wp-form *) {
+   the page. The :not() in :where(), weightless: as specific as before, so the first and last
+   child's reset above still wins */
+.wp-chat-bubble[data-md] :is(p, ul, ol, pre, blockquote, table):where(:not(.wp-form *)) {
   margin: 0 0 0.5em;
 }
 /* a quote in a message: the message's own size and face, set off by its rule (base.css's variables) */
