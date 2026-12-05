@@ -19,6 +19,7 @@ import { html, raw } from '../../html.ts'
 import { CHAT_ICON } from '../../icons.ts'
 import { follow } from '../follow'
 import { bottomBar } from './bar'
+import { liftToasts } from './lift'
 // (each needs the other only once the page runs: waiting.ts asks whether a chat is docked)
 import { question } from './waiting'
 
@@ -29,6 +30,8 @@ let panel: HTMLElement
 let current: string | null = null
 // ☰ is open over where the panel is: the panel waits under it (outline.ts)
 let covered = false
+// says where the panel's top is, for the toasts above it (lift.ts)
+let lift: () => void = () => {}
 
 // a chat that fills what holds it (plugins/chat `fill`) has no bar to dock it from
 const windows = () => [...main.querySelectorAll<HTMLElement>('.wp-chat-window[data-chat]:not([data-wp-fill])')]
@@ -102,9 +105,11 @@ function draw() {
   if (!win) {
     delete panel.dataset.chat
     panel.remove()
+    lift()
     return
   }
   if (!panel.isConnected) bottomBar().el.before(panel)
+  lift()
   panel.dataset.chat = current!
   panel.setAttribute('aria-label', `chat ${chatTitle(win)}`)
   panel.querySelector('.wp-window-title')!.textContent = chatTitle(win)
@@ -193,6 +198,7 @@ export function trackDock(root: HTMLElement, core: Api) {
       </header>
       <div class="wp-chat-panel-body"></div>`,
   )
+  lift = liftToasts(panel, '--wp-dock-top')
   panel.querySelector('.wp-chat-panel-close')!.addEventListener('click', () => undock())
   // above the bar, in the page's root (draw() puts it there while a chat is docked): what the core
   // does with the page's forms and anchors (a form in an agent's message, a link to a message) holds

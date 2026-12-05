@@ -16,6 +16,7 @@ import { html, raw } from '../../html.ts'
 import { CHAT_ICON, QUESTION_ICON } from '../../icons.ts'
 import { land } from '../scroll'
 import { bottomBar } from './bar'
+import { liftToasts } from './lift'
 import { coverDock, dock, isDocked, undock } from './dock'
 import { chatsOf, jumpTo, openInPlace, question } from './waiting'
 import { unfoldTo } from './window'
@@ -276,6 +277,9 @@ export function trackOutline(root: HTMLElement, core: Api) {
     coverDock(open)
     if (open) draw(true)
   })
+  // the toasts sit above it while it is open (lift.ts)
+  const lift = liftToasts(panel, '--wp-outline-top')
+  panel.addEventListener('toggle', lift)
   panel.addEventListener('click', e => {
     const target = e.target as HTMLElement
     const pick = target.closest<HTMLElement>('.wp-outline-filter button')

@@ -96,3 +96,50 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test(
+  'the stack sits above the docked chat and ☰’s panel while they are open, and returns to the bottom when they close',
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({
+      config: CONFIG,
+      pages: { p: '# P\n\nText.\n\n:::form{name=pick}\nWhich logger?\n\n:radio[pino]{name=x}\n:radio[console]{name=x}\n:::\n' },
+      files: { '.workpad/public/probe.js': CLIENT },
+    })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    await page.setViewportSize({ width: 1000, height: 700 })
+    await page.goto(proj.url('p'))
+    await until('the plugin', () => page.evaluate(() => 'toast' in window || null))
+    await page.evaluate(() => (window as unknown as W).toast('Stays', { name: 'stay', ms: 0 }))
+    const edges = (panel: string) =>
+      page.evaluate(
+        p => ({
+          toast: document.querySelector('[data-toast=stay]')!.getBoundingClientRect().bottom,
+          panel: document.querySelector(p)?.getBoundingClientRect().top ?? null,
+          h: innerHeight,
+        }),
+        panel,
+      )
+    // moved by a transition: wait until it rests
+    const rests = (what: string, test: (e: { toast: number; panel: number | null; h: number }) => boolean, panel: string) =>
+      until(what, async () => (test(await edges(panel)) ? true : null))
+
+    const win = page.locator('form[name=pick] .wp-chat-window')
+    await win.locator('[data-wp-chat-dock]').click()
+    await page.locator('#wp-dock').waitFor({ state: 'visible' })
+    await rests('above the dock', e => e.panel !== null && e.toast <= e.panel, '#wp-dock')
+    await page.locator('#wp-dock .wp-chat-panel-close').click()
+    await rests('back at the bottom', e => e.h - e.toast < 40, '#wp-dock')
+
+    await page.click('#wp-bar .wp-bar-menu')
+    await page.locator('#wp-outline:popover-open').waitFor()
+    await rests('above ☰’s panel', e => e.panel !== null && e.toast <= e.panel, '#wp-outline')
+    await page.keyboard.press('Escape')
+    await rests('back at the bottom again', e => e.h - e.toast < 40, '#wp-outline')
+    assert.deepEqual(errors, [])
+  },
+)
