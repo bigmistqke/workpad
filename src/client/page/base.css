@@ -561,8 +561,9 @@ details > summary::before {
 details[open] > summary::before {
   rotate: 90deg;
 }
-details > summary:hover {
-  color: var(--accent);
+/* hovered, the chevron lights (as a window's does when its bar is hovered), the title stays as it is */
+details > summary:is(:hover, :focus-visible)::before {
+  background: var(--text);
 }
 details > :not(summary) {
   margin-left: var(--rhythm);
