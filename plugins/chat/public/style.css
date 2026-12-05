@@ -73,21 +73,27 @@
   place-items: center;
   white-space: nowrap;
   border-radius: 14px;
-  border: var(--hairline) solid var(--border);
-  background: var(--bg);
-  color: var(--muted);
+  /* raised off the messages it floats over: a lighter surface, the text colour, a firmer edge and
+     shadow (the window's own background and --muted sank into the text behind it) */
+  border: var(--hairline) solid color-mix(in srgb, var(--text) 28%, transparent);
+  background: color-mix(in srgb, var(--text) 14%, var(--surface));
+  color: var(--text);
   font: var(--ui-small)/1 var(--sans);
   cursor: pointer;
-  box-shadow: 0 1px 6px color-mix(in srgb, var(--text) 18%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, black 45%, transparent);
 }
 .wp-chat-latest:hover {
-  color: var(--text);
+  background: color-mix(in srgb, var(--text) 24%, var(--surface));
 }
-/* with unread messages below: "↓ 2 new", in the accent */
+/* with unread messages below: "↓ 2 new", filled in the unread messages' blue (as a count pill on hover) */
 .wp-chat-latest[data-unread] {
-  color: var(--accent);
-  border-color: var(--accent);
+  border-color: var(--wp-unread);
+  background: var(--wp-unread);
+  color: var(--bg);
   font-weight: var(--weight-strong);
+}
+.wp-chat-latest[data-unread]:hover {
+  filter: brightness(1.08);
 }
 /* where the new messages begin: a thin line labelled "new", in the accent, until they are read */
 .wp-chat-since {
