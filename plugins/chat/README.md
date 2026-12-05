@@ -106,7 +106,9 @@ where the reader left them. While they are not at the newest message, a small
 ↓ over them goes there; it reads "↓ 2 new", in the accent, while messages
 below are unread, and a line labelled "new" marks where they begin until they
 are read. A message that comes in leaves a reader who has scrolled up where they
-are. It stays in focus across the page's updates, not across visits. A
+are. It stays in focus across the page's updates and across visits: a reload
+or a return puts the chat back in focus (kept in the browser's storage, one
+name per page), at its newest message. A
 chat that `fill`s, and the docked chat, scroll as they always do.
 
 `fill` makes a chat take the height of what holds it: a grid's card, a tab,

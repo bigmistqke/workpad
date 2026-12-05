@@ -25,7 +25,7 @@ import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
 import { CHAT_ICON, FOCUS_ICON, FOLD_ICON } from '../../src/icons.ts'
-import { bare } from '../../src/client/base.ts'
+import { bare, storageKey } from '../../src/client/base.ts'
 import { follow } from '../../src/client/follow.ts'
 import { authorHue, authorName } from './authors'
 
@@ -82,9 +82,27 @@ const on =
 /**
  * Which chats the reader turned scrolling on for, by name, for as long as this page is open: a page
  * update can draw a chat again, and it keeps to what they chose (the window's `data-wp-focus` too).
- * Not kept across visits.
+ * Across visits the chat in focus is kept in this browser's storage (`wp-focus:<path>`, its name),
+ * like the windows' folds: a reload or a return puts it back in focus. View state, not in the log.
  */
 const focused = new Map<string, boolean>()
+
+const focusKey = () => storageKey(`wp-focus:${location.pathname}`)
+const storedFocus = () => {
+  try {
+    return localStorage.getItem(focusKey())
+  } catch {
+    return null
+  }
+}
+const storeFocus = (name: string | null) => {
+  try {
+    if (name == null) localStorage.removeItem(focusKey())
+    else localStorage.setItem(focusKey(), name)
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 /** A chat's title: its label, else its name; in a form, its name in the form (the form's own: the form's). */
 const chatTitle = (props: ChatProps) =>
@@ -280,6 +298,9 @@ function Chat(props: ChatProps) {
   const set = (on: boolean) => {
     win!.toggleAttribute('data-wp-focus', on)
     focused.set(props.chat, on)
+    // kept for the next visit; a chat going off because another turned on leaves the other's name
+    if (on) storeFocus(props.chat)
+    else if (storedFocus() === props.chat) storeFocus(null)
     setFocus(on)
     // while one is on the page itself does not scroll (style.css); only one is on at a time
     document.documentElement.toggleAttribute('data-wp-chat-focused', on)
@@ -376,7 +397,37 @@ function Chat(props: ChatProps) {
     list.addEventListener('pointermove', over)
     list.addEventListener('pointerleave', out)
     if (focused.get(props.chat)) set(true)
-    else setFocus(win!.hasAttribute('data-wp-focus'))
+    else {
+      setFocus(win!.hasAttribute('data-wp-focus'))
+      // a visit before left it in focus: put it back once its messages are drawn, as a press does
+      if (!focused.has(props.chat) && !props.fill && storedFocus() === props.chat) {
+        let tries = 0
+        const restore = () => {
+          if (!win!.isConnected || focused.has(props.chat)) return
+          if (!list.querySelector('.wp-chat-message') && tries++ < 120) return void requestAnimationFrame(restore)
+          toggle()
+          list.scrollTop = list.scrollHeight
+          // the page is locked now, but the browser may still put back where it was scrolled to (and
+          // the page grow as it loads): the chat's place under the header is asserted for a while
+          const nav = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wp-nav-height')) || 0
+          let frames = 0
+          const hold = () => {
+            if (!win!.hasAttribute('data-wp-focus')) return
+            const off = win!.getBoundingClientRect().top - nav()
+            if (Math.abs(off) > 1) scrollTo({ top: Math.max(0, scrollY + off), behavior: 'instant' })
+            if (frames++ < 40) requestAnimationFrame(hold)
+          }
+          requestAnimationFrame(hold)
+        }
+        requestAnimationFrame(restore)
+      }
+    }
+    // the chat that was in focus is not on the page any more: forget it
+    const gone = storedFocus()
+    if (gone && !focused.has(gone))
+      setTimeout(() => {
+        if (storedFocus() === gone && !focused.has(gone) && ![...document.querySelectorAll('.wp-chat-window')].some(w => w.getAttribute('data-chat') === gone)) storeFocus(null)
+      }, 3000)
     // another chat turned on: this one goes off
     const other = (e: Event) => {
       if ((e as CustomEvent).detail !== win && win!.hasAttribute('data-wp-focus')) {
