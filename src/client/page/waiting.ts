@@ -390,10 +390,10 @@ setTimeout(() => {
 /** The core's jumpTo (a form the reader folded unfolds on its reveal); a form that is open takes the focus. */
 export function jumpToWaiting(target: HTMLElement) {
   jumpTo(target)
+  // an open question: the keyboard on its first field, to answer it. Never on a button: Space (to
+  // scroll on) or Enter would press it, and send an answer the reader never chose
   if (target instanceof HTMLFormElement && target.hasAttribute('data-wp-open'))
-    target
-      .querySelector<HTMLElement>('input:not([type=hidden]), textarea, select, button')
-      ?.focus({ preventScroll: true })
+    target.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')?.focus({ preventScroll: true })
 }
 
 export function trackWaiting(root: HTMLElement, core: Api) {
