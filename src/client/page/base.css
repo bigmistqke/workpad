@@ -634,7 +634,7 @@ details[open] > :last-child {
   color: var(--muted);
   text-decoration: none;
 }
-.wp-nav a:hover {
+.wp-nav a:not(.wp-count-pill):hover {
   color: var(--text);
 }
 /* live.ts: a ring while not connected, grey while live with no agent listening, green with one */
@@ -859,8 +859,7 @@ details[open] > :last-child {
   max-height: min(70vh, 480px);
   overflow-y: auto;
 }
-.wp-nav .wp-elsewhere-list a:hover,
-.wp-nav .wp-elsewhere-list a:focus-visible {
+.wp-nav .wp-elsewhere-list a:not(.wp-count-pill):is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--accent) var(--tint-soft), transparent);
 }
 .wp-meta {
@@ -2308,6 +2307,11 @@ input.wp-board-search::placeholder {
   min-height: 1.6em;
   padding-inline: 6px;
   text-decoration: none;
+}
+/* a pill that is a link (the overview's rows, the inbox menu) keeps its colours on hover, a touch
+   brighter, as the bar's pill does: a row's hover tint or link colour would wash it out */
+a.wp-count-pill:is(:hover, :focus-visible) {
+  filter: brightness(1.08);
 }
 .wp-count-pill > svg {
   width: 11px;
