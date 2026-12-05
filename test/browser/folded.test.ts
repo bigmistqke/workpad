@@ -328,3 +328,22 @@ test('folded: in a timeline, the box sits in its step, the dot no longer filled'
   wait.kill()
   assert.deepEqual(errors, [])
 })
+
+test('folded: a settled form in a chat message opens again on a click on its bar', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { m: '# M\n\n:::chat{name=talk}\n:::\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.setViewportSize({ width: 900, height: 700 })
+  say(proj, 'm', 'talk', 'Which way?\n\n:::form[Which way?]{name=way}\n- :radio[Plain links]{name=cross}\n- :radio[Full URL]{name=cross}\n:::')
+  proj.cli('settle', 'm', 'talk/way')
+  await page.goto(proj.url('m'))
+  const form = page.locator('form[name="talk/way"]')
+  await page.waitForSelector('form[name="talk/way"][data-wp-folded] .wp-folded')
+  await form.locator('.wp-folded-question').click()
+  await until('opened again', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
+  assert.ok(await form.locator('input[value="Plain links"]').isVisible())
+  assert.deepEqual(errors, [])
+})

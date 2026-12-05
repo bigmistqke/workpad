@@ -431,12 +431,14 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     const target = e.target as HTMLElement
     const form = target.closest<HTMLFormElement>('form[data-wp-folded]')
     if (!form) return
-    const open = target.closest<HTMLElement>('.wp-chat-window[data-wp-unfolded]')
-    if (open) {
-      if (target.closest('.wp-window-bar') && !target.closest('[data-wp-chat-dock]')) foldChat(open)
+    // only the form's own chats count: a form in a chat message sits inside that chat's window too
+    const chat = target.closest<HTMLElement>('.wp-chat-window')
+    const own = chat && form.contains(chat) ? chat : null
+    if (own?.hasAttribute('data-wp-unfolded')) {
+      if (target.closest('.wp-window-bar') && !target.closest('[data-wp-chat-dock]')) foldChat(own)
       return
     }
-    if (target.closest('.wp-chat-window')) return
+    if (own) return
     e.preventDefault()
     const bar = target.closest<HTMLElement>('.wp-folded-chat')
     const win = bar ? chatsOf(form).find(w => w.dataset.chat === bar.dataset.chat) : undefined
