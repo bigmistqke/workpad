@@ -685,6 +685,23 @@ and its blocks by attribute, not by class name:
 These change only as a breaking change. Class names (`.wp-nav`, `#wp-bar`)
 are not a promise.
 
+A page can bring its own stylesheet: `style: session.css` in its frontmatter
+links that file, resolved from the page's own folder, on that page alone,
+after every other stylesheet (the project's included). It must be a `.css`
+file inside the project; a missing one, or a value that is not a path, is
+reported on the page and by `workpad check`. It reloads as you save it.
+
+```markdown
+---
+style: session.css
+---
+```
+
+```css
+/* session.css: this page, without its frame */
+[data-wp-frame] { display: none }
+```
+
 The built-in plugins are alert, ansi, badge, chat, code, columns, comments, details, draft,
 forge, form, grid, iframe, lightbox, mermaid, progress, quiet, tabs, timeline, toc and window: every
 project has them, and `workpad docs` shows how to write each. A config's `plugins` add to

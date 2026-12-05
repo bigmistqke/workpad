@@ -3,7 +3,7 @@
 // code, folders as listings with their README on top; around all of it goes the page's frame.
 // What the page draws itself is built with `html` (../html.ts), which escapes every value.
 import { fileFilter, type FileFilter } from '../files.ts'
-import { FRONTMATTER } from '../site.ts'
+import { FRONTMATTER, within } from '../site.ts'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -928,6 +928,17 @@ export function createRender(
     if (chrome !== undefined && chrome !== 'none')
       (out.problems ??= []).push(`frontmatter: \`chrome\` takes \`none\` (no header, bar or dock), not \`${String(chrome)}\``)
     const bare = ctx.chrome === 'none' || chrome === 'none'
+    // the page's own stylesheet (`style: session.css`), beside the page: linked last, after the project's
+    const own = page.kind === 'page' ? page.frontmatter.style : undefined
+    let ownStyle: string | undefined
+    if (own !== undefined) {
+      const file = typeof own === 'string' && own.trim() ? path.resolve(path.dirname(page.file), own.trim()) : null
+      if (!file) (out.problems ??= []).push(`frontmatter: \`style\` takes the path of a stylesheet beside the page, not \`${String(own)}\``)
+      else if (!within(file, ctx.project.dir) || !file.endsWith('.css'))
+        (out.problems ??= []).push(`frontmatter: \`style: ${own}\` is not a .css file in the project`)
+      else if (!fs.existsSync(file)) (out.problems ??= []).push(`frontmatter: \`style: ${own}\`: no such file`)
+      else ownStyle = ctx.asset(file)
+    }
     // one part of the page (`/<page>/~<part>`): the header's path goes on into it; one the page
     // doesn't have (or a page with no parts: the overview, a folder) says so, with those it has
     const part: PartShown | undefined = ctx.part == null ? undefined : (out.part ?? { found: false, parts: [] })
@@ -964,6 +975,7 @@ export function createRender(
       ...PLUGIN_STYLES.filter(s => !ctx.skip?.has(s.plugin)).map(s => ctx.asset(s.file)),
       ...styles,
       ...(STYLE ? [ctx.asset(STYLE)] : []),
+      ...(ownStyle ? [ownStyle] : []),
     ]
     return {
       title: part?.found ? `${part.label} · ${out.title || page.id}` : out.title || page.id || ctx.project.name,
@@ -974,7 +986,7 @@ export function createRender(
       html: html`${!bare && nav}
         <div class="wp-body" ${bare ? raw('data-wp-chrome="none"') : ''}><main id="wp-main">${raw(out.html)}</main></div>`,
       // the client mounts `islands` and links `styles`
-      data: { islands, styles, mtime: page.mtime },
+      data: { islands, styles: ownStyle ? [...styles, ownStyle] : styles, mtime: page.mtime },
       problems: out.problems ?? [],
       ...(part && !part.found && { notFound: true }),
     }
