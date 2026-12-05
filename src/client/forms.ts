@@ -54,7 +54,7 @@ const otherText = (option: HTMLInputElement) =>
   option.closest('label')?.querySelector<HTMLInputElement>('[data-wp-other-text]') ?? null
 const isOther = (el: Element): boolean => el instanceof HTMLInputElement && el.hasAttribute('data-wp-other')
 
-function readForm(form: HTMLFormElement): Data {
+export function readForm(form: HTMLFormElement): Data {
   const data: Data = {}
   const elements = [...form.elements] as HTMLInputElement[]
   const boxes: Record<string, number> = {}
@@ -143,12 +143,39 @@ function restoreDrafts() {
   }
 }
 
-const dropDraft = (form: HTMLFormElement) => {
+export const dropDraft = (form: HTMLFormElement) => {
   try {
     localStorage.removeItem(draftKey(form))
   } catch {
     /* storage unavailable */
   }
+}
+
+/** Whether the reader left something unsent in the form: its draft is kept. */
+export function hasDraft(form: HTMLFormElement): boolean {
+  try {
+    return localStorage.getItem(draftKey(form)) != null
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The form's fields as the answer `data` left them, and nothing else picked or written (`null`:
+ * nothing at all, as for a question decided in its chat). Its hidden fields keep their values. For the
+ * page, putting a decided question's answer back (page/waiting.ts); the draft is the caller's.
+ */
+export function fillAnswer(form: HTMLFormElement, data: Data | null) {
+  for (const el of [...form.elements] as HTMLInputElement[]) {
+    if (el.form !== form || ['submit', 'button', 'hidden', 'file', 'reset'].includes(el.type)) continue
+    // a field of the answer: named, or an other-option's box (not a chat's box in the form)
+    if (!el.name && !el.hasAttribute('data-wp-other-text')) continue
+    if (el.type === 'radio' || el.type === 'checkbox') el.checked = false
+    else if ((el as unknown) instanceof HTMLSelectElement)
+      for (const o of (el as unknown as HTMLSelectElement).options) o.selected = o.defaultSelected
+    else el.value = ''
+  }
+  if (data) writeForm(form, data)
 }
 
 /** Each form's last answer: its button in data-wp-sent, and with `prefill` its fields. */

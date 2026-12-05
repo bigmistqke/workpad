@@ -45,10 +45,10 @@ test('settle: the open questions, or those named; dimmed, uncounted, out of stat
   assert.match(proj.cli('status', '--page', 'p'), /nothing open/)
   assert.equal(proj.run(['settle', 'p', '--all']).stdout.trim(), 'nothing to settle on p')
 
-  // the reader answers one after all ("change" opens its box): it counts again, as an answer
-  await page.locator('form[name=two] .wp-folded-reopen').click()
+  // the reader answers one after all (its chevron unfolds it, a pick answers it): it counts again, as an answer
+  await page.locator('form[name=two] .wp-folded-bar > [data-wp-unfold]').click()
   await page.locator('form[name=two] label', { hasText: 'Yes' }).click()
-  await page.locator('form[name=two] button', { hasText: 'Send' }).click()
+  await page.locator('form[name=two] button', { hasText: 'Answer Yes' }).click()
   await until('two answered', () => proj.events().find(e => e.type === 'two') ?? null)
   await until('no longer settled', () => page.locator('form[name=two][data-wp-settled]').count().then(n => n === 0 || null))
   assert.deepEqual(errors, [])

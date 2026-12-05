@@ -1,9 +1,10 @@
 // A finished question folds, whether it was answered with the form or settled in its chat: its
-// window shows its bar (✓, the question, how it was decided when that says more, ✎), the answer after a ↳, and a bar
-// at its foot for its chat (its title, the unread badge, ↘), with none of its messages.
-// The chat bar opens the chat under the question, the form still folded, and its ↘ docks it; a new
-// message from the agent opens nothing, it is counted on the bar. "change" opens the form again with
-// its chat window. With WORKPAD_SHOTS set, screenshots, light and dark.
+// window shows its card: a bar (the chevron, ✓, the question, how it was decided when that says more),
+// the answer after a ↳, and a bar at its foot for its chat (its title, the unread badge, ↘), with none
+// of its messages. The chat bar opens the chat under the question, the form still folded, and its ↘
+// docks it; a new message from the agent opens nothing, it is counted on the bar. The chevron unfolds
+// it: the question again with its chat window, still decided (decided.test.ts has the rest). With
+// WORKPAD_SHOTS set, screenshots, light and dark.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
@@ -34,7 +35,7 @@ const reads = async (el: { innerText(): Promise<string> }) => (await el.innerTex
 const PAGE = `# Fold\n\n:::form{name=go}\n**Build the new header now?**\n\n:radio[Yes, build it]{name=pick} :radio[Not yet]{name=pick}\n\n:textarea[Why]{name=why}\n:::\n\n:::form{name=note chat=false}\n:textarea[Anything]{name=text}\n:::\n\nThe page goes on.\n`
 
 test(
-  'folded: an answered form is a box: the question, the answer, its chat bar; the bar opens the chat under it; change opens it again',
+  'folded: an answered form is a box: the question, the answer, its chat bar; the bar opens the chat under it; the chevron unfolds it',
   { timeout: 60000 },
   async t => {
     const proj = await project({ pages: { f: PAGE } })
@@ -60,16 +61,16 @@ test(
     await proj.handle('go')
     await page.waitForSelector('form[name=go][data-wp-folded] .wp-folded')
     const box = form.locator('.wp-folded')
-    // the bar: ✓, the question, how it was decided when that says more, ✎
+    // the bar: the chevron, ✓, the question, how it was decided when that says more
     assert.equal(await box.locator('.wp-folded-tick').textContent(), '✓')
     assert.equal(await box.locator('.wp-folded-question').textContent(), 'Build the new header now?')
-    // handled: the ✓ says it is decided, nothing more; ✎ changes it, an icon as the bar's others
+    // handled: the ✓ says it is decided, nothing more; the chevron unfolds it, an icon as the bar's others
     await until('decided', async () => (await box.locator('.wp-folded-how').textContent()) === '' || null)
-    const pencil = box.locator('.wp-folded-reopen')
-    assert.equal(await pencil.textContent(), '✎')
-    assert.equal(await pencil.getAttribute('title'), 'Change the answer')
-    assert.equal(await pencil.getAttribute('aria-label'), 'change')
-    assert.equal(await pencil.evaluate(b => getComputedStyle(b).backgroundColor), 'rgba(0, 0, 0, 0)')
+    const chevron = box.locator('.wp-folded-bar > [data-wp-unfold]')
+    assert.equal(await chevron.getAttribute('aria-label'), 'Unfold')
+    assert.equal(await chevron.getAttribute('aria-expanded'), 'false')
+    assert.equal(await chevron.evaluate(b => getComputedStyle(b).backgroundColor), 'rgba(0, 0, 0, 0)')
+    assert.equal(await box.locator('.wp-folded-reopen').count(), 0, 'no ✎')
     // the question in the windows' title face; the answer after a ↳
     assert.match(await box.locator('.wp-folded-question').evaluate(q => getComputedStyle(q).fontFamily), /serif/i)
     assert.equal(await box.locator('.wp-folded-arrow').textContent(), '↳')
@@ -156,28 +157,25 @@ test(
     assert.equal(await reads(bar), '3messagesinthedock↘', 'it says where the chat is')
     await page.locator('#wp-dock .wp-chat-panel-close').click()
 
-    // change: the form again, with its chat window (its last messages and the box)
-    await box.locator('.wp-folded-reopen').click()
-    await until('reopened', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
+    // the chevron unfolds it: the form again, its answer in it, with its chat window (its last
+    // messages and the box) at its foot
+    const sent = proj.events().length
+    await chevron.click()
+    await until('unfolded', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
     assert.equal(await form.locator('.wp-folded').count(), 0)
-    assert.ok(await form.locator('input[value="Yes, build it"]').isVisible())
+    assert.ok(await form.locator('input[value="Yes, build it"]').isChecked())
+    assert.equal(
+      await form.locator('textarea[name=why]').inputValue(),
+      'because it ships together with the font and density fix in the same build',
+    )
     assert.ok(await form.locator('.wp-chat-window').isVisible())
     assert.equal(await form.locator('.wp-chat-home .wp-chat-message:visible').count(), 3)
     assert.ok(await form.locator('.wp-chat-home textarea').isVisible())
-    // and back: its ↩ folds it to the answer as it was, a choice changed meanwhile sent nowhere
-    const sent = proj.events().length
+    // and back: its chevron folds it to the answer as it was, a choice changed meanwhile sent nowhere
     await form.locator('input[value="Not yet"]').check()
-    const back = form.locator(':scope > .wp-form-bar > .wp-form-back')
-    assert.equal(await back.getAttribute('aria-label'), 'back to the answer')
-    await back.click()
+    await form.locator(':scope > .wp-form-bar > [data-wp-unfold]').click()
     await until('folded again', async () => (await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
     assert.equal(await box.locator('.wp-folded-choice').textContent(), 'Yes, build it')
-    assert.equal(await back.count(), 0)
-    // Esc in it does the same
-    await box.locator('.wp-folded-reopen').click()
-    await until('reopened', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
-    await page.keyboard.press('Escape')
-    await until('folded by Esc', async () => (await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
     assert.equal(proj.events().length, sent, 'nothing sent')
     wait.kill()
     assert.deepEqual(errors, [])
@@ -225,13 +223,13 @@ test('folded: a question settled in its chat is the same box: the settling line,
   assert.equal(await page.textContent('form[name=cache] .wp-folded-choice'), 'settled in the chat')
   assert.equal(await reads(page.locator('form[name=cache] .wp-folded-chat')), '↘', 'the bubble alone: no title, no "0 messages"')
 
-  // change: the form again, its options and its chat window, Reopen there
-  await form.locator('.wp-folded-reopen').click()
-  await until('opened again', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
+  // unfolded: the form again, its options and its chat window, Reopen there
+  await form.locator('.wp-folded-bar > [data-wp-unfold]').click()
+  await until('unfolded', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
   assert.ok(await form.locator('input[value=pino]').isVisible())
   assert.ok(await form.locator('.wp-chat-window').isVisible())
   assert.ok(await form.locator('.wp-chat-settle', { hasText: 'Reopen' }).isVisible())
-  assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-settled')), 'still settled: change only opens it on the page')
+  assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-settled')), 'still settled: unfolding only shows it on the page')
   assert.deepEqual(errors, [])
 })
 
@@ -329,7 +327,7 @@ test('folded: in a timeline, the box sits in its step, the dot no longer filled'
   assert.deepEqual(errors, [])
 })
 
-test('folded: a settled form in a chat message opens again on a click on its bar', { timeout: 60000 }, async t => {
+test('folded: a settled form in a chat message unfolds on a click on its bar', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { m: '# M\n\n:::chat{name=talk}\n:::\n' } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
@@ -343,7 +341,7 @@ test('folded: a settled form in a chat message opens again on a click on its bar
   const form = page.locator('form[name="talk/way"]')
   await page.waitForSelector('form[name="talk/way"][data-wp-folded] .wp-folded')
   await form.locator('.wp-folded-question').click()
-  await until('opened again', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
+  await until('unfolded', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
   assert.ok(await form.locator('input[value="Plain links"]').isVisible())
   assert.deepEqual(errors, [])
 })

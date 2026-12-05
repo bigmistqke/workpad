@@ -9,6 +9,7 @@ import type { ClientApi, Mount } from '../../define.ts'
 import { carryMark, countItems, markChanged, signature, signaturesOf, trackInitial, trackUpdate } from './fresh'
 import { currentTheme, setThemePreference, themePreference, type ThemePreference } from './theme'
 import { trackWaiting } from './waiting'
+import { ago } from './time'
 import { trackElsewhere } from './elsewhere'
 import { trackLive } from './live'
 import { applySorts, trackSorts } from './sort'
@@ -126,14 +127,6 @@ function themeToggle(root: HTMLElement) {
 
 // ---- time --------------------------------------------------------------------------------------
 
-function ago(ts: number) {
-  const s = Math.round((Date.now() - ts) / 1000)
-  if (s < 10) return 'just now'
-  if (s < 60) return `${s}s ago`
-  if (s < 3600) return `${Math.round(s / 60)}m ago`
-  if (s < 86400) return `${Math.round(s / 3600)}h ago`
-  return new Date(ts).toLocaleDateString()
-}
 function tickTimes() {
   for (const t of document.querySelectorAll<HTMLTimeElement>('time[data-ts]')) {
     const ts = Number(t.dataset.ts)

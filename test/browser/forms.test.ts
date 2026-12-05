@@ -147,9 +147,9 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   s = await state()
   assert.ok(s.attrs.includes('data-wp-folded'), 'still folded after a live update')
 
-  // a click on its box reopens a folded form (not one on its chat bar, which reads the chat in the dock)
+  // a click on its box unfolds a folded form (not one on its chat bar, which reads the chat in the dock)
   await page.click('form[name=pick]', { position: { x: 20, y: 12 } })
-  await until('reopened', async () => !(await state()).attrs.includes('data-wp-folded'))
+  await until('unfolded', async () => !(await state()).attrs.includes('data-wp-folded'))
 
   assert.deepEqual(errors, [], 'no console errors')
 })

@@ -323,7 +323,9 @@ function goToChat(win: HTMLElement) {
   // its question whole when it fits in the view with it; else the chat, from its first new message
   const form = win.closest<HTMLFormElement>('form')
   const room = innerHeight - (document.querySelector<HTMLElement>('.wp-nav')?.getBoundingClientRect().height ?? 0) - 80
-  if (form && form.getBoundingClientRect().height <= room) jumpTo(form)
+  // (a finished question: to its card, which doesn't unfold it as going to the question does)
+  if (form && form.getBoundingClientRect().height <= room)
+    jumpTo(form.querySelector<HTMLElement>(':scope > .wp-folded') ?? form)
   else jumpTo(fresh[0] ?? win)
 }
 

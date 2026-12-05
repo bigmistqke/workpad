@@ -67,7 +67,7 @@ test(
     await page.goto(proj.url('stays'))
     await page.click('form[name=lasting][data-wp-folded]', { position: { x: 20, y: 12 } }).catch(() => {})
     await page.fill('form[name=lasting] input[name=why]', 'a second answer')
-    await page.click('form[name=lasting] button')
+    await page.click('form[name=lasting] button:visible')
     await until('the watch had the new one', () => watch.output().includes('a second answer') || null)
     await new Promise(r => setTimeout(r, 400))
     const lines = watch

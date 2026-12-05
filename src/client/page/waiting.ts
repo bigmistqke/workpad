@@ -13,24 +13,21 @@
 // received for long (late) is counted in a third pill, a clock in the warning colour ("not
 // received"), which goes to each: an element marked `data-wp-delivery="late"`.
 import type { Api, FormState, FormStatus, WpEvent } from '../../define.ts'
-import { CHAT_ICON, LATE_ICON, QUESTION_ICON } from '../../icons.ts'
-import { isQuestionName, settleOf } from '../../status.ts'
-import { answerParts } from '../forms'
+import { CHAT_ICON, FOLD_ICON, LATE_ICON, QUESTION_ICON } from '../../icons.ts'
+import { fromReader, isQuestionName, settleOf } from '../../status.ts'
+import { answerParts, dropDraft, fillAnswer, hasDraft, readForm } from '../forms'
 import { bare } from '../base'
 import { setAttr, setHidden, setText } from '../dom'
 import { jumpTo } from '../scroll'
 import { cycle, topOf, type Cycle } from './cycle'
 import { badge, isDocked, oneLine, undock } from './dock'
-import { unfoldTo } from './window'
+import { applyFolds, decidedOpen, setDecidedOpen } from './window'
+import { ago } from './time'
 import { QUESTIONS_HASH, UNREAD_HASH, WAITING_HASH } from './elsewhere'
 
 let main: HTMLElement
 let api: Api
 let forms: FormStatus[] = []
-
-// forms the reader opened again to change their answer, by name, with the answer they opened:
-// they stay open until a newer answer is handled
-const reopened = new Map<string, string>()
 
 const inState = (state: FormState) => forms.filter(f => f.state === state && f.form.isConnected).map(f => f.form)
 
@@ -77,18 +74,27 @@ let dismissed: Set<string> | null = null
 
 // A finished question folds, whether the reader answered it with the form (an agent received it, or
 // handled it) or it was settled in its chat (or elsewhere: `workpad settle`). The form is a window
-// (plugins/form); folded, it shows instead its bar (✓, the question's first sentence, how it was
-// decided when that says more than the ✓, "received by …" or "in the chat", and ✎, which opens the
-// form again), the answer after a ↳, and a bar at its foot for each of its chats (base.css
-// .wp-window-foot): its name and how many of its messages are unread, or "in the dock" while it is
-// docked (page/dock.ts marks it). The window holds none of their messages: the chats stay in the
-// form, hidden, so an agent's new message counts on its bar and in ☰, as for any chat, and opens
-// nothing. A click on a chat's bar opens the form again with the chat in place, there to read and
-// answer (docked: back from the dock); a click anywhere else on the window opens the form again too,
-// until a newer decision comes. What it shows folded (.wp-folded) is the page's, put back in the form
-// after each update.
+// (plugins/form); folded, it shows instead its card: a bar (the chevron, ✓, the question's first
+// sentence, how it was decided when that says more than the ✓, "received by …" or "in the chat"),
+// the answer after a ↳, and a bar at its foot for each of its chats (base.css .wp-window-foot): its
+// name and how many of its messages are unread, or "in the dock" while it is docked (page/dock.ts
+// marks it). The window holds none of their messages: the chats stay in the form, hidden, so an
+// agent's new message counts on its bar and in ☰, as for any chat, and opens nothing. A click on a
+// chat's bar opens that chat under the card, there to read and answer (docked: back from the dock).
+//
+// The chevron, or a click anywhere else on the card, unfolds it: the question again, its answer
+// picked, its chats at its foot as on an open question (`decided`). Unfolded it is still decided: it
+// counts nowhere as waiting, and the agent hears nothing. Its bar keeps the decision ("✓ decided ·
+// pino, by you 2h ago"), the given answer is marked (data-wp-given), the options not picked step
+// back; decided in the chat, the deciding message is quoted at its top instead, nothing picked.
+// Another option picked is a change: the bar says it ("changing: pino → winston"), and two buttons
+// send it (Change to winston: a new answer, as any) or put the answer back (Keep pino). The chevron,
+// or a click on the bar, folds it again, an unsent change dropped. Which the reader unfolded is kept
+// with the page's other folds (page/window.ts), until a newer decision; going to it (☰, a pill, a
+// link: wp-reveal) unfolds it. What it shows (.wp-folded, the unfolded marks and lines) is the
+// page's, put back in the form after each update.
 
-/** What decided a finished form, so it stays open again until a newer one: its answer, or its settle. */
+/** What decided a finished form, so it stays unfolded until a newer one: its answer, or its settle. */
 function decidedBy(name: string, state: FormState, last: WpEvent | null | undefined): string | null {
   if (state === 'settled') return settleOf(name, api.events())?.id ?? 'settled'
   return last?.id ?? null
@@ -120,11 +126,13 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
     el = document.createElement('div')
     el.className = 'wp-folded'
     el.innerHTML =
-      // the window's bar: ✓ (it is decided), the question, how, when that says more, and ✎
-      '<div class="wp-window-bar wp-folded-bar"><span class="wp-folded-tick" aria-hidden="true">✓</span>' +
+      // the window's bar: the chevron that unfolds it (a span acting as a button, as the form's own:
+      // plugins/form), ✓ (it is decided), the question, and how, when that says more
+      '<div class="wp-window-bar wp-folded-bar"><span role="button" tabindex="0" class="wp-window-button wp-window-fold" ' +
+      `data-wp-unfold aria-expanded="false" title="Unfold" aria-label="Unfold">${FOLD_ICON}</span>` +
+      '<span class="wp-folded-tick" aria-hidden="true">✓</span>' +
       '<span class="wp-window-name"><span class="wp-window-title wp-folded-question"></span></span>' +
-      '<span class="wp-window-state wp-folded-how"></span>' +
-      '<button type="button" class="wp-window-button wp-folded-reopen" title="Change the answer" aria-label="change">✎</button></div>' +
+      '<span class="wp-window-state wp-folded-how"></span></div>' +
       // the answer, after a ↳, as a reply to it
       '<div class="wp-folded-answer"><span class="wp-folded-arrow" aria-hidden="true">↳</span><div class="wp-folded-what">' +
       '<div class="wp-folded-choice"></div><ul class="wp-folded-choices"></ul><div class="wp-folded-text"></div></div></div>'
@@ -222,38 +230,8 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
   })
 }
 
-/**
- * A finished question opened again (its ✎): in its bar, a way back to its answer as it was, sending
- * nothing (`back`). Esc in the form does the same.
- */
-function backButton(form: HTMLFormElement, on: boolean) {
-  const bar = form.querySelector<HTMLElement>(':scope > .wp-form-bar')
-  let button = bar?.querySelector<HTMLButtonElement>(':scope > .wp-form-back')
-  if (!on || !bar) return button?.remove()
-  if (button) return
-  button = document.createElement('button')
-  button.type = 'button'
-  button.className = 'wp-window-button wp-form-back'
-  button.title = 'Back to the answer, changing nothing (Esc)'
-  button.setAttribute('aria-label', 'back to the answer')
-  button.textContent = '↩'
-  bar.append(button)
-}
-
-/** A finished question opened again (its ✎, a click on it): open until a newer decision. */
-function reopen(form: HTMLFormElement) {
-  const name = form.getAttribute('name')!
-  const status = forms.find(f => f.form === form)
-  const by = status ? decidedBy(name, status.state, status.last) : null
-  if (by) reopened.set(name, by)
-  for (const win of chatsOf(form)) unfolded.delete(win.dataset.chat!)
-  // the reader folded it while it was open: open again, it shows whole (page/window.ts)
-  unfoldTo(form)
-  show(forms)
-}
-
 // a finished question's chats the reader opened under it, by name: each shows there, every message
-// and its box, until its bar is clicked again (or the question is opened again)
+// and its box, until its bar is clicked again (or the question is unfolded)
 const unfolded = new Set<string>()
 
 /**
@@ -287,11 +265,276 @@ function foldChat(win: HTMLElement) {
   show(forms)
 }
 
-/** Fold a question opened again back to its answer, as it was: nothing sent. */
-function back(form: HTMLFormElement) {
-  const name = form.getAttribute('name')!
-  if (!reopened.delete(name)) return
-  // folded at once, also with something left in its chat's box (kept there for when it opens again)
+/** How a question was decided: answered with the form, settled by a chat message, or settled without one. */
+type Kind = 'answer' | 'chat' | 'settled'
+
+/** A finished question's decision, as it shows unfolded. */
+interface Decision {
+  /** its id (decidedBy): a newer one folds the question again */
+  by: string
+  kind: Kind
+  /** the answer it put in the form; none decided in the chat */
+  data: Record<string, unknown> | null
+  /** the answer in a few words, as the bar says it: "pino", "decided in the chat", "settled" */
+  said: string
+  /** who decided it, "you" or an agent's name; when */
+  who: string | null
+  ts: number | null
+  /** the chat message that decided it */
+  message: { id: string; text: string } | null
+}
+
+/** Who wrote an event: "you", or an agent as its chat names it (plugins/chat/authors.ts). */
+const whoWrote = (e: WpEvent) => (fromReader(e) ? 'you' : (e.byName ?? e.by?.slice(0, 4) ?? 'agent'))
+
+/** Words for a bar or a button, cut short. */
+const short = (text: string, n = 60) => (text.length > n ? `${text.slice(0, n)}…` : text)
+
+/** An answer in a few words: what was chosen, else what was written, else its button; "nothing". */
+function inWords(data: Record<string, unknown>, action: string | null, form: HTMLFormElement) {
+  const parts = answerParts(data, action, form)
+  const words = parts.chosen.length
+    ? parts.chosen.join(', ')
+    : parts.written.length
+      ? oneLine(parts.written[0])
+      : (parts.action ?? '')
+  return short(words) || 'nothing'
+}
+
+function decisionOf(
+  form: HTMLFormElement,
+  name: string,
+  state: FormState,
+  last: WpEvent | null | undefined,
+  by: string,
+): Decision {
+  if (state !== 'settled' && last)
+    return {
+      by,
+      kind: 'answer',
+      data: last.data,
+      said: inWords(last.data, last.action, form),
+      who: 'you',
+      ts: Date.parse(last.ts),
+      message: null,
+    }
+  const events = api.events()
+  const settle = settleOf(name, events)
+  const id = settle?.data?.message
+  const message = typeof id === 'string' ? events.find(e => e.id === id) : undefined
+  if (message)
+    return {
+      by,
+      kind: 'chat',
+      data: null,
+      said: 'decided in the chat',
+      who: whoWrote(message),
+      ts: Date.parse(message.ts),
+      message: { id: message.id, text: oneLine(String(message.data.text ?? '')) },
+    }
+  return {
+    by,
+    kind: 'settled',
+    data: null,
+    said: 'settled',
+    who: settle ? whoWrote(settle) : null,
+    ts: settle ? Date.parse(settle.ts) : null,
+    message: null,
+  }
+}
+
+// what each unfolded question reads with its decision in its fields, and which of its options that
+// picks (by their place among its elements): worked out once a decision, on a copy of it
+const bases = new WeakMap<HTMLFormElement, { by: string; read: string; given: number[] }>()
+
+const isOption = (el: Element): el is HTMLInputElement =>
+  el instanceof HTMLInputElement && (el.type === 'radio' || el.type === 'checkbox')
+
+function baseOf(form: HTMLFormElement, d: Decision) {
+  let base = bases.get(form)
+  if (base?.by === d.by) return { base, fresh: false }
+  const copy = form.cloneNode(true) as HTMLFormElement
+  fillAnswer(copy, d.data)
+  base = {
+    by: d.by,
+    read: JSON.stringify(readForm(copy)),
+    given: d.data ? [...copy.elements].flatMap((el, i) => (isOption(el) && el.checked ? [i] : [])) : [],
+  }
+  bases.set(form, base)
+  return { base, fresh: true }
+}
+
+/** Whether a form has fields the reader answers with: named, or an other-option's box (not a chat's box in it). */
+const hasFields = (form: HTMLFormElement) =>
+  ([...form.elements] as HTMLInputElement[]).some(
+    el =>
+      el.form === form &&
+      (el.name || el.hasAttribute('data-wp-other-text')) &&
+      !['submit', 'button', 'hidden', 'reset', 'file'].includes(el.type),
+  )
+
+/** The buttons a form sends its answer with, as written (not the page's Change). */
+const sendsOf = (form: HTMLFormElement) =>
+  [...form.elements].filter(
+    (el): el is HTMLButtonElement | HTMLInputElement =>
+      (el instanceof HTMLButtonElement || el instanceof HTMLInputElement) &&
+      el.type === 'submit' &&
+      el.form === form &&
+      !el.closest('.wp-decided-actions'),
+  )
+
+/** The form's own elements of `selector` (not those of a form in a chat message in it). */
+const ownOf = (form: HTMLFormElement, selector: string) =>
+  [...form.querySelectorAll<HTMLElement>(selector)].filter(el => el.closest('form') === form)
+
+/** A decided question holds its decision again: its answer in its fields, its draft dropped. */
+function putBack(form: HTMLFormElement, d: Decision) {
+  fillAnswer(form, d.data)
+  dropDraft(form)
+}
+
+/**
+ * A decided question as it shows unfolded (`d`), or as any other (null): the decision in its bar, its
+ * answer marked, the deciding message quoted, and its buttons: none until another answer is picked,
+ * then Change and Keep.
+ */
+function drawDecided(form: HTMLFormElement, d: Decision | null) {
+  const marks = form.querySelector<HTMLElement>(':scope > .wp-form-bar > .wp-form-marks')
+  const body = form.querySelector<HTMLElement>(':scope > .wp-form-body') ?? form
+  const sends = sendsOf(form)
+  let changing = false
+  let given: number[] = []
+  let next = ''
+  if (d) {
+    const { base, fresh } = baseOf(form, d)
+    // first drawn (after a reload, or a page update that made it anew): its decision in it, unless
+    // the reader left a change in it
+    if (fresh && !hasDraft(form)) fillAnswer(form, d.data)
+    given = base.given
+    const read = readForm(form)
+    changing = JSON.stringify(read) !== base.read
+    next = inWords(read, null, form)
+  }
+  setAttr(form, 'data-wp-changing', changing)
+
+  // the bar: the decision, or the change
+  let line = marks?.querySelector<HTMLElement>(':scope > .wp-form-decision') ?? null
+  if (!d || !marks) line?.remove()
+  else {
+    if (!line) {
+      line = document.createElement('span')
+      line.className = 'wp-window-state wp-form-decision'
+      line.setAttribute('data-wp-quiet', '')
+      line.innerHTML = '<span class="wp-form-decision-text"></span><time></time>'
+      // where the form's state is said, under the title's badges
+      const state = marks.querySelector(':scope > .wp-form-state')
+      if (state) state.before(line)
+      else marks.append(line)
+    }
+    const text = changing
+      ? `changing: ${d.said} → ${next}`
+      : d.kind === 'answer'
+        ? `✓ decided · ${d.said}, by you `
+        : `${d.kind === 'chat' ? '✓ decided in the chat' : '✓ settled'}${d.who ? ` · by ${d.who} ` : ''}`
+    setText(line.querySelector('.wp-form-decision-text')!, text)
+    // when, as the page's other times say it (main.ts keeps it going)
+    const time = line.querySelector('time')!
+    const when = !changing && d.who && d.ts ? d.ts : null
+    setAttr(time, 'data-ts', when == null ? null : String(when))
+    setText(time, when == null ? '' : ago(when))
+    setAttr(time, 'title', when == null ? null : new Date(when).toLocaleString())
+  }
+
+  // the answer given: its options marked, as many as it picked (base.css)
+  const labels = new Set<Element>(given.flatMap(i => form.elements[i]?.closest('label') ?? []))
+  for (const label of ownOf(form, 'label[data-wp-given]')) if (!labels.has(label)) label.removeAttribute('data-wp-given')
+  for (const label of labels) setAttr(label, 'data-wp-given', true)
+
+  // decided in the chat: the message that decided it, at its top, as the answer, with a way to it
+  let quote = body.querySelector<HTMLElement>(':scope > .wp-form-decided-quote')
+  if (!d?.message) quote?.remove()
+  else {
+    if (!quote) {
+      quote = document.createElement('blockquote')
+      quote.className = 'wp-form-decided-quote'
+      quote.setAttribute('data-wp-quiet', '')
+      quote.innerHTML =
+        '<span class="wp-form-decided-text"></span> <a class="wp-form-decided-link" title="The message in the chat" aria-label="the message in the chat">↗</a>'
+      body.prepend(quote)
+    }
+    setText(quote.querySelector('.wp-form-decided-text')!, d.message.text)
+    setAttr(quote.querySelector('a')!, 'href', `#message:${d.message.id}`)
+  }
+
+  // its buttons: none until a change (a form of buttons alone keeps them: pressing one is the
+  // change); then Change and Keep, or for a form of several buttons, those and Keep
+  const onlyButtons = !hasFields(form)
+  const many = sends.length > 1
+  const hide = !!d && !onlyButtons && !(changing && many)
+  for (const b of sends) setAttr(b, 'data-wp-send-hidden', hide)
+  let actions = ownOf(form, '.wp-decided-actions')[0] ?? null
+  if (!d || onlyButtons) actions?.remove()
+  else {
+    if (!actions) {
+      actions = document.createElement('span')
+      actions.className = 'wp-decided-actions'
+      actions.setAttribute('data-wp-quiet', '')
+      actions.innerHTML =
+        '<button type="submit" class="wp-primary wp-decided-change"></button><button type="button" class="wp-decided-keep"></button>'
+    }
+    const after = sends.at(-1)
+    if (after && actions.previousElementSibling !== after) after.after(actions)
+    else if (!after && actions.parentElement !== body) body.append(actions)
+    setHidden(actions, !changing)
+    const change = actions.querySelector<HTMLButtonElement>('.wp-decided-change')!
+    setHidden(change, many)
+    // sent as the form's own button sends it
+    const own = sends[0]
+    setAttr(change, 'value', (own && (own.value || own.textContent?.trim())) || 'Send')
+    setText(change, d.kind === 'answer' ? `Change to ${next}` : `Answer ${next}`)
+    setText(
+      actions.querySelector('.wp-decided-keep')!,
+      d.kind === 'answer' ? `Keep ${d.said}` : d.kind === 'chat' ? "Keep the chat's decision" : 'Keep it settled',
+    )
+  }
+  // the line its buttons stand in, with nothing else to show: hidden too
+  const row = sends.at(-1)?.parentElement
+  if (row && row !== body && row !== form)
+    setAttr(
+      row,
+      'data-wp-send-hidden',
+      hide &&
+        !changing &&
+        [...row.children].every(
+          c => c.hasAttribute('data-wp-send-hidden') || c.matches('.wp-decided-actions, .wp-form-status'),
+        ),
+    )
+}
+
+/** Its decision's id, while it is finished. */
+function decidedOf({ name, state, last }: FormStatus) {
+  const done = state === 'received' || state === 'handled' || state === 'settled'
+  return done ? decidedBy(name, state, last) : null
+}
+
+/** Unfold a decided question: the question again, its answer in it. */
+function unfold(form: HTMLFormElement) {
+  const status = forms.find(f => f.form === form)
+  const by = status ? decidedOf(status) : null
+  if (!status || !by) return
+  setDecidedOpen(form, by)
+  for (const win of chatsOf(form)) unfolded.delete(win.dataset.chat!)
+  putBack(form, decisionOf(form, status.name, status.state, status.last, by))
+  show(forms)
+}
+
+/** Fold an unfolded decided question back to its card: a change not sent is dropped. */
+function fold(form: HTMLFormElement) {
+  const status = forms.find(f => f.form === form)
+  const by = status ? decidedOf(status) : null
+  setDecidedOpen(form, null)
+  if (status && by) putBack(form, decisionOf(form, status.name, status.state, status.last, by))
+  // folded at once, also with something left in its chat's box (kept there for when it unfolds)
   form.toggleAttribute('data-wp-folded', true)
   show(forms)
 }
@@ -306,18 +549,21 @@ function writing(form: HTMLFormElement) {
 
 function show(list: FormStatus[] = forms) {
   forms = list
-  for (const { form, name, state, last } of forms) {
-    const done = state === 'received' || state === 'handled' || state === 'settled'
-    const by = done ? decidedBy(name, state, last) : null
-    // opened again to change it: open until a newer decision
-    if (done && reopened.has(name) && reopened.get(name) !== by) reopened.delete(name)
-    const folded = !!by && !reopened.has(name) && (form.hasAttribute('data-wp-folded') || !writing(form))
-    form.toggleAttribute('data-wp-folded', folded)
+  for (const status of forms) {
+    const { form, name, state, last } = status
+    const by = decidedOf(status)
+    const d = by ? decisionOf(form, name, state, last, by) : null
+    setAttr(form, 'data-wp-decided', d?.kind ?? null)
+    // unfolded by the reader, for this decision; else folded, unless its chat is being written in
+    const folded = !!by && !decidedOpen(form, by) && (form.hasAttribute('data-wp-folded') || !writing(form))
+    setAttr(form, 'data-wp-folded', folded)
     if (folded) card(form, name, last, state)
     else form.querySelector(':scope > .wp-folded')?.remove()
-    backButton(form, !folded && !!by && reopened.has(name))
+    drawDecided(form, folded ? null : d)
     markUnfolded(form)
   }
+  // a question decided, or open again: its window's fold as kept (page/window.ts)
+  applyFolds()
   const unread = api.unread().length
   const n = inState('open').length + unread
   questionsPill.refresh()
@@ -425,7 +671,7 @@ export function trackWaiting(root: HTMLElement, core: Api) {
   })
   // a finished form: a chat's bar opens that chat in its place, every message and its box (back from the
   // dock when it is there), its ↘ docks it; the chat's own bar, clicked, folds it again. Anywhere else
-  // opens the form again, to change the answer
+  // on the card (its chevron too) unfolds it
   main.addEventListener('click', e => {
     const target = e.target as HTMLElement
     const form = target.closest<HTMLFormElement>('form[data-wp-folded]')
@@ -453,27 +699,39 @@ export function trackWaiting(root: HTMLElement, core: Api) {
       openInPlace(win)
       return
     }
-    reopen(form)
-    form.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')?.focus({ preventScroll: true })
+    unfold(form)
   })
-  // a question opened again: its ↩, or Esc in it, back to its answer as it was
+  // an unfolded decided question: its chevron, or a click on its bar (not on a link or another of its
+  // controls), folds it back to its card; Keep puts its answer back
   main.addEventListener('click', e => {
-    const button = (e.target as HTMLElement).closest('.wp-form-back')
-    const form = button?.closest<HTMLFormElement>('form')
-    if (!form) return
+    const target = e.target as HTMLElement
+    const keep = target.closest('.wp-decided-keep')
+    const form = (keep ?? target.closest('.wp-form-bar'))?.closest<HTMLFormElement>('form')
+    if (!form?.matches('[data-wp-decided]:not([data-wp-folded])')) return
+    if (keep) {
+      e.preventDefault()
+      const status = forms.find(f => f.form === form)
+      const by = status ? decidedOf(status) : null
+      if (status && by) putBack(form, decisionOf(form, status.name, status.state, status.last, by))
+      show()
+      return
+    }
+    if (target.closest('.wp-form-bar') !== form.querySelector(':scope > .wp-form-bar')) return
+    if (!target.closest('[data-wp-unfold]') && target.closest('a, button, input, select, textarea, label, [contenteditable]'))
+      return
     e.preventDefault()
-    back(form)
+    fold(form)
   })
-  main.addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || e.defaultPrevented) return
-    const form = (e.target as HTMLElement).closest?.<HTMLFormElement>('form[name]')
-    if (!form || !form.querySelector(':scope > .wp-form-bar > .wp-form-back')) return
-    e.preventDefault()
-    back(form)
-  })
-  // a link to one of a finished form's chats (#chat:…), or to a message in one (#message:…, a pill's
-  // jump): that chat opens under the form, there to read. One in the dock is the dock's to show
-  // (page/dock.ts)
+  // picking or writing in an unfolded decided question: a change, or the answer again
+  const picked = (e: Event) => {
+    const form = (e.target as Element).closest?.<HTMLFormElement>('form[data-wp-decided]:not([data-wp-folded])')
+    if (form && (e.target as HTMLInputElement).form === form && !(e.target as Element).closest('.wp-chat-window')) show()
+  }
+  main.addEventListener('input', picked)
+  main.addEventListener('change', picked)
+  // going to a finished question (☰, a link to it): it unfolds. To one of its chats (#chat:…), or to
+  // a message in one (#message:…, a pill's jump): that chat opens under the card, there to read. One
+  // in the dock is the dock's to show (page/dock.ts)
   main.addEventListener('wp-reveal', e => {
     const target = e.target as HTMLElement
     const form = target.closest<HTMLFormElement>('form[data-wp-folded]')
@@ -484,7 +742,8 @@ export function trackWaiting(root: HTMLElement, core: Api) {
       target.closest<HTMLElement>('.wp-chat-window') ??
       target.closest('[data-block=chat-thread]')?.querySelector<HTMLElement>('.wp-chat-window') ??
       null
-    if (win) openInPlace(win)
+    if (win && form.contains(win)) openInPlace(win)
+    else unfold(form)
   })
   // a chat's box left with nothing in it: its form folds if it was decided meanwhile
   main.addEventListener('focusout', e => {

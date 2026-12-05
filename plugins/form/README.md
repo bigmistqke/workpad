@@ -136,15 +136,26 @@ shown alone (`/<page>/~form:<name>`) or a page without its chrome has no
 chevron. A finished form folds its own way (below).
 
 Finished (an agent received or handled the answer, or it was settled), the
-window folds: its bar says ✓ and the question's first sentence ("received
-by …" while an agent is on it, "in the chat" for one settled there), with
-✎ to change the answer (opened again, its bar's ↩, or Esc, folds it back to
-the answer as it was, sending nothing); then the answer after a ↳, in the
+window folds to a card: its bar has the chevron, ✓ and the question's first
+sentence ("received by …" while an agent is on it, "in the chat" for one
+settled there); then the answer after a ↳, in the
 options' own words (an option sent as `value=a` shows its label), and a bar at its foot
 for each of its chats: the form's own one is the speech bubble and how many
 messages it holds ("3 messages"), as the open form's bar is the bubble alone,
 another its title; then its unread badge while there is any, and ↘. A click on
 the bar opens that chat under the question, every message and its box, to talk in there; its ↘ docks it.
+
+The chevron, or a click on the card, unfolds it: the question again, still
+decided (it counts nowhere as waiting, and the agent hears nothing). Its bar
+keeps the decision (`✓ decided · pino, by you 2h ago`), the answer is marked
+"✓ your answer" and the options not picked step back. Decided in the chat, the
+deciding message is quoted at its top, ↗ to it, and nothing is picked. Picking
+another option is a change: the bar says `changing: pino → winston`, and
+**Change to winston** sends it as a new answer, **Keep pino** puts the answer
+back (decided in the chat: **Answer winston**, **Keep the chat's decision**).
+The chevron, or a click on the bar, folds it again, dropping a change not sent.
+Which you unfolded is kept like the other folds; going to it (☰, a link)
+unfolds it. Its chats sit at its foot, as on an open question.
 
 **Parked: an idea set aside.** A form written `parked` waits for no one
 until it is answered: a card on a page of follow-ups whose button starts

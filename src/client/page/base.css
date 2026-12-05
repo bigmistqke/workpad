@@ -94,6 +94,9 @@
   --tint-faint: 7%;
   --tint-soft: 14%;
   --tint-strong: 40%;
+  /* How far what is no longer current steps back: a settled or held question's body, the options a
+     decided question's answer didn't pick */
+  --wp-step-back: 0.55;
 
   --hairline: 1px;
   --shadow-pop: 0 8px 28px rgb(0 0 0 / 0.16);
@@ -1180,9 +1183,9 @@ form.wp-form:is(
 }
 /* settled: answered elsewhere (`workpad settle`), or a question in a message under a form decided
    before it was answered; it asks nothing,
-   so no word for its state, and it steps back (folded, it is a finished question's box: below) */
-form[data-wp-settled] > .wp-form-body > :not(.wp-form-settled, .wp-form-chat) {
-  opacity: 0.55;
+   so no word for its state, and it steps back (decided, it is a finished question's card: below) */
+form[data-wp-settled]:not([data-wp-decided]) > .wp-form-body > :not(.wp-form-settled, .wp-form-chat) {
+  opacity: var(--wp-step-back);
 }
 /* settled by a chat message: a line at its top links to it */
 .wp-form-settled {
@@ -1193,7 +1196,7 @@ form[data-wp-settled] > .wp-form-body > :not(.wp-form-settled, .wp-form-chat) {
 /* held: an agent put it on hold (`workpad hold`); it waits on something else, not on the reader,
    so no word for its state; it steps back, and says why at its top */
 form[data-wp-held] > .wp-form-body > :not(.wp-form-held, .wp-form-chat) {
-  opacity: 0.55;
+  opacity: var(--wp-step-back);
 }
 .wp-form-held {
   margin: 0 0 var(--space-sm);
@@ -1202,9 +1205,10 @@ form[data-wp-held] > .wp-form-body > :not(.wp-form-held, .wp-form-chat) {
 }
 
 /* A finished question (answered with the form and received or handled, or settled in its chat) folds
-   (waiting.ts): its window shows instead its bar with ✓, the question's first sentence, how it was
-   decided when that says more ("received by …", "in the chat") and ✎; the answer after a ↳; and a bar at its foot for each of its chats (.wp-window-foot). Nothing else of
-   the form shows; a click on it opens it again. */
+   (waiting.ts): its window shows instead its card: a bar with the chevron, ✓, the question's first
+   sentence and how it was decided when that says more ("received by …", "in the chat"); the answer
+   after a ↳; and a bar at its foot for each of its chats (.wp-window-foot). Nothing else of the form
+   shows; a click on it, or its chevron, unfolds it (below). */
 form[data-wp-folded] {
   cursor: pointer;
 }
@@ -1222,13 +1226,15 @@ form[data-wp-folded] > :not(.wp-folded) {
   color: var(--ok);
   font-weight: var(--weight-strong);
 }
-.wp-folded-tick,
-.wp-folded-reopen {
+.wp-folded-tick {
   font-family: var(--sans);
 }
-/* the form opens again on a click, its chats' bars aside: its ✎ says so on hover */
-.wp-folded:hover:not(:has(.wp-folded-chat:hover)) .wp-folded-reopen {
-  color: var(--accent);
+/* the card unfolds on a click, its chats' bars aside: its chevron, turned to the right, says so on hover */
+.wp-folded-bar > .wp-window-fold svg {
+  rotate: 0deg;
+}
+.wp-folded:hover:not(:has(.wp-folded-chat:hover)) .wp-folded-bar > .wp-window-fold {
+  color: var(--text);
 }
 form[data-wp-just-sent] .wp-folded-how {
   color: var(--ok);
@@ -1368,6 +1374,82 @@ form[data-wp-folded] .wp-chat-window[data-wp-unfolded][data-wp-docked] {
   display: none !important;
 }
 .wp-folded-chat[data-wp-unfolded]:not([data-wp-docked]) {
+  display: none;
+}
+
+/* A decided question unfolded (waiting.ts marks it data-wp-decided, without data-wp-folded): the
+   question again, still decided. Its bar keeps the decision (.wp-form-decision, in the ✓'s colour;
+   a change being made, in the accent), not where an open form stands. The answer given is marked
+   (data-wp-given: "✓ your answer"), the options it didn't pick step back until hovered. Decided in
+   the chat, the deciding message is quoted at its top as the answer (.wp-form-decided-quote), and
+   nothing is picked or dimmed. Its own buttons wait for a change (data-wp-send-hidden); then the
+   page's Change and Keep (.wp-decided-actions) show. Its line at the top saying it was settled
+   gives way to the quote and the bar. */
+form.wp-form[data-wp-decided] > .wp-form-bar > .wp-form-marks > .wp-form-state::before {
+  content: none;
+}
+.wp-form-decision {
+  --wp-window-state-color: var(--ok);
+}
+.wp-form-decision > time {
+  margin-left: 0.25em;
+}
+form[data-wp-changing] .wp-form-decision {
+  --wp-window-state-color: var(--accent);
+}
+form[data-wp-decided] > .wp-form-body > .wp-form-settled {
+  display: none;
+}
+form[data-wp-decided] [data-wp-send-hidden] {
+  display: none !important;
+}
+form[data-wp-decided] label[data-wp-given]::after {
+  content: '✓ your answer';
+  align-self: center;
+  color: var(--ok);
+  font: var(--weight-strong) var(--ui-tiny) / 1 var(--sans);
+  white-space: nowrap;
+}
+form[data-wp-changing] label[data-wp-given]::after {
+  color: var(--muted);
+}
+/* the options not picked, a row with an explanation as a whole: back, and up while hovered */
+form[data-wp-decided='answer']:not([data-wp-folded])
+  > .wp-form-body
+  :is(li[data-wp-explained], .wp-form-option:not(li[data-wp-explained] *)):not(.wp-chat-window *) {
+  transition: opacity var(--speed);
+}
+form[data-wp-decided='answer']:not([data-wp-folded])
+  > .wp-form-body
+  :is(li[data-wp-explained], .wp-form-option:not(li[data-wp-explained] *)):not(.wp-chat-window *):not(:has(input:checked), :hover) {
+  opacity: var(--wp-step-back);
+}
+/* the page's quote, its rule in the ✓'s colour, in the interface's face */
+.wp-form-decided-quote {
+  --quote-margin: 0 0 var(--space-lg);
+  --quote-rule-color: var(--ok);
+  --quote-size: 1em;
+  --quote-style: normal;
+  font-family: var(--sans);
+  transition: opacity var(--speed);
+}
+.wp-form-decided-text {
+  white-space: pre-line;
+}
+.wp-form-decided-link {
+  text-decoration: none;
+}
+/* another answer picked: the chat's decision steps back as the given answer does */
+form[data-wp-changing] .wp-form-decided-quote {
+  opacity: var(--wp-step-back);
+}
+.wp-decided-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+.wp-decided-actions[hidden],
+.wp-decided-actions > [hidden] {
   display: none;
 }
 

@@ -865,9 +865,10 @@ Not started.
   for an agent to receive it; once one has it, the question is finished and
   its window folds. Its bar has a ✓, the question, and,
   when there is more to say, "received by <agent>" while the agent is on
-  it or "in the chat" for one settled in its chat; its ✎ (or a click on
-  it) opens the form again, and there its ↩ (or Esc) folds it back to the
-  answer as it was, sending nothing. Under it, after a ↳, the answer: what you chose, in the options' words (several answers each on a line, under the
+  it or "in the chat" for one settled in its chat; its chevron (or a click
+  on it) unfolds it, the question again with your answer picked and still
+  decided: pick another option and Change sends it, Keep puts the answer
+  back, the chevron folds it again. Under it, after a ↳, the answer: what you chose, in the options' words (several answers each on a line, under the
   button you pressed) and what you wrote, or the message that settled it.
   At its foot, a bar for each of its chats: the question's own is the speech
   bubble and how many messages it holds, another its title; its badge while it
