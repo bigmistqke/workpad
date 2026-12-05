@@ -99,7 +99,9 @@ space between the bubbles, or the focus button (four arrows) in the chat's
 bar, which the keyboard reaches, brings the whole chat into view under the
 header, lets it fill the view down to the bottom bar (and the docked chat),
 and holds the page still: the chat scrolls, the page doesn't. One chat is in
-focus at a time. The same press or button again puts it back, the messages
+focus at a time. While it is, the page around it is another way back, as a modal's
+backdrop is: over it the button lights, and a click on it (a link or a button
+there still does its own thing) or Esc puts the chat back. The same press or button again puts it back, the messages
 where the reader left them. While they are not at the newest message, a small
 ↓ over them goes there; it reads "↓ 2 new", in the accent, while messages
 below are unread, and a line labelled "new" marks where they begin until they

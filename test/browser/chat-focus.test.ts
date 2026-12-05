@@ -108,6 +108,8 @@ test(
     const grown = await scroller.evaluate(s => s.clientHeight)
     assert.ok(grown > cappedHeight, 'the list grew')
     // in focus: the accent, white while the background or the button is hovered, the accent again away
+    await win.locator('textarea').hover() // inside the chat, off its background
+    await page.waitForTimeout(100)
     const accent = await page.evaluate(
       () => getComputedStyle(document.querySelector('.wp-chat-window[data-wp-focus] [data-wp-chat-focus]')!).color,
     )
@@ -116,7 +118,7 @@ test(
     await page.mouse.move(inFocus.x + inFocus.width - 6, inFocus.y + 5)
     await page.waitForTimeout(100)
     assert.equal(await colour(), text, 'hovering the background in focus: white')
-    await page.mouse.move(5, 5)
+    await win.locator('textarea').hover()
     await page.waitForTimeout(100)
     assert.equal(await colour(), accent, 'away: the accent')
     const now = (await scroller.boundingBox())!
@@ -275,5 +277,70 @@ test('a chat folded and unfolded shows its messages where they were', { timeout:
   await fold.click()
   await until('unfolded', async () => ((await win.getAttribute('data-wp-collapsed')) === null ? true : null))
   assert.ok((await gap()) < 2, 'at the newest')
+  assert.deepEqual(errors, [])
+})
+
+test('in focus, the page around the chat puts it back: a click, a link and Esc', { timeout: 60000 }, async t => {
+  const filler = 'Some text of the page.\n\n'.repeat(40)
+  const proj = await project({
+    pages: {
+      p: `# P\n\nThe [link](#elsewhere) here.\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}\n\n## Elsewhere\n\nEnd.\n`,
+    },
+  })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 0; i < 20; i++) say(proj, 'talk', `Message ${i}: a line of talk from the agent.`)
+  await page.setViewportSize({ width: 1000, height: 900 })
+  await page.goto(proj.url('p'))
+  const win = page.locator('.wp-chat-window[data-chat=talk]')
+  const button = win.locator('[data-wp-chat-focus]')
+  await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 20 || null)
+  const text = await page.evaluate(() => getComputedStyle(document.body).color)
+  const colour = () => button.evaluate(el => getComputedStyle(el).color)
+  const focused = async () => (await button.getAttribute('aria-pressed')) === 'true'
+  const focus = async () => {
+    await button.click()
+    await until('in focus', async () => ((await focused()) ? true : null))
+  }
+  const paragraph = () => page.locator('#wp-main > p', { hasText: 'Some text of the page.' }).first()
+
+  // a click on page text
+  await focus()
+  const accent = await colour()
+  assert.notEqual(accent, text)
+  // the page's margin, beside the text: white over it; a click on it ends the focus
+  const spot = { x: 20, y: 400 }
+  await page.mouse.move(spot.x, spot.y)
+  await page.waitForTimeout(100)
+  assert.equal(await colour(), text, 'over the page: white')
+  await page.mouse.click(spot.x, spot.y)
+  await until('unfocused', async () => ((await focused()) ? null : true))
+  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wp-chat-focused')), false)
+  const y = await page.evaluate(() => scrollY)
+  await page.mouse.wheel(0, 200)
+  await page.waitForTimeout(300)
+  assert.notEqual(await page.evaluate(() => scrollY), y, 'the page scrolls again')
+
+  // Esc
+  await focus()
+  await page.keyboard.press('Escape')
+  await until('unfocused by Esc', async () => ((await focused()) ? null : true))
+
+  // a link outside: it does its own thing, and the focus ends
+  await page.evaluate(() => {
+    const a = document.createElement('a')
+    a.href = '#elsewhere'
+    a.textContent = 'go'
+    a.style.cssText = 'position:fixed;left:10px;top:400px;z-index:5'
+    document.body.append(a)
+  })
+  await focus()
+  await page.mouse.move(5, 5)
+  await page.locator('body > a[href="#elsewhere"]').click()
+  await until('unfocused by a link', async () => ((await focused()) ? null : true))
+  assert.equal(await page.evaluate(() => location.hash), '#elsewhere', 'the link went where it goes')
   assert.deepEqual(errors, [])
 })

@@ -283,6 +283,33 @@ function Chat(props: ChatProps) {
     setFocus(on)
     // while one is on the page itself does not scroll (style.css); only one is on at a time
     document.documentElement.toggleAttribute('data-wp-chat-focused', on)
+    away(on)
+  }
+  // In focus, the page around the chat is a second way to put it back, as a modal's backdrop is: over
+  // it the button lights as when hovered, a click on it (its own thing still happens) and Esc end the
+  // focus. Not over the chat itself or the page's frame (header, bar, dock, toasts). Only while in focus.
+  const FRAME = '[data-wp-frame], .wp-nav, #wp-bar, #wp-dock, .wp-toasts'
+  const outside = (e: Event) => e.target instanceof Element && !win!.contains(e.target) && !e.target.closest(FRAME)
+  const awayOver = (e: Event) => {
+    if (outside(e)) win!.setAttribute('data-wp-focus-hover', '')
+    else if (e.target instanceof Node && win!.contains(e.target) && !list.contains(e.target))
+      win!.removeAttribute('data-wp-focus-hover')
+  }
+  const awayClick = (e: Event) => {
+    if (outside(e)) set(false)
+  }
+  const awayKey = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return
+    // a dialog or popover open takes its own Esc
+    if (e.target instanceof Element && e.target.closest('dialog[open], [role=dialog], :popover-open')) return
+    set(false)
+  }
+  const away = (on: boolean) => {
+    const act = on ? 'addEventListener' : 'removeEventListener'
+    document[act]('pointerover', awayOver)
+    document[act]('click', awayClick, true)
+    document[act]('keydown', awayKey as EventListener)
+    if (!on) win!.removeAttribute('data-wp-focus-hover')
   }
   const toggle = () => {
     const on = !win!.hasAttribute('data-wp-focus')
@@ -361,6 +388,7 @@ function Chat(props: ChatProps) {
       document.removeEventListener('wp-chat-focus', other)
       if (win?.hasAttribute('data-wp-focus')) document.documentElement.removeAttribute('data-wp-chat-focused')
       win?.removeEventListener('wp-chat-view', give)
+      away(false)
       list.removeEventListener('click', press)
       list.removeEventListener('pointermove', over)
       list.removeEventListener('pointerleave', out)
