@@ -203,6 +203,13 @@ test('form window: its bar holds the title and the state; chats are bands across
   assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-folded')), 'still folded')
   assert.ok(await form.locator('.wp-chat-window[data-chat=logger]').isHidden(), 'the other stays in its bar')
   assert.equal(await docked(page), '', 'nothing docked')
+  // opened there, its focus button puts it in focus; it doesn't fold it back into its bar
+  await pick.locator(':scope > .wp-window-bar [data-wp-chat-focus]').click()
+  await until('in focus', async () => ((await pick.getAttribute('data-wp-focus')) === '' || null))
+  assert.ok(await pick.locator('.wp-chat-home textarea').isVisible(), 'still open, in focus')
+  await pick.locator(':scope > .wp-window-bar [data-wp-chat-focus]').click()
+  await until('out of focus', async () => ((await pick.getAttribute('data-wp-focus')) === null || null))
+  assert.ok(await pick.locator('.wp-chat-home textarea').isVisible(), 'still open')
   // each bar's ↘ docks its own chat, lit
   await feet.nth(1).locator('.wp-folded-chat-dock').click()
   await until('logger in the dock', async () => ((await docked(page)) === 'logger' || null))
