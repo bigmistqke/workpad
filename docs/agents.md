@@ -22,7 +22,11 @@ reach the reader.
 
 Your channel brings the answers on the pages you hear, and the turn-end
 check reminds you of what is left on them. With no role, you hear every
-page once your channel is confirmed. With a role (`workpad agent ping
+page once your channel is confirmed, from then on: what earlier sessions
+left waiting is not brought to you nor counted at your turn's end; the
+confirm lists it, by page, with `workpad listen --channel --page <page>`
+to take one up. The same goes for a role's `'*'`; a page or folder a role
+names is taken up, with what waits there. With a role (`workpad agent ping
 --role worker --set job=42`, or `WORKPAD_ROLE=worker WORKPAD_SET="job=42"`
 in your environment), you hear what the project's config says the role
 hears: `'*'` every page, a page id, a folder ending in `/`, `'own'` the

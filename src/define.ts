@@ -378,7 +378,8 @@ export interface CommandContext {
   status(page?: string): Promise<PageStatus[]>
   /**
    * What the project's agents hear now, by its log and its config's roles (roles.ts): who hears a
-   * page, and where a channel catches up from on it (`since`, for handOut's skipReceivedBefore)
+   * page, and where a channel catches up from on it (`since`, for handOut's skipReceivedBefore;
+   * `fresh`, for its skipBefore)
    */
   hearing(): Promise<Hearing>
   /**
@@ -402,6 +403,10 @@ export interface CommandContext {
       aliases?: ReadonlySet<string>
       /** an event id: of the backlog before it, what someone received is skipped, the reader's aside (Hearing.since) */
       skipReceivedBefore?: string
+      /** an event id: the backlog before it is skipped, the reader's too, unless the agent had it (Hearing.fresh) */
+      skipBefore?: string
+      /** an event id: only the backlog before it the agent hasn't received, nothing followed (catching up once a page is taken up) */
+      upTo?: string
     },
   ): Promise<number>
   /**

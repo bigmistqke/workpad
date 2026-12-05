@@ -53,7 +53,8 @@ export async function channel(ctx: CommandContext) {
     })
   }
   // each page followed on its own, so another session's answers are never handed out here
-  const followed = new Map<string, { agent: string; stop: AbortController }>()
+  // and the event its agent hears it from, while it hears it only from then on (Hearing.fresh)
+  const followed = new Map<string, { agent: string; stop: AbortController; fresh: string | null }>()
   // the sessions that took the pages no one follows on (`workpad listen --unfollowed --channel`),
   // and the log each answer they were given from another project is in, to mark it received there
   const unfollowed = new Map<string, AbortController>()
@@ -92,17 +93,18 @@ export async function channel(ctx: CommandContext) {
         f.stop.abort()
         followed.delete(page)
       }
-    // what the sessions hear, read once a round, when one takes a page on
+    // what the sessions hear, read once a round, when one takes a page on or one heard from its
+    // confirm on may have become its own
     let heard: Hearing | null = null
     for (const p of statuses) {
-      const agent = p.subscribers.find(s => who.has(s))
-      if (!agent || followed.has(p.page)) continue
       const page = p.page
-      const session = who.get(agent)!
-      const stop = new AbortController()
-      const { signal } = stop
-      followed.set(page, { agent, stop })
-      await ctx.listen(page, { agent, signal })
+      const f = followed.get(page)
+      if (f && !f.fresh) continue
+      const agent = f?.agent ?? p.subscribers.find(s => who.has(s))
+      if (!agent) continue
+      const session = who.get(agent)
+      if (!session) continue
+      heard ??= await ctx.hearing()
       const push = (e: WpEvent, again: boolean) =>
         say({
           session,
@@ -111,12 +113,33 @@ export async function channel(ctx: CommandContext) {
           type: e.type,
           text: answerLine(e, again),
         })
-      // a page taken on through the channel: what is new, not the past someone already received
-      heard ??= await ctx.hearing()
       const since = heard.since(agent, page) ?? undefined
+      const fresh = heard.fresh(agent, page)
+      // what it wrote in its session, when WORKPAD_AGENT names it, is its own too
+      const aliases = new Set([session])
+      if (f) {
+        // heard from then on, and the agent's now: what was waiting before comes after all
+        if (f.fresh && !fresh)
+          void ctx
+            .handOut({ page, exact: true }, push, { mark: false, agent, aliases, skipReceivedBefore: since, upTo: f.fresh, signal: f.stop.signal })
+            .catch(err => problem('handing out failed', { page, err: String(err) }))
+        f.fresh = fresh
+        continue
+      }
+      const stop = new AbortController()
+      const { signal } = stop
+      followed.set(page, { agent, stop, fresh })
+      await ctx.listen(page, { agent, signal })
+      // a page taken on through the channel: what is new, not the past someone already received;
+      // one heard only through '*': what comes after the agent came to hear it
       void ctx
-        // what it wrote in its session, when WORKPAD_AGENT names it, is its own too
-        .handOut({ page, exact: true }, push, { mark: false, agent, aliases: new Set([session]), skipReceivedBefore: since, signal })
+        .handOut({ page, exact: true }, push, {
+          mark: false,
+          agent,
+          aliases,
+          ...(fresh ? { skipBefore: fresh } : { skipReceivedBefore: since }),
+          signal,
+        })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
     }
   }

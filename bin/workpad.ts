@@ -80,7 +80,7 @@ import { holdForms, releaseForms, settleForms } from '../src/formstate.ts'
 import { client, probe } from '../src/api.ts'
 import { everyPage, everyProject, holdChannel, listen } from '../src/listen.ts'
 import { lastTurnEnd, turnStart } from '../src/turns.ts'
-import { talkedForms, talkedMark } from '../src/agents.ts'
+import { backlogText, talkedForms, talkedMark } from '../src/agents.ts'
 import { line as progressLine, running as runningProgress } from '../plugins/progress/state.ts'
 import { keepLocalImages, withImagePaths } from '../plugins/chat/uploads.ts'
 import type { Listener, PageStatus, WpEvent } from '../src/define.ts'
@@ -691,8 +691,11 @@ async function followPage(proj: Project, base: string, page: string) {
   if (!page) return
   const agent = await whoAmI(proj)
   if (!agent || !fs.existsSync(fileOf(proj, page))) return
-  // heard already: by its role, or a subscription (by name, from a page above it, every page)
-  const already = (await hearingIn(proj)).hears(agent, page)
+  // heard already: by its role, or a subscription (by name, from a page above it, every page);
+  // heard through '*' alone (only from then on: Hearing.fresh) isn't the agent's yet: showing or
+  // checking it makes it so, and its channel brings what waited there before too
+  const before = await hearingIn(proj)
+  const already = before.hears(agent, page) && before.fresh(agent, page) === null
   if (!already) subscribe(proj, page, agent, { own: true })
   const heard = await hearingIn(proj)
   if (!heard.hears(agent, page)) {
@@ -1023,11 +1026,14 @@ switch (cmd) {
           : r.role === null
             ? 'every page, also those made later'
             : `what your role ${r.role}${Object.keys(r.values).length ? ` (${Object.entries(r.values).map(([k, v]) => `${k}=${v}`).join(', ')})` : ''} hears: ${heardText(heard.entries(who) ?? [])}`
+        // what earlier sessions left waiting on the pages it hears only from now on: said, not pushed
+        const backlog = backlogText(pages, readEvents(proj.eventsFile), heard, who)
         return [
           ` You hear ${what}: ${mine.length} page${mine.length === 1 ? '' : 's'} now${mine.length ? `: ${mine.join(', ')}` : ''}.`,
           others.length
             ? ` Not yours, with questions waiting: ${others.join(', ')}. \`workpad listen --channel --page <page>\` takes one on.`
             : '',
+          backlog ? `\n${backlog}` : '',
         ].join('')
       }
       if (code) console.log(`confirmed: answers on your pages come to you now, as the pong did.${await covers()}`)
@@ -1990,7 +1996,8 @@ switch (cmd) {
  * `workpad listen --channel`: the pages (each --page, else every page of the project, also those
  * made later) become this session's, and its channel brings their answers from its next round, also
  * those waiting now: so nothing is printed here, which would hand them out twice. Only for a session
- * whose channel is confirmed (`workpad agent ping`); else nothing is taken on.
+ * whose channel is confirmed (`workpad agent ping`); else nothing is taken on. A page it heard only
+ * from its confirm on (Hearing.fresh) is its own now: the channel catches up with what waited there.
  */
 async function channelListen(proj: Project, who: string | null) {
   const agent = await confirmedChannel(who)

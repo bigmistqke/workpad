@@ -60,7 +60,9 @@ No `listen` needs to run for the agent, and it gets your answer while it
 works; the answer counts as received once it is sent, and the form folds.
 The session's pages are those it made or listened on; `workpad listen
 --channel` makes more its own (every page without `--page`, also later
-ones) and exits at once.
+ones) and exits at once. Confirmed without a role, it hears every page from
+the confirm on: what earlier sessions left waiting there isn't pushed, and
+the confirm lists it, by page, with the command that takes one up.
 
 Claude Code starts the server also when the session was started without
 the channel (without the flag below, with `-p`, or when an organisation's
@@ -126,6 +128,8 @@ whose chat talked this turn are marked in it (the talk may have decided
 one, and `workpad append --settles` closes it); a chat that talked is no
 reason by itself to go on. It is the safety
 net for a session started without the channel, and for an answer the agent
-received and then forgot. An answer the channel sent that hasn't reached
+received and then forgot. On a page the session hears only from its
+confirm on (no role: every page), it counts what came after the confirm or
+was handed to it, not what earlier sessions left there. An answer the channel sent that hasn't reached
 the conversation yet (Claude Code holds a channel's message until the turn
 ends) doesn't count: it comes as a turn of its own.

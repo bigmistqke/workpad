@@ -992,7 +992,18 @@ turn-end check all read the one answer (`subscribers` in the status). A
 channel catches up on a page its role brings from the role event on
 (Hearing.since), as from a `listen --channel`: the reader's answers
 waiting there come once, other agents' talk someone received before
-doesn't. A page it no longer hears is let go. They replaced claims (`workpad claim`, a
+doesn't. Except a page it hears through `'*'` alone, no role or a role of
+`'*'` (Hearing.fresh): the board outlives sessions, and a new session
+confirming was handed everything earlier ones left received-but-not-handled
+or never received, other sessions' chats among them, and its turn-end
+check sent it to reply there. So such a page brings what comes after the
+role event, nothing from before, and the turn-end check counts only what
+came after or was handed to the agent. What waited is said once, in the
+confirm (`backlogText`, from the status): per page its counts, ages and
+`workpad listen --channel --page <page>`. Taking the page up (that, a
+`listen --page`, making, showing or checking it) makes it the agent's, and
+the channel catches up with the past once (handOut's `upTo`). Nothing is
+lost: it stays on the page, in its counts and in `workpad status`. A page it no longer hears is let go. They replaced claims (`workpad claim`, a
 page's one owner), which said whose answers they were; with broadcast, who
 gets an answer is whoever listens, and a subscription only says what is
 yours to see to.

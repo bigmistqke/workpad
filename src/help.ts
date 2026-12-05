@@ -57,7 +57,10 @@ opencode()). Alone, it says your id and your name.
                        where its plugin records no turn ends, it counts from the ping.
   --role <role>        with ping: your role from now on, one the config's roles name: what you hear
                        (whose answers your channel brings). Also WORKPAD_ROLE. Without one, a
-                       confirmed channel hears every page
+                       confirmed channel hears every page from the confirm on: what earlier
+                       sessions left waiting isn't brought to you, nor yours at your turn's end;
+                       the confirm lists it by page, with the command that takes a page up
+                       (\`workpad listen --channel --page <page>\`): then it comes to you too
   --set <name>=<value> with --role: a value its {name}s take (--set job=42); also WORKPAD_SET,
                        pairs separated by spaces or commas`,
   },

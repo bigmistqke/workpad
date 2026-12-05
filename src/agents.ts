@@ -6,11 +6,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import type { CommandContext, PageStatus, WpEvent } from './define.ts'
+import type { CommandContext, Hearing, PageStatus, WpEvent } from './define.ts'
 import { CHAT_MESSAGE, formOfChat, fromReader, isAction, pressText, statusLines, toHandle } from './status.ts'
-import { read } from './events.ts'
+import { read, receivedBy } from './events.ts'
 import { turnStart } from './turns.ts'
-import { isStale, line, running } from '../plugins/progress/state.ts'
+import { isStale, line, running, span } from '../plugins/progress/state.ts'
 
 const relFile = (file: string) => path.relative(process.cwd(), file) || file
 
@@ -53,6 +53,90 @@ export const talkedMark = (names: string[], talked: string[]): string =>
   names.map(n => (talked.includes(n) ? `${n} (its chat talked: --settles if it decided it)` : n)).join(', ')
 
 /**
+ * A page's status as `agent`'s to see to, and what was waiting there before it came to hear it
+ * (`before`). On a page it hears only from some event on (Hearing.fresh: through '*', no role),
+ * what is its is what came after that, and what it was handed (received); a question nobody
+ * listens for there isn't its to wait for. On a page it took up (made, showed, listened on, a role
+ * entry naming it), all of it is its, and nothing is from before.
+ */
+export function waitingFor(
+  p: PageStatus,
+  events: WpEvent[],
+  heard: Pick<Hearing, 'fresh'>,
+  agent: string,
+  had: ReadonlySet<string> = receivedBy(events, agent),
+): { mine: PageStatus; before: WpEvent[] } {
+  const from = heard.fresh(agent, p.page)
+  const at = from ? events.findIndex(e => e.id === from) : -1
+  if (at < 0) return { mine: p, before: [] }
+  const order = new Map(events.map((e, i) => [e.id, i]))
+  const later = new Set(events.slice(at + 1).map(e => e.id))
+  const its = (e: WpEvent) => later.has(e.id) || had.has(e.id)
+  // a chat waiting for a reply: by the reader's last message in it
+  const lastFromReader = new Map<string, WpEvent>()
+  for (const e of events)
+    if (e.page === p.page && typeof e.data?.chat === 'string' && fromReader(e) && !e.type.startsWith('workpad:'))
+      lastFromReader.set(e.data.chat, e)
+  return {
+    mine: {
+      ...p,
+      unheard: [],
+      unreceived: p.unreceived.filter(its),
+      unhandled: p.unhandled.filter(its),
+      awaitingReply: p.awaitingReply.filter(chat => {
+        const last = lastFromReader.get(chat)
+        return !last || its(last)
+      }),
+    },
+    // in the log's order: the oldest first
+    before: [...p.unreceived, ...p.unhandled]
+      .filter(e => !its(e))
+      .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)),
+  }
+}
+
+/** How long ago, in a word or two: `40 s`, `2 h`, `3 d`. */
+const age = (ms: number) => (ms >= 2 * 86_400_000 ? `${Math.round(ms / 86_400_000)} d` : span(ms))
+
+/**
+ * What was waiting on the board before `agent` came to hear it through '*' (Hearing.fresh), said
+ * once, when it confirms its channel: nothing of it is pushed to it. Per page, its title and what
+ * waits (unanswered forms, the reader's chat messages, comments and answers, with the age of the
+ * oldest), the command that takes the page up (its channel then brings those too), and the latest
+ * one's id for `workpad thread`. Empty when nothing waits.
+ */
+export function backlogText(pages: PageStatus[], events: WpEvent[], heard: Pick<Hearing, 'fresh'>, agent: string, now = Date.now()): string {
+  const had = receivedBy(events, agent)
+  const lines: string[] = []
+  for (const p of pages) {
+    if (!heard.fresh(agent, p.page)) continue
+    const { before } = waitingFor(p, events, heard, agent, had)
+    if (!before.length && !p.open.length) continue
+    const counted = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+    const of = (list: WpEvent[], one: string, many?: string) =>
+      list.length ? [`${counted(list.length, one, many)} (${age(now - Date.parse(list[0]!.ts))})`] : []
+    const chats = before.filter(e => e.type === CHAT_MESSAGE)
+    const comments = before.filter(e => e.type.startsWith('comments:'))
+    const answers = before.filter(e => e.type !== CHAT_MESSAGE && !e.type.startsWith('comments:'))
+    const what = [
+      ...(p.open.length ? [`${counted(p.open.length, 'unanswered form')}`] : []),
+      ...of(chats, 'chat message'),
+      ...of(comments, 'comment'),
+      ...of(answers, 'answer'),
+    ]
+    const latest = before.at(-1)
+    lines.push(
+      `- ${p.page}${p.title && p.title !== p.page ? ` "${p.title}"` : ''}: ${what.join(', ')} → \`workpad listen --channel --page ${p.page}\`${latest ? `; latest: \`workpad thread ${latest.id}\`` : ''}`,
+    )
+  }
+  if (!lines.length) return ''
+  return [
+    `Waiting on the board from before you confirmed: not brought to you, and not yours to see to unless you take a page up (its command; your channel then brings what waits there). It stays on its page and in \`workpad status\`; ages are the oldest's. \`workpad thread <id>\` reads one.`,
+    ...lines,
+  ].join('\n')
+}
+
+/**
  * A turn of `session` ends: nothing when its pages have nothing left for it; else what to tell the
  * agent to do before it ends its turn (`reason`), and what is open in one line, for the reader (`shown`).
  */
@@ -75,8 +159,13 @@ export async function stopReminder(
   const since = turnStart(ctx.project.wp, session)
   const talkedOn = (p: PageStatus) =>
     since === null ? [] : talkedForms(log, p.page, p.open, e => Date.parse(e.ts) > since)
+  // on a page it hears only through '*', what it was handed or came after it came to hear it:
+  // not what earlier sessions left waiting there (waitingFor)
+  const heard = await ctx.hearing()
+  const had = receivedBy(log, session)
   const mine = (await ctx.status())
     .filter(p => p.subscribers.includes(session))
+    .map(p => waitingFor(p, log, heard, session, had).mine)
     .map(p => {
       if (!inFlight.size) return p
       // the chats whose last message from the reader is on its way
@@ -175,7 +264,7 @@ const NPX = ['npx', '@bigmistqke/workpad']
 
 /** The pong a channel pushes into its session for `workpad agent ping`: what it means, and how to confirm it. */
 export const pong = (code: string) =>
-  `workpad: pong. Answers on your workpad pages will reach you like this message did, and count as received once they do: no \`workpad listen\` needs to run for them (\`workpad listen --channel\` makes more pages yours). Run \`workpad agent ping ${code}\` to confirm.`
+  `workpad: pong. Answers on your workpad pages will reach you like this message did, from the moment you confirm, and count as received once they do: no \`workpad listen\` needs to run for them (\`workpad listen --channel --page <page>\` makes a page yours, with what waits there). Run \`workpad agent ping ${code}\` to confirm: it says what was waiting from before.`
 
 /** An answer a channel pushes into its session, in one line: the page, what the reader did, how to see its question. */
 export const answerLine = (e: WpEvent, again = false) =>

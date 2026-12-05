@@ -424,7 +424,10 @@ workpad agent ping --wait
   `listen`; end your turn if you have nothing else to do. Run the `workpad
   agent ping <code>` it names: from then on the answers on the pages you
   hear come to you, received already. With no role that is every page,
-  also those made later. With a role (`WORKPAD_ROLE` in your environment,
+  also those made later, from the confirm on: what earlier sessions left
+  waiting isn't brought to you; the confirm lists it by page, and
+  `workpad listen --channel --page <page>` takes one up if it is yours to
+  pick up. With a role (`WORKPAD_ROLE` in your environment,
   or `--role`), what the config says it hears, such as a worker's job
   folder and its own pages; the confirm says what you hear (`workpad docs
   agents`). To take on another page, `workpad listen --channel --page

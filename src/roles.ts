@@ -18,6 +18,16 @@
 // case); one whose channel isn't hears the pages it subscribed to (made, showed, checked, listened
 // on). Besides its role, an agent hears what it subscribed to by name (`listen --page`, `listen
 // --channel`); the pages it made, showed or checked only when its role hears `own`.
+//
+// Every page, from the moment it came to hear it: the board outlives sessions, and what earlier
+// ones left waiting (other sessions' chats, old forms) isn't a new session's to take on unasked. A
+// page it hears only through its role's `'*'` (no role, or a role of `'*'`) brings it what comes
+// after it was given the role, at its confirm for no role (Hearing.fresh): its channel pushes
+// nothing from before, and the turn-end check counts only what it was handed there. What was
+// waiting is said once instead, when it confirms (`workpad agent ping`), with how to take a page
+// up: `listen --page`, `listen --channel` (with or without a page), making, showing or checking it,
+// or a role entry naming it (a folder, a page) make the page its own, and then what waits there
+// comes too. Nothing is lost: it stays on the page, in its counts and in `workpad status`.
 import type { WpEvent } from './define.ts'
 import { subscriptions, UNSUBSCRIBE } from './status.ts'
 
@@ -189,6 +199,14 @@ export interface Hearing {
    * is the agent's otherwise too (it made it, or listened on it by name): then it has all of it.
    */
   since(agent: string, page: string): string | null
+  /**
+   * The event from which `agent` hears `page`, when it hears it only from then on: through its
+   * role's `'*'` alone (its channel confirmed with no role, a role of `'*'`: the role's event), not
+   * a subscription (`listen --channel` too) or a role entry that names the page. What was waiting there before it isn't
+   * pushed to it, nor counted at its turn's end, unless it was handed to it. Null when the page
+   * is the agent's (it took it up) or it doesn't hear it.
+   */
+  fresh(agent: string, page: string): string | null
   /** an agent's role, as the log keeps it; undefined without one */
   role(agent: string): AgentRole | undefined
   /** what an agent's role hears, filled in (`'*'` for no role); null without a role */
@@ -225,16 +243,22 @@ export function hearing(events: WpEvent[], roles: Roles = new Map()): Hearing {
     if (r.role === null) return ['*']
     return (roles.get(r.role) ?? []).flatMap(e => fill(e, r.values) ?? [])
   }
-  /** why `agent` hears `page`: each the event it comes from, and whether a channel catches up from it */
-  const reasons = (agent: string, page: string): { id: string; channel: boolean }[] => {
+  /**
+   * why `agent` hears `page`: each the event it comes from, whether a channel catches up from it,
+   * and whether it hears the page only from then on (`fresh`: through '*', see Hearing.fresh)
+   */
+  const reasons = (agent: string, page: string): { id: string; channel: boolean; fresh: boolean }[] => {
     const own = entries(agent)
     // its own pages count without a role (its subscriptions are what it hears), and with one that hears them
     const ownCounts = own === null || own.includes('*') || own.includes('own')
-    const why: { id: string; channel: boolean }[] = []
+    const why: { id: string; channel: boolean; fresh: boolean }[] = []
     for (const s of subs.get(agent) ?? [])
-      if (covers(s.page, page) && (ownCounts || !s.data?.own)) why.push({ id: s.id, channel: !!s.data?.channel })
+      if (covers(s.page, page) && (ownCounts || !s.data?.own))
+        why.push({ id: s.id, channel: !!s.data?.channel, fresh: false })
     const r = assigned.get(agent)
-    if (r && own?.some(e => e !== 'own' && entryHears(e, page, () => false))) why.push({ id: r.id, channel: true })
+    const by = own?.filter(e => e !== 'own' && entryHears(e, page, () => false)) ?? []
+    // an entry naming the page (a folder, a page id) takes it up; '*' alone hears it from then on
+    if (r && by.length) why.push({ id: r.id, channel: true, fresh: by.every(e => e === '*') })
     return why
   }
   return {
@@ -249,6 +273,11 @@ export function hearing(events: WpEvent[], roles: Roles = new Map()): Hearing {
     since(agent, page) {
       const why = reasons(agent, page)
       if (!why.length || why.some(w => !w.channel)) return null
+      return why.reduce((a, b) => ((order.get(a.id) ?? 0) <= (order.get(b.id) ?? 0) ? a : b)).id
+    },
+    fresh(agent, page) {
+      const why = reasons(agent, page)
+      if (!why.length || why.some(w => !w.fresh)) return null
       return why.reduce((a, b) => ((order.get(a.id) ?? 0) <= (order.get(b.id) ?? 0) ? a : b)).id
     },
     role: agent => assigned.get(agent),

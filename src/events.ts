@@ -429,6 +429,18 @@ export interface HandOutOptions {
    */
   skipReceivedBefore?: string
   /**
+   * An event's id (a channel that hears the page only from then on: Hearing.fresh, roles.ts): the
+   * backlog before it is skipped, the reader's too, unless `agent` received it before. What earlier
+   * sessions left waiting is said to it once, not pushed; `listen --wait` still hands it all out.
+   */
+  skipBefore?: string
+  /**
+   * An event's id: only the backlog before it, and of that only what `agent` hasn't received;
+   * nothing followed. What a channel that skipped it (`skipBefore`) catches up with once the page
+   * becomes the agent's (it listened on it, showed it, took it on by name).
+   */
+  upTo?: string
+  /**
    * Only the reader's events, no agent's: a listen on the pages no one follows takes the answers
    * waiting there, not what the page's own agents said on them.
    */
@@ -472,6 +484,8 @@ export function handOut(
     agent = null,
     aliases = new Set<string>(),
     skipReceivedBefore,
+    skipBefore,
+    upTo,
     readerOnly = false,
     notReceivedByOthers = false,
   } = options
@@ -516,7 +530,13 @@ export function handOut(
     // the past before a channel's subscription: what someone received, unless it is the reader's
     let skipping = !!skipReceivedBefore
     const receivedAny = skipping ? receivedIds(events) : new Set<string>()
+    // the past before the agent came to hear the page (skipBefore), or the past alone (upTo)
+    let past = !!skipBefore
     for (const e of events) {
+      if (upTo && e.id === upTo) return finish()
+      if (upTo && before.has(e.id)) continue
+      if (past && e.id === skipBefore) past = false
+      if (past && !before.has(e.id)) continue
       if (skipping && e.id === skipReceivedBefore) skipping = false
       if (skipping && !fromReader(e) && receivedAny.has(e.id)) continue
       // another agent's message this agent had already: not again
@@ -525,7 +545,7 @@ export function handOut(
     }
     // a batch: what there was, if anything; else it goes on for the first to come
     if (batch && got) return finish()
-    if (!following) return finish()
+    if (!following || upTo) return finish()
     signal?.addEventListener('abort', finish)
     stop = follow(
       file,

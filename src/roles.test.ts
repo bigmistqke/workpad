@@ -159,6 +159,29 @@ test('hearing: since — the role or the channel subscription it hears a page th
   assert.equal(h.since('b', 'other'), ids[3])
 })
 
+test('hearing: fresh — through a role’s * alone, from its event on; none once the page is taken up or named', () => {
+  const { events, ids } = logWith([
+    { sub: 'made', by: 'b', data: { own: true } },
+    { role: null, by: 'b' },
+    { sub: 'taken', by: 'b', data: { channel: true } },
+    { sub: 'listened', by: 'b' },
+    { role: 'coordinator', by: 'lead' },
+    { role: 'worker', by: 'w', values: { job: '42' } },
+    { sub: '', by: 'all', data: { channel: true } },
+  ])
+  const h = hearing(events, ROLES)
+  assert.equal(h.fresh('b', 'old'), ids[1], 'no role, its channel confirmed: from its confirm')
+  assert.equal(h.fresh('b', 'made'), null, 'a page it made: all of it')
+  assert.equal(h.fresh('b', 'taken'), null, 'listen --channel --page: taken up')
+  assert.equal(h.fresh('b', 'listened'), null, 'listen --page: taken up')
+  assert.equal(h.fresh('lead', 'anything'), ids[4], "a coordinator's '*': from its role on")
+  assert.equal(h.fresh('w', 'jobs/42/plan'), null, 'a role entry naming the folder: taken up')
+  assert.equal(h.fresh('all', 'anything'), null, 'listen --channel without a page: taken up by name')
+  assert.equal(h.fresh('nobody', 'old'), null, 'not heard')
+  // the role's '*' still counts for since: a channel catches up from it where it is not fresh
+  assert.equal(h.since('b', 'taken'), ids[1])
+})
+
 test('roles: the latest given counts; unsubscribing an agent from everything takes its role off', () => {
   const { events } = logWith([
     { role: 'worker', by: 'a', values: { job: '42' } },

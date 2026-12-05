@@ -3,8 +3,12 @@
 When nothing brings the answers to you (`workpad agent ping` says so, or no
 pong came), listen for them.
 
-With a confirmed channel and no role, you hear every page: nothing to
-listen for. With a role, you hear what it hears (`workpad docs agents`).
+With a confirmed channel and no role, you hear every page from the moment
+you confirm: nothing to listen for. What was waiting before that (other
+sessions' chats, old forms) isn't brought to you: the confirm lists it by
+page, and `workpad listen --channel --page <page>` takes a page up, with
+what waits there. With a role, you hear what it hears (`workpad docs
+agents`).
 A page you write is a page you follow: `workpad new` makes it yours, and so
 do `workpad show <file>` and `workpad check <file>`, also for a page you
 wrote straight into the pages folder. They say `you follow <page>` on

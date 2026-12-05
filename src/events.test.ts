@@ -352,6 +352,23 @@ test('a channel catching up skips the past someone received, never the reader’
   assert.ok(all.includes(old.id))
 })
 
+test('a channel hearing a page from its confirm on skips the backlog before it, the reader’s too; catching up hands it later', async () => {
+  const log = tempLog()
+  const chat = forAgent(new Set(['chat:message']))
+  const old = reader(log, 'p', 'chat:message') // another session received it and left it
+  receive(log, old, 'a')
+  const waiting = reader(log, 'p') // received by nobody
+  const mine = reader(log, 'p') // this agent had it before (a session before a resume), not handled
+  receive(log, mine, 'b')
+  const role = appendEvent(log, { page: '', type: 'workpad:role', data: { role: null, values: {} } }, 'cli', 'b')
+  const fresh = reader(log, 'p')
+  const got = await backlog(log, {}, { agent: 'b', forAgent: chat, skipBefore: role.id })
+  assert.deepEqual(got.map(e => e.id), [mine.id, fresh.id], 'what came after, and what it had')
+  // the page taken up: the past it hasn't had, and nothing after
+  const caught = await backlog(log, {}, { agent: 'b', forAgent: chat, upTo: role.id, follow: true })
+  assert.deepEqual(caught.map(e => e.id), [old.id, waiting.id])
+})
+
 test('the pages no one follows: only the reader’s answers, and none another agent received', async () => {
   const log = tempLog()
   const chat = forAgent(new Set(['chat:message']))

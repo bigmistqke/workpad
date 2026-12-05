@@ -13,7 +13,10 @@
 // ran `workpad agent ping` and confirmed the pong it pushed. From then on its pages are those the
 // session hears (src/roles.ts): every page without a role, else what its role hears, also pages
 // made later; for each it holds a listener at the server, as a `listen` does, and hands out the
-// reader's answers there, as received. A page it no longer hears (its role changed) is let go.
+// reader's answers there, as received. A page it hears only through '*' (no role) brings what comes
+// after the session came to hear it, not what earlier sessions left waiting (Hearing.fresh); once
+// the page becomes the session's (it listened on it, showed it), that comes too. A page it no
+// longer hears (its role changed) is let go.
 //
 // The session is the one the hooks last recorded for this claude process (session.ts), else
 // `CLAUDE_CODE_SESSION_ID`, read again every round: a resume switches it after start. Problems (a
@@ -88,7 +91,8 @@ export async function channel(ctx: CommandContext) {
   // Each page followed on its own, so another session's answers are never handed out here; as the
   // session it is followed for, until that moves on (a resume, a clear): then its pages are let go,
   // and the new session's followed as its own
-  const followed = new Map<string, AbortController>()
+  // each with the event it hears the page from, while it hears it only from then on (Hearing.fresh)
+  const followed = new Map<string, { stop: AbortController; fresh: string | null }>()
   let followedFor: { session: string; stop: AbortController } | null = null
   // the pages no one follows, when the session took them on (`workpad listen --unfollowed --channel`)
   let unfollowed: { session: string; stop: AbortController } | null = null
@@ -126,27 +130,45 @@ export async function channel(ctx: CommandContext) {
     const all = followedFor.stop.signal
     const pages = (await ctx.status()).filter(p => p.subscribers.includes(session)).map(p => p.page)
     // a page it no longer hears (its role changed, it was unsubscribed): let go
-    for (const [page, stop] of followed)
+    for (const [page, f] of followed)
       if (!pages.includes(page)) {
-        stop.abort()
+        f.stop.abort()
         followed.delete(page)
       }
-    // what the session hears, read once a round, when it takes a page on
+    // received as it is sent: the agent confirmed that what this sends reaches it
+    const push = (e: WpEvent, again: boolean) => notify(answerLine(e, again), { page: e.page, id: e.id, type: e.type })
+    // what the session hears, read once a round, when it takes a page on or one it heard from its
+    // confirm on may have become its own
     let heard: Hearing | null = null
     for (const page of pages) {
-      if (followed.has(page) || all.aborted) continue
+      const f = followed.get(page)
+      if (all.aborted || (f && !f.fresh)) continue
+      heard ??= await ctx.hearing()
+      const since = heard.since(session, page) ?? undefined
+      const fresh = heard.fresh(session, page)
+      if (f) {
+        // heard from then on, and the session's now: what was waiting before comes after all
+        if (f.fresh && !fresh)
+          void ctx
+            .handOut({ page, exact: true }, push, { agent: session, aliases: selves, skipReceivedBefore: since, upTo: f.fresh, signal: f.stop.signal })
+            .catch(err => problem('handing out failed', { page, err: String(err) }))
+        f.fresh = fresh
+        continue
+      }
       const stop = new AbortController()
       all.addEventListener('abort', () => stop.abort(), { once: true })
       const { signal } = stop
-      followed.set(page, stop)
+      followed.set(page, { stop, fresh })
       await ctx.listen(page, { agent: session, signal })
-      // received as it is sent: the agent confirmed that what this sends reaches it
-      const push = (e: WpEvent, again: boolean) => notify(answerLine(e, again), { page: e.page, id: e.id, type: e.type })
-      // a page taken on through the channel: what is new, not the past someone already received
-      heard ??= await ctx.hearing()
-      const since = heard.since(session, page) ?? undefined
+      // a page taken on through the channel: what is new, not the past someone already received;
+      // one heard only through '*': what comes after the session came to hear it
       void ctx
-        .handOut({ page, exact: true }, push, { agent: session, aliases: selves, skipReceivedBefore: since, signal })
+        .handOut({ page, exact: true }, push, {
+          agent: session,
+          aliases: selves,
+          ...(fresh ? { skipBefore: fresh } : { skipReceivedBefore: since }),
+          signal,
+        })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
     }
   }

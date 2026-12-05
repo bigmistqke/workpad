@@ -597,7 +597,15 @@ made later under `jobs/42/` reaches the worker for job 42; the reader's
 answers waiting on a page an agent starts to hear come to it once.
 
 Without a role, an agent hears every page once its channel is confirmed;
-before that, the pages it made, showed, checked or listened on. Besides
+before that, the pages it made, showed, checked or listened on. Every page
+from the confirm on: the board outlives sessions, so what earlier ones
+left waiting (their chats, old forms) isn't brought to a new one, nor
+counted by its turn-end check. The confirm lists it instead, by page, with
+the counts and the command that takes the page up (`workpad listen
+--channel --page <page>`); making, showing, checking or listening on a page
+takes it up too, and then what waits there comes. A role's `'*'` works the
+same; a page or folder a role names brings what waits there. Nothing is
+lost: it stays on the page, in its counts and in `workpad status`. Besides
 its role, an agent always hears what it listened on by name (`workpad
 listen --channel --page <file>`).
 
