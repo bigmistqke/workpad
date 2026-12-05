@@ -82,6 +82,15 @@ test(
     assert.equal(await questions.locator('.wp-bar-pill-count').textContent(), '3')
     assert.equal(await unread.locator('.wp-bar-pill-count').textContent(), '2')
     assert.equal(await questions.locator('svg').count(), 1, 'an icon and the number')
+    // an open question and unread messages are told apart by their colour, each soft: its colour as the text
+    const colours = (loc: typeof questions) =>
+      loc.evaluate(el => ({ color: getComputedStyle(el).color, background: getComputedStyle(el).backgroundColor }))
+    const [q, u] = [await colours(questions), await colours(unread)]
+    assert.notEqual(q.color, u.color, 'a question and an unread message have different colours')
+    assert.notEqual(q.background, u.background)
+    await questions.hover()
+    await until('filled on hover', async () => (await colours(questions)).background === q.color || null)
+    await page.mouse.move(0, 0)
     assert.equal(await page.locator('#wp-corner [data-pill]').count(), 0)
     const at = await page.evaluate(() => {
       const r = (s: string) => document.querySelector(s)!.getBoundingClientRect()

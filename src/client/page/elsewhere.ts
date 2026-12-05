@@ -121,18 +121,19 @@ async function load() {
       li.append(badges)
     }
     // what waits on it, as on the overview's rows: a pill per kind, each to the first of its kind
-    const pill = (n: number, icon: string, hash: string, title: string) => {
+    const pill = (kind: 'question' | 'unread', n: number, icon: string, hash: string, title: string) => {
       if (!n) return
       const p = document.createElement('a')
       p.className = 'wp-count-pill'
+      p.dataset.kind = kind
       p.href = `${w.href}${hash}`
       p.title = title
       p.innerHTML = `${icon}${n}`
       li.append(p)
     }
     const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
-    pill(w.questions, QUESTION_ICON, QUESTIONS_HASH, plural(w.questions, 'question waiting for you', 'questions waiting for you'))
-    pill(w.unread, CHAT_ICON, UNREAD_HASH, plural(w.unread, 'message you haven’t read', 'messages you haven’t read'))
+    pill('question', w.questions, QUESTION_ICON, QUESTIONS_HASH, plural(w.questions, 'question waiting for you', 'questions waiting for you'))
+    pill('unread', w.unread, CHAT_ICON, UNREAD_HASH, plural(w.unread, 'message you haven’t read', 'messages you haven’t read'))
     return li
   }
   const heading = (text: string) =>

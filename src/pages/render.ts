@@ -442,9 +442,9 @@ type BoardProject = NonNullable<PagesPage['projects']>[number]
 function waitingPills(w: Waiting, url: string | null) {
   const plural = (k: number, one: string, many: string) => (k === 1 ? `1 ${one}` : `${k} ${many}`)
   const questions = w.open + w.unreceived
-  const pill = (kind: 'questions' | 'unread', n: number, icon: string, title: string) =>
+  const pill = (kind: 'question' | 'unread', n: number, icon: string, title: string) =>
     url
-      ? html`<a class="wp-count-pill" href="${url}#wp-${kind}" title="${title}" data-kind="${kind}"
+      ? html`<a class="wp-count-pill" href="${url}#wp-${kind === 'question' ? 'questions' : kind}" title="${title}" data-kind="${kind}"
           >${raw(icon)}${String(n)}</a
         >`
       : html`<span class="wp-count-pill" title="${title}" data-kind="${kind}" data-wp-quiet
@@ -453,7 +453,7 @@ function waitingPills(w: Waiting, url: string | null) {
   const pills = [
     questions > 0 &&
       pill(
-        'questions',
+        'question',
         questions,
         QUESTION_ICON,
         [

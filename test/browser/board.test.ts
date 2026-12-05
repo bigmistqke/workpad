@@ -112,11 +112,23 @@ test(
     assert.match((await tab.getAttribute('.wp-board-active > .wp-window-bar', 'title'))!, /changed in the last 3 hours/)
     // what waits on a page: a pill per kind at the top right, its icon and count, said in full on
     // hover, linked to the first of its kind on the page
-    const badge = '.wp-board-waiting .wp-board-card .wp-count-pill[data-kind=questions]'
+    const badge = '.wp-board-waiting .wp-board-card .wp-count-pill[data-kind=question]'
     assert.equal(await tab.textContent(badge), '1')
     assert.equal(await tab.getAttribute(badge, 'title'), '1 question waiting for you')
     assert.equal(await tab.getAttribute(badge, 'href'), '/box/jobs/asks/plan#wp-questions')
     assert.equal(await tab.locator('.wp-board-waiting .wp-board-card .wp-count-pill svg').count(), 1)
+    // soft: the colour as its text over a tint of it; hovered, a link pill fills (the page's colour as its text)
+    const look = () =>
+      tab.$eval(badge, el => {
+        const s = getComputedStyle(el)
+        return { color: s.color, background: s.backgroundColor, bg: getComputedStyle(document.body).getPropertyValue('--bg') }
+      })
+    const soft = await look()
+    await tab.hover(badge)
+    await until('filled on hover', async () => {
+      const hovered = await look()
+      return hovered.background === soft.color && hovered.color !== soft.color || null
+    })
     // its age, short and muted; the rows ruled apart, no box of their own
     assert.match((await tab.textContent('.wp-board-waiting .wp-board-when'))!, /^updated (1h|\d+m) ago$/)
     assert.match(

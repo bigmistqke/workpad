@@ -127,7 +127,7 @@ const chatName = (win: HTMLElement) => win.dataset.title || win.dataset.chat!
 /** A chat's count at a row's end: its unread messages as a pill, else how many it holds, muted. */
 const chatCount = (row: Extract<Row, { kind: 'chat' }>, icon = false) =>
   row.unread
-    ? html`<span class="wp-count-pill" title="${`${row.unread} unread`}">${raw(CHAT_ICON)}${String(row.unread)}</span>`
+    ? html`<span class="wp-count-pill" data-kind="unread" title="${`${row.unread} unread`}">${raw(CHAT_ICON)}${String(row.unread)}</span>`
     : row.messages
       ? html`<span class="wp-outline-note" title="messages">${icon ? raw(CHAT_ICON) : ''}${String(row.messages)}</span>`
       : ''
@@ -183,7 +183,7 @@ function rowButton(row: Row, i: number) {
     >
       <span class="wp-outline-icon"
         >${open
-          ? html`<span class="wp-count-pill" title="waiting for your answer">${raw(QUESTION_ICON)}</span>`
+          ? html`<span class="wp-count-pill" data-kind="question" title="waiting for your answer">${raw(QUESTION_ICON)}</span>`
           : raw(QUESTION_ICON)}</span
       ><span class="wp-outline-title">${question(row.form)}</span>
       ${done && !open ? html`<span class="wp-outline-done" title="decided">✓</span>` : ''}
@@ -201,7 +201,7 @@ function rowButton(row: Row, i: number) {
   >
     <span class="wp-outline-icon"
       >${row.unread
-        ? html`<span class="wp-count-pill" title="${`${row.unread} unread`}">${raw(CHAT_ICON)}${String(row.unread)}</span>`
+        ? html`<span class="wp-count-pill" data-kind="unread" title="${`${row.unread} unread`}">${raw(CHAT_ICON)}${String(row.unread)}</span>`
         : raw(CHAT_ICON)}</span
     ><span class="wp-outline-title">${chatName(row.win)}</span>
     ${docked ? html`<span class="wp-outline-note">in the dock</span>` : ''}

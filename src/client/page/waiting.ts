@@ -404,11 +404,13 @@ export function trackWaiting(root: HTMLElement, core: Api) {
   api = core
   questionsPill = cycle('open questions', () => inState('open'), jumpTo, {
     name: 'questions',
+    kind: 'question',
     order: -2,
     icon: QUESTION_ICON,
   })
   unreadPill = cycle('unread', () => targets('messages'), jumpTo, {
     name: 'unread',
+    kind: 'unread',
     icon: CHAT_ICON,
     order: -1,
     when: () => !dismissed && unreadShown,

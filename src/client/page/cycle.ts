@@ -24,6 +24,8 @@ export interface Cycle {
 export interface CycleOptions {
   /** its name (`data-pill`), for its styles and for tests */
   name: string
+  /** what it counts, for its colour when its tone is the accent (`data-kind`): an open question or unread messages */
+  kind?: 'question' | 'unread'
   /** an icon's SVG (src/icons.ts) before the number; none: its label is said before it */
   icon?: string
   /** its colour: the accent, the warning colour (not received) or the alert colour (new) */
@@ -43,7 +45,7 @@ export function cycle(
   label: string,
   list: () => HTMLElement[],
   go: (el: HTMLElement) => void,
-  { name, icon, tone = 'accent', order = 0, onDismiss, when = () => true }: CycleOptions,
+  { name, kind, icon, tone = 'accent', order = 0, onDismiss, when = () => true }: CycleOptions,
 ): Cycle {
   // what the last jump went to, and where the page was scrolled then: while the reader stays there,
   // the pill counts from it; once they scrolled themselves, it counts from where they are
@@ -62,6 +64,7 @@ export function cycle(
   el.className = 'wp-count-pill wp-bar-pill'
   el.dataset.pill = name
   el.dataset.tone = tone
+  if (kind) el.dataset.kind = kind
   el.style.order = String(order)
   el.hidden = true
   el.innerHTML = `${icon ?? ''}<span class="wp-bar-pill-count"></span>`

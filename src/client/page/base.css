@@ -26,6 +26,11 @@
   --border: light-dark(#e3e5e9, #2b2e34);
   --accent: light-dark(#1d5bbf, #82aaff);
   --accent-text: light-dark(#ffffff, #0d1220);
+  /* the count pills' colours (.wp-count-pill): an open question, an unread message. The same lightness
+     and chroma, the hue a small step apart: the same weight, told apart at a glance, and not green or
+     red, which mean done and failed */
+  --wp-question: light-dark(oklch(50% 0.13 245), oklch(78% 0.11 245));
+  --wp-unread: light-dark(oklch(50% 0.13 270), oklch(78% 0.11 270));
   --code-bg: light-dark(#f2f3f5, #1e2026);
   --tint: light-dark(#f6f7f9, #1a1c21);
   --ok: light-dark(#1a7a49, #57c48c);
@@ -1679,9 +1684,6 @@ input.wp-board-search::placeholder {
   flex-direction: row;
   padding-top: 0;
 }
-.wp-nav .wp-elsewhere-list .wp-count-pill {
-  color: var(--accent-text);
-}
 /* nothing in it: a muted row */
 .wp-board-none {
   margin: 0;
@@ -2013,14 +2015,10 @@ input.wp-board-search::placeholder {
   height: 13px;
 }
 .wp-bar-pill[data-tone='warn'] {
-  background: var(--warn);
+  --pill: var(--warn);
 }
 .wp-bar-pill[data-tone='alert'] {
-  background: var(--bad);
-  color: #fff;
-}
-.wp-bar-pill:hover {
-  filter: brightness(1.08);
+  --pill: var(--bad);
 }
 /* its ✕ (the unread's, new's): a round button at its right end */
 .wp-bar-pill-dismiss {
@@ -2034,7 +2032,7 @@ input.wp-board-search::placeholder {
 }
 .wp-bar-pill-dismiss:hover {
   opacity: 1;
-  background: rgb(255 255 255 / 0.22);
+  background: color-mix(in srgb, currentColor 22%, transparent);
 }
 .wp-bar-pill-dismiss > svg {
   display: block;
@@ -2272,7 +2270,12 @@ input.wp-board-search::placeholder {
   background: color-mix(in srgb, var(--accent) var(--tint-soft), transparent);
 }
 
-/* a count of what waits, as one solid accent pill wherever it is shown.
+/* a count of what waits, as one soft pill wherever it is shown: the colour at a fifth for its
+   background, the colour as its text and icon (--pill). Told apart by what it counts, the colour a
+   data-kind: an open question (--wp-question), unread messages (--wp-unread); the bar's own tones
+   (cycle.ts) are the warning and the alert colour. A pill that is a link or a button fills when
+   hovered or focused (the colour as its background, the page's as its text), briefly, not when
+   motion is reduced.
    .wp-count-pill: an icon (src/icons.ts) and the number beside it, for what it counts: the overview's
    rows and the inbox menu (open questions, unread messages), the page's bar (cycle.ts) and the rows
    of ☰ (outline.ts).
@@ -2281,6 +2284,7 @@ input.wp-board-search::placeholder {
    for it. Only while there are any; in a bar, right-aligned, left of its ↘ */
 .wp-unread-badge,
 .wp-count-pill {
+  --pill: var(--accent);
   flex: none;
   min-width: 1.6em;
   padding: 0 5px;
@@ -2288,10 +2292,17 @@ input.wp-board-search::placeholder {
   line-height: 1.6;
   box-sizing: border-box;
   border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--accent-text);
+  background: color-mix(in srgb, var(--pill) 20%, transparent);
+  color: var(--pill);
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+.wp-count-pill[data-kind='question'] {
+  --pill: var(--wp-question);
+}
+.wp-count-pill[data-kind='unread'],
+.wp-unread-badge {
+  --pill: var(--wp-unread);
 }
 .wp-unread-badge[hidden] {
   display: none;
@@ -2308,10 +2319,24 @@ input.wp-board-search::placeholder {
   padding-inline: 6px;
   text-decoration: none;
 }
-/* a pill that is a link (the overview's rows, the inbox menu) keeps its colours on hover, a touch
-   brighter, as the bar's pill does: a row's hover tint or link colour would wash it out */
-a.wp-count-pill:is(:hover, :focus-visible) {
-  filter: brightness(1.08);
+/* a pill that is a link or a button (the overview's rows, the inbox menu, the bar) fills when
+   hovered: a row's hover tint or link colour would wash a soft one out */
+a.wp-count-pill,
+button.wp-count-pill {
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+a.wp-count-pill:is(:hover, :focus-visible),
+button.wp-count-pill:is(:hover, :focus-visible) {
+  background: var(--pill);
+  color: var(--bg);
+}
+@media (prefers-reduced-motion: reduce) {
+  a.wp-count-pill,
+  button.wp-count-pill {
+    transition: none;
+  }
 }
 .wp-count-pill > svg {
   width: 11px;
