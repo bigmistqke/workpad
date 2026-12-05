@@ -353,6 +353,76 @@ test('in focus, the page around the chat puts it back: a click, a link and Esc',
   assert.deepEqual(errors, [])
 })
 
+test('in focus, a link to a place on the page takes the chat out of focus and goes there', { timeout: 90000 }, async t => {
+  const filler = 'Some text of the page.\n\n'.repeat(40)
+  const proj = await project({
+    pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}\n\n## What the probe found\n\nEnd.\n\n${filler}` },
+  })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 0; i < 20; i++) say(proj, 'talk', `Message ${i}: a line of talk from the agent.`)
+  say(
+    proj,
+    'talk',
+    'See [the probe](#what-the-probe-found), [again](/p#what-the-probe-found), [other](/other) and [outside](https://example.com/x).',
+  )
+  await page.setViewportSize({ width: 1000, height: 900 })
+  await page.goto(proj.url('p'))
+  const win = page.locator('.wp-chat-window[data-chat=talk]')
+  const button = win.locator('[data-wp-chat-focus]')
+  await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 21 || null)
+  const focused = async () => (await button.getAttribute('aria-pressed')) === 'true'
+  const focus = async () => {
+    await button.click()
+    await until('in focus', async () => ((await focused()) ? true : null))
+  }
+  const placed = () =>
+    page.evaluate(() => {
+      const h = document.querySelector('#wp-main h2')!.getBoundingClientRect()
+      const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wp-nav-height')) || 0
+      return h.top >= nav - 1 && h.top < innerHeight / 2
+    })
+
+  // a link to another page, or outside, does not take it out of focus (the click is held back here,
+  // after the chat has seen it, to look)
+  await focus()
+  await page.evaluate(() => {
+    const seen: [string | null, boolean][] = []
+    ;(window as any).seen = seen
+    document.addEventListener('click', e => {
+      const a = (e.target as Element).closest('a')
+      if (!a || !a.closest('.wp-chat-message') || !a.getAttribute('href')!.match(/other|example/)) return
+      seen.push([a.textContent, !!document.querySelector('.wp-chat-window[data-wp-focus]')])
+      e.preventDefault()
+    })
+  })
+  await win.locator('.wp-chat-message a', { hasText: 'other' }).click()
+  await win.locator('.wp-chat-message a', { hasText: 'outside' }).click()
+  assert.deepEqual(await page.evaluate(() => (window as any).seen), [
+    ['other', true],
+    ['outside', true],
+  ])
+  assert.equal(await focused(), true, 'still in focus')
+
+  // a link to a heading on the page, in a message: out of focus, the heading in view under the header
+  await win.locator('.wp-chat-message a', { hasText: 'the probe' }).click()
+  await until('unfocused', async () => ((await focused()) ? null : true))
+  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wp-chat-focused')), false)
+  await until('the heading in view', async () => ((await placed()) ? true : null))
+  assert.equal(await page.evaluate(() => location.hash), '#what-the-probe-found')
+
+  // again, by the page's whole URL, with the hash already the link's: no hashchange, still goes there
+  await win.scrollIntoViewIfNeeded()
+  await focus()
+  await win.locator('.wp-chat-message a', { hasText: 'again' }).click()
+  await until('unfocused again', async () => ((await focused()) ? null : true))
+  await until('the heading in view again', async () => ((await placed()) ? true : null))
+  assert.deepEqual(errors, [])
+})
+
 test(
   'the bar folds on a press, so hovering it lights the chevron; a button of it lights only itself',
   { timeout: 60000 },

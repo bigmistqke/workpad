@@ -27,6 +27,7 @@ import { follows } from '../../src/runs.ts'
 import { CHAT_ICON, DOCK_ICON, FOCUS_ICON, FOLD_ICON } from '../../src/icons.ts'
 import { bare, storageKey } from '../../src/client/base.ts'
 import { follow } from '../../src/client/follow.ts'
+import { scrollToAnchor } from '../../src/client/scroll.ts'
 import { authorHue, authorName } from './authors'
 
 /** A message in a chat: the chat block's own event type. */
@@ -316,8 +317,25 @@ function Chat(props: ChatProps) {
     else if (e.target instanceof Node && win!.contains(e.target) && !list.contains(e.target))
       win!.removeAttribute('data-wp-focus-hover')
   }
+  // a link to a place on this page (`#heading`, `#form:name`, or the page's own URL with a hash), here in
+  // the chat or in the page around it, takes the chat out of focus, so the page, not locked any more,
+  // can go there (the hashchange does that: src/client/runtime.ts)
+  const toHere = (e: Event) => {
+    const a = e instanceof MouseEvent && e.button === 0 && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
+      ? (e.target as Element | null)?.closest?.('a[href]')
+      : null
+    if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== '_self') || a.hasAttribute('download')) return false
+    const to = new URL(a.href, location.href)
+    return to.hash.length > 1 && to.origin === location.origin && to.pathname === location.pathname && to.search === location.search
+  }
   const awayClick = (e: Event) => {
     if (outside(e)) set(false)
+    else if (toHere(e)) {
+      set(false)
+      // the same hash again is no change, so no hashchange: go there from here
+      const a = (e.target as Element).closest('a[href]') as HTMLAnchorElement
+      if (a.hash === location.hash) setTimeout(() => scrollToAnchor(document.getElementById('wp-root')!))
+    }
   }
   const awayKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return
