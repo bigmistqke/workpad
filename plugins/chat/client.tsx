@@ -381,11 +381,13 @@ function Chat(props: ChatProps) {
     unfolds.observe(win!, { attributes: true, attributeFilter: ['data-wp-collapsed', 'data-wp-docked'] })
     // a press on its empty background (not a bubble, a link, a form or the box) turns it on or off
     // the background: the list, a row of it or what is between the rows, not a bubble or what is in it
-    const background = (e: Event) =>
-      !props.fill &&
-      !home.closest('.wp-chat-bubble') &&
-      e.target instanceof Element &&
-      !e.target.closest('.wp-chat-bubble, a, button, input, textarea, select, label, form')
+    // (only what is inside the list counts: a chat in a form is itself in a <form>, and a chat in a
+    // bubble in the bubble, which would make all of it a form or a bubble)
+    const background = (e: Event) => {
+      if (props.fill || home.closest('.wp-chat-bubble') || !(e.target instanceof Element)) return false
+      const taken = e.target.closest('.wp-chat-bubble, a, button, input, textarea, select, label, form')
+      return !taken || !list.contains(taken)
+    }
     // with ⌘ (Ctrl elsewhere) held it is the dock's handle instead: the press docks it, and the ↘ lights
     const mod = (e: { metaKey: boolean; ctrlKey: boolean }) => e.metaKey || e.ctrlKey
     const press = (e: MouseEvent) => {

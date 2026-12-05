@@ -378,3 +378,33 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test('a press on the background of a chat in a form puts it in focus', { timeout: 60000 }, async t => {
+  const proj = await project({
+    pages: { p: '# P\n\n:::form{name=logger}\n**Which?**\n\n::chat{name=pick}\n\n:radio[a]{name=x} :radio[b]{name=x}\n:::\n' },
+  })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 0; i < 10; i++) say(proj, 'logger/pick', `Message ${i}.`)
+  await page.setViewportSize({ width: 1000, height: 1000 })
+  await page.goto(proj.url('p'))
+  const win = page.locator('.wp-chat-window[data-chat="logger/pick"]')
+  const button = win.locator('[data-wp-chat-focus]')
+  await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 10 || null)
+  // the chat is itself in a <form>: that form is not what the press landed on
+  assert.equal(await win.evaluate(w => !!w.closest('form')), true)
+  const list = (await win.locator('.wp-chat-home .wp-chat-messages').boundingBox())!
+  const row = (await win.locator('.wp-chat-message').nth(4).boundingBox())!
+  await page.mouse.click(list.x + list.width - 6, row.y + row.height / 2)
+  await until('in focus', async () => ((await button.getAttribute('aria-pressed')) === 'true' ? true : null))
+  await button.click()
+  await until('out of focus', async () => ((await button.getAttribute('aria-pressed')) === 'false' ? true : null))
+  // a bubble does not toggle it, nor does its box
+  await win.locator('.wp-chat-message .wp-chat-bubble').nth(4).click()
+  await win.locator('textarea').click()
+  assert.equal(await button.getAttribute('aria-pressed'), 'false')
+  assert.deepEqual(errors, [])
+})
