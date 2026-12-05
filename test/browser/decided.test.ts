@@ -244,3 +244,45 @@ test('decided: checkboxes and an other option, every picked answer marked and th
   wait.kill()
   assert.deepEqual(errors, [])
 })
+
+test('decided: a long answer is cut short in the bar, the question keeps its room', { timeout: 60000 }, async t => {
+  const long = 'The server owns the messages, the browser only the controls'
+  const proj = await project({
+    pages: {
+      c:
+        `# Chats\n\n:::form[Who owns a chat's messages once the page is loaded?]{name=owner}\n` +
+        `- :radio[${long}]{name=x}\n- :radio[Render on the server, then the browser replaces it]{name=x}\n:::\n`,
+    },
+  })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.setViewportSize({ width: 600, height: 800 })
+  await page.goto(proj.url('c'))
+  await page.waitForSelector('form[name=owner][data-wp-open]')
+  const out = proj.run(
+    ['append', '--page', 'c', '--type', 'chat:message', '--data', '{"chat":"owner"}', '--agent', 'claude', '--settles', '--text-file', '-'],
+    { input: 'Decided: the server owns the messages.\n' },
+  )
+  assert.equal(out.status, 0, out.stderr)
+  const form = page.locator('form[name=owner]')
+  await page.waitForSelector('form[name=owner][data-wp-folded] .wp-folded')
+  await form.locator('.wp-folded-bar > [data-wp-unfold]').click()
+  await until('unfolded', async () => !(await flag(form, 'data-wp-folded')) || null)
+  await option(form, long).click()
+  await until('changing', async () => (await decision(form)).startsWith('changing:') || null)
+  const bar = form.locator(':scope > .wp-form-bar')
+  const sizes = await bar.evaluate(b => {
+    const title = b.querySelector('.wp-window-title')!.getBoundingClientRect()
+    const text = b.querySelector<HTMLElement>('.wp-form-decision-text')!
+    return { bar: b.getBoundingClientRect(), title: title.width, cut: text.scrollWidth > text.clientWidth, inside: text.getBoundingClientRect().right <= b.getBoundingClientRect().right + 1 }
+  })
+  assert.ok(sizes.bar.height < 90, `the bar stays low (${sizes.bar.height})`)
+  assert.ok(sizes.title > sizes.bar.width / 3, `the question keeps its room (${sizes.title} of ${sizes.bar.width})`)
+  assert.ok(sizes.cut, 'the long answer is cut short')
+  assert.ok(sizes.inside, 'inside the bar')
+  await shoot(page, 'decided-long', 'form[name=owner]')
+  assert.deepEqual(errors, [])
+})

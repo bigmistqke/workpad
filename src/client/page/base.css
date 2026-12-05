@@ -97,6 +97,9 @@
   /* How far what is no longer current steps back: a settled or held question's body, the options a
      decided question's answer didn't pick */
   --wp-step-back: 0.55;
+  /* the most of a window's bar what stands at its right (where a form stands, its badges) may take:
+     the title keeps the rest, and what doesn't fit there is cut short */
+  --wp-bar-marks-share: 45%;
 
   --hairline: 1px;
   --shadow-pop: 0 8px 28px rgb(0 0 0 / 0.16);
@@ -1396,6 +1399,18 @@ form.wp-form[data-wp-decided] > .wp-form-bar > .wp-form-marks > .wp-form-state::
 }
 form[data-wp-changing] .wp-form-decision {
   --wp-window-state-color: var(--accent);
+}
+/* a long answer ("changing: … → a whole sentence") is cut short in the bar: the question keeps its
+   room (--wp-bar-marks-share) */
+.wp-form-decision {
+  max-width: 100%;
+  min-width: 0;
+}
+.wp-form-decision-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 form[data-wp-decided] > .wp-form-body > .wp-form-settled {
   display: none;

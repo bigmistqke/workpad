@@ -72,12 +72,15 @@ form.wp-form.wp-window {
    on the title's first line */
 .wp-form-bar > .wp-form-marks {
   min-height: 0;
+  max-width: var(--wp-bar-marks-share);
+  min-width: 0;
   flex-direction: column;
   align-items: flex-end;
 }
 .wp-form-marks > * {
   display: flex;
   align-items: center;
+  max-width: 100%;
 }
 .wp-form-marks > :first-child {
   min-height: var(--wp-form-bar-line);
