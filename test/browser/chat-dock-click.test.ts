@@ -1,10 +1,10 @@
-// ⌘ over a chat's message background makes it the dock's handle: the ↘ lights instead of the focus
-// button, as the key is pressed or let go; a ⌘-click there docks the chat.
+// Shift over a chat's message background makes it the dock's handle: the ↘ lights instead of the focus
+// button, as the key is pressed or let go; a Shift-click there docks the chat.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, project, until } from './project.ts'
 
-test('⌘-click on a chat background docks it; the ↘ lights while ⌘ is held', { timeout: 90000 }, async t => {
+test('Shift-click on a chat background docks it; the ↘ lights while Shift is held', { timeout: 90000 }, async t => {
   const proj = await project({ pages: { p: `# P\n\n${'Some text.\n\n'.repeat(10)}:::chat{name=talk}\n:::\n` } })
   const { browser: b, page } = await browser()
   t.after(async () => {
@@ -30,16 +30,16 @@ test('⌘-click on a chat background docks it; the ↘ lights while ⌘ is held'
   const lit = await colour(focusBtn)
   assert.equal(await colour(dockBtn), muted, 'the dock icon is muted')
 
-  await page.keyboard.down('Meta')
+  await page.keyboard.down('Shift')
   await until('dock icon lit', async () => ((await colour(dockBtn)) === lit ? true : null))
   assert.equal(await colour(focusBtn), muted, 'the focus icon is muted')
-  await page.keyboard.up('Meta')
+  await page.keyboard.up('Shift')
   await until('focus icon lit again', async () => ((await colour(focusBtn)) === lit ? true : null))
   assert.equal(await colour(dockBtn), muted)
 
-  await page.keyboard.down('Meta')
+  await page.keyboard.down('Shift')
   await page.mouse.click(spot.x, spot.y)
-  await page.keyboard.up('Meta')
+  await page.keyboard.up('Shift')
   await until('docked', async () => (await win.evaluate(w => w.hasAttribute('data-wp-docked'))) || null)
   assert.equal(await win.evaluate(w => w.hasAttribute('data-wp-focus')), false)
 })

@@ -155,9 +155,26 @@ html[data-wp-chat-focused] {
 .wp-chat-window > .wp-window-bar > .wp-window-button[data-wp-chat-focus]:hover {
   color: var(--text);
 }
-/* with ⌘ held over the messages' background it is the dock's handle: the ↘ lights instead */
+/* with Shift held over the messages' background it is the dock's handle: the ↘ lights instead */
 .wp-chat-window[data-wp-dock-hover] > .wp-window-bar > .wp-window-button[data-wp-chat-dock] {
   color: var(--text);
+}
+/* the hint for Alt + wheel: in the bar, out of its flow (nothing shifts), shown while the pointer is
+   on the messages' background and there is more than fits (client.tsx sets data-wp-scroll-hint) */
+.wp-chat-window > .wp-window-bar::after {
+  content: attr(data-wp-scroll-hint-text);
+  position: absolute;
+  right: 5.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font: var(--ui-tiny, 0.7rem) / 1 var(--sans);
+  color: var(--muted);
+  pointer-events: none;
+  opacity: 0;
+  white-space: nowrap;
+}
+.wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
+  opacity: 0.8;
 }
 /* a colour change only, no background */
 .wp-window-button[data-wp-chat-focus] {

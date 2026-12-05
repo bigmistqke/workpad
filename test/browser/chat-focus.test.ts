@@ -410,3 +410,100 @@ test('a press on the background of a chat in a form puts it in focus', { timeout
   assert.equal(await button.getAttribute('aria-pressed'), 'false')
   assert.deepEqual(errors, [])
 })
+
+test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the page', { timeout: 90000 }, async t => {
+  const filler = 'Some text of the page.\n\n'.repeat(40)
+  const proj = await project({ pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}` } })
+  const { browser: b, page } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 0; i < 30; i++) say(proj, 'talk', `Message ${i}: a line of talk from the agent.`)
+  await page.setViewportSize({ width: 1000, height: 1000 })
+  await page.goto(proj.url('p'))
+  const win = page.locator('.wp-chat-window[data-chat=talk]')
+  const scroller = win.locator('.wp-chat-home .wp-chat-messages')
+  await until('its messages', async () => ((await win.locator('.wp-chat-message').count()) === 30 ? true : null))
+  await scroller.scrollIntoViewIfNeeded()
+  await until('at the newest', async () =>
+    (await scroller.evaluate(s => s.scrollHeight - s.scrollTop - s.clientHeight)) < 2 ? true : null,
+  )
+  const box = (await scroller.boundingBox())!
+  const top = () => scroller.evaluate(s => s.scrollTop)
+  const bar = win.locator('.wp-window-bar')
+  const hint = () => bar.evaluate(el => getComputedStyle(el, '::after').opacity)
+
+  // the hint shows while the pointer is on the background
+  await page.mouse.move(box.x + box.width - 6, box.y + box.height / 2)
+  await page.mouse.move(box.x + box.width - 7, box.y + box.height / 2)
+  await until('the hint', async () => (Number(await hint()) > 0 ? true : null))
+  assert.match((await bar.getAttribute('data-wp-scroll-hint-text')) ?? '', /scroll/)
+
+  // plain wheel: the page, not the list
+  await page.mouse.move(box.x + box.width / 2, box.y + 10)
+  const list0 = await top()
+  const y0 = await page.evaluate(() => scrollY)
+  await page.mouse.wheel(0, -150)
+  await page.waitForTimeout(300)
+  assert.notEqual(await page.evaluate(() => scrollY), y0, 'the page scrolled')
+  assert.equal(await top(), list0, 'the list did not')
+
+  // Alt + wheel: the list, not the page, and the button to the newest shows
+  await scroller.scrollIntoViewIfNeeded()
+  const box2 = (await scroller.boundingBox())!
+  await page.mouse.move(box2.x + box2.width / 2, box2.y + 10)
+  const y1 = await page.evaluate(() => scrollY)
+  await page.keyboard.down('Alt')
+  await page.mouse.wheel(0, -200)
+  await page.waitForTimeout(300)
+  await page.keyboard.up('Alt')
+  assert.ok((await top()) < list0 - 100, 'the list scrolled up')
+  assert.equal(await page.evaluate(() => scrollY), y1, 'the page did not')
+  assert.equal(await scroller.evaluate(s => s.hasAttribute('data-wp-below')), true, 'the pill to the newest shows')
+  assert.equal(await win.evaluate(w => w.hasAttribute('data-wp-focus')), false, 'not in focus')
+
+  // put in focus, it shows the same messages
+  const before = await top()
+  await win.locator('[data-wp-chat-focus]').click()
+  await page.waitForTimeout(300)
+  assert.ok(Math.abs((await top()) - before) < 40, 'the same place in focus')
+  await win.locator('[data-wp-chat-focus]').click()
+
+  // Alt + wheel over plain page text still scrolls the page
+  await page.evaluate(() => scrollTo(0, 0))
+  await page.mouse.move(300, 300)
+  await page.keyboard.down('Alt')
+  await page.mouse.wheel(0, 200)
+  await page.waitForTimeout(300)
+  await page.keyboard.up('Alt')
+  assert.ok((await page.evaluate(() => scrollY)) > 0, 'the page scrolled with Alt over text')
+})
+
+test('Shift + press on a chat background docks it; a plain press focuses it', { timeout: 90000 }, async t => {
+  const proj = await project({ pages: { p: `# P\n\n${'Some text.\n\n'.repeat(10)}:::chat{name=talk}\n:::\n` } })
+  const { browser: b, page } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 0; i < 3; i++) say(proj, 'talk', `Message ${i}.`)
+  await page.setViewportSize({ width: 1000, height: 900 })
+  await page.goto(proj.url('p'))
+  const win = page.locator('.wp-chat-window[data-chat=talk]')
+  await until('messages', async () => ((await win.locator('.wp-chat-message').count()) === 3 ? true : null))
+  const box = (await win.locator('.wp-chat-home .wp-chat-messages').boundingBox())!
+  const spot = { x: box.x + box.width - 6, y: box.y + box.height - 4 }
+  // nothing to scroll: no hint
+  await page.mouse.move(spot.x, spot.y)
+  await page.mouse.move(spot.x - 1, spot.y)
+  await page.waitForTimeout(200)
+  assert.equal(await win.evaluate(w => w.hasAttribute('data-wp-scroll-hint')), false, 'no hint without more messages')
+  await page.mouse.click(spot.x, spot.y)
+  assert.equal(await win.evaluate(w => w.hasAttribute('data-wp-focus')), true, 'a plain press focuses')
+  await page.keyboard.down('Shift')
+  await page.mouse.click(spot.x, spot.y)
+  await page.keyboard.up('Shift')
+  await until('docked', async () => (await win.evaluate(w => w.hasAttribute('data-wp-docked'))) || null)
+  assert.equal(await win.evaluate(w => w.hasAttribute('data-wp-focus')), false)
+})

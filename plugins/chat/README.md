@@ -108,9 +108,12 @@ below are unread, and a line labelled "new" marks where they begin until they
 are read. A message that comes in leaves a reader who has scrolled up where they
 are. It stays in focus across the page's updates and across visits: a reload
 or a return puts the chat back in focus (kept in the browser's storage, one
-name per page), at its newest message. With ⌘ (Ctrl) held, the messages'
+name per page), at its newest message. With Shift held, the messages'
 background is the dock's handle instead: the ↘ lights, not the focus button,
-and a click docks the chat (out of focus first). A
+and a click docks the chat (out of focus first). With Alt (Option) held, the
+wheel over a chat scrolls its messages without putting it in focus (a small
+hint in its header says so while the pointer is on them); without Alt the wheel
+scrolls the page. A
 chat that `fill`s, and the docked chat, scroll as they always do.
 
 `fill` makes a chat take the height of what holds it: a grid's card, a tab,

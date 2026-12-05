@@ -388,8 +388,8 @@ function Chat(props: ChatProps) {
       const taken = e.target.closest('.wp-chat-bubble, a, button, input, textarea, select, label, form')
       return !taken || !list.contains(taken)
     }
-    // with ⌘ (Ctrl elsewhere) held it is the dock's handle instead: the press docks it, and the ↘ lights
-    const mod = (e: { metaKey: boolean; ctrlKey: boolean }) => e.metaKey || e.ctrlKey
+    // with Shift held it is the dock's handle instead: the press docks it, and the ↘ lights
+    const mod = (e: { shiftKey: boolean }) => e.shiftKey
     const press = (e: MouseEvent) => {
       // not at the end of selecting text
       if (!background(e) || getSelection()?.isCollapsed === false) return
@@ -399,12 +399,23 @@ function Chat(props: ChatProps) {
       } else toggle()
     }
     // lit while the pointer is on it (style.css lights the button by it), as on the button itself;
-    // which one, by ⌘ held or not, also as it is pressed or let go over it
+    // which one, by Shift held or not, also as it is pressed or let go over it
     let over_ = false
     let held = false
     const light = () => {
       win!.toggleAttribute('data-wp-focus-hover', over_ && !(held && !bare()))
       win!.toggleAttribute('data-wp-dock-hover', over_ && held && !bare())
+      // the hint for Alt + wheel (style.css): only where there is something to scroll to, and the list
+      // is not already scrolling by itself
+      win!.toggleAttribute(
+        'data-wp-scroll-hint',
+        over_ &&
+          !props.fill &&
+          !win!.hasAttribute('data-wp-focus') &&
+          !win!.hasAttribute('data-wp-docked') &&
+          !win!.hasAttribute('data-wp-collapsed') &&
+          scroller.scrollHeight > scroller.clientHeight + 2,
+      )
     }
     const over = (e: PointerEvent) => {
       over_ = background(e)
@@ -416,7 +427,7 @@ function Chat(props: ChatProps) {
       light()
     }
     const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Meta' && e.key !== 'Control') return
+      if (e.key !== 'Shift') return
       held = mod(e)
       if (over_) light()
     }
@@ -424,6 +435,18 @@ function Chat(props: ChatProps) {
       held = false
       light()
     }
+    // Alt (Option) and the wheel over the chat scroll its messages without putting it in focus: the
+    // list is overflow-hidden, but its scrollTop can still be set. Plain, the wheel goes to the page.
+    // (`remember` and `follow` listen to the list's scroll event, which this fires like any scroll.)
+    const wheel = (e: WheelEvent) => {
+      if (!e.altKey || props.fill || home.closest('.wp-chat-bubble')) return
+      if (['data-wp-focus', 'data-wp-docked', 'data-wp-collapsed'].some(a => win!.hasAttribute(a))) return
+      if (scroller.scrollHeight <= scroller.clientHeight) return
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? scroller.clientHeight : 1
+      e.preventDefault()
+      scroller.scrollTop += (e.deltaY || e.deltaX) * unit
+    }
+    win!.addEventListener('wheel', wheel, { passive: false })
     document.addEventListener('keydown', key)
     document.addEventListener('keyup', key)
     window.addEventListener('blur', blurred)
@@ -651,7 +674,9 @@ function Chat(props: ChatProps) {
       data-wp-fill={props.fill ? '' : undefined}
     >
       <Show when={!props.fill}>
-        <div class="wp-window-bar">
+        {/* data-wp-scroll-hint-text: what the bar hints at while the pointer is on the messages'
+          background (style.css draws it as generated content, so it is no text of the bar) */}
+        <div class="wp-window-bar" data-wp-scroll-hint-text={scrollHint}>
           {/* folds the window to its bar and unfolds it, as a click on the bar does: the reader's,
             kept in this browser (src/client/page/window.ts, which also hides it where nothing folds); a
             span as a button, as a form's chevron is (plugins/form), the chat being in a form too */}
@@ -714,6 +739,12 @@ function Chat(props: ChatProps) {
     </div>
   )
 }
+
+/** What the hint says of Alt + wheel: ⌥ on a Mac, Alt elsewhere. */
+const scrollHint = (() => {
+  const nav = navigator as Navigator & { userAgentData?: { platform?: string } }
+  return /mac|iphone|ipad/i.test(nav.userAgentData?.platform || navigator.platform || '') ? '⌥ scroll' : 'Alt scroll'
+})()
 
 /** A message: the reader's as markdown; the agent's as a small page, every block and all (Api.message). */
 function Bubble(props: { text: string; event?: WpEvent; quiet?: boolean }) {
