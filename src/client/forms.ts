@@ -30,6 +30,7 @@ import type { ActionPlace, Api, FormState, FormStatus } from '../define'
 import { STATES, settleNested, settleOf, isQuestionName, questionState } from '../status.ts'
 import { reactive } from './reactive'
 import { storageKey } from './base.ts'
+import { setAttr, setData, setText } from './dom'
 
 type Data = Record<string, unknown>
 
@@ -155,7 +156,7 @@ function restoreLast(prefill: boolean) {
   for (const form of forms()) {
     const last = api.last(form.getAttribute('name')!)
     if (!last) continue
-    form.dataset.wpSent = last.action ?? ''
+    setData(form, 'wpSent', last.action ?? '')
     if (prefill && !keepsOwnFields(form)) writeForm(form, last.data)
   }
 }
@@ -376,10 +377,9 @@ function showPresses() {
       line.setAttribute('role', 'status')
       after.after(line)
     }
-    line.textContent = d.text
-    line.dataset.wpDelivery = d.state
-    if (d.state === 'late') line.dataset.kind = 'warn'
-    else delete line.dataset.kind
+    setText(line, d.text)
+    setData(line, 'wpDelivery', d.state)
+    setData(line, 'kind', d.state === 'late' ? 'warn' : null)
   }
 }
 
@@ -410,13 +410,11 @@ function showStatus(form: HTMLFormElement) {
   const button = sendButtons(form).at(-1)
   if (!text || !button) return void el?.remove()
   if (!el) el = Object.assign(document.createElement('span'), { className: 'wp-form-status' })
-  el.setAttribute('role', 'status')
+  setAttr(el, 'role', 'status')
   if (el.previousElementSibling !== button) button.after(el)
-  el.textContent = text[0]
-  if (text[1]) el.dataset.kind = text[1]
-  else delete el.dataset.kind
-  if (text[1] === 'bad') delete el.dataset.wpDelivery
-  else el.dataset.wpDelivery = delivery!.state
+  setText(el, text[0])
+  setData(el, 'kind', text[1] ?? null)
+  setData(el, 'wpDelivery', text[1] === 'bad' ? null : delivery!.state)
 }
 
 const ATTR: Record<FormState, string> = {
@@ -443,7 +441,7 @@ function showHold(form: HTMLFormElement, reason: string | null) {
     el.setAttribute('role', 'note')
     body.prepend(el)
   }
-  el.textContent = reason ? `⏸ on hold: ${reason}` : '⏸ on hold'
+  setText(el, reason ? `⏸ on hold: ${reason}` : '⏸ on hold')
 }
 
 /**
@@ -528,13 +526,12 @@ function mark() {
     for (const st of STATES) form.toggleAttribute(ATTR[st], st === state)
     const hold = state === 'held' ? (holds.get(form) ?? null) : null
     // held: the attribute says why
-    if (hold) form.setAttribute(ATTR.held, hold.reason)
+    if (hold) setAttr(form, ATTR.held, hold.reason)
     showHold(form, hold ? hold.reason : null)
     // settled by a chat message: the link to it
     const by = state === 'settled' ? settleOf(name, api.events())?.data?.message : null
     showSettled(form, typeof by === 'string' ? by : null)
-    if (state === 'received' || state === 'handled') form.dataset.wpOutcome = outcome(last!.data, last!.action)
-    else delete form.dataset.wpOutcome
+    setData(form, 'wpOutcome', state === 'received' || state === 'handled' ? outcome(last!.data, last!.action) : null)
     showStatus(form)
     return { form, name, state, last, hold }
   })
@@ -588,7 +585,7 @@ export function trackForms(el: HTMLElement, pageId: string, core: Api) {
     for (const form of fresh) {
       const last = api.last(form.getAttribute('name')!)
       if (!last) continue
-      form.dataset.wpSent = last.action ?? ''
+      setData(form, 'wpSent', last.action ?? '')
       if (!keepsOwnFields(form)) writeForm(form, last.data)
     }
     restoreDrafts()

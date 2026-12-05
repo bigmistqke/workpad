@@ -6,6 +6,7 @@
 // item showing (style.css), so a switch can change the page's length; where the page is then is the
 // browser's (its scroll anchoring, and the end of a page that got shorter), never moved from here.
 import type { Api, PageHandle, PluginMount } from '../../src/define'
+import { setAttr } from '../../src/client/dom'
 
 const windows = () => [...document.querySelectorAll<HTMLElement>('#wp-main .wp-tabs-window')]
 const items = (win: HTMLElement) => [
@@ -29,13 +30,13 @@ function show(win: HTMLElement, place: number, i: number, focus = false) {
   const n = Math.max(all.length, 1)
   i = Math.min(Math.max(i, 0), n - 1)
   at.set(place, { key: all[i]?.dataset.key ?? null, index: i })
-  win.setAttribute('data-wp-tab', String(i))
+  setAttr(win, 'data-wp-tab', String(i))
   all.forEach((item, k) => item.toggleAttribute('data-wp-current', k === i))
   const tabs = tabsOf(win)
   tabs.forEach((tab, k) => {
-    tab.setAttribute('aria-selected', String(k === i))
+    setAttr(tab, 'aria-selected', String(k === i))
     // one tab in the page's tab order: the one showing (ARIA's roving tabindex)
-    tab.tabIndex = k === i ? 0 : -1
+    setAttr(tab, 'tabindex', k === i ? '0' : '-1')
   })
   // the tab showing in view, in a row too long for the header: the row scrolls, never the page
   const tab = tabs[i]

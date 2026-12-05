@@ -16,6 +16,7 @@
 import type { Api } from '../../define.ts'
 import { partOfPath } from '../../parts.ts'
 import { bare } from '../base'
+import { setAttr } from '../dom'
 
 // those that can fill it: the windows with the button (a chat's or a form's has none)
 const windows = () =>
@@ -32,9 +33,10 @@ function apply() {
     win.toggleAttribute('data-wp-maximized', on)
     const button = win.querySelector<HTMLButtonElement>(':scope > .wp-window-bar [data-wp-maximize]')
     if (button) {
-      button.title = on ? 'Back into the page (Esc)' : 'Fill the window'
-      button.setAttribute('aria-label', button.title)
-      button.setAttribute('aria-pressed', String(on))
+      const title = on ? 'Back into the page (Esc)' : 'Fill the window'
+      setAttr(button, 'title', title)
+      setAttr(button, 'aria-label', title)
+      setAttr(button, 'aria-pressed', String(on))
     }
   })
   document.documentElement.toggleAttribute('data-wp-window-maximized', maximized != null)
@@ -93,9 +95,10 @@ function applyFolds() {
     if (!chevron) continue
     // a chat a finished question opened under it shows whole (waiting.ts)
     const open = !folded || !!win.closest('form[data-wp-folded]')
-    chevron.setAttribute('aria-expanded', String(open))
-    chevron.title = open ? 'Fold' : 'Unfold'
-    chevron.setAttribute('aria-label', chevron.title)
+    const title = open ? 'Fold' : 'Unfold'
+    setAttr(chevron, 'aria-expanded', String(open))
+    setAttr(chevron, 'title', title)
+    setAttr(chevron, 'aria-label', title)
   }
 }
 

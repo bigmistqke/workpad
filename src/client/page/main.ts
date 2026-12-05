@@ -3,6 +3,7 @@
 // state). Comments are a plugin of their own. Framework-free: an island's client module exports
 // mount(element, props, api) (see types.ts).
 import morphdom from 'morphdom'
+import { setData } from '../dom'
 import type { Api, PageHandle, PluginMount } from '../../define.ts'
 import type { ClientApi, Mount } from '../../define.ts'
 import { carryMark, countItems, markChanged, signature, signaturesOf, trackInitial, trackUpdate } from './fresh'
@@ -184,7 +185,8 @@ function keyBlocks(parent: HTMLElement, sigs: string[]) {
     if (!sig) return
     const nth = seen.get(sig) ?? 0
     seen.set(sig, nth + 1)
-    ;(el as HTMLElement).dataset.wpBlock = `${sig}#${nth}`
+    // a write of the same key still counts as a mutation (src/client/dom.ts)
+    setData(el as HTMLElement, 'wpBlock', `${sig}#${nth}`)
   })
 }
 

@@ -20,6 +20,7 @@ import { CHAT_ICON } from '../../icons.ts'
 import { follow } from '../follow'
 import { bottomBar } from './bar'
 import { liftToasts } from './lift'
+import { setAttr, setHidden, setText } from '../dom'
 // (each needs the other only once the page runs: waiting.ts asks whether a chat is docked)
 import { question } from './waiting'
 
@@ -68,8 +69,8 @@ export const oneLine = (text: string) =>
 
 /** Set a chat's unread badge (base.css .wp-unread-badge): its number, shown only while there are any. */
 export function badge(el: HTMLElement, unread: number) {
-  el.textContent = unread ? String(unread) : ''
-  el.hidden = !unread
+  setText(el, unread ? String(unread) : '')
+  setHidden(el, !unread)
 }
 
 /**
@@ -95,7 +96,8 @@ function draw() {
   for (const w of windows()) {
     const on = w === win
     w.toggleAttribute('data-wp-docked', on)
-    w.querySelector('[data-wp-chat-dock]')?.setAttribute('aria-pressed', String(on))
+    const dockButton = w.querySelector('[data-wp-chat-dock]')
+    if (dockButton) setAttr(dockButton, 'aria-pressed', String(on))
   }
   // a finished question's bar for the chat (page/waiting.ts): in the dock too
   for (const bar of main.querySelectorAll<HTMLElement>('.wp-folded-chat[data-chat]'))

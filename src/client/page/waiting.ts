@@ -17,6 +17,7 @@ import { CHAT_ICON, LATE_ICON, QUESTION_ICON } from '../../icons.ts'
 import { isQuestionName, settleOf } from '../../status.ts'
 import { answerParts } from '../forms'
 import { bare } from '../base'
+import { setAttr, setHidden, setText } from '../dom'
 import { land, reveal } from '../scroll'
 import { cycle, topOf, type Cycle } from './cycle'
 import { badge, isDocked, oneLine, undock } from './dock'
@@ -130,7 +131,7 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
     form.prepend(el)
   }
   const chats = chatsOf(form)
-  el.querySelector('.wp-folded-question')!.textContent = question(form)
+  setText(el.querySelector('.wp-folded-question')!, question(form))
   // The answer. One answer and no button: it is the answer. Else the button it was sent with (or
   // "answered"), and each answer a line under it. Nothing chosen, only written: the text, said once.
   // Settled: the message that settled it, else where it was settled.
@@ -159,14 +160,16 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
     // who has it, while one has it ("received by …"); handled, the ✓ says it all
     how = state === 'received' ? (api.delivery().get(last!.id)?.text ?? 'received') : ''
   }
-  el.querySelector('.wp-folded-how')!.textContent = how
-  el.querySelector('.wp-folded-choice')!.textContent = head
+  setText(el.querySelector('.wp-folded-how')!, how)
+  setText(el.querySelector('.wp-folded-choice')!, head)
   const choices = el.querySelector<HTMLElement>('.wp-folded-choices')!
-  choices.replaceChildren(...list.map(c => Object.assign(document.createElement('li'), { textContent: c })))
-  choices.hidden = !list.length
+  // the lines in place: the list is rebuilt only when they differ
+  if (choices.children.length !== list.length || list.some((c, i) => choices.children[i].textContent !== c))
+    choices.replaceChildren(...list.map(c => Object.assign(document.createElement('li'), { textContent: c })))
+  setHidden(choices, !list.length)
   const text = el.querySelector<HTMLElement>('.wp-folded-text')!
-  text.textContent = written.join('\n\n')
-  text.hidden = !written.length
+  setText(text, written.join('\n\n'))
+  setHidden(text, !written.length)
   // a bar at its foot for each of its chats, in their order; none without a chat
   const unread = api.unread()
   const bars = chats.map(win => {
@@ -195,7 +198,7 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
     const own = chat === win.dataset.form
     const said = api.events().filter(e => e.type === 'chat:message' && e.data.chat === chat).length
     const title = own ? (said ? `${said} message${said === 1 ? '' : 's'}` : '') : win.dataset.title || chat
-    bar.querySelector('.wp-window-title')!.textContent = title
+    setText(bar.querySelector('.wp-window-title')!, title)
     // the count of the question's own chat reads as a note, not as a title (base.css)
     bar.toggleAttribute('data-wp-own', own)
     badge(bar.querySelector<HTMLElement>('.wp-unread-badge')!, fresh)
@@ -204,13 +207,12 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
     bar.toggleAttribute('data-wp-docked', docked)
     // open here: its window shows under the card instead (base.css)
     bar.toggleAttribute('data-wp-unfolded', unfolded.has(chat))
-    bar
-      .querySelector('.wp-folded-chat-open')!
-      .setAttribute(
-        'aria-label',
-        `chat${own ? ' about this question' : ` ${title}`}${fresh ? `, ${fresh} unread` : ''}${docked ? ', in the dock: bring it back' : ': open it here'}`,
-      )
-    bar.querySelector('.wp-folded-chat-dock')!.setAttribute('aria-pressed', String(docked))
+    setAttr(
+      bar.querySelector('.wp-folded-chat-open')!,
+      'aria-label',
+      `chat${own ? ' about this question' : ` ${title}`}${fresh ? `, ${fresh} unread` : ''}${docked ? ', in the dock: bring it back' : ': open it here'}`,
+    )
+    setAttr(bar.querySelector('.wp-folded-chat-dock')!, 'aria-pressed', String(docked))
     return bar
   })
   for (const old of el.querySelectorAll(':scope > .wp-folded-chat'))
@@ -264,7 +266,7 @@ function markUnfolded(form: HTMLFormElement) {
   for (const win of chatsOf(form)) {
     const on = folded && unfolded.has(win.dataset.chat!)
     win.toggleAttribute('data-wp-unfolded', on)
-    if (on) for (let p = win.parentElement; p && p !== form; p = p.parentElement) p.setAttribute('data-wp-path', '')
+    if (on) for (let p = win.parentElement; p && p !== form; p = p.parentElement) setAttr(p, 'data-wp-path', true)
   }
 }
 
