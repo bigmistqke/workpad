@@ -2,12 +2,16 @@ Columns side by side, as on a kanban board: one per item, an
 `:::item[Title]` container, a window with its title in the bar (without a
 label, a column without a bar). The column's body is any markdown, other
 blocks included. The block takes one colon more than its items:
-`::::columns` around `:::item`. A column per follow-up, per stage, per
-person.
+`::::columns` around `:::item`. A column per stage, per person.
 
 The row runs wider than the text, up to the page's width, and scrolls
 sideways when its columns don't fit. A column taller than its cap scrolls
 itself, its bar staying on top. The overview's board is laid out the same.
+
+Keep it to a few short columns. Columns that are long or many put a
+scrollbar inside a scrollbar, sideways for the row and down in each column,
+and the reader loses their place. A list of forms or notes reads better
+one under another, without the block.
 
 A `:::form` directly in the block is a column as it is, its bar the
 column's: it folds, answers and folds up finished as anywhere on the page.
