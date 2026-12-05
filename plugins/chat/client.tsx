@@ -438,6 +438,7 @@ function Chat(props: ChatProps) {
               type="button"
               class="wp-window-button"
               data-wp-chat-dock
+              data-wp-frame="dock-button"
               title="Dock it: keep it at the bottom right while you scroll"
               aria-label="dock"
               onClick={dock}

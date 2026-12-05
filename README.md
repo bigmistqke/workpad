@@ -665,6 +665,26 @@ Every colour is a `light-dark()` pair, so one line sets it for both themes:
 :root { --text-size: 14px; --rhythm: 1em; }
 ```
 
+### Hooks a stylesheet can count on
+
+A project's stylesheet (or a page's own, see below) can find the page's frame
+and its blocks by attribute, not by class name:
+
+- `data-wp-frame="header"` the bar at the top, `bar` the bar at the bottom
+  right, `outline` ☰'s panel, `dock` the docked chat, `toasts` the toasts
+  at the top right, `dock-button` the ↘ in a chat's bar. `dock` exists once a
+  chat is docked and `toasts` once one is shown;
+- `data-block="<block name>"` on every block (`data-block="form"`,
+  `data-block="alert"`, ...).
+
+```css
+[data-wp-frame] { display: none }               /* the page, without its frame */
+[data-wp-frame="bar"], [data-block="comments"] { display: none }
+```
+
+These change only as a breaking change. Class names (`.wp-nav`, `#wp-bar`)
+are not a promise.
+
 The built-in plugins are alert, ansi, badge, chat, code, columns, comments, details, draft,
 forge, form, grid, iframe, lightbox, mermaid, progress, quiet, tabs, timeline, toc and window: every
 project has them, and `workpad docs` shows how to write each. A config's `plugins` add to

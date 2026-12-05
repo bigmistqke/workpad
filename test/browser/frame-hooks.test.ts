@@ -1,0 +1,43 @@
+// The page's frame is marked with `data-wp-frame`, so a stylesheet finds its parts without class names.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { browser, project, until } from './project.ts'
+
+const PAGE = '# Session\n\n:::form{name=pick}\nWhich one?\n\n:radio[a]{name=x}\n:radio[b]{name=x}\n:::\n\nFirst line.\n'
+
+test('each part of the frame has its data-wp-frame, and one rule hides them all', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { s: PAGE } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.goto(proj.url('s'))
+  await until('the bar', () => page.locator('#wp-bar').count())
+  const frame = (name: string) => page.locator(`[data-wp-frame="${name}"]`)
+  const on = (name: string) => frame(name).evaluateAll(els => els.map(el => el.id || el.className || el.tagName))
+  assert.deepEqual(await on('header'), ['wp-nav'])
+  assert.deepEqual(await on('bar'), ['wp-bar'])
+  assert.deepEqual(await on('outline'), ['wp-outline'])
+  await until('a ↘', () => frame('dock-button').count())
+  assert.deepEqual(await on('dock'), [], 'no dock until a chat is docked')
+  await frame('dock-button').first().click()
+  await until('the dock', () => frame('dock').count())
+  assert.deepEqual(await on('dock'), ['wp-dock'])
+  assert.equal(
+    await page.locator('[data-wp-chat-dock]:not([data-wp-frame="dock-button"])').count(),
+    0,
+    'every ↘ is marked',
+  )
+  assert.ok(await frame('header').isVisible())
+  assert.ok(await frame('bar').isVisible())
+
+  await page.addStyleTag({ content: '[data-wp-frame] { display: none }' })
+  assert.equal(await frame('header').isVisible(), false)
+  assert.equal(await frame('bar').isVisible(), false)
+  assert.equal(await frame('dock').isVisible(), false)
+  assert.equal(await frame('dock-button').first().isVisible(), false)
+  assert.ok(await page.getByText('First line.').isVisible(), 'the content stays')
+  assert.deepEqual(errors, [])
+})

@@ -185,7 +185,7 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
         // no dock on a page without its chrome
         (bare()
           ? ''
-          : '<button type="button" class="wp-window-button wp-folded-chat-dock" data-wp-chat-dock ' +
+          : '<button type="button" class="wp-window-button wp-folded-chat-dock" data-wp-chat-dock data-wp-frame="dock-button" ' +
             'title="Dock it: keep it at the bottom right while you scroll" aria-label="dock">↘</button>')
     }
     const fresh = unread.filter(e => e.type === 'chat:message' && e.data.chat === chat).length

@@ -251,6 +251,7 @@ export function trackOutline(root: HTMLElement, core: Api) {
   const bar = bottomBar()
   panel = document.createElement('section')
   panel.id = ID
+  panel.dataset.wpFrame = 'outline'
   panel.className = 'wp-outline'
   panel.popover = 'auto'
   panel.setAttribute('aria-label', "the page's structure")

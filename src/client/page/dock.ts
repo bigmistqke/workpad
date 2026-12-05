@@ -174,6 +174,7 @@ export function trackDock(root: HTMLElement, core: Api) {
   current = stored()
   panel = document.createElement('section')
   panel.id = 'wp-dock'
+  panel.dataset.wpFrame = 'dock'
   // the page's window (base.css .wp-window), as the chat's own on the page
   panel.className = 'wp-window wp-chat-panel'
   panel.innerHTML = String(

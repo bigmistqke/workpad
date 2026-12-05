@@ -1966,12 +1966,15 @@ input.wp-board-search::placeholder {
    reader side by side (cycle.ts: .wp-bar-pill, each a count pill), then a rule and ☰. Above the page
    and what floats on it (comment threads: 20), under what fills the window (a maximized frame: 40, a
    lightbox or the terminal drawer: 50). */
+/* its display has no weight, so a stylesheet's `[data-wp-frame] { display: none }` hides it */
+:where(#wp-bar) {
+  display: flex;
+}
 #wp-bar {
   position: fixed;
   right: 16px;
   bottom: calc(16px + var(--wp-inset-bottom, 0px));
   z-index: 30;
-  display: flex;
   align-items: center;
   gap: var(--space-xs);
   max-width: calc(100vw - 32px);
@@ -2313,11 +2316,13 @@ input.wp-board-search::placeholder {
 }
 /* the docked chat (dock.ts): a window (.wp-window) fixed above the bar, which stays while the page
    scrolls, its messages scrolling inside it, never the page */
+:where(.wp-chat-panel.wp-window) {
+  display: flex;
+}
 .wp-chat-panel.wp-window {
   position: fixed;
   inset: auto 16px calc(16px + var(--wp-inset-bottom, 0px) + 46px) auto;
   z-index: 30;
-  display: flex;
   margin: 0;
   padding: 0;
   width: min(28rem, calc(100vw - 32px));

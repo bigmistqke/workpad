@@ -22,6 +22,7 @@ export function bottomBar(): Bar {
   if (bar?.el.isConnected) return bar
   const el = document.createElement('nav')
   el.id = 'wp-bar'
+  el.dataset.wpFrame = 'bar'
   el.setAttribute('aria-label', 'what waits on this page')
   const pills = document.createElement('div')
   pills.className = 'wp-bar-pills'

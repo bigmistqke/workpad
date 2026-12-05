@@ -936,7 +936,7 @@ export function createRender(
     // folders, when it was updated, whether it is live)
     const nav =
       ctx.live === false
-        ? html`<nav class="wp-nav">
+        ? html`<nav class="wp-nav" data-wp-frame="header">
             <span>${ctx.project.name}</span><span data-wp-slot="header"></span
             ><button
               type="button"
@@ -945,7 +945,7 @@ export function createRender(
               aria-label="Theme"
             ></button>
           </nav>`
-        : html`<nav class="wp-nav">
+        : html`<nav class="wp-nav" data-wp-frame="header">
             <span>${crumbs(page.id, ctx.entry?.label || ctx.project.name, ctx.base ?? '', ctx.entry)}${part?.found && html` / <span class="wp-part">${part.label}</span>`}</span
             >${page.mtime != null && html`<span class="wp-meta">updated <time id="wp-updated" data-ts="${page.mtime}"></time></span>`}<span
               data-wp-slot="header"

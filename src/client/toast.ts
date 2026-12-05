@@ -15,6 +15,7 @@ function place(corner: HTMLElement) {
   if (box?.isConnected) return box
   box = document.createElement('div')
   box.className = 'wp-toasts'
+  box.dataset.wpFrame = 'toasts'
   box.setAttribute('role', 'status')
   box.setAttribute('aria-live', 'polite')
   corner.append(box)
