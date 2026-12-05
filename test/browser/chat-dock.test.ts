@@ -105,7 +105,8 @@ test(
     // and settles its question from there
     await panel.locator('.wp-chat-settle').click()
     await until('settled', () => proj.events().find(e => e.type === 'form:settle' && e.data.form === 'pick') ?? null)
-    await panel.locator('.wp-chat-settle', { hasText: 'Reopen' }).waitFor()
+    // settled, its chat has no Settle, and no Reopen: the question opens again by unfolding it
+    await until('no Settle', async () => (await panel.locator('.wp-chat-settle').count()) === 0 || null)
 
     // docked after a reload; settled, its question's bar for it says so, and brings it back under it
     await page.reload()

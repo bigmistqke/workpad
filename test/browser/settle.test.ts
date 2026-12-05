@@ -54,7 +54,7 @@ test('settle: the open questions, or those named; dimmed, uncounted, out of stat
   assert.deepEqual(errors, [])
 })
 
-test("the reader's Settle in a form's chat: by their message or none; handed to the agent; Reopen opens it again", { timeout: 60000 }, async t => {
+test("the reader's Settle in a form's chat: by their message or none; handed to the agent; settled, no Settle or Reopen there", { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: `# P\n\n${FORM('logger')}\n${FORM('cache')}` } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
@@ -77,26 +77,13 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
   assert.deepEqual(settle.data, { form: 'logger', message: message.id })
   await until('logger settled', () => page.locator('form[name=logger][data-wp-settled]').count().then(n => n === 1 || null))
   assert.equal(await page.locator('form[name=logger] .wp-form-settled a').getAttribute('href'), `#message:${message.id}`)
-  await until('it reads Reopen', () => button('logger', 'Reopen').count().then(n => n === 1 || null))
-  assert.equal(await button('logger', 'Settle').count(), 0)
+  // settled: neither Settle nor Reopen in its chat (it opens again by unfolding it and answering)
+  await until('no Settle', () => button('logger', 'Settle').count().then(n => n === 0 || null))
+  assert.equal(await button('logger', 'Reopen').count(), 0)
 
   // the agent is handed it like an answer
   const heard = proj.run(['listen', '--wait', '--page', 'p', '--timeout', '10'])
   assert.ok(heard.stdout.split('\n').some(l => l && JSON.parse(l).type === 'form:settle'), heard.stdout)
-
-  // settled, it is a finished question's box; its chat, opened under it, has Reopen: open again, Settle back
-  await page.waitForSelector('form[name=logger][data-wp-folded] .wp-folded')
-  await page.locator('form[name=logger] .wp-folded-chat-open').click()
-  const panel = page.locator('form[name=logger] .wp-chat-window[data-chat=logger]')
-  await panel.locator('.wp-chat-settle', { hasText: 'Reopen' }).click()
-  await until('logger open', () => page.locator('form[name=logger][data-wp-open]').count().then(n => n === 1 || null))
-  await until('Settle back', () => button('logger', 'Settle').count().then(n => n === 1 || null))
-  assert.equal(await page.locator('form[name=logger] .wp-form-settled').count(), 0)
-  assert.ok(proj.events().some(e => e.type === 'form:reopen' && e.data.form === 'logger'))
-  // handed to the agent too, and counted received
-  const reopened = proj.run(['listen', '--wait', '--page', 'p', '--timeout', '10'])
-  assert.ok(reopened.stdout.split('\n').some(l => l && JSON.parse(l).type === 'form:reopen'), reopened.stdout)
-  assert.doesNotMatch(proj.cli('status', '--page', 'p'), /no agent received/)
 
   // an empty box: it just settles
   await button('cache', 'Settle').click()

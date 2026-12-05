@@ -75,7 +75,7 @@ let dismissed: Set<string> | null = null
 // A finished question folds, whether the reader answered it with the form (an agent received it, or
 // handled it) or it was settled in its chat (or elsewhere: `workpad settle`). The form is a window
 // (plugins/form); folded, it shows instead its card: a bar (the chevron, ✓, the question's first
-// sentence, how it was decided when that says more than the ✓, "received by …" or "in the chat"),
+// sentence, how it was decided when that says more than the ✓, "received by …"),
 // the answer after a ↳, and a bar at its foot for each of its chats (base.css .wp-window-foot): its
 // name and how many of its messages are unread, or "in the dock" while it is docked (page/dock.ts
 // marks it). The window holds none of their messages: the chats stay in the form, hidden, so an
@@ -159,7 +159,8 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
       : chats.length
         ? 'settled in the chat'
         : 'answered elsewhere'
-    how = chats.length ? 'in the chat' : ''
+    // that it was decided in its chat goes without saying: the card's first line is the message
+    how = ''
   } else {
     const parts = answerParts(last!.data, last!.action, form)
     written = parts.written

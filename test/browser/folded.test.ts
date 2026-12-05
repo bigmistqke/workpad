@@ -207,7 +207,7 @@ test('folded: a question settled in its chat is the same box: the settling line,
   await page.waitForSelector('form[name=logger][data-wp-settled][data-wp-folded] .wp-folded')
   const box = form.locator('.wp-folded')
   assert.equal(await box.locator('.wp-folded-question').textContent(), 'Which logger?')
-  assert.equal(await box.locator('.wp-folded-how').textContent(), 'in the chat')
+  assert.equal(await box.locator('.wp-folded-how').textContent(), '', 'that it was in the chat goes without saying')
   assert.equal(await box.locator('.wp-folded-choice').textContent(), 'Pino, for its speed; console + jq stays for scripts.')
   assert.ok(await form.locator('input[value=pino]').isHidden(), 'no greyed options')
   assert.ok(await form.locator('.wp-chat-window').isHidden(), 'no chat open below')
@@ -223,12 +223,12 @@ test('folded: a question settled in its chat is the same box: the settling line,
   assert.equal(await page.textContent('form[name=cache] .wp-folded-choice'), 'settled in the chat')
   assert.equal(await reads(page.locator('form[name=cache] .wp-folded-chat')), '↘', 'the bubble alone: no title, no "0 messages"')
 
-  // unfolded: the form again, its options and its chat window, Reopen there
+  // unfolded: the form again, its options and its chat window, no Reopen there (answering opens it)
   await form.locator('.wp-folded-bar > [data-wp-unfold]').click()
   await until('unfolded', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
   assert.ok(await form.locator('input[value=pino]').isVisible())
   assert.ok(await form.locator('.wp-chat-window').isVisible())
-  assert.ok(await form.locator('.wp-chat-settle', { hasText: 'Reopen' }).isVisible())
+  assert.equal(await form.locator('.wp-chat-settle').count(), 0)
   assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-settled')), 'still settled: unfolding only shows it on the page')
   assert.deepEqual(errors, [])
 })

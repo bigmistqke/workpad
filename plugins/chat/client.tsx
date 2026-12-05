@@ -3,7 +3,7 @@
 // is a `chat:message` event, never an answer, so talking about a form's choice never makes it. But
 // under a form, an agent's message marked `answer` has a button that answers the form with its
 // text, for an answer the two settled on in the chat that is none of the form's options. Under an
-// open form, Settle beside Ask settles it, by what is in the box if anything; settled, Reopen.
+// open form, Settle beside Ask settles it, by what is in the box if anything.
 //
 // A chat is a window where it is (the page's .wp-window; in a form, a band across the form's window):
 // a title bar with its title, how many of its messages are unread (the badge, only while there are
@@ -283,13 +283,13 @@ function Chat(props: ChatProps) {
       })
     }
   }
-  // Under a form: where it stands, for Settle (while it waits for the reader) or Reopen (settled).
+  // Under a form: where it stands, for Settle (while it waits for the reader). A settled one opens
+  // again by unfolding it and answering (page/waiting.ts), not from its chat.
   // The reader's settle is handed to the agent like an answer (status.ts, READER_SETTLE); with
   // text in the box, that message is what settled it
   const state = () => (props.form ? wp.forms().find(f => f.name === props.form)?.state : undefined)
   const settle = (box: HTMLTextAreaElement) =>
     post(box, message => wp.append('form:settle', message ? { form: props.form, message } : { form: props.form }))
-  const reopen = () => wp.append('form:reopen', { form: props.form }).catch(err => console.error(err))
 
   let win: HTMLElement | undefined
   // the list of its messages, in the window: what scrolls on the page (not the box under it)
@@ -636,11 +636,6 @@ function Chat(props: ChatProps) {
               title="Settle this question; what is in the box says how"
             >
               Settle
-            </button>
-          </Show>
-          <Show when={state() === 'settled'}>
-            <button type="button" class="wp-chat-settle" ref={on('click', reopen)} title="Open this question again">
-              Reopen
             </button>
           </Show>
         </div>
