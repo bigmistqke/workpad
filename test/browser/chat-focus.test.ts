@@ -217,7 +217,7 @@ test(
   },
 )
 
-test('in focus, a chat ends above the docked chat', { timeout: 60000 }, async t => {
+test('in focus, a chat keeps its height when the dock opens over it', { timeout: 60000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
   const proj = await project({ pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n:::chat{name=side}\n:::\n` } })
   const { browser: b, page, errors } = await browser()
@@ -235,11 +235,13 @@ test('in focus, a chat ends above the docked chat', { timeout: 60000 }, async t 
   await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 20 || null)
   await win.locator('[data-wp-chat-focus]').click()
   await until('on', async () => ((await win.getAttribute('data-wp-focus')) === '' ? true : null))
-  const at = await page.evaluate(() => ({
-    box: document.querySelector('.wp-chat-window[data-chat=talk] textarea')!.getBoundingClientRect().bottom,
-    dock: document.getElementById('wp-dock')!.getBoundingClientRect().top,
-  }))
-  assert.ok(at.box <= at.dock, `its box above the dock ${JSON.stringify(at)}`)
+  const height = () => win.evaluate(w => Math.round(w.getBoundingClientRect().height))
+  const docked = await height()
+  // the docked chat's panel closed: the same height, it opens over the chat
+  await page.locator('.wp-chat-panel-close').click()
+  await page.locator('#wp-dock').waitFor({ state: 'hidden' })
+  await page.waitForTimeout(200)
+  assert.equal(await height(), docked, 'the same height with the dock open or closed')
   assert.deepEqual(errors, [])
 })
 

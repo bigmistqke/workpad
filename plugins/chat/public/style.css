@@ -117,17 +117,11 @@
 [data-wp-below] > .wp-chat-latest {
   display: grid;
 }
-/* on: the window from just under the page's header to above the bar and the panels over it (the
-   dock's, ☰'s: lift.ts says how high they stand), its messages taking what its box leaves */
+/* on: the window from just under the page's header to above the bar; the dock's and ☰'s panels
+   open over it and leave it as it is */
 .wp-chat-window[data-wp-focus]:not([data-wp-fill]):not(.wp-chat-bubble *):not([data-wp-docked]) {
   box-sizing: border-box;
-  height: calc(
-    100dvh - var(--wp-nav-height, 0px) -
-      max(
-        calc(62px + var(--wp-inset-bottom, 0px)),
-        calc(max(var(--wp-dock-top, 0px), var(--wp-outline-top, 0px)) + 10px)
-      )
-  );
+  height: calc(100dvh - var(--wp-nav-height, 0px) - 62px - var(--wp-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
 }
