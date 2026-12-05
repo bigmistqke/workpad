@@ -65,7 +65,7 @@ export async function project({
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-'))
   const port = await freePort()
   // its own state folder: the claims of ports (src/ports.ts) of this machine's projects don't
-  // count, so the server takes the port it is given
+  // count, so the server takes the port it is given if nothing listens there by then
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-state-'))
   const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_PORT: String(port), WORKPAD_STATE: state }
   delete env.CLAUDE_CODE_SESSION_ID
@@ -106,10 +106,21 @@ export async function project({
       : []
   }
   cli('show', Object.keys(pages)[0] ?? '/')
+  // The port it listens on, as it recorded it: the one given is only what it tries first. Free when
+  // asked for, it can be taken by then (a test run beside this one drew the same), and the server
+  // then takes the next free one. Read each time: a test that restarts it gets the one it has now.
+  const listening = () => {
+    try {
+      return Number(JSON.parse(fs.readFileSync(path.join(dir, '.workpad', 'server.json'), 'utf8')).port) || port
+    } catch {
+      return port
+    }
+  }
+  env.WORKPAD_PORT = String(listening())
   return {
     dir,
     env,
-    url: name => `http://localhost:${port}/${name}`,
+    url: name => `http://localhost:${listening()}/${name}`,
     cli,
     cliWith: (extra, ...args) =>
       execFileSync(process.execPath, [CLI, ...args], { cwd: dir, env: { ...env, ...extra }, encoding: 'utf8' }),
