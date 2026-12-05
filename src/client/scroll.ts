@@ -119,6 +119,9 @@ function goTo(found: HTMLElement | null): boolean {
  * set below the header. At once, not animated: the reader asked to be there.
  */
 export function land(target: HTMLElement) {
+  // said first, so what keeps the page still can let go (a chat in focus locks it, and takes itself
+  // out of focus for a target outside it: plugins/chat/client.tsx)
+  target.dispatchEvent(new CustomEvent('wp-land', { bubbles: true }))
   // in the docked chat's panel (page/dock.ts): at the top of the panel's messages, the page left
   // where it is
   const scroller = target.closest('.wp-chat-panel') && target.closest<HTMLElement>('.wp-chat-panel-body > *')

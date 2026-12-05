@@ -337,6 +337,11 @@ function Chat(props: ChatProps) {
       if (a.hash === location.hash) setTimeout(() => scrollToAnchor(document.getElementById('wp-root')!))
     }
   }
+  // going somewhere else on the page (the bar's or a toast's unread chat, ☰, a question's link):
+  // out of focus first, so the page can scroll there
+  const awayLand = (e: Event) => {
+    if (e.target instanceof Node && !win!.contains(e.target)) set(false)
+  }
   const awayKey = (e: KeyboardEvent) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return
     // a dialog or popover open takes its own Esc
@@ -348,6 +353,7 @@ function Chat(props: ChatProps) {
     document[act]('pointerover', awayOver)
     document[act]('click', awayClick, true)
     document[act]('keydown', awayKey as EventListener)
+    document[act]('wp-land', awayLand)
     if (!on) win!.removeAttribute('data-wp-focus-hover')
   }
   const toggle = () => {

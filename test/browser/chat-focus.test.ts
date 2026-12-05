@@ -353,6 +353,36 @@ test('in focus, the page around the chat puts it back: a click, a link and Esc',
   assert.deepEqual(errors, [])
 })
 
+test('in focus, pressing the bar unread pill takes the chat out of focus and goes to the unread message', { timeout: 90000 }, async t => {
+  const filler = 'Some text of the page.\n\n'.repeat(40)
+  const proj = await project({ pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}:::chat{name=other}\n:::\n\n${filler}` } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 0; i < 20; i++) say(proj, 'talk', `Message ${i}: a line of talk from the agent.`)
+  say(proj, 'other', 'an older message')
+  await page.setViewportSize({ width: 1000, height: 900 })
+  await page.goto(proj.url('p'))
+  const win = page.locator('.wp-chat-window[data-chat=talk]')
+  await until('its messages', async () => ((await win.locator('.wp-chat-message').count()) === 20 ? true : null))
+  await win.locator('[data-wp-chat-focus]').click()
+  await until('in focus', async () => ((await win.getAttribute('data-wp-focus')) === '' ? true : null))
+  say(proj, 'other', 'a new message, unread')
+  const pill = page.locator('#wp-bar [data-pill=unread]')
+  await pill.waitFor({ state: 'visible' })
+  await pill.click()
+  await until('out of focus', async () => ((await win.getAttribute('data-wp-focus')) === null ? true : null))
+  const other = page.locator('.wp-chat-window[data-chat=other]')
+  await until('the other chat in view', async () => {
+    const box = await other.boundingBox()
+    return box && box.y < 900 && box.y + box.height > 0 ? true : null
+  })
+  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wp-chat-focused')), false, 'the page free')
+  assert.deepEqual(errors, [])
+})
+
 test('in focus, a link to a place on the page takes the chat out of focus and goes there', { timeout: 90000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
   const proj = await project({
