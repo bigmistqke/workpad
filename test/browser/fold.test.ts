@@ -28,7 +28,9 @@ Storage: one log per project.
 const say = (proj: Project, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
-const shown = (page: Page, selector: string) => page.locator(selector).isVisible()
+const shown = (page: Page, selector: string) => page.locator(selector).first().isVisible()
+// the form's question: its body, less its chats (which a fold leaves)
+const QUESTION = 'form[name=pick] > .wp-form-body > :not(.wp-form-chat)'
 
 test(
   'open forms and chats fold to their bar, kept across a reload; going to one unfolds it',
@@ -61,7 +63,9 @@ test(
     // the form's chevron folds it: its bar, with its state; still open, still waiting
     await formChevron.click()
     assert.equal(await form.getAttribute('data-wp-collapsed'), '')
-    assert.equal(await shown(page, 'form[name=pick] > .wp-form-body'), false, 'its body hidden')
+    assert.equal(await shown(page, QUESTION), false, 'its body hidden')
+    assert.equal(await shown(page, 'form[name=pick] .wp-chat-window[data-chat=pick] > .wp-window-bar'), true, 'its chat stays')
+    assert.equal(await shown(page, 'form[name=pick] .wp-chat-window[data-chat=pick] > .wp-chat-home'), true, 'open, as it was')
     assert.equal(await form.locator(':scope > .wp-form-bar').isVisible(), true)
     assert.equal(await formChevron.getAttribute('aria-expanded'), 'false')
     const state = await form.locator('.wp-form-state').evaluate(el => getComputedStyle(el, '::before').content)
@@ -91,11 +95,11 @@ test(
     await page.reload()
     await until('folded again', () => chat.getAttribute('data-wp-collapsed').then(v => v === '' || null))
     assert.equal(await form.getAttribute('data-wp-collapsed'), '')
-    assert.equal(await shown(page, 'form[name=pick] > .wp-form-body'), false)
+    assert.equal(await shown(page, QUESTION), false)
     proj.page('p', PAGE.replace('one log per project', 'one log per page'))
     await page.waitForSelector('text=one log per page')
     assert.equal(await form.getAttribute('data-wp-collapsed'), '', 'folded after an update')
-    assert.equal(await shown(page, 'form[name=pick] > .wp-form-body'), false)
+    assert.equal(await shown(page, QUESTION), false)
     assert.equal(await chat.getAttribute('data-wp-collapsed'), '')
 
     // docked and back: folded as it was
@@ -108,7 +112,7 @@ test(
     // a link to the form unfolds it
     await page.locator('a[href="#form:pick"]').click()
     await until('unfolded by a link', () => form.getAttribute('data-wp-collapsed').then(v => v == null || null))
-    assert.equal(await shown(page, 'form[name=pick] > .wp-form-body'), true)
+    assert.equal(await shown(page, QUESTION), true)
 
     // ☰'s line for it too
     await formChevron.click()
@@ -132,7 +136,7 @@ test(
       false,
       'no chevron on a part',
     )
-    assert.equal(await shown(page, 'form[name=pick] > .wp-form-body'), true)
+    assert.equal(await shown(page, QUESTION), true)
     assert.deepEqual(errors, [])
   },
 )

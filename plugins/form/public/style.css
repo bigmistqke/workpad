@@ -92,15 +92,34 @@ form.wp-form.wp-window {
 }
 /* folded to its bar (src/client/page/window.ts marks it data-wp-collapsed: the reader's chevron or a
    click on the bar; a parked form, marked data-wp-parked while unanswered, starts so). Its bar keeps
-   its title and where it stands; a finished form folds its own way (base.css form[data-wp-folded]) */
-form.wp-form[data-wp-collapsed]:not([data-wp-folded]) > .wp-form-body {
+   its title and where it stands; a finished form folds its own way (base.css form[data-wp-folded]).
+   Only the question folds: its chats (.wp-form-chat) stay, under the bar, the talk about it going on */
+form.wp-form[data-wp-collapsed]:not([data-wp-folded]) > .wp-form-body:not(:has(> .wp-form-chat)),
+form.wp-form[data-wp-collapsed]:not([data-wp-folded]) > .wp-form-body > :not(.wp-form-chat) {
   display: none;
+}
+/* the chat right under the bar: no room between them, the band's top rule the bar's */
+form.wp-form[data-wp-collapsed]:not([data-wp-folded]) {
+  row-gap: 0;
+}
+form.wp-form[data-wp-collapsed]:not([data-wp-folded]) > .wp-form-body > :nth-child(1 of .wp-form-chat) {
+  margin-top: calc(-1 * var(--wp-window-pad));
+}
+form.wp-form[data-wp-collapsed]:not([data-wp-folded]) > .wp-form-body > :nth-child(1 of .wp-form-chat) .wp-window-band {
+  border-top: 0;
+}
+form.wp-form[data-wp-collapsed]:not([data-wp-folded]) > .wp-form-body > :nth-last-child(1 of .wp-form-chat) {
+  margin-bottom: calc(-1 * var(--wp-window-pad));
+}
+form.wp-form[data-wp-collapsed]:not([data-wp-folded]) > .wp-form-body > :nth-last-child(1 of .wp-form-chat) .wp-window-band {
+  border-bottom: 0;
+  border-radius: 0 0 var(--radius, 6px) var(--radius, 6px);
 }
 /* folded, a card of a grid is only as tall as its bar, not the row an unfolded one stretches */
 form.wp-form[data-wp-collapsed]:not([data-wp-folded]) {
   align-self: start;
 }
-form.wp-form[data-wp-collapsed]:not([data-wp-folded]) > .wp-form-bar {
+form.wp-form[data-wp-collapsed]:not([data-wp-folded]):not(:has(> .wp-form-body > .wp-form-chat)) > .wp-form-bar {
   border-bottom: 0;
   border-radius: var(--radius, 6px);
 }
