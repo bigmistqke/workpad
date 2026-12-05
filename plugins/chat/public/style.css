@@ -159,14 +159,16 @@ html[data-wp-chat-focused] {
 .wp-chat-window[data-wp-dock-hover] > .wp-window-bar > .wp-window-button[data-wp-chat-dock] {
   color: var(--text);
 }
-/* the hint for Alt + wheel: in the bar, out of its flow (nothing shifts), shown while the pointer is
-   on the messages' background and there is more than fits (client.tsx sets data-wp-scroll-hint) */
+/* the hint for Alt + wheel: in the bar's row, just before its buttons and spaced as they are (the
+   bar's gap), its room kept while hidden so nothing shifts; shown while the pointer is on the
+   messages' background and there is more than fits (client.tsx sets data-wp-scroll-hint) */
+.wp-chat-window > .wp-window-bar > .wp-window-name ~ .wp-window-button {
+  order: 2;
+}
 .wp-chat-window > .wp-window-bar::after {
   content: attr(data-wp-scroll-hint-text);
-  position: absolute;
-  right: 5.5rem;
-  top: 50%;
-  transform: translateY(-50%);
+  order: 1;
+  flex: none;
   font: var(--ui-tiny, 0.7rem) / 1 var(--sans);
   color: var(--muted);
   pointer-events: none;
