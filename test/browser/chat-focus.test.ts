@@ -9,180 +9,211 @@ import { browser, project, until } from './project.ts'
 const say = (proj: Awaited<ReturnType<typeof project>>, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
-test('a chat on the page scrolls only once in focus; its button and its background toggle it', { timeout: 90000 }, async t => {
-  const filler = 'Some text of the page.\n\n'.repeat(40)
-  const proj = await project({
-    pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}:::chat{name=wide fill}\n:::\n` },
-  })
-  const { browser: b, page, errors } = await browser()
-  t.after(async () => {
-    await b.close()
-    await proj.close()
-  })
-  for (let i = 0; i < 30; i++) say(proj, 'talk', `Message ${i}: a line of talk from the agent.`)
-  await page.setViewportSize({ width: 1000, height: 1000 })
-  await page.goto(proj.url('p'))
-  const win = page.locator('.wp-chat-window[data-chat=talk]')
-  const scroller = win.locator('.wp-chat-home .wp-chat-messages')
-  const button = win.locator('[data-wp-chat-focus]')
-  await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 30 || null)
-  const overflow = () => scroller.evaluate(s => getComputedStyle(s).overflowY)
-  const gap = () => scroller.evaluate(s => s.scrollHeight - s.scrollTop - s.clientHeight)
-  await scroller.scrollIntoViewIfNeeded()
-  await until('overflowing, at the newest', async () =>
-    (await scroller.evaluate(s => s.scrollHeight > s.clientHeight + 100)) && (await gap()) < 2 ? true : null,
-  )
+test(
+  'a chat on the page scrolls only once in focus; its button and its background toggle it',
+  { timeout: 90000 },
+  async t => {
+    const filler = 'Some text of the page.\n\n'.repeat(40)
+    const proj = await project({
+      pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}:::chat{name=wide fill}\n:::\n` },
+    })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    for (let i = 0; i < 30; i++) say(proj, 'talk', `Message ${i}: a line of talk from the agent.`)
+    await page.setViewportSize({ width: 1000, height: 1000 })
+    await page.goto(proj.url('p'))
+    const win = page.locator('.wp-chat-window[data-chat=talk]')
+    const scroller = win.locator('.wp-chat-home .wp-chat-messages')
+    const button = win.locator('[data-wp-chat-focus]')
+    await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 30 || null)
+    const overflow = () => scroller.evaluate(s => getComputedStyle(s).overflowY)
+    const gap = () => scroller.evaluate(s => s.scrollHeight - s.scrollTop - s.clientHeight)
+    await scroller.scrollIntoViewIfNeeded()
+    await until('overflowing, at the newest', async () =>
+      (await scroller.evaluate(s => s.scrollHeight > s.clientHeight + 100)) && (await gap()) < 2 ? true : null,
+    )
 
-  // the message list is what scrolls; the box is not in it
-  assert.equal(await scroller.locator('textarea').count(), 0, 'the box is outside the list')
-  assert.equal(await win.locator('.wp-chat-home > .wp-chat > .wp-chat-messages').count(), 1)
-  assert.equal(await win.locator('textarea').evaluate(el => !el.closest('.wp-chat-messages')), true)
+    // the message list is what scrolls; the box is not in it
+    assert.equal(await scroller.locator('textarea').count(), 0, 'the box is outside the list')
+    assert.equal(await win.locator('.wp-chat-home > .wp-chat > .wp-chat-messages').count(), 1)
+    assert.equal(await win.locator('textarea').evaluate(el => !el.closest('.wp-chat-messages')), true)
 
-  // off: no scrollbar, kept at the newest, the wheel goes to the page
-  assert.equal(await button.getAttribute('aria-pressed'), 'false')
-  assert.equal(await button.getAttribute('aria-label'), 'Focus the chat')
-  assert.equal(await overflow(), 'hidden')
-  const box = (await scroller.boundingBox())!
-  const wheel = async () => {
-    await page.mouse.move(box.x + box.width / 2, box.y + 10)
+    // off: no scrollbar, kept at the newest, the wheel goes to the page
+    assert.equal(await button.getAttribute('aria-pressed'), 'false')
+    assert.equal(await button.getAttribute('aria-label'), 'Focus the chat')
+    assert.equal(await overflow(), 'hidden')
+    const box = (await scroller.boundingBox())!
+    const wheel = async () => {
+      await page.mouse.move(box.x + box.width / 2, box.y + 10)
+      await page.mouse.wheel(0, -150)
+      await page.waitForTimeout(300)
+    }
+    const y0 = await page.evaluate(() => scrollY)
+    await wheel()
+    assert.notEqual(await page.evaluate(() => scrollY), y0, 'the page scrolled')
+    assert.ok((await gap()) < 2, 'the chat stayed at the newest')
+
+    // the button's colour: muted; the text colour over the empty space beside a bubble, not over a bubble
+    const colour = () => button.evaluate(el => getComputedStyle(el).color)
+    const muted = await colour()
+    await scroller.scrollIntoViewIfNeeded()
+    const lastBubble = (await win.locator('.wp-chat-message .wp-chat-bubble').last().boundingBox())!
+    const listBox = (await scroller.boundingBox())!
+    await page.mouse.move(lastBubble.x + 5, lastBubble.y + 5)
+    await page.waitForTimeout(100)
+    assert.equal(await colour(), muted, 'a bubble does not light it')
+    await page.mouse.move(listBox.x + listBox.width - 6, lastBubble.y + 5)
+    await page.waitForTimeout(100)
+    const text = await page.evaluate(() => getComputedStyle(document.body).color)
+    assert.equal(await colour(), text, 'the background lights it as the text colour')
+    assert.notEqual(await colour(), muted)
+    await page.mouse.move(5, 5)
+
+    // a bubble does not toggle it
+    await win.locator('.wp-chat-message .wp-chat-bubble').last().click()
+    assert.equal(await button.getAttribute('aria-pressed'), 'false')
+    assert.equal(await overflow(), 'hidden')
+
+    // its background does
+    await scroller.scrollIntoViewIfNeeded()
+    const area = (await scroller.boundingBox())!
+    const cappedHeight = area.height
+    const bgClick = () => page.mouse.click(area.x + area.width - 4, area.y + area.height / 2)
+    await page.mouse.move(area.x + area.width - 4, area.y + area.height / 2)
+    await bgClick()
+    assert.equal(await button.getAttribute('aria-pressed'), 'true')
+    assert.equal(await button.getAttribute('aria-label'), 'Unfocus the chat')
+    assert.equal(await overflow(), 'auto')
+    assert.equal(await win.getAttribute('data-wp-focus'), '')
+    await page.waitForTimeout(500)
+    const y1 = await page.evaluate(() => scrollY)
+    const top0 = await scroller.evaluate(s => s.scrollTop)
+    // the whole chat is in view: under the header, its box above the bar
+    const place = await page.evaluate(() => {
+      const w = document.querySelector('.wp-chat-window[data-chat=talk]')!.getBoundingClientRect()
+      const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wp-nav-height')) || 0
+      const box = document.querySelector('.wp-chat-window[data-chat=talk] textarea')!.getBoundingClientRect()
+      return {
+        top: w.top,
+        nav,
+        boxBottom: box.bottom,
+        barTop: document.getElementById('wp-bar')?.getBoundingClientRect().top ?? innerHeight,
+      }
+    })
+    assert.ok(place.top >= place.nav - 1 && place.top < place.nav + 40, `under the header ${JSON.stringify(place)}`)
+    assert.ok(place.boxBottom <= place.barTop, `its box above the bar ${JSON.stringify(place)}`)
+    const grown = await scroller.evaluate(s => s.clientHeight)
+    assert.ok(grown > cappedHeight, 'the list grew')
+    // in focus: the accent, white while the background or the button is hovered, the accent again away
+    const accent = await page.evaluate(
+      () => getComputedStyle(document.querySelector('.wp-chat-window[data-wp-focus] [data-wp-chat-focus]')!).color,
+    )
+    assert.notEqual(accent, text, 'accent in focus')
+    const inFocus = (await scroller.boundingBox())!
+    await page.mouse.move(inFocus.x + inFocus.width - 6, inFocus.y + 5)
+    await page.waitForTimeout(100)
+    assert.equal(await colour(), text, 'hovering the background in focus: white')
+    await page.mouse.move(5, 5)
+    await page.waitForTimeout(100)
+    assert.equal(await colour(), accent, 'away: the accent')
+    const now = (await scroller.boundingBox())!
+    await page.mouse.move(now.x + now.width / 2, now.y + 20)
     await page.mouse.wheel(0, -150)
     await page.waitForTimeout(300)
-  }
-  const y0 = await page.evaluate(() => scrollY)
-  await wheel()
-  assert.notEqual(await page.evaluate(() => scrollY), y0, 'the page scrolled')
-  assert.ok((await gap()) < 2, 'the chat stayed at the newest')
+    assert.ok((await scroller.evaluate(s => s.scrollTop)) < top0, 'the chat scrolled')
+    assert.equal(await page.evaluate(() => scrollY), y1, 'not the page')
+    // while on the page stays: the wheel at the chat's end, and over the page's text
+    await scroller.evaluate(s => (s.scrollTop = 0))
+    await page.mouse.wheel(0, -300)
+    await page.waitForTimeout(300)
+    assert.equal(await page.evaluate(() => scrollY), y1, 'the chat at its top: the page not moved')
+    await page.mouse.move(20, 300)
+    await page.mouse.wheel(0, 300)
+    await page.waitForTimeout(300)
+    assert.equal(await page.evaluate(() => scrollY), y1, 'the wheel over the page text: not moved')
+    // the scrollbar is flush with the window's inner right edge
+    const edge = await win.evaluate((w: HTMLElement) => {
+      const r = w.querySelector('.wp-chat-messages')!.getBoundingClientRect().right
+      const border = w.offsetWidth - w.clientWidth - w.clientLeft
+      return { list: r, inner: w.getBoundingClientRect().right - border }
+    })
+    assert.equal(
+      Math.round(edge.list),
+      Math.round(edge.inner),
+      `the scrollbar at the window's edge ${JSON.stringify(edge)}`,
+    )
+    // scrolled up to read: the pill to the newest shows
+    const latest = win.locator('.wp-chat-latest')
+    await scroller.evaluate(s => (s.scrollTop = 300))
+    await latest.waitFor({ state: 'visible' })
 
-  // the button's colour: muted; the text colour over the empty space beside a bubble, not over a bubble
-  const colour = () => button.evaluate(el => getComputedStyle(el).color)
-  const muted = await colour()
-  await scroller.scrollIntoViewIfNeeded()
-  const lastBubble = (await win.locator('.wp-chat-message .wp-chat-bubble').last().boundingBox())!
-  const listBox = (await scroller.boundingBox())!
-  await page.mouse.move(lastBubble.x + 5, lastBubble.y + 5)
-  await page.waitForTimeout(100)
-  assert.equal(await colour(), muted, 'a bubble does not light it')
-  await page.mouse.move(listBox.x + listBox.width - 6, lastBubble.y + 5)
-  await page.waitForTimeout(100)
-  const text = await page.evaluate(() => getComputedStyle(document.body).color)
-  assert.equal(await colour(), text, 'the background lights it as the text colour')
-  assert.notEqual(await colour(), muted)
-  await page.mouse.move(5, 5)
+    // it survives the page's update and a message
+    proj.page('p', `# P\n\n${filler}:::chat{name=talk}\n:::\n\nAdded.\n\n${filler}:::chat{name=wide fill}\n:::\n`)
+    await until('the page updated', () => page.locator('text=Added.').count())
+    say(proj, 'talk', 'one more')
+    await until('the message', async () => (await win.locator('.wp-chat-message').count()) === 31 || null)
+    assert.equal(await button.getAttribute('aria-pressed'), 'true')
+    assert.equal(await overflow(), 'auto')
 
-  // a bubble does not toggle it
-  await win.locator('.wp-chat-message .wp-chat-bubble').last().click()
-  assert.equal(await button.getAttribute('aria-pressed'), 'false')
-  assert.equal(await overflow(), 'hidden')
+    // scrolled up, the agent's message doesn't pull them down: the pill counts it, a line marks it
+    await until('the pill counts it', async () =>
+      (await latest.innerText()).replace(/\s+/g, ' ') === '↓ 1 new' ? true : null,
+    )
+    const since = win.locator('.wp-chat-since')
+    assert.equal(await since.count(), 1)
+    assert.equal(await since.evaluate(el => el.nextElementSibling?.textContent?.includes('one more')), true, 'above it')
+    await latest.click()
+    await until('at the newest', async () => ((await gap()) < 2 ? true : null))
+    await until('read: the line and the pill gone', async () =>
+      (await since.count()) === 0 && (await latest.isHidden()) ? true : null,
+    )
+    await scroller.evaluate(s => (s.scrollTop = 300))
 
-  // its background does
-  await scroller.scrollIntoViewIfNeeded()
-  const area = (await scroller.boundingBox())!
-  const cappedHeight = area.height
-  const bgClick = () => page.mouse.click(area.x + area.width - 4, area.y + area.height / 2)
-  await page.mouse.move(area.x + area.width - 4, area.y + area.height / 2)
-  await bgClick()
-  assert.equal(await button.getAttribute('aria-pressed'), 'true')
-  assert.equal(await button.getAttribute('aria-label'), 'Unfocus the chat')
-  assert.equal(await overflow(), 'auto')
-  assert.equal(await win.getAttribute('data-wp-focus'), '')
-  await page.waitForTimeout(500)
-  const y1 = await page.evaluate(() => scrollY)
-  const top0 = await scroller.evaluate(s => s.scrollTop)
-  // the whole chat is in view: under the header, its box above the bar
-  const place = await page.evaluate(() => {
-    const w = document.querySelector('.wp-chat-window[data-chat=talk]')!.getBoundingClientRect()
-    const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wp-nav-height')) || 0
-    const box = document.querySelector('.wp-chat-window[data-chat=talk] textarea')!.getBoundingClientRect()
-    return { top: w.top, nav, boxBottom: box.bottom, barTop: document.getElementById('wp-bar')?.getBoundingClientRect().top ?? innerHeight }
-  })
-  assert.ok(place.top >= place.nav - 1 && place.top < place.nav + 40, `under the header ${JSON.stringify(place)}`)
-  assert.ok(place.boxBottom <= place.barTop, `its box above the bar ${JSON.stringify(place)}`)
-  const grown = await scroller.evaluate(s => s.clientHeight)
-  assert.ok(grown > cappedHeight, 'the list grew')
-  const now = (await scroller.boundingBox())!
-  await page.mouse.move(now.x + now.width / 2, now.y + 20)
-  await page.mouse.wheel(0, -150)
-  await page.waitForTimeout(300)
-  assert.ok((await scroller.evaluate(s => s.scrollTop)) < top0, 'the chat scrolled')
-  assert.equal(await page.evaluate(() => scrollY), y1, 'not the page')
-  // while on the page stays: the wheel at the chat's end, and over the page's text
-  await scroller.evaluate(s => (s.scrollTop = 0))
-  await page.mouse.wheel(0, -300)
-  await page.waitForTimeout(300)
-  assert.equal(await page.evaluate(() => scrollY), y1, 'the chat at its top: the page not moved')
-  await page.mouse.move(20, 300)
-  await page.mouse.wheel(0, 300)
-  await page.waitForTimeout(300)
-  assert.equal(await page.evaluate(() => scrollY), y1, 'the wheel over the page text: not moved')
-  // the scrollbar is flush with the window's inner right edge
-  const edge = await win.evaluate((w: HTMLElement) => {
-    const r = w.querySelector('.wp-chat-messages')!.getBoundingClientRect().right
-    const border = w.offsetWidth - w.clientWidth - w.clientLeft
-    return { list: r, inner: w.getBoundingClientRect().right - border }
-  })
-  assert.equal(Math.round(edge.list), Math.round(edge.inner), `the scrollbar at the window's edge ${JSON.stringify(edge)}`)
-  // scrolled up to read: the pill to the newest shows
-  const latest = win.locator('.wp-chat-latest')
-  await scroller.evaluate(s => (s.scrollTop = 300))
-  await latest.waitFor({ state: 'visible' })
+    // the reader's own message scrolls them to the newest, a new one of the agent's does not
+    assert.equal(await scroller.evaluate(s => s.scrollTop), 300, 'not moved by the message')
+    await win.locator('textarea').fill('my own')
+    await win.locator('textarea').press('Enter')
+    await until('shown at the newest', async () => ((await gap()) < 2 ? true : null))
+    // sent and confirmed, then read back up
+    await until('sent', () => proj.events().find(e => e.data?.text === 'my own') ?? null)
+    await page.waitForTimeout(500)
+    await scroller.evaluate(s => (s.scrollTop = 300))
+    await page.waitForTimeout(100)
 
-  // it survives the page's update and a message
-  proj.page('p', `# P\n\n${filler}:::chat{name=talk}\n:::\n\nAdded.\n\n${filler}:::chat{name=wide fill}\n:::\n`)
-  await until('the page updated', () => page.locator('text=Added.').count())
-  say(proj, 'talk', 'one more')
-  await until('the message', async () => (await win.locator('.wp-chat-message').count()) === 31 || null)
-  assert.equal(await button.getAttribute('aria-pressed'), 'true')
-  assert.equal(await overflow(), 'auto')
+    // the button turns it off, the messages where they were; the keyboard does too
+    assert.equal(await scroller.evaluate(s => s.scrollTop), 300, 'not moved by the message')
+    await button.click()
+    assert.equal(await button.getAttribute('aria-pressed'), 'false')
+    assert.equal(await overflow(), 'hidden')
+    assert.equal(await win.getAttribute('data-wp-focus'), null)
+    assert.equal(await scroller.evaluate(s => s.scrollTop), 300, 'where the reader left them')
+    // the pill still shows, off too, and takes them to the newest
+    await latest.waitFor({ state: 'visible' })
+    await latest.click()
+    await until('at the newest', async () => ((await gap()) < 2 ? true : null))
+    assert.ok(await latest.isHidden(), 'the pill gone at the end')
+    assert.equal(await scroller.evaluate(s => s.clientHeight), cappedHeight, 'its height back')
+    const y2 = await page.evaluate(() => scrollY)
+    await page.mouse.move(20, 300)
+    await page.mouse.wheel(0, 200)
+    await page.waitForTimeout(300)
+    assert.notEqual(await page.evaluate(() => scrollY), y2, 'the page scrolls again')
+    await button.focus()
+    await page.keyboard.press('Enter')
+    assert.equal(await button.getAttribute('aria-pressed'), 'true')
+    await page.keyboard.press('Space')
+    assert.equal(await button.getAttribute('aria-pressed'), 'false')
 
-  // scrolled up, the agent's message doesn't pull them down: the pill counts it, a line marks it
-  await until('the pill counts it', async () => ((await latest.innerText()).replace(/\s+/g, ' ') === '↓ 1 new' ? true : null))
-  const since = win.locator('.wp-chat-since')
-  assert.equal(await since.count(), 1)
-  assert.equal(await since.evaluate(el => el.nextElementSibling?.textContent?.includes('one more')), true, 'above it')
-  await latest.click()
-  await until('at the newest', async () => ((await gap()) < 2 ? true : null))
-  await until('read: the line and the pill gone', async () =>
-    (await since.count()) === 0 && (await latest.isHidden()) ? true : null,
-  )
-  await scroller.evaluate(s => (s.scrollTop = 300))
-
-  // the reader's own message scrolls them to the newest, a new one of the agent's does not
-  assert.equal(await scroller.evaluate(s => s.scrollTop), 300, 'not moved by the message')
-  await win.locator('textarea').fill('my own')
-  await win.locator('textarea').press('Enter')
-  await until('shown at the newest', async () => ((await gap()) < 2 ? true : null))
-  await scroller.evaluate(s => (s.scrollTop = 300))
-
-  // the button turns it off, the messages where they were; the keyboard does too
-  assert.equal(await scroller.evaluate(s => s.scrollTop), 300, 'not moved by the message')
-  await button.click()
-  assert.equal(await button.getAttribute('aria-pressed'), 'false')
-  assert.equal(await overflow(), 'hidden')
-  assert.equal(await win.getAttribute('data-wp-focus'), null)
-  assert.equal(await scroller.evaluate(s => s.scrollTop), 300, 'where the reader left them')
-  // the pill still shows, off too, and takes them to the newest
-  await latest.waitFor({ state: 'visible' })
-  await latest.click()
-  await until('at the newest', async () => ((await gap()) < 2 ? true : null))
-  assert.ok(await latest.isHidden(), 'the pill gone at the end')
-  assert.equal(await scroller.evaluate(s => s.clientHeight), cappedHeight, 'its height back')
-  const y2 = await page.evaluate(() => scrollY)
-  await page.mouse.move(20, 300)
-  await page.mouse.wheel(0, 200)
-  await page.waitForTimeout(300)
-  assert.notEqual(await page.evaluate(() => scrollY), y2, 'the page scrolls again')
-  await button.focus()
-  await page.keyboard.press('Enter')
-  assert.equal(await button.getAttribute('aria-pressed'), 'true')
-  await page.keyboard.press('Space')
-  assert.equal(await button.getAttribute('aria-pressed'), 'false')
-
-  // a chat that fills is not touched: no ⇕, it scrolls as it did
-  const fill = page.locator('.wp-chat-window[data-wp-fill]')
-  assert.equal(await fill.locator('[data-wp-chat-focus]').count(), 0)
-  assert.equal(await fill.locator('.wp-chat-home > .wp-chat').evaluate(s => getComputedStyle(s).overflowY), 'auto')
-  assert.deepEqual(errors, [])
-})
+    // a chat that fills is not touched: no ⇕, it scrolls as it did
+    const fill = page.locator('.wp-chat-window[data-wp-fill]')
+    assert.equal(await fill.locator('[data-wp-chat-focus]').count(), 0)
+    assert.equal(await fill.locator('.wp-chat-home > .wp-chat').evaluate(s => getComputedStyle(s).overflowY), 'auto')
+    assert.deepEqual(errors, [])
+  },
+)
 
 test('in focus, a chat ends above the docked chat', { timeout: 60000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
@@ -207,5 +238,42 @@ test('in focus, a chat ends above the docked chat', { timeout: 60000 }, async t 
     dock: document.getElementById('wp-dock')!.getBoundingClientRect().top,
   }))
   assert.ok(at.box <= at.dock, `its box above the dock ${JSON.stringify(at)}`)
+  assert.deepEqual(errors, [])
+})
+
+test('a chat folded and unfolded shows its messages where they were', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: '# P\n\nSome text.\n\n:::chat{name=talk}\n:::\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 0; i < 30; i++) say(proj, 'talk', `Message ${i}: a line of talk from the agent.`)
+  await page.setViewportSize({ width: 1000, height: 1000 })
+  await page.goto(proj.url('p'))
+  const win = page.locator('.wp-chat-window[data-chat=talk]')
+  const scroller = win.locator('.wp-chat-messages')
+  const fold = win.locator('.wp-window-fold')
+  await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 30 || null)
+  const gap = () => scroller.evaluate(s => s.scrollHeight - s.scrollTop - s.clientHeight)
+  await until('at the newest', async () => ((await gap()) < 2 ? true : null))
+  // in the middle: folded and unfolded, the same place
+  await scroller.evaluate(s => (s.scrollTop = 250))
+  await page.waitForTimeout(100)
+  await fold.click()
+  await until('folded', async () => ((await win.getAttribute('data-wp-collapsed')) === '' ? true : null))
+  await fold.click()
+  await until('unfolded', async () => ((await win.getAttribute('data-wp-collapsed')) === null ? true : null))
+  assert.equal(await scroller.evaluate(s => s.scrollTop), 250, 'where it was')
+  // at the end: a message comes in while folded, and unfolded it is at the newest
+  await scroller.evaluate(s => (s.scrollTop = s.scrollHeight))
+  await page.waitForTimeout(100)
+  await fold.click()
+  await until('folded', async () => ((await win.getAttribute('data-wp-collapsed')) === '' ? true : null))
+  say(proj, 'talk', 'while folded')
+  await until('it is in', async () => (await win.locator('.wp-chat-message').count()) === 31 || null)
+  await fold.click()
+  await until('unfolded', async () => ((await win.getAttribute('data-wp-collapsed')) === null ? true : null))
+  assert.ok((await gap()) < 2, 'at the newest')
   assert.deepEqual(errors, [])
 })

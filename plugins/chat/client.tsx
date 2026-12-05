@@ -318,6 +318,19 @@ function Chat(props: ChatProps) {
       scroller.toggleAttribute('data-wp-below', scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 40)
     })
     scroller.scrollTop = scroller.scrollHeight
+    // Folded, its messages are not drawn and lose where they were scrolled to: what is shown is kept,
+    // and put back when it unfolds (at the end: the end, newest included)
+    let kept = { top: scroller.scrollTop, end: true }
+    const remember = () => {
+      if (scroller.clientHeight > 0)
+        kept = { top: scroller.scrollTop, end: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40 }
+    }
+    scroller.addEventListener('scroll', remember)
+    const unfolds = new MutationObserver(() => {
+      if (!scroller.clientHeight) return
+      scroller.scrollTop = kept.end ? scroller.scrollHeight : kept.top
+    })
+    unfolds.observe(win!, { attributes: true, attributeFilter: ['data-wp-collapsed', 'data-wp-docked'] })
     // a press on its empty background (not a bubble, a link, a form or the box) turns it on or off
     // the background: the list, a row of it or what is between the rows, not a bubble or what is in it
     const background = (e: Event) =>
@@ -352,6 +365,8 @@ function Chat(props: ChatProps) {
       list.removeEventListener('pointermove', over)
       list.removeEventListener('pointerleave', out)
       stop()
+      unfolds.disconnect()
+      scroller.removeEventListener('scroll', remember)
     }
   })
   // how many of its messages the reader hasn't read: in its title bar, and its bubble's badge

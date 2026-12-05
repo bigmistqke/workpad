@@ -146,9 +146,10 @@ html[data-wp-chat-focused] {
   mask-image: linear-gradient(to bottom, transparent, #000 2.5rem);
 }
 /* the focus button: whitish while the pointer is on it or on the messages' background (a second
-   handle for it, not a bubble), the accent while in focus (its window's edge tints toward it); only
+   handle for it, not a bubble), the accent while in focus and not hovered (hovering wins: a press there turns it off too) (its window's edge tints toward it); only
    its colour changes */
-.wp-chat-window[data-wp-focus-hover] > .wp-window-bar > [data-wp-chat-focus]:not([aria-pressed='true']) {
+.wp-chat-window[data-wp-focus-hover] > .wp-window-bar > .wp-window-button[data-wp-chat-focus],
+.wp-chat-window > .wp-window-bar > .wp-window-button[data-wp-chat-focus]:hover {
   color: var(--text);
 }
 /* a colour change only, no background */
