@@ -45,7 +45,7 @@ export default function columns(): Plugin {
     public: builtinPublic('columns'),
     blocks: {
       columns: {
-        menu: { group: 'arrange', summary: 'side by side in columns that scroll: a kanban board, a column per follow-up' },
+        menu: { group: 'arrange', summary: 'side by side in columns that scroll: a kanban board, a few short columns' },
         attrs: ['width', 'height'],
         html: render,
         style: 'style.css',
