@@ -64,11 +64,16 @@ popover.hidden = true
 // at the bottom as replies come in (or a message's text is rendered and grows); scrolled back to
 // read, the reader is left where they are
 let atBottom = true
-popover.addEventListener('scroll', () => {
-  atBottom = popover.scrollHeight - popover.scrollTop - popover.clientHeight < 40
+// the messages scroll on their own, above the reply box and its buttons; this element stays in the
+// panel (a removed one forgets where it was scrolled), only what is in it is redrawn
+const messages = document.createElement('div')
+messages.className = 'wp-thread-messages'
+popover.append(messages)
+messages.addEventListener('scroll', () => {
+  atBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 40
 })
 new MutationObserver(() => {
-  if (atBottom && !popover.hidden) popover.scrollTop = popover.scrollHeight
+  if (atBottom && !popover.hidden) messages.scrollTop = messages.scrollHeight
 }).observe(popover, { childList: true, subtree: true, characterData: true })
 
 // Comments on text no longer on the page, with nothing of where it was left to place them by: listed
@@ -370,17 +375,21 @@ function renderPopover() {
   const draft = box?.value ?? ''
   const typing = !!box && document.activeElement === box
   const caret = box ? ([box.selectionStart, box.selectionEnd] as const) : null
-  popover.innerHTML = String(
+  messages.innerHTML = String(
     html` <blockquote class="wp-thread-quote">${t.comment.data.quote ?? ''}</blockquote>
       ${t.comment.data.at && html`<p class="wp-thread-at">${t.comment.data.at}</p>`}
-      ${!t.range && html`<p class="wp-thread-detached">This passage is no longer on the page.</p>`} ${all.map(message)}
-      <form class="wp-thread-reply">
-        <textarea rows="2" placeholder="Reply (Shift+Enter for a new line)"></textarea>
-        <div class="wp-thread-actions">
-          <button type="submit" class="wp-comment-button wp-comment-primary">Reply</button
-          ><button type="button" class="wp-comment-button" data-close>Close thread</button>
-        </div>
-      </form>`,
+      ${!t.range && html`<p class="wp-thread-detached">This passage is no longer on the page.</p>`} ${all.map(message)}`,
+  )
+  popover.querySelector('form')?.remove()
+  popover.insertAdjacentHTML(
+    'beforeend',
+    String(html`<form class="wp-thread-reply">
+      <textarea rows="2" placeholder="Reply (Shift+Enter for a new line)"></textarea>
+      <div class="wp-thread-actions">
+        <button type="submit" class="wp-comment-button wp-comment-primary">Reply</button
+        ><button type="button" class="wp-comment-button" data-close>Close thread</button>
+      </div>
+    </form>`),
   )
   const again = popover.querySelector('textarea')!
   again.value = draft
@@ -429,7 +438,7 @@ function openPopover(id: string) {
   renderPopover()
   draw()
   atBottom = true
-  popover.scrollTop = popover.scrollHeight
+  messages.scrollTop = messages.scrollHeight
   popover.querySelector('textarea')?.focus({ preventScroll: true })
 }
 
