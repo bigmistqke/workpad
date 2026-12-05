@@ -8,7 +8,7 @@ import { trackDelivery } from './delivery'
 import { createToast } from './toast'
 import { markRead, messagesChanged, readsArrived, trackReading, unread as unreadNow } from './read'
 import { READ, SCROLL, fromReader } from '../status.ts'
-import { blocks, markdown, message } from './markdown'
+import { blocks, markdown, markdownNow, message, messageNow } from './markdown'
 import { scrollToAnchor, scrollToTarget } from './scroll'
 import { partOfPath } from '../parts.ts'
 import { reactive } from './reactive'
@@ -229,7 +229,9 @@ const api: Api = {
     unread.notify()
   },
   markdown,
+  markdownNow,
   message,
+  messageNow,
   blocks: text => blocks(page, text),
   append,
   listeners: listenersValue,

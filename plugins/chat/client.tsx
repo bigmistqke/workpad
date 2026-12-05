@@ -681,7 +681,12 @@ function Chat(props: ChatProps) {
 /** A message: the reader's as markdown; the agent's as a small page, every block and all (Api.message). */
 function Bubble(props: { text: string; event?: WpEvent; quiet?: boolean }) {
   const wp = useWorkpad()
-  const md = createMemo(() => (props.event ? wp.message(props.event) : wp.markdown(props.text)))
+  // already rendered: drawn at once, so a chat drawn anew shows no raw text meanwhile
+  const md = createMemo(() =>
+    props.event
+      ? (wp.messageNow(props.event) ?? wp.message(props.event))
+      : (wp.markdownNow(props.text) ?? wp.markdown(props.text)),
+  )
   // the agent edited it (`workpad edit`: the same message, new text): the page marks it new until
   // the reader has seen it, as a changed block on the page. Compared with the text it showed, not
   // `defer`: the effect runs again as what it reads settles after mount, with the same text, and
@@ -698,7 +703,7 @@ function Bubble(props: { text: string; event?: WpEvent; quiet?: boolean }) {
     },
   )
   return (
-    <Loading fallback={<div class="wp-chat-bubble">{props.text}</div>}>
+    <Loading fallback={<div class="wp-chat-bubble" />}>
       {/* a picture in it opens large on a click (the lightbox plugin, when the page has it) */}
       <div ref={e => (el = e)} class="wp-chat-bubble" data-md="" data-lightbox="" innerHTML={md()} />
     </Loading>

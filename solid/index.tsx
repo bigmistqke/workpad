@@ -32,8 +32,12 @@ export interface Workpad {
   delivery(): ReadonlyMap<string, Delivery>
   /** a message's markdown as HTML, rendered by the server (see Api.markdown) */
   markdown: ClientApi['markdown']
+  /** `markdown(text)` if rendered already, else undefined: to draw it in the same frame */
+  markdownNow: ClientApi['markdownNow']
   /** an agent's chat message as a small page, rendered by the server (see Api.message) */
   message: ClientApi['message']
+  /** `message(event)` if rendered already, else undefined: to draw it in the same frame */
+  messageNow: ClientApi['messageNow']
   /** a short note in the page's corner (see Api.toast) */
   toast: ClientApi['toast']
   /** a path of the project's server as this page requests it, its base first (see Api.url) */
@@ -74,7 +78,9 @@ export function solid<Props extends object>(Component: Component<Props>): Mount<
         unread,
         delivery,
         markdown: api.markdown,
+        markdownNow: api.markdownNow,
         message: api.message,
+        messageNow: api.messageNow,
         toast: api.toast,
         url: api.url,
       }

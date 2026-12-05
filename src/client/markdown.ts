@@ -5,6 +5,10 @@
 import { url } from './base.ts'
 
 const cache = new Map<string, Promise<string>>()
+// what has resolved, to draw again in the same frame (a chat drawn anew must not flash its raw text)
+const done = new Map<string, string>()
+const settled = (map: Map<string, string>, key: string, got: Promise<string>) =>
+  void got.then(html => map.set(key, html), () => {})
 let queue: { text: string; resolve: (html: string) => void; reject: (err: unknown) => void }[] = []
 
 async function flush() {
@@ -36,9 +40,13 @@ export function markdown(text: string): Promise<string> {
       queue.push({ text, resolve, reject })
     })
     cache.set(text, got)
+    settled(done, text, got)
   }
   return got
 }
+
+/** A markdown text as HTML if it has been rendered already, else undefined. */
+export const markdownNow = (text: string): string | undefined => done.get(text)
 
 // ---- the agent's chat messages, as small pages ------------------------------------------------------
 // Rendered by the server by their id (Api.message): every block, as on the page. Cached by id and
@@ -46,6 +54,8 @@ export function markdown(text: string): Promise<string> {
 // (`wp-islands`), the same way the page's own do.
 
 const messages = new Map<string, Promise<string>>()
+const messagesDone = new Map<string, string>()
+const messageKey = (event: { id: string; data: Record<string, unknown> }) => `${event.id}\0${String(event.data.text ?? '')}`
 let pending: { id: string; resolve: (html: string) => void; reject: (err: unknown) => void; key: string }[] = []
 
 function linkStyles(styles: string[]) {
@@ -87,7 +97,7 @@ async function flushMessages() {
 
 /** An agent's chat message as HTML, rendered by the server as a small page (Api.message). */
 export function message(event: { id: string; data: Record<string, unknown> }): Promise<string> {
-  const key = `${event.id}\0${String(event.data.text ?? '')}`
+  const key = messageKey(event)
   let got = messages.get(key)
   if (!got) {
     got = new Promise((resolve, reject) => {
@@ -95,9 +105,14 @@ export function message(event: { id: string; data: Record<string, unknown> }): P
       pending.push({ id: event.id, resolve, reject, key })
     })
     messages.set(key, got)
+    settled(messagesDone, key, got)
   }
   return got
 }
+
+/** An agent's chat message as HTML if it has been rendered already, else undefined. */
+export const messageNow = (event: { id: string; data: Record<string, unknown> }): string | undefined =>
+  messagesDone.get(messageKey(event))
 
 // ---- markdown a plugin's client puts in what it draws ----------------------------------------------
 // Rendered by the server with every block, as on the page (Api.blocks): a chat in a plugin's own

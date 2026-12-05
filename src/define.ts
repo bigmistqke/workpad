@@ -929,12 +929,16 @@ export interface Api {
    * code fences highlighted, text links (`#12`), but raw HTML as text and no directives. Cached.
    */
   markdown(text: string): Promise<string>
+  /** `markdown(text)` if it has been rendered already, else undefined: to draw it in the same frame. */
+  markdownNow(text: string): string | undefined
   /**
    * An agent's chat message as HTML: a small page, rendered by the server with every block, as on
    * the page (its forms named in its chat, `<chat>/<name>`). Its blocks' scripts mount once it is in
    * the page. Cached by its id and text, so an edited one renders again.
    */
   message(event: WpEvent): Promise<string>
+  /** `message(event)` if it has been rendered already, else undefined: to draw it in the same frame. */
+  messageNow(event: WpEvent): string | undefined
   /**
    * Markdown with every block, as HTML, rendered by the server as if it were written on this page:
    * for what a plugin's client draws itself, with workpad's blocks in it (a chat under each of
