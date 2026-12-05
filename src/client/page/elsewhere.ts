@@ -177,9 +177,10 @@ export function trackElsewhere(root: HTMLElement, handle: PageHandle, core: Api)
       toggle.focus()
     }
   })
-  // what waits changes with an answer (events), a wait starting or ending (listeners), and a page's
-  // forms (a page changed)
+  // what waits changes with an answer (events here, `wp-status` for another page's), a wait starting
+  // or ending (listeners), and a page's forms (a page changed)
   core.events.on(reload)
+  document.addEventListener('wp-status', reload)
   core.listeners.on(reload)
   handle.onChange(reload)
   load()

@@ -952,7 +952,9 @@ export function createServer(
 
   // ---- live changes ------------------------------------------------------------------------------
   // The browser listens on a WebSocket at /api/live, each message `{ event, data }`. `change`: its
-  // page changed; `events`: the log grew; `listeners`: an agent started or stopped waiting; `style`:
+  // page changed; `events`: the log grew by an event of its page (or of a page it lists); `status`:
+  // the log grew by another page's events only, which changes what waits elsewhere (its inbox), not
+  // the page; `listeners`: an agent started or stopped waiting; `style`:
   // a stylesheet changed; `files`: files beside the pages that are no pages changed ({ urls }, their
   // addresses); `reload`: browser code changed; `scroll`: an agent shows the reader a place
   // on the page ({ to }); `elsewhere`: under a shared server, what waits in another project changed.
@@ -997,15 +999,62 @@ export function createServer(
     onChange?.()
   })
 
+  /** Does a tab show page `id`: it is that page, or a list of pages that holds it (the overview, a folder)? */
+  const shows = (c: WatchClient, id: string) =>
+    c.isDir ? !c.page || id.startsWith(c.page + '/') : c.page === id || c.page + '/index' === id || c.page === id + '/index'
+
   function pageChanged(id: string) {
     onChange?.()
     lookAgain()
-    for (const c of clients) {
-      if (c.isDir ? !c.page || id.startsWith(c.page + '/') : c.page === id || c.page + '/index' === id)
-        notify(c, 'change')
+    for (const c of clients) if (shows(c, id)) notify(c, 'change')
+  }
+
+  // The log's lines as last read for the tabs: what changed since (lines added, an agent's event
+  // edited in place) is told to the tabs of the pages those events are on (`events`), and to the
+  // others only that something changed elsewhere (`status`).
+  const logLines = () => {
+    let text: string
+    try {
+      text = fs.readFileSync(project.eventsFile, 'utf8')
+    } catch {
+      return []
     }
-    // the overview lists every page
-    for (const c of clients) if (c.isDir && !c.page) notify(c, 'change')
+    // a line still being written is told once it is whole
+    return text.slice(0, text.lastIndexOf('\n') + 1).split('\n').slice(0, -1)
+  }
+  let logSeen = logLines()
+  function logChanged() {
+    const log = readEvents(project.eventsFile)
+    // an agent named itself: the pages' lists of who listens say so
+    const now = namesOf(log)
+    if (JSON.stringify([...now]) !== JSON.stringify([...names])) {
+      names = now
+      notifyAll('listeners')
+    }
+    const before = logSeen
+    const lines = (logSeen = logLines())
+    // shorter: written anew (events taken out), every tab
+    if (lines.length < before.length) return notifyAll('events')
+    const changed: WpEvent[] = []
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i] === before[i] || !lines[i]!.trim()) continue
+      try {
+        changed.push(JSON.parse(lines[i]!))
+      } catch {
+        return notifyAll('events')
+      }
+    }
+    if (!changed.length) return
+    const concerned = new Set<string>()
+    for (const e of changed) {
+      // an event of no page (an agent's name, a role): every page may show it
+      if (!e.page) return notifyAll('events')
+      concerned.add(e.page)
+      concerned.add(nowId(e.page, log))
+      // a page that moved: its tabs at the old address hear it too
+      if (e.type === MOVED && typeof e.data?.from === 'string') concerned.add(e.data.from)
+    }
+    for (const c of clients) notify(c, [...concerned].some(id => shows(c, id)) ? 'events' : 'status')
   }
 
   // A file beside the pages that is no page changed (a framed .html, the .css or .js it loads): the
@@ -1032,13 +1081,7 @@ export function createServer(
       const inner = f.slice('.workpad/'.length)
       if (inner === 'events.ndjson') {
         onChange?.()
-        // an agent named itself: the pages' lists of who listens say so
-        const now = namesOf(readEvents(project.eventsFile))
-        if (JSON.stringify([...now]) !== JSON.stringify([...names])) {
-          names = now
-          notifyAll('listeners')
-        }
-        return notifyAll('events')
+        return logChanged()
       }
       if (inner.startsWith('pages/')) {
         if (inner.endsWith('.md')) pageChanged(inner.slice('pages/'.length).replace(/\.md$/, ''))

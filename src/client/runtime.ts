@@ -387,6 +387,8 @@ const onLive: Record<string, (data: unknown) => void> = {
     for (const fn of changeListeners) fn()
   },
   events: () => loadEvents(),
+  // another page's events only: what waits elsewhere changed (the page's inbox listens), not this page
+  status: () => document.dispatchEvent(new Event('wp-status')),
   listeners: () => loadListeners(),
   // under a shared server: what waits in another project changed (the page's menu of it listens)
   elsewhere: () => document.dispatchEvent(new Event('wp-elsewhere')),
@@ -454,6 +456,7 @@ function connect() {
     loadEvents()
     void compareStamps()
     document.dispatchEvent(new Event('wp-elsewhere'))
+    document.dispatchEvent(new Event('wp-status'))
     // and the page, if it changed while the channel wasn't open yet (just after loading, or while
     // the server restarted): that change was never announced. Only then: an update that changes
     // nothing still redraws, sorts and scrolls, under the reader's hands

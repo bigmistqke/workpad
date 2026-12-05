@@ -1136,7 +1136,9 @@ served as the file it is, so packages ship JavaScript.
 
 The browser listens on a WebSocket at `/api/live` (`src/ws.ts`), each
 message `{ event, data }`: `change` (its page changed), `events` (the log
-grew), `listeners`, `style` (a stylesheet changed: reloaded in place),
+grew by an event of its page, or of a page it lists), `status` (the log grew
+by other pages' events only: its inbox of what waits elsewhere reloads, the
+page doesn't), `listeners`, `style` (a stylesheet changed: reloaded in place),
 `reload` (browser code changed: the page reloads) and, under a shared
 server, `elsewhere` (what waits in another project changed: pushed, so no page
 polls every project). Not server-sent events: a browser keeps six HTTP/1.1
