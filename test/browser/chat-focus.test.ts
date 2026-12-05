@@ -344,3 +344,37 @@ test('in focus, the page around the chat puts it back: a click, a link and Esc',
   assert.equal(await page.evaluate(() => location.hash), '#elsewhere', 'the link went where it goes')
   assert.deepEqual(errors, [])
 })
+
+test(
+  'the bar folds on a press, so hovering it lights the chevron; a button of it lights only itself',
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({ pages: { p: '# P\n\n:::chat{name=talk}\n:::\n' } })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    say(proj, 'talk', 'hello')
+    await page.setViewportSize({ width: 1000, height: 800 })
+    await page.goto(proj.url('p'))
+    const bar = page.locator('.wp-chat-window[data-chat=talk] > .wp-window-bar')
+    const chevron = bar.locator('.wp-window-fold')
+    await chevron.waitFor()
+    const colour = () => chevron.evaluate(el => getComputedStyle(el).color)
+    const text = await page.evaluate(() => getComputedStyle(document.body).color)
+    await page.mouse.move(5, 5)
+    const muted = await colour()
+    assert.notEqual(muted, text)
+    await bar.locator('.wp-window-title').hover()
+    await page.waitForTimeout(100)
+    assert.equal(await colour(), text, 'over the title: lit')
+    await bar.locator('[data-wp-chat-dock]').hover()
+    await page.waitForTimeout(100)
+    assert.equal(await colour(), muted, 'over another button: only that one')
+    await chevron.hover()
+    await page.waitForTimeout(100)
+    assert.equal(await colour(), text, 'over the chevron itself')
+    assert.deepEqual(errors, [])
+  },
+)

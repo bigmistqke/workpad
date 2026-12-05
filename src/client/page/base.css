@@ -2526,6 +2526,14 @@ a.wp-count-pill:is(:hover, :focus-visible) {
   transition: rotate 0.15s;
   rotate: 90deg;
 }
+/* the bar folds on a press (window.ts), so while the pointer is on it, off its buttons and links,
+   the chevron shows as when hovered itself: the bar is a handle for it. Not a docked chat's bar,
+   which brings the chat back instead */
+:is(form.wp-form.wp-window, .wp-chat-window:not([data-wp-fill])):not([data-wp-docked])
+  > .wp-window-bar:hover:not(:has(:is(a, button, input, select, textarea, label):hover))
+  .wp-window-fold {
+  color: var(--text);
+}
 .wp-window[data-wp-collapsed] > .wp-window-bar > .wp-window-fold svg {
   rotate: 0deg;
 }
