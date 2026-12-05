@@ -184,7 +184,7 @@ test(
       return page.evaluate(() => {
         const r = document.querySelector('.wp-toc')!.getBoundingClientRect()
         const m = document.querySelector('#wp-main')!.getBoundingClientRect()
-        const balance = Math.round(m.left - r.right - (document.documentElement.clientWidth - m.right))
+        const balance = Math.round(m.left - r.right - (document.body.clientWidth - m.right))
         return { width: Math.round(r.width), left: Math.round(r.left), balance }
       })
     }

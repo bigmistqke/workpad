@@ -268,7 +268,7 @@ function draw() {
         detachedAt.set(at, n + 1)
         top = at + n * 30 + scrollY
       }
-      const left = Math.min(column.right + 8 + scrollX, document.documentElement.clientWidth - 36 + scrollX)
+      const left = Math.min(column.right + 8 + scrollX, document.body.clientWidth - 36 + scrollX)
       badge.style.top = `${top}px`
       badge.style.left = `${left}px`
       if (!rect) badge.dataset.detached = ''
@@ -421,10 +421,10 @@ function placePopover() {
   const badge = layer.querySelector<HTMLElement>(`[data-thread="${openThread}"]`)
   if (!badge) return
   const top = parseFloat(badge.style.top) + 28
-  const width = Math.min(360, document.documentElement.clientWidth - 32)
+  const width = Math.min(360, document.body.clientWidth - 32)
   const left = Math.max(
     16 + scrollX,
-    Math.min(parseFloat(badge.style.left) + 28 - width, document.documentElement.clientWidth - width - 16 + scrollX),
+    Math.min(parseFloat(badge.style.left) + 28 - width, document.body.clientWidth - width - 16 + scrollX),
   )
   popover.style.top = `${top}px`
   popover.style.left = `${left}px`
@@ -501,7 +501,7 @@ function prepare(range: Range): boolean {
   const rects = range.getClientRects()
   const last = rects[rects.length - 1] ?? range.getBoundingClientRect()
   startButton.style.top = `${last.bottom + scrollY + 6}px`
-  startButton.style.left = `${Math.min(last.right + scrollX - 40, document.documentElement.clientWidth - 110 + scrollX)}px`
+  startButton.style.left = `${Math.min(last.right + scrollX - 40, document.body.clientWidth - 110 + scrollX)}px`
   return true
 }
 
@@ -594,9 +594,9 @@ function startComment() {
   if (!pending) return
   composer.querySelector('blockquote')!.textContent = pending.at ? `${pending.at}\n${pending.quote}` : pending.quote
   composer.style.top = startButton.style.top
-  const width = Math.min(360, document.documentElement.clientWidth - 32)
+  const width = Math.min(360, document.body.clientWidth - 32)
   composer.style.width = `${width}px`
-  composer.style.left = `${Math.max(16 + scrollX, Math.min(parseFloat(startButton.style.left), document.documentElement.clientWidth - width - 16 + scrollX))}px`
+  composer.style.left = `${Math.max(16 + scrollX, Math.min(parseFloat(startButton.style.left), document.body.clientWidth - width - 16 + scrollX))}px`
   composer.hidden = false
   startButton.hidden = true
   composer.querySelector('textarea')!.focus({ preventScroll: true })

@@ -111,7 +111,7 @@ function listenersPopup(dot: HTMLElement, api: Api) {
   // under the header with room to spare, and clear of the window's edge (and its scrollbar)
   const place = () => {
     const r = dot.getBoundingClientRect()
-    const edge = 16 + (innerWidth - document.documentElement.clientWidth)
+    const edge = 16 + (innerWidth - document.body.clientWidth)
     box.style.top = `${r.bottom + 14}px`
     box.style.left = `${Math.max(edge, Math.min(r.right - box.offsetWidth + 12, innerWidth - box.offsetWidth - edge))}px`
   }

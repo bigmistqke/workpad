@@ -28,8 +28,10 @@ const navHeight = () => document.querySelector<HTMLElement>('.wp-nav')?.getBound
 const GAP = 40
 const EDGE = 16
 
-/** The room beside the text for the panel: the window, less the page and the gaps around the panel. */
-const room = () => document.documentElement.clientWidth - main.offsetWidth - EDGE - GAP
+/** The room beside the text for the panel: the window, less the page and the gaps around the panel. (The
+ * body's width, not the root's: with the root's scrollbar-gutter, base.css, the root's clientWidth
+ * keeps the scrollbar in.) */
+const room = () => document.body.clientWidth - main.offsetWidth - EDGE - GAP
 
 /** Is there room beside the text for the panel at its narrowest? Else it opens from the header. */
 function fits() {
@@ -191,6 +193,8 @@ function current() {
 function go(i: number) {
   const h = headings[i]
   if (!h) return
+  // said first, as the page's own going-to does (src/client/scroll.ts land): a chat in focus lets go
+  h.dispatchEvent(new CustomEvent('wp-land', { bubbles: true }))
   scrollTo({ top: Math.max(0, scrollY + h.getBoundingClientRect().top - navHeight() - 12), behavior: 'instant' })
   if (!fits()) setOpen(false)
 }
