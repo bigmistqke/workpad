@@ -277,7 +277,7 @@ test("folded: a chat being written in doesn't fold when its form is decided; it 
   await page.click('form[name=ask] button.wp-primary')
   await page.waitForSelector('form[name=ask][data-wp-pending]')
   // writing in the chat while the answer waits for the agent
-  const box = page.locator('form[name=ask] .wp-chat-new textarea')
+  const box = page.locator('form[name=ask] .wp-chat-input textarea')
   await box.click()
   await page.keyboard.type('one more thing')
   // the agent picks the answer up: the form doesn't fold from under the box

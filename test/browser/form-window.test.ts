@@ -145,7 +145,7 @@ test('form window: its bar holds the title and the state; chats are bands across
   // the box and its buttons: one height
   const heights = await chats
     .nth(1)
-    .locator('.wp-chat-new')
+    .locator('.wp-chat-input')
     .evaluate(row => [...row.querySelectorAll('textarea, button')].map(el => el.getBoundingClientRect().height))
   assert.equal(new Set(heights).size, 1, `one height: ${heights.join(' ')}`)
   assert.ok(await pick.locator('.wp-chat-settle').isVisible(), 'a chat written in the form settles it too')

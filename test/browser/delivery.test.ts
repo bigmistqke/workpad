@@ -63,7 +63,7 @@ test(
 
     // the same in the chat, under the message
     await page.fill('section[data-chat=talk] textarea', 'is anyone there?')
-    await page.click('section[data-chat=talk] .wp-chat-new button')
+    await page.click('section[data-chat=talk] .wp-chat-input button')
     const chatLine = page.locator('.wp-chat-message[data-from=you] .wp-chat-delivery')
     await until(
       'the chat says so too',
@@ -243,7 +243,7 @@ test(
 
     // a chat message that never got there is back in its box, said in a toast whose why unfolds
     await page.fill('section[data-chat=talk] textarea', 'lost?')
-    await page.click('section[data-chat=talk] .wp-chat-new button')
+    await page.click('section[data-chat=talk] .wp-chat-input button')
     const toast = page.locator('[data-toast=chat-failed]')
     await toast.waitFor({ state: 'visible', timeout: 20000 })
     assert.equal(await page.inputValue('section[data-chat=talk] textarea'), 'lost?')

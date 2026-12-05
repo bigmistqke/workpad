@@ -48,7 +48,7 @@ for (const [what, before, after] of cases) {
     await page.waitForTimeout(800)
     assert.deepEqual(await notes(), expected, 'the notes are still there')
     const forms = (after.match(/:::form/g) ?? []).length
-    assert.equal(await page.locator('form .wp-chat-new textarea').count(), forms, 'and every form has its box')
+    assert.equal(await page.locator('form .wp-chat-input textarea').count(), forms, 'and every form has its box')
     assert.deepEqual(errors, [])
   })
 }

@@ -2373,7 +2373,7 @@ input.wp-board-search::placeholder {
   overscroll-behavior: contain;
   padding: var(--space-xl);
 }
-.wp-chat-panel-body .wp-chat-new {
+.wp-chat-panel-body .wp-chat-input {
   position: sticky;
   bottom: calc(-1 * var(--space-xl));
   margin: 0 calc(-1 * var(--space-xl)) calc(-1 * var(--space-xl));

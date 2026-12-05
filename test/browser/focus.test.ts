@@ -22,9 +22,9 @@ const probe = (selector: string) => (sel: string) => {
 
 for (const [what, selector, where] of [
   ['a form field', 'input[name=why]', 'top'],
-  ['the chat under a form', 'form[name=q] .wp-chat-new textarea', 'top'],
+  ['the chat under a form', 'form[name=q] .wp-chat-input textarea', 'top'],
   ['a form field', 'input[name=why]', 'just above it'],
-  ['the chat under a form', 'form[name=q] .wp-chat-new textarea', 'just above it'],
+  ['the chat under a form', 'form[name=q] .wp-chat-input textarea', 'just above it'],
 ] as const) {
   test(
     `typing in ${what} while content comes in at the ${where === 'top' ? 'top' : 'form'} (${where}): focus, text, caret and place on screen stay`,
@@ -122,7 +122,7 @@ test(
       await proj.close()
     })
     await page.goto(proj.url('f'))
-    const selector = 'form[name=q] .wp-chat-new textarea'
+    const selector = 'form[name=q] .wp-chat-input textarea'
     await page.locator(selector).scrollIntoViewIfNeeded()
     await page.evaluate(sel => {
       const el = document.querySelector(sel)!

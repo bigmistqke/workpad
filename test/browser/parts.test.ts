@@ -92,13 +92,13 @@ test('a section, a form and a chat alone, each with the header going on into it'
   const box = await page.evaluate(() => {
     const nav = document.querySelector('.wp-nav')!.getBoundingClientRect()
     const chat = document.querySelector('.wp-chat-block[data-fill]')!.getBoundingClientRect()
-    const box = document.querySelector('.wp-chat-new')!.getBoundingClientRect()
+    const box = document.querySelector('.wp-chat-input')!.getBoundingClientRect()
     return { nav: Math.round(nav.bottom), top: Math.round(chat.top), bottom: Math.round(box.bottom) }
   })
   assert.ok(Math.abs(box.top - box.nav) <= 1, `under the header (${box.top} vs ${box.nav})`)
   assert.ok(Math.abs(box.bottom - 700) <= 1, `its box at the window's bottom (${box.bottom})`)
-  await page.locator('.wp-chat-new textarea').fill('Hello from the part.')
-  await page.locator('.wp-chat-new textarea').press('Enter')
+  await page.locator('.wp-chat-input textarea').fill('Hello from the part.')
+  await page.locator('.wp-chat-input textarea').press('Enter')
   const said = await until('the message in the log', () =>
     proj.events().find(e => e.type === 'chat:message' && e.data.text === 'Hello from the part.'),
   )

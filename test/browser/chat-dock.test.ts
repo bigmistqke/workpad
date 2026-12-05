@@ -62,7 +62,7 @@ test(
     const look = await dockButton.evaluate(el => {
       const s = getComputedStyle(el)
       const bar = el.parentElement!.getBoundingClientRect()
-      const messages = el.closest('.wp-chat-window')!.querySelector('.wp-chat-new')!.getBoundingClientRect()
+      const messages = el.closest('.wp-chat-window')!.querySelector('.wp-chat-input')!.getBoundingClientRect()
       return {
         border: s.borderTopWidth,
         background: s.backgroundColor,

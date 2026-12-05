@@ -62,11 +62,11 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
     await proj.close()
   })
   await page.goto(proj.url('p'))
-  const composer = (form: string) => page.locator(`form[name=${form}] .wp-chat-new`)
+  const composer = (form: string) => page.locator(`form[name=${form}] .wp-chat-input`)
   const button = (form: string, text: string) => composer(form).locator('button', { hasText: text })
   await until('Settle beside Ask', () => button('logger', 'Settle').count().then(n => n === 1 || null))
   assert.equal(await button('logger', 'Ask').count(), 1)
-  assert.equal(await page.locator('.wp-chat-block .wp-chat-new button', { hasText: 'Settle' }).count(), 0, 'not in a chat of no form')
+  assert.equal(await page.locator('.wp-chat-block .wp-chat-input button', { hasText: 'Settle' }).count(), 0, 'not in a chat of no form')
 
   // with text: the message is theirs, and it settled the form
   await composer('logger').locator('textarea').fill('Pino, for its speed.')

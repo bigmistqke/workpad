@@ -17,7 +17,7 @@ const layout = (page: Page, chat: string) =>
     const block = document.querySelector<HTMLElement>(`.wp-chat-block[data-fill][data-chat="${c}"]`)!
     const win = block.querySelector<HTMLElement>('.wp-chat-window')!
     const scroller = win.querySelector<HTMLElement>('.wp-chat-home > .wp-chat')!
-    const box = win.querySelector<HTMLElement>('.wp-chat-new')!
+    const box = win.querySelector<HTMLElement>('.wp-chat-input')!
     const r = (el: Element) => el.getBoundingClientRect()
     return {
       top: Math.round(r(block).top),
@@ -72,8 +72,8 @@ test(
     await page.waitForTimeout(300)
     assert.ok((await layout(page, 'page')).fromBottom > 100, 'stayed where the reader was')
     // the reader's own message sends from the box at the bottom
-    await page.locator('.wp-chat-new textarea').fill('From the reader.')
-    await page.locator('.wp-chat-new textarea').press('Enter')
+    await page.locator('.wp-chat-input textarea').fill('From the reader.')
+    await page.locator('.wp-chat-input textarea').press('Enter')
     await until('in the log', () =>
       proj.events().find(e => e.type === 'chat:message' && e.data.text === 'From the reader.'),
     )

@@ -353,12 +353,12 @@ html[data-wp-chat-focused] {
   border-color: var(--accent);
   color: var(--accent-text);
 }
-.wp-chat-new {
+.wp-chat-input {
   display: flex;
   gap: var(--space-md);
   align-items: flex-start;
 }
-.wp-chat-new textarea {
+.wp-chat-input textarea {
   flex: 1;
   resize: none;
   font: inherit;
@@ -484,7 +484,7 @@ html[data-wp-chat-focused] {
   overscroll-behavior: contain;
 }
 /* the box at the bottom: pushed there while the messages are few, held there while they scroll */
-.wp-chat-window[data-wp-fill] .wp-chat-new {
+.wp-chat-window[data-wp-fill] .wp-chat-input {
   margin-top: auto;
   position: sticky;
   bottom: calc(-1 * var(--space-xl));

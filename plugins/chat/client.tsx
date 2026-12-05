@@ -464,7 +464,7 @@ function Chat(props: ChatProps) {
             </button>
           </Show>
         </div>
-        <div class="wp-chat-new">
+        <div class="wp-chat-input">
           <textarea
             ref={[
               el => (box = el),
