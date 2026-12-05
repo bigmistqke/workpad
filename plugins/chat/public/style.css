@@ -166,9 +166,6 @@ html[data-wp-chat-focused] {
 .wp-window-button[data-wp-chat-focus] {
   background: none;
 }
-.wp-chat-window[data-wp-focus]:not([data-wp-fill]) {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-}
 /* docked (dock.ts marks it): a slim bar saying so, its messages in the dock's panel; a click on the
    bar brings it back */
 .wp-chat-docked-note {
