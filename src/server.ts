@@ -1065,6 +1065,8 @@ export function createServer(
   function servedFileChanged(abs: string) {
     const url = site.urlOf(abs)
     if (!url) return
+    // a message may show it (an image, a framed page): rendered anew
+    forgetMessages()
     changedFiles.add(url)
     clearTimeout(filesTimer)
     filesTimer = setTimeout(() => {
@@ -1265,6 +1267,7 @@ export function createServer(
     if (within(file, project.pagesDir)) return
     if (path.dirname(file) === project.wp && OWN_FILES.has(path.basename(file))) return
     if ([...pluginDirs].some(name => within(file, path.join(project.wp, name)))) return
+    forgetMessages()
     if (file.endsWith('.css')) return notifyAll('style')
     if (file.endsWith('.md')) return notifyAll('change')
     if (file === RUNTIME || assets.has(file)) return notifyAll('reload')
@@ -1359,6 +1362,95 @@ export function createServer(
       else if (found.id) found.chats = (await conversations(found.id)).chats
     }
     return { page: found }
+  }
+
+  // ---- chat messages, rendered once ---------------------------------------------------------------
+  // A chat message renders the same as long as what it is rendered from stays: its text, where it is
+  // (its page and chat, and for an agent's, the number its unnamed forms start from), the config
+  // (each load renders anew) and which of the project's files are shown. Each is kept by its event's
+  // id (a reader's by its text, which is all it is rendered from), so a page with a long chat
+  // renders only what is new or edited; a message replaced by another goes once it is seen to be.
+  // What a message's blocks read besides (a file beside the pages, the config's imports) changing
+  // forgets them all (servedFileChanged, onSourceChange).
+  type MessageRender = Awaited<ReturnType<NonNullable<LoadedConfig['pages']>['agentMessage']>>
+  type ReaderRender = Awaited<ReturnType<NonNullable<LoadedConfig['pages']>['message']>>
+  const MESSAGES_KEPT = 5000
+  let messagesBy: unknown = null
+  const agentRenders = new Map<string, { key: string; got: Promise<MessageRender> }>()
+  const readerRenders = new Map<string, Promise<ReaderRender>>()
+  function forgetMessages() {
+    agentRenders.clear()
+    readerRenders.clear()
+  }
+  /** The kept renders, for `pages`: none kept from another config. */
+  function messagesOf(pages: NonNullable<LoadedConfig['pages']>) {
+    if (pages !== messagesBy) {
+      forgetMessages()
+      messagesBy = pages
+    }
+  }
+  /** Keep `got` under `id`, the oldest let go past the limit; forgotten again if it fails. */
+  function keep<T>(map: Map<string, T>, id: string, value: T, got: Promise<unknown>) {
+    map.delete(id)
+    if (map.size >= MESSAGES_KEPT) map.delete(map.keys().next().value!)
+    map.set(id, value)
+    got.catch(() => {
+      if (map.get(id) === value) map.delete(id)
+    })
+  }
+
+  /** A reader's message (a comment, a chat message) as HTML, rendered once per text. */
+  function readerMessage(pages: NonNullable<LoadedConfig['pages']>, text: string): Promise<ReaderRender> {
+    messagesOf(pages)
+    let got = readerRenders.get(text)
+    if (!got) keep(readerRenders, text, (got = pages.message(text, context())), got)
+    return got
+  }
+
+  /**
+   * The agent's chat messages `ids`, each as a small page (Pages.agentMessage), from the log
+   * `events`; null for an id that is no message of the agent's.
+   */
+  function agentMessages(pages: NonNullable<LoadedConfig['pages']>, events: WpEvent[], ids: string[]) {
+    messagesOf(pages)
+    const byId = new Map(events.map(e => [e.id, e]))
+    // each chat's messages shown, and the number each one's unnamed forms start from: once per chat
+    const chats = new Map<string, { firsts: Map<string, number>; next: number }>()
+    const firstOf = (e: WpEvent) => {
+      const chat = String(e.data.chat)
+      const at = `${e.page}\0${chat}`
+      let numbered = chats.get(at)
+      if (!numbered) {
+        const firsts = new Map<string, number>()
+        let next = 1
+        for (const x of agentMessagesIn(events, e.page, chat)) {
+          firsts.set(x.id, next)
+          next += formsIn(String(x.data.text ?? '')).filter(f => !f.name).length
+        }
+        // the messages another replaced are no longer asked for
+        for (const x of events)
+          if (x.page === e.page && isAgentMessage(x) && x.data.chat === chat && !firsts.has(x.id)) agentRenders.delete(x.id)
+        chats.set(at, (numbered = { firsts, next }))
+      }
+      // a replaced message asked for all the same: numbered after the chat's others
+      return numbered.firsts.get(e.id) ?? numbered.next
+    }
+    return ids.map(id => {
+      const e = byId.get(id)
+      if (!e || !isAgentMessage(e)) return null
+      const chat = String(e.data.chat)
+      const text = String(e.data.text ?? '')
+      const first = firstOf(e)
+      const key = JSON.stringify([text, e.page, chat, first, FILES, FILTER.key])
+      const kept = agentRenders.get(e.id)
+      if (kept?.key === key) return kept.got
+      const file = e.page.startsWith('-/')
+        ? path.join(project.dir, e.page.slice(2))
+        : path.join(project.pagesDir, `${e.page}.md`)
+      const got = pages.agentMessage(text, context(), { page: e.page, file, chat, first, prefix: `m${e.id}-` })
+      keep(agentRenders, e.id, { key, got }, got)
+      return got
+    })
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -1458,7 +1550,7 @@ export function createServer(
         const out = await Promise.all(
           texts.map(t =>
             pages
-              ? pages.message(String(t ?? ''), context())
+              ? readerMessage(pages, String(t ?? ''))
               : Promise.resolve({ html: String(html`${String(t ?? '')}`), styles: [] }),
           ),
         )
@@ -1495,31 +1587,10 @@ export function createServer(
         const { ids } = JSON.parse(await readBody(req)) as { ids?: unknown }
         if (!Array.isArray(ids)) return sendJson(res, 400, { error: 'ids: an array of event ids' })
         const { pages } = await config()
-        const events = readEvents(project.eventsFile)
-        const out = await Promise.all(
-          ids.map(async raw => {
-            const e = events.find(x => x.id === String(raw))
-            if (!pages || !e || !isAgentMessage(e)) return null
-            const chat = String(e.data.chat)
-            // its unnamed forms are numbered after those of the agent's earlier messages in the chat
-            const shown = agentMessagesIn(events, e.page, chat)
-            const first =
-              1 +
-              shown
-                .slice(0, shown.indexOf(e))
-                .reduce((n, x) => n + formsIn(String(x.data.text ?? '')).filter(f => !f.name).length, 0)
-            const file = e.page.startsWith('-/')
-              ? path.join(project.dir, e.page.slice(2))
-              : path.join(project.pagesDir, `${e.page}.md`)
-            return pages.agentMessage(String(e.data.text ?? ''), context(), {
-              page: e.page,
-              file,
-              chat,
-              first,
-              prefix: `m${e.id}-`,
-            })
-          }),
-        )
+        // its unnamed forms are numbered after those of the agent's earlier messages in the chat
+        const out = pages
+          ? await Promise.all(agentMessages(pages, readEvents(project.eventsFile), ids.map(String)))
+          : ids.map(() => null)
         return sendJson(res, 200, {
           html: out.map(o => o?.html ?? ''),
           islands: Object.assign({}, ...out.map(o => o?.islands ?? {})),
