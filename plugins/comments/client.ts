@@ -20,6 +20,7 @@ import type { Api, PluginMount, PageHandle, WpEvent } from '../../src/define'
 import { html, raw } from '../../src/html.ts'
 import { follows } from '../../src/runs.ts'
 import { partOfPath } from '../../src/parts.ts'
+import { reveal } from '../../src/client/scroll'
 
 // one part of the page alone (`/<page>/~<part>`): a thread on text elsewhere on the page shows
 // nowhere (it isn't gone, only not here), and a new comment's block is no place on the whole page
@@ -735,7 +736,21 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
   // the page goes to an unread reply here: open its thread
   layer.addEventListener('wp-reveal', e => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-thread]')?.dataset.thread
-    if (id && openThread !== id) openPopover(id)
+    if (!id) return
+    // what folds its passage (a closed details, a folded window, another tab) unfolds: the badge
+    // is in the margin layer, not in the passage, so the passage is told too
+    const range = threads.find(t => t.id === id)?.range
+    const at = range?.commonAncestorContainer
+    const passage = at instanceof Element ? at : at?.parentElement
+    if (passage && !layer.contains(passage)) {
+      reveal(passage)
+      for (let d = passage.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true
+    }
+    if (openThread !== id) openPopover(id)
+    else draw()
+    // the badges were drawn again: the page lands on the new one
+    const land = layer.querySelector<HTMLElement>(`[data-thread="${CSS.escape(id)}"]`)
+    if (land) (e as CustomEvent<{ land?: HTMLElement }>).detail.land = land
   })
   // a double-click outside the open thread closes it (a single click selects, to comment)
   document.addEventListener('dblclick', e => {
