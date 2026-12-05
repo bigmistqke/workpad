@@ -16,6 +16,9 @@
 // both correcting. A page update replaces the blocks it changed; the place in one is found again in
 // its new render, by where it was in the block (see `beforeUpdate`).
 
+import { signature } from './fresh'
+import { LATE, PLACE_KEY, reloaded } from '../scroll'
+
 type Sigs = string[]
 interface Place {
   el: Element
@@ -236,9 +239,91 @@ export function beforeUpdate(from: Sigs, to: Sigs): () => void {
   }
 }
 
+/**
+ * Across a reload (the reader's, or the page's own when its code changed): where the reader was is
+ * noted as the page goes, and found again as it comes back, before its chats are drawn, then kept
+ * while they are. The browser's own restore would land in a page whose chats are still empty, and
+ * a link's anchor in the address would send it to that instead (scroll.ts leaves it, on a reload).
+ */
+interface Saved {
+  sig: string
+  nth: number
+  block: number
+  path: number[]
+  top: number
+  /** the chat whose box the reader was typing in, and where the box was */
+  chat?: string
+  boxTop?: number
+}
+
+function save() {
+  pick()
+  if (!place || !main.contains(place.el)) return sessionStorage.removeItem(PLACE_KEY)
+  const at = pathOf(place.el)
+  if (!at) return sessionStorage.removeItem(PLACE_KEY)
+  const blocks = [...main.children]
+  const sig = signature(blocks[at.block])
+  const nth = blocks.slice(0, at.block).filter(b => signature(b) === sig).length
+  const focused = document.activeElement
+  const chat = typing(focused) ? focused.closest<HTMLElement>('.wp-chat-window[data-chat]')?.dataset.chat : undefined
+  const boxTop = chat ? focused!.getBoundingClientRect().top : undefined
+  const saved: Saved = { sig, nth, block: at.block, path: at.path, top: place.top, chat, boxTop }
+  sessionStorage.setItem(PLACE_KEY, JSON.stringify({ page: location.pathname, ...saved }))
+  // the browser's own restore would come after ours, into a page whose chats are not drawn yet
+  history.scrollRestoration = 'manual'
+}
+
+function restore() {
+  let saved: (Saved & { page: string }) | null = null
+  try {
+    saved = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null')
+  } catch {
+    /* not ours */
+  }
+  // the anchor in the address waits for it as long as a link's target is waited for (scroll.ts)
+  setTimeout(() => sessionStorage.removeItem(PLACE_KEY), LATE + 1000)
+  history.scrollRestoration = 'auto'
+  if (!saved || !reloaded() || saved.page !== location.pathname) return
+  const blocks = [...main.children]
+  const same = blocks.filter(b => signature(b) === saved.sig)
+  let target: Element | undefined = same[saved.nth] ?? blocks[saved.block]
+  if (!target) return
+  for (const i of saved.path) {
+    const child: Element | undefined = target.children[i]
+    if (!child) break
+    target = child
+  }
+  scrollBy(0, target.getBoundingClientRect().top - saved.top)
+  place = placeAt(target, saved.top)
+  keep()
+  // the box typed in: the focus back once its chat is drawn, without scrolling to it, and the box
+  // where it was: it is the place now, which the messages drawn above it don't move
+  if (saved.chat) {
+    const box = () =>
+      main.querySelector<HTMLElement>(`.wp-chat-window[data-chat="${CSS.escape(saved.chat!)}"] .wp-chat-input textarea`)
+    const give = () => {
+      const el = box()
+      if (!el) return false
+      el.focus({ preventScroll: true })
+      if (saved.boxTop != null) {
+        scrollBy(0, el.getBoundingClientRect().top - saved.boxTop)
+        place = placeAt(el, saved.boxTop)
+        keep()
+      }
+      return true
+    }
+    if (!give()) {
+      const seen = new MutationObserver(() => give() && seen.disconnect())
+      seen.observe(main, { childList: true, subtree: true })
+      setTimeout(() => seen.disconnect(), 3000)
+    }
+  }
+}
+
 export function trackPlace(root: HTMLElement) {
   main = root
   document.documentElement.style.overflowAnchor = 'none'
+  addEventListener('pagehide', save)
   // the reader scrolled: the place now. The page's own scrolling, to keep it, is not the reader's:
   // its scroll event comes later, when more can have moved, which is kept as well (see `keep`)
   addEventListener('scroll', keep, { passive: true })
@@ -280,4 +365,5 @@ export function trackPlace(root: HTMLElement) {
   document.addEventListener('load', changed, true)
   document.fonts?.addEventListener('loadingdone', changed)
   pick()
+  restore()
 }

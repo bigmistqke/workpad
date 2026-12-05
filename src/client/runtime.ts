@@ -511,7 +511,7 @@ if (live) {
 }
 // a link to a place on the page (`<page>#<form name>`): there once the page is in place, and again
 // when the hash changes
-scrollToAnchor(root)
+scrollToAnchor(root, true)
 addEventListener('hashchange', () => scrollToAnchor(root))
 /**
  * A plugin's page handle: the page's, with its own settings, the page's frontmatter under `plugins:`

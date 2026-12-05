@@ -35,10 +35,34 @@ export function findTarget(root: ParentNode, where: string): HTMLElement | null 
 }
 
 /** How long a link's target is waited for when the page doesn't have it yet (a chat's messages, drawn after it). */
-const LATE = 3000
+export const LATE = 3000
 
-/** Go to the element the location's hash names (src/anchors.ts), now or once it is drawn. */
-export function scrollToAnchor(root: ParentNode) {
+/** Where the reader was, noted as the page goes, for after a reload (page/place.ts). */
+export const PLACE_KEY = 'wp-place'
+
+/**
+ * Where the reader was on this page, as noted when it went; kept a few seconds after the reload
+ * (page/place.ts), for this module is in two bundles, the page's and the runtime's, that run in
+ * either order.
+ */
+export function placeNoted(): boolean {
+  try {
+    return (JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null') as { page?: string } | null)?.page === location.pathname
+  } catch {
+    return false
+  }
+}
+
+/** This page was loaded again: the reader's reload, or its own when its code changed. */
+export const reloaded = () =>
+  (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'
+
+/**
+ * Go to the element the location's hash names (src/anchors.ts), now or once it is drawn. Not on a
+ * reload that noted where the reader was: there, not at the link they came by long ago.
+ */
+export function scrollToAnchor(root: ParentNode, onLoad = false) {
+  if (onLoad && reloaded() && placeNoted()) return
   let id: string
   try {
     id = decodeURIComponent(location.hash.slice(1))
