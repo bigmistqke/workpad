@@ -1,6 +1,6 @@
 // A chat on the page scrolls only when the reader turns it on: until then it has no scrollbar and the
-// wheel scrolls the page over it, its newest message kept in view. A press on the background of its
-// messages (not a bubble) or its focus button puts it in focus, and again off; the choice stays through the page's
+// wheel scrolls the page over it, its newest message kept in view. Its focus button puts it in
+// focus, and again off (a press on the background of its messages does nothing); the choice stays through the page's
 // updates. A chat that fills its window is not touched.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,7 +10,7 @@ const say = (proj: Awaited<ReturnType<typeof project>>, chat: string, text: stri
   proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 test(
-  'a chat on the page scrolls only once in focus; its button and its background toggle it',
+  'a chat on the page scrolls only once in focus; only its button toggles it',
   { timeout: 90000 },
   async t => {
     const filler = 'Some text of the page.\n\n'.repeat(40)
@@ -56,7 +56,7 @@ test(
     assert.notEqual(await page.evaluate(() => scrollY), y0, 'the page scrolled')
     assert.ok((await gap()) < 2, 'the chat stayed at the newest')
 
-    // the button's colour: muted; the text colour over the empty space beside a bubble, not over a bubble
+    // the button's colour: muted; not lit over a bubble nor over the empty space beside one
     const colour = () => button.evaluate(el => getComputedStyle(el).color)
     const muted = await colour()
     await scroller.scrollIntoViewIfNeeded()
@@ -68,8 +68,7 @@ test(
     await page.mouse.move(listBox.x + listBox.width - 6, lastBubble.y + 5)
     await page.waitForTimeout(100)
     const text = await page.evaluate(() => getComputedStyle(document.body).color)
-    assert.equal(await colour(), text, 'the background lights it as the text colour')
-    assert.notEqual(await colour(), muted)
+    assert.equal(await colour(), muted, 'the background does not light it')
     await page.mouse.move(5, 5)
 
     // a bubble does not toggle it
@@ -77,13 +76,21 @@ test(
     assert.equal(await button.getAttribute('aria-pressed'), 'false')
     assert.equal(await overflow(), 'hidden')
 
-    // its background does
+    // nor does its background: a press there does nothing
     await scroller.scrollIntoViewIfNeeded()
     const area = (await scroller.boundingBox())!
     const cappedHeight = area.height
-    const bgClick = () => page.mouse.click(area.x + area.width - 4, area.y + area.height / 2)
-    await page.mouse.move(area.x + area.width - 4, area.y + area.height / 2)
-    await bgClick()
+    await page.mouse.click(area.x + area.width - 4, area.y + area.height / 2)
+    assert.equal(await button.getAttribute('aria-pressed'), 'false', 'a press on the background: not in focus')
+    assert.equal(await win.getAttribute('data-wp-focus'), null)
+    assert.equal(await win.getAttribute('data-wp-docked'), null)
+    await page.keyboard.down('Shift')
+    await page.mouse.click(area.x + area.width - 4, area.y + area.height / 2)
+    await page.keyboard.up('Shift')
+    assert.equal(await win.getAttribute('data-wp-focus'), null, 'Shift + press: not in focus')
+    assert.equal(await win.getAttribute('data-wp-docked'), null, 'Shift + press: not docked')
+    // its button does
+    await button.click()
     assert.equal(await button.getAttribute('aria-pressed'), 'true')
     assert.equal(await button.getAttribute('aria-label'), 'Unfocus the chat')
     assert.equal(await overflow(), 'auto')
@@ -107,17 +114,16 @@ test(
     assert.ok(place.boxBottom <= place.barTop, `its box above the bar ${JSON.stringify(place)}`)
     const grown = await scroller.evaluate(s => s.clientHeight)
     assert.ok(grown > cappedHeight, 'the list grew')
-    // in focus: the accent, white while the background or the button is hovered, the accent again away
+    // in focus: the accent, white while the button is hovered, the accent again away
     await win.locator('textarea').hover() // inside the chat, off its background
     await page.waitForTimeout(100)
     const accent = await page.evaluate(
       () => getComputedStyle(document.querySelector('.wp-chat-window[data-wp-focus] [data-wp-chat-focus]')!).color,
     )
     assert.notEqual(accent, text, 'accent in focus')
-    const inFocus = (await scroller.boundingBox())!
-    await page.mouse.move(inFocus.x + inFocus.width - 6, inFocus.y + 5)
+    await button.hover()
     await page.waitForTimeout(100)
-    assert.equal(await colour(), text, 'hovering the background in focus: white')
+    assert.equal(await colour(), text, 'hovering the button in focus: white')
     await win.locator('textarea').hover()
     await page.waitForTimeout(100)
     assert.equal(await colour(), accent, 'away: the accent')
@@ -381,36 +387,6 @@ test(
   },
 )
 
-test('a press on the background of a chat in a form puts it in focus', { timeout: 60000 }, async t => {
-  const proj = await project({
-    pages: { p: '# P\n\n:::form{name=logger}\n**Which?**\n\n::chat{name=pick}\n\n:radio[a]{name=x} :radio[b]{name=x}\n:::\n' },
-  })
-  const { browser: b, page, errors } = await browser()
-  t.after(async () => {
-    await b.close()
-    await proj.close()
-  })
-  for (let i = 0; i < 10; i++) say(proj, 'logger/pick', `Message ${i}.`)
-  await page.setViewportSize({ width: 1000, height: 1000 })
-  await page.goto(proj.url('p'))
-  const win = page.locator('.wp-chat-window[data-chat="logger/pick"]')
-  const button = win.locator('[data-wp-chat-focus]')
-  await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 10 || null)
-  // the chat is itself in a <form>: that form is not what the press landed on
-  assert.equal(await win.evaluate(w => !!w.closest('form')), true)
-  const list = (await win.locator('.wp-chat-home .wp-chat-messages').boundingBox())!
-  const row = (await win.locator('.wp-chat-message').nth(4).boundingBox())!
-  await page.mouse.click(list.x + list.width - 6, row.y + row.height / 2)
-  await until('in focus', async () => ((await button.getAttribute('aria-pressed')) === 'true' ? true : null))
-  await button.click()
-  await until('out of focus', async () => ((await button.getAttribute('aria-pressed')) === 'false' ? true : null))
-  // a bubble does not toggle it, nor does its box
-  await win.locator('.wp-chat-message .wp-chat-bubble').nth(4).click()
-  await win.locator('textarea').click()
-  assert.equal(await button.getAttribute('aria-pressed'), 'false')
-  assert.deepEqual(errors, [])
-})
-
 test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the page', { timeout: 90000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
   const proj = await project({ pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}` } })
@@ -434,7 +410,7 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   const bar = win.locator('.wp-window-bar')
   const hint = () => bar.evaluate(el => getComputedStyle(el, '::after').opacity)
 
-  // the hint shows while the pointer is on the background
+  // the hint shows while the pointer is over the chat
   await page.mouse.move(box.x + box.width - 6, box.y + box.height / 2)
   await page.mouse.move(box.x + box.width - 7, box.y + box.height / 2)
   await until('the hint', async () => (Number(await hint()) > 0 ? true : null))
@@ -503,7 +479,7 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   assert.ok((await page.evaluate(() => scrollY)) > 0, 'the page scrolled with Alt over text')
 })
 
-test('Shift + press on a chat background docks it; a plain press focuses it', { timeout: 90000 }, async t => {
+test('a press on a chat background does nothing; no scroll hint without more messages', { timeout: 90000 }, async t => {
   const proj = await project({ pages: { p: `# P\n\n${'Some text.\n\n'.repeat(10)}:::chat{name=talk}\n:::\n` } })
   const { browser: b, page } = await browser()
   t.after(async () => {
@@ -522,11 +498,13 @@ test('Shift + press on a chat background docks it; a plain press focuses it', { 
   await page.mouse.move(spot.x - 1, spot.y)
   await page.waitForTimeout(200)
   assert.equal(await win.evaluate(w => w.hasAttribute('data-wp-scroll-hint')), false, 'no hint without more messages')
+  const state = () => win.evaluate(w => [w.hasAttribute('data-wp-focus'), w.hasAttribute('data-wp-docked')])
   await page.mouse.click(spot.x, spot.y)
-  assert.equal(await win.evaluate(w => w.hasAttribute('data-wp-focus')), true, 'a plain press focuses')
+  await page.waitForTimeout(200)
+  assert.deepEqual(await state(), [false, false], 'a press does nothing')
   await page.keyboard.down('Shift')
   await page.mouse.click(spot.x, spot.y)
   await page.keyboard.up('Shift')
-  await until('docked', async () => (await win.evaluate(w => w.hasAttribute('data-wp-docked'))) || null)
-  assert.equal(await win.evaluate(w => w.hasAttribute('data-wp-focus')), false)
+  await page.waitForTimeout(200)
+  assert.deepEqual(await state(), [false, false], 'Shift + press does nothing')
 })

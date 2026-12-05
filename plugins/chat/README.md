@@ -94,23 +94,21 @@ finished form's chat opens under it for it.
 A chat on the page shows its latest messages in a window of a limited
 height, kept at the newest, and it scrolls only when the reader puts it in
 focus: until then it has no scrollbar and the wheel scrolls the page, with a
-soft fade at the top while older messages are above. A press on the empty
-space between the bubbles, or the focus button (four arrows) in the chat's
+soft fade at the top while older messages are above. The focus button (four arrows) in the chat's
 bar, which the keyboard reaches, brings the whole chat into view under the
 header, lets it fill the view down to the bottom bar (and the docked chat),
 and holds the page still: the chat scrolls, the page doesn't. One chat is in
 focus at a time. While it is, the page around it is another way back, as a modal's
 backdrop is: over it the button lights, and a click on it (a link or a button
-there still does its own thing) or Esc puts the chat back. The same press or button again puts it back, the messages
+there still does its own thing) or Esc puts the chat back. The same button again puts it back, the messages
 where the reader left them. While they are not at the newest message, a small
 ↓ over them goes there; it reads "↓ 2 new", in the accent, while messages
 below are unread, and a line labelled "new" marks where they begin until they
 are read. A message that comes in leaves a reader who has scrolled up where they
 are. It stays in focus across the page's updates and across visits: a reload
 or a return puts the chat back in focus (kept in the browser's storage, one
-name per page), at its newest message. With Shift held, the messages'
-background is the dock's handle instead: the ↘ lights, not the focus button,
-and a click docks the chat (out of focus first). With Alt (Option) held, the
+name per page), at its newest message. A chat is put in focus or docked by its header's
+buttons only; a press on its messages does nothing. With Alt (Option) held, the
 wheel over a chat scrolls its messages without putting it in focus (a small
 hint in its header says so while the pointer is on them); without Alt the wheel
 scrolls the page. A

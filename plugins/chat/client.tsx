@@ -379,62 +379,17 @@ function Chat(props: ChatProps) {
       scroller.scrollTop = kept.end ? scroller.scrollHeight : kept.top
     })
     unfolds.observe(win!, { attributes: true, attributeFilter: ['data-wp-collapsed', 'data-wp-docked'] })
-    // a press on its empty background (not a bubble, a link, a form or the box) turns it on or off
-    // the background: the list, a row of it or what is between the rows, not a bubble or what is in it
-    // (only what is inside the list counts: a chat in a form is itself in a <form>, and a chat in a
-    // bubble in the bubble, which would make all of it a form or a bubble)
-    const background = (e: Event) => {
-      if (props.fill || home.closest('.wp-chat-bubble') || !(e.target instanceof Element)) return false
-      const taken = e.target.closest('.wp-chat-bubble, a, button, input, textarea, select, label, form')
-      return !taken || !list.contains(taken)
-    }
-    // with Shift held it is the dock's handle instead: the press docks it, and the ↘ lights
-    const mod = (e: { shiftKey: boolean }) => e.shiftKey
-    const press = (e: MouseEvent) => {
-      // not at the end of selecting text
-      if (!background(e) || getSelection()?.isCollapsed === false) return
-      if (mod(e) && !bare()) {
-        if (win!.hasAttribute('data-wp-focus')) set(false)
-        dock()
-      } else toggle()
-    }
-    // lit while the pointer is on it (style.css lights the button by it), as on the button itself;
-    // which one, by Shift held or not, also as it is pressed or let go over it
-    let over_ = false
-    let held = false
-    const light = () => {
-      win!.toggleAttribute('data-wp-focus-hover', over_ && !(held && !bare()))
-      win!.toggleAttribute('data-wp-dock-hover', over_ && held && !bare())
-      // the hint for Alt + wheel (style.css): only where there is something to scroll to, and the list
-      // is not already scrolling by itself
+    // the hint for Alt + wheel (style.css) shows while the pointer is over the chat, where there is
+    // something to scroll to and the list is not already scrolling by itself
+    const hint = (on: boolean) =>
       win!.toggleAttribute(
         'data-wp-scroll-hint',
-        over_ &&
+        on &&
           !props.fill &&
-          !win!.hasAttribute('data-wp-focus') &&
-          !win!.hasAttribute('data-wp-docked') &&
-          !win!.hasAttribute('data-wp-collapsed') &&
+          !home.closest('.wp-chat-bubble') &&
+          !['data-wp-focus', 'data-wp-docked', 'data-wp-collapsed'].some(a => win!.hasAttribute(a)) &&
           scroller.scrollHeight > scroller.clientHeight + 2,
       )
-    }
-    const over = (e: PointerEvent) => {
-      over_ = background(e)
-      held = mod(e)
-      light()
-    }
-    const out = () => {
-      over_ = false
-      light()
-    }
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Shift') return
-      held = mod(e)
-      if (over_) light()
-    }
-    const blurred = () => {
-      held = false
-      light()
-    }
     // Alt (Option) and the wheel over the chat scroll its messages without putting it in focus: the
     // list is overflow-hidden, but its scrollTop can still be set. Plain, the wheel goes to the page.
     // (`remember` and `follow` listen to the list's scroll event, which this fires like any scroll.)
@@ -463,12 +418,10 @@ function Chat(props: ChatProps) {
       scroller.scrollTop += (e.deltaY || e.deltaX) * unit
     }
     win!.addEventListener('wheel', wheel, { passive: false })
-    document.addEventListener('keydown', key)
-    document.addEventListener('keyup', key)
-    window.addEventListener('blur', blurred)
-    list.addEventListener('click', press)
-    list.addEventListener('pointermove', over)
-    list.addEventListener('pointerleave', out)
+    const hintOn = () => hint(true)
+    const hintOff = () => hint(false)
+    list.addEventListener('pointerenter', hintOn)
+    list.addEventListener('pointerleave', hintOff)
     if (focused.get(props.chat)) set(true)
     else {
       setFocus(win!.hasAttribute('data-wp-focus'))
@@ -513,12 +466,8 @@ function Chat(props: ChatProps) {
       if (win?.hasAttribute('data-wp-focus')) document.documentElement.removeAttribute('data-wp-chat-focused')
       win?.removeEventListener('wp-chat-view', give)
       away(false)
-      document.removeEventListener('keydown', key)
-      document.removeEventListener('keyup', key)
-      window.removeEventListener('blur', blurred)
-      list.removeEventListener('click', press)
-      list.removeEventListener('pointermove', over)
-      list.removeEventListener('pointerleave', out)
+      list.removeEventListener('pointerenter', hintOn)
+      list.removeEventListener('pointerleave', hintOff)
       stop()
       unfolds.disconnect()
       scroller.removeEventListener('scroll', remember)
