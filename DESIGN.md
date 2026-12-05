@@ -426,6 +426,8 @@ finished page: whatever names a file asks the site for its address.
   `rendered()` (the page module says it patched its content, and plugins
   listening with `onRendered` put back what they add to it), `slot(name,
   mount)` (the caller's own element in one of the page's slots, see Slots)
+  `jumpTo(el)` (go to a place on the page as a link does: reveal what hides
+  it, scroll below the header, light it up; announced as `wp-jump`),
   and `badge(key, text, order)` with
   `title(title)` (counts in the tab title, in front of the page's own
   title). Then the runtime starts the named forms and imports the plugins'
@@ -1372,7 +1374,7 @@ interface above; in the browser, the page module (`src/client/page/`).
    panel sits in `#wp-root`, after the content, so the core's forms and
    anchors hold in it too. A link, a pill or a jump to a message of the
    docked chat sends it `wp-reveal`, which says, in the event's detail, to
-   land on the panel's drawing of the message instead; `land()` scrolls
+   go to the panel's drawing of the message instead; `jumpTo()` scrolls
    the panel to it, leaving the page where it is.
 
    A chat with `fill` is the panel's layout where it is: no frame or bar

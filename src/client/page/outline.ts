@@ -14,7 +14,7 @@
 // in this browser.
 //
 // A heading's line goes to the heading. A question's line goes to the question (as the bar's pill
-// does: waiting.ts jumpTo); its chat's count, and a chat's line, to the chat, open in place (a
+// does: waiting.ts jumpToWaiting); its chat's count, and a chat's line, to the chat, open in place (a
 // finished question opens again around it), the messages they came for marked. A docked chat's
 // line shows it in the dock. On hover of a line with a chat, its ↘ docks that chat, or puts it
 // back, as the chat's own ↘ on the page does. The panel closes on a pick. It is the browser's own
@@ -23,11 +23,11 @@
 import type { Api, FormState } from '../../define.ts'
 import { html, raw } from '../../html.ts'
 import { CHAT_ICON, QUESTION_ICON } from '../../icons.ts'
-import { land } from '../scroll'
+import { jumpTo } from '../scroll'
 import { bottomBar } from './bar'
 import { liftToasts } from './lift'
 import { coverDock, dock, isDocked, undock } from './dock'
-import { chatsOf, jumpTo, openInPlace, question } from './waiting'
+import { chatsOf, jumpToWaiting, openInPlace, question } from './waiting'
 import { unfoldTo } from './window'
 
 const ID = 'wp-outline'
@@ -323,8 +323,8 @@ function goToChat(win: HTMLElement) {
   // its question whole when it fits in the view with it; else the chat, from its first new message
   const form = win.closest<HTMLFormElement>('form')
   const room = innerHeight - (document.querySelector<HTMLElement>('.wp-nav')?.getBoundingClientRect().height ?? 0) - 80
-  if (form && form.getBoundingClientRect().height <= room) land(form)
-  else land(fresh[0] ?? win)
+  if (form && form.getBoundingClientRect().height <= room) jumpTo(form)
+  else jumpTo(fresh[0] ?? win)
 }
 
 export function trackOutline(root: HTMLElement, core: Api) {
@@ -401,8 +401,8 @@ export function trackOutline(root: HTMLElement, core: Api) {
     panel.hidePopover()
     // a question's chat count: its chat, open in place
     if (line.kind === 'form' && line.own && target.closest('.wp-outline-talk')) return goToChat(line.own.win)
-    if (line.kind === 'heading') land(line.el)
-    else if (line.kind === 'form') jumpTo(line.form)
+    if (line.kind === 'heading') jumpTo(line.el)
+    else if (line.kind === 'form') jumpToWaiting(line.form)
     else goToChat(line.win)
   })
   api.forms.on(() => draw())

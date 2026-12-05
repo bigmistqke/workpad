@@ -74,54 +74,56 @@ export function scrollToAnchor(root: ParentNode, onLoad = false) {
     const el = document.getElementById(id)
     return el && root.contains(el) ? el : null
   }
-  if (goTo(find())) return
+  if (toFound(find())) return
   const seen = new MutationObserver(() => {
-    if (goTo(find())) seen.disconnect()
+    if (toFound(find())) seen.disconnect()
   })
   seen.observe(root as Node, { childList: true, subtree: true })
   setTimeout(() => seen.disconnect(), LATE)
 }
 
 export function scrollToTarget(root: ParentNode, where: string): boolean {
-  return goTo(findTarget(root, where))
+  return toFound(findTarget(root, where))
 }
 
 /**
- * What hides `target` shows it (a step not showing, a finished question's chat): told by an event from
- * it, which bubbles. What to land on: `target`, or what shows it instead, said in the event's detail
- * (`land`: a docked chat's message drawn in its panel, page/dock.ts).
+ * What hides `target` shows it (a step not showing, a folded form, a finished question's chat): told
+ * by an event from it, which bubbles. Where to go instead: what shows it, said in the event's detail
+ * (`to`: a docked chat's message drawn in its panel, page/dock.ts).
  */
 export function reveal(target: HTMLElement): HTMLElement {
-  const detail: { land?: HTMLElement } = {}
+  const detail: { to?: HTMLElement } = {}
   target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true, detail }))
-  return detail.land ?? target
+  return detail.to ?? target
 }
 
-function goTo(found: HTMLElement | null): boolean {
+/** A place found by a link or `workpad scroll`: gone to, once the page has laid out what showed it. */
+function toFound(found: HTMLElement | null): boolean {
   if (!found) return false
-  const target = reveal(found)
-  // a <details> around it opens (a summary's own details stays as it is)
+  requestAnimationFrame(() => jumpTo(found))
+  return true
+}
+
+/**
+ * The one way to go to a place on the page: a link, `workpad scroll`, the bar's pills, the outline,
+ * the page's toasts and the plugins' (`api.jumpTo`). What hides `el` shows it (`reveal`, and a
+ * <details> around it opens: a summary's own stays as it is); `wp-jump` is said from it, so what
+ * keeps the page still can let go (a chat in focus locks it, and takes itself out of focus for a
+ * target outside it: plugins/chat/client.tsx); it is brought to the top of the view (a chat window
+ * that fits: to its middle) and lit up a moment. Its start is what is read first: just below the
+ * header and the titles of the open details around it, which stick. The browser scrolls it into
+ * view first (a box around it that scrolls, a code block's, included); the page is then set below
+ * the header. At once, not animated: the reader asked to be there.
+ */
+export function jumpTo(el: HTMLElement) {
+  const target = reveal(el)
   for (
     let d = (target.tagName === 'SUMMARY' ? target.parentElement?.parentElement : target)?.closest('details');
     d;
     d = d.parentElement?.closest('details')
   )
     d.open = true
-  requestAnimationFrame(() => land(target))
-  return true
-}
-
-/**
- * Bring `target` to the top of the view (a chat window that fits: to its middle) and light it up a moment: what a link, `workpad scroll` and
- * the page's toasts (unread, new) land on, the same way. Its start is what is read first: just
- * below the header and the titles of the open details around it, which stick. The browser scrolls
- * it into view first (a box around it that scrolls, a code block's, included); the page is then
- * set below the header. At once, not animated: the reader asked to be there.
- */
-export function land(target: HTMLElement) {
-  // said first, so what keeps the page still can let go (a chat in focus locks it, and takes itself
-  // out of focus for a target outside it: plugins/chat/client.tsx)
-  target.dispatchEvent(new CustomEvent('wp-land', { bubbles: true }))
+  target.dispatchEvent(new CustomEvent('wp-jump', { bubbles: true }))
   // in the docked chat's panel (page/dock.ts): at the top of the panel's messages, the page left
   // where it is
   const scroller = target.closest('.wp-chat-panel') && target.closest<HTMLElement>('.wp-chat-panel-body > *')

@@ -968,6 +968,13 @@ export interface Api {
    * Lower `order` comes first (default 0), so what waits for the reader can lead.
    */
   badge(key: string, text: string | null, order?: number): void
+  /**
+   * Go to a place on the page, as a link to it does: what hides it shows it (a closed details, a
+   * folded window, another tab), a chat in focus lets go, the page is set so it starts just below
+   * the header, and it is lit up a moment. Plugins that take the reader somewhere use this, not
+   * their own scrolling.
+   */
+  jumpTo(el: HTMLElement): void
   /** the page's own title, behind the badges */
   title(title: string): void
   /**

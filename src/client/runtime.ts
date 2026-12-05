@@ -9,7 +9,7 @@ import { createToast } from './toast'
 import { markRead, messagesChanged, readsArrived, trackReading, unread as unreadNow } from './read'
 import { READ, SCROLL, fromReader } from '../status.ts'
 import { blocks, markdown, markdownNow, message, messageNow } from './markdown'
-import { scrollToAnchor, scrollToTarget } from './scroll'
+import { jumpTo, scrollToAnchor, scrollToTarget } from './scroll'
 import { partOfPath } from '../parts.ts'
 import { reactive } from './reactive'
 import { url } from './base.ts'
@@ -253,6 +253,7 @@ const api: Api = {
   },
   // the page's own (not a plugin's): before the plugins' in a slot
   slot: (name, mount) => slotFor('', name, mount),
+  jumpTo,
   badge(key, text, order = 0) {
     if (text == null) badges.delete(key)
     else badges.set(key, { text, order, since: badges.get(key)?.since ?? badgeCount++ })

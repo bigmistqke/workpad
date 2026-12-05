@@ -18,7 +18,7 @@ import { isQuestionName, settleOf } from '../../status.ts'
 import { answerParts } from '../forms'
 import { bare } from '../base'
 import { setAttr, setHidden, setText } from '../dom'
-import { land, reveal } from '../scroll'
+import { jumpTo } from '../scroll'
 import { cycle, topOf, type Cycle } from './cycle'
 import { badge, isDocked, oneLine, undock } from './dock'
 import { unfoldTo } from './window'
@@ -349,7 +349,7 @@ function show(list: FormStatus[] = forms) {
     history.replaceState(history.state, '', location.pathname + location.search)
     requestAnimationFrame(() => {
       const first = targets(kind)[0] ?? targets()[0]
-      if (first) jumpTo(first)
+      if (first) jumpToWaiting(first)
     })
   }
 }
@@ -387,14 +387,9 @@ setTimeout(() => {
   arriving = false
 }, 5000)
 
-export function jumpTo(target: HTMLElement) {
-  // a message shown first (what holds it opens); then landed on as a link lands: its start at the
-  // top of the view, so a question is read from its beginning, not from its middle (a tall form),
-  // and a message is not its chat centred around it
-  // a form the reader folded unfolds (page/window.ts); what holds a message does on its reveal
-  if (!(target instanceof HTMLFormElement)) target = reveal(target)
-  else unfoldTo(target)
-  land(target)
+/** The core's jumpTo (a form the reader folded unfolds on its reveal); a form that is open takes the focus. */
+export function jumpToWaiting(target: HTMLElement) {
+  jumpTo(target)
   if (target instanceof HTMLFormElement && target.hasAttribute('data-wp-open'))
     target
       .querySelector<HTMLElement>('input:not([type=hidden]), textarea, select, button')
@@ -404,13 +399,13 @@ export function jumpTo(target: HTMLElement) {
 export function trackWaiting(root: HTMLElement, core: Api) {
   main = root
   api = core
-  questionsPill = cycle('open questions', () => inState('open'), jumpTo, {
+  questionsPill = cycle('open questions', () => inState('open'), jumpToWaiting, {
     name: 'questions',
     kind: 'question',
     order: -2,
     icon: QUESTION_ICON,
   })
-  unreadPill = cycle('unread', () => targets('messages'), jumpTo, {
+  unreadPill = cycle('unread', () => targets('messages'), jumpToWaiting, {
     name: 'unread',
     kind: 'unread',
     icon: CHAT_ICON,
@@ -421,7 +416,7 @@ export function trackWaiting(root: HTMLElement, core: Api) {
       unreadShown = false
     },
   })
-  latePill = cycle('not received', lateTargets, jumpTo, {
+  latePill = cycle('not received', lateTargets, jumpToWaiting, {
     tone: 'warn',
     name: 'not-received',
     icon: LATE_ICON,

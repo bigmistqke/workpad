@@ -193,9 +193,7 @@ function current() {
 function go(i: number) {
   const h = headings[i]
   if (!h) return
-  // said first, as the page's own going-to does (src/client/scroll.ts land): a chat in focus lets go
-  h.dispatchEvent(new CustomEvent('wp-land', { bubbles: true }))
-  scrollTo({ top: Math.max(0, scrollY + h.getBoundingClientRect().top - navHeight() - 12), behavior: 'instant' })
+  api.jumpTo(h)
   if (!fits()) setOpen(false)
 }
 

@@ -17,7 +17,7 @@
 import type { Api } from '../../define.ts'
 import { html, raw } from '../../html.ts'
 import { CHAT_ICON, CLOSE_ICON } from '../../icons.ts'
-import { land } from '../scroll'
+import { jumpTo } from '../scroll'
 import { follow } from '../follow'
 import { bottomBar } from './bar'
 import { liftToasts } from './lift'
@@ -161,7 +161,7 @@ export function coverDock(on: boolean) {
 
 /**
  * A message of the docked chat asked for by a link, a pill or a jump: the panel's drawing of it is
- * what to land on (the event's detail: scroll.ts reveal), its window here being a slim bar.
+ * where to go (the event's detail: scroll.ts reveal), its window here being a slim bar.
  */
 function reveal(e: Event) {
   const target = e.target as HTMLElement
@@ -172,8 +172,8 @@ function reveal(e: Event) {
   coverDock(false)
   const copy = panel.querySelector<HTMLElement>(`[data-wp-id="${CSS.escape(id)}"]`)
   if (!copy) return
-  const detail = (e as CustomEvent<{ land?: HTMLElement } | null>).detail
-  if (detail) detail.land = copy
+  const detail = (e as CustomEvent<{ to?: HTMLElement } | null>).detail
+  if (detail) detail.to = copy
 }
 
 export function trackDock(root: HTMLElement, core: Api) {
@@ -211,12 +211,12 @@ export function trackDock(root: HTMLElement, core: Api) {
   )
   lift = liftToasts(panel, '--wp-dock-top')
   panel.querySelector('.wp-chat-panel-close')!.addEventListener('click', () => undock())
-  // ↖: out of the dock and to the chat where it is on the page, as a link to it lands (scroll.ts)
+  // ↖: out of the dock and to the chat where it is on the page, as a link to it goes (scroll.ts)
   panel.querySelector('.wp-chat-panel-goto')!.addEventListener('click', () => {
     const name = current
     undock()
     const win = name && windows().find(w => w.dataset.chat === name)
-    if (win) requestAnimationFrame(() => land(win))
+    if (win) requestAnimationFrame(() => jumpTo(win))
   })
   // above the bar, in the page's root (draw() puts it there while a chat is docked): what the core
   // does with the page's forms and anchors (a form in an agent's message, a link to a message) holds

@@ -10,7 +10,7 @@ import type { Api } from '../../define.ts'
 import { viewBottom } from './view'
 import { cycle, topOf, type Cycle } from './cycle'
 import { storageKey } from '../base.ts'
-import { land, reveal } from '../scroll'
+import { jumpTo } from '../scroll'
 
 const DWELL_MS = 600
 const FADE_MS = 2500
@@ -355,9 +355,9 @@ function update() {
   })
 }
 
-/** Landed on as a link lands: below the header, lit up; what hides it shows it (a chat's message). */
+/** Gone to as a link goes: below the header, lit up; what hides it shows it (a chat's message). */
 function go(to: HTMLElement) {
-  land(reveal(to))
+  jumpTo(to)
 }
 const seeAll = () => {
   for (const el of [...unseen]) markSeen(el)

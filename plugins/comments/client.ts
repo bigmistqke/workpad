@@ -759,9 +759,9 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
     }
     if (openThread !== id) openPopover(id)
     else draw()
-    // the badges were drawn again: the page lands on the new one
-    const land = layer.querySelector<HTMLElement>(`[data-thread="${CSS.escape(id)}"]`)
-    if (land) (e as CustomEvent<{ land?: HTMLElement }>).detail.land = land
+    // the badges were drawn again: the page goes to the new one
+    const badge = layer.querySelector<HTMLElement>(`[data-thread="${CSS.escape(id)}"]`)
+    if (badge) (e as CustomEvent<{ to?: HTMLElement }>).detail.to = badge
   })
   // a double-click outside the open thread closes it (a single click selects, to comment)
   document.addEventListener('dblclick', e => {

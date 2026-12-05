@@ -339,7 +339,7 @@ function Chat(props: ChatProps) {
   }
   // going somewhere else on the page (the bar's or a toast's unread chat, ☰, a question's link):
   // out of focus first, so the page can scroll there
-  const awayLand = (e: Event) => {
+  const awayJump = (e: Event) => {
     if (e.target instanceof Node && !win!.contains(e.target)) set(false)
   }
   const awayKey = (e: KeyboardEvent) => {
@@ -353,7 +353,7 @@ function Chat(props: ChatProps) {
     document[act]('pointerover', awayOver)
     document[act]('click', awayClick, true)
     document[act]('keydown', awayKey as EventListener)
-    document[act]('wp-land', awayLand)
+    document[act]('wp-jump', awayJump)
     if (!on) win!.removeAttribute('data-wp-focus-hover')
   }
   const toggle = () => {
