@@ -485,6 +485,13 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   await page.mouse.move(box.x + box.width - 7, box.y + box.height / 2)
   await until('the hint', async () => (Number(await hint()) > 0 ? true : null))
   assert.match((await bar.getAttribute('data-wp-scroll-hint-text')) ?? '', /scroll/)
+  // Alt held: it lights up
+  const hintColour = () => bar.evaluate(el => getComputedStyle(el, '::after').color)
+  const muted = await hintColour()
+  await page.keyboard.down('Alt')
+  await until('lit', async () => ((await hintColour()) !== muted ? true : null))
+  await page.keyboard.up('Alt')
+  await until('back', async () => ((await hintColour()) === muted ? true : null))
   // over a bubble, and over the box, too; away from the chat, not
   await page.mouse.move(5, 5)
   await until('the hint gone', async () => (Number(await hint()) === 0 ? true : null))

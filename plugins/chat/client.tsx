@@ -658,7 +658,7 @@ function Chat(props: ChatProps) {
       <Show when={!props.fill}>
         {/* data-wp-scroll-hint-text: what the bar hints at while the pointer is on the messages'
           background (style.css draws it as generated content, so it is no text of the bar) */}
-        <div class="wp-window-bar" data-wp-scroll-hint-key={scrollKey} data-wp-scroll-hint-text="scroll">
+        <div class="wp-window-bar" data-wp-scroll-hint-key={scrollKey} data-wp-scroll-hint-text="+ scroll">
           {/* folds the window to its bar and unfolds it, as a click on the bar does: the reader's,
             kept in this browser (src/client/page/window.ts, which also hides it where nothing folds); a
             span as a button, as a form's chevron is (plugins/form), the chat being in a form too */}
@@ -726,6 +726,16 @@ const scrollKey = (() => {
   const nav = navigator as Navigator & { userAgentData?: { platform?: string } }
   return /mac|iphone|ipad/i.test(nav.userAgentData?.platform || navigator.platform || '') ? '⌥' : 'Alt'
 })()
+
+// while Alt is held the hint lights up (style.css): <html data-wp-alt>, once for the page, let go
+// also when the window loses focus (its keyup goes elsewhere)
+if (typeof document !== 'undefined' && !document.documentElement.hasAttribute('data-wp-alt-watched')) {
+  document.documentElement.setAttribute('data-wp-alt-watched', '')
+  const alt = (on: boolean) => document.documentElement.toggleAttribute('data-wp-alt', on)
+  document.addEventListener('keydown', e => alt(e.altKey))
+  document.addEventListener('keyup', e => alt(e.altKey))
+  window.addEventListener('blur', () => alt(false))
+}
 
 /** A message: the reader's as markdown; the agent's as a small page, every block and all (Api.message). */
 function Bubble(props: { text: string; event?: WpEvent; quiet?: boolean }) {

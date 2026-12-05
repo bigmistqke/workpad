@@ -188,6 +188,12 @@ html[data-wp-chat-focused] {
 .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
   opacity: 0.8;
 }
+/* Alt held: the hint lights up, as a button under the pointer does */
+html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::before,
+html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
+  opacity: 1;
+  color: var(--text);
+}
 /* a colour change only, no background */
 .wp-window-button[data-wp-chat-focus] {
   background: none;
