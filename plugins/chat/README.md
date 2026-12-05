@@ -101,7 +101,10 @@ header, lets it fill the view down to the bottom bar (and the docked chat),
 and holds the page still: the chat scrolls, the page doesn't. One chat is in
 focus at a time. The same press or button again puts it back, the messages
 where the reader left them. While they are not at the newest message, a small
-↓ over them goes there. It stays in focus across the page's updates, not across visits. A
+↓ over them goes there; it reads "↓ 2 new", in the accent, while messages
+below are unread, and a line labelled "new" marks where they begin until they
+are read. A message that comes in leaves a reader who has scrolled up where they
+are. It stays in focus across the page's updates, not across visits. A
 chat that `fill`s, and the docked chat, scroll as they always do.
 
 `fill` makes a chat take the height of what holds it: a grid's card, a tab,

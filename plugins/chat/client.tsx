@@ -319,10 +319,22 @@ function Chat(props: ChatProps) {
     })
     scroller.scrollTop = scroller.scrollHeight
     // a press on its empty background (not a bubble, a link, a form or the box) turns it on or off
+    // the background: the list, a row of it or what is between the rows, not a bubble or what is in it
+    const background = (e: Event) =>
+      !props.fill &&
+      !home.closest('.wp-chat-bubble') &&
+      e.target instanceof Element &&
+      !e.target.closest('.wp-chat-bubble, a, button, input, textarea, select, label, form')
     const press = (e: MouseEvent) => {
-      if (e.target === list && !props.fill && !home.closest('.wp-chat-bubble')) toggle()
+      // not at the end of selecting text
+      if (background(e) && getSelection()?.isCollapsed !== false) toggle()
     }
+    // lit while the pointer is on it (style.css lights the button by it), as on the button itself
+    const over = (e: PointerEvent) => win!.toggleAttribute('data-wp-focus-hover', background(e))
+    const out = () => win!.removeAttribute('data-wp-focus-hover')
     list.addEventListener('click', press)
+    list.addEventListener('pointermove', over)
+    list.addEventListener('pointerleave', out)
     if (focused.get(props.chat)) set(true)
     else setFocus(win!.hasAttribute('data-wp-focus'))
     // another chat turned on: this one goes off
@@ -337,11 +349,16 @@ function Chat(props: ChatProps) {
       if (win?.hasAttribute('data-wp-focus')) document.documentElement.removeAttribute('data-wp-chat-focused')
       win?.removeEventListener('wp-chat-view', give)
       list.removeEventListener('click', press)
+      list.removeEventListener('pointermove', over)
+      list.removeEventListener('pointerleave', out)
       stop()
     }
   })
   // how many of its messages the reader hasn't read: in its title bar, and its bubble's badge
-  const fresh = createMemo(() => wp.unread().filter(e => e.type === MESSAGE && e.data.chat === props.chat).length)
+  const unreadHere = createMemo(() => wp.unread().filter(e => e.type === MESSAGE && e.data.chat === props.chat))
+  const fresh = createMemo(() => unreadHere().length)
+  // the first of them: a line above it says where the new messages begin, until they are read
+  const firstUnread = createMemo(() => unreadHere()[0]?.id)
 
   /**
    * The messages and the box: in the window, and drawn again for its panel in the dock (`panel`).
@@ -370,6 +387,11 @@ function Chat(props: ChatProps) {
                       <span>{dayLabel(at(), new Date())}</span>
                     </div>
                   )}
+                </Show>
+                <Show when={!panel && !props.fill && m().id === firstUnread()}>
+                  <div class="wp-chat-since" role="separator">
+                    <span>new</span>
+                  </div>
                 </Show>
                 <div
                   id={m().sending || panel ? undefined : `message:${m().id}`}
@@ -414,7 +436,8 @@ function Chat(props: ChatProps) {
               type="button"
               class="wp-chat-latest"
               title="To the newest message"
-              aria-label="To the newest message"
+              aria-label={fresh() ? `To the newest message, ${fresh()} new` : 'To the newest message'}
+              data-unread={fresh() ? '' : undefined}
               onClick={() =>
                 list.scrollTo({
                   top: list.scrollHeight,
@@ -422,7 +445,7 @@ function Chat(props: ChatProps) {
                 })
               }
             >
-              ↓
+              {fresh() ? `↓ ${fresh()} new` : '↓'}
             </button>
           </Show>
         </div>

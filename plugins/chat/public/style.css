@@ -66,12 +66,13 @@
   align-self: center;
   flex: none;
   box-sizing: border-box;
-  width: 28px;
+  min-width: 28px;
   height: 28px;
   margin-top: calc(-28px - var(--space-lg));
-  padding: 0;
+  padding: 0 var(--space-md);
   place-items: center;
-  border-radius: 50%;
+  white-space: nowrap;
+  border-radius: 14px;
   border: var(--hairline) solid var(--border);
   background: var(--bg);
   color: var(--muted);
@@ -81,6 +82,28 @@
 }
 .wp-chat-latest:hover {
   color: var(--text);
+}
+/* with unread messages below: "↓ 2 new", in the accent */
+.wp-chat-latest[data-unread] {
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: var(--weight-strong);
+}
+/* where the new messages begin: a thin line labelled "new", in the accent, until they are read */
+.wp-chat-since {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--accent);
+  font: var(--weight-strong) var(--ui-tiny)/1.3 var(--sans);
+  letter-spacing: var(--caps-spacing);
+  text-transform: uppercase;
+}
+.wp-chat-since::before,
+.wp-chat-since::after {
+  content: '';
+  flex: 1;
+  border-top: var(--hairline) solid var(--accent);
 }
 [data-wp-below] > .wp-chat-latest {
   display: grid;
@@ -125,8 +148,7 @@ html[data-wp-chat-focused] {
 /* the focus button: whitish while the pointer is on it or on the messages' background (a second
    handle for it, not a bubble), the accent while in focus (its window's edge tints toward it); only
    its colour changes */
-.wp-chat-window:has(> .wp-chat-home > .wp-chat > .wp-chat-messages:hover:not(:has(:is(.wp-chat-message, .wp-chat-day):hover)))
-  > .wp-window-bar > [data-wp-chat-focus]:not([aria-pressed='true']) {
+.wp-chat-window[data-wp-focus-hover] > .wp-window-bar > [data-wp-chat-focus]:not([aria-pressed='true']) {
   color: var(--text);
 }
 /* a colour change only, no background */

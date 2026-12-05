@@ -118,9 +118,21 @@ function onNow(): Element | null {
   return null
 }
 
+/**
+ * The box around `el` that holds more than it shows (a chat's messages): what moves inside it, as
+ * messages come in or are read, is not the page's layout, so the box is the place, not what is in it.
+ */
+function boxAround(el: Element) {
+  for (let at = el.parentElement; at && at !== main; at = at.parentElement) {
+    if (at.scrollHeight <= at.clientHeight + 1) continue
+    if (getComputedStyle(at).overflowY !== 'visible') return at
+  }
+  return el
+}
+
 function pick() {
   const el = onNow() ?? (scrollY > 0 ? atLine(viewMiddle()) : null)
-  place = el ? placeAt(el) : null
+  place = el ? placeAt(el === document.activeElement || el === used ? el : boxAround(el)) : null
 }
 
 /** Put the place back where it was on screen, if it moved; then it is where it is. */

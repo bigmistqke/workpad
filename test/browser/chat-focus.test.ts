@@ -53,6 +53,22 @@ test('a chat on the page scrolls only once in focus; its button and its backgrou
   assert.notEqual(await page.evaluate(() => scrollY), y0, 'the page scrolled')
   assert.ok((await gap()) < 2, 'the chat stayed at the newest')
 
+  // the button's colour: muted; the text colour over the empty space beside a bubble, not over a bubble
+  const colour = () => button.evaluate(el => getComputedStyle(el).color)
+  const muted = await colour()
+  await scroller.scrollIntoViewIfNeeded()
+  const lastBubble = (await win.locator('.wp-chat-message .wp-chat-bubble').last().boundingBox())!
+  const listBox = (await scroller.boundingBox())!
+  await page.mouse.move(lastBubble.x + 5, lastBubble.y + 5)
+  await page.waitForTimeout(100)
+  assert.equal(await colour(), muted, 'a bubble does not light it')
+  await page.mouse.move(listBox.x + listBox.width - 6, lastBubble.y + 5)
+  await page.waitForTimeout(100)
+  const text = await page.evaluate(() => getComputedStyle(document.body).color)
+  assert.equal(await colour(), text, 'the background lights it as the text colour')
+  assert.notEqual(await colour(), muted)
+  await page.mouse.move(5, 5)
+
   // a bubble does not toggle it
   await win.locator('.wp-chat-message .wp-chat-bubble').last().click()
   assert.equal(await button.getAttribute('aria-pressed'), 'false')
@@ -117,6 +133,18 @@ test('a chat on the page scrolls only once in focus; its button and its backgrou
   await until('the message', async () => (await win.locator('.wp-chat-message').count()) === 31 || null)
   assert.equal(await button.getAttribute('aria-pressed'), 'true')
   assert.equal(await overflow(), 'auto')
+
+  // scrolled up, the agent's message doesn't pull them down: the pill counts it, a line marks it
+  await until('the pill counts it', async () => ((await latest.innerText()).replace(/\s+/g, ' ') === '↓ 1 new' ? true : null))
+  const since = win.locator('.wp-chat-since')
+  assert.equal(await since.count(), 1)
+  assert.equal(await since.evaluate(el => el.nextElementSibling?.textContent?.includes('one more')), true, 'above it')
+  await latest.click()
+  await until('at the newest', async () => ((await gap()) < 2 ? true : null))
+  await until('read: the line and the pill gone', async () =>
+    (await since.count()) === 0 && (await latest.isHidden()) ? true : null,
+  )
+  await scroller.evaluate(s => (s.scrollTop = 300))
 
   // the reader's own message scrolls them to the newest, a new one of the agent's does not
   assert.equal(await scroller.evaluate(s => s.scrollTop), 300, 'not moved by the message')
