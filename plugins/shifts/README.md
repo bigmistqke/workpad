@@ -31,3 +31,30 @@ workpad shifts --clear    # empty the record
 The records are in `shifts.ndjson` in the plugin's folder under `.workpad/`.
 They never go in the project's event log: that holds what happened to the
 documents and what people did with it, never how a view showed it.
+
+### Churn
+
+The same recorder notes what a page update rewrote for nothing. After each
+page update (the page's `wp-patched` event) and for 300 ms after it, it
+watches every change under the page and sums up the redundant ones: a text or
+an element taken out and an equal one put in its place, an attribute written
+with the value it already had or switched and back, `hidden` toggled and
+back (a visible collapse and expand), and an island taken out that the update
+did not say it removed. The newlines between blocks are left out. One line is
+written per update, only when there is churn, and none for an update that
+rewrote nothing:
+
+```json
+{ "kind": "churn", "ts": "…", "page": "p", "cause": { "moved": [], "added": [], "removed": [] },
+  "items": [{ "where": "[block=ab12#0][chat=talk] form.wp-form > div.wp-folded", "what": "hidden", "count": 4 }] }
+```
+
+`what` is `text`, `node`, `hidden` or `attr:<name>`; `where` is the element's
+block, chat and the last four `tag.class` on the way down to it. The scroll
+records have `kind: "shift"`, with what moved in `move` (`scroller`, `place` or
+`layout-shift`).
+
+```sh
+workpad shifts --kind churn   # only what page updates rewrote for nothing
+workpad shifts --kind shift   # only the scroll moves
+```

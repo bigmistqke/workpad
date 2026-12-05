@@ -44,9 +44,19 @@ function readRecords(file: string): Record<string, any>[] {
 /** One record as a few readable lines. */
 function show(r: Record<string, any>): string {
   const time = String(r.ts ?? '').replace('T', ' ').replace(/\..*$/, '')
+  if (r.kind === 'churn') {
+    const cause = ['moved', 'added', 'removed']
+      .filter(k => r.cause?.[k]?.length)
+      .map(k => `${k} ${r.cause[k].join(', ')}`)
+      .join('; ')
+    return [
+      `${time}  ${r.page}  churn after a page update${cause ? ` (${cause})` : ''}`,
+      ...(r.items ?? []).map((i: any) => `  ${i.count}x ${i.what}  ${i.where}`),
+    ].join('\n')
+  }
   const where = [r.block && `block ${r.block}`, r.chat && `chat ${r.chat}`].filter(Boolean).join(', ')
   const lines = [
-    `${time}  ${r.page}  ${r.kind}: ${r.what}${where ? ` (${where})` : ''}`,
+    `${time}  ${r.page}  ${r.move}: ${r.what}${where ? ` (${where})` : ''}`,
     `  ${r.from} -> ${r.to} (${r.delta > 0 ? '+' : ''}${r.delta})${r.focused ? ', chat in focus' : ''}, viewport ${r.viewport?.w}x${r.viewport?.h}, page at ${r.scrollY}`,
     `  cause: ${r.cause ?? 'none within 300ms'}`,
   ]
@@ -64,7 +74,7 @@ export default function shifts(): Plugin {
         client: 'client.js',
         routes: {
           'POST /record': {
-            description: 'the browser reports scroll moves the reader did not make: `{ records: [...] }`',
+            description: 'the browser reports scroll moves the reader did not make, and what page updates rewrote for nothing: `{ records: [...] }`',
             auth: true,
             raw: true,
             async run({ req }) {
@@ -79,9 +89,10 @@ export default function shifts(): Plugin {
     },
     commands: {
       '': {
-        description: 'the latest scroll moves the reader did not make, with what caused them; `--clear` empties the record',
+        description: 'the latest scroll moves the reader did not make, with what caused them, and what page updates rewrote for nothing; `--clear` empties the record',
         options: {
           n: { type: 'number?', value: 'count', description: 'how many records to show (default 20)' },
+          kind: { type: 'string?', value: 'churn|shift', description: 'only the churn records (what a page update rewrote for nothing) or only the shifts' },
           clear: { type: 'boolean?', description: 'empty the record' },
         },
         run(ctx) {
@@ -91,10 +102,16 @@ export default function shifts(): Plugin {
             console.log('cleared')
             return
           }
-          const all = readRecords(file)
+          const kind = ctx.options.kind as string | undefined
+          if (kind && kind !== 'churn' && kind !== 'shift') {
+            console.error('--kind is churn or shift')
+            process.exitCode = 1
+            return
+          }
+          const all = readRecords(file).filter(r => !kind || r.kind === kind)
           const n = (ctx.options.n as number | undefined) ?? 20
           const latest = all.slice(-n)
-          if (!latest.length) return console.log('no shifts recorded')
+          if (!latest.length) return console.log('no records')
           console.log(`${latest.length} of ${all.length} records, oldest first\n`)
           console.log(latest.map(show).join('\n\n'))
         },

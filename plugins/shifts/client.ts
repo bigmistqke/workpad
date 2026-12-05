@@ -13,15 +13,34 @@ const AFTER_INPUT = 500
 const CAUSE = 300
 /** Not before the page has settled: the first drawing moves lists to their newest message. */
 const SETTLE = 1500
+/** How long after a page update what it rewrote is watched. */
+const CHURN = 300
+
+interface ChurnItem {
+  where: string
+  /** 'text', 'node', 'hidden' or 'attr:<name>' */
+  what: string
+  count: number
+}
+/** What a page update rewrote for nothing. */
+interface Churn {
+  kind: 'churn'
+  ts: string
+  page: string
+  /** the `wp-patched` detail: the blocks it moved, added and removed */
+  cause: unknown
+  items: ChurnItem[]
+}
 
 interface Change {
   t: number
   what: string
 }
 interface Shift {
+  kind: 'shift'
   ts: string
   page: string
-  kind: 'scroller' | 'place' | 'layout-shift'
+  move: 'scroller' | 'place' | 'layout-shift'
   what: string
   block: string | null
   chat: string | null
@@ -127,6 +146,131 @@ const mount: PluginMount = (_root: HTMLElement, handle: PageHandle, _api: Api) =
   sizes.observe(main)
   sizes.observe(document.documentElement)
 
+  // ---- what a page update rewrote for nothing ---------------------------------------------------
+  // After each `wp-patched`, and for CHURN ms after it (the page's own code puts its marks back then),
+  // every change under the page is kept; then those that changed nothing are summed up: a text or an
+  // element taken out and an equal one put in its place, an attribute written with the value it had
+  // (or switched and back; `hidden` too, which is a collapse and an expand), an island taken out.
+  interface Batch {
+    cause: unknown
+    records: MutationRecord[]
+    timer: number
+  }
+  let batch: Batch | null = null
+  /** `[block=…][chat=…] tag.class > tag.class`: where, short: the last four elements of the way down from the page. */
+  const where = (el: Element | null) => {
+    const names: string[] = []
+    for (let e = el; e && e !== main; e = e.parentElement)
+      if (names.length < 4) names.unshift(e.tagName.toLowerCase() + (e.classList[0] ? `.${e.classList[0]}` : ''))
+    const block = el?.closest<HTMLElement>('[data-wp-block]')?.dataset.wpBlock
+    const chat = el?.closest<HTMLElement>('[data-chat]')?.dataset.chat
+    return `${block ? `[block=${block}]` : ''}${chat ? `[chat=${chat}]` : ''} ${names.join(' > ')}`.trim()
+  }
+  const elementOf = (n: Node) => (n instanceof Element ? n : n.parentElement)
+  /** What makes two nodes equal: an element's markup, a text's words. */
+  const sameness = (n: Node) => (n.nodeType === 1 ? (n as Element).outerHTML : n.nodeType === 3 ? `#${n.textContent}` : '')
+  /** The newlines between the page's blocks: drawn as nothing, and the patch puts them back where it moves a block. */
+  const gap = (n: Node, parent: Node) => parent === main && n.nodeType === 3 && !n.textContent?.trim()
+
+  function summarize(records: MutationRecord[], cause: any): ChurnItem[] {
+    const sums = new Map<string, ChurnItem>()
+    const add = (at: string, what: string, count = 1) => {
+      const key = `${what}\u0000${at}`
+      const item = sums.get(key)
+      if (item) item.count += count
+      else sums.set(key, { where: at, what, count })
+    }
+    const attrs = new Map<Node, Map<string, MutationRecord[]>>()
+    const texts = new Map<Node, MutationRecord[]>()
+    // children: taken out, and an equal one put in at the same parent
+    const out = new Map<Node, Map<string, number>>()
+    const into = new Map<Node, Map<string, number>>()
+    const tally = (m: Map<Node, Map<string, number>>, parent: Node, sig: string) => {
+      const counts = m.get(parent) ?? new Map<string, number>()
+      counts.set(sig, (counts.get(sig) ?? 0) + 1)
+      m.set(parent, counts)
+    }
+    const added = new Set<Node>()
+    const removedNodes = new Set<Node>()
+    for (const r of records) for (const n of r.addedNodes) added.add(n)
+    for (const r of records) {
+      if (r.type === 'attributes') {
+        const byName = attrs.get(r.target) ?? new Map<string, MutationRecord[]>()
+        byName.set(r.attributeName!, [...(byName.get(r.attributeName!) ?? []), r])
+        attrs.set(r.target, byName)
+      } else if (r.type === 'characterData') {
+        texts.set(r.target, [...(texts.get(r.target) ?? []), r])
+      } else {
+        // a node that went out and came back in itself is a move, not a rewrite
+        for (const n of r.removedNodes) {
+          removedNodes.add(n)
+          if (!added.has(n) && !gap(n, r.target)) tally(out, r.target, sameness(n))
+        }
+        for (const n of r.addedNodes) if (!removedNodes.has(n) && !gap(n, r.target)) tally(into, r.target, sameness(n))
+      }
+    }
+    for (const [target, byName] of attrs) {
+      if (!target.isConnected) continue
+      for (const [name, list] of byName) {
+        const el = target as Element
+        const final = el.getAttribute(name)
+        // each write of the value that was there, or all of them when it ends as it began
+        const redundant =
+          final === list[0].oldValue
+            ? list.length
+            : list.filter((r, i) => r.oldValue === (list[i + 1] ? list[i + 1].oldValue : final)).length
+        if (redundant) add(where(el), name === 'hidden' ? 'hidden' : `attr:${name}`, redundant)
+      }
+    }
+    for (const [target, list] of texts)
+      if (target.isConnected && list[0].oldValue === target.textContent) add(where(elementOf(target)), 'text', list.length)
+    for (const [parent, counts] of out) {
+      const back = into.get(parent)
+      if (!back || !parent.isConnected) continue
+      for (const [sig, n] of counts) {
+        const same = Math.min(n, back.get(sig) ?? 0)
+        if (same) add(where(elementOf(parent)), sig.startsWith('#') ? 'text' : 'node', same)
+      }
+    }
+    // an island taken out that the update didn't say it removed or moved
+    const said = new Set<string>([...(cause?.moved ?? []), ...(cause?.removed ?? [])])
+    for (const node of removedNodes) {
+      if (!(node instanceof Element) || node.isConnected) continue
+      const islands = node.matches('[data-wp-island]') ? [node] : [...node.querySelectorAll('[data-wp-island]')]
+      for (const island of islands) {
+        const key = island.closest<HTMLElement>('[data-wp-block]')?.dataset.wpBlock
+        if (key && said.has(key)) continue
+        add(`island ${label(island)}${key ? ` in [block=${key}]` : ''}`, 'node')
+      }
+    }
+    return [...sums.values()].sort((a, b) => b.count - a.count)
+  }
+
+  const finish = () => {
+    if (!batch) return
+    const { cause, records, timer } = batch
+    batch = null
+    clearTimeout(timer)
+    const items = summarize(records, cause)
+    if (!items.length) return
+    queue.push({ kind: 'churn', ts: new Date().toISOString(), page: handle.id, cause, items })
+    if (!flushTimer) flushTimer = window.setTimeout(() => flush(), 2000)
+  }
+  const watching = new MutationObserver(records => batch?.records.push(...records))
+  watching.observe(main, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeOldValue: true,
+    characterData: true,
+    characterDataOldValue: true,
+  })
+  document.addEventListener('wp-patched', e => {
+    finish()
+    // what the patch itself wrote is still pending: not yet handed to the observer
+    batch = { cause: (e as CustomEvent).detail ?? null, records: watching.takeRecords(), timer: window.setTimeout(finish, CHURN) }
+  })
+
   // ---- where things are -----------------------------------------------------------------------
   interface Scroller {
     top: number
@@ -148,7 +292,7 @@ const mount: PluginMount = (_root: HTMLElement, handle: PageHandle, _api: Api) =
   }
   scan()
 
-  const queue: Shift[] = []
+  const queue: (Shift | Churn)[] = []
   let flushTimer = 0
   const flush = (leaving = false) => {
     clearTimeout(flushTimer)
@@ -159,8 +303,9 @@ const mount: PluginMount = (_root: HTMLElement, handle: PageHandle, _api: Api) =
     if (leaving && navigator.sendBeacon?.(url, new Blob([body], { type: 'application/json' }))) return
     fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {})
   }
-  const record = (r: Omit<Shift, 'ts' | 'page' | 'cause' | 'focused' | 'viewport' | 'scrollY' | 'block' | 'chat'>, el: Element | null) => {
+  const record = (r: Omit<Shift, 'kind' | 'ts' | 'page' | 'cause' | 'focused' | 'viewport' | 'scrollY' | 'block' | 'chat'>, el: Element | null) => {
     queue.push({
+      kind: 'shift',
       ts: new Date().toISOString(),
       page: handle.id,
       ...r,
@@ -191,14 +336,14 @@ const mount: PluginMount = (_root: HTMLElement, handle: PageHandle, _api: Api) =
       const delta = now.top - was.top
       // a list that was at its newest and is again followed what came in
       if (Math.abs(delta) > MIN && !(was.atEnd && now.atEnd))
-        record({ kind: 'scroller', what: label(el), from: Math.round(was.top), to: Math.round(now.top), delta: Math.round(delta) }, el)
+        record({ move: 'scroller', what: label(el), from: Math.round(was.top), to: Math.round(now.top), delta: Math.round(delta) }, el)
       Object.assign(was, now)
     }
     scan()
     if (place?.el.isConnected) {
       const top = place.el.getBoundingClientRect().top
       if (Math.abs(top - place.top) > MIN)
-        record({ kind: 'place', what: label(place.el), from: Math.round(place.top), to: Math.round(top), delta: Math.round(top - place.top) }, place.el)
+        record({ move: 'place', what: label(place.el), from: Math.round(place.top), to: Math.round(top), delta: Math.round(top - place.top) }, place.el)
     }
     place = placeNow()
   }
@@ -235,7 +380,7 @@ const mount: PluginMount = (_root: HTMLElement, handle: PageHandle, _api: Api) =
         const from = Math.round(source.previousRect.top)
         const to = Math.round(source.currentRect.top)
         if (Math.abs(to - from) > MIN)
-          record({ kind: 'layout-shift', what: label(node), from, to, delta: to - from }, node)
+          record({ move: 'layout-shift', what: label(node), from, to, delta: to - from }, node)
       }
     }).observe({ type: 'layout-shift', buffered: true })
   } catch {

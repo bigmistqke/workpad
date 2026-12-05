@@ -52,7 +52,7 @@ test('shifts: a scroll move without input is recorded with its cause, the reader
   await list.evaluate(l => (l.scrollTop = 120))
   await until('the record', () => records().length > settled || null, 8000)
   const mine = records().slice(settled)
-  const r = mine.find(m => m.kind === 'scroller')
+  const r = mine.find(m => m.kind === 'shift' && m.move === 'scroller')
   assert.ok(r, JSON.stringify(mine))
   assert.equal(r.page, 'p')
   assert.equal(r.chat, 'talk')
@@ -66,7 +66,7 @@ test('shifts: a scroll move without input is recorded with its cause, the reader
   assert.match(out, /scroller: .*wp-chat-messages/)
   assert.match(out, /chat talk/)
   assert.match(proj.cli('shifts', '--clear'), /cleared/)
-  assert.match(proj.cli('shifts'), /no shifts recorded/)
+  assert.match(proj.cli('shifts'), /no records/)
 
   // the page says what a patch did to its blocks: a paragraph added above the chat is a new block
   await page.evaluate(() => {
@@ -80,4 +80,59 @@ test('shifts: a scroll move without input is recorded with its cause, the reader
 
   // never in the log
   assert.equal(JSON.stringify(proj.events().slice(eventsBefore)).includes('shift'), false)
+})
+
+test('shifts: what a page update rewrote for nothing is a churn record; a plain update is none', { timeout: 90000 }, async t => {
+  const proj = await project({ config: CONFIG, pages: { p: `# P\n\nOne.\n\n:::chat{name=talk}\n:::\n\nTwo.\n` } })
+  const { browser: b, page } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  const token = fs.readFileSync(path.join(proj.dir, '.workpad', 'token'), 'utf8').trim()
+  await page.context().addCookies([{ name: 'wp-token', value: token, url: proj.url('p') }])
+  await page.goto(proj.url('p'))
+  await page.waitForSelector('.wp-chat-window[data-chat=talk]')
+  await page.evaluate(() => {
+    ;(window as any).patched = 0
+    document.addEventListener('wp-patched', () => (window as any).patched++)
+  })
+  const file = path.join(proj.dir, '.workpad', 'shifts', 'shifts.ndjson')
+  const records = () => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [])
+  const patch = async (text: string) => {
+    const before = await page.evaluate(() => (window as any).patched)
+    proj.page('p', text)
+    await until('patched', async () => ((await page.evaluate(() => (window as any).patched)) > before ? true : null))
+    await page.waitForTimeout(700)
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+    await page.waitForTimeout(300)
+  }
+
+  // plain edits: nothing rewritten for nothing
+  await patch(`# P\n\nOne, edited.\n\n:::chat{name=talk}\n:::\n\nTwo.\n`)
+  await patch(`# P\n\nOne, edited.\n\n:::chat{name=talk}\n:::\n\nTwo, edited.\n`)
+  assert.deepEqual(
+    records().filter(r => r.kind === 'churn'),
+    [],
+  )
+
+  // a script that sets an attribute to the value it has, after the update: churn
+  await page.evaluate(() => {
+    document.addEventListener('wp-patched', () => {
+      const el = document.querySelector('#wp-main .wp-chat-window')!
+      el.setAttribute('data-test-mark', '1')
+      setTimeout(() => el.setAttribute('data-test-mark', '1'), 50)
+    })
+  })
+  await patch(`# P\n\nOne, edited again.\n\n:::chat{name=talk}\n:::\n\nTwo, edited.\n`)
+  const churn = records().filter(r => r.kind === 'churn')
+  assert.equal(churn.length, 1, JSON.stringify(records()))
+  assert.equal(churn[0].page, 'p')
+  assert.ok(Array.isArray(churn[0].cause.moved) && Array.isArray(churn[0].cause.added))
+  const item = churn[0].items.find((i: any) => i.what === 'attr:data-test-mark')
+  assert.ok(item && item.count === 1 && /chat=talk/.test(item.where), JSON.stringify(churn[0].items))
+
+  const out = proj.cli('shifts', '--kind', 'churn')
+  assert.match(out, /1x attr:data-test-mark/)
+  assert.doesNotMatch(proj.cli('shifts', '--kind', 'shift'), /churn/)
 })

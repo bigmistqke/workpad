@@ -270,7 +270,7 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
     onBeforeElUpdated(from, to) {
       if (from.dataset.wpKey) {
         if (from.dataset.wpKey === to.dataset.wpKey && 'wpMounted' in from.dataset) {
-          from.dataset.wpIsland = to.dataset.wpIsland // ids are per render; the key is what's stable
+          setData(from, 'wpIsland', to.dataset.wpIsland ?? null) // ids are per render; the key is what's stable
           return false
         }
         disposeWithin(from)
