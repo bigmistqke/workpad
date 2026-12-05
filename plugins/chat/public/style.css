@@ -45,6 +45,9 @@
   max-height: min(70vh, 36rem);
   overflow-y: hidden;
   overflow-x: hidden;
+  /* room for the scrollbar it gets in focus, also out of it: else its messages narrow and reflow as
+     it comes and goes, and taller lines scroll them away from what the reader was on */
+  scrollbar-gutter: stable;
   /* the chat's padding moves into it, so a scrollbar sits at the window's edge, the bubbles as far in */
   margin-inline: calc(-1 * var(--space-xl));
   padding-inline: var(--space-xl);

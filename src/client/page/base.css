@@ -122,6 +122,13 @@
 }
 html {
   -webkit-text-size-adjust: 100%;
+  /* room for the scrollbar always, so the page doesn't narrow and reflow as it comes and goes: a
+     page growing past the window, a chat put in focus (which hides it) */
+  scrollbar-gutter: stable;
+}
+/* not a page without its chrome: a window of its own, which takes the whole width */
+html:has(.wp-body[data-wp-chrome='none']) {
+  scrollbar-gutter: auto;
 }
 body {
   margin: 0;
