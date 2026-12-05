@@ -42,7 +42,7 @@
    says there is more above. Not a chat that fills what holds it (below), nor one in a message; the
    docked panel's (base.css .wp-chat-panel) scrolls as it did. */
 .wp-chat-window:not([data-wp-fill]):not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
-  max-height: min(70vh, 36rem);
+  max-height: var(--wp-chat-glimpse);
   overflow-y: hidden;
   overflow-x: hidden;
   /* room for the scrollbar it gets in focus, also out of it: else its messages narrow and reflow as

@@ -577,11 +577,23 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   assert.equal(await scroller.evaluate(s => s.hasAttribute('data-wp-below')), true, 'the pill to the newest shows')
   assert.equal(await win.evaluate(w => w.hasAttribute('data-wp-focus')), false, 'not in focus')
 
-  // put in focus, it shows the same messages
-  const before = await top()
+  // put in focus, it shows the same messages: the one at the list's top still in view (it grows
+  // below, as far as there are messages to show; more than that, the list's end comes up)
+  const firstShown = () =>
+    scroller.evaluate(s => {
+      const top = s.getBoundingClientRect().top
+      return [...s.querySelectorAll('.wp-chat-message')].find(m => m.getBoundingClientRect().bottom > top + 1)?.id ?? ''
+    })
+  const shownAt = (id: string) =>
+    scroller.evaluate((s, id) => {
+      const m = document.getElementById(id)!.getBoundingClientRect()
+      const box = s.getBoundingClientRect()
+      return m.bottom > box.top && m.top < box.bottom
+    }, id)
+  const before = await firstShown()
   await win.locator('[data-wp-chat-focus]').click()
   await page.waitForTimeout(300)
-  assert.ok(Math.abs((await top()) - before) < 40, 'the same place in focus')
+  assert.ok(before && (await shownAt(before)), 'the same place in focus')
   await win.locator('[data-wp-chat-focus]').click()
   await page.waitForTimeout(300)
 

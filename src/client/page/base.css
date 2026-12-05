@@ -100,6 +100,9 @@
   /* the most of a window's bar what stands at its right (where a form stands, its badges) may take:
      the title keeps the rest, and what doesn't fit there is cut short */
   --wp-bar-marks-share: 45%;
+  /* how tall a chat on the page shows its messages before it is put in focus: a glimpse, so focus,
+     the whole view, is a real step up */
+  --wp-chat-glimpse: min(45vh, 24rem);
 
   --hairline: 1px;
   --shadow-pop: 0 8px 28px rgb(0 0 0 / 0.16);
