@@ -370,9 +370,8 @@ html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
 }
 /* code keeps its lines whole and scrolls sideways, as on a page (code/style.css: {wrap} wraps it) */
 .wp-chat-bubble[data-md] pre {
-  /* monospace at the text's size reads larger than the text: scaled as the page's code is to its
-     text (base.css --code-size), so it reads at the message's size */
-  font-size: calc(var(--ui-small) * 0.87);
+  /* scaled to the message's text as the page's code is to the page's (base.css --code-scale) */
+  font-size: calc(var(--ui-small) * var(--code-scale));
   padding: var(--space-md) var(--space-lg);
   border-radius: var(--radius-sm);
 }

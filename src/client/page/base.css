@@ -57,8 +57,10 @@
   --ui-tiny: 0.7rem;
   --ui-small: var(--text-size);
   --ui-text: var(--text-size);
-  /* a code block's text: monospace reads larger than the text's face at the same size */
-  --code-size: calc(var(--text-size) * 0.87);
+  /* a code block's text: monospace reads larger than the text's face at the same size, so code is
+     set this much smaller than the text it sits in */
+  --code-scale: 0.87;
+  --code-size: calc(var(--text-size) * var(--code-scale));
   --weight-strong: 600;
   --caps-spacing: 0.04em;
 
