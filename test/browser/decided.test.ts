@@ -30,6 +30,8 @@ const flag = (el: Locator, name: string) => el.evaluate((e, n) => e.hasAttribute
 const opacity = (el: Locator) => el.evaluate(e => Number(getComputedStyle(e).opacity))
 /** The bar's decision, as it reads. */
 const decision = (form: Locator) => form.locator(':scope > .wp-form-bar .wp-form-decision').textContent().then(t => t ?? '')
+/** What the bar's one word stands for, in its tooltip: the answer, who, when; or the change. */
+const tip = (form: Locator) => form.locator(':scope > .wp-form-bar .wp-form-decision').getAttribute('title').then(t => t ?? '')
 const option = (form: Locator, value: string) => form.locator(`label.wp-form-option:has(input[value="${value}"])`)
 const given = (label: Locator) => label.evaluate(l => [l.hasAttribute('data-wp-given'), getComputedStyle(l, '::after').content])
 
@@ -63,7 +65,8 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   assert.equal(await form.getAttribute('data-wp-decided'), 'answer')
   assert.ok((await flag(form, 'data-wp-handled')) || (await flag(form, 'data-wp-received')), 'still decided')
   assert.equal(await form.locator(':scope > .wp-form-bar [data-wp-unfold]').getAttribute('aria-expanded'), 'true')
-  assert.match(await decision(form), /^✓ decided · pino, by you (just now|\d+s ago)$/)
+  assert.equal(await decision(form), '✓ decided', 'one word')
+  assert.match(await tip(form), /^pino, by you, (just now|\d+s ago) \(/)
   assert.ok(await form.locator('input[value=pino]').isChecked())
   assert.deepEqual(await given(option(form, 'pino')), [true, '"✓ your answer"'])
   assert.deepEqual(await given(option(form, 'winston')), [false, 'none'])
@@ -86,10 +89,11 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   // another pick: a change, said in the bar, with Change and Keep
   await page.mouse.move(0, 0)
   await option(form, 'winston').click()
-  await until('changing', async () => (await decision(form)) === 'changing: pino → winston' || null)
+  await until('changing', async () => (await decision(form)) === '● changing' || null)
+  assert.match(await tip(form), /^changing: pino → winston/)
   assert.ok(await flag(form, 'data-wp-changing'))
-  const change = form.locator('button:visible', { hasText: 'Change to winston' })
-  const keep = form.locator('button:visible', { hasText: 'Keep pino' })
+  const change = form.locator('button.wp-decided-change:visible[title="Change to winston"]')
+  const keep = form.locator('button.wp-decided-keep:visible[title="Keep pino"]')
   assert.equal(await change.count(), 1)
   assert.equal(await keep.count(), 1)
   // the given answer is still marked, now stepped back with the others not picked
@@ -102,7 +106,8 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   // Keep: the answer back, nothing to send
   await keep.click()
   await until('kept', async () => (await form.locator('input[value=pino]').isChecked()) || null)
-  assert.match(await decision(form), /^✓ decided · pino/)
+  assert.equal(await decision(form), '✓ decided')
+  assert.match(await tip(form), /^pino/)
   assert.equal(await change.count(), 0)
   assert.equal(await flag(form, 'data-wp-changing'), false)
 
@@ -115,7 +120,7 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
 
   // the chevron folds it back: a change not sent is dropped
   await option(form, 'console').click()
-  await until('changing', async () => (await decision(form)) === 'changing: pino → console' || null)
+  await until('changing', async () => (await tip(form)).startsWith('changing: pino → console') || null)
   await form.locator(':scope > .wp-form-bar [data-wp-unfold]').click()
   await until('folded', async () => (await flag(form, 'data-wp-folded')) || null)
   assert.equal(await card.locator('.wp-folded-choice').textContent(), 'pino')
@@ -142,7 +147,7 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
 
   // Change sends a new answer, as any: the log has it, and handled it folds to it
   await option(form, 'winston').click()
-  await form.locator('button:visible', { hasText: 'Change to winston' }).click()
+  await form.locator('button.wp-decided-change:visible[title="Change to winston"]').click()
   const answer = await until('a new answer', () => proj.events().find(e => e.type === 'logger' && e.data.x === 'winston') ?? null)
   assert.equal(answer.action, 'Send')
   await proj.handle('logger')
@@ -172,7 +177,8 @@ test('decided: in the chat, the deciding message quoted with a way to it, nothin
   await form.locator('.wp-folded-bar > [data-wp-unfold]').click()
   await until('unfolded', async () => !(await flag(form, 'data-wp-folded')) || null)
   assert.equal(await form.getAttribute('data-wp-decided'), 'chat')
-  assert.match(await decision(form), /^✓ decided in the chat · by clau (just now|\d+s ago)$/)
+  assert.equal(await decision(form), '✓ decided')
+  assert.match(await tip(form), /^decided in the chat, by clau, (just now|\d+s ago) \(/)
   // the message quoted as the answer, ↗ to it in the chat
   const quote = form.locator('.wp-form-decided-quote')
   assert.equal(
@@ -190,12 +196,14 @@ test('decided: in the chat, the deciding message quoted with a way to it, nothin
 
   // a pick: answering it after all, or keeping the chat's decision
   await option(form, 'winston').click()
-  await until('changing', async () => (await decision(form)) === 'changing: decided in the chat → winston' || null)
-  assert.equal(await form.locator('button:visible', { hasText: 'Answer winston' }).count(), 1)
+  await until('changing', async () => (await tip(form)).startsWith('changing: decided in the chat → winston') || null)
+  assert.equal(await decision(form), '● changing')
+  assert.equal(await form.locator('button.wp-decided-change:visible[title="Answer winston"]').count(), 1)
   await shoot(page, 'decided-chat-changing', 'form[name=logger]')
-  await form.locator('button:visible', { hasText: "Keep the chat's decision" }).click()
+  await form.locator('button.wp-decided-keep:visible[title="Keep the chat\'s decision"]').click()
   await until('kept', async () => (await form.locator('input[name=x]:checked').count()) === 0 || null)
-  assert.match(await decision(form), /^✓ decided in the chat/)
+  assert.equal(await decision(form), '✓ decided')
+  assert.match(await tip(form), /^decided in the chat/)
   // the ↗ goes to the message in the chat at the form's foot
   await quote.locator('a').click()
   await until('the message in view', () =>
@@ -234,18 +242,18 @@ test('decided: checkboxes and an other option, every picked answer marked and th
   const marked = await form.locator('label[data-wp-given]').evaluateAll(ls => ls.map(l => l.querySelector('input')!.value || 'other'))
   assert.deepEqual(marked, ['eslint', 'biome', 'other'])
   assert.equal(await form.locator('[data-wp-other-text]').inputValue(), 'oxlint')
-  assert.match(await decision(form), /^✓ decided · eslint, biome, oxlint, by you/)
+  assert.match(await tip(form), /^eslint, biome, oxlint, by you/)
   assert.equal(await opacity(option(form, 'prettier')), Number(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--wp-step-back'))))
   // one more checked: a change; unchecked again, the answer as given
   await option(form, 'prettier').click()
-  await until('changing', async () => (await decision(form)) === 'changing: eslint, biome, oxlint → eslint, prettier, biome, oxlint' || null)
+  await until('changing', async () => (await tip(form)).startsWith('changing: eslint, biome, oxlint → eslint, prettier, biome, oxlint') || null)
   await option(form, 'prettier').click()
   await until('as given', async () => /^✓ decided/.test(await decision(form)) || null)
   wait.kill()
   assert.deepEqual(errors, [])
 })
 
-test('decided: a long answer is cut short in the bar, the question keeps its room', { timeout: 60000 }, async t => {
+test('decided: the bar says one word, a long answer stays out of it, the question keeps its room', { timeout: 60000 }, async t => {
   const long = 'The server owns the messages, the browser only the controls'
   const proj = await project({
     pages: {
@@ -272,7 +280,7 @@ test('decided: a long answer is cut short in the bar, the question keeps its roo
   await form.locator('.wp-folded-bar > [data-wp-unfold]').click()
   await until('unfolded', async () => !(await flag(form, 'data-wp-folded')) || null)
   await option(form, long).click()
-  await until('changing', async () => (await decision(form)).startsWith('changing:') || null)
+  await until('changing', async () => (await decision(form)) === '● changing' || null)
   const bar = form.locator(':scope > .wp-form-bar')
   const sizes = await bar.evaluate(b => {
     const title = b.querySelector('.wp-window-title')!.getBoundingClientRect()
@@ -281,7 +289,6 @@ test('decided: a long answer is cut short in the bar, the question keeps its roo
   })
   assert.ok(sizes.bar.height < 90, `the bar stays low (${sizes.bar.height})`)
   assert.ok(sizes.title > sizes.bar.width / 3, `the question keeps its room (${sizes.title} of ${sizes.bar.width})`)
-  assert.ok(sizes.cut, 'the long answer is cut short')
   assert.ok(sizes.inside, 'inside the bar')
   await shoot(page, 'decided-long', 'form[name=owner]')
   assert.deepEqual(errors, [])

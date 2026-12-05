@@ -1394,14 +1394,10 @@ form.wp-form[data-wp-decided] > .wp-form-bar > .wp-form-marks > .wp-form-state::
 .wp-form-decision {
   --wp-window-state-color: var(--ok);
 }
-.wp-form-decision > time {
-  margin-left: 0.25em;
-}
 form[data-wp-changing] .wp-form-decision {
   --wp-window-state-color: var(--accent);
 }
-/* a long answer ("changing: … → a whole sentence") is cut short in the bar: the question keeps its
-   room (--wp-bar-marks-share) */
+/* one word, but the bar's right side keeps to its share (--wp-bar-marks-share) whatever it says */
 .wp-form-decision {
   max-width: 100%;
   min-width: 0;
@@ -1462,6 +1458,8 @@ form[data-wp-changing] .wp-form-decided-quote {
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--space-md);
+  /* as wide as its buttons, not the form's column */
+  justify-self: start;
 }
 .wp-decided-actions[hidden],
 .wp-decided-actions > [hidden] {

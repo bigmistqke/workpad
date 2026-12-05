@@ -84,11 +84,11 @@ let dismissed: Set<string> | null = null
 //
 // The chevron, or a click anywhere else on the card, unfolds it: the question again, its answer
 // picked, its chats at its foot as on an open question (`decided`). Unfolded it is still decided: it
-// counts nowhere as waiting, and the agent hears nothing. Its bar keeps the decision ("✓ decided ·
-// pino, by you 2h ago"), the given answer is marked (data-wp-given), the options not picked step
+// counts nowhere as waiting, and the agent hears nothing. Its bar keeps the decision in a word
+// ("✓ decided", who and when in its tooltip), the given answer is marked (data-wp-given), the options not picked step
 // back; decided in the chat, the deciding message is quoted at its top instead, nothing picked.
-// Another option picked is a change: the bar says it ("changing: pino → winston"), and two buttons
-// send it (Change to winston: a new answer, as any) or put the answer back (Keep pino). The chevron,
+// Another option picked is a change: the bar says it ("● changing"), and two buttons
+// send it (Change: a new answer, as any) or put the answer back (Keep). The chevron,
 // or a click on the bar, folds it again, an unsent change dropped. Which the reader unfolded is kept
 // with the page's other folds (page/window.ts), until a newer decision; going to it (☰, a pill, a
 // link: wp-reveal) unfolds it. What it shows (.wp-folded, the unfolded marks and lines) is the
@@ -425,24 +425,20 @@ function drawDecided(form: HTMLFormElement, d: Decision | null) {
       line = document.createElement('span')
       line.className = 'wp-window-state wp-form-decision'
       line.setAttribute('data-wp-quiet', '')
-      line.innerHTML = '<span class="wp-form-decision-text"></span><time></time>'
+      line.innerHTML = '<span class="wp-form-decision-text"></span>'
       // where the form's state is said, under the title's badges
       const state = marks.querySelector(':scope > .wp-form-state')
       if (state) state.before(line)
       else marks.append(line)
     }
-    const text = changing
-      ? `changing: ${d.said} → ${next}`
-      : d.kind === 'answer'
-        ? `✓ decided · ${d.said}, by you `
-        : `${d.kind === 'chat' ? '✓ decided in the chat' : '✓ settled'}${d.who ? ` · by ${d.who} ` : ''}`
-    setText(line.querySelector('.wp-form-decision-text')!, text)
-    // when, as the page's other times say it (main.ts keeps it going)
-    const time = line.querySelector('time')!
-    const when = !changing && d.who && d.ts ? d.ts : null
-    setAttr(time, 'data-ts', when == null ? null : String(when))
-    setText(time, when == null ? '' : ago(when))
-    setAttr(time, 'title', when == null ? null : new Date(when).toLocaleString())
+    // one word, as an open form's "● unanswered": what the answer was, who and when, are in the
+    // question below it (the answer marked, the quote) and in the word's tooltip
+    const word = changing ? '● changing' : d.kind === 'settled' ? '✓ settled' : '✓ decided'
+    setText(line.querySelector('.wp-form-decision-text')!, word)
+    const by = d.kind === 'answer' ? 'by you' : d.who ? `by ${d.who}` : ''
+    const when = d.ts ? `${ago(d.ts)} (${new Date(d.ts).toLocaleString()})` : ''
+    const said = d.kind === 'answer' ? d.said : d.kind === 'chat' ? 'decided in the chat' : 'settled'
+    setAttr(line, 'title', [changing ? `changing: ${said} → ${next}` : said, by, when].filter(Boolean).join(', '))
   }
 
   // the answer given: its options marked, as many as it picked (base.css)
@@ -491,11 +487,13 @@ function drawDecided(form: HTMLFormElement, d: Decision | null) {
     // sent as the form's own button sends it
     const own = sends[0]
     setAttr(change, 'value', (own && (own.value || own.textContent?.trim())) || 'Send')
-    setText(change, d.kind === 'answer' ? `Change to ${next}` : `Answer ${next}`)
-    setText(
-      actions.querySelector('.wp-decided-keep')!,
-      d.kind === 'answer' ? `Keep ${d.said}` : d.kind === 'chat' ? "Keep the chat's decision" : 'Keep it settled',
-    )
+    // a word each, as a form's Send: what is picked shows above them, what it was in their tooltips
+    const was = d.kind === 'answer' ? d.said : d.kind === 'chat' ? "the chat's decision" : 'it settled'
+    setText(change, d.kind === 'answer' ? 'Change' : 'Answer')
+    setAttr(change, 'title', `${d.kind === 'answer' ? 'Change to' : 'Answer'} ${next}`)
+    const keep = actions.querySelector<HTMLElement>('.wp-decided-keep')!
+    setText(keep, 'Keep')
+    setAttr(keep, 'title', `Keep ${was}`)
   }
   // the line its buttons stand in, with nothing else to show: hidden too
   const row = sends.at(-1)?.parentElement

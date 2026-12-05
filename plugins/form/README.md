@@ -147,13 +147,12 @@ the bar opens that chat under the question, every message and its box, to talk i
 
 The chevron, or a click on the card, unfolds it: the question again, still
 decided (it counts nowhere as waiting, and the agent hears nothing). Its bar
-keeps the decision (`✓ decided · pino, by you 2h ago`), the answer is marked
+keeps the decision in a word (`✓ decided`; who and when in its tooltip), the answer is marked
 "✓ your answer" and the options not picked step back. Decided in the chat, the
 deciding message is quoted at its top, ↗ to it, and nothing is picked. Picking
-another option is a change: the bar says `changing: pino → winston`, and
-**Change to winston** sends it as a new answer, **Keep pino** puts the answer
-back (decided in the chat: **Answer winston**, **Keep the chat's decision**).
-The chevron, or a click on the bar, folds it again, dropping a change not sent.
+another option is a change: the bar says `● changing`, **Change** sends it
+as a new answer, **Keep** puts the answer back (decided in the chat: **Answer**
+and **Keep**); their tooltips name the answers. The chevron, or a click on the bar, folds it again, dropping a change not sent.
 Which you unfolded is kept like the other folds; going to it (☰, a link)
 unfolds it. Its chats sit at its foot, as on an open question.
 
