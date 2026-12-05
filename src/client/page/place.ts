@@ -330,7 +330,12 @@ export function trackPlace(root: HTMLElement) {
   // typed somewhere else, a control used, or resized: the place now
   addEventListener('resize', pick)
   const use = (e: Event) => {
-    const el = e.target instanceof Element ? e.target.closest('input, button, select, textarea, label, summary') : null
+    // a control: also one that is a span acting as a button (a fold's chevron), and a window's bar,
+    // whose press folds the window: what folds goes below it, the bar stays where it was
+    const el =
+      e.target instanceof Element
+        ? e.target.closest('input, button, select, textarea, label, summary, [role=button], .wp-window-bar')
+        : null
     if (!el || !main.contains(el)) return
     // a label stands for its control, unless the control is not drawn (a styled one)
     used = el instanceof HTMLLabelElement && el.control && shown(el.control) ? el.control : el

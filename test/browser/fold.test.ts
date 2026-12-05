@@ -140,3 +140,42 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test('a form folded and unfolded again keeps its bar where it was, not its chat in the middle of the view', { timeout: 90000 }, async t => {
+  const filler = 'Some text of the page.\n\n'.repeat(40)
+  const options = Array.from({ length: 2 }, (_, i) => `- :radio[Option ${i}]{name=x}`).join('\n')
+  const proj = await project({
+    pages: { p: `# P\n\n${filler}:::form[Which one?]{name=pick}\n${options}\n:::\n\n${filler}` },
+  })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 0; i < 6; i++) say(proj, 'pick', `Message ${i} about the question.`)
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto(proj.url('p'))
+  const form = page.locator('form[name=pick]')
+  await until('open', () => form.getAttribute('data-wp-open').then(v => v != null || null))
+  await until('its chat drawn', async () => ((await form.locator('.wp-chat-message').count()) === 6 ? true : null))
+  const chevron = form.locator(':scope > .wp-window-bar > [data-wp-unfold]')
+  // the form's bar a little under the header, its chat in the middle of the view, the place the page
+  // would keep if the chevron didn't count as used (place.ts)
+  await page.evaluate(() => {
+    const f = document.querySelector('form[name=pick]')!
+    scrollTo({ top: scrollY + f.getBoundingClientRect().top - 100, behavior: 'instant' })
+  })
+  const top = () => form.locator(':scope > .wp-window-bar').evaluate(b => Math.round(b.getBoundingClientRect().top))
+  const start = await top()
+  for (let i = 0; i < 3; i++) {
+    await chevron.click()
+    assert.equal(await form.getAttribute('data-wp-collapsed'), '', `folded, round ${i}`)
+    await page.waitForTimeout(100)
+    assert.equal(await top(), start, `folded, its bar stays, round ${i}`)
+    await chevron.click()
+    assert.equal(await form.getAttribute('data-wp-collapsed'), null, `unfolded, round ${i}`)
+    await page.waitForTimeout(100)
+    assert.equal(await top(), start, `unfolded, its bar stays, round ${i}`)
+  }
+  assert.deepEqual(errors, [])
+})
