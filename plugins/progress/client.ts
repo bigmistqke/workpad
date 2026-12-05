@@ -145,6 +145,8 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api: Api) => {
     const i = ((turn.get(id) ?? -1) + 1) % list.length
     turn.set(id, i)
     const el = list[i]!
+    // said first, as the page's own going-to does (src/client/scroll.ts land): a chat in focus lets go
+    el.dispatchEvent(new CustomEvent('wp-land', { bubbles: true }))
     el.scrollIntoView({ block: 'center', behavior: 'instant' })
     el.classList.remove('wp-flash')
     void el.offsetWidth

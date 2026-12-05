@@ -383,6 +383,30 @@ test('in focus, pressing the bar unread pill takes the chat out of focus and goe
   assert.deepEqual(errors, [])
 })
 
+test('in focus, `workpad scroll` to elsewhere on the page takes the chat out of focus', { timeout: 90000 }, async t => {
+  const filler = 'Some text of the page.\n\n'.repeat(40)
+  const proj = await project({ pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}## Far below\n\nEnd.\n\n${filler}` } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 0; i < 20; i++) say(proj, 'talk', `Message ${i}: a line of talk from the agent.`)
+  await page.setViewportSize({ width: 1000, height: 900 })
+  await page.goto(proj.url('p'))
+  const win = page.locator('.wp-chat-window[data-chat=talk]')
+  await until('its messages', async () => ((await win.locator('.wp-chat-message').count()) === 20 ? true : null))
+  await win.locator('[data-wp-chat-focus]').click()
+  await until('in focus', async () => ((await win.getAttribute('data-wp-focus')) === '' ? true : null))
+  await proj.cli('scroll', 'p', 'Far below')
+  await until('out of focus', async () => ((await win.getAttribute('data-wp-focus')) === null ? true : null))
+  await until('the heading in view', async () => {
+    const box = await page.locator('h2', { hasText: 'Far below' }).boundingBox()
+    return box && box.y >= 0 && box.y < 300 ? true : null
+  })
+  assert.deepEqual(errors, [])
+})
+
 test('in focus, a link to a place on the page takes the chat out of focus and goes there', { timeout: 90000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
   const proj = await project({
