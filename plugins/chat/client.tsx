@@ -692,7 +692,7 @@ function Chat(props: ChatProps) {
       <Show when={!props.fill}>
         {/* data-wp-scroll-hint-text: what the bar hints at while the pointer is on the messages'
           background (style.css draws it as generated content, so it is no text of the bar) */}
-        <div class="wp-window-bar" data-wp-scroll-hint-text={scrollHint}>
+        <div class="wp-window-bar" data-wp-scroll-hint-key={scrollKey} data-wp-scroll-hint-text="scroll">
           {/* folds the window to its bar and unfolds it, as a click on the bar does: the reader's,
             kept in this browser (src/client/page/window.ts, which also hides it where nothing folds); a
             span as a button, as a form's chevron is (plugins/form), the chat being in a form too */}
@@ -755,10 +755,10 @@ function Chat(props: ChatProps) {
   )
 }
 
-/** What the hint says of Alt + wheel: ⌥ on a Mac, Alt elsewhere. */
-const scrollHint = (() => {
+/** The key the hint names for Alt + wheel: ⌥ on a Mac, Alt elsewhere (the word "scroll" follows it). */
+const scrollKey = (() => {
   const nav = navigator as Navigator & { userAgentData?: { platform?: string } }
-  return /mac|iphone|ipad/i.test(nav.userAgentData?.platform || navigator.platform || '') ? '⌥ scroll' : 'Alt scroll'
+  return /mac|iphone|ipad/i.test(nav.userAgentData?.platform || navigator.platform || '') ? '⌥' : 'Alt'
 })()
 
 /** A message: the reader's as markdown; the agent's as a small page, every block and all (Api.message). */

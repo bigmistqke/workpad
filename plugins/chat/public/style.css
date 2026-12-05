@@ -165,16 +165,30 @@ html[data-wp-chat-focused] {
 .wp-chat-window > .wp-window-bar > .wp-window-name ~ .wp-window-button {
   order: 2;
 }
+/* the key (::before) at the size of the buttons' icons, the word (::after) at the bar's tiny size */
+.wp-chat-window > .wp-window-bar::before,
 .wp-chat-window > .wp-window-bar::after {
-  content: attr(data-wp-scroll-hint-text);
   order: 1;
   flex: none;
-  font: var(--ui-tiny, 0.7rem) / 1 var(--sans);
   color: var(--muted);
   pointer-events: none;
   opacity: 0;
   white-space: nowrap;
 }
+.wp-chat-window > .wp-window-bar::before {
+  content: attr(data-wp-scroll-hint-key);
+  font: var(--ui-tiny, 0.7rem) / 1 var(--sans);
+  /* the key and its word read as one: half the bar's gap between them */
+  margin-right: calc(var(--space-md) / -2);
+}
+.wp-chat-window > .wp-window-bar[data-wp-scroll-hint-key='⌥']::before {
+  font-size: 15px;
+}
+.wp-chat-window > .wp-window-bar::after {
+  content: attr(data-wp-scroll-hint-text);
+  font: var(--ui-tiny, 0.7rem) / 1 var(--sans);
+}
+.wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::before,
 .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
   opacity: 0.8;
 }
