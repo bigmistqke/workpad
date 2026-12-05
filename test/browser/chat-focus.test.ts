@@ -535,12 +535,14 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   await page.keyboard.up('Alt')
   const mid = await top()
   const t0 = Date.now()
-  for (const d of [-50, -40, -30, -20]) await page.mouse.wheel(0, d) // momentum, slowing, without Alt
+  // momentum, without Alt: it may start faster than the hand ended, then slows
+  for (const d of [-90, -50, -40, -30, -20]) await page.mouse.wheel(0, d)
   await page.waitForTimeout(50)
   const end = await top()
   assert.ok(end < mid - 60, `the momentum after Alt scrolled the list ${JSON.stringify({ mid, end, ms: Date.now() - t0 })}`)
   assert.equal(await page.evaluate(() => scrollY), y2, 'and not the page')
-  // the hand again during the momentum (faster than it): the page's, right away
+  // the hand again: it stopped the momentum, so its scroll comes after a pause; the page's
+  await page.waitForTimeout(160)
   await page.mouse.wheel(0, -80)
   await page.waitForTimeout(300)
   assert.equal(await top(), end, 'the list stays')
