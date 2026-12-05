@@ -24,7 +24,7 @@ import type { Delivery, WpEvent } from '@bigmistqke/workpad'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
-import { CHAT_ICON, FOCUS_ICON, FOLD_ICON } from '../../src/icons.ts'
+import { CHAT_ICON, DOCK_ICON, FOCUS_ICON, FOLD_ICON } from '../../src/icons.ts'
 import { bare, storageKey } from '../../src/client/base.ts'
 import { follow } from '../../src/client/follow.ts'
 import { authorHue, authorName } from './authors'
@@ -734,9 +734,8 @@ function Chat(props: ChatProps) {
               title="Dock it: keep it at the bottom right while you scroll"
               aria-label="dock"
               onClick={dock}
-            >
-              ↘
-            </button>
+              innerHTML={DOCK_ICON}
+            />
           )}
           {/* puts the chat in focus and back (a press on their background does too) */}
           <button

@@ -205,7 +205,7 @@ test(
       'wp-window-button',
       'wp-window-button',
     ])
-    assert.equal((await newer.innerText()).replace(/\s+/g, ''), 'newer2↘', 'no count, no "new"')
+    assert.equal((await newer.innerText()).replace(/\s+/g, ''), 'newer2', 'no count, no "new"')
 
     // docking the other: it takes the place of the first, which is back where it is
     await page.setViewportSize({ width: 1000, height: 700 })
