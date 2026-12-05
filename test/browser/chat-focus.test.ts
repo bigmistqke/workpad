@@ -415,6 +415,13 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   await page.mouse.move(box.x + box.width - 7, box.y + box.height / 2)
   await until('the hint', async () => (Number(await hint()) > 0 ? true : null))
   assert.match((await bar.getAttribute('data-wp-scroll-hint-text')) ?? '', /scroll/)
+  // over a bubble, and over the box, too; away from the chat, not
+  await page.mouse.move(5, 5)
+  await until('the hint gone', async () => (Number(await hint()) === 0 ? true : null))
+  await win.locator('.wp-chat-message .wp-chat-bubble').last().hover()
+  await until('the hint over a bubble', async () => (Number(await hint()) > 0 ? true : null))
+  await win.locator('textarea').hover()
+  assert.ok(Number(await hint()) > 0, 'the hint over the box')
 
   // plain wheel: the page, not the list
   await page.mouse.move(box.x + box.width / 2, box.y + 10)

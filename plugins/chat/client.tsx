@@ -379,7 +379,7 @@ function Chat(props: ChatProps) {
       scroller.scrollTop = kept.end ? scroller.scrollHeight : kept.top
     })
     unfolds.observe(win!, { attributes: true, attributeFilter: ['data-wp-collapsed', 'data-wp-docked'] })
-    // the hint for Alt + wheel (style.css) shows while the pointer is over the chat, where there is
+    // the hint for Alt + wheel (style.css) shows while the pointer is over the chat window, where there is
     // something to scroll to and the list is not already scrolling by itself
     const hint = (on: boolean) =>
       win!.toggleAttribute(
@@ -420,8 +420,8 @@ function Chat(props: ChatProps) {
     win!.addEventListener('wheel', wheel, { passive: false })
     const hintOn = () => hint(true)
     const hintOff = () => hint(false)
-    list.addEventListener('pointerenter', hintOn)
-    list.addEventListener('pointerleave', hintOff)
+    win!.addEventListener('pointerenter', hintOn)
+    win!.addEventListener('pointerleave', hintOff)
     if (focused.get(props.chat)) set(true)
     else {
       setFocus(win!.hasAttribute('data-wp-focus'))
@@ -466,8 +466,8 @@ function Chat(props: ChatProps) {
       if (win?.hasAttribute('data-wp-focus')) document.documentElement.removeAttribute('data-wp-chat-focused')
       win?.removeEventListener('wp-chat-view', give)
       away(false)
-      list.removeEventListener('pointerenter', hintOn)
-      list.removeEventListener('pointerleave', hintOff)
+      win?.removeEventListener('pointerenter', hintOn)
+      win?.removeEventListener('pointerleave', hintOff)
       stop()
       unfolds.disconnect()
       scroller.removeEventListener('scroll', remember)
