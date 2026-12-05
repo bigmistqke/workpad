@@ -152,6 +152,10 @@ html[data-wp-chat-focused] {
 .wp-chat-window > .wp-window-bar > .wp-window-button[data-wp-chat-focus]:hover {
   color: var(--text);
 }
+/* with ⌘ held over the messages' background it is the dock's handle: the ↘ lights instead */
+.wp-chat-window[data-wp-dock-hover] > .wp-window-bar > .wp-window-button[data-wp-chat-dock] {
+  color: var(--text);
+}
 /* a colour change only, no background */
 .wp-window-button[data-wp-chat-focus] {
   background: none;

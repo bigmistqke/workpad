@@ -386,13 +386,45 @@ function Chat(props: ChatProps) {
       !home.closest('.wp-chat-bubble') &&
       e.target instanceof Element &&
       !e.target.closest('.wp-chat-bubble, a, button, input, textarea, select, label, form')
+    // with ⌘ (Ctrl elsewhere) held it is the dock's handle instead: the press docks it, and the ↘ lights
+    const mod = (e: { metaKey: boolean; ctrlKey: boolean }) => e.metaKey || e.ctrlKey
     const press = (e: MouseEvent) => {
       // not at the end of selecting text
-      if (background(e) && getSelection()?.isCollapsed !== false) toggle()
+      if (!background(e) || getSelection()?.isCollapsed === false) return
+      if (mod(e) && !bare()) {
+        if (win!.hasAttribute('data-wp-focus')) set(false)
+        dock()
+      } else toggle()
     }
-    // lit while the pointer is on it (style.css lights the button by it), as on the button itself
-    const over = (e: PointerEvent) => win!.toggleAttribute('data-wp-focus-hover', background(e))
-    const out = () => win!.removeAttribute('data-wp-focus-hover')
+    // lit while the pointer is on it (style.css lights the button by it), as on the button itself;
+    // which one, by ⌘ held or not, also as it is pressed or let go over it
+    let over_ = false
+    let held = false
+    const light = () => {
+      win!.toggleAttribute('data-wp-focus-hover', over_ && !(held && !bare()))
+      win!.toggleAttribute('data-wp-dock-hover', over_ && held && !bare())
+    }
+    const over = (e: PointerEvent) => {
+      over_ = background(e)
+      held = mod(e)
+      light()
+    }
+    const out = () => {
+      over_ = false
+      light()
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Meta' && e.key !== 'Control') return
+      held = mod(e)
+      if (over_) light()
+    }
+    const blurred = () => {
+      held = false
+      light()
+    }
+    document.addEventListener('keydown', key)
+    document.addEventListener('keyup', key)
+    window.addEventListener('blur', blurred)
     list.addEventListener('click', press)
     list.addEventListener('pointermove', over)
     list.addEventListener('pointerleave', out)
@@ -440,6 +472,9 @@ function Chat(props: ChatProps) {
       if (win?.hasAttribute('data-wp-focus')) document.documentElement.removeAttribute('data-wp-chat-focused')
       win?.removeEventListener('wp-chat-view', give)
       away(false)
+      document.removeEventListener('keydown', key)
+      document.removeEventListener('keyup', key)
+      window.removeEventListener('blur', blurred)
       list.removeEventListener('click', press)
       list.removeEventListener('pointermove', over)
       list.removeEventListener('pointerleave', out)
