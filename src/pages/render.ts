@@ -617,14 +617,13 @@ function board(projects: BoardProject[], now: number, chats: Html | string = '',
     <p class="wp-board-nomatch" hidden>Nothing here matches.</p>
     <div class="wp-board wp-columns" data-board="state" data-wp-items>
       ${stateColumn('waiting', 'Waiting for you', 'Pages with a question for you, a message you haven’t read or an answer no agent received')}
-      ${chats}
       ${stateColumn('active', 'Active', `Pages changed in the last ${hours} hours or with work running, nothing waiting on them`)}
       ${stateColumn('quiet', 'Quiet', `Pages not changed in the last ${hours} hours, nothing waiting on them`)}
-      ${documents} ${emptyColumn(empty)}
+      ${chats} ${documents} ${emptyColumn(empty)}
     </div>
     ${many &&
     html`<div class="wp-board wp-columns" data-board="project" data-wp-items>
-      ${chats} ${byProject(projects).map(projectColumn)} ${withDocs.map(docsColumn)} ${emptyColumn(bare)}
+      ${byProject(projects).map(projectColumn)} ${chats} ${withDocs.map(docsColumn)} ${emptyColumn(bare)}
     </div>`}`
 }
 

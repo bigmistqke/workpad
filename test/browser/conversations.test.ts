@@ -65,11 +65,11 @@ test(
       { page: 'Page A', chat: '', last: 'Done: one line per tool call.', unread: '1' },
       { page: 'Page B', chat: 'Which way do we go?', last: 'why left?', unread: '' },
     ])
-    // a column of the board, after what waits for the reader
+    // a column of the board, after the pages' columns
     const columns = await page.$$eval('.wp-board[data-board=state] > .wp-board-column', els =>
       els.map(e => e.querySelector('.wp-window-title')!.textContent!.trim()),
     )
-    assert.deepEqual(columns.slice(0, 2), ['Waiting for you', 'Chats'])
+    assert.deepEqual(columns.slice(0, 4), ['Waiting for you', 'Active', 'Quiet', 'Chats'])
     assert.match((await page.textContent('.wp-convo .wp-convo-side time'))!, /just now|s ago/)
     assert.deepEqual(errors, [])
   },
