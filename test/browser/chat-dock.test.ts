@@ -164,13 +164,13 @@ test(
     const newer = page.locator('.wp-chat-window[data-chat=newer] > .wp-window-bar')
     await until('counted', async () => (await newer.locator('.wp-unread-badge').textContent()) === '2' || null)
     assert.equal(await docked(page), 'older', 'nothing docked by itself')
-    // its window's bar: the badge, the number alone, left of its focus button and ↘, then the chevron that folds it
+    // its window's bar: the chevron that folds it, then the badge, the number alone, left of ↘ and its focus button
     assert.deepEqual(await newer.evaluate(bar => [...bar.children].map(c => c.className)), [
+      'wp-window-button wp-window-fold',
       'wp-window-name',
       'wp-unread-badge',
       'wp-window-button',
       'wp-window-button',
-      'wp-window-button wp-window-fold',
     ])
     assert.equal((await newer.innerText()).replace(/\s+/g, ''), 'newer2↘', 'no count, no "new"')
 

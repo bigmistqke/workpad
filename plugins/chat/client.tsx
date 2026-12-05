@@ -650,6 +650,19 @@ function Chat(props: ChatProps) {
     >
       <Show when={!props.fill}>
         <div class="wp-window-bar">
+          {/* folds the window to its bar and unfolds it, as a click on the bar does: the reader's,
+            kept in this browser (src/client/page/window.ts, which also hides it where nothing folds); a
+            span as a button, as a form's chevron is (plugins/form), the chat being in a form too */}
+          <span
+            role="button"
+            tabindex="0"
+            class="wp-window-button wp-window-fold"
+            data-wp-unfold
+            aria-expanded="true"
+            title="Fold"
+            aria-label="Fold"
+            innerHTML={FOLD_ICON}
+          />
           <span class="wp-window-name">
             {/* in a form, a speech bubble for its title: the form's bar names the question; its
               title is said to a screen reader and on hover, and in the dock */}
@@ -668,17 +681,6 @@ function Chat(props: ChatProps) {
           </span>
           {/* how many are unread: the badge (base.css .wp-unread-badge), left of the ↘ */}
           <Show when={fresh()}>{n => <span class="wp-unread-badge">{n()}</span>}</Show>
-          {/* puts the chat in focus and back (a press on their background does too) */}
-          <button
-            type="button"
-            class="wp-window-button"
-            data-wp-chat-focus
-            title={focus() ? 'Unfocus the chat' : 'Focus the chat'}
-            aria-label={focus() ? 'Unfocus the chat' : 'Focus the chat'}
-            aria-pressed={focus() ? 'true' : 'false'}
-            onClick={toggle}
-            innerHTML={FOCUS_ICON}
-          />
           {/* lit while it is in the dock; a page without its chrome has no dock */}
           {!bare() && (
             <button
@@ -693,18 +695,16 @@ function Chat(props: ChatProps) {
               ↘
             </button>
           )}
-          {/* folds the window to its bar and unfolds it, as a click on the bar does: the reader's,
-            kept in this browser (src/client/page/window.ts, which also hides it where nothing folds); a
-            span as a button, as a form's chevron is (plugins/form), the chat being in a form too */}
-          <span
-            role="button"
-            tabindex="0"
-            class="wp-window-button wp-window-fold"
-            data-wp-unfold
-            aria-expanded="true"
-            title="Fold"
-            aria-label="Fold"
-            innerHTML={FOLD_ICON}
+          {/* puts the chat in focus and back (a press on their background does too) */}
+          <button
+            type="button"
+            class="wp-window-button"
+            data-wp-chat-focus
+            title={focus() ? 'Unfocus the chat' : 'Focus the chat'}
+            aria-label={focus() ? 'Unfocus the chat' : 'Focus the chat'}
+            aria-pressed={focus() ? 'true' : 'false'}
+            onClick={toggle}
+            innerHTML={FOCUS_ICON}
           />
         </div>
       </Show>

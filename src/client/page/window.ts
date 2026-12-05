@@ -2,8 +2,8 @@
 // browser window, and back: its header's button, or Esc. Which one is kept across the page's
 // updates, which can write the block anew: by its place among the page's windows.
 //
-// An open form's window (plugins/form) and a chat's (plugins/chat) fold to their bar: the chevron at
-// the bar's end, or a click on the bar's empty part or its title, folds it (data-wp-collapsed) and
+// An open form's window (plugins/form) and a chat's (plugins/chat) fold to their bar: the chevron in front of the title,
+// or a click on the bar's empty part or its title, folds it (data-wp-collapsed) and
 // unfolds it. A parked form (marked data-wp-parked by the core) starts folded. The bar's other
 // controls keep their own meaning, and so does a bar that has one already: a docked chat's (dock.ts
 // brings it back) and a chat opened under a finished question (waiting.ts folds it back; a finished

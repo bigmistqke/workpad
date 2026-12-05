@@ -223,8 +223,8 @@ const form: Block = {
     return html`${!id ? anchorTaken('form', name) : ''}
       <form name="${name}" class="wp-form wp-window" ${id ? html` id="${id}"` : ''}${parked ? raw(' data-parked') : ''}>
         <div class="wp-window-bar wp-form-bar">
-          <span class="wp-window-name">${title}</span><span class="wp-form-marks">${badges && raw(badges)}<span class="wp-window-state wp-form-state"></span></span
-          ><span role="button" tabindex="0" class="wp-window-button wp-window-fold" data-wp-unfold aria-expanded="true" title="Fold" aria-label="Fold">${FOLD}</span>
+          <span role="button" tabindex="0" class="wp-window-button wp-window-fold" data-wp-unfold aria-expanded="true" title="Fold" aria-label="Fold">${FOLD}</span
+          ><span class="wp-window-name">${title}</span><span class="wp-form-marks">${badges && raw(badges)}<span class="wp-window-state wp-form-state"></span></span>
         </div>
         <div class="wp-window-body wp-form-body">
           ${raw(body)}${!hasButton && html`<p><button class="wp-primary">Send</button></p>`}${thread}

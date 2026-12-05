@@ -546,15 +546,20 @@ details > summary {
 details > summary::-webkit-details-marker {
   display: none;
 }
+/* the chevron of the windows' fold (icons.ts FOLD_ICON), drawn as a mask in the text's muted colour:
+   › closed, turned down open */
 details > summary::before {
-  content: '+';
-  font: 400 1.1em/1 var(--mono);
-  color: var(--muted);
-  width: 0.8em;
+  content: '';
+  width: 14px;
+  height: 14px;
   flex: none;
+  align-self: center;
+  background: var(--muted);
+  mask: var(--wp-chevron) center / contain no-repeat;
+  transition: rotate 0.15s;
 }
 details[open] > summary::before {
-  content: '−';
+  rotate: 90deg;
 }
 details > summary:hover {
   color: var(--accent);
@@ -979,6 +984,8 @@ button:hover {
 /* new content since the reader last saw the page: a thin bar in a muted red, there to be noticed,
    not to shout */
 :root {
+  /* the fold chevron (icons.ts FOLD_ICON) as a mask: details and the overview's fold draw it in their own colour */
+  --wp-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5'/%3E%3C/svg%3E");
   --wp-new-width: 2px;
   --wp-new-tint: color-mix(in srgb, var(--bad) 55%, transparent);
 }
@@ -1743,9 +1750,6 @@ input.wp-board-search::placeholder {
   background: var(--tint, var(--bg));
   font: var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
-}
-.wp-board-empty > summary::before {
-  font-size: var(--ui-small);
 }
 .wp-board-empty:not([open]) > summary {
   border-bottom: 0;
@@ -2547,6 +2551,7 @@ button.wp-count-pill:is(:hover, :focus-visible) {
    down while it is unfolded, › folded. A chat a finished question opened under it is unfolded (its
    bar folds it back: waiting.ts). None where nothing folds: a page without its chrome or one part
    alone (data-wp-no-fold), a window in a chat's messages, a docked chat's slim bar */
+/* in front of the title, left of the bar's name */
 .wp-window-fold svg {
   transition: rotate 0.15s;
   rotate: 90deg;

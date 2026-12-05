@@ -21,7 +21,7 @@ talking while reading elsewhere: it lifts into one panel above the page's
 bar, which stays while the page scrolls, and its place says "in the dock".
 One at a time, kept in their browser; ✕ puts it back.
 
-The chevron at the end of a chat's bar, or a click on the bar, folds the
+The chevron in front of a chat's title, or a click on the bar, folds the
 chat to its bar and unfolds it, kept in the reader's browser per page. A
 folded chat's bar still shows its unread badge, and a new message unfolds
 nothing; ☰'s row for it, or a `#chat:<name>` link, does. Docked, it stays
