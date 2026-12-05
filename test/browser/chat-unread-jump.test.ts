@@ -72,9 +72,11 @@ test('the unread toast goes to the unread message in a long chat, not to its cha
     },
     2000,
   )
-  // its start read first: at the top of the view, below the header, not its chat centred
+  // its chat towards the middle of the view, the page around it showing, but the message's start
+  // never above the header: in view, below it
   const nav = await page.$eval('.wp-nav', el => el.getBoundingClientRect().height)
-  assert.ok(Math.abs(at.top - (nav + 12)) <= 2, `at the top, under the header (${at.top} vs ${nav + 12})`)
+  const height = await page.evaluate(() => innerHeight)
+  assert.ok(at.top >= nav + 10 && at.top < height - 40, `its start in view, under the header (${at.top}, header ${nav})`)
   assert.ok(at.lit, 'lit up, as what a jump lands on is')
   await until('read once in view', () => toast.isHidden().then(h => h || null))
   assert.deepEqual(errors, [])

@@ -88,7 +88,7 @@ function goTo(found: HTMLElement | null): boolean {
 }
 
 /**
- * Bring `target` to the top of the view and light it up a moment: what a link, `workpad scroll` and
+ * Bring `target` to the top of the view (a chat window that fits: to its middle) and light it up a moment: what a link, `workpad scroll` and
  * the page's toasts (unread, new) land on, the same way. Its start is what is read first: just
  * below the header and the titles of the open details around it, which stick. The browser scrolls
  * it into view first (a box around it that scrolls, a code block's, included); the page is then
@@ -108,7 +108,19 @@ export function land(target: HTMLElement) {
     const summary = d.querySelector<HTMLElement>(':scope > summary')
     if (summary && summary !== target) offset += summary.getBoundingClientRect().height
   }
-  scrollTo({ top: Math.max(0, scrollY + target.getBoundingClientRect().top - offset), behavior: 'instant' })
+  // where its start is just below the header: never further down than that, so what was asked for
+  // starts in view
+  const atTop = scrollY + target.getBoundingClientRect().top - offset
+  // a chat window (or a message in one): its middle in the view's, so the page around it, the
+  // context it talks about, shows too; a tall one goes no further than its target's start
+  const win = target.closest<HTMLElement>('.wp-chat-window')
+  let top = atTop
+  if (win) {
+    const room = innerHeight - offset - (document.querySelector<HTMLElement>('#wp-bar')?.getBoundingClientRect().height ?? 0)
+    const box = win.getBoundingClientRect()
+    top = Math.min(atTop, scrollY + box.top - offset - (room - box.height) / 2)
+  }
+  scrollTo({ top: Math.max(0, top), behavior: 'instant' })
   flash(target)
 }
 
