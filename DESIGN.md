@@ -1224,16 +1224,25 @@ interface above; in the browser, the page module (`src/client/page/`).
    path segment starting with `~` is always a part (a page named `~x`
    can't be reached), but under `-/` (the project's files, whose names may
    hold one), `_/` and `api/`, which have no parts.
-4. Patches the page in place when it changes, with morphdom: focus, caret,
+4. Patches the page in place when it changes, with idiomorph: focus, caret,
    typed values, open `<details>` (found by their heading and summary, so a
    block added above one keeps it open), the reader's place on the page,
    and mounted islands whose props did not change all survive (islands
    carry a `data-wp-key` hashed from block + props), and so do the
-   `data-wp-*` marks set in the browser (the core's form states). The
-   page's blocks are keyed by their content (`data-wp-block`: the block's
-   signature, and which of the blocks with it), so new content above a block
-   is inserted before it rather than each block below being patched into the
-   next, which replaced the field being typed in. Should the patch take the
+   `data-wp-*` marks set in the browser (the core's form states). Idiomorph
+   pairs elements by the ids inside them (the anchors of headings, forms,
+   chats, tabs), and moves a block with `moveBefore` where the browser has
+   it (Chromium, Firefox), so a moved block is never taken out of the page:
+   a chat keeps its iframes loaded, its scroll, its focus and its running
+   animations. Before it patches, the page's top-level blocks are lined up
+   with the new render's (`lineUp` in `main.ts`): a block with no id in it
+   pairs with one of the same content (its signature), by the longest run
+   the two have in the same order, and a block with ids with the page's
+   block holding the first of them. So new content above a block is
+   inserted before it rather than each block below being patched into the
+   next, which replaced the field being typed in and lost a selection or a
+   comment's highlight, and nothing is written that the update does not
+   change. Should the patch take the
    focus anyway, it is given back, with the caret where it was. And the
    reader's place stays where it is on screen (`place.ts`): the field being
    typed in, else the innermost element at the top of the view. When

@@ -4,7 +4,7 @@
 //   dist/define.js                 the package's entry: defineConfig, definePlugin
 //   dist/src/api.js                ./api, the client library onto a server's state
 //   dist/bin/, dist/src/           the engine: the command line and the server, module for module
-//   dist/src/client/page/main.js   the page in the browser, one module (morphdom included), and
+//   dist/src/client/page/main.js   the page in the browser, one module (idiomorph included), and
 //                                  its base.css
 //   dist/plugins/<name>/…          each plugin, module for module, with its readme; in its public/,
 //                                  its browser files: its styles, and its browser code as one module

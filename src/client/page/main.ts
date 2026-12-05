@@ -2,7 +2,7 @@
 // shows what an agent waits for on the page's named forms (the core sends them and marks their
 // state). Comments are a plugin of their own. Framework-free: an island's client module exports
 // mount(element, props, api) (see types.ts).
-import morphdom from 'morphdom'
+import { Idiomorph } from 'idiomorph'
 import { setData } from '../dom'
 import type { Api, PageHandle, PluginMount } from '../../define.ts'
 import type { ClientApi, Mount } from '../../define.ts'
@@ -236,6 +236,123 @@ function sameField(from: Element, to: Element) {
   return true
 }
 
+/**
+ * An element's attributes made those of its new render, as the patch makes them: what a plugin
+ * marked on it (`data-wp-*`) stays unless the new render sets it, and data-wp-mounted is the page's
+ * own, so a replaced island mounts afresh. For an element whose children the patch leaves alone.
+ */
+function patchAttributes(from: Element, to: Element) {
+  for (const { name, value } of [...to.attributes]) if (from.getAttribute(name) !== value) from.setAttribute(name, value)
+  for (const { name } of [...from.attributes])
+    if (!to.hasAttribute(name) && (!name.startsWith('data-wp-') || name === 'data-wp-mounted')) from.removeAttribute(name)
+}
+
+/** A top-level block with no id in it (a paragraph, a list, a code block): idiomorph pairs it by place. */
+const plain = (el: Element) => !el.id && !el.querySelector('[id]')
+
+/** The top-level block of the page holding the element of this id, if any. */
+function blockOf(main: HTMLElement, id: string): Element | null {
+  let at = main.querySelector(`[id="${CSS.escape(id)}"]`)
+  while (at && at.parentElement !== main) at = at.parentElement
+  return at
+}
+
+/** Which of `values` (in order) are a longest increasing run: their positions. */
+function increasing(values: number[]): Set<number> {
+  const tails: number[] = []
+  const before = new Array<number>(values.length).fill(-1)
+  values.forEach((v, i) => {
+    let lo = 0,
+      hi = tails.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if (values[tails[mid]] < v) lo = mid + 1
+      else hi = mid
+    }
+    if (lo > 0) before[i] = tails[lo - 1]
+    tails[lo] = i
+  })
+  const run = new Set<number>()
+  for (let i = tails.at(-1) ?? -1; i >= 0; i = before[i]) run.add(i)
+  return run
+}
+
+/**
+ * The page's top-level blocks lined up with the new render's before idiomorph patches them, so it
+ * finds each in its place and only patches what is in it. A plain block pairs with one of the same
+ * content (its signature): of the plain blocks, the longest run the two have in the same order (so of
+ * two equal paragraphs, the one already in place stays). A block with ids pairs with the page's block
+ * holding the first of them. A plain block the new render no longer has goes; a new block whose ids
+ * are all new goes in as it is; the paired blocks out of order are moved (as few as can be: those
+ * outside the longest run already in order), without leaving the page where the browser can.
+ *
+ * Left to itself, idiomorph pairs a block with no id by its place (a paragraph added above others
+ * pairs with the first of them, and each takes the text of the one before it), and to move a block
+ * with ids up it drops every plain block in between and makes it again (a selection, a comment's
+ * highlight or the new-content mark in one is lost). Nothing is written that the update does not
+ * change.
+ */
+function lineUp(main: HTMLElement, next: HTMLElement, sigs: { from: string[]; to: string[] }) {
+  const olds = [...main.children]
+  const news = [...next.children]
+  const pairs = new Map<Element, Element>()
+  // plain blocks: the longest common subsequence of their signatures
+  const a = olds.flatMap((el, i) => (sigs.from[i] && plain(el) ? [{ el, sig: sigs.from[i] }] : []))
+  const b = news.flatMap((el, i) => (sigs.to[i] && plain(el) ? [{ el, sig: sigs.to[i] }] : []))
+  const longest = Array.from({ length: a.length + 1 }, () => new Uint32Array(b.length + 1))
+  for (let i = a.length - 1; i >= 0; i--)
+    for (let j = b.length - 1; j >= 0; j--)
+      longest[i][j] = a[i].sig === b[j].sig ? longest[i + 1][j + 1] + 1 : Math.max(longest[i + 1][j], longest[i][j + 1])
+  for (let i = 0, j = 0; i < a.length && j < b.length; )
+    if (a[i].sig === b[j].sig) pairs.set(b[j++].el, a[i++].el)
+    else if (longest[i + 1][j] >= longest[i][j + 1]) i++
+    else j++
+  // blocks with ids: by the first of their ids the page has, in a block not paired yet
+  const used = new Set(pairs.values())
+  const ids = (el: Element) => [el, ...el.querySelectorAll('[id]')].map(e => e.id).filter(Boolean)
+  for (const el of news) {
+    if (plain(el)) continue
+    for (const id of ids(el)) {
+      const at = blockOf(main, id)
+      if (at && !plain(at) && !used.has(at)) {
+        pairs.set(el, at)
+        used.add(at)
+        break
+      }
+    }
+  }
+  for (const { el } of a) if (!used.has(el)) el.remove()
+  // what each block of the new render is in the page: its pair, a copy of it if all of it is new, or
+  // nothing (a block holding ids the page has elsewhere: idiomorph moves those into it)
+  const target = news.map(el => {
+    const pair = pairs.get(el)
+    if (pair) return { el: pair, kept: true }
+    if (plain(el) || ids(el).every(id => !blockOf(main, id))) return { el: el.cloneNode(true) as Element, kept: false }
+    return null
+  })
+  const index = new Map(olds.map((el, i) => [el, i]))
+  const kept = target.flatMap((t, i) => (t?.kept ? [i] : []))
+  const inOrder = increasing(kept.map(i => index.get(target[i]!.el)!))
+  const stays = new Set(kept.filter((_, k) => inOrder.has(k)))
+  const move = (el: Element, before: Element | null) => {
+    const m = main as HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void }
+    if (el.isConnected && m.moveBefore)
+      try {
+        return m.moveBefore(el, before)
+      } catch {
+        /* not movable here: inserted instead */
+      }
+    main.insertBefore(el, before)
+  }
+  let before: Element | null = null
+  for (let i = target.length - 1; i >= 0; i--) {
+    const t = target[i]
+    if (!t) continue
+    if (!stays.has(i) && (t.el.parentElement !== main || t.el.nextElementSibling !== before)) move(t.el, before)
+    before = t.el
+  }
+}
+
 function morph(html: string, sigs: { from: string[]; to: string[] }) {
   // about to patch: for a plugin that notes how the page was before (shifts); `wp-patched` follows
   document.dispatchEvent(new CustomEvent('wp-patching'))
@@ -244,15 +361,22 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
   const focus = focusOf()
   const next = main.cloneNode(false) as HTMLElement
   next.innerHTML = html
-  // blocks keyed by their content: an update that puts something new above a block leaves it be
-  // (and the field being typed in, in it), instead of patching each block into the next one
+  // the white space between blocks is out of the patch, and put back after it: idiomorph would pair
+  // it with the white space after a block it keeps, taking that block out to put it back. It shows
+  // nothing, but it is in the page's text (a comment finds its passage by the text around it).
+  const space = (n: Node | null) => (n?.nodeType === Node.TEXT_NODE && !n.textContent!.trim() ? n.textContent! : null)
+  const lead = space(next.firstChild)
+  const gaps = [...next.children].map(el => space(el.nextSibling))
+  for (const root of [main, next])
+    for (const n of [...root.childNodes]) if (space(n) != null) n.remove()
+  // each block's signature (data-wp-block): which blocks the patch moved, added or took away (below)
   keyBlocks(main, sigs.from)
   keyBlocks(next, sigs.to)
   for (const [el, key] of detailsKeys(next)) el.open = open.has(key)
-  const drawn = new Set<Element>()
-  // An element the patch moves is taken out of the page for a moment, and forgets how far it was
-  // scrolled (a chat's message list, a code block): so what is scrolled is noted here and put back
-  // below, before anything is drawn. The dock's panel is outside `main` and not patched.
+  // An element the patch moves keeps its state where the browser can move it (moveBefore), but
+  // elsewhere (Safari) it is taken out of the page for a moment and forgets how far it was scrolled
+  // (a chat's message list, a code block): so what is scrolled is noted here and put back below,
+  // before anything is drawn. The dock's panel is outside `main` and not patched.
   const scrolled: { el: Element; top: number; left: number; bottom: boolean }[] = []
   for (const el of main.querySelectorAll('*'))
     if (el.scrollTop || el.scrollLeft)
@@ -263,48 +387,62 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
         // at its newest: stays there if what it holds grew meanwhile
         bottom: el.scrollHeight - el.scrollTop - el.clientHeight < 2,
       })
-  // which top-level blocks the patch moved, added or took away: told to whoever listens (below)
+  // which top-level blocks the patch took out and put back: told to whoever listens (below)
+  const keyBefore = new Map([...main.children].map(el => [el, (el as HTMLElement).dataset.wpBlock ?? '']))
   const blocks = new MutationObserver(() => {})
   blocks.observe(main, { childList: true })
-  morphdom(main, next, {
-    getNodeKey: n =>
-      (n as HTMLElement).dataset?.wpKey || (n as HTMLElement).dataset?.wpBlock || (n as HTMLElement).id || undefined,
-    onBeforeElUpdated(from, to) {
-      if (from.dataset.wpKey) {
-        if (from.dataset.wpKey === to.dataset.wpKey && 'wpMounted' in from.dataset) {
-          setData(from, 'wpIsland', to.dataset.wpIsland ?? null) // ids are per render; the key is what's stable
+  lineUp(main, next, sigs)
+  // the fields whose typed value stays: the same field of the same form (sameField)
+  const keepValue = new WeakSet<Element>()
+  // Idiomorph pairs elements by the ids in them (headings, forms, chats, tabs: what a link
+  // reaches), wherever they moved, and moves them without taking them out of the page where the
+  // browser can (moveBefore): a chat keeps its iframes, scroll, focus and animations. What has no id
+  // is paired by its place, the blocks lined up first (lineUp).
+  Idiomorph.morph(main, [...next.childNodes], {
+    morphStyle: 'innerHTML',
+    restoreFocus: false,
+    callbacks: {
+      beforeNodeMorphed(from, to) {
+        if (!(from instanceof HTMLElement) || !(to instanceof HTMLElement)) return true
+        if (from.dataset.wpKey) {
+          if (from.dataset.wpKey === to.dataset.wpKey && 'wpMounted' in from.dataset) {
+            setData(from, 'wpIsland', to.dataset.wpIsland ?? null) // ids are per render; the key is what's stable
+            return false
+          }
+          disposeWithin(from)
+        }
+        if (FIELD(from)) {
+          if (from === document.activeElement) return false
+          // what the reader typed or picked goes over only to the same field: the same form, name and
+          // (for a radio or checkbox) value. Patched into another field (a block moved), it would
+          // answer another question.
+          if (sameField(from, to)) keepValue.add(from)
+        }
+        // <details> open state was set on the new tree by detailsKeys(), matched by identity, not position
+        // the new-content mark, if what it shows stays the same
+        carryMark(from, to)
+        // what the browser draws into an element (`data-wp-drawn`) is not the server's to redraw: its
+        // placeholder would show for a frame. Its attributes still patch, its children stay.
+        if (from.hasAttribute('data-wp-drawn') && to.hasAttribute('data-wp-drawn')) {
+          patchAttributes(from, to)
           return false
         }
-        disposeWithin(from)
-      }
-      if (FIELD(from)) {
-        if (from === document.activeElement) return false
-        // what the reader typed or picked goes over only to the same field: the same form, name and
-        // (for a radio or checkbox) value. Patched into another field (a block moved), it would
-        // answer another question.
-        if (sameField(from, to)) {
-          ;(to as typeof from).value = from.value
-          if (from instanceof HTMLInputElement) (to as HTMLInputElement).checked = from.checked
-        }
-      }
-      // <details> open state was set on the new tree by detailsKeys(), matched by identity, not position
-      // what the browser draws into an element (`data-wp-drawn`) is not the server's to redraw: its
-      // placeholder would show for a frame. Its attributes still patch; its children are kept below.
-      if (from.hasAttribute('data-wp-drawn') && to.hasAttribute('data-wp-drawn')) drawn.add(from)
-      // what a plugin marked on an element (`data-wp-*`) stays, unless the new render sets it;
-      // data-wp-mounted is the page's own, and a replaced island must mount afresh
-      for (const { name, value } of [...from.attributes])
-        if (name.startsWith('data-wp-') && name !== 'data-wp-mounted' && !to.hasAttribute(name))
-          to.setAttribute(name, value)
-      // the new-content mark, if what it shows stays the same
-      carryMark(from, to)
-      return true
+        return true
+      },
+      beforeAttributeUpdated(name, el, how) {
+        // what a plugin marked on an element (`data-wp-*`) stays, unless the new render sets it;
+        // data-wp-mounted is the page's own, and a replaced island must mount afresh
+        if (how === 'remove' && name.startsWith('data-wp-') && name !== 'data-wp-mounted') return false
+        if ((name === 'value' || name === 'checked') && keepValue.has(el)) return false
+        if (name === 'selected' && keepValue.has(el.closest('select')!)) return false
+        return true
+      },
+      // An element the patch discards can hold an island it moves elsewhere: islands are not
+      // disposed here, but after the patch, if gone.
     },
-    onBeforeElChildrenUpdated: from => !drawn.delete(from),
-    // An element morphdom discards can hold an island it is about to move elsewhere (a form that
-    // moved down: its old place became the new paragraph, and the chat in it, keyed, goes into the
-    // form's new place). So islands are not disposed here, but after the patch, if gone.
   })
+  ;[...main.children].forEach((el, i) => gaps[i] != null && el.after(gaps[i]!))
+  if (lead != null) main.prepend(lead)
   for (const [el, dispose] of disposers) {
     if (!el.isConnected) {
       dispose()
@@ -320,20 +458,24 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
   giveFocusBack(focus)
   // The page says it has patched, to a plugin that wants to know what moved (shifts): a DOM event
   // only, never in the event log, which holds what happened to the document and not how it was shown.
-  const gone = new Set<string>()
-  const came = new Set<string>()
+  // Added and removed by signature; moved: a block taken out and put back (by its signature before).
+  const out = new Set<Node>()
+  const moved = new Set<string>()
   for (const r of blocks.takeRecords()) {
-    for (const n of r.removedNodes) if (n instanceof HTMLElement && n.dataset.wpBlock) gone.add(n.dataset.wpBlock)
-    for (const n of r.addedNodes) if (n instanceof HTMLElement && n.dataset.wpBlock) came.add(n.dataset.wpBlock)
+    for (const n of r.removedNodes) out.add(n)
+    for (const n of r.addedNodes) if (out.has(n) && keyBefore.get(n as Element)) moved.add(keyBefore.get(n as Element)!)
   }
   blocks.disconnect()
-  const moved = [...gone].filter(key => came.has(key))
+  const before = new Set(keyBefore.values())
+  const after = new Set([...main.children].map(el => (el as HTMLElement).dataset.wpBlock ?? ''))
+  before.delete('')
+  after.delete('')
   document.dispatchEvent(
     new CustomEvent('wp-patched', {
       detail: {
-        moved,
-        added: [...came].filter(key => !gone.has(key)),
-        removed: [...gone].filter(key => !came.has(key)),
+        moved: [...moved],
+        added: [...after].filter(key => !before.has(key)),
+        removed: [...before].filter(key => !after.has(key)),
       },
     }),
   )

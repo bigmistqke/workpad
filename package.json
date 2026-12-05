@@ -164,7 +164,7 @@
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "bumpp": "^12.3.0",
-    "morphdom": "^2.7.7",
+    "idiomorph": "^0.8.0",
     "playwright": "^1.60.0",
     "prettier": "^3.10.1",
     "rolldown": "^1.2.19",
