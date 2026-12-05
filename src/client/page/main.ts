@@ -245,6 +245,7 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
   keyBlocks(main, sigs.from)
   keyBlocks(next, sigs.to)
   for (const [el, key] of detailsKeys(next)) el.open = open.has(key)
+  const drawn = new Set<Element>()
   morphdom(main, next, {
     getNodeKey: n =>
       (n as HTMLElement).dataset?.wpKey || (n as HTMLElement).dataset?.wpBlock || (n as HTMLElement).id || undefined,
@@ -267,6 +268,9 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
         }
       }
       // <details> open state was set on the new tree by detailsKeys(), matched by identity, not position
+      // what the browser draws into an element (`data-wp-drawn`) is not the server's to redraw: its
+      // placeholder would show for a frame. Its attributes still patch; its children are kept below.
+      if (from.hasAttribute('data-wp-drawn') && to.hasAttribute('data-wp-drawn')) drawn.add(from)
       // what a plugin marked on an element (`data-wp-*`) stays, unless the new render sets it;
       // data-wp-mounted is the page's own, and a replaced island must mount afresh
       for (const { name, value } of [...from.attributes])
@@ -276,6 +280,7 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
       carryMark(from, to)
       return true
     },
+    onBeforeElChildrenUpdated: from => !drawn.delete(from),
     // An element morphdom discards can hold an island it is about to move elsewhere (a form that
     // moved down: its old place became the new paragraph, and the chat in it, keyed, goes into the
     // form's new place). So islands are not disposed here, but after the patch, if gone.

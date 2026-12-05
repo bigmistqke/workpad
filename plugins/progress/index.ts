@@ -48,9 +48,10 @@ function render(ctx: DirectiveContext) {
   }
   if (!isProgressId(id)) ctx.problem(`\`:progress{id=${id}}\`: an id is letters, digits, - and _`)
   const anchor = ctx.anchor('progress', id)
-  // the body is the browser's to draw: quiet, so a progress moving never marks the block new
+  // the body is the browser's to draw: quiet, so a progress moving never marks the block new, and
+  // drawn, so a patch of the page leaves it as it is instead of flashing the placeholder
   return html`<span class="wp-progress" data-progress="${id}" ${anchor ? html` id="${anchor}"` : ''}
-    >${!anchor ? anchorTaken('progress', id) : ''}<span class="wp-progress-body" data-wp-quiet
+    >${!anchor ? anchorTaken('progress', id) : ''}<span class="wp-progress-body" data-wp-quiet data-wp-drawn
       ><span class="wp-progress-dot"></span><span class="wp-progress-note">waiting to start</span></span
     ></span
   >`

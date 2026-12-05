@@ -32,6 +32,7 @@ const WORDS = { running: 'running', done: 'done', failed: 'failed' } as const
 function drawMarker(el: HTMLElement, p: Progress | undefined, now: number, staleAfter: number) {
   const body = el.querySelector<HTMLElement>(':scope > .wp-progress-body')
   if (!body) return
+  el.dataset.wpDrawnFor = el.dataset.progress
   if (!p) {
     el.dataset.wpProgress = 'waiting'
     el.removeAttribute('data-wp-stale')
@@ -155,15 +156,18 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api: Api) => {
   const leaving = new Set<string>()
   let first = true
 
-  function draw() {
+  // `fresh`: only the markers not drawn yet (for this id); a patch of the page keeps the others' body
+  function draw(fresh = false) {
     const now = Date.now()
     const list = progressOn(api.events(), api.page)
     // done before the page was opened: nothing to say again
     if (first) for (const p of list) if (p.state === 'done') remember(p.event)
     first = false
     const byId = new Map(list.map(p => [p.id, p]))
-    for (const el of root.querySelectorAll<HTMLElement>('.wp-progress[data-progress]'))
+    for (const el of root.querySelectorAll<HTMLElement>('.wp-progress[data-progress]')) {
+      if (fresh && el.dataset.wpDrawnFor === el.dataset.progress) continue
       drawMarker(el, byId.get(el.dataset.progress!), now, staleAfter)
+    }
     for (const p of list) {
       const wanted = p.state === 'running' || !seen.has(p.event)
       let toast = toasts.get(p.id)
@@ -206,18 +210,19 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api: Api) => {
   }
 
   draw()
-  api.events.on(draw)
-  // a patched page has its markers back as the server rendered them
-  api.onRendered(draw)
+  api.events.on(() => draw())
+  // a patched page keeps the body of the markers it had (data-wp-drawn); one the patch brought is
+  // there as the server rendered it, and drawn now
+  api.onRendered(() => draw(true))
   // a marker can come later than the page: in an agent's chat message, rendered once the server
   // has it and put in without a patch. Drawn as it comes, not "waiting to start" until an update
   const isMarker = (n: Node): n is HTMLElement =>
     n instanceof HTMLElement &&
     (n.matches('.wp-progress[data-progress]') || !!n.querySelector('.wp-progress[data-progress]'))
   new MutationObserver(records => {
-    if (records.some(r => [...r.addedNodes].some(isMarker))) draw()
+    if (records.some(r => [...r.addedNodes].some(isMarker))) draw(true)
   }).observe(root, { childList: true, subtree: true })
-  setInterval(draw, 10_000)
+  setInterval(() => draw(), 10_000)
 }
 
 export default mount
