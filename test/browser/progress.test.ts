@@ -1,6 +1,6 @@
 // `:progress` on a page, moved by `workpad progress`: the marker updates live in each state
 // (waiting, running with and without a count, done, failed, stale); the corner has a quiet card for
-// it while it runs, a click going to the marker, and one that ended stays until clicked to; a stale
+// it while it runs, a click going to the marker, and a done one leaves the stack after a few seconds, a failed one stays until clicked to; a stale
 // one is nudged once. And the shared server's overview: a running progress is a line on its page's
 // card, which counts as active. With PROGRESS_SHOTS set to a folder, screenshots land there.
 import { test } from 'node:test'
@@ -119,7 +119,7 @@ test(
       '✗ disk · Docker ran out of disk',
     )
 
-    // done: the card says so, and stays until the reader clicked to it, also across a reload
+    // done: the card says so for a few seconds, then leaves the stack; the marker on the page keeps saying it
     proj.cliWith(as, 'progress', 'goldens', 'probe', 'done', 'all 287 checked')
     await until('the probe done', async () => (await state('probe')) === 'done')
     assert.match(await marker('probe').innerText(), /done\s+all 287 checked\s+\d\d:\d\d/)
@@ -129,21 +129,14 @@ test(
       async () => (await card.locator('.wp-toast-text').innerText()) === '✓ probe · all 287 checked',
     )
     assert.equal(await card.locator('.wp-toast-bar').getAttribute('data-tone'), 'good')
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
-    await page.waitForTimeout(300)
-    await shot(page, 'corner-done')
-    // scrolled into view, it stays: only a click puts it away
-    await marker('probe').scrollIntoViewIfNeeded()
-    await page.waitForTimeout(300)
-    assert.ok(await card.isVisible(), 'not put away by scrolling to the marker')
-    await page.reload()
-    await card.waitFor()
-    await card.click()
-    await until('the done card gone', async () => (await card.count()) === 0)
+    assert.equal(await page.locator('.wp-toasts [data-toast=progress-probe]').count(), 1, 'in the stack')
+    assert.equal(await page.locator('#wp-bar [data-toast]').count(), 0, 'not in the bar')
+    await until('the done card leaves the stack', async () => (await card.count()) === 0, 15000)
+    assert.match(await marker('probe').innerText(), /done/, 'the marker still says done')
     await page.reload()
     await until('the markers drawn again', async () => (await state('probe')) === 'done')
     await page.waitForTimeout(300)
-    assert.equal(await card.count(), 0, 'once clicked to, it stays away')
+    assert.equal(await card.count(), 0, 'once gone, it stays away')
 
     // stale: the build has had no update for longer than the project's 4 s; it greys, and the
     // agent that moved it is nudged once

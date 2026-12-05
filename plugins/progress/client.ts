@@ -150,9 +150,17 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api: Api) => {
     el.classList.add('wp-flash')
   }
 
+  // a done one stays in the bar a few seconds, then goes (a failed one stays until clicked to)
+  const DONE_FOR = 5000
+  const leaving = new Set<string>()
+  let first = true
+
   function draw() {
     const now = Date.now()
     const list = progressOn(api.events(), api.page)
+    // done before the page was opened: nothing to say again
+    if (first) for (const p of list) if (p.state === 'done') remember(p.event)
+    first = false
     const byId = new Map(list.map(p => [p.id, p]))
     for (const el of root.querySelectorAll<HTMLElement>('.wp-progress[data-progress]'))
       drawMarker(el, byId.get(el.dataset.progress!), now, staleAfter)
@@ -165,6 +173,16 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api: Api) => {
         continue
       }
       current.set(p.id, p)
+      if (p.state === 'done' && !leaving.has(p.id)) {
+        leaving.add(p.id)
+        setTimeout(() => {
+          leaving.delete(p.id)
+          if (current.get(p.id)?.state !== 'done') return
+          remember(p.event)
+          toasts.get(p.id)?.close()
+          toasts.delete(p.id)
+        }, DONE_FOR)
+      }
       const { text, icon, meta, bar } = toastOf(p, now, staleAfter)
       if (!toast) {
         toast = api.toast(text, {

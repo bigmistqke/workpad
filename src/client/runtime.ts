@@ -214,13 +214,6 @@ function slotFor(owner: string, name: SlotName, mount: (el: HTMLElement) => void
   }
 }
 
-/** The page's own element in the corner (its toasts), made the first time it is asked for. */
-let pageCorner: HTMLElement | null = null
-const cornerOfPage = (): HTMLElement => {
-  if (!pageCorner) slotFor('', 'corner', el => void (pageCorner = el))
-  return pageCorner ?? corner
-}
-
 const api: Api = {
   page,
   url,
@@ -267,7 +260,7 @@ const api: Api = {
     baseTitle = title
     writeTitle()
   },
-  toast: createToast(cornerOfPage),
+  toast: createToast(),
   ...formsApi,
   delivery: trackDelivery(eventsValue, listenersValue, new Set(handoff.handedOut ?? [])),
 }

@@ -1,5 +1,6 @@
-// Toasts (api.toast): short labels in the page's corner (its element in the corner slot, at the top
-// right under the header) that say what is going on and take the reader there: a speech bubble
+// Toasts (api.toast): short labels, stacked one above the other at the bottom left of the window
+// (fixed, the newest at the bottom, under the docked chat and ☰'s panel, above the terminal drawer)
+// that say what is going on and take the reader there: a speech bubble
 // and "2" (the messages unread), "new 3", "Sent, but no agent is listening". One goes after a few seconds, or on a click; one
 // with `ms: 0` stays until closed, and changes its text, or hides and shows again, through what
 // toast() returns. A click runs `onClick` (and closes a toast that goes by itself); `onDismiss`
@@ -11,18 +12,19 @@ import { CLOSE_ICON } from '../icons.ts'
 import { bare } from './base'
 
 let box: HTMLElement | null = null
-function place(corner: HTMLElement) {
+function place() {
   if (box?.isConnected) return box
   box = document.createElement('div')
   box.className = 'wp-toasts'
   box.dataset.wpFrame = 'toasts'
   box.setAttribute('role', 'status')
   box.setAttribute('aria-live', 'polite')
-  corner.append(box)
+  // in the page's root, not in the corner slot: its own stacking, under the page's panels (document.ts)
+  ;(document.getElementById('wp-root') ?? document.body).append(box)
   return box
 }
 
-export function createToast(corner: () => HTMLElement) {
+export function createToast() {
   return function toast(
     text: string,
     {
@@ -141,7 +143,7 @@ export function createToast(corner: () => HTMLElement) {
     if (ms && !details) timer = setTimeout(close, ms)
     // a page without its chrome shows only what failed
     const shows = kind === 'alert' || !bare()
-    if (shows) place(corner()).append(el)
+    if (shows) place().append(el)
     return {
       close,
       update: (next, more) => {
@@ -159,7 +161,7 @@ export function createToast(corner: () => HTMLElement) {
         el.hidden = true
       },
       show: () => {
-        if (!el.isConnected && shows) place(corner()).append(el)
+        if (!el.isConnected && shows) place().append(el)
         el.hidden = false
       },
     }

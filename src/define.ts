@@ -840,7 +840,7 @@ export interface ToastOptions {
   onDismiss?: () => void
   /** a name to find it by (`data-toast`), for its styles and for tests */
   name?: string
-  /** where it is among the corner's toasts: lower first (default 0) */
+  /** where it is among the toasts: lower first (default 0) */
   order?: number
   /**
    * more about it, for whoever wants to know: the toast stays a short line, with a ▸ that unfolds

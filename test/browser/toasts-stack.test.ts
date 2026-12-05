@@ -1,0 +1,98 @@
+// Toasts (api.toast) are pills stacked at the bottom left of the window, under the bar's panels: a
+// failure is red with its text and a ✕, its details unfold under it; nothing of them is at the top
+// right or in the bar.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { browser, project, until } from './project.ts'
+
+// a plugin of the project's own, its browser module in .workpad/public/, handing toast() to the test
+const CONFIG = `export default { plugins: [{ name: 'probe', setup: () => ({ client: 'probe.js' }) }] }\n`
+const CLIENT = `export default (root, page, api) => {
+  window.toast = (text, options) => {
+    window.dismissed = 0
+    return api.toast(text, { ...options, onDismiss: options?.kind === 'alert' ? () => window.dismissed++ : undefined })
+  }
+}\n`
+
+type W = { toast(text: string, options?: object): { close(): void } }
+
+test(
+  'toasts stack at the bottom left; a failure is red with its ✕ and details; none at the top right or in the bar',
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({
+      config: CONFIG,
+      pages: { p: '# P\n\nText.\n\n## One\n\nMore.\n' },
+      files: { '.workpad/public/probe.js': CLIENT },
+    })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    await page.setViewportSize({ width: 1000, height: 700 })
+    await page.goto(proj.url('p'))
+    await until('the plugin', () => page.evaluate(() => 'toast' in window || null))
+
+    // a progress, then a failure: pills of their own in one stack
+    await page.evaluate(() => (window as unknown as W).toast('probe · 3 / 9', { name: 'run', ms: 0, kind: 'quiet' }))
+    await page.evaluate(() =>
+      (window as unknown as W).toast('Could not send it', {
+        name: 'fail',
+        kind: 'alert',
+        ms: 60000,
+        details: 'The server said no, twice.',
+      }),
+    )
+    const stack = page.locator('.wp-toasts[data-wp-frame=toasts][role=status]')
+    const run = stack.locator('[data-toast=run]')
+    const fail = stack.locator('[data-toast=fail]')
+    await fail.waitFor({ state: 'visible' })
+    assert.equal(await run.locator('.wp-toast-text').innerText(), 'probe · 3 / 9')
+    assert.equal(await fail.locator('.wp-toast-text').innerText(), 'Could not send it')
+    assert.equal(await fail.locator('.wp-toast-dismiss').count(), 1)
+    const red = await fail.evaluate(el => {
+      const probe = document.createElement('i')
+      probe.style.backgroundColor = 'var(--bad)'
+      document.body.append(probe)
+      const bad = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      return { bg: getComputedStyle(el).backgroundColor, bad }
+    })
+    assert.equal(red.bg, red.bad, "the theme's red")
+
+    // the stack: bottom left, one above the other, the newest at the bottom, under the bar's panels
+    const at = await page.evaluate(() => {
+      const r = (s: string) => document.querySelector(s)!.getBoundingClientRect()
+      return {
+        run: r('[data-toast=run]'),
+        fail: r('[data-toast=fail]'),
+        h: innerHeight,
+        z: Number(getComputedStyle(document.querySelector('.wp-toasts')!).zIndex),
+        barZ: Number(getComputedStyle(document.querySelector('#wp-bar')!).zIndex),
+      }
+    })
+    assert.ok(at.run.left < 40 && at.fail.left < 40, 'at the left')
+    assert.ok(at.h - at.fail.bottom < 40, 'at the bottom')
+    assert.ok(at.run.bottom <= at.fail.top, 'one above the other, the newest below')
+    assert.ok(at.z < at.barZ, `under the bar and the dock (${at.z} < ${at.barZ})`)
+
+    // the failure's details unfold under its line
+    const details = fail.locator('.wp-toast-details')
+    assert.equal(await details.isVisible(), false)
+    await fail.locator('.wp-toast-more').click()
+    await details.waitFor({ state: 'visible' })
+    assert.match((await details.textContent())!, /said no/)
+
+    // nothing in the top-right corner, nothing in the bar
+    assert.equal(await page.locator('#wp-corner .wp-toasts, #wp-corner .wp-toast').count(), 0, 'none in the corner')
+    assert.equal(await page.locator('#wp-bar .wp-toast, #wp-bar .wp-toasts').count(), 0, 'none in the bar')
+
+    // ✕ closes it and runs onDismiss; the progress stays
+    await fail.locator('.wp-toast-dismiss').click()
+    await fail.waitFor({ state: 'detached' })
+    assert.equal(await page.evaluate(() => (window as unknown as { dismissed: number }).dismissed), 1)
+    assert.ok(await run.isVisible(), 'the progress stays')
+    assert.deepEqual(errors, [])
+  },
+)

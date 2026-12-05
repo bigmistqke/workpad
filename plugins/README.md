@@ -245,8 +245,8 @@ the page's `api`: its `events` and `append` (which comes back through
 `events.on`), the `listeners`, `forms` and `unread` messages, `onRendered`
 (after a live update, to put back what it adds), the page's `frontmatter`
 on the page handle (YAML, as parsed) and the plugin's own `settings` in it
-(under `plugins:` by its name: `plugins: { toc: true }` is `true` for toc), `slot()` for its elements in the page's slots, `toast()` for a label in
-the corner that says what is going on and goes there (one that hides after a
+(under `plugins:` by its name: `plugins: { toc: true }` is `true` for toc), `slot()` for its elements in the page's slots, `toast()` for a label stacked at
+the bottom left that says what is going on and goes there (one that hides after a
 few seconds, or one that stays with a count), `badge()` for counts in the
 tab title, `blocks(markdown)` for workpad's own blocks inside what it draws
 itself (HTML the server renders as on the page, whose blocks mount once it is
