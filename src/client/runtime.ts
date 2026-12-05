@@ -70,6 +70,8 @@ async function loadEvents() {
   // what is still on its way stays: the log doesn't have it yet
   const known = new Set(all.map(e => e.id))
   for (const [id, e] of sending) if (known.has(id)) sending.delete(id)
+  // the server's change: the page keeps the reader's place while it is drawn (page/place.ts)
+  document.dispatchEvent(new Event('wp-server-change'))
   setEvents([...all, ...[...sending.values()]])
   scrollFromLog()
 }
@@ -471,6 +473,7 @@ function connect() {
       return
     }
     if (!message.event || stray) return
+    document.dispatchEvent(new Event('wp-server-change'))
     if (held) held.push(message)
     else onLive[message.event]?.(message.data)
   }

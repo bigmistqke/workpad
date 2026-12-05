@@ -188,7 +188,11 @@ function indexOf(sigs: Sigs, sig: string, nth: number) {
  * Before a page update that turns blocks with signatures `from` into `to`: note the place, and how to
  * find it if the update replaces it. Call what it returns once the update is in.
  */
+/** Set by trackPlace: the server changed the page, keep the place for a while (see there). */
+let serverChanged = () => {}
+
 export function beforeUpdate(from: Sigs, to: Sigs): () => void {
+  serverChanged()
   // a focused element the update takes (a button clicked, a field) stays where it is too, while in
   // view: scrolled away from it, the reader reads elsewhere (the focus stays long after)
   const focused = document.activeElement
@@ -330,12 +334,7 @@ export function trackPlace(root: HTMLElement) {
   // typed somewhere else, a control used, or resized: the place now
   addEventListener('resize', pick)
   const use = (e: Event) => {
-    // a control: also one that is a span acting as a button (a fold's chevron), and a window's bar,
-    // whose press folds the window: what folds goes below it, the bar stays where it was
-    const el =
-      e.target instanceof Element
-        ? e.target.closest('input, button, select, textarea, label, summary, [role=button], .wp-window-bar')
-        : null
+    const el = e.target instanceof Element ? e.target.closest('input, button, select, textarea, label, summary') : null
     if (!el || !main.contains(el)) return
     // a label stands for its control, unless the control is not drawn (a styled one)
     used = el instanceof HTMLLabelElement && el.control && shown(el.control) ? el.control : el
@@ -345,20 +344,32 @@ export function trackPlace(root: HTMLElement) {
   document.addEventListener('change', use, true)
   document.addEventListener('focusin', pick)
   document.addEventListener('focusout', () => queueMicrotask(pick))
-  // anything changed: before it is drawn, the place back where it was, and for a few frames after,
-  // as what changed can lay out again later (a transition, a module that draws once it loaded)
-  let frames = 0
+  // Only what the server changes is kept from moving the reader's place: a page update (the morph,
+  // beforeUpdate), what the live channel brings (a chat's new message, a read), and what loads.
+  // What the reader does themselves (folds a window, opens a details, puts a chat in focus) changes
+  // what is below what they pressed, and moves the page as it naturally would.
+  // From the server's change (`wp-server-change`, runtime.ts): before it is drawn, the place back
+  // where it was, and for a few frames after, as what changed can lay out again later (a
+  // transition, a module that draws once it loaded)
+  // (a while in time, not in frames: a tab not shown draws no frames, and its while would never end)
+  const WHILE = 500
+  let until = 0
   let frame = 0
   const follow = () => {
     keep()
-    frame = --frames > 0 ? requestAnimationFrame(follow) : 0
+    frame = performance.now() < until ? requestAnimationFrame(follow) : 0
   }
   const changed = () => {
     keep()
-    frames = 30
+    until = performance.now() + WHILE
     if (!frame) frame = requestAnimationFrame(follow)
   }
-  new MutationObserver(changed).observe(document.documentElement, {
+  serverChanged = changed
+  document.addEventListener('wp-server-change', changed)
+  // within that while, the page's changes are kept as they come
+  new MutationObserver(() => {
+    if (performance.now() < until) keep()
+  }).observe(document.documentElement, {
     childList: true,
     subtree: true,
     characterData: true,
