@@ -37,6 +37,10 @@ export const CLOSE_ICON =
 export const awaitingLabel = (n: number, where = '') =>
   `Awaiting you: ${n === 1 ? '1 question or message' : `${n} questions and messages`}${where}`
 
+/** Focus: four arrows from the centre to the corners (a chat's bar: it fills the view; unlike the one-arrow ⤢ of a window's full-screen button). */
+export const FOCUS_ICON =
+  '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5 2.5 2.5M2.5 5.5v-3h3M9.5 6.5l4-4M10.5 2.5h3v3M6.5 9.5l-4 4M2.5 10.5v3h3M9.5 9.5l4 4M13.5 10.5v3h-3"/></svg>'
+
 /** Fold: a chevron, › folded, turned down unfolded (base.css .wp-window-fold): an open form's or a chat's bar (page/window.ts). */
 export const FOLD_ICON =
   '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>'

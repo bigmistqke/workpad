@@ -91,6 +91,19 @@ chat is `#chat:<name>`, to a form's chat `#chat:<form name>` (or
 `#chat:<form>/<name>`), and to one message `#message:<its event id>`; a
 finished form's chat opens under it for it.
 
+A chat on the page shows its latest messages in a window of a limited
+height, kept at the newest, and it scrolls only when the reader puts it in
+focus: until then it has no scrollbar and the wheel scrolls the page, with a
+soft fade at the top while older messages are above. A press on the empty
+space between the bubbles, or the focus button (four arrows) in the chat's
+bar, which the keyboard reaches, brings the whole chat into view under the
+header, lets it fill the view down to the bottom bar (and the docked chat),
+and holds the page still: the chat scrolls, the page doesn't. One chat is in
+focus at a time. The same press or button again puts it back, the messages
+where the reader left them. While they are not at the newest message, a small
+↓ over them goes there. It stays in focus across the page's updates, not across visits. A
+chat that `fill`s, and the docked chat, scroll as they always do.
+
 `fill` makes a chat take the height of what holds it: a grid's card, a tab,
 or a page that is only the chat, which it fills to the window's height. It
 has no frame or bar of its own (no title, no ↘); its messages scroll, the box

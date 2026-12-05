@@ -3,14 +3,19 @@
 // there; scrolled up to read back, they stay where they are. The dock's panel (page/dock.ts) and a
 // chat that fills what holds it (plugins/chat, `fill`) each keep to theirs.
 
-/** Keep `scroller` at its bottom while the reader is there; what it returns stops it. */
-export function follow(scroller: HTMLElement): () => void {
+/**
+ * Keep `scroller` at its bottom while the reader is there; what it returns stops it. `after` is
+ * called whenever it scrolled or may have changed (to mark whether more is above).
+ */
+export function follow(scroller: HTMLElement, after?: () => void): () => void {
   let atBottom = true
   const onScroll = () => {
     atBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40
+    after?.()
   }
   const keep = () => {
     if (atBottom) scroller.scrollTop = scroller.scrollHeight
+    after?.()
   }
   scroller.addEventListener('scroll', onScroll)
   const mutations = new MutationObserver(keep)

@@ -17,14 +17,14 @@
 // `data-wp-docked`); a click on it, or ↘ again, brings it back. The panel draws the chat's messages
 // and box again (`view`), from the same messages, with the same draft. Its chevron, last in the bar,
 // folds it to its bar and unfolds it (src/client/page/window.ts).
-import { createEffect, createMemo, For, getOwner, Loading, onSettled, runWithOwner, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, getOwner, Loading, onSettled, runWithOwner, Show } from 'solid-js'
 import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from './index'
 import type { Delivery, WpEvent } from '@bigmistqke/workpad'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
-import { CHAT_ICON, FOLD_ICON } from '../../src/icons.ts'
+import { CHAT_ICON, FOCUS_ICON, FOLD_ICON } from '../../src/icons.ts'
 import { bare } from '../../src/client/base.ts'
 import { follow } from '../../src/client/follow.ts'
 import { authorHue, authorName } from './authors'
@@ -78,6 +78,13 @@ const on =
   <K extends keyof HTMLElementEventMap>(type: K, fn: (e: HTMLElementEventMap[K]) => void) =>
   (el: HTMLElement) =>
     el.addEventListener(type, fn as EventListener)
+
+/**
+ * Which chats the reader turned scrolling on for, by name, for as long as this page is open: a page
+ * update can draw a chat again, and it keeps to what they chose (the window's `data-wp-focus` too).
+ * Not kept across visits.
+ */
+const focused = new Map<string, boolean>()
 
 /** A chat's title: its label, else its name; in a form, its name in the form (the form's own: the form's). */
 const chatTitle = (props: ChatProps) =>
@@ -231,7 +238,18 @@ function Chat(props: ChatProps) {
     if (uploading.size) await Promise.allSettled([...uploading])
     const text = box.value.trim()
     if (!text && !after) return
-    if (text) write(box, '')
+    if (text) {
+      write(box, '')
+      // the reader's own message always shows: the messages go to the newest, where they were scrolled
+      // up or not (the page's list, and the chat as the panel or a `fill` chat scrolls it)
+      const toEnd = () => {
+        list.scrollTop = list.scrollHeight
+        const chat = box.closest<HTMLElement>('.wp-chat')
+        if (chat) chat.scrollTop = chat.scrollHeight
+      }
+      toEnd()
+      requestAnimationFrame(toEnd)
+    }
     try {
       const message = text ? (await wp.append(MESSAGE, { chat: props.chat, text })).id : undefined
       await after?.(message)
@@ -255,6 +273,29 @@ function Chat(props: ChatProps) {
   const reopen = () => wp.append('form:reopen', { form: props.form }).catch(err => console.error(err))
 
   let win: HTMLElement | undefined
+  // the list of its messages, in the window: what scrolls on the page (not the box under it)
+  let list!: HTMLElement
+  // whether the chat is in focus: it fills the view and scrolls (on the page; the docked panel's and a `fill` chat's always do)
+  const [focus, setFocus] = createSignal(false)
+  const set = (on: boolean) => {
+    win!.toggleAttribute('data-wp-focus', on)
+    focused.set(props.chat, on)
+    setFocus(on)
+    // while one is on the page itself does not scroll (style.css); only one is on at a time
+    document.documentElement.toggleAttribute('data-wp-chat-focused', on)
+  }
+  const toggle = () => {
+    const on = !win!.hasAttribute('data-wp-focus')
+    // on: the whole chat comes into view first (its top just under the page's header), then the
+    // page is locked, and the window grows to the bottom of the view (style.css), its box in it
+    if (on) {
+      const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wp-nav-height')) || 0
+      scrollTo({ top: Math.max(0, scrollY + win!.getBoundingClientRect().top - nav), behavior: 'instant' })
+    }
+    set(on)
+    if (on) document.dispatchEvent(new CustomEvent('wp-chat-focus', { detail: win }))
+    // off, it is back at the newest message
+  }
   /** Into the dock (dock.ts), or back from it when it is there. */
   const dock = () => win?.dispatchEvent(new CustomEvent('wp-chat-dock', { bubbles: true }))
   // the dock asks for the chat's view for its panel: drawn once, owned by this chat (so it goes when
@@ -268,12 +309,35 @@ function Chat(props: ChatProps) {
     }
     win!.addEventListener('wp-chat-view', give)
     win!.dispatchEvent(new CustomEvent('wp-chat-window', { bubbles: true }))
-    // filling what holds it, its messages scroll: it opens at the newest, and keeps to it
-    const stop = props.fill ? follow(home) : undefined
-    if (props.fill) home.scrollTop = home.scrollHeight
+    // its messages scroll: it opens at the newest, and keeps to it. On the page they scroll only
+    // once the reader has turned it on (style.css), so the wheel scrolls the page over it
+    const scroller = props.fill ? home : list
+    const stop = follow(scroller, () => {
+      scroller.toggleAttribute('data-wp-more', scroller.scrollTop > 2)
+      // not at its end: the pill to the newest shows (style.css)
+      scroller.toggleAttribute('data-wp-below', scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 40)
+    })
+    scroller.scrollTop = scroller.scrollHeight
+    // a press on its empty background (not a bubble, a link, a form or the box) turns it on or off
+    const press = (e: MouseEvent) => {
+      if (e.target === list && !props.fill && !home.closest('.wp-chat-bubble')) toggle()
+    }
+    list.addEventListener('click', press)
+    if (focused.get(props.chat)) set(true)
+    else setFocus(win!.hasAttribute('data-wp-focus'))
+    // another chat turned on: this one goes off
+    const other = (e: Event) => {
+      if ((e as CustomEvent).detail !== win && win!.hasAttribute('data-wp-focus')) {
+        set(false)
+      }
+    }
+    document.addEventListener('wp-chat-focus', other)
     return () => {
+      document.removeEventListener('wp-chat-focus', other)
+      if (win?.hasAttribute('data-wp-focus')) document.documentElement.removeAttribute('data-wp-chat-focused')
       win?.removeEventListener('wp-chat-view', give)
-      stop?.()
+      list.removeEventListener('click', press)
+      stop()
     }
   })
   // how many of its messages the reader hasn't read: in its title bar, and its bubble's badge
@@ -292,56 +356,76 @@ function Chat(props: ChatProps) {
         {/* keyed by id: a new message adds its own element and leaves the others be (the list is
             built anew on every event, so by identity each message would be drawn again, and its
             markdown with it, moving the page under the reader) */}
-        <For each={messages()} keyed={m => m.id}>
-          {m => (
-            // the reader's messages on the right, the agent's on the left
-            // the agent's: read once in view (the core marks it, see EventSpec.forReader)
-            // #message:<id> goes to it (src/anchors.ts); one still sending has no id in the log yet
-            <>
-              <Show when={m().newDay && m().at}>
-                {at => (
-                  // a new day: named as short as it can be (Today, Yesterday, Monday, Tue 3 Sep), as of now
-                  <div class="wp-chat-day" role="separator">
-                    <span>{dayLabel(at(), new Date())}</span>
-                  </div>
-                )}
-              </Show>
-              <div
-                id={m().sending || panel ? undefined : `message:${m().id}`}
-                data-wp-id={m().sending ? undefined : m().id}
-                class="wp-chat-message"
-                data-from={m().from}
-                data-sending={m().sending ? '' : undefined}
-                // the same author's again, soon after: its header is there for a screen reader, not shown
-                data-follows={m().follows ? '' : undefined}
-                data-wp-message={m().from === 'agent' ? m().id : undefined}
-                // the agent's colour (style.css), on its name and its bubble's edge
-                data-wp-hue={m().by ? authorHue(m().by!) : undefined}
-              >
-                <span class="wp-chat-head">
-                  <span class="wp-chat-who" title={m().by}>
-                    {m().name ?? m().from}
-                  </span>
-                  <Show when={m().at}>
-                    {at => (
-                      <time class="wp-chat-time" datetime={at().toISOString()} title={fullTime(at())}>
-                        {clock(at())}
-                      </time>
-                    )}
-                  </Show>
-                </span>
-                <Bubble text={m().text} event={m().event} quiet={panel} />
-                <Show when={m().delivery}>
-                  {d => (
-                    <span class="wp-chat-delivery" role="status" data-wp-delivery={d().state}>
-                      {d().text}
-                    </span>
+        <div class="wp-chat-messages" ref={el => !panel && (list = el)}>
+          <For each={messages()} keyed={m => m.id}>
+            {m => (
+              // the reader's messages on the right, the agent's on the left
+              // the agent's: read once in view (the core marks it, see EventSpec.forReader)
+              // #message:<id> goes to it (src/anchors.ts); one still sending has no id in the log yet
+              <>
+                <Show when={m().newDay && m().at}>
+                  {at => (
+                    // a new day: named as short as it can be (Today, Yesterday, Monday, Tue 3 Sep), as of now
+                    <div class="wp-chat-day" role="separator">
+                      <span>{dayLabel(at(), new Date())}</span>
+                    </div>
                   )}
                 </Show>
-              </div>
-            </>
-          )}
-        </For>
+                <div
+                  id={m().sending || panel ? undefined : `message:${m().id}`}
+                  data-wp-id={m().sending ? undefined : m().id}
+                  class="wp-chat-message"
+                  data-from={m().from}
+                  data-sending={m().sending ? '' : undefined}
+                  // the same author's again, soon after: its header is there for a screen reader, not shown
+                  data-follows={m().follows ? '' : undefined}
+                  data-wp-message={m().from === 'agent' ? m().id : undefined}
+                  // the agent's colour (style.css), on its name and its bubble's edge
+                  data-wp-hue={m().by ? authorHue(m().by!) : undefined}
+                >
+                  <span class="wp-chat-head">
+                    <span class="wp-chat-who" title={m().by}>
+                      {m().name ?? m().from}
+                    </span>
+                    <Show when={m().at}>
+                      {at => (
+                        <time class="wp-chat-time" datetime={at().toISOString()} title={fullTime(at())}>
+                          {clock(at())}
+                        </time>
+                      )}
+                    </Show>
+                  </span>
+                  <Bubble text={m().text} event={m().event} quiet={panel} />
+                  <Show when={m().delivery}>
+                    {d => (
+                      <span class="wp-chat-delivery" role="status" data-wp-delivery={d().state}>
+                        {d().text}
+                      </span>
+                    )}
+                  </Show>
+                </div>
+              </>
+            )}
+          </For>
+          {/* to the newest message, shown while the list is not at its end (style.css); it moves the
+            list in code, which works whether it scrolls for the reader or not */}
+          <Show when={!panel && !props.fill}>
+            <button
+              type="button"
+              class="wp-chat-latest"
+              title="To the newest message"
+              aria-label="To the newest message"
+              onClick={() =>
+                list.scrollTo({
+                  top: list.scrollHeight,
+                  behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+                })
+              }
+            >
+              ↓
+            </button>
+          </Show>
+        </div>
         <div class="wp-chat-new">
           <textarea
             ref={[
@@ -432,6 +516,17 @@ function Chat(props: ChatProps) {
           </span>
           {/* how many are unread: the badge (base.css .wp-unread-badge), left of the ↘ */}
           <Show when={fresh()}>{n => <span class="wp-unread-badge">{n()}</span>}</Show>
+          {/* puts the chat in focus and back (a press on their background does too) */}
+          <button
+            type="button"
+            class="wp-window-button"
+            data-wp-chat-focus
+            title={focus() ? 'Unfocus the chat' : 'Focus the chat'}
+            aria-label={focus() ? 'Unfocus the chat' : 'Focus the chat'}
+            aria-pressed={focus() ? 'true' : 'false'}
+            onClick={toggle}
+            innerHTML={FOCUS_ICON}
+          />
           {/* lit while it is in the dock; a page without its chrome has no dock */}
           {!bare() && (
             <button

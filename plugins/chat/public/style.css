@@ -6,6 +6,12 @@
   gap: var(--space-lg);
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
+/* the messages alone, apart from the box: laid out as the chat is */
+.wp-chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
 /* A chat as a window where it is (client.tsx): the page's window (base.css .wp-window), its bar
    with its name, how many are unread, and ↘, which docks it (dock.ts), lit while it is there. On its
    own it is framed; in a form, a band across the form's window. */
@@ -28,6 +34,107 @@
 /* its messages and box, in the window */
 .wp-chat-home > .wp-chat {
   padding: var(--space-xl);
+}
+/* Its messages, on the page, are capped and scroll only once the reader puts the chat in focus
+   (client.tsx: a press on their background or the focus button in the bar sets data-wp-focus on the
+   window). Off, there is no
+   scrollbar and the wheel scrolls the page, the newest message kept in view, and a fade at the top
+   says there is more above. Not a chat that fills what holds it (below), nor one in a message; the
+   docked panel's (base.css .wp-chat-panel) scrolls as it did. */
+.wp-chat-window:not([data-wp-fill]):not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+  max-height: min(70vh, 36rem);
+  overflow-y: hidden;
+  overflow-x: hidden;
+  /* the chat's padding moves into it, so a scrollbar sits at the window's edge, the bubbles as far in */
+  margin-inline: calc(-1 * var(--space-xl));
+  padding-inline: var(--space-xl);
+  /* its messages moving as it scrolls are no shift of the page to make up for (the page moved under
+     the reader's wheel otherwise) */
+  overflow-anchor: none;
+}
+.wp-chat-window:not([data-wp-fill])[data-wp-focus]:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+  overflow-y: auto;
+  /* its end does not hand the wheel to the page */
+  overscroll-behavior: contain;
+}
+/* to the newest message: a small round pill at the bottom centre of the messages, over them (sticky,
+   and no room of its own), only while they are not at their end (client.tsx marks data-wp-below) */
+.wp-chat-latest {
+  display: none;
+  position: sticky;
+  bottom: var(--space-md);
+  align-self: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  margin-top: calc(-28px - var(--space-lg));
+  padding: 0;
+  place-items: center;
+  border-radius: 50%;
+  border: var(--hairline) solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font: var(--ui-small)/1 var(--sans);
+  cursor: pointer;
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--text) 18%, transparent);
+}
+.wp-chat-latest:hover {
+  color: var(--text);
+}
+[data-wp-below] > .wp-chat-latest {
+  display: grid;
+}
+/* on: the window from just under the page's header to above the bar and the panels over it (the
+   dock's, ☰'s: lift.ts says how high they stand), its messages taking what its box leaves */
+.wp-chat-window[data-wp-focus]:not([data-wp-fill]):not(.wp-chat-bubble *):not([data-wp-docked]) {
+  box-sizing: border-box;
+  height: calc(
+    100dvh - var(--wp-nav-height, 0px) -
+      max(
+        calc(62px + var(--wp-inset-bottom, 0px)),
+        calc(max(var(--wp-dock-top, 0px), var(--wp-outline-top, 0px)) + 10px)
+      )
+  );
+  display: flex;
+  flex-direction: column;
+}
+.wp-chat-window[data-wp-focus]:not([data-wp-fill]):not([data-wp-docked]) > .wp-chat-home {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wp-chat-window[data-wp-focus]:not([data-wp-fill]):not([data-wp-docked]) > .wp-chat-home > .wp-chat {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.wp-chat-window[data-wp-focus]:not([data-wp-fill]):not([data-wp-docked]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+/* while a chat is in focus (client.tsx marks the root) the page itself stays where it is */
+html[data-wp-chat-focused] {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+.wp-chat-window:not([data-wp-fill]):not([data-wp-focus]):not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages[data-wp-more] {
+  mask-image: linear-gradient(to bottom, transparent, #000 2.5rem);
+}
+/* the focus button: whitish while the pointer is on it or on the messages' background (a second
+   handle for it, not a bubble), the accent while in focus (its window's edge tints toward it); only
+   its colour changes */
+.wp-chat-window:has(> .wp-chat-home > .wp-chat > .wp-chat-messages:hover:not(:has(:is(.wp-chat-message, .wp-chat-day):hover)))
+  > .wp-window-bar > [data-wp-chat-focus]:not([aria-pressed='true']) {
+  color: var(--text);
+}
+/* a colour change only, no background */
+.wp-window-button[data-wp-chat-focus] {
+  background: none;
+}
+.wp-chat-window[data-wp-focus]:not([data-wp-fill]) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 }
 /* docked (dock.ts marks it): a slim bar saying so, its messages in the dock's panel; a click on the
    bar brings it back */
@@ -284,7 +391,7 @@
   border-top: var(--hairline) solid var(--border);
 }
 /* the chat's first line: its padding alone above it, as below its box */
-.wp-chat > .wp-chat-day:first-child {
+.wp-chat-messages > .wp-chat-day:first-child {
   margin-top: 0;
 }
 /* the same author again, soon after the one before (src/runs.ts): close under it, its header kept

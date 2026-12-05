@@ -22,6 +22,8 @@ interface Place {
   top: number
   /** where the page was scrolled to then: scrolled since, by the reader, before its scroll event */
   scrolled: number
+  /** how far the boxes around it are scrolled: a change is one scrolling inside the page, not the page's layout */
+  inner: number
   /**
    * The elements around it up to its block, and where each was: should something take the place
    * out of the page (an island that draws its content again), the nearest one still there is held
@@ -83,10 +85,18 @@ function aroundOf(el: Element) {
   return around
 }
 
+/** How far the boxes around `el` (a chat's messages, say), up to the page, are scrolled, together. */
+function innerScroll(el: Element) {
+  let sum = 0
+  for (let at = el.parentElement; at && at !== main; at = at.parentElement) sum += at.scrollTop
+  return sum
+}
+
 const placeAt = (el: Element, top = el.getBoundingClientRect().top): Place => ({
   el,
   top,
   scrolled: scrollY,
+  inner: innerScroll(el),
   around: aroundOf(el),
 })
 
@@ -115,7 +125,8 @@ function pick() {
 
 /** Put the place back where it was on screen, if it moved; then it is where it is. */
 function keep() {
-  if (!place || place.scrolled !== scrollY) return pick()
+  // the reader scrolled the page, or a box in it: the place now, not something to put back
+  if (!place || place.scrolled !== scrollY || innerScroll(place.el) !== place.inner) return pick()
   if (!shown(place.el)) {
     // gone from the page (drawn again): the nearest element around it that is still there, put
     // back where it was, then a place afresh. Hidden (a details closed): nothing to keep
