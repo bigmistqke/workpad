@@ -438,8 +438,17 @@ function Chat(props: ChatProps) {
     // Alt (Option) and the wheel over the chat scroll its messages without putting it in focus: the
     // list is overflow-hidden, but its scrollTop can still be set. Plain, the wheel goes to the page.
     // (`remember` and `follow` listen to the list's scroll event, which this fires like any scroll.)
+    // One gesture goes to one place: a wheel within GESTURE ms of the last is the same gesture (a
+    // trackpad's momentum included), so letting go of Alt mid-fling doesn't hand the rest to the
+    // page, nor does pressing it mid-fling take a page scroll over.
+    const GESTURE = 200
+    let last = -Infinity
+    let toChat = false
     const wheel = (e: WheelEvent) => {
-      if (!e.altKey || props.fill || home.closest('.wp-chat-bubble')) return
+      const same = e.timeStamp - last < GESTURE
+      last = e.timeStamp
+      if (!same) toChat = e.altKey
+      if (!toChat || props.fill || home.closest('.wp-chat-bubble')) return
       if (['data-wp-focus', 'data-wp-docked', 'data-wp-collapsed'].some(a => win!.hasAttribute(a))) return
       if (scroller.scrollHeight <= scroller.clientHeight) return
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? scroller.clientHeight : 1

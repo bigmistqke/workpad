@@ -469,6 +469,28 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   await page.waitForTimeout(300)
   assert.ok(Math.abs((await top()) - before) < 40, 'the same place in focus')
   await win.locator('[data-wp-chat-focus]').click()
+  await page.waitForTimeout(300)
+
+  // one gesture goes to one place: Alt let go mid-gesture (a trackpad's momentum goes on), the rest
+  // still scrolls the list; a new gesture after a pause goes to the page
+  await scroller.scrollIntoViewIfNeeded()
+  const box3 = (await scroller.boundingBox())!
+  await page.mouse.move(box3.x + box3.width / 2, box3.y + 10)
+  const y2 = await page.evaluate(() => scrollY)
+  await page.keyboard.down('Alt')
+  await page.mouse.wheel(0, -60)
+  await page.keyboard.up('Alt')
+  const mid = await top()
+  const t0 = Date.now()
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -30) // momentum, without Alt
+  await page.waitForTimeout(50)
+  const end = await top()
+  assert.ok(end < mid - 60, `the momentum after Alt scrolled the list ${JSON.stringify({ mid, end, ms: Date.now() - t0 })}`)
+  assert.equal(await page.evaluate(() => scrollY), y2, 'and not the page')
+  await page.waitForTimeout(400)
+  await page.mouse.wheel(0, -100)
+  await page.waitForTimeout(300)
+  assert.notEqual(await page.evaluate(() => scrollY), y2, 'a new gesture without Alt scrolls the page')
 
   // Alt + wheel over plain page text still scrolls the page
   await page.evaluate(() => scrollTo(0, 0))
