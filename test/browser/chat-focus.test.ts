@@ -482,15 +482,16 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   await page.keyboard.up('Alt')
   const mid = await top()
   const t0 = Date.now()
-  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -30) // momentum, without Alt
+  for (const d of [-50, -40, -30, -20]) await page.mouse.wheel(0, d) // momentum, slowing, without Alt
   await page.waitForTimeout(50)
   const end = await top()
   assert.ok(end < mid - 60, `the momentum after Alt scrolled the list ${JSON.stringify({ mid, end, ms: Date.now() - t0 })}`)
   assert.equal(await page.evaluate(() => scrollY), y2, 'and not the page')
-  await page.waitForTimeout(400)
-  await page.mouse.wheel(0, -100)
+  // the hand again during the momentum (faster than it): the page's, right away
+  await page.mouse.wheel(0, -80)
   await page.waitForTimeout(300)
-  assert.notEqual(await page.evaluate(() => scrollY), y2, 'a new gesture without Alt scrolls the page')
+  assert.equal(await top(), end, 'the list stays')
+  assert.notEqual(await page.evaluate(() => scrollY), y2, 'a scroll by hand without Alt scrolls the page')
 
   // Alt + wheel over plain page text still scrolls the page
   await page.evaluate(() => scrollTo(0, 0))
