@@ -237,6 +237,8 @@ function sameField(from: Element, to: Element) {
 }
 
 function morph(html: string, sigs: { from: string[]; to: string[] }) {
+  // about to patch: for a plugin that notes how the page was before (shifts); `wp-patched` follows
+  document.dispatchEvent(new CustomEvent('wp-patching'))
   const open = new Set<string>()
   for (const [el, key] of detailsKeys(main)) if (el.open) open.add(key)
   const focus = focusOf()

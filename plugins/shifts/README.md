@@ -13,12 +13,13 @@ export default defineConfig({ plugins: [shifts()] })
 On every page it watches where the page is scrolled, how far each box in it
 (a chat's message list, a code block) is scrolled, and where the reader's place
 is: the element at the middle of the view. Whenever something moves and the
-reader did not do it (no wheel, touch, key, press or scrollbar drag within
-500 ms before), it records one line: what moved (`tag.class#id`, its block and
+reader did not do it (no wheel, touch, press or scrollbar drag within 500 ms
+before; a key is no reason to leave it out), it records one line: what moved (`tag.class#id`, its block and
 chat), from where to where, how far, what changed on the page within 300 ms
 before (a page update with the blocks that moved, were added or removed; a
-message drawn; something resized), whether a chat was in focus, and the size
-of the window. The browser's own layout-shift reports are recorded the same
+message drawn; something resized), whether a chat was in focus, the size
+of the window, and, when the reader pressed a key or clicked within 5 s
+before, how long ago (`input`, in ms): a move while they type is recorded too. The browser's own layout-shift reports are recorded the same
 way. A list that was at its newest and still is, following a new message, is
 not a move.
 
@@ -57,4 +58,23 @@ records have `kind: "shift"`, with what moved in `move` (`scroller`, `place` or
 ```sh
 workpad shifts --kind churn   # only what page updates rewrote for nothing
 workpad shifts --kind shift   # only the scroll moves
+```
+
+### Updates
+
+Around each page update it records one more line, `kind: "update"`: a patch
+of the page (`trigger: "patch"`, with the blocks it moved, added or removed),
+or an event the page got (`trigger` is its type: `chat:message`,
+`workpad:read`, …). It notes where the page was scrolled, what had the focus
+(its tag and class, its form and chat) and the top of the window around it
+(its chat's, else its form's) before the update, right after it, and 100 ms
+and 500 ms after; whether the focused element lost the focus and got it
+back; each call within 1 s of it that scrolls the page or moves the focus
+(`scrollTo`, `scrollBy`, `scrollIntoView`, the page's `scrollTop`, `focus`),
+with how far it scrolled and the first four lines of its stack; and each
+scroll of the page then, marked as moved by such a call or as the browser's
+own (its scroll anchoring, the caret coming into view, a focus).
+
+```sh
+workpad shifts --kind update  # only the page updates
 ```

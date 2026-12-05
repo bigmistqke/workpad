@@ -34,7 +34,9 @@ test('shifts: a scroll move without input is recorded with its cause, the reader
   await page.waitForTimeout(2500)
   const file = path.join(proj.dir, '.workpad', 'shifts', 'shifts.ndjson')
   const records = () => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [])
-  const settled = records().length
+  // the moves only: the page's updates (a read of its messages, say) are records of their own
+  const shifts = () => records().filter(r => r.kind === 'shift')
+  const settled = shifts().length
 
   // the reader's wheel over the list: not a record (the list is turned on by focus, so focus it)
   await win.locator('[data-wp-chat-focus]').click()
@@ -45,13 +47,13 @@ test('shifts: a scroll move without input is recorded with its cause, the reader
   await page.waitForTimeout(1200)
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
   await page.waitForTimeout(500)
-  assert.equal(records().length, settled, 'the reader scrolling is not recorded')
+  assert.equal(shifts().length, settled, 'the reader scrolling is not recorded')
 
   // a script moves the list: recorded
   await page.waitForTimeout(600)
   await list.evaluate(l => (l.scrollTop = 120))
-  await until('the record', () => records().length > settled || null, 8000)
-  const mine = records().slice(settled)
+  await until('the record', () => shifts().length > settled || null, 8000)
+  const mine = shifts().slice(settled)
   const r = mine.find(m => m.kind === 'shift' && m.move === 'scroller')
   assert.ok(r, JSON.stringify(mine))
   assert.equal(r.page, 'p')
@@ -135,4 +137,73 @@ test('shifts: what a page update rewrote for nothing is a churn record; a plain 
   const out = proj.cli('shifts', '--kind', 'churn')
   assert.match(out, /1x attr:data-test-mark/)
   assert.doesNotMatch(proj.cli('shifts', '--kind', 'shift'), /churn/)
+})
+
+test('shifts: a page update while the reader types is an update record, with the calls that scrolled around it', { timeout: 90000 }, async t => {
+  const proj = await project({
+    config: CONFIG,
+    pages: { p: `# P\n\n${filler}\n\n:::form{name=q}\nWhich?\n\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n\n${filler}\n` },
+  })
+  const { browser: b, page } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  const token = fs.readFileSync(path.join(proj.dir, '.workpad', 'token'), 'utf8').trim()
+  await page.context().addCookies([{ name: 'wp-token', value: token, url: proj.url('p') }])
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto(proj.url('p'))
+  const box = page.locator('.wp-chat-window[data-chat=q] textarea')
+  await box.waitFor()
+  await box.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - innerHeight / 2))
+  await page.waitForTimeout(2000)
+  await box.click()
+  await page.keyboard.type('half a mess')
+  const file = path.join(proj.dir, '.workpad', 'shifts', 'shifts.ndjson')
+  const records = () => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : [])
+
+  // a script that scrolls the page as the update lands: its call shows in the record, with its stack
+  await page.evaluate(() => {
+    document.addEventListener('wp-patched', function jump() {
+      document.removeEventListener('wp-patched', jump)
+      setTimeout(function scrollsOnUpdate() {
+        scrollTo(0, 0)
+      }, 50)
+    })
+  })
+  proj.page('p', `# P\n\n${filler}\n\n:::form{name=q}\nWhich one?\n\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n\n${filler}\n`)
+  await page.keyboard.type('age')
+  await page.waitForTimeout(1500)
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  const update = await until('the update record', () => records().find(r => r.kind === 'update' && r.trigger === 'patch') ?? null, 8000)
+  assert.equal(update.page, 'p')
+  assert.ok(update.before.scrollY > 100, JSON.stringify(update.before))
+  assert.equal(update.before.focus?.tag, 'textarea', JSON.stringify(update.before))
+  assert.equal(update.before.focus.form, 'q')
+  assert.equal(update.before.focus.chat, 'q')
+  assert.equal(update.after.focus?.tag, 'textarea', 'the focus is on the box after the patch')
+  assert.equal(typeof update.before.top, 'number', "the top of the box's window")
+  assert.equal(update.at500.scrollY, 0, 'the page moved to its top by then')
+  assert.equal(typeof update.input, 'number', 'while typing')
+  const call = update.calls.find((c: any) => c.what === 'window.scrollTo')
+  assert.ok(call, JSON.stringify(update.calls))
+  assert.equal(call.delta, -update.before.scrollY)
+  assert.ok(call.stack.some((f: string) => f.includes('scrollsOnUpdate')), JSON.stringify(call.stack))
+  const scroll = update.scrolls.find((s: any) => s.to === 0)
+  assert.ok(scroll && scroll.explained, JSON.stringify(update.scrolls))
+
+  // an agent's message in the form's chat: an update of its own
+  proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: 'A reply.' }))
+  await page.waitForTimeout(1500)
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  const message = await until('the message record', () => records().find(r => r.kind === 'update' && r.trigger === 'chat:message') ?? null, 8000)
+  assert.equal(message.detail.chat, 'q')
+
+  const out = proj.cli('shifts', '--kind', 'update')
+  assert.match(out, /update: patch/)
+  assert.match(out, /PAGE MOVED -\d+/)
+  assert.match(out, /call \+\d+ms window\.scrollTo/)
+  assert.match(out, /scrollsOnUpdate/)
+  assert.match(out, /update: chat:message \(chat q\)/)
+  assert.doesNotMatch(out, /churn after/)
 })

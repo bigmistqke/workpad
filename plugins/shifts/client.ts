@@ -1,8 +1,10 @@
 // The recorder's browser part (index.ts): on every page it notes where the page and what scrolls
 // in it are, and where the reader's place is (the element at the middle of the view). When one of
-// them moves and the reader did not do it (no wheel, touch, key, press or scrollbar drag just
-// before), it posts a record: what moved, how far, and what changed on the page within 300 ms.
-// Batched, and sent as the page goes.
+// them moves and the reader did not scroll it (no wheel, touch or scrollbar drag just before), it
+// posts a record: what moved, how far, what changed on the page within 300 ms, and how long since
+// the reader's last key or click (a move while they type is noted too). Around each page update it
+// posts one more: where the page and the focus were before and after, and each call that scrolled
+// the page or moved the focus then, with its stack. Batched, and sent as the page goes.
 import type { Api, PageHandle, PluginMount } from '../../src/define.ts'
 
 /** A move under this many pixels is not one. */
@@ -15,6 +17,8 @@ const CAUSE = 300
 const SETTLE = 1500
 /** How long after a page update what it rewrote is watched. */
 const CHURN = 300
+/** How long after a page update what scrolls the page or moves the focus is noted in its record. */
+const UPDATE = 1000
 
 interface ChurnItem {
   where: string
@@ -51,6 +55,57 @@ interface Shift {
   focused: boolean
   viewport: { w: number; h: number }
   scrollY: number
+  /** ms since the reader's last key or click, when within 5 s: a move while they type */
+  input: number | null
+}
+
+/** What had the focus: its element, and the form and chat it is in. */
+interface FocusNote {
+  tag: string
+  cls: string
+  form: string | null
+  chat: string | null
+}
+interface UpdateState {
+  scrollY: number
+  focus: FocusNote | null
+  /** the top of the window (chat or form) around what had the focus, in the view */
+  top: number | null
+}
+/** A call that scrolled the page or moved the focus during an update. */
+interface UpdateCall {
+  /** ms after the update began */
+  ms: number
+  what: string
+  args: unknown
+  /** how far it scrolled the page */
+  delta: number
+  focusMoved: boolean
+  stack: string[]
+}
+/** A page update (a patch, or an event the page got), and what moved around it. */
+interface Update {
+  kind: 'update'
+  ts: string
+  page: string
+  /** 'patch', or the event's type (chat:message, …) */
+  trigger: string
+  detail: unknown
+  viewport: { w: number; h: number }
+  input: number | null
+  /** the window around what had the focus */
+  window: string | null
+  before: UpdateState
+  /** right after the patch (an event: the next frame) */
+  after: UpdateState | null
+  at100: UpdateState | null
+  at500: UpdateState | null
+  /** the focused element lost the focus, and got it back */
+  focusLost: boolean
+  focusBack: boolean
+  calls: UpdateCall[]
+  /** the page's scroll events: `explained` when a call above moved it by as much */
+  scrolls: { ms: number; from: number; to: number; delta: number; explained: boolean; input: number | null }[]
 }
 
 /** `tag.class#id` of an element. */
@@ -59,7 +114,7 @@ const label = (el: Element) =>
   (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '') +
   (el.id ? '#' + el.id : '')
 
-const mount: PluginMount = (_root: HTMLElement, handle: PageHandle, _api: Api) => {
+const mount: PluginMount = (_root: HTMLElement, handle: PageHandle, api: Api) => {
   const main = document.getElementById('wp-main')
   if (!main || !handle.live) return
   const started = performance.now()
@@ -72,20 +127,34 @@ const mount: PluginMount = (_root: HTMLElement, handle: PageHandle, _api: Api) =
   })()
 
   // ---- the reader's own input -----------------------------------------------------------------
+  // Scrolling (wheel, touch, a scrollbar drag) and a press (a button that scrolls) move the page
+  // themselves: what moves then is not noted. A key doesn't: what moves while the reader types is
+  // noted, with how long since their last key or click (`input`).
   let lastInput = -Infinity
+  let lastKey = -Infinity
   let pressed = false
   const input = () => {
     lastInput = performance.now()
   }
+  const key = () => {
+    lastKey = performance.now()
+  }
   const reading = () => pressed || performance.now() - lastInput < AFTER_INPUT
-  for (const type of ['wheel', 'touchstart', 'touchmove', 'touchend', 'keydown', 'click'])
+  /** ms since the reader's last key or click, if it was lately; else null */
+  const sinceKey = () => {
+    const ms = performance.now() - lastKey
+    return ms < 5000 ? Math.round(ms) : null
+  }
+  for (const type of ['wheel', 'touchstart', 'touchmove', 'touchend', 'click'])
     addEventListener(type, input, { capture: true, passive: true })
+  for (const type of ['keydown', 'click']) addEventListener(type, key, { capture: true, passive: true })
   // a scrollbar drag is scroll events while the pointer is down
   addEventListener(
     'pointerdown',
     () => {
       pressed = true
       input()
+      key()
     },
     { capture: true, passive: true },
   )
@@ -95,6 +164,7 @@ const mount: PluginMount = (_root: HTMLElement, handle: PageHandle, _api: Api) =
       () => {
         pressed = false
         input()
+        key()
       },
       { capture: true, passive: true },
     )
@@ -292,7 +362,7 @@ const mount: PluginMount = (_root: HTMLElement, handle: PageHandle, _api: Api) =
   }
   scan()
 
-  const queue: (Shift | Churn)[] = []
+  const queue: (Shift | Churn | Update)[] = []
   let flushTimer = 0
   const flush = (leaving = false) => {
     clearTimeout(flushTimer)
@@ -303,7 +373,7 @@ const mount: PluginMount = (_root: HTMLElement, handle: PageHandle, _api: Api) =
     if (leaving && navigator.sendBeacon?.(url, new Blob([body], { type: 'application/json' }))) return
     fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {})
   }
-  const record = (r: Omit<Shift, 'kind' | 'ts' | 'page' | 'cause' | 'focused' | 'viewport' | 'scrollY' | 'block' | 'chat'>, el: Element | null) => {
+  const record = (r: Omit<Shift, 'kind' | 'ts' | 'page' | 'cause' | 'focused' | 'viewport' | 'scrollY' | 'block' | 'chat' | 'input'>, el: Element | null) => {
     queue.push({
       kind: 'shift',
       ts: new Date().toISOString(),
@@ -315,9 +385,175 @@ const mount: PluginMount = (_root: HTMLElement, handle: PageHandle, _api: Api) =
       focused: !!document.querySelector('.wp-chat-window[data-wp-focus]'),
       viewport: { w: innerWidth, h: innerHeight },
       scrollY: Math.round(scrollY),
+      input: sinceKey(),
     })
     if (!flushTimer) flushTimer = window.setTimeout(() => flush(), 2000)
   }
+
+  // ---- around each page update ------------------------------------------------------------------
+  // A patch of the page (`wp-patching` … `wp-patched`), or an event the page got (a chat message): one
+  // `update` record each, with where the page was and what had the focus before and after, and every
+  // call that scrolls the page or moves the focus, and every scroll of the page, within UPDATE ms of
+  // it. A scroll no call explains is the browser's own (its anchoring, the caret, a focus).
+  const opened: { u: Update; t0: number; focused: Element | null; win: Element | null }[] = []
+  const focusOf = (): FocusNote | null => {
+    const el = document.activeElement
+    if (!el || el === document.body || el === document.documentElement) return null
+    return {
+      tag: el.tagName.toLowerCase(),
+      cls: typeof el.className === 'string' ? el.className.trim().split(/\s+/).slice(0, 2).join(' ') : '',
+      form: el.closest('form')?.getAttribute('name') ?? null,
+      chat: el.closest<HTMLElement>('[data-chat]')?.dataset.chat ?? null,
+    }
+  }
+  /** The window around the focused element: its chat's, else its form's (or any window's). */
+  const windowOf = (el: Element | null) => el?.closest('.wp-chat-window, form, .wp-window') ?? null
+  const topOf = (el: Element | null) => (el?.isConnected ? Math.round(el.getBoundingClientRect().top) : null)
+  const stack = () =>
+    (new Error().stack ?? '')
+      .split('\n')
+      .map(l => l.trim())
+      .filter(l => l && l !== 'Error' && !l.includes('shifts/client'))
+      .slice(0, 4)
+      .map(l => l.replace(/^at /, '').replace(/https?:\/\/[^/]+\/(?:.*\/)?/, ''))
+  const begin = (trigger: string, detail: unknown = null) => {
+    const focused = document.activeElement
+    const win = windowOf(focused)
+    const u: Update = {
+      kind: 'update',
+      ts: new Date().toISOString(),
+      page: handle.id,
+      trigger,
+      detail,
+      viewport: { w: innerWidth, h: innerHeight },
+      input: sinceKey(),
+      window: win ? label(win) : null,
+      before: { scrollY: Math.round(scrollY), focus: focusOf(), top: topOf(win) },
+      after: null,
+      at100: null,
+      at500: null,
+      focusLost: false,
+      focusBack: false,
+      calls: [],
+      scrolls: [],
+    }
+    const t0 = performance.now()
+    const entry = { u, t0, focused, win }
+    opened.push(entry)
+    const sample = () => ({ scrollY: Math.round(scrollY), focus: focusOf(), top: topOf(win?.isConnected ? win : windowOf(document.activeElement)) })
+    setTimeout(() => (u.at100 = sample()), 100)
+    setTimeout(() => (u.at500 = sample()), 500)
+    setTimeout(() => {
+      opened.splice(opened.indexOf(entry), 1)
+      u.after ??= sample()
+      queue.push(u)
+      if (!flushTimer) flushTimer = window.setTimeout(() => flush(), 2000)
+    }, UPDATE)
+    return { entry, sample }
+  }
+  let patching: ReturnType<typeof begin> | null = null
+  document.addEventListener('wp-patching', () => {
+    patching = begin('patch')
+  })
+  document.addEventListener('wp-patched', e => {
+    if (!patching) return
+    const { entry, sample } = patching
+    patching = null
+    entry.u.detail = (e as CustomEvent).detail ?? null
+    entry.u.after = sample()
+  })
+  // the focus leaving the element it was on, and coming back to it
+  document.addEventListener(
+    'focusout',
+    e => {
+      for (const { u, focused } of opened) if (e.target === focused) u.focusLost = true
+    },
+    true,
+  )
+  document.addEventListener(
+    'focusin',
+    e => {
+      for (const { u, focused } of opened) if (e.target === focused && u.focusLost) u.focusBack = true
+    },
+    true,
+  )
+  // the events the page gets: one update for each new one (the reader's own included, as it is sent)
+  const seen = new Set(api.events().map(e => e.id))
+  api.events.on(events => {
+    for (const e of events) {
+      if (seen.has(e.id)) continue
+      seen.add(e.id)
+      const entry = begin(e.type, { id: e.id, chat: (e.data as { chat?: string } | null)?.chat ?? null }).entry
+      // drawn in the same turn or the next frame: where it was then
+      requestAnimationFrame(() => (entry.u.after ??= { scrollY: Math.round(scrollY), focus: focusOf(), top: topOf(entry.win) }))
+    }
+  })
+  /** A call that scrolls the page or moves the focus: noted in each update still open, with what it moved. */
+  const noted = (what: string, args: unknown, run: () => unknown) => {
+    if (!opened.length) return run()
+    const before = scrollY
+    const focus = document.activeElement
+    const result = run()
+    const call: UpdateCall = {
+      ms: 0,
+      what,
+      args,
+      delta: Math.round(scrollY - before),
+      focusMoved: document.activeElement !== focus,
+      stack: stack(),
+    }
+    explained += scrollY - before
+    for (const { u, t0 } of opened) u.calls.push({ ...call, ms: Math.round(performance.now() - t0) })
+    return result
+  }
+  /** What the calls moved the page by since the last scroll event: what its scroll is explained by. */
+  let explained = 0
+  let lastY = scrollY
+  addEventListener(
+    'scroll',
+    () => {
+      const delta = scrollY - lastY
+      if (opened.length && delta) {
+        const scroll = {
+          from: Math.round(lastY),
+          to: Math.round(scrollY),
+          delta: Math.round(delta),
+          explained: Math.abs(explained) >= 1 && Math.abs(explained - delta) < 1,
+          input: sinceKey(),
+        }
+        for (const { u, t0 } of opened) u.scrolls.push({ ...scroll, ms: Math.round(performance.now() - t0) })
+      }
+      lastY = scrollY
+      explained = 0
+    },
+    { passive: true },
+  )
+  const wrapped = window as unknown as Record<string, (...a: unknown[]) => unknown>
+  for (const name of ['scrollTo', 'scrollBy', 'scroll']) {
+    const orig = wrapped[name]
+    wrapped[name] = function (this: unknown, ...a: unknown[]) {
+      return noted(`window.${name}`, a, () => orig.apply(this, a))
+    }
+  }
+  const intoView = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function (this: Element, ...a: unknown[]) {
+    return noted(`scrollIntoView ${label(this)}`, a, () => intoView.apply(this, a as [])) as void
+  }
+  const focus = HTMLElement.prototype.focus
+  HTMLElement.prototype.focus = function (this: HTMLElement, options?: FocusOptions) {
+    return noted(`focus ${label(this)}${options?.preventScroll ? ' (preventScroll)' : ''}`, options ?? null, () =>
+      focus.call(this, options),
+    ) as void
+  }
+  const topSetter = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')
+  if (topSetter?.set)
+    Object.defineProperty(Element.prototype, 'scrollTop', {
+      ...topSetter,
+      set(this: Element, v: number) {
+        if (this !== document.scrollingElement) return topSetter.set!.call(this, v)
+        noted('scrollingElement.scrollTop =', v, () => topSetter.set!.call(this, v))
+      },
+    })
 
   const settled = () => performance.now() - started > SETTLE
 
@@ -373,7 +609,7 @@ const mount: PluginMount = (_root: HTMLElement, handle: PageHandle, _api: Api) =
         hadRecentInput: boolean
         sources?: { node: Node | null; previousRect: DOMRectReadOnly; currentRect: DOMRectReadOnly }[]
       })[]) {
-        if (entry.hadRecentInput || entry.value < 0.001 || reading() || !settled()) continue
+        if (entry.value < 0.001 || reading() || !settled()) continue
         const source = entry.sources?.find(s => s.node)
         const node = source?.node instanceof Element ? source.node : (source?.node?.parentElement ?? null)
         if (!source || !node) continue
