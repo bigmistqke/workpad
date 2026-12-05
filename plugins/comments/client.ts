@@ -713,6 +713,8 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
     // optimistic: the reply is in the thread at once, marked sending, and the box is free
     const thread = openThread
     box.value = ''
+    // the reader's own reply is read at the bottom, wherever they had scrolled to
+    atBottom = true
     const sent = api.append(REPLY, { replyTo: thread, text })
     refreshComments()
     try {
@@ -750,10 +752,10 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
     // is in the margin layer, not in the passage, so the passage is told too
     const range = threads.find(t => t.id === id)?.range
     const at = range?.commonAncestorContainer
-    const passage = at instanceof Element ? at : at?.parentElement
+    const passage = (at instanceof Element ? at : at?.parentElement) as HTMLElement | null | undefined
     if (passage && !layer.contains(passage)) {
       reveal(passage)
-      for (let d = passage.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true
+      for (let d = passage.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true
     }
     if (openThread !== id) openPopover(id)
     else draw()
