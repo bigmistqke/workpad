@@ -2383,6 +2383,11 @@ button.wp-count-pill:is(:hover, :focus-visible) {
   place-items: center;
   color: var(--muted);
 }
+/* the docked panel's ✕ at the size of a chat window's focus icon (icons.ts FOCUS_ICON, 15px) */
+.wp-chat-panel-close > svg {
+  width: 15px;
+  height: 15px;
+}
 .wp-chat-panel-icon > svg {
   display: block;
   width: 14px;

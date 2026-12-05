@@ -130,6 +130,39 @@ test(
   },
 )
 
+test('↖ in the docked panel takes the chat back to the page and goes to it; its ✕ is the focus icon\'s size', { timeout: 60000 }, async t => {
+  const filler = Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1} of the page, to scroll past.`).join('\n\n')
+  const proj = await project({
+    pages: { q: `# Q\n\n:::form{name=pick}\nWhich logger?\n\n:radio[pino]{name=x}\n:radio[console]{name=x}\n:::\n\n${filler}\n` },
+  })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  say(proj, 'q', 'pick', 'A message to dock.')
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto(proj.url('q'))
+  const win = page.locator('form[name=pick] .wp-chat-window')
+  await until('its message', () => win.locator('.wp-chat-message').count())
+  await win.locator('[data-wp-chat-dock]').click()
+  const panel = page.locator('#wp-dock')
+  await panel.waitFor({ state: 'visible' })
+  const size = (sel: string) =>
+    page.locator(sel).first().evaluate(el => Math.round(el.querySelector('svg')!.getBoundingClientRect().width))
+  assert.equal(await size('#wp-dock .wp-chat-panel-close'), 15, 'the ✕ as large as the focus icon')
+  // read far down the page, then ↖: out of the dock, the chat in view below the header
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await page.waitForTimeout(200)
+  await panel.locator('.wp-chat-panel-goto').click()
+  await until('undocked', async () => ((await docked(page)) === '' ? true : null))
+  await until('in view', async () => {
+    const top = await win.evaluate(el => el.getBoundingClientRect().top)
+    return top >= 0 && top < 400 ? true : null
+  })
+  assert.deepEqual(errors, [])
+})
+
 test(
   'when the agent writes, nothing docks: the badge counts it; another chat docked replaces the first',
   { timeout: 60000 },

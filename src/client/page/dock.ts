@@ -16,7 +16,8 @@
 // a chat window's bar and a finished question's bar for it (right-aligned, left of its ↘).
 import type { Api } from '../../define.ts'
 import { html, raw } from '../../html.ts'
-import { CHAT_ICON } from '../../icons.ts'
+import { CHAT_ICON, CLOSE_ICON } from '../../icons.ts'
+import { land } from '../scroll'
 import { follow } from '../follow'
 import { bottomBar } from './bar'
 import { liftToasts } from './lift'
@@ -191,17 +192,32 @@ export function trackDock(root: HTMLElement, core: Api) {
         ><span class="wp-unread-badge" hidden></span>
         <button
           type="button"
+          class="wp-window-button wp-chat-panel-goto"
+          title="Back to the page, where it is"
+          aria-label="go to it on the page"
+        >
+          ↖
+        </button>
+        <button
+          type="button"
           class="wp-window-button wp-chat-panel-close"
           title="Put it back where it is on the page"
           aria-label="put it back"
         >
-          ✕
+          ${raw(CLOSE_ICON)}
         </button>
       </header>
       <div class="wp-chat-panel-body"></div>`,
   )
   lift = liftToasts(panel, '--wp-dock-top')
   panel.querySelector('.wp-chat-panel-close')!.addEventListener('click', () => undock())
+  // ↖: out of the dock and to the chat where it is on the page, as a link to it lands (scroll.ts)
+  panel.querySelector('.wp-chat-panel-goto')!.addEventListener('click', () => {
+    const name = current
+    undock()
+    const win = name && windows().find(w => w.dataset.chat === name)
+    if (win) requestAnimationFrame(() => land(win))
+  })
   // above the bar, in the page's root (draw() puts it there while a chat is docked): what the core
   // does with the page's forms and anchors (a form in an agent's message, a link to a message) holds
   // in the panel too
