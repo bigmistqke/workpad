@@ -61,7 +61,7 @@ async function collect(log: string, agent: string) {
 // ---- primitives ----------------------------------------------------------------------------------
 
 test('read: a missing log is empty', () => {
-  assert.deepEqual(read(tempLog()), { events: [], end: 0 })
+  assert.deepEqual(read(tempLog()), { events: [], end: 0, text: '' })
 })
 
 test('read ends after the last whole line, leaving out one still being written', () => {

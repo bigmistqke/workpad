@@ -30,6 +30,7 @@ import {
   isEventId,
   readEvents,
   read as readLog,
+  parseLines,
   follow,
   handle as handleEvent,
   matches,
@@ -143,6 +144,35 @@ const APPENDED_KEPT = 1000
 
 // files in .workpad/ that are the server's own bookkeeping, not content
 const OWN_FILES = new Set(['events.ndjson', 'server.json', 'server.log', 'server.lock', 'token'])
+
+/** What became of an event, which later events say (GET /api/events): who received it, its writer's name, handled. */
+type Marks = Pick<WpEvent, 'received' | 'receivedBy' | 'byName' | 'handled'>
+
+/** Each event with its marks as the log `log` says them: received by a wait, handled by the agent (status.ts). */
+function marked(log: WpEvent[], names = namesOf(log)) {
+  const received = receivers(log)
+  const handled = handledIds(log)
+  return (e: WpEvent): WpEvent => {
+    const by = received.get(e.id)
+    return {
+      ...e,
+      ...(received.has(e.id) && { received: true }),
+      // who, as the page says it ("received by …")
+      ...(by && { receivedBy: agentLabel(by, names) }),
+      // who wrote it, by name: a chat shows each agent as itself (plugins/chat/authors.ts)
+      ...(e.by && names.has(e.by) && { byName: names.get(e.by) }),
+      ...(handled.has(e.id) && { handled: true }),
+    }
+  }
+}
+
+/** An event's marks alone, always in one order, so two can be compared as JSON. */
+const marksOf = (e: WpEvent): Marks => ({
+  received: e.received,
+  receivedBy: e.receivedBy,
+  byName: e.byName,
+  handled: e.handled,
+})
 
 export type { BuildResult }
 
@@ -1631,32 +1661,39 @@ export function createServer(
         return
       }
       if (p === '/api/events') {
-        const log = readEvents(project.eventsFile)
+        const { events: log, text } = readLog(project.eventsFile)
         // an old id of a page that moved: the page it is now
         if (q.page) q.page = nowId(q.page, log)
-        const all = after(log, q.since)
-        // what became of each: received by a wait, handled by the agent (status.ts)
-        const received = receivers(all)
-        const handled = handledIds(all)
-        return sendJson(
-          res,
-          200,
-          all
-            // `type` and `kind` may be several, comma-separated (state.ts); `page` and `exact` as ever
-            .filter(e => matches(e, { ...q, type: null }) && matchesQuery(e, q))
-            .map(e => {
-              const by = received.get(e.id)
-              return {
-                ...e,
-                ...(received.has(e.id) && { received: true }),
-                // who, as the page says it ("received by …")
-                ...(by && { receivedBy: agentLabel(by, names) }),
-                // who wrote it, by name: a chat shows each agent as itself (plugins/chat/authors.ts)
-                ...(e.by && names.has(e.by) && { byName: names.get(e.by) }),
-                ...(handled.has(e.id) && { handled: true }),
-              }
-            }),
-        )
+        // `type` and `kind` may be several, comma-separated (state.ts); `page` and `exact` as ever
+        const wanted = (e: WpEvent) => matches(e, { ...q, type: null }) && matchesQuery(e, q)
+        if (q.cursor === undefined) {
+          // the marks as the events after `since` make them; the names as the whole log gives them
+          const all = after(log, q.since)
+          return sendJson(res, 200, all.filter(wanted).map(marked(all, namesOf(log))))
+        }
+        // A tab's events (the runtime): `cursor` says how far the log was when it last loaded them
+        // ('' at first: none), and what comes back is what came after: the new events, and the marks
+        // of the earlier ones that changed meanwhile (the new events made them; see marked). Whole
+        // (`full`) when the log up to there is no longer what it was (an event edited or taken out:
+        // the cursor holds its length and a hash of it), or a page moved (its earlier events are on
+        // another page now).
+        const cursorOf = (upTo: string) =>
+          `${upTo.length}:${crypto.createHash('sha1').update(upTo).digest('hex').slice(0, 16)}`
+        const length = Number(q.cursor.slice(0, q.cursor.indexOf(':')))
+        const seen = q.cursor.includes(':') && length <= text.length ? text.slice(0, length) : null
+        const at = seen !== null && cursorOf(seen) === q.cursor ? parseLines(seen).length : -1
+        const fresh = log.slice(at)
+        const cursor = cursorOf(text)
+        if (at < 0 || fresh.some(e => e.type === MOVED))
+          return sendJson(res, 200, { full: true, events: log.filter(wanted).map(marked(log)), cursor })
+        const before = log.slice(0, at).filter(wanted)
+        const [then, now] = [before.map(marked(log.slice(0, at))), before.map(marked(log))]
+        const marks: Record<string, Marks> = {}
+        for (let i = 0; i < now.length; i++) {
+          const m = marksOf(now[i]!)
+          if (JSON.stringify(m) !== JSON.stringify(marksOf(then[i]!))) marks[now[i]!.id] = m
+        }
+        return sendJson(res, 200, { events: fresh.filter(wanted).map(marked(log)), marks, cursor })
       }
       if (p === '/api/docs') return sendJson(res, 200, await docs())
       if (p === '/api/status') return sendJson(res, 200, await status(q.page || null))

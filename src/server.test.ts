@@ -196,6 +196,66 @@ test('events say who received them: the name the agent gave itself, else its id 
   )
 })
 
+test("a tab's events come whole, then only what came after and the earlier ones' marks; whole again once the log was written anew", async () => {
+  const { base, dir } = await serve()
+  const log = path.join(dir, '.workpad', 'events.ndjson')
+  type Got = {
+    full?: true
+    events: { id: string; data: Record<string, unknown>; received?: true }[]
+    marks?: Record<string, object>
+    cursor: string
+  }
+  const load = async (cursor: string): Promise<Got> =>
+    (await fetch(`${base}/api/events?page=q&cursor=${encodeURIComponent(cursor)}`)).json()
+  const post = async (data: Record<string, unknown>) =>
+    (
+      await fetch(`${base}/api/events`, {
+        method: 'POST',
+        body: JSON.stringify({ page: 'q', type: 'chat:message', data }),
+      })
+    ).json()
+  const first = await post({ chat: 'c', text: 'one' })
+  const whole = await load('')
+  assert.equal(whole.full, true)
+  assert.deepEqual(
+    whole.events.map(e => e.id),
+    [first.id],
+  )
+
+  // a new message, and an agent's received mark for the first: the new events, the first's mark apart
+  const second = await post({ chat: 'c', text: 'two' })
+  fs.appendFileSync(
+    log,
+    JSON.stringify({
+      id: 'm0abc12-0000000000aa',
+      ts: new Date().toISOString(),
+      page: 'q',
+      type: 'workpad:received',
+      action: null,
+      data: { event: first.id },
+      from: 'cli',
+      by: 'h1',
+    }) + '\n',
+  )
+  const step = await load(whole.cursor)
+  assert.equal(step.full, undefined)
+  assert.deepEqual(
+    step.events.map(e => e.id),
+    [second.id, 'm0abc12-0000000000aa'],
+  )
+  assert.deepEqual(step.marks, { [first.id]: { received: true, receivedBy: 'h1' } })
+  // nothing since: nothing
+  assert.deepEqual(await load(step.cursor), { events: [], marks: {}, cursor: step.cursor })
+
+  // the first edited in place: the log up to the cursor is not what it was, so it comes whole
+  fs.writeFileSync(log, fs.readFileSync(log, 'utf8').replace('"one"', '"one, edited"'))
+  const again = await load(step.cursor)
+  assert.equal(again.full, true)
+  assert.equal(again.events.find(e => e.id === first.id)!.data.text, 'one, edited')
+  // without a cursor, the list as ever
+  assert.ok(Array.isArray(await (await fetch(`${base}/api/events?page=q`)).json()))
+})
+
 test('events go into the log and come back filtered, picked ones marked', async () => {
   const posted = await (
     await fetch(`${base}/api/events`, {

@@ -63,17 +63,51 @@ function setEvents(next: WpEvent[]) {
   messagesChanged()
 }
 
-async function loadEvents() {
-  if (!live) return
-  const res = await fetch(url(`/api/events?page=${encodeURIComponent(page)}`))
-  const all: WpEvent[] = (await res.json()).filter((e: WpEvent) => e.page === page)
+// The page's events come whole at first, then only what changed: the server's `cursor` says where
+// the log was at the last load, and the next brings the events after it and the earlier ones' marks
+// that changed (received, handled: later events make them). The server sends them whole again when
+// the log was written anew (an event edited or taken out), and so does a load asked for `whole`
+// (back on a server after a restart). One load at a time, so each starts where the last ended.
+let cursor = ''
+let loading: Promise<void> = Promise.resolve()
+function loadEvents(whole = false): Promise<void> {
+  if (!live) return Promise.resolve()
+  const load = loading.then(() => fetchEvents(whole))
+  loading = load.catch(() => {})
+  return load
+}
+
+async function fetchEvents(whole: boolean) {
+  const res = await fetch(
+    url(`/api/events?page=${encodeURIComponent(page)}&cursor=${encodeURIComponent(whole ? '' : cursor)}`),
+  )
+  const got: { full?: true; events: WpEvent[]; marks?: Record<string, Partial<WpEvent>>; cursor: string } =
+    await res.json()
+  cursor = got.cursor
+  const fresh = got.events.filter(e => e.page === page)
   // what is still on its way stays: the log doesn't have it yet
-  const known = new Set(all.map(e => e.id))
-  for (const [id, e] of sending) if (known.has(id)) sending.delete(id)
+  for (const e of fresh) sending.delete(e.id)
+  let next = fresh
+  if (!got.full) {
+    // a sent event may be here already, the server's copy its send got back
+    const ids = new Set(fresh.map(e => e.id))
+    next = [
+      ...events
+        .filter(e => !e.sending && !ids.has(e.id))
+        .map(e => (got.marks?.[e.id] ? withMarks(e, got.marks[e.id]!) : e)),
+      ...fresh,
+    ]
+  }
   // the server's change: the page keeps the reader's place while it is drawn (page/place.ts)
   document.dispatchEvent(new Event('wp-server-change'))
-  setEvents([...all, ...[...sending.values()]])
+  setEvents([...next, ...sending.values()])
   scrollFromLog()
+}
+
+/** An event with the marks the server has for it now, in place of those it had. */
+const withMarks = (e: WpEvent, marks: Partial<WpEvent>): WpEvent => {
+  const { received, receivedBy, byName, handled, ...rest } = e
+  return { ...rest, ...marks }
 }
 
 // `workpad scroll` is an event in the log (SCROLL), so a scroll sent while this page wasn't
@@ -456,7 +490,7 @@ function connect() {
     // after a server restart: who is listening now, and what was answered meanwhile, here and
     // elsewhere
     loadListeners()
-    loadEvents()
+    loadEvents(true)
     void compareStamps()
     document.dispatchEvent(new Event('wp-elsewhere'))
     document.dispatchEvent(new Event('wp-status'))

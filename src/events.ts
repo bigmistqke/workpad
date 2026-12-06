@@ -161,28 +161,29 @@ function convert(file: string) {
 /**
  * The events in the log, and the byte offset they end at: after its last whole line. A line still
  * being written is left out, and following from `end` gets it whole, so reading and then following
- * from `end` never loses or splits an event.
+ * from `end` never loses or splits an event. `text`: the whole lines the events were read from.
  */
-export function read(file: string): { events: WpEvent[]; end: number } {
+export function read(file: string): { events: WpEvent[]; end: number; text: string } {
   let buf: Buffer
   try {
     buf = fs.readFileSync(file)
   } catch {
-    return { events: [], end: 0 }
+    return { events: [], end: 0, text: '' }
   }
   if (OLD_MARKS.some(m => buf.includes(m))) {
     convert(file)
     try {
       buf = fs.readFileSync(file)
     } catch {
-      return { events: [], end: 0 }
+      return { events: [], end: 0, text: '' }
     }
   }
   const end = buf.lastIndexOf(0x0a) + 1
+  const text = buf.subarray(0, end).toString('utf8')
   // each event on its page as it is now, the moves followed (moves.ts): here, where the log is read,
   // so whatever reads it (status, the overview, a listen, the server's lists) sees a moved page's
   // past as its own, and nothing needs to know a move happened
-  return { events: followMoves(parseLines(buf.subarray(0, end).toString('utf8'))), end }
+  return { events: followMoves(parseLines(text)), end, text }
 }
 
 /**
