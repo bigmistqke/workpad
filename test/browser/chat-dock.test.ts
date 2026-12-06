@@ -2,9 +2,8 @@
 // it, on request: it lifts into one panel above the page's bar at the bottom right, which stays while
 // the page scrolls, and its place says "in the dock". One at a time, kept in this browser; ✕ (or its
 // place's bar) puts it back. When the agent writes, nothing docks: the badges count it. A jump to a
-// message of the docked chat lands in its panel; one of a chat not docked lands where it is. A chat
-// whose form is gone is not shown, nor counted, until the form is back. With WORKPAD_SHOTS set,
-// screenshots, light and dark.
+// message of the docked chat lands in its panel; one of a chat not docked lands where it is. With
+// WORKPAD_SHOTS set, screenshots, light and dark.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -249,39 +248,6 @@ test('a chat window shows every message', { timeout: 60000 }, async t => {
   assert.equal(await docked(page), '', 'nothing docked')
   assert.deepEqual(errors, [])
 })
-
-test(
-  'a chat whose form is gone is not shown nor counted; the form back, so is its chat',
-  { timeout: 60000 },
-  async t => {
-    const FORM = ':::form{name=pick}\n:radio[A]{name=x}\n:::\n'
-    const proj = await project({ pages: { q: `# Q\n\n${FORM}` } })
-    const { browser: b, page, errors } = await browser()
-    t.after(async () => {
-      await b.close()
-      await proj.close()
-    })
-    say(proj, 'q', 'pick', 'about pick')
-    await page.goto(proj.url('q'))
-    await until('the thread under its form', () =>
-      page.evaluate(() => document.querySelector('form[name=pick] .wp-chat')?.textContent?.includes('about pick')),
-    )
-    proj.page('q', '# Q\n\nThe question is gone.\n')
-    await until('gone', async () => (await page.locator('.wp-chat-window[data-chat=pick]').count()) === 0 || null)
-    assert.equal(await page.locator('.wp-orphans').count(), 0, 'no list after the page')
-    // the agent answers in it: a record, not something to read
-    say(proj, 'q', 'pick', 'still here')
-    await page.waitForTimeout(1500)
-    assert.ok(await page.locator('[data-pill=unread]').isHidden(), 'no pill for it')
-    assert.doesNotMatch(await page.title(), /\(!/, 'no badge in the tab title')
-    // the form comes back: so does its chat, under it
-    proj.page('q', `# Q\n\n${FORM}`)
-    await until('back under its form', () =>
-      page.evaluate(() => !!document.querySelector('form[name=pick] .wp-chat')?.textContent?.includes('still here')),
-    )
-    assert.deepEqual(errors, [])
-  },
-)
 
 test(
   'a jump to a message of the docked chat lands in its panel; of another, where it is',

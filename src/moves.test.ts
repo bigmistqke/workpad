@@ -76,7 +76,7 @@ test('status and unread across a move: the answer and the agent\'s unread messag
   const sub = ev('s1', 'scratch/x', 'workpad:subscribe', { from: 'cli', by: 'lead' })
   const events = followMoves([sub, answer, message, mv('m', 'scratch/x', 'docs/x')])
   const s = projectStatus({
-    pages: [{ id: 'docs/x', file: '/p/docs/x.md', title: 'x', asks: ['pick'], chats: ['page'] }],
+    pages: [{ id: 'docs/x', file: '/p/docs/x.md', title: 'x', asks: ['pick'] }],
     events,
     listeners: () => [],
     forAgent: () => true,

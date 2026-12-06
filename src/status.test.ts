@@ -266,16 +266,10 @@ test("unreadMessages: the agent's messages of a reader type, until a read names 
     [],
     'not a type for the reader',
   )
-  const inChats = [msg('kept', { chat: 'pick' }), msg('gone', { chat: 'removed' }), msg('none')]
   assert.deepEqual(
-    unreadMessages(inChats, isMessage, new Set(['pick'])).map(e => e.id),
-    ['kept', 'none'],
-    "a chat no longer on the page holds nothing unread; a message of no chat isn't affected",
-  )
-  assert.deepEqual(
-    unreadMessages(inChats, isMessage, null).map(e => e.id),
+    unreadMessages([msg('kept', { chat: 'pick' }), msg('gone', { chat: 'removed' }), msg('none')], isMessage).map(e => e.id),
     ['kept', 'gone', 'none'],
-    "the page's chats unknown: every one counts",
+    'unread whatever chat it is in: whether its chat is still on the page is not asked',
   )
   assert.equal(awaiting({ open: ['a'], unread: [msg('m1')] }), 2)
   const requiring = new Map([['chat:message', ['chat', 'text']]])

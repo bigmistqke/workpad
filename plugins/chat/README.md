@@ -182,10 +182,12 @@ for questions or remarks to a decision form: its chat is for that, and a
 submit stays a choice.
 
 A chat is found by its name. Remove or rename a form or a chat block and its
-chat is no longer on the page, its talk kept in the log; bring it back under
-its name and the chat is in its place again. `workpad check` names each
-such chat until it is back or pruned. So rework a question in its form rather than
-replacing the form.
+chat is no longer in its place, its talk kept in the log: the page lists it
+after its content, where its messages are read (one you write there is unread
+like any other) and the reader can remove it. Bring it back under its name and
+the chat is in its place again. `workpad check` names each such chat until it
+is back or pruned. So rework a question in its form rather than replacing the
+form.
 
 When you take a question or a chat off a page for good, remove its talk too,
 so it doesn't stay behind in the log:

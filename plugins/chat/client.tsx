@@ -20,7 +20,8 @@
 import { createEffect, createMemo, createSignal, For, getOwner, Loading, onSettled, runWithOwner, Show, untrack } from 'solid-js'
 import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from './index'
-import type { Delivery, WpEvent } from '@bigmistqke/workpad'
+import type { ClientApi, Delivery, Mount, WpEvent } from '@bigmistqke/workpad'
+import { chatsGone, GONE_BLOCK, THREAD_BLOCK } from './gone'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
@@ -784,4 +785,92 @@ function Bubble(props: { text: string; event?: WpEvent; quiet?: boolean }) {
   )
 }
 
-export default solid(Chat)
+/**
+ * The chats whose block is gone from the page (gone.ts), after its content: each drawn as a chat,
+ * so what waits in it can be read and answered, with a button that removes it from the log, as
+ * `workpad chat prune` does. Nothing while there are none.
+ */
+function Gone() {
+  const wp = useWorkpad()
+  // the chats the page's content draws, by name; null until every chat in it has drawn its window
+  const [shown, setShown] = createSignal<ReadonlySet<string> | null>(null)
+  // removed here: the log no longer has them, but this page's events do until it loads again
+  const [removed, setRemoved] = createSignal<ReadonlySet<string>>(new Set())
+  const gone = createMemo(() => {
+    const on = shown()
+    if (!on) return []
+    return [...chatsGone(wp.events(), on).keys()].filter(name => !removed().has(name))
+  })
+  // what is outside this list: its own chats aren't the page's
+  const outside = (el: Element) => !el.closest(`[data-block="${GONE_BLOCK}"]`)
+  const look = () => {
+    const islands = [...document.querySelectorAll(`[data-block="${THREAD_BLOCK}"]`)].filter(outside)
+    // one not drawn yet (its island mounting, or a form just put back): asked again once it is
+    if (islands.some(i => !i.querySelector('.wp-chat-window, .wp-error'))) return
+    const names = new Set(
+      [...document.querySelectorAll<HTMLElement>('.wp-chat-window[data-chat]')].filter(outside).map(w => w.dataset.chat!),
+    )
+    const was = shown()
+    if (!was || was.size !== names.size || [...names].some(n => !was.has(n))) setShown(names)
+  }
+  onSettled(() => {
+    look()
+    // a chat drawn, and the page's content changed (a form taken off or put back)
+    document.addEventListener('wp-chat-window', look)
+    const off = clientApi.onRendered(look)
+    return () => {
+      document.removeEventListener('wp-chat-window', look)
+      off()
+    }
+  })
+  async function remove(name: string) {
+    if (!confirm(`Remove the chat ${name}? Its messages, and the answers to the forms in them, go from the log.`)) return
+    const res = await fetch(wp.url('/api/chat/prune'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ page: wp.page, chat: name }),
+    }).catch(() => null)
+    if (!res?.ok) {
+      wp.toast(`Couldn't remove the chat ${name}`, { kind: 'alert', name: 'chat-remove-failed' })
+      return
+    }
+    // its unread messages are gone with it: none waits for the reader any more
+    const unread = wp.unread().filter(e => e.type === MESSAGE && e.data.chat === name)
+    if (unread.length) clientApi.markRead(unread.map(e => e.id))
+    setRemoved(was => new Set([...was, name]))
+  }
+  return (
+    <Show when={gone().length}>
+      {n => (
+        <section class="wp-chats-gone" aria-label="chats no longer on this page">
+          <p class="wp-chats-gone-title">
+            {n()} chat{n() === 1 ? '' : 's'} no longer on this page: {n() === 1 ? 'its' : 'their'} form or chat block
+            was removed. What was said is kept until you remove it.
+          </p>
+          <For each={gone()}>
+            {name => (
+              <div class="wp-chat-gone" data-chat-gone={name}>
+                <Chat chat={name} title={null} form={null} choices={[]} fill={false} />
+                <button type="button" class="wp-chat-gone-remove" onClick={() => remove(name)}>
+                  Remove this chat
+                </button>
+              </div>
+            )}
+          </For>
+        </section>
+      )}
+    </Show>
+  )
+}
+
+// the page's api as the islands get it: what useWorkpad leaves out (read marks, the page's updates)
+let clientApi: ClientApi
+const mountChat = solid(Chat)
+const mountGone = solid(Gone)
+
+/** The chat's islands: a chat (the thread block), or the list of chats whose block is gone. */
+const mount: Mount<ChatProps | { gone: true }> = (el, props, api) => {
+  clientApi = api
+  return 'gone' in props ? mountGone(el, {}, api) : mountChat(el, props, api)
+}
+export default mount

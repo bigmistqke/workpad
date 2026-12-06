@@ -270,14 +270,11 @@ export function refusal(
  * The agent's messages on a page the reader hasn't read: events from the agent of a type in
  * `messages` (the types for the reader, each with the `data` fields it requires), not named by a
  * `workpad:read` from the reader, not replaced by a later one (`replaces`), with the data their
- * type requires (one without it shows nowhere on the page, so it waits for nobody), and, given the
- * page's `chats`, not in a chat (`data.chat`) that is no longer among them.
+ * type requires (one without it shows nowhere on the page, so it waits for nobody). Where on the
+ * page a message is drawn is not asked: one whose place on the page is gone is still unread, and the
+ * plugin it is of shows it elsewhere.
  */
-export function unreadMessages(
-  events: WpEvent[],
-  messages: ReadonlyMap<string, readonly string[]>,
-  chats?: ReadonlySet<string> | null,
-): WpEvent[] {
+export function unreadMessages(events: WpEvent[], messages: ReadonlyMap<string, readonly string[]>): WpEvent[] {
   const read = new Set<string>()
   const replaced = new Set<string>()
   for (const e of events) {
@@ -289,8 +286,7 @@ export function unreadMessages(
     const requires = messages.get(e.type)
     return !!requires && !missingData(e.data, requires).length
   }
-  const offPage = (e: WpEvent) => !!chats && typeof e.data?.chat === 'string' && !chats.has(e.data.chat)
-  return events.filter(e => !fromReader(e) && shown(e) && !read.has(e.id) && !replaced.has(e.id) && !offPage(e))
+  return events.filter(e => !fromReader(e) && shown(e) && !read.has(e.id) && !replaced.has(e.id))
 }
 
 /** How many things on a page wait for the reader: its open questions and unread messages. */
@@ -471,8 +467,6 @@ export interface StatusPage {
   /** its title's badges as HTML, as the page draws them (PageStatus.badges); none without */
   badges?: string
   asks: string[]
-  /** the chats it shows (a form's, a chat block's); without them, every chat's messages count */
-  chats?: string[]
   /** its forms written `parked`: set aside, they wait for no one while unanswered */
   parked?: string[]
 }
@@ -547,7 +541,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
         open,
         held,
         unheard: open.filter(name => !heard(name, listening)),
-        unread: unreadMessages(own, forReader, p.chats ? new Set(p.chats) : null),
+        unread: unreadMessages(own, forReader),
         // the reader's events for an agent (a form's answers, plugin events declared handOut): those
         // no agent received, and those received but not handled
         unreceived: own.filter(e => fromReader(e) && forAgent(e.type) && !received.has(e.id) && !handled.has(e.id)),

@@ -2,8 +2,7 @@
 // element marked `data-wp-message="<event id>"` (a reply in an open thread, a chat bubble) reads
 // its message once it has been mostly in view (most of it on screen, or filling most of the window)
 // while the tab is visible. Reads are sent together, a
-// moment later, as one `workpad:read` event. A message in a chat no longer on the page is not
-// unread: it is kept in the log as a record.
+// moment later, as one `workpad:read` event.
 import type { WpEvent } from '../define.ts'
 import { READ, unreadMessages } from '../status.ts'
 
@@ -11,26 +10,10 @@ import { READ, unreadMessages } from '../status.ts'
 let messages: ReadonlyMap<string, readonly string[]> = new Map()
 let getEvents: () => WpEvent[] = () => []
 let send: (ids: string[]) => void = () => {}
-let chats: () => ReadonlySet<string> | null = () => null
 // read here but not in the log yet: they don't count as unread meanwhile
 const sending = new Set<string>()
 
-export const unread = (): WpEvent[] => unreadMessages(getEvents(), messages, chats()).filter(e => !sending.has(e.id))
-
-/**
- * The chats the page's content shows, by name: the one under every form and each chat block; null
- * while there is no page content (a folder, raw text), when every chat's messages count.
- */
-export function chatsShown(): Set<string> | null {
-  const main = document.getElementById('wp-main')
-  if (!main) return null
-  return new Set(
-    [
-      ...[...main.querySelectorAll('form[name]')].map(f => f.getAttribute('name')),
-      ...[...main.querySelectorAll('[data-chat]')].map(c => c.getAttribute('data-chat')),
-    ].filter((name): name is string => !!name),
-  )
-}
+export const unread = (): WpEvent[] => unreadMessages(getEvents(), messages).filter(e => !sending.has(e.id))
 
 // read, to send in the next batch
 const queued = new Set<string>()
@@ -117,7 +100,6 @@ export function trackReading(options: {
   messages = new Map(Object.entries(options.messages))
   getEvents = options.events
   send = options.send
-  chats = chatsShown
   new MutationObserver(observeMessages).observe(document.body, { childList: true, subtree: true })
   document.addEventListener('visibilitychange', readVisible)
   observeMessages()

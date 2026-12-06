@@ -1396,16 +1396,18 @@ interface above; in the browser, the page module (`src/client/page/`).
    (`src/client/follow.ts`): while the reader is at the bottom, what
    comes in or grows keeps them there.
 
-   A chat no longer on the page (its form or block removed or renamed) is
-   not shown, its talk kept in the log, until one of its name is back. It
-   used to be listed and dockable, marked, read-only. It is a record, not
-   something to read: what the agent wrote in a chat no longer on the page
-   is not unread, neither in the page's bar nor in the server's counts
-   (which take a page's chats from its markdown, `chatNames`). An agent
-   that takes a question off for good prunes its chat (`workpad chat prune
-   <page> <name>`, the chat plugin's command); `workpad check` names each
-   such chat as something wrong (exit 1), so an agent that rewrote a page
-   away from its forms notices and puts each back or prunes it.
+   A chat no longer on the page (its form or block removed or renamed) keeps
+   its talk in the log, and the chat plugin lists it after the page's
+   content (`::chats-gone`, which every page ends with), drawn as a chat,
+   until one of its name is back. Unread is every unread message, wherever
+   its chat is: the core doesn't ask which chats a page shows, so what the
+   agent wrote in such a chat counts in the page's bar and the server's
+   counts, and is read in that list. The list has a button that removes the
+   chat (the plugin's route, as `workpad chat prune <page> <name>` does). An
+   agent that takes a question off for good prunes its chat; `workpad check`
+   names each such chat as something wrong (exit 1), so an agent that
+   rewrote a page away from its forms notices and puts each back or prunes
+   it.
 7. Shows what waits for the reader: open questions and unread messages. An
    open form is a window (`plugins/form`): its bar holds the question's
    title and where it stands, "● unanswered" and the rest, said there
@@ -1649,7 +1651,7 @@ the article.
 src/              the core; the package's own entry (`@bigmistqke/workpad`: the contract and its types)
 src/pages/        the markdown engine behind one interface: markdown.ts, render.ts, blocks.ts
 src/client/       the core in the browser: the runtime, named forms
-src/client/page/  the page in the browser: morphing, islands, new-content marks, theme, waiting and folding, orphaned chats
+src/client/page/  the page in the browser: morphing, islands, new-content marks, theme, waiting and folding
 src/loader.ts     the config loader: the plugins, checked, and the pages made from their blocks
 src/entries.ts    the machine config and its entries' projects; src/hub.ts the shared server
 plugins/<name>/   the built-in plugins (./plugins), and the opt-in ones: terminal, claude, opencode

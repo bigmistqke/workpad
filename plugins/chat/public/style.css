@@ -552,3 +552,28 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
 .wp-chat-block[data-fill] {
   flex: 1 1 auto;
 }
+
+/* The chats whose block is gone from the page (gone.ts), listed after its content: a line saying
+   so, then each chat as a chat is, its remove button under it */
+.wp-chats-gone {
+  margin-top: var(--gap-section);
+  padding-top: var(--gap-block);
+  border-top: var(--hairline) solid var(--border);
+  font: var(--ui-text)/var(--ui-line-height) var(--sans);
+}
+.wp-chats-gone-title {
+  margin: 0 0 var(--gap-block);
+  color: var(--muted);
+  font-size: var(--ui-small);
+}
+.wp-chat-gone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-md);
+  margin: 0 0 var(--gap-block);
+}
+.wp-chat-gone > .wp-chat-window {
+  justify-self: stretch;
+  margin: 0;
+}

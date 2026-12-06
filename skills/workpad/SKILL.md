@@ -97,8 +97,8 @@ keeps its id, and the open page shows the new version. What the user sent
 stays as they sent it. To clear a page's history, `workpad prune <file>`
 (its questions are open again), `--type <type>` for one kind or `--id <event
 id>` for one. When you take a form or a chat off a page for good, remove its
-chat too, `workpad chat prune <file> <name>`, or its messages stay in a
-folded list after the page.
+chat too, `workpad chat prune <file> <name>`, or it stays listed after the
+page, its unread messages counted.
 
 Files in the repository render too (`workpad show README.md`, unless the
 config sets `files: false`): link to existing documents and code with

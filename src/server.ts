@@ -546,7 +546,8 @@ export function createServer(
     )
       return kept
     let asks: string[] = []
-    // unknown (no config, or the page failed to parse): every chat's messages count
+    // its chats, the forms in whose agent messages are questions too; unknown (no config, or the
+    // page failed to parse): none
     let chats: string[] | undefined
     // what each form asks, for the API
     let details: FormDetail[] = []
