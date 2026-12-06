@@ -11,6 +11,7 @@ import { viewBottom } from './view'
 import { cycle, topOf, type Cycle } from './cycle'
 import { storageKey } from '../base.ts'
 import { jumpTo } from '../scroll'
+import { untilFound } from '../dom'
 
 const DWELL_MS = 600
 const FADE_MS = 2500
@@ -58,6 +59,8 @@ export function signature(el: Element): string {
       n.removeAttribute('aria-selected')
       n.removeAttribute('tabindex')
     }
+    // what the browser hides until it is found (a tab not showing, a folded window's parts)
+    if (untilFound(n)) n.removeAttribute('hidden')
     n.classList.remove(...MARKS)
     if (!n.classList.length) n.removeAttribute('class')
   }

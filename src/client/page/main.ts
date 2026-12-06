@@ -3,7 +3,7 @@
 // state). Comments are a plugin of their own. Framework-free: an island's client module exports
 // mount(element, props, api) (see types.ts).
 import { Idiomorph } from 'idiomorph'
-import { setData } from '../dom'
+import { setData, untilFound } from '../dom'
 import type { Api, PageHandle, PluginMount } from '../../define.ts'
 import type { ClientApi, Mount } from '../../define.ts'
 import { carryMark, countItems, markChanged, signature, signaturesOf, trackInitial, trackUpdate } from './fresh'
@@ -237,8 +237,18 @@ function sameField(from: Element, to: Element) {
 function patchAttributes(from: Element, to: Element) {
   for (const { name, value } of [...to.attributes]) if (from.getAttribute(name) !== value) from.setAttribute(name, value)
   for (const { name } of [...from.attributes])
-    if (!to.hasAttribute(name) && (!name.startsWith('data-wp-') || name === 'data-wp-mounted')) from.removeAttribute(name)
+    if (!to.hasAttribute(name) && !browserSet(from, name)) from.removeAttribute(name)
 }
+
+/**
+ * An attribute of `el` that the browser set, not the server, kept when the new render lacks it:
+ * a plugin's mark (`data-wp-*`; data-wp-mounted is the page's own, so a replaced island mounts
+ * afresh), and `hidden="until-found"` on what a plugin hides until it is found (a tab not showing, a
+ * folded window's parts), which would otherwise show until the plugin hides it again.
+ */
+const browserSet = (el: Element, name: string) =>
+  (name.startsWith('data-wp-') && name !== 'data-wp-mounted') ||
+  (name === 'hidden' && untilFound(el))
 
 /** A top-level block with no id in it (a paragraph, a list, a code block): idiomorph pairs it by place. */
 const plain = (el: Element) => !el.id && !el.querySelector('[id]')
@@ -423,9 +433,8 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
         return true
       },
       beforeAttributeUpdated(name, el, how) {
-        // what a plugin marked on an element (`data-wp-*`) stays, unless the new render sets it;
-        // data-wp-mounted is the page's own, and a replaced island must mount afresh
-        if (how === 'remove' && name.startsWith('data-wp-') && name !== 'data-wp-mounted') return false
+        // what a plugin set on an element stays, unless the new render sets it (`browserSet`)
+        if (how === 'remove' && browserSet(el, name)) return false
         if ((name === 'value' || name === 'checked') && keepValue.has(el)) return false
         if (name === 'selected' && keepValue.has(el.closest('select')!)) return false
         return true

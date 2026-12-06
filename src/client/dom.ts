@@ -23,6 +23,20 @@ export function setHidden(el: HTMLElement, hidden: boolean) {
   if (el.hidden !== hidden) el.hidden = hidden
 }
 
+/**
+ * Whether `el` is hidden until found (`hidden="until-found"`): hidden, but the browser's
+ * Find-in-page and a link's #fragment can reach what is in it, and show it.
+ */
+export const untilFound = (el: Element) => el.getAttribute('hidden')?.toLowerCase() === 'until-found'
+
+/**
+ * Hide `el` until found, or show it, only when it differs. Whoever hides it shows it again when it
+ * is found: it hears `beforematch` from it first.
+ */
+export function setUntilFound(el: Element, on: boolean) {
+  setAttr(el, 'hidden', on ? 'until-found' : null)
+}
+
 /** Set a `data-*` attribute by its dataset name (`null` removes it), only when it differs. */
 export function setData(el: HTMLElement, key: string, value: string | null) {
   if (value === null) {

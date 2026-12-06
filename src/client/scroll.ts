@@ -6,9 +6,14 @@
 //
 // A link does the same with its hash: `<page>#<id>` opens the page at the element with that id
 // (src/anchors.ts: a heading by its slug, `#form:logger`, `#chat:notes`, `#tab:intro`,
-// `#details:…`, `#message:<id>`), and what hides it shows it (wp-reveal: a step not showing, a
-// closed details, a finished question's chat: page/waiting.ts, a docked chat's message:
-// page/dock.ts). Something drawn after the page (a chat's messages) is waited for a moment. The page's own hashes (`#wp-waiting`) are left to theirs.
+// `#details:…`, `#message:<id>`), and what hides it shows it (`reveal`). What a plugin hides is
+// hidden until found (`hidden="until-found"`) where it can be: the browser itself shows it for
+// Find-in-page and a #fragment, and `reveal` the same way, both telling its owner by `beforematch`.
+// The rest is told by `wp-reveal`: a closed details, a finished question's chat (page/waiting.ts), a
+// docked chat's message (page/dock.ts). Something drawn after the page (a chat's messages) is waited
+// for a moment. The page's own hashes (`#wp-waiting`) are left to theirs.
+
+import { untilFound } from './dom'
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
 
@@ -87,11 +92,22 @@ export function scrollToTarget(root: ParentNode, where: string): boolean {
 }
 
 /**
- * What hides `target` shows it (a step not showing, a folded form, a finished question's chat): told
- * by an event from it, which bubbles. Where to go instead: what shows it, said in the event's detail
- * (`to`: a docked chat's message drawn in its panel, page/dock.ts).
+ * What hides `target` shows it. A part hidden until found (`hidden="until-found"`: a tab not showing,
+ * the question of a folded form, a folded chat's messages) is shown as the browser shows it for
+ * Find-in-page or a link's #fragment: `beforematch` is fired at each, the innermost first, so its
+ * owner can show it its own way, and its `hidden` goes. What hides it otherwise (a finished question,
+ * tabs of the same height) is told by `wp-reveal` from it, which bubbles; so is what can say where to
+ * go instead, in the event's detail (`to`: a docked chat's message drawn in its panel, page/dock.ts;
+ * a comment's badge in the margin, plugins/comments).
  */
 export function reveal(target: HTMLElement): HTMLElement {
+  const hiding: HTMLElement[] = []
+  for (let el: HTMLElement | null = target; el; el = el.parentElement)
+    if (untilFound(el)) hiding.push(el)
+  for (const el of hiding) {
+    el.dispatchEvent(new Event('beforematch', { bubbles: true }))
+    el.removeAttribute('hidden')
+  }
   const detail: { to?: HTMLElement } = {}
   target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true, detail }))
   return detail.to ?? target
