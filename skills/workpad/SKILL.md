@@ -35,13 +35,13 @@ Another project's board, without `cd`: `workpad -C <its folder> <command>`
    file is yours: other agents may be writing pages in the same project, so
    never write a page you did not get from `workpad new`, and never pick a
    page name yourself.
-3. Write the page with your file tools (Write, then Edit), never with a
-   shell regex (`sed`, `perl`, `python -c`): a pattern that misses leaves
-   the page half-changed, and shell quoting breaks markdown. To replace one
-   block (a form, a heading's section, a chat), `workpad set <file>
-   <anchor> --file -` replaces the block that anchor names with the
-   markdown on standard input and leaves the rest as it was; a name the
-   page doesn't have exits 1, listing those it has:
+3. Write the fresh page from `workpad new` with your file tool (Write).
+   From then on change it by anchor, never by reading or patching its
+   file, and never with a shell regex (`sed`, `perl`, `python -c`): a
+   pattern that misses leaves the page half-changed. `workpad anchors
+   <file>` lists the blocks (a form, a heading's section, a chat, a named
+   block), `workpad get <file> <anchor>` prints one, and these change one,
+   leaving the rest byte for byte, the markdown on standard input:
 
    ```sh
    workpad set <file> '#open-questions' --file - <<'EOF'
@@ -49,14 +49,22 @@ Another project's board, without `cd`: `workpad -C <its folder> <command>`
 
    None left.
    EOF
+   workpad set <file> '#form:logger' --replace 'pino' 'pino or winston'
+   workpad add <file> --after '#form:logger' --file -     # or --before, --into a container; none: at the end
+   workpad remove <file> '#form:logger'
+   workpad move <file> '#form:logger' --before '#open-questions'
    ```
+
+   A name the page doesn't have exits 1, listing those it has. Taking off a
+   form or chat that has answers or messages is refused until you say
+   `--drop-answers` or `--keep-answers`.
 
 4. Run `workpad show <file>`: it starts the project's server if needed and
    prints the URL. It also makes you follow the page (`you follow <page>`,
    on standard error, with what brings you its answers: your channel, or
    the `listen` to run). Give the user the URL the first time, opened beside the
    conversation where you can (`workpad docs browser`: workpad's terminal
-   drawer, cmux, herdr); after that, just keep editing the file. When the
+   drawer, cmux, herdr); after that, just keep changing the page. When the
    project is served by the user's shared server and that isn't running,
    `show` says so and starts nothing: tell the user, don't start it
    yourself (it is started outside your sandbox). Should a command say it
