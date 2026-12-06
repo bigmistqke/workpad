@@ -90,9 +90,12 @@ test('`?chrome=none` takes the chrome off any page; without it the page has its 
   await page.setViewportSize({ width: 1000, height: 700 })
   await page.goto(proj.url('s'))
   await until('the bar', () => page.locator('#wp-bar').count())
-  const whole = await chromeOf(page)
+  // the chats draw their ↘ after the bar is there: on a busy machine, a moment after
+  const whole = await until('its chats have ↘', async () => {
+    const c = await chromeOf(page)
+    return c.dockButtons > 0 ? c : null
+  })
   assert.equal(whole.nav, true)
-  assert.ok(whole.dockButtons > 0, 'its chats have ↘')
   assert.notEqual(whole.maxWidth, 'none')
 
   await page.goto(`${proj.url('s')}?chrome=none`)
