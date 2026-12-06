@@ -17,6 +17,13 @@ export interface CommandHelp {
 const FILTERS = `  --page <page|file>   only that page and the pages below it
   --type <type>        only events of that type (a form's name, chat:message, comments:new…)`
 
+/** What `set` and `remove` say of the answers of a form or chat they take off a page. */
+const ANSWERS = `A change that takes a form or chat off the page while the log holds answers to it or messages
+in its chat is refused (exit 1, saying what has how many), unless it says what becomes of them:
+  --drop-answers       remove them from the log, as \`workpad chat prune\` does
+  --keep-answers       leave them; \`workpad check\` then lists the chat as one the page no longer shows
+A form nobody answered goes without either.`
+
 export const COMMAND_HELP: Record<string, CommandHelp> = {
   init: {
     usage: '[name]',
@@ -116,11 +123,13 @@ name, the whole page. A name the page doesn't have exits 1, listing the blocks i
   workpad get plan '#form:logger'`,
   },
   set: {
-    usage: '<page|file> <anchor|form> --file <file|->',
-    summary: "replace one block of a page by its name: a form, a heading's section, a chat or other named block",
+    usage: "<page|file> <anchor|form> (--file <file|-> | --replace '<old>' '<new>') [--drop-answers | --keep-answers]",
+    summary: "replace one block of a page by its name, or one text in it: a form, a heading's section, a chat or other named block",
     details: `The markdown comes from a file, or with - from standard input (a heredoc with a quoted
-delimiter: nothing in it passes through the shell's quoting). The block is found by parsing the
-page, as a link names it (\`workpad anchors\`):
+delimiter: nothing in it passes through the shell's quoting). With --replace '<old>' '<new>'
+instead, only that text in the block changes; it must be in the block exactly once (else exit 1,
+saying how many times it is). The block is found by parsing the page, as a link names it
+(\`workpad anchors\`):
 
   #form:logger         the :::form{name=logger} container
   #open-questions      a heading's section: the heading and what follows, up to the next heading
@@ -133,12 +142,55 @@ page, as a link names it (\`workpad anchors\`):
 Everything else on the page stays as it was, byte for byte; a form in a code fence is never touched.
 A name the page doesn't have exits 1, listing the blocks it has. To settle a form and put what was
 decided in its place in one step: workpad settle <page> <form> --replace-with <file|->.
+${ANSWERS}
 
   workpad set plan '#open-questions' --file - <<'EOF'
   ## Open questions
 
   None left.
+  EOF
+  workpad set plan '#form:logger' --replace 'pino' 'pino or winston'`,
+  },
+  add: {
+    usage: '<page|file> [--after <anchor> | --before <anchor> | --into <anchor>] --file <file|->',
+    summary: 'put markdown in a page as a block of its own: next to a block, at the end of a container, or at the end',
+    details: `The markdown comes from a file, or with - from standard input. It goes in with a blank line
+before and after it, so it never runs into the paragraph next to it:
+
+  --after <anchor>     after that block (a heading's: after its whole section)
+  --before <anchor>    before that block
+  --into <anchor>      at the end of a container (a form, a grid, a details, a chat block), before
+                       its closing fence; a heading or a block with no inside is refused
+  (none)               at the end of the page
+
+Anchors as \`workpad set\` takes them. Refused, writing nothing: markdown that brings an anchor the
+page has already (a form's name taken, listed), and markdown that doesn't stand as a block of its
+own there: a container left open, or, --into a ::::grid, blocks written with as many colons as its
+fence (write :::item inside ::::grid).
+
+  workpad add plan --into '#grid:tools' --file - <<'EOF'
+  :::item[Parser]
+  Parses.
+  :::
   EOF`,
+  },
+  remove: {
+    usage: '<page|file> <anchor|form> [--drop-answers | --keep-answers]',
+    summary: 'take one block off a page by its name: a form, a heading\'s section, a chat or other named block',
+    details: `The block goes with the blank lines after it, so none pile up where it was; the rest of the page
+stays byte for byte. Anchors as \`workpad set\` takes them.
+${ANSWERS}
+
+  workpad remove plan '#form:logger' --drop-answers`,
+  },
+  move: {
+    usage: '<page|file> <anchor|form> (--after <anchor> | --before <anchor> | --into <anchor>)',
+    summary: 'move one block of a page next to another, or into a container: its text, and its answers, as they were',
+    details: `In one write: the block as \`workpad remove\` takes it out, put in as \`workpad add\` puts it
+(see its help for the places). Its forms and chats keep their names, so their answers and
+messages stay with them. A block can't move into or next to itself, nor a block inside it.
+
+  workpad move plan '#form:logger' --after '#open-questions'`,
   },
   migrate: {
     usage: '[<folder|file>…] [--write]',

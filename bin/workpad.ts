@@ -52,7 +52,19 @@ import { markdownFiles, migrate } from '../src/migrate.ts'
 import { OLD, machineSteps, oldProjectDir, projectSteps } from '../src/rename.ts'
 import { anchorsOf, closest, hashOf, nearest, type Anchor } from '../src/anchors.ts'
 import { splitPart } from '../src/parts.ts'
-import { findBlock, getBlock, setBlock } from '../src/set.ts'
+import {
+  addBlock,
+  answeredText,
+  answersLost,
+  droppedWith,
+  findBlock,
+  getBlock,
+  moveBlock,
+  removeBlock,
+  replaceInBlock,
+  setBlock,
+  type Place,
+} from '../src/set.ts'
 import { chatNames } from '../src/pages/markdown.ts'
 import { projectToken } from '../src/auth.ts'
 import { PACKAGE_DIR, packagePath } from '../src/package.ts'
@@ -174,6 +186,13 @@ const { values: opts, positionals } =
           'text-file': { type: 'string' },
           'replace-with': { type: 'string' },
           settles: { type: 'string' },
+          // where add and move put a block, and what set --replace replaces
+          after: { type: 'string' },
+          before: { type: 'string' },
+          into: { type: 'string' },
+          replace: { type: 'string' },
+          'drop-answers': { type: 'boolean' },
+          'keep-answers': { type: 'boolean' },
           // -C after the command, as before it
           C: { type: 'string', short: 'C' },
         },
@@ -421,6 +440,45 @@ function fileOf(proj: Project, target: string): string {
   const id = pageId(proj, target)
   if (!id) throw new Error(`no page ${target}`)
   return id === '-' || id.startsWith('-/') ? path.join(proj.dir, id.slice(2)) : path.join(proj.pagesDir, `${id}.md`)
+}
+
+/** Where `--after`, `--before` or `--into` puts a block (add, move); none given: undefined. */
+function placeOf(): Place | undefined {
+  const given = (['after', 'before', 'into'] as const).filter(where => opts[where] !== undefined)
+  if (given.length > 1)
+    throw new Error(`give the block one place: ${given.map(where => `--${where}`).join(' or ')}, not both`)
+  return given.length ? { where: given[0]!, anchor: String(opts[given[0]!]) } : undefined
+}
+
+/**
+ * `next` written as the page in place of `source`, minding what the log holds of the forms and
+ * chats it takes off the page (answersLost): their answers and messages stay in the log after
+ * their block is gone, so a change that loses some is refused unless the command says what becomes
+ * of them. --drop-answers removes them as `workpad chat prune` and `prune` do (events.ts prune,
+ * which rewrites the log so that nothing a server appends meanwhile is lost); --keep-answers leaves
+ * them, and `workpad check` lists the chat as one the page no longer shows. A form or chat with
+ * nothing in the log goes without either. Returns what it says of them, for the command's line.
+ */
+function writePage(proj: Project, page: { id: string; file: string }, source: string, next: string): string {
+  if (opts['drop-answers'] && opts['keep-answers']) throw new Error('give --drop-answers or --keep-answers, not both')
+  const events = read(proj.eventsFile).events.filter(e => e.page === page.id)
+  const lost = answersLost(source, next, events)
+  if (lost.length && !opts['drop-answers'] && !opts['keep-answers'])
+    throw new Error(
+      `this takes ${answeredText(lost)} off ${page.id}, and the log holds what was said there. Nothing was written. Say what becomes of it: --drop-answers removes it from the log, --keep-answers leaves it there (\`workpad check\` then lists the chat as one the page no longer shows)`,
+    )
+  fs.writeFileSync(page.file, next)
+  if (!lost.length) return ''
+  if (opts['keep-answers']) return `; kept what the log holds of ${answeredText(lost)}`
+  const removed = prune(
+    proj.eventsFile,
+    page.id,
+    droppedWith(
+      lost.map(l => l.name),
+      events,
+    ),
+  )
+  return `; dropped ${removed} event${removed === 1 ? '' : 's'} of ${answeredText(lost)} from the log`
 }
 
 /**
@@ -1348,16 +1406,70 @@ switch (cmd) {
   }
   case 'set': {
     // a block of a page replaced by name (a form, a heading's section, a named block), with markdown
-    // from a file or standard input: found by parsing the page, never by matching its text
-    const [target, name] = positionals
-    if (!target || !name || opts.file === undefined)
-      throw new Error('usage: workpad set <page|file> <anchor|form> --file <file|->')
+    // from a file or standard input, or one text in it replaced: found by parsing the page, never
+    // by matching its text
+    const [target, name, replacement] = positionals
+    const replacing = opts.replace !== undefined
+    if (!target || !name || replacing === (opts.file !== undefined) || (replacing && replacement === undefined))
+      throw new Error(
+        "usage: workpad set <page|file> <anchor|form> (--file <file|-> | --replace '<old>' '<new>') [--drop-answers | --keep-answers]",
+      )
     const proj = needProject()
-    const { file } = existingPage(proj, target)
-    const source = fs.readFileSync(file, 'utf8')
+    const page = existingPage(proj, target)
+    const source = fs.readFileSync(page.file, 'utf8')
     const block = findBlock(source, name)
-    fs.writeFileSync(file, setBlock(source, name, readInput(opts.file, '--file')))
-    console.log(`replaced ${hashOf(block.id)} (${block.kind === 'heading' ? 'its section' : block.kind}) in ${relFile(file)}`)
+    const next = replacing
+      ? replaceInBlock(source, name, opts.replace!, replacement!)
+      : setBlock(source, name, readInput(opts.file!, '--file'))
+    const said = writePage(proj, page, source, next)
+    console.log(
+      `${replacing ? 'changed' : 'replaced'} ${hashOf(block.id)} (${block.kind === 'heading' ? 'its section' : block.kind}) in ${relFile(page.file)}${said}`,
+    )
+    break
+  }
+  case 'add': {
+    // markdown put in a page as a block of its own: next to a block, at the end of a container, or
+    // at the end of the page
+    const [target] = positionals
+    if (!target || opts.file === undefined || positionals.length > 1)
+      throw new Error('usage: workpad add <page|file> [--after <anchor> | --before <anchor> | --into <anchor>] --file <file|->')
+    const proj = needProject()
+    const page = existingPage(proj, target)
+    const source = fs.readFileSync(page.file, 'utf8')
+    const place = placeOf()
+    fs.writeFileSync(page.file, addBlock(source, readInput(opts.file, '--file'), place))
+    console.log(`added ${place ? `${place.where} ${hashOf(findBlock(source, place.anchor).id)}` : 'at the end'} of ${relFile(page.file)}`)
+    break
+  }
+  case 'remove': {
+    // a block taken off a page; what the log holds of its forms and chats is said for
+    const [target, name] = positionals
+    if (!target || !name || positionals.length > 2)
+      throw new Error('usage: workpad remove <page|file> <anchor|form> [--drop-answers | --keep-answers]')
+    const proj = needProject()
+    const page = existingPage(proj, target)
+    const source = fs.readFileSync(page.file, 'utf8')
+    const { source: next, block } = removeBlock(source, name)
+    const said = writePage(proj, page, source, next)
+    console.log(
+      `removed ${hashOf(block.id)} (${block.kind === 'heading' ? 'its section' : block.kind}) from ${relFile(page.file)}${said}`,
+    )
+    break
+  }
+  case 'move': {
+    // a block to another place on its page, as written: its forms and chats keep their names, and
+    // with them their answers
+    const [target, name] = positionals
+    const place = placeOf()
+    if (!target || !name || !place || positionals.length > 2)
+      throw new Error('usage: workpad move <page|file> <anchor|form> (--after <anchor> | --before <anchor> | --into <anchor>)')
+    const proj = needProject()
+    const page = existingPage(proj, target)
+    const source = fs.readFileSync(page.file, 'utf8')
+    const block = findBlock(source, name)
+    const to = findBlock(source, place.anchor)
+    const said = writePage(proj, page, source, moveBlock(source, name, place))
+    console.log(`moved ${hashOf(block.id)} ${place.where} ${hashOf(to.id)} in ${relFile(page.file)}${said}`)
     break
   }
   case 'archive':

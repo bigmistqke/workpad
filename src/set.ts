@@ -1,14 +1,27 @@
 // `workpad set`: a block of a page replaced by its name, not by matching its text (`workpad get`
-// prints one the same way). The page is
+// prints one the same way; `add`, `remove` and `move` put one in, take one out and move one, so an
+// agent changes a page without ever patching its file). The page is
 // parsed (so a form shown as an example in a code fence is never touched), and each block it can
 // replace is found by the anchor a link would use: a heading's slug for its section (up to the next
 // heading of the same or a higher level), `<type>:<name>` for a named block (`form:logger`,
 // `chat:notes`, `details:why`, `item:parser`). Everything outside the block stays as it was, byte
 // for byte.
 import { toString } from 'mdast-util-to-string'
-import { parseMarkdown, slug, titleWords, type MdNode } from './pages/markdown.ts'
+import { pageAsks, parseMarkdown, slug, titleWords, type MdNode } from './pages/markdown.ts'
 import { slugText, hashOf } from './anchors.ts'
 import { edit } from './migrate.ts'
+import {
+  CHAT_MESSAGE,
+  fromReader,
+  HANDLED,
+  HOLD,
+  READER_SETTLE,
+  RECEIVED,
+  RELEASE,
+  REOPEN,
+  SETTLE,
+} from './status.ts'
+import type { WpEvent } from './define.ts'
 
 /** A block `set` can replace: its anchor, what it is, and where it is in the source. */
 export interface SourceBlock {
@@ -16,6 +29,8 @@ export interface SourceBlock {
   id: string
   /** `heading` for a section, else the directive's type (`form`, `chat`, `details`, `item`) */
   kind: string
+  /** a container directive (`:::grid` … `:::`), which can take blocks into it (`workpad add --into`) */
+  container: boolean
   from: number
   to: number
 }
@@ -52,7 +67,8 @@ export function blocksOf(source: string): SourceBlock[] {
           if (next.type === 'heading' && next.depth <= node.depth) break
           last = next
         }
-        if (id && !id.startsWith('wp-')) out.push({ id, kind: 'heading', from: start(node), to: end(last) })
+        if (id && !id.startsWith('wp-'))
+          out.push({ id, kind: 'heading', container: false, from: start(node), to: end(last) })
       } else if ((node.type === 'containerDirective' || node.type === 'leafDirective') && node.position) {
         const attrs = (node.attributes ?? {}) as Record<string, string | null | undefined>
         const label =
@@ -71,7 +87,13 @@ export function blocksOf(source: string): SourceBlock[] {
             taken.set(base, n)
           }
           taken.set(id, 0)
-          out.push({ id, kind: node.name, from: start(node), to: end(node) })
+          out.push({
+            id,
+            kind: node.name,
+            container: node.type === 'containerDirective',
+            from: start(node),
+            to: end(node),
+          })
         }
       }
       walk(node)
@@ -122,4 +144,235 @@ export function getBlock(source: string, name: string): string {
 export function setBlock(source: string, name: string, markdown: string): string {
   const block = findBlock(source, name)
   return edit(source, [{ from: block.from, to: block.to, text: markdown.replace(/\s+$/, '') }])
+}
+
+/** `source` with the text `old` in the block `name` names replaced by `text`: `old` must be in it exactly once. */
+export function replaceInBlock(source: string, name: string, old: string, text: string): string {
+  const block = findBlock(source, name)
+  if (!old) throw new Error('--replace needs the text to replace')
+  const inside = source.slice(block.from, block.to)
+  const times = inside.split(old).length - 1
+  if (times !== 1)
+    throw new Error(
+      `${hashOf(block.id)} has the text to replace ${times === 0 ? 'nowhere' : `${times} times`}: it must be in the block exactly once; ${times === 0 ? '`workpad get` prints the block as written' : 'give more of the text around it'}`,
+    )
+  const at = block.from + inside.indexOf(old)
+  return edit(source, [{ from: at, to: at + old.length, text }])
+}
+
+/** Where `workpad add` and `move` put a block: next to another, or at the end of a container. */
+export interface Place {
+  where: 'after' | 'before' | 'into'
+  /** the anchor of the block it goes next to or into */
+  anchor: string
+}
+
+/** The anchors `markdown` brings that `source` has already: added, they'd go to one of the two. */
+export function clashes(source: string, markdown: string): string[] {
+  const has = new Set(blocksOf(source).map(b => b.id))
+  return blocksOf(markdown)
+    .map(b => b.id)
+    .filter(id => has.has(id))
+}
+
+/** Markdown to put in a page: without the blank lines around it, which the place it goes gets. */
+const trimBlock = (markdown: string): string => markdown.replace(/^(?:[ \t]*\n)+/, '').replace(/\s+$/, '')
+
+/** The offset in `source` where a block goes at `place` (the end of the page without one). */
+function offsetOf(source: string, place: Place | undefined): number {
+  if (!place) return source.length
+  const block = findBlock(source, place.anchor)
+  if (place.where === 'after') return block.to
+  if (place.where === 'before') return block.from
+  if (!block.container)
+    throw new Error(
+      `${hashOf(block.id)} is ${block.kind === 'heading' ? 'a heading: its section has no end of its own to put a block at' : `a ${block.kind} with nothing inside it`}; --into takes a container (a form, a grid, a details); for a heading's section, --after its last block or --before the next heading`,
+    )
+  // its closing fence is its last line: the block goes in before it
+  const close = source.lastIndexOf('\n', block.to - 1) + 1
+  if (close <= block.from || !/^[ \t>]*:{3,}[ \t]*$/.test(source.slice(close, block.to)))
+    throw new Error(`${hashOf(block.id)} has no closing fence to put a block before: close it with a line of colons first`)
+  return close
+}
+
+/** How many newlines end `text`, and start it (blank lines between them included). */
+const newlinesAtEnd = (text: string): number => (/(?:\n[ \t]*)*$/.exec(text)?.[0].match(/\n/g) ?? []).length
+const newlinesAtStart = (text: string): number => (/^(?:[ \t]*\n)*/.exec(text)?.[0].match(/\n/g) ?? []).length
+
+/**
+ * `source` with `markdown` put in at `offset` as a block of its own: a blank line before and after
+ * it, as many newlines added as that takes, so it never runs into the paragraph next to it.
+ */
+function insertAt(source: string, offset: number, markdown: string, place?: Place): string {
+  const before = source.slice(0, offset)
+  const after = source.slice(offset)
+  const lead = offset === 0 ? '' : '\n'.repeat(Math.max(0, 2 - newlinesAtEnd(before)))
+  // into a container, its closing fence follows on the next line, as it did its last block
+  const trail = !after.trim()
+    ? after.includes('\n')
+      ? ''
+      : '\n'
+    : place?.where === 'into'
+      ? '\n'
+      : '\n'.repeat(Math.max(0, 2 - newlinesAtStart(after)))
+  return before + lead + markdown + trail + after
+}
+
+/**
+ * Throws unless `next` is `old` with `markdown` put in at `offset` as blocks of their own: every
+ * block of `old` still there, as written unless it holds the place (a container it went into; a
+ * heading's section, which grows), and each of `markdown`'s blocks as written alone. A container
+ * left open, or fences that close the container they went into early, would take in or cut off
+ * what follows; nothing is written then.
+ */
+function checkStands(old: string, next: string, offset: number, markdown: string) {
+  const now = new Map(blocksOf(next).map(b => [b.id, next.slice(b.from, b.to)]))
+  const fail = (why: string): never => {
+    throw new Error(
+      `the markdown doesn't stand as a block of its own there: ${why}. Close every container it opens, and inside a container write its blocks with fewer colons than the container's fence (:::item inside ::::grid). Nothing was written`,
+    )
+  }
+  for (const b of blocksOf(old)) {
+    if (!now.has(b.id)) fail(`${hashOf(b.id)} would be gone`)
+    const holds = b.kind === 'heading' || (b.from < offset && offset < b.to)
+    if (!holds && now.get(b.id) !== old.slice(b.from, b.to)) fail(`${hashOf(b.id)} would end elsewhere`)
+  }
+  for (const b of blocksOf(markdown)) {
+    if (!now.has(b.id)) fail(`its ${hashOf(b.id)} would not be a block of the page`)
+    if (b.kind !== 'heading' && now.get(b.id) !== markdown.slice(b.from, b.to))
+      fail(`its ${hashOf(b.id)} would end elsewhere`)
+  }
+}
+
+/**
+ * `source` with `markdown` added as a block of its own: after or before the block an anchor names,
+ * at the end of a container (before its closing fence), or without a place at the end of the page.
+ * Refused when `markdown` brings an anchor the page has (a form's name taken), or doesn't stand as
+ * a block of its own there (checkStands).
+ */
+export function addBlock(source: string, markdown: string, place?: Place): string {
+  const text = trimBlock(markdown)
+  if (!text) throw new Error('nothing to add: the markdown is empty')
+  const taken = clashes(source, text)
+  if (taken.length)
+    throw new Error(
+      `the page has ${taken.map(hashOf).join(', ')} already: name ${taken.length === 1 ? 'it' : 'them'} otherwise (a form's name, a heading's words), or change the one there with \`workpad set\``,
+    )
+  const offset = offsetOf(source, place)
+  const next = insertAt(source, offset, text, place)
+  checkStands(source, next, offset, text)
+  return next
+}
+
+/**
+ * `source` without the block `name` names, and the blank lines after it (or, at the end of the page,
+ * before it), so no run of blank lines is left where it was. Also the block, as it was.
+ */
+export function removeBlock(source: string, name: string): { source: string; block: SourceBlock } {
+  const block = findBlock(source, name)
+  let from = block.from
+  // a block in a quote or a list: from the start of its line, its markers with it
+  const lineStart = source.lastIndexOf('\n', from - 1) + 1
+  if (/^[ \t>]*$/.test(source.slice(lineStart, from))) from = lineStart
+  const to = block.to + (/^[ \t]*(?:\n[ \t]*)*(?:\n|$)/.exec(source.slice(block.to))?.[0].length ?? 0)
+  // the last block of the page: the blank lines before it go, the page's last newline stays
+  if (to >= source.length && from > 0) from = source.slice(0, from).replace(/\n(?:[ \t]*\n)*$/, '\n').length
+  return { source: edit(source, [{ from, to, text: '' }]), block }
+}
+
+/**
+ * `source` with the block `name` names moved to `place`, its text as it was: taken out as
+ * `removeBlock` takes it, put in as `addBlock` puts it. Refused next to or into itself, or a block
+ * inside it.
+ */
+export function moveBlock(source: string, name: string, place: Place): string {
+  const block = findBlock(source, name)
+  const target = findBlock(source, place.anchor)
+  if (target.from >= block.from && target.to <= block.to)
+    throw new Error(
+      `${hashOf(target.id)} is ${target.id === block.id ? 'the block itself' : `inside ${hashOf(block.id)}`}: a block can't move ${place.where === 'into' ? 'into' : 'next to'} itself`,
+    )
+  const text = source.slice(block.from, block.to)
+  const { source: without } = removeBlock(source, name)
+  const offset = offsetOf(without, place)
+  const next = insertAt(without, offset, text, place)
+  checkStands(without, next, offset, text)
+  return next
+}
+
+/** What the log holds of a form or chat a change takes off the page: its answers and its chat's messages. */
+export interface Answered {
+  /** its name: a form's (its answers' type, its chat's name), or a chat's */
+  name: string
+  kind: 'form' | 'chat'
+  /** the reader's answers to it, and to the forms in its chat (`<name>/<form>`) */
+  answers: number
+  /** the messages in its chat, and in the chats in it (`<name>/<chat>`) */
+  messages: number
+}
+
+/** Is `value` the name `name`, or one named in it (`<name>/…`)? */
+const under = (value: unknown, name: string): boolean =>
+  typeof value === 'string' && (value === name || value.startsWith(`${name}/`))
+
+/** Is this event an answer to the form `name`, or one in its chat? */
+const answerOf = (e: WpEvent, name: string): boolean => !e.type.includes(':') && under(e.type, name)
+
+/** Is this a message in the chat `name`, or one in it? */
+const messageOf = (e: WpEvent, name: string): boolean => e.type === CHAT_MESSAGE && under(e.data?.chat, name)
+
+/**
+ * The forms and chats `before` has and `after` doesn't (by name, as the page names its questions
+ * and chats), with what the log holds of them on the page (`events`, the page's): those with
+ * nothing in it aren't listed. A form moved, or rewritten under the same name, keeps its name and
+ * isn't lost.
+ */
+export function answersLost(before: string, after: string, events: WpEvent[]): Answered[] {
+  const was = pageAsks(before)
+  const is = pageAsks(after)
+  const kept = new Set([...is.questions, ...is.chats])
+  const forms = new Set(was.questions)
+  return [...new Set([...was.questions, ...was.chats])]
+    .filter(name => !kept.has(name))
+    .map(name => ({
+      name,
+      kind: forms.has(name) ? ('form' as const) : ('chat' as const),
+      answers: events.filter(e => fromReader(e) && answerOf(e, name)).length,
+      messages: events.filter(e => messageOf(e, name)).length,
+    }))
+    .filter(a => a.answers || a.messages)
+}
+
+/** `a form logger (3 answers, 2 chat messages)`, for a message saying what the log holds. */
+export const answeredText = (lost: Answered[]): string =>
+  lost
+    .map(a => {
+      const what = [
+        a.answers && `${a.answers} answer${a.answers === 1 ? '' : 's'}`,
+        a.messages && `${a.messages} chat message${a.messages === 1 ? '' : 's'}`,
+      ].filter(Boolean)
+      return `the ${a.kind} ${a.name} (${what.join(', ')})`
+    })
+    .join(', ')
+
+/**
+ * Which events of a page go with the forms and chats `names` (answersLost) when they are dropped:
+ * their answers and messages, the reader's settles and reopens of them, an agent's settles and holds
+ * naming only them, and the marks (received, handled) of the events that go. For `prune`, which
+ * rewrites the log safely while a server appends to it.
+ */
+export function droppedWith(names: string[], events: WpEvent[]): (e: WpEvent) => boolean {
+  const of = (e: WpEvent) =>
+    names.some(
+      name =>
+        answerOf(e, name) ||
+        messageOf(e, name) ||
+        ((e.type === READER_SETTLE || e.type === REOPEN) && under(e.data?.form, name)),
+    ) ||
+    ([SETTLE, HOLD, RELEASE].includes(e.type) &&
+      Array.isArray(e.data?.forms) &&
+      (e.data.forms as unknown[]).length > 0 &&
+      (e.data.forms as unknown[]).every(f => names.some(name => under(f, name))))
+  const gone = new Set(events.filter(of).map(e => e.id))
+  return e => of(e) || ((e.type === RECEIVED || e.type === HANDLED) && gone.has(String(e.data?.event)))
 }
