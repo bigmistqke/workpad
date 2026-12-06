@@ -175,3 +175,25 @@ test('a block read by name is what set would replace, as written', () => {
   assert.throws(() => getBlock(PAGE, 'logger'), /logger fits 2 blocks/)
   assert.throws(() => getBlock(PAGE, 'nothing'), /no block #nothing/)
 })
+
+test("workpad append --page: a page's path from the pages folder is that page; a page with no file is refused", () => {
+  const p = project()
+  try {
+    fs.mkdirSync(path.join(p.dir, '.workpad', 'pages', 'design'))
+    fs.writeFileSync(path.join(p.dir, '.workpad', 'pages', 'design', 'docking.md'), '# Docking\n')
+    const data = ['--type', 'chat:message', '--data', '{"chat":"page","text":"hi"}']
+    const ok = p.run(['append', '--page', 'design/docking.md', ...data])
+    assert.equal(ok.status, 0, ok.stderr)
+    const log = fs.readFileSync(path.join(p.dir, '.workpad', 'events.ndjson'), 'utf8')
+    assert.equal(JSON.parse(log).page, 'design/docking')
+    const missing = p.run(['append', '--page', 'design/dockin', ...data])
+    assert.equal(missing.status, 1)
+    assert.match(missing.stderr, /no page design\/dockin .*nearest: design\/docking/)
+    assert.equal(fs.readFileSync(path.join(p.dir, '.workpad', 'events.ndjson'), 'utf8'), log, 'nothing appended')
+    // get and set read it the same way
+    const got = p.run(['get', 'design/docking.md'])
+    assert.equal(got.stdout, '# Docking\n')
+  } finally {
+    p.close()
+  }
+})

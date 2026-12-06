@@ -50,7 +50,7 @@ import { archived, archiveFile } from '../src/archive.ts'
 import { thread } from '../src/thread.ts'
 import { markdownFiles, migrate } from '../src/migrate.ts'
 import { OLD, machineSteps, oldProjectDir, projectSteps } from '../src/rename.ts'
-import { anchorsOf, hashOf, nearest, type Anchor } from '../src/anchors.ts'
+import { anchorsOf, closest, hashOf, nearest, type Anchor } from '../src/anchors.ts'
 import { splitPart } from '../src/parts.ts'
 import { findBlock, getBlock, setBlock } from '../src/set.ts'
 import { chatNames } from '../src/pages/markdown.ts'
@@ -223,8 +223,46 @@ const filter = (): EventFilter => ({ page: pageOpt ? pageNow(needProject(), page
  */
 function pageNow(proj: Project, target: string): string {
   const id = pageId(proj, target)
+  // a page's path from the pages folder (`design/docking.md`) reads as a file of the repository from
+  // the project's folder: the page it is when the repository has no such file and the pages do
+  if (id.startsWith('-/') && !path.isAbsolute(target) && !fs.existsSync(path.join(proj.dir, id.slice(2)))) {
+    const page = id.slice(2).replace(/\.md$/, '')
+    if (fs.existsSync(path.join(proj.pagesDir, `${page}.md`))) return page
+  }
   if (!id || id === '-' || id.startsWith('-/')) return id
   return currentId(readEvents(proj.eventsFile), id, x => fs.existsSync(path.join(proj.pagesDir, `${x}.md`)))
+}
+
+/** Every page of the project, by id. */
+function pageIds(proj: Project): string[] {
+  const all = (dir: string, rel = ''): string[] =>
+    fs.existsSync(dir)
+      ? fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
+          e.isDirectory()
+            ? all(path.join(dir, e.name), `${rel}${e.name}/`)
+            : e.name.endsWith('.md')
+              ? [`${rel}${e.name.slice(0, -3)}`]
+              : [],
+        )
+      : []
+  return all(proj.pagesDir).sort()
+}
+
+/**
+ * The page a page or file named on the command line is (pageNow), and its file; refused when there
+ * is no such file, naming the pages nearest by name: what writes to a page, or reads its markdown,
+ * never goes to a page nobody shows.
+ */
+function existingPage(proj: Project, target: string): { id: string; file: string } {
+  const id = pageNow(proj, target)
+  if (!id) throw new Error(`no page ${target}`)
+  const file =
+    id === '-' || id.startsWith('-/') ? path.join(proj.dir, id.slice(2)) : path.join(proj.pagesDir, `${id}.md`)
+  if (fs.existsSync(file) && fs.statSync(file).isFile()) return { id, file }
+  const near = closest(id, pageIds(proj)).filter(p => p !== id)
+  throw new Error(
+    `no page ${target} (${relFile(file)})${near.length ? `; nearest: ${near.join(', ')}` : ''}. Pages are named from ${relFile(proj.pagesDir)}, without .md; \`workpad new\` makes one`,
+  )
 }
 
 /** The longest `workpad agent ping --wait` waits, turn or no turn: a background process never lingers. */
@@ -1303,9 +1341,7 @@ switch (cmd) {
     // written: to read a part of a page without its file, before \`set\` replaces it
     const [target, name] = positionals
     if (!target) throw new Error('usage: workpad get <page|file> [<anchor|form>]')
-    const proj = needProject()
-    const file = fileOf(proj, target)
-    if (!fs.existsSync(file)) throw new Error(`no page ${target} (${relFile(file)})`)
+    const { file } = existingPage(needProject(), target)
     const source = fs.readFileSync(file, 'utf8')
     process.stdout.write(name ? `${getBlock(source, name)}\n` : source)
     break
@@ -1317,8 +1353,7 @@ switch (cmd) {
     if (!target || !name || opts.file === undefined)
       throw new Error('usage: workpad set <page|file> <anchor|form> --file <file|->')
     const proj = needProject()
-    const file = fileOf(proj, target)
-    if (!fs.existsSync(file)) throw new Error(`no page ${target} (${relFile(file)})`)
+    const { file } = existingPage(proj, target)
     const source = fs.readFileSync(file, 'utf8')
     const block = findBlock(source, name)
     fs.writeFileSync(file, setBlock(source, name, readInput(opts.file, '--file')))
@@ -1802,6 +1837,9 @@ switch (cmd) {
       throw new Error(
         "usage: workpad append --page <page|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->] [--settles [<form>,…]]",
       )
+    // a page that exists: events for one nobody shows are lost to everyone (a page's path read as a
+    // file of the repository once wrote to `-/design/docking.md`)
+    const page = existingPage(proj, pageOpt).id
     const data = (eventData() ?? {}) as Record<string, unknown>
     if (opts.type === 'chat:message') await keepImages(proj, data)
     // an event without the data its type requires shows nowhere (a chat message with no text):
@@ -1817,7 +1855,7 @@ switch (cmd) {
     let settles: { p: PageStatus; forms: string[] } | null = null
     if (opts.settles !== undefined) {
       if (opts.type !== 'chat:message') throw new Error('--settles goes with a chat message (--type chat:message)')
-      const p = await pageStatus(proj, pageOpt)
+      const p = await pageStatus(proj, page)
       const open = `open on ${p.page} ${p.open.length ? `are ${p.open.join(', ')}` : 'is none'}`
       const named = String(opts.settles)
         .split(',')
@@ -1837,7 +1875,7 @@ switch (cmd) {
     const { me, session } = await whoAmIWithSession(proj)
     // its id alone, for `workpad edit` or a `replaces`: the agent just wrote the rest, and an agent
     // pays for every byte printed (a chat reply echoed back cost its length twice)
-    const event = appendEvent(proj.eventsFile, { page: pageId(proj, pageOpt), type: opts.type, data }, 'cli', me, session)
+    const event = appendEvent(proj.eventsFile, { page, type: opts.type, data }, 'cli', me, session)
     console.log(`appended ${event.id}`)
     if (settles) {
       const { forms, skipped } = settleForms(proj.eventsFile, settles.p, settles.forms, me, event.id)

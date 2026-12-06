@@ -267,7 +267,8 @@ confirmed channel takes these pages on (none becomes yours) and it exits.`,
   EOF
 
 It prints the new event's id (\`appended <id>\`): what \`workpad edit\` and a message's "replaces"
-take; with --settles, then \`settled <forms>\`.`,
+take; with --settles, then \`settled <forms>\`. The page must exist: --page names it as \`workpad get\`
+does (\`plan\`, \`design/docking.md\`, its file); one with no file appends nothing (exit 1).`,
   },
   handled: {
     usage: '<event id> [<event id>…]',
