@@ -27,6 +27,9 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     await proj.close()
   })
 
+  // the page's timers on a clock that runs as ever, but that the test can move on: the 7 s a toast
+  // lasts are skipped rather than waited out
+  await page.clock.install()
   await page.goto(proj.url('q'))
   await page.waitForSelector('main p')
   // the plugin hears a selection only once it has mounted (its button is in the page then): one made
@@ -102,7 +105,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     JSON.stringify({ replyTo: comment.id, text: 'one **more**\n\n```sh\ncd /a/path/that/goes/on/' + 'and-on-'.repeat(30) + '\n```' }),
   )
   await until('the count goes up', async () => (await count()) === 'unread: 2' || null)
-  await page.waitForTimeout(7500)
+  await page.clock.fastForward(7500)
   assert.ok(await toast.isVisible(), 'it stays')
   // its ✕ puts it away, the replies still unread; it comes back with the next one
   await toast.locator('.wp-bar-pill-dismiss').click()

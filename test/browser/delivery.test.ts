@@ -225,6 +225,9 @@ test(
       tries++
       return route.fulfill({ status: 503, body: 'busy' })
     })
+    // the page's timers on a clock that runs as ever, but that the test can move on: the toast's
+    // 7 s below are skipped rather than waited out
+    await page.clock.install()
     await page.goto(proj.url('q'))
     await page.waitForSelector('form[name=pick][data-wp-open]')
     await page.check('input[value=Apples]')
@@ -252,7 +255,7 @@ test(
     await toast.locator('.wp-toast-more').click()
     assert.match((await details.textContent())!, /back in the box/)
     // unfolded, it stays while it is read: past the 7 s it would have had
-    await page.waitForTimeout(7500)
+    await page.clock.fastForward(7500)
     assert.equal(await toast.isVisible(), true, 'unfolded, it stays')
     await toast.locator('.wp-toast-text').click()
     await toast.waitFor({ state: 'detached' })
