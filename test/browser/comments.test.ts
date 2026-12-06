@@ -430,3 +430,51 @@ test('a long thread opens at its newest message and keeps to it, unless the read
   assert.equal(await thread.evaluate(s => s.scrollTop), 0, 'reading back: not moved')
   assert.deepEqual(errors, [])
 })
+
+test("a form's prose takes a comment; its text box doesn't", { timeout: 60000 }, async t => {
+  const proj = await project({
+    config: CONFIG,
+    pages: { q: `# Test\n\n:::form[Ship it?]{name=card}\nA card body with words to select.\n\n:text{name=why}\n\n:button[Start it]\n:::\n` },
+  })
+  const { browser: b, page } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('q'))
+  await page.waitForSelector('.wp-comment-start', { state: 'attached' })
+  const select = (sel: string, word: string) =>
+    page.evaluate(
+      ([sel, word]) => {
+        const el = [...document.querySelectorAll(sel)].find(x => x.textContent!.includes(word))!
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        let n: Text | null
+        while ((n = walker.nextNode() as Text | null) && !n.data.includes(word));
+        const i = n!.data.indexOf(word)
+        const r = document.createRange()
+        r.setStart(n!, i)
+        r.setEnd(n!, i + word.length)
+        getSelection()!.removeAllRanges()
+        getSelection()!.addRange(r)
+      },
+      [sel, word],
+    )
+  await select('form[name=card] p', 'words to select')
+  await page.waitForSelector('.wp-comment-start', { state: 'visible' })
+  await page.click('.wp-comment-start')
+  await page.fill('.wp-comment-new textarea', 'and this?')
+  await page.press('.wp-comment-new textarea', 'Enter')
+  const comment = await until('the comment is in the log', () => proj.events().find(e => e.type === 'comments:new'))
+  assert.equal(comment.data.quote, 'words to select')
+  await page.waitForSelector('.wp-comment-badge')
+
+  // a selection inside the form's text box is editing, not a passage
+  await page.fill('form[name=card] input[name=why], form[name=card] textarea[name=why]', 'typed text')
+  await page.evaluate(() => {
+    const box = document.querySelector<HTMLInputElement>('form[name=card] [name=why]')!
+    box.focus()
+    box.select()
+  })
+  await page.waitForTimeout(300)
+  assert.ok(await page.$eval('.wp-comment-start', b => (b as HTMLElement).hidden), 'no Comment button for a text box')
+})

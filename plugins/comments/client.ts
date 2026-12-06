@@ -454,7 +454,11 @@ function closePopover() {
 
 let pending: { quote: string; before: string; after: string; block: number; at?: string } | null = null
 
-/** A selection inside the page's text (not in a form) → where the Comment button goes. */
+/**
+ * A selection inside the page's text → where the Comment button goes. A form's prose and options are
+ * text like any other (a highlight never touches the markup); only its controls and its bar aren't:
+ * selecting in a box is editing it, and the bar folds the form.
+ */
 function onSelection() {
   main = root.querySelector('main') ?? root
   const sel = getSelection()
@@ -464,7 +468,7 @@ function onSelection() {
   }
   const range = sel.getRangeAt(0)
   const inPage = (n: Node) =>
-    main.contains(n) && !(n instanceof Element ? n : n.parentElement)?.closest('form, input, textarea, select, button')
+    main.contains(n) && !(n instanceof Element ? n : n.parentElement)?.closest('input, textarea, select, button, .wp-window-bar')
   if (!inPage(range.startContainer) || !inPage(range.endContainer)) {
     startButton.hidden = true
     return
@@ -523,7 +527,7 @@ let drag: { pre: HTMLElement; from: HTMLElement; to: HTMLElement } | null = null
 
 const codeLine = (el: EventTarget | null) => {
   const line = el instanceof Element ? el.closest<HTMLElement>('pre .line') : null
-  return line && main.contains(line) && !line.closest('form') ? line : null
+  return line && main.contains(line) ? line : null
 }
 
 /** The lines from `a` to `b`, either way round, as one range. */
