@@ -61,6 +61,7 @@ export const BUILTIN_COMMANDS = new Set([
   'release',
   'url',
   'anchors',
+  'get',
   'set',
   'docs',
   'events',

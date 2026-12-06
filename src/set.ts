@@ -1,4 +1,5 @@
-// `workpad set`: a block of a page replaced by its name, not by matching its text. The page is
+// `workpad set`: a block of a page replaced by its name, not by matching its text (`workpad get`
+// prints one the same way). The page is
 // parsed (so a form shown as an example in a code fence is never touched), and each block it can
 // replace is found by the anchor a link would use: a heading's slug for its section (up to the next
 // heading of the same or a higher level), `<type>:<name>` for a named block (`form:logger`,
@@ -109,6 +110,12 @@ export function findBlock(source: string, name: string): SourceBlock {
   throw new Error(
     `no block ${hashOf(id)} on the page${blocks.length ? `; it has:\n${list(blocks)}` : ', nor any other with a name'}`,
   )
+}
+
+/** The markdown of the block `name` names, as written in `source` (`workpad get`). */
+export function getBlock(source: string, name: string): string {
+  const block = findBlock(source, name)
+  return source.slice(block.from, block.to)
 }
 
 /** `source` with the block `name` names replaced by `markdown` (its trailing blank lines left off). */

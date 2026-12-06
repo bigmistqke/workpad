@@ -52,7 +52,7 @@ import { markdownFiles, migrate } from '../src/migrate.ts'
 import { OLD, machineSteps, oldProjectDir, projectSteps } from '../src/rename.ts'
 import { anchorsOf, hashOf, nearest, type Anchor } from '../src/anchors.ts'
 import { splitPart } from '../src/parts.ts'
-import { findBlock, setBlock } from '../src/set.ts'
+import { findBlock, getBlock, setBlock } from '../src/set.ts'
 import { chatNames } from '../src/pages/markdown.ts'
 import { projectToken } from '../src/auth.ts'
 import { PACKAGE_DIR, packagePath } from '../src/package.ts'
@@ -1296,6 +1296,18 @@ switch (cmd) {
     if (!anchors.length) console.error(`workpad: nothing on ${id} has an anchor`)
     for (const a of anchors)
       console.log(`${hashOf(a.id)}  ${a.kind}${a.label !== a.id.slice(a.kind.length + 1) ? `  ${a.label}` : ''}`)
+    break
+  }
+  case 'get': {
+    // a page's markdown, or one block of it by name (a form, a heading's section, a named block), as
+    // written: to read a part of a page without its file, before \`set\` replaces it
+    const [target, name] = positionals
+    if (!target) throw new Error('usage: workpad get <page|file> [<anchor|form>]')
+    const proj = needProject()
+    const file = fileOf(proj, target)
+    if (!fs.existsSync(file)) throw new Error(`no page ${target} (${relFile(file)})`)
+    const source = fs.readFileSync(file, 'utf8')
+    process.stdout.write(name ? `${getBlock(source, name)}\n` : source)
     break
   }
   case 'set': {

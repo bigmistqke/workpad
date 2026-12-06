@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { blocksOf, findBlock, setBlock } from './set.ts'
+import { blocksOf, findBlock, getBlock, setBlock } from './set.ts'
 
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 
@@ -165,4 +165,13 @@ test('workpad set: a form, a section and a chat replaced from a file or stdin; a
   } finally {
     p.close()
   }
+})
+
+test('a block read by name is what set would replace, as written', () => {
+  const at = PAGE.indexOf(':::form{name=logger}\n:radio')
+  const after = PAGE.indexOf(':::\n\n```md') + 3
+  assert.equal(getBlock(PAGE, '#form:logger'), PAGE.slice(at, after))
+  assert.equal(getBlock(PAGE, 'notes'), ':::chat{name=notes}\nTalk here.\n:::')
+  assert.throws(() => getBlock(PAGE, 'logger'), /logger fits 2 blocks/)
+  assert.throws(() => getBlock(PAGE, 'nothing'), /no block #nothing/)
 })

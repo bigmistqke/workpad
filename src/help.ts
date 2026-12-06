@@ -105,6 +105,16 @@ opencode()). Alone, it says your id and your name.
     details:
       "Headings by their slug (`#open-questions`), and `#<type>:<name>` for the rest: `#form:logger`, `#chat:notes`, `#tab:intro`, `#details:why`. A chat message is `#message:<event id>`, not listed. The page can be another project's: name its file.",
   },
+  get: {
+    usage: '<page|file> [<anchor|form>]',
+    summary: "print a page's markdown, or one block of it by its name: a form, a heading's section, a chat or other named block",
+    details: `The block is found as \`workpad set\` finds it (see its help): by its anchor, \`#form:logger\`,
+\`#open-questions\` for a heading's section, \`#chat:notes\`, or a bare name when only one block has it.
+It prints the block as written, to read it before replacing it with \`workpad set\`. Without a
+name, the whole page. A name the page doesn't have exits 1, listing the blocks it has.
+
+  workpad get plan '#form:logger'`,
+  },
   set: {
     usage: '<page|file> <anchor|form> --file <file|->',
     summary: "replace one block of a page by its name: a form, a heading's section, a chat or other named block",
