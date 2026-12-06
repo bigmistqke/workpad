@@ -2,7 +2,9 @@
    one (data-wp-tab), the first. The others are hidden and, unless `same-height`, flattened to no
    height, so the pane is as tall as the item showing. Flattened, not taken out (display: none):
    what is in them keeps its width and its place, for what measures it while it doesn't show (an
-   editor, a terminal, a link's target before it is shown). */
+   editor, a terminal, a link's target before it is shown). Once the browser marks one, the others
+   not `same-height` are hidden until found (client.ts), which hides them as well, and they stay
+   visible to Find-in-page: which leaves out what is `visibility: hidden`. */
 .wp-tabs {
   display: grid;
   outline: none;
@@ -21,7 +23,7 @@
   margin-bottom: 0;
 }
 .wp-tabs-window:not([data-wp-tab]) > .wp-window-body > .wp-tabs > .wp-tabs-item:not(:first-child),
-.wp-tabs-window[data-wp-tab] > .wp-window-body > .wp-tabs > .wp-tabs-item:not([data-wp-current]) {
+.wp-tabs-window[data-wp-tab] > .wp-window-body > .wp-tabs > .wp-tabs-item:not([data-wp-current], [hidden='until-found']) {
   visibility: hidden;
 }
 .wp-tabs-window:not([data-wp-tab]) > .wp-window-body > .wp-tabs:not(.wp-tabs-same-height) > .wp-tabs-item:not(:first-child),

@@ -5,8 +5,14 @@
 // aria-selected and tabindex. Switching tabs is not a change to the page. The pane is as tall as the
 // item showing (style.css), so a switch can change the page's length; where the page is then is the
 // browser's (its scroll anchoring, and the end of a page that got shorter), never moved from here.
+//
+// The items not showing are hidden until found (`hidden="until-found"`): the browser's Find-in-page
+// and a link's #fragment reach what is in them, and the item holding it shows (`beforematch`, which
+// the page's own links and jumps fire too: src/client/scroll.ts). Not with `same-height`, whose items
+// not showing still take their room (style.css): hidden until found, they would take none; there a
+// link or a jump to one shows it by `wp-reveal`, and Find-in-page doesn't reach it.
 import type { Api, PageHandle, PluginMount } from '../../src/define'
-import { setAttr } from '../../src/client/dom'
+import { setAttr, setUntilFound } from '../../src/client/dom'
 
 const windows = () => [...document.querySelectorAll<HTMLElement>('#wp-main .wp-tabs-window')]
 const items = (win: HTMLElement) => [
@@ -31,7 +37,11 @@ function show(win: HTMLElement, place: number, i: number, focus = false) {
   i = Math.min(Math.max(i, 0), n - 1)
   at.set(place, { key: all[i]?.dataset.key ?? null, index: i })
   setAttr(win, 'data-wp-tab', String(i))
-  all.forEach((item, k) => item.toggleAttribute('data-wp-current', k === i))
+  const sameHeight = !!all[0]?.parentElement?.classList.contains('wp-tabs-same-height')
+  all.forEach((item, k) => {
+    item.toggleAttribute('data-wp-current', k === i)
+    setUntilFound(item, !sameHeight && k !== i)
+  })
   const tabs = tabsOf(win)
   tabs.forEach((tab, k) => {
     setAttr(tab, 'aria-selected', String(k === i))
@@ -77,11 +87,23 @@ const mount: PluginMount = (_el: HTMLElement, _handle: PageHandle, core: Api) =>
     const to = button.dataset.tabs!
     step(win, to === 'prev' || to === 'next' ? to : Number(to))
   })
-  // a link to an item, or to something in one, that doesn't show: that item shows
+  // an item not showing, or something in it, found or linked to: that item shows. Hidden until
+  // found, the browser says so (beforematch); with the same height, the page (wp-reveal)
+  const showItem = (item: HTMLElement) => {
+    const win = item.closest<HTMLElement>('.wp-tabs-window')
+    if (win) step(win, items(win).indexOf(item))
+  }
+  document.addEventListener('beforematch', e => {
+    const item = e.target as HTMLElement
+    if (item.matches?.('.wp-tabs-item')) showItem(item)
+  })
   document.addEventListener('wp-reveal', e => {
-    const item = (e.target as Element).closest?.<HTMLElement>('.wp-tabs-item')
-    const win = item?.closest<HTMLElement>('.wp-tabs-window')
-    if (item && win) step(win, items(win).indexOf(item))
+    for (
+      let item = (e.target as Element).closest?.<HTMLElement>('.wp-tabs-item');
+      item;
+      item = item.parentElement?.closest<HTMLElement>('.wp-tabs-item') ?? null
+    )
+      if (item.parentElement?.classList.contains('wp-tabs-same-height')) showItem(item)
   })
   document.addEventListener('keydown', e => {
     if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.metaKey || e.ctrlKey || e.altKey) return

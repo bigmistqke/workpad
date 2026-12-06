@@ -57,7 +57,7 @@ test(
     const showing = (win: typeof ab) =>
       win.evaluate(w =>
         [...w.querySelectorAll<HTMLElement>('.wp-tabs-item')]
-          .filter(i => getComputedStyle(i).visibility === 'visible')
+          .filter(i => !i.hasAttribute('hidden') && getComputedStyle(i).visibility === 'visible')
           .map(i => i.textContent!.trim().split('\n')[0].replace(/\s+/g, ' ')),
       )
     const labels = (win: typeof ab) => win.locator('[role=tab]').allTextContents().then(x => x.map(s => s.trim()))
