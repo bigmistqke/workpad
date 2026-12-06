@@ -12,12 +12,17 @@
 // Folding only hides: a folded open form still waits for its answer, and a folded chat still counts
 // its unread messages in its bar. Which are folded is the reader's, kept in this browser per page and
 // window (`form:<name>`, `chat:<name>`, `decided:<name>`), across reloads and the page's updates.
-// Going to a window (☰, the bar's pills, a link) unfolds it and what holds it (`unfoldTo`). Nothing
-// folds on a page without its chrome or on one part shown alone, nor a window in a chat's messages.
+// What a fold hides (a form's question, a chat's messages: `partsOf`) is hidden until found
+// (`hidden="until-found"`, base.css), so the browser's Find-in-page and a link's #fragment reach it;
+// the browser then says so (`beforematch`) and the window unfolds. Going to a window (☰, the bar's
+// pills, a link: scroll.ts) unfolds it and what holds it (`unfoldTo`): by `beforematch` too when the
+// target is in what is hidden, by `wp-reveal` when it is the window itself or what a fold leaves
+// showing (its bar, a form's chats). Nothing folds on a page without its chrome or on one part shown
+// alone, nor a window in a chat's messages.
 import type { Api } from '../../define.ts'
 import { partOfPath } from '../../parts.ts'
 import { bare } from '../base'
-import { setAttr } from '../dom'
+import { setAttr, setUntilFound } from '../dom'
 
 // those that can fill it: the windows with the button (a chat's or a form's has none)
 const windows = () =>
@@ -112,6 +117,20 @@ export function setDecidedOpen(form: HTMLFormElement, by: string | null) {
   storeFolds()
 }
 
+/**
+ * What a window's fold hides, and what could be: a chat's messages and box (its home); a form's body,
+ * or, when it has chats, the rest of it (the question: its chats stay, the talk about it going on).
+ */
+function partsOf(win: HTMLElement): { hides: Element[]; could: Element[] } {
+  const home = win.querySelector(':scope > .wp-chat-home')
+  if (!win.matches('form')) return { hides: home ? [home] : [], could: home ? [home] : [] }
+  const body = win.querySelector(':scope > .wp-form-body')
+  if (!body) return { hides: [], could: [] }
+  const rest = [...body.children]
+  const question = rest.filter(el => !el.matches('.wp-form-chat'))
+  return { hides: question.length < rest.length ? question : [body], could: [body, ...rest] }
+}
+
 /** Each window's fold as kept: drawn again (page/waiting.ts, once a question was decided or opened). */
 export function applyFolds() {
   const on = folding()
@@ -121,6 +140,10 @@ export function applyFolds() {
     const decided = win.hasAttribute('data-wp-decided')
     const folded = on && !decided && isFolded(win)
     win.toggleAttribute('data-wp-collapsed', folded)
+    // what it hides, hidden until found; a chat a finished question opened under it shows whole
+    const { hides, could } = partsOf(win)
+    const hiding = folded && !win.closest('form[data-wp-folded]')
+    for (const el of could) setUntilFound(el, hiding && hides.includes(el))
     const chevron = win.querySelector<HTMLButtonElement>(':scope > .wp-window-bar > [data-wp-unfold]')
     if (!chevron) continue
     // a chat a finished question opened under it shows whole (waiting.ts)
@@ -177,7 +200,10 @@ export function trackWindows(api: Api) {
     e.preventDefault()
     chevron.click()
   })
-  // going to something by a link (#form:…, #chat:…, #message:…), a pill's jump: what folds it unfolds
+  // what a fold hides found (Find-in-page, a #fragment, the page's own jumps into it): what folds
+  // it unfolds; and going to the window itself or what a fold leaves showing (#form:…, #chat:…, a
+  // message in a form's chat, a pill's jump)
+  document.addEventListener('beforematch', e => unfoldTo(e.target as Element))
   document.addEventListener('wp-reveal', e => unfoldTo(e.target as Element))
   // a chat drawn (plugins/chat): its fold
   document.addEventListener('wp-chat-window', () => applyFolds())

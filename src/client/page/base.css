@@ -2693,6 +2693,23 @@ button.wp-count-pill:is(:hover, :focus-visible) {
 .wp-window[data-wp-collapsed] > .wp-window-bar > .wp-window-fold svg {
   rotate: 0deg;
 }
+/* what a fold hides (window.ts: a form's question, a chat's messages and box) is hidden until found,
+   so the browser's Find-in-page and a #fragment reach it, and unfold the window. The browser keeps
+   such a part's box, its content sized to nothing: taken out of the flow (a form's gap doesn't count
+   it), its own box made empty and clipped (no padding, border, set size or shadow drawn), it takes no
+   room and shows nothing, as display: none would. Not visibility: hidden, which Find-in-page leaves
+   out */
+.wp-window[data-wp-collapsed] > :is(.wp-form-body, .wp-chat-home)[hidden='until-found'],
+.wp-window[data-wp-collapsed] > .wp-form-body > [hidden='until-found'] {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  clip-path: inset(50%);
+}
 form[data-wp-folded] .wp-chat-window > .wp-window-bar > .wp-window-fold svg {
   rotate: 90deg;
 }

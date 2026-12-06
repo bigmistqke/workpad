@@ -96,9 +96,11 @@ form.wp-form.wp-window {
 /* folded to its bar (src/client/page/window.ts marks it data-wp-collapsed: the reader's chevron or a
    click on the bar; a parked form, marked data-wp-parked while unanswered, starts so). Its bar keeps
    its title and where it stands; a finished form folds its own way (base.css form[data-wp-folded]).
-   Only the question folds: its chats (.wp-form-chat) stay, under the bar, the talk about it going on */
-form.wp-form[data-wp-collapsed]:not([data-wp-decided]) > .wp-form-body:not(:has(> .wp-form-chat)),
-form.wp-form[data-wp-collapsed]:not([data-wp-decided]) > .wp-form-body > :not(.wp-form-chat) {
+   Only the question folds: its chats (.wp-form-chat) stay, under the bar, the talk about it going on.
+   window.ts hides the question until found (base.css); until it has, a part an update just drew is
+   taken out here */
+form.wp-form[data-wp-collapsed]:not([data-wp-decided]) > .wp-form-body:not(:has(> .wp-form-chat), [hidden='until-found']),
+form.wp-form[data-wp-collapsed]:not([data-wp-decided]) > .wp-form-body > :not(.wp-form-chat, [hidden='until-found']) {
   display: none;
 }
 /* the chat right under the bar: no room between them, the band's top rule the bar's */

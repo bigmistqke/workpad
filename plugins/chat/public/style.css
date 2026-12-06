@@ -224,8 +224,9 @@ html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
 }
 /* folded to its bar by the reader (src/client/page/window.ts marks it data-wp-collapsed): its
    messages and box go, its bar stays with the unread badge. One a finished question opened under
-   it shows whole (page/waiting.ts) */
-.wp-chat-window[data-wp-collapsed]:not(form[data-wp-folded] *) > .wp-chat-home {
+   it shows whole (page/waiting.ts). window.ts hides them until found (base.css); until it has, they
+   are taken out here */
+.wp-chat-window[data-wp-collapsed]:not(form[data-wp-folded] *) > .wp-chat-home:not([hidden='until-found']) {
   display: none;
 }
 .wp-chat-window[data-wp-collapsed]:not(form[data-wp-folded] *) > .wp-window-bar {
