@@ -17,7 +17,7 @@
 // `data-wp-docked`); a click on it, or ↘ again, brings it back. The panel draws the chat's messages
 // and box again (`view`), from the same messages, with the same draft. Its chevron, last in the bar,
 // folds it to its bar and unfolds it (src/client/page/window.ts).
-import { createEffect, createMemo, createSignal, For, getOwner, Loading, onSettled, runWithOwner, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, getOwner, Loading, onSettled, runWithOwner, Show, untrack } from 'solid-js'
 import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from './index'
 import type { Delivery, WpEvent } from '@bigmistqke/workpad'
@@ -398,11 +398,18 @@ function Chat(props: ChatProps) {
         kept = { top: scroller.scrollTop, end: scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40 }
     }
     scroller.addEventListener('scroll', remember)
+    // only on its coming back: `open` is set again on a window already open (a jump opens every
+    // details around its target), and its list, just scrolled to the target, stays there
+    let shown = scroller.clientHeight > 0
     const unfolds = new MutationObserver(() => {
-      if (!scroller.clientHeight) return
+      const was = shown
+      shown = scroller.clientHeight > 0
+      if (!shown || was) return
       scroller.scrollTop = kept.end ? scroller.scrollHeight : kept.top
     })
-    unfolds.observe(win!, { attributes: true, attributeFilter: ['data-wp-collapsed', 'data-wp-docked'] })
+    unfolds.observe(win!, { attributes: true, attributeFilter: ['open', 'data-wp-docked'] })
+    // folded to its bar by the reader (its details closed: src/client/page/window.ts)
+    const folded = () => win instanceof HTMLDetailsElement && !win.open
     // the hint for Alt + wheel (style.css) shows while the pointer is over the chat window, where there is
     // something to scroll to and the list is not already scrolling by itself
     const hint = (on: boolean) =>
@@ -411,7 +418,8 @@ function Chat(props: ChatProps) {
         on &&
           !props.fill &&
           !home.closest('.wp-chat-bubble') &&
-          !['data-wp-focus', 'data-wp-docked', 'data-wp-collapsed'].some(a => win!.hasAttribute(a)) &&
+          !['data-wp-focus', 'data-wp-docked'].some(a => win!.hasAttribute(a)) &&
+          !folded() &&
           scroller.scrollHeight > scroller.clientHeight + 2,
       )
     // Alt (Option) and the wheel over the chat scroll its messages without putting it in focus: the
@@ -434,7 +442,7 @@ function Chat(props: ChatProps) {
       if (delta) speed = delta
       if (!same) toChat = e.altKey
       if (!toChat || props.fill || home.closest('.wp-chat-bubble')) return
-      if (['data-wp-focus', 'data-wp-docked', 'data-wp-collapsed'].some(a => win!.hasAttribute(a))) return
+      if (['data-wp-focus', 'data-wp-docked'].some(a => win!.hasAttribute(a)) || folded()) return
       if (scroller.scrollHeight <= scroller.clientHeight) return
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? scroller.clientHeight : 1
       e.preventDefault()
@@ -645,80 +653,86 @@ function Chat(props: ChatProps) {
   // its messages and box where it is
   const home = view(false)
 
+  // the page's window (base.css .wp-window): on its own, a framed window; in a form, a band across
+  // the form's window, edge to edge. A <details> (.wp-fold), its bar the summary: the browser folds
+  // its messages and box to the bar (src/client/page/window.ts keeps the reader's fold), and opens
+  // it for Find-in-page and a #fragment into it. Filling what holds it (`fill`, set when it is
+  // drawn): no frame and no bar, nothing to fold, so no details
+  const classes = props.form ? 'wp-window wp-window-band wp-chat-window' : 'wp-window wp-chat-window'
+  if (untrack(() => props.fill))
+    return (
+      <div
+        ref={el => (win = el)}
+        class={classes}
+        data-chat={props.chat}
+        data-title={chatTitle(props)}
+        data-form={props.form ?? undefined}
+        data-wp-fill=""
+      >
+        <div class="wp-chat-home">{home}</div>
+      </div>
+    )
   return (
-    // the page's window (base.css .wp-window): on its own, a framed window; in a form, a band across
-    // the form's window, edge to edge. Filling what holds it (`fill`): no frame and no bar
-    <div
+    <details
       ref={el => (win = el)}
-      class={props.form ? 'wp-window wp-window-band wp-chat-window' : 'wp-window wp-chat-window'}
+      open
+      class={`${classes} wp-fold`}
       data-chat={props.chat}
       data-title={chatTitle(props)}
       data-form={props.form ?? undefined}
-      data-wp-fill={props.fill ? '' : undefined}
     >
-      <Show when={!props.fill}>
-        {/* data-wp-scroll-hint-text: what the bar hints at while the pointer is on the messages'
-          background (style.css draws it as generated content, so it is no text of the bar) */}
-        <div class="wp-window-bar" data-wp-scroll-hint-key={scrollKey} data-wp-scroll-hint-text="+ scroll">
-          {/* folds the window to its bar and unfolds it, as a click on the bar does: the reader's,
-            kept in this browser (src/client/page/window.ts, which also hides it where nothing folds); a
-            span as a button, as a form's chevron is (plugins/form), the chat being in a form too */}
-          <span
-            role="button"
-            tabindex="0"
-            class="wp-window-button wp-window-fold"
-            data-wp-unfold
-            aria-expanded="true"
-            title="Fold"
-            aria-label="Fold"
-            innerHTML={FOLD_ICON}
-          />
-          <span class="wp-window-name">
-            {/* in a form, a speech bubble for its title: the form's bar names the question; its
-              title is said to a screen reader and on hover, and in the dock */}
-            <Show when={props.form} fallback={<span class="wp-window-title">{chatTitle(props)}</span>}>
-              <span
-                class="wp-chat-icon"
-                role="img"
-                aria-label={`chat ${chatTitle(props)}`}
-                title={chatTitle(props)}
-                innerHTML={CHAT_ICON}
-              />
-            </Show>
-            {/* docked: what is left of it here says where it is (shown while dock.ts marks the
-              window `data-wp-docked`); a click on the bar brings it back */}
-            <span class="wp-chat-docked-note">in the dock</span>
-          </span>
-          {/* how many are unread: the badge (base.css .wp-unread-badge), left of the ↘ */}
-          <Show when={fresh()}>{n => <span class="wp-unread-badge">{n()}</span>}</Show>
-          {/* lit while it is in the dock; a page without its chrome has no dock */}
-          {!bare() && (
-            <button
-              type="button"
-              class="wp-window-button"
-              data-wp-chat-dock
-              data-wp-frame="dock-button"
-              title="Dock it: keep it at the bottom right while you scroll"
-              aria-label="dock"
-              onClick={dock}
-              innerHTML={DOCK_ICON}
+      {/* data-wp-scroll-hint-text: what the bar hints at while the pointer is on the messages'
+        background (style.css draws it as generated content, so it is no text of the bar) */}
+      <summary class="wp-window-bar" data-wp-scroll-hint-key={scrollKey} data-wp-scroll-hint-text="+ scroll">
+        {/* folds the window to its bar and unfolds it, as a click on the bar does: the reader's,
+          kept in this browser (src/client/page/window.ts, which also hides it where nothing folds).
+          Only a sign: the bar is the control, the summary of the window's details */}
+        <span class="wp-window-button wp-window-fold" data-wp-unfold aria-hidden="true" title="Fold" innerHTML={FOLD_ICON} />
+        <span class="wp-window-name">
+          {/* in a form, a speech bubble for its title: the form's bar names the question; its
+            title is said to a screen reader and on hover, and in the dock */}
+          <Show when={props.form} fallback={<span class="wp-window-title">{chatTitle(props)}</span>}>
+            <span
+              class="wp-chat-icon"
+              role="img"
+              aria-label={`chat ${chatTitle(props)}`}
+              title={chatTitle(props)}
+              innerHTML={CHAT_ICON}
             />
-          )}
-          {/* puts the chat in focus and back (a press on their background does too) */}
+          </Show>
+          {/* docked: what is left of it here says where it is (shown while dock.ts marks the
+            window `data-wp-docked`); a click on the bar brings it back */}
+          <span class="wp-chat-docked-note">in the dock</span>
+        </span>
+        {/* how many are unread: the badge (base.css .wp-unread-badge), left of the ↘ */}
+        <Show when={fresh()}>{n => <span class="wp-unread-badge">{n()}</span>}</Show>
+        {/* lit while it is in the dock; a page without its chrome has no dock */}
+        {!bare() && (
           <button
             type="button"
             class="wp-window-button"
-            data-wp-chat-focus
-            title={focus() ? 'Unfocus the chat' : 'Focus the chat'}
-            aria-label={focus() ? 'Unfocus the chat' : 'Focus the chat'}
-            aria-pressed={focus() ? 'true' : 'false'}
-            onClick={toggle}
-            innerHTML={FOCUS_ICON}
+            data-wp-chat-dock
+            data-wp-frame="dock-button"
+            title="Dock it: keep it at the bottom right while you scroll"
+            aria-label="dock"
+            onClick={dock}
+            innerHTML={DOCK_ICON}
           />
-        </div>
-      </Show>
+        )}
+        {/* puts the chat in focus and back (a press on their background does too) */}
+        <button
+          type="button"
+          class="wp-window-button"
+          data-wp-chat-focus
+          title={focus() ? 'Unfocus the chat' : 'Focus the chat'}
+          aria-label={focus() ? 'Unfocus the chat' : 'Focus the chat'}
+          aria-pressed={focus() ? 'true' : 'false'}
+          onClick={toggle}
+          innerHTML={FOCUS_ICON}
+        />
+      </summary>
       <div class="wp-chat-home">{home}</div>
-    </div>
+    </details>
   )
 }
 

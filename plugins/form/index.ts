@@ -207,7 +207,10 @@ const form: Block = {
           </div>`
     // the form is a window (base.css .wp-window): its bar holds its title (its label, a grid's card's
     // when the form is an item of one; else takeTitle) and where it stands (.wp-form-state, said by
-    // the page from the core's marks); its body the rest, its chats bands across it
+    // the page from the core's marks); its body the rest, its chat a band across it, under the body.
+    // The bar is the summary of a <details> (.wp-fold) that holds the body, so the browser folds the
+    // question to the bar (src/client/page/window.ts keeps the reader's fold) and opens it for
+    // Find-in-page and a #fragment into it. The chat is outside it: a folded question's talk goes on
     // the badges that end a title (base.css .wp-title-end) leave it for the bar's right, stacked over
     // where the form stands: two marks side by side crowded the title
     const [badges, titleHtml] = titleEnd(c.label ?? (titleNodes ? await c.toHtml(titleNodes) : ''))
@@ -222,13 +225,16 @@ const form: Block = {
     const parked = 'parked' in c.attrs
     return html`${!id ? anchorTaken('form', name) : ''}
       <form name="${name}" class="wp-form wp-window" ${id ? html` id="${id}"` : ''}${parked ? raw(' data-parked') : ''}>
-        <div class="wp-window-bar wp-form-bar">
-          <span role="button" tabindex="0" class="wp-window-button wp-window-fold" data-wp-unfold aria-expanded="true" title="Fold" aria-label="Fold">${FOLD}</span
-          ><span class="wp-window-name">${title}</span><span class="wp-form-marks">${badges && raw(badges)}<span class="wp-window-state wp-form-state"></span></span>
-        </div>
-        <div class="wp-window-body wp-form-body">
-          ${raw(body)}${!hasButton && html`<p><button class="wp-primary">Send</button></p>`}${thread}
-        </div>
+        <details class="wp-fold" open>
+          <summary class="wp-window-bar wp-form-bar">
+            <span class="wp-window-button wp-window-fold" data-wp-unfold aria-hidden="true" title="Fold">${FOLD}</span
+            ><span class="wp-window-name">${title}</span><span class="wp-form-marks">${badges && raw(badges)}<span class="wp-window-state wp-form-state"></span></span>
+          </summary>
+          <div class="wp-window-body wp-form-body">
+            ${raw(body)}${!hasButton && html`<p><button class="wp-primary">Send</button></p>`}
+          </div>
+        </details>
+        ${thread}
       </form>`
   },
 }

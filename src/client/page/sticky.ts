@@ -5,19 +5,23 @@
 // again when a details opens or closes, the window resizes, or the page updates. The header's height
 // is the page's too (--wp-nav-height). Closing a details by
 // its title while the title is stuck (its start is above the view) scrolls back to it, so the
-// reader lands at the title, not somewhere far below where the content was.
+// reader lands at the title, not somewhere far below where the content was. A window's fold
+// (.wp-fold, its bar the summary: page/window.ts) is none of these: its bar sticks its own way, or not.
+
+/** A details whose summary is a title of the page: not a window's fold. */
+const TITLED = 'details:not(.wp-fold)'
 
 function place(body: HTMLElement) {
   const nav = document.querySelector<HTMLElement>('.wp-nav')
   const base = nav ? nav.getBoundingClientRect().height : 0
   document.documentElement.style.setProperty('--wp-nav-height', `${base}px`)
-  for (const summary of body.querySelectorAll<HTMLElement>('details > summary')) {
+  for (const summary of body.querySelectorAll<HTMLElement>(`${TITLED} > summary`)) {
     let top = base,
       depth = 0
     for (
-      let d = summary.parentElement!.parentElement?.closest('details');
+      let d = summary.parentElement!.parentElement?.closest<HTMLDetailsElement>(TITLED);
       d && body.contains(d);
-      d = d.parentElement?.closest('details')
+      d = d.parentElement?.closest<HTMLDetailsElement>(TITLED)
     ) {
       const outer = d.querySelector<HTMLElement>(':scope > summary')
       if (outer && d.open) top += outer.getBoundingClientRect().height
@@ -33,7 +37,7 @@ function place(body: HTMLElement) {
 function keepTitle(e: MouseEvent) {
   const summary = (e.target as HTMLElement).closest?.('summary')
   const details = summary?.parentElement
-  if (!summary || !(details instanceof HTMLDetailsElement) || !details.open) return
+  if (!summary || !(details instanceof HTMLDetailsElement) || !details.matches(TITLED) || !details.open) return
   const top = parseFloat(summary.style.getPropertyValue('--wp-sticky-top')) || 0
   // stuck: the details starts above where its title is held
   if (details.getBoundingClientRect().top >= top - 1) return

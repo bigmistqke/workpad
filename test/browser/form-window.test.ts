@@ -78,7 +78,7 @@ test('form window: its bar holds the title and the state; chats are bands across
 
   // a window: framed all round, its bar on top with the title (taken out of the body) and the state
   assert.ok(await form.evaluate(f => f.classList.contains('wp-window')))
-  const bar = form.locator(':scope > .wp-form-bar')
+  const bar = form.locator(':scope > .wp-fold > .wp-form-bar')
   assert.equal(await bar.locator('.wp-window-title').textContent(), 'Which logger?')
   // only the first sentence: the rest stays at the top of the body, in bold as written
   assert.equal((await form.locator('.wp-form-body > p').first().textContent())!.trim(), 'The one we keep for years.')
@@ -116,8 +116,9 @@ test('form window: its bar holds the title and the state; chats are bands across
   const chats = form.locator('.wp-chat-window')
   assert.deepEqual(await chats.evaluateAll(cs => cs.map(c => (c as HTMLElement).dataset.chat)), ['logger/pick', 'logger'])
   assert.deepEqual(await chats.evaluateAll(cs => cs.map(c => (c as HTMLElement).dataset.form)), ['logger', 'logger'])
-  const order = await form.locator('.wp-form-body').evaluate(body =>
-    [...body.children].map(el =>
+  // the question's parts, then its own chat, after the fold that holds the question
+  const order = await form.evaluate(f =>
+    [...f.querySelector(':scope > .wp-fold > .wp-form-body')!.children, ...f.querySelectorAll(':scope > .wp-form-chat')].map(el =>
       el.classList.contains('wp-form-chat') ? `chat:${el.querySelector<HTMLElement>('[data-chat]')?.dataset.chat}` : (el.textContent ?? '').trim().slice(0, 12),
     ),
   )

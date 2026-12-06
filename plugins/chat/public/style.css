@@ -222,14 +222,10 @@ html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
 .wp-chat-window[data-wp-docked] > .wp-window-bar:hover .wp-chat-docked-note {
   color: var(--text);
 }
-/* folded to its bar by the reader (src/client/page/window.ts marks it data-wp-collapsed): its
-   messages and box go, its bar stays with the unread badge. One a finished question opened under
-   it shows whole (page/waiting.ts). window.ts hides them until found (base.css); until it has, they
-   are taken out here */
-.wp-chat-window[data-wp-collapsed]:not(form[data-wp-folded] *) > .wp-chat-home:not([hidden='until-found']) {
-  display: none;
-}
-.wp-chat-window[data-wp-collapsed]:not(form[data-wp-folded] *) > .wp-window-bar {
+/* folded to its bar by the reader (src/client/page/window.ts closes the window's details, whose
+   summary its bar is): its messages and box go, its bar stays with the unread badge. One a finished
+   question opened under it shows whole (page/waiting.ts) */
+details.wp-chat-window:not([open]) > .wp-window-bar {
   border-bottom: 0;
 }
 /* the messages the reader came for (☰'s row for the chat, outline.ts): marked on their left */

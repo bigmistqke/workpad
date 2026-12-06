@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright'
+import { chromium, type Browser, type BrowserContextOptions, type Locator, type Page } from 'playwright'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 
@@ -217,3 +217,10 @@ export async function until<T>(what: string, check: () => T | Promise<T>, timeou
     await new Promise(r => setTimeout(r, 100))
   }
 }
+
+/**
+ * Whether a window (an open form's, a chat's) is folded to its bar: its fold, the details its bar is
+ * the summary of (src/client/page/window.ts), closed. A chat's window is that details itself.
+ */
+export const folded = (win: Locator): Promise<boolean> =>
+  win.evaluate(w => !(w.matches('details') ? (w as HTMLDetailsElement) : w.querySelector<HTMLDetailsElement>(':scope > details.wp-fold')!).open)

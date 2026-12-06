@@ -553,17 +553,19 @@ hr::after {
   }
 }
 
-/* a <details>: a quiet, collapsible section rather than a box */
-details {
+/* a <details>: a quiet, collapsible section rather than a box. Not a window's fold (.wp-fold: its bar
+   the summary, page/window.ts), which is the window's frame: :where keeps these as specific as
+   `details` alone */
+details:where(:not(.wp-fold)) {
   margin: var(--gap-block) 0;
   border-top: var(--hairline) solid var(--border);
   border-bottom: var(--hairline) solid var(--border);
 }
-details + details {
+details:where(:not(.wp-fold)) + details:where(:not(.wp-fold)) {
   margin-top: calc(0px - var(--gap-block));
   border-top: 0;
 }
-details > summary {
+details:where(:not(.wp-fold)) > summary {
   cursor: pointer;
   list-style: none;
   padding: 0.5em 0;
@@ -573,12 +575,12 @@ details > summary {
   gap: 0.6em;
   align-items: baseline;
 }
-details > summary::-webkit-details-marker {
+details:where(:not(.wp-fold)) > summary::-webkit-details-marker {
   display: none;
 }
 /* the chevron of the windows' fold (icons.ts FOLD_ICON), drawn as a mask in the text's muted colour:
    › closed, turned down open */
-details > summary::before {
+details:where(:not(.wp-fold)) > summary::before {
   content: '';
   width: 14px;
   height: 14px;
@@ -588,23 +590,23 @@ details > summary::before {
   mask: var(--wp-chevron) center / contain no-repeat;
   transition: rotate 0.15s;
 }
-details[open] > summary::before {
+details:where(:not(.wp-fold))[open] > summary::before {
   rotate: 90deg;
 }
 /* hovered, the chevron lights (as a window's does when its bar is hovered), the title stays as it is */
-details > summary:is(:hover, :focus-visible)::before {
+details:where(:not(.wp-fold)) > summary:is(:hover, :focus-visible)::before {
   background: var(--text);
 }
-details > :not(summary) {
+details:where(:not(.wp-fold)) > :not(summary) {
   margin-left: var(--rhythm);
 }
-details[open] > :last-child {
+details:where(:not(.wp-fold))[open] > :last-child {
   margin-bottom: 2em;
 }
 /* an open details' summary stays at the top while its content is read, under the header and the
    summaries of the details around it (sticky.ts says how far down): in the reading area, the
    content and the lists after it, never in the header or what floats over the page */
-.wp-body details[open] > summary {
+.wp-body details:where(:not(.wp-fold))[open] > summary {
   position: sticky;
   top: var(--wp-sticky-top, 0px);
   z-index: var(--wp-sticky-z, 3);
@@ -1187,6 +1189,7 @@ form.wp-form:is(
     [data-wp-state='sending'],
     [data-wp-state='failed']
   )
+  > .wp-fold
   > .wp-form-bar
   > .wp-form-marks
   > .wp-form-state::before {
@@ -1195,7 +1198,7 @@ form.wp-form:is(
 /* settled: answered elsewhere (`workpad settle`), or a question in a message under a form decided
    before it was answered; it asks nothing,
    so no word for its state, and it steps back (decided, it is a finished question's card: below) */
-form[data-wp-settled]:not([data-wp-decided]) > .wp-form-body > :not(.wp-form-settled, .wp-form-chat) {
+form[data-wp-settled]:not([data-wp-decided]) > .wp-fold > .wp-form-body > :not(.wp-form-settled, .wp-form-chat) {
   opacity: var(--wp-step-back);
 }
 /* settled by a chat message: a line at its top links to it */
@@ -1206,7 +1209,7 @@ form[data-wp-settled]:not([data-wp-decided]) > .wp-form-body > :not(.wp-form-set
 }
 /* held: an agent put it on hold (`workpad hold`); it waits on something else, not on the reader,
    so no word for its state; it steps back, and says why at its top */
-form[data-wp-held] > .wp-form-body > :not(.wp-form-held, .wp-form-chat) {
+form[data-wp-held] > .wp-fold > .wp-form-body > :not(.wp-form-held, .wp-form-chat) {
   opacity: var(--wp-step-back);
 }
 .wp-form-held {
@@ -1361,10 +1364,14 @@ form[data-wp-just-sent] .wp-folded-how {
 form[data-wp-folded]:has(> [data-wp-path]:not(.wp-folded)) {
   gap: 0;
 }
-form[data-wp-folded] > [data-wp-path]:not(.wp-folded) {
+form[data-wp-folded] > :is([data-wp-path]:not(.wp-folded, .wp-fold), .wp-fold > [data-wp-path]) {
   display: block !important;
   padding: 0;
   cursor: auto;
+}
+/* a chat written in the question: the way to it goes through the question's fold, which has no box */
+form[data-wp-folded] > .wp-fold[data-wp-path] {
+  display: contents !important;
 }
 form[data-wp-folded] [data-wp-path] > :not([data-wp-path], .wp-chat-window[data-wp-unfolded]) {
   display: none !important;
@@ -1372,11 +1379,6 @@ form[data-wp-folded] [data-wp-path] > :not([data-wp-path], .wp-chat-window[data-
 form[data-wp-folded] .wp-chat-window[data-wp-unfolded] {
   margin: 0;
   border-top: var(--hairline) solid var(--border);
-}
-/* the folded body has no padding to pull its last chat into: the chat ends at the form's edge,
-   its own padding kept, not clipped by the form */
-form[data-wp-folded] > .wp-form-body > .wp-form-chat:last-child {
-  margin-bottom: 0;
 }
 form[data-wp-folded] .wp-chat-window[data-wp-unfolded] > .wp-window-bar {
   cursor: pointer;
@@ -1396,7 +1398,7 @@ form[data-wp-folded] .wp-chat-window[data-wp-unfolded][data-wp-docked] {
    nothing is picked or dimmed. Its own buttons wait for a change (data-wp-send-hidden); then the
    page's Change and Keep (.wp-decided-actions) show. Its line at the top saying it was settled
    gives way to the quote and the bar. */
-form.wp-form[data-wp-decided] > .wp-form-bar > .wp-form-marks > .wp-form-state::before {
+form.wp-form[data-wp-decided] > .wp-fold > .wp-form-bar > .wp-form-marks > .wp-form-state::before {
   content: none;
 }
 .wp-form-decision {
@@ -1416,7 +1418,7 @@ form[data-wp-changing] .wp-form-decision {
   white-space: nowrap;
   min-width: 0;
 }
-form[data-wp-decided] > .wp-form-body > .wp-form-settled {
+form[data-wp-decided] > .wp-fold > .wp-form-body > .wp-form-settled {
   display: none;
 }
 form[data-wp-decided] [data-wp-send-hidden] {
@@ -1434,11 +1436,13 @@ form[data-wp-changing] label[data-wp-given]::after {
 }
 /* the options not picked, a row with an explanation as a whole: back, and up while hovered */
 form[data-wp-decided='answer']:not([data-wp-folded])
+  > .wp-fold
   > .wp-form-body
   :is(li[data-wp-explained], .wp-form-option:not(li[data-wp-explained] *)):not(.wp-chat-window *) {
   transition: opacity var(--speed);
 }
 form[data-wp-decided='answer']:not([data-wp-folded])
+  > .wp-fold
   > .wp-form-body
   :is(li[data-wp-explained], .wp-form-option:not(li[data-wp-explained] *)):not(.wp-chat-window *):not(:has(input:checked), :hover) {
   opacity: var(--wp-step-back);
@@ -1683,16 +1687,19 @@ input.wp-board-search::placeholder {
   overflow-y: auto;
 }
 .wp-columns > * > .wp-window-bar,
+.wp-columns > form > .wp-fold > .wp-window-bar,
 .wp-columns > form[data-wp-folded] > .wp-folded > .wp-folded-bar {
   position: sticky;
   top: 0;
   z-index: 2;
 }
-.wp-columns > * > .wp-window-bar .wp-window-title {
+.wp-columns > * > .wp-window-bar .wp-window-title,
+.wp-columns > form > .wp-fold > .wp-window-bar .wp-window-title {
   margin: 0;
 }
 /* a form's parts keep their height in a column that scrolls, not squeezed to its cap */
-.wp-columns > form.wp-form > * {
+.wp-columns > form.wp-form > *,
+.wp-columns > form.wp-form > .wp-fold > * {
   flex-shrink: 0;
 }
 /* a chat in a form that is a column: its bar stays in place, not stuck under the column's */
@@ -2673,12 +2680,24 @@ button.wp-count-pill:is(:hover, :focus-visible) {
   color: var(--accent);
   font-weight: var(--weight-strong);
 }
-/* the chevron that folds a window to its bar (page/window.ts: an open form's, a chat's): turned
-   down while it is unfolded, › folded. A chat a finished question opened under it is unfolded (its
-   bar folds it back: waiting.ts). None where nothing folds: a page without its chrome or one part
-   alone (data-wp-no-fold), the dock's copy of a chat's messages (its window on the page folds), a
-   docked chat's slim bar */
-/* in front of the title, left of the bar's name */
+/* A window's fold (page/window.ts: an open form's, a chat's): a <details>, its bar the summary, what
+   folds in it. A chat's window is the details; a form's holds one around its bar and its question,
+   with no box of its own, its chat after it. Open, what it holds has none either: laid out as the
+   window's own parts, as if no details were there. Closed, the browser keeps that box with its
+   content skipped and no size, so the bar stands alone and Find-in-page still reaches what is in it.
+   The bar keeps the window's look: none of a summary's marker */
+form.wp-window > .wp-fold,
+.wp-fold[open]::details-content {
+  display: contents;
+}
+.wp-fold > summary::-webkit-details-marker {
+  display: none;
+}
+/* the chevron that folds it, in front of the title, left of the bar's name: turned down while it is
+   unfolded, › folded. A chat a finished question opened under it is unfolded (its bar folds it
+   back: waiting.ts). None where nothing folds: a page without its chrome or one part alone
+   (data-wp-no-fold), the dock's copy of a chat's messages (its window on the page folds), a docked
+   chat's slim bar */
 .wp-window-fold svg {
   transition: rotate 0.15s;
   rotate: 90deg;
@@ -2686,33 +2705,13 @@ button.wp-count-pill:is(:hover, :focus-visible) {
 /* the bar folds on a press (window.ts), so while the pointer is on it, off its buttons and links,
    the chevron shows as when hovered itself: the bar is a handle for it. Not a docked chat's bar,
    which brings the chat back instead */
-:is(form.wp-form.wp-window, .wp-chat-window:not([data-wp-fill])):not([data-wp-docked])
+.wp-fold:not([data-wp-docked])
   > .wp-window-bar:hover:not(:has(:is(a, button, input, select, textarea, label):hover))
   .wp-window-fold {
   color: var(--text);
 }
-.wp-window[data-wp-collapsed] > .wp-window-bar > .wp-window-fold svg {
+.wp-fold:not([open]) > .wp-window-bar > .wp-window-fold svg {
   rotate: 0deg;
-}
-/* what a fold hides (window.ts: a form's question, a chat's messages and box) is hidden until found,
-   so the browser's Find-in-page and a #fragment reach it, and unfold the window. The browser keeps
-   such a part's box, its content sized to nothing: taken out of the flow (a form's gap doesn't count
-   it), its own box made empty and clipped (no padding, border, set size or shadow drawn), it takes no
-   room and shows nothing, as display: none would. Not visibility: hidden, which Find-in-page leaves
-   out */
-.wp-window[data-wp-collapsed] > :is(.wp-form-body, .wp-chat-home)[hidden='until-found'],
-.wp-window[data-wp-collapsed] > .wp-form-body > [hidden='until-found'] {
-  position: absolute;
-  inline-size: 0;
-  block-size: 0;
-  min-inline-size: 0;
-  min-block-size: 0;
-  padding: 0;
-  border: 0;
-  clip-path: inset(50%);
-}
-form[data-wp-folded] .wp-chat-window > .wp-window-bar > .wp-window-fold svg {
-  rotate: 90deg;
 }
 :root[data-wp-no-fold] .wp-window-fold,
 #wp-dock .wp-window-fold,
@@ -2720,7 +2719,7 @@ form[data-wp-folded] .wp-chat-window > .wp-window-bar > .wp-window-fold svg {
   display: none;
 }
 /* a click on its bar folds it too */
-:root:not([data-wp-no-fold]) .wp-window:has(> .wp-window-bar > .wp-window-fold):not(#wp-dock *) > .wp-window-bar {
+:root:not([data-wp-no-fold]) .wp-fold:not(#wp-dock *) > .wp-window-bar {
   cursor: pointer;
 }
 /* a band across the window it is in: as wide as that window, edge to edge, its bar ruled above

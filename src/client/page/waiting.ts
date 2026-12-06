@@ -103,9 +103,9 @@ function decidedBy(name: string, state: FormState, last: WpEvent | null | undefi
 /** The question a form asks, short: the title in its bar, else its first block's first sentence. */
 export function question(form: HTMLFormElement) {
   const own = '.wp-folded, .wp-form-bar, .wp-form-held, .wp-form-settled, .wp-form-status, .wp-form-chat'
-  const body = form.querySelector<HTMLElement>(':scope > .wp-form-body') ?? form
+  const body = form.querySelector<HTMLElement>(':scope > .wp-fold > .wp-form-body') ?? form
   const first =
-    form.querySelector<HTMLElement>(':scope > .wp-form-bar .wp-window-title') ??
+    form.querySelector<HTMLElement>(':scope > .wp-fold > .wp-form-bar .wp-window-title') ??
     [...body.children].find(
       (el): el is HTMLElement => el instanceof HTMLElement && !el.matches(own) && !!el.textContent?.trim(),
     )
@@ -400,8 +400,8 @@ function putBack(form: HTMLFormElement, d: Decision) {
  * then Change and Keep.
  */
 function drawDecided(form: HTMLFormElement, d: Decision | null) {
-  const marks = form.querySelector<HTMLElement>(':scope > .wp-form-bar > .wp-form-marks')
-  const body = form.querySelector<HTMLElement>(':scope > .wp-form-body') ?? form
+  const marks = form.querySelector<HTMLElement>(':scope > .wp-fold > .wp-form-bar > .wp-form-marks')
+  const body = form.querySelector<HTMLElement>(':scope > .wp-fold > .wp-form-body') ?? form
   const sends = sendsOf(form)
   let changing = false
   let given: number[] = []
@@ -715,7 +715,7 @@ export function trackWaiting(root: HTMLElement, core: Api) {
       show()
       return
     }
-    if (target.closest('.wp-form-bar') !== form.querySelector(':scope > .wp-form-bar')) return
+    if (target.closest('.wp-form-bar') !== form.querySelector(':scope > .wp-fold > .wp-form-bar')) return
     if (!target.closest('[data-wp-unfold]') && target.closest('a, button, input, select, textarea, label, [contenteditable]'))
       return
     e.preventDefault()
@@ -730,11 +730,11 @@ export function trackWaiting(root: HTMLElement, core: Api) {
   main.addEventListener('change', picked)
   // going to a finished question (☰, a link to it): it unfolds. To one of its chats (#chat:…), or to
   // a message in one (#message:…, a pill's jump): that chat opens under the card, there to read. One
-  // in the dock is the dock's to show (page/dock.ts). Told by wp-reveal, not hidden until found as a
-  // folded window's parts are (page/window.ts): what the card hides is the whole form but the card,
-  // and of a chat opened under it everything beside the way to it, at every depth (base.css,
-  // data-wp-path); found by the browser, a part would show whole, and each would have to be taken
-  // out of the form's gap. So the browser's search and a #fragment don't reach into it
+  // in the dock is the dock's to show (page/dock.ts). Told by wp-reveal, not folded in a <details> as
+  // a window's question is (page/window.ts): what the card hides is the whole form but the card, and
+  // of a chat opened under it everything beside the way to it, at every depth (base.css,
+  // data-wp-path), which no one <details> holds. So the browser's search and a #fragment don't reach
+  // into it
   main.addEventListener('wp-reveal', e => {
     const target = e.target as HTMLElement
     const form = target.closest<HTMLFormElement>('form[data-wp-folded]')

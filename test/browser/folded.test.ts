@@ -173,7 +173,7 @@ test(
     assert.ok(await form.locator('.wp-chat-home textarea').isVisible())
     // and back: its chevron folds it to the answer as it was, a choice changed meanwhile sent nowhere
     await form.locator('input[value="Not yet"]').check()
-    await form.locator(':scope > .wp-form-bar > [data-wp-unfold]').click()
+    await form.locator(':scope > .wp-fold > .wp-form-bar > [data-wp-unfold]').click()
     await until('folded again', async () => (await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
     assert.equal(await box.locator('.wp-folded-choice').textContent(), 'Yes, build it')
     assert.equal(proj.events().length, sent, 'nothing sent')

@@ -152,7 +152,8 @@ const FIELD = (n: Element): n is HTMLInputElement | HTMLTextAreaElement | HTMLSe
 function detailsKeys(root: HTMLElement): Map<HTMLDetailsElement, string> {
   const keys = new Map<HTMLDetailsElement, string>()
   const seen = new Map<string, number>()
-  for (const el of root.querySelectorAll('details')) {
+  // a window's fold is the reader's, kept apart (readerSet)
+  for (const el of root.querySelectorAll<HTMLDetailsElement>('details:not(.wp-fold)')) {
     let block: Element = el
     while (block.parentElement && block.parentElement !== root) block = block.parentElement
     let heading = ''
@@ -235,7 +236,8 @@ function sameField(from: Element, to: Element) {
  * own, so a replaced island mounts afresh. For an element whose children the patch leaves alone.
  */
 function patchAttributes(from: Element, to: Element) {
-  for (const { name, value } of [...to.attributes]) if (from.getAttribute(name) !== value) from.setAttribute(name, value)
+  for (const { name, value } of [...to.attributes])
+    if (from.getAttribute(name) !== value && !readerSet(from, name)) from.setAttribute(name, value)
   for (const { name } of [...from.attributes])
     if (!to.hasAttribute(name) && !browserSet(from, name)) from.removeAttribute(name)
 }
@@ -243,12 +245,20 @@ function patchAttributes(from: Element, to: Element) {
 /**
  * An attribute of `el` that the browser set, not the server, kept when the new render lacks it:
  * a plugin's mark (`data-wp-*`; data-wp-mounted is the page's own, so a replaced island mounts
- * afresh), and `hidden="until-found"` on what a plugin hides until it is found (a tab not showing, a
- * folded window's parts), which would otherwise show until the plugin hides it again.
+ * afresh), and `hidden="until-found"` on what a plugin hides until it is found (a tab not showing),
+ * which would otherwise show until the plugin hides it again.
  */
 const browserSet = (el: Element, name: string) =>
   (name.startsWith('data-wp-') && name !== 'data-wp-mounted') ||
-  (name === 'hidden' && untilFound(el))
+  (name === 'hidden' && untilFound(el)) ||
+  readerSet(el, name)
+
+/**
+ * An attribute that is the reader's whatever the new render says: whether a window is folded to its
+ * bar (the `open` of its details, .wp-fold: page/window.ts keeps it), which the server always
+ * writes open. Not patched either way.
+ */
+const readerSet = (el: Element, name: string) => name === 'open' && el.matches('details.wp-fold')
 
 /** A top-level block with no id in it (a paragraph, a list, a code block): idiomorph pairs it by place. */
 const plain = (el: Element) => !el.id && !el.querySelector('[id]')
@@ -433,8 +443,10 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
         return true
       },
       beforeAttributeUpdated(name, el, how) {
-        // what a plugin set on an element stays, unless the new render sets it (`browserSet`)
+        // what a plugin set on an element stays, unless the new render sets it (`browserSet`); a
+        // window's fold stays as the reader left it (`readerSet`)
         if (how === 'remove' && browserSet(el, name)) return false
+        if (readerSet(el, name)) return false
         if ((name === 'value' || name === 'checked') && keepValue.has(el)) return false
         if (name === 'selected' && keepValue.has(el.closest('select')!)) return false
         return true

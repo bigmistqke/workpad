@@ -93,38 +93,23 @@ form.wp-form.wp-window {
   overflow: visible;
   padding-block: var(--space-2xs);
 }
-/* folded to its bar (src/client/page/window.ts marks it data-wp-collapsed: the reader's chevron or a
-   click on the bar; a parked form, marked data-wp-parked while unanswered, starts so). Its bar keeps
-   its title and where it stands; a finished form folds its own way (base.css form[data-wp-folded]).
-   Only the question folds: its chats (.wp-form-chat) stay, under the bar, the talk about it going on.
-   window.ts hides the question until found (base.css); until it has, a part an update just drew is
-   taken out here */
-form.wp-form[data-wp-collapsed]:not([data-wp-decided]) > .wp-form-body:not(:has(> .wp-form-chat), [hidden='until-found']),
-form.wp-form[data-wp-collapsed]:not([data-wp-decided]) > .wp-form-body > :not(.wp-form-chat, [hidden='until-found']) {
-  display: none;
-}
-/* the chat right under the bar: no room between them, the band's top rule the bar's */
-form.wp-form[data-wp-collapsed]:not([data-wp-decided]) {
+/* folded to its bar (src/client/page/window.ts closes its fold, the details around its bar and its
+   question: the reader's chevron or a click on the bar; a parked form, marked data-wp-parked while
+   unanswered, starts so). Its bar keeps its title and where it stands; a finished form folds its own
+   way (base.css form[data-wp-folded]). Its chat at its foot (.wp-form-chat), after the fold, stays
+   under the bar, the talk about it going on; a chat written in its prose is the question's, and
+   folds with it. The chat right under the bar: no room between them, the band's top rule the bar's */
+form.wp-form:has(> .wp-fold:not([open])) {
   row-gap: 0;
 }
-form.wp-form[data-wp-collapsed]:not([data-wp-decided]) > .wp-form-body > :nth-child(1 of .wp-form-chat) {
-  margin-top: calc(-1 * var(--wp-window-pad));
-}
-form.wp-form[data-wp-collapsed]:not([data-wp-decided]) > .wp-form-body > :nth-child(1 of .wp-form-chat) .wp-window-band {
+form.wp-form > .wp-fold:not([open]) ~ .wp-form-chat .wp-window-band {
   border-top: 0;
 }
-form.wp-form[data-wp-collapsed]:not([data-wp-decided]) > .wp-form-body > :nth-last-child(1 of .wp-form-chat) {
-  margin-bottom: calc(-1 * var(--wp-window-pad));
-}
-form.wp-form[data-wp-collapsed]:not([data-wp-decided]) > .wp-form-body > :nth-last-child(1 of .wp-form-chat) .wp-window-band {
-  border-bottom: 0;
-  border-radius: 0 0 var(--radius, 6px) var(--radius, 6px);
-}
 /* folded, a card of a grid is only as tall as its bar, not the row an unfolded one stretches */
-form.wp-form[data-wp-collapsed]:not([data-wp-decided]) {
+form.wp-form:has(> .wp-fold:not([open])) {
   align-self: start;
 }
-form.wp-form[data-wp-collapsed]:not([data-wp-decided]):not(:has(> .wp-form-body > .wp-form-chat)) > .wp-form-bar {
+form.wp-form:not(:has(> .wp-form-chat)) > .wp-fold:not([open]) > .wp-form-bar {
   border-bottom: 0;
   border-radius: var(--radius, 6px);
 }
@@ -138,10 +123,24 @@ form.wp-form[data-wp-collapsed]:not([data-wp-decided]):not(:has(> .wp-form-body 
   margin: 0;
 }
 /* a chat in the form: a band across its window (base.css .wp-window-band), from edge to edge; at
-   the form's foot, down to its edge, and its corners the form's */
+   the form's foot, down to its edge, and its corners the form's. Its own chat comes after the body,
+   in the form itself: its band reaches across from where the body's padding would have it, and the
+   form's gap parts it from the question, as the body's gap parts the question's parts */
 .wp-form-chat > * {
   display: block;
 }
+/* (no more specific than a finished question's way to a chat opened under it, base.css) */
+form.wp-window > .wp-form-chat {
+  padding-inline: var(--wp-window-pad);
+}
+form.wp-form.wp-window:has(> .wp-form-chat) > .wp-fold > .wp-form-body {
+  padding-bottom: 0;
+}
+form.wp-form.wp-window > .wp-form-chat:last-child .wp-window-band {
+  border-bottom: 0;
+  border-radius: 0 0 var(--radius, 6px) var(--radius, 6px);
+}
+/* one written in the question, at its edge */
 .wp-form-body > .wp-form-chat:last-child {
   margin-bottom: calc(-1 * var(--wp-window-pad));
 }

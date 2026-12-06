@@ -1,9 +1,9 @@
 // What a plugin hides is hidden until found (`hidden="until-found"`) where that changes nothing of how
-// it looks: a tab not showing, a folded window's question and messages. The browser itself shows it
-// when a #fragment goes into it (a trusted `beforematch`, its owner switching the tab or unfolding
-// the window), and its text is in reach of the browser's search, which `visibility: hidden` text is
-// not. The page's own links and jumps (scroll.ts `reveal`) show it the same way, and tabs of the same
-// height, which stay `visibility: hidden`, by `wp-reveal` as before.
+// it looks: a tab not showing. The browser itself shows it when a #fragment goes into it (a trusted
+// `beforematch`, its owner switching the tab), and its text is in reach of the browser's search,
+// which `visibility: hidden` text is not. The page's own links and jumps (scroll.ts `reveal`) show it
+// the same way, and tabs of the same height, which stay `visibility: hidden`, by `wp-reveal` as
+// before. (A folded window is a <details>, which the browser opens itself: fold.test.ts.)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
@@ -98,95 +98,5 @@ test('tabs: a #fragment into a tab not showing shows it, by the browser; a link 
   assert.deepEqual(await showing(page, 0), ['tab:b'])
   assert.equal(await page.locator('[id="tab:a"]').getAttribute('hidden'), 'until-found')
   assert.equal(await page.locator('.wp-tabs-window.wp-new, .wp-new .wp-tabs-window').count(), 0)
-  assert.deepEqual(errors, [])
-})
-
-const WINDOWS = `# Windows
-
-[to the reason](#why-ask)
-
-:::form[Which logger?]{name=pick}
-### Why ask
-
-Quokkas decide this.
-
-:radio[pino]{name=x} :radio[console + jq]{name=x}
-:::
-
-Between.
-
-::chat{name=page}
-
-The end.
-`
-
-test('folded windows: a #fragment into what a fold hides unfolds it, by the browser; a link too', { timeout: 90000 }, async t => {
-  const proj = await project({ pages: { p: WINDOWS } })
-  const { browser: b, page, errors } = await browser()
-  t.after(async () => {
-    await b.close()
-    await proj.close()
-  })
-  const said = proj.logged(
-    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'page', text: 'Wombats here.' })),
-  )
-  await page.setViewportSize({ width: 1000, height: 900 })
-  await page.goto(proj.url('p'))
-  const form = page.locator('form[name=pick]')
-  const chat = page.locator('.wp-chat-window[data-chat=page]')
-  await until('the chat drawn', () => chat.locator('.wp-chat-message').count())
-  const question = form.locator(':scope > .wp-form-body > :not(.wp-form-chat)').first()
-  const home = chat.locator(':scope > .wp-chat-home')
-
-  // folded: the question and the chat's messages hidden until found, and out of sight
-  const top = () => page.locator('text=Between.').evaluate(e => e.getBoundingClientRect().top + scrollY)
-  const open = await top()
-  await form.locator(':scope > .wp-window-bar > [data-wp-unfold]').click()
-  await chat.locator(':scope > .wp-window-bar > [data-wp-unfold]').click()
-  assert.equal(await form.getAttribute('data-wp-collapsed'), '')
-  assert.equal(await chat.getAttribute('data-wp-collapsed'), '')
-  assert.equal(await question.getAttribute('hidden'), 'until-found')
-  assert.equal(await home.getAttribute('hidden'), 'until-found')
-  assert.equal(await page.locator('#why-ask').isVisible(), false)
-  assert.equal(await chat.locator('.wp-chat-message').first().isVisible(), false)
-  assert.ok((await top()) < open, 'the folded question takes no room')
-  // in reach of the browser's search
-  assert.equal(await page.evaluate(() => (window as any).find('Quokkas', false, false, true)), true)
-  assert.equal(await page.evaluate(() => (window as any).find('Wombats', false, false, true)), true)
-  assert.equal(await form.getAttribute('data-wp-collapsed'), '', 'found, not unfolded')
-
-  // a #fragment into the question: the browser fires beforematch at it, and the form unfolds
-  await listen(page)
-  await page.evaluate(() => (location.hash = '#why-ask'))
-  await until('the form unfolds', () => form.getAttribute('data-wp-collapsed').then(v => v == null || null))
-  assert.equal((await heard(page))[0]?.[1], true, 'by the browser')
-  assert.equal(await page.locator('#why-ask').isVisible(), true)
-  assert.equal(await question.getAttribute('hidden'), null)
-
-  // the same into the folded chat: a message in it
-  await listen(page)
-  await page.evaluate(id => (location.hash = `#message:${id}`), said.id)
-  await until('the chat unfolds', () => chat.getAttribute('data-wp-collapsed').then(v => v == null || null))
-  assert.equal((await heard(page))[0]?.[1], true, 'by the browser')
-  assert.equal(await chat.locator('.wp-chat-message').first().isVisible(), true)
-
-  // folded again, the page's own link into the question unfolds it (reveal: beforematch, not trusted)
-  await page.evaluate(() => history.replaceState(null, '', location.pathname))
-  await form.locator(':scope > .wp-window-bar > [data-wp-unfold]').click()
-  assert.equal(await question.getAttribute('hidden'), 'until-found')
-  await page.locator('a[href="#why-ask"]').click()
-  await until('unfolded by a link', () => form.getAttribute('data-wp-collapsed').then(v => v == null || null))
-
-  // folded, across a reload and an update: still hidden until found
-  await form.locator(':scope > .wp-window-bar > [data-wp-unfold]').click()
-  await page.evaluate(() => history.replaceState(null, '', location.pathname))
-  await page.reload()
-  await until('folded again', () => form.getAttribute('data-wp-collapsed').then(v => v === '' || null))
-  assert.equal(await question.getAttribute('hidden'), 'until-found')
-  proj.page('p', WINDOWS.replace('Between.', 'Between, changed.'))
-  await page.waitForSelector('text=Between, changed.')
-  assert.equal(await form.getAttribute('data-wp-collapsed'), '')
-  assert.equal(await question.getAttribute('hidden'), 'until-found')
-  assert.equal(await page.locator('#why-ask').isVisible(), false)
   assert.deepEqual(errors, [])
 })

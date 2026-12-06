@@ -4,7 +4,7 @@
 // updates. A chat that fills its window is not touched.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { browser, folded, project, until } from './project.ts'
 
 const say = (proj: Awaited<ReturnType<typeof project>>, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
@@ -271,19 +271,19 @@ test('a chat folded and unfolded shows its messages where they were', { timeout:
   await scroller.evaluate(s => (s.scrollTop = 250))
   await page.waitForTimeout(100)
   await fold.click()
-  await until('folded', async () => ((await win.getAttribute('data-wp-collapsed')) === '' ? true : null))
+  await until('folded', async () => ((await folded(win)) || null))
   await fold.click()
-  await until('unfolded', async () => ((await win.getAttribute('data-wp-collapsed')) === null ? true : null))
+  await until('unfolded', async () => (!(await folded(win)) || null))
   assert.equal(await scroller.evaluate(s => s.scrollTop), 250, 'where it was')
   // at the end: a message comes in while folded, and unfolded it is at the newest
   await scroller.evaluate(s => (s.scrollTop = s.scrollHeight))
   await page.waitForTimeout(100)
   await fold.click()
-  await until('folded', async () => ((await win.getAttribute('data-wp-collapsed')) === '' ? true : null))
+  await until('folded', async () => ((await folded(win)) || null))
   say(proj, 'talk', 'while folded')
   await until('it is in', async () => (await win.locator('.wp-chat-message').count()) === 31 || null)
   await fold.click()
-  await until('unfolded', async () => ((await win.getAttribute('data-wp-collapsed')) === null ? true : null))
+  await until('unfolded', async () => (!(await folded(win)) || null))
   assert.ok((await gap()) < 2, 'at the newest')
   assert.deepEqual(errors, [])
 })

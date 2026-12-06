@@ -5,7 +5,7 @@
 // screenshot of the page there.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { browser, folded, project, until } from './project.ts'
 
 const TALL = Array.from({ length: 40 }, (_, i) => `- Follow-up note ${i + 1}`).join('\n')
 
@@ -127,22 +127,22 @@ test('columns: side by side, scrolled sideways, each scrolling itself; a form is
 
   // the form as a column: its chevron folds it to its bar, and back; answered, it folds up finished
   const form = page.locator('form[name=ship]')
-  const chevron = form.locator(':scope > .wp-window-bar > [data-wp-unfold]')
+  const chevron = form.locator(':scope > .wp-fold > .wp-window-bar > [data-wp-unfold]')
   const chatHeight = await form.locator('.wp-form-chat').evaluate(c => c.getBoundingClientRect().height)
   await chevron.click()
-  assert.equal(await form.getAttribute('data-wp-collapsed'), '')
-  assert.equal(await form.locator(':scope > .wp-form-body > :not(.wp-form-chat)').first().isVisible(), false, 'its question folded')
+  assert.equal(await folded(form), true)
+  assert.equal(await form.locator(':scope > .wp-fold > .wp-form-body').isVisible(), false, 'its question folded')
   assert.equal(await form.locator('.wp-form-chat .wp-chat-window').isVisible(), true, 'its chat stays')
   const foldedHeight = await form.evaluate(f => f.getBoundingClientRect().height)
   assert.ok(foldedHeight < chatHeight + 60, `only its bar and its chat (${foldedHeight} vs ${chatHeight})`)
   await chevron.click()
-  assert.equal(await form.getAttribute('data-wp-collapsed'), null)
+  assert.equal(await folded(form), false)
   await page.check('form[name=ship] input[value="This week"]')
   await page.click('form[name=ship] button.wp-primary')
   await proj.handle('ship')
   await page.waitForSelector('form[name=ship][data-wp-folded] .wp-folded')
-  const folded = await form.evaluate(f => ({ width: f.getBoundingClientRect().width, parent: f.parentElement!.classList.contains('wp-columns') }))
-  assert.ok(folded.parent && Math.abs(folded.width - 300) < 1, 'finished, still a column at its width')
+  const card = await form.evaluate(f => ({ width: f.getBoundingClientRect().width, parent: f.parentElement!.classList.contains('wp-columns') }))
+  assert.ok(card.parent && Math.abs(card.width - 300) < 1, 'finished, still a column at its width')
 
   // width= and height=
   const second = rows.nth(1)

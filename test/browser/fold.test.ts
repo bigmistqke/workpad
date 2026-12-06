@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { browser, project, until, type Project } from './project.ts'
+import { browser, folded, project, until, type Project } from './project.ts'
 
 const PAGE = `# Fold
 
@@ -29,8 +29,8 @@ const say = (proj: Project, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 const shown = (page: Page, selector: string) => page.locator(selector).first().isVisible()
-// the form's question: its body, less its chats (which a fold leaves)
-const QUESTION = 'form[name=pick] > .wp-form-body > :not(.wp-form-chat)'
+// the form's question: its body, in its fold (its chat, after the fold, stays)
+const QUESTION = 'form[name=pick] > .wp-fold > .wp-form-body'
 
 test(
   'open forms and chats fold to their bar, kept across a reload; going to one unfolds it',
@@ -49,7 +49,7 @@ test(
     const chat = page.locator('.wp-chat-window[data-chat=page]')
     await until('open', () => form.getAttribute('data-wp-open').then(v => v != null || null))
     await until('the chat drawn', () => chat.locator('.wp-chat-message').count())
-    const formChevron = form.locator(':scope > .wp-window-bar > [data-wp-unfold]')
+    const formChevron = form.locator(':scope > .wp-fold > .wp-window-bar > [data-wp-unfold]')
     const chatChevron = chat.locator(':scope > .wp-window-bar > [data-wp-unfold]')
     assert.equal(await formChevron.isVisible(), true, 'the form has a chevron')
     assert.equal(await chatChevron.isVisible(), true, 'the chat has a chevron')
@@ -58,16 +58,15 @@ test(
       true,
       "the form's own chat too",
     )
-    assert.equal(await formChevron.getAttribute('aria-expanded'), 'true')
+    assert.equal(await folded(form), false)
 
     // the form's chevron folds it: its bar, with its state; still open, still waiting
     await formChevron.click()
-    assert.equal(await form.getAttribute('data-wp-collapsed'), '')
+    assert.equal(await folded(form), true)
     assert.equal(await shown(page, QUESTION), false, 'its body hidden')
     assert.equal(await shown(page, 'form[name=pick] .wp-chat-window[data-chat=pick] > .wp-window-bar'), true, 'its chat stays')
     assert.equal(await shown(page, 'form[name=pick] .wp-chat-window[data-chat=pick] > .wp-chat-home'), true, 'open, as it was')
-    assert.equal(await form.locator(':scope > .wp-form-bar').isVisible(), true)
-    assert.equal(await formChevron.getAttribute('aria-expanded'), 'false')
+    assert.equal(await form.locator(':scope > .wp-fold > .wp-form-bar').isVisible(), true)
     const state = await form.locator('.wp-form-state').evaluate(el => getComputedStyle(el, '::before').content)
     assert.equal(state, '"● unanswered"')
     assert.notEqual(await form.getAttribute('data-wp-open'), null, 'still open')
@@ -75,7 +74,7 @@ test(
 
     // a click on the chat's title folds it; its unread badge stays in the bar
     await chat.locator(':scope > .wp-window-bar .wp-window-title').click()
-    assert.equal(await chat.getAttribute('data-wp-collapsed'), '')
+    assert.equal(await folded(chat), true)
     assert.equal(await shown(page, '.wp-chat-window[data-chat=page] > .wp-chat-home'), false)
     say(proj, 'page', 'One more thing.')
     await until('its badge', () =>
@@ -84,7 +83,7 @@ test(
         .isVisible()
         .then(v => v || null),
     )
-    assert.equal(await chat.getAttribute('data-wp-collapsed'), '', 'a new message unfolds nothing')
+    assert.equal(await folded(chat), true, 'a new message unfolds nothing')
     if (process.env.WORKPAD_FOLD_SHOT) {
       await page.evaluate(() => scrollTo(0, 0))
       await page.waitForTimeout(200)
@@ -93,41 +92,52 @@ test(
 
     // across a reload and an update of the page
     await page.reload()
-    await until('folded again', () => chat.getAttribute('data-wp-collapsed').then(v => v === '' || null))
-    assert.equal(await form.getAttribute('data-wp-collapsed'), '')
+    await until('folded again', () => folded(chat).then(v => v || null))
+    assert.equal(await folded(form), true)
     assert.equal(await shown(page, QUESTION), false)
     proj.page('p', PAGE.replace('one log per project', 'one log per page'))
     await page.waitForSelector('text=one log per page')
-    assert.equal(await form.getAttribute('data-wp-collapsed'), '', 'folded after an update')
+    assert.equal(await folded(form), true, 'folded after an update')
     assert.equal(await shown(page, QUESTION), false)
-    assert.equal(await chat.getAttribute('data-wp-collapsed'), '')
+    assert.equal(await folded(chat), true)
 
     // docked and back: folded as it was
     await chat.locator('[data-wp-chat-dock]').click()
     await page.locator('#wp-dock:not([hidden])').waitFor()
     assert.equal(await chatChevron.isVisible(), false, 'no chevron on the docked bar')
     await page.locator('#wp-dock .wp-chat-panel-close').click()
-    assert.equal(await chat.getAttribute('data-wp-collapsed'), '', 'folded once back')
+    assert.equal(await folded(chat), true, 'folded once back')
 
     // a link to the form unfolds it
     await page.locator('a[href="#form:pick"]').click()
-    await until('unfolded by a link', () => form.getAttribute('data-wp-collapsed').then(v => v == null || null))
+    await until('unfolded by a link', () => folded(form).then(v => !v || null))
     assert.equal(await shown(page, QUESTION), true)
 
     // ☰'s line for it too
     await formChevron.click()
-    assert.equal(await form.getAttribute('data-wp-collapsed'), '')
+    assert.equal(await folded(form), true)
     await page.locator('#wp-bar .wp-bar-menu').click()
     await page.locator('#wp-outline').waitFor({ state: 'visible' })
     await page.locator('#wp-outline .wp-outline-line[data-form=pick] .wp-outline-title').first().click()
-    await until('unfolded by ☰', () => form.getAttribute('data-wp-collapsed').then(v => v == null || null))
+    await until('unfolded by ☰', () => folded(form).then(v => !v || null))
 
     // and the chat's chevron unfolds it again
     await chatChevron.click()
-    assert.equal(await chat.getAttribute('data-wp-collapsed'), null)
+    assert.equal(await folded(chat), false)
     assert.equal(await shown(page, '.wp-chat-window[data-chat=page] > .wp-chat-home'), true)
+    // a button in its bar does its own thing, and folds nothing
+    await chat.locator(':scope > .wp-window-bar [data-wp-chat-focus]').click()
+    assert.equal(await folded(chat), false, 'the focus button folds nothing')
+    await chat.locator(':scope > .wp-window-bar [data-wp-chat-focus]').click()
 
-    // one part alone: nothing folds, no chevron
+    // the bar is a control the keyboard reaches: Enter folds and unfolds
+    await form.locator(':scope > .wp-fold > .wp-form-bar').focus()
+    await page.keyboard.press('Enter')
+    assert.equal(await folded(form), true, 'Enter folds')
+    await page.keyboard.press('Enter')
+    assert.equal(await folded(form), false, 'Enter unfolds')
+
+    // one part alone: nothing folds, no chevron, and the bar folds nothing
     await formChevron.click()
     await page.goto(proj.url('p/~form:pick'))
     await until('the part', () => page.locator('form[name=pick][data-wp-open]').count())
@@ -137,6 +147,8 @@ test(
       'no chevron on a part',
     )
     assert.equal(await shown(page, QUESTION), true)
+    await page.locator('form[name=pick] > .wp-fold > .wp-form-bar .wp-window-title').click()
+    assert.equal(await folded(page.locator('form[name=pick]')), false, 'a click on the bar folds nothing on a part')
     assert.deepEqual(errors, [])
   },
 )
@@ -158,22 +170,22 @@ test('a form folded and unfolded again keeps its bar where it was, not its chat 
   const form = page.locator('form[name=pick]')
   await until('open', () => form.getAttribute('data-wp-open').then(v => v != null || null))
   await until('its chat drawn', async () => ((await form.locator('.wp-chat-message').count()) === 6 ? true : null))
-  const chevron = form.locator(':scope > .wp-window-bar > [data-wp-unfold]')
+  const chevron = form.locator(':scope > .wp-fold > .wp-window-bar > [data-wp-unfold]')
   // the form's bar a little under the header, its chat in the middle of the view, the place the page
   // would keep if the chevron didn't count as used (place.ts)
   await page.evaluate(() => {
     const f = document.querySelector('form[name=pick]')!
     scrollTo({ top: scrollY + f.getBoundingClientRect().top - 100, behavior: 'instant' })
   })
-  const top = () => form.locator(':scope > .wp-window-bar').evaluate(b => Math.round(b.getBoundingClientRect().top))
+  const top = () => form.locator(':scope > .wp-fold > .wp-window-bar').evaluate(b => Math.round(b.getBoundingClientRect().top))
   const start = await top()
   for (let i = 0; i < 3; i++) {
     await chevron.click()
-    assert.equal(await form.getAttribute('data-wp-collapsed'), '', `folded, round ${i}`)
+    assert.equal(await folded(form), true, `folded, round ${i}`)
     await page.waitForTimeout(100)
     assert.equal(await top(), start, `folded, its bar stays, round ${i}`)
     await chevron.click()
-    assert.equal(await form.getAttribute('data-wp-collapsed'), null, `unfolded, round ${i}`)
+    assert.equal(await folded(form), false, `unfolded, round ${i}`)
     await page.waitForTimeout(100)
     assert.equal(await top(), start, `unfolded, its bar stays, round ${i}`)
   }
@@ -192,18 +204,133 @@ test('a form in a chat message folds as one on the page does, kept across a relo
   await page.goto(proj.url('p'))
   const asked = page.locator('#wp-main .wp-chat-message form.wp-form').first()
   await until('the form in the message', () => asked.count())
-  const chevron = asked.locator(':scope > .wp-window-bar > [data-wp-unfold]')
+  const chevron = asked.locator(':scope > .wp-fold > .wp-window-bar > [data-wp-unfold]')
   assert.equal(await chevron.isVisible(), true, 'it has a chevron')
   await chevron.click()
-  assert.equal(await asked.getAttribute('data-wp-collapsed'), '')
-  assert.equal(await asked.locator(':scope > .wp-form-body').isVisible(), false, 'its question hidden')
+  assert.equal(await folded(asked), true)
+  assert.equal(await asked.locator(':scope > .wp-fold > .wp-form-body').isVisible(), false, 'its question hidden')
   await page.reload()
-  await until('folded again', () =>
-    page
-      .locator('#wp-main .wp-chat-message form.wp-form')
-      .first()
-      .getAttribute('data-wp-collapsed')
-      .then(v => v === '' || null),
+  await until('folded again', () => folded(page.locator('#wp-main .wp-chat-message form.wp-form').first()).then(v => v || null))
+  assert.deepEqual(errors, [])
+})
+
+test('a folded form keeps its own chat under its bar; a chat written in its prose folds with the question', { timeout: 90000 }, async t => {
+  const proj = await project({
+    pages: {
+      p: '# Prose chat\n\n:::form[Which logger?]{name=logger}\nPino is fast.\n\n::chat{name=speed}\n\n:radio[pino]{name=x} :radio[console]{name=x}\n:::\n',
+    },
+  })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('p'))
+  const form = page.locator('form[name=logger]')
+  const speed = form.locator('.wp-chat-window[data-chat="logger/speed"]')
+  const own = form.locator('.wp-chat-window[data-chat=logger]')
+  await until('both chats drawn', async () => ((await speed.count()) && (await own.count())) || null)
+  assert.equal(await speed.isVisible(), true)
+  await form.locator(':scope > .wp-fold > .wp-window-bar > [data-wp-unfold]').click()
+  assert.equal(await folded(form), true)
+  assert.equal(await speed.isVisible(), false, 'the chat in its prose folds with the question')
+  assert.equal(await own.locator(':scope > .wp-window-bar').isVisible(), true, 'its own chat stays under the bar')
+  assert.deepEqual(errors, [])
+})
+
+const WINDOWS = `# Windows
+
+[to the reason](#why-ask)
+
+:::form[Which logger?]{name=pick}
+### Why ask
+
+Quokkas decide this.
+
+:radio[pino]{name=x} :radio[console + jq]{name=x}
+:::
+
+Between.
+
+::chat{name=page}
+
+The end.
+`
+
+test('a #fragment into a folded window opens it, by the browser, and it stays open; a link too; Find-in-page reaches it', { timeout: 90000 }, async t => {
+  const proj = await project({ pages: { p: WINDOWS } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  const said = proj.logged(
+    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'page', text: 'Wombats here.' })),
   )
+  await page.setViewportSize({ width: 1000, height: 900 })
+  await page.goto(proj.url('p'))
+  const form = page.locator('form[name=pick]')
+  const chat = page.locator('.wp-chat-window[data-chat=page]')
+  await until('the chat drawn', () => chat.locator('.wp-chat-message').count())
+  const chevron = form.locator(':scope > .wp-fold > .wp-window-bar > [data-wp-unfold]')
+  /** Go to `hash` as a link does, and whether the browser had opened `fold` by then, before the page heard of it. */
+  const go = (hash: string, fold: string) =>
+    page.evaluate(
+      ([hash, fold]) => {
+        location.hash = hash
+        return document.querySelector<HTMLDetailsElement>(fold)!.open
+      },
+      [hash, fold],
+    )
+
+  // folded: the question and the chat's messages out of sight, taking no room
+  const top = () => page.locator('text=Between.').evaluate(e => e.getBoundingClientRect().top + scrollY)
+  const open = await top()
+  await chevron.click()
+  await chat.locator(':scope > .wp-window-bar > [data-wp-unfold]').click()
+  assert.equal(await folded(form), true)
+  assert.equal(await folded(chat), true)
+  assert.equal(await page.locator('#why-ask').isVisible(), false)
+  assert.equal(await chat.locator('.wp-chat-message').first().isVisible(), false)
+  assert.ok((await top()) < open, 'the folded question takes no room')
+  // in reach of the browser's search. window.find, the script's way into it, passes over a closed
+  // details' text the first time after a layout that skipped it, bringing it up to date, and finds
+  // it the next: so it is asked twice. (Find-in-page itself opens the details for what it finds.)
+  const findable = (text: string) =>
+    page.evaluate(t => (window as any).find(t, false, false, true) || (window as any).find(t, false, false, true), text)
+  assert.equal(await findable('Quokkas'), true)
+  assert.equal(await findable('Wombats'), true)
+  assert.equal(await folded(form), true, 'found, not unfolded')
+
+  // a #fragment into the question: the browser opens the form's fold, kept as the reader's unfold
+  assert.equal(await go('#why-ask', 'form[name=pick] > .wp-fold'), true, 'by the browser')
+  await until('the form unfolds', () => folded(form).then(v => !v || null))
+  assert.equal(await page.locator('#why-ask').isVisible(), true)
+
+  // the same into the folded chat: a message in it
+  assert.equal(await go(`#message:${said.id}`, '.wp-chat-window[data-chat=page]'), true, 'by the browser')
+  await until('the chat unfolds', () => folded(chat).then(v => !v || null))
+  assert.equal(await chat.locator('.wp-chat-message').first().isVisible(), true)
+  await page.evaluate(() => history.replaceState(null, '', location.pathname))
+  await page.reload()
+  await until('the chat drawn again', () => chat.locator('.wp-chat-message').count())
+  assert.equal(await folded(form), false, 'unfolded by the browser, kept so')
+  assert.equal(await folded(chat), false)
+
+  // folded again, the page's own link into the question unfolds it
+  await chevron.click()
+  assert.equal(await folded(form), true)
+  await page.locator('a[href="#why-ask"]').click()
+  await until('unfolded by a link', () => folded(form).then(v => !v || null))
+
+  // folded, across a reload and an update
+  await chevron.click()
+  await page.evaluate(() => history.replaceState(null, '', location.pathname))
+  await page.reload()
+  await until('folded again', () => folded(form).then(v => v || null))
+  proj.page('p', WINDOWS.replace('Between.', 'Between, changed.'))
+  await page.waitForSelector('text=Between, changed.')
+  assert.equal(await folded(form), true)
+  assert.equal(await page.locator('#why-ask').isVisible(), false)
   assert.deepEqual(errors, [])
 })

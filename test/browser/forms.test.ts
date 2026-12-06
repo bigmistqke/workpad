@@ -63,7 +63,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
 
   // a window: framed, and where it stands is a quiet word in its bar, after the title, in the accent
   const look = () => page.$eval('form[name=pick]', f => {
-    const bar = f.querySelector<HTMLElement>(':scope > .wp-form-bar')!
+    const bar = f.querySelector<HTMLElement>(':scope > .wp-fold > .wp-form-bar')!
     const state = bar.querySelector<HTMLElement>('.wp-form-state')!
     const word = getComputedStyle(state, '::before')
     const probe = document.body.appendChild(document.createElement('i'))

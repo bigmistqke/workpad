@@ -45,8 +45,8 @@ const SERVER_MARKS = new Set([
  * [data-wp-quiet] can appear, change or go without the block counting as changed. What the browser
  * added is left out, so a block in the page and the same block in a new render have one signature:
  * an island's content (it draws itself; its props are in its key), the page's own elements (a folded
- * form's card), its marks (data-wp-* the server doesn't write: a form's state) and its classes for
- * new content.
+ * form's card), its marks (data-wp-* the server doesn't write: a form's state), its classes for new
+ * content, and whether a window is folded.
  */
 export function signature(el: Element): string {
   const clone = el.cloneNode(true) as Element
@@ -59,8 +59,10 @@ export function signature(el: Element): string {
       n.removeAttribute('aria-selected')
       n.removeAttribute('tabindex')
     }
-    // what the browser hides until it is found (a tab not showing, a folded window's parts)
+    // what the browser hides until it is found (a tab not showing)
     if (untilFound(n)) n.removeAttribute('hidden')
+    // a window folded to its bar: the reader's (page/window.ts)
+    if (n.matches('details.wp-fold')) n.removeAttribute('open')
     n.classList.remove(...MARKS)
     if (!n.classList.length) n.removeAttribute('class')
   }

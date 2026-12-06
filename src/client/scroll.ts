@@ -9,8 +9,9 @@
 // `#details:…`, `#message:<id>`), and what hides it shows it (`reveal`). What a plugin hides is
 // hidden until found (`hidden="until-found"`) where it can be: the browser itself shows it for
 // Find-in-page and a #fragment, and `reveal` the same way, both telling its owner by `beforematch`.
-// The rest is told by `wp-reveal`: a closed details, a finished question's chat (page/waiting.ts), a
-// docked chat's message (page/dock.ts). Something drawn after the page (a chat's messages) is waited
+// The rest is told by `wp-reveal`: a closed details (a window folded to its bar is one:
+// page/window.ts), a finished question's chat (page/waiting.ts), a docked chat's message
+// (page/dock.ts). Something drawn after the page (a chat's messages) is waited
 // for a moment. The page's own hashes (`#wp-waiting`) are left to theirs.
 
 import { untilFound } from './dom'
@@ -22,7 +23,8 @@ export function findTarget(root: ParentNode, where: string): HTMLElement | null 
   const exact = document.getElementById(where.trim())
   if (exact && root.contains(exact)) return exact
   const want = norm(where)
-  const headings = [...root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6, summary')]
+  // not a window's bar, which is the summary of its fold (page/window.ts): no heading of the page
+  const headings = [...root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6, summary:not(.wp-fold > *)')]
   const heading =
     headings.find(h => norm(h.textContent ?? '') === want) ??
     headings.find(h => norm(h.textContent ?? '').includes(want))
@@ -92,11 +94,11 @@ export function scrollToTarget(root: ParentNode, where: string): boolean {
 }
 
 /**
- * What hides `target` shows it. A part hidden until found (`hidden="until-found"`: a tab not showing,
- * the question of a folded form, a folded chat's messages) is shown as the browser shows it for
- * Find-in-page or a link's #fragment: `beforematch` is fired at each, the innermost first, so its
- * owner can show it its own way, and its `hidden` goes. What hides it otherwise (a finished question,
- * tabs of the same height) is told by `wp-reveal` from it, which bubbles; so is what can say where to
+ * What hides `target` shows it. A part hidden until found (`hidden="until-found"`: a tab not showing)
+ * is shown as the browser shows it for Find-in-page or a link's #fragment: `beforematch` is fired at
+ * each, the innermost first, so its owner can show it its own way, and its `hidden` goes. What hides
+ * it otherwise (a folded window, a finished question, tabs of the same height) is told by `wp-reveal`
+ * from it, which bubbles; so is what can say where to
  * go instead, in the event's detail (`to`: a docked chat's message drawn in its panel, page/dock.ts;
  * a comment's badge in the margin, plugins/comments).
  */
@@ -149,7 +151,8 @@ export function jumpTo(el: HTMLElement) {
   }
   target.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
   let offset = (document.querySelector<HTMLElement>('.wp-nav')?.getBoundingClientRect().height ?? 0) + 12
-  for (let d = target.parentElement?.closest('details'); d; d = d.parentElement?.closest('details')) {
+  // a window's bar (the summary of its fold, page/window.ts) is not such a title
+  for (let d = target.parentElement?.closest('details:not(.wp-fold)'); d; d = d.parentElement?.closest('details:not(.wp-fold)')) {
     const summary = d.querySelector<HTMLElement>(':scope > summary')
     if (summary && summary !== target) offset += summary.getBoundingClientRect().height
   }

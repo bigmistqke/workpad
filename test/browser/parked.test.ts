@@ -4,7 +4,7 @@
 // a form like any other.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { browser, folded, project, until } from './project.ts'
 
 const PAGE = `# Follow-ups
 
@@ -44,7 +44,7 @@ test('parked: folded to its bar with only "parked", unfolds, not counted as open
   assert.equal(await parked.locator('.wp-form-bar').isVisible(), true)
   assert.equal(await parked.locator('.wp-form-body').isVisible(), false)
   assert.equal(await parked.locator('button[name=action]').isVisible(), false)
-  assert.equal(await parked.locator('[data-wp-unfold]').getAttribute('aria-expanded'), 'false')
+  assert.equal(await folded(parked), true)
 
   // only the other form counts: the tab title, status
   await until('one counted', async () => (await page.title()).startsWith('(!1) ') || null)
@@ -65,7 +65,7 @@ test('parked: folded to its bar with only "parked", unfolds, not counted as open
   await parked.locator('.wp-window-title').click()
   assert.equal(await parked.locator('.wp-form-body').isVisible(), true)
   assert.equal(await parked.locator('button[name=action]').isVisible(), true)
-  assert.equal(await parked.locator('[data-wp-unfold]').getAttribute('aria-expanded'), 'true')
+  assert.equal(await folded(parked), false)
   assert.equal((await state()).text, '"● parked"', 'still parked, unfolded')
   // unfolded across an update of the page
   proj.page('p', PAGE.replace('Keep each version', 'Keep every version'))
@@ -81,7 +81,7 @@ test('parked: folded to its bar with only "parked", unfolds, not counted as open
   await parked.locator('button[name=action]').click()
   await until('pending', () => parked.getAttribute('data-wp-pending').then(v => v != null || null))
   assert.equal(await parked.getAttribute('data-wp-parked'), null)
-  assert.equal(await parked.getAttribute('data-wp-collapsed'), null, 'unfolded, as the reader left it')
+  assert.equal(await folded(parked), false, 'unfolded, as the reader left it')
   assert.equal(await parked.locator('.wp-form-body').isVisible(), true)
   assert.ok(proj.events().some(e => e.type === 'start-history' && e.action === 'Start it'))
   assert.deepEqual(errors, [])

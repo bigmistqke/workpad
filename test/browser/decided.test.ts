@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Locator, Page } from 'playwright'
-import { browser, project, until } from './project.ts'
+import { browser, folded, project, until } from './project.ts'
 
 const SHOTS = process.env.WORKPAD_SHOTS
 
@@ -29,9 +29,9 @@ const PAGE =
 const flag = (el: Locator, name: string) => el.evaluate((e, n) => e.hasAttribute(n), name)
 const opacity = (el: Locator) => el.evaluate(e => Number(getComputedStyle(e).opacity))
 /** The bar's decision, as it reads. */
-const decision = (form: Locator) => form.locator(':scope > .wp-form-bar .wp-form-decision').textContent().then(t => t ?? '')
+const decision = (form: Locator) => form.locator(':scope > .wp-fold > .wp-form-bar .wp-form-decision').textContent().then(t => t ?? '')
 /** What the bar's one word stands for, in its tooltip: the answer, who, when; or the change. */
-const tip = (form: Locator) => form.locator(':scope > .wp-form-bar .wp-form-decision').getAttribute('title').then(t => t ?? '')
+const tip = (form: Locator) => form.locator(':scope > .wp-fold > .wp-form-bar .wp-form-decision').getAttribute('title').then(t => t ?? '')
 const option = (form: Locator, value: string) => form.locator(`label.wp-form-option:has(input[value="${value}"])`)
 const given = (label: Locator) => label.evaluate(l => [l.hasAttribute('data-wp-given'), getComputedStyle(l, '::after').content])
 
@@ -64,7 +64,7 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   await until('unfolded', async () => !(await flag(form, 'data-wp-folded')) || null)
   assert.equal(await form.getAttribute('data-wp-decided'), 'answer')
   assert.ok((await flag(form, 'data-wp-handled')) || (await flag(form, 'data-wp-received')), 'still decided')
-  assert.equal(await form.locator(':scope > .wp-form-bar [data-wp-unfold]').getAttribute('aria-expanded'), 'true')
+  assert.equal(await folded(form), false)
   assert.equal(await decision(form), '✓ decided', 'one word')
   assert.match(await tip(form), /^pino, by you, (just now|\d+s ago) \(/)
   assert.ok(await form.locator('input[value=pino]').isChecked())
@@ -121,7 +121,7 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   // the chevron folds it back: a change not sent is dropped
   await option(form, 'console').click()
   await until('changing', async () => (await tip(form)).startsWith('changing: pino → console') || null)
-  await form.locator(':scope > .wp-form-bar [data-wp-unfold]').click()
+  await form.locator(':scope > .wp-fold > .wp-form-bar [data-wp-unfold]').click()
   await until('folded', async () => (await flag(form, 'data-wp-folded')) || null)
   assert.equal(await card.locator('.wp-folded-choice').textContent(), 'pino')
   // a click on the card unfolds it again, the answer as it was
@@ -132,11 +132,11 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   assert.equal(proj.events().length, events, 'the agent heard nothing')
 
   // going to it unfolds it: a link, ☰
-  await form.locator(':scope > .wp-form-bar').click({ position: { x: 200, y: 10 } })
+  await form.locator(':scope > .wp-fold > .wp-form-bar').click({ position: { x: 200, y: 10 } })
   await until('folded by its bar', async () => (await flag(form, 'data-wp-folded')) || null)
   await page.locator('a[href="#form:logger"]').click()
   await until('unfolded by a link', async () => !(await flag(form, 'data-wp-folded')) || null)
-  await form.locator(':scope > .wp-form-bar [data-wp-unfold]').click()
+  await form.locator(':scope > .wp-fold > .wp-form-bar [data-wp-unfold]').click()
   await until('folded', async () => (await flag(form, 'data-wp-folded')) || null)
   await page.locator('#wp-bar .wp-bar-menu').click()
   await page.locator('#wp-outline').waitFor({ state: 'visible' })
@@ -281,7 +281,7 @@ test('decided: the bar says one word, a long answer stays out of it, the questio
   await until('unfolded', async () => !(await flag(form, 'data-wp-folded')) || null)
   await option(form, long).click()
   await until('changing', async () => (await decision(form)) === '● changing' || null)
-  const bar = form.locator(':scope > .wp-form-bar')
+  const bar = form.locator(':scope > .wp-fold > .wp-form-bar')
   const sizes = await bar.evaluate(b => {
     const title = b.querySelector('.wp-window-title')!.getBoundingClientRect()
     const text = b.querySelector<HTMLElement>('.wp-form-decision-text')!

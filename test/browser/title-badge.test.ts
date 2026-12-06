@@ -58,7 +58,7 @@ test('a badge ending a title: on its first line at the right, the title wrapping
   for (const p of long) assert.ok(p.wraps, `${p.text}: the long title wraps`)
   // a form's badge leaves its title for the bar's marks, at the right of the title, centred on the
   // title's first line, with where the form stands under it
-  const form = await page.$eval('form[name=q] > .wp-form-bar', bar => {
+  const form = await page.$eval('form[name=q] > .wp-fold > .wp-form-bar', bar => {
     const title = bar.querySelector('.wp-window-title')!.getBoundingClientRect()
     const badge = bar.querySelector('.wp-form-marks > .wp-badge')!.getBoundingClientRect()
     const line = parseFloat(getComputedStyle(bar.querySelector('.wp-window-title')!).lineHeight)

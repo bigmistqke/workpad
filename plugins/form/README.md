@@ -128,7 +128,9 @@ card, not a card around a form.
 **Folding an open form.** The chevron at the end of an open form's bar,
 or a click on the bar (not on a link in its title), folds the form to its
 bar, and unfolds it. Folded, it keeps its title and where it stands
-("● unanswered"), and it still waits for an answer: it is counted in the
+("● unanswered"), and its chat at its foot stays under the bar, the talk
+going on; chats written in its prose (and its own, when placed there)
+fold with the question. It still waits for an answer: it is counted in the
 page's bar, ☰ and the overview, and going to it from there, or by a
 `#form:<name>` link, unfolds it. What the reader folded is theirs, kept
 in their browser per page across reloads and the page's updates. One part

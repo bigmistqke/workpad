@@ -460,7 +460,7 @@ const ATTR: Record<FormState, string> = {
  */
 function showHold(form: HTMLFormElement, reason: string | null) {
   // at the top of its body (a form of the form plugin is a window: plugins/form), else of the form
-  const body = form.querySelector<HTMLElement>(':scope > .wp-form-body') ?? form
+  const body = form.querySelector<HTMLElement>(':scope > .wp-fold > .wp-form-body') ?? form
   let el = body.querySelector<HTMLElement>(':scope > .wp-form-held')
   if (reason == null) return void el?.remove()
   if (!el) {
@@ -478,7 +478,7 @@ function showHold(form: HTMLFormElement, reason: string | null) {
  */
 function showSettled(form: HTMLFormElement, message: string | null) {
   // at the top of its body (a form of the form plugin is a window: plugins/form), else of the form
-  const body = form.querySelector<HTMLElement>(':scope > .wp-form-body') ?? form
+  const body = form.querySelector<HTMLElement>(':scope > .wp-fold > .wp-form-body') ?? form
   let el = body.querySelector<HTMLElement>(':scope > .wp-form-settled')
   if (!message) return void el?.remove()
   if (!el) {
