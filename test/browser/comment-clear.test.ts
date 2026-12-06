@@ -62,3 +62,32 @@ test('a thread opened near the bottom scrolls clear of the bar and the dock', { 
   await check('the bar')
   assert.deepEqual(errors, [])
 })
+
+test('a comment badge scrolled up under the header goes beneath it', { timeout: 90000 }, async t => {
+  const proj = await project({ config: CONFIG, pages: { q: PAGE } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.setViewportSize({ width: 1000, height: 700 })
+  proj.cli(
+    'append', '--page', 'q', '--type', 'comments:new', '--data',
+    JSON.stringify({ quote: 'commented words', before: 'The ', after: ' are here', block: 31, text: 'about these words' }),
+  )
+  await until('the comment', () => proj.events().find(e => e.type === 'comments:new'))
+  await page.goto(proj.url('q'))
+  await page.locator('.wp-comment-badge:not([data-detached])').waitFor()
+  // the badge's middle at the header's middle
+  const top = await page.evaluate(() => {
+    const badge = document.querySelector('.wp-comment-badge:not([data-detached])')!.getBoundingClientRect()
+    const nav = document.querySelector('.wp-nav')!.getBoundingClientRect()
+    scrollBy(0, badge.top + badge.height / 2 - (nav.top + nav.height / 2))
+    const b = document.querySelector('.wp-comment-badge:not([data-detached])')!.getBoundingClientRect()
+    const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+    return { overNav: b.top < nav.bottom, onTop: hit?.closest('.wp-comment-badge') ? 'badge' : hit?.closest('.wp-nav') ? 'header' : hit?.tagName }
+  })
+  assert.ok(top.overNav, 'the badge is where the header is')
+  assert.equal(top.onTop, 'header', 'the header covers it')
+  assert.deepEqual(errors, [])
+})

@@ -111,9 +111,11 @@
   --shadow-pop: 0 8px 28px rgb(0 0 0 / 0.16);
   --speed: 0.2s;
 
-  /* What lies over what: beside the text, popovers and threads, a maximized window, the top */
+  /* What lies over what: popovers and threads on the page (a comment's badge and thread: they
+     scroll with the text, so under the header), the header and what stands beside the text, a
+     maximized window, the top. Sticky headings (--wp-sticky-z, 3) stay under the popovers */
+  --layer-popover: 4;
   --layer-aside: 5;
-  --layer-popover: 20;
   --layer-window: 40;
   --layer-top: 50;
 
