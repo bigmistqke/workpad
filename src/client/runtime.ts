@@ -171,8 +171,12 @@ async function append(
       if (!res.ok) throw new Error(await res.text())
       const saved: WpEvent = await res.json()
       sending.delete(id)
-      // the server's copy in its place (a load may have brought it already)
-      setEvents([...events.filter(e => e.id !== id && e.id !== saved.id), saved].toSorted(byTime))
+      // the server's copy in its place, unless a load brought it already: that one is kept, with
+      // the marks later events gave it (received, handled), which a load from where the last one
+      // ended won't send again
+      const loaded = events.find(e => e.id === saved.id && !e.sending)
+      if (loaded) return loaded
+      setEvents([...events.filter(e => e.id !== id), saved].toSorted(byTime))
       return saved
     } catch (err) {
       failure = err
