@@ -57,14 +57,26 @@ export function readsArrived(events: WpEvent[]) {
     if (e.type === READ) for (const id of (e.data?.ids as unknown[] | undefined) ?? []) sending.delete(String(id))
 }
 
-// Mostly in view: most of the message is on screen, or, for one taller than the window, it fills
-// most of the window.
+// Mostly in view: most of the message is on screen, or, for one taller than the room it is shown
+// in, it fills most of that room. The room is the window, or less: the box that clips it (a chat's
+// list shows a glimpse of its messages, a thread's scrolls). A message
+// only peeking in at an edge is not read.
 const MOSTLY = 0.6
 function mostlyInView(entry: IntersectionObserverEntry) {
   if (!entry.isIntersecting) return false
   if (entry.intersectionRatio >= MOSTLY) return true
-  const viewport = entry.rootBounds?.height ?? window.innerHeight
-  return entry.intersectionRect.height >= MOSTLY * viewport
+  return entry.intersectionRect.height >= MOSTLY * room(entry.target, entry.rootBounds?.height ?? innerHeight)
+}
+
+/** How tall the space `el` can be seen in is: the window's height, or the nearest box that clips it
+ *  (overflow not visible), if that is lower. The whole box, not its part on screen: a box at the
+ *  window's edge is not a smaller room. */
+function room(el: Element, viewport: number): number {
+  for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+    if (getComputedStyle(box).overflowY === 'visible') continue
+    return Math.min(box.clientHeight, viewport)
+  }
+  return viewport
 }
 
 // what is in view now, read once the tab is visible too
