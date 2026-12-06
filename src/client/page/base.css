@@ -2676,7 +2676,8 @@ button.wp-count-pill:is(:hover, :focus-visible) {
 /* the chevron that folds a window to its bar (page/window.ts: an open form's, a chat's): turned
    down while it is unfolded, › folded. A chat a finished question opened under it is unfolded (its
    bar folds it back: waiting.ts). None where nothing folds: a page without its chrome or one part
-   alone (data-wp-no-fold), a window in a chat's messages, a docked chat's slim bar */
+   alone (data-wp-no-fold), the dock's copy of a chat's messages (its window on the page folds), a
+   docked chat's slim bar */
 /* in front of the title, left of the bar's name */
 .wp-window-fold svg {
   transition: rotate 0.15s;
@@ -2714,12 +2715,12 @@ form[data-wp-folded] .wp-chat-window > .wp-window-bar > .wp-window-fold svg {
   rotate: 90deg;
 }
 :root[data-wp-no-fold] .wp-window-fold,
-.wp-chat .wp-window-fold,
+#wp-dock .wp-window-fold,
 .wp-chat-window[data-wp-docked] > .wp-window-bar > .wp-window-fold {
   display: none;
 }
 /* a click on its bar folds it too */
-:root:not([data-wp-no-fold]) .wp-window:has(> .wp-window-bar > .wp-window-fold):not(.wp-chat *) > .wp-window-bar {
+:root:not([data-wp-no-fold]) .wp-window:has(> .wp-window-bar > .wp-window-fold):not(#wp-dock *) > .wp-window-bar {
   cursor: pointer;
 }
 /* a band across the window it is in: as wide as that window, edge to edge, its bar ruled above

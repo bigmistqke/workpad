@@ -179,3 +179,31 @@ test('a form folded and unfolded again keeps its bar where it was, not its chat 
   }
   assert.deepEqual(errors, [])
 })
+
+test('a form in a chat message folds as one on the page does, kept across a reload', { timeout: 90000 }, async t => {
+  const proj = await project({ pages: { p: PAGE } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  say(proj, 'page', 'One question:\n\n:::form[Which level?]{name=level}\n:radio[info]{name=x} :radio[debug]{name=x}\n:::\n')
+  await page.setViewportSize({ width: 1000, height: 900 })
+  await page.goto(proj.url('p'))
+  const asked = page.locator('#wp-main .wp-chat-message form.wp-form').first()
+  await until('the form in the message', () => asked.count())
+  const chevron = asked.locator(':scope > .wp-window-bar > [data-wp-unfold]')
+  assert.equal(await chevron.isVisible(), true, 'it has a chevron')
+  await chevron.click()
+  assert.equal(await asked.getAttribute('data-wp-collapsed'), '')
+  assert.equal(await asked.locator(':scope > .wp-form-body').isVisible(), false, 'its question hidden')
+  await page.reload()
+  await until('folded again', () =>
+    page
+      .locator('#wp-main .wp-chat-message form.wp-form')
+      .first()
+      .getAttribute('data-wp-collapsed')
+      .then(v => v === '' || null),
+  )
+  assert.deepEqual(errors, [])
+})

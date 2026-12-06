@@ -18,7 +18,7 @@
 // pills, a link: scroll.ts) unfolds it and what holds it (`unfoldTo`): by `beforematch` too when the
 // target is in what is hidden, by `wp-reveal` when it is the window itself or what a fold leaves
 // showing (its bar, a form's chats). Nothing folds on a page without its chrome or on one part shown
-// alone, nor a window in a chat's messages.
+// alone.
 import type { Api } from '../../define.ts'
 import { partOfPath } from '../../parts.ts'
 import { bare } from '../base'
@@ -75,9 +75,12 @@ function storeFolds() {
 const folding = () => !bare() && partOfPath(location.pathname) == null
 
 const FOLDABLE = 'form.wp-form.wp-window, .wp-chat-window:not([data-wp-fill])'
-/** A window that folds: an open form's or a chat's on the page, not one in a chat's messages. */
-const foldable = (el: Element | null): el is HTMLElement =>
-  !!el?.matches(FOLDABLE) && !!el.closest('#wp-main') && !el.closest('.wp-chat')
+/**
+ * A window that folds: an open form's or a chat's on the page, one in a chat's messages too (a
+ * question asked in the chat folds as one on the page does). Not the dock's copy of a chat's
+ * messages, outside the page: its window on the page is the one that folds.
+ */
+const foldable = (el: Element | null): el is HTMLElement => !!el?.matches(FOLDABLE) && !!el.closest('#wp-main')
 const foldables = () => [...document.querySelectorAll<HTMLElement>(`#wp-main :is(${FOLDABLE})`)].filter(foldable)
 
 /** Its key in what is kept: `form:<name>` or `chat:<name>`. */
