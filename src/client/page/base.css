@@ -103,6 +103,9 @@
   /* how tall a chat on the page shows its messages before it is put in focus: a glimpse, so focus,
      the whole view, is a real step up */
   --wp-chat-glimpse: min(45vh, 24rem);
+  /* how far up from the window's bottom the bar reaches, with a gap: where what stands above it (☰'s
+     panel, the dock) starts, and what a popover on the page keeps clear of */
+  --wp-above-bar: calc(16px + var(--wp-inset-bottom, 0px) + 46px);
 
   --hairline: 1px;
   --shadow-pop: 0 8px 28px rgb(0 0 0 / 0.16);
@@ -2198,7 +2201,7 @@ input.wp-board-search::placeholder {
    throughout, the headings in the page's serif. */
 .wp-outline {
   position: fixed;
-  inset: auto 16px calc(16px + var(--wp-inset-bottom, 0px) + 46px) auto;
+  inset: auto 16px var(--wp-above-bar) auto;
   margin: 0;
   padding: 0;
   width: min(23rem, calc(100vw - 32px));
@@ -2470,7 +2473,7 @@ button.wp-count-pill:is(:hover, :focus-visible) {
 }
 .wp-chat-panel.wp-window {
   position: fixed;
-  inset: auto 16px calc(16px + var(--wp-inset-bottom, 0px) + 46px) auto;
+  inset: auto 16px var(--wp-above-bar) auto;
   z-index: 30;
   margin: 0;
   padding: 0;

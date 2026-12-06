@@ -1,0 +1,64 @@
+// A comment thread opened low on the screen is scrolled into view clear of what covers the window's
+// bottom: the bar, and the docked chat above it. Its reply box and buttons are never under them.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { browser, project, until } from './project.ts'
+
+const CONFIG = `import { defineConfig } from '@bigmistqke/workpad'
+import comments from '@bigmistqke/workpad/comments'
+import chat from '@bigmistqke/workpad/chat'
+export default defineConfig({ plugins: [comments(), chat()] })
+`
+const filler = 'A paragraph of the page, to take some room.\n\n'.repeat(30)
+const PAGE = `# Clear\n\n${filler}The commented words are here at the end.\n\n${filler}`
+
+test('a thread opened near the bottom scrolls clear of the bar and the dock', { timeout: 90000 }, async t => {
+  const proj = await project({ config: CONFIG, pages: { q: PAGE } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.setViewportSize({ width: 1000, height: 700 })
+  proj.cli(
+    'append', '--page', 'q', '--type', 'comments:new', '--data',
+    JSON.stringify({ quote: 'commented words', before: 'The ', after: ' are here', block: 31, text: 'about these words' }),
+  )
+  await until('the comment', () => proj.events().find(e => e.type === 'comments:new'))
+  await page.goto(proj.url('q'))
+  const badge = page.locator('.wp-comment-badge:not([data-detached])')
+  await badge.waitFor()
+
+  // the page's chat docked: a panel above the bar
+  await page.locator('.wp-chat-window[data-chat=page] [data-wp-chat-dock]').click()
+  await page.locator('#wp-dock').waitFor({ state: 'visible' })
+
+  const check = async (what: string) => {
+    // the badge low on the screen, just above the dock's top
+    await page.evaluate(() => {
+      const b = document.querySelector<HTMLElement>('.wp-comment-badge:not([data-detached])')!
+      const dock = document.getElementById('wp-dock')
+      const covered = dock && !dock.hidden ? innerHeight - dock.getBoundingClientRect().top : 80
+      scrollBy(0, b.getBoundingClientRect().top - (innerHeight - covered - 40))
+    })
+    await badge.click()
+    await page.waitForSelector('.wp-thread:not([hidden])')
+    await page.waitForTimeout(400)
+    const g = await page.evaluate(() => {
+      const thread = document.querySelector('.wp-thread')!.getBoundingClientRect()
+      const bar = document.getElementById('wp-bar')!.getBoundingClientRect()
+      const dock = document.getElementById('wp-dock')
+      const d = dock && !dock.hidden && dock.getClientRects().length ? dock.getBoundingClientRect().top : innerHeight
+      return { bottom: thread.bottom, cover: Math.min(bar.top, d) }
+    })
+    assert.ok(g.bottom <= g.cover - 4, `${what}: the thread ends above what covers the bottom (${g.bottom} vs ${g.cover})`)
+    await page.keyboard.press('Escape')
+    await page.mouse.click(5, 5)
+  }
+  await check('docked')
+  // undocked: clear of the bar alone
+  await page.locator('#wp-dock [data-wp-chat-dock], #wp-dock .wp-chat-panel-close, #wp-dock button[aria-label*=lose]').first().click()
+  await until('undocked', async () => (await page.locator('#wp-dock').isVisible()) === false || null)
+  await check('the bar')
+  assert.deepEqual(errors, [])
+})

@@ -440,6 +440,8 @@ function openPopover(id: string) {
   atBottom = true
   messages.scrollTop = messages.scrollHeight
   popover.querySelector('textarea')?.focus({ preventScroll: true })
+  // the thread and its reply box in view, not under the bar or the dock (its scroll-margin, style.css)
+  popover.scrollIntoView({ block: 'nearest' })
 }
 
 function closePopover() {
