@@ -87,7 +87,7 @@ import {
   stateDir,
 } from '../src/entries.ts'
 import { compareVersions, VERSION } from '../src/package.ts'
-import { chatsNotShown, formOfChat, refusal, replyTo, statusLines, toHandle, whose } from '../src/status.ts'
+import { formOfChat, refusal, replyTo, statusLines, toHandle, whose } from '../src/status.ts'
 import { holdForms, releaseForms, settleForms } from '../src/formstate.ts'
 import { client, probe } from '../src/api.ts'
 import { everyPage, everyProject, holdChannel, listen } from '../src/listen.ts'
@@ -95,7 +95,7 @@ import { lastTurnEnd, turnStart } from '../src/turns.ts'
 import { backlogText, talkedForms, talkedMark } from '../src/agents.ts'
 import { line as progressLine, running as runningProgress } from '../plugins/progress/state.ts'
 import { keepLocalImages, withImagePaths } from '../plugins/chat/uploads.ts'
-import type { Listener, PageStatus, WpEvent } from '../src/define.ts'
+import type { CheckedPage, Listener, PageStatus, WpEvent } from '../src/define.ts'
 
 // a failing command prints its message, not a stack trace
 const fail = (err: unknown) => {
@@ -1214,8 +1214,8 @@ switch (cmd) {
   }
   case 'check': {
     // what is wrong on pages, as their server renders them: the notices above a page (Rendered.problems,
-    // a config or its frontmatter), the errors blocks show in place (a diagram that doesn't parse), and
-    // chats nothing on the page shows any more (a form rewritten away, its talk folded after the page)
+    // a config or its frontmatter), the errors blocks show in place (a diagram that doesn't parse),
+    // broken links, and what the plugins find from the log (Plugin.check)
     const proj = needProject()
     const base = await serverOf(proj)
     const all = (dir: string, rel = ''): string[] =>
@@ -1289,20 +1289,23 @@ switch (cmd) {
       return out
     }
     /**
-     * The chats with messages that nothing on a rendered page shows any more, as the page finds them
-     * (read.ts, chatsShown): by the names of its forms and chat blocks.
+     * What the plugins find wrong on a rendered page beyond its render's problems (Plugin.check):
+     * what only the log tells, such as talk left over from a block taken off. One that fails says so.
      */
     const events = readEvents(proj.eventsFile)
-    const chatsGone = (id: string, body: string): string[] => {
-      const shown = new Set(
-        [...body.matchAll(/<form\b[^>]*?\sname="([^"]*)"|\sdata-chat="([^"]*)"/g)].map(m => text(m[1] ?? m[2])),
-      )
-      return [...chatsNotShown(events.filter(e => e.page === id), shown)].map(
-        ([chat, messages]) =>
-          `chat \`${chat}\` (${messages.length} message${messages.length === 1 ? '' : 's'}) has no form or chat block on this page any more: ` +
-          `restore the form, put \`:::chat{name=${chat}}\` where it belongs, or \`workpad chat prune ${id} ${chat}\``,
-      )
-    }
+    const { plugins } = await projectConfig(proj)
+    const pluginProblems = async (page: CheckedPage): Promise<string[]> =>
+      (
+        await Promise.all(
+          plugins.map(async p => {
+            try {
+              return (await p.check?.(page)) ?? []
+            } catch (err) {
+              return [`plugin ${p.name}: its check failed: ${(err as Error).message}`]
+            }
+          }),
+        )
+      ).flat()
     let found = 0
     const config = new Set<string>()
     for (const id of ids) {
@@ -1312,7 +1315,11 @@ switch (cmd) {
         found++
         continue
       }
-      const { html: body = '', notices = [] } = (await res.json()) as { html?: string; notices?: string[] }
+      const {
+        html: body = '',
+        notices = [],
+        data = null,
+      } = (await res.json()) as { html?: string; notices?: string[]; data?: unknown }
       anchorsOfPage.set(id, Promise.resolve(anchorsOf(body).map(a => a.id)))
       const errors = [...body.matchAll(/<(\w+) class="wp-error"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => text(m[2]))
       // the config's errors are every page's: said once, at the end
@@ -1322,7 +1329,7 @@ switch (cmd) {
           ...notices.filter(n => !n.startsWith('config: ')),
           ...errors,
           ...(await brokenLinks(id, body)),
-          ...chatsGone(id, body),
+          ...(await pluginProblems({ id, html: body, data, events: events.filter(e => e.page === id) })),
         ]),
       ]
       if (!problems.length) continue

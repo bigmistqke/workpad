@@ -1,0 +1,57 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import type { WpEvent } from '@bigmistqke/workpad'
+import { chatsDrawn, chatsGone, goneProblem } from './gone.ts'
+
+const event = (id: string, type: string, data: Record<string, unknown> = {}, from?: 'cli'): WpEvent => ({
+  id,
+  ts: '',
+  page: 'p',
+  type,
+  action: null,
+  data,
+  ...(from ? { from } : {}),
+})
+
+test('chatsGone: the chats with messages nothing on the page shows, each as it shows', () => {
+  const msg = (id: string, chat: string, data: Record<string, unknown> = {}, from?: 'cli') =>
+    event(id, 'chat:message', { chat, text: id, ...data }, from)
+  const events = [
+    msg('a1', 'gone'),
+    msg('b1', 'shown'),
+    msg('c1', 'also-gone', {}, 'cli'),
+    msg('a2', 'gone', {}, 'cli'),
+    msg('a3', 'gone', { replaces: 'a2' }, 'cli'),
+    event('x', 'gone'),
+  ]
+  assert.deepEqual(
+    [...chatsGone(events, new Set(['shown']))].map(([chat, messages]) => [chat, messages.map(m => m.id)]),
+    [
+      ['gone', ['a1', 'a3']],
+      ['also-gone', ['c1']],
+    ],
+    'in the order of their first message, a replaced one left out',
+  )
+  assert.equal(chatsGone(events, new Set(['shown', 'gone', 'also-gone'])).size, 0)
+})
+
+test("chatsDrawn: the chats a render draws, by its islands of the chat's thread block", () => {
+  const data = {
+    islands: {
+      1: { block: 'chat-thread', props: { chat: 'pick' } },
+      2: { block: 'chat-thread', props: { chat: 'page' } },
+      3: { block: 'chats-gone', props: { gone: true } },
+      4: { block: 'other', props: { chat: 'not a chat' } },
+    },
+  }
+  assert.deepEqual([...chatsDrawn(data)], ['pick', 'page'])
+  assert.equal(chatsDrawn(null).size, 0, 'no render data: none drawn')
+})
+
+test('goneProblem: the chat, how many messages, and how to settle it', () => {
+  assert.equal(
+    goneProblem('q', 'pick', 2),
+    'chat `pick` (2 messages) has no form or chat block on this page any more: restore the form, put `:::chat{name=pick}` where it belongs, or `workpad chat prune q pick`',
+  )
+  assert.match(goneProblem('q', 'notes', 1), /\(1 message\)/)
+})

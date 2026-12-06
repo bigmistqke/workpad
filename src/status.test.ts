@@ -4,7 +4,6 @@ import assert from 'node:assert/strict'
 import {
   NOT_RECEIVED_AFTER,
   awaiting,
-  chatsNotShown,
   formOfChat,
   deliveryOf,
   settleNested,
@@ -474,31 +473,6 @@ test('refusal: what an event lacks of the data its type requires, and the shape 
     'a chat:message needs chat and text in its data, each a non-empty string; chat and text are missing or empty. Its data: {"chat":"…","text":"…"}',
   )
   assert.match(refusal('chat:message', { chat: 'c', text: '' }, requires)!, /; text is missing or empty\./)
-})
-
-test('chatsNotShown: the chats with messages nothing on the page shows, each as it shows', () => {
-  const msg = (id: string, chat: string, data: Record<string, unknown> = {}, from?: 'cli'): WpEvent => ({
-    ...event(id, 'chat:message', from),
-    data: { chat, text: id, ...data },
-  })
-  const events = [
-    msg('a1', 'gone'),
-    msg('b1', 'shown'),
-    msg('c1', 'also-gone', {}, 'cli'),
-    msg('a2', 'gone', {}, 'cli'),
-    msg('a3', 'gone', { replaces: 'a2' }, 'cli'),
-    event('x', 'gone'),
-  ]
-  const got = chatsNotShown(events, new Set(['shown']))
-  assert.deepEqual(
-    [...got].map(([chat, messages]) => [chat, messages.map(m => m.id)]),
-    [
-      ['gone', ['a1', 'a3']],
-      ['also-gone', ['c1']],
-    ],
-    'in the order of their first message, a replaced one left out',
-  )
-  assert.equal(chatsNotShown(events, new Set(['shown', 'gone', 'also-gone'])).size, 0)
 })
 
 test("formOfChat: a form's own chat, or one written in it (<form>/<name>); none for another chat", () => {

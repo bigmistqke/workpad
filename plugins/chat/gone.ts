@@ -2,7 +2,7 @@
 // a chat block by its own. When the writer removes or renames one, what was said in it stays in the
 // log, and its unread messages still wait for the reader. So the page lists those chats after its
 // content (client.tsx, `::chats-gone`, which every page ends with), where they can be read and
-// removed.
+// removed, and `workpad check` names them (index.ts, `check`) until they are back or pruned.
 import type { WpEvent } from '@bigmistqke/workpad'
 
 /** A message in a chat: the chat block's own event type. */
@@ -39,3 +39,22 @@ export function chatsGone(events: readonly WpEvent[], shown: ReadonlySet<string>
   }
   return chats
 }
+
+/**
+ * The chats a render draws, by name: its islands of the chat's thread block, from the data the
+ * render hands the browser (`{ islands: { [id]: { block, props } } }`).
+ */
+export function chatsDrawn(data: unknown): Set<string> {
+  const islands = (data as { islands?: Record<string, { block?: unknown; props?: unknown }> } | null)?.islands ?? {}
+  const names = new Set<string>()
+  for (const island of Object.values(islands)) {
+    const chat = (island?.props as { chat?: unknown } | null)?.chat
+    if (island?.block === THREAD_BLOCK && typeof chat === 'string') names.add(chat)
+  }
+  return names
+}
+
+/** What `workpad check` says of a chat whose block is gone, with how to settle it. */
+export const goneProblem = (page: string, chat: string, messages: number) =>
+  `chat \`${chat}\` (${messages} message${messages === 1 ? '' : 's'}) has no form or chat block on this page any more: ` +
+  `restore the form, put \`:::chat{name=${chat}}\` where it belongs, or \`workpad chat prune ${page} ${chat}\``

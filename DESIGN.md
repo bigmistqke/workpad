@@ -1405,7 +1405,9 @@ interface above; in the browser, the page module (`src/client/page/`).
    counts, and is read in that list. The list has a button that removes the
    chat (the plugin's route, as `workpad chat prune <page> <name>` does). An
    agent that takes a question off for good prunes its chat; `workpad check`
-   names each such chat as something wrong (exit 1), so an agent that
+   names each such chat as something wrong (exit 1), as the chat plugin's
+   `check` reports it (the core asks each plugin's `check` and knows no
+   chat), so an agent that
    rewrote a page away from its forms notices and puts each back or prunes
    it.
 7. Shows what waits for the reader: open questions and unread messages. An

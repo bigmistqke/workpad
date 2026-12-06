@@ -158,12 +158,31 @@ export interface Plugin {
    */
   end?(page: PageSource): string | null
   /**
+   * What is wrong on a page for this plugin beyond what its blocks report as they render: what a
+   * render can't see, since it doesn't read the log (talk left over in the log from a block taken
+   * off). `workpad check` asks it of every page it checks, and lists what it says with the page's
+   * other problems, one sentence each, saying how to settle it.
+   */
+  check?(page: CheckedPage): string[] | Promise<string[]>
+  /**
    * The agent session the command line runs in, for a plugin that knows how its agent says so
    * (Claude Code's reads `CLAUDE_CODE_SESSION_ID`); null when it doesn't run in one. `workpad
    * new` subscribes the session to the page it makes, and `workpad status` marks the session's
    * pages. The first plugin that names a session wins; `--agent` and `WORKPAD_AGENT` come before any.
    */
   session?(): string | null | undefined | Promise<string | null | undefined>
+}
+
+/** A page as `workpad check` hands it to a plugin's `check`. */
+export interface CheckedPage {
+  /** its id */
+  id: string
+  /** its HTML as the server renders it */
+  html: string
+  /** what the render hands the browser with it (PageHandle.data): its islands, by id, each `{ block, props }` */
+  data: unknown
+  /** its events in the log, in order */
+  events: WpEvent[]
 }
 
 /**

@@ -14,7 +14,7 @@ import { isQuestionName } from '../../src/status.ts'
 import { chatNames } from '../../src/pages/markdown.ts'
 import { item, when } from '../../src/archive.ts'
 import { readUpload, storeUpload, uploadedFile, IMAGE_TYPES } from './uploads.ts'
-import { GONE_BLOCK, THREAD_BLOCK } from './gone.ts'
+import { chatsDrawn, chatsGone, goneProblem, GONE_BLOCK, THREAD_BLOCK } from './gone.ts'
 
 const style = 'style.css'
 
@@ -221,6 +221,12 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
     },
     docs: () => fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8'),
     archive: archiveChats,
+    // a chat whose block is gone from the page (gone.ts): its talk is still in the log, listed after
+    // the page, until it is back or pruned
+    check: page =>
+      [...chatsGone(page.events, chatsDrawn(page.data))].map(([chat, messages]) =>
+        goneProblem(page.id, chat, messages.length),
+      ),
   })
 }
 

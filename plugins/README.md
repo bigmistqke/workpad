@@ -171,6 +171,13 @@ export default function mount(root, page, api) {
   and release).
 - **`session()`**: the agent session a command runs in, for a plugin that
   knows how its agent says so.
+- **`check(page)`**: what is wrong on a page for the plugin that a render
+  can't see, since it doesn't read the log, one sentence each, saying how
+  to settle it. `workpad check` asks it of every page it checks, with the
+  page's id, its rendered HTML, the data the render hands the browser (its
+  islands) and its events, and lists what it says with the page's other
+  problems. The chat plugin names the chats with messages whose block is
+  gone from the page.
 - **`setup(ctx)`**, which runs once per loaded config on the server. Its
   `ctx` has the project, the plugin's folder, `authorized(req)`, the
   config as written (`config`), the project's state through its server
