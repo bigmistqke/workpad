@@ -182,11 +182,9 @@ export default function task(options: TaskOptions = {}): Plugin {
             ...(await tasksProblems(ctx, page, source)),
             ...replanProblems(source, before?.ticks ?? new Map()),
           ]
-          if (problems.length) {
-            process.exitCode = 1
-            console.error(`workpad: nothing appended; the plan of ${id}:\n${problems.map(p => `  ${p}`).join('\n')}`)
-            return
-          }
+          // thrown, so the command exits 1 (an exit code a plugin's command sets is not kept)
+          if (problems.length)
+            throw new Error(`nothing appended; the plan of ${id}:\n${problems.map(p => `  ${p}`).join('\n')}`)
           appendEvent(ctx.eventsFile, { page, type: PLAN, data: { id, text: source } }, 'cli', ctx.agent)
           const { n, total } = taskOf(read(ctx.eventsFile).events, page, id)!
           console.log(

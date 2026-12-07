@@ -285,17 +285,10 @@ test('task new: checks the plan on its page, then appends it; a problem exits 1 
     assert.equal(fs.existsSync(path.join(p.wp, 'tasks')), false, 'no file')
 
     // the render's problems, and the plan's own
-    const refused = await run(
-      p,
-      cmd,
-      ['goldens', 'other'],
-      { file: file(p, 'bad.md', ':::timeline\n- [ ] a\n- [ ] a\n:::\n') },
-      bad.base,
+    await assert.rejects(
+      run(p, cmd, ['goldens', 'other'], { file: file(p, 'bad.md', ':::timeline\n- [ ] a\n- [ ] a\n:::\n') }, bad.base),
+      /^Error: nothing appended; the plan of other:\n {2}two steps titled "a"[^\n]*\n {2}no block `:::nosuch`/,
     )
-    assert.equal(refused.exit, 1)
-    assert.match(refused.err, /nothing appended/)
-    assert.match(refused.err, /two steps titled "a"/)
-    assert.match(refused.err, /no block `:::nosuch`/)
     assert.equal(of(p, PLAN).length, 1)
     await assert.rejects(run(p, cmd, ['goldens', 'faster'], {}), /usage/)
     await assert.rejects(run(p, cmd, ['faster'], { file: '-' }), /usage/)
@@ -314,23 +307,14 @@ test('task new again: a new plan, its ticks carried over by title; refused when 
     await run(p, task().commands!.tick!, ['goldens', 'faster', 'Baseline'], { reflection: file(p, 'r.md', REFLECTION) })
     // dropped, and unticked: refused, nothing appended
     const dropped = PLAN_TEXT.replace(/- \[ \] Baseline\n\n.*\n/, '')
-    const refused = await run(
-      p,
-      task().commands!.new!,
-      ['goldens', 'faster'],
-      { file: file(p, 'd.md', dropped) },
-      fine.base,
+    await assert.rejects(
+      run(p, task().commands!.new!, ['goldens', 'faster'], { file: file(p, 'd.md', dropped) }, fine.base),
+      /drops "Baseline", which is ticked/,
     )
-    assert.equal(refused.exit, 1)
-    assert.match(refused.err, /drops "Baseline", which is ticked/)
-    const unticked = await run(
-      p,
-      task().commands!.new!,
-      ['goldens', 'faster'],
-      { file: file(p, 'u.md', PLAN_TEXT) },
-      fine.base,
+    await assert.rejects(
+      run(p, task().commands!.new!, ['goldens', 'faster'], { file: file(p, 'u.md', PLAN_TEXT) }, fine.base),
+      /unticks "Baseline"/,
     )
-    assert.match(unticked.err, /unticks "Baseline"/)
     assert.equal(of(p, PLAN).length, 1)
 
     // what `task show` prints, a step added: replaces the plan, the tick carried over
