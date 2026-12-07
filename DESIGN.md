@@ -212,7 +212,7 @@ config only says what the server serves, and so what boxes it may be given
 - **Projects come and go.** Globs could match folders anywhere below their
   wildcards, and watching all of them would cost more than looking: the
   server runs discovery again every 1.5 s (a few folder listings), and at
-  once when a command asks for a project it doesn't have (`/api/workpad/health?rescan`,
+  once when a command asks for a project it doesn't have (`/api/wp/health?rescan`,
   for a worktree made a moment ago). A project that goes has its server closed.
 - **The overview at `/`** is where the reader starts: every project's pages,
   as columns side by side that scroll sideways, the page as wide as the
@@ -270,7 +270,7 @@ config only says what the server serves, and so what boxes it may be given
   log, so its chats are gone too. A folder's overview lists its own folder's.
 - **What waits elsewhere, by project.** A page's menu of other pages with
   something waiting (`src/client/page/elsewhere.ts`) asks the shared server
-  for its entry (`/api/workpad/index?entry=`) as well as its own project, and lists
+  for its entry (`/api/wp/index?entry=`) as well as its own project, and lists
   them under each project's name, its own first; the crumbs name the project
   as the entry does, under the overview (`workpad / worktrees › cmux / review`).
 - **The command line is the same.** It finds its project as before; when the
@@ -284,7 +284,7 @@ config only says what the server serves, and so what boxes it may be given
   log, with `project` (the folder) and the page's `url` added to each event,
   so the agent knows where to answer; its received marks go to that
   project's log. The shared server holds it as a listener in the registry of
-  every project of the entry (`/api/workpad/listen?entry=`), also ones that appear
+  every project of the entry (`/api/wp/listen?entry=`), also ones that appear
   later, so their pages say who listens; any number run. Its stream is told
   the entry's projects, also when they come or go. It was once the entry's
   *fallback*, taking only what no other listener would, one per entry; with
@@ -306,9 +306,9 @@ config only says what the server serves, and so what boxes it may be given
   over an older one, as it does a project's; that put it in whichever agent's
   sandbox got there first.
 - **Versions.** The shared server records its version in `server.json` in
-  its state folder and says it at `/api/workpad/health` and on the overview. `serve`
+  its state folder and says it at `/api/wp/health` and on the overview. `serve`
   from a newer workpad takes it over: it posts its version to
-  `/api/workpad/shutdown`, which the server accepts only from a newer version and not
+  `/api/wp/shutdown`, which the server accepts only from a newer version and not
   from a page (no `Origin`), waits for it to go (else ends its process, for
   one from before that route), and listens in its place. A command from a
   newer workpad uses an older server and says to restart it; nothing older
@@ -865,7 +865,7 @@ its own, which took nothing in and could only poll.
   with the shape of Deno's `Deno.upgradeWebSocket`, not `sse()`. A browser
   keeps at most six HTTP/1.1 connections to an origin and every workpad
   tab shares one, so each open stream takes one of six from every tab (why
-  the page's own channel, `/api/workpad/live`, is a WebSocket too); WebSockets
+  the page's own channel, `/api/wp/live`, is a WebSocket too); WebSockets
   don't count. Deno's shape because it keeps a route `req => Response`:
   the server notes the upgrade's Request, `upgradeWebSocket` gives a socket
   not yet open and a Response that stands for the upgrade (Node can't make
@@ -887,7 +887,7 @@ its own, which took nothing in and could only poll.
   arguments, not imports: the shared server runs several projects in one
   process, and an import couldn't tell whose server it is.
 - **The core is a plugin too: `workpad`** (`src/core.ts`, its live channel
-  in `src/live.ts`), its routes at `/api/workpad/…`, written with what any
+  in `src/live.ts`), its routes at `/api/wp/…`, written with what any
   plugin's are: the lists, the log, status, a page and its render, the
   writes, the held streams (`stream`, `listen`, `channel`) and the live
   channel. It is loaded apart from the config, so a config that fails to
@@ -899,13 +899,13 @@ its own, which took nothing in and could only poll.
   route that doesn't say `auth: false`; the reads, the browser's events and
   the streams are open, as pages are. The old paths (`/api/forms`,
   `/api/events`, …) answer nothing: no shim. The shared server's own
-  endpoints moved alike (`/api/workpad/index`, its lists, stream and
+  endpoints moved alike (`/api/wp/index`, its lists, stream and
   listens), written by hand still, since it has no plugins. So are
-  `/api/workpad/health` and the shared server's `/api/workpad/shutdown`; the
+  `/api/wp/health` and the shared server's `/api/wp/shutdown`; the
   old `/api/health` and `/api/shutdown` answer nothing either.
 - **One URL.** The command line asks `workpad fetch 'feed/latest?n=5'`
   (`/api/feed/latest?n=5`), with curl's flags (`-X`, `-d`, `-H`), which are
-  fetch's options by another name; `@workpad/…` is workpad's API there.
+  fetch's options by another name; `wp/…` is workpad's own API there.
 
 ### Sketches (`plugins/iframe/`)
 
@@ -1060,14 +1060,14 @@ edits the log in place, and a listener holding an event would name a page
 that is gone. Instead the log is read through its moves in one place,
 where it is read (`read` in `src/events.ts`, the resolver in
 `src/moves.ts`): each event is given its page as it is now, so status,
-unread, the overview and its conversations, `/api/workpad/events`, a listen,
+unread, the overview and its conversations, `/api/wp/events`, a listen,
 the subscriptions and roles, archive, destroy and `thread` see a moved
 page's past as its own without knowing a move happened. Normalizing there,
 not in each consumer, was the choice because nearly everything reads the
 log through `read`, and a consumer patched by hand is one forgotten. What
 follows the log live (`follow`) gets events as they are appended, after
 every move, so they need no resolving; a filter on a page (a listen,
-`/api/workpad/stream`) moves along when a move event passes.
+`/api/wp/stream`) moves along when a move event passes.
 
 The rule is by position in the log, never by what is on disk when it is
 read: an event follows the moves after it (a → b → c), an event written
@@ -1145,7 +1145,7 @@ known to them: it is another page to them, and marking all of it says nothing.
 The server works it out (`attentionOf` in `src/status.ts`) into one list per
 page, `attention: { id, kind: 'answer' | 'read', anchor, since }[]`, part of
 the page's status. `workpad status`, the overview and every tab read that
-list: a tab gets it at load (`/api/workpad/attention`) and on the live channel
+list: a tab gets it at load (`/api/wp/attention`) and on the live channel
 (`attention`, after the page, its events or who listens changed, only when it
 changed), with the last event it was worked out from (`upTo`), so the tab
 takes off at once what the reader did after it (an answer, a flag), and
@@ -1187,7 +1187,7 @@ its own anchor, or its section's heading. A type with no `anchor` gets
 
 An event type can say which fields of its `data` it can't be without
 (`requires`, each a non-empty string: a chat message's `chat` and `text`, a
-reply's `replyTo` and `text`). `workpad append` and `POST /api/workpad/events`
+reply's `replyTo` and `text`). `workpad append` and `POST /api/wp/events`
 refuse one that lacks any, saying what is missing and the shape it needs:
 an agent's `--data` lost to the shell's quoting once put a chat message
 with no chat and no text in the log, counted unread with nothing on the
@@ -1195,7 +1195,7 @@ page to show it, so the toast went nowhere. One like that already in the
 log is no message: nothing can show it, so it waits for nobody.
 
 A message (a comment, a reply, a chat message) is markdown, rendered by the
-server like a page (`/api/workpad/markdown`, `api.markdown` in the browser: batched,
+server like a page (`/api/wp/markdown`, `api.markdown` in the browser: batched,
 cached), so code fences are highlighted and text links work as on a page,
 without a second markdown parser in the browser. A message is no page: its
 raw HTML is text and its directives show as written, so a comment can't put
@@ -1229,7 +1229,7 @@ command line.
 ### Listeners
 
 While `workpad listen` runs, it holds a connection to the server's
-`/api/workpad/listen` with its filter and who it is (`as`): that connection is a
+`/api/wp/listen` with its filter and who it is (`as`): that connection is a
 listener, and it is gone when the command is (it reconnects when the server
 restarts). A plugin's channel holds one the same way. The server tells pages
 when listeners come and go (`listeners` on the live channel), and
@@ -1336,7 +1336,7 @@ one appears), so from its first answer on, the page says someone listens.
 ### Pointing at a place
 
 An agent can show the reader a place on a page they have open:
-`workpad scroll <page> <where>` posts to `/api/workpad/scroll`, and the server
+`workpad scroll <page> <where>` posts to `/api/wp/scroll`, and the server
 appends it to the log (`workpad:scroll`, `{ to }`), which tells every tab
 of the page, as any event does. A tab applies the latest scroll that came after
 it loaded, so one that wasn't connected when it was sent (a server restarting,
@@ -1370,7 +1370,7 @@ agent forgetting to listen is caught from outside it:
   the project's plugins (`session()`); with none, nobody is subscribed.
   A page's subscribers in the status are who hears it: those subscribed,
   and those whose role hears it (see Listeners).
-- **Status.** `/api/workpad/status` and `workpad status` give, per page: its open
+- **Status.** `/api/wp/status` and `workpad status` give, per page: its open
   questions, those no listener covers (unheard), the agent's messages the
   reader hasn't read, the reader's events for an agent (see Events) nobody
   received, those received and not handled, the chats whose last message
@@ -1442,8 +1442,8 @@ agent forgetting to listen is caught from outside it:
   its handshake is the same either way (measured, and the docs say so). Its
   command line names the flag, but one present doesn't mean it loaded. So
   the agent closes the loop: `workpad agent ping` (the core's) sends each of the
-  session's channels a ping with a code (`/api/workpad/ping`, over the line each holds
-  at `/api/workpad/channel`: `ctx.channel`), the channel pushes it into the session
+  session's channels a ping with a code (`/api/wp/ping`, over the line each holds
+  at `/api/wp/channel`: `ctx.channel`), the channel pushes it into the session
   as a pong, and the agent confirms with `workpad agent ping <code>`. Until
   then a channel listens on no page, so the pages and `status` say nobody
   listens; once confirmed, it listens, and what
@@ -1468,7 +1468,7 @@ files it imports get a version in their URL, so a change loads them afresh.
 Nothing compiles browser code: a plugin's or block's browser module is
 served as the file it is, so packages ship JavaScript.
 
-The browser listens on a WebSocket at `/api/workpad/live`, the core
+The browser listens on a WebSocket at `/api/wp/live`, the core
 plugin's route (`src/live.ts`, `src/ws.ts`), each message `{ event, data }`: `change` (its page changed), `events` (the log
 grew by an event of its page, or of a page it lists), `status` (the log grew
 by other pages' events only: its inbox of what waits elsewhere reloads, the
@@ -1484,7 +1484,7 @@ itself. So what a tab misses while it isn't connected (the server restarting,
 or a background tab: its browser may hold its timers, its reconnecting among
 them, until it is shown) it catches up on when it is back: its page's
 modification time, the log, who listens, what waits elsewhere, and two stamps
-of what the browser runs and how it looks (`/api/workpad/stamps`, also in the page's
+of what the browser runs and how it looks (`/api/wp/stamps`, also in the page's
 handoff: one over the browser code, one over the stylesheets, made from the
 files). Different code reloads the page; different stylesheets are refreshed
 in place. Nothing about the tabs is kept on the server for this.

@@ -69,7 +69,7 @@ async function machine() {
       const r = record(dir)
       if (r?.pid !== child.pid) return null
       try {
-        const health = await (await fetch(`http://127.0.0.1:${r.port}/api/workpad/health`)).json()
+        const health = await (await fetch(`http://127.0.0.1:${r.port}/api/wp/health`)).json()
         return health.dir === dir ? (r.port as number) : null
       } catch {
         return null

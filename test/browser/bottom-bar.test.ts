@@ -144,7 +144,7 @@ test(
     t.after(() => void wait.kill())
     await until(
       'a watch listens',
-      async () => (await (await fetch(proj.url('api/workpad/listeners?page=w'))).json()).length === 1 || null,
+      async () => (await (await fetch(proj.url('api/wp/listeners?page=w'))).json()).length === 1 || null,
     )
     await answer(proj, page, 'serif')
 
@@ -314,7 +314,7 @@ test(
     t.after(() => void wait.kill())
     await until(
       'a watch listens',
-      async () => (await (await fetch(proj.url('api/workpad/listeners?page=w'))).json()).length === 1 || null,
+      async () => (await (await fetch(proj.url('api/wp/listeners?page=w'))).json()).length === 1 || null,
     )
     await answer(proj, page, 'serif')
     const form = page.locator('form[name=serif]')

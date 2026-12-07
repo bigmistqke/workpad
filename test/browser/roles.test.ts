@@ -66,7 +66,7 @@ async function pingpong(proj: Project, ch: Awaited<ReturnType<typeof channel>>, 
 }
 
 const subscribers = async (proj: Project, page: string) =>
-  ((await (await fetch(proj.url(`api/workpad/status?page=${page}`))).json()) as { subscribers: string[] }[])[0]!.subscribers
+  ((await (await fetch(proj.url(`api/wp/status?page=${page}`))).json()) as { subscribers: string[] }[])[0]!.subscribers
 
 test('no role: once its channel is confirmed, an agent hears every page, also one made after its ping', { timeout: 60000 }, async t => {
   const proj = await project({ config: CONFIG })
@@ -180,10 +180,10 @@ test('a role changed: the answer waiting on a page the agent hears now comes onc
   await still(ROUND + 2000)
   assert.equal(pushed(ch).filter(m => m.meta.id === 'waits').length, 1, 'once')
   assert.ok(!pushed(ch).some(m => m.meta.id === 'old-job'), 'a page it no longer hears')
-  const listeners = (await (await fetch(proj.url('api/workpad/listeners?page=jobs/42/plan'))).json()) as unknown[]
+  const listeners = (await (await fetch(proj.url('api/wp/listeners?page=jobs/42/plan'))).json()) as unknown[]
   assert.equal(listeners.length, 0, 'nothing listens there for it')
   // the page says no one follows it, and the Stop hook doesn't hold the worker up for it
-  const [p42] = await (await fetch(proj.url('api/workpad/status?page=jobs/42/plan'))).json()
+  const [p42] = await (await fetch(proj.url('api/wp/status?page=jobs/42/plan'))).json()
   assert.deepEqual(p42.subscribers, [])
   const stop = proj.run(['claude', 'hook', 'stop'], { input: JSON.stringify({ session_id: 'w', stop_hook_active: false }) })
   assert.doesNotMatch(stop.stdout, /jobs\/42/)

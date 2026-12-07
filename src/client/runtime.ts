@@ -37,7 +37,7 @@ interface Handoff {
   frontmatter: Record<string, unknown>
   /** false on a built page (`workpad build`): a file, no server behind it */
   live?: boolean
-  /** what the browser runs and how it looks, as the server served them (see /api/workpad/stamps) */
+  /** what the browser runs and how it looks, as the server served them (see /api/wp/stamps) */
   stamps?: { code: string; style: string }
   /** the project's folder, as its server's health says it */
   project?: string
@@ -46,7 +46,7 @@ interface Handoff {
 const handoff: Handoff = JSON.parse(document.getElementById('wp-page')!.textContent!)
 const root = document.getElementById('wp-root')!
 const page = handoff.id
-const renderUrl = () => url(`/api/workpad/render?page=${encodeURIComponent(page)}`)
+const renderUrl = () => url(`/api/wp/render?page=${encodeURIComponent(page)}`)
 const isDir = handoff.kind === 'pages' || handoff.kind === 'folder'
 // a built page has no server: no events, no listeners, no live channel, nothing to record
 const live = handoff.live !== false
@@ -88,7 +88,7 @@ function loadEvents(whole = false): Promise<void> {
 
 async function fetchEvents(whole: boolean) {
   const res = await fetch(
-    url(`/api/workpad/events?page=${encodeURIComponent(page)}&cursor=${encodeURIComponent(whole ? '' : cursor)}`),
+    url(`/api/wp/events?page=${encodeURIComponent(page)}&cursor=${encodeURIComponent(whole ? '' : cursor)}`),
   )
   const got: { full?: true; events: WpEvent[]; marks?: Record<string, Partial<WpEvent>>; cursor: string } =
     await res.json()
@@ -165,7 +165,7 @@ async function append(
   for (let attempt = 0; attempt < TRIES; attempt++) {
     if (attempt) await new Promise(r => setTimeout(r, 500 * 2 ** attempt))
     try {
-      const res = await fetch(url('/api/workpad/events'), {
+      const res = await fetch(url('/api/wp/events'), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body,
@@ -209,11 +209,11 @@ connectReading({
   },
 })
 
-/** What waits for the reader, as the server works it out (/api/workpad/attention; then the live channel's `attention`). */
+/** What waits for the reader, as the server works it out (/api/wp/attention; then the live channel's `attention`). */
 async function loadAttention() {
   if (!live || isDir) return
   try {
-    setAttention(await (await fetch(url(`/api/workpad/attention?page=${encodeURIComponent(page)}`))).json())
+    setAttention(await (await fetch(url(`/api/wp/attention?page=${encodeURIComponent(page)}`))).json())
   } catch (err) {
     console.error('attention:', err)
     return
@@ -226,7 +226,7 @@ const listenersValue = reactive(() => listeners)
 
 async function loadListeners() {
   if (!live) return
-  listeners = await (await fetch(url(`/api/workpad/listeners?page=${encodeURIComponent(page)}`))).json()
+  listeners = await (await fetch(url(`/api/wp/listeners?page=${encodeURIComponent(page)}`))).json()
   listenersValue.notify()
 }
 
@@ -391,7 +391,7 @@ const handle: PageHandle = {
     nextFrontmatter = next.frontmatter ?? {}
     return next
   },
-  stored: () => getJson<StoredPage>(url(`/api/workpad/page?page=${encodeURIComponent(page)}`)),
+  stored: () => getJson<StoredPage>(url(`/api/wp/page?page=${encodeURIComponent(page)}`)),
 }
 
 /** Did the page change since it was rendered here (its file's time, or it came to be)? Then say so. */
@@ -424,7 +424,7 @@ if (!handoff.client)
 const reloadWhenUp = async () => {
   if (stray) return
   try {
-    const res = await fetch(url('/api/workpad/health'), { cache: 'no-store' })
+    const res = await fetch(url('/api/wp/health'), { cache: 'no-store' })
     if (res.ok) return ownServer(await res.json()) ? location.reload() : strayed()
   } catch {
     /* not up yet */
@@ -444,7 +444,7 @@ const ownServer = (health: { dir?: string; overview?: string } | null) =>
 /** Does the server at this page's address still serve its project? True when it can't be told. */
 async function stillOwn(): Promise<boolean> {
   try {
-    return ownServer(await (await fetch(url('/api/workpad/health'), { cache: 'no-store' })).json())
+    return ownServer(await (await fetch(url('/api/wp/health'), { cache: 'no-store' })).json())
   } catch {
     return true
   }
@@ -522,7 +522,7 @@ let stamps: { code: string; style: string } | null = handoff.stamps ?? null
 async function compareStamps() {
   let now: { code: string; style: string }
   try {
-    now = await (await fetch(url('/api/workpad/stamps'), { cache: 'no-store' })).json()
+    now = await (await fetch(url('/api/wp/stamps'), { cache: 'no-store' })).json()
   } catch {
     return
   }
@@ -538,7 +538,7 @@ let retryTimer: ReturnType<typeof setTimeout> | undefined
 function connect() {
   clearTimeout(retryTimer)
   if (stray || (socket && socket.readyState <= WebSocket.OPEN)) return
-  const at = new URL(url(`/api/workpad/live?page=${encodeURIComponent(page)}${isDir ? '&dir' : ''}`), location.href)
+  const at = new URL(url(`/api/wp/live?page=${encodeURIComponent(page)}${isDir ? '&dir' : ''}`), location.href)
   at.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   const ws = (socket = new WebSocket(at))
   // what the server says before it is known to be this page's project's waits for that

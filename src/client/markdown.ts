@@ -15,7 +15,7 @@ async function flush() {
   const batch = queue
   queue = []
   try {
-    const res = await fetch(url('/api/workpad/markdown'), {
+    const res = await fetch(url('/api/wp/markdown'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ texts: batch.map(b => b.text) }),
@@ -73,7 +73,7 @@ async function flushMessages() {
   const batch = pending
   pending = []
   try {
-    const res = await fetch(url('/api/workpad/messages'), {
+    const res = await fetch(url('/api/wp/messages'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ ids: batch.map(b => b.id) }),
@@ -126,7 +126,7 @@ async function flushBlocks(page: string) {
   const batch = asked
   asked = []
   try {
-    const res = await fetch(url('/api/workpad/blocks'), {
+    const res = await fetch(url('/api/wp/blocks'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ page, texts: batch.map(b => b.text) }),

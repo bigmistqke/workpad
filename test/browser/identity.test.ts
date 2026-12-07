@@ -118,7 +118,7 @@ test('an agent listening several ways is one row in the list of who listens; eac
   })
   await page.goto(proj.url('p'))
   await until('all four listen', async () =>
-    (await (await fetch(proj.url('api/workpad/listeners?page=p'))).json()).length === 4 || null,
+    (await (await fetch(proj.url('api/wp/listeners?page=p'))).json()).length === 4 || null,
   )
   await page.click('.wp-live')
   const rows = () => page.locator('.wp-listeners li').allTextContents()

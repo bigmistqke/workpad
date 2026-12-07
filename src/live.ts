@@ -1,4 +1,4 @@
-// The pages' live channel, GET /api/workpad/live, a route of the core's own plugin (core.ts): a
+// The pages' live channel, GET /api/wp/live, a route of the core's own plugin (core.ts): a
 // WebSocket per tab, each message `{ event, data }`. The tab follows its page (`ctx.follow`), which
 // has the core watch the page's file and count the tab (what `workpad scroll` and `workpad new` say
 // they reached), and hears what the server hears (`ctx.onChange`), filtered by the page it shows:
@@ -38,7 +38,7 @@ const ATTENTION_AFTER = new Set(['change', 'events', 'listeners'])
 // what a burst of changes is gathered over, so twice told is once
 const GATHER = 60
 
-/** GET /api/workpad/live: a tab's WebSocket, as the core's plugin (core.ts) answers it. */
+/** GET /api/wp/live: a tab's WebSocket, as the core's plugin (core.ts) answers it. */
 export function live(req: Request, ctx: RouteContext, core: Attention): Response {
   const url = new URL(req.url)
   const tab = { page: url.searchParams.get('page') ?? '', dir: url.searchParams.has('dir') }

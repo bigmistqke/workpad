@@ -67,7 +67,7 @@ test('each project is served under its path, its URLs starting with it', async (
   assert.equal(notes.status, 200)
   assert.match(await notes.text(), /Notes/)
   // the project's own API, under its path
-  const status = (await (await fetch(`${base}/rg/develop/api/workpad/status`)).json()) as { page: string; open: string[] }[]
+  const status = (await (await fetch(`${base}/rg/develop/api/wp/status`)).json()) as { page: string; open: string[] }[]
   assert.deepEqual(
     status.map(s => [s.page, s.open]),
     [['plan', ['pick']]],
@@ -126,14 +126,14 @@ test("the overview at /: every project's pages as columns, by state and by proje
     // the version, and whether it is boxed
     assert.match(index, /workpad 1\.2\.0 · not boxed/)
     // and it is live: the overview's own channel answers at the root
-    const watch = new WebSocket(`${base.replace(/^http/, 'ws')}/api/workpad/live?page=&dir`)
+    const watch = new WebSocket(`${base.replace(/^http/, 'ws')}/api/wp/live?page=&dir`)
     assert.ok(await new Promise(r => ((watch.onopen = () => r(true)), (watch.onerror = () => r(false)))))
     watch.close()
   } finally {
     fs.rmSync(empty, { recursive: true })
     hub.rescan()
   }
-  const health = (await (await fetch(`${base}/api/workpad/health`)).json()) as {
+  const health = (await (await fetch(`${base}/api/wp/health`)).json()) as {
     hub: boolean
     version: string
     projects: { group: string; name: string }[]
@@ -157,7 +157,7 @@ test('a held question waits for no one: not open in the index, its page not in t
       JSON.stringify({ id: `${Date.now().toString(36)}-${type.length}abcdef`, ts: new Date().toISOString(), page: 'plan', type, action: null, data, from: 'cli' }) + '\n',
     )
   const plan = async () =>
-    ((await (await fetch(`${base}/api/workpad/index`)).json()) as { base: string; pages: { page: string; open: string[] }[] }[])
+    ((await (await fetch(`${base}/api/wp/index`)).json()) as { base: string; pages: { page: string; open: string[] }[] }[])
       .find(p => p.base === '/rg/develop')!
       .pages.find(p => p.page === 'plan')!
   const waiting = async () =>
@@ -175,14 +175,16 @@ test('a held question waits for no one: not open in the index, its page not in t
   assert.equal(await waiting(), true)
 })
 
-test("the shared server's own endpoints are at /api/workpad/…: the old paths answer nothing", async () => {
+test("the shared server's own endpoints are at /api/wp/…: the old paths answer nothing", async () => {
   for (const path of ['health', 'index', 'files?base=/rg/develop', 'pages', 'forms', 'stream', 'listen?entry=rg'])
-    assert.equal((await fetch(`${base}/api/${path}`)).status, 404, `/api/${path}`)
-  assert.equal((await fetch(`${base}/api/shutdown`, { method: 'POST', body: '{}' })).status, 404)
+    for (const prefix of ['', 'workpad/'])
+      assert.equal((await fetch(`${base}/api/${prefix}${path}`)).status, 404, `/api/${prefix}${path}`)
+  for (const prefix of ['', 'workpad/'])
+    assert.equal((await fetch(`${base}/api/${prefix}shutdown`, { method: 'POST', body: '{}' })).status, 404)
 })
 
 test("an entry's projects, as a page's menu of what waits elsewhere asks for them", async () => {
-  const projects = (await (await fetch(`${base}/api/workpad/index?entry=rg`)).json()) as {
+  const projects = (await (await fetch(`${base}/api/wp/index?entry=rg`)).json()) as {
     label: string
     pages: { url: string; open: string[] }[]
   }[]
@@ -191,7 +193,7 @@ test("an entry's projects, as a page's menu of what waits elsewhere asks for the
     ['develop', 'worktrees › cmux'],
   )
   assert.deepEqual(projects[0]!.pages, [{ ...projects[0]!.pages[0]!, url: '/rg/develop/plan', open: ['pick'] }])
-  assert.deepEqual(await (await fetch(`${base}/api/workpad/index?entry=other`)).json(), [])
+  assert.deepEqual(await (await fetch(`${base}/api/wp/index?entry=other`)).json(), [])
   // the project's crumb names it as the entry does
   const crumbs = /<nav class="wp-nav"[^>]*>\s*<span>([\s\S]*?)<\/span>/.exec(
     await (await fetch(`${base}/rg/worktrees/cmux/notes`)).text(),
@@ -204,11 +206,11 @@ test("an entry's projects, as a page's menu of what waits elsewhere asks for the
 })
 
 test('a page is told when what waits in another project changes, not asked to poll', async () => {
-  const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/rg/worktrees/cmux/api/workpad/live?page=notes`)
+  const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/rg/worktrees/cmux/api/wp/live?page=notes`)
   const seen: string[] = []
   ws.onmessage = e => seen.push(JSON.parse(String(e.data)).event)
   await new Promise(r => (ws.onopen = r))
-  await fetch(`${base}/rg/develop/api/workpad/events`, {
+  await fetch(`${base}/rg/develop/api/wp/events`, {
     method: 'POST',
     body: JSON.stringify({ page: 'plan', type: 'note', data: {} }),
   })
@@ -222,7 +224,7 @@ test('a project appearing or going is served or not, without a restart', async (
   assert.equal((await fetch(`${base}/rg/worktrees/fresh/plan`)).status, 404)
   const fresh = project('rg/develop/.claude/worktrees/fresh')
   // what a command does for a project it does not find
-  await fetch(`${base}/api/workpad/health?rescan`)
+  await fetch(`${base}/api/wp/health?rescan`)
   assert.equal((await fetch(`${base}/rg/worktrees/fresh/plan`)).status, 200)
   fs.rmSync(fresh, { recursive: true })
   hub.rescan()
@@ -233,7 +235,7 @@ test('a listen over an entry is told its projects, held on each, and follows the
   type Told = { projects: { base: string }[] }
   const told: Told[] = []
   const controller = new AbortController()
-  void fetch(`${base}/api/workpad/listen?entry=rg&agent=lead`, { signal: controller.signal })
+  void fetch(`${base}/api/wp/listen?entry=rg&agent=lead`, { signal: controller.signal })
     .then(async res => {
       const reader = res.body!.getReader()
       const decoder = new TextDecoder()
@@ -253,7 +255,7 @@ test('a listen over an entry is told its projects, held on each, and follows the
   }
   const last = () => told.at(-1)?.projects ?? []
   const leads = async (project: string) =>
-    ((await (await fetch(`${base}${project}/api/workpad/listeners`)).json()) as { agent: string | null }[]).filter(
+    ((await (await fetch(`${base}${project}/api/wp/listeners`)).json()) as { agent: string | null }[]).filter(
       l => l.agent === 'lead',
     ).length
   await until('told at once', () => told.length > 0)
@@ -266,7 +268,7 @@ test('a listen over an entry is told its projects, held on each, and follows the
   await until('held on each project', async () => (await leads('/rg/develop')) === 1 && (await leads('/rg/worktrees/cmux')) === 1)
   // a second over the same entry is held too
   const second = new AbortController()
-  void fetch(`${base}/api/workpad/listen?entry=rg&agent=lead`, { signal: second.signal }).catch(() => {})
+  void fetch(`${base}/api/wp/listen?entry=rg&agent=lead`, { signal: second.signal }).catch(() => {})
   await until('both held', async () => (await leads('/rg/develop')) === 2)
   second.abort()
   await until('the second let go', async () => (await leads('/rg/develop')) === 1)
@@ -283,17 +285,17 @@ test('a listen over an entry is told its projects, held on each, and follows the
 })
 
 test("a plugin's browser module that writes /api/… itself reaches its project, by the page that asked", async () => {
-  const res = await fetch(`${base}/api/workpad/status`, { headers: { referer: `${base}/rg/develop/plan` } })
+  const res = await fetch(`${base}/api/wp/status`, { headers: { referer: `${base}/rg/develop/plan` } })
   assert.equal(res.status, 200)
   assert.equal(((await res.json()) as unknown[]).length, 1)
   // without a project's page asking, it is the overview's own (which has no pages)
-  assert.deepEqual(await (await fetch(`${base}/api/workpad/status`)).json(), [])
+  assert.deepEqual(await (await fetch(`${base}/api/wp/status`)).json(), [])
 })
 
 test("a page at one of the config's origins opens its live channel; another site does not", async () => {
   const opens = (origin: string) =>
     new Promise<boolean>(resolve => {
-      const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/rg/develop/api/workpad/live?page=plan`, {
+      const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/rg/develop/api/wp/live?page=plan`, {
         headers: { origin },
       } as unknown as string[])
       ws.onopen = () => (ws.close(), resolve(true))
@@ -384,7 +386,7 @@ test("an entry's files: false: its projects serve none of their files, unless a 
 
 test('only a newer workpad makes it exit; an older one, one as new, or a page cannot', async () => {
   const ask = (version: string, headers: Record<string, string> = {}) =>
-    fetch(`${base}/api/workpad/shutdown`, {
+    fetch(`${base}/api/wp/shutdown`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify({ version }),

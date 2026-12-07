@@ -91,7 +91,7 @@ export const defineConfig = (config: Config): Config => config
 export interface Plugin {
   /**
    * letters, digits, - and _; not a folder of the core (`pages`, and `plugins` for local plugins),
-   * a built-in command, nor a path of the core's API: `workpad`, its own plugin (`/api/workpad/…`),
+   * a built-in command, nor a path of the core's API: `workpad`, its own plugin (`/api/wp/…`),
    * and `health`
    */
   name: string
@@ -269,7 +269,7 @@ export interface PluginContext {
 
 /**
  * What the project's server heard, as `ctx.onChange` tells it: what the core's own live channel
- * (`/api/workpad/live`) tells the tabs, before it picks the tabs each is for.
+ * (`/api/wp/live`) tells the tabs, before it picks the tabs each is for.
  *
  * - `change`: page `page` changed (made, written, deleted; a repository file `-/<path>` and its
  *   folder `-/<folder>`); without `page`, every page may have (the config loaded anew, a page's
@@ -688,7 +688,7 @@ export interface FolderSource extends StoredBase {
   entries: { name: string; dir: boolean }[]
 }
 
-/** A page, as the shared server's index gives it (/api/workpad/index, the overview). */
+/** A page, as the shared server's index gives it (/api/wp/index, the overview). */
 export interface IndexPage {
   page: string
   /** its title as text (PageStatus.title) */
@@ -750,7 +750,7 @@ export interface IndexChat {
   hears: string[]
 }
 
-/** A project, as the shared server's index gives it (/api/workpad/index, the overview). */
+/** A project, as the shared server's index gives it (/api/wp/index, the overview). */
 export interface IndexProject {
   entry: string
   group: string

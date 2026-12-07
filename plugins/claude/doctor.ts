@@ -260,7 +260,7 @@ export async function doctor(ctx: CommandContext) {
     const session = pid ? (recordedSession(ctx.dataDir, claudeProcess()) ?? envSession) : envSession
     if (pid && !session) lines.push({ mark: 'fail', text: 'no session id: the hooks recorded none and CLAUDE_CODE_SESSION_ID is empty', fix: 'workpad claude install, then restart the session' })
     else if (session) {
-      const channels: { session: string; confirmed: boolean }[] | null = await fetch(`${server.base}/api/workpad/channels`, {
+      const channels: { session: string; confirmed: boolean }[] | null = await fetch(`${server.base}/api/wp/channels`, {
         headers: { 'x-workpad-token': ctx.token },
         signal: AbortSignal.timeout(5000),
       })

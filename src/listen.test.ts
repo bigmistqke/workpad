@@ -72,6 +72,6 @@ test('listen and a channel hold their line to a server at an https address', { t
   })
   await listen({ at: async () => base, query: { page: 'p' } })
   holdChannel(async () => base, 's1', { onPing() {}, onConfirmed() {} })
-  for (let i = 0; i < 100 && !held.includes('/api/workpad/channel'); i++) await new Promise(r => setTimeout(r, 20))
-  assert.deepEqual(held.toSorted(), ['/api/workpad/channel', '/api/workpad/listen'])
+  for (let i = 0; i < 100 && !held.includes('/api/wp/channel'); i++) await new Promise(r => setTimeout(r, 20))
+  assert.deepEqual(held.toSorted(), ['/api/wp/channel', '/api/wp/listen'])
 })

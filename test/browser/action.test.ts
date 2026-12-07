@@ -61,7 +61,7 @@ test(
       ['keep'],
     )
     const status = async () =>
-      (await (await fetch(proj.url('api/workpad/status?page=dash'))).json()) as { open: string[]; asks: string[] }[]
+      (await (await fetch(proj.url('api/wp/status?page=dash'))).json()) as { open: string[]; asks: string[] }[]
     assert.deepEqual((await status())[0].open, ['keep'])
     assert.deepEqual((await status())[0].asks, ['keep'])
 

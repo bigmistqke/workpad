@@ -18,7 +18,7 @@ const get = (url: string, onResponse: (res: http.IncomingMessage) => void): http
 export interface ListenOptions {
   /** the server's base URL; null (or a throw) while none runs, tried again */
   at: () => Promise<string | null>
-  /** what to ask /api/workpad/listen for: page, type, agent, or `entry` */
+  /** what to ask /api/wp/listen for: page, type, agent, or `entry` */
   query: Record<string, string>
   /** a listen over a whole entry: the projects it covers, at once and on every change */
   onSnapshot?: (snapshot: Snapshot) => void
@@ -60,7 +60,7 @@ export function listen(
           setTimeout(connect, ms).unref()
         }
       }
-      const req = (current = get(`${base}/api/workpad/listen?${new URLSearchParams(query)}`, res => {
+      const req = (current = get(`${base}/api/wp/listen?${new URLSearchParams(query)}`, res => {
         res.setEncoding('utf8')
         settled()
         // held: the connection alone does not keep the command running. Not before: until the
@@ -150,7 +150,7 @@ export interface ChannelHandlers {
 }
 
 /**
- * Hold an agent channel's line at the server (/api/workpad/channel) for as long as the process runs, and
+ * Hold an agent channel's line at the server (/api/wp/channel) for as long as the process runs, and
  * again after the server restarts, then saying it was confirmed: the server forgets that. `move`:
  * the session it serves changed (a resume); it was confirmed for the process, not the session, so
  * that stays.
@@ -179,7 +179,7 @@ export function holdChannel(
       setTimeout(connect, ms).unref()
     }
     const query = new URLSearchParams({ id, session, ...(confirmed && { confirmed: '1' }) })
-    const req = (current = get(`${base}/api/workpad/channel?${query}`, res => {
+    const req = (current = get(`${base}/api/wp/channel?${query}`, res => {
       res.setEncoding('utf8')
       res.socket.unref()
       let buf = ''

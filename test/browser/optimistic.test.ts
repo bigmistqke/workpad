@@ -60,7 +60,7 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   // a server that takes its time
   let release!: () => void
   const held = new Promise<void>(r => (release = r))
-  await page.route('**/api/workpad/events', async route => {
+  await page.route('**/api/wp/events', async route => {
     if (route.request().method() !== 'POST') return route.continue()
     await held
     return route.continue()
@@ -97,8 +97,8 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   assert.equal(log().match(/Pears/g)?.length, 1, 'appended once')
 
   // a server that never takes it: shown at once, then taken back
-  await page.unroute('**/api/workpad/events')
-  await page.route('**/api/workpad/events', route => (route.request().method() === 'POST' ? route.abort() : route.continue()))
+  await page.unroute('**/api/wp/events')
+  await page.route('**/api/wp/events', route => (route.request().method() === 'POST' ? route.abort() : route.continue()))
   await page.check('input[value=Apples]')
   await page.click('form[name=pick] button')
   assert.equal((await form()).state, 'sending')
@@ -114,10 +114,10 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   assert.equal(await page.isChecked('input[value=Apples]'), true, 'what was chosen stays, to send again')
 
   // a chat message: in the chat at once, grey, the box empty; a second Send has nothing to send
-  await page.unroute('**/api/workpad/events')
+  await page.unroute('**/api/wp/events')
   let let_go!: () => void
   const chatHeld = new Promise<void>(r => (let_go = r))
-  await page.route('**/api/workpad/events', async route => {
+  await page.route('**/api/wp/events', async route => {
     if (route.request().method() === 'POST') await chatHeld
     return route.continue()
   })

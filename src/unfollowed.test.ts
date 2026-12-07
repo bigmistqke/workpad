@@ -1,4 +1,4 @@
-// A listen on the pages no one follows (`/api/workpad/listen?unfollowed`), at a project's server in-process:
+// A listen on the pages no one follows (`/api/wp/listen?unfollowed`), at a project's server in-process:
 // which pages it is told, as listeners come and go and pages are made.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -36,11 +36,11 @@ const until = async <T>(what: string, check: () => T | Promise<T>, timeout = 500
   }
 }
 
-/** Hold a connection to /api/workpad/listen with `query`; for an unfollowed one, the pages it was last told. */
+/** Hold a connection to /api/wp/listen with `query`; for an unfollowed one, the pages it was last told. */
 function hold(query: string) {
   const controller = new AbortController()
   let pages: string[] | null = null
-  void fetch(`${base}/api/workpad/listen?${query}`, { signal: controller.signal })
+  void fetch(`${base}/api/wp/listen?${query}`, { signal: controller.signal })
     .then(async res => {
       const reader = res.body!.getReader()
       const decoder = new TextDecoder()
@@ -66,7 +66,7 @@ const told = (u: ReturnType<typeof hold>, want: string[]) =>
   until(`told ${want.join(', ') || 'none'}`, () => JSON.stringify(u.pages()) === JSON.stringify(want))
 
 const listeners = async (page: string) =>
-  (await (await fetch(`${base}/api/workpad/listeners?page=${page}`)).json()) as { agent: string | null; unfollowed?: true }[]
+  (await (await fetch(`${base}/api/wp/listeners?page=${page}`)).json()) as { agent: string | null; unfollowed?: true }[]
 
 test('a page no one follows is taken; it drops out while a listen follows it, and comes back when it goes', async () => {
   const u = hold('unfollowed=1&agent=lead')
@@ -108,8 +108,8 @@ test("a subscriber whose channel isn't confirmed follows nothing; a page made la
   // the session's channel is open, never confirmed, and the session is subscribed to the page
   appendEvent(path.join(dir, '.workpad', 'events.ndjson'), { page: 'plan', type: SUBSCRIBE }, 'cli', 's1')
   const channel = new AbortController()
-  void fetch(`${base}/api/workpad/channel?id=c1&session=s1`, { signal: channel.signal }).catch(() => {})
-  await until('the channel open', async () => (await (await fetch(`${base}/api/workpad/channels`)).json()).length === 1)
+  void fetch(`${base}/api/wp/channel?id=c1&session=s1`, { signal: channel.signal }).catch(() => {})
+  await until('the channel open', async () => (await (await fetch(`${base}/api/wp/channels`)).json()).length === 1)
   await new Promise(r => setTimeout(r, 200))
   assert.deepEqual(u.pages(), ['notes/a', 'plan'], 'still taken')
   channel.abort()

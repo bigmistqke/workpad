@@ -51,7 +51,7 @@ test(
     const wait = proj.spawn('listen', '--page', 'f')
     await until(
       'a watch listens',
-      async () => (await (await fetch(proj.url('api/workpad/listeners?page=f'))).json()).length === 1 || null,
+      async () => (await (await fetch(proj.url('api/wp/listeners?page=f'))).json()).length === 1 || null,
     )
 
     const form = page.locator('form[name=go]')
@@ -248,7 +248,7 @@ test('folded: an answer sent with a button and several choices: the button is th
   const wait = proj.spawn('listen', '--wait', '--page', 'm')
   await until(
     'a wait listens',
-    async () => (await (await fetch(proj.url('api/workpad/listeners?page=m'))).json()).length === 1 || null,
+    async () => (await (await fetch(proj.url('api/wp/listeners?page=m'))).json()).length === 1 || null,
   )
   await page.check('input[value="Option B"]')
   await page.check('input[value="Option C"]')

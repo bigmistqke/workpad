@@ -282,7 +282,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
           let chats = [...new Set(named)]
           if (gone) {
             // the render says which chats the page draws: the same a `workpad check` goes by (`check`, below)
-            const res = await fetch(`${await ctx.server()}/api/workpad/render?page=${encodeURIComponent(page)}`)
+            const res = await fetch(`${await ctx.server()}/api/wp/render?page=${encodeURIComponent(page)}`)
             if (!res.ok) throw new Error(`no such page: ${page}`)
             const { data = null } = (await res.json()) as { data?: unknown }
             chats = [...chatsGone(readEvents(ctx.eventsFile).events.filter(e => e.page === page), chatsDrawn(data)).keys()]

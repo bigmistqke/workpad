@@ -60,7 +60,7 @@ export async function runningServer(project: Project, { except }: { except?: num
   const base = recordedOrigin(project.serverFile)
   if (!base) return null
   try {
-    const res = await fetch(`${base}/api/workpad/health`, { signal: AbortSignal.timeout(HEALTH_TIMEOUT) })
+    const res = await fetch(`${base}/api/wp/health`, { signal: AbortSignal.timeout(HEALTH_TIMEOUT) })
     const health = res.ok ? await res.json() : null
     return health?.dir === project.dir && health.pid !== except ? base : null
   } catch {
@@ -96,7 +96,7 @@ export async function sharedServer(
   const origin = recordedOrigin(file)
   if (!origin) return null
   try {
-    const res = await fetch(`${origin}/api/workpad/health${rescan ? '?rescan' : ''}`, {
+    const res = await fetch(`${origin}/api/wp/health${rescan ? '?rescan' : ''}`, {
       signal: AbortSignal.timeout(HEALTH_TIMEOUT),
     })
     const health = res.ok ? await res.json() : null
@@ -133,7 +133,7 @@ export function accepts(origin: string, timeout = 1000): Promise<boolean> {
 export async function stuckAt(origin: string): Promise<boolean> {
   if (!(await accepts(origin))) return false
   try {
-    await fetch(`${origin}/api/workpad/health`, { signal: AbortSignal.timeout(2000) })
+    await fetch(`${origin}/api/wp/health`, { signal: AbortSignal.timeout(2000) })
     return false
   } catch {
     return true

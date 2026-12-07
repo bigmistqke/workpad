@@ -1,5 +1,5 @@
 // Who listens, as a server holds it. Anyone listening for answers (`workpad listen`, a plugin's
-// channel) holds a connection to /api/workpad/listen for as long as it runs: that connection is the
+// channel) holds a connection to /api/wp/listen for as long as it runs: that connection is the
 // listener, gone when it is. Any number listen on a page, and each hears every answer there: who
 // they are (`agent`) is for the page and `status` to show. A project's server keeps its listeners in a
 // registry; the shared server adds a `listen` without a page in one of an entry's projects to the
@@ -67,7 +67,7 @@ export interface Snapshot {
   projects: Followed[]
 }
 
-/** The listener a /api/workpad/listen request asks for. */
+/** The listener a /api/wp/listen request asks for. */
 export const listenerOf = (q: URLSearchParams): Listener => ({
   page: q.get('page') || '',
   type: q.get('type') || null,
@@ -149,7 +149,7 @@ export function heldStream(
 }
 
 /**
- * Hold a listen of the shared server's (/api/workpad/listen?entry, ?unfollowed) open as an event
+ * Hold a listen of the shared server's (/api/wp/listen?entry, ?unfollowed) open as an event
  * stream (with a ping, so nothing between closes it as idle). `send` writes an event on it; `onEnd`
  * runs once, when the agent goes or `end` is called.
  */

@@ -6,20 +6,20 @@
 //                      a project of the server's own (overview/ in the machine folder), rendered and
 //                      live like any project's overview
 //   /<entry>/<path>/…  a project, as its own server serves it at / (createServer with a base)
-//   /api/workpad/health        { hub: true, pid, version, overview, projects }; `?rescan` looks for projects first
-//   /api/workpad/index every project's pages and what is open on them, as JSON (?entry=: one entry's),
+//   /api/wp/health        { hub: true, pid, version, overview, projects }; `?rescan` looks for projects first
+//   /api/wp/index every project's pages and what is open on them, as JSON (?entry=: one entry's),
 //                      for a page's menu of what waits elsewhere
-//   /api/workpad/shutdown      POST { version }: a newer workpad takes over; an older one is refused
-//   /api/workpad/projects, …/pages, …/forms, …/chats, …/subscriptions, …/agents
+//   /api/wp/shutdown      POST { version }: a newer workpad takes over; an older one is refused
+//   /api/wp/projects, …/pages, …/forms, …/chats, …/subscriptions, …/agents
 //                      the API's lists (state.ts) across every project, each item with its
 //                      project's path (`project`): every open form of the machine in one ask
-//   /api/workpad/stream every project's log as it grows, as server-sent events, each event with its
+//   /api/wp/stream every project's log as it grows, as server-sent events, each event with its
 //                      project; projects that appear meanwhile are followed too
-//   /api/workpad/listen?entry=<name>[&as=<who>]
+//   /api/wp/listen?entry=<name>[&as=<who>]
 //                      a listen over a whole entry, for as long as the connection is open: held on
 //                      every page of its projects, also those that appear meanwhile; its stream is
 //                      told the entry's projects (listeners.ts). Any number run
-//   /api/workpad/listen?unfollowed[&entry=<name>][&agent=<who>]
+//   /api/wp/listen?unfollowed[&entry=<name>][&agent=<who>]
 //                      a listen on the pages no one follows, across every project (or one entry's):
 //                      held on each, and told them (`event: pages`) as they change (listeners.ts)
 //
@@ -49,7 +49,7 @@ export interface HubOptions {
   home?: string
   /** how often to look for projects coming and going, in ms */
   interval?: number
-  /** a newer workpad asked this one to make way (POST /api/workpad/shutdown) */
+  /** a newer workpad asked this one to make way (POST /api/wp/shutdown) */
   onShutdown?: () => void
   /** the version this server says it is (tests); default the package's */
   version?: string
@@ -129,7 +129,7 @@ export function createHub({
     el.held.delete(s)
   }
 
-  // the streams across every project (/api/workpad/stream): each follows every project's log, and the
+  // the streams across every project (/api/wp/stream): each follows every project's log, and the
   // projects that appear later
   interface Stream {
     query: Record<string, string>
@@ -292,7 +292,7 @@ export function createHub({
     try {
       const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')
       const p = decodeURIComponent(url.pathname)
-      if (p === '/api/workpad/health') {
+      if (p === '/api/wp/health') {
         if (url.searchParams.has('rescan')) entries.rescan()
         // overview: the folder of the project at /, as a page of it knows it (see strayed in client/runtime.ts)
         return sendJson(res, 200, {
@@ -305,7 +305,7 @@ export function createHub({
           projects: list(),
         })
       }
-      if (p === '/api/workpad/index') {
+      if (p === '/api/wp/index') {
         const entry = url.searchParams.get('entry')
         return sendJson(
           res,
@@ -313,7 +313,7 @@ export function createHub({
           (await index()).filter(x => !entry || x.entry === entry),
         )
       }
-      if (p === '/api/workpad/shutdown' && req.method === 'POST') {
+      if (p === '/api/wp/shutdown' && req.method === 'POST') {
         // only from the command line: a page of a project has an Origin
         if (req.headers.origin) return sendJson(res, 403, { error: 'not from a browser' })
         let asker = ''
@@ -327,10 +327,10 @@ export function createHub({
         setImmediate(() => onShutdown?.())
         return
       }
-      if (p === '/api/workpad/listen' && url.searchParams.has('unfollowed')) return listenUnfollowed(req, res, url.searchParams)
-      if (p === '/api/workpad/listen' && url.searchParams.has('entry')) return listenEntry(req, res, url.searchParams)
+      if (p === '/api/wp/listen' && url.searchParams.has('unfollowed')) return listenUnfollowed(req, res, url.searchParams)
+      if (p === '/api/wp/listen' && url.searchParams.has('entry')) return listenEntry(req, res, url.searchParams)
       // the API across every project: each project's list, put together
-      const what = /^\/api\/workpad\/(\w+)$/.exec(p)?.[1]
+      const what = /^\/api\/wp\/(\w+)$/.exec(p)?.[1]
       if (req.method === 'GET' && what && (API_LISTS as readonly string[]).includes(what)) {
         const query = Object.fromEntries(url.searchParams)
         const all = await Promise.all(
@@ -338,10 +338,10 @@ export function createHub({
         )
         return sendJson(res, 200, all.flat())
       }
-      if (p === '/api/workpad/stream') return streamAll(req, res, Object.fromEntries(url.searchParams))
+      if (p === '/api/wp/stream') return streamAll(req, res, Object.fromEntries(url.searchParams))
       // a project's files, for its fold on the overview: listed when the reader opens it, off the
       // event loop, so the overview's render reads no project's files (src/pages/render.ts)
-      if (p === '/api/workpad/files') {
+      if (p === '/api/wp/files') {
         const s = [...served.values()].find(x => x.base === url.searchParams.get('base'))
         if (!s) return sendJson(res, 404, { error: 'no such project' })
         if (!(await s.server.files().catch(() => false))) return sendJson(res, 403, { error: 'its files are not served' })
@@ -452,7 +452,7 @@ export function createHub({
     ul.tell()
   }
 
-  /** /api/workpad/stream across every project: as a project's, each event with its project. */
+  /** /api/wp/stream across every project: as a project's, each event with its project. */
   function streamAll(req: IncomingMessage, res: ServerResponse, query: Record<string, string>) {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
     res.write(': streaming\n\n')

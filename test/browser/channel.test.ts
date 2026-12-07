@@ -50,7 +50,7 @@ async function channel(proj: Project, session: string) {
 }
 
 const listeners = async (proj: Project, page: string) =>
-  (await (await fetch(proj.url(`api/workpad/listeners?page=${page}`))).json()) as { command: string }[]
+  (await (await fetch(proj.url(`api/wp/listeners?page=${page}`))).json()) as { command: string }[]
 
 /** What the channel pushed into the session, its content and meta each. */
 const pushed = (ch: Awaited<ReturnType<typeof channel>>) =>
@@ -225,7 +225,7 @@ test('listen --unfollowed --channel: the channel brings the answers on pages no 
   await still(PUSH)
   assert.equal(pushed(ch).filter(m => m.meta.id === 'a1').length, 1, 'once')
   // the page doesn't become the session's: no subscriber added
-  const status = (await (await fetch(proj.url('api/workpad/status?page=theirs'))).json()) as { subscribers: string[] }[]
+  const status = (await (await fetch(proj.url('api/wp/status?page=theirs'))).json()) as { subscribers: string[] }[]
   assert.deepEqual(status[0]!.subscribers, ['s2'])
 
   // its session comes back and listens: the page drops out, and the answer is its alone
@@ -313,7 +313,7 @@ test(
     const listen = proj.spawnWith(env, 'listen', '--wait', '--page', file)
     t.after(() => listen.kill())
     await until('the listen listens too', async () => ((await listeners(proj, 'follow-ups')).length === 2 ? true : null))
-    const [status] = await (await fetch(proj.url('api/workpad/status?page=follow-ups'))).json()
+    const [status] = await (await fetch(proj.url('api/wp/status?page=follow-ups'))).json()
     assert.deepEqual(status.open, ['start-live', 'start-release'], 'asked, and open')
     assert.deepEqual(status.unheard, [])
     const input = JSON.stringify({ session_id: 's1', stop_hook_active: false })
@@ -470,7 +470,7 @@ test(
     )
     // the agent replies in the answer's chat: that handles it
     proj.run(['append', '--page', 'mine', '--type', 'chat:message', '--data', '{"chat":"q","text":"Pears it is"}'], { env })
-    const [status] = await (await fetch(proj.url('api/workpad/status?page=mine'))).json()
+    const [status] = await (await fetch(proj.url('api/wp/status?page=mine'))).json()
     assert.deepEqual(status.forAgent.filter((i: { state?: string }) => i.state === 'unhandled'), [], 'the reply handled it')
 
     // the server restarts: the channel holds its line again, and pushes nothing again

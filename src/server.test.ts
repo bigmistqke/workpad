@@ -92,7 +92,7 @@ function stream(url: string) {
 const { base, dir, server } = await serve()
 
 test('health names the project', async () => {
-  const health = await (await fetch(`${base}/api/workpad/health`)).json()
+  const health = await (await fetch(`${base}/api/wp/health`)).json()
   assert.equal(health.dir, dir)
 })
 
@@ -111,14 +111,14 @@ test('a folder of pages is served with its slash', async () => {
 
 test("the browser's id is kept, and the same send again is appended once", async () => {
   const send = (id: string) =>
-    fetch(`${base}/api/workpad/events`, {
+    fetch(`${base}/api/wp/events`, {
       method: 'POST',
       body: JSON.stringify({ id, page: 'retry', type: 'note', data: { n: 1 } }),
     }).then(r => r.json())
   const first = await send('m0abc12-0123456789ab')
   assert.equal(first.id, 'm0abc12-0123456789ab')
   assert.deepEqual(await send('m0abc12-0123456789ab'), first, 'a retry gets what the first send got')
-  const listed = await (await fetch(`${base}/api/workpad/events?page=retry`)).json()
+  const listed = await (await fetch(`${base}/api/wp/events?page=retry`)).json()
   assert.equal(listed.length, 1)
   // an id not of the log's form is not taken: the server makes one
   assert.notEqual((await send('../x')).id, '../x')
@@ -136,7 +136,7 @@ test('a send retried after the server restarted is appended once: the server kno
   }
   const { base, dir } = await serve({ 'events.ndjson': JSON.stringify(first) + '\n' })
   const again = await (
-    await fetch(`${base}/api/workpad/events`, {
+    await fetch(`${base}/api/wp/events`, {
       method: 'POST',
       body: JSON.stringify({ id: first.id, page: 'q', type: 'pick', data: { x: 'A' } }),
     })
@@ -185,7 +185,7 @@ test('events say who received them: the name the agent gave itself, else its id 
       }),
   })
   const listed: { id: string; received?: true; receivedBy?: string }[] = await (
-    await fetch(`${base}/api/workpad/events?page=q&type=pick`)
+    await fetch(`${base}/api/wp/events?page=q&type=pick`)
   ).json()
   assert.deepEqual(
     listed.map(e => [e.received ?? null, e.receivedBy ?? null]),
@@ -207,10 +207,10 @@ test("a tab's events come whole, then only what came after and the earlier ones'
     cursor: string
   }
   const load = async (cursor: string): Promise<Got> =>
-    (await fetch(`${base}/api/workpad/events?page=q&cursor=${encodeURIComponent(cursor)}`)).json()
+    (await fetch(`${base}/api/wp/events?page=q&cursor=${encodeURIComponent(cursor)}`)).json()
   const post = async (data: Record<string, unknown>) =>
     (
-      await fetch(`${base}/api/workpad/events`, {
+      await fetch(`${base}/api/wp/events`, {
         method: 'POST',
         body: JSON.stringify({ page: 'q', type: 'chat:message', data }),
       })
@@ -254,18 +254,18 @@ test("a tab's events come whole, then only what came after and the earlier ones'
   assert.equal(again.full, true)
   assert.equal(again.events.find(e => e.id === first.id)!.data.text, 'one, edited')
   // without a cursor, the list as ever
-  assert.ok(Array.isArray(await (await fetch(`${base}/api/workpad/events?page=q`)).json()))
+  assert.ok(Array.isArray(await (await fetch(`${base}/api/wp/events?page=q`)).json()))
 })
 
 test('events go into the log and come back filtered, picked ones marked', async () => {
   const posted = await (
-    await fetch(`${base}/api/workpad/events`, {
+    await fetch(`${base}/api/wp/events`, {
       method: 'POST',
       body: JSON.stringify({ page: 'q', type: 'note', data: { a: 1 } }),
     })
   ).json()
   assert.equal(posted.type, 'note')
-  const listed = await (await fetch(`${base}/api/workpad/events?page=q&type=note`)).json()
+  const listed = await (await fetch(`${base}/api/wp/events?page=q&type=note`)).json()
   assert.deepEqual(
     listed.map((e: { id: string }) => e.id),
     [posted.id],
@@ -277,8 +277,8 @@ test('status: an unanswered question is open whoever listens; unheard says wheth
   const status = async () => (await server.status('q'))[0]!
   assert.equal((await status()).questions.find(q => q.name === 'pick')!.state, 'open')
   assert.deepEqual((await status()).unheard, ['pick'])
-  const watch = live(`${base}/api/workpad/live?page=q`)
-  const listen = stream(`${base}/api/workpad/listen?page=q&type=pick&agent=lead`)
+  const watch = live(`${base}/api/wp/live?page=q`)
+  const listen = stream(`${base}/api/wp/listen?page=q&type=pick&agent=lead`)
   await until('heard', async () => !(await status()).unheard.length)
   assert.equal(
     (await status()).questions.find(q => q.name === 'pick')!.state,
@@ -295,10 +295,10 @@ test('status: an unanswered question is open whoever listens; unheard says wheth
 
 test('any number listen on a page, the same identity too; each is held until it goes', async () => {
   const listeners = async () => (await server.status('q'))[0]!.listeners
-  const a = stream(`${base}/api/workpad/listen?page=q&agent=a`)
-  const b = stream(`${base}/api/workpad/listen?page=q&agent=b`)
-  const again = stream(`${base}/api/workpad/listen?page=q&agent=a`)
-  const all = stream(`${base}/api/workpad/listen`)
+  const a = stream(`${base}/api/wp/listen?page=q&agent=a`)
+  const b = stream(`${base}/api/wp/listen?page=q&agent=b`)
+  const again = stream(`${base}/api/wp/listen?page=q&agent=a`)
+  const all = stream(`${base}/api/wp/listen`)
   await until('all four held', async () => (await listeners()).length === 4 || null)
   assert.deepEqual(
     (await listeners()).map(l => `${l.page}:${l.agent}`).sort(),
@@ -350,7 +350,7 @@ test("files a block or the page's HTML names beside the page get the server's ad
     path.join(pics, 'p.md'),
     '# Pics\n\n::image[A shot]{src="shot.png"}\n\n<img src="raw.png" alt="raw">\n\n::image{src="https://example.com/x.png"}\n\n::image{src="missing.png"}\n',
   )
-  const html = (await (await fetch(`${base}/api/workpad/render?page=pics/p`)).json()).html as string
+  const html = (await (await fetch(`${base}/api/wp/render?page=pics/p`)).json()).html as string
   assert.match(html, /<img src="\/pics\/shot.png"/, "a block's file, from the page's folder")
   assert.match(html, /<img src="\/pics\/raw.png" alt="raw"/, "the page's own HTML")
   assert.match(html, /<img src="https:\/\/example.com\/x.png"/, 'a URL as written')
@@ -360,7 +360,7 @@ test("files a block or the page's HTML names beside the page get the server's ad
 })
 
 test('a changed page file tells the open page', async () => {
-  const watch = live(`${base}/api/workpad/live?page=q`)
+  const watch = live(`${base}/api/wp/live?page=q`)
   await new Promise(r => setTimeout(r, 100))
   fs.appendFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '\nMore.\n')
   await until('change', () => watch.seen.includes('change'))
@@ -374,8 +374,8 @@ test('a repository file changed tells its open page, in a folder made after the 
   fs.mkdirSync(path.join(dir, 'src'))
   fs.mkdirSync(path.join(dir, 'node_modules', 'x'), { recursive: true })
   await new Promise(r => setTimeout(r, 300))
-  const file = live(`${base}/api/workpad/live?page=-/src/a.txt`)
-  const dep = live(`${base}/api/workpad/live?page=-/node_modules/x/a.txt`)
+  const file = live(`${base}/api/wp/live?page=-/src/a.txt`)
+  const dep = live(`${base}/api/wp/live?page=-/node_modules/x/a.txt`)
   await Promise.all([file.opened, dep.opened])
   fs.writeFileSync(path.join(dir, 'node_modules', 'x', 'a.txt'), 'dependency\n')
   fs.writeFileSync(path.join(dir, 'src', 'a.txt'), 'mine\n')
@@ -394,8 +394,8 @@ test('watched folder by folder (as on Linux): a file at any depth, in a folder m
   // made after the start, two deep: found by the watch of the folder it was made in
   fs.mkdirSync(path.join(dir, 'src', 'lib', 'deep'))
   await new Promise(r => setTimeout(r, 300))
-  const deep = live(`${base}/api/workpad/live?page=-/src/lib/deep/a.txt`)
-  const dep = live(`${base}/api/workpad/live?page=-/.claude/worktrees/x/node_modules/y/a.txt`)
+  const deep = live(`${base}/api/wp/live?page=-/src/lib/deep/a.txt`)
+  const dep = live(`${base}/api/wp/live?page=-/.claude/worktrees/x/node_modules/y/a.txt`)
   await Promise.all([deep.opened, dep.opened])
   fs.writeFileSync(path.join(dir, '.claude', 'worktrees', 'x', 'node_modules', 'y', 'a.txt'), 'dependency\n')
   fs.writeFileSync(path.join(dir, 'src', 'lib', 'deep', 'a.txt'), 'mine\n')
@@ -501,7 +501,7 @@ test("a served page's folder is watched on its own: a change there that the watc
   fs.writeFileSync(path.join(outside, 'a.md'), '# A\n')
   fs.symlinkSync(outside, path.join(dir, '.workpad', 'pages', 'linked'))
   assert.match(await (await fetch(`${base}/linked/a`)).text(), /<h1[^>]*>A<\/h1>/)
-  const watch = live(`${base}/api/workpad/live?page=linked/a`)
+  const watch = live(`${base}/api/wp/live?page=linked/a`)
   assert.equal(await watch.opened, true)
   await new Promise(r => setTimeout(r, 100))
   fs.writeFileSync(path.join(outside, 'a.md'), '# A, again\n')
@@ -516,7 +516,7 @@ test('a page opened before its folder is made goes live once the folder is made 
   after(() => fs.rmSync(outside, { recursive: true, force: true }))
   fs.symlinkSync(outside, path.join(dir, '.workpad', 'pages', 'linked'))
   assert.equal((await fetch(`${base}/linked/later/plan`)).status, 404)
-  const watch = live(`${base}/api/workpad/live?page=linked/later/plan`)
+  const watch = live(`${base}/api/wp/live?page=linked/later/plan`)
   assert.equal(await watch.opened, true)
   await new Promise(r => setTimeout(r, 100))
   fs.mkdirSync(path.join(outside, 'later'))
@@ -528,17 +528,17 @@ test('a page opened before its folder is made goes live once the folder is made 
 
 test('close ends the live connections', async () => {
   const { base, server } = await serve()
-  const watch = live(`${base}/api/workpad/live?page=q`)
+  const watch = live(`${base}/api/wp/live?page=q`)
   await new Promise(r => setTimeout(r, 100))
   server.close()
   assert.equal(await watch.done, 'ended')
 })
 
 test('the live channel: a WebSocket from a page of this machine, not from another site', async () => {
-  const ours = live(`${base}/api/workpad/live?page=q`, { origin: base })
+  const ours = live(`${base}/api/wp/live?page=q`, { origin: base })
   assert.equal(await ours.opened, true)
   ours.stop()
-  const theirs = live(`${base}/api/workpad/live?page=q`, { origin: 'https://example.com' })
+  const theirs = live(`${base}/api/wp/live?page=q`, { origin: 'https://example.com' })
   assert.equal(await theirs.opened, false, 'refused: a WebSocket has no CORS to keep other sites out')
 })
 
@@ -548,7 +548,7 @@ test('the live channel is the core plugin\'s: /api/live and /api/watch are gone'
   assert.equal((await fetch(`${base}/api/watch?page=q`)).status, 404)
 })
 
-test("the core's endpoints are the workpad plugin's: their old /api/<name> paths answer nothing", async () => {
+test("the core's endpoints are the wp plugin's: the old /api/<name> and /api/workpad/<name> paths answer nothing", async () => {
   const gets = [
     'projects', 'pages', 'forms', 'chats', 'subscriptions', 'agents', 'events?page=q', 'status', 'listeners',
     'health', 'attention?page=q', 'channels', 'stamps', 'handed-out', 'docs', 'page?page=q', 'render?page=q',
@@ -558,21 +558,23 @@ test("the core's endpoints are the workpad plugin's: their old /api/<name> paths
     'markdown', 'render', 'blocks', 'messages', 'events', 'scroll', 'created', 'ping', 'forms/hold',
     'shutdown', 'forms/release', 'forms/settle', 'handled', 'page', 'move',
   ]
-  for (const path of gets) {
-    const res = await fetch(`${base}/api/${path}`)
-    assert.equal(res.status, 404, `GET /api/${path}`)
-    await res.body?.cancel()
-  }
-  for (const path of posts) {
-    const res = await fetch(`${base}/api/${path}`, { method: 'POST', body: '{}' })
-    assert.equal(res.status, 404, `POST /api/${path}`)
-    await res.body?.cancel()
-  }
+  for (const prefix of ['', 'workpad/'])
+    for (const path of gets) {
+      const res = await fetch(`${base}/api/${prefix}${path}`)
+      assert.equal(res.status, 404, `GET /api/${prefix}${path}`)
+      await res.body?.cancel()
+    }
+  for (const prefix of ['', 'workpad/'])
+    for (const path of posts) {
+      const res = await fetch(`${base}/api/${prefix}${path}`, { method: 'POST', body: '{}' })
+      assert.equal(res.status, 404, `POST /api/${prefix}${path}`)
+      await res.body?.cancel()
+    }
 })
 
 test('a config that fails to load keeps the live channel, so its tabs hear the fix', async () => {
   const { base, dir } = await serve({ 'config.ts': 'export default {\n' })
-  const watch = live(`${base}/api/workpad/live?page=q`)
+  const watch = live(`${base}/api/wp/live?page=q`)
   assert.equal(await watch.opened, true)
   await new Promise(r => setTimeout(r, 100))
   fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '# Changed\n')
@@ -596,7 +598,7 @@ test("a plugin's route hears what the server hears (ctx.onChange), and its tabs 
   const token = 'secret'
   const heard = fetch(`${base}/api/probe/heard`, { headers: { 'x-workpad-token': token } }).then(r => r.json())
   await new Promise(r => setTimeout(r, 150))
-  const scrolled = await fetch(`${base}/api/workpad/scroll`, {
+  const scrolled = await fetch(`${base}/api/wp/scroll`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-workpad-token': token },
     body: JSON.stringify({ page: 'q', to: 'Q' }),
@@ -769,7 +771,7 @@ test("what is wrong on a page is told above it: a block nobody brings, an input 
     ].join('\n'),
   )
   const notices = async (page: string) =>
-    ((await (await fetch(`${base}/api/workpad/render?page=${page}`)).json()) as { notices: string[] }).notices
+    ((await (await fetch(`${base}/api/wp/render?page=${page}`)).json()) as { notices: string[] }).notices
   const wrong = await notices('wrong')
   assert.equal(wrong.length, 4, wrong.join('\n'))
   assert.ok(wrong.some(n => /^`:radio` is outside any form/.test(n)))
@@ -811,7 +813,7 @@ test('code fences show their text: ```text is code, not a text field, and a diff
 
 test('a message is markdown, rendered like a page, diagrams too, without raw HTML or directives', async () => {
   const { base } = await serve()
-  const res = await fetch(`${base}/api/workpad/markdown`, {
+  const res = await fetch(`${base}/api/wp/markdown`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -856,7 +858,7 @@ test("an agent's chat message is a small page: every block, its forms named in i
         ),
       ].join('\n') + '\n',
   })
-  const res = await fetch(`${base}/api/workpad/messages`, {
+  const res = await fetch(`${base}/api/wp/messages`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ ids: ['a1', 'r1', 'a2', 'nope'] }),
@@ -878,7 +880,7 @@ test("an agent's chat message is a small page: every block, its forms named in i
 test("blocks a plugin's client asks for: every block as on the page, islands named apart, never outside the project", async () => {
   const { base } = await serve()
   const ask = (page: string, texts: string[]) =>
-    fetch(`${base}/api/workpad/blocks`, {
+    fetch(`${base}/api/wp/blocks`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ page, texts }),
@@ -994,7 +996,7 @@ test('two plugins bringing the same block is a config error, shown on the page',
 test("status counts the reader's events for an agent: answers and declared ones, not other plugin events", async () => {
   const { base, server } = await serve()
   const post = (type: string, data = {}) =>
-    fetch(`${base}/api/workpad/events`, { method: 'POST', body: JSON.stringify({ page: 'q', type, data }) })
+    fetch(`${base}/api/wp/events`, { method: 'POST', body: JSON.stringify({ page: 'q', type, data }) })
   await post('votes:up')
   await post('chat:message', { chat: 'talk', text: 'hi' }) // the chat plugin declares it handOut
   await post('pick', { x: 'A' })

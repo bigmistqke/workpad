@@ -1,4 +1,4 @@
-// The core's own plugin, `workpad`: its routes are at /api/workpad/…, written as any plugin's are,
+// The core's own plugin, `wp`: its routes are at /api/wp/…, written as any plugin's are,
 // (req, ctx) => Response, with what any plugin's route gets (RouteContext). It is loaded apart from
 // the project's config (server.ts), so a config that fails to load still has it, and the tabs hear
 // the fix.
@@ -7,17 +7,17 @@
 // who listens) it asks through `Core`, which the server hands the plugin when it makes it. The
 // routes here say what each answers and check what it is asked; the server keeps the state.
 //
-//   GET  /api/workpad/live                      a page's live channel, a WebSocket (live.ts)
-//   GET  /api/workpad/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
-//   GET  /api/workpad/events                    the log: ?page, type, kind, since; ?cursor for a tab's
-//   GET  /api/workpad/status | listeners | attention | channels | stamps | handed-out | docs
-//   POST /api/workpad/markdown                  readers' messages as HTML
-//   GET  /api/workpad/page | render | anchors   a page as stored, rendered, its anchors (?page=<id>)
-//   POST /api/workpad/render                    a source rendered as a page would be: { page, source }
-//   POST /api/workpad/blocks | messages         markdown with blocks; the agent's chat messages
-//   POST /api/workpad/events | scroll | created | ping   the browser's events, what tabs are told, a ping
-//   POST /api/workpad/forms/hold | release | settle, handled, page, move   the writes (the token)
-//   GET  /api/workpad/stream | listen | channel  held connections, as server-sent events: the log as
+//   GET  /api/wp/live                      a page's live channel, a WebSocket (live.ts)
+//   GET  /api/wp/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
+//   GET  /api/wp/events                    the log: ?page, type, kind, since; ?cursor for a tab's
+//   GET  /api/wp/status | listeners | attention | channels | stamps | handed-out | docs
+//   POST /api/wp/markdown                  readers' messages as HTML
+//   GET  /api/wp/page | render | anchors   a page as stored, rendered, its anchors (?page=<id>)
+//   POST /api/wp/render                    a source rendered as a page would be: { page, source }
+//   POST /api/wp/blocks | messages         markdown with blocks; the agent's chat messages
+//   POST /api/wp/events | scroll | created | ping   the browser's events, what tabs are told, a ping
+//   POST /api/wp/forms/hold | release | settle, handled, page, move   the writes (the token)
+//   GET  /api/wp/stream | listen | channel  held connections, as server-sent events: the log as
 //                                               it grows, a listener, an agent's channel
 //
 // The writes need the project's token. Every other route is open (`auth: false`): pages, their
@@ -43,10 +43,10 @@ import { anchorsOf } from './anchors.ts'
 import { isRepoId } from './site.ts'
 import crypto from 'node:crypto'
 
-/** The plugin's name, and the prefix of its routes: /api/workpad/… */
-export const CORE_PLUGIN = 'workpad'
+/** The plugin's name, and the prefix of its routes: /api/wp/… */
+export const CORE_PLUGIN = 'wp'
 
-/** The lists the API answers with, by the path they are at: GET /api/workpad/<what>. */
+/** The lists the API answers with, by the path they are at: GET /api/wp/<what>. */
 export const API_LISTS = ['projects', 'pages', 'forms', 'chats', 'subscriptions', 'agents'] as const
 export type ApiList = (typeof API_LISTS)[number]
 
@@ -191,7 +191,7 @@ export async function bodyOf(req: Request): Promise<Record<string, unknown>> {
 }
 
 /**
- * GET /api/workpad/events: the log's events that match the query (`page`, `exact`; `type` and
+ * GET /api/wp/events: the log's events that match the query (`page`, `exact`; `type` and
  * `kind` may be several, comma-separated, state.ts). With `cursor`, a tab's: what came after it.
  */
 function events(core: Core, q: Record<string, string>) {

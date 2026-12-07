@@ -88,7 +88,7 @@ test(
     assert.equal(missing.status, 1)
     assert.match(missing.stderr, /404.*plugin mine has no route GET \/api\/mine\/nowhere/)
     // workpad's own API too; anything else refused
-    assert.deepEqual(JSON.parse(proj.cli('fetch', '@workpad/forms')), [])
+    assert.deepEqual(JSON.parse(proj.cli('fetch', 'wp/forms')), [])
     const away = proj.run(['fetch', 'https://example.com/'])
     assert.equal(away.status, 1)
     assert.match(away.stderr, /refused: only a plugin's routes/)
@@ -125,14 +125,14 @@ export default { plugins: [definePlugin({ name: 'mine', setup: () => ({ routes: 
 })
 
 test(
-  'a plugin named workpad is refused, saying why; forms and health are accepted',
+  'a plugin named wp is refused, saying why; forms and health are accepted',
   { timeout: 60000 },
   async t => {
-    const refused = await project({ config: `export default { plugins: [{ name: 'workpad' }] }\n` })
+    const refused = await project({ config: `export default { plugins: [{ name: 'wp' }] }\n` })
     t.after(() => refused.close())
     assert.match(
       refused.run(['help']).stderr,
-      /plugin name "workpad" in .*config\.ts is taken by the core's API \(\/api\/workpad\)/,
+      /plugin name "wp" in .*config\.ts is taken by the core's API \(\/api\/wp\)/,
     )
     const accepted = await project({
       config: `export default { plugins: [{ name: 'forms' }, { name: 'health' }] }\n`,

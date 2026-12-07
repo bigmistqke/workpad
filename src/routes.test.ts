@@ -6,20 +6,19 @@ import { serveRoute, sse, type Handler } from './routes.ts'
 import { reach } from './reach.ts'
 import { bodyOf, fetchTarget, parseFetchArgs, printResponse, sseEvents } from './fetch.ts'
 
-test("reach: a relative URL is a plugin's route, @workpad/… the API, anything else refused", () => {
+test("reach: a relative URL is a plugin's route, the core's are wp/<call>, anything else refused", () => {
   assert.deepEqual(reach('feed/latest?n=5'), { kind: 'route', plugin: 'feed', path: '/api/feed/latest?n=5' })
   assert.deepEqual(reach('./build/log'), { kind: 'route', plugin: 'build', path: '/api/build/log' })
   assert.deepEqual(reach('commits'), { kind: 'route', plugin: 'commits', path: '/api/commits' })
-  // the core's own API is named as such
-  assert.match((reach('workpad/forms?state=open') as { why: string }).why, /workpad's own API: @workpad\/forms\?state=open/)
+  // the core's own routes are those of its plugin wp
+  assert.deepEqual(reach('wp/forms?state=open'), { kind: 'route', plugin: 'wp', path: '/api/wp/forms?state=open' })
+  assert.deepEqual(reach('wp/forms/hold'), { kind: 'route', plugin: 'wp', path: '/api/wp/forms/hold' })
+  // `workpad` is no longer taken: a plugin's route
+  assert.deepEqual(reach('workpad/x'), { kind: 'route', plugin: 'workpad', path: '/api/workpad/x' })
   // a name the core's endpoints once had is a plugin's again
   assert.deepEqual(reach('forms?state=open'), { kind: 'route', plugin: 'forms', path: '/api/forms?state=open' })
-  assert.deepEqual(reach('@workpad/forms?state=open'), {
-    kind: 'workpad',
-    call: 'forms',
-    path: '/api/workpad/forms?state=open',
-  })
-  assert.deepEqual(reach('@workpad/forms/hold'), { kind: 'workpad', call: 'forms/hold', path: '/api/workpad/forms/hold' })
+  // the @workpad/ shorthand is gone, and says what replaces it
+  assert.match((reach('@workpad/forms') as { why: string }).why, /wp\/<call>, such as wp\/forms/)
   for (const url of [
     'https://example.com/x',
     '//example.com',
@@ -29,7 +28,8 @@ test("reach: a relative URL is a plugin's route, @workpad/… the API, anything 
     'javascript:x',
     '',
     '@workpad/',
-    '@workpad/../x',
+    '@workpad/forms',
+    '@wp/forms',
   ])
     assert.equal(reach(url).kind, 'refused', url)
 })
@@ -63,7 +63,7 @@ test("parseFetchArgs: curl's flags; a body makes a POST; headers repeat", () => 
     'plain',
   )
   assert.equal(fetchTarget('feed/latest?n=5', 'http://x:1/p'), 'http://x:1/p/api/feed/latest?n=5')
-  assert.equal(fetchTarget('@workpad/forms', 'http://x:1'), 'http://x:1/api/workpad/forms')
+  assert.equal(fetchTarget('wp/forms', 'http://x:1'), 'http://x:1/api/wp/forms')
   assert.throws(() => fetchTarget('https://example.com', 'http://x:1'), /refused/)
 })
 

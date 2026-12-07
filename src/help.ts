@@ -437,10 +437,10 @@ does (\`plan\`, \`design/docking.md\`, its file); one with no file appends nothi
   },
   fetch: {
     usage: FETCH_USAGE,
-    summary: "ask a plugin's route (`feed/latest?n=5`) or workpad's API (`@workpad/forms`), like curl; print the answer",
+    summary: "ask a plugin's route (`feed/latest?n=5`) or the core's (`wp/forms`), like curl; print the answer",
     details: `A relative URL is a plugin's route, <plugin>/<path> with its query (feed/latest?n=5 is
-/api/feed/latest?n=5; \`workpad docs <plugin>\` lists its routes); @workpad/<call> is workpad's own API
-(@workpad/forms?state=open, @workpad/stream for the log as it grows). Anything else is refused. The
+/api/feed/latest?n=5; \`workpad docs <plugin>\` lists its routes); wp/<call> is workpad's own API
+(wp/forms?state=open, wp/stream for the log as it grows). Anything else is refused. The
 project's server is started if it isn't running, and the request carries the project's token.
 
   -X <method>          the method (default GET; POST with -d)

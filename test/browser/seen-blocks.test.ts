@@ -35,7 +35,7 @@ test('a block changed between visits is new on the next, in another browser too,
   // the agent edits a block while no tab is open: it waits for the reader, as the status says
   proj.page('p', PAGE.replace('Second step.', 'Second step, changed.'))
   const waiting = await until('the changed block in the attention list', async () => {
-    const res = await fetch(proj.url('api/workpad/attention?page=p'))
+    const res = await fetch(proj.url('api/wp/attention?page=p'))
     const { items } = (await res.json()) as { items: { id: string; kind: string; anchor: string }[] }
     return items.length ? items : null
   })
@@ -54,7 +54,7 @@ test('a block changed between visits is new on the next, in another browser too,
   assert.equal(await second.page.$$eval('#wp-main .wp-new', els => els.length), 1, 'only the block that changed')
   await until('seen once in view', () => flagged().includes(waiting[0]!.id) || null)
   await until('no longer waiting', async () => {
-    const res = await fetch(proj.url('api/workpad/attention?page=p'))
+    const res = await fetch(proj.url('api/wp/attention?page=p'))
     return ((await res.json()) as { items: unknown[] }).items.length === 0 || null
   })
   assert.deepEqual([...first.errors, ...second.errors], [])

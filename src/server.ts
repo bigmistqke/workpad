@@ -9,9 +9,9 @@
 //   /_/docs          how to write pages here: markdown, and each plugin's docs
 //   /_/file/<path>   a file a plugin asked to serve (its client, a stylesheet)
 //   /_/auth          sets the project's token as a cookie (see auth.ts)
-//   /api/workpad/health  the server's health: which project, its process and version
+//   /api/wp/health  the server's health: which project, its process and version
 //   /api/<plugin>/…  a plugin's own routes (see PluginRoute in define.ts), WebSockets too
-//   /api/workpad/…   the core's own plugin (core.ts): the stored page, its render, events, live
+//   /api/wp/…   the core's own plugin (core.ts): the stored page, its render, events, live
 //                    changes; and the API onto the project's state (state.ts, the README's API
 //                    section): its pages, forms, chats, agents, a stream of its events, and what an
 //                    agent writes (a page, a form's state)
@@ -165,18 +165,18 @@ export interface WorkpadServer {
   handle(req: IncomingMessage, res: ServerResponse): Promise<void>
   /** answer one upgrade request (the HTTP server's 'upgrade' event): the page's live channel, or a plugin route's WebSocket */
   upgrade(req: IncomingMessage, conn: Duplex, head: Buffer): void
-  /** what is open on each page (or on `page` and below), as /api/workpad/status gives it */
+  /** what is open on each page (or on `page` and below), as /api/wp/status gives it */
   status(page?: string | null): Promise<PageStatus[]>
   /** the same, with the chats with messages on those pages, the latest active first (src/conversations.ts) */
   conversations(page?: string | null): Promise<{ statuses: PageStatus[]; chats: IndexChat[] }>
   /**
-   * A list the API answers with (state.ts), as GET /api/workpad/<what> gives it: `projects`, `pages`,
+   * A list the API answers with (state.ts), as GET /api/wp/<what> gives it: `projects`, `pages`,
    * `forms`, `chats`, `subscriptions` or `agents`, filtered by the query. The shared server asks
    * each project for its own and puts them together.
    */
   read(what: ApiList, query: Record<string, string>): Promise<unknown[]>
   /**
-   * Follow the log, as GET /api/workpad/stream does: each new event that matches `query` to `send`, with
+   * Follow the log, as GET /api/wp/stream does: each new event that matches `query` to `send`, with
    * those after `query.since` first when it is given. Returns what stops it.
    */
   stream(query: EventQuery, send: (event: LiveEvent) => void): () => void
@@ -633,7 +633,7 @@ export function createServer(
         console.error('chat:new:', err)
       }
     }
-    // HTML built with `html`: from here on it is a string, for the shell and for /api/workpad/render's JSON alike
+    // HTML built with `html`: from here on it is a string, for the shell and for /api/wp/render's JSON alike
     const strings = { ...out, html: String(out.html ?? ''), ...(out.head != null ? { head: String(out.head) } : {}) }
     return { page: rendered, out: strings, notices }
   }
@@ -833,7 +833,7 @@ export function createServer(
     }
   }
 
-  /** This project, as GET /api/workpad/projects lists it. */
+  /** This project, as GET /api/wp/projects lists it. */
   const projectInfo = (): ProjectInfo => ({
     base,
     name: projectName(),
@@ -896,7 +896,7 @@ export function createServer(
   // ---- the API's writes (core.ts): each needs the project's token, checked before it runs; `by` is
   // who writes (the body's `agent`)
 
-  /** POST /api/workpad/move: { from, to, agent? } → { from, to, event, follows }. The page's listeners go along. */
+  /** POST /api/wp/move: { from, to, agent? } → { from, to, event, follows }. The page's listeners go along. */
   function moveWrite(body: Record<string, unknown>, by: string | null) {
     const { from, to } = body
     if (typeof from !== 'string' || typeof to !== 'string') throw failure('from and to: the page and the id it moves to', 400)
@@ -914,7 +914,7 @@ export function createServer(
   const formsIn_ = (b: Record<string, unknown>): string[] | null =>
     Array.isArray(b.forms) && b.forms.every(f => typeof f === 'string') ? (b.forms as string[]) : null
 
-  /** POST /api/workpad/forms/<hold|release|settle>: { page, forms, reason?, all?, agent? } */
+  /** POST /api/wp/forms/<hold|release|settle>: { page, forms, reason?, all?, agent? } */
   async function formWrite(action: 'hold' | 'release' | 'settle', body: Record<string, unknown>, by: string | null) {
     if (typeof body.page !== 'string') throw failure('page: the page the forms are on', 400)
     const p = (await status(body.page)).find(x => x.page === body.page)
@@ -938,7 +938,7 @@ export function createServer(
     }
   }
 
-  /** POST /api/workpad/handled: { ids, agent? } → { handled, already } */
+  /** POST /api/wp/handled: { ids, agent? } → { handled, already } */
   function handledWrite(body: Record<string, unknown>, by: string | null) {
     const ids = body.ids
     if (!Array.isArray(ids) || !ids.every(i => typeof i === 'string')) throw failure('ids: a list of event ids', 400)
@@ -950,7 +950,7 @@ export function createServer(
     return { handled, already: ids.filter(id => done.has(id)) }
   }
 
-  /** POST /api/workpad/page: { page, markdown, agent? } → { page, file, url, created }. A page made is its writer's (subscribed). */
+  /** POST /api/wp/page: { page, markdown, agent? } → { page, file, url, created }. A page made is its writer's (subscribed). */
   function pageWrite(body: Record<string, unknown>, by: string | null) {
     const { page: id, markdown } = body
     if (typeof markdown !== 'string') throw failure('markdown: the page as text', 400)
@@ -1038,7 +1038,7 @@ export function createServer(
   }
 
   // ---- listeners ---------------------------------------------------------------------------------
-  // An agent waiting for answers holds a connection to /api/workpad/listen (listeners.ts). Pages
+  // An agent waiting for answers holds a connection to /api/wp/listen (listeners.ts). Pages
   // show what an agent is waiting for from these, so nothing depends on the agent marking it.
   const registry = createRegistry()
   /** The agents' names (`workpad agent name`), as the log says now; told to the pages when they change. */
@@ -1048,10 +1048,10 @@ export function createServer(
     registry.list(page).map(l => (l.agent && names.has(l.agent) ? { ...l, name: names.get(l.agent) } : l))
 
   // ---- channels ----------------------------------------------------------------------------------
-  // A plugin that pushes answers into an agent session (a channel) holds a line to /api/workpad/channel for
+  // A plugin that pushes answers into an agent session (a channel) holds a line to /api/wp/channel for
   // it. Whether its messages reach the agent only the agent can say: `workpad agent ping` sends the
-  // session's channels a ping with a code each (/api/workpad/ping { session }), the channel pushes it into
-  // the session as a pong, and the agent confirms with the code (/api/workpad/ping { code }). Until then a
+  // session's channels a ping with a code each (/api/wp/ping { session }), the channel pushes it into
+  // the session as a pong, and the agent confirms with the code (/api/wp/ping { code }). Until then a
   // channel listens on no page (it registers its page listeners once confirmed), so the pages and
   // `workpad status` say nobody listens, and a wait can take them.
   interface Channel {
@@ -1065,7 +1065,7 @@ export function createServer(
   const pingCode = () => crypto.randomBytes(3).toString('hex')
 
   /**
-   * POST /api/workpad/ping. { session }: ping its channels → { sent } or { confirmed } (one is
+   * POST /api/wp/ping. { session }: ping its channels → { sent } or { confirmed } (one is
    * already); { code }: the agent got the pong → { confirmed }. With { role, values }: the agent's
    * role from now on (roles.ts), checked against the config's; a confirmed channel without one,
    * none: every page.
@@ -1669,7 +1669,7 @@ export function createServer(
       // since a sandboxed frame asks from no origin and sends no cookie
       if (p.startsWith('/_/') && isWorkpadFile(p.slice(3)))
         return send(res, 200, workpadFile(p.slice(3))!, 'text/css; charset=utf-8')
-      if (p === '/api/workpad/health')
+      if (p === '/api/wp/health')
         return sendJson(res, 200, { ok: true, dir: project.dir, pid: process.pid, version: VERSION, base })
       if (auth.handle(req, res, p, q)) return
       if (p.startsWith('/api/')) {
@@ -1729,7 +1729,7 @@ export function createServer(
 
   /**
    * An upgrade to a WebSocket: a plugin's route under /api/<plugin>/ (see upgrade.ts), the core's
-   * live channel (/api/workpad/live, live.ts) among them.
+   * live channel (/api/wp/live, live.ts) among them.
    */
   function upgrade(req: IncomingMessage, conn: Duplex, head: Buffer) {
     const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')

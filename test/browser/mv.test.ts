@@ -99,12 +99,12 @@ test(
     assert.equal(heard.page, 'docs/notes')
     listen.kill()
     // it stays subscribed: the page is its, under its new id
-    const status = (await (await fetch(proj.url('api/workpad/status'))).json()) as { page: string; subscribers: string[] }[]
+    const status = (await (await fetch(proj.url('api/wp/status'))).json()) as { page: string; subscribers: string[] }[]
     assert.deepEqual(status.find(s => s.page === 'docs/notes')?.subscribers, ['lead'])
     assert.ok(!status.some(s => s.page === 'scratch/notes'))
 
     // the overview lists it once, under its new id, with its chat
-    const chats = (await (await fetch(proj.url('api/workpad/chats'))).json()) as { page: string; chat: string }[]
+    const chats = (await (await fetch(proj.url('api/wp/chats'))).json()) as { page: string; chat: string }[]
     assert.deepEqual(
       chats.map(c => [c.page, c.chat]),
       [['docs/notes', 'talk']],
@@ -115,14 +115,14 @@ test(
       await page.$$eval('[data-board=state] .wp-convos .wp-convo .wp-board-title', ts => ts.map(t => t.textContent!.trim())),
       ['Notes'],
     )
-    const pages = (await (await fetch(proj.url('api/workpad/pages'))).json()) as { page?: string; id?: string }[]
+    const pages = (await (await fetch(proj.url('api/wp/pages'))).json()) as { page?: string; id?: string }[]
     assert.deepEqual(pages.map(p => p.page ?? p.id).sort(), ['docs/notes', 'other'])
 
     // a page made again at the old id is a new page: nothing of the moved one's, no redirect
     proj.page('scratch/notes', '# Notes again\n')
     assert.equal((await fetch(proj.url('scratch/notes'), { redirect: 'manual' })).status, 200)
     // its own chat's birth, written as it was drawn the first time: nothing else
-    const fresh = (await (await fetch(proj.url('api/workpad/events?page=scratch/notes'))).json()) as { type: string; data: unknown }[]
+    const fresh = (await (await fetch(proj.url('api/wp/events?page=scratch/notes'))).json()) as { type: string; data: unknown }[]
     assert.deepEqual(
       fresh.map(e => [e.type, e.data]),
       [['chat:new', { chat: 'page', source: 'document' }]],

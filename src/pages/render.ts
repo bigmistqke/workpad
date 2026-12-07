@@ -237,7 +237,7 @@ export function hasTopDocs(dir: string): boolean {
 const run = promisify(execFile)
 
 /**
- * The files fold of a project without pages, listed when the reader opens it (GET /api/workpad/files on the
+ * The files fold of a project without pages, listed when the reader opens it (GET /api/wp/files on the
  * shared server): documentsIn's list, but off the event loop. A checkout holds thousands of
  * markdown files, and listing them on each render froze the shared server for many seconds.
  */
@@ -589,7 +589,7 @@ function board(projects: BoardProject[], now: number, chats: Html | string = '',
     </section>`
   }
   // a project with documents and no pages: its column holds its files, listed when the fold opens
-  // (board.ts in the page asks /api/workpad/files for them)
+  // (board.ts in the page asks /api/wp/files for them)
   const docsColumn = (p: BoardProject) =>
     html`<section class="wp-board-column wp-window wp-board-docs">
       ${columnBar(html`<a href="${p.base}/">${p.label}</a>`, 'no pages', { note: p.dir.replace(os.homedir(), '~') })}

@@ -91,13 +91,13 @@ const post = async (route: string, body: unknown, withToken = true) => {
   return { status: res.status, body: (await res.json()) as any }
 }
 
-test('GET /api/workpad/projects: the one project a server of its own serves', async () => {
-  const { body } = await get('/api/workpad/projects')
+test('GET /api/wp/projects: the one project a server of its own serves', async () => {
+  const { body } = await get('/api/wp/projects')
   assert.deepEqual(body, [{ base: '', name: 'own', label: 'own', dir, entry: null }])
 })
 
-test('GET /api/workpad/forms: each question with its text, options, buttons, anchor, when asked, state', async () => {
-  const { body } = (await get('/api/workpad/forms')) as { body: FormInfo[] }
+test('GET /api/wp/forms: each question with its text, options, buttons, anchor, when asked, state', async () => {
+  const { body } = (await get('/api/wp/forms')) as { body: FormInfo[] }
   assert.deepEqual(
     body.map(f => f.name),
     ['merge', 'scope', 'merge/check'],
@@ -134,21 +134,21 @@ test('GET /api/workpad/forms: each question with its text, options, buttons, anc
   assert.equal(check.chat, 'merge')
   // filtered by state and name
   assert.deepEqual(
-    ((await get('/api/workpad/forms?name=scope,merge')).body as FormInfo[]).map(f => f.name),
+    ((await get('/api/wp/forms?name=scope,merge')).body as FormInfo[]).map(f => f.name),
     ['merge', 'scope'],
   )
-  assert.deepEqual((await get('/api/workpad/forms?state=held')).body, [])
+  assert.deepEqual((await get('/api/wp/forms?state=held')).body, [])
 })
 
-test('POST /api/workpad/forms/hold and /release: the token needed, refusals said, the state held and back', async () => {
-  assert.equal((await post('/api/workpad/forms/hold', { page: 'plan', forms: ['merge'], reason: 'x' }, false)).status, 403)
-  const wrong = await post('/api/workpad/forms/hold', { page: 'plan', forms: ['nope'], reason: 'x' })
+test('POST /api/wp/forms/hold and /release: the token needed, refusals said, the state held and back', async () => {
+  assert.equal((await post('/api/wp/forms/hold', { page: 'plan', forms: ['merge'], reason: 'x' }, false)).status, 403)
+  const wrong = await post('/api/wp/forms/hold', { page: 'plan', forms: ['nope'], reason: 'x' })
   assert.equal(wrong.status, 400)
   assert.match(wrong.body.error, /no form nope on plan: its questions are merge, scope, merge\/check/)
-  assert.equal((await post('/api/workpad/forms/hold', { page: 'plan', forms: ['merge'] })).status, 400)
-  assert.equal((await post('/api/workpad/forms/hold', { page: 'gone', forms: ['merge'], reason: 'x' })).status, 404)
+  assert.equal((await post('/api/wp/forms/hold', { page: 'plan', forms: ['merge'] })).status, 400)
+  assert.equal((await post('/api/wp/forms/hold', { page: 'gone', forms: ['merge'], reason: 'x' })).status, 404)
 
-  const held = await post('/api/workpad/forms/hold', {
+  const held = await post('/api/wp/forms/hold', {
     page: 'plan',
     forms: ['merge'],
     reason: 'waits for !2145',
@@ -157,28 +157,28 @@ test('POST /api/workpad/forms/hold and /release: the token needed, refusals said
   assert.equal(held.status, 200)
   assert.equal(held.body.event.type, 'workpad:hold')
   assert.equal(held.body.event.by, 'lead')
-  const merge = ((await get('/api/workpad/forms?name=merge')).body as FormInfo[])[0]!
+  const merge = ((await get('/api/wp/forms?name=merge')).body as FormInfo[])[0]!
   assert.equal(merge.state, 'held')
   assert.equal(merge.hold?.reason, 'waits for !2145')
   assert.equal(merge.hold?.by, 'lead')
-  const status = (await get('/api/workpad/status?page=plan')).body[0]
+  const status = (await get('/api/wp/status?page=plan')).body[0]
   assert.ok(!status.open.includes('merge'))
   assert.deepEqual(
     status.held.map((h: { name: string }) => h.name),
     ['merge'],
   )
 
-  assert.equal((await post('/api/workpad/forms/release', { page: 'plan', forms: ['merge'] })).status, 200)
-  assert.equal(((await get('/api/workpad/forms?name=merge')).body as FormInfo[])[0]!.state, 'open')
-  const again = await post('/api/workpad/forms/release', { page: 'plan', forms: ['merge'] })
+  assert.equal((await post('/api/wp/forms/release', { page: 'plan', forms: ['merge'] })).status, 200)
+  assert.equal(((await get('/api/wp/forms?name=merge')).body as FormInfo[])[0]!.state, 'open')
+  const again = await post('/api/wp/forms/release', { page: 'plan', forms: ['merge'] })
   assert.equal(again.status, 400)
   assert.match(again.body.error, /merge isn't held on plan/)
 })
 
-test('POST /api/workpad/page: writes a page (the token needed), a page made subscribed to by its writer', async () => {
-  assert.equal((await post('/api/workpad/page', { page: 'notes/new', markdown: '# New\n' }, false)).status, 403)
-  assert.equal((await post('/api/workpad/page', { page: '../escape', markdown: 'x' })).status, 400)
-  const made = await post('/api/workpad/page', { page: 'notes/new', markdown: '# New\n', agent: 'writer' })
+test('POST /api/wp/page: writes a page (the token needed), a page made subscribed to by its writer', async () => {
+  assert.equal((await post('/api/wp/page', { page: 'notes/new', markdown: '# New\n' }, false)).status, 403)
+  assert.equal((await post('/api/wp/page', { page: '../escape', markdown: 'x' })).status, 400)
+  const made = await post('/api/wp/page', { page: 'notes/new', markdown: '# New\n', agent: 'writer' })
   assert.deepEqual(made.body, {
     page: 'notes/new',
     file: path.join(dir, '.workpad/pages/notes/new.md'),
@@ -186,14 +186,14 @@ test('POST /api/workpad/page: writes a page (the token needed), a page made subs
     created: true,
   })
   assert.equal(fs.readFileSync(made.body.file, 'utf8'), '# New\n')
-  const again = await post('/api/workpad/page', { page: 'notes/new', markdown: '# Newer\n', agent: 'writer' })
+  const again = await post('/api/wp/page', { page: 'notes/new', markdown: '# Newer\n', agent: 'writer' })
   assert.equal(again.body.created, false)
-  const subs = (await get('/api/workpad/subscriptions?agent=writer')).body
+  const subs = (await get('/api/wp/subscriptions?agent=writer')).body
   assert.deepEqual(
     subs.map((s: { page: string }) => s.page),
     ['notes/new'],
   )
-  const pages = (await get('/api/workpad/pages')).body as { page: string; title: string; forms: string[]; url: string }[]
+  const pages = (await get('/api/wp/pages')).body as { page: string; title: string; forms: string[]; url: string }[]
   assert.deepEqual(pages.map(p => [p.page, p.title]).toSorted(), [
     ['notes/new', 'Newer'],
     ['plan', 'Plan'],
@@ -202,16 +202,16 @@ test('POST /api/workpad/page: writes a page (the token needed), a page made subs
   fs.rmSync(path.join(dir, '.workpad/pages/notes'), { recursive: true })
 })
 
-test('GET /api/workpad/anchors, /api/workpad/agents, /api/workpad/chats', async () => {
-  const anchors = (await get('/api/workpad/anchors?page=plan')).body as { id: string }[]
+test('GET /api/wp/anchors, /api/wp/agents, /api/wp/chats', async () => {
+  const anchors = (await get('/api/wp/anchors?page=plan')).body as { id: string }[]
   assert.ok(anchors.some(a => a.id === 'form:merge'))
-  assert.equal((await get('/api/workpad/anchors?page=gone')).status, 404)
+  assert.equal((await get('/api/wp/anchors?page=gone')).status, 404)
 
   // someone listening now: seen now, listening on its page
   const stop = new AbortController()
-  const listening = await fetch(`${base}/api/workpad/listen?page=plan&agent=bob`, { signal: stop.signal })
+  const listening = await fetch(`${base}/api/wp/listen?page=plan&agent=bob`, { signal: stop.signal })
   try {
-    const agents = (await get('/api/workpad/agents')).body as {
+    const agents = (await get('/api/wp/agents')).body as {
       id: string
       name: string | null
       subscribed: string[]
@@ -230,7 +230,7 @@ test('GET /api/workpad/anchors, /api/workpad/agents, /api/workpad/chats', async 
     await listening.body?.cancel().catch(() => {})
   }
 
-  const chats = (await get('/api/workpad/chats?page=plan')).body as {
+  const chats = (await get('/api/wp/chats?page=plan')).body as {
     chat: string
     messages: { id: string }[]
     awaitingReply: boolean
@@ -280,7 +280,7 @@ test('the client: connect by URL, read, hold and release, answer and handle, the
   })()
   await new Promise(r => setTimeout(r, 300))
   const answer = await (
-    await fetch(`${base}/api/workpad/events`, {
+    await fetch(`${base}/api/wp/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ page: 'plan', type: 'scope', data: { what: ['Pages'] } }),
@@ -343,7 +343,7 @@ const hubBase = await listen(
 )
 
 test('the shared server: the lists across projects, each with its project; writes go to a project', async () => {
-  const projects = (await (await fetch(`${hubBase}/api/workpad/projects`)).json()) as {
+  const projects = (await (await fetch(`${hubBase}/api/wp/projects`)).json()) as {
     base: string
     dir: string
     entry: string

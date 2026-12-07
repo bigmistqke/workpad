@@ -29,7 +29,7 @@ test('a tab fetches only new events and changed marks; an edit loads them whole'
   const loads: Loaded[] = []
   page.on('response', async res => {
     const at = new URL(res.url())
-    if (at.pathname !== '/api/workpad/events' || res.request().method() !== 'GET') return
+    if (at.pathname !== '/api/wp/events' || res.request().method() !== 'GET') return
     loads.push({ cursor: at.searchParams.get('cursor')!, ...(await res.json()) })
   })
   await page.goto(proj.url('q'))
