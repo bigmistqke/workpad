@@ -2789,6 +2789,8 @@ form.wp-window > .wp-fold,
 }
 :root[data-wp-window-maximized] {
   overflow: hidden;
+  /* the page gives up its scrollbar strip, so the window goes edge to edge */
+  scrollbar-gutter: auto;
 }
 /* a maximized window is the whole view: the bar (the waiting count, ☰) and its outline would only
    float over it, pointing at a page that's hidden behind it. A maximized chat keeps the bar: it ends
