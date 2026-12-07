@@ -113,20 +113,24 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
     draw()
   })
 
-  // a click opens its window, docked, and again undocks it; on an ended one it also says the reader
-  // has seen it: it goes
+  // a click opens its window, docked, and again undocks it, running or ended: an ended one's card
+  // stays until its ✕
   function clicked(id: string) {
-    const p = current.get(id)
     windows.toggle(id)
-    if (!p || p.state === 'running') return
-    remember(p.event)
-    toasts.get(id)?.close()
-    toasts.delete(id)
   }
 
-  // a done one stays in the stack a few seconds, then goes (a failed one stays until clicked)
-  const DONE_FOR = 5000
-  const leaving = new Set<string>()
+  // an ended one's ✕: the reader has seen it, and it goes
+  function dismissed(id: string) {
+    const p = current.get(id)
+    if (p) remember(p.event)
+    toasts.get(id)?.close()
+    toasts.delete(id)
+    dismissable.delete(id)
+  }
+
+  // the cards with a ✕: an ended task list's (a running one has none); a card that ends is drawn
+  // anew with one
+  const dismissable = new Set<string>()
   let first = true
   // the task lists the toasts were last drawn from: an event of another kind changes nothing of them
   let drawnFrom = ''
@@ -148,18 +152,17 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
         continue
       }
       current.set(p.id, p)
-      if (p.state === 'done' && !leaving.has(p.id)) {
-        leaving.add(p.id)
-        setTimeout(() => {
-          leaving.delete(p.id)
-          if (current.get(p.id)?.state !== 'done') return
-          remember(p.event)
-          toasts.get(p.id)?.close()
-          toasts.delete(p.id)
-        }, DONE_FOR)
+      const ended = p.state !== 'running'
+      // its ✕ comes and goes with its end: drawn anew
+      if (toast && ended !== dismissable.has(p.id)) {
+        toast.close()
+        toasts.delete(p.id)
+        toast = undefined
       }
       const { text, icon, meta, bar, sub } = toastOf(p, now, staleAfter)
       if (!toast) {
+        if (ended) dismissable.add(p.id)
+        else dismissable.delete(p.id)
         toast = api.toast(text, {
           kind: 'quiet',
           ms: 0,
@@ -170,6 +173,7 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
           sub,
           bar,
           onClick: () => clicked(p.id),
+          ...(ended ? { onDismiss: () => dismissed(p.id) } : {}),
         })
         toasts.set(p.id, toast)
       } else toast.update(text, { icon: icon ?? null, meta: meta ?? null, sub: sub ?? null, bar: bar ?? null })

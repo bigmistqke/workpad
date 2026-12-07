@@ -39,10 +39,12 @@ lines. The first has its title (its plan's first heading, else its id) and
 how long ago it moved; the second the count (`2/6`) and the step it is on.
 Done, it says ✓ and that every step is done; failed, ✗ and the step it
 stopped at with the note. Its bar is a thin line along the bottom. It is
-there while the work runs; a done one stays a few seconds, a failed one
-until the reader clicks it. `workpad status` lists the running ones, and
-the shared server's overview shows each page's on its card: a click on
-that line opens the page and lights its card up (`<page>#task:<id>`).
+there while the work runs; an ended one, done or failed, gets a ✕ and
+stays until the reader clicks it. A click on the card docks its window,
+and again undocks it. `workpad status` lists the running ones, and the
+shared server's overview shows each page's on its card: a click on that
+line opens the page, its window docked and its card lit up
+(`<page>#task:<id>`).
 
 A click on the card opens the task list's window, docked at the bottom
 right: its title in the bar, and under it its steps as `task show` prints

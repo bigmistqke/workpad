@@ -1,5 +1,5 @@
 // Task lists on a page, planned and moved by `workpad task`, with nothing in the page's text: the
-// corner has a quiet card per task list, live through its states (running, done, failed, stale); a done one leaves the stack after a few seconds, a failed one stays until clicked; a stale
+// corner has a quiet card per task list, live through its states (running, done, failed, stale); an ended one (done or failed) has a ✕ and stays until it is clicked; a stale
 // one is nudged once. A link to a task list (`#task:<id>`) lights its card up. And the shared
 // server's overview: a running task list is a line on its page's card, which counts as active.
 // With TASK_SHOTS set to a folder, screenshots land there.
@@ -146,21 +146,32 @@ test(
     assert.deepEqual(await subOf('disk'), ['0/2', 'Copy: Docker ran out of disk'])
     assert.equal(await cardOf('disk').locator('.wp-toast-bar').getAttribute('data-tone'), 'bad')
     await shot(page, 'corner-failed')
+    // ended, it has a ✕; a click opens its window and the card stays; its ✕ takes it away
+    await until('its ✕', () => cardOf('disk').locator('.wp-toast-dismiss').count())
+    assert.equal(await card.locator('.wp-toast-dismiss').count(), 0, 'a running card has no ✕')
     await cardOf('disk').click()
-    await until('the failed card clicked away', async () => (await cardOf('disk').count()) === 0)
+    await page.locator('[id="task-window:disk"][data-wp-docked]:popover-open').waitFor({ state: 'visible' })
+    assert.equal(await cardOf('disk').count(), 1, 'the card stays after a click')
+    await cardOf('disk').click()
+    await page.locator('[id="task-window:disk"]').waitFor({ state: 'detached' })
+    await cardOf('disk').locator('.wp-toast-dismiss').click()
+    await until('the failed card dismissed', async () => (await cardOf('disk').count()) === 0)
 
-    // done: the card says so for a few seconds, then leaves the stack
+    // done: the card says so and stays, with its ✕, until that is clicked
     proj.cliWith(as, 'task', 'done', 'goldens', 'probe', 'all 287 checked')
     await until('the done card', async () => (await textOf('probe')) === '✓ probe')
     assert.deepEqual(await subOf('probe'), ['1/5', 'all 5 steps done'])
     assert.equal(await card.locator('.wp-toast-bar').getAttribute('data-tone'), 'good')
     assert.equal(await page.locator('#wp-bar [data-toast]').count(), 0, 'not in the bar')
-    await until('the done card leaves the stack', async () => (await card.count()) === 0, 15000)
+    await new Promise(r => setTimeout(r, 6000))
+    assert.equal(await card.count(), 1, 'a done card stays past a few seconds')
+    await card.locator('.wp-toast-dismiss').click()
+    await until('the done card dismissed', async () => (await card.count()) === 0)
     await page.reload()
     await cardOf('build').waitFor()
     await still()
     assert.equal(await card.count(), 0, 'once gone, it stays away')
-    assert.equal(await cardOf('disk').count(), 0, 'a failed one clicked away stays away')
+    assert.equal(await cardOf('disk').count(), 0, 'a failed one dismissed stays away')
 
     // stale: the build has had no update for longer than the project's 4 s; its card says so, and
     // the agent that moved it is nudged once
