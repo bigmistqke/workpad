@@ -123,8 +123,10 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   })
   const chat = page.locator('.wp-chat').last()
   await chat.locator('textarea').fill('is it ripe?')
-  await chat.locator('button').click()
-  await chat.locator('button').click()
+  // its send button, not the ↓ to the newest message
+  const send = chat.locator('button:not(.wp-chat-latest)')
+  await send.click()
+  await send.click()
   const bubble = chat.locator('.wp-chat-message[data-from=you]')
   await bubble.waitFor()
   assert.equal(await chat.locator('textarea').inputValue(), '', 'the box is empty at once')
