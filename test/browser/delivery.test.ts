@@ -97,7 +97,7 @@ test(
     // the command line wants a reply for it; the API, a script's, still marks it
     assert.equal(proj.run(['handled', message.id]).status, 1)
     const token = fs.readFileSync(path.join(proj.dir, '.workpad', 'token'), 'utf8').trim()
-    const marked = await fetch(proj.url('api/handled'), {
+    const marked = await fetch(proj.url('api/workpad/handled'), {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-workpad-token': token },
       body: JSON.stringify({ ids: [message.id] }),
@@ -183,7 +183,7 @@ test('a send the server took but whose answer was lost is retried, and appended 
   })
   // the first try reaches the server, and its answer never comes back
   let tries = 0
-  await page.route('**/api/events', async route => {
+  await page.route('**/api/workpad/events', async route => {
     if (route.request().method() !== 'POST') return route.continue()
     if (tries++ === 0) {
       await route.fetch()
@@ -220,7 +220,7 @@ test(
     // a server under load: every try fails
     let down = true
     let tries = 0
-    await page.route('**/api/events', async route => {
+    await page.route('**/api/workpad/events', async route => {
       if (route.request().method() !== 'POST' || !down) return route.continue()
       tries++
       return route.fulfill({ status: 503, body: 'busy' })

@@ -100,9 +100,9 @@ test(
       [],
       'b hears nothing else of it',
     )
-    assert.equal(b.count('/api/render'), 0, 'b does not load its render again')
-    assert.equal(b.count('/api/events'), 0, 'b does not load its events again')
-    assert.ok(b.count('/api/status') >= 1, 'b loads what waits elsewhere')
+    assert.equal(b.count('/api/workpad/render'), 0, 'b does not load its render again')
+    assert.equal(b.count('/api/workpad/events'), 0, 'b does not load its events again')
+    assert.ok(b.count('/api/workpad/status') >= 1, 'b loads what waits elsewhere')
     assert.ok(o.heard.includes('events'), `the overview hears every page's events: ${o.heard}`)
     assert.deepEqual(errors, [])
   },
@@ -121,9 +121,9 @@ test('an edit of page a’s markdown reaches a’s tab, not b’s', { timeout: 6
   await tabA.getByText('The first line, edited.').waitFor()
   await tabB.waitForTimeout(800)
   assert.ok(a.heard.includes('change'), `a hears its change: ${a.heard}`)
-  assert.ok(a.count('/api/render') >= 1, 'a loads its render again')
+  assert.ok(a.count('/api/workpad/render') >= 1, 'a loads its render again')
   assert.deepEqual(b.heard, [], 'b hears nothing of it')
-  assert.equal(b.count('/api/render'), 0, 'b does not load its render')
+  assert.equal(b.count('/api/workpad/render'), 0, 'b does not load its render')
   assert.deepEqual(errors, [])
 })
 

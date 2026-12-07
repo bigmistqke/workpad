@@ -91,7 +91,8 @@ export const defineConfig = (config: Config): Config => config
 export interface Plugin {
   /**
    * letters, digits, - and _; not a folder of the core (`pages`, and `plugins` for local plugins),
-   * a built-in command, nor a path of the core's API (`/api/forms`, `/api/events`, …)
+   * a built-in command, nor a path of the core's API: `workpad`, its own plugin (`/api/workpad/…`),
+   * and `health`
    */
   name: string
   /**
@@ -687,7 +688,7 @@ export interface FolderSource extends StoredBase {
   entries: { name: string; dir: boolean }[]
 }
 
-/** A page, as the shared server's index gives it (/api/index, the overview). */
+/** A page, as the shared server's index gives it (/api/workpad/index, the overview). */
 export interface IndexPage {
   page: string
   /** its title as text (PageStatus.title) */
@@ -749,7 +750,7 @@ export interface IndexChat {
   hears: string[]
 }
 
-/** A project, as the shared server's index gives it (/api/index, the overview). */
+/** A project, as the shared server's index gives it (/api/workpad/index, the overview). */
 export interface IndexProject {
   entry: string
   group: string

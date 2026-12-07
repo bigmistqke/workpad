@@ -12,7 +12,7 @@ const handoff = (() => {
 
 export const base: string = handoff.base ?? ''
 
-/** A path of the project's server (`/api/events`) as this page requests it. */
+/** A path of the project's server (`/api/workpad/events`) as this page requests it. */
 export const url = (path: string): string => base + path
 
 /** A localStorage key, kept apart from other projects' on the same origin. */

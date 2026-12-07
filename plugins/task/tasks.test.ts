@@ -216,7 +216,7 @@ function tempProject() {
   return { dir, wp, file: path.join(wp, 'events.ndjson') }
 }
 
-/** A server that says each text has `problems`, as /api/blocks does; and the pages it was asked about. */
+/** A server that says each text has `problems`, as /api/workpad/blocks does; and the pages it was asked about. */
 async function fakeServer(problems: string[]) {
   const asked: string[] = []
   const server = http.createServer((req, res) => {

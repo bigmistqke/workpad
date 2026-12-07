@@ -1,5 +1,5 @@
-// Workpad's state as data: the shapes the server's API answers with (GET /api/forms, /api/pages,
-// /api/chats, /api/agents, /api/subscriptions, /api/stream; see the README's API section), and how
+// Workpad's state as data: the shapes the server's API answers with (GET /api/workpad/forms, …/pages,
+// …/chats, …/agents, …/subscriptions, …/stream; see the README's API section), and how
 // each is made from what the server knows: the pages' status, what their forms ask, the log and who
 // listens. No disk and no HTTP in it: the server reads and hands over, the client library
 // (`@bigmistqke/workpad/api`, src/api.ts) asks over HTTP and gets these.
@@ -16,7 +16,7 @@ import { CHAT_NEW } from './chat-new.ts'
 
 export type { FormOption }
 
-/** A project a server serves (GET /api/projects). */
+/** A project a server serves (GET /api/workpad/projects). */
 export interface ProjectInfo {
   /** where it is served, the path its URLs start with: '' for a server of its own, `/rg/develop` under the shared one */
   base: string
@@ -30,7 +30,7 @@ export interface ProjectInfo {
   entry: string | null
 }
 
-/** A page (GET /api/pages). */
+/** A page (GET /api/workpad/pages). */
 export interface PageInfo {
   project: string
   /** its id: `plan`, `task/plan` */
@@ -57,7 +57,7 @@ export interface HoldInfo {
   by: string | null
 }
 
-/** A form: a question on a page, or in an agent's chat message there (GET /api/forms). */
+/** A form: a question on a page, or in an agent's chat message there (GET /api/workpad/forms). */
 export interface FormInfo {
   project: string
   page: string
@@ -87,7 +87,7 @@ export interface FormInfo {
   chat: string
 }
 
-/** A chat on a page: the messages that share a `chat` name (GET /api/chats). */
+/** A chat on a page: the messages that share a `chat` name (GET /api/workpad/chats). */
 export interface ChatInfo {
   project: string
   page: string
@@ -98,7 +98,7 @@ export interface ChatInfo {
   awaitingReply: boolean
 }
 
-/** An agent subscribed to a page (GET /api/subscriptions). */
+/** An agent subscribed to a page (GET /api/workpad/subscriptions). */
 export interface SubscriptionInfo {
   project: string
   agent: string
@@ -112,7 +112,10 @@ export interface SubscriptionInfo {
   unfollowed?: true
 }
 
-/** An agent the board knows (GET /api/agents): it named itself, subscribed, wrote something, or listens now. */
+/**
+ * An agent the board knows (GET /api/workpad/agents): it named itself, subscribed, wrote something,
+ * or listens now.
+ */
 export interface AgentInfo {
   project: string
   /** its id: `--agent`, `WORKPAD_AGENT`, or the session a plugin names */
@@ -134,7 +137,10 @@ export interface AgentInfo {
  */
 export type EventKind = 'answer' | 'chat' | 'comment' | 'mark' | 'other'
 
-/** An event of a project's log, as the API gives it: with its project and kind (GET /api/stream, /api/events). */
+/**
+ * An event of a project's log, as the API gives it: with its project and kind (GET
+ * /api/workpad/stream, /api/workpad/events).
+ */
 export interface LiveEvent extends WpEvent {
   project: string
   kind: EventKind
@@ -153,7 +159,10 @@ export const kindOf = (e: WpEvent): EventKind =>
             : 'other'
           : 'other'
 
-/** Which events (GET /api/events, /api/stream): each a comma-separated list where it can be several. */
+/**
+ * Which events (GET /api/workpad/events, /api/workpad/stream): each a comma-separated list where it
+ * can be several.
+ */
 export interface EventQuery {
   page?: string | null
   /** event types: a form's name, `chat:message`… */

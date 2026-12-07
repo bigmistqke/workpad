@@ -2,7 +2,7 @@
 // elsewhere), hold (waits on something else, with a reason) and release (open again). Each is an event
 // of the agent's in the log (SETTLE, HOLD, RELEASE in status.ts), checked against the page's status
 // first. One definition for the command line (`workpad settle`, `hold`, `release`) and the
-// server's API (POST /api/forms/settle, /hold, /release), so the two refuse the same things.
+// server's API (POST /api/workpad/forms/settle, /hold, /release), so the two refuse the same things.
 import type { PageStatus, WpEvent } from './define.ts'
 import { appendEvent } from './events.ts'
 import { HOLD, RELEASE, SETTLE } from './status.ts'

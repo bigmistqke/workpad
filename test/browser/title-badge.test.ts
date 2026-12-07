@@ -109,7 +109,7 @@ test("a page title's badges: out of its text, after it on the overview's row and
   onPage.sort((a, b) => written.findIndex(w => a.includes(`>${w}<`)) - written.findIndex(w => b.includes(`>${w}<`)))
   assert.equal(onPage.length, 2)
   // what an agent reads: the title as text
-  const status = await page.evaluate(async () => (await (await fetch('/api/status')).json()) as any[])
+  const status = await page.evaluate(async () => (await (await fetch('/api/workpad/status')).json()) as any[])
   assert.equal(status.find(p => p.page === 'lost').title, 'workspace · rt/3111860b')
 
   await page.goto(proj.url(''))

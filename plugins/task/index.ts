@@ -306,7 +306,7 @@ function readInput(from: string, option: string): string {
  */
 export async function tasksProblems(ctx: CommandContext, page: string, source: string): Promise<string[]> {
   const { problems } = stepsOf(source)
-  const res = await fetch(`${await ctx.server()}/api/blocks`, {
+  const res = await fetch(`${await ctx.server()}/api/workpad/blocks`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-workpad-token': ctx.token },
     body: JSON.stringify({ page, texts: [source] }),

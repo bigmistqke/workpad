@@ -15,7 +15,7 @@ let send: (ids: string[], flag: Flag) => void = () => {}
 // the list as the server sent it, and the last of the page's events it was worked out from
 let list: AttentionItem[] = []
 let upTo: string | null = null
-/** The server's list (`attention` on the live channel, /api/attention). */
+/** The server's list (`attention` on the live channel, /api/workpad/attention). */
 export function setAttention(next: { items: AttentionItem[]; upTo: string | null }) {
   list = next.items ?? []
   upTo = next.upTo ?? null

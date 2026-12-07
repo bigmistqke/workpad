@@ -175,6 +175,14 @@ test('a held question waits for no one: not open in the index, its page not in t
   assert.equal(await waiting(), true)
 })
 
+test("the shared server's own endpoints are at /api/workpad/…: the old paths answer nothing", async () => {
+  for (const path of ['index', 'files?base=/rg/develop', 'pages', 'forms', 'stream', 'listen?entry=rg'])
+    assert.equal((await fetch(`${base}/api/${path}`)).status, 404, `/api/${path}`)
+  // the exceptions, for now: how two versions of workpad find each other
+  assert.equal((await fetch(`${base}/api/health`)).status, 200)
+  assert.equal((await fetch(`${base}/api/shutdown`, { method: 'POST', body: '{}' })).status, 409)
+})
+
 test("an entry's projects, as a page's menu of what waits elsewhere asks for them", async () => {
   const projects = (await (await fetch(`${base}/api/workpad/index?entry=rg`)).json()) as {
     label: string

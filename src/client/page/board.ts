@@ -131,7 +131,7 @@ async function loadFiles(fold: HTMLDetailsElement) {
   const count = fold.querySelector('summary .wp-meta')
   if (count) count.textContent = '…'
   try {
-    const res = await fetch(`/api/files?base=${encodeURIComponent(fold.dataset.wpFiles!)}`)
+    const res = await fetch(`/api/workpad/files?base=${encodeURIComponent(fold.dataset.wpFiles!)}`)
     const body = (await res.json()) as { count?: number; html?: string; error?: string }
     if (!res.ok) throw new Error(body.error ?? res.statusText)
     if (count) count.textContent = String(body.count)

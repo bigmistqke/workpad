@@ -637,7 +637,7 @@ Run \`workpad init\` in the folder that should become one.`)
 
     /** The anchors of a page as its server renders it (src/anchors.ts). */
     async function anchorsAt(base: string, id: string): Promise<Anchor[]> {
-      const res = await fetch(`${base}/api/render?page=${encodeURIComponent(id)}`)
+      const res = await fetch(`${base}/api/workpad/render?page=${encodeURIComponent(id)}`)
       if (!res.ok) throw new Error(`no page ${id} at ${base}`)
       return anchorsOf(((await res.json()) as { html?: string }).html ?? '')
     }
@@ -658,7 +658,10 @@ Run \`workpad init\` in the folder that should become one.`)
       exit(1)
     }
 
-    /** A page as its server renders it, for a check: GET /api/render, or POST with a source not written yet. */
+    /**
+     * A page as its server renders it, for a check: GET /api/workpad/render, or POST with a source not
+     * written yet.
+     */
     type RenderedForCheck = { html?: string; notices?: string[]; data?: unknown }
 
     /**
@@ -824,7 +827,7 @@ Run \`workpad init\` in the folder that should become one.`)
     async function askInProcess(route: string): Promise<Response> {
       // a project without pages has nothing open: no need to load its config to say so (the hooks ask
       // on every prompt, in every project, most of which have no pages)
-      if (route.startsWith('/api/status') && !hasPages(needProject().pagesDir)) return Response.json([])
+      if (route.startsWith('/api/workpad/status') && !hasPages(needProject().pagesDir)) return Response.json([])
       const { createServer } = await import('../src/server.ts')
       const server = createServer(needProject())
       const listener = http.createServer((req, res) => void server.handle(req, res))
@@ -954,7 +957,7 @@ token
         try {
           const base = await running(proj)
           if (!base) return
-          const res = await fetch(`${base}/api/handed-out`, { signal: AbortSignal.timeout(5000) })
+          const res = await fetch(`${base}/api/workpad/handed-out`, { signal: AbortSignal.timeout(5000) })
           // a server from before this route answers 404: its types are this process's own
           if (res.ok) served = new Set((await res.json()) as string[])
         } catch {
@@ -1042,9 +1045,9 @@ token
         }
       }
       const [status, channels, listening] = (await Promise.all([
-        get(`/api/status?page=${encodeURIComponent(page)}`),
-        get('/api/channels'),
-        get(`/api/listeners?page=${encodeURIComponent(page)}`),
+        get(`/api/workpad/status?page=${encodeURIComponent(page)}`),
+        get('/api/workpad/channels'),
+        get(`/api/workpad/listeners?page=${encodeURIComponent(page)}`),
       ])) as [PageStatus[] | null, { session: string; confirmed: boolean }[] | null, Listener[] | null]
       const p = status?.find(s => s.page === page)
       const waiting = p ? answersFor(p).length : 0
@@ -1092,7 +1095,7 @@ token
     /** The status of one page, as the server says it; an error when there is no such page. */
     async function pageStatus(proj: Project, target: string): Promise<PageStatus> {
       const id = pageNow(proj, target)
-      const p = ((await api(`/api/status?page=${encodeURIComponent(id)}`)) as PageStatus[]).find(s => s.page === id)
+      const p = ((await api(`/api/workpad/status?page=${encodeURIComponent(id)}`)) as PageStatus[]).find(s => s.page === id)
       if (!p) throw new Error(`no page ${id}`)
       return p
     }
@@ -1100,7 +1103,7 @@ token
     async function status() {
       const proj = needProject()
       const [pages, me]: [PageStatus[], string | null] = await Promise.all([
-        api(`/api/status${pageOpt ? `?page=${encodeURIComponent(pageNow(proj, pageOpt))}` : ''}`),
+        api(`/api/workpad/status${pageOpt ? `?page=${encodeURIComponent(pageNow(proj, pageOpt))}` : ''}`),
         whoAmI(proj),
       ])
       const events = readEvents(proj.eventsFile)
@@ -1213,7 +1216,7 @@ token
           const file = path.join(proj.pagesDir, `${id}.md`)
           if (fs.existsSync(file)) continue
           if (check) {
-            const res = await fetch(`${base}/api/render`, {
+            const res = await fetch(`${base}/api/workpad/render`, {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
               body: JSON.stringify({ page: id, source: content }),
@@ -1239,7 +1242,7 @@ token
         subscribe(proj, made.id, await whoAmI(proj), { own: true })
         // the reader's open tabs say a page was made (with no server running, none is open)
         if (base)
-          await fetch(`${base}/api/created`, {
+          await fetch(`${base}/api/workpad/created`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ page: made.id }),
@@ -1299,7 +1302,7 @@ token
           const listening = new Map<string, string[]>()
           const base = await running(proj)
           if (base)
-            for (const l of (await (await fetch(`${base}/api/listeners`)).json()) as Listener[])
+            for (const l of (await (await fetch(`${base}/api/workpad/listeners`)).json()) as Listener[])
               if (l.agent) {
                 seen.add(l.agent)
                 listening.set(l.agent, [...(listening.get(l.agent) ?? []), l.page || 'every page'])
@@ -1377,7 +1380,7 @@ token
           } else checkRole(new Map(), null, values)
           const base = await ensureServer()
           const pinged = Date.now()
-          const res = await fetch(`${base}/api/ping`, {
+          const res = await fetch(`${base}/api/workpad/ping`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ ...(code ? { code } : { session: me }), ...(role && { role, values }) }),
@@ -1394,7 +1397,7 @@ token
           // now, and those with something waiting it doesn't hear, so "your pages" isn't taken for every page
           const covers = async () => {
             if (!who) return ''
-            const pages = (await api('/api/status')) as PageStatus[]
+            const pages = (await api('/api/workpad/status')) as PageStatus[]
             const heard = await hearingIn(proj)
             const r = heard.role(who)
             const mine = pages.filter(p => p.subscribers.includes(who)).map(p => p.page)
@@ -1442,7 +1445,7 @@ token
             let ended: number | null = null
             for (;;) {
               await new Promise(r => setTimeout(r, 1000))
-              const channels = (await api('/api/channels')) as { session: string | null; confirmed: boolean }[]
+              const channels = (await api('/api/workpad/channels')) as { session: string | null; confirmed: boolean }[]
               if (channels.some(c => c.session === me && c.confirmed)) {
                 console.log(`confirmed: answers on your pages come to you now.${await covers()}`)
                 exit(0)
@@ -1523,7 +1526,7 @@ token
         const { problemsOf, config } = await checker(proj, base)
         let found = 0
         for (const id of ids) {
-          const res = await fetch(`${base}/api/render?page=${encodeURIComponent(id)}`)
+          const res = await fetch(`${base}/api/workpad/render?page=${encodeURIComponent(id)}`)
           if (!res.ok) {
             console.log(`${id}\n  no such page`)
             found++
@@ -1814,7 +1817,7 @@ token
         if (base) {
           try {
             const listening = (
-              (await (await fetch(`${base}/api/listeners?page=${encodeURIComponent(id)}`)).json()) as Listener[]
+              (await (await fetch(`${base}/api/workpad/listeners?page=${encodeURIComponent(id)}`)).json()) as Listener[]
             ).filter(l => l.page === id)
             if (listening.length)
               console.error(
@@ -1853,7 +1856,7 @@ token
         const base = await running(proj)
         let moved: { from: string; to: string; follows: Followed }
         if (base) {
-          const res = await fetch(`${base}/api/move`, {
+          const res = await fetch(`${base}/api/workpad/move`, {
             method: 'POST',
             headers: { 'content-type': 'application/json', 'x-workpad-token': projectToken(proj.wp) },
             body: JSON.stringify({ from, to, ...(me ? { agent: me } : {}) }),
@@ -1908,7 +1911,7 @@ token
         const base = await needServer()
         // what the page shows, to say now when nothing on it matches
         const rendered = (await (
-          await fetch(`${base}/api/render?page=${encodeURIComponent(id)}`)
+          await fetch(`${base}/api/workpad/render?page=${encodeURIComponent(id)}`)
         )
           .json()
           .catch(() => null)) as { html?: string; data?: unknown } | null
@@ -1926,7 +1929,7 @@ token
           )
           exit(1)
         }
-        const res = await fetch(`${base}/api/scroll`, {
+        const res = await fetch(`${base}/api/workpad/scroll`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ page: id, to }),
@@ -1960,7 +1963,7 @@ token
           console.log(topic(positionals[0]))
           break
         }
-        const info = await api('/api/docs')
+        const info = await api('/api/workpad/docs')
         for (const e of info.errors) console.error(`config error: ${e}`)
         const plugins: { name: string; blocks?: string[]; menu?: boolean }[] = info.plugins ?? []
         const asked = positionals[0]
@@ -2228,7 +2231,7 @@ token
           if (opts.wait && pages.length) {
             try {
               const statuses = (
-                await Promise.all(pages.map(page => api(`/api/status?page=${encodeURIComponent(page)}`)))
+                await Promise.all(pages.map(page => api(`/api/workpad/status?page=${encodeURIComponent(page)}`)))
               ).flat() as PageStatus[]
               // the open forms whose chat talked since the agent's last turn end, or within this listen
               const since = (agent ? turnStart(proj.wp, agent) : null) ?? started
@@ -2443,7 +2446,7 @@ token
             wp: client(async () => probe(await ensureServer()), { token: projectToken(project.wp), agent: me }),
             page: page => pageId(project, page),
             pagePath: page => `/${pageId(project, page ?? '')}`,
-            status: async page => api(`/api/status${page ? `?page=${encodeURIComponent(pageId(project, page))}` : ''}`),
+            status: async page => api(`/api/workpad/status${page ? `?page=${encodeURIComponent(pageId(project, page))}` : ''}`),
             hearing: () => hearingIn(project),
             handOut: async (filter, onEvent, options) =>
               handOut(
@@ -2523,7 +2526,7 @@ token
     /** `agent`, when a confirmed channel brings answers to it; else the command ends saying so. */
     async function confirmedChannel(agent: string | null): Promise<string> {
       if (!agent) throw new Error('--channel needs a session: no --agent, WORKPAD_AGENT or plugin session names one')
-      const channels = (await api('/api/channels')) as { session: string; confirmed: boolean }[]
+      const channels = (await api('/api/workpad/channels')) as { session: string; confirmed: boolean }[]
       if (!channels.some(c => c.session === agent && c.confirmed)) {
         console.error(
           'workpad: no confirmed channel brings answers to this session: run `workpad agent ping` and confirm its pong, or listen without --channel',

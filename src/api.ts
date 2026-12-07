@@ -14,17 +14,18 @@
 // A command gets the same client as `ctx.wp` (CommandContext), connected to its project.
 //
 // It sits on the server's HTTP API (the README's API section), which any language can call:
-//   GET  /api/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
-//   GET  /api/status, /api/events, /api/listeners, /api/anchors            per project
-//   GET  /api/stream                                                       the log as it grows (server-sent events)
-//   POST /api/forms/hold | release | settle, /api/handled, /api/page       the writes (the project's token)
+// the routes of the core's own plugin, `workpad`:
+//   GET  /api/workpad/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
+//   GET  /api/workpad/status | events | listeners | anchors              per project
+//   GET  /api/workpad/stream                                             the log as it grows (server-sent events)
+//   POST /api/workpad/forms/hold | release | settle, handled, page       the writes (the project's token)
 // A project's server answers for its project; the shared server answers the lists and the stream
 // for every project it serves, each item with its project's path (`project`), and each project's
 // own routes under that path.
 //
-// The live stream is server-sent events rather than the pages' WebSocket (/api/workpad/live): that one tells
-// a page that something changed so it asks again, and checks it is opened from a page of the
-// server's; a script wants the events themselves, over plain HTTP that any proxy passes and fetch
+// The live stream is server-sent events rather than the pages' WebSocket (/api/workpad/live): that
+// one tells a page that something changed so it asks again, and checks it is opened from a page of
+// the server's; a script wants the events themselves, over plain HTTP that any proxy passes and fetch
 // reads, resumed after a dropped connection from the last event it had (`since`).
 import fs from 'node:fs'
 import path from 'node:path'
@@ -262,7 +263,7 @@ export function client(
 
   async function projects(): Promise<ProjectInfo[]> {
     const t = await where()
-    known = await request<ProjectInfo[]>(`${t.origin}${t.base ?? ''}/api/projects`)
+    known = await request<ProjectInfo[]>(`${t.origin}${t.base ?? ''}/api/workpad/projects`)
     return known
   }
 
@@ -287,7 +288,7 @@ export function client(
   async function list<T>(what: string, q: Record<string, unknown>, project?: string): Promise<T[]> {
     const p = await projectOf(project)
     const t = await where()
-    return request<T[]>(`${p ? await at_(p, `/api/${what}`) : `${t.origin}/api/${what}`}${query(q)}`)
+    return request<T[]>(`${p ? await at_(p, `/api/workpad/${what}`) : `${t.origin}/api/workpad/${what}`}${query(q)}`)
   }
 
   /** A route each project answers for its own: of the one named or connected to, else of each, put together. */
@@ -338,7 +339,7 @@ export function client(
 
   async function formWrite<T>(action: string, ref: FormRef, extra: Record<string, unknown> = {}): Promise<T> {
     const f = parse(ref)
-    return write<T>(f.project, `/api/forms/${action}`, { page: f.page, forms: [f.name], ...extra })
+    return write<T>(f.project, `/api/workpad/forms/${action}`, { page: f.page, forms: [f.name], ...extra })
   }
 
   async function* live(q: EventQuery & { project?: string; signal?: AbortSignal } = {}): AsyncGenerator<LiveEvent> {
@@ -351,7 +352,7 @@ export function client(
     signal?.addEventListener('abort', onAbort)
     try {
       while (!stop.signal.aborted) {
-        const url = `${p ? await at_(p, '/api/stream') : `${t.origin}/api/stream`}${query({ ...filter, since })}`
+        const url = `${p ? await at_(p, '/api/workpad/stream') : `${t.origin}/api/workpad/stream`}${query({ ...filter, since })}`
         let res: Response
         try {
           res = await fetch(url, { signal: stop.signal })
@@ -400,7 +401,7 @@ export function client(
     },
     projects,
     pages: ({ project, ...q } = {}) => list<PageInfo>('pages', q, project),
-    status: ({ project, ...q } = {}) => each<PageStatus>('/api/status', q, project),
+    status: ({ project, ...q } = {}) => each<PageStatus>('/api/workpad/status', q, project),
     forms: ({ project, ...q } = {}) => list<FormInfo>('forms', q, project),
     async form(ref) {
       const f = parse(ref)
@@ -410,18 +411,18 @@ export function client(
     },
     chats: ({ project, ...q } = {}) => list<ChatInfo>('chats', q, project),
     async events({ project, ...q } = {}) {
-      return (await each<WpEvent>('/api/events', q, project)).map(e => ({ ...e, kind: kindOf(e) }))
+      return (await each<WpEvent>('/api/workpad/events', q, project)).map(e => ({ ...e, kind: kindOf(e) }))
     },
     live,
     subscriptions: ({ project, ...q } = {}) => list<SubscriptionInfo>('subscriptions', q, project),
     agents: ({ project } = {}) => list<AgentInfo>('agents', {}, project),
-    listeners: ({ project, ...q } = {}) => each<Listener>('/api/listeners', q, project),
+    listeners: ({ project, ...q } = {}) => each<Listener>('/api/workpad/listeners', q, project),
     async anchors(page, { project } = {}) {
       const p = await projectOf(project)
       if (!p) throw new Error('name the project the page is in')
-      return request<Anchor[]>(`${await at_(p, '/api/anchors')}${query({ page })}`)
+      return request<Anchor[]>(`${await at_(p, '/api/workpad/anchors')}${query({ page })}`)
     },
-    writePage: (page, markdown, { project } = {}) => write(project, '/api/page', { page, markdown }),
+    writePage: (page, markdown, { project } = {}) => write(project, '/api/workpad/page', { page, markdown }),
     hold: (ref, reason) => formWrite<{ event: WpEvent }>('hold', ref, { reason }).then(r => r.event),
     release: ref => formWrite<{ event: WpEvent }>('release', ref).then(r => r.event),
     settle: ref => formWrite('settle', ref),
@@ -435,7 +436,7 @@ export function client(
       }
       const out = { handled: [] as WpEvent[], already: [] as string[] }
       for (const [p, ids] of byProject) {
-        const r = await write<{ handled: WpEvent[]; already: string[] }>(p, '/api/handled', { ids })
+        const r = await write<{ handled: WpEvent[]; already: string[] }>(p, '/api/workpad/handled', { ids })
         out.handled.push(...r.handled)
         out.already.push(...r.already)
       }

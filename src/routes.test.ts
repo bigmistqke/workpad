@@ -11,13 +11,15 @@ test("reach: a relative URL is a plugin's route, @workpad/… the API, anything 
   assert.deepEqual(reach('./build/log'), { kind: 'route', plugin: 'build', path: '/api/build/log' })
   assert.deepEqual(reach('commits'), { kind: 'route', plugin: 'commits', path: '/api/commits' })
   // the core's own API is named as such
-  assert.match((reach('forms?state=open') as { why: string }).why, /forms is workpad's own API: @workpad\/forms\?state=open/)
+  assert.match((reach('workpad/forms?state=open') as { why: string }).why, /workpad's own API: @workpad\/forms\?state=open/)
+  // a name the core's endpoints once had is a plugin's again
+  assert.deepEqual(reach('forms?state=open'), { kind: 'route', plugin: 'forms', path: '/api/forms?state=open' })
   assert.deepEqual(reach('@workpad/forms?state=open'), {
     kind: 'workpad',
     call: 'forms',
-    path: '/api/forms?state=open',
+    path: '/api/workpad/forms?state=open',
   })
-  assert.deepEqual(reach('@workpad/forms/hold'), { kind: 'workpad', call: 'forms/hold', path: '/api/forms/hold' })
+  assert.deepEqual(reach('@workpad/forms/hold'), { kind: 'workpad', call: 'forms/hold', path: '/api/workpad/forms/hold' })
   for (const url of [
     'https://example.com/x',
     '//example.com',
@@ -61,7 +63,7 @@ test("parseFetchArgs: curl's flags; a body makes a POST; headers repeat", () => 
     'plain',
   )
   assert.equal(fetchTarget('feed/latest?n=5', 'http://x:1/p'), 'http://x:1/p/api/feed/latest?n=5')
-  assert.equal(fetchTarget('@workpad/forms', 'http://x:1'), 'http://x:1/api/forms')
+  assert.equal(fetchTarget('@workpad/forms', 'http://x:1'), 'http://x:1/api/workpad/forms')
   assert.throws(() => fetchTarget('https://example.com', 'http://x:1'), /refused/)
 })
 

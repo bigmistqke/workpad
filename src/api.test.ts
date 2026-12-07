@@ -91,13 +91,13 @@ const post = async (route: string, body: unknown, withToken = true) => {
   return { status: res.status, body: (await res.json()) as any }
 }
 
-test('GET /api/projects: the one project a server of its own serves', async () => {
-  const { body } = await get('/api/projects')
+test('GET /api/workpad/projects: the one project a server of its own serves', async () => {
+  const { body } = await get('/api/workpad/projects')
   assert.deepEqual(body, [{ base: '', name: 'own', label: 'own', dir, entry: null }])
 })
 
-test('GET /api/forms: each question with its text, options, buttons, anchor, when asked, state', async () => {
-  const { body } = (await get('/api/forms')) as { body: FormInfo[] }
+test('GET /api/workpad/forms: each question with its text, options, buttons, anchor, when asked, state', async () => {
+  const { body } = (await get('/api/workpad/forms')) as { body: FormInfo[] }
   assert.deepEqual(
     body.map(f => f.name),
     ['merge', 'scope', 'merge/check'],
@@ -134,10 +134,10 @@ test('GET /api/forms: each question with its text, options, buttons, anchor, whe
   assert.equal(check.chat, 'merge')
   // filtered by state and name
   assert.deepEqual(
-    ((await get('/api/forms?name=scope,merge')).body as FormInfo[]).map(f => f.name),
+    ((await get('/api/workpad/forms?name=scope,merge')).body as FormInfo[]).map(f => f.name),
     ['merge', 'scope'],
   )
-  assert.deepEqual((await get('/api/forms?state=held')).body, [])
+  assert.deepEqual((await get('/api/workpad/forms?state=held')).body, [])
 })
 
 test('POST /api/workpad/forms/hold and /release: the token needed, refusals said, the state held and back', async () => {
@@ -157,11 +157,11 @@ test('POST /api/workpad/forms/hold and /release: the token needed, refusals said
   assert.equal(held.status, 200)
   assert.equal(held.body.event.type, 'workpad:hold')
   assert.equal(held.body.event.by, 'lead')
-  const merge = ((await get('/api/forms?name=merge')).body as FormInfo[])[0]!
+  const merge = ((await get('/api/workpad/forms?name=merge')).body as FormInfo[])[0]!
   assert.equal(merge.state, 'held')
   assert.equal(merge.hold?.reason, 'waits for !2145')
   assert.equal(merge.hold?.by, 'lead')
-  const status = (await get('/api/status?page=plan')).body[0]
+  const status = (await get('/api/workpad/status?page=plan')).body[0]
   assert.ok(!status.open.includes('merge'))
   assert.deepEqual(
     status.held.map((h: { name: string }) => h.name),
@@ -169,7 +169,7 @@ test('POST /api/workpad/forms/hold and /release: the token needed, refusals said
   )
 
   assert.equal((await post('/api/workpad/forms/release', { page: 'plan', forms: ['merge'] })).status, 200)
-  assert.equal(((await get('/api/forms?name=merge')).body as FormInfo[])[0]!.state, 'open')
+  assert.equal(((await get('/api/workpad/forms?name=merge')).body as FormInfo[])[0]!.state, 'open')
   const again = await post('/api/workpad/forms/release', { page: 'plan', forms: ['merge'] })
   assert.equal(again.status, 400)
   assert.match(again.body.error, /merge isn't held on plan/)
@@ -188,12 +188,12 @@ test('POST /api/workpad/page: writes a page (the token needed), a page made subs
   assert.equal(fs.readFileSync(made.body.file, 'utf8'), '# New\n')
   const again = await post('/api/workpad/page', { page: 'notes/new', markdown: '# Newer\n', agent: 'writer' })
   assert.equal(again.body.created, false)
-  const subs = (await get('/api/subscriptions?agent=writer')).body
+  const subs = (await get('/api/workpad/subscriptions?agent=writer')).body
   assert.deepEqual(
     subs.map((s: { page: string }) => s.page),
     ['notes/new'],
   )
-  const pages = (await get('/api/pages')).body as { page: string; title: string; forms: string[]; url: string }[]
+  const pages = (await get('/api/workpad/pages')).body as { page: string; title: string; forms: string[]; url: string }[]
   assert.deepEqual(pages.map(p => [p.page, p.title]).toSorted(), [
     ['notes/new', 'Newer'],
     ['plan', 'Plan'],
@@ -202,7 +202,7 @@ test('POST /api/workpad/page: writes a page (the token needed), a page made subs
   fs.rmSync(path.join(dir, '.workpad/pages/notes'), { recursive: true })
 })
 
-test('GET /api/workpad/anchors, /api/agents, /api/chats', async () => {
+test('GET /api/workpad/anchors, /api/workpad/agents, /api/workpad/chats', async () => {
   const anchors = (await get('/api/workpad/anchors?page=plan')).body as { id: string }[]
   assert.ok(anchors.some(a => a.id === 'form:merge'))
   assert.equal((await get('/api/workpad/anchors?page=gone')).status, 404)
@@ -211,7 +211,7 @@ test('GET /api/workpad/anchors, /api/agents, /api/chats', async () => {
   const stop = new AbortController()
   const listening = await fetch(`${base}/api/workpad/listen?page=plan&agent=bob`, { signal: stop.signal })
   try {
-    const agents = (await get('/api/agents')).body as {
+    const agents = (await get('/api/workpad/agents')).body as {
       id: string
       name: string | null
       subscribed: string[]
@@ -230,7 +230,7 @@ test('GET /api/workpad/anchors, /api/agents, /api/chats', async () => {
     await listening.body?.cancel().catch(() => {})
   }
 
-  const chats = (await get('/api/chats?page=plan')).body as {
+  const chats = (await get('/api/workpad/chats?page=plan')).body as {
     chat: string
     messages: { id: string }[]
     awaitingReply: boolean
@@ -343,7 +343,7 @@ const hubBase = await listen(
 )
 
 test('the shared server: the lists across projects, each with its project; writes go to a project', async () => {
-  const projects = (await (await fetch(`${hubBase}/api/projects`)).json()) as {
+  const projects = (await (await fetch(`${hubBase}/api/workpad/projects`)).json()) as {
     base: string
     dir: string
     entry: string

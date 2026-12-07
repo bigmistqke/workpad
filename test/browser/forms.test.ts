@@ -98,7 +98,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   const wait = proj.spawn('listen', '--wait', '--page', 'q')
   await until(
     'the wait listens',
-    async () => (await (await fetch(proj.url('api/listeners?page=q'))).json()).length === 1 || null,
+    async () => (await (await fetch(proj.url('api/workpad/listeners?page=q'))).json()).length === 1 || null,
   )
   assert.ok((await state()).attrs.includes('data-wp-open'), 'a wait changes nothing for the reader')
   await until('the dot says an agent listens', async () => {

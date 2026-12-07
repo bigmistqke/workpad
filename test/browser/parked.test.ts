@@ -52,7 +52,7 @@ test('parked: folded to its bar with only "parked", unfolds, not counted as open
   assert.match(status, /logger/)
   assert.ok(!status.includes('start-history'), status)
   // the API says where it stands: parked
-  const forms = (await page.evaluate(() => fetch('/api/forms?page=p').then(r => r.json()))) as { name: string; state: string }[]
+  const forms = (await page.evaluate(() => fetch('/api/workpad/forms?page=p').then(r => r.json()))) as { name: string; state: string }[]
   assert.deepEqual(
     forms.map(f => [f.name, f.state]),
     [

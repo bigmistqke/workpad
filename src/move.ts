@@ -1,4 +1,4 @@
-// Moving a page (`workpad mv <from> <to>`, POST /api/move): its file goes to its new id and the log
+// Moving a page (`workpad mv <from> <to>`, POST /api/workpad/move): its file goes to its new id and the log
 // says so, one `workpad:moved` event; what the log holds of the page follows it as it is read
 // (src/moves.ts says how).
 import fs from 'node:fs'

@@ -49,7 +49,7 @@ const waiting = (w: Waiting) => w.questions + w.unread
 
 /** This project's pages with something waiting, but this one. */
 async function here(): Promise<Waiting[]> {
-  const pages = (await (await fetch(url('/api/status'), { cache: 'no-store' })).json()) as PageStatus[]
+  const pages = (await (await fetch(url('/api/workpad/status'), { cache: 'no-store' })).json()) as PageStatus[]
   return pages
     .filter(p => p.page !== current)
     .map(p => ({
@@ -70,7 +70,7 @@ async function others(): Promise<{ label: string; pages: Waiting[] }[]> {
   if (!base) return []
   const entry = base.split('/')[1]
   try {
-    const res = await fetch(`/api/index?entry=${encodeURIComponent(entry ?? '')}`, { cache: 'no-store' })
+    const res = await fetch(`/api/workpad/index?entry=${encodeURIComponent(entry ?? '')}`, { cache: 'no-store' })
     if (!res.ok) return []
     const projects = (await res.json()) as {
       label: string

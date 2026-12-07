@@ -107,7 +107,7 @@ test('items: cards, a form or a details as a card, tabs from labels, steps; head
 
   // nothing wrong on this page; on the other, the old way is told
   const notices = async (p: string) =>
-    ((await (await fetch(proj.url('').replace(/\/$/, '') + `/api/render?page=${p}`)).json()) as { notices: string[] }).notices
+    ((await (await fetch(proj.url('').replace(/\/$/, '') + `/api/workpad/render?page=${p}`)).json()) as { notices: string[] }).notices
   assert.deepEqual(await notices('p'), [])
   const wrong = await notices('wrong')
   assert.equal(wrong.length, 1, wrong.join('\n'))

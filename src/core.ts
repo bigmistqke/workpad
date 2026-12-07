@@ -22,7 +22,16 @@
 //
 // The writes need the project's token. Every other route is open (`auth: false`): pages, their
 // events and what waits on them are readable without it, as the browser's own events are written.
-import type { AttentionItem, Listener, PageStatus, Plugin, PluginRoute, RouteContext, StoredPage, WpEvent } from './define.ts'
+import type {
+  AttentionItem,
+  Listener,
+  PageStatus,
+  Plugin,
+  PluginRoute,
+  RouteContext,
+  StoredPage,
+  WpEvent,
+} from './define.ts'
 import { route, failure } from './routes.ts'
 import { live } from './live.ts'
 import { handledIds, matches, namesOf, parseLines, read as readLog } from './events.ts'
@@ -201,13 +210,15 @@ function events(core: Core, q: Record<string, string>) {
   // (`full`) when the log up to there is no longer what it was (an event edited or taken out:
   // the cursor holds its length and a hash of it), or a page moved (its earlier events are on
   // another page now).
-  const cursorOf = (upTo: string) => `${upTo.length}:${crypto.createHash('sha1').update(upTo).digest('hex').slice(0, 16)}`
+  const cursorOf = (upTo: string) =>
+    `${upTo.length}:${crypto.createHash('sha1').update(upTo).digest('hex').slice(0, 16)}`
   const length = Number(q.cursor.slice(0, q.cursor.indexOf(':')))
   const seen = q.cursor.includes(':') && length <= text.length ? text.slice(0, length) : null
   const at = seen !== null && cursorOf(seen) === q.cursor ? parseLines(seen).length : -1
   const fresh = log.slice(at)
   const cursor = cursorOf(text)
-  if (at < 0 || fresh.some(e => e.type === MOVED)) return { full: true, events: log.filter(wanted).map(marked(log)), cursor }
+  if (at < 0 || fresh.some(e => e.type === MOVED))
+    return { full: true, events: log.filter(wanted).map(marked(log)), cursor }
   const before = log.slice(0, at).filter(wanted)
   const [then, now] = [before.map(marked(log.slice(0, at))), before.map(marked(log))]
   const marks: Record<string, Marks> = {}
@@ -221,7 +232,10 @@ function events(core: Core, q: Record<string, string>) {
 /** The core's plugin, with what it asks of the server. */
 export function workpadPlugin(core: Core): Plugin {
   const lists = Object.fromEntries(
-    API_LISTS.map(what => [`GET /${what}`, open(`the API's ${what} (state.ts), filtered by the query`, (_, q) => core.read(what, q))]),
+    API_LISTS.map(what => [
+      `GET /${what}`,
+      open(`the API's ${what} (state.ts), filtered by the query`, (_, q) => core.read(what, q)),
+    ]),
   )
   return {
     name: CORE_PLUGIN,
@@ -229,65 +243,88 @@ export function workpadPlugin(core: Core): Plugin {
       routes: {
         'GET /live': route(
           {
-            description: "a page's live channel: a WebSocket that says what changed (?page=<id>, &dir for a list of pages)",
+            description:
+              "a page's live channel: a WebSocket that says what changed (?page=<id>, &dir for a list of pages)",
             // pages and their events are readable without the token; a WebSocket's origin is checked always
             auth: false,
           },
           (req, ctx) => live(req, ctx, core),
         ),
         ...lists,
-        'GET /events': open('the log: its events that match ?page, type, kind, since; with ?cursor, what came after it', (_, q) =>
-          events(core, q),
+        'GET /events': open(
+          'the log: its events that match ?page, type, kind, since; with ?cursor, what came after it',
+          (_, q) => events(core, q),
         ),
-        'GET /status': open('what is open on each page (?page: that page and below)', (_, q) => core.status(q.page || null)),
+        'GET /status': open('what is open on each page (?page: that page and below)', (_, q) =>
+          core.status(q.page || null),
+        ),
         'GET /listeners': open('who listens (?page: on that page)', (_, q) => core.listeners(q.page ?? null)),
         // what waits for the reader on a page, as its tabs are sent it (`attention` on the live channel)
         'GET /attention': open('what waits for the reader on ?page, as its tabs are sent it', (_, q) =>
           core.attention(core.nowId(q.page ?? '')),
         ),
         // the channels open now, for `workpad claude doctor`: whose session, and whether a ping confirmed it
-        'GET /channels': open("the agents' channels open now: whose session, and whether a ping confirmed it", () => core.channels()),
+        'GET /channels': open("the agents' channels open now: whose session, and whether a ping confirmed it", () =>
+          core.channels(),
+        ),
         'GET /stamps': open('what the browser runs and how it looks, as two stamps (code, style)', () => core.stamps()),
         // the plugins' event types handed to an agent, as this server counts them in its status: a
         // hand-out that runs for long (a channel) takes them from here too (liveForAgent in cli.ts)
         'GET /handed-out': open("the plugins' event types handed to an agent", () => core.handedOut()),
-        'GET /docs': open('how to write pages here: the pages\' own docs, then each plugin\'s', () => core.docs()),
+        'GET /docs': open("how to write pages here: the pages' own docs, then each plugin's", () => core.docs()),
         // messages (comments, chat) written in markdown, as HTML: { texts } → { html, styles }
-        'POST /markdown': open("readers' messages written in markdown, as HTML: { texts } → { html, styles }", async req => {
-          const { texts } = await bodyOf(req)
-          if (!Array.isArray(texts)) throw failure('texts: an array of strings', 400)
-          return core.markdown(texts.map(t => String(t ?? '')))
-        }),
+        'POST /markdown': open(
+          "readers' messages written in markdown, as HTML: { texts } → { html, styles }",
+          async req => {
+            const { texts } = await bodyOf(req)
+            if (!Array.isArray(texts)) throw failure('texts: an array of strings', 400)
+            return core.markdown(texts.map(t => String(t ?? '')))
+          },
+        ),
         'GET /page': open('page ?page=<id> as stored', (_, q) => core.page(q.page ?? '')),
-        'GET /render': open('page ?page=<id> rendered: its HTML, islands, styles, notices, mtime and frontmatter', (_, q) =>
-          core.render(q.page ?? ''),
+        'GET /render': open(
+          'page ?page=<id> rendered: its HTML, islands, styles, notices, mtime and frontmatter',
+          (_, q) => core.render(q.page ?? ''),
         ),
         // a page's source rendered as page `page` would be, before its file holds it (`workpad new
         // --file` checks it so): { page, source } → what GET /render answers
-        'POST /render': open('a source rendered as page `page` would be, before its file holds it: { page, source }', async req => {
-          const { page: id, source } = await bodyOf(req)
-          if (typeof id !== 'string' || !id || isRepoId(id) || typeof source !== 'string')
-            throw failure('page and source required', 400)
-          return core.render(id, source)
-        }),
+        'POST /render': open(
+          'a source rendered as page `page` would be, before its file holds it: { page, source }',
+          async req => {
+            const { page: id, source } = await bodyOf(req)
+            if (typeof id !== 'string' || !id || isRepoId(id) || typeof source !== 'string')
+              throw failure('page and source required', 400)
+            return core.render(id, source)
+          },
+        ),
         'GET /anchors': open("the anchors of page ?page=<id>: its headings', forms' and blocks' places", async (_, q) =>
           anchorsOf(String((await core.render(q.page ?? '')).html)),
         ),
         // markdown a plugin's client puts in what it draws (Api.blocks), rendered with every block as
         // on the page: { page, texts } → { html, islands, styles, problems }, `problems` what is wrong
         // in each text, as a page's render says (a command checks markdown with it before it writes)
-        'POST /blocks': open('markdown rendered with every block as on page `page`: { page, texts } → { html, islands, styles, problems }', async req => {
-          const { page: id, texts } = await bodyOf(req)
-          if (typeof id !== 'string' || !Array.isArray(texts)) throw failure('page: a page id; texts: an array of strings', 400)
-          return core.blocks(id, texts.map(t => String(t ?? '')))
-        }),
+        'POST /blocks': open(
+          'markdown rendered with every block as on page `page`: { page, texts } → { html, islands, styles, problems }',
+          async req => {
+            const { page: id, texts } = await bodyOf(req)
+            if (typeof id !== 'string' || !Array.isArray(texts))
+              throw failure('page: a page id; texts: an array of strings', 400)
+            return core.blocks(
+              id,
+              texts.map(t => String(t ?? '')),
+            )
+          },
+        ),
         // the agent's chat messages, by id, each as a small page (Pages.agentMessage); '' for an id
         // that is no message of the agent's
-        'POST /messages': open("the agent's chat messages, by id, each as a small page: { ids } → { html, islands, styles }", async req => {
-          const { ids } = await bodyOf(req)
-          if (!Array.isArray(ids)) throw failure('ids: an array of event ids', 400)
-          return core.messages(ids.map(String))
-        }),
+        'POST /messages': open(
+          "the agent's chat messages, by id, each as a small page: { ids } → { html, islands, styles }",
+          async req => {
+            const { ids } = await bodyOf(req)
+            if (!Array.isArray(ids)) throw failure('ids: an array of event ids', 400)
+            return core.messages(ids.map(String))
+          },
+        ),
         // what the browser writes, open as the pages are: an event appended once, though sent again
         'POST /events': open('append an event: { type, page, data, id? } → the event as appended', async req =>
           core.append(await bodyOf(req)),
@@ -301,22 +338,30 @@ export function workpadPlugin(core: Core): Plugin {
         }),
         // a page was made (`workpad new`): the tabs open on other pages say so, with its title. A
         // message to the open tabs, not kept. { page } → { tabs }
-        'POST /created': open('page `page` was made: the tabs on other pages say so: { page } → { tabs }', async req => {
-          const { page: id } = await bodyOf(req)
-          if (typeof id !== 'string' || !id || isRepoId(id)) throw failure('page required', 400)
-          return core.created(id)
-        }),
-        'POST /ping': open("ping a session's channels ({ session }), or confirm a ping ({ code }); { role, values } sets the agent's role", async req =>
-          core.ping(await bodyOf(req)),
+        'POST /created': open(
+          'page `page` was made: the tabs on other pages say so: { page } → { tabs }',
+          async req => {
+            const { page: id } = await bodyOf(req)
+            if (typeof id !== 'string' || !id || isRepoId(id)) throw failure('page required', 400)
+            return core.created(id)
+          },
+        ),
+        'POST /ping': open(
+          "ping a session's channels ({ session }), or confirm a ping ({ code }); { role, values } sets the agent's role",
+          async req => core.ping(await bodyOf(req)),
         ),
         // the API's writes: the project's token
         ...Object.fromEntries(
           (['hold', 'release', 'settle'] as const).map(action => [
             `POST /forms/${action}`,
-            write(`${action} forms: { page, forms, reason?, all?, agent? }`, (body, by) => core.forms(action, body, by)),
+            write(`${action} forms: { page, forms, reason?, all?, agent? }`, (body, by) =>
+              core.forms(action, body, by),
+            ),
           ]),
         ),
-        'POST /handled': write('mark events handled: { ids, agent? } → { handled, already }', (body, by) => core.handled(body, by)),
+        'POST /handled': write('mark events handled: { ids, agent? } → { handled, already }', (body, by) =>
+          core.handled(body, by),
+        ),
         'POST /page': write('write a page: { page, markdown, agent? } → { page, file, url, created }', (body, by) =>
           core.writePage(body, by),
         ),
@@ -330,20 +375,25 @@ export function workpadPlugin(core: Core): Plugin {
         ),
         // a listener for as long as its connection is open: any number listen on a page. With
         // ?unfollowed, on the pages no one follows, told which they are as they change
-        'GET /listen': open('listen for as long as the connection is open: ?page, type, agent; ?unfollowed', (req, _, ctx) => {
-          const params = new URL(req.url).searchParams
-          const listener = listenerOf(params)
-          return heldStream(
-            'listening',
-            send =>
-              params.has('unfollowed')
-                ? core.unfollowed(listener, pages =>
-                    send('pages', { projects: pages.length ? [{ dir: ctx.project.dir, base: core.base, pages }] : [] }),
-                  )
-                : core.listen(listener),
-            end => core.hold(end),
-          )
-        }),
+        'GET /listen': open(
+          'listen for as long as the connection is open: ?page, type, agent; ?unfollowed',
+          (req, _, ctx) => {
+            const params = new URL(req.url).searchParams
+            const listener = listenerOf(params)
+            return heldStream(
+              'listening',
+              send =>
+                params.has('unfollowed')
+                  ? core.unfollowed(listener, pages =>
+                      send('pages', {
+                        projects: pages.length ? [{ dir: ctx.project.dir, base: core.base, pages }] : [],
+                      }),
+                    )
+                  : core.listen(listener),
+              end => core.hold(end),
+            )
+          },
+        ),
         // an agent's channel holds its line here, and hears its pings (`event: ping`) on it
         'GET /channel': open("an agent's channel's line: ?id, session, confirmed", (_, q) => {
           const id = q.id
@@ -356,7 +406,9 @@ export function workpadPlugin(core: Core): Plugin {
             end => core.hold(end),
           )
         }),
-        'POST /move': write('move a page: { from, to, agent? } → { from, to, event, follows }', (body, by) => core.move(body, by)),
+        'POST /move': write('move a page: { from, to, agent? } → { from, to, event, follows }', (body, by) =>
+          core.move(body, by),
+        ),
       },
     }),
   }
