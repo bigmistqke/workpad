@@ -28,6 +28,7 @@ What changed for you in each release: as the person reading pages, and as the ag
   agent which steps are still open. `workpad task show <page> <id>` prints the list with each
   ticked step's time and reflection folded under it. Running `task new` again re-plans, keeping
   the ticks; a plan that drops or unticks a ticked step is refused.
+- **A click on a task list's card docks its window,** with its steps as the page shows a timeline (each ticked one's time and how it went), or its count and note without a plan; it follows the task list live, stays docked across reloads, and ✕ closes it.
 
 ### Changed
 
