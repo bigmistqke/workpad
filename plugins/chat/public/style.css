@@ -75,7 +75,7 @@
    (`box`): that height, its messages scrolling in it as a glimpse does, once in focus. Folded, the
    bar alone, as any chat */
 .wp-chat-window[data-wp-height='stretch']:not(.wp-chat-bubble *):not([data-wp-docked]) {
-  --wp-chat-height: calc(100dvh - var(--wp-nav-height, 0px) - 62px - var(--wp-inset-bottom, 0px));
+  --wp-chat-height: calc(100dvh - var(--wp-nav-height, 0px) - 16px - var(--wp-inset-bottom, 0px));
 }
 .wp-chat-window[open]:is([data-wp-height='stretch'], [data-wp-height='box']):not(.wp-chat-bubble *):not([data-wp-docked]):not([data-wp-focus]) {
   box-sizing: border-box;
@@ -164,11 +164,11 @@
 [data-wp-below] > .wp-chat-latest {
   display: grid;
 }
-/* on: the window from just under the page's header to above the bar; the dock's and ☰'s panels
-   open over it and leave it as it is */
+/* on: the window from just under the page's header to the view's foot; the bar is hidden meanwhile
+   (base.css), and the dock's panel opens over it and leaves it as it is */
 .wp-chat-window[data-wp-focus]:not(.wp-chat-bubble *) {
   box-sizing: border-box;
-  height: calc(100dvh - var(--wp-nav-height, 0px) - 62px - var(--wp-inset-bottom, 0px));
+  height: calc(100dvh - var(--wp-nav-height, 0px) - 16px - var(--wp-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
 }
