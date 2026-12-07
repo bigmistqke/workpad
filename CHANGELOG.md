@@ -28,6 +28,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   called Maximize the chat, and Restore the chat while the chat fills the view.
 - **A chat is folded, as it is, or maximized, never two at once.** Folding a maximized chat, by its
   chevron or its bar, restores it; maximizing a folded chat unfolds it, its messages in view.
+- **A maximized chat ends above the dock.** While a chat is docked, a maximized chat stops just
+  above it instead of running under it, and grows back to the foot of the view when the dock closes.
 - **A chat's size is its `height`.** `::chat{height=auto}` grows with its messages (it was
   `expand`), `::chat{height=stretch}` fills the view under the header with its box always in view
   (it was `fill`), and a length such as `height=24rem` or `height=60vh` is that box, as on windows,

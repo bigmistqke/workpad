@@ -222,7 +222,7 @@ test(
   },
 )
 
-test('maximized, a chat keeps its height when the dock opens over it', { timeout: 60000 }, async t => {
+test('maximized, a chat ends above the dock while a chat is docked, and grows back when it closes', { timeout: 60000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
   const proj = await project({ pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n:::chat{name=side}\n:::\n` } })
   const { browser: b, page, errors } = await browser()
@@ -235,18 +235,26 @@ test('maximized, a chat keeps its height when the dock opens over it', { timeout
   await page.addInitScript(() => localStorage.setItem(`wp-chat-dock:${location.pathname}`, JSON.stringify('side')))
   await page.setViewportSize({ width: 1000, height: 1000 })
   await page.goto(proj.url('p'))
-  await page.locator('[data-wp-docked]:popover-open').waitFor({ state: 'visible' })
+  const dock = page.locator('[data-wp-docked]:popover-open')
+  await dock.waitFor({ state: 'visible' })
   const win = page.locator('.wp-chat-window[data-chat=talk]')
   await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 20 || null)
   await win.locator('[data-wp-chat-maximize]').click()
   await until('on', async () => ((await win.getAttribute('data-wp-chat-maximized')) === '' ? true : null))
-  const height = () => win.evaluate(w => Math.round(w.getBoundingClientRect().height))
-  const docked = await height()
-  // the docked chat put back: the same height, it opens over the chat
+  await still()
+  const rect = () => win.evaluate(w => w.getBoundingClientRect().toJSON() as DOMRect)
+  // the dock open: the maximized chat ends at or above its top, not under it
+  const dockTop = await dock.evaluate(d => d.getBoundingClientRect().top)
+  const docked = await rect()
+  assert.ok(docked.bottom <= dockTop, `it ends above the dock ${JSON.stringify({ bottom: docked.bottom, dockTop })}`)
+  // the docked chat put back: the maximized chat grows back to the view's foot
   await page.locator('[data-wp-docked] .wp-dock-close').click()
   await page.locator('[data-wp-docked]').waitFor({ state: 'detached' })
   await still()
-  assert.equal(await height(), docked, 'the same height with the dock open or closed')
+  const free = await rect()
+  const view = await page.evaluate(() => innerHeight)
+  assert.ok(free.height > docked.height, `it grows back ${JSON.stringify({ docked: docked.height, free: free.height })}`)
+  assert.ok(free.bottom <= view && free.bottom >= view - 40, `to the view's foot ${JSON.stringify({ bottom: free.bottom, view })}`)
   assert.deepEqual(errors, [])
 })
 

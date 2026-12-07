@@ -169,11 +169,15 @@
 [data-wp-below] > .wp-chat-latest {
   display: grid;
 }
-/* on: the window from just under the page's header to the view's foot; the bar is hidden meanwhile
-   (base.css), and the dock's panel opens over it and leaves it as it is */
+/* on: the window from just under the page's header to the view's foot, or, while a chat is docked,
+   to just above the dock (--wp-dock-top, src/client/page/lift.ts, as the toasts keep clear of it):
+   the dock never covers it. The bar is hidden meanwhile (base.css) */
 .wp-chat-window[data-wp-chat-maximized]:not(.wp-chat-bubble *) {
   box-sizing: border-box;
-  height: calc(100dvh - var(--wp-nav-height, 0px) - 16px - var(--wp-inset-bottom, 0px));
+  height: calc(
+    100dvh - var(--wp-nav-height, 0px) -
+      max(calc(16px + var(--wp-inset-bottom, 0px)), calc(var(--wp-dock-top, 0px) + 10px))
+  );
   display: flex;
   flex-direction: column;
 }
