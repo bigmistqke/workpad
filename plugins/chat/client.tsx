@@ -519,8 +519,12 @@ function Chat(props: ChatProps) {
       scroller.removeEventListener('scroll', remember)
     }
   })
-  // how many of its messages the reader hasn't read: in its title bar, and its bubble's badge
-  const unreadHere = createMemo(() => wp.unread().filter(e => e.type === MESSAGE && e.data.chat === props.chat))
+  // how many of its messages the reader hasn't read: in its title bar, and its bubble's badge. What
+  // waits for the reader anchored at this chat, as the log has it, in its order
+  const unreadHere = createMemo(() => {
+    const ids = new Set(wp.attention().flatMap(i => (i.anchor === `chat:${props.chat}` ? [i.id] : [])))
+    return ids.size ? wp.events().filter(e => ids.has(e.id)) : []
+  })
   const fresh = createMemo(() => unreadHere().length)
   // the first of them: a line above it says where the new messages begin, until they are read
   const firstUnread = createMemo(() => unreadHere()[0]?.id)
@@ -841,7 +845,9 @@ function Gone() {
             </p>
             <For each={gone()}>
               {name => (
-                <div class="wp-chat-gone" data-chat-gone={name}>
+                // named as its block was (`chat:<name>`): what waits in it is anchored there, and a
+                // link to the chat reaches it here
+                <div class="wp-chat-gone" data-chat-gone={name} id={`chat:${name}`}>
                   <Chat chat={name} title={null} form={null} choices={[]} height={null} />
                   <button type="button" class="wp-chat-gone-remove" onClick={() => remove(name)}>
                     Remove this chat

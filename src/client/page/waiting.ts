@@ -48,6 +48,9 @@ function waitingForms(): HTMLFormElement[] {
   return forms.filter(f => open.has(`form:${f.name}`) && f.form.isConnected).map(f => f.form)
 }
 
+/** The agent's messages the reader hasn't read, by id. */
+const unreadIds = () => api.unread().map(e => e.id)
+
 /**
  * Where an unread message is on the page: its own element (also one its chat's window leaves out, or one
  * of the docked chat, which the dock shows: page/dock.ts), else the one holding it.
@@ -69,9 +72,8 @@ function targets(kind: 'all' | 'questions' | 'messages' = 'all'): HTMLElement[] 
     ...(kind !== 'messages' ? waitingForms() : []),
     ...(kind === 'questions' ? lateTargets().filter(el => el.matches('form')) : []),
     ...(kind !== 'questions'
-      ? api
-          .unread()
-          .map(e => messageTarget(e.id))
+      ? unreadIds()
+          .map(id => messageTarget(id))
           .filter((el): el is HTMLElement => !!el)
       : []),
   ]
@@ -197,7 +199,6 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
   setText(text, written.join('\n\n'))
   setHidden(text, !written.length)
   // a bar at its foot for each of its chats, in their order; none without a chat
-  const unread = api.unread()
   const bars = chats.map(win => {
     const chat = win.dataset.chat!
     let bar = el.querySelector<HTMLElement>(`:scope > .wp-folded-chat[data-chat="${CSS.escape(chat)}"]`)
@@ -215,7 +216,7 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
         '<button type="button" class="wp-window-button wp-folded-chat-dock" data-wp-dock data-wp-frame="dock-button" command="--dock" ' +
         'title="Dock it: keep it at the bottom right while you scroll" aria-label="dock">↘</button>'
     }
-    const fresh = unread.filter(e => e.type === 'chat:message' && e.data.chat === chat).length
+    const fresh = api.attentionIn(win).length
     // its title, as its window names it (plugins/chat), and how many are unread: the chats' badge
     // the form's own chat: the speech bubble alone, as in the open form's bar, and how much was said;
     // another chat goes by its title
@@ -581,20 +582,20 @@ function show(list: FormStatus[] = forms) {
   // a question decided, or open again: its window's fold as kept (page/window.ts)
   applyFolds()
   // (the tab's title counts them too: the runtime, from the same list)
-  const unread = api.unread().length
+  const unread = unreadIds().length
   const n = waitingForms().length + unread
   questionsPill.refresh()
   latePill.refresh()
   // the agent's messages: a pill while there are any. It comes a moment late: a message that
   // arrives in view (an open thread) is read before it would show.
   clearTimeout(toastTimer)
-  const ids = api.unread().map(e => e.id)
+  const ids = unreadIds()
   if (dismissed && (!unread || ids.some(id => !dismissed!.has(id)))) dismissed = null
   if (!unread) unreadShown = false
   if (dismissed || !unread || unreadShown) unreadPill.refresh()
   else
     toastTimer = window.setTimeout(() => {
-      if (!api.unread().length) return
+      if (!unreadIds().length) return
       unreadShown = true
       unreadPill.refresh()
     }, 1000)
@@ -677,7 +678,7 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     order: -1,
     when: () => !dismissed && unreadShown,
     onDismiss: () => {
-      dismissed = new Set(api.unread().map(e => e.id))
+      dismissed = new Set(unreadIds())
       unreadShown = false
     },
   })

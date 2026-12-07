@@ -85,9 +85,8 @@ function chatTitle(win: HTMLElement) {
   return (own && question(form)) || win.dataset.title || win.dataset.chat!
 }
 
-/** How many of a chat's messages are unread. */
-const unreadIn = (name: string) =>
-  api.unread().filter(e => e.type === 'chat:message' && String(e.data.chat) === name).length
+/** How many things wait for the reader in a window: its unread messages, whatever else is in it. */
+const unreadIn = (win: HTMLElement) => api.attentionIn(win).length
 
 /** In the top layer, or out of it: a popover only while docked (a closed one is `display: none`). */
 function lifted(win: HTMLElement, on: boolean) {
@@ -116,7 +115,7 @@ function drawPlace(win: HTMLElement) {
   setHidden(place.querySelector<HTMLElement>('.wp-dock-place-icon')!, !own)
   const title = place.querySelector<HTMLElement>('.wp-window-title')!
   setText(title, own ? '' : (win.dataset.title ?? win.dataset.chat!))
-  const fresh = unreadIn(win.dataset.chat!)
+  const fresh = unreadIn(win)
   badge(place.querySelector<HTMLElement>('.wp-unread-badge')!, fresh)
   setAttr(
     place.querySelector('.wp-dock-place-bar')!,
@@ -206,7 +205,7 @@ export function trackDock(root: HTMLElement, core: Api) {
     },
     { capture: true },
   )
-  api.unread.on(() => draw())
+  api.attention.on(() => draw())
   // the page drawn again: the window kept (lifted still where the browser moves it whole, shown
   // again where it took it out and put it back), or a new one in its place
   api.onRendered(() => draw())

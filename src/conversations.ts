@@ -48,7 +48,8 @@ export function conversationsOf(s: Pick<StateSource, 'base' | 'statuses' | 'even
       url: `${pageUrl(s.base, page)}#chat:${chat}`,
       last: firstLine(String(last.data.text)),
       ts: Date.parse(last.ts),
-      unread: status.unread.filter(e => e.data?.chat === chat).length,
+      // what waits for the reader there: the page's attention anchored at the chat
+      unread: status.attention.filter(i => i.anchor === `chat:${chat}`).length,
       hears: status.subscribers.map(id => agentLabel(id, names)),
     })
   }

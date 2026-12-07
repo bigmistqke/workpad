@@ -970,12 +970,22 @@ export interface Api {
    */
   attention: Reactive<AttentionItem[]>
   /**
+   * What of `attention` is in `scope`, an element: the items whose anchor is the element's id, that
+   * of an element inside it, or that of the nearest element around it with one (a window drawn
+   * inside the element that names it, as a chat's is). How a
+   * part of the page counts what waits in it, without knowing what each item is.
+   */
+  attentionIn(scope: Element): AttentionItem[]
+  /**
    * The agent's messages on this page the reader hasn't read, oldest first (see
-   * EventSpec.forReader): the messages in `attention`. An element marked `data-wp-message="<event
-   * id>"` reads its message once it has been in view; `markRead` does so for messages read
-   * otherwise (a thread closed).
+   * EventSpec.forReader): the messages in `attention`.
    */
   unread: Reactive<WpEvent[]>
+  /**
+   * The agent's messages read otherwise than by being seen (a thread closed): those of `ids` still
+   * waiting flagged `seen`. An element marked `data-wp-message="<event id>"` reads its message once
+   * it has been in view.
+   */
   markRead(ids: string[]): void
   /**
    * Set the reader's flag on ids (`seen` by default): sent a moment later as one `workpad:flag`

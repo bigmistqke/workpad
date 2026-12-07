@@ -8,6 +8,7 @@ import { trackDelivery } from './delivery'
 import { createToast } from './toast'
 import {
   attention as attentionNow,
+  attentionIn,
   connectReading,
   eventsChanged,
   flag,
@@ -309,6 +310,7 @@ const api: Api = {
     handled: id => !!events.find(e => e.id === id)?.handled,
   },
   attention,
+  attentionIn,
   unread,
   markRead: ids => {
     markRead(ids)

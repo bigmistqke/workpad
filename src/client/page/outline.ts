@@ -111,15 +111,13 @@ function headings(): Extract<Line, { kind: 'heading' }>[] {
 /** The page's contents, top to bottom, with what needs the reader marked; the page's chat last. */
 function contents(): Line[] {
   const states = new Map(api.forms().map(f => [f.form as Element, f.state]))
-  const unread = new Map<string, number>()
-  for (const e of api.unread())
-    if (e.type === 'chat:message') unread.set(String(e.data.chat), (unread.get(String(e.data.chat)) ?? 0) + 1)
   const messages = new Map<string, number>()
   for (const e of api.events())
     if (e.type === 'chat:message' && !e.data.replaces)
       messages.set(String(e.data.chat), (messages.get(String(e.data.chat)) ?? 0) + 1)
   const chatLine = (win: HTMLElement): Chat => {
-    const n = unread.get(win.dataset.chat!) ?? 0
+    // what waits for the reader in its window: its unread messages
+    const n = api.attentionIn(win).length
     return { kind: 'chat', win, unread: n, messages: messages.get(win.dataset.chat!) ?? 0, needs: n > 0 }
   }
   // headings, questions and chats of their own, in the page's order
@@ -321,7 +319,7 @@ function goToChat(win: HTMLElement) {
   openInPlace(win)
   // folded by the reader (page/window.ts), and the form it is in: unfolded, to read it
   unfoldTo(win)
-  const unread = new Set(api.unread().map(e => e.id))
+  const unread = new Set(api.attentionIn(win).map(i => i.id))
   for (const m of document.querySelectorAll('.wp-chat-message.wp-chat-fresh')) m.classList.remove('wp-chat-fresh')
   const fresh = [...win.querySelectorAll<HTMLElement>('.wp-chat-home [data-wp-message]')].filter(m =>
     unread.has(m.dataset.wpMessage!),
@@ -408,7 +406,7 @@ export function trackOutline(root: HTMLElement, core: Api) {
     else goToChat(line.win)
   })
   api.forms.on(() => draw())
-  api.unread.on(() => draw())
+  api.attention.on(() => draw())
   api.events.on(() => draw())
   api.onRendered(() => draw())
 }

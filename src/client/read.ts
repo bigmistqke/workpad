@@ -50,6 +50,20 @@ function current() {
 /** What waits for the reader on the page now. */
 export const attention = (): AttentionItem[] => current().items
 
+/**
+ * Is `anchor` in `scope`: the element itself, one inside it, or the nearest element around it with
+ * an id? That last for a window drawn inside the element that names it (a chat's window, in its
+ * block or island, `chat:<name>`), which stands for it; its own id, if any, is the page's
+ * (`wp-window-<n>`).
+ */
+export function within(scope: Element, anchor: string): boolean {
+  if (scope.id === anchor || scope.parentElement?.closest('[id]')?.id === anchor) return true
+  return !!scope.querySelector(`[id="${CSS.escape(anchor)}"]`)
+}
+
+/** What waits for the reader in `scope` (see `within`). */
+export const attentionIn = (scope: Element): AttentionItem[] => attention().filter(i => within(scope, i.anchor))
+
 /** The agent's messages the reader hasn't read: the messages in the list, oldest first. */
 export function unread(): WpEvent[] {
   const ids = new Set(attention().flatMap(i => (i.kind === 'read' && !isVersion(i.id) ? [i.id] : [])))
