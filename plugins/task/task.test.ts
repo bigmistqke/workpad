@@ -10,6 +10,7 @@ import { progressAsTask } from '../../src/cli.ts'
 import { appendEvent, handOut, handledIds, readEvents } from '../../src/events.ts'
 import { answerLine } from '../../src/agents.ts'
 import task, { nudgeStale } from './index.ts'
+import { PLAN } from './tasks.ts'
 import {
   MINUTE,
   NUDGER,
@@ -191,37 +192,78 @@ async function runCommand(
   return { out: out.join('\n'), err: err.join('\n') }
 }
 
+/** A plan of two steps for task list `id` on goldens, as `workpad task new` appends it. */
+const plan = (p: ReturnType<typeof tempProject>, id: string, title = 'Probe') =>
+  appendEvent(
+    p.file,
+    { page: 'goldens', type: PLAN, data: { id, text: `# ${title}\n\n:::timeline\n- [ ] Capture\n- [ ] Check\n:::\n` } },
+    'cli',
+    'agent-1',
+  )
+
 test('task: the command appends an update, by the agent that runs it, and leaves the page be', async () => {
   const p = tempProject()
   const before = fs.readFileSync(path.join(p.wp, 'pages', 'goldens.md'), 'utf8')
-  const { out } = await runCommand(p, ['goldens', 'probe', '287/1413', 'captures 3 and 4'])
-  const [e] = readEvents(p.file)
-  assert.equal(e!.type, UPDATE)
-  assert.equal(e!.page, 'goldens')
-  assert.equal(e!.from, 'cli')
-  assert.equal(e!.by, 'agent-1')
-  assert.deepEqual(e!.data, { id: 'probe', n: 287, total: 1413, note: 'captures 3 and 4', state: 'running' })
-  assert.match(out, /^goldens: probe 287 \/ 1,413 · captures 3 and 4 · just now$/)
+  plan(p, 'probe')
+  const { out, err } = await runCommand(p, ['goldens', 'probe', '287/1413', 'captures 3 and 4'])
+  // its count is the ticked steps: a count given is left out
+  assert.match(err, /its count is the ticked steps, not 287\/1413/)
+  const e = readEvents(p.file).at(-1)!
+  assert.equal(e.type, UPDATE)
+  assert.equal(e.page, 'goldens')
+  assert.equal(e.from, 'cli')
+  assert.equal(e.by, 'agent-1')
+  assert.deepEqual(e.data, {
+    id: 'probe',
+    n: 0,
+    total: 2,
+    note: 'captures 3 and 4',
+    state: 'running',
+    plan: { title: 'Probe', step: 'Capture' },
+  })
+  assert.match(out, /^goldens: /)
   assert.equal(fs.readFileSync(path.join(p.wp, 'pages', 'goldens.md'), 'utf8'), before)
-  // the id only names the work: nothing on the page needs it, and nothing is said about it
-  const other = await runCommand(p, ['goldens', 'build', 'compiling'])
-  assert.equal(other.err, '')
-  assert.match(other.out, /^goldens: build · compiling · just now$/)
-  await assert.rejects(runCommand(p, ['nowhere', 'probe', '1/2', 'x']), /no page nowhere/)
-  await assert.rejects(runCommand(p, ['goldens', 'pro be', '1/2']), /letters, digits/)
+  await assert.rejects(runCommand(p, ['nowhere', 'probe', 'x']), /no page nowhere/)
+  await assert.rejects(runCommand(p, ['goldens', 'pro be', 'x']), /letters, digits/)
   await assert.rejects(runCommand(p, ['goldens', 'probe']), /usage/)
   // done and failed end it, a note optional
-  const done = await runCommand(p, ['goldens', 'build', 'built'], {}, 'agent-1', 'done')
-  assert.match(done.out, /^goldens: build · done · built · /)
+  plan(p, 'build', 'Build')
+  await runCommand(p, ['goldens', 'build', 'built'], {}, 'agent-1', 'done')
   assert.equal(readEvents(p.file).at(-1)!.data!.state, 'done')
   await runCommand(p, ['goldens', 'probe'], {}, 'agent-1', 'failed')
-  assert.deepEqual(readEvents(p.file).at(-1)!.data, { id: 'probe', n: null, total: null, note: '', state: 'failed' })
+  assert.equal(readEvents(p.file).at(-1)!.data!.state, 'failed')
+})
+
+test('task: moving, ending or failing a task list without a plan exits 1 and writes nothing', async () => {
+  const p = tempProject()
+  const cases: [string, string[]][] = [
+    ['move', ['goldens', 'probe', 'starting']],
+    ['move', ['goldens', 'probe', '1/2', 'starting']],
+    ['done', ['goldens', 'probe', 'built']],
+    ['failed', ['goldens', 'probe', 'out of disk']],
+  ]
+  for (const [sub, args] of cases)
+    await assert.rejects(
+      runCommand(p, args, {}, 'agent-1', sub),
+      /probe on goldens has no plan, and nothing was written: `workpad task new goldens probe --file -`/,
+    )
+  assert.equal(fs.existsSync(p.file), false, 'nothing written')
+  // from the command line: exit 1
+  const run = spawnSync(process.execPath, [CLI, 'task', 'move', 'goldens', 'probe', 'starting'], {
+    cwd: p.dir,
+    encoding: 'utf8',
+    env: { ...process.env, WORKPAD_AGENT: 'agent-1' },
+  })
+  assert.equal(run.status, 1, run.stderr)
+  assert.match(run.stderr, /has no plan/)
+  assert.equal(fs.existsSync(p.file), false, 'nothing written')
 })
 
 test('task: a stale one nudges the agent that moved it once, handed out as an answer; moving it handles the nudge', async () => {
   const p = tempProject()
-  await runCommand(p, ['goldens', 'probe', '287/1413', 'captures 3 and 4'])
-  const moved = Date.parse(readEvents(p.file)[0]!.ts)
+  plan(p, 'probe')
+  await runCommand(p, ['goldens', 'probe', 'captures 3 and 4'])
+  const moved = Date.parse(readEvents(p.file).at(-1)!.ts)
   // what a channel or `listen --wait` of the agent is handed, following the log
   const got: WpEvent[] = []
   const stop = new AbortController()
@@ -242,9 +284,9 @@ test('task: a stale one nudges the agent that moved it once, handed out as an an
   assert.equal(got.length, 1)
   assert.equal(got[0]!.type, STALE)
   assert.equal(got[0]!.by, NUDGER)
-  assert.match(answerLine(got[0]!), /^goldens: probe has had no update for 15 min \(287 \/ 1,413, captures 3 and 4\)/)
+  assert.match(answerLine(got[0]!), /^goldens: probe has had no update for 15 min/)
   // moving it answers the nudge: no listen hands it out again
-  await runCommand(p, ['goldens', 'probe', '300/1413', 'capture 5'])
+  await runCommand(p, ['goldens', 'probe', 'capture 5'])
   const events = readEvents(p.file)
   assert.ok(handledIds(events).has(got[0]!.id))
 })

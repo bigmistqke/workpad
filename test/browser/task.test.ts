@@ -1,6 +1,5 @@
-// Task lists on a page, moved by `workpad task`, with nothing in the page's text: the corner has a
-// quiet card per task list, live through its states (running with and without a count, done, failed,
-// stale); a done one leaves the stack after a few seconds, a failed one stays until clicked; a stale
+// Task lists on a page, planned and moved by `workpad task`, with nothing in the page's text: the
+// corner has a quiet card per task list, live through its states (running, done, failed, stale); a done one leaves the stack after a few seconds, a failed one stays until clicked; a stale
 // one is nudged once. A link to a task list (`#task:<id>`) lights its card up. And the shared
 // server's overview: a running task list is a line on its page's card, which counts as active.
 // With TASK_SHOTS set to a folder, screenshots land there.
@@ -68,17 +67,26 @@ test(
     assert.equal(await page.locator('[data-toast^=task-]').count(), 0, 'no card before any update')
     assert.equal(await page.locator('.wp-progress').count(), 0, 'nothing of it in the text')
 
-    // running, with a count: live, without a reload. Its id and the time on the first line, the
-    // count and the note on the second
+    // running: live, without a reload. Its id (its plan has no heading) and the time on the first
+    // line, the count of ticked steps and the step it is on on the second
     const as = { WORKPAD_AGENT: 'agent-probe' }
-    const said = proj.cliWith(as, 'task', 'move', 'goldens', 'probe', '287/1413', 'captures 3 and 4')
-    assert.match(said, /goldens: probe 287 \/ 1,413 · captures 3 and 4 · just now/)
+    const write = (name: string, text: string) => {
+      const file = path.join(proj.dir, name)
+      fs.writeFileSync(file, text)
+      return file
+    }
+    const reflection = write('reflection.md', '**Happened:** done.\n**Why different:** it was not.\n**Next:** on.\n')
+    const timeline = (...steps: string[]) => `:::timeline\n${steps.map(s => `- [ ] ${s}\n`).join('')}:::\n`
+    proj.cliWith(as, 'task', 'new', 'goldens', 'probe', '--file', write('probe.md', timeline('One', 'Captures 3 and 4', 'Five', 'Check', 'Report')))
+    proj.cliWith(as, 'task', 'tick', 'goldens', 'probe', 'One', '--reflection', reflection)
+    const said = proj.cliWith(as, 'task', 'move', 'goldens', 'probe', 'captures 3 and 4')
+    assert.match(said, /goldens: probe 1 \/ 5 · captures 3 and 4 · just now/)
     const card = cardOf('probe')
     await card.waitFor()
     assert.equal(await card.getAttribute('data-kind'), 'quiet')
     assert.equal(await textOf('probe'), 'probe')
     assert.equal(await metaOf('probe'), 'just now')
-    assert.deepEqual(await subOf('probe'), ['287/1,413', 'captures 3 and 4'])
+    assert.deepEqual(await subOf('probe'), ['1/5', 'Captures 3 and 4'])
     assert.equal(await card.evaluate(el => getComputedStyle(el).borderRadius), '12px', 'a card, not a pill')
     // as wide as its lines need, up to 20rem: these short ones leave it narrower
     const width = await card.evaluate(el => el.getBoundingClientRect().width)
@@ -122,19 +130,20 @@ test(
     await page.evaluate(() => (location.hash = '#task:probe'))
     await until('the card lit up', () => lit(card))
 
-    // without a count: the note, and a bar going along
+    // another: none of its steps ticked yet
+    proj.cliWith(as, 'task', 'new', 'goldens', 'build', '--file', write('build.md', timeline('Stack', 'Images')))
     proj.cliWith(as, 'task', 'move', 'goldens', 'build', 'building the stack')
     await cardOf('build').waitFor()
     assert.equal(await textOf('build'), 'build')
-    assert.deepEqual(await subOf('build'), [null, 'building the stack'])
-    assert.notEqual(await cardOf('build').locator('.wp-toast-bar').getAttribute('data-indeterminate'), null)
+    assert.deepEqual(await subOf('build'), ['0/2', 'Stack'])
 
-    // failed: stays until clicked
+    // failed: stays until clicked, the step it stopped at with the note
+    proj.cliWith(as, 'task', 'new', 'goldens', 'disk', '--file', write('disk.md', timeline('Copy', 'Verify')))
     proj.cliWith(as, 'task', 'failed', 'goldens', 'disk', 'Docker ran out of disk')
     await until('the copy failed', async () =>
       (await cardOf('disk').count()) && (await textOf('disk')) === '✗ disk' ? true : null,
     )
-    assert.deepEqual(await subOf('disk'), [null, 'Docker ran out of disk'])
+    assert.deepEqual(await subOf('disk'), ['0/2', 'Copy: Docker ran out of disk'])
     assert.equal(await cardOf('disk').locator('.wp-toast-bar').getAttribute('data-tone'), 'bad')
     await shot(page, 'corner-failed')
     await cardOf('disk').click()
@@ -143,7 +152,7 @@ test(
     // done: the card says so for a few seconds, then leaves the stack
     proj.cliWith(as, 'task', 'done', 'goldens', 'probe', 'all 287 checked')
     await until('the done card', async () => (await textOf('probe')) === '✓ probe')
-    assert.deepEqual(await subOf('probe'), [null, 'all 287 checked'])
+    assert.deepEqual(await subOf('probe'), ['1/5', 'all 5 steps done'])
     assert.equal(await card.locator('.wp-toast-bar').getAttribute('data-tone'), 'good')
     assert.equal(await page.locator('#wp-bar [data-toast]').count(), 0, 'not in the bar')
     await until('the done card leaves the stack', async () => (await card.count()) === 0, 15000)
@@ -167,11 +176,11 @@ test(
     assert.match(got, /task:stale/)
     assert.match(got, /build has had no update for/)
     // `workpad status` lists what runs
-    assert.match(proj.cliWith(as, 'status'), /running:\n {2}goldens: build · building the stack · .+ \(you\)\n/)
-    // moving it answers the nudge, and its card moves on
-    proj.cliWith(as, 'task', 'move', 'goldens', 'build', '3/10', 'images')
-    await until('the build moving again', async () => (await subOf('build'))[0] === '3/10')
-    assert.deepEqual(await subOf('build'), ['3/10', 'images'])
+    assert.match(proj.cliWith(as, 'status'), /running:\n {2}goldens: build 0 \/ 2 · building the stack · .+ \(you\)\n/)
+    // moving it (a tick moves it) answers the nudge, and its card moves on
+    proj.cliWith(as, 'task', 'tick', 'goldens', 'build', 'Stack', '--reflection', reflection)
+    await until('the build moving again', async () => (await subOf('build'))[0] === '1/2')
+    assert.deepEqual(await subOf('build'), ['1/2', 'Images'])
     assert.doesNotMatch(await metaOf('build'), /no update/)
 
     // with a plan: its title on the first line, the count and the step it is on under it
@@ -180,8 +189,6 @@ test(
       plan,
       '# Faster tests\n\n:::timeline\n- [ ] Baseline\n- [ ] Setup in-process\n- [ ] The slowest 15\n:::\n',
     )
-    const reflection = path.join(proj.dir, 'reflection.md')
-    fs.writeFileSync(reflection, '**Happened:** timed it.\n**Why different:** it was not.\n**Next:** setup.\n')
     proj.cliWith(as, 'task', 'new', 'goldens', 'faster', '--file', plan)
     proj.cliWith(as, 'task', 'tick', 'goldens', 'faster', 'Baseline', '--reflection', reflection)
     await cardOf('faster').waitFor()

@@ -1,7 +1,8 @@
 // Task lists: how far a long piece of work is, an event in the page's log and nothing in its text.
-// The agent doing the work moves it with `workpad task move <page> <id> …` and ends it with `task
-// done` or `task failed`, each of which appends an event and never edits the page; the id is only a
-// name for the work. Its steps, when it has them, are in the log too (tasks.ts): `task new` appends
+// The agent doing the work plans it with `workpad task new`, moves it with `workpad task move <page>
+// <id> …` and ends it with `task done` or `task failed`, each of which appends an event and never
+// edits the page (and refuses a task list without a plan); the id is only a name for the work. Its
+// steps are in the log too (tasks.ts): `task new` appends
 // a plan, `task tick` a tick of one of its steps and moves the task list, `task show` prints the plan
 // with its ticks folded in, and `GET /api/task/<page>/<id>` serves that markdown. It shows where
 // events show: a quiet toast on its page (client.ts), `workpad status`, the overview's line. See
@@ -153,12 +154,13 @@ export default function task(options: TaskOptions = {}): Plugin {
     commands: {
       move: {
         description:
-          'move a task list on a page, named by an id of your choosing: how far (`287/1413`) and a note. With a plan (`task new`) its count is the ticked steps. Appends an event; the page is left as it is',
+          'move a task list on a page, named by an id of your choosing, with a note. It needs its plan (`task new`), and its count is the ticked steps (a count given is left out). Appends an event; the page is left as it is',
         args: '<page|file> <id> [<n>/<total>] "<note>"',
         run(ctx) {
           const { page, id, rest } = target(ctx, 'workpad task move <page> <id> [<n>/<total>] "<note>"')
-          // with a plan, the count is its ticked steps: a count given is left out
-          if (planOf(read(ctx.eventsFile).events, page, id) && parseCount(rest[0]!)) {
+          if (!planOf(read(ctx.eventsFile).events, page, id)) throw noPlan(page, id)
+          // the count is its ticked steps: a count given is left out
+          if (parseCount(rest[0]!)) {
             console.error(`workpad: ${id} has a plan: its count is the ticked steps, not ${rest[0]}`)
             rest.shift()
           }
@@ -269,17 +271,22 @@ export default function task(options: TaskOptions = {}): Plugin {
  */
 function move(ctx: CommandContext, page: string, id: string, data: Record<string, unknown>) {
   const before = read(ctx.eventsFile).events
-  // with a plan, its count is the ticked steps, and it says its title and the step it is on
+  // every task list has a plan: its count is the ticked steps, and it says its title and the step it is on
   const steps = taskOf(before, page, id)
-  const counted = steps
-    ? { ...data, n: steps.n, total: steps.total, plan: { title: steps.title, step: steps.step } }
-    : data
+  if (!steps) throw noPlan(page, id)
+  const counted = { ...data, n: steps.n, total: steps.total, plan: { title: steps.title, step: steps.step } }
   const event = appendEvent(ctx.eventsFile, { page, type: UPDATE, data: { id, ...counted } }, 'cli', ctx.agent)
   // moving it answers the nudges about it
   for (const e of openNudges(before, page, id, handledIds(before))) handle(ctx.eventsFile, e, ctx.agent)
   const p = taskListsOf([...before, event]).get(keyOf(page, id))!
   console.log(`${page}: ${line(p, Date.parse(event.ts))}`)
 }
+
+/** A task list moved, ended or ticked without a plan: refused, nothing written. */
+const noPlan = (page: string, id: string) =>
+  new Error(
+    `${id} on ${page} has no plan, and nothing was written: \`workpad task new ${page} ${id} --file -\` plans its steps first`,
+  )
 
 /** What `--file` or `--reflection` gives: a file, or `-` for standard input. */
 function readInput(from: string, option: string): string {

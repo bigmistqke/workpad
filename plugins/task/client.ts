@@ -13,8 +13,9 @@ const fraction = (p: TaskList) => (p.n != null && p.total ? p.n / p.total : null
 
 /**
  * What a task list's toast says, a card of two lines: its title (its plan's first heading, else its
- * id) and the time since it moved; under it the count (`2/6`) and the step it is on, the step it
- * stopped at with the note when it failed, or without a plan the note.
+ * id) and the time since it moved; under it the count (`2/6`) and the step it is on, or the step it
+ * stopped at with the note when it failed. Every task list has a plan (`task move` refuses one
+ * without); an update from before that, in the log, shows its count alone.
  */
 function toastOf(
   p: TaskList,
@@ -29,7 +30,7 @@ function toastOf(
       text,
       icon: '✓',
       meta: since,
-      sub: { lead, text: p.plan && p.total != null ? `all ${p.total} steps done` : p.note || 'done', tone: 'good' },
+      sub: { lead, text: p.total != null ? `all ${p.total} steps done` : 'done', tone: 'good' },
       bar: { value: 1, tone: 'good' },
     }
   if (p.state === 'failed')
@@ -44,7 +45,7 @@ function toastOf(
   return {
     text,
     meta: stale ? `no update ${span(now - Date.parse(p.ts))}` : since,
-    sub: { lead, text: p.plan ? (p.plan.step ?? '') : p.note },
+    sub: { lead, text: p.plan?.step ?? '' },
     bar: { value: fraction(p), tone: 'accent' },
   }
 }
@@ -104,7 +105,7 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
   // a click opens its window, docked; on an ended one it also says the reader has seen it: it goes
   function clicked(id: string) {
     const p = current.get(id)
-    windows.show(id, p)
+    windows.show(id)
     if (!p || p.state === 'running') return
     remember(p.event)
     toasts.get(id)?.close()
