@@ -2426,6 +2426,11 @@ a.wp-board-task:is(:hover, :focus-visible) .wp-board-task-text {
 .wp-outline-talk:hover .wp-outline-note {
   color: var(--text);
 }
+/* a decided question's ✓: in the number column, right before its title */
+.wp-outline-line > .wp-outline-done {
+  grid-column: 1;
+  justify-self: end;
+}
 /* how many messages a chat holds, all read; a decided question's ✓: muted */
 .wp-outline-note,
 .wp-outline-done {
