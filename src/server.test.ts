@@ -542,10 +542,8 @@ test('the live channel: a WebSocket from a page of this machine, not from anothe
   assert.equal(await theirs.opened, false, 'refused: a WebSocket has no CORS to keep other sites out')
 })
 
-test('a tab on the old stream (/api/watch) is told to reload, onto the WebSocket', async () => {
-  const old = stream(`${base}/api/watch?page=q`)
-  await until('reload', () => old.seen.includes('reload'))
-  old.stop()
+test('/api/watch is gone', async () => {
+  assert.equal((await fetch(`${base}/api/watch?page=q`)).status, 404)
 })
 
 test("a plugin's public folder is served, TypeScript stripped; nothing beside it: not the token, the log, the config", async () => {

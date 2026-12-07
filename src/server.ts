@@ -1030,8 +1030,6 @@ export function createServer(
   // on the page ({ to }); `elsewhere`: under a shared server, what waits in another project changed;
   // `attention`: what waits for the reader on the page, `{ items, upTo }` (PageStatus.attention),
   // after a change, events or listeners, when it is not what the tab was sent last.
-  // /api/watch says the same as server-sent events, for a tab opened before
-  // /api/live: it tells it to reload first, so it moves to the WebSocket (see ws.ts for why).
 
   /** A browser following its page; `pending`: what it will be told in a moment. */
   interface WatchClient {
@@ -1882,35 +1880,6 @@ export function createServer(
         const { out, notices } = await render(r.page)
         return sendJson(res, 200, { ...out, notices, mtime: r.page.mtime, frontmatter: frontmatterOf(r.page) })
       }
-      if (p === '/api/watch') {
-        res.writeHead(200, {
-          'content-type': 'text/event-stream',
-          'cache-control': 'no-store',
-          connection: 'keep-alive',
-        })
-        res.write(': connected\n\n')
-        const client: WatchClient = {
-          send: (event, data = {}) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`),
-          page: q.page || '',
-          isDir: 'dir' in q,
-        }
-        clients.add(client)
-        // a tab from before /api/live: onto the WebSocket, which leaves its connection free
-        client.send('reload')
-        const ping = setInterval(() => res.write(': ping\n\n'), 25000)
-        const end = () => {
-          clearInterval(ping)
-          clients.delete(client)
-          streams.delete(end)
-        }
-        streams.add(() => {
-          end()
-          res.end()
-        })
-        req.on('close', end)
-        return
-      }
-
       const path_ = p.replace(/^\/+/, '').replace(/\/+$/, '')
       // a page is named without .md; a repository path is the file's own
       const id = isRepoId(path_) ? path_ : path_.replace(/\.md$/, '')

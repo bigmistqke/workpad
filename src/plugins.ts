@@ -123,7 +123,6 @@ export const CORE_API = new Set([
   'channel',
   'ping',
   'render',
-  'watch',
   'live',
 ])
 

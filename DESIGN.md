@@ -1455,8 +1455,7 @@ of what the browser runs and how it looks (`/api/stamps`, also in the page's
 handoff: one over the browser code, one over the stylesheets, made from the
 files). Different code reloads the page; different stylesheets are refreshed
 in place. Nothing about the tabs is kept on the server for this.
-`/api/watch` still speaks server-sent events, for a tab opened before: it
-tells it to reload, onto the WebSocket. The config, `.workpad/` and the
+The config, `.workpad/` and the
 folders of served files are watched; any other change in them loads the
 config afresh and re-renders open pages.
 A served page's own folder is watched as well, once the page is opened or
