@@ -98,7 +98,7 @@ test(
 )
 
 test(
-  'the stack sits above the docked chat and ☰’s panel while they are open, and returns to the bottom when they close',
+  'beside a docked chat the stack stays at the bottom when it fits, and hides when it does not; above ☰’s panel while it is open',
   { timeout: 60000 },
   async t => {
     const proj = await project({
@@ -118,7 +118,7 @@ test(
     const edges = (panel: string) =>
       page.evaluate(
         p => ({
-          toast: document.querySelector('[data-toast=stay]')!.getBoundingClientRect().bottom,
+          toast: document.querySelector('.wp-toasts')!.getBoundingClientRect().bottom,
           panel: document.querySelector(p)?.getBoundingClientRect().top ?? null,
           h: innerHeight,
         }),
@@ -131,8 +131,24 @@ test(
     const win = page.locator('form[name=pick] .wp-chat-window')
     await win.locator('[data-wp-dock]').click()
     await page.locator('[data-wp-docked]:popover-open').waitFor({ state: 'visible' })
-    await rests('above the dock', e => e.panel !== null && e.toast <= e.panel, '[data-wp-docked]:popover-open')
+    const hidden = () =>
+      page.evaluate(() => document.querySelector('.wp-toasts')!.hasAttribute('data-wp-under-dock'))
+    // wide enough: the stack stays at the bottom, beside the docked window
+    await rests('at the bottom beside the dock', e => e.h - e.toast < 40, '[data-wp-docked]:popover-open')
+    assert.equal(await hidden(), false, 'shown beside the dock')
+    // too narrow for both, and a stack that reaches up into the window: hidden while it is docked
+    await page.setViewportSize({ width: 420, height: 700 })
+    await page.evaluate(() => {
+      for (let i = 0; i < 6; i++) (window as unknown as W).toast(`More ${i}`, { name: `more-${i}`, ms: 0 })
+    })
+    await until('hidden under the dock', async () => ((await hidden()) ? true : null))
+    await page.setViewportSize({ width: 1000, height: 700 })
+    await until('shown again', async () => (!(await hidden()) ? true : null))
+    await page.setViewportSize({ width: 420, height: 700 })
+    await until('hidden again', async () => ((await hidden()) ? true : null))
     await page.locator('[data-wp-docked] .wp-dock-close').click()
+    await until('shown once the dock closes', async () => (!(await hidden()) ? true : null))
+    await page.setViewportSize({ width: 1000, height: 700 })
     await rests('back at the bottom', e => e.h - e.toast < 40, '[data-wp-docked]:popover-open')
 
     await page.click('#wp-bar .wp-bar-menu')

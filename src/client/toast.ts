@@ -1,5 +1,6 @@
 // Toasts (api.toast): short labels, stacked one above the other at the bottom left of the window
-// (fixed, the newest at the bottom, under the docked chat and ☰'s panel, above the terminal drawer)
+// (fixed, the newest at the bottom, beside a docked window when they fit there and hidden while it
+// is docked when they don't, under ☰'s panel, above the terminal drawer)
 // that say what is going on and take the reader there: a speech bubble
 // and "2" (the messages unread), "new 3", "Sent, but no agent is listening". One goes after a few seconds, or on a click; one
 // with `ms: 0` stays until closed, and changes its text, or hides and shows again, through what
@@ -20,7 +21,26 @@ function place() {
   box.setAttribute('aria-live', 'polite')
   // in the page's root, not in the corner slot: its own stacking, under the page's panels (document.ts)
   ;(document.getElementById('wp-root') ?? document.body).append(box)
+  // beside a docked window, at the bottom, when they fit there; else hidden until it closes. The
+  // dock sets --wp-dock-top on the root as it opens, closes or resizes: that, the stack's own size
+  // and the window's say when to look again
+  new ResizeObserver(fit).observe(box)
+  new MutationObserver(fit).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+  window.addEventListener('resize', fit)
   return box
+}
+
+/** Hide the stack while it would overlap the docked window, show it while it fits beside it. */
+function fit() {
+  if (!box) return
+  const docked = document.querySelector<HTMLElement>('[data-wp-docked]:popover-open')
+  let clash = false
+  if (docked && box.childElementCount) {
+    const s = box.getBoundingClientRect()
+    const d = docked.getBoundingClientRect()
+    clash = s.right + 10 > d.left && s.top < d.bottom && s.bottom > d.top
+  }
+  box.toggleAttribute('data-wp-under-dock', clash)
 }
 
 export function createToast() {
