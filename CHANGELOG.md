@@ -65,6 +65,11 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents and plugins
 
+- **A chat's birth is now an event in the log, `chat:new { chat, source }`.** The server writes it,
+  with `source: "document"`, the first time it renders a page with that chat. Only such a chat can
+  be "gone" (listed under "No longer on this page", named by `workpad check`, pruned by `workpad
+  chat prune --gone`); a chat a plugin opens, with its own name as `source`, never is. Run `workpad
+  migrate --write` to add a `chat:new` to each chat that already has messages.
 - **Every task list has a plan.** Breaking: `workpad task move`, `task done` and `task failed`
   on an id without a plan exit 1, write nothing, and point to `workpad task new <page> <id>
   --file -`. A task list's card always shows its ticked steps and the step it is on. Task lists
