@@ -344,9 +344,9 @@ test('task new again: a new plan, its ticks carried over by title; refused when 
   }
 })
 
-test('task move: its count is the ticked steps; without a plan it is refused', async () => {
+test('task log: its count is the ticked steps; without a plan it is refused', async () => {
   const p = tempProject()
-  const cmd = task().commands!.move!
+  const cmd = task().commands!.log!
   await assert.rejects(run(p, cmd, ['goldens', 'faster', '3/7', 'counted by hand']), /has no plan/)
   assert.equal(fs.existsSync(p.file), false, 'nothing written')
 

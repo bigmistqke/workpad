@@ -10,7 +10,7 @@
 import type { WpEvent } from '../../src/define.ts'
 
 /**
- * The event `workpad task move`, `done`, `failed` and `tick` append: `{ id, n, total, note, state,
+ * The event `workpad task log`, `done`, `failed` and `tick` append: `{ id, n, total, note, state,
  * plan }`, `plan` `{ title, step }` when the task list has a plan (tasks.ts): its first heading and
  * the step it is on, the first not ticked.
  */
@@ -73,14 +73,14 @@ export function parseCount(s: string): { n: number; total: number } | null {
 }
 
 /**
- * What `workpad task move <page> <id> …` says, after the page and id: how far (`287/1413`, optional)
+ * What `workpad task log <page> <id> …` says, after the page and id: how far (`287/1413`, optional)
  * and a note; the update's data, or why not. A count at its total is done.
  */
 export function parseMove(args: string[]): { n: number | null; total: number | null; note: string; state: TaskState } {
   const [first, ...rest] = args
   if (first === undefined) throw new Error('say how far: `<n>/<total> "<note>"` or `"<note>"`')
   if (first === 'done' || first === 'failed')
-    throw new Error(`\`workpad task ${first} <page> <id> "<note>"\` ends a task list; \`task move\` moves it`)
+    throw new Error(`\`workpad task ${first} <page> <id> "<note>"\` ends a task list; \`task log\` logs it`)
   let n: number | null = null
   let total: number | null = null
   let state: TaskState = 'running'
@@ -202,7 +202,7 @@ export interface Nudge {
 /** The nudge for a stale task list, in words: what is stale, and what to run. */
 export function nudgeText(p: TaskList, now: number): string {
   const how = [countText(p), p.note].filter(Boolean).join(', ')
-  return `${p.id} has had no update for ${span(now - Date.parse(p.ts))}${how ? ` (${how})` : ''} → workpad task move ${p.page} ${p.id} …, or task done/failed`
+  return `${p.id} has had no update for ${span(now - Date.parse(p.ts))}${how ? ` (${how})` : ''} → workpad task log ${p.page} ${p.id} …, or task done/failed`
 }
 
 /**
@@ -233,7 +233,7 @@ export function nudgesDue(
   return out
 }
 
-/** The nudges for `page` and `id` no agent marked handled: `workpad task move`, `done` or `failed` handles them. */
+/** The nudges for `page` and `id` no agent marked handled: `workpad task log`, `done` or `failed` handles them. */
 export function openNudges(events: WpEvent[], page: string, id: string, handled: Set<string>): WpEvent[] {
   return events.filter(e => e.type === STALE && e.page === page && e.data?.id === id && !handled.has(e.id))
 }

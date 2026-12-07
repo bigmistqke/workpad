@@ -1,5 +1,5 @@
 // Task lists: how far a long piece of work is, an event in the page's log and nothing in its text.
-// The agent doing the work plans it with `workpad task new`, moves it with `workpad task move <page>
+// The agent doing the work plans it with `workpad task new`, logs it with `workpad task log <page>
 // <id> …` and ends it with `task done` or `task failed`, each of which appends an event and never
 // edits the page (and refuses a task list without a plan); the id is only a name for the work. Its
 // steps are in the log too (tasks.ts): `task new` appends
@@ -98,7 +98,7 @@ export default function task(options: TaskOptions = {}): Plugin {
     events: {
       [UPDATE]: {
         description:
-          'a task list moved (`workpad task move`, `done`, `failed`, `tick`): `{ id, n, total, note, state, plan }`, `n` and `total` null without a count, `state` running, done or failed, `plan` `{ title, step }` with a plan: its first heading and the first step not ticked',
+          'a task list moved (`workpad task log`, `done`, `failed`, `tick`): `{ id, n, total, note, state, plan }`, `n` and `total` null without a count, `state` running, done or failed, `plan` `{ title, step }` with a plan: its first heading and the first step not ticked',
       },
       [PLAN]: {
         description:
@@ -152,12 +152,12 @@ export default function task(options: TaskOptions = {}): Plugin {
       }
     },
     commands: {
-      move: {
+      log: {
         description:
-          'move a task list on a page, named by an id of your choosing, with a note. It needs its plan (`task new`), and its count is the ticked steps (a count given is left out). Appends an event; the page is left as it is',
+          'log a line on a task list on a page, named by an id of your choosing. It needs its plan (`task new`), and its count is the ticked steps (a count given is left out). Appends an event; the page is left as it is',
         args: '<page|file> <id> [<n>/<total>] "<note>"',
         run(ctx) {
-          const { page, id, rest } = target(ctx, 'workpad task move <page> <id> [<n>/<total>] "<note>"')
+          const { page, id, rest } = target(ctx, 'workpad task log <page> <id> [<n>/<total>] "<note>"')
           if (!planOf(read(ctx.eventsFile).events, page, id)) throw noPlan(page, id)
           // the count is its ticked steps: a count given is left out
           if (parseCount(rest[0]!)) {
@@ -165,6 +165,14 @@ export default function task(options: TaskOptions = {}): Plugin {
             rest.shift()
           }
           move(ctx, page, id, parseMove(rest))
+        },
+      },
+      // the old name: refused, nothing written
+      move: {
+        description: 'gone: it is `task log` now',
+        args: '<page|file> <id> [<n>/<total>] "<note>"',
+        run() {
+          throw new Error('`task move` is now `task log`: `workpad task log <page> <id> "<line>"`')
         },
       },
       done: end('done'),
@@ -192,7 +200,7 @@ export default function task(options: TaskOptions = {}): Plugin {
           appendEvent(ctx.eventsFile, { page, type: PLAN, data: { id, text: source } }, 'cli', ctx.agent)
           const { n, total } = taskOf(read(ctx.eventsFile).events, page, id)!
           console.log(
-            `${before ? 'replanned' : 'planned'} ${id} on ${page}: ${n} / ${total} ticked. \`workpad task move ${page} ${id} "<note>"\` shows it, counted from it; \`workpad task tick ${page} ${id} "<title>" --reflection -\` ticks a step`,
+            `${before ? 'replanned' : 'planned'} ${id} on ${page}: ${n} / ${total} ticked. \`workpad task log ${page} ${id} "<note>"\` shows it, counted from it; \`workpad task tick ${page} ${id} "<title>" --reflection -\` ticks a step`,
           )
         },
       },

@@ -79,7 +79,7 @@ test(
     const timeline = (...steps: string[]) => `:::timeline\n${steps.map(s => `- [ ] ${s}\n`).join('')}:::\n`
     proj.cliWith(as, 'task', 'new', 'goldens', 'probe', '--file', write('probe.md', timeline('One', 'Captures 3 and 4', 'Five', 'Check', 'Report')))
     proj.cliWith(as, 'task', 'tick', 'goldens', 'probe', 'One', '--reflection', reflection)
-    const said = proj.cliWith(as, 'task', 'move', 'goldens', 'probe', 'captures 3 and 4')
+    const said = proj.cliWith(as, 'task', 'log', 'goldens', 'probe', 'captures 3 and 4')
     assert.match(said, /goldens: probe 1 \/ 5 · captures 3 and 4 · just now/)
     const card = cardOf('probe')
     await card.waitFor()
@@ -132,7 +132,7 @@ test(
 
     // another: none of its steps ticked yet
     proj.cliWith(as, 'task', 'new', 'goldens', 'build', '--file', write('build.md', timeline('Stack', 'Images')))
-    proj.cliWith(as, 'task', 'move', 'goldens', 'build', 'building the stack')
+    proj.cliWith(as, 'task', 'log', 'goldens', 'build', 'building the stack')
     await cardOf('build').waitFor()
     assert.equal(await textOf('build'), 'build')
     assert.deepEqual(await subOf('build'), ['0/2', 'Stack'])

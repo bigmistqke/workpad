@@ -14,7 +14,7 @@ const fraction = (p: TaskList) => (p.n != null && p.total ? p.n / p.total : null
 /**
  * What a task list's toast says, a card of two lines: its title (its plan's first heading, else its
  * id) and the time since it moved; under it the count (`2/6`) and the step it is on, or the step it
- * stopped at with the note when it failed. Every task list has a plan (`task move` refuses one
+ * stopped at with the note when it failed. Every task list has a plan (`task log` refuses one
  * without); an update from before that, in the log, shows its count alone.
  */
 function toastOf(

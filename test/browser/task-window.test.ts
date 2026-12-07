@@ -46,10 +46,10 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   fs.writeFileSync(plan, PLAN)
   fs.writeFileSync(reflection, REFLECTION)
   proj.cli('task', 'new', 'goldens', 'faster', '--file', plan)
-  proj.cli('task', 'move', 'goldens', 'faster', 'starting')
+  proj.cli('task', 'log', 'goldens', 'faster', 'starting')
   fs.writeFileSync(path.join(tmp, 'other.md'), '# Other work\n\n:::timeline\n- [ ] Only step\n:::\n')
   proj.cli('task', 'new', 'goldens', 'other', '--file', path.join(tmp, 'other.md'))
-  proj.cli('task', 'move', 'goldens', 'other', 'going')
+  proj.cli('task', 'log', 'goldens', 'other', 'going')
 
   await page.setViewportSize({ width: 1000, height: 800 })
   await page.goto(proj.url('goldens'))

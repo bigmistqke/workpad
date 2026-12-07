@@ -100,13 +100,13 @@ const CLI = fileURLToPath(new URL(`../bin/workpad${path.extname(fileURLToPath(im
 
 /**
  * What an old `workpad progress <page> <id> …` is as a task list's command: `task done` or `task
- * failed` for an end, else `task move`, with the same words.
+ * failed` for an end, else `task log`, with the same words.
  */
 export function progressAsTask(args: string[]): string {
   const quote = (a: string) => (/^[\w./:@%+=,-]+$/.test(a) ? a : `"${a.replace(/(["\\$`])/g, '\\$1')}"`)
   const [page, id, first, ...rest] = args
-  if (!page || !id) return 'workpad task move <page> <id> [<n>/<total>] "<note>"'
-  const words = first === 'done' || first === 'failed' ? [first, page, id, ...rest] : ['move', page, id, ...(first ? [first] : []), ...rest]
+  if (!page || !id) return 'workpad task log <page> <id> [<n>/<total>] "<note>"'
+  const words = first === 'done' || first === 'failed' ? [first, page, id, ...rest] : ['log', page, id, ...(first ? [first] : []), ...rest]
   return ['workpad', 'task', ...words.map(quote)].join(' ')
 }
 

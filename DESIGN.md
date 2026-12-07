@@ -793,7 +793,7 @@ it, and so did the config's `live`.
 
 ### Task lists, an event and not a marker (`plugins/task/`)
 
-`workpad task move <page> <id> …` (and `task done`, `task failed`) appends
+`workpad task log <page> <id> …` (and `task done`, `task failed`) appends
 a `task:update` to the log, and that is all a task list is on its page. It
 shows where events show: a quiet toast on its page, `workpad status`, the
 overview's line on the page's card. Its steps, when it has them, are in the

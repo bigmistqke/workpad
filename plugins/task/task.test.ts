@@ -125,7 +125,7 @@ test('task: a stale task list is nudged once, then at most every 15 min while it
   assert.equal(due[0]!.data.to, 'agent-1')
   assert.equal(
     due[0]!.data.nudge,
-    'probe has had no update for 15 min (287 / 1,413, captures 3 and 4) → workpad task move goldens probe …, or task done/failed',
+    'probe has had no update for 15 min (287 / 1,413, captures 3 and 4) → workpad task log goldens probe …, or task done/failed',
   )
   const nudged = [
     ...events,
@@ -165,7 +165,7 @@ async function runCommand(
   args: string[],
   options: Record<string, unknown> = {},
   agent = 'agent-1',
-  sub = 'move',
+  sub = 'log',
 ) {
   const command = task().commands![sub]!
   const out: string[] = []
@@ -237,8 +237,8 @@ test('task: the command appends an update, by the agent that runs it, and leaves
 test('task: moving, ending or failing a task list without a plan exits 1 and writes nothing', async () => {
   const p = tempProject()
   const cases: [string, string[]][] = [
-    ['move', ['goldens', 'probe', 'starting']],
-    ['move', ['goldens', 'probe', '1/2', 'starting']],
+    ['log', ['goldens', 'probe', 'starting']],
+    ['log', ['goldens', 'probe', '1/2', 'starting']],
     ['done', ['goldens', 'probe', 'built']],
     ['failed', ['goldens', 'probe', 'out of disk']],
   ]
@@ -249,13 +249,25 @@ test('task: moving, ending or failing a task list without a plan exits 1 and wri
     )
   assert.equal(fs.existsSync(p.file), false, 'nothing written')
   // from the command line: exit 1
-  const run = spawnSync(process.execPath, [CLI, 'task', 'move', 'goldens', 'probe', 'starting'], {
+  const run = spawnSync(process.execPath, [CLI, 'task', 'log', 'goldens', 'probe', 'starting'], {
     cwd: p.dir,
     encoding: 'utf8',
     env: { ...process.env, WORKPAD_AGENT: 'agent-1' },
   })
   assert.equal(run.status, 1, run.stderr)
   assert.match(run.stderr, /has no plan/)
+  assert.equal(fs.existsSync(p.file), false, 'nothing written')
+})
+
+test('task move: gone; it exits 1, writes nothing and says task log', () => {
+  const p = tempProject()
+  const run = spawnSync(process.execPath, [CLI, 'task', 'move', 'goldens', 'probe', 'starting'], {
+    cwd: p.dir,
+    encoding: 'utf8',
+    env: { ...process.env, WORKPAD_AGENT: 'agent-1' },
+  })
+  assert.equal(run.status, 1, run.stdout)
+  assert.match(run.stderr, /`task move` is now `task log`: `workpad task log <page> <id> "<line>"`/)
   assert.equal(fs.existsSync(p.file), false, 'nothing written')
 })
 
@@ -305,9 +317,9 @@ test('workpad progress: gone; it exits 1 and says the task command it is now, no
     spawnSync(process.execPath, [CLI, 'progress', ...args], { cwd: p.dir, encoding: 'utf8', env: { ...process.env } })
   const moved = run('goldens', 'probe', '287/1413', 'captures 3 and 4')
   assert.equal(moved.status, 1, moved.stdout)
-  assert.match(moved.stderr, /workpad task move goldens probe 287\/1413 "captures 3 and 4"/)
+  assert.match(moved.stderr, /workpad task log goldens probe 287\/1413 "captures 3 and 4"/)
   // --eta is gone: an option it doesn't know
-  const eta = spawnSync(process.execPath, [CLI, 'task', 'move', 'goldens', 'probe', 'x', '--eta', '20m'], {
+  const eta = spawnSync(process.execPath, [CLI, 'task', 'log', 'goldens', 'probe', 'x', '--eta', '20m'], {
     cwd: p.dir,
     encoding: 'utf8',
     env: { ...process.env },
@@ -319,5 +331,5 @@ test('workpad progress: gone; it exits 1 and says the task command it is now, no
   assert.match(failed.stderr, /workpad task failed goldens disk "out of disk"/)
   assert.equal(fs.existsSync(p.file), false, 'nothing appended')
   assert.equal(progressAsTask(['goldens', 'probe', 'done']), 'workpad task done goldens probe')
-  assert.match(progressAsTask([]), /^workpad task move <page> <id>/)
+  assert.match(progressAsTask([]), /^workpad task log <page> <id>/)
 })

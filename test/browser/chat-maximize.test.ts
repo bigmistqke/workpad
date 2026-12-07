@@ -299,7 +299,7 @@ test('maximized, a chat hides the toasts; restored, they are back', { timeout: 6
   const plan = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-plan-')), 'plan.md')
   fs.writeFileSync(plan, '# Probe\n\n:::timeline\n- [ ] One\n- [ ] Two\n:::\n')
   proj.cli('task', 'new', 'p', 'probe', '--file', plan)
-  proj.cli('task', 'move', 'p', 'probe', 'a note')
+  proj.cli('task', 'log', 'p', 'probe', 'a note')
   const toast = page.locator('.wp-toast').first()
   await toast.waitFor()
   const win = page.locator('.wp-chat-window[data-chat=talk]')
