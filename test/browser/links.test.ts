@@ -97,3 +97,39 @@ test(
     assert.equal(fs.readFileSync(file, 'utf8'), before)
   },
 )
+
+test('anchors: a selector lists only the blocks that fit; --json is one object per block in page order', { timeout: 60000 }, async t => {
+  const page = `${DECISIONS}\n:::form{name=docker-later parked}\n:button[Later]\n:::\n`
+  const proj = await project({ pages: { decisions: page } })
+  t.after(() => proj.close())
+
+  const forms = proj.cli('anchors', 'decisions', 'form[name^=docker-]')
+  assert.deepEqual(
+    forms.trim().split('\n').map(l => l.split(/\s+/)[0]),
+    ['#form:docker-mr', '#form:docker-later'],
+  )
+  assert.equal(proj.cli('anchors', 'decisions', 'form[parked]').trim().split('\n').length, 1)
+
+  const all = JSON.parse(proj.cli('anchors', 'decisions', '--json'))
+  assert.deepEqual(
+    all.map((a: { anchor: string }) => a.anchor),
+    [
+      '#decisions',
+      '#docker',
+      '#form:docker-mr',
+      '#chat:docker-mr', // each form's own chat, which the page makes
+      '#details:why-not-podman',
+      '#chat:notes',
+      '#form:docker-later',
+      '#chat:docker-later',
+      '#chat:page',
+    ],
+  )
+  assert.deepEqual(all[2], { anchor: '#form:docker-mr', type: 'form', name: 'docker-mr', label: 'docker-mr', attrs: { name: 'docker-mr' } })
+  assert.deepEqual(all[1], { anchor: '#docker', type: 'heading', name: 'docker', label: 'Docker', attrs: { name: 'docker' } })
+  assert.equal(all[6].attrs.parked, '')
+  assert.equal(all[3].attrs, undefined)
+
+  const some = JSON.parse(proj.cli('anchors', 'decisions', 'form[parked]', '--json'))
+  assert.deepEqual(some.map((a: { anchor: string }) => a.anchor), ['#form:docker-later'])
+})

@@ -24,6 +24,24 @@ in its chat is refused (exit 1, saying what has how many), unless it says what b
   --keep-answers       leave them; \`workpad check\` then lists the chat as one the page no longer shows
 A form nobody answered goes without either.`
 
+/** The ways `anchors`, `get`, `set` and `remove` take blocks: one by anchor or name, many by a selector. */
+const SELECTORS = `Blocks are named by an anchor, or by a selector (CSS's attribute selectors, nothing more: no
+pseudo-classes, descendants or commas):
+
+  #form:logger         one block by its anchor (a heading's section: #open-questions)
+  logger               one block by its bare name, when only one has it
+  form                 every block of a type: the types \`workpad anchors\` prints (form, chat,
+                       details, tab, heading, a plugin's own). A bare word that is a type on the
+                       page selects the type; name a block called that by #form:form
+  form[parked]         ... that has the attribute, whatever its value
+  form[name=logger]    ... whose attribute is that;  [a^=v] starts with;  [a$=v] ends with;
+                       [a*=v] contains (a value with spaces or brackets: [title="a b"])
+  form[name^=start-][parked]   several parts must all hold
+
+The attributes are those the block is written with (:::form{name=logger parked}); \`name\` is the
+anchor's name. A selector that matches nothing exits 1, listing the page's blocks; one that
+doesn't parse shows these forms. Quote it in the shell: 'form[name^=start-]'.`
+
 export const COMMAND_HELP: Record<string, CommandHelp> = {
   init: {
     usage: '[name]',
@@ -107,23 +125,38 @@ opencode()). Alone, it says your id and your name.
       "Every page of the project, or those named. Per page, one line for each problem: a config or frontmatter that doesn't parse, a block that reports an error (a diagram that doesn't parse, a form's name used twice), a block nobody brings (`:::tabz`), a form's input or button outside any form (a block inside the form one colon short), an attribute a block doesn't read, a link to an anchor that isn't there: on the same page (`#form:logger`, which the page shows above it too) or on another page of the project (`decisions.md#form:logger`), with the nearest anchors it does have; a link to a page that doesn't exist; and what a plugin finds from the log (the chat plugin: a chat with messages that no form or chat block on the page shows any more, its form rewritten away, until it is back or pruned with `workpad chat prune`). Links to other projects and sites aren't checked. Exits 1 when there is any. Run it after writing a page. Whoever runs it (--agent, WORKPAD_AGENT, a plugin's session) follows the pages named, as `show` does, and says so on standard error: a page you write is a page you follow. A check of every page follows none.",
   },
   anchors: {
-    usage: '<page|file>',
+    usage: '<page|file> [<selector>] [--json]',
     summary: 'what a page can be linked to: each #anchor, what it is and what it says',
-    details:
-      "Headings by their slug (`#open-questions`), and `#<type>:<name>` for the rest: `#form:logger`, `#chat:notes`, `#tab:intro`, `#details:why`. A chat message is `#message:<event id>`, not listed. The page can be another project's: name its file.",
+    details: `Headings by their slug (\`#open-questions\`), and \`#<type>:<name>\` for the rest: \`#form:logger\`, \`#chat:notes\`, \`#tab:intro\`, \`#details:why\`. A chat message is \`#message:<event id>\`, not listed. The page can be another project's: name its file.
+
+With a selector, only the blocks that fit. --json prints an array, one object per block in page
+order: { anchor, type, name, label, attrs? }: anchor as \`set\`, \`get\` and \`remove\` take it, attrs
+the attributes the block is written with (always \`name\`), left out for what the page makes itself
+(a form's own chat).
+
+${SELECTORS}
+
+  workpad anchors plan 'form[name^=start-]'
+  workpad anchors plan --json`,
   },
   get: {
-    usage: '<page|file> [<anchor|form>]',
+    usage: '<page|file> [<anchor|selector>]',
     summary: "print a page's markdown, or one block of it by its name: a form, a heading's section, a chat or other named block",
     details: `The block is found as \`workpad set\` finds it (see its help): by its anchor, \`#form:logger\`,
 \`#open-questions\` for a heading's section, \`#chat:notes\`, or a bare name when only one block has it.
 It prints the block as written, to read it before replacing it with \`workpad set\`. Without a
 name, the whole page. A name the page doesn't have exits 1, listing the blocks it has.
 
-  workpad get plan '#form:logger'`,
+${SELECTORS}
+
+A selector prints every block it fits, in page order, a blank line between (a block inside another
+that fits is printed in it and again on its own).
+
+  workpad get plan '#form:logger'
+  workpad get plan 'form[name^=start-]'`,
   },
   set: {
-    usage: "<page|file> <anchor|form> (--file <file|-> | --replace '<old>' '<new>') [--drop-answers | --keep-answers]",
+    usage: "<page|file> <anchor|selector> (--file <file|-> | --replace '<old>' '<new>') [--all] [--dry-run] [--drop-answers | --keep-answers]",
     summary: "replace one block of a page by its name, or one text in it: a form, a heading's section, a chat or other named block",
     details: `The markdown comes from a file, or with - from standard input (a heredoc with a quoted
 delimiter: nothing in it passes through the shell's quoting). With --replace '<old>' '<new>'
@@ -139,6 +172,16 @@ saying how many times it is). The block is found by parsing the page, as a link 
   logger               a bare name: the block whose anchor it is, or whose name it is (form:logger);
                        when it fits two (a heading and a form), name it by its anchor, with its #
 
+${SELECTORS}
+
+With a selector matching several blocks, the page is written once, all or nothing:
+  --file    puts the same content in every match: that needs --all (else exit 1, listing them)
+  --replace is applied in each match; one without the text is left alone and counted, exit 0:
+            "changed 2 of 3 forms (1 without the text)". One with it twice is an error and
+            nothing is written. Given one anchor, a block without the text still exits 1.
+  --dry-run prints a unified diff for each changed block (headed by its anchor) and a summary,
+            and writes nothing. A match inside another match is part of it, and changes with it.
+
 Everything else on the page stays as it was, byte for byte; a form in a code fence is never touched.
 A name the page doesn't have exits 1, listing the blocks it has. To settle a form and put what was
 decided in its place in one step: workpad settle <page> <form> --replace-with <file|->.
@@ -149,7 +192,8 @@ ${ANSWERS}
 
   None left.
   EOF
-  workpad set plan '#form:logger' --replace 'pino' 'pino or winston'`,
+  workpad set plan '#form:logger' --replace 'pino' 'pino or winston'
+  workpad set follow-ups.md 'form[name^=start-]' --replace ':button[Start it]' ':button[Start it] :button[Drop it]' --dry-run`,
   },
   add: {
     usage: '<page|file> [--after <anchor> | --before <anchor> | --into <anchor>] --file <file|->',
@@ -175,13 +219,20 @@ fence (write :::item inside ::::grid).
   EOF`,
   },
   remove: {
-    usage: '<page|file> <anchor|form> [--drop-answers | --keep-answers]',
+    usage: '<page|file> <anchor|selector> [--dry-run] [--drop-answers | --keep-answers]',
     summary: 'take one block off a page by its name: a form, a heading\'s section, a chat or other named block',
     details: `The block goes with the blank lines after it, so none pile up where it was; the rest of the page
 stays byte for byte. Anchors as \`workpad set\` takes them.
+
+${SELECTORS}
+
+A selector removes every block it fits, in one write. The answers rule below applies to the lot:
+refused, writing nothing, when any of them holds answers, the refusal listing those. --dry-run
+prints a unified diff for each block and a summary, and writes nothing.
 ${ANSWERS}
 
-  workpad remove plan '#form:logger' --drop-answers`,
+  workpad remove plan '#form:logger' --drop-answers
+  workpad remove plan 'form[name^=start-]' --dry-run`,
   },
   move: {
     usage: '<page|file> <anchor|form> (--after <anchor> | --before <anchor> | --into <anchor>)',

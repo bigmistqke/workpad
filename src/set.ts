@@ -10,6 +10,7 @@ import { toString } from 'mdast-util-to-string'
 import { pageAsks, parseMarkdown, slug, titleWords, type MdNode } from './pages/markdown.ts'
 import { slugText, hashOf } from './anchors.ts'
 import { edit } from './migrate.ts'
+import { hasAttrs, isWord, matches, parseSelector, SELECTOR_FORMS, type Selector } from './selector.ts'
 import {
   CHAT_MESSAGE,
   fromReader,
@@ -31,6 +32,10 @@ export interface SourceBlock {
   kind: string
   /** a container directive (`:::grid` … `:::`), which can take blocks into it (`workpad add --into`) */
   container: boolean
+  /** the anchor's name: what follows `<type>:` (`logger` for `form:logger`), a heading's slug */
+  name: string
+  /** the attributes as written (`{name=logger parked}`: a flag is ''), with `name` as the anchor's name */
+  attrs: Record<string, string>
   from: number
   to: number
 }
@@ -68,7 +73,7 @@ export function blocksOf(source: string): SourceBlock[] {
           last = next
         }
         if (id && !id.startsWith('wp-'))
-          out.push({ id, kind: 'heading', container: false, from: start(node), to: end(last) })
+          out.push({ id, kind: 'heading', container: false, name: id, attrs: { name: id }, from: start(node), to: end(last) })
       } else if ((node.type === 'containerDirective' || node.type === 'leafDirective') && node.position) {
         const attrs = (node.attributes ?? {}) as Record<string, string | null | undefined>
         const label =
@@ -87,10 +92,13 @@ export function blocksOf(source: string): SourceBlock[] {
             taken.set(base, n)
           }
           taken.set(id, 0)
+          const written = Object.fromEntries(Object.entries(attrs).map(([k, v]) => [k, v ?? '']))
           out.push({
             id,
             kind: node.name,
             container: node.type === 'containerDirective',
+            name: id.slice(node.name.length + 1),
+            attrs: { ...written, name: id.slice(node.name.length + 1) },
             from: start(node),
             to: end(node),
           })
@@ -134,6 +142,48 @@ export function findBlock(source: string, name: string): SourceBlock {
   )
 }
 
+/** The blocks a command works on: one (an anchor, a bare name) or many (a selector). */
+export interface Selection {
+  blocks: SourceBlock[]
+  /** from a selector (a type, or attributes): many may match, and none is an error all the same */
+  many: boolean
+  /** the type every match has, when the selector names it: `form` for `form[name^=a]` */
+  type?: string
+}
+
+/**
+ * The blocks `text` selects (src/selector.ts): an anchor or bare name as findBlock takes it, one
+ * block; a type (`form`: a bare word that is the type of some block on the page, which then goes
+ * before a block of that name: say `#form` or `form:form` for that one) or a type with attributes
+ * (`form[name^=start-]`), every block that fits, in page order. Throws, listing the page's blocks,
+ * when none does; throws the accepted forms when a selector doesn't parse.
+ */
+export function selectBlocks(source: string, text: string): Selection {
+  const t = text.trim()
+  const blocks = blocksOf(source)
+  let sel: Selector | undefined
+  if (hasAttrs(t)) sel = parseSelector(t)
+  else if (isWord(t) && blocks.some(b => b.kind === t.toLowerCase())) sel = { type: t.toLowerCase(), tests: [] }
+  if (!sel) return { blocks: [findBlock(source, text)], many: false }
+  const fits = blocks.filter(b => matches(sel!, b.kind, b.attrs))
+  if (!fits.length) {
+    const list = blocks.map(b => `  ${hashOf(b.id)}  ${b.kind}`).join('\n')
+    throw new Error(`no block on the page fits ${JSON.stringify(t)}${blocks.length ? `; it has:\n${list}` : ''}\n${SELECTOR_FORMS}`)
+  }
+  return { blocks: fits, many: true, type: sel.type }
+}
+
+/** What a command would change in a block: its text before and after (`--dry-run` shows them). */
+export interface Change {
+  block: SourceBlock
+  before: string
+  after: string
+}
+
+/** The blocks that aren't inside another of them: a match inside a match is part of it, and changed with it. */
+const outermost = (blocks: SourceBlock[]): SourceBlock[] =>
+  blocks.filter(b => !blocks.some(o => o !== b && o.from <= b.from && b.to <= o.to && (o.from < b.from || b.to < o.to)))
+
 /** The markdown of the block `name` names, as written in `source` (`workpad get`). */
 export function getBlock(source: string, name: string): string {
   const block = findBlock(source, name)
@@ -159,6 +209,47 @@ export function replaceInBlock(source: string, name: string, old: string, text: 
   const at = block.from + inside.indexOf(old)
   return edit(source, [{ from: at, to: at + old.length, text }])
 }
+
+/** `source` with every one of `blocks` replaced by `markdown`, and what changed in each. */
+export function setBlocks(source: string, blocks: SourceBlock[], markdown: string): { source: string; changes: Change[] } {
+  const text = markdown.replace(/\s+$/, '')
+  const hit = outermost(blocks)
+  return {
+    source: edit(source, hit.map(b => ({ from: b.from, to: b.to, text }))),
+    changes: hit.map(b => ({ block: b, before: source.slice(b.from, b.to), after: text })),
+  }
+}
+
+/**
+ * `source` with `old` replaced by `text` in each of `blocks`. A block without `old` is left alone
+ * and counted (`without`); one with it more than once throws, as in one block, and nothing changes.
+ */
+export function replaceInBlocks(
+  source: string,
+  blocks: SourceBlock[],
+  old: string,
+  text: string,
+): { source: string; changes: Change[]; without: number; total: number } {
+  if (!old) throw new Error('--replace needs the text to replace')
+  const hit = outermost(blocks)
+  const edits = []
+  const changes: Change[] = []
+  for (const b of hit) {
+    const inside = source.slice(b.from, b.to)
+    const times = inside.split(old).length - 1
+    if (times > 1)
+      throw new Error(`${hashOf(b.id)} has the text to replace ${times} times: it must be in a block at most once; give more of the text around it. Nothing was written`)
+    if (!times) continue
+    const at = inside.indexOf(old)
+    edits.push({ from: b.from + at, to: b.from + at + old.length, text })
+    changes.push({ block: b, before: inside, after: inside.slice(0, at) + text + inside.slice(at + old.length) })
+  }
+  return { source: edit(source, edits), changes, without: hit.length - changes.length, total: hit.length }
+}
+
+/** The blocks as `workpad get` prints them for many: as written, a blank line between. */
+export const getBlocks = (source: string, blocks: SourceBlock[]): string =>
+  blocks.map(b => source.slice(b.from, b.to)).join('\n\n')
 
 /** Where `workpad add` and `move` put a block: next to another, or at the end of a container. */
 export interface Place {
@@ -270,6 +361,12 @@ export function addBlock(source: string, markdown: string, place?: Place): strin
  */
 export function removeBlock(source: string, name: string): { source: string; block: SourceBlock } {
   const block = findBlock(source, name)
+  const { from, to } = removalRange(source, block)
+  return { source: edit(source, [{ from, to, text: '' }]), block }
+}
+
+/** What taking `block` off the page cuts: the block, its quote or list markers, the blank lines around. */
+function removalRange(source: string, block: SourceBlock): { from: number; to: number } {
   let from = block.from
   // a block in a quote or a list: from the start of its line, its markers with it
   const lineStart = source.lastIndexOf('\n', from - 1) + 1
@@ -277,7 +374,23 @@ export function removeBlock(source: string, name: string): { source: string; blo
   const to = block.to + (/^[ \t]*(?:\n[ \t]*)*(?:\n|$)/.exec(source.slice(block.to))?.[0].length ?? 0)
   // the last block of the page: the blank lines before it go, the page's last newline stays
   if (to >= source.length && from > 0) from = source.slice(0, from).replace(/\n(?:[ \t]*\n)*$/, '\n').length
-  return { source: edit(source, [{ from, to, text: '' }]), block }
+  return { from, to }
+}
+
+/** `source` without every one of `blocks`, each as removeBlock takes it; ranges that meet are cut as one. */
+export function removeBlocks(source: string, blocks: SourceBlock[]): { source: string; changes: Change[] } {
+  const hit = outermost(blocks)
+  const ranges = hit.map(b => removalRange(source, b)).sort((a, b) => a.from - b.from)
+  const merged: { from: number; to: number }[] = []
+  for (const r of ranges) {
+    const last = merged[merged.length - 1]
+    if (last && r.from <= last.to) last.to = Math.max(last.to, r.to)
+    else merged.push({ ...r })
+  }
+  return {
+    source: edit(source, merged.map(r => ({ ...r, text: '' }))),
+    changes: hit.map(b => ({ block: b, before: source.slice(b.from, b.to), after: '' })),
+  }
 }
 
 /**

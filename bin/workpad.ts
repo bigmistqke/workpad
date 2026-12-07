@@ -50,6 +50,7 @@ import { archived, archiveFile } from '../src/archive.ts'
 import { thread } from '../src/thread.ts'
 import { markdownFiles, migrate } from '../src/migrate.ts'
 import { OLD, machineSteps, oldProjectDir, projectSteps } from '../src/rename.ts'
+import { unifiedDiff } from '../src/diff.ts'
 import { anchorsOf, closest, hashOf, nearest, type Anchor } from '../src/anchors.ts'
 import {
   addBlock,
@@ -57,9 +58,14 @@ import {
   answersLost,
   droppedWith,
   findBlock,
-  getBlock,
+  getBlocks,
+  blocksOf,
+  selectBlocks,
+  setBlocks,
+  replaceInBlocks,
+  removeBlocks,
+  type Change,
   moveBlock,
-  removeBlock,
   replaceInBlock,
   setBlock,
   type Place,
@@ -192,6 +198,8 @@ const { values: opts, positionals } =
           replace: { type: 'string' },
           'drop-answers': { type: 'boolean' },
           'keep-answers': { type: 'boolean' },
+          'dry-run': { type: 'boolean' },
+          json: { type: 'boolean' },
           // -C after the command, as before it
           C: { type: 'string', short: 'C' },
         },
@@ -441,6 +449,14 @@ function fileOf(proj: Project, target: string): string {
   return id === '-' || id.startsWith('-/') ? path.join(proj.dir, id.slice(2)) : path.join(proj.pagesDir, `${id}.md`)
 }
 
+/** What `--dry-run` shows: a unified diff for each changed block, headed by its anchor. */
+function printDiffs(changes: Change[]) {
+  for (const c of changes) {
+    const diff = unifiedDiff(hashOf(c.block.id), c.before, c.after)
+    if (diff) console.log(diff)
+  }
+}
+
 /** Where `--after`, `--before` or `--into` puts a block (add, move); none given: undefined. */
 function placeOf(): Place | undefined {
   const given = (['after', 'before', 'into'] as const).filter(where => opts[where] !== undefined)
@@ -458,10 +474,17 @@ function placeOf(): Place | undefined {
  * them, and `workpad check` lists the chat as one the page no longer shows. A form or chat with
  * nothing in the log goes without either. Returns what it says of them, for the command's line.
  */
-function writePage(proj: Project, page: { id: string; file: string }, source: string, next: string): string {
+function writePage(proj: Project, page: { id: string; file: string }, source: string, next: string, dry = false): string {
   if (opts['drop-answers'] && opts['keep-answers']) throw new Error('give --drop-answers or --keep-answers, not both')
   const events = read(proj.eventsFile).events.filter(e => e.page === page.id)
   const lost = answersLost(source, next, events)
+  // a dry run writes and prunes nothing: it says what the log holds of what would go
+  if (dry) {
+    if (!lost.length) return ''
+    if (opts['keep-answers']) return `; the log keeps what it holds of ${answeredText(lost)}`
+    if (opts['drop-answers']) return `; --drop-answers would remove from the log what it holds of ${answeredText(lost)}`
+    return `; refused as it stands: the log holds what was said in ${answeredText(lost)}, so it needs --drop-answers or --keep-answers`
+  }
   if (lost.length && !opts['drop-answers'] && !opts['keep-answers'])
     throw new Error(
       `this takes ${answeredText(lost)} off ${page.id}, and the log holds what was said there. Nothing was written. Say what becomes of it: --drop-answers removes it from the log, --keep-answers leaves it there (\`workpad check\` then lists the chat as one the page no longer shows)`,
@@ -1390,47 +1413,94 @@ switch (cmd) {
     break
   }
   case 'anchors': {
-    // what a page can be linked to: `#<id>` and what it is
-    const target = positionals[0]
-    if (!target) throw new Error('usage: workpad anchors <page|file>')
+    // what a page can be linked to: `#<id>` and what it is; with a selector, the blocks that fit
+    const [target, selector] = positionals
+    if (!target || positionals.length > 2) throw new Error('usage: workpad anchors <page|file> [<selector>] [--json]')
     const { proj, id } = pageIn(target)
-    const anchors = await anchorsAt(await serverOf(proj), id)
+    let anchors = await anchorsAt(await serverOf(proj), id)
+    const file = fileOf(proj, target)
+    const blocks = fs.existsSync(file) ? blocksOf(fs.readFileSync(file, 'utf8')) : []
+    if (selector !== undefined) {
+      if (!blocks.length && !fs.existsSync(file)) throw new Error(`no file ${relFile(file)} to select blocks in`)
+      const chosen = new Set(selectBlocks(fs.readFileSync(file, 'utf8'), selector).blocks.map(b => b.id))
+      anchors = anchors.filter(a => chosen.has(a.id))
+    }
+    if (opts.json) {
+      // one object per block, in page order: `anchor` is what `set`, `get` and `remove` take
+      const out = anchors.map(a => {
+        const block = blocks.find(b => b.id === a.id)
+        const name = a.kind === 'heading' ? a.id : a.id.slice(a.kind.length + 1)
+        return { anchor: hashOf(a.id), type: a.kind, name, label: a.label, ...(block ? { attrs: block.attrs } : {}) }
+      })
+      console.log(JSON.stringify(out, null, 2))
+      break
+    }
     if (!anchors.length) console.error(`workpad: nothing on ${id} has an anchor`)
     for (const a of anchors)
       console.log(`${hashOf(a.id)}  ${a.kind}${a.label !== a.id.slice(a.kind.length + 1) ? `  ${a.label}` : ''}`)
     break
   }
   case 'get': {
-    // a page's markdown, or one block of it by name (a form, a heading's section, a named block), as
-    // written: to read a part of a page without its file, before \`set\` replaces it
+    // a page's markdown, or one block of it by name (a form, a heading's section, a named block), or
+    // every block a selector fits, as written: to read a part of a page without its file, before
+    // `set` replaces it
     const [target, name] = positionals
-    if (!target) throw new Error('usage: workpad get <page|file> [<anchor|form>]')
+    if (!target) throw new Error('usage: workpad get <page|file> [<anchor|selector>]')
     const { file } = existingPage(needProject(), target)
     const source = fs.readFileSync(file, 'utf8')
-    process.stdout.write(name ? `${getBlock(source, name)}\n` : source)
+    process.stdout.write(name ? `${getBlocks(source, selectBlocks(source, name).blocks)}\n` : source)
     break
   }
   case 'set': {
     // a block of a page replaced by name (a form, a heading's section, a named block), with markdown
     // from a file or standard input, or one text in it replaced: found by parsing the page, never
-    // by matching its text
+    // by matching its text. A selector takes every block it fits: one write, all or nothing
     const [target, name, replacement] = positionals
     const replacing = opts.replace !== undefined
     if (!target || !name || replacing === (opts.file !== undefined) || (replacing && replacement === undefined))
       throw new Error(
-        "usage: workpad set <page|file> <anchor|form> (--file <file|-> | --replace '<old>' '<new>') [--drop-answers | --keep-answers]",
+        "usage: workpad set <page|file> <anchor|selector> (--file <file|-> | --replace '<old>' '<new>') [--all] [--dry-run] [--drop-answers | --keep-answers]",
       )
     const proj = needProject()
     const page = existingPage(proj, target)
     const source = fs.readFileSync(page.file, 'utf8')
-    const block = findBlock(source, name)
-    const next = replacing
-      ? replaceInBlock(source, name, opts.replace!, replacement!)
-      : setBlock(source, name, readInput(opts.file!, '--file'))
+    const { blocks, many, type } = selectBlocks(source, name)
+    let next: string
+    let changes: Change[]
+    let summary: string
+    if (!many) {
+      // one anchor: as it always was, the text must be in the block exactly once
+      const block = blocks[0]
+      next = replacing
+        ? replaceInBlock(source, name, opts.replace!, replacement!)
+        : setBlock(source, name, readInput(opts.file!, '--file'))
+      const now = blocksOf(next).find(b => b.id === block.id)
+      changes = [{ block, before: source.slice(block.from, block.to), after: now ? next.slice(now.from, now.to) : '' }]
+      summary = `${replacing ? 'changed' : 'replaced'} ${hashOf(block.id)} (${block.kind === 'heading' ? 'its section' : block.kind})`
+    } else if (replacing) {
+      const done = replaceInBlocks(source, blocks, opts.replace!, replacement!)
+      next = done.source
+      changes = done.changes
+      summary = `changed ${done.changes.length} of ${done.total} ${type ?? 'block'}s (${done.without} without the text)`
+    } else {
+      if (blocks.length > 1 && !opts.all)
+        throw new Error(
+          `${name} fits ${blocks.length} blocks, and --file would put the same content in each:\n${blocks.map(b => `  ${hashOf(b.id)}  ${b.kind}`).join('\n')}\nNothing was written. Add --all if that is meant; \`--replace\` changes the text in each instead`,
+        )
+      const content = readInput(opts.file!, '--file')
+      const done = setBlocks(source, blocks, content)
+      next = done.source
+      changes = done.changes
+      summary = `replaced ${changes.length} ${type ?? 'block'}${changes.length === 1 ? '' : 's'}`
+    }
+    if (opts['dry-run']) {
+      const said = writePage(proj, page, source, next, true)
+      printDiffs(changes)
+      console.log(`${summary.replace(/^changed/, 'would change').replace(/^replaced/, 'would replace')} in ${relFile(page.file)}${said}; nothing was written`)
+      break
+    }
     const said = writePage(proj, page, source, next)
-    console.log(
-      `${replacing ? 'changed' : 'replaced'} ${hashOf(block.id)} (${block.kind === 'heading' ? 'its section' : block.kind}) in ${relFile(page.file)}${said}`,
-    )
+    console.log(`${summary} in ${relFile(page.file)}${said}`)
     break
   }
   case 'add': {
@@ -1448,18 +1518,28 @@ switch (cmd) {
     break
   }
   case 'remove': {
-    // a block taken off a page; what the log holds of its forms and chats is said for
+    // blocks taken off a page (one by name, or every one a selector fits); what the log holds of
+    // their forms and chats is said for, once, for the lot
     const [target, name] = positionals
     if (!target || !name || positionals.length > 2)
-      throw new Error('usage: workpad remove <page|file> <anchor|form> [--drop-answers | --keep-answers]')
+      throw new Error('usage: workpad remove <page|file> <anchor|selector> [--dry-run] [--drop-answers | --keep-answers]')
     const proj = needProject()
     const page = existingPage(proj, target)
     const source = fs.readFileSync(page.file, 'utf8')
-    const { source: next, block } = removeBlock(source, name)
+    const { blocks, type } = selectBlocks(source, name)
+    const { source: next, changes } = removeBlocks(source, blocks)
+    const what =
+      changes.length === 1
+        ? `${hashOf(changes[0].block.id)} (${changes[0].block.kind === 'heading' ? 'its section' : changes[0].block.kind})`
+        : `${changes.length} ${type ?? 'block'}s`
+    if (opts['dry-run']) {
+      const said = writePage(proj, page, source, next, true)
+      printDiffs(changes)
+      console.log(`would remove ${what} from ${relFile(page.file)}${said}; nothing was written`)
+      break
+    }
     const said = writePage(proj, page, source, next)
-    console.log(
-      `removed ${hashOf(block.id)} (${block.kind === 'heading' ? 'its section' : block.kind}) from ${relFile(page.file)}${said}`,
-    )
+    console.log(`removed ${what} from ${relFile(page.file)}${said}`)
     break
   }
   case 'move': {
