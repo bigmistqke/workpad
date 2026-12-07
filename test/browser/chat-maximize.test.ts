@@ -1,7 +1,8 @@
 // A chat on the page scrolls only when the reader turns it on: until then it has no scrollbar and the
 // wheel scrolls the page over it, its newest message kept in view. Its maximize button maximizes
 // it, and again restores it (a press on the background of its messages does nothing); the choice stays through the page's
-// updates.
+// updates. A chat is minimized (folded), as it is, or maximized, never two at once: folding a
+// maximized chat restores it, and maximizing a folded one unfolds it, its messages shown.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, folded, project, scrollList, steady, still, until } from './project.ts'
@@ -98,20 +99,23 @@ test(
     await steady('the page scrolled to the chat', () => page.evaluate(() => scrollY))
     const y1 = await page.evaluate(() => scrollY)
     const top0 = await scroller.evaluate(s => s.scrollTop)
-    // the whole chat is in view: under the header, its box above the bar
+    // the whole chat is in view: under the header, down to the view's foot (the bar hides
+    // meanwhile), its box in view
     const place = await page.evaluate(() => {
       const w = document.querySelector('.wp-chat-window[data-chat=talk]')!.getBoundingClientRect()
       const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wp-nav-height')) || 0
       const box = document.querySelector('.wp-chat-window[data-chat=talk] textarea')!.getBoundingClientRect()
       return {
         top: w.top,
+        bottom: w.bottom,
         nav,
         boxBottom: box.bottom,
-        barTop: document.getElementById('wp-bar')?.getBoundingClientRect().top ?? innerHeight,
+        view: innerHeight,
       }
     })
     assert.ok(place.top >= place.nav - 1 && place.top < place.nav + 40, `under the header ${JSON.stringify(place)}`)
-    assert.ok(place.boxBottom <= place.barTop, `its box above the bar ${JSON.stringify(place)}`)
+    assert.ok(place.bottom <= place.view && place.bottom >= place.view - 40, `it reaches the view's foot ${JSON.stringify(place)}`)
+    assert.ok(place.boxBottom <= place.view, `its box in view ${JSON.stringify(place)}`)
     const grown = await scroller.evaluate(s => s.clientHeight)
     assert.ok(grown > cappedHeight, 'the list grew')
     // maximized: the accent, white while the button is hovered, the accent again away
@@ -346,7 +350,7 @@ test('maximized, the page around the chat puts it back: a click, a link and Esc'
   assert.deepEqual(errors, [])
 })
 
-test('maximized, pressing the bar unread pill restores the chat and goes to the unread message', { timeout: 90000 }, async t => {
+test('maximized, pressing the bar unread pill restores the chat and goes to the unread message', { timeout: 90000, skip: 'the bar hides while a chat is maximized' }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
   const proj = await project({ pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}:::chat{name=other}\n:::\n\n${filler}` } })
   const { browser: b, page, errors } = await browser()
@@ -653,4 +657,62 @@ test('a press on a chat background does nothing; no scroll hint without more mes
   await page.keyboard.up('Shift')
   await still()
   assert.deepEqual(await state(), [false, false], 'Shift + press does nothing')
+})
+
+test('a chat is minimized, as it is, or maximized, never two at once', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: `# P\n\n${'Some text.\n\n'.repeat(10)}:::chat{name=talk}\n:::\n\n${'More text.\n\n'.repeat(10)}` } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 0; i < 3; i++) say(proj, 'talk', `Message ${i}.`)
+  await page.setViewportSize({ width: 1000, height: 900 })
+  await page.goto(proj.url('p'))
+  const win = page.locator('.wp-chat-window[data-chat=talk]')
+  await until('messages', async () => ((await win.locator('.wp-chat-message').count()) === 3 ? true : null))
+  const button = win.locator(':scope > .wp-window-bar [data-wp-chat-maximize]')
+  const chevron = win.locator(':scope > .wp-window-bar > [data-wp-unfold]')
+  const title = win.locator(':scope > .wp-window-bar .wp-window-title')
+  const maximized = () => win.evaluate(w => w.hasAttribute('data-wp-chat-maximized'))
+  const locked = () => page.evaluate(() => document.documentElement.hasAttribute('data-wp-chat-maximized'))
+  const messagesShown = async () => {
+    for (const m of await win.locator('.wp-chat-message').all()) if (!(await m.isVisible())) return false
+    return true
+  }
+  if (await folded(win)) await chevron.click()
+  assert.equal(await folded(win), false)
+
+  // maximized, its chevron minimizes it: no longer maximized, the page free
+  await button.click()
+  await until('maximized', async () => (await maximized()) || null)
+  await chevron.click()
+  await until('restored by the chevron', async () => ((await maximized()) ? null : true))
+  assert.equal(await folded(win), true, 'minimized')
+  assert.equal(await locked(), false, 'the page free')
+  assert.equal(await button.getAttribute('aria-pressed'), 'false')
+
+  // minimized, maximize: no longer minimized, its messages shown in the full window
+  await button.click()
+  await until('maximized', async () => (await maximized()) || null)
+  assert.equal(await folded(win), false, 'unfolded')
+  assert.equal(await locked(), true)
+  await until('its messages shown', async () => (await messagesShown()) || null)
+  assert.ok(await win.locator('.wp-chat-home textarea').isVisible(), 'its box shows')
+
+  // maximized, a press on its bar minimizes it too
+  await title.click()
+  await until('restored by the bar', async () => ((await maximized()) ? null : true))
+  assert.equal(await folded(win), true, 'minimized by the bar')
+  assert.equal(await locked(), false)
+
+  // restoring from maximized goes back to as it was: unfolded, not maximized
+  await button.click()
+  await until('maximized', async () => (await maximized()) || null)
+  await button.click()
+  await until('restored', async () => ((await maximized()) ? null : true))
+  await page.waitForTimeout(200)
+  assert.equal(await folded(win), false, 'unfolded once restored')
+  assert.ok(await messagesShown(), 'its messages shown')
+  assert.deepEqual(errors, [])
 })

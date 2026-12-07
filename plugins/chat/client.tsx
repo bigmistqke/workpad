@@ -346,11 +346,17 @@ function Chat(props: ChatProps) {
     document[act]('wp-jump', awayJump)
     if (!on) win!.removeAttribute('data-wp-chat-maximize-hover')
   }
+  // A chat is in one of three states, never two at once: minimized (folded to its bar, kept by
+  // src/client/page/window.ts), as it is, or maximized (here). Maximizing a minimized chat unfolds it
+  // first, so its messages show; minimizing a maximized one restores it (the observer in onSettled);
+  // restoring goes back to as it is.
   const toggle = () => {
     const on = !win!.hasAttribute('data-wp-chat-maximized')
     // on: the whole chat comes into view first (its top just under the page's header), then the
     // page is locked, and the window grows to the bottom of the view (style.css), its box in it
     if (on) {
+      // minimized: unfolded first (window.ts keeps that as the reader's unfold)
+      if (win instanceof HTMLDetailsElement && !win.open) win.open = true
       const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wp-nav-height')) || 0
       scrollTo({ top: Math.max(0, scrollY + win!.getBoundingClientRect().top - nav), behavior: 'instant' })
     }
@@ -397,12 +403,15 @@ function Chat(props: ChatProps) {
     // details around its target), and its list, just scrolled to the target, stays there
     let shown = scroller.clientHeight > 0
     const unfolds = new MutationObserver(() => {
+      // minimized while maximized (its chevron, a press on its bar, a finished question's chat folded
+      // back under it: waiting.ts): restored, so no hidden chat keeps the page locked
+      if (win!.hasAttribute('data-wp-chat-maximized') && (folded() || foldedUnder())) set(false)
       const was = shown
       shown = scroller.clientHeight > 0
       if (!shown || was) return
       scroller.scrollTop = kept.end ? scroller.scrollHeight : kept.top
     })
-    unfolds.observe(win!, { attributes: true, attributeFilter: ['open'] })
+    unfolds.observe(win!, { attributes: true, attributeFilter: ['open', 'data-wp-unfolded'] })
     // Docked, and back: at the newest, as a chat opens; docked, restored (the dock is no place to
     // fill the view from)
     let wasDocked = docked()
@@ -419,6 +428,8 @@ function Chat(props: ChatProps) {
     if (wasDocked) requestAnimationFrame(() => (scroller.scrollTop = scroller.scrollHeight))
     // folded to its bar by the reader (its details closed: src/client/page/window.ts)
     const folded = () => win instanceof HTMLDetailsElement && !win.open
+    // a finished question's chat, not opened under it (page/waiting.ts marks the one opened)
+    const foldedUnder = () => !!win!.closest('form[data-wp-folded]') && !win!.hasAttribute('data-wp-unfolded')
     // the hint for Alt + wheel (style.css) shows while the pointer is over the chat window, where there is
     // something to scroll to and the list is not already scrolling by itself
     const hint = (on: boolean) =>

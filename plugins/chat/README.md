@@ -118,6 +118,8 @@ buttons only; a press on its messages does nothing. With Alt (Option) held, the
 wheel over a chat scrolls its messages without maximizing it (a small
 hint in its header says so while the pointer is on them); without Alt the wheel
 scrolls the page. The docked chat scrolls as it always does.
+A chat is folded, as it is, or maximized, never two at once: folding a
+maximized chat restores it, and maximizing a folded chat unfolds it.
 
 A chat's size is its `height`, with CSS's meanings, as the window's, the
 iframe's and the tabs' `height` read:
