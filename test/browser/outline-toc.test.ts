@@ -63,7 +63,7 @@ test('numbered headings in the serif; questions and chats under them; three filt
   assert.deepEqual(await lines(page), [
     '1 Plan',
     // its own chat on the question's line, not a line of its own
-    '  form Which one? [1 pill]',
+    '  form Which one? [1]',
     '1.1 Details',
     '  chat notes [1]',
   ])
@@ -72,7 +72,7 @@ test('numbered headings in the serif; questions and chats under them; three filt
   const page_chat = 'chat Questions or remarks about this page'
   assert.deepEqual(await lines(page), [
     '1 Plan',
-    '  form Which one? [1 pill]',
+    '  form Which one? [1]',
     '1.1 Details',
     '  chat notes [1]',
     '2 Quiet',
@@ -110,7 +110,7 @@ test('numbered headings in the serif; questions and chats under them; three filt
   await show(page, 'talk')
   assert.deepEqual(await lines(page), [
     '1 Plan',
-    '  form Which one? [1 pill]',
+    '  form Which one? [1]',
     '1.1 Details',
     '  chat notes [1]',
     '2 Quiet',
