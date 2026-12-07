@@ -12,6 +12,7 @@ import type { FormDetail, FormOption } from './pages/markdown.ts'
 import { chatForms, formDetails } from './pages/markdown.ts'
 import { CHAT_MESSAGE, chatsToReply, fromReader, isQuestionName, namesOf, questionState, subscriptions } from './status.ts'
 import { matches } from './events.ts'
+import { CHAT_NEW } from './chat-new.ts'
 
 export type { FormOption }
 
@@ -280,7 +281,9 @@ export function chatsOf(s: StateSource): ChatInfo[] {
   const byChat = new Map<string, WpEvent[]>()
   const replaced = new Set<string>()
   for (const e of s.events) {
-    if (!pages.has(e.page) || e.type.startsWith('workpad:') || typeof e.data?.chat !== 'string') continue
+    // a chat's birth (chat-new.ts) is no message in it
+    if (!pages.has(e.page) || e.type.startsWith('workpad:') || e.type === CHAT_NEW || typeof e.data?.chat !== 'string')
+      continue
     if (e.data.replaces) replaced.add(String(e.data.replaces))
     const key = `${e.page}\n${e.data.chat}`
     byChat.set(key, [...(byChat.get(key) ?? []), e])

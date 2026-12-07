@@ -257,6 +257,11 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
         requires: ['chat', 'text'],
         description: 'a message in a chat: `{ chat, text }`, and `replaces` or `replyTo` (see below)',
       },
+      'chat:new': {
+        requires: ['chat', 'source'],
+        description:
+          "a chat's birth, once per chat on a page: `{ chat, source }`, `source` `document` for a chat the page's markdown draws (the server writes it when it first renders the page with it), else the name of the plugin that opened it (see below)",
+      },
     },
     commands: {
       prune: {

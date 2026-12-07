@@ -213,6 +213,25 @@ the chat is in its place again. `workpad check` names each such chat (the chat
 plugin's `check`) until it is back or pruned. So rework a question in its form rather than replacing the
 form.
 
+Only a chat the page's markdown draws can be gone that way. A chat's birth is
+a `chat:new` event, `{ "chat": "<name>", "source": "…" }`, one per chat on a
+page, kept when its block is removed and put back. The server writes it with
+`source: "document"` the first time it renders the page with the chat. A
+plugin that opens a chat of its own, drawn by its own window rather than the
+page's markdown, writes it with its own name as `source`, before the chat's
+first message; such a chat is never gone. From a plugin's server code:
+
+```ts
+import { chatNew } from '@bigmistqke/workpad/log'
+
+// writes chat:new once; nothing when the chat has one already
+chatNew(eventsFile, page, ['task-build'], 'task')
+```
+
+A chat from an older workpad has none until `workpad migrate --write` adds
+it (`source: "document"`, at its first message); until then it goes by its
+block alone, as above.
+
 When you take a question or a chat off a page for good, remove its talk too,
 so it doesn't stay behind in the log:
 

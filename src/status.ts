@@ -47,6 +47,7 @@
 // is the reader's, a message told by the same test as the reader's side (`isMessage`).
 import type { ActionPlace, AgentAnswer, AgentItem, AttentionItem, Delivery, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
 import { hearing, type Roles } from './roles.ts'
+import { CHAT_NEW } from './chat-new.ts'
 
 /**
  * Can this be a question's name, the type of its answers? Not with a colon: types with one belong
@@ -690,8 +691,9 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
         unread,
         forAgent: forAgentOf(own, { forAgent, forReader, received, handled, anchors }),
         // what an agent last did on the page besides editing it (a message, a question in a chat):
-        // the reader's own events and the log's bookkeeping (received, handled, read…) aren't news
-        updated: own.findLast(e => !fromReader(e) && !e.type.startsWith('workpad:'))?.ts ?? null,
+        // the reader's own events and the log's bookkeeping (received, handled, read…, a chat's
+        // birth, which a render writes) aren't news
+        updated: own.findLast(e => !fromReader(e) && !e.type.startsWith('workpad:') && e.type !== CHAT_NEW)?.ts ?? null,
         listeners: listening,
         attention: attentionOf({ open, unread, versions: p.versions, mtime: p.mtime }, own, anchors),
       }

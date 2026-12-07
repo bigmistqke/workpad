@@ -27,8 +27,12 @@ import {
 import { ROLE, hearing } from './roles.ts'
 import { withImagePaths } from '../plugins/chat/uploads.ts'
 import { MOVED, afterMove, currentId, followMoves, movedTo } from './moves.ts'
+import { CHAT_NEW, DOCUMENT, chatSources } from './chat-new.ts'
 
 export {
+  CHAT_NEW,
+  DOCUMENT,
+  chatSources,
   MOVED,
   currentId,
   followMoves,
@@ -269,48 +273,70 @@ export function follow(
 }
 
 /**
- * Rewrite the log, event by event: `change` returns the event to keep (as it is, or changed) or
- * null to drop it. The log is written anew and put in place in one rename; when an event was
- * appended while it was being written, it starts over, so none is lost. A follow running across it
- * reads it again and goes on after the last event it passed on (see follow). Lines that aren't
- * events are kept as they are. Returns how many were dropped and changed.
+ * Rewrite the log, event by event: `change` returns the event to keep (as it is, or changed), null
+ * to drop it, or a list: the events put in its place, in order (new ones before it, say). The log is
+ * written anew and put in place in one rename; when an event was appended while it was being
+ * written, it starts over, so none is lost. A follow running across it reads it again and goes on
+ * after the last event it passed on (see follow). Lines that aren't events are kept as they are.
+ * Returns how many were dropped, changed and added.
  */
 export function rewrite(
   file: string,
-  change: (event: WpEvent) => WpEvent | null,
-): { removed: number; changed: number } {
+  change: (event: WpEvent) => WpEvent | WpEvent[] | null,
+): { removed: number; changed: number; added: number } {
+  return rewriteWith(file, () => change)
+}
+
+/**
+ * `rewrite`, with `change` made from the log as it is read (`plan`, given its events as written, the
+ * moves not followed): on each attempt anew, so a change that depends on the whole log (an event
+ * added only when none like it is there) sees what was appended meanwhile.
+ */
+export function rewriteWith(
+  file: string,
+  plan: (events: WpEvent[]) => (event: WpEvent) => WpEvent | WpEvent[] | null,
+): { removed: number; changed: number; added: number } {
   for (let attempt = 0; attempt < 10; attempt++) {
     let buf: Buffer
     try {
       buf = fs.readFileSync(file)
     } catch {
-      return { removed: 0, changed: 0 }
+      return { removed: 0, changed: 0, added: 0 }
     }
+    const lines = buf
+      .toString('utf8')
+      .split('\n')
+      .filter(line => line.trim())
+      .map(line => {
+        let ev: WpEvent | null = null
+        try {
+          ev = JSON.parse(line)
+        } catch {
+          /* not an event: kept */
+        }
+        return { line, ev: ev && typeof ev === 'object' ? ev : null }
+      })
+    // the same objects the loop below hands `change`
+    const change = plan(lines.flatMap(l => (l.ev ? [l.ev] : [])))
     const keep: string[] = []
     let removed = 0,
-      changed = 0
-    for (const line of buf.toString('utf8').split('\n')) {
-      if (!line.trim()) continue
-      let ev: WpEvent | null = null
-      try {
-        ev = JSON.parse(line)
-      } catch {
-        /* not an event: kept */
-      }
+      changed = 0,
+      added = 0
+    for (const { line, ev } of lines) {
       if (!ev) {
         keep.push(line)
         continue
       }
-      const next = change(ev)
-      if (!next) {
-        removed++
-        continue
-      }
-      const text = JSON.stringify(next)
-      if (text !== JSON.stringify(ev)) changed++
-      keep.push(next === ev ? line : text)
+      const out = change(ev)
+      const list = out == null ? [] : Array.isArray(out) ? out : [out]
+      // the event itself, by being the same object or reading the same: what else is in the list is added
+      const own = list.find(x => x === ev) ?? list.find(x => x.id === ev.id)
+      if (!own) removed++
+      else if (JSON.stringify(own) !== JSON.stringify(ev)) changed++
+      added += list.length - (own ? 1 : 0)
+      for (const next of list) keep.push(next === ev ? line : JSON.stringify(next))
     }
-    if (!removed && !changed) return { removed, changed }
+    if (!removed && !changed && !added) return { removed, changed, added }
     const tmp = `${file}.${process.pid}.tmp`
     fs.writeFileSync(tmp, keep.length ? keep.join('\n') + '\n' : '')
     // appended to meanwhile: that event would be lost with the old file
@@ -319,7 +345,7 @@ export function rewrite(
       continue
     }
     fs.renameSync(tmp, file)
-    return { removed, changed }
+    return { removed, changed, added }
   }
   throw new Error('the log kept changing while it was being rewritten; try again')
 }
@@ -352,6 +378,49 @@ export function editEvent(file: string, id: string, data: Record<string, unknown
   let edited: WpEvent | null = null
   rewrite(file, e => (e.id === id ? (edited = { ...e, data: { ...e.data, ...data } }) : e))
   return edited ?? found
+}
+
+// The chats whose birth (`chat:new`, chat-new.ts) the log holds, by `<page>\0<chat>`, per log file,
+// while the file is the same one (its inode: a rewrite puts a new file in place). The server asks on
+// every render of a page, which would otherwise read the whole log each time.
+const born = new Map<string, { ino: number | null; keys: Set<string> }>()
+const inodeOf = (file: string) => {
+  try {
+    return fs.statSync(file).ino
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Write the birth of each of `chats` on `page` that has none in the log yet: a `chat:new { chat,
+ * source }` each, once. `source` is `document` (DOCUMENT) for a chat the page's markdown draws, which
+ * the server writes as it renders the page; a plugin that opens a chat of its own (in its window,
+ * say) writes it with its own name, and its chat is then never gone from the page. A chat that has
+ * one keeps it, whatever it is drawn by later. Returns those written. It reads and appends without
+ * waiting in between, so two renders at once in one server write it once.
+ */
+export function chatNew(
+  file: string,
+  page: string,
+  chats: readonly string[],
+  source: string,
+  by: string | null = null,
+): WpEvent[] {
+  const key = (chat: string) => `${page}\0${chat}`
+  const kept = born.get(file)
+  if (kept && kept.ino === inodeOf(file) && chats.every(c => kept.keys.has(key(c)))) return []
+  const keys = new Set(
+    read(file)
+      .events.filter(e => e.type === CHAT_NEW && typeof e.data?.chat === 'string')
+      .map(e => `${e.page}\0${e.data.chat}`),
+  )
+  const written = [...new Set(chats)]
+    .filter(chat => !keys.has(key(chat)))
+    .map(chat => appendEvent(file, { page, type: CHAT_NEW, data: { chat, source } }, 'cli', by))
+  for (const chat of chats) keys.add(key(chat))
+  born.set(file, { ino: inodeOf(file), keys })
+  return written
 }
 
 /** `page` matches the page itself and every page below it, unless `exact`. */
