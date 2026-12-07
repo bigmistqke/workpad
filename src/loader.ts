@@ -8,8 +8,7 @@ import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
 import { fileURLToPath } from 'node:url'
 import { importFresh, importOwn } from './load.ts'
 import { createPages, type Pages } from './pages/index.ts'
-import { pluginCommands } from './plugins.ts'
-import { configRoutes, type NamedRoute } from './routes.ts'
+import { CORE_API, pluginCommands } from './plugins.ts'
 import { inPublic, publicDirOf } from './public.ts'
 import { checkRoles, type Roles } from './roles.ts'
 import type { BuildConfig, Config, Plugin } from './define.ts'
@@ -36,8 +35,6 @@ export interface LoadedConfig {
   fileFilter: FileFilter
   /** what `workpad build` makes */
   build: BuildConfig
-  /** the config's own routes (`routes`), checked: `/api/routes/<name>`, `workpad fetch <name>` */
-  routes: NamedRoute[]
   /** the config's `roles`, checked: what an agent given one hears (roles.ts) */
   roles: Roles
   /** the config as written, checked: what a plugin reads of it (PluginContext.config) */
@@ -86,9 +83,8 @@ export const BUILTIN_COMMANDS = new Set([
   'fetch',
 ])
 // folders in .workpad/ that are the core's or meant for the project's own plugins (a plugin's own
-// folder holds its data, ignored by git), the built-in commands, and `routes`, where the config's
-// routes are mounted (a plugin's are at /api/<name>/)
-const RESERVED = new Set(['pages', 'plugins', 'archive', 'routes', ...BUILTIN_COMMANDS])
+// folder holds its data, ignored by git), and the built-in commands
+const RESERVED = new Set(['pages', 'plugins', 'archive', ...BUILTIN_COMMANDS])
 
 /** A plugin's own folder, `.workpad/<name>/`, made with a .gitignore that ignores all of it. */
 export function pluginDir(wp: string, name: string): string {
@@ -117,6 +113,9 @@ function checkPlugin(e: Plugin, where: string | null) {
     throw new Error(`a plugin in ${where} needs a name: letters, digits, - and _`)
   if (RESERVED.has(e.name))
     throw new Error(`plugin name "${e.name}" in ${where} is taken by the core (a folder in .workpad/ or a command)`)
+  // its routes would be mounted over the core's own at /api/<name>
+  if (CORE_API.has(e.name))
+    throw new Error(`plugin name "${e.name}" in ${where} is taken by the core's API (/api/${e.name}): name it otherwise`)
   pluginCommands(e) // checks them
   for (const type of Object.keys(e.events ?? {}))
     if (!type.startsWith(`${e.name}:`) || type.length <= e.name.length + 1)
@@ -209,7 +208,6 @@ export function createConfigLoader(
       files: (config?.files ?? filesDefault) !== false,
       fileFilter: fileFilter(config?.files ?? filesDefault),
       build: config?.build ?? {},
-      routes: configRoutes(config?.routes, configFile),
       roles: checkRoles(config?.roles, configFile),
       config: config ?? {},
     }
@@ -234,7 +232,6 @@ export function createConfigLoader(
         files: false,
         fileFilter: fileFilter(),
         build: {},
-        routes: [],
         roles: new Map(),
         config: {},
         errors: [error],

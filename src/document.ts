@@ -8,7 +8,7 @@ import type { IncomingMessage } from 'node:http'
 import { html, raw, type Html } from './html.ts'
 import { PACKAGE_DIR } from './package.ts'
 import type { MountedRoute } from './plugins.ts'
-import type { Plugin, PluginHooks, Rendered, SlotName, StoredPage } from './define.ts'
+import type { Plugin, PluginContext, PluginHooks, Rendered, SlotName, StoredPage } from './define.ts'
 
 /** The browser runtime, built by build.ts. */
 export const RUNTIME = path.join(PACKAGE_DIR, 'dist', 'client', 'runtime.js')
@@ -20,6 +20,8 @@ export interface SetUp extends PluginHooks {
   name: string
   table: MountedRoute[]
   plugin: Plugin
+  /** what its setup was given: what its routes get too (RouteContext) */
+  context?: PluginContext
   error?: Error
 }
 

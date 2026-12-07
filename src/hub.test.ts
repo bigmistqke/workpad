@@ -297,23 +297,23 @@ test("a page at one of the config's origins opens its live channel; another site
   assert.equal(await opens('https://example.com'), false)
 })
 
-test("a project's route opens a WebSocket under the project's path, with its token", async t => {
+test("a project's plugin route opens a WebSocket under the project's path, with its token", async t => {
   const config = path.join(root, 'rg/develop/.workpad/config.ts')
   fs.writeFileSync(
     config,
-    `import { upgradeWebSocket } from '@bigmistqke/workpad'
-export default { routes: { echo(req) {
+    `import { definePlugin, upgradeWebSocket } from '@bigmistqke/workpad'
+export default { plugins: [definePlugin({ name: 'echo', setup: () => ({ routes: { 'GET /*'(req) {
   const { socket, response } = upgradeWebSocket(req)
   socket.onmessage = e => socket.send(new URL(req.url).pathname + ' ' + e.data)
   return response
-} } }
+} } }) })] }
 `,
   )
   t.after(() => fs.rmSync(config))
   // the project's token, made when it was first served
   const token = fs.readFileSync(path.join(root, 'rg/develop/.workpad/token'), 'utf8').trim()
   const open = (headers: Record<string, string>) => {
-    const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/rg/develop/api/routes/echo/sub`, {
+    const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/rg/develop/api/echo/sub`, {
       headers,
     } as unknown as string[])
     const said = new Promise<string>(r => (ws.onmessage = e => r(String(e.data))))
@@ -323,24 +323,24 @@ export default { routes: { echo(req) {
     })
     return { ws, said, opened }
   }
-  // the config is read again once it changed: until then the project has no route echo. A plain
-  // request to it is an error of the route's: upgradeWebSocket wants an upgrade
+  // the config is read again once it changed: until then the project has no plugin echo. A plain
+  // request to its route is an error of the route's: upgradeWebSocket wants an upgrade
   const end = Date.now() + 5000
   for (;;) {
-    const res = await fetch(`${base}/rg/develop/api/routes/echo`, { headers: { 'x-workpad-token': token } })
-    const said = (await res.json()) as { error: string }
+    const res = await fetch(`${base}/rg/develop/api/echo`, { headers: { 'x-workpad-token': token } })
+    const said = await res.text()
     if (res.status === 500) {
-      assert.match(said.error, /isn't a WebSocket upgrade/)
+      assert.match(said, /isn't a WebSocket upgrade/)
       break
     }
-    if (Date.now() > end) assert.fail(`the route never came: ${res.status} ${said.error}`)
+    if (Date.now() > end) assert.fail(`the route never came: ${res.status} ${said}`)
     await new Promise(r => setTimeout(r, 50))
   }
   const ok = open({ 'x-workpad-token': token })
   assert.equal(await ok.opened, true)
   ok.ws.send('hi')
   // the Request's path is the project's own, the prefix taken off
-  assert.equal(await ok.said, '/api/routes/echo/sub hi')
+  assert.equal(await ok.said, '/api/echo/sub hi')
   ok.ws.close()
   assert.equal(await open({}).opened, false, 'without the token')
   assert.equal(

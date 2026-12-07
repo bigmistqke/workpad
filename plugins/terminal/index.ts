@@ -16,6 +16,7 @@
 // sessions, client.ts the drawer in the browser. This file wires them in.
 import { html, raw } from '../../src/html.ts'
 import { builtinPublic } from '../../src/package.ts'
+import { json } from '../../src/routes.ts'
 import { createTerminal, type Sessions, type StartOptions } from './server.ts'
 import type { CommandContext, Plugin } from '../../src/define.ts'
 
@@ -74,63 +75,53 @@ export default function terminal(): Plugin {
       return {
         // the drawer comes alive: client.js mounts on it in its slot
         client: CLIENT,
-        // all of them run code or show what runs, so all need the project's token
+        // all of them run code or show what runs, so all need the project's token, as a route does
+        // unless it says otherwise
         routes: {
-          'GET /sessions': {
-            description: "the sessions (the drawer's tabs): id, label, whether each runs",
-            auth: true,
-            run: () => term.sessions(),
-          },
-          'POST /start': {
-            description:
-              'start a tab: the shell, or program (with its arguments) in it; in session id, a new tab without one; with restart, start it again as it was',
-            auth: true,
-            body: { id: 'string?', program: 'string[]?', restart: 'boolean?' },
-            run: ({ body }) => term.start(body as StartOptions),
-          },
-          'POST /input': {
-            description: 'keystrokes for a session, as the terminal sends them',
-            auth: true,
-            body: { id: 'string', data: 'string' },
-            run: ({ body }) => term.input(body.id as string, body.data as string),
-          },
-          'POST /resize': {
-            description:
-              'the size that fits the terminal in a page (`viewer`: that drawer); `active`: the reader uses this drawer now, so the session takes its size',
-            auth: true,
-            body: { id: 'string', viewer: 'string', cols: 'number', rows: 'number', active: 'boolean?' },
-            run: ({ body }) =>
-              term.resize(
-                body.id as string,
-                body.viewer as string,
-                body.cols as number,
-                body.rows as number,
-                !!body.active,
-              ),
-          },
-          'GET /stream': {
-            description:
-              "the tabs and a session's whole screen, then its output as it comes (events sessions, screen, data, size, navigate, exit; none without that session)",
-            auth: true,
-            stream: true,
-            query: { id: 'string?', viewer: 'string?' },
-            run: ({ req, res, query }) =>
-              term.stream(req, res!, query.id as string | undefined, query.viewer as string | undefined),
-          },
-          'POST /close': {
-            description: 'end a session and drop its tab',
-            auth: true,
-            body: { id: 'string' },
-            run: ({ body }) => term.close(body.id as string),
-          },
-          'POST /stop': { description: 'end every session and their host', auth: true, run: () => term.stop() },
-          'POST /open': {
-            description:
-              'show the page at path in the browser tab whose drawer the reader used last, for session id or, without one, of all; how many were shown',
-            auth: true,
-            body: { id: 'string?', path: 'string' },
-            run: ({ body }) => term.open(body.id as string | undefined, body.path as string),
-          },
+          'GET /sessions': json({ description: "the sessions (the drawer's tabs): id, label, whether each runs" }, () =>
+            term.sessions(),
+          ),
+          'POST /start': json(
+            {
+              description:
+                'start a tab: the shell, or program (with its arguments) in it; in session id, a new tab without one; with restart, start it again as it was',
+              body: { id: 'string?', program: 'string[]?', restart: 'boolean?' },
+            },
+            ({ body }) => term.start(body as StartOptions),
+          ),
+          'POST /input': json(
+            { description: 'keystrokes for a session, as the terminal sends them', body: { id: 'string', data: 'string' } },
+            ({ body }) => term.input(body.id as string, body.data as string),
+          ),
+          'POST /resize': json(
+            {
+              description:
+                'the size that fits the terminal in a page (`viewer`: that drawer); `active`: the reader uses this drawer now, so the session takes its size',
+              body: { id: 'string', viewer: 'string', cols: 'number', rows: 'number', active: 'boolean?' },
+            },
+            ({ body }) =>
+              term.resize(body.id as string, body.viewer as string, body.cols as number, body.rows as number, !!body.active),
+          ),
+          'GET /stream': json(
+            {
+              description:
+                "the tabs and a session's whole screen, then its output as it comes, as server-sent events (sessions, screen, data, size, navigate, exit; none without that session)",
+              query: { id: 'string?', viewer: 'string?' },
+            },
+            ({ query }) => term.stream(query.id as string | undefined, query.viewer as string | undefined),
+          ),
+          'POST /close': json({ description: 'end a session and drop its tab', body: { id: 'string' } }, ({ body }) =>
+            term.close(body.id as string),
+          ),
+          'POST /stop': json({ description: 'end every session and their host' }, () => term.stop()),
+          'POST /open': json(
+            {
+              description:
+                'show the page at path in the browser tab whose drawer the reader used last, for session id or, without one, of all; how many were shown',
+              body: { id: 'string?', path: 'string' },
+            },
+            ({ body }) => term.open(body.id as string | undefined, body.path as string),
+          ),
         },
         // the drawer, in the bottom slot, there on the first render: the view transition between two
         // pages morphs it, and the page leaves room for it from the first paint

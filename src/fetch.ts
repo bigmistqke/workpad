@@ -1,5 +1,5 @@
-// `workpad fetch <url>`: a request to one of the config's routes (`commits?n=5`) or to workpad's API
-// (`@workpad/forms`), from the command line. It takes curl's flags, which are fetch's options by
+// `workpad fetch <url>`: a request to a plugin's route (`feed/latest?n=5`, /api/feed/latest) or to
+// workpad's API (`@workpad/forms`), from the command line. It takes curl's flags, which are fetch's options by
 // another name: -X is the method, -d the body (`-d @file`, `-d @-` for standard input), -H a header
 // (as often as needed). The body is printed as it comes;
 // server-sent events one event's data per line; an answer that isn't 2xx goes to standard error,

@@ -6,14 +6,14 @@
 // between them and a browser. Everything else is a plugin: the syntax pages are written in (blocks),
 // behaviour on every page, commands, routes. defineConfig and definePlugin only return their
 // argument; they exist for types.
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { IncomingMessage } from 'node:http'
 import type { Html } from './html.ts'
 import type { Workpad } from './api.ts'
 
 // HTML from a template literal, escaped by default: for a block, a plugin's `slots`
 export { html, raw, escape, Html } from './html.ts'
 export { windowFrame, type WindowOptions } from './pages/window.ts'
-export { sse, type Send } from './routes.ts'
+export { sse, json, route, failure, type Send, type JsonRoute, type JsonRequest } from './routes.ts'
 export { upgradeWebSocket, type WorkpadWebSocket, type WorkpadCloseEvent } from './upgrade.ts'
 export { anchorTaken, slugText } from './anchors.ts'
 export type { FilesConfig } from './files.ts'
@@ -45,18 +45,6 @@ export interface Config {
   /** what `workpad build` makes: a static site of some pages, without what is only for writing them */
   build?: BuildConfig
   /**
-   * Routes of the project's own, by name: each a function that takes a web `Request` and returns a
-   * `Response` (or a promise of one), like `fetch` turned around. Mounted at
-   * `/api/routes/<name>`, with the project's token: the command line reaches one with `workpad
-   * fetch '<name>…'`, a plugin's browser code with a request to that path. What follows the name, a sub-path or a query, is in the Request's URL. A body
-   * streams as it comes: `sse(async send => …)` makes a Response of server-sent events. A page
-   * that holds a connection open gets a WebSocket: `const { socket, response } =
-   * upgradeWebSocket(req)`, as Deno's, and the route returns `response`. A
-   * `description` on the function (`Object.assign(req => …, { description })`) is what `workpad
-   * help` says of it. A name is letters, digits, - and _.
-   */
-  routes?: Record<string, ConfigRoute>
-  /**
    * Roles, by name, each saying what an agent given it hears: whose answers reach it through its
    * channel, and are its to see to. `hears` is `'*'` (every page, also those made later), a page id,
    * a folder ending in `/` (the pages below it), `'own'` (the pages the agent made, showed or
@@ -67,9 +55,6 @@ export interface Config {
    */
   roles?: Record<string, RoleConfig>
 }
-
-/** One of the config's routes: a Request in, a Response out; `description` for `workpad help`. */
-export type ConfigRoute = ((req: Request) => Response | Promise<Response>) & { description?: string }
 
 export interface BuildConfig {
   /**
@@ -97,11 +82,17 @@ export const defineConfig = (config: Config): Config => config
  * - its routes are mounted at `/api/<name>/…`,
  * - its commands are `workpad <name>` and `workpad <name> <sub>`,
  * - its files go in `.workpad/<name>/`, which ignores itself in git and reloads nothing.
- * The core checks a route's token and arguments before its code runs, and lists routes and commands
- * in `workpad help` and `workpad docs`.
+ * The core checks a route's token before its code runs (and `json` its arguments), and lists routes
+ * and commands in `workpad help` and `workpad docs`.
+ *
+ * A plugin can be written inline in the config, for a route or a command of the project's own:
+ * `plugins: [definePlugin({ name: 'feed', setup: () => ({ routes: { 'GET /': req => … } }) })]`.
  */
 export interface Plugin {
-  /** letters, digits, - and _; not a folder of the core (`pages`, and `plugins` for local plugins) nor a built-in command */
+  /**
+   * letters, digits, - and _; not a folder of the core (`pages`, and `plugins` for local plugins),
+   * a built-in command, nor a path of the core's API (`/api/forms`, `/api/events`, …)
+   */
   name: string
   /**
    * Syntax: the blocks it adds to pages, by name: `:::name`, `::name`, `:name` and ```` ```name ````
@@ -250,7 +241,7 @@ export interface PluginContext {
   project: Project
   /** the plugin's own folder, `.workpad/<name>/` (made, and ignored in git) */
   dataDir: string
-  /** the project's config as it is written (its `routes`, its `roles`): read it, never change it */
+  /** the project's config as it is written (its `roles`, its `files`): read it, never change it */
   config: Config
   /**
    * The project's state as data, through its server: the client of `@bigmistqke/workpad/api`, as
@@ -287,8 +278,13 @@ export type SlotName = 'header' | 'aside' | 'bottom' | 'overlay' | 'corner'
 export type SlotMarkup = { [K in 'head' | Exclude<SlotName, 'header'>]?: string | Html }
 
 export interface PluginHooks {
-  /** by method and path, `'POST /start'`: mounted at `/api/<name>/start` */
-  routes?: Record<string, Route>
+  /**
+   * Its routes, by method and path: `'POST /start'` is `POST /api/<name>/start`, `'GET /'` is
+   * `/api/<name>` itself. A path ending in `/*` takes that path and every one below it (`'GET
+   * /feed/*'`: `/feed`, `/feed/a/b`); an exact path comes before it, and a longer one before a
+   * shorter. The method is GET, POST, PUT, PATCH, DELETE, or `*` for any. See PluginRoute.
+   */
+  routes?: Record<string, PluginRoute>
   /**
    * Markup for the page's slots (SlotMarkup), on the server: there on the first render, so an
    * element in it can take part in the view transition between two pages. The browser module then
@@ -313,34 +309,43 @@ export interface PluginHooks {
   client?: URL | string
 }
 
-export interface Route {
-  description: string
-  /** needs the project's token: for anything that runs code. The core refuses a request without it */
+/**
+ * One of a plugin's routes: a web `Request` in, a `Response` out, like `fetch` turned around. The
+ * Request's URL is the whole one the browser asked for (`/api/<plugin>/feed/sub?n=5`): what follows
+ * the route's own path is in it. A body streams as it comes: `sse(async send => …)` makes a Response
+ * of server-sent events. A page that holds a connection gets a WebSocket: `const { socket, response }
+ * = upgradeWebSocket(req)`, as Deno's, and the route returns `response`. For a route that takes and
+ * answers JSON, `json({ body, query }, fn)` checks the fields and sends what `fn` returns.
+ *
+ * Its properties, set with `route({ description, auth }, fn)` (or Object.assign):
+ * - `description`: what `workpad docs` says of it;
+ * - `auth`: whether it needs the project's token, true unless it says `false`. The core refuses a
+ *   request without it before the route runs. A route without it is one any page of the reader's
+ *   may ask (a chat's message, a picture pasted into it): never one that runs code. A WebSocket's
+ *   origin is checked either way, as a WebSocket has no CORS.
+ */
+export type PluginRoute = ((req: Request, ctx: RouteContext) => Response | Promise<Response>) & {
+  description?: string
   auth?: boolean
-  /** the JSON body's fields; any other field is refused */
+  /** a JSON route's fields (`json`), for the docs */
   body?: Record<string, FieldType>
-  /** the query's fields */
   query?: Record<string, FieldType>
-  /** writes to `res` itself, for as long as it likes (server-sent events): `run` gets `res`, its result is ignored */
-  stream?: boolean
-  /**
-   * takes a body that isn't JSON (an upload's bytes): the core reads none, and `run` reads `req`
-   * itself; `body` is empty. A route without it is sent JSON, and its `body` fields checked
-   */
-  raw?: boolean
-  /**
-   * What the route does. Its result is sent as JSON (`{ ok: true }` for none); an error it throws is
-   * sent as `{ error }` with the error's `status` (default 500).
-   */
-  run(request: RouteRequest): unknown | Promise<unknown>
 }
 
-export interface RouteRequest {
-  body: Record<string, unknown>
-  query: Record<string, unknown>
-  req: IncomingMessage
-  /** only for a stream route */
-  res?: ServerResponse
+/**
+ * What a route gets besides its Request: what its plugin's `setup` got, and whether this request
+ * carries the project's token (from a page of this server's, or the command line).
+ */
+export interface RouteContext {
+  project: Project
+  /** the plugin's own folder, `.workpad/<name>/` */
+  dataDir: string
+  /** the project's config as it is written: read it, never change it */
+  config: Config
+  /** the project's state as data, through its server (PluginContext.wp) */
+  wp: Workpad
+  /** whether this request carries the project's token: for a route without `auth` that does more with it */
+  authorized: boolean
 }
 
 /** `workpad <plugin> [sub] …` */

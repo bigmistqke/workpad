@@ -20,7 +20,6 @@ import crypto from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
-import type { IncomingMessage, ServerResponse } from 'node:http'
 
 /** A session, as a tab. */
 export interface Session {
@@ -201,48 +200,70 @@ export function createTerminal({ dir, home }: { dir: string; home: string }) {
   }
 
   /**
-   * Follow a session as server-sent events on `res`: `sessions` (the tabs) and `screen` first, then
-   * `data`, `exit` and `sessions` as they come.
+   * Follow a session as server-sent events: `sessions` (the tabs) and `screen` first, then `data`,
+   * `exit` and `sessions` as they come. The client going cancels the body, which lets the host go.
    */
-  async function stream(req: IncomingMessage, res: ServerResponse, id: string | undefined, viewer?: string) {
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
-    res.write(': terminal\n\n')
-    const ping = setInterval(() => res.write(': ping\n\n'), 25000)
-    const conn = await connect()
-    if (!conn) {
-      // no host runs yet: say so, and have the browser ask again shortly, so that a tab started
-      // meanwhile (from the command line, say) shows up
-      clearInterval(ping)
-      res.end('retry: 2000\nevent: none\ndata: {}\n\n')
-      return
-    }
-    // the host's messages, one per line, as server-sent events of the same name
-    let buf = ''
-    conn.setEncoding('utf8')
-    conn.on('data', (chunk: string) => {
-      buf += chunk
-      let nl
-      while ((nl = buf.indexOf('\n')) >= 0) {
-        const line = buf.slice(0, nl)
-        buf = buf.slice(nl + 1)
-        try {
-          const { t, ...data } = JSON.parse(line)
-          res.write(`event: ${t}\ndata: ${JSON.stringify(data)}\n\n`)
-        } catch {
-          /* not a message */
+  function stream(id: string | undefined, viewer?: string): Response {
+    const encoder = new TextEncoder()
+    let conn: net.Socket | null = null
+    let ping: ReturnType<typeof setInterval> | undefined
+    let gone = false
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        let ended = false
+        const write = (text: string) => {
+          if (ended || gone) return
+          try {
+            controller.enqueue(encoder.encode(text))
+          } catch {
+            ended = true
+          }
         }
-      }
+        write(': terminal\n\n')
+        ping = setInterval(() => write(': ping\n\n'), 25000)
+        void (async () => {
+          const c = await connect()
+          if (gone) return void c?.destroy()
+          if (!c) {
+            // no host runs yet: say so, and have the browser ask again shortly, so that a tab started
+            // meanwhile (from the command line, say) shows up
+            clearInterval(ping)
+            write('retry: 2000\nevent: none\ndata: {}\n\n')
+            ended = true
+            controller.close()
+            return
+          }
+          conn = c
+          // the host's messages, one per line, as server-sent events of the same name
+          let buf = ''
+          c.setEncoding('utf8')
+          c.on('data', (chunk: string) => {
+            buf += chunk
+            let nl
+            while ((nl = buf.indexOf('\n')) >= 0) {
+              const line = buf.slice(0, nl)
+              buf = buf.slice(nl + 1)
+              try {
+                const { t, ...data } = JSON.parse(line)
+                write(`event: ${t}\ndata: ${JSON.stringify(data)}\n\n`)
+              } catch {
+                /* not a message */
+              }
+            }
+          })
+          // the host went away (stopped, or its program ended and it left): the page shows it as stopped
+          c.on('close', () => write('event: exit\ndata: {"code":null}\n\n'))
+          c.on('error', () => {})
+          c.write(JSON.stringify({ t: 'attach', id, viewer }) + '\n')
+        })()
+      },
+      cancel() {
+        gone = true
+        clearInterval(ping)
+        conn?.destroy()
+      },
     })
-    // the host went away (stopped, or its program ended and it left): the page shows it as stopped
-    conn.on('close', () => {
-      if (!res.writableEnded) res.write('event: exit\ndata: {"code":null}\n\n')
-    })
-    conn.on('error', () => {})
-    req.on('close', () => {
-      clearInterval(ping)
-      conn.destroy()
-    })
-    conn.write(JSON.stringify({ t: 'attach', id, viewer }) + '\n')
+    return new Response(body, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } })
   }
 
   /** End the session and its host. */

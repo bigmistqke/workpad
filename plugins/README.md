@@ -183,9 +183,13 @@ export default function mount(root, page, api) {
   config as written (`config`), the project's state through its server
   (`wp`, as a command's). It returns:
   - `routes`, by method and path (`'POST /start'` is mounted at
-    `/api/<name>/start`), each with what it does, whether it needs the
-    project's token (`auth`), and the types of its body and query; the core
-    checks all of that before the route's code runs;
+    `/api/<name>/start`, `'GET /'` at `/api/<name>`, `'GET /files/*'` at
+    `/files` and all below it), each a function `(req, ctx) => Response`
+    from a web Request, as the README's "Routes of the project's own" says.
+    A route needs the project's token unless it says `auth: false`, which
+    the core checks before its code runs. `json({ body, query }, fn)` makes
+    one that takes and answers JSON, its fields checked first;
+    `upgradeWebSocket(req)` makes its answer a WebSocket;
   - `slots`, markup for its element in the page's slots, there on the first
     render (see below), and `head` for `<head>`;
   - `client`, a module on every page, run once per page load.

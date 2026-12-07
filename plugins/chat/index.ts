@@ -8,6 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { prune, read as readEvents } from '@bigmistqke/workpad/log'
 import { definePlugin, type Plugin, type WpEvent } from '@bigmistqke/workpad'
+import { failure, json } from '../../src/routes.ts'
 import { anchorTaken, html, raw, type Block, type DirectiveContext } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
 import { isQuestionName } from '../../src/status.ts'
@@ -160,40 +161,48 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
         // the list of chats whose block is gone (gone.ts) removes one, as `workpad chat prune` does.
         // The reader's own act on the page, as sending a message is: no token, as a page's events
         // need none, but never asked by another site's page
-        'POST /prune': {
-          description:
-            "remove one chat's messages on a page from the log, and the answers to the forms in them, as `workpad chat prune` does: `{ page, chat }` → `{ messages, answers }`",
-          body: { page: 'string', chat: 'string' },
-          run: ({ body, req }) => {
-            const site = req.headers['sec-fetch-site']
-            if (site && site !== 'same-origin' && site !== 'none')
-              throw Object.assign(new Error('only the page itself removes a chat'), { status: 403 })
+        'POST /prune': json(
+          {
+            description:
+              "remove one chat's messages on a page from the log, and the answers to the forms in them, as `workpad chat prune` does: `{ page, chat }` → `{ messages, answers }`",
+            auth: false,
+            body: { page: 'string', chat: 'string' },
+          },
+          ({ body, req }) => {
+            const site = req.headers.get('sec-fetch-site')
+            if (site && site !== 'same-origin' && site !== 'none') throw failure('only the page itself removes a chat', 403)
             return pruneChat(path.join(ctx.project.wp, 'events.ndjson'), String(body.page), String(body.chat))
           },
-        },
-        'POST /upload': {
-          description:
-            'keep a picture for a chat message: the raw bytes, sent as image/png, image/jpeg, image/gif or image/webp, at most 20 MB → { file, path, url }; `url` under the project\'s server, for `![](…)`',
-          raw: true,
-          run: async ({ req }) => {
-            const type = (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase()
+        ),
+        'POST /upload': json(
+          {
+            description:
+              'keep a picture for a chat message: the raw bytes, sent as image/png, image/jpeg, image/gif or image/webp, at most 20 MB → { file, path, url }; `url` under the project\'s server, for `![](…)`',
+            auth: false,
+            raw: true,
+          },
+          async ({ req }) => {
+            const type = (req.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
             return storeUpload(ctx.project.wp, await readUpload(req), type)
           },
-        },
-        'GET /upload': {
-          description: 'a picture kept for a chat message, by its name (`?file=<name>`)',
-          query: { file: 'string' },
-          stream: true,
-          run: ({ query, res }) => {
+        ),
+        'GET /upload': json(
+          {
+            description: 'a picture kept for a chat message, by its name (`?file=<name>`)',
+            auth: false,
+            query: { file: 'string' },
+          },
+          ({ query }) => {
             const file = uploadedFile(ctx.project.wp, query.file)
-            if (!file) throw Object.assign(new Error(`no picture ${String(query.file)}`), { status: 404 })
+            if (!file) throw failure(`no picture ${String(query.file)}`, 404)
             const ext = file.slice(file.lastIndexOf('.') + 1)
             const type = Object.keys(IMAGE_TYPES).find(t => IMAGE_TYPES[t] === ext)!
             // named by its content: the same name is the same picture, for good
-            res!.writeHead(200, { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable' })
-            res!.end(fs.readFileSync(file))
+            return new Response(fs.readFileSync(file), {
+              headers: { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable' },
+            })
           },
-        },
+        ),
       },
     }),
     blocks: {

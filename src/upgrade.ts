@@ -1,16 +1,16 @@
-// A config route that answers with a WebSocket, as Deno's do:
+// A plugin's route that answers with a WebSocket, as Deno's do:
 //
 //   routes: {
-//     feed(req) {
+//     'GET /feed'(req) {
 //       const { socket, response } = upgradeWebSocket(req)
 //       socket.onmessage = e => socket.send(`echo ${e.data}`)
 //       return response
 //     },
 //   }
 //
-// How it goes. The server's 'upgrade' event for a path under /api/routes/<name> (server.ts, once the
-// origin and the token are checked) comes to upgradeRoute, which makes a web Request of it and
-// notes the Request in `requests`, with its connection. The route calls upgradeWebSocket(req): a
+// How it goes. The server's 'upgrade' event for a path under /api/<plugin>/ (server.ts, once the
+// origin and, unless the route says auth: false, the token are checked) comes to upgradeRoute,
+// which makes a web Request of it and notes the Request in `requests`, with its connection. The route calls upgradeWebSocket(req): a
 // Request not noted there (a plain fetch, `workpad fetch`) is an error, as in Deno; else it makes a
 // socket that isn't connected yet and a Response that stands for the upgrade, noted in
 // `responses`. Node can't make a Response of status 101, so the marker is a plain one: the 101 is
@@ -20,14 +20,14 @@
 // down; a route that throws, or returns the marker of another Request, answers 500.
 //
 // The notes are kept on globalThis, not in this module: a config imports `@bigmistqke/workpad`
-// under a URL of its own version (load.ts), so its upgradeWebSocket is another copy of this module
-// than the server's, and the two must share them.
+// under a URL of its own version (load.ts), and so does every load of the built-in plugins, so their
+// upgradeWebSocket is another copy of this module than the server's, and the two must share them.
 //
 // Text only, as ws.ts is: `send` takes a string, and binary messages from the browser are dropped.
 import { STATUS_CODES, type IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { accept, type Socket } from './ws.ts'
-import { headersOf, type NamedRoute } from './routes.ts'
+import { headersOf, type Handler } from './routes.ts'
 
 /** An upgrade request a route is answering: its connection, and the socket once upgradeWebSocket made it. */
 interface Pending {
@@ -202,12 +202,13 @@ export function upgradeWebSocket(req: Request): { socket: WorkpadWebSocket; resp
 }
 
 /**
- * Answer an upgrade request with a config's route: the Request it is given, the socket upgradeWebSocket
- * made connected once the route returns its Response, or the route's answer written as HTTP. Gives
- * the connected socket, or null when there is none.
+ * Answer an upgrade request with a route: the Request it is given, the socket upgradeWebSocket made
+ * connected once the route returns its Response, or the route's answer written as HTTP. `name` says
+ * which route, in an error. Gives the connected socket, or null when there is none.
  */
 export async function upgradeRoute(
-  route: NamedRoute,
+  name: string,
+  handler: Handler,
   req: IncomingMessage,
   conn: Duplex,
   head: Buffer,
@@ -225,11 +226,11 @@ export async function upgradeRoute(
   notes.requests.set(request, pending)
   const error = (why: string) => {
     pending.made?.fail()
-    return answer(conn, Response.json({ error: `route ${route.name}: ${why}` }, { status: 500 }))
+    return answer(conn, Response.json({ error: `route ${name}: ${why}` }, { status: 500 }))
   }
   let out: unknown
   try {
-    out = await route.handler(request)
+    out = await handler(request)
   } catch (err) {
     await error((err as Error)?.message ?? String(err))
     return null

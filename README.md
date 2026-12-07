@@ -515,10 +515,9 @@ optional:
 
 ```ts
 // .workpad/config.ts
-import { defineConfig, sse, upgradeWebSocket } from '@bigmistqke/workpad'
+import { defineConfig } from '@bigmistqke/workpad'
 import terminal from '@bigmistqke/workpad/terminal'
 import code from '@bigmistqke/workpad/code'
-import { execSync } from 'node:child_process'
 
 export default defineConfig({
   name: 'my-project',            // shown in titles (default: the folder name)
@@ -529,26 +528,6 @@ export default defineConfig({
   style: new URL('./site.css', import.meta.url),   // a stylesheet on every page, after the others
   files: true,                   // serve and watch the rest of the project at /-/ (default: true, or its machine config entry's files)
   build: { pages: ['docs/**/*.md'] },   // what `workpad build` makes (see Building a site)
-  routes: {                      // the project's own routes: `workpad fetch open-mrs`
-    'open-mrs': Object.assign(
-      () => Response.json(JSON.parse(execSync('glab mr list --output json', { encoding: 'utf8' }))),
-      { description: 'the open merge requests' },   // what `workpad help` says of it
-    ),
-    // a stream of server-sent events: each send() an event, until the reader goes
-    clock: () => sse(async (send, signal) => {
-      while (!signal.aborted) {
-        send({ now: new Date().toISOString() })
-        await new Promise(r => setTimeout(r, 1000))
-      }
-    }),
-    // a WebSocket, as Deno's: what a page holds open (new WebSocket(api.url('/api/routes/feed')))
-    feed(req) {
-      const { socket, response } = upgradeWebSocket(req)
-      socket.onopen = () => socket.send('hi')
-      socket.onmessage = e => socket.send(`echo ${e.data}`)
-      return response
-    },
-  },
   roles: {                       // what an agent given a role hears (see Roles)
     coordinator: { hears: '*' },
     worker: { hears: ['jobs/{job}/', 'own'] },
@@ -556,54 +535,122 @@ export default defineConfig({
 })
 ```
 
-`routes` are the project's own routes: each a function that takes a web
-`Request` and returns a `Response` (or a promise of one), like `fetch`
-turned around. The server mounts each at `/api/routes/<name>`, and only
-answers a request with the project's token: a route is the project's own
-code. What follows the name, a sub-path and a query, stays in the
-Request's URL (`commits?n=5` → `new URL(req.url).searchParams.get('n')`),
-and so does a body (`await req.json()`). A Response's body is sent as it
-comes: `sse(async (send, signal) => …)`, from `@bigmistqke/workpad`, makes
-one of server-sent events, each `send(value)` an event whose data is
+### Routes of the project's own
+
+A route is always a plugin's. For one of the project's own, write the
+plugin inline in the config: it needs only a name and its routes.
+
+```ts
+// .workpad/config.ts
+import { defineConfig, definePlugin, json, route, sse, upgradeWebSocket } from '@bigmistqke/workpad'
+import { execSync } from 'node:child_process'
+
+const mrs = definePlugin({
+  name: 'mrs',
+  setup: () => ({
+    routes: {
+      // GET /api/mrs: `workpad fetch mrs`
+      'GET /': route({ description: 'the open merge requests' }, () =>
+        Response.json(JSON.parse(execSync('glab mr list --output json', { encoding: 'utf8' }))),
+      ),
+      // JSON in and out, its fields checked before it runs: POST /api/mrs/note
+      'POST /note': json({ body: { mr: 'number', text: 'string' } }, ({ body }) => ({ noted: body.mr })),
+      // a stream of server-sent events: each send() an event, until the reader goes
+      'GET /clock': () =>
+        sse(async (send, signal) => {
+          while (!signal.aborted) {
+            send({ now: new Date().toISOString() })
+            await new Promise(r => setTimeout(r, 1000))
+          }
+        }),
+      // a WebSocket, as Deno's: what a page holds open (new WebSocket(api.url('/api/mrs/feed')))
+      'GET /feed'(req) {
+        const { socket, response } = upgradeWebSocket(req)
+        socket.onopen = () => socket.send('hi')
+        socket.onmessage = e => socket.send(`echo ${e.data}`)
+        return response
+      },
+    },
+  }),
+})
+
+export default defineConfig({ plugins: [mrs] })
+```
+
+A route is a function that takes a web `Request` and returns a `Response`
+(or a promise of one), like `fetch` turned around, keyed by its method and
+path. A plugin's routes are mounted under its name, at `/api/<plugin>/…`:
+`'POST /note'` is `/api/mrs/note`, `'GET /'` is `/api/mrs` itself. A path
+ending in `/*` takes that path and every one below it (`'GET /files/*'`:
+`/files`, `/files/a/b`); an exact path comes first, then the longest `/*`.
+The method is `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, or `*` for any. The
+Request's URL is the whole one asked for, its sub-path and query in it
+(`new URL(req.url).searchParams.get('n')`), and so is a body (`await
+req.json()`). A route gets a second argument too, its context: the project,
+the plugin's folder, the config, the project's state (`wp`) and whether the
+request carries the project's token (`authorized`).
+
+A route needs the project's token, from the cookie a link from the command
+line sets or the `x-workpad-token` header, and the server refuses a request
+without it before the route runs. One that any page of the reader's may ask,
+and that runs nothing (the chat's message, a picture pasted into it), says
+`auth: false`. `route({ description, auth }, fn)` sets both; a
+`description` is what `workpad docs` says of the route.
+
+`json({ description, auth, body, query, raw }, fn)` makes a route that takes
+and answers JSON. The query's and the body's fields are checked against
+their types (`'string'`, `'number'`, `'boolean'`, `'string[]'`, with `?`
+when optional; any other field is refused) before `fn({ body, query, req,
+ctx })` runs, and a wrong one answers 400 with why. What `fn` returns is
+sent as JSON (`{ ok: true }` for nothing), a Response as it is, and an
+error it throws as `{ error }` with the error's `status` (`failure(message,
+404)` makes one). `raw: true` reads no body: `fn` reads `req` itself (an
+upload's bytes).
+
+A Response's body is sent as it comes: `sse(async (send, signal) => …)`
+makes one of server-sent events, each `send(value)` an event whose data is
 `value` as JSON, ending when the function returns or the reader goes
-(`signal` aborts). A name is letters, digits, `-` and `_`; a `description`
-on the function is what `workpad help` says of it.
+(`signal` aborts).
 
 A page that holds a connection open asks for a WebSocket, not a stream:
-`upgradeWebSocket(req)`, from `@bigmistqke/workpad`, has the shape of
-Deno's `Deno.upgradeWebSocket`. It gives the `socket`, not yet open, and
-the `response` the route returns; once it does, the server answers the
-upgrade and the socket opens (what was sent before then goes first). The
-socket is the browser's WebSocket turned around: `send(text)`,
-`close(code?, reason?)`, `readyState`, `onopen`, `onmessage` (`e.data` is
-a string), `onclose` (`e.code`, `e.reason`), `onerror`, and
-`addEventListener` for each. Why not `sse()` for this: a browser keeps at
-most six HTTP/1.1 connections to an origin, every workpad tab shares one,
-and each open stream holds one of the six; WebSockets don't count. The
-upgrade is checked as a route's request is (the project's token, from
-the cookie or `x-workpad-token`) and its origin as the page's own
-channel's. Text only: `send` takes a string, and binary messages from the
-browser are dropped; a message is at most 1 MiB, a longer one closes the
-socket with 1009. A route that returns any other Response turns the
-upgrade down with it, and `upgradeWebSocket` on a request that isn't an
-upgrade (`fetch`, `workpad fetch`) throws, as in Deno. The sockets close
-when the server stops.
+`upgradeWebSocket(req)` has the shape of Deno's `Deno.upgradeWebSocket`. It
+gives the `socket`, not yet open, and the `response` the route returns; once
+it does, the server answers the upgrade and the socket opens (what was sent
+before then goes first). The socket is the browser's WebSocket turned
+around: `send(text)`, `close(code?, reason?)`, `readyState`, `onopen`,
+`onmessage` (`e.data` is a string), `onclose` (`e.code`, `e.reason`),
+`onerror`, and `addEventListener` for each. Why not `sse()` for this: a
+browser keeps at most six HTTP/1.1 connections to an origin, every workpad
+tab shares one, and each open stream holds one of the six; WebSockets don't
+count. An upgrade goes to the `GET` route of its path, checked as its
+request is (the token, unless the route says `auth: false`), and its origin
+always, as the page's own channel's: a WebSocket has no CORS. Text only:
+`send` takes a string, and binary messages from the browser are dropped; a
+message is at most 1 MiB, a longer one closes the socket with 1009. A route
+that returns any other Response turns the upgrade down with it, and
+`upgradeWebSocket` on a request that isn't an upgrade (`fetch`, `workpad
+fetch`) throws, as in Deno. The sockets close when the server stops.
 
-The command line reaches a route with `workpad fetch`, with curl's flags;
-`@workpad/…` there is workpad's own API:
+The command line reaches a plugin's route with `workpad fetch
+<plugin>/<path>`, with curl's flags; `@workpad/…` there is workpad's own
+API:
 
 ```sh
-workpad fetch 'open-mrs'
-workpad fetch clock                         # one event's data per line, as they come
-git diff | workpad fetch review -X POST -d @- -H 'content-type: text/plain'
+workpad fetch mrs
+workpad fetch mrs/clock                     # one event's data per line, as they come
+workpad fetch mrs/note -d '{"mr":12,"text":"looks good"}'
 workpad fetch '@workpad/forms?state=open'   # workpad's API, with the project's token
 ```
 
 `-X` is the method, `-d` the body (`-d @file`, `-d @-` for standard
 input; a body makes it a POST), `-H` a header, as often as needed. The
-body is printed as it comes; an answer that isn't 2xx goes to standard
-error, and it exits 1. `workpad help` lists the config's routes. A
-plugin's browser code asks one at `api.url('/api/routes/<name>')`.
+request carries the project's token. The body is printed as it comes; an
+answer that isn't 2xx goes to standard error, and it exits 1. `workpad
+docs <plugin>` lists its routes. A plugin's browser code asks one at
+`api.url('/api/<plugin>/…')`.
+
+A plugin can't be named like a path of workpad's own API (`forms`,
+`events`, `page`, `status`, …), which its routes would be mounted over.
 
 ### Roles: who hears what
 

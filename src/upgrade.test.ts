@@ -1,4 +1,4 @@
-// A config route that answers with a WebSocket (upgradeWebSocket): through upgradeRoute on a plain
+// A plugin's route that answers with a WebSocket (upgradeWebSocket): through upgradeRoute on a plain
 // HTTP server, then through a project's server, with its token and origin checks.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -7,19 +7,20 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
-import { serveRoute, type NamedRoute } from './routes.ts'
+import { serveRoute, type Handler } from './routes.ts'
 import { upgradeRoute, upgradeWebSocket } from './upgrade.ts'
 import { project as projectAt } from './config.ts'
 import { createServer } from './server.ts'
 
 /** A server whose one route answers both requests and upgrades. */
-async function serving(handler: NamedRoute['handler']) {
-  const route: NamedRoute = { name: 't', description: '', handler }
-  const server = http.createServer((req, res) => void serveRoute(route, req, res, `http://${req.headers.host}`))
+async function serving(handler: (req: Request) => Response | Promise<Response>) {
+  const server = http.createServer(
+    (req, res) => void serveRoute('t', handler as Handler, req, res, `http://${req.headers.host}`),
+  )
   const conns = new Set<import('node:stream').Duplex>()
   server.on('upgrade', (req, conn, head) => {
     conns.add(conn)
-    void upgradeRoute(route, req, conn, head, `http://${req.headers.host}`)
+    void upgradeRoute('t', handler as Handler, req, conn, head, `http://${req.headers.host}`)
   })
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -92,12 +93,12 @@ test('upgradeWebSocket: echo both ways, the Request has the sub-path and query, 
     return response
   })
   t.after(s.close)
-  const c = client(`${s.ws}/api/routes/t/sub?n=5`)
+  const c = client(`${s.ws}/api/t/sub?n=5`)
   assert.equal(await c.opened, true)
   c.ws.send('one')
   c.ws.send('two')
   assert.deepEqual(await c.received(3), ['hi 1', 'echo one', 'echo two'])
-  assert.equal(new URL(url).pathname, '/api/routes/t/sub')
+  assert.equal(new URL(url).pathname, '/api/t/sub')
   assert.equal(new URL(url).searchParams.get('n'), '5')
   c.ws.close(4000, 'done')
   await c.closed
@@ -122,7 +123,7 @@ test('upgradeWebSocket: what is sent before it opens arrives first; addEventList
     return response
   })
   t.after(s.close)
-  const c = client(`${s.ws}/api/routes/t`)
+  const c = client(`${s.ws}/api/t`)
   assert.equal(await c.opened, true)
   c.ws.send('x')
   assert.deepEqual(await c.received(3), ['early', 'opened', 'heard x'])
@@ -137,7 +138,7 @@ test('upgradeWebSocket: a socket closed before it opens closes with its code', a
     return response
   })
   t.after(s.close)
-  const c = client(`${s.ws}/api/routes/t`)
+  const c = client(`${s.ws}/api/t`)
   assert.deepEqual(await c.closed, { code: 4001, reason: 'not now' })
 })
 
@@ -156,19 +157,19 @@ test('a route that answers an upgrade with another Response turns it down with t
     return new Response('not today', { status: 429, headers: { 'x-why': 'busy' } })
   })
   t.after(s.close)
-  const plain = await handshake(`${s.at}/api/routes/t`)
+  const plain = await handshake(`${s.at}/api/t`)
   assert.equal(plain.status, 429)
   assert.equal(plain.body, 'not today')
   assert.equal(plain.headers['x-why'], 'busy')
   assert.equal(plain.headers.connection, 'close')
-  assert.equal((await handshake(`${s.at}/api/routes/t?kind=other`)).status, 429)
+  assert.equal((await handshake(`${s.at}/api/t?kind=other`)).status, 429)
   assert.equal(failed, 'error close 1006')
-  const thrown = await handshake(`${s.at}/api/routes/t?kind=throw`)
+  const thrown = await handshake(`${s.at}/api/t?kind=throw`)
   assert.equal(thrown.status, 500)
   assert.match(JSON.parse(thrown.body).error, /route t: no socket for you/)
-  assert.match(JSON.parse((await handshake(`${s.at}/api/routes/t?kind=nothing`)).body).error, /not a Response/)
+  assert.match(JSON.parse((await handshake(`${s.at}/api/t?kind=nothing`)).body).error, /not a Response/)
   // and the browser's WebSocket sees a refusal
-  assert.equal(await client(`${s.ws}/api/routes/t`).opened, false)
+  assert.equal(await client(`${s.ws}/api/t`).opened, false)
 })
 
 test("a route that returns another request's upgrade answers 500", async t => {
@@ -182,34 +183,39 @@ test("a route that returns another request's upgrade answers 500", async t => {
     return first
   })
   t.after(s.close)
-  void handshake(`${s.at}/api/routes/t`).catch(() => {})
+  void handshake(`${s.at}/api/t`).catch(() => {})
   await new Promise(r => setTimeout(r, 50))
-  const second = await handshake(`${s.at}/api/routes/t`)
+  const second = await handshake(`${s.at}/api/t`)
   assert.equal(second.status, 500)
   assert.match(JSON.parse(second.body).error, /another request's upgradeWebSocket/)
 })
 
 test('upgradeWebSocket outside an upgrade throws, as in Deno: a plain request answers 500 with why', async t => {
-  assert.throws(() => upgradeWebSocket(new Request('http://localhost/api/routes/t')), /isn't a WebSocket upgrade/)
+  assert.throws(() => upgradeWebSocket(new Request('http://localhost/api/t')), /isn't a WebSocket upgrade/)
   const s = await serving(req => upgradeWebSocket(req).response)
   t.after(s.close)
-  const res = await fetch(`${s.at}/api/routes/t`)
+  const res = await fetch(`${s.at}/api/t`)
   assert.equal(res.status, 500)
   assert.match((await res.json()).error, /isn't a WebSocket upgrade; open the route with new WebSocket/)
 })
 
-// Through a project's server: its config imports upgradeWebSocket from the package, and the server
-// checks the token and the origin before the route runs.
+// Through a project's server: a plugin written inline in its config imports upgradeWebSocket from the
+// package, and the server checks the origin, and the token unless the route says auth: false, before
+// the route runs.
 
-const CONFIG = `import { upgradeWebSocket } from '@bigmistqke/workpad'
+const CONFIG = `import { definePlugin, route, upgradeWebSocket } from '@bigmistqke/workpad'
+const echo = (req) => {
+  const { socket, response } = upgradeWebSocket(req)
+  socket.onmessage = e => socket.send('echo ' + e.data)
+  return response
+}
 export default {
-  routes: {
-    echo(req) {
-      const { socket, response } = upgradeWebSocket(req)
-      socket.onmessage = e => socket.send('echo ' + e.data)
-      return response
-    },
-  },
+  plugins: [
+    definePlugin({
+      name: 'echo',
+      setup: () => ({ routes: { 'GET /': echo, 'GET /open': route({ auth: false }, echo) } }),
+    }),
+  ],
 }
 `
 
@@ -229,25 +235,35 @@ after(() => {
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
-test("a project's route: a WebSocket with the token, refused without it or from another site", async () => {
-  const c = client(`${base}/api/routes/echo`, { 'x-workpad-token': 'secret' })
+test("a plugin's route: a WebSocket with the token, refused without it or from another site", async () => {
+  const c = client(`${base}/api/echo`, { 'x-workpad-token': 'secret' })
   assert.equal(await c.opened, true)
   c.ws.send('hello')
   assert.deepEqual(await c.received(1), ['echo hello'])
   c.ws.close()
 
   const http = base.replace(/^ws/, 'http')
-  assert.equal((await handshake(`${http}/api/routes/echo`)).status, 403, 'no token')
+  assert.equal((await handshake(`${http}/api/echo`)).status, 403, 'no token')
   assert.equal(
-    (await handshake(`${http}/api/routes/echo`, { 'x-workpad-token': 'secret', origin: 'https://example.com' })).status,
+    (await handshake(`${http}/api/echo`, { 'x-workpad-token': 'secret', origin: 'https://example.com' })).status,
     403,
     'another site',
   )
-  assert.equal((await handshake(`${http}/api/routes/none`, { 'x-workpad-token': 'secret' })).status, 404)
-  assert.equal(await client(`${base}/api/routes/echo`).opened, false)
+  assert.equal((await handshake(`${http}/api/echo/none`, { 'x-workpad-token': 'secret' })).status, 404)
+  assert.equal(await client(`${base}/api/echo`).opened, false)
 })
 
-test("a project's route sockets close when its server stops", async () => {
+test("a plugin's route with auth: false: a WebSocket without the token, but never from another site", async () => {
+  const c = client(`${base}/api/echo/open`)
+  assert.equal(await c.opened, true)
+  c.ws.send('hi')
+  assert.deepEqual(await c.received(1), ['echo hi'])
+  c.ws.close()
+  const http = base.replace(/^ws/, 'http')
+  assert.equal((await handshake(`${http}/api/echo/open`, { origin: 'https://example.com' })).status, 403)
+})
+
+test("a plugin route's sockets close when its server stops", async () => {
   const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-upgrade-'))
   fs.mkdirSync(path.join(dir2, '.workpad', 'pages'), { recursive: true })
   fs.writeFileSync(path.join(dir2, '.workpad', 'config.ts'), CONFIG)
@@ -257,7 +273,7 @@ test("a project's route sockets close when its server stops", async () => {
   h.on('upgrade', (req, conn, head) => s.upgrade(req, conn, head))
   await new Promise<void>(r => h.listen(0, '127.0.0.1', r))
   try {
-    const c = client(`ws://127.0.0.1:${(h.address() as AddressInfo).port}/api/routes/echo`, {
+    const c = client(`ws://127.0.0.1:${(h.address() as AddressInfo).port}/api/echo`, {
       'x-workpad-token': 'secret',
     })
     assert.equal(await c.opened, true)

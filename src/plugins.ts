@@ -1,20 +1,27 @@
 // Plugins' routes and commands: declared, so the core mounts them under the plugin's name,
 // checks the token and the arguments before a plugin's code runs, and lists them in the help
 // and the docs. Two plugins can't collide: everything a plugin declares lives under its name,
-// and names are unique (and can't be a built-in command).
+// and names are unique (and can't be a built-in command, nor a path of the core's API).
 //
-//   routes:   { 'GET /status': { description, auth, query, run } }   → GET /api/<plugin>/status
+//   routes:   { 'GET /status': (req, ctx) => Response }               → GET /api/<plugin>/status
 //   commands: { '': { description, args, options, run }, stop: {…} } → workpad <plugin> [stop]
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Command, FieldType, Plugin, Route } from './define.ts'
+import type { Command, FieldType, Plugin, PluginRoute, RouteContext } from './define.ts'
+import { serveRoute } from './routes.ts'
 
 /** A route as mounted: its method and full path, and the plugin it is from. */
 export interface MountedRoute {
+  /** GET, POST, …, or * for any */
   method: string
+  /** `/api/<plugin>/<path>`, without a trailing slash */
   path: string
-  route: Route
+  /** declared with `/*`: takes every path below its own too */
+  prefix: boolean
+  route: PluginRoute
   plugin: string
+  /** as declared: `GET /feed/*` */
+  key: string
 }
 
 /** A plugin's command as the command line offers it: `workpad <plugin> [sub]`. */
@@ -40,7 +47,7 @@ const TYPES: Record<BaseType, (v: unknown) => boolean> = {
   'string[]': v => Array.isArray(v) && v.every(x => typeof x === 'string'),
 }
 
-function parseType(spec: FieldType | string, where: string): { type: BaseType; optional: boolean } {
+export function parseType(spec: FieldType | string, where: string): { type: BaseType; optional: boolean } {
   const optional = spec.endsWith('?')
   const type = optional ? spec.slice(0, -1) : spec
   if (!(type in TYPES))
@@ -49,7 +56,7 @@ function parseType(spec: FieldType | string, where: string): { type: BaseType; o
 }
 
 /** What is wrong with `value` against `spec` ({ name: 'string?' }), or null. Unknown fields are wrong too. */
-function checkFields(spec: Record<string, FieldType> = {}, input: unknown = {}, where: string): string | null {
+export function checkFields(spec: Record<string, FieldType> = {}, input: unknown = {}, where: string): string | null {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) return `${where} must be an object`
   const value = input as Record<string, unknown>
   for (const [name, s] of Object.entries(spec)) {
@@ -65,7 +72,7 @@ function checkFields(spec: Record<string, FieldType> = {}, input: unknown = {}, 
 }
 
 /** Query strings are text: a number or boolean in the spec is read from it. */
-function fromQuery(spec: Record<string, FieldType> = {}, params: URLSearchParams): Record<string, unknown> {
+export function fromQuery(spec: Record<string, FieldType> = {}, params: URLSearchParams): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [name, value] of params) {
     const field = spec[name]
@@ -76,46 +83,93 @@ function fromQuery(spec: Record<string, FieldType> = {}, params: URLSearchParams
 }
 
 // ---- routes ------------------------------------------------------------------------------------
+// A route is found by its path, then its method. A key's path is matched as it is (`'POST /prune'`
+// is /api/chat/prune, `'GET /'` /api/chat itself), or, ending in `/*`, with everything below it
+// (`'GET /feed/*'`: /feed, /feed/a/b). An exact path comes before a `/*` one, and of those the longest
+// first: a route's own path is never taken by a wider one, and a typo under a plugin with no `/*`
+// route is still a 404. What follows the route's path stays in the Request's URL.
 
-const ROUTE = /^(GET|POST|PUT|PATCH|DELETE) (\/[\w\-/]*)$/
+const ROUTE = /^(GET|POST|PUT|PATCH|DELETE|\*) (\/[\w\-/.]*)$/
+
+/**
+ * The paths below /api/ the core answers itself (server.ts): a plugin can't be named like one, as
+ * its routes would be mounted over the core's.
+ */
+export const CORE_API = new Set([
+  'health',
+  'events',
+  'scroll',
+  'markdown',
+  'blocks',
+  'messages',
+  'projects',
+  'pages',
+  'forms',
+  'chats',
+  'subscriptions',
+  'agents',
+  'handled',
+  'page',
+  'move',
+  'anchors',
+  'stream',
+  'docs',
+  'status',
+  'listeners',
+  'stamps',
+  'handed-out',
+  'listen',
+  'channels',
+  'channel',
+  'ping',
+  'render',
+  'watch',
+  'live',
+])
 
 /** A plugin's routes, checked and mounted under /api/<name>/. Throws on a malformed one. */
-export function mountRoutes(name: string, routes: Record<string, Route> = {}): MountedRoute[] {
+export function mountRoutes(name: string, routes: Record<string, PluginRoute> = {}): MountedRoute[] {
   const table: MountedRoute[] = []
   for (const [key, route] of Object.entries(routes)) {
-    const m = ROUTE.exec(key)
-    if (!m) throw new Error(`plugin ${name}: route "${key}" must look like "GET /path"`)
-    if (typeof route?.run !== 'function') throw new Error(`plugin ${name}: route "${key}" has no run function`)
+    // `/*` at its end: the path before it, and all below
+    const prefix = key.endsWith('/*')
+    const m = ROUTE.exec(prefix ? key.slice(0, -1) : key)
+    if (!m)
+      throw new Error(`plugin ${name}: route "${key}" must look like "GET /path" (or "* /path", or "GET /path/*" for all below it)`)
+    if (typeof route !== 'function')
+      throw new Error(`plugin ${name}: route "${key}" is a function, (req, ctx) => Response (json(…) makes one)`)
     for (const [field, spec] of Object.entries({ ...route.body, ...route.query }))
       parseType(spec, `plugin ${name}, route "${key}", ${field}`)
     const [, method, at] = m as unknown as [string, string, string]
-    const path = `/api/${name}${at === '/' ? '' : at.replace(/\/$/, '')}`
-    if (table.some(r => r.method === method && r.path === path))
+    const path = `/api/${name}${at.replace(/\/+$/, '')}`
+    if (table.some(r => r.method === method && r.path === path && r.prefix === prefix))
       throw new Error(`plugin ${name}: route "${key}" is declared twice`)
-    table.push({ method, path, route, plugin: name })
+    table.push({ method, path, prefix, route, plugin: name, key })
   }
   return table
 }
 
-function readJson(req: IncomingMessage): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    let body = ''
-    req.on('data', (c: Buffer) => {
-      body += c
-      if (body.length > 1e6) {
-        reject(new Error('body too large'))
-        req.destroy()
-      }
-    })
-    req.on('end', () => {
-      try {
-        resolve(body ? JSON.parse(body) : {})
-      } catch {
-        reject(new Error('the body is not JSON'))
-      }
-    })
-    req.on('error', reject)
+/**
+ * The route a request's path and method go to, from every plugin's: null when no route's path
+ * takes the path; `{ allow }` when some do, but none for its method.
+ */
+export function findRoute(
+  table: MountedRoute[],
+  pathname: string,
+  method: string,
+): { hit: MountedRoute } | { allow: string[] } | null {
+  const p = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+  const takes = table.filter(r => r.path === p || (r.prefix && p.startsWith(r.path + '/')))
+  if (!takes.length) return null
+  const hits = takes.filter(r => r.method === method || r.method === '*')
+  if (!hits.length) return { allow: [...new Set(takes.map(r => r.method))] }
+  // exact before /*, the longer before the shorter, a method named before *
+  const rank = (r: MountedRoute) => [r.path === p && !r.prefix ? 1 : 0, r.path.length, r.method === '*' ? 0 : 1]
+  hits.sort((a, b) => {
+    const [x, y] = [rank(a), rank(b)]
+    return y[0]! - x[0]! || y[1]! - x[1]! || y[2]! - x[2]!
   })
+  return { hit: hits[0]! }
 }
 
 const json = (res: ServerResponse, status: number, data: unknown) => {
@@ -123,11 +177,16 @@ const json = (res: ServerResponse, status: number, data: unknown) => {
   res.end(JSON.stringify(data))
 }
 
+/** Does this route need the project's token? Every one does, but one that says `auth: false`. */
+export const needsToken = (route: PluginRoute) => route.auth !== false
+
+export const TOKEN_NEEDED =
+  "this needs the project's token: open a link from the command line, or send x-workpad-token"
+
 /**
- * Answer a request with the route it matches: false when none does. The core checks the token
- * (`auth`), the query and the body before the route's code runs. A route returns what is sent as
- * JSON; a stream route (`stream: true`) writes to `res` itself. An error it throws is sent with its
- * `status` (default 500).
+ * Answer a request with the route it goes to: false when none does. The core checks the token
+ * (unless the route says `auth: false`) before the route's code runs; `context` is what the route
+ * gets with the Request.
  */
 export async function dispatch(
   table: MountedRoute[],
@@ -135,64 +194,38 @@ export async function dispatch(
   res: ServerResponse,
   url: URL,
   authorized: (req: IncomingMessage) => boolean,
+  context: (hit: MountedRoute) => RouteContext,
 ): Promise<boolean> {
-  const forPath = table.filter(r => r.path === url.pathname)
-  if (!forPath.length) return false
-  const hit = forPath.find(r => r.method === req.method)
-  if (!hit) {
-    res.setHeader('allow', forPath.map(r => r.method).join(', '))
-    json(res, 405, { error: `use ${forPath.map(r => r.method).join(' or ')}` })
+  const found = findRoute(table, url.pathname, req.method ?? 'GET')
+  if (!found) return false
+  if ('allow' in found) {
+    res.setHeader('allow', found.allow.join(', '))
+    json(res, 405, { error: `use ${found.allow.join(' or ')}` })
     return true
   }
-  const { route } = hit
-  if (route.auth && !authorized(req)) {
-    json(res, 403, {
-      error: "this needs the project's token: open a link from the command line, or send x-workpad-token",
-    })
+  const { hit } = found
+  if (needsToken(hit.route) && !authorized(req)) {
+    json(res, 403, { error: TOKEN_NEEDED })
     return true
   }
-  try {
-    const query = fromQuery(route.query, url.searchParams)
-    const queryError = route.query ? checkFields(route.query, query, 'query') : null
-    if (queryError) {
-      json(res, 400, { error: queryError })
-      return true
-    }
-    let body: Record<string, unknown> = {}
-    if (hit.method !== 'GET' && hit.method !== 'DELETE' && !route.raw) {
-      const input = await readJson(req)
-      const bodyError = checkFields(route.body, input, 'body')
-      if (bodyError) {
-        json(res, 400, { error: bodyError })
-        return true
-      }
-      body = input as Record<string, unknown>
-    }
-    if (route.stream) {
-      await route.run({ body, query, req, res })
-      return true
-    }
-    const out = await route.run({ body, query, req })
-    json(res, 200, out ?? { ok: true })
-  } catch (err) {
-    if (res.headersSent) {
-      res.end()
-      return true
-    }
-    const e = err as { status?: number; message?: string } | null
-    json(res, e?.status ?? 500, { error: e?.message ?? String(err) })
-  }
+  const ctx = context(hit)
+  await serveRoute(
+    `${hit.plugin} ${hit.key}`,
+    request => hit.route(request, ctx),
+    req,
+    res,
+    `http://${req.headers.host ?? 'localhost'}`,
+  )
   return true
 }
 
-/** The routes for the docs: method, path, what it does, what it takes. */
+/** The routes for the docs: method, path, what it does, whether it needs the token, what it takes. */
 export const describeRoutes = (table: MountedRoute[]) =>
-  table.map(({ method, path, route }) => ({
+  table.map(({ method, path, prefix, route }) => ({
     method,
-    path,
+    path: prefix ? `${path}/*` : path,
     description: route.description ?? '',
-    auth: !!route.auth,
-    stream: !!route.stream,
+    auth: needsToken(route),
     body: route.body ?? null,
     query: route.query ?? null,
   }))

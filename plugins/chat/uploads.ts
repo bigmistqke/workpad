@@ -7,7 +7,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
-import type { IncomingMessage } from 'node:http'
 import type { WpEvent } from '../../src/define.ts'
 
 /** The pictures a chat takes, by content type: the extension each is kept under. */
@@ -99,26 +98,22 @@ export function uploadedFile(wp: string, name: unknown): string | null {
   return fs.existsSync(file) ? file : null
 }
 
-/** The body of an upload request, refused once it is larger than MAX_UPLOAD. */
-export function readUpload(req: IncomingMessage): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const tooLarge = () => {
-      // the rest is read and dropped, so the browser hears why rather than a broken connection
-      req.removeAllListeners('data')
-      req.resume()
-      reject(new UploadError(`the picture is larger than ${MAX_UPLOAD / 1024 / 1024} MB`, 413))
-    }
-    if (Number(req.headers['content-length']) > MAX_UPLOAD) return tooLarge()
-    const chunks: Buffer[] = []
-    let size = 0
-    req.on('data', (c: Buffer) => {
+/**
+ * The body of an upload request, refused once it is larger than MAX_UPLOAD. What is beyond that is
+ * read and dropped, so the browser hears why rather than a broken connection.
+ */
+export async function readUpload(req: Request): Promise<Uint8Array> {
+  const tooLarge = () => new UploadError(`the picture is larger than ${MAX_UPLOAD / 1024 / 1024} MB`, 413)
+  const declared = Number(req.headers.get('content-length'))
+  const chunks: Uint8Array[] = []
+  let size = 0
+  if (req.body)
+    for await (const c of req.body as unknown as AsyncIterable<Uint8Array>) {
       size += c.length
-      if (size > MAX_UPLOAD) tooLarge()
-      else chunks.push(c)
-    })
-    req.on('end', () => resolve(Buffer.concat(chunks)))
-    req.on('error', reject)
-  })
+      if (size <= MAX_UPLOAD && !(declared > MAX_UPLOAD)) chunks.push(c)
+    }
+  if (size > MAX_UPLOAD || declared > MAX_UPLOAD) throw tooLarge()
+  return Buffer.concat(chunks)
 }
 
 /** The paths on disk of the kept pictures `text` names, each once, those that are there. */

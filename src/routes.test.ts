@@ -2,31 +2,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { configRoutes, routeOf, serveRoute, sse, type NamedRoute } from './routes.ts'
+import { serveRoute, sse, type Handler } from './routes.ts'
 import { reach } from './reach.ts'
 import { bodyOf, fetchTarget, parseFetchArgs, printResponse, sseEvents } from './fetch.ts'
 
-test('configRoutes: each a function, named with letters, digits, - and _; its description from the function', () => {
-  const commits = Object.assign(() => Response.json([]), { description: 'the last commits' })
-  const [r] = configRoutes({ commits }, 'config.ts')
-  assert.equal(r!.name, 'commits')
-  assert.equal(r!.description, 'the last commits')
-  assert.deepEqual(configRoutes(undefined, 'config.ts'), [])
-  assert.throws(() => configRoutes({ 'a b': () => new Response() }, 'config.ts'), /route "a b" in config.ts: name it/)
-  assert.throws(() => configRoutes({ x: 'nope' as any }, 'config.ts'), /a route is a function/)
-  assert.throws(() => configRoutes([] as any, 'config.ts'), /an object of functions/)
-})
-
-test('routeOf: the route a path names, and what follows its name', () => {
-  assert.deepEqual(routeOf('/api/routes/commits'), { name: 'commits', rest: '' })
-  assert.deepEqual(routeOf('/api/routes/build/log/3'), { name: 'build', rest: '/log/3' })
-  assert.equal(routeOf('/api/routes/'), null)
-  assert.equal(routeOf('/api/forms'), null)
-})
-
-test('reach: a relative URL is a route, @workpad/… the API, anything else refused', () => {
-  assert.deepEqual(reach('commits?n=5'), { kind: 'route', name: 'commits', path: '/api/routes/commits?n=5' })
-  assert.deepEqual(reach('./build/log'), { kind: 'route', name: 'build', path: '/api/routes/build/log' })
+test("reach: a relative URL is a plugin's route, @workpad/… the API, anything else refused", () => {
+  assert.deepEqual(reach('feed/latest?n=5'), { kind: 'route', plugin: 'feed', path: '/api/feed/latest?n=5' })
+  assert.deepEqual(reach('./build/log'), { kind: 'route', plugin: 'build', path: '/api/build/log' })
+  assert.deepEqual(reach('commits'), { kind: 'route', plugin: 'commits', path: '/api/commits' })
+  // the core's own API is named as such
+  assert.match((reach('forms?state=open') as { why: string }).why, /forms is workpad's own API: @workpad\/forms\?state=open/)
   assert.deepEqual(reach('@workpad/forms?state=open'), {
     kind: 'workpad',
     call: 'forms',
@@ -75,7 +60,7 @@ test("parseFetchArgs: curl's flags; a body makes a POST; headers repeat", () => 
     bodyOf('plain', () => Buffer.from('')),
     'plain',
   )
-  assert.equal(fetchTarget('commits?n=5', 'http://x:1/p'), 'http://x:1/p/api/routes/commits?n=5')
+  assert.equal(fetchTarget('feed/latest?n=5', 'http://x:1/p'), 'http://x:1/p/api/feed/latest?n=5')
   assert.equal(fetchTarget('@workpad/forms', 'http://x:1'), 'http://x:1/api/forms')
   assert.throws(() => fetchTarget('https://example.com', 'http://x:1'), /refused/)
 })
@@ -136,9 +121,10 @@ test('sse: events as they are sent; its signal aborts when the reader cancels', 
 })
 
 /** A server of one route, at an address of its own. */
-async function serving(handler: NamedRoute['handler']) {
-  const route: NamedRoute = { name: 't', description: '', handler }
-  const server = http.createServer((req, res) => void serveRoute(route, req, res, `http://${req.headers.host}`))
+async function serving(handler: (req: Request) => Response | Promise<Response>) {
+  const server = http.createServer(
+    (req, res) => void serveRoute('t', handler as Handler, req, res, `http://${req.headers.host}`),
+  )
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
   const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   return { at, close: () => new Promise(r => server.close(r)) }
@@ -158,12 +144,12 @@ test('serveRoute: the Request has the URL, query and body; the Response its stat
     )
   })
   t.after(s.close)
-  const get = await fetch(`${s.at}/api/routes/t/sub?n=5`)
+  const get = await fetch(`${s.at}/api/t/sub?n=5`)
   assert.equal(get.status, 201)
   assert.equal(get.headers.get('x-route'), 'yes')
   assert.equal(get.headers.get('cache-control'), 'no-store')
-  assert.deepEqual(await get.json(), { path: '/api/routes/t/sub', n: '5', method: 'GET', body: null })
-  const post = await fetch(`${s.at}/api/routes/t`, { method: 'POST', body: 'diff --git' })
+  assert.deepEqual(await get.json(), { path: '/api/t/sub', n: '5', method: 'GET', body: null })
+  const post = await fetch(`${s.at}/api/t`, { method: 'POST', body: 'diff --git' })
   assert.equal((await post.json()).body, 'diff --git')
 })
 

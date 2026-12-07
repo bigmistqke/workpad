@@ -123,8 +123,8 @@ outside the agents' sandboxes (\`workpad serve\` outside any project, or a login
 \`serve\` takes an older one over; commands never start it. A wait without a server waits for one.
 A page appends events {id, ts, page, type, action, data} to .workpad/events.ndjson;
 which types it sends is up to its plugins (\`workpad docs\` says). The project's plugins
-can add commands of their own, and its config routes (\`workpad fetch <route>\`); \`workpad help\`
-in a project lists them.`
+can add commands and routes of their own (\`workpad fetch <plugin>/<path>\`): \`workpad help\`
+in a project lists the commands, \`workpad docs <plugin>\` its routes.`
 
 // `workpad -C <folder> <command> …` (or `-C<folder>`): the command runs as if started there
 let argv = process.argv.slice(2)
@@ -1693,7 +1693,6 @@ switch (cmd) {
         const takes = [
           r.body && `body ${JSON.stringify(r.body)}`,
           r.query && `query ${JSON.stringify(r.query)}`,
-          r.stream && 'server-sent events',
         ]
           .filter(Boolean)
           .join(', ')
@@ -2149,11 +2148,6 @@ switch (cmd) {
       print(`\nfrom this project's plugins:\n`)
       for (const c of commands)
         print(`  workpad ${[c.name, usage(c.command)].filter(Boolean).join(' ')}\n      ${c.command.description}`)
-    }
-    const routes = project ? (await projectConfig(project)).routes : []
-    if (routes.length) {
-      print(`\nthe routes of this project's config (workpad fetch '<route>…'):\n`)
-      for (const r of routes) print(`  ${r.name}${r.description ? `\n      ${r.description}` : ''}`)
     }
     if (mine.length) console.error(`\nworkpad: ${cmd} has no command ${JSON.stringify(rest[0] ?? '')}`)
     if (!asked) process.exit(1)

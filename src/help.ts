@@ -355,11 +355,11 @@ does (\`plan\`, \`design/docking.md\`, its file); one with no file appends nothi
   },
   fetch: {
     usage: FETCH_USAGE,
-    summary: "ask one of the config's routes (`commits?n=5`) or workpad's API (`@workpad/forms`), like curl; print the answer",
-    details: `A relative URL is one of the config's routes (\`workpad help\` lists them), with its
-sub-path and query; @workpad/<call> is workpad's own API (@workpad/forms?state=open,
-@workpad/stream for the log as it grows). Anything else is refused. The project's server is started if
-it isn't running, and the request carries the project's token.
+    summary: "ask a plugin's route (`feed/latest?n=5`) or workpad's API (`@workpad/forms`), like curl; print the answer",
+    details: `A relative URL is a plugin's route, <plugin>/<path> with its query (feed/latest?n=5 is
+/api/feed/latest?n=5; \`workpad docs <plugin>\` lists its routes); @workpad/<call> is workpad's own API
+(@workpad/forms?state=open, @workpad/stream for the log as it grows). Anything else is refused. The
+project's server is started if it isn't running, and the request carries the project's token.
 
   -X <method>          the method (default GET; POST with -d)
   -d <body>            the body: text, @<file> for a file's content, @- for standard input, sent as is
@@ -368,10 +368,10 @@ it isn't running, and the request carries the project's token.
 The body is printed as it comes. A text/event-stream answer prints one event's data per line, as each
 comes, until the stream ends (or Ctrl-C). An answer that isn't 2xx goes to standard error, and it exits 1.
 
-  workpad fetch 'commits?n=5'
-  git diff | workpad fetch review -X POST -d @- -H 'content-type: text/plain'`,
+  workpad fetch 'feed/latest?n=5'
+  git diff | workpad fetch review/diff -X POST -d @- -H 'content-type: text/plain'`,
   },
-  help: { usage: '[command]', summary: "this overview, with the config's routes; with a command, its help (as <command> --help)" },
+  help: { usage: '[command]', summary: "this overview, with the plugins' commands; with a command, its help (as <command> --help)" },
 }
 
 /** What every command takes: the folder it works from. */

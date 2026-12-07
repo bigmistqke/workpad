@@ -9,7 +9,7 @@
 //   /_/docs          how to write pages here: markdown, and each plugin's docs
 //   /_/file/<path>   a file a plugin asked to serve (its client, a stylesheet)
 //   /_/auth          sets the project's token as a cookie (see auth.ts)
-//   /api/<ext>/…     a plugin's own routes (see Plugin in define.ts)
+//   /api/<plugin>/…  a plugin's own routes (see PluginRoute in define.ts), WebSockets too
 //   /api/…           the stored page, its render, events, live changes; and the API onto the
 //                    project's state (state.ts, the README's API section): its pages, forms, chats,
 //                    agents, a stream of its events, and what an agent writes (a page, a form's state)
@@ -62,8 +62,16 @@ import { checkRole, rolesOf, ROLE, sameRole } from './roles.ts'
 import type { FormDetail } from './pages/markdown.ts'
 import { html, raw } from './html.ts'
 import { createConfigLoader, pluginDir, toPath, type LoadedConfig } from './loader.ts'
-import { describeRoutes, dispatch, pluginCommands, mountRoutes, usage } from './plugins.ts'
-import { routeOf, serveRoute } from './routes.ts'
+import {
+  describeRoutes,
+  dispatch,
+  findRoute,
+  needsToken,
+  pluginCommands,
+  mountRoutes,
+  usage,
+  type MountedRoute,
+} from './plugins.ts'
 import { client, probe, type Target, type Workpad } from './api.ts'
 import { projectServer } from './running.ts'
 import { createAuth, sameSite } from './auth.ts'
@@ -112,6 +120,8 @@ import type {
   PagesSource,
   BuildConfig,
   WpEvent,
+  PluginContext,
+  RouteContext,
 } from './define.ts'
 
 const ENGINE_DIR = PACKAGE_DIR
@@ -178,7 +188,7 @@ export type { BuildResult }
 export interface WorkpadServer {
   /** answer one request */
   handle(req: IncomingMessage, res: ServerResponse): Promise<void>
-  /** answer one upgrade request (the HTTP server's 'upgrade' event): the page's live channel, or a config route's WebSocket */
+  /** answer one upgrade request (the HTTP server's 'upgrade' event): the page's live channel, or a plugin route's WebSocket */
   upgrade(req: IncomingMessage, conn: Duplex, head: Buffer): void
   /** what is open on each page (or on `page` and below), as /api/status gives it */
   status(page?: string | null): Promise<PageStatus[]>
@@ -322,16 +332,16 @@ export function createServer(
               const dataDir = pluginDir(project.wp, e.name)
               // what it serves is in its public folder: its client, named in its hooks
               const dir = c.publicDirs.get(e.name)!
-              const hooks =
-                (await e.setup?.({
-                  project: { name: project.name, dir: project.dir, wp: project.wp },
-                  dataDir,
-                  authorized: auth.authorized,
-                  config: c.config,
-                  wp: self,
-                })) ?? {}
+              const context: PluginContext = {
+                project: { name: project.name, dir: project.dir, wp: project.wp },
+                dataDir,
+                authorized: auth.authorized,
+                config: c.config,
+                wp: self,
+              }
+              const hooks = (await e.setup?.(context)) ?? {}
               const client = hooks.client != null ? inPublic(dir, hooks.client, `plugin ${e.name}: client`) : undefined
-              return { name: e.name, ...hooks, client, table: mountRoutes(e.name, hooks.routes), plugin: e }
+              return { name: e.name, ...hooks, client, table: mountRoutes(e.name, hooks.routes), plugin: e, context }
             } catch (err) {
               console.error(`plugin ${e.name}:`, err)
               return { name: e.name, table: [], plugin: e, error: err as Error }
@@ -341,6 +351,20 @@ export function createServer(
       )
     }
     return setups.get(c)!
+  }
+
+  // every plugin's routes in one table, for the set-up plugins they are of
+  const tables = new WeakMap<SetUp[], MountedRoute[]>()
+  function routeTable(hooks: SetUp[]): MountedRoute[] {
+    let table = tables.get(hooks)
+    if (!table) tables.set(hooks, (table = hooks.flatMap(h => h.table)))
+    return table
+  }
+
+  /** What a plugin's route gets with its Request (RouteContext): what its setup got, and the token's check. */
+  function routeContext(hooks: SetUp[], hit: MountedRoute, req: IncomingMessage): RouteContext {
+    const { project, dataDir, config, wp } = hooks.find(h => h.name === hit.plugin)!.context!
+    return { project, dataDir, config, wp, authorized: auth.authorized(req) }
   }
 
   // ---- the server as a client of itself -------------------------------------------------------
@@ -1499,20 +1523,9 @@ export function createServer(
       if (p.startsWith('/_/') && isWorkpadFile(p.slice(3)))
         return send(res, 200, workpadFile(p.slice(3))!, 'text/css; charset=utf-8')
       if (auth.handle(req, res, p, q)) return
-      // the config's routes: the project's own code, so only with its token
-      const named = routeOf(p)
-      if (named) {
-        const route = (await config()).routes.find(r => r.name === named.name)
-        if (!route) return sendJson(res, 404, { error: `the config has no route ${named.name}` })
-        if (!auth.authorized(req))
-          return sendJson(res, 403, {
-            error: "a route needs the project's token: open a link from the command line, or send x-workpad-token",
-          })
-        return serveRoute(route, req, res, `http://${req.headers.host ?? 'localhost'}`)
-      }
       if (p.startsWith('/api/')) {
         const hooks = await pluginHooks()
-        for (const h of hooks) if (await dispatch(h.table, req, res, url, auth.authorized)) return
+        if (await dispatch(routeTable(hooks), req, res, url, auth.authorized, hit => routeContext(hooks, hit, req))) return
         // under a plugin's name, but none of its routes
         const owner = hooks.find(h => p.startsWith(`/api/${h.name}/`) || p === `/api/${h.name}`)
         if (owner) return sendJson(res, 404, { error: `plugin ${owner.name} has no route ${req.method} ${p}` })
@@ -1852,18 +1865,16 @@ export function createServer(
 
   /**
    * An upgrade to a WebSocket: the live channel, /api/live, from a page of this server's (see
-   * ws.ts), or a config route's at /api/routes/<name> (see upgrade.ts).
+   * ws.ts), or a plugin's route under /api/<plugin>/ (see upgrade.ts).
    */
   function upgrade(req: IncomingMessage, conn: Duplex, head: Buffer) {
     const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')
     const p = decodeURIComponent(url.pathname)
-    const named = routeOf(p)
-    if (named)
-      return void upgradeToRoute(named.name, req, conn, head).catch(err => {
+    if (p !== '/api/live')
+      return void upgradeToRoute(url, req, conn, head).catch(err => {
         console.error(err)
         conn.destroy()
       })
-    if (p !== '/api/live') return refuse(conn, 404, 'Not Found')
     // no CORS for a WebSocket: any site could open one to localhost, so the origin is checked here
     if (!sameSite(req, origins())) return refuse(conn, 403, 'Forbidden')
     const socket = accept(req, conn)
@@ -1883,14 +1894,27 @@ export function createServer(
     })
   }
 
-  /** A config route's WebSocket: checked as a route's request is, and as the live channel's origin is. */
-  async function upgradeToRoute(name: string, req: IncomingMessage, conn: Duplex, head: Buffer) {
-    // no CORS for a WebSocket: the origin is checked here (authorized checks it too, with the token)
+  /**
+   * A plugin route's WebSocket: a GET upgrade to a route of the path, checked as its request is (the
+   * token, unless it says auth: false) and, always, for its origin.
+   */
+  async function upgradeToRoute(url: URL, req: IncomingMessage, conn: Duplex, head: Buffer) {
+    // no CORS for a WebSocket: any site could open one to localhost, so the origin is checked here
     if (!sameSite(req, origins())) return refuse(conn, 403, 'Forbidden')
-    const route = (await config()).routes.find(r => r.name === name)
-    if (!route) return refuse(conn, 404, 'Not Found')
-    if (!auth.authorized(req)) return refuse(conn, 403, 'Forbidden')
-    const socket = await upgradeRoute(route, req, conn, head, `http://${req.headers.host ?? 'localhost'}`)
+    const hooks = await pluginHooks()
+    const found = findRoute(routeTable(hooks), url.pathname, 'GET')
+    if (!found || 'allow' in found) return refuse(conn, 404, 'Not Found')
+    const { hit } = found
+    if (needsToken(hit.route) && !auth.authorized(req)) return refuse(conn, 403, 'Forbidden')
+    const ctx = routeContext(hooks, hit, req)
+    const socket = await upgradeRoute(
+      `${hit.plugin} ${hit.key}`,
+      request => hit.route(request, ctx),
+      req,
+      conn,
+      head,
+      `http://${req.headers.host ?? 'localhost'}`,
+    )
     if (!socket) return
     // the server stopping closes it, as it does the live channel
     const stop = () => socket.close(1001, 'the server stops')

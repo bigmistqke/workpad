@@ -633,8 +633,8 @@ that name, so two plugins can't collide:
   server, the status (`ctx.status()`) and handing out (`ctx.handOut()`).
 - `session()`: the agent session a command runs in (see Status and hooks).
 - `setup(ctx)`, run once per loaded config on the server: its `routes` are
-  mounted at `/api/<name>/…` (the core checks a route's token and arguments
-  before its code runs), `slots(req)` gives markup for its element in each of
+  mounted at `/api/<name>/…`, each `(req, ctx) => Response` (see Routes;
+  the core checks a route's token before its code runs), `slots(req)` gives markup for its element in each of
   the page's slots and for `<head>` (see Slots), and `client` is a module on
   every page. It names its files (`client`, `style`) and never writes an
   address: the site makes them. Its data goes in `.workpad/<name>/`.
@@ -758,21 +758,45 @@ code. A page that still has such a fence shows it as code. The fence
 named by a bare attribute (`fence: 'attr'`) that only it used went with
 it, and so did the config's `live`.
 
-### Routes (`routes` in the config)
+### Routes (a plugin's `routes`)
 
-The project's own code that answers requests: what a plugin's browser
-code or the command line asks of the project. They replaced the config's
-commands marked `live: true`, run without arguments and again `every:
-'30s'`: a shape of its own, which takes nothing in (one command per
-question) and can only poll.
+Code that answers requests: what a plugin's browser code or the command
+line asks of the project. Routes exist only on plugins. A route of the
+project's own is a plugin written inline in the config, a name and its
+routes. The config's own `routes` (at `/api/routes/<name>`) went with no
+shim, and so did a plugin route's `run`/`stream`/`raw` object, with its
+Node `req` and `res`: two shapes for one thing, and only one of them
+could open a WebSocket. Before them, the config had commands marked
+`live: true`, run without arguments and again `every: '30s'`: a shape of
+its own, which took nothing in and could only poll.
 
-- **A route is `req => Response`**, like `fetch` turned around: one shape
-  everyone knows. The request carries arguments (a sub-path, a query, a
-  body), so one route serves many questions; the response can stream, so a
-  route pushes each new value the moment it exists (`sse(async send =>
-  …)`), and `every` goes: a route that wants a pace writes its own loop.
-- **Routes only.** The config's `commands`, `live: true` and `every` went
-  with no shim; a command of the project's own is a plugin's.
+- **A route is `(req, ctx) => Response`**, like `fetch` turned around: one
+  shape everyone knows, and one a test calls with `new Request(…)`. The
+  request carries arguments (a sub-path, a query, a body), so one route
+  serves many questions; the response can stream, so a route pushes each
+  new value the moment it exists (`sse(async send => …)`). `ctx` is what
+  the plugin's setup got, and whether the request carries the token: the
+  place for what a route needs from the running server (the core's own
+  live channel is to be such a route).
+- **Keyed by method and path, under the plugin's name.** `'POST /prune'`
+  is `/api/chat/prune`, `'GET /'` the plugin's path itself. A path ending
+  in `/*` takes everything below it too. Matching is exact first, then the
+  longest `/*`: a route never loses its own path to a wider one, and a
+  typo under a plugin that declares no `/*` is still a 404. What follows
+  a route's path stays in the Request's URL. A plugin can't be named like
+  a path of the core's API (`forms`, `events`, `page`…), which its routes
+  would be mounted over (`CORE_API` in `src/plugins.ts`).
+- **The token by default.** A route needs the project's token unless it
+  says `auth: false`, and the core refuses before any of the plugin's code
+  runs. The default is the safe one: a route that runs code and forgets to
+  say so is still closed. A route without it is one any page of the
+  reader's may ask and that runs nothing (the chat's message, a picture
+  pasted into it).
+- **JSON is a wrapper, not a shape.** `json({ body, query, auth, raw }, fn)`
+  returns a route: it checks the fields (`FieldType`), answers 400 with
+  why, sends `fn`'s value as JSON and a thrown error as `{ error }` with
+  its `status`. The core knows nothing of it: `workpad docs` reads the
+  fields it leaves on the function.
 - **A page that holds a connection gets a WebSocket: `upgradeWebSocket(req)`**,
   with the shape of Deno's `Deno.upgradeWebSocket`, not `sse()`. A browser
   keeps at most six HTTP/1.1 connections to an origin and every workpad
@@ -785,16 +809,13 @@ question) and can only poll.
   returns it, the way Hono's node-ws and crossws do. Another Response
   turns the upgrade down as written; a plain request throws. The socket is
   the browser's WebSocket turned around, an EventTarget with `on…`
-  handlers. Text only, up to 1 MiB a message: workpad speaks JSON.
-  Checked as a route's request is (the token), and its origin as
+  handlers. Text only, up to 1 MiB a message: workpad speaks JSON. An
+  upgrade goes to the `GET` route of its path, checked as its request is
+  (the token, unless `auth: false`), and its origin always, as
   `/api/live`'s, since a WebSocket has no CORS.
-- **One URL.** The command line asks `workpad fetch 'commits?n=5'`, with
-  curl's flags (`-X`, `-d`, `-H`), which are fetch's options by another
-  name; `@workpad/…` is workpad's API there.
-- **A route is the project's code**, so it answers only a request with the
-  project's token, from the command line or a browser that has it.
-  Mounted at `/api/routes/<name>`, beside the plugins' `/api/<plugin>/` (a
-  plugin can't be named `routes`).
+- **One URL.** The command line asks `workpad fetch 'feed/latest?n=5'`
+  (`/api/feed/latest?n=5`), with curl's flags (`-X`, `-d`, `-H`), which are
+  fetch's options by another name; `@workpad/…` is workpad's API there.
 
 ### Sketches (`plugins/iframe/`)
 

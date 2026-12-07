@@ -1,8 +1,8 @@
-// The config's routes: `routes: { name: req => Response }`, each a function of the project's own
-// that takes a web Request and returns a Response, like `fetch` turned around. The server mounts them
-// at `/api/routes/<name>`, with what follows the name (a sub-path, a query) left in the Request's
-// URL, and only for a request with the project's token. The command line reaches one with `workpad fetch
-// '<name>…'`.
+// Plugins' routes as the server runs them: each a function that takes a web Request and returns a
+// Response, like `fetch` turned around (PluginRoute in define.ts), mounted at /api/<plugin>/… by
+// plugins.ts. Here: a Node request made a Request, the Response written back as it comes, and the
+// helpers a route is written with: `route` (its description and auth), `json` (fields checked, a
+// value answered as JSON) and `sse`.
 //
 // A Response's body is streamed as it comes, so a route can push: `sse(async send => …)` makes one of
 // server-sent events, each `send(value)` an event whose data is the value as JSON, ended when the
@@ -11,42 +11,11 @@
 // HTTP/1.1 connections to the origin every workpad tab shares, and a WebSocket doesn't.
 import { Readable } from 'node:stream'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { ConfigRoute } from './define.ts'
+import type { FieldType, PluginRoute, RouteContext } from './define.ts'
+import { checkFields, fromQuery, parseType } from './plugins.ts'
 
-/** Where the config's routes are mounted, below the project's base. */
-export const ROUTES_PREFIX = '/api/routes/'
-
-/** A config's route, checked: its name, what it does (for `workpad help`) and its function. */
-export interface NamedRoute {
-  name: string
-  description: string
-  handler: ConfigRoute
-}
-
-/** The config's `routes`, checked: a name is letters, digits, - and _; each is a function. */
-export function configRoutes(routes: Record<string, ConfigRoute> | undefined, where: string | null): NamedRoute[] {
-  if (routes === undefined) return []
-  if (typeof routes !== 'object' || routes === null || Array.isArray(routes))
-    throw new Error(`routes in ${where}: an object of functions, { name: req => Response }`)
-  return Object.entries(routes).map(([name, handler]) => {
-    const at = `route "${name}" in ${where}`
-    if (!/^[\w-]+$/.test(name)) throw new Error(`${at}: name it with letters, digits, - and _`)
-    if (typeof handler !== 'function') throw new Error(`${at}: a route is a function, req => Response`)
-    const description = (handler as { description?: unknown }).description
-    if (description !== undefined && typeof description !== 'string')
-      throw new Error(`${at}: its description is a string`)
-    return { name, description: description ?? '', handler }
-  })
-}
-
-/** The route a path below the project's base names, and the rest of it; null for a path that names none. */
-export function routeOf(path: string): { name: string; rest: string } | null {
-  if (!path.startsWith(ROUTES_PREFIX)) return null
-  const tail = path.slice(ROUTES_PREFIX.length)
-  const cut = tail.indexOf('/')
-  const name = cut < 0 ? tail : tail.slice(0, cut)
-  return name ? { name, rest: cut < 0 ? '' : tail.slice(cut) } : null
-}
+/** A route's function with what it needs bound: the Request in, its answer out. */
+export type Handler = (req: Request) => unknown
 
 /** A Node request's headers, as web Headers. */
 export function headersOf(req: IncomingMessage): Headers {
@@ -75,18 +44,20 @@ export function toRequest(req: IncomingMessage, res: ServerResponse, origin: str
 }
 
 /**
- * Answer a request with a config's route: what its function returns, sent as it comes (a stream's
- * chunks the moment they are there). One that throws, or returns no Response, answers 500 with why.
+ * Answer a request with a route: what its function returns, sent as it comes (a stream's chunks the
+ * moment they are there). One that throws, or returns no Response, answers 500 with why. `name`
+ * says which route, in that answer.
  */
 export async function serveRoute(
-  route: NamedRoute,
+  name: string,
+  handler: Handler,
   req: IncomingMessage,
   res: ServerResponse,
   origin: string,
 ): Promise<void> {
   let response: Response
   try {
-    const out: unknown = await route.handler(toRequest(req, res, origin))
+    const out: unknown = await handler(toRequest(req, res, origin))
     if (!(out instanceof Response))
       throw new Error(
         `it returned ${out === undefined ? 'nothing' : typeof out}, not a Response (Response.json(value), new Response(text), sse(…), upgradeWebSocket(req).response)`,
@@ -95,7 +66,7 @@ export async function serveRoute(
   } catch (err) {
     if (res.headersSent) return void res.end()
     res.writeHead(500, { 'content-type': 'application/json', 'cache-control': 'no-store' })
-    res.end(JSON.stringify({ error: `route ${route.name}: ${(err as Error)?.message ?? String(err)}` }))
+    res.end(JSON.stringify({ error: `route ${name}: ${(err as Error)?.message ?? String(err)}` }))
     return
   }
   const headers: Record<string, string> = {}
@@ -124,7 +95,7 @@ export async function serveRoute(
     }
   } catch (err) {
     // a stream that fails half way: the response ends where it was
-    console.error(`route ${route.name}:`, err)
+    console.error(`route ${name}:`, err)
   } finally {
     res.off('close', gone)
     res.end()
@@ -139,7 +110,7 @@ export type Send = (data: unknown) => void
  * data is `value` as JSON. The response ends when `fn` returns (or throws: the error goes as an
  * `event: error`), or when the client goes, which aborts `signal`: a loop of its own checks it.
  *
- *   routes: { clock: () => sse(async (send, signal) => { while (!signal.aborted) { send({ now: Date.now() }); await sleep(1000) } }) }
+ *   'GET /clock': () => sse(async (send, signal) => { while (!signal.aborted) { send({ now: Date.now() }); await sleep(1000) } })
  */
 export function sse(fn: (send: Send, signal: AbortSignal) => unknown, init: ResponseInit = {}): Response {
   const encoder = new TextEncoder()
@@ -178,4 +149,84 @@ export function sse(fn: (send: Send, signal: AbortSignal) => unknown, init: Resp
   headers.set('content-type', 'text/event-stream; charset=utf-8')
   headers.set('cache-control', 'no-store')
   return new Response(body, { ...init, headers })
+}
+
+/**
+ * A route with its description and whether it needs the project's token (true unless `auth:
+ * false`): `route({ description: 'a picture, by name', auth: false }, req => …)`.
+ */
+export function route(
+  options: { description?: string; auth?: boolean },
+  fn: (req: Request, ctx: RouteContext) => Response | Promise<Response>,
+): PluginRoute {
+  // a function of its own: the same `fn` can be another route too, with other options
+  return Object.assign((req: Request, ctx: RouteContext) => fn(req, ctx), options)
+}
+
+/** What a JSON route's function gets: the checked body and query, the Request and the route's context. */
+export interface JsonRequest {
+  body: Record<string, unknown>
+  query: Record<string, unknown>
+  req: Request
+  ctx: RouteContext
+}
+
+/** What a JSON route declares: as `route`'s, and the fields its body and query take. */
+export interface JsonRoute {
+  description?: string
+  /** needs the project's token: true unless false (PluginRoute.auth) */
+  auth?: boolean
+  /** the JSON body's fields; any other field is refused */
+  body?: Record<string, FieldType>
+  /** the query's fields (any other is refused once it names any); a number or boolean is read from the text */
+  query?: Record<string, FieldType>
+  /** takes a body that isn't JSON (an upload's bytes): none is read, and `fn` reads `req` itself */
+  raw?: boolean
+}
+
+/** What a JSON route's function throws to answer with a status of its own: `{ error }` with it. */
+export const failure = (message: string, status: number) => Object.assign(new Error(message), { status })
+
+/**
+ * A route that takes and answers JSON. Its query and its body (a JSON object, unless `raw`) are
+ * checked against their fields before `fn` runs: a wrong one answers 400 with why. What `fn` returns
+ * is sent as JSON (`{ ok: true }` for nothing), a Response as it is; an error it throws is sent as
+ * `{ error }` with the error's `status` (default 500).
+ *
+ *   'POST /start': json({ body: { id: 'string?' } }, ({ body }) => term.start(body))
+ */
+export function json(spec: JsonRoute, fn: (request: JsonRequest) => unknown): PluginRoute {
+  for (const [field, type] of Object.entries({ ...spec.body, ...spec.query })) parseType(type, `json route, ${field}`)
+  const handler = async (req: Request, ctx: RouteContext): Promise<Response> => {
+    try {
+      const query = fromQuery(spec.query, new URL(req.url).searchParams)
+      const queryError = spec.query ? checkFields(spec.query, query, 'query') : null
+      if (queryError) return Response.json({ error: queryError }, { status: 400 })
+      let body: Record<string, unknown> = {}
+      if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'DELETE' && !spec.raw) {
+        const text = await req.text()
+        if (text.length > 1e6) return Response.json({ error: 'body too large' }, { status: 413 })
+        let input: unknown
+        try {
+          input = text ? JSON.parse(text) : {}
+        } catch {
+          return Response.json({ error: 'the body is not JSON' }, { status: 400 })
+        }
+        const bodyError = checkFields(spec.body, input, 'body')
+        if (bodyError) return Response.json({ error: bodyError }, { status: 400 })
+        body = input as Record<string, unknown>
+      }
+      const out = await fn({ body, query, req, ctx })
+      return out instanceof Response ? out : Response.json(out ?? { ok: true })
+    } catch (err) {
+      const e = err as { status?: number; message?: string } | null
+      return Response.json({ error: e?.message ?? String(err) }, { status: e?.status ?? 500 })
+    }
+  }
+  return Object.assign(handler, {
+    description: spec.description,
+    auth: spec.auth,
+    body: spec.body,
+    query: spec.query,
+  })
 }
