@@ -2,6 +2,25 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## 0.24.0
+
+> [!WARNING]
+> **Stop your running workpad server before you update,** as for 0.23.0: workpad's own API moved
+> again, from `/api/workpad/…` to `/api/wp/…`, health included, with no fallback. A new `workpad`
+> can't see a server started by an older one. Stop the old one first (its process id is in
+> `.workpad/server.json`; the shared server's is the `workpad serve` you started), then run any
+> `workpad` command as usual, and reload the tabs you have open.
+
+### For agents and plugins
+
+- **Breaking: workpad's own API is at `/api/wp/…`,** shorter, like the pages' `data-wp-*`
+  attributes: `/api/workpad/forms` is `/api/wp/forms`, the live channel `/api/wp/live`, health
+  `/api/wp/health`, the shared server's shutdown `/api/wp/shutdown`. `/api/workpad/…` answers
+  nothing. `@bigmistqke/workpad/api` and the command line already use the new paths.
+- **Breaking: `workpad fetch wp/<call>` reaches workpad's own API,** as any plugin's route: the
+  core is the plugin `wp`. The `@workpad/…` form is gone, refused with a pointer to `wp/…`.
+- **A plugin may be named `workpad` again;** only `wp` is taken.
+
 ## 0.23.0
 
 > [!WARNING]

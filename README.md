@@ -398,29 +398,29 @@ commands: {
 ### Over HTTP
 
 The client is a thin layer on the server's endpoints, which any language
-can call. A project's are at its path (`/rg/develop/api/workpad/…` under the
+can call. A project's are at its path (`/rg/develop/api/wp/…` under the
 shared server); the shared server answers the lists and the stream at its
 root for every project.
 
 | endpoint | |
 | --- | --- |
-| `GET /api/workpad/projects` | the projects served |
-| `GET /api/workpad/pages?page=` | the pages, `page` and those below it |
-| `GET /api/workpad/forms?page=&state=open,held&name=` | the forms (`state` and `name` take several, comma-separated) |
-| `GET /api/workpad/chats?page=&chat=` | the chats |
-| `GET /api/workpad/subscriptions?page=&agent=`, `GET /api/workpad/agents` | subscriptions, agents |
-| `GET /api/workpad/stream?page=&type=&kind=&since=` | the log as it grows, as server-sent events: `event: event`, its `data` a `LiveEvent` |
-| `GET /api/workpad/status?page=`, `GET /api/workpad/events?page=&type=&kind=&since=`, `GET /api/workpad/listeners?page=`, `GET /api/workpad/anchors?page=` | one project's |
-| `POST /api/workpad/forms/hold` `{ page, forms, reason, agent? }` | hold forms (token) |
-| `POST /api/workpad/forms/release` `{ page, forms, agent? }` | release them (token) |
-| `POST /api/workpad/forms/settle` `{ page, forms \| all: true, agent? }` | settle them (token) |
-| `POST /api/workpad/handled` `{ ids, agent? }` | mark answers handled (token) |
-| `POST /api/workpad/page` `{ page, markdown, agent? }` | write a page (token) |
+| `GET /api/wp/projects` | the projects served |
+| `GET /api/wp/pages?page=` | the pages, `page` and those below it |
+| `GET /api/wp/forms?page=&state=open,held&name=` | the forms (`state` and `name` take several, comma-separated) |
+| `GET /api/wp/chats?page=&chat=` | the chats |
+| `GET /api/wp/subscriptions?page=&agent=`, `GET /api/wp/agents` | subscriptions, agents |
+| `GET /api/wp/stream?page=&type=&kind=&since=` | the log as it grows, as server-sent events: `event: event`, its `data` a `LiveEvent` |
+| `GET /api/wp/status?page=`, `GET /api/wp/events?page=&type=&kind=&since=`, `GET /api/wp/listeners?page=`, `GET /api/wp/anchors?page=` | one project's |
+| `POST /api/wp/forms/hold` `{ page, forms, reason, agent? }` | hold forms (token) |
+| `POST /api/wp/forms/release` `{ page, forms, agent? }` | release them (token) |
+| `POST /api/wp/forms/settle` `{ page, forms \| all: true, agent? }` | settle them (token) |
+| `POST /api/wp/handled` `{ ids, agent? }` | mark answers handled (token) |
+| `POST /api/wp/page` `{ page, markdown, agent? }` | write a page (token) |
 
 The token goes in the header `x-workpad-token`; a write without it is
 refused (403), one the state doesn't allow (holding an answered form,
 releasing one not held) is a 400 with what is wrong. The stream is
-server-sent events rather than the pages' WebSocket (`/api/workpad/live`): that one
+server-sent events rather than the pages' WebSocket (`/api/wp/live`): that one
 only tells a page that something changed, and is for the server's own pages;
 a script wants the events themselves, over plain HTTP that any proxy passes
 and `fetch` reads, and picks up after a dropped connection where it was
@@ -624,9 +624,9 @@ with the project:
 ```
 
 workpad's own live channel is a route like that, of the core's own plugin,
-`workpad`: `/api/workpad/live`, which every page opens. That plugin is
+`wp`: `/api/wp/live`, which every page opens. That plugin is
 always there, apart from the config (a config that fails to load still has
-it), and no other plugin can be named `workpad`.
+it), and no other plugin can be named `wp`.
 
 A route needs the project's token, from the cookie a link from the command
 line sets or the `x-workpad-token` header, and the server refuses a request
@@ -670,14 +670,14 @@ that returns any other Response turns the upgrade down with it, and
 fetch`) throws, as in Deno. The sockets close when the server stops.
 
 The command line reaches a plugin's route with `workpad fetch
-<plugin>/<path>`, with curl's flags; `@workpad/…` there is workpad's own
-API:
+<plugin>/<path>`, with curl's flags; the core is the plugin `wp`, so `wp/…`
+is workpad's own API:
 
 ```sh
 workpad fetch mrs
 workpad fetch mrs/clock                     # one event's data per line, as they come
 workpad fetch mrs/note -d '{"mr":12,"text":"looks good"}'
-workpad fetch '@workpad/forms?state=open'   # workpad's API, with the project's token
+workpad fetch 'wp/forms?state=open'         # workpad's own API, with the project's token
 ```
 
 `-X` is the method, `-d` the body (`-d @file`, `-d @-` for standard
@@ -687,7 +687,7 @@ answer that isn't 2xx goes to standard error, and it exits 1. `workpad
 docs <plugin>` lists its routes. A plugin's browser code asks one at
 `api.url('/api/<plugin>/…')`.
 
-A plugin can't be named `workpad`, whose routes are workpad's own API (`/api/workpad/…`).
+A plugin can't be named `wp`, whose routes are workpad's own API (`/api/wp/…`).
 
 ### Roles: who hears what
 
