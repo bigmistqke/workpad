@@ -80,10 +80,10 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   // a link to the task list still names its toast, not the window
   assert.equal(await page.locator('[id="task:faster"]').count(), 0)
 
-  // a tick: live, its `:when` and "How it went", a small table in its own fold
+  // a tick: live, its `:when` and its "Debrief", a small table in its own fold
   proj.cli('task', 'tick', 'goldens', 'faster', 'Setup in-process', '--reflection', reflection)
   await until('the tick', () => docked.locator('.wp-task-reflection').count())
-  assert.equal(await docked.locator('details.wp-task-went summary').textContent(), 'How it went')
+  assert.equal(await docked.locator('details.wp-task-went summary').textContent(), 'Debrief')
   // the line logged while on that step, folded under it; the tick's own update is no line
   const log = docked.locator('details.wp-task-log:not(.wp-task-went)')
   assert.equal(await log.count(), 1, 'one log')
