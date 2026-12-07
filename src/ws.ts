@@ -1,4 +1,4 @@
-// The server's side of a WebSocket: the page's live channel (/api/live), and a plugin route's socket
+// The server's side of a WebSocket: the page's live channel (/api/workpad/live, live.ts), and a plugin route's socket
 // (upgradeWebSocket, see upgrade.ts). Not a server-sent event stream because a browser keeps at most
 // six HTTP/1.1 connections to one origin, and every workpad tab is on the same one (the shared
 // server): six open tabs, each holding its stream, left no connection for a seventh tab to load, nor

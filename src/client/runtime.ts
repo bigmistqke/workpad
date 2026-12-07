@@ -538,7 +538,7 @@ let retryTimer: ReturnType<typeof setTimeout> | undefined
 function connect() {
   clearTimeout(retryTimer)
   if (stray || (socket && socket.readyState <= WebSocket.OPEN)) return
-  const at = new URL(url(`/api/live?page=${encodeURIComponent(page)}${isDir ? '&dir' : ''}`), location.href)
+  const at = new URL(url(`/api/workpad/live?page=${encodeURIComponent(page)}${isDir ? '&dir' : ''}`), location.href)
   at.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   const ws = (socket = new WebSocket(at))
   // what the server says before it is known to be this page's project's waits for that

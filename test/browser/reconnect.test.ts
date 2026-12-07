@@ -30,7 +30,7 @@ async function setup(t: { after(fn: () => Promise<void>): void }) {
   // the live channel, cut and restored at will
   let open = true
   let current: WebSocketRoute | null = null
-  await page.routeWebSocket(/\/api\/live/, ws => {
+  await page.routeWebSocket(/\/api\/workpad\/live/, ws => {
     if (!open) return void ws.close()
     current = ws
     ws.connectToServer()

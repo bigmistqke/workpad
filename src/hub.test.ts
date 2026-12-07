@@ -126,7 +126,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
     // the version, and whether it is boxed
     assert.match(index, /workpad 1\.2\.0 · not boxed/)
     // and it is live: the overview's own channel answers at the root
-    const watch = new WebSocket(`${base.replace(/^http/, 'ws')}/api/live?page=&dir`)
+    const watch = new WebSocket(`${base.replace(/^http/, 'ws')}/api/workpad/live?page=&dir`)
     assert.ok(await new Promise(r => ((watch.onopen = () => r(true)), (watch.onerror = () => r(false)))))
     watch.close()
   } finally {
@@ -198,7 +198,7 @@ test("an entry's projects, as a page's menu of what waits elsewhere asks for the
 })
 
 test('a page is told when what waits in another project changes, not asked to poll', async () => {
-  const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/rg/worktrees/cmux/api/live?page=notes`)
+  const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/rg/worktrees/cmux/api/workpad/live?page=notes`)
   const seen: string[] = []
   ws.onmessage = e => seen.push(JSON.parse(String(e.data)).event)
   await new Promise(r => (ws.onopen = r))
@@ -287,7 +287,7 @@ test("a plugin's browser module that writes /api/… itself reaches its project,
 test("a page at one of the config's origins opens its live channel; another site does not", async () => {
   const opens = (origin: string) =>
     new Promise<boolean>(resolve => {
-      const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/rg/develop/api/live?page=plan`, {
+      const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/rg/develop/api/workpad/live?page=plan`, {
         headers: { origin },
       } as unknown as string[])
       ws.onopen = () => (ws.close(), resolve(true))

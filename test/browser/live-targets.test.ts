@@ -133,7 +133,7 @@ test('tabs cut off catch up once back: their own page’s messages, and what wai
   const cuttable = async (page: Page) => {
     let up = true
     let current: WebSocketRoute | null = null
-    await page.routeWebSocket(/\/api\/live/, ws => {
+    await page.routeWebSocket(/\/api\/workpad\/live/, ws => {
       if (!up) return void ws.close()
       current = ws
       ws.connectToServer()

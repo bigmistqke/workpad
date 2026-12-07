@@ -277,7 +277,7 @@ test('status: an unanswered question is open whoever listens; unheard says wheth
   const status = async () => (await server.status('q'))[0]!
   assert.equal((await status()).questions.find(q => q.name === 'pick')!.state, 'open')
   assert.deepEqual((await status()).unheard, ['pick'])
-  const watch = live(`${base}/api/live?page=q`)
+  const watch = live(`${base}/api/workpad/live?page=q`)
   const listen = stream(`${base}/api/listen?page=q&type=pick&agent=lead`)
   await until('heard', async () => !(await status()).unheard.length)
   assert.equal(
@@ -360,7 +360,7 @@ test("files a block or the page's HTML names beside the page get the server's ad
 })
 
 test('a changed page file tells the open page', async () => {
-  const watch = live(`${base}/api/live?page=q`)
+  const watch = live(`${base}/api/workpad/live?page=q`)
   await new Promise(r => setTimeout(r, 100))
   fs.appendFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '\nMore.\n')
   await until('change', () => watch.seen.includes('change'))
@@ -374,8 +374,8 @@ test('a repository file changed tells its open page, in a folder made after the 
   fs.mkdirSync(path.join(dir, 'src'))
   fs.mkdirSync(path.join(dir, 'node_modules', 'x'), { recursive: true })
   await new Promise(r => setTimeout(r, 300))
-  const file = live(`${base}/api/live?page=-/src/a.txt`)
-  const dep = live(`${base}/api/live?page=-/node_modules/x/a.txt`)
+  const file = live(`${base}/api/workpad/live?page=-/src/a.txt`)
+  const dep = live(`${base}/api/workpad/live?page=-/node_modules/x/a.txt`)
   await Promise.all([file.opened, dep.opened])
   fs.writeFileSync(path.join(dir, 'node_modules', 'x', 'a.txt'), 'dependency\n')
   fs.writeFileSync(path.join(dir, 'src', 'a.txt'), 'mine\n')
@@ -394,8 +394,8 @@ test('watched folder by folder (as on Linux): a file at any depth, in a folder m
   // made after the start, two deep: found by the watch of the folder it was made in
   fs.mkdirSync(path.join(dir, 'src', 'lib', 'deep'))
   await new Promise(r => setTimeout(r, 300))
-  const deep = live(`${base}/api/live?page=-/src/lib/deep/a.txt`)
-  const dep = live(`${base}/api/live?page=-/.claude/worktrees/x/node_modules/y/a.txt`)
+  const deep = live(`${base}/api/workpad/live?page=-/src/lib/deep/a.txt`)
+  const dep = live(`${base}/api/workpad/live?page=-/.claude/worktrees/x/node_modules/y/a.txt`)
   await Promise.all([deep.opened, dep.opened])
   fs.writeFileSync(path.join(dir, '.claude', 'worktrees', 'x', 'node_modules', 'y', 'a.txt'), 'dependency\n')
   fs.writeFileSync(path.join(dir, 'src', 'lib', 'deep', 'a.txt'), 'mine\n')
@@ -501,7 +501,7 @@ test("a served page's folder is watched on its own: a change there that the watc
   fs.writeFileSync(path.join(outside, 'a.md'), '# A\n')
   fs.symlinkSync(outside, path.join(dir, '.workpad', 'pages', 'linked'))
   assert.match(await (await fetch(`${base}/linked/a`)).text(), /<h1[^>]*>A<\/h1>/)
-  const watch = live(`${base}/api/live?page=linked/a`)
+  const watch = live(`${base}/api/workpad/live?page=linked/a`)
   assert.equal(await watch.opened, true)
   await new Promise(r => setTimeout(r, 100))
   fs.writeFileSync(path.join(outside, 'a.md'), '# A, again\n')
@@ -516,7 +516,7 @@ test('a page opened before its folder is made goes live once the folder is made 
   after(() => fs.rmSync(outside, { recursive: true, force: true }))
   fs.symlinkSync(outside, path.join(dir, '.workpad', 'pages', 'linked'))
   assert.equal((await fetch(`${base}/linked/later/plan`)).status, 404)
-  const watch = live(`${base}/api/live?page=linked/later/plan`)
+  const watch = live(`${base}/api/workpad/live?page=linked/later/plan`)
   assert.equal(await watch.opened, true)
   await new Promise(r => setTimeout(r, 100))
   fs.mkdirSync(path.join(outside, 'later'))
@@ -528,22 +528,62 @@ test('a page opened before its folder is made goes live once the folder is made 
 
 test('close ends the live connections', async () => {
   const { base, server } = await serve()
-  const watch = live(`${base}/api/live?page=q`)
+  const watch = live(`${base}/api/workpad/live?page=q`)
   await new Promise(r => setTimeout(r, 100))
   server.close()
   assert.equal(await watch.done, 'ended')
 })
 
 test('the live channel: a WebSocket from a page of this machine, not from another site', async () => {
-  const ours = live(`${base}/api/live?page=q`, { origin: base })
+  const ours = live(`${base}/api/workpad/live?page=q`, { origin: base })
   assert.equal(await ours.opened, true)
   ours.stop()
-  const theirs = live(`${base}/api/live?page=q`, { origin: 'https://example.com' })
+  const theirs = live(`${base}/api/workpad/live?page=q`, { origin: 'https://example.com' })
   assert.equal(await theirs.opened, false, 'refused: a WebSocket has no CORS to keep other sites out')
 })
 
-test('/api/watch is gone', async () => {
+test('the live channel is the core plugin\'s: /api/live and /api/watch are gone', async () => {
+  const old = live(`${base}/api/live?page=q`)
+  assert.equal(await old.opened, false)
   assert.equal((await fetch(`${base}/api/watch?page=q`)).status, 404)
+})
+
+test('a config that fails to load keeps the live channel, so its tabs hear the fix', async () => {
+  const { base, dir } = await serve({ 'config.ts': 'export default {\n' })
+  const watch = live(`${base}/api/workpad/live?page=q`)
+  assert.equal(await watch.opened, true)
+  await new Promise(r => setTimeout(r, 100))
+  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '# Changed\n')
+  await until('the change', () => watch.seen.includes('change'))
+  watch.stop()
+})
+
+test("a plugin's route hears what the server hears (ctx.onChange), and its tabs count (ctx.follow)", async () => {
+  const { base, dir } = await serve({
+    'config.ts': `export default { plugins: [{ name: 'probe', setup: () => ({ routes: {
+  'GET /heard': (req, ctx) => {
+    const heard = []
+    const off = ctx.onChange(change => heard.push(change))
+    const release = ctx.follow('q')
+    return new Promise(r => setTimeout(() => { off(); release(); r(Response.json(heard)) }, 400))
+  },
+} }) }] }
+`,
+    token: 'secret\n',
+  })
+  const token = 'secret'
+  const heard = fetch(`${base}/api/probe/heard`, { headers: { 'x-workpad-token': token } }).then(r => r.json())
+  await new Promise(r => setTimeout(r, 150))
+  const scrolled = await fetch(`${base}/api/scroll`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-workpad-token': token },
+    body: JSON.stringify({ page: 'q', to: 'Q' }),
+  })
+  assert.deepEqual(await scrolled.json(), { tabs: 1 }, 'the route follows q: one tab shows it')
+  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '# Changed\n')
+  const changes = (await heard) as { type: string; page?: string; pages?: string[] }[]
+  assert.ok(changes.some(c => c.type === 'events' && c.pages?.includes('q')), 'the scroll, an event of q')
+  assert.ok(changes.some(c => c.type === 'change' && c.page === 'q'), 'q changed')
 })
 
 test("a plugin's public folder is served, TypeScript stripped; nothing beside it: not the token, the log, the config", async () => {

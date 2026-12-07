@@ -75,7 +75,7 @@ import {
 import { client, probe, type Target, type Workpad } from './api.ts'
 import { projectServer } from './running.ts'
 import { createAuth, sameSite } from './auth.ts'
-import { accept, refuse } from './ws.ts'
+import { refuse } from './ws.ts'
 import { upgradeRoute } from './upgrade.ts'
 import { FROM_SOURCE, PACKAGE_DIR, VERSION } from './package.ts'
 import {
@@ -123,7 +123,10 @@ import type {
   WpEvent,
   PluginContext,
   RouteContext,
+  Change,
+  Plugin,
 } from './define.ts'
+import { workpadPlugin } from './live.ts'
 
 const ENGINE_DIR = PACKAGE_DIR
 const MIME: Record<string, string> = {
@@ -320,6 +323,30 @@ export function createServer(
   // the plugins' own folders in .workpad/: changes in them reload nothing
   const pluginDirs = new Set<string>()
 
+  /** Set up a plugin for a loaded config: its hooks, its routes mounted. `dataDir` makes its own folder. */
+  async function setUp(e: Plugin, c: LoadedConfig, dataDir: () => string): Promise<SetUp> {
+    try {
+      const context: PluginContext = {
+        project: { name: project.name, dir: project.dir, wp: project.wp },
+        dataDir: dataDir(),
+        authorized: auth.authorized,
+        config: c.config,
+        wp: self,
+        onChange: hear,
+        follow: followPage,
+      }
+      const hooks = (await e.setup?.(context)) ?? {}
+      // what it serves is in its public folder: its client, named in its hooks
+      const dir = c.publicDirs.get(e.name)
+      const client =
+        hooks.client != null && dir ? inPublic(dir, hooks.client, `plugin ${e.name}: client`) : undefined
+      return { name: e.name, ...hooks, client, table: mountRoutes(e.name, hooks.routes), plugin: e, context }
+    } catch (err) {
+      console.error(`plugin ${e.name}:`, err)
+      return { name: e.name, table: [], plugin: e, error: err as Error }
+    }
+  }
+
   /** The hooks of the loaded config's plugins, set up once per config. */
   async function pluginHooks(): Promise<SetUp[]> {
     const c = await config()
@@ -327,31 +354,33 @@ export function createServer(
       setups.set(
         c,
         Promise.all(
-          c.plugins.map(async (e): Promise<SetUp> => {
-            try {
-              pluginDirs.add(e.name)
-              const dataDir = pluginDir(project.wp, e.name)
-              // what it serves is in its public folder: its client, named in its hooks
-              const dir = c.publicDirs.get(e.name)!
-              const context: PluginContext = {
-                project: { name: project.name, dir: project.dir, wp: project.wp },
-                dataDir,
-                authorized: auth.authorized,
-                config: c.config,
-                wp: self,
-              }
-              const hooks = (await e.setup?.(context)) ?? {}
-              const client = hooks.client != null ? inPublic(dir, hooks.client, `plugin ${e.name}: client`) : undefined
-              return { name: e.name, ...hooks, client, table: mountRoutes(e.name, hooks.routes), plugin: e, context }
-            } catch (err) {
-              console.error(`plugin ${e.name}:`, err)
-              return { name: e.name, table: [], plugin: e, error: err as Error }
-            }
+          c.plugins.map(e => {
+            pluginDirs.add(e.name)
+            return setUp(e, c, () => pluginDir(project.wp, e.name))
           }),
         ),
       )
     }
     return setups.get(c)!
+  }
+
+  // The core's own plugin, `workpad` (live.ts): set up apart from the config's plugins, so a config
+  // that fails to load, which has none, still has it. Its folder is .workpad/ itself.
+  const core = workpadPlugin({ attention: id => attention(id) })
+  const coreSetups = new WeakMap<LoadedConfig, Promise<SetUp>>()
+  async function coreHooks(): Promise<SetUp> {
+    const c = await config()
+    if (!coreSetups.has(c)) coreSetups.set(c, setUp(core, c, () => project.wp))
+    return coreSetups.get(c)!
+  }
+
+  /** Every plugin whose routes are mounted: the core's, then the config's. */
+  const withCore = new WeakMap<SetUp[], SetUp[]>()
+  async function routeHooks(): Promise<SetUp[]> {
+    const [own, hooks] = await Promise.all([coreHooks(), pluginHooks()])
+    let all = withCore.get(hooks)
+    if (all?.[0] !== own) withCore.set(hooks, (all = [own, ...hooks]))
+    return all
   }
 
   // every plugin's routes in one table, for the set-up plugins they are of
@@ -364,8 +393,8 @@ export function createServer(
 
   /** What a plugin's route gets with its Request (RouteContext): what its setup got, and the token's check. */
   function routeContext(hooks: SetUp[], hit: MountedRoute, req: IncomingMessage): RouteContext {
-    const { project, dataDir, config, wp } = hooks.find(h => h.name === hit.plugin)!.context!
-    return { project, dataDir, config, wp, authorized: auth.authorized(req) }
+    const { project, dataDir, config, wp, onChange, follow } = hooks.find(h => h.name === hit.plugin)!.context!
+    return { project, dataDir, config, wp, onChange, follow, authorized: auth.authorized(req) }
   }
 
   // ---- the server as a client of itself -------------------------------------------------------
@@ -1021,25 +1050,42 @@ export function createServer(
   }
 
   // ---- live changes ------------------------------------------------------------------------------
-  // The browser listens on a WebSocket at /api/live, each message `{ event, data }`. `change`: its
-  // page changed; `events`: the log grew by an event of its page (or of a page it lists); `status`:
-  // the log grew by another page's events only, which changes what waits elsewhere (its inbox), not
-  // the page; `listeners`: an agent started or stopped waiting; `style`:
-  // a stylesheet changed; `files`: files beside the pages that are no pages changed ({ urls }, their
-  // addresses); `reload`: browser code changed; `scroll`: an agent shows the reader a place
-  // on the page ({ to }); `elsewhere`: under a shared server, what waits in another project changed;
-  // `attention`: what waits for the reader on the page, `{ items, upTo }` (PageStatus.attention),
-  // after a change, events or listeners, when it is not what the tab was sent last.
+  // What the server hears (Change in define.ts) goes to whoever listens (PluginContext.onChange):
+  // the core's live channel (live.ts) tells the tabs, each what is about its page. Which tabs show
+  // which page it says with `follow`: the page's folder is watched from then on, and the tabs
+  // counted (what `workpad scroll` and `workpad new` say they reached).
 
-  /** A browser following its page; `pending`: what it will be told in a moment. */
-  interface WatchClient {
-    send(event: string, data?: unknown): void
-    page: string
-    isDir: boolean
-    pending?: Set<string>
+  const hearing = new Set<(change: Change) => void>()
+  function hear(fn: (change: Change) => void): () => void {
+    // a function of its own: one function heard twice is two
+    const own = (change: Change) => fn(change)
+    hearing.add(own)
+    return () => void hearing.delete(own)
+  }
+  function tell(change: Change) {
+    for (const fn of [...hearing])
+      try {
+        fn(change)
+      } catch (err) {
+        console.error('onChange:', err)
+      }
   }
 
-  const clients = new Set<WatchClient>()
+  /** A tab showing a page, or (dir) the list of pages under it. */
+  interface Follower {
+    page: string
+    dir: boolean
+  }
+  const followers = new Set<Follower>()
+  function followPage(page: string, { dir = false }: { dir?: boolean } = {}): () => void {
+    const tab: Follower = { page, dir }
+    if (!isRepoId(page) && !page.startsWith('_/')) watchPage(page)
+    followers.add(tab)
+    return () => void followers.delete(tab)
+  }
+  /** How many tabs show page `id` itself (not a list that holds it). */
+  const tabsOn = (id: string) => [...followers].filter(t => !t.dir && (t.page === id || t.page + '/index' === id)).length
+
   /**
    * what the browser appended lately, by id: a send it retries is answered with what it got. From
    * the log at the start, so a retry that comes after a restart (the first try got in, its answer
@@ -1051,54 +1097,17 @@ export function createServer(
       .slice(-APPENDED_KEPT)
       .map(e => [e.id, e]),
   )
-  function notify(client: WatchClient, kind: string) {
-    client.pending ??= new Set()
-    if (client.pending.size === 0)
-      setTimeout(() => {
-        const kinds = [...client.pending!]
-        client.pending!.clear()
-        for (const k of kinds) client.send(k)
-        if (kinds.some(k => ATTENTION_AFTER.has(k))) void sendAttention(client)
-      }, 60)
-    client.pending.add(kind)
-  }
 
-  // what makes the attention list: the page, its events, who listens (a wait asking for a question
-  // by name opens it again)
-  const ATTENTION_AFTER = new Set(['change', 'events', 'listeners'])
-  // the list each tab was sent last, as JSON: sent again only when it changed
-  const attentionSent = new WeakMap<WatchClient, string>()
-  async function sendAttention(client: WatchClient) {
-    if (client.isDir || isRepoId(client.page) || client.page.startsWith('_/')) return
-    let now: Awaited<ReturnType<typeof attention>>
-    try {
-      now = await attention(client.page)
-    } catch (err) {
-      console.error('attention:', err)
-      return
-    }
-    const text = JSON.stringify(now)
-    if (attentionSent.get(client) === text || !clients.has(client)) return
-    attentionSent.set(client, text)
-    client.send('attention', now)
-  }
-  const notifyAll = (kind: string) => {
-    for (const c of clients) notify(c, kind)
-  }
   // who listens shows on this project's pages, and, under a shared server, on the others' (onChange)
   registry.onChange(() => {
-    notifyAll('listeners')
+    tell({ type: 'listeners' })
     onChange?.()
   })
-
-  /** Does a tab show page `id`: it is that page, or a list of pages that holds it (the overview, a folder)? */
-  const shows = (c: WatchClient, id: string) =>
-    c.isDir ? !c.page || id.startsWith(c.page + '/') : c.page === id || c.page + '/index' === id || c.page === id + '/index'
 
   function pageChanged(id: string) {
     onChange?.()
     lookAgain()
-    for (const c of clients) if (shows(c, id)) notify(c, 'change')
+    tell({ type: 'change', page: id })
   }
 
   // The log's lines as last read for the tabs: what changed since (lines added, an agent's event
@@ -1121,32 +1130,32 @@ export function createServer(
     const now = namesOf(log)
     if (JSON.stringify([...now]) !== JSON.stringify([...names])) {
       names = now
-      notifyAll('listeners')
+      tell({ type: 'listeners' })
     }
     const before = logSeen
     const lines = (logSeen = logLines())
     // shorter: written anew (events taken out), every tab
-    if (lines.length < before.length) return notifyAll('events')
+    if (lines.length < before.length) return tell({ type: 'events' })
     const changed: WpEvent[] = []
     for (let i = 0; i < lines.length; i++) {
       if (lines[i] === before[i] || !lines[i]!.trim()) continue
       try {
         changed.push(JSON.parse(lines[i]!))
       } catch {
-        return notifyAll('events')
+        return tell({ type: 'events' })
       }
     }
     if (!changed.length) return
     const concerned = new Set<string>()
     for (const e of changed) {
       // an event of no page (an agent's name, a role): every page may show it
-      if (!e.page) return notifyAll('events')
+      if (!e.page) return tell({ type: 'events' })
       concerned.add(e.page)
       concerned.add(nowId(e.page, log))
       // a page that moved: its tabs at the old address hear it too
       if (e.type === MOVED && typeof e.data?.from === 'string') concerned.add(e.data.from)
     }
-    for (const c of clients) notify(c, [...concerned].some(id => shows(c, id)) ? 'events' : 'status')
+    tell({ type: 'events', pages: [...concerned] })
   }
 
   // A file beside the pages that is no page changed (a framed .html, the .css or .js it loads): the
@@ -1164,7 +1173,7 @@ export function createServer(
     filesTimer = setTimeout(() => {
       const urls = [...changedFiles]
       changedFiles.clear()
-      for (const c of clients) c.send('files', { urls })
+      tell({ type: 'files', urls })
     }, 100)
   }
 
@@ -1295,7 +1304,7 @@ export function createServer(
   // container's mount, as OrbStack's) that watch hears nothing of a folder made and written into at
   // once, so a page there would never go live. A folder not there yet is watched through the nearest
   // one above it in the pages folder, and itself once it is made, its pages then told they changed
-  // (what was written before its watch began). Twice told is once: notify gathers what it tells.
+  // (what was written before its watch began). Twice told is once: the live channel gathers what it tells.
   const pageFolders = new Map<string, fs.FSWatcher>()
   // a folder watched → the folders below it that served pages wait for
   const awaitedIn = new Map<string, Set<string>>()
@@ -1360,14 +1369,14 @@ export function createServer(
     if (path.dirname(file) === project.wp && OWN_FILES.has(path.basename(file))) return
     if ([...pluginDirs].some(name => within(file, path.join(project.wp, name)))) return
     forgetMessages()
-    if (file.endsWith('.css')) return notifyAll('style')
-    if (file.endsWith('.md')) return notifyAll('change')
-    if (file === RUNTIME || assets.has(file)) return notifyAll('reload')
+    if (file.endsWith('.css')) return tell({ type: 'style' })
+    if (file.endsWith('.md')) return tell({ type: 'change' })
+    if (file === RUNTIME || assets.has(file)) return tell({ type: 'reload' })
     // a build writes several files at once: load the config once they are all there
     clearTimeout(reloadTimer)
     reloadTimer = setTimeout(() => {
       loader.invalidate()
-      config().then(() => notifyAll('change'))
+      config().then(() => tell({ type: 'change' }))
     }, 80)
   }
 
@@ -1565,7 +1574,7 @@ export function createServer(
         return send(res, 200, workpadFile(p.slice(3))!, 'text/css; charset=utf-8')
       if (auth.handle(req, res, p, q)) return
       if (p.startsWith('/api/')) {
-        const hooks = await pluginHooks()
+        const hooks = await routeHooks()
         if (await dispatch(routeTable(hooks), req, res, url, auth.authorized, hit => routeContext(hooks, hit, req))) return
         // under a plugin's name, but none of its routes
         const owner = hooks.find(h => p.startsWith(`/api/${h.name}/`) || p === `/api/${h.name}`)
@@ -1619,9 +1628,7 @@ export function createServer(
         // whose browser holds its timers) still scrolls there once it is back; a page loaded later
         // doesn't (see the runtime)
         appendEvent(project.eventsFile, { page: id, type: SCROLL, data: { to } }, 'cli')
-        let tabs = 0
-        for (const c of clients) if (!c.isDir && (c.page === id || c.page + '/index' === id)) tabs++
-        return sendJson(res, 200, { tabs })
+        return sendJson(res, 200, { tabs: tabsOn(id) })
       }
       // messages (comments, chat) written in markdown, as HTML: { texts } → { html, styles }
       if (p === '/api/markdown' && req.method === 'POST') {
@@ -1865,12 +1872,8 @@ export function createServer(
         if (typeof id !== 'string' || !id || isRepoId(id)) return sendJson(res, 400, { error: 'page required' })
         const { pages: renderer } = await config()
         const { title } = questionsOf(renderer, id, path.join(project.pagesDir, `${id}.md`))
-        let tabs = 0
-        for (const c of clients)
-          if (c.isDir || (c.page !== id && c.page + '/index' !== id)) {
-            c.send('created', { page: id, title })
-            tabs++
-          }
+        tell({ type: 'created', page: id, title })
+        const tabs = [...followers].filter(t => t.dir || (t.page !== id && t.page + '/index' !== id)).length
         return sendJson(res, 200, { tabs })
       }
       if (p === '/api/page' || p === '/api/render') {
@@ -1907,33 +1910,14 @@ export function createServer(
   }
 
   /**
-   * An upgrade to a WebSocket: the live channel, /api/live, from a page of this server's (see
-   * ws.ts), or a plugin's route under /api/<plugin>/ (see upgrade.ts).
+   * An upgrade to a WebSocket: a plugin's route under /api/<plugin>/ (see upgrade.ts), the core's
+   * live channel (/api/workpad/live, live.ts) among them.
    */
   function upgrade(req: IncomingMessage, conn: Duplex, head: Buffer) {
     const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')
-    const p = decodeURIComponent(url.pathname)
-    if (p !== '/api/live')
-      return void upgradeToRoute(url, req, conn, head).catch(err => {
-        console.error(err)
-        conn.destroy()
-      })
-    // no CORS for a WebSocket: any site could open one to localhost, so the origin is checked here
-    if (!sameSite(req, origins())) return refuse(conn, 403, 'Forbidden')
-    const socket = accept(req, conn)
-    if (!socket) return
-    const client: WatchClient = {
-      send: (event, data = {}) => socket.send(JSON.stringify({ event, data })),
-      page: url.searchParams.get('page') ?? '',
-      isDir: url.searchParams.has('dir'),
-    }
-    if (!isRepoId(client.page) && !client.page.startsWith('_/')) watchPage(client.page)
-    clients.add(client)
-    const stop = () => socket.close()
-    streams.add(stop)
-    socket.onClose(() => {
-      clients.delete(client)
-      streams.delete(stop)
+    void upgradeToRoute(url, req, conn, head).catch(err => {
+      console.error(err)
+      conn.destroy()
     })
   }
 
@@ -1944,7 +1928,7 @@ export function createServer(
   async function upgradeToRoute(url: URL, req: IncomingMessage, conn: Duplex, head: Buffer) {
     // no CORS for a WebSocket: any site could open one to localhost, so the origin is checked here
     if (!sameSite(req, origins())) return refuse(conn, 403, 'Forbidden')
-    const hooks = await pluginHooks()
+    const hooks = await routeHooks()
     const found = findRoute(routeTable(hooks), url.pathname, 'GET')
     if (!found || 'allow' in found) return refuse(conn, 404, 'Not Found')
     const { hit } = found
@@ -1973,10 +1957,8 @@ export function createServer(
       await config()
       return !!FILES
     },
-    touch() {
-      for (const c of clients) if (c.isDir && !c.page) notify(c, 'change')
-    },
-    elsewhere: () => notifyAll('elsewhere'),
+    touch: () => tell({ type: 'change', page: '' }),
+    elsewhere: () => tell({ type: 'elsewhere' }),
     addListener: l => registry.add(l),
     onListeners: fn => registry.onChange(fn),
     unfollowed,

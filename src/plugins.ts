@@ -123,7 +123,8 @@ export const CORE_API = new Set([
   'channel',
   'ping',
   'render',
-  'live',
+  // the core's own plugin (live.ts): /api/workpad/live
+  'workpad',
 ])
 
 /** A plugin's routes, checked and mounted under /api/<name>/. Throws on a malformed one. */

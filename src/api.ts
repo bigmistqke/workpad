@@ -22,7 +22,7 @@
 // for every project it serves, each item with its project's path (`project`), and each project's
 // own routes under that path.
 //
-// The live stream is server-sent events rather than the pages' WebSocket (/api/live): that one tells
+// The live stream is server-sent events rather than the pages' WebSocket (/api/workpad/live): that one tells
 // a page that something changed so it asks again, and checks it is opened from a page of the
 // server's; a script wants the events themselves, over plain HTTP that any proxy passes and fetch
 // reads, resumed after a dropped connection from the last event it had (`since`).

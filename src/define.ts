@@ -260,7 +260,34 @@ export interface PluginContext {
    * No request (`slots` for a page being built) has none.
    */
   authorized(req: IncomingMessage | null): boolean
+  /** hear what the server hears, as it happens (Change); gives the function that stops it. See RouteContext. */
+  onChange(fn: (change: Change) => void): () => void
+  /** a tab shows a page from now on: see RouteContext. Gives the function that says it no longer does. */
+  follow(page: string, options?: { dir?: boolean }): () => void
 }
+
+/**
+ * What the project's server heard, as `ctx.onChange` tells it: what the core's own live channel
+ * (`/api/workpad/live`) tells the tabs, before it picks the tabs each is for.
+ *
+ * - `change`: page `page` changed (made, written, deleted; a repository file `-/<path>` and its
+ *   folder `-/<folder>`); without `page`, every page may have (the config loaded anew, a page's
+ *   markdown source). `page: ''` is the list of pages at the top (the overview).
+ * - `events`: the log grew, or an event in it was edited, on the pages in `pages` (a page's old
+ *   address too, when it moved); without `pages`, on any page.
+ * - `listeners`: an agent started or stopped waiting, or named itself.
+ * - `style`: a stylesheet changed; `reload`: browser code changed.
+ * - `files`: files beside the pages that are no pages changed (a framed .html, what it loads), by
+ *   their addresses.
+ * - `created`: `workpad new` made page `page`, titled `title`.
+ * - `elsewhere`: under a shared server, what waits in another project changed.
+ */
+export type Change =
+  | { type: 'change'; page?: string }
+  | { type: 'events'; pages?: string[] }
+  | { type: 'listeners' | 'style' | 'reload' | 'elsewhere' }
+  | { type: 'files'; urls: string[] }
+  | { type: 'created'; page: string; title: string }
 
 /**
  * The type of a body or query field, or a command option: `string`, `number`, `boolean` or
@@ -353,6 +380,25 @@ export interface RouteContext {
   wp: Workpad
   /** whether this request carries the project's token: for a route without `auth` that does more with it */
   authorized: boolean
+  /**
+   * Hear what the server hears (Change), from now until the function it gives is called: a page or
+   * the log changed, an agent started listening, a stylesheet changed. For a route that pushes to
+   * its browser code without polling, a socket at a time: subscribe when it opens, and stop when it
+   * closes. A config loaded anew sets the plugin up again; what a socket heard through the context
+   * it opened with goes on.
+   *
+   *   const { socket, response } = upgradeWebSocket(req)
+   *   const off = ctx.onChange(change => socket.send(JSON.stringify(change)))
+   *   socket.onclose = () => off()
+   */
+  onChange(fn: (change: Change) => void): () => void
+  /**
+   * Say a tab shows page `page` (with `dir`, the list of pages under it: `''` the overview), until
+   * the function it gives is called. The server watches the page's file from then on, so its
+   * changes reach `onChange`, and counts the tab: `workpad scroll` says how many tabs it reached,
+   * and `workpad new` how many heard of the page it made.
+   */
+  follow(page: string, options?: { dir?: boolean }): () => void
 }
 
 /** `workpad <plugin> [sub] …` */
