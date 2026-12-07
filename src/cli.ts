@@ -1,6 +1,7 @@
 // The command line, callable: `run(args, io)` runs one command as `workpad <args>` would, and
 // returns its exit code. bin/workpad.ts is the process around it; a test calls it in-process for a
-// command that finishes (no wait, no stdin): no process to start, nor its modules to load again.
+// command that finishes (no wait), its standard input given as `stdin`: no process to start, nor
+// its modules to load again.
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -101,6 +102,8 @@ export interface Io {
   env: NodeJS.ProcessEnv
   stdout: NodeJS.WritableStream
   stderr: NodeJS.WritableStream
+  /** what it reads as standard input (`--file -`, `fetch -d @-`); none given: the process's own */
+  stdin?: string | Uint8Array
   /**
    * How it exits: the process's exit for the program, which a command that keeps running (a wait)
    * calls from a callback too. Without it, an exit ends the command with its code.
@@ -560,8 +563,11 @@ Run \`workpad init\` in the folder that should become one.`)
      * What a file holds, or with `-` what comes on standard input: for markdown and JSON an agent writes,
      * which never passes through the shell's quoting that way (a heredoc with a quoted delimiter, or a file).
      */
+    // standard input: the one given, else the process's
+    const stdin = (): Buffer => (io.stdin === undefined ? readStdin() : Buffer.from(io.stdin))
+
     function readInput(from: string, option: string): string {
-      if (from === '-') return readStdin().toString('utf8')
+      if (from === '-') return stdin().toString('utf8')
       if (!fs.existsSync(from)) throw new Error(`${option} ${from}: no such file`)
       return fs.readFileSync(from, 'utf8')
     }
@@ -2225,7 +2231,7 @@ token
         const target = fetchTarget(args.url, await ensureServer())
         const headers = new Headers(args.headers)
         headers.set('x-workpad-token', projectToken(proj.wp))
-        const res = await fetch(target, { method: args.method, headers, body: bodyOf(args.data) })
+        const res = await fetch(target, { method: args.method, headers, body: bodyOf(args.data, stdin) })
         exitCode = await printResponse(res, io.stdout, io.stderr)
         break
       }
