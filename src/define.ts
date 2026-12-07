@@ -505,6 +505,12 @@ export interface PageStatus {
   unheard: string[]
   /** the agent's messages on the page the reader hasn't read (see EventSpec.forReader) */
   unread: WpEvent[]
+  /**
+   * What waits for an agent on the page (see status.ts): the reader's answers no agent received or
+   * that one received and hasn't handled, and the chats whose latest message is the reader's. The
+   * mirror of `attention`.
+   */
+  forAgent: AgentItem[]
   /** the reader's events on the page that no wait, watch or hook received */
   unreceived: WpEvent[]
   /** the reader's events an agent received that the agent hasn't handled (marked handled, or replied to) */
@@ -535,6 +541,42 @@ export interface AttentionItem {
   /** where it shows: the id of the element on the page that holds it (`form:logger`, `chat:notes`, a heading's slug) */
   anchor: string
   /** since when it waits: a message's time, else when the page was last written */
+  since: string
+}
+
+/**
+ * One thing on a page that waits for an agent, the mirror of AttentionItem: an answer (AgentAnswer)
+ * or a chat waiting for a reply (AgentReply).
+ */
+export type AgentItem = AgentAnswer | AgentReply
+
+/**
+ * One of the reader's events handed to an agent (a form's answer, a chat message, a comment, an
+ * action's press: a type `forAgent`), until an agent handled it: `unreceived` while no wait, watch
+ * or channel received it, `unhandled` once one did and it wasn't marked handled or replied to.
+ */
+export interface AgentAnswer {
+  /** the event's id */
+  id: string
+  kind: 'answer'
+  state: 'unreceived' | 'unhandled'
+  /** the event's type: a form's name, `chat:message`, `comments:new`… */
+  type: string
+  /** where it shows: its type's anchor (a chat message's chat), else its form (`form:<name>`), else `message:<id>` */
+  anchor: string
+  /** the event's time */
+  since: string
+}
+
+/**
+ * A chat whose latest message is the reader's: it waits for the agent's reply. Its id is that
+ * message's, its anchor the chat (`chat:<name>`).
+ */
+export interface AgentReply {
+  id: string
+  kind: 'reply'
+  anchor: string
+  /** the message's time */
   since: string
 }
 

@@ -185,6 +185,7 @@ const page = (over: Partial<PageStatus>): PageStatus => ({
   unreceived: [],
   unhandled: [],
   awaitingReply: [],
+  forAgent: [],
   updated: null,
   listeners: [],
   attention: [],
@@ -585,4 +586,30 @@ test('a form whose field is named chat is answered, not a chat waiting for a rep
   assert.deepEqual(status([asked, answer]), ['chat'], 'the reader’s message in the form’s chat waits')
   const reply = ev('m2', 'chat:message', '2026-12-07T18:54:53Z', { chat: 'chat', text: 'parked' }, 'cli')
   assert.deepEqual(status([asked, answer, reply]), [], 'until the agent replies there')
+})
+
+test("forAgent: a form's answer lands as an answer, the reader's chat message as an answer and its chat as a reply", () => {
+  const ev = (id: string, type: string, ts: string, data: Record<string, unknown>, from?: string): WpEvent =>
+    ({ id, ts, page: 'p', type, action: null, data, ...(from ? { from } : {}) }) as WpEvent
+  const received = (id: string): WpEvent => ev(`r-${id}`, 'workpad:received', '', { event: id }, 'cli')
+  const status = (events: WpEvent[]) =>
+    projectStatus({
+      pages: [{ id: 'p', file: '/p/p.md', title: 'P', asks: ['pick'] }],
+      events,
+      listeners: () => [],
+      forAgent: type => !type.includes(':') || type === 'chat:message',
+      forReader: new Map([['chat:message', ['chat', 'text']]]),
+      anchors: new Map([['chat:message', (d: Record<string, unknown>) => `chat:${d.chat}`]]),
+    }).pages[0]!.forAgent
+  const answer = ev('a1', 'pick', '2026-12-07T10:00:00Z', { choice: 'b' })
+  const message = ev('m1', 'chat:message', '2026-12-07T10:01:00Z', { chat: 'talk', text: 'why?' })
+  assert.deepEqual(status([answer, message, received('a1')]), [
+    { id: 'a1', kind: 'answer', state: 'unhandled', type: 'pick', anchor: 'form:pick', since: answer.ts },
+    { id: 'm1', kind: 'answer', state: 'unreceived', type: 'chat:message', anchor: 'chat:talk', since: message.ts },
+    { id: 'm1', kind: 'reply', anchor: 'chat:talk', since: message.ts },
+  ])
+  // the agent's reply in the chat handles the message and ends the wait for a reply; `handled` the answer
+  const replied = ev('m2', 'chat:message', '2026-12-07T10:02:00Z', { chat: 'talk', text: 'because' }, 'cli')
+  const handled = ev('h1', 'workpad:handled', '2026-12-07T10:03:00Z', { event: 'a1' }, 'cli')
+  assert.deepEqual(status([answer, message, received('a1'), replied, handled]), [])
 })

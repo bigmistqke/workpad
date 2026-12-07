@@ -41,7 +41,11 @@
 // flag); an agent's message asks to be seen; so does a block of the page changed since the reader
 // last saw it, by its version: its anchor and a hash of its markdown (`form:logger@3f9a`, see
 // src/set.ts versionsOf).
-import type { ActionPlace, AttentionItem, Delivery, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
+//
+// What waits for an agent is its mirror, one list per page too (`forAgentOf`): the reader's answers
+// handed to an agent and not handled (unreceived, or unhandled), and the chats whose latest message
+// is the reader's, a message told by the same test as the reader's side (`isMessage`).
+import type { ActionPlace, AgentAnswer, AgentItem, AttentionItem, Delivery, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
 import { hearing, type Roles } from './roles.ts'
 
 /**
@@ -324,11 +328,18 @@ export function unreadMessages(events: WpEvent[], messages: ReadonlyMap<string, 
   const read = flagged(events, 'seen')
   const replaced = new Set<string>()
   for (const e of events) if (e.data?.replaces) replaced.add(String(e.data.replaces))
-  const shown = (e: WpEvent) => {
-    const requires = messages.get(e.type)
-    return !!requires && !missingData(e.data, requires).length
-  }
-  return events.filter(e => !fromReader(e) && shown(e) && !read.has(e.id) && !replaced.has(e.id))
+  return events.filter(e => !fromReader(e) && isMessage(e, messages) && !read.has(e.id) && !replaced.has(e.id))
+}
+
+/**
+ * Is this event a message, whoever wrote it: of a type declared `forReader` (`messages`, each with
+ * the `data` fields it requires), with that data (one without shows nowhere on the page). What
+ * waits for the reader (an agent's message unread) and for the agent (a chat whose latest message
+ * is the reader's) both go by it.
+ */
+export function isMessage(e: WpEvent, messages: ReadonlyMap<string, readonly string[]>): boolean {
+  const requires = messages.get(e.type)
+  return !!requires && !missingData(e.data, requires).length
 }
 
 /** How many things on a page wait for the reader: its open questions and unread messages. */
@@ -580,6 +591,59 @@ export function attentionOf(
   ]
 }
 
+/** Where one of the reader's events for an agent shows: its type's anchor, else its form's, else `message:<id>`. */
+function answerAnchor(e: WpEvent, anchors?: StatusInput['anchors']): string {
+  if (anchors?.has(e.type)) return messageAnchor(e, anchors)
+  if (isAction(e) && e.at?.anchor) return e.at.anchor
+  if ((e.type === READER_SETTLE || e.type === REOPEN) && typeof e.data?.form === 'string') return `form:${e.data.form}`
+  return isQuestionName(e.type) ? `form:${e.type}` : `message:${e.id}`
+}
+
+/**
+ * What waits for an agent on a page, as one list (PageStatus.forAgent), the mirror of `attentionOf`:
+ * the reader's events of a type handed to an agent (`forAgent`) that no agent handled (`handled`),
+ * each `unreceived` or, once an agent has it (`received`), `unhandled`; then the chats whose latest
+ * message (isMessage, the reader's side's test) is the reader's, each by that message. `events`
+ * are the page's.
+ */
+export function forAgentOf(
+  events: WpEvent[],
+  {
+    forAgent,
+    forReader,
+    received,
+    handled,
+    anchors,
+  }: Pick<StatusInput, 'forAgent' | 'forReader' | 'anchors'> & { received: ReadonlySet<string>; handled: ReadonlySet<string> },
+): AgentItem[] {
+  const answers: AgentItem[] = events
+    .filter(e => fromReader(e) && forAgent(e.type) && !handled.has(e.id))
+    .map(e => ({
+      id: e.id,
+      kind: 'answer' as const,
+      state: received.has(e.id) ? ('unhandled' as const) : ('unreceived' as const),
+      type: e.type,
+      anchor: answerAnchor(e, anchors),
+      since: e.ts,
+    }))
+  // a chat is what messages share a `chat` name; a form's answer is no message, though a field of
+  // the form named `chat` puts a `chat` in its data
+  const lastIn = new Map<string, WpEvent>()
+  for (const e of events) if (typeof e.data?.chat === 'string' && isMessage(e, forReader)) lastIn.set(e.data.chat, e)
+  const replies: AgentItem[] = [...lastIn]
+    .filter(([, e]) => fromReader(e))
+    .map(([chat, e]) => ({ id: e.id, kind: 'reply' as const, anchor: `chat:${chat}`, since: e.ts }))
+  return [...answers, ...replies]
+}
+
+/** A page's answers waiting for an agent (PageStatus.forAgent), all, or those in `state`. */
+export const answersFor = (p: Pick<PageStatus, 'forAgent'>, state?: AgentAnswer['state']): AgentAnswer[] =>
+  p.forAgent.filter((i): i is AgentAnswer => i.kind === 'answer' && (!state || i.state === state))
+
+/** The chats on a page waiting for an agent's reply (PageStatus.forAgent), by name. */
+export const chatsToReply = (p: Pick<PageStatus, 'forAgent'>): string[] =>
+  p.forAgent.filter(i => i.kind === 'reply').map(i => i.anchor.slice('chat:'.length))
+
 /** A project's status at one moment: what `workpad status`, the page lists and the log's marks take. */
 export interface ProjectStatus {
   /** per page, in the order given */
@@ -642,6 +706,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
         unreceived: own.filter(e => fromReader(e) && forAgent(e.type) && !received.has(e.id) && !handled.has(e.id)),
         unhandled: own.filter(e => fromReader(e) && forAgent(e.type) && received.has(e.id) && !handled.has(e.id)),
         awaitingReply: awaitingReply(own, forReader),
+        forAgent: forAgentOf(own, { forAgent, forReader, received, handled, anchors }),
         // what an agent last did on the page besides editing it (a message, a question in a chat):
         // the reader's own events and the log's bookkeeping (received, handled, read…) aren't news
         updated: own.findLast(e => !fromReader(e) && !e.type.startsWith('workpad:'))?.ts ?? null,
