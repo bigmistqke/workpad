@@ -377,6 +377,40 @@ is left as written.
 The core reads a stored page, renders it as markdown with the plugins'
 blocks, and runs it in the browser with the plugins' modules.
 
+The whole loop: an agent writes a page, the reader answers on it, and the
+answer comes back to the agent through the event log.
+
+```mermaid
+flowchart LR
+  agent([agent]) -- "workpad new, add, set" --> md[".workpad/pages/*.md"]
+  md --> server["the project's server"]
+  server -- "HTML + live channel" --> browser([the reader's browser])
+  browser -- "answers, chat messages, comments" --> log[(".workpad/events.ndjson")]
+  log -- "its channel, or workpad listen" --> agent
+  agent -- "workpad append" --> log
+  hooks["its program's hooks<br/>(workpad claude hook)"] -- "what is left on its pages" --> agent
+```
+
+An answer, end to end:
+
+```mermaid
+sequenceDiagram
+  participant Agent
+  participant CLI as workpad
+  participant Log as events.ndjson
+  participant Server
+  participant Page as the reader's page
+  Agent->>CLI: show plan.md (it now follows the page)
+  Page->>Server: the reader presses Send
+  Server->>Log: { type: "ship", data: … }
+  Server-->>Page: the event (every open tab of the page updates)
+  Server-->>Agent: the answer, through its channel (or a listen exits with it)
+  CLI->>Log: workpad:received (the form shows "received")
+  Agent->>CLI: append a reply, or handled <id>
+  CLI->>Log: the reply, or workpad:handled
+  Server-->>Page: the form folds as decided
+```
+
 ### Stored pages
 
 What the core reads is the page as stored (`StoredPage` in `src/define.ts`):
@@ -675,6 +709,25 @@ put on the page as names: those are facts in the event log, read through
 the api. Unread is every unread message, and a chat whose block is gone is
 listed after the page by the chat plugin, so the core knows nothing of
 chats there.
+
+### Names a stylesheet can count on
+
+**A class names a kind of element; a data attribute carries a value or a
+state** (`data-chat="notes"`, `data-wp-folded`). An outside stylesheet (a
+project's, a page's own `style:`) selects on values, so the promises go
+on data attributes:
+
+| | promise | examples |
+|---|---|---|
+| hooks: data attributes | documented, changed only as a breaking change | `data-block="chat"` on every block, `data-wp-frame="header"`, `"bar"`, `"outline"`, `"dock"`, `"toasts"`, `"dock-button"` |
+| class names: a structure | predictable from where they come from, not frozen | `wp-<plugin>-<part>` for a plugin's markup (`wp-chat-bubble`, `wp-form-option`), `wp-frame-<part>` for the frame, `wp-<name>` only for a short list of shared pieces (`wp-window`, `wp-window-bar`, `wp-count-pill`) |
+
+A page update keeps an element's `data-wp-*` attributes but not its
+classes, so **a state must be a `data-wp-` attribute**, or the next update
+loses it. Today's names follow this only in part: the renames are parked
+on follow-ups (`start-renames`). Some names are also event names or storage
+keys (`wp-theme`, `wp-elsewhere`), so a rename is never a search and
+replace.
 
 ### Live blocks, removed
 
@@ -1518,7 +1571,7 @@ interface above; in the browser, the page module (`src/client/page/`).
    in place (a finished question's chat opened under it) with its unread
    messages marked. It was the page's structure first: sections in small
    capitals that weren't links, two type systems and indents that didn't
-   line up (design/outline). The panel is the browser's own popover (auto), so Esc
+   line up. The panel is the browser's own popover (auto), so Esc
    and a click outside close it with no script of ours; while it is open
    the docked chat waits under it. These pills used to be toasts in the
    top-right corner, and the bottom right the dock's: two places, two
