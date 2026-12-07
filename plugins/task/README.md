@@ -23,12 +23,6 @@ one until the reader clicks it. `workpad status` lists the running ones,
 and the shared server's overview shows each page's on its card: a click on
 that line opens the page and lights its card up (`<page>#task:<id>`).
 
-A click on the card opens the task list's window, docked at the bottom
-right: its title in the bar, and its steps as `task show` prints them,
-rendered as the page renders a timeline (without a plan, its count and
-note). It follows the task list live, and stays docked across reloads
-until its ✕ closes it; the card opens it again.
-
 **Steps.** A task list can have its steps planned: a task list in a
 `:::timeline` (the timeline takes a list as its steps), with a heading and a
 description above it if you like. `workpad task new <page> <id> --file -`
