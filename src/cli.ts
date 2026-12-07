@@ -627,6 +627,120 @@ Run \`workpad init\` in the folder that should become one.`)
       exit(1)
     }
 
+    /** A page as its server renders it, for a check: GET /api/render, or POST with a source not written yet. */
+    type RenderedForCheck = { html?: string; notices?: string[]; data?: unknown }
+
+    /**
+     * What is wrong on pages of `proj`, as its server at `base` renders them (`workpad check`, and
+     * `workpad new --file` before it writes): the notices above a page (Rendered.problems, its
+     * frontmatter), the errors blocks show in place (a diagram that doesn't parse), broken links, and
+     * what the plugins find from the log (Plugin.check). The config's errors are every page's: they
+     * gather in `config`, to be said once.
+     */
+    async function checker(proj: Project, base: string) {
+      const text = (s: string) =>
+        s
+          .replace(/<[^>]+>/g, '')
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+          .replace(/&amp;/g, '&')
+          .trim()
+      // the anchors of each page a link goes to, rendered once (null: there is no such page)
+      const anchorsOfPage = new Map<string, Promise<string[] | null>>()
+      const anchorsFor = (page: string) => {
+        if (!anchorsOfPage.has(page))
+          anchorsOfPage.set(
+            page,
+            anchorsAt(base, page).then(
+              as => as.map(a => a.id),
+              () => null,
+            ),
+          )
+        return anchorsOfPage.get(page)!
+      }
+      const served = new URL(base)
+      const root = served.pathname.replace(/\/$/, '')
+      /**
+       * The links of a rendered page to a place on another page of this project (`decisions.md#form:x`,
+       * or its own page by its file) whose anchor that page doesn't have. A link to `#…` alone is the
+       * render's own notice; one to another project, server or site isn't checked.
+       */
+      const brokenLinks = async (id: string, body: string): Promise<string[]> => {
+        const out: string[] = []
+        for (const m of body.matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)) {
+          const href = text(m[1])
+          if (!href || href.startsWith('#')) continue
+          let url: URL
+          try {
+            url = new URL(href, `${base}/${id.split('/').map(encodeURIComponent).join('/')}`)
+          } catch {
+            continue
+          }
+          if (url.origin !== served.origin || !url.pathname.startsWith(`${root}/`) || url.hash.length < 2) continue
+          let page: string
+          let anchor: string
+          try {
+            page = decodeURIComponent(url.pathname.slice(root.length + 1)).replace(/\/$/, '')
+            anchor = decodeURIComponent(url.hash.slice(1))
+          } catch {
+            continue
+          }
+          // a chat message is drawn later, and a file of the repository other than markdown has none
+          if (anchor.startsWith('message:')) continue
+          const repo = page === '-' || page.startsWith('-/')
+          if (repo ? !/\.(md|markdown)$/i.test(page) : path.extname(page) && !/\.md$/i.test(page)) continue
+          if (!repo) page = page.replace(/\.md$/i, '')
+          const has = await anchorsFor(page)
+          if (!has) out.push(`a link to \`${page}${hashOf(anchor)}\`: there is no page ${page}`)
+          else if (!has.includes(anchor))
+            out.push(`a link to \`${page}${hashOf(anchor)}\`, which ${page} doesn't have${nearest(anchor, has)}`)
+        }
+        return out
+      }
+      /**
+       * What the plugins find wrong on a rendered page beyond its render's problems (Plugin.check):
+       * what only the log tells, such as talk left over from a block taken off. One that fails says so.
+       */
+      const events = readEvents(proj.eventsFile)
+      const { plugins } = await projectConfig(proj)
+      const pluginProblems = async (page: CheckedPage): Promise<string[]> =>
+        (
+          await Promise.all(
+            plugins.map(async p => {
+              try {
+                return (await p.check?.(page)) ?? []
+              } catch (err) {
+                return [`plugin ${p.name}: its check failed: ${(err as Error).message}`]
+              }
+            }),
+          )
+        ).flat()
+      const config = new Set<string>()
+      const problemsOf = async (id: string, rendered: RenderedForCheck): Promise<string[]> => {
+        const { html: body = '', notices = [], data = null } = rendered
+        anchorsOfPage.set(id, Promise.resolve(anchorsOf(body).map(a => a.id)))
+        const errors = [...body.matchAll(/<(\w+) class="wp-error"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => text(m[2]))
+        for (const n of notices) if (n.startsWith('config: ')) config.add(n)
+        return [
+          ...new Set([
+            ...notices.filter(n => !n.startsWith('config: ')),
+            ...errors,
+            ...(await brokenLinks(id, body)),
+            ...(await pluginProblems({ id, html: body, data, events: events.filter(e => e.page === id) })),
+          ]),
+        ]
+      }
+      return { problemsOf, config }
+    }
+
+    /** A page's problems as `workpad check` prints them, under its id: how many. */
+    function printProblems(id: string, problems: string[]): number {
+      if (problems.length) console.log(`${id}\n${problems.map(p => `  ${p.replace(/\n/g, '\n    ')}`).join('\n')}`)
+      return problems.length
+    }
+
     /** Is there a page (a markdown file) in this folder or below it? */
     function hasPages(dir: string): boolean {
       let entries: fs.Dirent[]
@@ -1051,25 +1165,52 @@ token
           !name ||
           name.split('/').some(part => !part || part === '.' || part === '..' || part === '-' || part === '_')
         )
-          throw new Error('usage: workpad new <name>   (a page name like plan or task/plan)')
+          throw new Error('usage: workpad new <name> [--file <file|->]   (a page name like plan or task/plan)')
         const proj = needProject()
+        // with --file, its content: checked as the page would render before anything is written, so a
+        // page with problems is never on the board, and its name is not taken (as visudo)
+        const content = opts.file !== undefined ? readInput(opts.file, '--file') : null
+        const base = content === null ? await running(proj) : await ensureServer()
+        const check = content === null ? null : await checker(proj, base!)
         // a name with submits in the log stays taken after its page is deleted, so a new page never
         // receives the answers of an old one
         const answered = new Set(readEvents(proj.eventsFile).map(e => e.page))
-        for (let n = 1; ; n++) {
+        let made: { id: string; file: string } | null = null
+        for (let n = 1; !made; n++) {
           const id = n === 1 ? name : `${name}-${n}`
           if (answered.has(id)) continue
           const file = path.join(proj.pagesDir, `${id}.md`)
+          if (fs.existsSync(file)) continue
+          if (check) {
+            const res = await fetch(`${base}/api/render`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ page: id, source: content }),
+            })
+            if (!res.ok) throw new Error(`the server could not render ${id}: ${(await res.text()) || res.statusText}`)
+            let found = printProblems(id, await check.problemsOf(id, (await res.json()) as RenderedForCheck))
+            for (const c of check.config) console.log(c)
+            found += check.config.size
+            if (found) {
+              console.error(`workpad: ${id} has problems; nothing was written`)
+              exit(1)
+            }
+          }
           fs.mkdirSync(path.dirname(file), { recursive: true })
           try {
-            fs.writeFileSync(file, '', { flag: 'wx' })
-            // who made the page is subscribed to it: what is left on it is theirs to see to
-            subscribe(proj, id, await whoAmI(proj), { own: true })
-            console.log(file)
-            break
+            fs.writeFileSync(file, content ?? '', { flag: 'wx' })
+            made = { id, file }
           } catch (err) {
             if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err
           }
+        }
+        // who made the page is subscribed to it: what is left on it is theirs to see to
+        subscribe(proj, made.id, await whoAmI(proj), { own: true })
+        if (content === null) console.log(made.file)
+        else {
+          // as show: its URL, and the agent follows it
+          console.log(`${base}/${made.id}`)
+          await followPage(proj, base!, made.id)
         }
         break
       }
@@ -1341,87 +1482,8 @@ token
                   : [],
             )
         const ids = positionals.length ? positionals.map(p => pageIn(p).id) : all(proj.pagesDir).sort()
-        const text = (s: string) =>
-          s
-            .replace(/<[^>]+>/g, '')
-            .replace(/&lt;/g, '<')
-            .replace(/&gt;/g, '>')
-            .replace(/&quot;/g, '"')
-            .replace(/&#39;/g, "'")
-            .replace(/&amp;/g, '&')
-            .trim()
-        // the anchors of each page a link goes to, rendered once (null: there is no such page)
-        const anchorsOfPage = new Map<string, Promise<string[] | null>>()
-        const anchorsFor = (page: string) => {
-          if (!anchorsOfPage.has(page))
-            anchorsOfPage.set(
-              page,
-              anchorsAt(base, page).then(
-                as => as.map(a => a.id),
-                () => null,
-              ),
-            )
-          return anchorsOfPage.get(page)!
-        }
-        const served = new URL(base)
-        const root = served.pathname.replace(/\/$/, '')
-        /**
-         * The links of a rendered page to a place on another page of this project (`decisions.md#form:x`,
-         * or its own page by its file) whose anchor that page doesn't have. A link to `#…` alone is the
-         * render's own notice; one to another project, server or site isn't checked.
-         */
-        const brokenLinks = async (id: string, body: string): Promise<string[]> => {
-          const out: string[] = []
-          for (const m of body.matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)) {
-            const href = text(m[1])
-            if (!href || href.startsWith('#')) continue
-            let url: URL
-            try {
-              url = new URL(href, `${base}/${id.split('/').map(encodeURIComponent).join('/')}`)
-            } catch {
-              continue
-            }
-            if (url.origin !== served.origin || !url.pathname.startsWith(`${root}/`) || url.hash.length < 2) continue
-            let page: string
-            let anchor: string
-            try {
-              page = decodeURIComponent(url.pathname.slice(root.length + 1)).replace(/\/$/, '')
-              anchor = decodeURIComponent(url.hash.slice(1))
-            } catch {
-              continue
-            }
-            // a chat message is drawn later, and a file of the repository other than markdown has none
-            if (anchor.startsWith('message:')) continue
-            const repo = page === '-' || page.startsWith('-/')
-            if (repo ? !/\.(md|markdown)$/i.test(page) : path.extname(page) && !/\.md$/i.test(page)) continue
-            if (!repo) page = page.replace(/\.md$/i, '')
-            const has = await anchorsFor(page)
-            if (!has) out.push(`a link to \`${page}${hashOf(anchor)}\`: there is no page ${page}`)
-            else if (!has.includes(anchor))
-              out.push(`a link to \`${page}${hashOf(anchor)}\`, which ${page} doesn't have${nearest(anchor, has)}`)
-          }
-          return out
-        }
-        /**
-         * What the plugins find wrong on a rendered page beyond its render's problems (Plugin.check):
-         * what only the log tells, such as talk left over from a block taken off. One that fails says so.
-         */
-        const events = readEvents(proj.eventsFile)
-        const { plugins } = await projectConfig(proj)
-        const pluginProblems = async (page: CheckedPage): Promise<string[]> =>
-          (
-            await Promise.all(
-              plugins.map(async p => {
-                try {
-                  return (await p.check?.(page)) ?? []
-                } catch (err) {
-                  return [`plugin ${p.name}: its check failed: ${(err as Error).message}`]
-                }
-              }),
-            )
-          ).flat()
+        const { problemsOf, config } = await checker(proj, base)
         let found = 0
-        const config = new Set<string>()
         for (const id of ids) {
           const res = await fetch(`${base}/api/render?page=${encodeURIComponent(id)}`)
           if (!res.ok) {
@@ -1429,27 +1491,9 @@ token
             found++
             continue
           }
-          const {
-            html: body = '',
-            notices = [],
-            data = null,
-          } = (await res.json()) as { html?: string; notices?: string[]; data?: unknown }
-          anchorsOfPage.set(id, Promise.resolve(anchorsOf(body).map(a => a.id)))
-          const errors = [...body.matchAll(/<(\w+) class="wp-error"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => text(m[2]))
-          // the config's errors are every page's: said once, at the end
-          for (const n of notices) if (n.startsWith('config: ')) config.add(n)
-          const problems = [
-            ...new Set([
-              ...notices.filter(n => !n.startsWith('config: ')),
-              ...errors,
-              ...(await brokenLinks(id, body)),
-              ...(await pluginProblems({ id, html: body, data, events: events.filter(e => e.page === id) })),
-            ]),
-          ]
-          if (!problems.length) continue
-          found += problems.length
-          console.log(`${id}\n${problems.map(p => `  ${p.replace(/\n/g, '\n    ')}`).join('\n')}`)
+          found += printProblems(id, await problemsOf(id, (await res.json()) as RenderedForCheck))
         }
+        // the config's errors are every page's: said once, at the end
         for (const n of config) console.log(n)
         found += config.size
         // an agent checks the page it wrote: it follows it. Only the pages named: a check of every

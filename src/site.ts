@@ -39,13 +39,17 @@ export function parseFrontmatter(source: string): { data: Record<string, unknown
 
 /** A markdown file as a page: its source, the body after its frontmatter, and the frontmatter parsed. */
 export function pageSource(id: string, file: string): PageSource {
-  const source = fs.readFileSync(file, 'utf8')
+  return pageOf(id, file, fs.readFileSync(file, 'utf8'), fs.statSync(file).mtimeMs)
+}
+
+/** A page from its source, whether or not its file holds it yet (`workpad new --file` checks it first). */
+export function pageOf(id: string, file: string, source: string, mtime: number | null): PageSource {
   const { data, error } = parseFrontmatter(source)
   return {
     kind: 'page',
     id,
     file,
-    mtime: fs.statSync(file).mtimeMs,
+    mtime,
     source,
     body: source.replace(FRONTMATTER, ''),
     frontmatter: data,

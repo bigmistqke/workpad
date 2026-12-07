@@ -109,7 +109,7 @@ import { createRegistry, follows, holdStream, listenerOf } from './listeners.ts'
 import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
 import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pluginParts, type Render, type SetUp } from './document.ts'
-import { inside, isRepoId, pageSource, servedSite, within } from './site.ts'
+import { inside, isRepoId, pageOf, pageSource, servedSite, within } from './site.ts'
 import type {
   AttentionItem,
   IndexChat,
@@ -1848,6 +1848,17 @@ export function createServer(
           c.send('ping', { code })
         }
         return sendJson(res, 200, { sent: theirs.length, agent: body.session })
+      }
+      // a page's source rendered as page `page` would be, before its file holds it (`workpad new
+      // --file` checks it so): { page, source } → what GET /api/render answers
+      if (p === '/api/render' && req.method === 'POST') {
+        const { page: id, source } = JSON.parse(await readBody(req)) as { page?: unknown; source?: unknown }
+        if (typeof id !== 'string' || !id || isRepoId(id) || typeof source !== 'string')
+          return sendJson(res, 400, { error: 'page and source required' })
+        await config()
+        const page = pageOf(id, path.join(project.pagesDir, `${id}.md`), source, null)
+        const { out, notices } = await render(page)
+        return sendJson(res, 200, { ...out, notices, mtime: null, frontmatter: frontmatterOf(page) })
       }
       if (p === '/api/page' || p === '/api/render') {
         const r = await resolve(q.page ?? '', '/')
