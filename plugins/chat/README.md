@@ -115,9 +115,9 @@ where the reader left them. While they are not at the newest message, a small
 ↓ over them goes there; it reads "↓ 2 new", in the accent, while messages
 below are unread, and a line labelled "new" marks where they begin until they
 are read. A message that comes in leaves a reader who has scrolled up where they
-are. It stays maximized across the page's updates and across visits: a reload
-or a return maximizes the chat again (kept in the browser's storage, one
-name per page), at its newest message. A chat is maximized or docked by its header's
+are. It stays maximized across the page's updates and across visits: a reload,
+a return or a shared link maximizes the chat again (it's in the page's
+address, `?max=chat:<name>`), at its newest message. A chat is maximized or docked by its header's
 buttons only; a press on its messages does nothing. With Alt (Option) held, the
 wheel over a chat scrolls its messages without maximizing it (a small
 hint in its header says so while the pointer is on them); without Alt the wheel

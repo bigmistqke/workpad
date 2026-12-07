@@ -12,6 +12,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   page opened bare has nothing docked or folded. Your browser no longer remembers these per page:
   what you docked, folded, chose for the overview's columns or sorted before this version is not
   restored.
+- **A maximized chat is in the page's address too,** `?max=chat:<name>`, so a reload or a shared
+  link opens the page with that chat maximized.
 - **A link to a task list is `<page>?dock=task:<id>`.** `#task:<id>` no longer docks anything, and
   opening the page by that link no longer lights the task's card.
 - **A question asked in a chat stops waiting on you once you answer in words.** A form an agent
