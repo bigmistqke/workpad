@@ -1,4 +1,4 @@
-// `npm run release`, after the checks and tests: releases the version at the top of CHANGELOG.md.
+// `npm run release`, after the checks, the unit tests, a build and the browser tests: releases the version at the top of CHANGELOG.md.
 // The changelog leads: its first `## x.y.z` section is the version to release and its notes, so a
 // release without notes can't happen. Bumps package.json to it (bumpp commits only that file, tags
 // and pushes), publishes to npm, then makes the GitHub release with that section as its notes.
