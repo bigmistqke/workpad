@@ -60,6 +60,63 @@ test('timeline: a timeline in a step is its sub steps', async () => {
   assert.deepEqual(titles(html), ['Outer', 'Inner'])
 })
 
+const stepTags = (out: string) => [...out.matchAll(/<li class="wp-tl-step"[^>]*>/g)].map(m => m[0])
+
+test("timeline: a list in it is its steps: an item's first line its title, the rest its body", async () => {
+  const { html, problems } = await render(
+    ':::timeline\n- Baseline\n  Time the suite on main.\n\n  425 s, 284 tests.\n- Sleeps :when[2026-12-07 18:40]\n\n  Replace fixed sleeps.\n- Untouched\n:::\n',
+  )
+  assert.deepEqual(problems, [])
+  assert.equal(steps(html), 3)
+  assert.deepEqual(titles(html), ['Baseline', 'Sleeps', 'Untouched'])
+  assert.match(html, /<div class="wp-tl-body"><p>Time the suite on main.<\/p>\n<p>425 s, 284 tests.<\/p><\/div>/)
+  assert.match(html, /<time class="wp-tl-when">2026-12-07 18:40<\/time>\s*<div class="wp-tl-title" data-wp-title>Sleeps<\/div>/)
+  assert.match(html, /<div class="wp-tl-body"><p>Replace fixed sleeps.<\/p><\/div>/)
+  // a plain list: no step is done or current
+  assert.doesNotMatch(html, /data-done|aria-current/)
+})
+
+test('timeline: in a task list [x] fills the dot, and the first [ ] is the current step', async () => {
+  const { html } = await render(':::timeline\n- [x] One\n- [x] Two\n- [ ] Three\n- [ ] Four\n- Plain\n:::\n')
+  assert.deepEqual(titles(html), ['One', 'Two', 'Three', 'Four', 'Plain'])
+  assert.deepEqual(stepTags(html), [
+    '<li class="wp-tl-step" data-done>',
+    '<li class="wp-tl-step" data-done>',
+    '<li class="wp-tl-step" aria-current="step">',
+    '<li class="wp-tl-step">',
+    '<li class="wp-tl-step">',
+  ])
+  assert.doesNotMatch(html, /type="checkbox"/, 'no box: the dot says it')
+})
+
+test("timeline: a list in a list's item is its sub steps; a current one only under the current step", async () => {
+  const { html } = await render(
+    ':::timeline\n- [x] Done\n  - [x] a\n- [ ] Now\n  - [x] b\n  - [ ] c\n- [ ] Later\n  - [ ] d\n:::\n',
+  )
+  assert.deepEqual(titles(html), ['Done', 'a', 'Now', 'b', 'c', 'Later', 'd'])
+  assert.equal((html.match(/<div class="wp-timeline">/g) ?? []).length, 4, 'a timeline for each list')
+  assert.deepEqual(stepTags(html), [
+    '<li class="wp-tl-step" data-done>',
+    '<li class="wp-tl-step" data-done>',
+    '<li class="wp-tl-step" aria-current="step">',
+    '<li class="wp-tl-step" data-done>',
+    '<li class="wp-tl-step" aria-current="step">',
+    '<li class="wp-tl-step">',
+    '<li class="wp-tl-step">',
+  ])
+})
+
+test('timeline: a step body takes any markdown, a <details> too', async () => {
+  const { html, problems } = await render(
+    ':::timeline\n- [x] Setup\n\n  What it does.\n\n  <details><summary>How it went</summary>\n\n  **Happened:** faster.\n\n  </details>\n- [ ] Next\n:::\n',
+  )
+  assert.deepEqual(problems, [])
+  assert.match(
+    html,
+    /<div class="wp-tl-body"><p>What it does.<\/p>\n<details><summary>How it went<\/summary>\n<p><strong>Happened:<\/strong> faster.<\/p>\n<\/details><\/div>/,
+  )
+})
+
 test('timeline: a :when in a heading comes out of the title, a time written with colons as written', () => {
   const title = [
     {

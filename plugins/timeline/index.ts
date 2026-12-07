@@ -1,7 +1,9 @@
 // Timeline: steps in order down a line, a dot per step, each with room for full sentences: what was
-// done and what it showed. Its items are its steps (`:::item[Title]`); headings in a step are its
-// own. A `:when[…]` in a step's label is when it happened, and in any heading too. A timeline inside
-// a step is that step's sub steps, drawn a level in (style.css). Rendered on the server; no script.
+// done and what it showed. Its items are its steps (`:::item[Title]`), or the items of a markdown
+// list in it (a task list's `[x]` fills a step's dot); headings in a step are its own. A `:when[…]`
+// in a step's label is when it happened, and in any heading too. A timeline inside a step, or a list
+// inside a list's item, is that step's sub steps, drawn a level in (style.css). Rendered on the
+// server; no script.
 import fs from 'node:fs'
 import { definePlugin, html, raw, type DirectiveContext, type Item, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
@@ -11,6 +13,8 @@ type Node = {
   name?: string
   value?: string
   children?: Node[]
+  /** a list item's box: true `[x]`, false `[ ]`, null without one */
+  checked?: boolean | null
 }
 
 const text = (node: Node): string => node.value ?? (node.children ?? []).map(text).join('')
@@ -58,14 +62,87 @@ export function renderWhen(ctx: DirectiveContext) {
   return at ? html`<time class="wp-when">${at}</time>` : html``
 }
 
+/** Nothing to show: blank text, or an HTML comment. */
+const blank = (n: Node) =>
+  (n.type === 'text' && !String(n.value ?? '').trim()) ||
+  (n.type === 'html' && /^\s*<!--[\s\S]*-->\s*$/.test(String(n.value ?? '')))
+
+/** The lists a timeline holds, when it holds lists and nothing else: its steps are their items. */
+function listsIn(children: Node[]): Node[] | null {
+  const content = children.filter(n => !blank(n))
+  return content.length && content.every(n => n.type === 'list') ? content : null
+}
+
+/**
+ * A list item as a step: its first line the title, the rest of the item its body. The first line
+ * ends at the first line break in its first paragraph; the paragraph's rest starts the body.
+ */
+export function splitItem(item: Node): { title: Node[]; body: Node[] } {
+  const [first, ...rest] = item.children ?? []
+  if (first?.type !== 'paragraph') return { title: [], body: item.children ?? [] }
+  const title: Node[] = []
+  const after: Node[] = []
+  let broke = false
+  for (const n of first.children ?? []) {
+    if (broke) after.push(n)
+    else if (n.type === 'break') broke = true
+    else if (n.type === 'text' && String(n.value ?? '').includes('\n')) {
+      const value = String(n.value)
+      const at = value.indexOf('\n')
+      title.push({ type: 'text', value: value.slice(0, at) })
+      if (value.slice(at + 1).trim()) after.push({ type: 'text', value: value.slice(at + 1) })
+      broke = true
+    } else title.push(n)
+  }
+  return { title, body: after.length ? [{ type: 'paragraph', children: after }, ...rest] : rest }
+}
+
+const timelineOf = (caption: string | null, steps: unknown[]) => html`<div class="wp-timeline">
+  ${caption && html`<div class="wp-tl-caption">${raw(caption)}</div>`}
+  <ol class="wp-tl-steps">
+    ${steps}
+  </ol>
+</div>`
+
+/**
+ * The steps of a timeline's lists: each item a step, a list inside it its sub steps. A task item's
+ * `[x]` fills its dot; the first `[ ]` is the current step, ringed (`aria-current="step"`). `live`:
+ * whether these lists show a current step: at the top, under the current step, and under a step
+ * without a box when its own list does.
+ */
+async function listSteps(ctx: DirectiveContext, lists: Node[], live: boolean): Promise<unknown[]> {
+  const items = lists.flatMap(l => l.children ?? []).filter(n => n.type === 'listItem')
+  const current = live ? items.findIndex(i => i.checked === false) : -1
+  return Promise.all(
+    items.map(async (item, i) => {
+      const { title: line, body } = splitItem(item)
+      const split = when(line)
+      const title = split.title.length ? await ctx.toHtml(split.title) : null
+      const sub = item.checked == null ? live : i === current
+      // a list in it: its sub steps, a timeline of their own
+      const nodes = await Promise.all(
+        body.map(async n =>
+          n.type === 'list' ? { type: 'html', value: String(timelineOf(null, await listSteps(ctx, [n], sub))) } : n,
+        ),
+      )
+      const content = nodes.length ? await ctx.toHtml(nodes) : ''
+      return html`<li class="wp-tl-step"${item.checked === true ? html` data-done` : ''}${
+        i === current ? html` aria-current="step"` : ''
+      }>
+        ${split.when && html`<time class="wp-tl-when">${split.when}</time>`}
+        ${title?.trim() && html`<div class="wp-tl-title" data-wp-title>${raw(title)}</div>`}
+        ${content.trim() && html`<div class="wp-tl-body">${raw(content)}</div>`}
+      </li>`
+    }),
+  )
+}
+
 async function render(ctx: DirectiveContext) {
-  const steps = await Promise.all((await ctx.items()).map(item => renderStep(ctx, item)))
-  return html`<div class="wp-timeline">
-    ${ctx.label && html`<div class="wp-tl-caption">${raw(ctx.label)}</div>`}
-    <ol class="wp-tl-steps">
-      ${steps}
-    </ol>
-  </div>`
+  const lists = listsIn(ctx.children as Node[])
+  const steps = lists
+    ? await listSteps(ctx, lists, true)
+    : await Promise.all((await ctx.items()).map(item => renderStep(ctx, item)))
+  return timelineOf(ctx.label, steps)
 }
 
 export default function timeline(): Plugin {

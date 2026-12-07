@@ -65,6 +65,16 @@
   background: var(--accent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
 }
+/* a list's steps: a ticked one (`[x]`) has its dot filled; the current one (the first `[ ]`) a ring
+   around its open dot */
+.wp-tl-step[data-done]::before,
+.wp-tl-step[data-done] > .wp-tl-title::before {
+  background: var(--accent);
+}
+.wp-tl-step[aria-current='step']::before,
+.wp-tl-step[aria-current='step'] > .wp-tl-title::before {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
 .wp-tl-when {
   display: block;
   font-family: var(--mono);
