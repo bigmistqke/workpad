@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { headingBadgeNodes, headingTitle, renderMarkdown, type Island, type MdNode } from './markdown.ts'
+import { versionsOf } from '../set.ts'
 import { html, raw, type Html } from '../html.ts'
 import { CHAT_ICON, INBOX_ICON, QUESTION_ICON, awaitingLabel } from '../icons.ts'
 import type { BlockGroup, IndexPage, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
@@ -794,8 +795,8 @@ export function createRender(
   const PLUGIN_STYLES = pluginStyles
     .map(s => ({ plugin: s.plugin, file: stylePath(s.file) }))
     .filter((s): s is { plugin: string; file: string } => !!s.file)
-  /** `content`: the markdown without its frontmatter. */
-  async function markdown(content: string, page: string, file: string, ctx: RenderContext) {
+  /** `content`: the markdown without its frontmatter; `versioned`: a page's, its blocks marked with their versions. */
+  async function markdown(content: string, page: string, file: string, ctx: RenderContext, versioned = false) {
     const { blocks: set, code, alert } = blocks()
     const skip = ctx.skip
     return renderMarkdown(content, {
@@ -820,6 +821,7 @@ export function createRender(
             ),
           )
         : composers,
+      versions: versioned ? versionsOf(content) : undefined,
     })
   }
 
@@ -827,7 +829,7 @@ export function createRender(
     const { project } = ctx
     switch (page.kind) {
       case 'page':
-        return markdown(page.body, page.id, page.file, ctx)
+        return markdown(page.body, page.id, page.file, ctx, true)
       case 'pages': {
         // the overview as a board: the shared server's of every project, a project's own of its pages;
         // under a list of pages (no board), its documents and where it is

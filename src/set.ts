@@ -53,7 +53,11 @@ const NAMED_BY_TYPE = new Set(['form', 'chat'])
  * A repeat of a directive's id is numbered (`details:why-1`), as a details' is on the page.
  */
 export function blocksOf(source: string): SourceBlock[] {
-  const tree = parseMarkdown(source)
+  return blocksIn(parseMarkdown(source))
+}
+
+/** blocksOf of a source parsed already. */
+function blocksIn(tree: MdNode): SourceBlock[] {
   const out: SourceBlock[] = []
   const headings = new Map<string, number>()
   const taken = new Map<string, number>()
@@ -109,6 +113,35 @@ export function blocksOf(source: string): SourceBlock[] {
   }
   walk(tree)
   return out
+}
+
+/**
+ * The version of each top-level block of a page's source, in order (null for what shows nothing: a
+ * definition, a comment): `<anchor>@<hash>`, its anchor what names it (a heading's slug, a named
+ * block's `<type>:<name>`, as blocksOf names them), else the heading of the section it is in ('' before
+ * any), and a short hash of its markdown as written. A block changed is a new version; one only moved
+ * is not. What the reader has seen of a page is its versions they flagged `seen` (status.ts), and the
+ * page marks each top-level element with its version (`data-wp-version`).
+ */
+export function versionsOf(source: string): (string | null)[] {
+  const tree = parseMarkdown(source)
+  const named = new Map(blocksIn(tree).map(b => [b.from, b.id]))
+  let section = ''
+  return (tree.children ?? []).map(node => {
+    if (!node.position || node.type === 'definition') return null
+    const text = source.slice(start(node), end(node))
+    if (node.type === 'html' && /^\s*<!--[\s\S]*-->\s*$/.test(text)) return null
+    const own = named.get(start(node))
+    if (node.type === 'heading' && own) section = own
+    return `${own ?? section}@${shortHash(text)}`
+  })
+}
+
+/** FNV-1a of `text`, six hex digits: enough to tell one version of a block from another. */
+function shortHash(text: string): string {
+  let h = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193)
+  return (h >>> 0).toString(16).padStart(8, '0').slice(0, 6)
 }
 
 /** `name` as a link writes it, or as typed: `#form:logger`, `form:logger`, `form%3Alogger`. */

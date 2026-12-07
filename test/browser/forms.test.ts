@@ -32,7 +32,8 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
       const f = document.querySelector('form[name=pick]')!
       const pill = document.querySelector<HTMLElement>('#wp-bar [data-pill=questions]:not([hidden])')
       return {
-        attrs: [...f.attributes].map(a => a.name).filter(n => n.startsWith('data-wp')),
+        // the page's marks of where it stands (not its version, which the server writes)
+        attrs: [...f.attributes].map(a => a.name).filter(n => n.startsWith('data-wp') && n !== 'data-wp-version'),
         summary: !!document.querySelector('.wp-summary'),
         title: document.title,
         pill: pill
@@ -249,7 +250,7 @@ test(
     const noted = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'noted')!
     await until(
       'the message is read',
-      () => proj.events().some(e => e.type === 'workpad:read' && e.data.ids.includes(noted.id)) || null,
+      () => proj.events().some(e => e.type === 'workpad:flag' && e.data.ids.includes(noted.id)) || null,
     )
     // a chat block asks nothing: the page has no open question
     assert.match(proj.cli('status', '--page', 'q'), /nothing open/)
@@ -285,7 +286,7 @@ test('a message taller than the window is read once it fills the window', { time
   }
   await until(
     'the message is read',
-    () => proj.events().some(e => e.type === 'workpad:read' && e.data.ids.includes(sent.id)) || null,
+    () => proj.events().some(e => e.type === 'workpad:flag' && e.data.ids.includes(sent.id)) || null,
   )
   assert.deepEqual(errors, [], 'no console errors')
 })

@@ -732,7 +732,35 @@ export interface RenderOptions {
   chat?: { name: string; first: number; prefix: string }
   /** blocks rendered for a plugin's client (Api.blocks), not a page: its islands' ids start with this */
   prefix?: string
+  /**
+   * the version of each top-level block of `source` (src/set.ts versionsOf), in order: each block's
+   * first element is marked with it (`data-wp-version`), for the page to flag what the reader saw
+   */
+  versions?: (string | null)[]
 }
+
+/**
+ * Mark each top-level block's first element with its version (`data-wp-version`), `versions` in the
+ * order of `nodes`: on a node that becomes an element as it is, as a property; on one that is HTML
+ * already (a block's, raw HTML), last in its first tag. HTML that starts with no tag (a comment) is left
+ * unmarked: the page counts an element without a version with the block before it.
+ */
+function markVersions(nodes: MdNode[], versions: (string | null)[]) {
+  nodes.forEach((node, i) => {
+    const version = versions[i]
+    if (!version) return
+    if (node.type === 'html') {
+      const value = String(node.value ?? '')
+      // last in the tag: what the block wrote stays as it wrote it, first
+      node.value = value.replace(FIRST_TAG, (_, open: string, close: string) => `${open} data-wp-version="${escapeAttr(version)}"${close}`)
+    } else node.data = { ...node.data, hProperties: { ...node.data?.hProperties, 'data-wp-version': version } }
+  })
+}
+
+/** The first opening tag of some HTML, in two: up to its last attribute, and its end (`>`, `/>`). */
+const FIRST_TAG = /^(\s*<[a-zA-Z][\w-]*(?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)(\s*\/?>)/
+
+const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 export interface Island {
   block: string
@@ -747,7 +775,7 @@ export interface Island {
  */
 export async function renderMarkdown(
   source: string | MdNode,
-  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat, prefix, workpadUrl }: RenderOptions,
+  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat, prefix, workpadUrl, versions }: RenderOptions,
 ) {
   let nextId = 0
   const islands: Record<string, Island> = {}
@@ -1148,6 +1176,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   const title = h1 ? titleText(h1.children ?? []) || null : null
   if (!message && !chat) survey(tree, false)
   await transform(tree)
+  if (versions) markVersions(tree.children ?? [], versions)
   const out = stringify(tree.children ?? [])
   // a link to a place on this page that isn't there; a chat message's (#message:) are drawn later
   if (links.length) {

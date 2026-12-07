@@ -638,7 +638,8 @@ test("alerts: a quote that starts with its type, GitHub's and Obsidian's; anothe
       '',
     ].join('\n'),
   )
-  const page = await (await fetch(`${base}/alerts`)).text()
+  // (each block's version, data-wp-version, left out: what is asked here is the block's own HTML)
+  const page = (await (await fetch(`${base}/alerts`)).text()).replace(/ data-wp-version="[^"]*"/g, '')
   const boxes = [...page.matchAll(/<aside class="wp-alert" data-type="(\w+)"><div class="wp-alert-title">([\s\S]*?)<\/div>([\s\S]*?)<\/aside>/g)]
   assert.deepEqual(
     boxes.map(m => [m[1], m[2]]),
@@ -721,7 +722,8 @@ test('a page that is not there: a styled page saying so, the path in it as writt
   const { base } = await serve()
   const res = await fetch(`${base}/nothing-here`)
   assert.equal(res.status, 404)
-  const page = await res.text()
+  // (each block's version, data-wp-version, left out: what is asked here is the block's own HTML)
+  const page = (await res.text()).replace(/ data-wp-version="[^"]*"/g, '')
   assert.match(page, /<link rel="stylesheet" href="[^"]*base\.css"/, "the page's styles")
   assert.match(page, /<h1 id="not-found">Not found<\/h1>/)
   assert.match(page, /nothing-here does not exist yet/)
@@ -737,7 +739,8 @@ test('code fences show their text: ```text is code, not a text field, and a diff
     path.join(dir, '.workpad', 'pages', 'code.md'),
     '# Code\n\n```text\nError: it failed\n```\n\n```diff\n function f() {\n-  return 1\n+  return 2\n }\n```\n\nAfter.\n',
   )
-  const page = await (await fetch(`${base}/code`)).text()
+  // (each block's version, data-wp-version, left out: what is asked here is the block's own HTML)
+  const page = (await (await fetch(`${base}/code`)).text()).replace(/ data-wp-version="[^"]*"/g, '')
   const main = page.slice(page.indexOf('<main'), page.indexOf('</main>')).replace(/<span[^>]*>|<\/span>/g, '')
   assert.doesNotMatch(main, /<input/, 'no text field')
   assert.match(main, /Error: it failed/)
@@ -975,7 +978,8 @@ test('compose: a block goes in what the plugins its compose attribute names comp
       '',
     ].join('\n'),
   })
-  const page = await (await fetch(`${base}/c`)).text()
+  // (each block's version, data-wp-version, left out: what is asked here is the block's own HTML)
+  const page = (await (await fetch(`${base}/c`)).text()).replace(/ data-wp-version="[^"]*"/g, '')
   // the first named innermost; what the block shows on its own, as `open`; its attributes
   assert.match(
     page,

@@ -56,7 +56,8 @@ test('ansi: a fence on a page; in a window as any block, a title its label', asy
   const listener = http.createServer((req, res) => void server.handle(req, res))
   await new Promise<void>(r => listener.listen(0, '127.0.0.1', r))
   try {
-    const page = await (await fetch(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/out`)).text()
+    // (each block's version, data-wp-version, left out: what is asked here is the block's own HTML)
+    const page = (await (await fetch(`http://127.0.0.1:${(listener.address() as AddressInfo).port}/out`)).text()).replace(/ data-wp-version="[^"]*"/g, '')
     assert.match(page, /<pre class="wp-ansi"><code><span class="wp-ansi-row"><span style='color: #4e9a06;'>pass/)
     assert.match(page, /wp-window-title">npm test<[\s\S]*?<pre class="wp-ansi">[\s\S]*?color: #cc0000;'>fail/)
     assert.match(page, /ansi\/public\/style\.css/)
