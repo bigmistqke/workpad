@@ -99,18 +99,14 @@ export const CORE_API = new Set([
   'health',
   'events',
   'scroll',
-  'blocks',
-  'messages',
   'forms',
   'handled',
   'page',
   'move',
-  'anchors',
   'stream',
   'listen',
   'channel',
   'ping',
-  'render',
   // the core's own plugin (core.ts): /api/workpad/…
   'workpad',
 ])

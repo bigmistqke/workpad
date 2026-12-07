@@ -350,7 +350,7 @@ test("files a block or the page's HTML names beside the page get the server's ad
     path.join(pics, 'p.md'),
     '# Pics\n\n::image[A shot]{src="shot.png"}\n\n<img src="raw.png" alt="raw">\n\n::image{src="https://example.com/x.png"}\n\n::image{src="missing.png"}\n',
   )
-  const html = (await (await fetch(`${base}/api/render?page=pics/p`)).json()).html as string
+  const html = (await (await fetch(`${base}/api/workpad/render?page=pics/p`)).json()).html as string
   assert.match(html, /<img src="\/pics\/shot.png"/, "a block's file, from the page's folder")
   assert.match(html, /<img src="\/pics\/raw.png" alt="raw"/, "the page's own HTML")
   assert.match(html, /<img src="https:\/\/example.com\/x.png"/, 'a URL as written')
@@ -747,7 +747,7 @@ test("what is wrong on a page is told above it: a block nobody brings, an input 
     ].join('\n'),
   )
   const notices = async (page: string) =>
-    ((await (await fetch(`${base}/api/render?page=${page}`)).json()) as { notices: string[] }).notices
+    ((await (await fetch(`${base}/api/workpad/render?page=${page}`)).json()) as { notices: string[] }).notices
   const wrong = await notices('wrong')
   assert.equal(wrong.length, 4, wrong.join('\n'))
   assert.ok(wrong.some(n => /^`:radio` is outside any form/.test(n)))
@@ -834,7 +834,7 @@ test("an agent's chat message is a small page: every block, its forms named in i
         ),
       ].join('\n') + '\n',
   })
-  const res = await fetch(`${base}/api/messages`, {
+  const res = await fetch(`${base}/api/workpad/messages`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ ids: ['a1', 'r1', 'a2', 'nope'] }),
@@ -856,7 +856,7 @@ test("an agent's chat message is a small page: every block, its forms named in i
 test("blocks a plugin's client asks for: every block as on the page, islands named apart, never outside the project", async () => {
   const { base } = await serve()
   const ask = (page: string, texts: string[]) =>
-    fetch(`${base}/api/blocks`, {
+    fetch(`${base}/api/workpad/blocks`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ page, texts }),

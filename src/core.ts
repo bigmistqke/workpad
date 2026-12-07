@@ -12,16 +12,21 @@
 //   GET  /api/workpad/events                    the log: ?page, type, kind, since; ?cursor for a tab's
 //   GET  /api/workpad/status | listeners | attention | channels | stamps | handed-out | docs
 //   POST /api/workpad/markdown                  readers' messages as HTML
+//   GET  /api/workpad/page | render | anchors   a page as stored, rendered, its anchors (?page=<id>)
+//   POST /api/workpad/render                    a source rendered as a page would be: { page, source }
+//   POST /api/workpad/blocks | messages         markdown with blocks; the agent's chat messages
 //
 // Every route here is open (`auth: false`): pages, their events and what waits on them are readable
 // without the project's token, as the browser's own writes are.
-import type { AttentionItem, Listener, PageStatus, Plugin, PluginRoute, WpEvent } from './define.ts'
+import type { AttentionItem, Listener, PageStatus, Plugin, PluginRoute, StoredPage, WpEvent } from './define.ts'
 import { route, failure } from './routes.ts'
 import { live } from './live.ts'
 import { handledIds, matches, namesOf, parseLines, read as readLog } from './events.ts'
 import { after, matchesQuery } from './state.ts'
 import { agentLabel, receivers } from './status.ts'
 import { MOVED } from './moves.ts'
+import { anchorsOf } from './anchors.ts'
+import { isRepoId } from './site.ts'
 import crypto from 'node:crypto'
 
 /** The plugin's name, and the prefix of its routes: /api/workpad/… */
@@ -55,6 +60,17 @@ export interface Core {
   docs(): Promise<unknown>
   /** readers' messages (comments, chat) written in markdown, as HTML */
   markdown(texts: string[]): Promise<{ html: string[]; styles: string[] }>
+  /** page `id` as stored; a failure (404) when there is none */
+  page(id: string): Promise<StoredPage>
+  /**
+   * Page `id` rendered, with its notices, its file's time and its frontmatter; a failure (404) when
+   * there is none. With `source`: that source rendered as the page would be, before its file holds it.
+   */
+  render(id: string, source?: string): Promise<Record<string, unknown> & { html: unknown }>
+  /** markdown a plugin's client puts in what it draws, rendered with every block as on page `id` */
+  blocks(id: string, texts: string[]): Promise<unknown>
+  /** the agent's chat messages `ids`, each as a small page; '' for an id that is no message of the agent's */
+  messages(ids: string[]): Promise<unknown>
 }
 
 /** What became of an event, which later events say: who received it, its writer's name, handled. */
@@ -196,6 +212,36 @@ export function workpadPlugin(core: Core): Plugin {
           const { texts } = await bodyOf(req)
           if (!Array.isArray(texts)) throw failure('texts: an array of strings', 400)
           return core.markdown(texts.map(t => String(t ?? '')))
+        }),
+        'GET /page': open('page ?page=<id> as stored', (_, q) => core.page(q.page ?? '')),
+        'GET /render': open('page ?page=<id> rendered: its HTML, islands, styles, notices, mtime and frontmatter', (_, q) =>
+          core.render(q.page ?? ''),
+        ),
+        // a page's source rendered as page `page` would be, before its file holds it (`workpad new
+        // --file` checks it so): { page, source } → what GET /render answers
+        'POST /render': open('a source rendered as page `page` would be, before its file holds it: { page, source }', async req => {
+          const { page: id, source } = await bodyOf(req)
+          if (typeof id !== 'string' || !id || isRepoId(id) || typeof source !== 'string')
+            throw failure('page and source required', 400)
+          return core.render(id, source)
+        }),
+        'GET /anchors': open("the anchors of page ?page=<id>: its headings', forms' and blocks' places", async (_, q) =>
+          anchorsOf(String((await core.render(q.page ?? '')).html)),
+        ),
+        // markdown a plugin's client puts in what it draws (Api.blocks), rendered with every block as
+        // on the page: { page, texts } → { html, islands, styles, problems }, `problems` what is wrong
+        // in each text, as a page's render says (a command checks markdown with it before it writes)
+        'POST /blocks': open('markdown rendered with every block as on page `page`: { page, texts } → { html, islands, styles, problems }', async req => {
+          const { page: id, texts } = await bodyOf(req)
+          if (typeof id !== 'string' || !Array.isArray(texts)) throw failure('page: a page id; texts: an array of strings', 400)
+          return core.blocks(id, texts.map(t => String(t ?? '')))
+        }),
+        // the agent's chat messages, by id, each as a small page (Pages.agentMessage); '' for an id
+        // that is no message of the agent's
+        'POST /messages': open("the agent's chat messages, by id, each as a small page: { ids } → { html, islands, styles }", async req => {
+          const { ids } = await bodyOf(req)
+          if (!Array.isArray(ids)) throw failure('ids: an array of event ids', 400)
+          return core.messages(ids.map(String))
         }),
       },
     }),

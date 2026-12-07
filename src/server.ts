@@ -57,7 +57,6 @@ import {
 import { FormStateError, holdForms, releaseForms, settleForms } from './formstate.ts'
 import { MOVED, afterMove, currentId, movedTo } from './moves.ts'
 import { movePage } from './move.ts'
-import { anchorsOf } from './anchors.ts'
 import { checkRole, rolesOf, ROLE, sameRole } from './roles.ts'
 import type { FormDetail } from './pages/markdown.ts'
 import { html, raw } from './html.ts'
@@ -73,6 +72,7 @@ import {
   type MountedRoute,
 } from './plugins.ts'
 import { client, probe, type Target, type Workpad } from './api.ts'
+import { failure } from './routes.ts'
 import { projectServer } from './running.ts'
 import { createAuth, sameSite } from './auth.ts'
 import { refuse } from './ws.ts'
@@ -350,6 +350,53 @@ export function createServer(
         texts.map(t => (pages ? readerMessage(pages, t) : Promise.resolve({ html: String(html`${t}`), styles: [] }))),
       )
       return { html: out.map(o => o.html), styles: [...new Set(out.flatMap(o => o.styles))] }
+    },
+    async page(id) {
+      const r = await resolve(id, '/')
+      if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a page', 404)
+      return r.page
+    },
+    async render(id, source) {
+      if (source === undefined) {
+        const r = await resolve(id, '/')
+        if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a page', 404)
+        const { out, notices } = await render(r.page)
+        return { ...out, notices, mtime: r.page.mtime, frontmatter: frontmatterOf(r.page) }
+      }
+      await config()
+      const page = pageOf(id, path.join(project.pagesDir, `${id}.md`), source, null)
+      const { out, notices } = await render(page)
+      return { ...out, notices, mtime: null, frontmatter: frontmatterOf(page) }
+    },
+    async blocks(id, texts) {
+      const { pages } = await config()
+      if (!pages) return { html: texts.map(() => ''), islands: {}, styles: [], problems: texts.map(() => []) }
+      // the page's file, which relative files resolve from: never one outside the project
+      const file = id.startsWith('-/') ? inside(project.dir, id.slice(2)) : inside(project.pagesDir, `${id}.md`)
+      if (!file) throw failure(`no page ${id}`, 400)
+      const out = await Promise.all(
+        texts.map(text => {
+          // islands keyed by the text, so the same text asked again mounts the same way
+          const prefix = `b${crypto.createHash('sha1').update(text).digest('hex').slice(0, 10)}-`
+          return pages.blocks(text, context(), { page: id, file, prefix })
+        }),
+      )
+      return {
+        html: out.map(o => o.html),
+        islands: Object.assign({}, ...out.map(o => o.islands)),
+        styles: [...new Set(out.flatMap(o => o.styles))],
+        problems: out.map(o => o.problems),
+      }
+    },
+    async messages(ids) {
+      const { pages } = await config()
+      // its unnamed forms are numbered after those of the agent's earlier messages in the chat
+      const out = pages ? await Promise.all(agentMessages(pages, readEvents(project.eventsFile), ids)) : ids.map(() => null)
+      return {
+        html: out.map(o => o?.html ?? ''),
+        islands: Object.assign({}, ...out.map(o => o?.islands ?? {})),
+        styles: [...new Set(out.flatMap(o => o?.styles ?? []))],
+      }
     },
   })
   const coreSetups = new WeakMap<LoadedConfig, Promise<SetUp>>()
@@ -1627,60 +1674,11 @@ export function createServer(
         appendEvent(project.eventsFile, { page: id, type: SCROLL, data: { to } }, 'cli')
         return sendJson(res, 200, { tabs: tabsOn(id) })
       }
-      // markdown a plugin's client puts in what it draws (Api.blocks), rendered with every block as
-      // on the page: { page, texts } → { html, islands, styles, problems }, `problems` what is wrong
-      // in each text, as a page's render says (a command checks markdown with it before it writes)
-      if (p === '/api/blocks' && req.method === 'POST') {
-        const { page: id, texts } = JSON.parse(await readBody(req)) as { page?: unknown; texts?: unknown }
-        if (typeof id !== 'string' || !Array.isArray(texts))
-          return sendJson(res, 400, { error: 'page: a page id; texts: an array of strings' })
-        const { pages } = await config()
-        if (!pages)
-          return sendJson(res, 200, { html: texts.map(() => ''), islands: {}, styles: [], problems: texts.map(() => []) })
-        // the page's file, which relative files resolve from: never one outside the project
-        const file = id.startsWith('-/') ? inside(project.dir, id.slice(2)) : inside(project.pagesDir, `${id}.md`)
-        if (!file) return sendJson(res, 400, { error: `no page ${id}` })
-        const out = await Promise.all(
-          texts.map(t => {
-            const text = String(t ?? '')
-            // islands keyed by the text, so the same text asked again mounts the same way
-            const prefix = `b${crypto.createHash('sha1').update(text).digest('hex').slice(0, 10)}-`
-            return pages.blocks(text, context(), { page: id, file, prefix })
-          }),
-        )
-        return sendJson(res, 200, {
-          html: out.map(o => o.html),
-          islands: Object.assign({}, ...out.map(o => o.islands)),
-          styles: [...new Set(out.flatMap(o => o.styles))],
-          problems: out.map(o => o.problems),
-        })
-      }
-      if (p === '/api/messages' && req.method === 'POST') {
-        // the agent's chat messages, by id, each as a small page (Pages.agentMessage); '' for an id
-        // that is no message of the agent's
-        const { ids } = JSON.parse(await readBody(req)) as { ids?: unknown }
-        if (!Array.isArray(ids)) return sendJson(res, 400, { error: 'ids: an array of event ids' })
-        const { pages } = await config()
-        // its unnamed forms are numbered after those of the agent's earlier messages in the chat
-        const out = pages
-          ? await Promise.all(agentMessages(pages, readEvents(project.eventsFile), ids.map(String)))
-          : ids.map(() => null)
-        return sendJson(res, 200, {
-          html: out.map(o => o?.html ?? ''),
-          islands: Object.assign({}, ...out.map(o => o?.islands ?? {})),
-          styles: [...new Set(out.flatMap(o => o?.styles ?? []))],
-        })
-      }
       if (req.method === 'POST' && /^\/api\/forms\/(hold|release|settle)$/.test(p))
         return formWrite(p.slice('/api/forms/'.length), req, res)
       if (p === '/api/handled' && req.method === 'POST') return handledWrite(req, res)
       if (p === '/api/page' && req.method === 'POST') return pageWrite(req, res)
       if (p === '/api/move' && req.method === 'POST') return moveWrite(req, res)
-      if (p === '/api/anchors') {
-        const r = await resolve(q.page ?? '', '/')
-        if (!('page' in r)) return sendJson(res, 404, { error: 'notFound' in r ? r.notFound : 'not a page' })
-        return sendJson(res, 200, anchorsOf(String((await render(r.page)).out.html)))
-      }
       // the log as it grows, as server-sent events (`event: event`, its data a LiveEvent)
       if (p === '/api/stream') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
@@ -1782,17 +1780,6 @@ export function createServer(
         }
         return sendJson(res, 200, { sent: theirs.length, agent: body.session })
       }
-      // a page's source rendered as page `page` would be, before its file holds it (`workpad new
-      // --file` checks it so): { page, source } → what GET /api/render answers
-      if (p === '/api/render' && req.method === 'POST') {
-        const { page: id, source } = JSON.parse(await readBody(req)) as { page?: unknown; source?: unknown }
-        if (typeof id !== 'string' || !id || isRepoId(id) || typeof source !== 'string')
-          return sendJson(res, 400, { error: 'page and source required' })
-        await config()
-        const page = pageOf(id, path.join(project.pagesDir, `${id}.md`), source, null)
-        const { out, notices } = await render(page)
-        return sendJson(res, 200, { ...out, notices, mtime: null, frontmatter: frontmatterOf(page) })
-      }
       // a page was made (`workpad new`): the tabs open on other pages say so, with its title. A
       // message to the open tabs, not kept. { page } → { tabs }
       if (p === '/api/created' && req.method === 'POST') {
@@ -1803,13 +1790,6 @@ export function createServer(
         tell({ type: 'created', page: id, title })
         const tabs = [...followers].filter(t => t.dir || (t.page !== id && t.page + '/index' !== id)).length
         return sendJson(res, 200, { tabs })
-      }
-      if (p === '/api/page' || p === '/api/render') {
-        const r = await resolve(q.page ?? '', '/')
-        if (!('page' in r)) return sendJson(res, 404, { error: 'notFound' in r ? r.notFound : 'not a page' })
-        if (p === '/api/page') return sendJson(res, 200, r.page)
-        const { out, notices } = await render(r.page)
-        return sendJson(res, 200, { ...out, notices, mtime: r.page.mtime, frontmatter: frontmatterOf(r.page) })
       }
       const path_ = p.replace(/^\/+/, '').replace(/\/+$/, '')
       // a page is named without .md; a repository path is the file's own

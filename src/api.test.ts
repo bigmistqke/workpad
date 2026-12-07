@@ -202,10 +202,10 @@ test('POST /api/page: writes a page (the token needed), a page made subscribed t
   fs.rmSync(path.join(dir, '.workpad/pages/notes'), { recursive: true })
 })
 
-test('GET /api/anchors, /api/agents, /api/chats', async () => {
-  const anchors = (await get('/api/anchors?page=plan')).body as { id: string }[]
+test('GET /api/workpad/anchors, /api/agents, /api/chats', async () => {
+  const anchors = (await get('/api/workpad/anchors?page=plan')).body as { id: string }[]
   assert.ok(anchors.some(a => a.id === 'form:merge'))
-  assert.equal((await get('/api/anchors?page=gone')).status, 404)
+  assert.equal((await get('/api/workpad/anchors?page=gone')).status, 404)
 
   // someone listening now: seen now, listening on its page
   const stop = new AbortController()

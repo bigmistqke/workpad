@@ -62,7 +62,7 @@ test("the server writes a chat:new for each chat a page's markdown draws, once, 
   })
   const base = `http://127.0.0.1:${(http_.address() as AddressInfo).port}`
   const log = path.join(dir, '.workpad', 'events.ndjson')
-  const render = () => fetch(`${base}/api/render?page=q`).then(r => r.json())
+  const render = () => fetch(`${base}/api/workpad/render?page=q`).then(r => r.json())
   await Promise.all([render(), render(), fetch(`${base}/q`).then(r => r.text())])
   const born = () => births(log).map(([, chat, source]) => [chat, source])
   assert.deepEqual(
@@ -75,7 +75,7 @@ test("the server writes a chat:new for each chat a page's markdown draws, once, 
     "the chat block, the form's chat and the page's own, each once",
   )
   // a source rendered before it is written: nothing
-  await fetch(`${base}/api/render`, {
+  await fetch(`${base}/api/workpad/render`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ page: 'q', source: '# Q\n\n::chat{name=draft}\n' }),
