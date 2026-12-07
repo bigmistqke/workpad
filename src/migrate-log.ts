@@ -24,8 +24,18 @@ const readToFlag: LogMigration = {
   apply: e => (e.type === 'workpad:read' ? { ...e, type: FLAG, data: { ...e.data, flag: 'seen' } } : e),
 }
 
+/** `progress:update` and `progress:stale` are `task:update` and `task:stale`: progress is named task list. */
+const progressToTask: LogMigration = {
+  name: 'progress → task',
+  description: 'progress:update and progress:stale are task:update and task:stale',
+  apply: e =>
+    e.type === 'progress:update' || e.type === 'progress:stale'
+      ? { ...e, type: `task:${e.type.slice('progress:'.length)}` }
+      : e,
+}
+
 /** The log's migrations, in the order they run: each release's at the end. */
-export const LOG_MIGRATIONS: LogMigration[] = [readToFlag]
+export const LOG_MIGRATIONS: LogMigration[] = [readToFlag, progressToTask]
 
 /**
  * Migrate the log at `file`: each migration that would change events (`write`: does), with how many.
@@ -53,3 +63,4 @@ export function migrateLog(
   if (write && counts.size) rewrite(file, e => migrated(e, false))
   return migrations.flatMap(m => (counts.get(m) ? [{ migration: m, changes: counts.get(m)! }] : []))
 }
+

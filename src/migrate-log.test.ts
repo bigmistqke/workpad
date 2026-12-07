@@ -28,3 +28,23 @@ test('migrateLog: workpad:read becomes workpad:flag { flag: seen }, only with --
   assert.deepEqual(migrateLog(file, true), [], 'run again: nothing to do')
   fs.rmSync(dir, { recursive: true, force: true })
 })
+
+test('migrateLog: progress:update and progress:stale become task:update and task:stale, once', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-migrate-log-'))
+  const file = path.join(dir, 'events.ndjson')
+  const data = { id: 'probe', n: 1, total: 2, note: 'x', state: 'running', eta: null }
+  const lines = [
+    { id: 'a', ts: '1', page: 'p', type: 'progress:update', action: null, data, from: 'cli', by: 'agent' },
+    { id: 'b', ts: '2', page: 'p', type: 'progress:stale', action: null, data: { id: 'probe' }, from: 'cli', by: 'workpad' },
+    { id: 'c', ts: '3', page: 'p', type: 'chat:message', action: null, data: { chat: 'c', text: 'progress:update' } },
+  ]
+  fs.writeFileSync(file, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
+  assert.deepEqual(
+    migrateLog(file, false).map(m => [m.migration.name, m.changes]),
+    [['progress → task', 2]],
+  )
+  migrateLog(file, true)
+  assert.deepEqual(readEvents(file), [{ ...lines[0], type: 'task:update' }, { ...lines[1], type: 'task:stale' }, lines[2]])
+  assert.deepEqual(migrateLog(file, true), [], 'run again: nothing to do')
+  fs.rmSync(dir, { recursive: true, force: true })
+})
