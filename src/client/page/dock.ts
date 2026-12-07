@@ -35,8 +35,7 @@ let covered = false
 // says where the panel's top is, for the toasts above it (lift.ts)
 let lift: () => void = () => {}
 
-// a chat that fills what holds it (plugins/chat `fill`) has no bar to dock it from
-const windows = () => [...main.querySelectorAll<HTMLElement>('.wp-chat-window[data-chat]:not([data-wp-fill])')]
+const windows = () => [...main.querySelectorAll<HTMLElement>('.wp-chat-window[data-chat]')]
 const windowOf = (name: string) => windows().find(w => w.dataset.chat === name) ?? null
 const body = () => panel.querySelector<HTMLElement>('.wp-chat-panel-body')!
 

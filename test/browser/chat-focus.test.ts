@@ -1,7 +1,7 @@
 // A chat on the page scrolls only when the reader turns it on: until then it has no scrollbar and the
 // wheel scrolls the page over it, its newest message kept in view. Its focus button puts it in
 // focus, and again off (a press on the background of its messages does nothing); the choice stays through the page's
-// updates. A chat that fills its window is not touched.
+// updates.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, folded, project, until } from './project.ts'
@@ -15,7 +15,7 @@ test(
   async t => {
     const filler = 'Some text of the page.\n\n'.repeat(40)
     const proj = await project({
-      pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}:::chat{name=wide fill}\n:::\n` },
+      pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}` },
     })
     const { browser: b, page, errors } = await browser()
     t.after(async () => {
@@ -159,7 +159,7 @@ test(
     await latest.waitFor({ state: 'visible' })
 
     // it survives the page's update and a message
-    proj.page('p', `# P\n\n${filler}:::chat{name=talk}\n:::\n\nAdded.\n\n${filler}:::chat{name=wide fill}\n:::\n`)
+    proj.page('p', `# P\n\n${filler}:::chat{name=talk}\n:::\n\nAdded.\n\n${filler}`)
     await until('the page updated', () => page.locator('text=Added.').count())
     say(proj, 'talk', 'one more')
     await until('the message', async () => (await win.locator('.wp-chat-message').count()) === 31 || null)
@@ -214,11 +214,6 @@ test(
     assert.equal(await button.getAttribute('aria-pressed'), 'true')
     await page.keyboard.press('Space')
     assert.equal(await button.getAttribute('aria-pressed'), 'false')
-
-    // a chat that fills is not touched: no ⇕, it scrolls as it did
-    const fill = page.locator('.wp-chat-window[data-wp-fill]')
-    assert.equal(await fill.locator('[data-wp-chat-focus]').count(), 0)
-    assert.equal(await fill.locator('.wp-chat-home > .wp-chat').evaluate(s => getComputedStyle(s).overflowY), 'auto')
     assert.deepEqual(errors, [])
   },
 )

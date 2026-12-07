@@ -28,8 +28,6 @@ export interface ChatProps {
   title: string | null
   form: string | null
   choices: string[]
-  /** `fill`: it takes the height of what holds it, its messages scrolling, without a frame or bar of its own */
-  fill: boolean
 }
 
 /** The chat itself: a client island, so the server renders nothing for it. */
@@ -40,7 +38,6 @@ const thread: Block<ChatProps> = {
     title: (ctx as DirectiveContext).attrs.title || null,
     form: (ctx as DirectiveContext).attrs.form || null,
     choices: ((ctx as DirectiveContext).attrs.choices ?? '').split(' ').filter(Boolean),
-    fill: 'fill' in (ctx as DirectiveContext).attrs,
   }),
   html: () => '',
   client: 'client.js',
@@ -73,10 +70,9 @@ export const chatThread = (
   chat: string,
   form?: { form: string; choices: string[]; anchor?: string | null },
   title?: string | null,
-  fill = false,
 ) =>
   c.markdown(
-    `::${THREAD_BLOCK}{chat="${quote(chat)}"${title ? ` title="${quote(title)}"` : ''}${form ? ` form="${quote(form.form)}" choices="${form.choices.join(' ')}"` : ''}${form?.anchor ? ` anchor="${quote(form.anchor)}"` : ''}${fill ? ' fill' : ''}}`,
+    `::${THREAD_BLOCK}{chat="${quote(chat)}"${title ? ` title="${quote(title)}"` : ''}${form ? ` form="${quote(form.form)}" choices="${form.choices.join(' ')}"` : ''}${form?.anchor ? ` anchor="${quote(form.anchor)}"` : ''}}`,
   )
 
 /**
@@ -103,11 +99,10 @@ const chat: Block = {
           ${raw(await chatThread(c, name, { form, choices, anchor }, title))}
         </div>`
     }
-    // #chat:<name> goes to it (src/anchors.ts); `fill`: the height of what holds it (style.css)
+    // #chat:<name> goes to it (src/anchors.ts)
     const id = c.anchor('chat', name)
-    const fill = 'fill' in c.attrs
-    return html`<section class="wp-chat-block" data-chat="${name}" ${id ? html` id="${id}"` : ''}${fill ? raw(' data-fill') : ''}>
-      ${!id ? anchorTaken('chat', name) : ''}${raw(body)}${raw(await chatThread(c, name, undefined, title, fill))}
+    return html`<section class="wp-chat-block" data-chat="${name}" ${id ? html` id="${id}"` : ''}>
+      ${!id ? anchorTaken('chat', name) : ''}${raw(body)}${raw(await chatThread(c, name, undefined, title))}
     </section>`
   },
 }

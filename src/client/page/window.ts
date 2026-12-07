@@ -73,7 +73,7 @@ function storeFolds() {
 /** Whether windows fold on this view: not without its chrome. */
 const folding = () => !bare()
 
-const FOLDABLE = 'form.wp-form.wp-window, .wp-chat-window:not([data-wp-fill])'
+const FOLDABLE = 'form.wp-form.wp-window, .wp-chat-window'
 /**
  * A window that folds: an open form's or a chat's on the page, one in a chat's messages too (a
  * question asked in the chat folds as one on the page does). Not the dock's copy of a chat's

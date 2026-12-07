@@ -111,25 +111,7 @@ name per page), at its newest message. A chat is put in focus or docked by its h
 buttons only; a press on its messages does nothing. With Alt (Option) held, the
 wheel over a chat scrolls its messages without putting it in focus (a small
 hint in its header says so while the pointer is on them); without Alt the wheel
-scrolls the page. A
-chat that `fill`s, and the docked chat, scroll as they always do.
-
-`fill` makes a chat take the height of what holds it: a grid's card, a tab,
-or a page that is only the chat, which it fills to the window's height. It
-has no frame or bar of its own (no title, no ↘); its messages scroll, the box
-stays at the bottom, and it keeps to the newest message while the reader is
-there. A session's window that is just its conversation:
-
-```markdown
----
-chrome: none
----
-
-::chat{name=page fill}
-```
-
-Named `page`, it is the page's own chat, so the one every page ends with
-isn't added besides. `fill` does nothing on a chat inside a form.
+scrolls the page. The docked chat scrolls as it always does.
 
 A message is a `chat:message` event, `{ "chat": "<name>", "text": "…" }`,
 never an answer: under a form it never makes a choice (only the reader can,

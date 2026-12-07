@@ -1373,13 +1373,9 @@ interface above; in the browser, the page module (`src/client/page/`).
    go to the panel's drawing of the message instead; `jumpTo()` scrolls
    the panel to it, leaving the page where it is.
 
-   A chat with `fill` is the panel's layout where it is: no frame or bar
-   (so nothing to dock it from), the height of what holds it (a card, a
-   tab, a page that is only the chat: the window's height, less the
-   header's), its messages scrolling with the box held at the bottom. It
-   and the panel keep to the newest message the same way
-   (`src/client/follow.ts`): while the reader is at the bottom, what
-   comes in or grows keeps them there.
+   A chat's messages on the page and the panel keep to the newest message
+   the same way (`src/client/follow.ts`): while the reader is at the
+   bottom, what comes in or grows keeps them there.
 
    A chat no longer on the page (its form or block removed or renamed) keeps
    its talk in the log, and the chat plugin lists it after the page's
