@@ -3,8 +3,8 @@
 // place that hides a chat keeps it drawn in the dock, and looks as it did: a folded <details>, a tab
 // not showing (hidden until found, or `same-height`, hidden by visibility), a finished question, and
 // the folded place for what is no longer on the page. A page drawn again keeps the same window open
-// in the dock. ☰ opens above it; a link to one of its messages lands in it; an expanded chat
-// scrolls in it; the toasts stand above it.
+// in the dock. ☰ opens above it; a link to one of its messages lands in it; a chat of any
+// height scrolls in it; the toasts stand above it.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
@@ -233,29 +233,32 @@ test('☰ opens above the docked window; its toasts stand above it', { timeout: 
   assert.deepEqual(errors, [])
 })
 
-test('an expanded chat docked scrolls in the dock', { timeout: 60000 }, async t => {
-  const filler = Array.from({ length: 20 }, (_, i) => `Paragraph ${i}.`).join('\n\n')
-  const proj = await project({ pages: { p: `# P\n\n${filler}\n\n:::chat{name=talk expand}\n:::\n` } })
-  const { browser: b, page, errors } = await browser()
-  t.after(async () => {
-    await b.close()
-    await proj.close()
+for (const height of ['auto', 'stretch', '300'])
+  test(`a chat of height=${height} docked scrolls in the dock`, { timeout: 60000 }, async t => {
+    const filler = Array.from({ length: 20 }, (_, i) => `Paragraph ${i}.`).join('\n\n')
+    const proj = await project({ pages: { p: `# P\n\n${filler}\n\n:::chat{name=talk height=${height}}\n:::\n` } })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    for (let i = 0; i < 30; i++) say(proj, 'p', 'talk', `Message ${i}: ${'some words of talk. '.repeat(4)}`)
+    await keep(page, 'talk')
+    await open(proj, page, 'p')
+    await until('drawn', async () => ((await drawn(page)).ok ? true : null))
+    const list = page.locator(`${DOCKED} .wp-chat-messages`)
+    const s = await list.evaluate(el => ({
+      overflowY: getComputedStyle(el).overflowY,
+      scrolls: el.scrollHeight > el.clientHeight + 1,
+      fits: el.closest('[data-wp-docked]')!.getBoundingClientRect().height <= innerHeight,
+    }))
+    assert.deepEqual(s, { overflowY: 'auto', scrolls: true, fits: true })
+    await until('at the newest', () =>
+      list.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight < 2 || null),
+    )
+    const y = await page.evaluate(() => scrollY)
+    await list.evaluate(el => (el.scrollTop = 0))
+    await page.waitForTimeout(100)
+    assert.equal(await page.evaluate(() => scrollY), y, 'the page not scrolled')
+    assert.deepEqual(errors, [])
   })
-  for (let i = 0; i < 30; i++) say(proj, 'p', 'talk', `Message ${i}: ${'some words of talk. '.repeat(4)}`)
-  await keep(page, 'talk')
-  await open(proj, page, 'p')
-  await until('drawn', async () => ((await drawn(page)).ok ? true : null))
-  const list = page.locator(`${DOCKED} .wp-chat-messages`)
-  const s = await list.evaluate(el => ({
-    overflowY: getComputedStyle(el).overflowY,
-    scrolls: el.scrollHeight > el.clientHeight + 1,
-    fits: el.closest('[data-wp-docked]')!.getBoundingClientRect().height <= innerHeight,
-  }))
-  assert.deepEqual(s, { overflowY: 'auto', scrolls: true, fits: true })
-  await until('at the newest', () => list.evaluate(el => el.scrollHeight - el.scrollTop - el.clientHeight < 2 || null))
-  const y = await page.evaluate(() => scrollY)
-  await list.evaluate(el => (el.scrollTop = 0))
-  await page.waitForTimeout(100)
-  assert.equal(await page.evaluate(() => scrollY), y, 'the page not scrolled')
-  assert.deepEqual(errors, [])
-})

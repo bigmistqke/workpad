@@ -166,9 +166,9 @@ test('height=stretch fills the view, its box in view; a length is that box', { t
   assert.ok(geometry.bottom <= geometry.barTop + 1, `it ends above the bar: ${g}`)
   assert.ok(geometry.bottom > geometry.view - 120, `it fills the view: ${g}`)
   assert.ok(geometry.input <= geometry.barTop, `its box in view: ${g}`)
-  const f = await style(full)
-  assert.equal(f.overflowY, 'auto')
-  assert.equal(f.scrolls, true)
+  // its messages more than it holds: waited for, as the last ones may still be laying out
+  await until('its list overflows', async () => (await style(full)).scrolls || null, 10000)
+  assert.equal((await style(full)).overflowY, 'auto')
   assert.equal(await full.locator('[data-wp-chat-focus]').count(), 0, 'nothing to focus')
   const at = await list(full).evaluate(el => el.scrollTop)
   const over = (await list(full).boundingBox())!
