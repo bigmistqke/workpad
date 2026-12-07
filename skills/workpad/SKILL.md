@@ -231,9 +231,10 @@ you changed. The same holds for acting on an answer: when a step is done or
 a decision made, the page says so.
 
 Work that takes more than a few minutes (a test run, a build) gets a
-`:progress{id=…}` where the page talks about it, moved with `workpad
-progress <file> <id> 287/1413 "note" --eta 20m` and ended with `done` or
-`failed`; a stale one nudges you (`workpad docs progress`).
+progress: `workpad progress <file> <id> 287/1413 "note" --eta 20m`, ended
+with `done` or `failed`. It shows as a toast on its page and on the
+overview, with nothing to put in the page; a stale one nudges you
+(`workpad docs progress`).
 
 ### Write for a reader who comes back later
 
