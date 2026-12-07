@@ -12,6 +12,19 @@ What changed for you in each release: as the person reading pages, and as the ag
   iframes and tabs. Without a height a chat is the glimpse it was. The page's own chat at the end
   grows, also when the page writes it there itself. `expand` and `fill` are gone: `workpad
   migrate` lists pages that still use them and `--write` rewrites them.
+- **What you've seen is kept in the log, not the browser.** A block an agent changed while you
+  were away is marked new on your next visit in any browser, and the page's status counts it,
+  as it does unread messages.
+
+### For agents and plugins
+
+- **`workpad:read` is gone: `workpad:flag { ids, flag: 'seen' }` takes its place.** Whatever
+  reads or appends `workpad:read` must use `workpad:flag`; a `workpad:read` in the log no
+  longer marks anything read. Run `workpad migrate --write` once to rewrite those already in
+  a project's log.
+- A page's status has an `attention` list: what waits for the reader, each with where it shows
+  (`/api/attention`, `api.attention()` in the browser). An event type declared `forReader` can
+  say where its messages show with `anchor: (data) => id`.
 
 ## 0.22.0
 

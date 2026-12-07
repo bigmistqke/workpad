@@ -6,8 +6,18 @@ import { html } from '../html.ts'
 import { formsApi, trackForms } from './forms'
 import { trackDelivery } from './delivery'
 import { createToast } from './toast'
-import { markRead, messagesChanged, readsArrived, trackReading, unread as unreadNow } from './read'
-import { READ, SCROLL, fromReader } from '../status.ts'
+import {
+  attention as attentionNow,
+  connectReading,
+  eventsChanged,
+  flag,
+  markRead,
+  messagesChanged,
+  setAttention,
+  trackReading,
+  unread as unreadNow,
+} from './read'
+import { FLAG, SCROLL, fromReader, isVersion } from '../status.ts'
 import { blocks, markdown, markdownNow, message, messageNow } from './markdown'
 import { jumpTo, scrollToAnchor, scrollToTarget } from './scroll'
 import { reactive } from './reactive'
@@ -21,8 +31,6 @@ interface Handoff {
   client: string | null
   /** the plugins' browser modules */
   plugins: { name: string; client: string }[]
-  /** the event types that, from the agent, are messages for the reader, each with the `data` fields it requires */
-  messages: Record<string, string[]>
   /** the plugins' event types that, from the reader, go to an agent */
   handedOut?: string[]
   /** the page's frontmatter (PageHandle.frontmatter) */
@@ -50,14 +58,21 @@ const moduleUrl = (path: string) => new URL(path, document.baseURI).href
 
 let events: WpEvent[] = []
 const eventsValue = reactive(() => events)
-// what is unread changes with the events, and with a message read here before the log has it
+// what waits for the reader (read.ts): the server's list, less what was done here since; what is
+// unread is the messages in it
+const attention = reactive(attentionNow)
 const unread = reactive(unreadNow)
 function setEvents(next: WpEvent[]) {
   events = next
-  readsArrived(events)
+  eventsChanged(events)
   eventsValue.notify()
+  attentionChanged()
+}
+function attentionChanged() {
+  attention.notify()
   unread.notify()
   messagesChanged()
+  titleCounts()
 }
 
 // The page's events come whole at first, then only what changed: the server's `cursor` says where
@@ -189,6 +204,26 @@ async function append(
 
 const byTime = (a: WpEvent, b: WpEvent) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0)
 
+// the flags the page sets (read.ts) go in the log as the reader's events
+connectReading({
+  events: () => events,
+  send: (ids, which) => {
+    append(FLAG, { ids, flag: which }).catch(err => console.error(`flagging ${which}:`, err))
+  },
+})
+
+/** What waits for the reader, as the server works it out (/api/attention; then the live channel's `attention`). */
+async function loadAttention() {
+  if (!live || isDir) return
+  try {
+    setAttention(await (await fetch(url(`/api/attention?page=${encodeURIComponent(page)}`))).json())
+  } catch (err) {
+    console.error('attention:', err)
+    return
+  }
+  attentionChanged()
+}
+
 let listeners: Listener[] = []
 const listenersValue = reactive(() => listeners)
 
@@ -212,6 +247,19 @@ let badgeCount = 0
 function writeTitle() {
   const list = [...badges.values()].toSorted((a, b) => a.order - b.order || a.since - b.since)
   document.title = `${list.map(b => `(${b.text}) `).join('')}${baseTitle}`
+}
+
+/**
+ * The tab's title counts what waits for the reader, from the list: `(!n)` the questions open and the
+ * messages unread, `(n)` the blocks changed since they saw them (page/fresh.ts marks them).
+ */
+function titleCounts() {
+  if (!live || isDir) return
+  const items = attentionNow()
+  const blocks = items.filter(i => isVersion(i.id)).length
+  const waiting = items.length - blocks
+  api.badge('waiting', waiting ? `!${waiting}` : null, -1)
+  api.badge('new', blocks ? String(blocks) : null)
 }
 
 // ---- slots -------------------------------------------------------------------------------------
@@ -260,10 +308,15 @@ const api: Api = {
     received: id => !!events.find(e => e.id === id)?.received,
     handled: id => !!events.find(e => e.id === id)?.handled,
   },
+  attention,
   unread,
   markRead: ids => {
     markRead(ids)
-    unread.notify()
+    attentionChanged()
+  },
+  flag: (ids, which = 'seen') => {
+    flag(ids, which)
+    attentionChanged()
   },
   markdown,
   markdownNow,
@@ -279,7 +332,7 @@ const api: Api = {
     data = nextData
     frontmatter = nextFrontmatter
     // a chat taken off the page or put back changes what is unread
-    unread.notify()
+    attentionChanged()
     for (const fn of renderedListeners) fn()
     dataValue.notify()
     if (frontmatterChanged) frontmatterValue.notify()
@@ -425,6 +478,11 @@ const onLive: Record<string, (data: unknown) => void> = {
     for (const fn of changeListeners) fn()
   },
   events: () => loadEvents(),
+  // what waits for the reader on the page, worked out anew (read.ts)
+  attention: data => {
+    setAttention(data as Parameters<typeof setAttention>[0])
+    attentionChanged()
+  },
   // another page's events only: what waits elsewhere changed (the page's inbox listens), not this page
   status: () => document.dispatchEvent(new Event('wp-status')),
   listeners: () => loadListeners(),
@@ -492,6 +550,7 @@ function connect() {
     // elsewhere
     loadListeners()
     loadEvents(true)
+    loadAttention()
     void compareStamps()
     document.dispatchEvent(new Event('wp-elsewhere'))
     document.dispatchEvent(new Event('wp-status'))
@@ -527,7 +586,7 @@ addEventListener('online', () => {
   if (!socket) connect()
 })
 
-await Promise.all([loadEvents(), loadListeners()])
+await Promise.all([loadEvents(), loadListeners(), loadAttention()])
 if (handoff.client) {
   try {
     const mount: PluginMount = (await import(moduleUrl(handoff.client))).default
@@ -543,13 +602,7 @@ if (handoff.client) {
 // named forms, once the page is on the page, and what the reader read: neither on a built page
 if (live) {
   trackForms(root, page, api)
-  trackReading({
-    messages: handoff.messages ?? {},
-    events: () => events,
-    send: ids => {
-      append(READ, { ids }).catch(err => console.error('marking read:', err))
-    },
-  })
+  trackReading()
 }
 // a link to a place on the page (`<page>#<form name>`): there once the page is in place, and again
 // when the hash changes

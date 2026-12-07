@@ -143,8 +143,10 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     () =>
       proj
         .events()
-        .filter(e => e.type === 'workpad:read')
-        .flatMap(e => e.data.ids).length === 4 || null,
+        .filter(e => e.type === 'workpad:flag')
+        .flatMap(e => e.data.ids as string[])
+        // the replies, not the page's blocks seen (their versions: anchor@hash)
+        .filter(id => !id.includes('@')).length === 4 || null,
   )
   assert.ok(await page.$eval('.wp-comment-badge', b => !b.hasAttribute('data-unread')), 'no dot once read')
   // read stays read across a reload

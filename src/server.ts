@@ -111,6 +111,7 @@ import { build, type BuildResult } from './build.ts'
 import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pluginParts, type Render, type SetUp } from './document.ts'
 import { inside, isRepoId, pageSource, servedSite, within } from './site.ts'
 import type {
+  AttentionItem,
   IndexChat,
   Listener,
   PageSource,
@@ -397,7 +398,6 @@ export function createServer(
     const notices = [...rendered.notices]
     const parts = await pluginParts(await pluginHooks(), req, {
       asset,
-      messages: Object.fromEntries((await config()).forReader),
       handedOut: [...(await config()).handedOut],
       failed: message => {
         console.error(message)
@@ -537,6 +537,7 @@ export function createServer(
       asks: string[]
       chats?: string[]
       details: FormDetail[]
+      versions: string[]
       born: number
     }
   >()
@@ -550,6 +551,8 @@ export function createServer(
     asks: string[]
     chats?: string[]
     details: FormDetail[]
+    versions?: string[]
+    mtime?: number
     born?: number
   } {
     let stat: fs.Stats
@@ -573,9 +576,11 @@ export function createServer(
     let chats: string[] | undefined
     // what each form asks, for the API
     let details: FormDetail[] = []
+    // its blocks' versions: what the reader can have seen of it (status.ts)
+    let versions: string[] = []
     try {
       const said = renderer?.asks(pageSource(id, file))
-      if (said) ({ questions: asks, chats, forms: details } = said)
+      if (said) ({ questions: asks, chats, forms: details, versions } = said)
     } catch (err) {
       console.error('questions:', err)
     }
@@ -595,6 +600,7 @@ export function createServer(
       asks,
       chats,
       details,
+      versions,
       // when the page was made: a file system without it says the change before
       born: stat.birthtimeMs || stat.mtimeMs,
     }
@@ -602,9 +608,8 @@ export function createServer(
     return now
   }
 
-  async function snapshot(listed: PagesSource['pages']): Promise<ProjectStatus> {
-    const { pages: renderer, handedOut, forReader, roles } = await config()
-    const events = readEvents(project.eventsFile)
+  async function snapshot(listed: PagesSource['pages'], events = readEvents(project.eventsFile)): Promise<ProjectStatus> {
+    const { pages: renderer, handedOut, forReader, anchors, roles } = await config()
     // each page's messages, the log gone through once instead of once for every chat of every page
     const messages = new Map<string, WpEvent[]>()
     for (const e of events) {
@@ -629,8 +634,22 @@ export function createServer(
       listeners: listenersFor,
       forAgent: forAgent(handedOut),
       forReader,
+      anchors,
       roles,
     })
+  }
+
+  /**
+   * What waits for the reader on page `id` (PageStatus.attention), and the last of the page's events
+   * it was worked out from (`upTo`): a tab takes off what it did since itself (the runtime).
+   */
+  async function attention(id: string): Promise<{ items: AttentionItem[]; upTo: string | null }> {
+    const events = readEvents(project.eventsFile)
+    const listed = pagesIn(project.pagesDir).filter(p => p.id === id || p.id === `${id}/index`)
+    const p = listed.find(x => x.id === id) ?? listed[0]
+    if (!p) return { items: [], upTo: null }
+    const items = (await snapshot([p], events)).pages[0]?.attention ?? []
+    return { items, upTo: events.findLast(e => e.page === p.id)?.id ?? null }
   }
 
   /** Per page, below `only` when given: what `workpad status` and the hooks report (see snapshot). */
@@ -1008,7 +1027,9 @@ export function createServer(
   // the page; `listeners`: an agent started or stopped waiting; `style`:
   // a stylesheet changed; `files`: files beside the pages that are no pages changed ({ urls }, their
   // addresses); `reload`: browser code changed; `scroll`: an agent shows the reader a place
-  // on the page ({ to }); `elsewhere`: under a shared server, what waits in another project changed.
+  // on the page ({ to }); `elsewhere`: under a shared server, what waits in another project changed;
+  // `attention`: what waits for the reader on the page, `{ items, upTo }` (PageStatus.attention),
+  // after a change, events or listeners, when it is not what the tab was sent last.
   // /api/watch says the same as server-sent events, for a tab opened before
   // /api/live: it tells it to reload first, so it moves to the WebSocket (see ws.ts for why).
 
@@ -1036,10 +1057,32 @@ export function createServer(
     client.pending ??= new Set()
     if (client.pending.size === 0)
       setTimeout(() => {
-        for (const k of client.pending!) client.send(k)
+        const kinds = [...client.pending!]
         client.pending!.clear()
+        for (const k of kinds) client.send(k)
+        if (kinds.some(k => ATTENTION_AFTER.has(k))) void sendAttention(client)
       }, 60)
     client.pending.add(kind)
+  }
+
+  // what makes the attention list: the page, its events, who listens (a wait asking for a question
+  // by name opens it again)
+  const ATTENTION_AFTER = new Set(['change', 'events', 'listeners'])
+  // the list each tab was sent last, as JSON: sent again only when it changed
+  const attentionSent = new WeakMap<WatchClient, string>()
+  async function sendAttention(client: WatchClient) {
+    if (client.isDir || isRepoId(client.page) || client.page.startsWith('_/')) return
+    let now: Awaited<ReturnType<typeof attention>>
+    try {
+      now = await attention(client.page)
+    } catch (err) {
+      console.error('attention:', err)
+      return
+    }
+    const text = JSON.stringify(now)
+    if (attentionSent.get(client) === text || !clients.has(client)) return
+    attentionSent.set(client, text)
+    client.send('attention', now)
   }
   const notifyAll = (kind: string) => {
     for (const c of clients) notify(c, kind)
@@ -1708,6 +1751,8 @@ export function createServer(
       if (p === '/api/docs') return sendJson(res, 200, await docs())
       if (p === '/api/status') return sendJson(res, 200, await status(q.page || null))
       if (p === '/api/listeners') return sendJson(res, 200, listenersFor(q.page ?? null))
+      // what waits for the reader on a page, as its tabs are sent it (`attention` on the live channel)
+      if (p === '/api/attention') return sendJson(res, 200, await attention(nowId(q.page ?? '')))
       if (p === '/api/stamps') return sendJson(res, 200, stamps())
       // the plugins' event types handed to an agent, as this server counts them in its status: a
       // hand-out that runs for long (a channel) takes them from here too (liveForAgent in bin/workpad.ts)

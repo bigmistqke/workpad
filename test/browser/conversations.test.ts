@@ -116,7 +116,11 @@ test('conversations: a click lands on the chat on its page, and once read the pi
   )
   assert.ok(inView)
   // seen there: read, so the overview has no pill for it any more
-  await until('read', () => proj.events().some(e => e.type === 'workpad:read') || null)
+  await until(
+    'read',
+    () =>
+      proj.events().some(e => e.type === 'workpad:flag' && (e.data.ids as string[]).some(id => !id.includes('@'))) || null,
+  )
   await page.goto(proj.url(''))
   await page.waitForSelector('.wp-convo')
   assert.equal(await page.$('.wp-convo .wp-count-pill'), null)

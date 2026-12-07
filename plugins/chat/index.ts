@@ -252,6 +252,8 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
       'chat:message': {
         handOut: true,
         forReader: true,
+        // its chat, which is on the page whether or not the message is drawn (folded, docked, scrolled off)
+        anchor: d => `chat:${d.chat}`,
         requires: ['chat', 'text'],
         description: 'a message in a chat: `{ chat, text }`, and `replaces` or `replyTo` (see below)',
       },

@@ -99,7 +99,7 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
   })))
   await toast.waitFor({ state: 'hidden' })
   await until('the read is in the log', () =>
-    proj.events().some(e => e.type === 'workpad:read' && e.data.ids.includes(sent.id)),
+    proj.events().some(e => e.type === 'workpad:flag' && e.data.ids.includes(sent.id)),
   )
   assert.deepEqual(
     errors.filter(e => !e.includes('status of 400')),

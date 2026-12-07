@@ -22,7 +22,9 @@ test('a message taller than its chat list is read once it fills the list', { tim
   proj.run(['append', '--page', 'p', '--type', 'chat:message', '--data', '{"chat":"talk"}', '--text-file', '-'], { input: LONG })
   const msg = win.locator('[data-wp-message]')
   await msg.waitFor()
-  const reads = () => proj.events().filter(e => e.type === 'workpad:read').length
+  // the reads of messages: a flag naming no block's version (anchor@hash)
+  const reads = () =>
+    proj.events().filter(e => e.type === 'workpad:flag' && (e.data.ids as string[]).some(id => !id.includes('@'))).length
 
   // only its list's top edge in view, at the window's bottom: not read
   await page.evaluate(() => {

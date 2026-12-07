@@ -216,11 +216,18 @@ export interface EventSpec {
   /** hand it to an agent unasked, like a form's answer (a message for the agent); default false */
   handOut?: boolean
   /**
-   * one from the agent is a message for the reader (a reply in a thread, a chat message): it waits
-   * for them until read, which the page records once its element (marked `data-wp-message` with the
-   * event's id) has been in view; default false
+   * one from the agent is a message for the reader (a reply in a thread, a chat message): it asks
+   * for the reader's `seen` flag, and waits for them until it has it, which the page sets once its
+   * element (marked `data-wp-message` with the event's id) has been in view; default false
    */
   forReader?: boolean
+  /**
+   * Where one of its messages for the reader shows on the page: the id of the element that holds it
+   * (`(d) => 'chat:' + d.chat`), its item's `anchor` in the page's attention list. The element is
+   * one that is there whether or not the message itself is drawn (a chat folded, a thread closed),
+   * so what is counted in a part of the page counts it. Without one, `message:<event id>`.
+   */
+  anchor?: (data: Record<string, unknown>) => string
   /**
    * the fields of its `data` it can't be without, each a non-empty string (`['chat', 'text']`):
    * `workpad append` and the API refuse one that lacks any, and one in the log that lacks any is
@@ -508,6 +515,27 @@ export interface PageStatus {
   updated: string | null
   /** the running waits and watches that cover the page */
   listeners: Listener[]
+  /**
+   * What waits for the reader on the page, each an item asking for a flag they haven't set (see
+   * status.ts): its open questions, the agent's messages unread and the blocks changed since the
+   * reader saw them.
+   */
+  attention: AttentionItem[]
+}
+
+/**
+ * One thing on a page that waits for the reader: an id asking for a flag the reader hasn't set.
+ * `answer`: an open question (`form:<name>`), until it is answered, settled or held. `read`: an
+ * agent's message (its event id), or a block changed since the reader saw it (`<anchor>@<hash>`),
+ * until the reader's `seen` flag names it (`workpad:flag`).
+ */
+export interface AttentionItem {
+  id: string
+  kind: 'answer' | 'read'
+  /** where it shows: the id of the element on the page that holds it (`form:logger`, `chat:notes`, a heading's slug) */
+  anchor: string
+  /** since when it waits: a message's time, else when the page was last written */
+  since: string
 }
 
 // ---- pages ---------------------------------------------------------------------------------------
@@ -937,12 +965,23 @@ export interface Api {
   /** what became of the reader's event: received by an agent, handled by the agent */
   marks: Marks
   /**
+   * What waits for the reader on this page (PageStatus.attention): worked out by the server and sent
+   * over the live channel, with what the reader did here since (an answer, a flag) taken off at once.
+   */
+  attention: Reactive<AttentionItem[]>
+  /**
    * The agent's messages on this page the reader hasn't read, oldest first (see
-   * EventSpec.forReader). An element marked `data-wp-message="<event id>"` reads its message once
-   * it has been in view; `markRead` does so for messages read otherwise (a thread closed).
+   * EventSpec.forReader): the messages in `attention`. An element marked `data-wp-message="<event
+   * id>"` reads its message once it has been in view; `markRead` does so for messages read
+   * otherwise (a thread closed).
    */
   unread: Reactive<WpEvent[]>
   markRead(ids: string[]): void
+  /**
+   * Set the reader's flag on ids (`seen` by default): sent a moment later as one `workpad:flag`
+   * event, and off `attention` at once. Ids flagged `seen` already are left out.
+   */
+  flag(ids: string[], flag?: 'seen' | 'answered'): void
   /**
    * A message's markdown (a comment, a chat message) as HTML, rendered by the server like a page:
    * code fences highlighted, text links (`#12`), but raw HTML as text and no directives. Cached.

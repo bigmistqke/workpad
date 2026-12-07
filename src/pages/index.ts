@@ -11,6 +11,7 @@ import {
   createTitleBadges,
 } from './render.ts'
 import { pageAsks, type Island, type PageAsks } from './markdown.ts'
+import { versionsOf } from '../set.ts'
 import type { PageSource, RenderContext, Rendered, StoredPage } from '../define.ts'
 import type { Plugin, TextLink } from '../define.ts'
 
@@ -39,8 +40,9 @@ export interface Pages {
    * What a page asks, with what the plugins add at its end: its questions (its named forms, whose
    * answers are events of their name), its chats (one under every form, and the chat blocks) and
    * what each of its `:::form`s asks (its question, options and buttons). One parse for all three.
+   * With the versions of its top-level blocks (src/set.ts versionsOf), as the page marks them.
    */
-  asks(page: PageSource): PageAsks
+  asks(page: PageSource): PageAsks & { versions: string[] }
   /** a message's markdown (a comment, a chat message) as HTML, and the stylesheets it needs */
   message(text: string, ctx: RenderContext): Promise<{ html: string; styles: string[] }>
   /**
@@ -85,6 +87,9 @@ export function createPages(options: PagesOptions): Pages {
     blocks: createBlocksRender(blocks, options.links ?? [], options.composers),
     docs: createDocs(blocks),
     titleBadges: createTitleBadges(blocks),
-    asks: page => pageAsks(ended(page).body),
+    asks: page => {
+      const body = ended(page).body
+      return { ...pageAsks(body), versions: versionsOf(body).filter((v): v is string => !!v) }
+    },
   }
 }

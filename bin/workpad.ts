@@ -49,6 +49,7 @@ import { bodyOf, fetchTarget, parseFetchArgs, printResponse } from '../src/fetch
 import { archived, archiveFile } from '../src/archive.ts'
 import { thread } from '../src/thread.ts'
 import { markdownFiles, migrate } from '../src/migrate.ts'
+import { migrateLog } from '../src/migrate-log.ts'
 import { OLD, machineSteps, oldProjectDir, projectSteps } from '../src/rename.ts'
 import { unifiedDiff } from '../src/diff.ts'
 import { anchorsOf, closest, hashOf, nearest, type Anchor } from '../src/anchors.ts'
@@ -1399,16 +1400,32 @@ switch (cmd) {
       const rel = path.relative(process.cwd(), file)
       console.log(`${rel.startsWith('..') ? path.resolve(file) : rel}\n  ${what}`)
     }
+    // and the project's log, its events in the shape this workpad reads (src/migrate-log.ts)
+    const logFile = !positionals.length && project ? project.eventsFile : null
+    const logged = logFile ? migrateLog(logFile, !!opts.write) : []
+    if (logged.length) {
+      const rel = path.relative(process.cwd(), logFile!)
+      const what = logged.map(a => `${a.migration.name} ×${a.changes}`).join(', ')
+      console.log(`${rel.startsWith('..') ? logFile : rel}\n  ${what}`)
+    }
     const pages = (n: number) => `${n} page${n === 1 ? '' : 's'}`
     const folders = renames.filter(r => !r.what.startsWith(' ')).length
     const moved = folders ? `${folders} folder${folders === 1 ? '' : 's'}` : ''
-    if (!changed && !moved) console.log(`nothing to migrate: ${pages(files.length)} in the current syntax`)
+    if (!changed && !moved && !logged.length) console.log(`nothing to migrate: ${pages(files.length)} in the current syntax`)
     else if (opts.write)
-      console.log([moved && `moved ${moved} to the new name`, changed && `migrated ${pages(changed)}`].filter(Boolean).join('; '))
+      console.log(
+        [moved && `moved ${moved} to the new name`, changed && `migrated ${pages(changed)}`, logged.length && 'migrated the log']
+          .filter(Boolean)
+          .join('; '),
+      )
     else {
-      const todo = [moved && `${moved} to move to the new name`, changed && `${pages(changed)} to migrate`]
-      const how = moved ? 'does it' : `rewrites ${changed === 1 ? 'it' : 'them'}`
-      console.log(`${todo.filter(Boolean).join(' and ')}; workpad migrate --write ${how}`)
+      const todo = [
+        moved && `${moved} to move to the new name`,
+        changed && `${pages(changed)} to migrate`,
+        logged.length && 'the log to migrate',
+      ].filter(Boolean)
+      const how = moved ? 'does it' : `rewrites ${changed + (logged.length ? 1 : 0) === 1 ? 'it' : 'them'}`
+      console.log(`${todo.join(' and ')}; workpad migrate --write ${how}`)
       process.exit(1)
     }
     break

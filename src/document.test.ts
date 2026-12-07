@@ -22,7 +22,6 @@ test("pluginParts: each plugin's markup and module; one that fails is told, one 
   const failed: string[] = []
   const parts = await pluginParts(hooks, null, {
     asset: ref => `addr:${ref}`,
-    messages: { 'chat:message': ['chat', 'text'] },
     leaveOut: new Set(['skipped']),
     failed: m => failed.push(m),
   })
@@ -32,7 +31,6 @@ test("pluginParts: each plugin's markup and module; one that fails is told, one 
   )
   assert.equal(parts.head.map(String).join(''), '', 'the skipped plugin adds nothing')
   assert.deepEqual(parts.clients, [{ name: 'drawer', client: 'addr:/p/drawer.js' }])
-  assert.deepEqual(parts.messages, { 'chat:message': ['chat', 'text'] })
   assert.deepEqual(failed, ['plugin "broken" failed to start: no setup', 'plugin "throws" failed on this page: oops'])
 })
 
@@ -50,7 +48,7 @@ test('pageDocument: the render, the parts and a handoff saying how the page is p
     pageDocument(
       page,
       { page: true, out: { html: '<h1>Plan</h1>', title: 'Plan' }, notices: ['a notice'] },
-      { head: [], clients: [], messages: {}, handedOut: [], slots: { aside: [], bottom: [], overlay: [], corner: [] } },
+      { head: [], clients: [], handedOut: [], slots: { aside: [], bottom: [], overlay: [], corner: [] } },
       {
         live,
         base: live ? '/rg' : '',
@@ -89,7 +87,7 @@ test("pluginParts: a plugin's slot markup, in its own element in each slot, in p
       hook('b', { slots: () => ({ bottom: '<aside id=b-drawer></aside>' }) }),
     ],
     null,
-    { asset: String, messages: {}, failed: () => {} },
+    { asset: String, failed: () => {} },
   )
   const doc = pageDocument(
     { kind: 'page', id: 'p', file: '/p.md', mtime: 1, source: '', body: '', frontmatter: {} },

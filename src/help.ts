@@ -3,6 +3,7 @@
 // lists from the same entries, so the two never drift. A plugin's commands have theirs from what
 // they declare (src/plugins.ts, commandHelp).
 import { MIGRATIONS } from './migrate.ts'
+import { LOG_MIGRATIONS } from './migrate-log.ts'
 import { FETCH_USAGE } from './fetch.ts'
 
 export interface CommandHelp {
@@ -250,9 +251,13 @@ messages stay with them. A block can't move into or next to itself, nor a block 
 in place. Without paths, this project's pages (.workpad/pages); a folder is searched for .md files.
 Code fences and inline code are left as they are, and a page already in the current syntax doesn't
 change: running it again changes nothing. A dry run that finds pages to change exits 1 (for CI);
-otherwise it exits 0.
+otherwise it exits 0. Without paths it migrates the project's log too (.workpad/events.ndjson): events
+an older workpad wrote, in the shape this one reads, rewritten safely while a server appends.
 
-${MIGRATIONS.map(m => `  ${m.name.padEnd(20)} ${m.description}`).join('\n')}`,
+${MIGRATIONS.map(m => `  ${m.name.padEnd(20)} ${m.description}`).join('\n')}
+
+The log:
+${LOG_MIGRATIONS.map(m => `  ${m.name.padEnd(20)} ${m.description}`).join('\n')}`,
   },
   mv: {
     usage: '<page|file> <new page>',

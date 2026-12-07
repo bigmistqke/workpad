@@ -26,6 +26,8 @@ export interface LoadedConfig {
    * each with the `data` fields it requires
    */
   forReader: Map<string, string[]>
+  /** where a message of each of those types shows on the page (EventSpec.anchor), for those that say */
+  anchors: Map<string, (data: Record<string, unknown>) => string>
   /** the plugins' event types that require `data` fields (EventSpec.requires), with those fields */
   requires: Map<string, string[]>
   /** each plugin's public folder, by name: the one place its browser files are served from */
@@ -203,6 +205,9 @@ export function createConfigLoader(
       plugins,
       handedOut: declared('handOut'),
       forReader: new Map([...declared('forReader')].map(type => [type, requires.get(type) ?? []])),
+      anchors: new Map(
+        specs.flatMap(([type, spec]) => (spec?.forReader && typeof spec.anchor === 'function' ? [[type, spec.anchor] as const] : [])),
+      ),
       requires,
       publicDirs,
       files: (config?.files ?? filesDefault) !== false,
@@ -227,6 +232,7 @@ export function createConfigLoader(
         plugins: [],
         handedOut: new Set<string>(),
         forReader: new Map<string, string[]>(),
+        anchors: new Map(),
         requires: new Map<string, string[]>(),
         publicDirs: new Map<string, string>(),
         files: false,

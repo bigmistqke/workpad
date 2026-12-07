@@ -45,7 +45,11 @@ test(
     await page.locator('form[name=quick][data-wp-folded] .wp-folded-chat-open').click()
     await until(
       'the message was read',
-      () => proj.events().some(e => e.page === 'temp' && e.type === 'workpad:read') || null,
+      () =>
+        proj
+          .events()
+          .some(e => e.page === 'temp' && e.type === 'workpad:flag' && (e.data.ids as string[]).some(id => !id.includes('@'))) ||
+        null,
     )
     assert.ok(proj.events().some(e => e.page === 'temp'))
 

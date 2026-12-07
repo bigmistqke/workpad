@@ -493,7 +493,8 @@ finished page: whatever names a file asks the site for its address.
   `page` has the page's id, kind, `data` and `frontmatter`, `onChange(fn)`,
   `render()` (the server render, afresh) and `stored()` (the stored page,
   afresh). `api` has the page's `events`, `last(type)` and `append(type,
-  data, action)`, the `listeners`, `forms` and `unread` messages, and three
+  data, action)`, the `listeners`, `forms`, `attention` (what waits for the
+  reader, see Events) and `unread` messages, `flag(ids)`, and three
   things the page's parts share:
   `rendered()` (the page module says it patched its content, and plugins
   listening with `onRendered` put back what they add to it), `slot(name,
@@ -1054,18 +1055,69 @@ A form whose name has a colon is not a question: the form block shows
 an error in its place, and the core leaves it alone.
 
 Which agent events are messages for the reader is stated the same way:
-`forReader: true` (of the built-ins, `comments:reply` and `chat:message`).
-One from the agent waits for the reader until read. The page marks the
-element showing a message with `data-wp-message="<event id>"`; once it has
-been mostly in view while the tab is visible (most of it on screen, or, for
-a message taller than the window, filling most of the window), the core
-appends a
-`workpad:read` event naming it (several at once, a moment later).
-Reading is in the log, not the browser, so it holds in every browser, the
-server counts unread messages on every page (the header, the overview),
-and an agent can see what was read. A message the agent replaced
-(`replaces`) no longer counts, and closing a comment thread reads its
-replies.
+`forReader: true` (of the built-ins, `comments:reply` and `chat:message`),
+with where one shows on the page, `anchor: (data) => id` (see What waits
+for the reader). One from the agent waits for the reader until read. The
+page marks the element showing a message with `data-wp-message="<event
+id>"`; once it has been mostly in view while the tab is visible (most of it
+on screen, or, for a message taller than the window, filling most of the
+window), the core sets the reader's `seen` flag on it: a `workpad:flag {
+ids, flag: 'seen' }` event (several ids at once, a moment later). Reading
+is in the log, not the browser, so it holds in every browser, the server
+counts unread messages on every page (the header, the overview), and an
+agent can see what was read. A message the agent replaced (`replaces`) no
+longer counts, and closing a comment thread reads its replies.
+
+#### What waits for the reader
+
+Built of four primitives and nothing else, as unread mail falls out of
+IMAP's flags: an **id** (anything that can be pointed at: an event, a form,
+a block's version), an **anchor** (where it shows on a page: the id of an
+element), a **flag** (the reader's mark on an id, in the log: `seen`,
+`answered`) and a **scope** (a part of the page, an element: what is in it
+is counted with `contains`). And one declaration: an item asks for a flag,
+said where the item is defined, never by who counts it. An agent's message
+of a type declared `forReader` asks to be seen; an open question asks to be
+answered (its answer, a settle or a hold is that flag, as the question's
+state says: no event of its own); a block of the page changed since the
+reader saw it asks to be seen.
+
+One event sets flags, `workpad:flag { ids, flag }`. It replaced
+`workpad:read { ids }`, which was `seen` under another name; `workpad
+migrate --write` rewrites those in a log (`src/migrate-log.ts`, through the
+log's one rewrite, so an event appended meanwhile is never lost).
+
+A block's id is its **version**: its anchor and a short hash of its
+markdown, `form:logger@3f9a01` (`versionsOf` in `src/set.ts`). Its anchor is
+what names it (a heading's slug, a named block's `<type>:<name>`, as `workpad
+set` finds blocks), else the heading of the section it is in. Worked out from
+the page, the same on the server and in the render, which puts each top-level
+block's version on its first element (`data-wp-version`). An edit writes no
+event: it makes a new version, which nobody has flagged. Seeing a block sets
+`seen` on its version. A block is new to the reader only if it changed after
+their first visit to the page (a page none of whose versions they flagged is
+not visited), and not when fewer than a quarter of the page's versions are
+known to them: it is another page to them, and marking all of it says nothing.
+
+The server works it out (`attentionOf` in `src/status.ts`) into one list per
+page, `attention: { id, kind: 'answer' | 'read', anchor, since }[]`, part of
+the page's status. `workpad status`, the overview and every tab read that
+list: a tab gets it at load (`/api/attention`) and on the live channel
+(`attention`, after the page, its events or who listens changed, only when it
+changed), with the last event it was worked out from (`upTo`), so the tab
+takes off at once what the reader did after it (an answer, a flag), and
+never waits on the server to show it (`src/client/read.ts`, `api.attention`;
+`api.unread` is the messages in it).
+
+An item's anchor is where it shows: the element it is drawn in if that is
+always drawn, else its container, so that counting within a scope finds it
+whether or not it is drawn. A chat message's is its chat (`chat:<name>`): its
+own element (`#message:<id>`) is not there while the chat is folded, docked
+elsewhere, or keeps only its latest messages; the chat is. A comment's reply's
+is its thread's badge in the text (`comment:<thread id>`): the reply is drawn
+only while its thread is open. A form's is the form (`form:<name>`); a block's
+its own anchor, or its section's heading. A type with no `anchor` gets
+`message:<event id>`.
 
 An event type can say which fields of its `data` it can't be without
 (`requires`, each a non-empty string: a chat message's `chat` and `text`, a
@@ -1257,8 +1309,9 @@ agent forgetting to listen is caught from outside it:
   reader hasn't read, the reader's events for an agent (see Events) nobody
   received, those received and not handled, the chats whose last message
   is the reader's, its listeners and its subscribers. Across pages it is the
-  agent's inbox. What waits for the
-  reader on a page (`awaiting`) is its open questions and unread messages.
+  agent's inbox. What waits for the reader on a page is its `attention`
+  list (see What waits for the reader); `awaiting` counts its open questions
+  and unread messages.
 - **The turn-end check.** Reporting the status to an agent is a plugin,
   since how is particular to each agent, and the core has no
   agent-specific code. The Claude Code plugin (`plugins/claude/`) names the
@@ -1453,11 +1506,15 @@ interface above; in the browser, the page module (`src/client/page/`).
    - **New content.** A top-level block whose content was not on the page
      the last time the reader saw it gets a red bar on its left. It counts as
      seen after it has been at least half in view for 0.6s with the tab
-     visible, then the bar fades. What was seen is kept per page in
-     localStorage, so reopening a page later also shows what changed. A
+     visible, then the bar fades. What was seen is in the log: the page
+     flags `seen` the version of each block with nothing unseen in it (see
+     What waits for the reader), so reopening a page later, in any browser,
+     shows what changed: the blocks the page's attention list names. A
      page opened for the first time marks nothing, and neither does one
      where fewer than a quarter of the blocks are left from the last visit:
      it is effectively a new page, and marking all of it says nothing.
+     (It was kept per page in localStorage, which only that browser knew,
+     and nothing on the server could count.)
      In a block that changed in a live update and holds items, only what
      is new in it is marked. Items are a list's items and the children of
      an element the server marks `data-wp-items`: a grid's cards, the

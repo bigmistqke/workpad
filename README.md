@@ -1032,8 +1032,9 @@ Not started.
   the thread or edits the page. Passages are found again after edits. A
   thread with a reply you haven't read has a dot on its badge.
 - **What changed.** A block you haven't seen gets a bar until it has been
-  in view a moment, remembered per page, so coming back shows what changed
-  since. `:::quiet` content never counts as new.
+  in view a moment. What you saw is kept in the log (`workpad:flag`), not
+  the browser, so coming back, in any browser, shows what changed since,
+  and the page's status counts it. `:::quiet` content never counts as new.
 - **Reading.** Updates keep your place: focus, typed values, open
   `<details>` and scroll. A frame with breadcrumbs, the time of the last
   update and a theme toggle. Numbered headings. An overview of the

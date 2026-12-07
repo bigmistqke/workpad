@@ -242,6 +242,8 @@ function draw() {
       badge.type = 'button'
       badge.className = 'wp-comment-badge'
       badge.dataset.thread = t.id
+      // where its replies show on the page: their anchor in the page's attention (index.ts)
+      badge.id = `comment:${t.id}`
       badge.toggleAttribute('data-agent', lastFromAgent(t))
       // the replies it holds, for the page to find an unread one here (data-wp-holds, see the page)
       badge.dataset.wpHolds = t.replies.map(r => r.id).join(' ')

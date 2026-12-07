@@ -566,7 +566,7 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   countItems(main)
   // what is new, what waits, what is elsewhere, whether it's live: the server's, not a built page's
   if (handle.live) {
-    if (!isDir) trackInitial(main, page, core)
+    if (!isDir) trackInitial(main, core)
     if (!isDir) trackWaiting(main, core)
     trackElsewhere(root, handle, core)
     trackLive(root, handle, core)

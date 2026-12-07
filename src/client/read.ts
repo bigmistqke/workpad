@@ -1,43 +1,97 @@
-// The agent's messages the reader hasn't read (status.ts: unreadMessages), and reading them: an
-// element marked `data-wp-message="<event id>"` (a reply in an open thread, a chat bubble) reads
-// its message once it has been mostly in view (most of it on screen, or filling most of the window)
-// while the tab is visible. Reads are sent together, a
-// moment later, as one `workpad:read` event.
-import type { WpEvent } from '../define.ts'
-import { READ, unreadMessages } from '../status.ts'
+// What waits for the reader on the page (PageStatus.attention: its open questions, the agent's
+// messages unread, its blocks changed since the reader saw them), as the server last sent it, with
+// what the reader did here since taken off at once (an answer, a settle, a flag), so the page never
+// waits on the server to show it. And the flags the page sets: an element marked
+// `data-wp-message="<event id>"` (a reply in an open thread, a chat bubble) reads its message once
+// it has been mostly in view (most of it on screen, or filling most of the window) while the tab is
+// visible, and page/fresh.ts flags the blocks the reader saw. Flags are sent together, a moment
+// later, as one `workpad:flag` event.
+import type { AttentionItem, WpEvent } from '../define.ts'
+import { FLAG, READER_SETTLE, flagged, fromReader, isQuestionName, isVersion, type Flag } from '../status.ts'
 
-// the event types for the reader, each with the `data` fields it requires
-let messages: ReadonlyMap<string, readonly string[]> = new Map()
 let getEvents: () => WpEvent[] = () => []
-let send: (ids: string[]) => void = () => {}
-// read here but not in the log yet: they don't count as unread meanwhile
+let send: (ids: string[], flag: Flag) => void = () => {}
+
+// the list as the server sent it, and the last of the page's events it was worked out from
+let list: AttentionItem[] = []
+let upTo: string | null = null
+/** The server's list (`attention` on the live channel, /api/attention). */
+export function setAttention(next: { items: AttentionItem[]; upTo: string | null }) {
+  list = next.items ?? []
+  upTo = next.upTo ?? null
+  cache = null
+}
+
+// flagged here but not in the log yet: done meanwhile
 const sending = new Set<string>()
 
-export const unread = (): WpEvent[] => unreadMessages(getEvents(), messages).filter(e => !sending.has(e.id))
+// worked out once for each change (the list, the events, a flag)
+let cache: { items: AttentionItem[]; seen: Set<string> } | null = null
 
-// read, to send in the next batch
-const queued = new Set<string>()
+function current() {
+  if (cache) return cache
+  const events = getEvents()
+  // what the page's events since the list say is done: those the server hadn't seen. Without an
+  // `upTo` the page had none then; one not here yet (a load in flight) leaves only those being sent
+  const at = upTo === null ? -1 : events.findIndex(e => e.id === upTo)
+  const since = upTo === null ? events : at < 0 ? events.filter(e => e.sending) : events.slice(at + 1)
+  const done = new Set(sending)
+  for (const e of since) {
+    if (!fromReader(e)) continue
+    if (e.type === FLAG) for (const id of (e.data?.ids as unknown[] | undefined) ?? []) done.add(String(id))
+    else if (isQuestionName(e.type)) done.add(`form:${e.type}`)
+    else if (e.type === READER_SETTLE && typeof e.data?.form === 'string') done.add(`form:${e.data.form}`)
+  }
+  const seen = flagged(events, 'seen')
+  for (const id of sending) seen.add(id)
+  return (cache = { items: list.filter(i => !done.has(i.id)), seen })
+}
+
+/** What waits for the reader on the page now. */
+export const attention = (): AttentionItem[] => current().items
+
+/** The agent's messages the reader hasn't read: the messages in the list, oldest first. */
+export function unread(): WpEvent[] {
+  const ids = new Set(attention().flatMap(i => (i.kind === 'read' && !isVersion(i.id) ? [i.id] : [])))
+  return ids.size ? getEvents().filter(e => ids.has(e.id)) : []
+}
+
+/** Has the reader seen `id` (flagged `seen`), here or in the log? */
+export const isSeen = (id: string): boolean => current().seen.has(id)
+
+// flagged, to send in the next batch
+const queued = new Map<Flag, Set<string>>()
 let timer = 0
-export function markRead(ids: string[]) {
-  const open = new Set(unread().map(e => e.id))
-  const fresh = ids.filter(id => open.has(id))
+
+/** Set the reader's `flag` on `ids`: sent a moment later, with the others set meanwhile. */
+export function flag(ids: string[], which: Flag = 'seen') {
+  const fresh = [...new Set(ids)].filter(id => !sending.has(id) && !(which === 'seen' && isSeen(id)))
   if (!fresh.length) return
+  let batch = queued.get(which)
+  if (!batch) queued.set(which, (batch = new Set()))
   for (const id of fresh) {
     sending.add(id)
-    queued.add(id)
+    batch.add(id)
   }
+  cache = null
   clearTimeout(timer)
   timer = window.setTimeout(() => {
-    const batch = [...queued]
+    for (const [f, batched] of queued) if (batched.size) send([...batched], f)
     queued.clear()
-    if (batch.length) send(batch)
   }, 300)
 }
 
-/** Once the log has the reads, they need no holding. */
-export function readsArrived(events: WpEvent[]) {
+/** The agent's messages read: those of `ids` still unread flagged `seen`. */
+export function markRead(ids: string[]) {
+  const open = new Set(unread().map(e => e.id))
+  flag(ids.filter(id => open.has(id)))
+}
+
+/** The page's events changed: once the log has a flag, it needs no holding. */
+export function eventsChanged(events: WpEvent[]) {
   for (const e of events)
-    if (e.type === READ) for (const id of (e.data?.ids as unknown[] | undefined) ?? []) sending.delete(String(id))
+    if (e.type === FLAG) for (const id of (e.data?.ids as unknown[] | undefined) ?? []) sending.delete(String(id))
+  cache = null
 }
 
 // Mostly in view: most of the message is on screen, or, for one taller than the room it is shown
@@ -85,25 +139,28 @@ function readVisible() {
 const observed = new WeakSet<Element>()
 function observeMessages() {
   const open = new Set(unread().map(e => e.id))
+  if (!open.size) return
   for (const el of document.querySelectorAll<HTMLElement>('[data-wp-message]')) {
     if (observed.has(el) || !open.has(el.dataset.wpMessage!)) continue
     observed.add(el)
     seen.observe(el)
   }
+  // one already in view when it became unread (the list came after it was drawn) is read now
+  readVisible()
 }
 
-export function trackReading(options: {
-  messages: Record<string, string[]>
-  events: () => WpEvent[]
-  send: (ids: string[]) => void
-}) {
-  messages = new Map(Object.entries(options.messages))
+/** Where the page's events come from, and how a batch of flags is sent; before anything is asked. */
+export function connectReading(options: { events: () => WpEvent[]; send: (ids: string[], flag: Flag) => void }) {
   getEvents = options.events
   send = options.send
+  cache = null
+}
+
+export function trackReading() {
   new MutationObserver(observeMessages).observe(document.body, { childList: true, subtree: true })
   document.addEventListener('visibilitychange', readVisible)
   observeMessages()
 }
 
-/** After the events changed: messages that came since may already be on screen. */
+/** After the events or the list changed: messages that came since may already be on screen. */
 export const messagesChanged = () => observeMessages()

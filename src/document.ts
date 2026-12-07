@@ -45,8 +45,6 @@ export interface PageParts {
   slots: { [K in Exclude<SlotName, 'header'>]: Slotted[] }
   /** their browser modules, which the runtime imports after the page's */
   clients: { name: string; client: string }[]
-  /** the event types that, from the agent, are messages for the reader (EventSpec.forReader), each with the `data` fields it requires */
-  messages: Record<string, string[]>
   /** the plugins' event types that, from the reader, go to an agent (EventSpec.handOut) */
   handedOut: string[]
 }
@@ -61,13 +59,11 @@ export async function pluginParts(
   req: IncomingMessage | null,
   {
     asset,
-    messages,
     handedOut = [],
     leaveOut = new Set(),
     failed,
   }: {
     asset(ref: string | URL): string
-    messages: Record<string, string[]>
     /** none on a built page: nothing it sends goes anywhere */
     handedOut?: string[]
     leaveOut?: ReadonlySet<string>
@@ -101,7 +97,6 @@ export async function pluginParts(
       corner: slotted('corner'),
     },
     clients: working.filter(h => h.client).map(h => ({ name: h.name, client: asset(h.client!) })),
-    messages,
     handedOut,
   }
 }
@@ -191,7 +186,6 @@ export function pageDocument(
     data: out.data ?? null,
     frontmatter: frontmatterOf(page),
     plugins: parts.clients,
-    messages: parts.messages,
     handedOut: parts.handedOut,
     ...(o.stamps && { stamps: o.stamps }),
     ...(o.project && { project: o.project }),

@@ -28,12 +28,20 @@
 // a submit, and `workpad status` (`unheard`: open, and no wait or watch takes it).
 //
 // A message is an agent's event of a type a plugin declares `forReader` (a reply in a comment
-// thread, a chat message). It is unread until a `workpad:read` event from the reader names it,
-// which the page appends once the message has been in view; one the agent replaced (`replaces`)
-// no longer counts, nor one without the data its type requires (a chat message with no chat or
-// no text: nothing shows it), nor one in a chat no longer on the page (its form or block taken off): the page
-// keeps those folded after its content, as a record, not as something to read.
-import type { ActionPlace, Delivery, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
+// thread, a chat message). It is unread until the reader's `seen` flag names it (a `workpad:flag`
+// event), which the page appends once the message has been in view; one the agent replaced
+// (`replaces`) no longer counts, nor one without the data its type requires (a chat message with
+// no chat or no text: nothing shows it), nor one in a chat no longer on the page (its form or block
+// taken off): the page keeps those folded after its content, as a record, not as something to read.
+//
+// What waits for the reader is one list per page (`attentionOf`), built of four things: an id
+// (anything that can be pointed at: an event, a form, a block's version), an anchor (where it shows
+// on the page), a flag (the reader's mark on an id, in the log: `seen`, `answered`) and the item
+// asking for one. An open question asks to be answered (its answer, a settle or a hold is that
+// flag); an agent's message asks to be seen; so does a block of the page changed since the reader
+// last saw it, by its version: its anchor and a hash of its markdown (`form:logger@3f9a`, see
+// src/set.ts versionsOf).
+import type { ActionPlace, AttentionItem, Delivery, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
 import { hearing, type Roles } from './roles.ts'
 
 /**
@@ -229,8 +237,46 @@ export function deliveryOf(
     : { state: 'waiting', text: 'waiting for an agent to receive it' }
 }
 
-/** The type of the event the page appends once messages were in view: `{ ids }`. */
-export const READ = 'workpad:read'
+/**
+ * The type of the event that sets a flag of the reader's on ids: `{ ids, flag }`. The page appends
+ * `seen` once the agent's messages, or blocks changed since the reader's last visit, were in view.
+ * Only the reader's count. It replaced `workpad:read { ids }` (`workpad migrate --write` rewrites
+ * those in a log).
+ */
+export const FLAG = 'workpad:flag'
+
+/** The flags a reader sets: `seen` (read), `answered`. */
+export type Flag = 'seen' | 'answered'
+
+/** The ids the reader set `flag` on, of `events` (a page's). */
+export function flagged(events: WpEvent[], flag: Flag): Set<string> {
+  const ids = new Set<string>()
+  for (const e of events)
+    if (e.type === FLAG && fromReader(e) && e.data?.flag === flag)
+      for (const id of (e.data?.ids as unknown[] | undefined) ?? []) ids.add(String(id))
+  return ids
+}
+
+/** Is this id a block's version (`<anchor>@<hash>`), not an event's or a form's? */
+export const isVersion = (id: string): boolean => id.includes('@')
+
+/** Where a block's version shows: its anchor, before the `@`. */
+export const versionAnchor = (id: string): string => id.slice(0, id.lastIndexOf('@'))
+
+/** Below this share of a page's blocks seen before, the page counts as new to the reader: nothing on it is marked. */
+export const RECOGNISED_MIN = 0.25
+
+/**
+ * The versions of a page's blocks (`versions`) the reader hasn't seen, of those `seen`: none before
+ * their first visit (nothing they saw has changed), and none when so few are known that the page
+ * is another one to them (rewritten): marking every block says nothing.
+ */
+export function unseenVersions(versions: readonly string[], seen: ReadonlySet<string>): string[] {
+  if (![...seen].some(isVersion)) return []
+  const known = versions.filter(v => seen.has(v)).length
+  if (known < versions.length * RECOGNISED_MIN) return []
+  return [...new Set(versions.filter(v => !seen.has(v)))]
+}
 
 /**
  * The type of the event `workpad scroll` appends: show the reader a place on a page, `{ to }`. A
@@ -268,20 +314,16 @@ export function refusal(
 
 /**
  * The agent's messages on a page the reader hasn't read: events from the agent of a type in
- * `messages` (the types for the reader, each with the `data` fields it requires), not named by a
- * `workpad:read` from the reader, not replaced by a later one (`replaces`), with the data their
+ * `messages` (the types for the reader, each with the `data` fields it requires), not flagged
+ * `seen` by the reader, not replaced by a later one (`replaces`), with the data their
  * type requires (one without it shows nowhere on the page, so it waits for nobody). Where on the
  * page a message is drawn is not asked: one whose place on the page is gone is still unread, and the
  * plugin it is of shows it elsewhere.
  */
 export function unreadMessages(events: WpEvent[], messages: ReadonlyMap<string, readonly string[]>): WpEvent[] {
-  const read = new Set<string>()
+  const read = flagged(events, 'seen')
   const replaced = new Set<string>()
-  for (const e of events) {
-    if (e.type === READ && fromReader(e))
-      for (const id of (e.data?.ids as unknown[] | undefined) ?? []) read.add(String(id))
-    if (e.data?.replaces) replaced.add(String(e.data.replaces))
-  }
+  for (const e of events) if (e.data?.replaces) replaced.add(String(e.data.replaces))
   const shown = (e: WpEvent) => {
     const requires = messages.get(e.type)
     return !!requires && !missingData(e.data, requires).length
@@ -469,6 +511,10 @@ export interface StatusPage {
   asks: string[]
   /** its forms written `parked`: set aside, they wait for no one while unanswered */
   parked?: string[]
+  /** its top-level blocks' versions (src/set.ts versionsOf): what of it can be seen, and changed since */
+  versions?: string[]
+  /** when its file was last written (ms): since when a question or a changed block waits */
+  mtime?: number
 }
 
 /** What a project's status is made of: no disk in it, the server reads and hands it over. */
@@ -484,6 +530,52 @@ export interface StatusInput {
   forReader: ReadonlyMap<string, readonly string[]>
   /** the config's roles: what an agent given one hears (roles.ts) */
   roles?: Roles
+  /** where a message of each type shows (EventSpec.anchor); without one, `message:<id>` */
+  anchors?: ReadonlyMap<string, (data: Record<string, unknown>) => string>
+}
+
+/** Where a message for the reader shows on the page (EventSpec.anchor): its type's say, else `message:<id>`. */
+export function messageAnchor(e: WpEvent, anchors?: ReadonlyMap<string, (data: Record<string, unknown>) => string>): string {
+  const of = anchors?.get(e.type)
+  if (of)
+    try {
+      const at = of(e.data ?? {})
+      if (typeof at === 'string' && at) return at
+    } catch {
+      /* the default below */
+    }
+  return `message:${e.id}`
+}
+
+/**
+ * What waits for the reader on a page, as one list (PageStatus.attention): its open questions
+ * (`open`) asking to be answered, the agent's messages unread (`unread`) and its blocks changed since
+ * the reader saw them (unseenVersions) asking to be seen. `events` are the page's; `mtime` when its
+ * file was last written, for what has no time of its own: a question since it was opened again (an
+ * answer, the reader's reopen, a release), else since then.
+ */
+export function attentionOf(
+  page: { open: string[]; unread: WpEvent[]; versions?: readonly string[]; mtime?: number },
+  events: WpEvent[],
+  anchors?: StatusInput['anchors'],
+): AttentionItem[] {
+  const written = new Date(page.mtime ?? 0).toISOString()
+  const openedAt = (name: string) =>
+    events.findLast(
+      e =>
+        (fromReader(e) && (e.type === name || (e.type === REOPEN && e.data?.form === name))) ||
+        names(e, RELEASE, name),
+    )?.ts ?? written
+  return [
+    ...page.open.map(name => ({ id: `form:${name}`, kind: 'answer' as const, anchor: `form:${name}`, since: openedAt(name) })),
+    ...page.unread.map(e => ({ id: e.id, kind: 'read' as const, anchor: messageAnchor(e, anchors), since: e.ts })),
+    ...unseenVersions(page.versions ?? [], flagged(events, 'seen')).map(id => ({
+      id,
+      kind: 'read' as const,
+      anchor: versionAnchor(id),
+      since: written,
+    })),
+  ]
 }
 
 /** A project's status at one moment: what `workpad status`, the page lists and the log's marks take. */
@@ -504,7 +596,7 @@ export interface ProjectStatus {
  * and who listens; which events were received; when each page was last answered. The log is
  * gone through once.
  */
-export function projectStatus({ pages, events, listeners, forAgent, forReader, roles }: StatusInput): ProjectStatus {
+export function projectStatus({ pages, events, listeners, forAgent, forReader, roles, anchors }: StatusInput): ProjectStatus {
   const received = receivedIds(events)
   const handled = handledIds(events)
   const marks: Marks = { received: id => received.has(id), handled: id => handled.has(id) }
@@ -530,6 +622,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
       const questions = settleNested(states.map(({ name, state }) => ({ name, state })))
       const open = questions.filter(q => q.state === 'open').map(q => q.name)
       const held = states.flatMap(q => (q.state === 'held' && q.hold ? [{ name: q.name, ...q.hold }] : []))
+      const unread = unreadMessages(own, forReader)
       return {
         page: p.id,
         title: p.title,
@@ -541,7 +634,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
         open,
         held,
         unheard: open.filter(name => !heard(name, listening)),
-        unread: unreadMessages(own, forReader),
+        unread,
         // the reader's events for an agent (a form's answers, plugin events declared handOut): those
         // no agent received, and those received but not handled
         unreceived: own.filter(e => fromReader(e) && forAgent(e.type) && !received.has(e.id) && !handled.has(e.id)),
@@ -551,6 +644,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
         // the reader's own events and the log's bookkeeping (received, handled, read…) aren't news
         updated: own.findLast(e => !fromReader(e) && !e.type.startsWith('workpad:'))?.ts ?? null,
         listeners: listening,
+        attention: attentionOf({ open, unread, versions: p.versions, mtime: p.mtime }, own, anchors),
       }
     }),
   }

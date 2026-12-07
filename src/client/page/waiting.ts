@@ -38,7 +38,15 @@ const oneLine = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-const inState = (state: FormState) => forms.filter(f => f.state === state && f.form.isConnected).map(f => f.form)
+
+/**
+ * The questions waiting for an answer, as the page's attention list has them (`form:<name>`, see
+ * status.ts): their forms on the page.
+ */
+function waitingForms(): HTMLFormElement[] {
+  const open = new Set(api.attention().flatMap(i => (i.kind === 'answer' ? [i.id] : [])))
+  return forms.filter(f => open.has(`form:${f.name}`) && f.form.isConnected).map(f => f.form)
+}
 
 /**
  * Where an unread message is on the page: its own element (also one its chat's window leaves out, or one
@@ -58,7 +66,7 @@ function messageTarget(id: string): HTMLElement | null {
 function targets(kind: 'all' | 'questions' | 'messages' = 'all'): HTMLElement[] {
   // one for each message: an element holding several (a comment's badge) is there for each
   const list = [
-    ...(kind !== 'messages' ? inState('open') : []),
+    ...(kind !== 'messages' ? waitingForms() : []),
     ...(kind === 'questions' ? lateTargets().filter(el => el.matches('form')) : []),
     ...(kind !== 'questions'
       ? api
@@ -572,10 +580,10 @@ function show(list: FormStatus[] = forms) {
   }
   // a question decided, or open again: its window's fold as kept (page/window.ts)
   applyFolds()
+  // (the tab's title counts them too: the runtime, from the same list)
   const unread = api.unread().length
-  const n = inState('open').length + unread
+  const n = waitingForms().length + unread
   questionsPill.refresh()
-  api.badge('waiting', n ? `!${n}` : null, -1)
   latePill.refresh()
   // the agent's messages: a pill while there are any. It comes a moment late: a message that
   // arrives in view (an open thread) is read before it would show.
@@ -656,7 +664,7 @@ export function jumpToWaiting(target: HTMLElement) {
 export function trackWaiting(root: HTMLElement, core: Api) {
   main = root
   api = core
-  questionsPill = cycle('open questions', () => inState('open'), jumpToWaiting, {
+  questionsPill = cycle('open questions', waitingForms, jumpToWaiting, {
     name: 'questions',
     kind: 'question',
     order: -2,
@@ -769,6 +777,8 @@ export function trackWaiting(root: HTMLElement, core: Api) {
   api.forms.on(show)
   // a message read, or a new one
   api.events.on(() => show())
+  // what waits for the reader, worked out anew
+  api.attention.on(() => show())
   // an answer turned late, or who received it is known
   api.delivery.on(() => show())
   // the page drawn again: the chats opened under a finished question marked again

@@ -54,7 +54,7 @@ test('a chat whose form is gone is listed after the page, unread until read ther
   await until('drawn in the list', () =>
     page.evaluate(() => document.querySelector('.wp-chats-gone [data-chat=pick]')?.textContent?.includes('still here') || null),
   )
-  const read = () => proj.events().filter(e => e.type === 'workpad:read').flatMap(e => e.data.ids as string[])
+  const read = () => proj.events().filter(e => e.type === 'workpad:flag').flatMap(e => e.data.ids as string[])
   const latest = proj.events().findLast(e => e.type === 'chat:message')!
   await page.locator(`.wp-chats-gone [data-wp-message="${latest.id}"]`).scrollIntoViewIfNeeded()
   await until('read where it is listed', () => read().includes(latest.id) || null)

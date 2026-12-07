@@ -9,7 +9,7 @@
 // the api's events and theme as signals through context.
 import { createContext, createSignal, onSettled, useContext, type Component } from 'solid-js'
 import { render } from '@solidjs/web'
-import type { ClientApi, Delivery, FormStatus, Listener, Mount, Reactive, Theme, WpEvent } from '@bigmistqke/workpad'
+import type { AttentionItem, ClientApi, Delivery, FormStatus, Listener, Mount, Reactive, Theme, WpEvent } from '@bigmistqke/workpad'
 
 export interface Workpad {
   /** this page's id */
@@ -28,6 +28,8 @@ export interface Workpad {
   forms(): FormStatus[]
   /** the agent's messages the reader hasn't read. Reactive. */
   unread(): WpEvent[]
+  /** what waits for the reader on the page: questions, messages, changed blocks (see Api.attention). Reactive. */
+  attention(): AttentionItem[]
   /** where each of the reader's events for an agent went, by its id (see Api.delivery). Reactive. */
   delivery(): ReadonlyMap<string, Delivery>
   /** a message's markdown as HTML, rendered by the server (see Api.markdown) */
@@ -66,6 +68,7 @@ export function solid<Props extends object>(Component: Component<Props>): Mount<
       const listeners = signal(api.listeners)
       const forms = signal(api.forms)
       const unread = signal(api.unread)
+      const attention = signal(api.attention)
       const delivery = signal(api.delivery)
       const value: Workpad = {
         page: api.page,
@@ -76,6 +79,7 @@ export function solid<Props extends object>(Component: Component<Props>): Mount<
         listeners,
         forms,
         unread,
+        attention,
         delivery,
         markdown: api.markdown,
         markdownNow: api.markdownNow,

@@ -203,7 +203,6 @@ export async function build(
     // asked for this page (what is only for the project's own browser has nothing to add here)
     const parts = await pluginParts(hooks, null, {
       asset: assetHere,
-      messages: {},
       leaveOut: skip,
       failed: message => warnings.push(`${path.relative(project.dir, file)}: ${message}`),
     })

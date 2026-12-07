@@ -23,6 +23,8 @@ export default function comments(): Plugin {
       'comments:reply': {
         handOut: true,
         forReader: true,
+        // its thread's badge in the text, there while the thread is closed (client.ts)
+        anchor: d => `comment:${d.replyTo}`,
         requires: ['replyTo', 'text'],
         description: 'a reply in a thread: `{ replyTo, text }`',
       },

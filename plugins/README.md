@@ -157,7 +157,13 @@ export default function mount(root, page, api) {
   `handOut: true` for those an agent should get unasked, like a chat
   message, and `requires: ['chat', 'text']` for the `data` fields one can't
   be without (each a non-empty string): `workpad append` and the API refuse
-  an event that lacks one. `workpad docs` lists them.
+  an event that lacks one. `forReader: true` for those that, from the
+  agent, are messages for the reader: each waits for them (in the page's
+  attention list) until the page sets their `seen` flag (`workpad:flag`)
+  once its element, marked `data-wp-message="<event id>"`, was in view; with
+  `anchor: d => 'chat:' + d.chat` for where one shows on the page, an element
+  that is there whether or not the message is drawn (else `message:<id>`).
+  `workpad docs` lists them.
 - **`style`**: a stylesheet on every page.
 - **`docs`**: markdown for agents: how to write its blocks, what its events
   mean, how to answer.
@@ -253,7 +259,9 @@ building first. A block's `client` gets
 is replaced on a live update; it replaces the server's HTML when it mounts.
 A page module (`setup`'s `client`) gets `mount(root, page, api)`. Both get
 the page's `api`: its `events` and `append` (which comes back through
-`events.on`), the `listeners`, `forms` and `unread` messages, `onRendered`
+`events.on`), the `listeners`, `forms`, `attention` (what waits for the
+reader on the page: questions, messages, changed blocks) and `unread`
+messages, `flag(ids)` to set the reader's `seen` flag, `onRendered`
 (after a live update, to put back what it adds), the page's `frontmatter`
 on the page handle (YAML, as parsed) and the plugin's own `settings` in it
 (under `plugins:` by its name: `plugins: { toc: true }` is `true` for toc), `slot()` for its elements in the page's slots, `toast()` for a label stacked at

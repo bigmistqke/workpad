@@ -17,6 +17,8 @@ import {
   statusLines,
   unreadMessages,
   subscriptions,
+  attentionOf,
+  unseenVersions,
 } from './status.ts'
 import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
 
@@ -185,6 +187,7 @@ const page = (over: Partial<PageStatus>): PageStatus => ({
   awaitingReply: [],
   updated: null,
   listeners: [],
+  attention: [],
   ...over,
 })
 
@@ -227,7 +230,7 @@ test('statusLines: nothing open says nothing', () => {
   assert.deepEqual(statusLines(page({}), 'p.md'), [])
 })
 
-test("unreadMessages: the agent's messages of a reader type, until a read names them or a later one replaces them", () => {
+test("unreadMessages: the agent's messages of a reader type, until the reader's seen flag names them or a later one replaces them", () => {
   const msg = (id: string, extra: Record<string, unknown> = {}, from: 'cli' | null = 'cli'): WpEvent => ({
     id,
     ts: '',
@@ -241,9 +244,9 @@ test("unreadMessages: the agent's messages of a reader type, until a read names 
     id: 'r' + ids.join(),
     ts: '',
     page: 'p',
-    type: 'workpad:read',
+    type: 'workpad:flag',
     action: null,
-    data: { ids },
+    data: { ids, flag: 'seen' },
     ...(from ? { from } : {}),
   })
   const isMessage = new Map([['chat:message', []]])
@@ -481,4 +484,85 @@ test("formOfChat: a form's own chat, or one written in it (<form>/<name>); none 
   assert.equal(formOfChat('logger/speed', forms), 'logger')
   assert.equal(formOfChat('notes', forms), null)
   assert.equal(formOfChat('other/speed', forms), null)
+})
+
+const flag = (id: string, ids: string[], which = 'seen', from?: 'cli'): WpEvent => ({
+  id,
+  ts: id,
+  page: 'p',
+  type: 'workpad:flag',
+  action: null,
+  data: { ids, flag: which },
+  ...(from ? { from } : {}),
+})
+
+test('unseenVersions: none before the first visit, none on a page rewritten, else those not seen', () => {
+  const versions = ['a@1', 'b@1', 'c@1', 'd@1']
+  assert.deepEqual(unseenVersions(versions, new Set()), [], 'never seen: nothing is news')
+  assert.deepEqual(unseenVersions(versions, new Set(['msg-1'])), [], 'only messages seen: the page never visited')
+  assert.deepEqual(unseenVersions(versions, new Set(['a@1', 'b@1', 'c@1'])), ['d@1'])
+  assert.deepEqual(unseenVersions(versions, new Set(['a@0', 'b@0', 'c@0', 'd@0'])), [], 'nothing known: another page to them')
+  assert.deepEqual(unseenVersions(['a@1', 'a@1', 'b@1'], new Set(['b@1'])), ['a@1'], 'one id for two of the same')
+})
+
+test('attentionOf: open questions asking for an answer, unread messages and changed blocks asking to be seen, each where it shows', () => {
+  const msg: WpEvent = {
+    id: 'm1',
+    ts: '2026-01-02T00:00:00.000Z',
+    page: 'p',
+    type: 'chat:message',
+    action: null,
+    data: { chat: 'talk', text: 'hi' },
+    from: 'cli',
+  }
+  const reply: WpEvent = {
+    id: 'm2',
+    ts: '2026-01-03T00:00:00.000Z',
+    page: 'p',
+    type: 'comments:reply',
+    action: null,
+    data: { replyTo: 'c1', text: 'yes' },
+    from: 'cli',
+  }
+  const reopen: WpEvent = {
+    id: 'o1',
+    ts: '2026-01-04T00:00:00.000Z',
+    page: 'p',
+    type: 'form:reopen',
+    action: null,
+    data: { form: 'later' },
+  }
+  const events = [msg, reply, reopen, flag('f1', ['intro@aaaaaa', 'plan@bbbbbb'])]
+  const anchors = new Map([['chat:message', (d: Record<string, unknown>) => `chat:${d.chat}`]])
+  const items = attentionOf(
+    {
+      open: ['pick', 'later'],
+      unread: [msg, reply],
+      versions: ['intro@aaaaaa', 'plan@bbbbbb', 'plan@cccccc'],
+      mtime: Date.parse('2026-01-01'),
+    },
+    events,
+    anchors,
+  )
+  assert.deepEqual(items, [
+    { id: 'form:pick', kind: 'answer', anchor: 'form:pick', since: '2026-01-01T00:00:00.000Z' },
+    { id: 'form:later', kind: 'answer', anchor: 'form:later', since: '2026-01-04T00:00:00.000Z' },
+    { id: 'm1', kind: 'read', anchor: 'chat:talk', since: msg.ts },
+    { id: 'm2', kind: 'read', anchor: 'message:m2', since: reply.ts },
+    { id: 'plan@cccccc', kind: 'read', anchor: 'plan', since: '2026-01-01T00:00:00.000Z' },
+  ])
+})
+
+test('projectStatus: each page has its attention list; flags from the agent count for nothing', () => {
+  const s = projectStatus({
+    pages: [{ id: 'p', file: '/p/p.md', title: 'P', asks: [], versions: ['a@1', 'b@2'], mtime: 0 }],
+    events: [flag('f1', ['a@1']), flag('f2', ['b@2'], 'seen', 'cli')],
+    listeners: () => [],
+    forAgent: () => false,
+    forReader: new Map(),
+  })
+  assert.deepEqual(
+    s.pages[0]!.attention.map(i => i.id),
+    ['b@2'],
+  )
 })

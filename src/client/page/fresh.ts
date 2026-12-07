@@ -1,15 +1,18 @@
 // New-content tracking. A top-level block of the page is "new" when its content was not on the
 // page last time the reader saw it: since the previous live update, or since their previous
-// visit (remembered per page in localStorage). New blocks get .wp-new (a bar on their left; a card's
-// own left edge) until they
-// have been in view for a moment with the tab visible. A pill in the page's bar (bottom right) goes from one
-// unseen block to the next (cycle.ts).
+// visit. What they saw is in the log: each top-level block carries its version (`data-wp-version`,
+// its anchor and a hash of its markdown: src/set.ts versionsOf), and the page flags the versions the
+// reader has seen `seen` (api.flag: a `workpad:flag` event); the server lists those changed since
+// as waiting for them (status.ts, api.attention), and those are new on a visit. New blocks get
+// .wp-new (a bar on their left; a card's own left edge) until they have been in view for a moment
+// with the tab visible. A pill in the page's bar (bottom right) goes from one unseen block to the
+// next (cycle.ts); the tab's title counts them (the runtime, from the list).
 
 import { html } from '../../html.ts'
 import type { Api } from '../../define.ts'
+import { isVersion } from '../../status.ts'
 import { viewBottom } from './view'
 import { cycle, topOf, type Cycle } from './cycle'
-import { storageKey } from '../base.ts'
 import { jumpTo } from '../scroll'
 import { untilFound } from '../dom'
 
@@ -19,11 +22,9 @@ const FADE_MS = 2500
 // the classes of a mark: new, seen and fading, and (placeBar) on a card's own edge
 const MARKS = ['wp-new', 'wp-new-seen', 'wp-new-card']
 
-const sigOf = new WeakMap<Element, string>()
 const unseen = new Set<Element>()
 const timers = new WeakMap<Element, number>()
-let storeKey = ''
-// set by trackInitial: a page that tracks nothing (the overview) has no bubbles
+// set by trackInitial: a page that tracks nothing (the overview) has no bubbles, and flags nothing
 let core: Api | undefined
 
 // the data-wp-* attributes the server writes into a page; every other one is the browser's (a
@@ -80,25 +81,24 @@ export function signaturesOf(html: string): string[] {
   return [...t.content.children].map(signature)
 }
 
-function loadSeen(): Set<string> | null {
-  try {
-    const raw = localStorage.getItem(storeKey)
-    return raw ? new Set(JSON.parse(raw)) : null
-  } catch {
-    return null
+/**
+ * Flag `seen` the versions of the top-level blocks with nothing unseen in them: what the reader has
+ * seen of the page, for their next visit and every other tab (api.flag leaves out those flagged
+ * already). An element without a version (the rest of a block that is more than one) goes with the
+ * block before it.
+ */
+function remember(main: HTMLElement) {
+  if (!core) return
+  const versions = new Map<string, boolean>()
+  let version: string | undefined
+  for (const el of main.children) {
+    version = (el as HTMLElement).dataset.wpVersion ?? version
+    if (!version) continue
+    const pending = unseen.has(el) || [...unseen].some(u => el.contains(u))
+    versions.set(version, (versions.get(version) ?? false) || pending)
   }
-}
-
-function saveSeen(main: HTMLElement) {
-  try {
-    const seen = [...main.children]
-      .filter(el => !unseen.has(el) && ![...unseen].some(u => el.contains(u)))
-      .map(el => sigOf.get(el))
-      .filter(Boolean)
-    localStorage.setItem(storeKey, JSON.stringify(seen))
-  } catch {
-    /* storage unavailable: tracking still works for this visit */
-  }
+  const seen = [...versions].flatMap(([v, pending]) => (pending ? [] : [v]))
+  if (seen.length) core.flag(seen)
 }
 
 // ---- seen detection ----------------------------------------------------------------------------
@@ -163,7 +163,7 @@ function markSeen(el: Element) {
   setTimeout(() => {
     if (!unseen.has(el)) el.classList.remove(...MARKS)
   }, FADE_MS)
-  saveSeen(mainEl)
+  remember(mainEl)
   update()
 }
 
@@ -356,7 +356,6 @@ function update() {
   cancelAnimationFrame(raf)
   raf = requestAnimationFrame(() => {
     pill?.refresh()
-    core?.badge('new', unseen.size ? String(unseen.size) : null)
   })
 }
 
@@ -372,29 +371,22 @@ addEventListener('resize', update)
 
 // ---- entry points ------------------------------------------------------------------------------
 
-/** Below this share of blocks recognised from the last visit, the page counts as new to the reader. */
-const RECOGNISED_MIN = 0.25
-
 /**
- * First render: blocks the reader has not seen on a previous visit are new. On a first visit, or
- * when so little is recognised that the page is effectively a different one (a rewrite, say),
- * nothing is marked: marking every block tells the reader nothing.
+ * First render: the blocks the server lists as changed since the reader saw them (api.attention:
+ * their versions) are new. On a first visit, or when so little is known that the page is
+ * effectively a different one (a rewrite, say), it lists none (status.ts unseenVersions): marking
+ * every block tells the reader nothing. Every other block is seen as it is now.
  */
-export function trackInitial(main: HTMLElement, page: string, api: Api) {
+export function trackInitial(main: HTMLElement, api: Api) {
   core = api
   pill = cycle('new', unseenList, go, { tone: 'alert', name: 'new', order: 1, onDismiss: seeAll })
   mainEl = main
-  storeKey = storageKey(`wp-seen:${page}`)
-  const blocks = [...main.children]
-  const sigs = blocks.map(signature)
-  blocks.forEach((el, i) => sigOf.set(el, sigs[i]))
-  const seen = loadSeen()
-  const recognised = seen ? sigs.filter(s => seen.has(s)).length : 0
-  if (seen && recognised >= blocks.length * RECOGNISED_MIN)
-    blocks.forEach((el, i) => {
-      if (!seen.has(sigs[i])) markNew(el)
-    })
-  saveSeen(main)
+  const changed = new Set(api.attention().flatMap(i => (i.kind === 'read' && isVersion(i.id) ? [i.id] : [])))
+  for (const el of main.children) {
+    const version = (el as HTMLElement).dataset.wpVersion
+    if (version && changed.has(version)) markNew(el)
+  }
+  remember(main)
   update()
 }
 
@@ -547,7 +539,6 @@ export function trackUpdate(main: HTMLElement, previous: string[], next: string[
   const skeletons = copy(skeletonsBefore)
   const looks = copy(blocksBefore)
   const blocks = [...main.children]
-  blocks.forEach((el, i) => sigOf.set(el, next[i]))
   const changed = blocks.filter((_, i) => {
     const left = before.get(next[i]) ?? 0
     before.set(next[i], left - 1)
@@ -623,6 +614,6 @@ export function trackUpdate(main: HTMLElement, previous: string[], next: string[
   }
   countItems(main)
   for (const el of unseen) placeBar(el)
-  saveSeen(main)
+  remember(main)
   update()
 }
