@@ -6,6 +6,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### New
 
+- **Callouts take GitHub's colours, so each kind reads apart.** `NOTE` blue, `TIP` teal, `IMPORTANT`
+  purple, `WARNING` amber, `CAUTION` red, `SUCCESS` green; `QUESTION` is coloured as `WARNING`, `DANGER` as
+  `CAUTION`.
 - **A new page says so in your open tabs.** When an agent makes a page, a toast "New page: …"
   shows in the tabs you have open, and a click on it opens the page.
 - **`workpad new <name> --file -` writes a page in one command,** its content on standard input

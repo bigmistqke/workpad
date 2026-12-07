@@ -26,14 +26,19 @@
   margin-bottom: var(--gap-attach);
   letter-spacing: 0.01em;
 }
-.wp-alert:is([data-type='tip'], [data-type='success']) {
+/* as on GitHub: NOTE blue, TIP teal, IMPORTANT purple, WARNING amber, CAUTION red; SUCCESS green;
+   QUESTION with WARNING, DANGER with CAUTION */
+.wp-alert[data-type='tip'] {
+  --c: light-dark(#0e7c86, #4fd1c5);
+}
+.wp-alert[data-type='success'] {
   --c: var(--ok);
 }
 .wp-alert[data-type='important'] {
-  --c: var(--accent);
+  --c: light-dark(#6b4fc0, #b4a0ff);
 }
 .wp-alert:is([data-type='warning'], [data-type='question']) {
-  --c: var(--warn);
+  --c: light-dark(#9a6700, #e3b341);
 }
 .wp-alert:is([data-type='caution'], [data-type='danger']) {
   --c: var(--bad);
