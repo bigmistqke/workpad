@@ -50,12 +50,16 @@ conversation; the page holds overview, detail and decisions.
   ask for). A helper is sugar over the primitive (`sse()` writes the bytes
   anyone could), never a protocol of ours. Where nothing fits, say so
   before inventing.
-- **The log holds what happened, never how it was shown.** An event is
-  something that happened to the document (said, answered, decided) or
-  something a person did with it (read, received, handled, follows). How
-  one tab shows it (a scroll, a fold, a focus, a docked chat) stays in
-  that tab: in its memory, in the browser's storage, or as a message to
-  the open tabs that isn't kept. `workpad scroll` is such a message.
+- **The log holds general information, never how it was shown.** An event
+  is something that happened to the document (said, answered, decided) or
+  something a person did with it (read, received, handled, follows), and
+  it is true wherever the thing shows up. "I have seen it" is about the
+  message or the block, not the page or the tab: seen in one place, it's
+  seen everywhere it shows, on every device. So it is keyed by what was
+  seen (its id), never by where. How one tab shows it (a scroll, a fold, a
+  focus, a docked chat) stays in that tab: in its memory, in the browser's
+  storage, or as a message to the open tabs that isn't kept. `workpad
+  scroll` is such a message.
 - **Clean cuts.** A rename or a changed format (an event type, a config
   key, a protocol, a file layout) changes every reader and writer at once.
   The old form isn't read any more, and there are no shims or aliases; the
