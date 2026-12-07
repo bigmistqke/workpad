@@ -4,6 +4,17 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ## Unreleased
 
+### New
+
+- **A timeline takes a list as its steps.** Inside `:::timeline`, each item of a markdown list is
+  a step: its first line the title, the rest its body, a list inside it its sub steps. In a task
+  list, `[x]` fills a step's dot, and the first `[ ]` is the current step, ringed.
+- **A progress can show its steps.** An agent writes a progress's tasks as a task list with
+  `workpad task new <id> --file -`, checked before it is written, and the progress counts the
+  ticked steps out of all of them. `workpad task tick <id> "<title>" --reflection -` ticks one,
+  with what happened, why it went otherwise than planned, and what comes next folded under it,
+  and tells the agent which steps are still open.
+
 ### Changed
 
 - **A chat's size is its `height`.** `::chat{height=auto}` grows with its messages (it was
