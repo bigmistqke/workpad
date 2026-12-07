@@ -81,7 +81,7 @@ import { PACKAGE_DIR, packagePath } from './package.ts'
 import { alive, isShared, projectServer, recordedOrigin, recordedPid, sharedServer, stuck, stuckAt } from './running.ts'
 import { machineDir, machineServerFile, matchesEntries, readMachineConfig, serverPaths, stateDir } from './entries.ts'
 import { compareVersions, VERSION } from './package.ts'
-import { formOfChat, refusal, replyTo, statusLines, toHandle, whose } from './status.ts'
+import { answersFor, chatsToReply, formOfChat, refusal, replyTo, statusLines, toHandle, whose } from './status.ts'
 import { holdForms, releaseForms, settleForms } from './formstate.ts'
 import { client, probe } from './api.ts'
 import { everyPage, everyProject, holdChannel, listen } from './listen.ts'
@@ -1016,7 +1016,7 @@ token
         get(`/api/listeners?page=${encodeURIComponent(page)}`),
       ])) as [PageStatus[] | null, { session: string; confirmed: boolean }[] | null, Listener[] | null]
       const p = status?.find(s => s.page === page)
-      const waiting = p ? p.unreceived.length + p.unhandled.length : 0
+      const waiting = p ? answersFor(p).length : 0
       const answers = `${waiting} answer${waiting === 1 ? '' : 's'} waiting there`
       const how = channels?.some(c => c.session === agent && c.confirmed)
         ? `your channel brings what the reader sends there${waiting ? `, the ${answers} first` : ''}`
@@ -1074,7 +1074,7 @@ token
       ])
       const events = readEvents(proj.eventsFile)
       const names = namesOf(events)
-      const busy = pages.filter(p => p.unreceived.length || p.open.length)
+      const busy = pages.filter(p => answersFor(p, 'unreceived').length || p.open.length)
       // the progress running on the pages asked about (plugins/progress), the latest moved first
       const now = Date.now()
       const runs = runningProgress(events).filter(r => pages.some(p => p.page === r.page))
@@ -1368,7 +1368,7 @@ token
             const r = heard.role(who)
             const mine = pages.filter(p => p.subscribers.includes(who)).map(p => p.page)
             const others = pages
-              .filter(p => !p.subscribers.includes(who) && (p.open.length || p.unreceived.length))
+              .filter(p => !p.subscribers.includes(who) && (p.open.length || answersFor(p, 'unreceived').length))
               .map(p => p.page)
             const what = !r
               ? 'the pages you made, showed, checked or listened on'
@@ -2181,9 +2181,10 @@ token
                   console.error(
                     `workpad: waiting for your reply on ${p.page} in the thread of the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`,
                   )
-                if (p.awaitingReply.length)
+                const chats = chatsToReply(p)
+                if (chats.length)
                   console.error(
-                    `workpad: waiting for your reply on ${p.page}: the chat${p.awaitingReply.length > 1 ? 's' : ''} ${p.awaitingReply.join(', ')}`,
+                    `workpad: waiting for your reply on ${p.page}: the chat${chats.length > 1 ? 's' : ''} ${chats.join(', ')}`,
                   )
                 if (p.open.length)
                   console.error(

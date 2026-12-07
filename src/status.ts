@@ -501,19 +501,6 @@ export function handledIds(events: WpEvent[]): Set<string> {
   return done
 }
 
-/**
- * The chats on a page waiting for the agent: those whose latest message is the reader's. A chat is
- * what messages share a `chat` name; a message is an event of a type declared `forReader`. Only
- * those: a form's answer is no message, though a field of the form named `chat` puts
- * a `chat` in its data (the option chosen), which would make a chat of that name nobody can answer.
- */
-export function awaitingReply(events: WpEvent[], forReader: ReadonlyMap<string, readonly string[]>): string[] {
-  const lastBy = new Map<string, WpEvent>()
-  for (const e of events)
-    if (typeof e.data?.chat === 'string' && forReader.has(e.type)) lastBy.set(e.data.chat, e)
-  return [...lastBy].filter(([, e]) => fromReader(e)).map(([chat]) => chat)
-}
-
 /** A page as the snapshot needs it; its questions (`asks`) are its named forms. */
 export interface StatusPage {
   id: string
@@ -701,11 +688,6 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
         held,
         unheard: open.filter(name => !heard(name, listening)),
         unread,
-        // the reader's events for an agent (a form's answers, plugin events declared handOut): those
-        // no agent received, and those received but not handled
-        unreceived: own.filter(e => fromReader(e) && forAgent(e.type) && !received.has(e.id) && !handled.has(e.id)),
-        unhandled: own.filter(e => fromReader(e) && forAgent(e.type) && received.has(e.id) && !handled.has(e.id)),
-        awaitingReply: awaitingReply(own, forReader),
         forAgent: forAgentOf(own, { forAgent, forReader, received, handled, anchors }),
         // what an agent last did on the page besides editing it (a message, a question in a chat):
         // the reader's own events and the log's bookkeeping (received, handled, read…) aren't news
@@ -724,9 +706,10 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
  */
 export function statusLines(p: PageStatus, file: string, { waiting = true } = {}): string[] {
   const lines: string[] = []
-  if (p.unreceived.length)
+  const unreceived = answersFor(p, 'unreceived')
+  if (unreceived.length)
     lines.push(
-      `${p.unreceived.length} answer${p.unreceived.length > 1 ? 's' : ''} no agent received (${[...new Set(p.unreceived.map(e => e.type))].join(', ')})`,
+      `${unreceived.length} answer${unreceived.length > 1 ? 's' : ''} no agent received (${[...new Set(unreceived.map(e => e.type))].join(', ')})`,
     )
   if (p.unheard.length) lines.push(`nobody listens for ${p.unheard.join(', ')}`)
   if (lines.length) lines.push(`→ workpad listen --wait --page ${file}`)
@@ -739,8 +722,8 @@ export function statusLines(p: PageStatus, file: string, { waiting = true } = {}
     )
   if (comments.length)
     lines.push(`waiting for a reply in its thread: the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`)
-  if (p.awaitingReply.length)
-    lines.push(`waiting for a reply: the chat${p.awaitingReply.length > 1 ? 's' : ''} ${p.awaitingReply.join(', ')}`)
+  const chats = chatsToReply(p)
+  if (chats.length) lines.push(`waiting for a reply: the chat${chats.length > 1 ? 's' : ''} ${chats.join(', ')}`)
   const listened = p.open.filter(t => !p.unheard.includes(t))
   if (waiting && listened.length) lines.push(`waiting for the reader: ${listened.join(', ')}`)
   return lines
@@ -775,15 +758,21 @@ export function replyTo(e: WpEvent): string | null {
   return null
 }
 
+/** The types of the reader's messages that want a reply where they were asked (replyTo), not `workpad handled`. */
+const REPLIED_IN_PLACE = new Set([CHAT_MESSAGE, 'comments:new', 'comments:reply'])
+
 /**
  * A page's answers handed out and not handled, split by how they are handled: the answers (a reply,
  * or `workpad handled`) and the reader's comments (a reply in the thread). The reader's chat
- * messages are in neither: their chats wait for a reply (`awaitingReply`).
+ * messages are in neither: their chats wait for a reply (chatsToReply).
  */
-export const toHandle = (p: Pick<PageStatus, 'unhandled'>): { answers: WpEvent[]; comments: WpEvent[] } => ({
-  answers: p.unhandled.filter(e => !replyTo(e)),
-  comments: p.unhandled.filter(e => replyTo(e) && e.type !== CHAT_MESSAGE),
-})
+export const toHandle = (p: Pick<PageStatus, 'forAgent'>): { answers: AgentAnswer[]; comments: AgentAnswer[] } => {
+  const unhandled = answersFor(p, 'unhandled')
+  return {
+    answers: unhandled.filter(e => !REPLIED_IN_PLACE.has(e.type)),
+    comments: unhandled.filter(e => REPLIED_IN_PLACE.has(e.type) && e.type !== CHAT_MESSAGE),
+  }
+}
 
 /** Is this a chat message of the agent's, which shows as a small page (forms and all)? */
 export const isAgentMessage = (e: WpEvent): boolean =>

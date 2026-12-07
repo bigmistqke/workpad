@@ -18,9 +18,11 @@ import {
   unreadMessages,
   subscriptions,
   attentionOf,
+  answersFor,
+  chatsToReply,
   unseenVersions,
 } from './status.ts'
-import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
+import type { AgentItem, FormState, Listener, PageStatus, WpEvent } from './define.ts'
 
 const event = (id: string, type: string, from?: 'cli'): WpEvent => ({
   id,
@@ -160,7 +162,7 @@ test('projectStatus: a parked question is not open, unheard or awaiting until an
     pressed.questions.map(q => q.state),
     ['pending', 'open'],
   )
-  assert.deepEqual(pressed.unreceived.map(e => e.id), ['a1'])
+  assert.deepEqual(answersFor(pressed, 'unreceived').map(e => e.id), ['a1'])
 })
 
 test('questionState gives the latest answer', () => {
@@ -182,9 +184,6 @@ const page = (over: Partial<PageStatus>): PageStatus => ({
   held: [],
   unheard: [],
   unread: [],
-  unreceived: [],
-  unhandled: [],
-  awaitingReply: [],
   forAgent: [],
   updated: null,
   listeners: [],
@@ -192,8 +191,20 @@ const page = (over: Partial<PageStatus>): PageStatus => ({
   ...over,
 })
 
+/** An event of the reader's as it waits for an agent (PageStatus.forAgent): `unreceived` or `unhandled`. */
+const waits = (e: WpEvent, state: 'unreceived' | 'unhandled' = 'unreceived'): AgentItem => ({
+  id: e.id,
+  kind: 'answer',
+  state,
+  type: e.type,
+  anchor: `form:${e.type}`,
+  since: e.ts,
+})
+/** A chat waiting for the agent's reply, by the reader's last message in it. */
+const toReply = (chat: string, id = `last-${chat}`): AgentItem => ({ id, kind: 'reply', anchor: `chat:${chat}`, since: '' })
+
 test('statusLines: what is open, the command once, then what an agent waits on', () => {
-  const p = page({ open: ['a', 'b'], unheard: ['a'], unreceived: [answer, newer] })
+  const p = page({ open: ['a', 'b'], unheard: ['a'], forAgent: [waits(answer), waits(newer)] })
   assert.deepEqual(statusLines(p, 'p.md'), [
     '2 answers no agent received (pick)',
     'nobody listens for a',
@@ -220,7 +231,8 @@ test("replyTo: the reader's chat message or comment wants a reply where it was a
   assert.equal(replyTo(said('c2', 'chat:message', { chat: 'talk', text: 'hi' }, 'cli')), null)
   assert.equal(replyTo(said('r1', 'comments:resolve', { replyTo: 'm1' })), null)
 
-  assert.deepEqual(statusLines(page({ unhandled: [answer, message, comment], awaitingReply: ['talk'] }), 'p.md'), [
+  const unhandled = [answer, message, comment].map(e => waits(e, 'unhandled'))
+  assert.deepEqual(statusLines(page({ forAgent: [...unhandled, toReply('talk', message.id)] }), 'p.md'), [
     `1 answer handed out and not handled → reply in its chat, or workpad handled ${answer.id}`,
     'waiting for a reply in its thread: the comment m1',
     'waiting for a reply: the chat talk',
@@ -324,7 +336,7 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
   })
   const [plan, notes] = s.pages
   assert.deepEqual(
-    [plan!.subscribers, plan!.questions, plan!.open, plan!.unheard, plan!.unreceived.length],
+    [plan!.subscribers, plan!.questions, plan!.open, plan!.unheard, answersFor(plan!, 'unreceived').length],
     [
       ['s1', 'lead'],
       [
@@ -337,7 +349,7 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
     ],
   )
   assert.deepEqual(
-    [notes!.subscribers, notes!.open, notes!.unreceived.map(e => e.id), notes!.unread.map(e => e.id), awaiting(notes!)],
+    [notes!.subscribers, notes!.open, answersFor(notes!, 'unreceived').map(e => e.id), notes!.unread.map(e => e.id), awaiting(notes!)],
     [[], [], ['a2'], ['m1'], 1],
     "notes: answered, not received (comments:new isn't for an agent), one unread message",
   )
@@ -573,13 +585,15 @@ test('a form whose field is named chat is answered, not a chat waiting for a rep
   const ev = (id: string, type: string, ts: string, data: Record<string, unknown>, from?: string): WpEvent =>
     ({ id, ts, page: 'p', type, action: null, data, ...(from ? { from } : {}) }) as WpEvent
   const status = (events: WpEvent[]) =>
-    projectStatus({
-      pages: [{ id: 'p', file: '/p/p.md', title: 'P', asks: ['chat'] }],
-      events,
-      listeners: () => [],
-      forAgent: type => !type.includes(':'),
-      forReader: new Map([['chat:message', ['chat', 'text']]]),
-    }).pages[0]!.awaitingReply
+    chatsToReply(
+      projectStatus({
+        pages: [{ id: 'p', file: '/p/p.md', title: 'P', asks: ['chat'] }],
+        events,
+        listeners: () => [],
+        forAgent: type => !type.includes(':'),
+        forReader: new Map([['chat:message', ['chat', 'text']]]),
+      }).pages[0]!,
+    )
   const answer = ev('a1', 'chat', '2026-12-07T18:54:43Z', { chat: 'Whoever follows the page, like any chat' })
   assert.deepEqual(status([answer]), [], 'the answer is no message')
   const asked = ev('m1', 'chat:message', '2026-12-07T18:54:41Z', { chat: 'chat', text: 'park it' })

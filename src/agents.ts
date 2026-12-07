@@ -6,8 +6,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import type { CommandContext, Hearing, PageStatus, WpEvent } from './define.ts'
-import { CHAT_MESSAGE, formOfChat, fromReader, isAction, pressText, statusLines, toHandle } from './status.ts'
+import type { AgentAnswer, AgentItem, CommandContext, Hearing, PageStatus, WpEvent } from './define.ts'
+import { CHAT_MESSAGE, answersFor, chatsToReply, formOfChat, isAction, pressText, statusLines, toHandle } from './status.ts'
 import { read, receivedBy } from './events.ts'
 import { turnStart } from './turns.ts'
 import { isStale, line, running, span } from '../plugins/progress/state.ts'
@@ -65,33 +65,17 @@ export function waitingFor(
   heard: Pick<Hearing, 'fresh'>,
   agent: string,
   had: ReadonlySet<string> = receivedBy(events, agent),
-): { mine: PageStatus; before: WpEvent[] } {
+): { mine: PageStatus; before: AgentAnswer[] } {
   const from = heard.fresh(agent, p.page)
   const at = from ? events.findIndex(e => e.id === from) : -1
   if (at < 0) return { mine: p, before: [] }
-  const order = new Map(events.map((e, i) => [e.id, i]))
   const later = new Set(events.slice(at + 1).map(e => e.id))
-  const its = (e: WpEvent) => later.has(e.id) || had.has(e.id)
-  // a chat waiting for a reply: by the reader's last message in it
-  const lastFromReader = new Map<string, WpEvent>()
-  for (const e of events)
-    if (e.page === p.page && typeof e.data?.chat === 'string' && fromReader(e) && !e.type.startsWith('workpad:'))
-      lastFromReader.set(e.data.chat, e)
+  // an answer by its event, a chat waiting for a reply by the reader's last message in it
+  const its = (i: AgentItem) => later.has(i.id) || had.has(i.id)
   return {
-    mine: {
-      ...p,
-      unheard: [],
-      unreceived: p.unreceived.filter(its),
-      unhandled: p.unhandled.filter(its),
-      awaitingReply: p.awaitingReply.filter(chat => {
-        const last = lastFromReader.get(chat)
-        return !last || its(last)
-      }),
-    },
+    mine: { ...p, unheard: [], forAgent: p.forAgent.filter(its) },
     // in the log's order: the oldest first
-    before: [...p.unreceived, ...p.unhandled]
-      .filter(e => !its(e))
-      .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)),
+    before: answersFor(p).filter(i => !its(i)),
   }
 }
 
@@ -113,8 +97,8 @@ export function backlogText(pages: PageStatus[], events: WpEvent[], heard: Pick<
     const { before } = waitingFor(p, events, heard, agent, had)
     if (!before.length && !p.open.length) continue
     const counted = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
-    const of = (list: WpEvent[], one: string, many?: string) =>
-      list.length ? [`${counted(list.length, one, many)} (${age(now - Date.parse(list[0]!.ts))})`] : []
+    const of = (list: AgentAnswer[], one: string, many?: string) =>
+      list.length ? [`${counted(list.length, one, many)} (${age(now - Date.parse(list[0]!.since))})`] : []
     const chats = before.filter(e => e.type === CHAT_MESSAGE)
     const comments = before.filter(e => e.type.startsWith('comments:'))
     const answers = before.filter(e => e.type !== CHAT_MESSAGE && !e.type.startsWith('comments:'))
@@ -152,8 +136,6 @@ export async function stopReminder(
 ): Promise<{ reason: string; shown: string } | null> {
   if (!session) return null
   const log = read(ctx.eventsFile).events
-  // what is on its way to the session is no reason to hold the turn up (see `inFlight`)
-  const events = inFlight.size ? log : []
   // the open forms whose chat talked this turn: since its last end (turns.ts), when recorded. They
   // only mark a reminder that is said anyway: a chat that talked is no reason to go on by itself
   const since = turnStart(ctx.project.wp, session)
@@ -166,19 +148,14 @@ export async function stopReminder(
   const mine = (await ctx.status())
     .filter(p => p.subscribers.includes(session))
     .map(p => waitingFor(p, log, heard, session, had).mine)
-    .map(p => {
-      if (!inFlight.size) return p
-      // the chats whose last message from the reader is on its way
-      const lastFromReader = new Map<string, string>()
-      for (const e of events)
-        if (e.page === p.page && e.type === CHAT_MESSAGE && fromReader(e)) lastFromReader.set(String(e.data?.chat), e.id)
-      return {
-        ...p,
-        unhandled: p.unhandled.filter(e => !inFlight.has(e.id)),
-        awaitingReply: p.awaitingReply.filter(chat => !inFlight.has(lastFromReader.get(chat) ?? '')),
-      }
-    })
-  const loose = mine.filter(p => p.unheard.length || p.unreceived.length || p.unhandled.length || p.awaitingReply.length)
+    // what is on its way to the session is no reason to hold the turn up (see `inFlight`): an answer
+    // it was handed, or a chat whose last message from the reader is
+    .map(p =>
+      inFlight.size
+        ? { ...p, forAgent: p.forAgent.filter(i => !(inFlight.has(i.id) && (i.kind === 'reply' || i.state === 'unhandled'))) }
+        : p,
+    )
+  const loose = mine.filter(p => p.unheard.length || p.forAgent.length)
   // the session's progress gone stale (plugins/progress), on any page: it moved it last
   const now = Date.now()
   const stale = running(log).filter(p => p.by === session && isStale(p, now))
@@ -196,7 +173,7 @@ export async function stopReminder(
   ].join(' · ')}`
   // what to do about each: wait for what nobody listens for, handle what it was given, reply in
   // the chats waiting for it. Pages to wait on: one wait for all of them, said once at the end
-  const toWait = loose.filter(p => p.unheard.length || p.unreceived.length)
+  const toWait = loose.filter(p => p.unheard.length || answersFor(p, 'unreceived').length)
   const reason = loose
     .map(p => {
       const todo: string[] = []
@@ -209,8 +186,8 @@ export async function stopReminder(
         )
       if (comments.length)
         todo.push(`reply in the thread of the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`)
-      if (p.awaitingReply.length)
-        todo.push(`reply in the chat${p.awaitingReply.length > 1 ? 's' : ''} ${p.awaitingReply.join(', ')}`)
+      const chats = chatsToReply(p)
+      if (chats.length) todo.push(`reply in the chat${chats.length > 1 ? 's' : ''} ${chats.join(', ')}`)
       return `On your workpad page ${p.page}: ${said(p)}.${todo.length ? ` Before ending your turn: ${todo.join('; ')}.` : ''}`
     })
     .concat(

@@ -10,6 +10,7 @@ import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { project as projectAt } from './config.ts'
 import { createServer, type ServerOptions, type WorkpadServer } from './server.ts'
+import { answersFor } from './status.ts'
 
 const PAGE = `# Plan
 
@@ -937,7 +938,7 @@ test("status counts the reader's events for an agent: answers and declared ones,
   await post('votes:up')
   await post('chat:message', { chat: 'talk', text: 'hi' }) // the chat plugin declares it handOut
   await post('pick', { x: 'A' })
-  const types = (await server.status('q'))[0]!.unreceived.map(e => e.type)
+  const types = answersFor((await server.status('q'))[0]!, 'unreceived').map(e => e.type)
   assert.deepEqual(types.sort(), ['chat:message', 'pick'])
 })
 

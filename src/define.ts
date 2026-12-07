@@ -511,12 +511,6 @@ export interface PageStatus {
    * mirror of `attention`.
    */
   forAgent: AgentItem[]
-  /** the reader's events on the page that no wait, watch or hook received */
-  unreceived: WpEvent[]
-  /** the reader's events an agent received that the agent hasn't handled (marked handled, or replied to) */
-  unhandled: WpEvent[]
-  /** the chats on the page whose latest message is the reader's: waiting for the agent's reply */
-  awaitingReply: string[]
   /** when an agent last added to the page's log (a message, a question in a chat), or null */
   updated: string | null
   /** the running waits and watches that cover the page */

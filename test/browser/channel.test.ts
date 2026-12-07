@@ -471,7 +471,7 @@ test(
     // the agent replies in the answer's chat: that handles it
     proj.run(['append', '--page', 'mine', '--type', 'chat:message', '--data', '{"chat":"q","text":"Pears it is"}'], { env })
     const [status] = await (await fetch(proj.url('api/status?page=mine'))).json()
-    assert.deepEqual(status.unhandled, [], 'the reply handled it')
+    assert.deepEqual(status.forAgent.filter((i: { state?: string }) => i.state === 'unhandled'), [], 'the reply handled it')
 
     // the server restarts: the channel holds its line again, and pushes nothing again
     const serverFile = path.join(proj.dir, '.workpad', 'server.json')

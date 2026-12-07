@@ -120,7 +120,7 @@ test('action: never a question of the page, so status never has it open', () => 
   )
   // each press is for an agent, as an answer is: two presses, two events
   assert.deepEqual(
-    pages[0].unreceived.map(e => e.id),
+    pages[0].forAgent.filter(i => i.kind === 'answer' && i.state === 'unreceived').map(i => i.id),
     ['e1', 'e2'],
   )
 })

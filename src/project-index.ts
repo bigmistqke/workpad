@@ -4,6 +4,7 @@
 // `/`, a board of one.
 import fs from 'node:fs'
 import { readEvents } from './events.ts'
+import { answersFor } from './status.ts'
 import { isStale, running } from '../plugins/progress/state.ts'
 import type { IndexChat, IndexPage, IndexProject, PageStatus } from './define.ts'
 
@@ -38,7 +39,7 @@ export async function projectIndex(
       updated: Math.max(mtimeOf(p.file), p.updated ? Date.parse(p.updated) : 0),
       open: p.open,
       unread: p.unread.length,
-      unreceived: p.unreceived.length,
+      unreceived: answersFor(p, 'unreceived').length,
       progress: runs.get(p.page) ?? [],
     }))
     .toSorted((a, b) => b.updated - a.updated)

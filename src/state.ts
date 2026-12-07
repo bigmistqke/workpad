@@ -10,7 +10,7 @@
 import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
 import type { FormDetail, FormOption } from './pages/markdown.ts'
 import { chatForms, formDetails } from './pages/markdown.ts'
-import { CHAT_MESSAGE, fromReader, isQuestionName, namesOf, questionState, subscriptions } from './status.ts'
+import { CHAT_MESSAGE, chatsToReply, fromReader, isQuestionName, namesOf, questionState, subscriptions } from './status.ts'
 import { matches } from './events.ts'
 
 export type { FormOption }
@@ -293,7 +293,7 @@ export function chatsOf(s: StateSource): ChatInfo[] {
       page,
       chat,
       messages: shown,
-      awaitingReply: !!s.statuses.find(p => p.page === page)?.awaitingReply.includes(chat),
+      awaitingReply: chatsToReply(s.statuses.find(p => p.page === page) ?? { forAgent: [] }).includes(chat),
     }
   })
 }
