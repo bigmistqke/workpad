@@ -42,6 +42,25 @@ workpad task new faster --file - <<'EOF'
 EOF
 ```
 
+`workpad task tick <id> "<title>" --reflection -` ticks a step, found by its
+title (an unknown one lists the titles): it sets `[x]`, puts `:when[<date
+time>]` at the end of its line, and folds the reflection under the step's
+description in a `<details><summary>How it went</summary>`. The reflection
+is required, with three parts, each a line: **Happened:** what was done and
+its numbers, **Why different:** where it went otherwise than planned, and
+**Next:** what that changes. Then it moves the progress of that id that
+moved last, with the new count (`--eta` as `workpad progress` takes it), and
+prints the steps still open, to re-plan by. Ticking the last step doesn't
+end the progress: `workpad progress <page> <id> done "<note>"` does.
+
+```sh
+workpad task tick faster "Setup in-process" --reflection - <<'EOF'
+**Happened:** commands 28.2 s → 3.7 s on 3 files.
+**Why different:** the server start, 460 ms a test, is left.
+**Next:** the slowest 15.
+EOF
+```
+
 Ids are per page, letters, digits, `-` and `_`. Several on a page are one
 per piece of work. When the page talks about the work, say so in words
 ("the import runs; its progress is in the corner"): the card is not part of

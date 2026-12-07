@@ -1,7 +1,8 @@
 // A progress's tasks: `.workpad/tasks/<id>.md`, a `:::timeline` whose steps are a task list (see
 // the timeline's README), with a heading and a description above it if the agent likes. Its count is
-// the ticked steps out of all of them, at any depth. `workpad task new` writes it. Text in, text
-// out: the commands (index.ts) read and write the file.
+// the ticked steps out of all of them, at any depth. `workpad task new` writes it, `workpad task
+// tick` ticks a step by its title, with a reflection folded under it. Text in, text out: the
+// commands (index.ts) read and write the file.
 import path from 'node:path'
 import { parseMarkdown, type MdNode } from '../../src/pages/markdown.ts'
 
@@ -80,4 +81,64 @@ export function stepsOf(source: string): { steps: Step[]; problems: string[] } {
 export function countOf(source: string): { n: number; total: number } {
   const { steps } = stepsOf(source)
   return { n: steps.filter(s => s.checked === true).length, total: steps.length }
+}
+
+/** The parts a reflection must have, each a line that starts with its name and a colon. */
+export const REFLECTION_PARTS = ['Happened', 'Why different', 'Next'] as const
+
+/** The parts missing from a reflection: `**Happened:** …`, `Happened: …`, each with words after it. */
+export function missingParts(reflection: string): string[] {
+  return REFLECTION_PARTS.filter(
+    part =>
+      !new RegExp(`^[ \\t>*_-]*(?:\\*\\*|__)?${part}(?:\\*\\*|__)?[ \\t]*:(?:\\*\\*|__)?[ \\t]*[^\\s*_]`, 'im').test(
+        reflection,
+      ),
+  )
+}
+
+/** `2026-12-07 18:40`, in local time. */
+export function stamp(date: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())} ${p(date.getHours())}:${p(date.getMinutes())}`
+}
+
+/**
+ * The tasks file with the step titled `title` ticked: `[x]`, a `:when[<at>]` at the end of its
+ * line, and the reflection folded in a `<details>` under its description, before its sub steps.
+ * Throws when there is no such step (saying which there are) or it is ticked already.
+ */
+export function tick(source: string, title: string, reflection: string, at: string): string {
+  const { steps } = stepsOf(source)
+  const want = title.replace(/\s+/g, ' ').trim().toLowerCase()
+  const step = steps.find(s => s.title.toLowerCase() === want)
+  if (!step)
+    throw new Error(
+      `no step titled "${title}". The steps:\n${steps.map(s => `  ${'  '.repeat(s.depth)}${s.title}`).join('\n')}`,
+    )
+  if (step.checked === true) throw new Error(`"${step.title}" is ticked already`)
+  const lines = source.split('\n')
+  const first = step.node.position.start.line - 1
+  const line = lines[first]!
+  const marker = MARKER.exec(line)!
+  const indent = ' '.repeat(marker[1]!.length)
+  lines[first] = `${marker[1]}[x] ${line.slice(marker[0].length).trimEnd()} :when[${at}]`
+  // under its description: before its sub steps, else at its end
+  const sub = (step.node.children ?? []).find((c: MdNode) => c.type === 'list')
+  const end = sub ? sub.position.start.line - 1 : step.node.position.end.line
+  // the description's last line, past the blank lines before its sub steps
+  let after = end
+  while (after > first + 1 && !lines[after - 1]!.trim()) after--
+  const body = reflection.trim().split('\n')
+  const folded = [
+    '',
+    `${indent}<details><summary>How it went</summary>`,
+    '',
+    ...body.map(l => (l.trim() ? `${indent}${l}` : '')),
+    '',
+    `${indent}</details>`,
+    // an HTML block runs to a blank line: one before the sub steps
+    ...(sub ? [''] : []),
+  ]
+  lines.splice(after, sub ? end - after : 0, ...folded)
+  return lines.join('\n')
 }

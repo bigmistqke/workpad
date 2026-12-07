@@ -28,7 +28,7 @@ import {
   parseCount,
   progressOf,
 } from './state.ts'
-import { countOf, stepsOf, tasksFile } from './tasks.ts'
+import { countOf, missingParts, stamp, stepsOf, tasksFile, tick } from './tasks.ts'
 
 export interface ProgressOptions {
   /** a running progress without an update this long is stale, in ms (default 15 minutes) */
@@ -172,14 +172,22 @@ export async function tasksProblems(ctx: CommandContext, id: string, source: str
   return [...new Set([...problems, ...(out.problems?.[0] ?? [])])]
 }
 
+/** The steps not ticked, as lines: `  - [ ] Title`, a sub step a level in. */
+const openLines = (source: string) =>
+  stepsOf(source)
+    .steps.filter(s => s.checked !== true)
+    .map(s => `  ${'  '.repeat(s.depth)}- [ ] ${s.title}`)
+
 /**
- * `workpad task new <id>` writes a progress's tasks file. The progress plugin reads it for its
+ * `workpad task new <id>` writes a progress's tasks file; `workpad task tick <id> <title>` ticks a
+ * step of it, with a reflection, and moves the progress. The progress plugin reads the file for its
  * count (README.md).
  */
 export function task(): Plugin {
   return definePlugin({
     name: 'task',
-    docs: () => "A progress's tasks, `.workpad/tasks/<id>.md`: see **Tasks** in `workpad docs progress`.\n",
+    docs: () =>
+      "A progress's tasks, `.workpad/tasks/<id>.md`, and ticking them one by one with a reflection: see **Tasks** in `workpad docs progress`.\n",
     commands: {
       new: {
         description:
@@ -204,7 +212,59 @@ export function task(): Plugin {
           fs.writeFileSync(file, source.endsWith('\n') ? source : `${source}\n`)
           const { n, total } = countOf(source)
           console.log(
-            `${had ? 'replaced' : 'wrote'} ${path.relative(process.cwd(), file) || file}: ${n} / ${total} ticked. \`workpad progress <page> ${id} …\` counts from it`,
+            `${had ? 'replaced' : 'wrote'} ${path.relative(process.cwd(), file) || file}: ${n} / ${total} ticked. \`workpad progress <page> ${id} …\` counts from it, \`workpad task tick ${id} "<title>" --reflection -\` ticks a step`,
+          )
+        },
+      },
+      tick: {
+        description:
+          "tick a step of a progress's tasks by its title: `[x]`, when, and the reflection (**Happened:**, **Why different:**, **Next:**) folded under it; moves the progress, and prints the steps still open",
+        args: '<id> <title>',
+        options: {
+          reflection: {
+            type: 'string?',
+            value: 'file|-',
+            description: 'the after-action reflection: **Happened:**, **Why different:** and **Next:**; a file, or - for standard input',
+          },
+          eta: { type: 'string?', value: 'time', description: 'the time left, as `workpad progress` takes it: 20m, 90s, 1h30m' },
+        },
+        run(ctx) {
+          const [id, ...words] = ctx.positionals
+          const title = words.join(' ').trim()
+          if (!id || !title) throw new Error('usage: workpad task tick <id> <title> --reflection <file|->')
+          if (!isProgressId(id)) throw new Error(`progress id ${JSON.stringify(id)}: letters, digits, - and _`)
+          const source = readTasks(ctx.project.wp, id)
+          if (source == null) throw new Error(`${id} has no tasks: \`workpad task new ${id} --file -\` writes them`)
+          if (ctx.options.reflection == null)
+            throw new Error(
+              `a tick needs its reflection: --reflection - with **Happened:**, **Why different:** and **Next:**, each a line`,
+            )
+          const reflection = readInput(ctx.options.reflection as string, 'reflection')
+          const missing = missingParts(reflection)
+          if (missing.length)
+            throw new Error(
+              `the reflection lacks ${missing.map(m => `**${m}:**`).join(', ')}: it has three parts, each a line, **Happened:**, **Why different:** and **Next:**. Nothing was ticked`,
+            )
+          const next = tick(source, title, reflection, stamp(new Date()))
+          fs.writeFileSync(tasksFile(ctx.project.wp, id), next)
+          const step = stepsOf(source).steps.find(s => s.title.toLowerCase() === title.replace(/\s+/g, ' ').toLowerCase())!
+          // the progress of that id moved last, on whichever page
+          const latest = [...progressOf(read(ctx.eventsFile).events).values()]
+            .filter(p => p.id === id)
+            .sort((a, b) => b.ts.localeCompare(a.ts))[0]
+          if (latest) {
+            const data = parseArgs([`ticked ${step.title}`], (ctx.options.eta as string | undefined) ?? null)
+            move(ctx, latest.page, id, { ...data, ...countOf(next) })
+          } else {
+            const { n, total } = countOf(next)
+            console.log(`ticked "${step.title}": ${n} / ${total}`)
+            console.error(`workpad: no progress ${id} has moved yet: \`workpad progress <page> ${id} "<note>"\` starts it`)
+          }
+          const open = openLines(next)
+          console.log(
+            open.length
+              ? `Still open:\n${open.join('\n')}`
+              : `Every step is ticked. \`workpad progress ${latest?.page ?? '<page>'} ${id} done "<note>"\` ends it`,
           )
         },
       },
