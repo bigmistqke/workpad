@@ -10,7 +10,7 @@ import type { AgentAnswer, AgentItem, CommandContext, Hearing, PageStatus, WpEve
 import { CHAT_MESSAGE, answersFor, chatsToReply, formOfChat, isAction, pressText, statusLines, toHandle } from './status.ts'
 import { read, receivedBy } from './events.ts'
 import { turnStart } from './turns.ts'
-import { isStale, line, running, span } from '../plugins/progress/state.ts'
+import { isStale, line, running, span } from '../plugins/task/state.ts'
 
 const relFile = (file: string) => path.relative(process.cwd(), file) || file
 
@@ -156,7 +156,7 @@ export async function stopReminder(
         : p,
     )
   const loose = mine.filter(p => p.unheard.length || p.forAgent.length)
-  // the session's progress gone stale (plugins/progress), on any page: it moved it last
+  // the session's task lists gone stale (plugins/task), on any page: it moved them last
   const now = Date.now()
   const stale = running(log).filter(p => p.by === session && isStale(p, now))
   if (!loose.length && !stale.length) return null
@@ -198,7 +198,7 @@ export async function stopReminder(
     .concat(
       stale.map(
         p =>
-          `Your progress ${p.id} on workpad page ${p.page} is stale (${line(p, now)}): move it (\`workpad progress ${p.page} ${p.id} <n>/<total> "<note>"\`), or end it with \`done\` or \`failed\`.`,
+          `Your task list ${p.id} on workpad page ${p.page} is stale (${line(p, now)}): move it (\`workpad task move ${p.page} ${p.id} <n>/<total> "<note>"\`), or end it with \`workpad task done\` or \`task failed\`.`,
       ),
     )
     .join('\n')
@@ -209,7 +209,7 @@ export async function stopReminder(
 export function describe(e: WpEvent): string {
   const d = (e.data ?? {}) as Record<string, unknown>
   if (e.type === CHAT_MESSAGE) return `chat ${d.chat}: "${d.text}"`
-  // a nudge (a stale progress): it says itself what to do
+  // a nudge (a stale task list): it says itself what to do
   if (typeof d.nudge === 'string') return d.nudge
   // an action pressed: what to do, on which item (its data), and where
   if (isAction(e)) return pressText(e)

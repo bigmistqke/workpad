@@ -1,4 +1,4 @@
-// A progress's tasks: `.workpad/tasks/<id>.md`, a `:::timeline` whose steps are a task list (see
+// A task list's steps: `.workpad/tasks/<id>.md`, a `:::timeline` whose steps are a task list (see
 // the timeline's README), with a heading and a description above it if the agent likes. Its count is
 // the ticked steps out of all of them, at any depth. `workpad task new` writes it, `workpad task
 // tick` ticks a step by its title, with a reflection folded under it. Text in, text out: the
@@ -8,7 +8,7 @@ import { parseMarkdown, type MdNode } from '../../src/pages/markdown.ts'
 
 /** The folder of the tasks files, in the project's `.workpad/`. */
 export const tasksDir = (wp: string) => path.join(wp, 'tasks')
-/** A progress's tasks file, by its id. */
+/** A task list's tasks file, by its id. */
 export const tasksFile = (wp: string, id: string) => path.join(tasksDir(wp), `${id}.md`)
 
 export interface Step {

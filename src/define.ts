@@ -653,12 +653,12 @@ export interface IndexPage {
   unread: number
   /** the reader's answers no agent received */
   unreceived: number
-  /** the progresses running on it (plugins/progress), the one moved last first: a line each on the card */
-  progress?: IndexProgress[]
+  /** the task lists running on it (plugins/task), the one moved last first: a line each on the card */
+  tasks?: IndexTaskList[]
 }
 
-/** A running progress, as a card on the overview shows it. */
-export interface IndexProgress {
+/** A running task list, as a card on the overview shows it. */
+export interface IndexTaskList {
   id: string
   note: string
   /** how far, out of `total`; null without a count */
@@ -902,7 +902,7 @@ export interface ToastOptions {
   /**
    * its colour: `info` (the accent, the default), `warn`, or `alert` (as for what is new); or
    * `quiet`, a card in the page's own surface and text colours, for what stays a while without
-   * asking anything (a progress), with `meta` and `bar`
+   * asking anything (a task list), with `meta` and `bar`
    */
   kind?: 'info' | 'warn' | 'alert' | 'quiet'
   /** milliseconds before it goes, 7000 by default; 0: it stays until closed through its `Toast` */

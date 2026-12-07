@@ -1849,9 +1849,9 @@ input.wp-board-search::placeholder {
   grid-column: 2;
   grid-row: 1 / span 2;
 }
-/* a running progress is a line across the whole row, under the title and the marks beside it: its
+/* a running task list is a line across the whole row, under the title and the marks beside it: its
    note isn't cut short by a pill's column it doesn't share a line with */
-.wp-board-cards > li > .wp-board-progress {
+.wp-board-cards > li > .wp-board-task {
   grid-column: 1 / -1;
 }
 .wp-board-pills {
@@ -1871,9 +1871,9 @@ input.wp-board-search::placeholder {
   font: italic var(--ui-small)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
-/* a running progress on the page (plugins/progress): a small bar and its line, as quiet as the row's
+/* a running task list on the page (plugins/task): a small bar and its line, as quiet as the row's
    other metadata (the title and what waits on it lead) */
-.wp-board-progress {
+.wp-board-task {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -1881,29 +1881,29 @@ input.wp-board-search::placeholder {
   font-size: var(--ui-tiny);
   color: var(--muted);
 }
-.wp-board-progress[data-stale] {
+.wp-board-task[data-stale] {
   opacity: 0.55;
 }
 /* a link to the marker on the page: the row's quiet grey until hovered, then its text the link's;
    positioned, so it lies above the title's link that covers the row (.wp-board-title::after), as a
    pill does */
-a.wp-board-progress {
+a.wp-board-task {
   position: relative;
   align-self: start;
   max-width: 100%;
   text-decoration: none;
 }
-a.wp-board-progress:is(:hover, :focus-visible) .wp-board-progress-text {
+a.wp-board-task:is(:hover, :focus-visible) .wp-board-task-text {
   color: var(--accent);
   text-decoration: underline;
 }
-.wp-board-progress-text {
+.wp-board-task-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.wp-board-progress-bar {
+.wp-board-task-bar {
   position: relative;
   flex: none;
   width: 48px;
@@ -1912,15 +1912,15 @@ a.wp-board-progress:is(:hover, :focus-visible) .wp-board-progress-text {
   overflow: hidden;
   background: color-mix(in srgb, var(--muted) 28%, transparent);
 }
-.wp-board-progress-bar > span {
+.wp-board-task-bar > span {
   position: absolute;
   inset: 0 auto 0 0;
   background: var(--accent);
 }
-.wp-board-progress[data-stale] .wp-board-progress-bar > span {
+.wp-board-task[data-stale] .wp-board-task-bar > span {
   background: var(--muted);
 }
-.wp-board-progress-dot {
+.wp-board-task-dot {
   flex: none;
   width: 6px;
   height: 6px;

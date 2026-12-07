@@ -468,24 +468,24 @@ function waitingPills(w: Waiting, url: string | null) {
 }
 
 /**
- * A page's running progress on its card: a small bar (or a dot, without a count), its id, count and
- * note. A link to the page that lights up its toast there (#progress:<id>, plugins/progress), as
+ * A page's running task list on its card: a small bar (or a dot, without a count), its id, count and
+ * note. A link to the page that lights up its toast there (#task:<id>, plugins/task), as
  * the pills link to what waits.
  */
-function progressLine(p: NonNullable<IndexPage['progress']>[number], url: string) {
+function taskLine(p: NonNullable<IndexPage['tasks']>[number], url: string) {
   const count =
     p.n != null && p.total != null ? `${p.n.toLocaleString('en-US')} / ${p.total.toLocaleString('en-US')}` : ''
   const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : null
   return html`<a
-    class="wp-board-progress"
-    href="${url}#progress:${encodeURIComponent(p.id)}"
+    class="wp-board-task"
+    href="${url}#task:${encodeURIComponent(p.id)}"
     ${p.stale ? html` data-stale` : ''}
     title="${p.id}: running${p.stale ? ', no update for a while' : ''}"
     >${
       width != null
-        ? html`<span class="wp-board-progress-bar"><span style="width:${width}"></span></span>`
-        : html`<span class="wp-board-progress-dot"></span>`
-    }<span class="wp-board-progress-text">${[p.id, count, p.note].filter(Boolean).join(' · ')}</span></a
+        ? html`<span class="wp-board-task-bar"><span style="width:${width}"></span></span>`
+        : html`<span class="wp-board-task-dot"></span>`
+    }<span class="wp-board-task-text">${[p.id, count, p.note].filter(Boolean).join(' · ')}</span></a
   >`
 }
 
@@ -503,7 +503,7 @@ function card(c: Card<BoardProject>, withProject: boolean) {
         withProject && html`<span class="wp-board-project">${c.project.label}</span>`
       }</span
     >
-    ${(c.page.progress ?? []).map(p => progressLine(p, c.page.url))}
+    ${(c.page.tasks ?? []).map(p => taskLine(p, c.page.url))}
   </li>`
 }
 

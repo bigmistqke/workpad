@@ -76,7 +76,7 @@ export function createToast() {
       if (!words.data.startsWith(' ')) words.data = ` ${words.data}`
     }
     setIcon(icon)
-    // a quiet toast's time at the right, and its bar under the line (a progress)
+    // a quiet toast's time at the right, and its bar under the line (a task list)
     let metaEl: HTMLElement | null = null
     let barEl: HTMLElement | null = null
     const setMeta = (text: string | null | undefined) => {

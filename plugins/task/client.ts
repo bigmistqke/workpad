@@ -1,19 +1,19 @@
-// The page's side of progress (index.ts): a quiet toast per progress of the page, drawn from the
+// The page's side of task lists (index.ts): a quiet toast per task list of the page, drawn from the
 // log, again as updates come and every few seconds for its times. It is there while the work runs;
 // a done one stays a few seconds, a failed one until the reader clicks it, which is kept per page in
 // localStorage, by the update that ended it. Nothing of it is in the page's text: a link to a
-// progress (`#progress:<id>`, the overview's line) opens the page and lights its toast up.
+// task list (`#task:<id>`, the overview's line) opens the page and lights its toast up.
 import type { PageHandle, PluginMount, Toast, ToastOptions } from '../../src/define.ts'
-import { STALE_AFTER, ago, countText, isStale, leftText, progressOn, span, type Progress } from './state.ts'
+import { STALE_AFTER, ago, countText, isStale, leftText, span, taskListsOn, type TaskList } from './state.ts'
 
 const WORDS = { running: 'running', done: 'done', failed: 'failed' } as const
 
 /** How far, 0 to 1, or null without a count. */
-const fraction = (p: Progress) => (p.n != null && p.total ? p.n / p.total : null)
+const fraction = (p: TaskList) => (p.n != null && p.total ? p.n / p.total : null)
 
-/** What a progress's toast says, and its time and bar. */
+/** What a task list's toast says, and its time and bar. */
 function toastOf(
-  p: Progress,
+  p: TaskList,
   now: number,
   staleAfter: number,
 ): { text: string } & Pick<ToastOptions, 'icon' | 'meta' | 'bar'> {
@@ -35,10 +35,10 @@ function toastOf(
   }
 }
 
-/** The progress a link names, `#progress:<id>`; null for any other hash. */
+/** The task list a link names, `#task:<id>`; null for any other hash. */
 function linked(): string | null {
   try {
-    const m = /^#progress:(.+)$/.exec(decodeURIComponent(location.hash))
+    const m = /^#task:(.+)$/.exec(decodeURIComponent(location.hash))
     return m ? m[1]! : null
   } catch {
     return null
@@ -63,9 +63,9 @@ function flash(el: HTMLElement) {
 const mount: PluginMount = (_root: HTMLElement, page: PageHandle, api) => {
   if (!page.live) return
   const staleAfter =
-    Number(document.querySelector<HTMLMetaElement>('meta[name=wp-progress]')?.dataset.staleAfter) || STALE_AFTER
+    Number(document.querySelector<HTMLMetaElement>('meta[name=wp-task]')?.dataset.staleAfter) || STALE_AFTER
   // the ended ones the reader has clicked, by the update that ended them
-  const seenKey = `wp-progress-seen:${location.pathname}`
+  const seenKey = `wp-task-seen:${location.pathname}`
   let seen = new Set<string>()
   try {
     seen = new Set(JSON.parse(localStorage.getItem(seenKey) ?? '[]') as string[])
@@ -82,8 +82,8 @@ const mount: PluginMount = (_root: HTMLElement, page: PageHandle, api) => {
   }
 
   const toasts = new Map<string, Toast>()
-  // the progress each toast is of now, read on its click
-  const current = new Map<string, Progress>()
+  // the task list each toast is of now, read on its click
+  const current = new Map<string, TaskList>()
 
   // a click on an ended one says the reader has seen it: it goes
   function clicked(id: string) {
@@ -98,12 +98,12 @@ const mount: PluginMount = (_root: HTMLElement, page: PageHandle, api) => {
   const DONE_FOR = 5000
   const leaving = new Set<string>()
   let first = true
-  // the progress the markers were last drawn from: an event of another kind changes nothing of them
+  // the task lists the toasts were last drawn from: an event of another kind changes nothing of them
   let drawnFrom = ''
 
   function draw() {
     const now = Date.now()
-    const list = progressOn(api.events(), api.page)
+    const list = taskListsOn(api.events(), api.page)
     drawnFrom = JSON.stringify(list)
     // done before the page was opened: nothing to say again
     if (first) for (const p of list) if (p.state === 'done') remember(p.event)
@@ -133,7 +133,7 @@ const mount: PluginMount = (_root: HTMLElement, page: PageHandle, api) => {
         toast = api.toast(text, {
           kind: 'quiet',
           ms: 0,
-          name: `progress-${p.id}`,
+          name: `task-${p.id}`,
           order: -3,
           icon,
           meta,
@@ -150,18 +150,18 @@ const mount: PluginMount = (_root: HTMLElement, page: PageHandle, api) => {
       }
   }
 
-  // a link to a progress: its toast lit up (the page stays at its top: the progress has no place in it)
+  // a link to a task list: its toast lit up (the page stays at its top: the task list has no place in it)
   const toLinked = () => {
     const id = linked()
-    const el = id && document.querySelector<HTMLElement>(`.wp-toasts [data-toast="progress-${CSS.escape(id)}"]`)
+    const el = id && document.querySelector<HTMLElement>(`.wp-toasts [data-toast="task-${CSS.escape(id)}"]`)
     if (el) flash(el)
   }
 
   draw()
-  // the page's events changed: drawn again only when its progress did (the reader's flags, an
+  // the page's events changed: drawn again only when its task lists did (the reader's flags, an
   // answer, a message leave the toasts as they are)
   api.events.on(events => {
-    if (JSON.stringify(progressOn(events, api.page)) !== drawnFrom) draw()
+    if (JSON.stringify(taskListsOn(events, api.page)) !== drawnFrom) draw()
   })
   setInterval(() => draw(), 10_000)
   toLinked()

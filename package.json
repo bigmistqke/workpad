@@ -95,10 +95,10 @@
       "types": "./plugins/badge/index.ts",
       "default": "./dist/plugins/badge/index.js"
     },
-    "./progress": {
-      "source": "./plugins/progress/index.ts",
-      "types": "./plugins/progress/index.ts",
-      "default": "./dist/plugins/progress/index.js"
+    "./task": {
+      "source": "./plugins/task/index.ts",
+      "types": "./plugins/task/index.ts",
+      "default": "./dist/plugins/task/index.js"
     }
   },
   "files": [

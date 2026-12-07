@@ -1,11 +1,11 @@
 // A project as the board gives it (src/pages/board.ts): its pages, the latest changed first, with
-// what waits on each and the progress running on it, and its conversations (src/conversations.ts).
+// what waits on each and the task lists running on it, and its conversations (src/conversations.ts).
 // The shared server's overview has one per project it serves; a project's own server has its own at
 // `/`, a board of one.
 import fs from 'node:fs'
 import { readEvents } from './events.ts'
 import { answersFor } from './status.ts'
-import { isStale, running } from '../plugins/progress/state.ts'
+import { isStale, running } from '../plugins/task/state.ts'
 import type { IndexChat, IndexPage, IndexProject, PageStatus } from './define.ts'
 
 /** Who the project is on the board: everything of an IndexProject but its pages. */
@@ -24,9 +24,9 @@ export async function projectIndex(
   } catch (err) {
     return { ...at, pages: [], active: 0, chats: [], error: (err as Error).message }
   }
-  // each page's running progresses (plugins/progress), the one moved last first: a line each on the card
+  // each page's running task lists (plugins/task), the one moved last first: a line each on the card
   const now = Date.now()
-  const runs = new Map<string, NonNullable<IndexPage['progress']>>()
+  const runs = new Map<string, NonNullable<IndexPage['tasks']>>()
   for (const r of running(readEvents(eventsFile)))
     runs.set(r.page, [...(runs.get(r.page) ?? []), { id: r.id, note: r.note, n: r.n, total: r.total, ts: r.ts, stale: isStale(r, now) }])
   const pages = statuses
@@ -40,7 +40,7 @@ export async function projectIndex(
       open: p.open,
       unread: p.unread.length,
       unreceived: answersFor(p, 'unreceived').length,
-      progress: runs.get(p.page) ?? [],
+      tasks: runs.get(p.page) ?? [],
     }))
     .toSorted((a, b) => b.updated - a.updated)
   return { ...at, pages, active: pages[0]?.updated ?? 0, chats }

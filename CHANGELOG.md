@@ -16,8 +16,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **A timeline takes a list as its steps.** Inside `:::timeline`, each item of a markdown list is
   a step: its first line the title, the rest its body, a list inside it its sub steps. In a task
   list, `[x]` fills a step's dot, and the first `[ ]` is the current step, ringed.
-- **A progress can show its steps.** An agent writes a progress's tasks as a task list with
-  `workpad task new <id> --file -`, checked before it is written, and the progress counts the
+- **A task list can show its steps.** An agent writes a task list's steps with
+  `workpad task new <id> --file -`, checked before it is written, and the task list counts the
   ticked steps out of all of them. `workpad task tick <id> "<title>" --reflection -` ticks one,
   with what happened, why it went otherwise than planned, and what comes next folded under it,
   and tells the agent which steps are still open.
@@ -42,6 +42,16 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents and plugins
 
+- **Progress is now called a task list, with one command, `workpad task`.** Breaking:
+  `workpad progress <page> <id> 287/1413 "note"` is `workpad task move <page> <id> 287/1413
+  "note"`, and `workpad progress <page> <id> done|failed "note"` is `workpad task done|failed
+  <page> <id> "note"`. `workpad progress` is gone: it exits 1 and prints the command it is now.
+  The log's `progress:update` and `progress:stale` events are `task:update` and `task:stale`;
+  the old ones are no longer read, so run `workpad migrate --write` once to rename those in a
+  project's log. The plugin is `task` (`workpad docs task`, `@bigmistqke/workpad/task`, its
+  options `task({ staleAfter, nudgeEvery, checkEvery })`); a config that imported
+  `@bigmistqke/workpad/progress` must import `task` instead. A link to one on a page is
+  `#task:<id>`.
 - **`workpad:read` is gone: `workpad:flag { ids, flag: 'seen' }` takes its place.** Whatever
   reads or appends `workpad:read` must use `workpad:flag`; a `workpad:read` in the log no
   longer marks anything read. Run `workpad migrate --write` once to rewrite those already in

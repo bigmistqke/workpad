@@ -87,13 +87,25 @@ import { client, probe } from './api.ts'
 import { everyPage, everyProject, holdChannel, listen } from './listen.ts'
 import { lastTurnEnd, turnStart } from './turns.ts'
 import { backlogText, talkedForms, talkedMark } from './agents.ts'
-import { line as progressLine, running as runningProgress } from '../plugins/progress/state.ts'
+import { line as taskLine, running as runningTasks } from '../plugins/task/state.ts'
 import { keepLocalImages, withImagePaths } from '../plugins/chat/uploads.ts'
 import { readStdin } from './stdin.ts'
 import type { CheckedPage, Listener, PageStatus, WpEvent } from './define.ts'
 
 /** The command line program (bin/workpad.ts) for this build: the server and its waits start it again. */
 const CLI = fileURLToPath(new URL(`../bin/workpad${path.extname(fileURLToPath(import.meta.url))}`, import.meta.url))
+
+/**
+ * What an old `workpad progress <page> <id> …` is as a task list's command: `task done` or `task
+ * failed` for an end, else `task move`, with the same words.
+ */
+export function progressAsTask(args: string[]): string {
+  const quote = (a: string) => (/^[\w./:@%+=,-]+$/.test(a) ? a : `"${a.replace(/(["\\$`])/g, '\\$1')}"`)
+  const [page, id, first, ...rest] = args
+  if (!page || !id) return 'workpad task move <page> <id> [<n>/<total>] "<note>" [--eta 20m]'
+  const words = first === 'done' || first === 'failed' ? [first, page, id, ...rest] : ['move', page, id, ...(first ? [first] : []), ...rest]
+  return ['workpad', 'task', ...words.map(quote)].join(' ')
+}
 
 /** Where a command runs, and where what it prints goes. */
 export interface Io {
@@ -1075,9 +1087,9 @@ token
       const events = readEvents(proj.eventsFile)
       const names = namesOf(events)
       const busy = pages.filter(p => answersFor(p, 'unreceived').length || p.open.length)
-      // the progress running on the pages asked about (plugins/progress), the latest moved first
+      // the task lists running on the pages asked about (plugins/task), the latest moved first
       const now = Date.now()
-      const runs = runningProgress(events).filter(r => pages.some(p => p.page === r.page))
+      const runs = runningTasks(events).filter(r => pages.some(p => p.page === r.page))
       if (!busy.length) console.log('nothing open: every question is answered, and every answer received')
       for (const p of busy) {
         console.log(`${p.page} (${whose(p, me, names)})`)
@@ -1087,7 +1099,7 @@ token
         console.log('running:')
         for (const r of runs)
           console.log(
-            `  ${r.page}: ${progressLine(r, now)}${r.by ? ` (${r.by === me ? 'you' : (names.get(r.by) ?? r.by)})` : ''}`,
+            `  ${r.page}: ${taskLine(r, now)}${r.by ? ` (${r.by === me ? 'you' : (names.get(r.by) ?? r.by)})` : ''}`,
           )
       }
     }
@@ -2329,6 +2341,11 @@ token
           break
         }
         const mine = commands.filter(c => c.plugin === cmd)
+        // `workpad progress` is `workpad task` now: said, with the command it is, and nothing done
+        if (cmd === 'progress' && !mine.length) {
+          console.error(`workpad: \`workpad progress\` is \`workpad task\` now: ${progressAsTask(rest)}`)
+          exit(1)
+        }
         const found = mine.find(c => c.sub && c.sub === rest[0]) ?? mine.find(c => !c.sub)
         // `workpad <plugin> <sub> --help`: that command's help; `workpad <plugin> --help`: all of
         // the plugin's commands

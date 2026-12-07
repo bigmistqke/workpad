@@ -25,7 +25,7 @@ import badge from './badge/index.ts'
 import ansi from './ansi/index.ts'
 import timeline from './timeline/index.ts'
 import toc from './toc/index.ts'
-import progress, { task } from './progress/index.ts'
+import task from './task/index.ts'
 
 export function builtins(): Plugin[] {
   return [
@@ -50,7 +50,6 @@ export function builtins(): Plugin[] {
     ansi(),
     timeline(),
     toc(),
-    progress(),
     task(),
   ]
 }

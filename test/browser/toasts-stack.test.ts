@@ -34,7 +34,7 @@ test(
     await page.goto(proj.url('p'))
     await until('the plugin', () => page.evaluate(() => 'toast' in window || null))
 
-    // a progress, then a failure: pills of their own in one stack
+    // a task list, then a failure: pills of their own in one stack
     await page.evaluate(() => (window as unknown as W).toast('probe · 3 / 9', { name: 'run', ms: 0, kind: 'quiet' }))
     await page.evaluate(() =>
       (window as unknown as W).toast('Could not send it', {
@@ -88,11 +88,11 @@ test(
     assert.equal(await page.locator('#wp-corner .wp-toasts, #wp-corner .wp-toast').count(), 0, 'none in the corner')
     assert.equal(await page.locator('#wp-bar .wp-toast, #wp-bar .wp-toasts').count(), 0, 'none in the bar')
 
-    // ✕ closes it and runs onDismiss; the progress stays
+    // ✕ closes it and runs onDismiss; the task list stays
     await fail.locator('.wp-toast-dismiss').click()
     await fail.waitFor({ state: 'detached' })
     assert.equal(await page.evaluate(() => (window as unknown as { dismissed: number }).dismissed), 1)
-    assert.ok(await run.isVisible(), 'the progress stays')
+    assert.ok(await run.isVisible(), 'the task list stays')
     assert.deepEqual(errors, [])
   },
 )

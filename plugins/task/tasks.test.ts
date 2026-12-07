@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { Command, CommandContext } from '../../src/define.ts'
 import { readEvents } from '../../src/events.ts'
-import progress, { task } from './index.ts'
+import task from './index.ts'
 import { countOf, missingParts, stepsOf, tasksFile, tick } from './tasks.ts'
 
 const TASKS = `# Faster tests
@@ -103,7 +103,7 @@ function tempProject() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-tasks-'))
   const wp = path.join(dir, '.workpad')
   fs.mkdirSync(path.join(wp, 'pages'), { recursive: true })
-  fs.writeFileSync(path.join(wp, 'pages', 'goldens.md'), '# Goldens\n\nThe tests :progress{id=faster}\n')
+  fs.writeFileSync(path.join(wp, 'pages', 'goldens.md'), '# Goldens\n\nThe tests run.\n')
   return { dir, wp, file: path.join(wp, 'events.ndjson') }
 }
 
@@ -187,9 +187,9 @@ test('task new: checks the tasks, then writes them; a problem exits 1 with nothi
   }
 })
 
-test('progress: with a tasks file its count is the ticked steps; without one n/m as given', async () => {
+test('task move: with a tasks file its count is the ticked steps; without one n/m as given', async () => {
   const p = tempProject()
-  const cmd = progress().commands!['']!
+  const cmd = task().commands!.move!
   await run(p, cmd, ['goldens', 'faster', '3/7', 'counted by hand'])
   assert.deepEqual(readEvents(p.file).at(-1)!.data, { id: 'faster', n: 3, total: 7, note: 'counted by hand', state: 'running', eta: null })
 
@@ -200,16 +200,16 @@ test('progress: with a tasks file its count is the ticked steps; without one n/m
   const given = await run(p, cmd, ['goldens', 'faster', '5/5', 'all of them'])
   assert.match(given.err, /has a tasks file: its count is the ticked steps, not 5\/5/)
   assert.deepEqual(readEvents(p.file).at(-1)!.data, { id: 'faster', n: 1, total: 5, note: 'all of them', state: 'running', eta: null })
-  await run(p, cmd, ['goldens', 'faster', 'done', 'finished'])
+  await run(p, task().commands!.done!, ['goldens', 'faster', 'finished'])
   assert.equal(readEvents(p.file).at(-1)!.data!.state, 'done')
 })
 
-test('task tick: ticks the step, moves the progress, and prints the steps still open', async () => {
+test('task tick: ticks the step, moves the task list, and prints the steps still open', async () => {
   const p = tempProject()
   fs.mkdirSync(path.dirname(tasksFile(p.wp, 'faster')), { recursive: true })
   fs.writeFileSync(tasksFile(p.wp, 'faster'), TASKS)
   const cmd = task().commands!.tick!
-  await run(p, progress().commands!['']!, ['goldens', 'faster', 'starting'])
+  await run(p, task().commands!.move!, ['goldens', 'faster', 'starting'])
 
   // refused: no reflection, a part missing, an unknown title; nothing changes
   await assert.rejects(run(p, cmd, ['faster', 'Setup in-process']), /needs its reflection/)
@@ -229,10 +229,10 @@ test('task tick: ticks the step, moves the progress, and prints the steps still 
   assert.match(out, /^goldens: faster 2 \/ 5 · ticked Setup in-process · /)
   assert.match(out, /\nStill open:\n {4}- \[ \] Share the host\n {4}- \[ \] Share the server\n {2}- \[ \] The slowest 15$/)
 
-  // the last step: the progress runs on until `done`
+  // the last step: the task list runs on until `task done`
   for (const t of ['Share the host', 'Share the server']) await run(p, cmd, ['faster', t], { reflection })
   const last = await run(p, cmd, ['faster', 'The slowest 15'], { reflection })
   assert.equal(readEvents(p.file).at(-1)!.data!.state, 'running')
   assert.match(last.out, /5 \/ 5 · ticked The slowest 15/)
-  assert.match(last.out, /Every step is ticked\. `workpad progress goldens faster done "<note>"` ends it/)
+  assert.match(last.out, /Every step is ticked\. `workpad task done goldens faster "<note>"` ends it/)
 })
