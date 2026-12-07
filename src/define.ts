@@ -543,6 +543,12 @@ export interface PageStatus {
   /** those waiting for the reader: no answer yet, or a running wait asks for a new one */
   open: string[]
   /**
+   * those of `open` in an agent's chat message that the reader passed over: they sent a message in
+   * that chat after it. They no longer count as waiting for the reader (the bar, ☰, the overview),
+   * but stay in `open`, for the agent to settle
+   */
+  passed: string[]
+  /**
    * those an agent put on hold (`workpad hold`), with why, when and by whom: they wait on
    * something else, not on the reader, so they are not among `open`
    */

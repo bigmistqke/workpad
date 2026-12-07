@@ -10,7 +10,7 @@
 import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
 import type { FormDetail, FormOption } from './pages/markdown.ts'
 import { chatForms, formDetails } from './pages/markdown.ts'
-import { CHAT_MESSAGE, chatsToReply, fromReader, isQuestionName, namesOf, questionState, subscriptions } from './status.ts'
+import { CHAT_MESSAGE, awaiting, chatsToReply, fromReader, isQuestionName, namesOf, questionState, subscriptions } from './status.ts'
 import { matches } from './events.ts'
 import { CHAT_NEW } from './chat-new.ts'
 
@@ -217,7 +217,7 @@ export function pagesOf(s: StateSource): PageInfo[] {
     modified: iso(s.times(p.page)?.modified),
     subscribers: p.subscribers,
     forms: p.asks,
-    awaiting: p.open.length + p.unread.length,
+    awaiting: awaiting(p),
   }))
 }
 

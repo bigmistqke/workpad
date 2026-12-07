@@ -91,7 +91,7 @@ import {
   refusal,
   type ProjectStatus,
 } from './status.ts'
-import { formsIn, headingTitle, messageForms } from './pages/markdown.ts'
+import { chatForms, formsIn, headingTitle } from './pages/markdown.ts'
 import { projectIndex } from './project-index.ts'
 import { conversationsOf } from './conversations.ts'
 import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
@@ -664,9 +664,11 @@ export function createServer(
         const { badges, ...said } = questionsOf(renderer, p.id, p.file)
         const page = { id: p.id, file: p.file, ...said, badges: await badges }
         // the forms in the agent's messages in the page's chats are its questions too
-        const forms = messageForms(messages.get(p.id) ?? [], p.id, page.chats ?? [])
+        const askedIn = new Map(
+          (page.chats ?? []).flatMap(chat => chatForms(messages.get(p.id) ?? [], p.id, chat).map(f => [f.name, f.message.id] as const)),
+        )
         const parked = page.details.filter(d => d.parked).map(d => d.name)
-        return { ...page, asks: [...page.asks, ...forms], parked }
+        return { ...page, asks: [...new Set([...page.asks, ...askedIn.keys()])], parked, askedIn }
       }),
     )
     return projectStatus({

@@ -151,3 +151,37 @@ test('append --settles: the reply settles its form, which links to the message',
   assert.equal(await page.locator('form[name=storage] .wp-form-settled').count(), 0)
   assert.deepEqual(errors, [])
 })
+
+test('a form in a chat message counts until the reader writes in that chat after it; `workpad status` still lists it', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: `# P\n\n${FORM('one')}\n:::chat{name=talk}\n:::\n` } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('p'))
+  await page.waitForSelector('[data-chat=talk] textarea')
+  const counted = (n: number) => async () => {
+    const title = await page.title()
+    return (n ? title.startsWith(`(!${n}) `) : !title.startsWith('(!')) || null
+  }
+  await until('one counted', counted(1))
+  const text = ':::form{name=ask}\n:radio[Yes]{name=x} :radio[No]{name=x}\n:::'
+  proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text }))
+  await page.locator('[data-chat=talk] form[name="talk/ask"]').waitFor()
+  await until('both counted', counted(2))
+  assert.match(proj.cli('status', '--page', 'p'), /talk\/ask/)
+
+  // the reader answers in words: the chat's form no longer counts, the page's own form does
+  await page.fill('[data-chat=talk] textarea', 'let me think')
+  await page.press('[data-chat=talk] textarea', 'Enter')
+  await until('only the page form counted', counted(1))
+  const status = proj.cli('status', '--page', 'p')
+  assert.match(status, /talk\/ask/, 'still listed for the agent')
+  assert.match(status, /nobody listens for one, talk\/ask/)
+
+  // the agent settles it: gone from status
+  proj.cli('settle', 'p', 'talk/ask')
+  await until('settled', () => (proj.cli('status', '--page', 'p').includes('talk/ask') ? null : true))
+  assert.deepEqual(errors, [])
+})

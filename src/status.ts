@@ -343,8 +343,24 @@ export function isMessage(e: WpEvent, messages: ReadonlyMap<string, readonly str
   return !!requires && !missingData(e.data, requires).length
 }
 
+/**
+ * Has the reader passed over the form `name` in an agent's chat message `messageId`? They did once
+ * they sent a message in that chat (`<chat>/<form>`) after it: their words answer it, so it no
+ * longer counts as waiting for them. It stays open for the agent until it settles it.
+ */
+export function passedOver(name: string, messageId: string, events: WpEvent[]): boolean {
+  const slash = name.lastIndexOf('/')
+  const at = events.findIndex(e => e.id === messageId)
+  if (slash <= 0 || at < 0) return false
+  const chat = name.slice(0, slash)
+  return events.slice(at + 1).some(e => e.type === CHAT_MESSAGE && fromReader(e) && e.data?.chat === chat)
+}
+
+/** The open questions that still wait for the reader: not those they passed over (`passed`). */
+export const waitingOpen = (p: Pick<PageStatus, 'open' | 'passed'>): string[] => p.open.filter(name => !p.passed.includes(name))
+
 /** How many things on a page wait for the reader: its open questions and unread messages. */
-export const awaiting = (p: Pick<PageStatus, 'open' | 'unread'>): number => p.open.length + p.unread.length
+export const awaiting = (p: Pick<PageStatus, 'open' | 'passed' | 'unread'>): number => waitingOpen(p).length + p.unread.length
 
 /**
  * The type of the event that says the agent handled another (`workpad handled`): `{ event: <its id> }`.
@@ -514,6 +530,8 @@ export interface StatusPage {
   asks: string[]
   /** its forms written `parked`: set aside, they wait for no one while unanswered */
   parked?: string[]
+  /** the forms in its chats' agent messages, by name (`<chat>/<form>`), each with its message's id */
+  askedIn?: ReadonlyMap<string, string>
   /** its top-level blocks' versions (src/set.ts versionsOf): what of it can be seen, and changed since */
   versions?: string[]
   /** when its file was last written (ms): since when a question or a changed block waits */
@@ -679,6 +697,11 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
       const open = questions.filter(q => q.state === 'open').map(q => q.name)
       const held = states.flatMap(q => (q.state === 'held' && q.hold ? [{ name: q.name, ...q.hold }] : []))
       const unread = unreadMessages(own, forReader)
+      // open, but passed over by the reader's later message in its chat: still the agent's to settle
+      const passed = open.filter(name => {
+        const message = p.askedIn?.get(name)
+        return !!message && passedOver(name, message, own)
+      })
       return {
         page: p.id,
         title: p.title,
@@ -688,6 +711,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
         asks: p.asks,
         questions,
         open,
+        passed,
         held,
         unheard: open.filter(name => !heard(name, listening)),
         unread,
@@ -697,7 +721,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
         // birth, which a render writes) aren't news
         updated: own.findLast(e => !fromReader(e) && !e.type.startsWith('workpad:') && e.type !== CHAT_NEW)?.ts ?? null,
         listeners: listening,
-        attention: attentionOf({ open, unread, versions: p.versions, mtime: p.mtime }, own, anchors),
+        attention: attentionOf({ open: open.filter(name => !passed.includes(name)), unread, versions: p.versions, mtime: p.mtime }, own, anchors),
       }
     }),
   }

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   NOT_RECEIVED_AFTER,
+  passedOver,
   awaiting,
   formOfChat,
   deliveryOf,
@@ -181,6 +182,7 @@ const page = (over: Partial<PageStatus>): PageStatus => ({
   asks: [],
   questions: [],
   open: [],
+  passed: [],
   held: [],
   unheard: [],
   unread: [],
@@ -286,7 +288,8 @@ test("unreadMessages: the agent's messages of a reader type, until the reader's 
     ['kept', 'gone', 'none'],
     'unread whatever chat it is in: whether its chat is still on the page is not asked',
   )
-  assert.equal(awaiting({ open: ['a'], unread: [msg('m1')] }), 2)
+  assert.equal(awaiting({ open: ['a'], passed: [], unread: [msg('m1')] }), 2)
+  assert.equal(awaiting({ open: ['a'], passed: ['a'], unread: [msg('m1')] }), 1)
   const requiring = new Map([['chat:message', ['chat', 'text']]])
   assert.deepEqual(
     unreadMessages(
@@ -632,4 +635,32 @@ test("forAgent: a form's answer lands as an answer, the reader's chat message as
   const replied = ev('m2', 'chat:message', '2026-12-07T10:02:00Z', { chat: 'talk', text: 'because' }, 'cli')
   const handled = ev('h1', 'workpad:handled', '2026-12-07T10:03:00Z', { event: 'a1' }, 'cli')
   assert.deepEqual(status([answer, message, received('a1'), replied, handled]), [])
+})
+
+test('a form in a chat message is passed over once the reader writes in that chat after it: out of attention and the count, still open', () => {
+  const ask = { ...event('m1', 'chat:message', 'cli'), data: { chat: 'talk', text: 'Rename it?' } }
+  const wrote = (id: string, chat: string): WpEvent => ({ ...event(id, 'chat:message'), data: { chat, text: 'hm' } })
+  const status = (events: WpEvent[]) =>
+    projectStatus({
+      pages: [{ id: 'p', file: '/p/p.md', title: 'P', asks: ['pick', 'talk/rename'], askedIn: new Map([['talk/rename', 'm1']]) }],
+      events,
+      listeners: () => [],
+      forAgent: type => !type.includes(':'),
+      forReader: new Map(),
+    }).pages[0]!
+  const before = status([ask])
+  assert.deepEqual([before.open, before.passed, awaiting(before)], [['pick', 'talk/rename'], [], 2])
+  assert.deepEqual(before.attention.map(i => i.id), ['form:pick', 'form:talk/rename'])
+  for (const [why, events] of [
+    ['the agent talking after it', [ask, { ...wrote('m2', 'talk'), from: 'cli' as const }]],
+    ['the reader writing in another chat', [ask, wrote('m2', 'other')]],
+    ['the reader writing before it', [wrote('m0', 'talk'), ask]],
+  ] as const)
+    assert.deepEqual(status([...events]).passed, [], why)
+  const after = status([ask, wrote('m2', 'talk')])
+  assert.deepEqual(after.open, ['pick', 'talk/rename'], 'workpad status still lists it')
+  assert.deepEqual([after.passed, awaiting(after)], [['talk/rename'], 1])
+  assert.deepEqual(after.attention.map(i => i.id), ['form:pick'])
+  assert.equal(passedOver('talk/rename', 'm1', [ask, wrote('m2', 'talk')]), true)
+  assert.equal(passedOver('pick', 'm1', [ask, wrote('m2', 'talk')]), false, 'a form of the page is never passed over')
 })

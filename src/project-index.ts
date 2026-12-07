@@ -4,7 +4,7 @@
 // `/`, a board of one.
 import fs from 'node:fs'
 import { readEvents } from './events.ts'
-import { answersFor } from './status.ts'
+import { answersFor, waitingOpen } from './status.ts'
 import { isStale, running } from '../plugins/task/state.ts'
 import type { IndexChat, IndexPage, IndexProject, PageStatus } from './define.ts'
 
@@ -37,7 +37,7 @@ export async function projectIndex(
       url: `${at.base}/${p.page.split('/').map(encodeURIComponent).join('/')}`,
       mtime: mtimeOf(p.file),
       updated: Math.max(mtimeOf(p.file), p.updated ? Date.parse(p.updated) : 0),
-      open: p.open,
+      open: waitingOpen(p),
       unread: p.unread.length,
       unreceived: answersFor(p, 'unreceived').length,
       tasks: runs.get(p.page) ?? [],
