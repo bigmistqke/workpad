@@ -100,7 +100,18 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
   // the task list each toast is of now, read on its click
   const current = new Map<string, TaskList>()
 
-  const windows = taskWindows(api, root)
+  // the task list whose window is docked: its card marked (style.css), its progress line on the window
+  let docked: string | null = null
+  const markDocked = () => {
+    for (const id of toasts.keys()) {
+      const el = document.querySelector<HTMLElement>(`.wp-toasts [data-toast="task-${CSS.escape(id)}"]`)
+      el?.toggleAttribute('data-task-docked', id === docked)
+    }
+  }
+  const windows = taskWindows(api, root, id => {
+    docked = id
+    draw()
+  })
 
   // a click opens its window, docked, and again undocks it; on an ended one it also says the reader
   // has seen it: it goes
@@ -162,12 +173,14 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
         })
         toasts.set(p.id, toast)
       } else toast.update(text, { icon: icon ?? null, meta: meta ?? null, sub: sub ?? null, bar: bar ?? null })
+      windows.line(p.id, bar)
     }
     for (const [id, toast] of toasts)
       if (!byId.has(id)) {
         toast.close()
         toasts.delete(id)
       }
+    markDocked()
   }
 
   // a link to a task list: its toast lit up (the page stays at its top: the task list has no place in it)

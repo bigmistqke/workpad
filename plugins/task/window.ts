@@ -11,7 +11,7 @@
 // ✕, or another window docked), it is gone, and a click on the toast opens it again. Which one is
 // open is kept per page in this browser, so after a reload it opens again, and the dock, which keeps
 // it by its id, docks it again.
-import type { Api } from '../../src/define.ts'
+import type { Api, ToastBar } from '../../src/define.ts'
 import { PLAN, TICK, UPDATE, type TaskList } from './state.ts'
 import { taskOf, withoutTitle } from './tasks.ts'
 
@@ -19,7 +19,7 @@ import { taskOf, withoutTitle } from './tasks.ts'
 export const windowIdOf = (id: string) => `task-window:${id}`
 
 /** The window of a task list, opened and docked; at most one is open at a time, as the dock holds one. */
-export function taskWindows(api: Api, root: HTMLElement) {
+export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string | null) => void = () => {}) {
   const body = root.closest<HTMLElement>('.wp-body') ?? root.querySelector<HTMLElement>('.wp-body') ?? root
   const openKey = `wp-task-window:${location.pathname}`
   const stored = (): string | null => {
@@ -88,6 +88,7 @@ export function taskWindows(api: Api, root: HTMLElement) {
     open.win.remove()
     open = null
     store(null)
+    onDocked(null)
   }
 
   /** Open task list `id`'s window and dock it. */
@@ -104,8 +105,10 @@ export function taskWindows(api: Api, root: HTMLElement) {
       // once docked, the dock letting it go ends it
       let docked = false
       const observer = new MutationObserver(() => {
-        if (win.hasAttribute('data-wp-docked')) docked = true
-        else if (docked) close()
+        if (win.hasAttribute('data-wp-docked')) {
+          docked = true
+          onDocked(id)
+        } else if (docked) close()
       })
       observer.observe(win, { attributes: true, attributeFilter: ['data-wp-docked'] })
       open = { id, win, from: '', observer }
@@ -128,9 +131,25 @@ export function taskWindows(api: Api, root: HTMLElement) {
     else show(id)
   }
 
+  /** The card's progress line, along the bottom edge of task list `id`'s window while it is open. */
+  function line(id: string, bar: ToastBar | undefined) {
+    if (open?.id !== id) return
+    let el = open.win.querySelector<HTMLElement>(':scope > .wp-toast-bar')
+    if (!bar) return void el?.remove()
+    if (!el) {
+      el = Object.assign(document.createElement('span'), { className: 'wp-toast-bar' })
+      el.append(document.createElement('span'))
+      open.win.append(el)
+    }
+    el.dataset.tone = bar.tone ?? 'accent'
+    el.toggleAttribute('data-indeterminate', bar.value == null)
+    el.style.setProperty('--wp-toast-bar', bar.value == null ? '' : `${Math.max(0, Math.min(1, bar.value)) * 100}%`)
+  }
+
   return {
     show,
     toggle,
+    line,
     /** The page's task lists now: the open window drawn again when its own changed, opened again after a reload. */
     sync(list: TaskList[]) {
       if (!open) {

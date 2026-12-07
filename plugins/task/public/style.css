@@ -3,3 +3,14 @@
 .wp-task-window[data-wp-docked] .wp-dock-goto {
   display: none;
 }
+
+/* the card of a task list whose window is docked: its border in the accent colour (client.ts) */
+.wp-toast[data-task-docked] {
+  border-color: var(--accent);
+}
+
+/* the card's progress line along the docked window's bottom edge, as thin as the card's (window.ts);
+   the window clips it to its rounded corners */
+.wp-task-window[data-wp-docked] {
+  overflow: hidden;
+}
