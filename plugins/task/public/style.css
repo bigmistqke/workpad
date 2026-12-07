@@ -45,6 +45,11 @@
 .wp-task-loglines > p > strong:first-child {
   font-variant-numeric: tabular-nums;
 }
+details.wp-task-log {
+  border-top: 0;
+  border-bottom: 0;
+}
 details.wp-task-log > summary {
   font-family: var(--serif, Georgia, serif);
+  font-size: 0.9em;
 }
