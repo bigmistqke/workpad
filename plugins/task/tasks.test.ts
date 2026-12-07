@@ -4,17 +4,29 @@ import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
-import type { Command, CommandContext } from '../../src/define.ts'
+import type { Command, CommandContext, PluginContext, RouteContext, WpEvent } from '../../src/define.ts'
 import { readEvents } from '../../src/events.ts'
 import task from './index.ts'
-import { countOf, missingParts, stepsOf, tasksFile, tick } from './tasks.ts'
+import {
+  PLAN,
+  TICK,
+  countOf,
+  fold,
+  fromTasksFile,
+  missingParts,
+  replanProblems,
+  stepsOf,
+  taskOf,
+  titleOfPlan,
+  type Tick,
+} from './tasks.ts'
 
-const TASKS = `# Faster tests
+const PLAN_TEXT = `# Faster tests
 
 Make the browser suite faster.
 
 :::timeline
-- [x] Baseline :when[2026-12-07 10:00]
+- [ ] Baseline
 
   Time the whole suite on main.
 - [ ] Setup in-process
@@ -28,26 +40,33 @@ Make the browser suite faster.
 
 const REFLECTION = `**Happened:** commands 28.2 s → 3.7 s on 3 files.
 **Why different:** the server start is left.
-**Next:** added "Server start" below.
-`
+**Next:** added "Server start" below.`
+
+const ticks = (...steps: string[]) =>
+  new Map<string, Tick>(
+    steps.map(s => [s.toLowerCase(), { step: s, reflection: REFLECTION, ts: '2026-12-07T18:40:00.000Z', by: null }]),
+  )
+const at = () => '2026-12-07 18:40'
 
 test('tasks: the steps of the timeline, sub steps too; the count is the ticked out of all', () => {
-  const { steps, problems } = stepsOf(TASKS)
+  const { steps, problems } = stepsOf(PLAN_TEXT)
   assert.deepEqual(problems, [])
   assert.deepEqual(
     steps.map(s => [s.title, s.checked, s.depth]),
     [
-      ['Baseline', true, 0],
+      ['Baseline', false, 0],
       ['Setup in-process', false, 0],
       ['Share the host', false, 1],
       ['Share the server', false, 1],
       ['The slowest 15', false, 0],
     ],
   )
-  assert.deepEqual(countOf(TASKS), { n: 1, total: 5 })
+  assert.deepEqual(countOf(PLAN_TEXT), { n: 0, total: 5 })
+  assert.equal(titleOfPlan(PLAN_TEXT), 'Faster tests')
+  assert.equal(titleOfPlan(':::timeline\n- [ ] a\n:::\n'), null)
 })
 
-test('tasks: a file without a timeline, with more than a list in it, or a title twice is a problem', () => {
+test('tasks: a plan without a timeline, with more than a list in it, or a title twice is a problem', () => {
   assert.match(stepsOf('- [ ] a\n').problems[0]!, /no `:::timeline`/)
   assert.match(stepsOf(':::timeline\nText.\n\n- [ ] a\n:::\n').problems[0]!, /a list and nothing else/)
   assert.match(stepsOf(':::timeline\n- [ ] a\n- [x] A\n:::\n').problems[0]!, /two steps titled "A"/)
@@ -61,11 +80,11 @@ test('tasks: a reflection has Happened, Why different and Next, each with words 
   assert.deepEqual(missingParts(''), ['Happened', 'Why different', 'Next'])
 })
 
-test('tasks: a tick sets [x], the time on its line, and folds the reflection under its description', () => {
-  const out = tick(TASKS, 'setup  in-process', REFLECTION, '2026-12-07 18:40')
+test('tasks: the fold sets [x], the time on its line, and the reflection under its description', () => {
+  const out = fold(PLAN_TEXT, ticks('Setup in-process'), at)
   assert.equal(
     out,
-    TASKS.replace(
+    PLAN_TEXT.replace(
       `- [ ] Setup in-process
 
   Commands a test runs go to one host process per file.
@@ -85,16 +104,97 @@ test('tasks: a tick sets [x], the time on its line, and folds the reflection und
 `,
     ),
   )
-  assert.deepEqual(countOf(out), { n: 2, total: 5 })
+  assert.deepEqual(countOf(out), { n: 1, total: 5 })
   assert.deepEqual(stepsOf(out).problems, [])
-  // the last step, without a description or sub steps
-  const last = tick(out, 'The slowest 15', REFLECTION, '2026-12-07 19:00')
-  assert.match(last, /- \[x\] The slowest 15 :when\[2026-12-07 19:00\]\n\n {2}<details><summary>How it went<\/summary>\n/)
-  assert.match(last, / {2}<\/details>\n:::\n$/)
+  // every step, the last one without a description or sub steps; a parent and its sub steps both
+  const all = fold(
+    PLAN_TEXT,
+    ticks('Baseline', 'Setup in-process', 'Share the host', 'Share the server', 'The slowest 15'),
+    at,
+  )
+  assert.deepEqual(countOf(all), { n: 5, total: 5 })
+  assert.deepEqual(stepsOf(all).problems, [])
+  assert.match(
+    all,
+    /- \[x\] The slowest 15 :when\[2026-12-07 18:40\]\n\n {2}<details><summary>How it went<\/summary>\n/,
+  )
+  assert.match(all, /\n {2}- \[x\] Share the host :when\[2026-12-07 18:40\]\n\n {4}<details>/)
+  assert.match(all, / {2}<\/details>\n:::\n$/)
   // a plain step gets its box
-  assert.match(tick(':::timeline\n- Plain\n:::\n', 'Plain', REFLECTION, 'now'), /^:::timeline\n- \[x\] Plain :when\[now\]\n/)
-  assert.throws(() => tick(TASKS, 'Nope', REFLECTION, 'now'), /no step titled "Nope"\. The steps:\n {2}Baseline\n {2}Setup in-process\n {4}Share the host/)
-  assert.throws(() => tick(TASKS, 'Baseline', REFLECTION, 'now'), /ticked already/)
+  assert.match(
+    fold(':::timeline\n- Plain\n:::\n', ticks('Plain'), at),
+    /^:::timeline\n- \[x\] Plain :when\[2026-12-07 18:40\]\n/,
+  )
+  // a plan written from a fold (`task show`, edited) folds the same: its own time and reflection replaced
+  assert.equal(
+    fold(all, ticks('Baseline', 'Setup in-process', 'Share the host', 'Share the server', 'The slowest 15'), at),
+    all,
+  )
+  // the time is the tick's own, in local time
+  assert.match(fold(PLAN_TEXT, ticks('Baseline')), /- \[x\] Baseline :when\[\d{4}-\d\d-\d\d \d\d:\d\d\]\n/)
+})
+
+test('tasks: a new plan may not drop or untick a ticked step, nor tick one itself', () => {
+  const ticked = ticks('Baseline')
+  assert.deepEqual(replanProblems(PLAN_TEXT.replace('- [ ] Baseline', '- [x] Baseline'), ticked), [])
+  // from `task show`: its time and reflection in it
+  assert.deepEqual(replanProblems(fold(PLAN_TEXT, ticked, at), ticked), [])
+  assert.match(replanProblems(PLAN_TEXT, ticked)[0]!, /unticks "Baseline"/)
+  assert.match(
+    replanProblems(PLAN_TEXT.replace(/- \[ \] Baseline\n\n.*\n/, ''), ticked)[0]!,
+    /drops "Baseline", which is ticked/,
+  )
+  assert.match(
+    replanProblems(PLAN_TEXT.replace('- [ ] The slowest 15', '- [x] The slowest 15'), new Map())[0]!,
+    /"The slowest 15" is `\[x\]` but no tick ticked it/,
+  )
+})
+
+test('tasks: a tasks file of an older workpad is a plan and a tick for each ticked step', () => {
+  const file = `# Old
+
+:::timeline
+- [x] Tasks :when[2026-12-07 19:58]
+
+  The timeline takes a list.
+
+  <details><summary>How it went</summary>
+
+  **Happened:** merged.
+  **Why different:** a file.
+  **Next:** the rename.
+  </details>
+- [x] Rename
+- [ ] In the log
+
+  Events.
+:::
+`
+  const fallback = new Date('2026-12-08T10:00:00.000Z')
+  const { plan, ticks: made } = fromTasksFile(file, fallback)
+  assert.equal(
+    plan,
+    `# Old
+
+:::timeline
+- [x] Tasks
+
+  The timeline takes a list.
+- [x] Rename
+- [ ] In the log
+
+  Events.
+:::
+`,
+  )
+  assert.deepEqual(made, [
+    {
+      step: 'Tasks',
+      reflection: '**Happened:** merged.\n**Why different:** a file.\n**Next:** the rename.',
+      ts: new Date('2026-12-07T19:58').toISOString(),
+    },
+    { step: 'Rename', reflection: '', ts: fallback.toISOString() },
+  ])
 })
 
 // ---- the commands ----
@@ -107,18 +207,21 @@ function tempProject() {
   return { dir, wp, file: path.join(wp, 'events.ndjson') }
 }
 
-/** A server that says each text has `problems`, as /api/blocks does. */
+/** A server that says each text has `problems`, as /api/blocks does; and the pages it was asked about. */
 async function fakeServer(problems: string[]) {
+  const asked: string[] = []
   const server = http.createServer((req, res) => {
-    req.resume()
+    let body = ''
+    req.on('data', c => (body += c))
     req.on('end', () => {
+      asked.push(JSON.parse(body).page)
       res.setHeader('content-type', 'application/json')
       res.end(JSON.stringify({ html: [''], islands: {}, styles: [], problems: [problems] }))
     })
   })
   await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
   const { port } = server.address() as { port: number }
-  return { base: `http://127.0.0.1:${port}`, close: () => server.close() }
+  return { base: `http://127.0.0.1:${port}`, asked, close: () => server.close() }
 }
 
 async function run(
@@ -162,77 +265,213 @@ const file = (p: { dir: string }, name: string, text: string) => {
   return f
 }
 
-test('task new: checks the tasks, then writes them; a problem exits 1 with nothing written', async () => {
+const of = (p: { file: string }, type: string) => readEvents(p.file).filter((e: WpEvent) => e.type === type)
+
+test('task new: checks the plan on its page, then appends it; a problem exits 1 with nothing appended', async () => {
   const p = tempProject()
   const fine = await fakeServer([])
   const bad = await fakeServer(['no block `:::nosuch` here'])
   try {
     const cmd = task().commands!.new!
-    const written = await run(p, cmd, ['faster'], { file: file(p, 'in.md', TASKS) }, fine.base)
-    assert.equal(written.exit, 0)
-    assert.match(written.out, /wrote .*tasks\/faster\.md: 1 \/ 5 ticked/)
-    assert.equal(fs.readFileSync(tasksFile(p.wp, 'faster'), 'utf8'), TASKS)
+    const planned = await run(p, cmd, ['goldens', 'faster'], { file: file(p, 'in.md', PLAN_TEXT) }, fine.base)
+    assert.equal(planned.exit, 0)
+    assert.match(planned.out, /^planned faster on goldens: 0 \/ 5 ticked/)
+    assert.deepEqual(fine.asked, ['goldens'], 'checked as on its page')
+    const [plan] = of(p, PLAN)
+    assert.equal(plan!.page, 'goldens')
+    assert.equal(plan!.by, 'agent-1')
+    assert.deepEqual(plan!.data, { id: 'faster', text: PLAN_TEXT })
+    assert.equal(fs.existsSync(path.join(p.wp, 'tasks')), false, 'no file')
 
-    // the render's problems, and the file's own
-    const refused = await run(p, cmd, ['other'], { file: file(p, 'bad.md', ':::timeline\n- [ ] a\n- [ ] a\n:::\n') }, bad.base)
+    // the render's problems, and the plan's own
+    const refused = await run(
+      p,
+      cmd,
+      ['goldens', 'other'],
+      { file: file(p, 'bad.md', ':::timeline\n- [ ] a\n- [ ] a\n:::\n') },
+      bad.base,
+    )
     assert.equal(refused.exit, 1)
-    assert.match(refused.err, /nothing written/)
+    assert.match(refused.err, /nothing appended/)
     assert.match(refused.err, /two steps titled "a"/)
     assert.match(refused.err, /no block `:::nosuch`/)
-    assert.equal(fs.existsSync(tasksFile(p.wp, 'other')), false)
-    await assert.rejects(run(p, cmd, ['faster'], {}), /usage/)
+    assert.equal(of(p, PLAN).length, 1)
+    await assert.rejects(run(p, cmd, ['goldens', 'faster'], {}), /usage/)
+    await assert.rejects(run(p, cmd, ['faster'], { file: '-' }), /usage/)
+    await assert.rejects(run(p, cmd, ['nowhere', 'faster'], { file: '-' }), /no page nowhere/)
   } finally {
     fine.close()
     bad.close()
   }
 })
 
-test('task move: with a tasks file its count is the ticked steps; without one n/m as given', async () => {
+test('task new again: a new plan, its ticks carried over by title; refused when it drops or unticks one', async () => {
+  const p = tempProject()
+  const fine = await fakeServer([])
+  try {
+    await run(p, task().commands!.new!, ['goldens', 'faster'], { file: file(p, 'in.md', PLAN_TEXT) }, fine.base)
+    await run(p, task().commands!.tick!, ['goldens', 'faster', 'Baseline'], { reflection: file(p, 'r.md', REFLECTION) })
+    // dropped, and unticked: refused, nothing appended
+    const dropped = PLAN_TEXT.replace(/- \[ \] Baseline\n\n.*\n/, '')
+    const refused = await run(
+      p,
+      task().commands!.new!,
+      ['goldens', 'faster'],
+      { file: file(p, 'd.md', dropped) },
+      fine.base,
+    )
+    assert.equal(refused.exit, 1)
+    assert.match(refused.err, /drops "Baseline", which is ticked/)
+    const unticked = await run(
+      p,
+      task().commands!.new!,
+      ['goldens', 'faster'],
+      { file: file(p, 'u.md', PLAN_TEXT) },
+      fine.base,
+    )
+    assert.match(unticked.err, /unticks "Baseline"/)
+    assert.equal(of(p, PLAN).length, 1)
+
+    // what `task show` prints, a step added: replaces the plan, the tick carried over
+    const shown = await run(p, task().commands!.show!, ['goldens', 'faster'])
+    const next = `${shown.out}\n`.replace('- [ ] The slowest 15', '- [ ] Server start\n- [ ] The slowest 15')
+    const replanned = await run(
+      p,
+      task().commands!.new!,
+      ['goldens', 'faster'],
+      { file: file(p, 'n.md', next) },
+      fine.base,
+    )
+    assert.equal(replanned.exit, 0, replanned.err)
+    assert.match(replanned.out, /^replanned faster on goldens: 1 \/ 6 ticked/)
+    const steps = taskOf(readEvents(p.file), 'goldens', 'faster')!
+    assert.equal(steps.text, next)
+    assert.equal(steps.text.match(/How it went/g)!.length, 1, 'its reflection once')
+  } finally {
+    fine.close()
+  }
+})
+
+test('task move: with a plan its count is the ticked steps; without one n/m as given', async () => {
   const p = tempProject()
   const cmd = task().commands!.move!
   await run(p, cmd, ['goldens', 'faster', '3/7', 'counted by hand'])
-  assert.deepEqual(readEvents(p.file).at(-1)!.data, { id: 'faster', n: 3, total: 7, note: 'counted by hand', state: 'running', eta: null })
+  assert.deepEqual(readEvents(p.file).at(-1)!.data, {
+    id: 'faster',
+    n: 3,
+    total: 7,
+    note: 'counted by hand',
+    state: 'running',
+    eta: null,
+  })
 
-  fs.mkdirSync(path.dirname(tasksFile(p.wp, 'faster')), { recursive: true })
-  fs.writeFileSync(tasksFile(p.wp, 'faster'), TASKS)
+  fs.appendFileSync(
+    p.file,
+    JSON.stringify({
+      id: 'x1',
+      ts: new Date().toISOString(),
+      page: 'goldens',
+      type: PLAN,
+      action: null,
+      data: { id: 'faster', text: PLAN_TEXT },
+      from: 'cli',
+    }) + '\n',
+  )
   const counted = await run(p, cmd, ['goldens', 'faster', 'setting up'], { eta: '20m' })
-  assert.match(counted.out, /faster 1 \/ 5 · setting up · ~20 min left/)
+  assert.match(counted.out, /faster 0 \/ 5 · setting up · ~20 min left/)
   const given = await run(p, cmd, ['goldens', 'faster', '5/5', 'all of them'])
-  assert.match(given.err, /has a tasks file: its count is the ticked steps, not 5\/5/)
-  assert.deepEqual(readEvents(p.file).at(-1)!.data, { id: 'faster', n: 1, total: 5, note: 'all of them', state: 'running', eta: null })
+  assert.match(given.err, /has a plan: its count is the ticked steps, not 5\/5/)
+  assert.deepEqual(readEvents(p.file).at(-1)!.data, {
+    id: 'faster',
+    n: 0,
+    total: 5,
+    note: 'all of them',
+    state: 'running',
+    eta: null,
+  })
   await run(p, task().commands!.done!, ['goldens', 'faster', 'finished'])
-  assert.equal(readEvents(p.file).at(-1)!.data!.state, 'done')
+  assert.deepEqual(readEvents(p.file).at(-1)!.data, {
+    id: 'faster',
+    n: 0,
+    total: 5,
+    note: 'finished',
+    state: 'done',
+    eta: null,
+  })
 })
 
-test('task tick: ticks the step, moves the task list, and prints the steps still open', async () => {
+test('task tick: appends a tick, moves the task list, and prints the steps still open', async () => {
   const p = tempProject()
-  fs.mkdirSync(path.dirname(tasksFile(p.wp, 'faster')), { recursive: true })
-  fs.writeFileSync(tasksFile(p.wp, 'faster'), TASKS)
-  const cmd = task().commands!.tick!
-  await run(p, task().commands!.move!, ['goldens', 'faster', 'starting'])
+  const fine = await fakeServer([])
+  try {
+    const cmd = task().commands!.tick!
+    const reflection = file(p, 'r.md', REFLECTION)
+    await assert.rejects(
+      run(p, cmd, ['goldens', 'faster', 'Baseline'], { reflection }),
+      /has no plan: `workpad task new goldens faster --file -`/,
+    )
+    await run(p, task().commands!.new!, ['goldens', 'faster'], { file: file(p, 'in.md', PLAN_TEXT) }, fine.base)
 
-  // refused: no reflection, a part missing, an unknown title; nothing changes
-  await assert.rejects(run(p, cmd, ['faster', 'Setup in-process']), /needs its reflection/)
-  await assert.rejects(
-    run(p, cmd, ['faster', 'Setup in-process'], { reflection: file(p, 'r1.md', '**Happened:** x\n') }),
-    /lacks \*\*Why different:\*\*, \*\*Next:\*\*/,
-  )
-  const reflection = file(p, 'r.md', REFLECTION)
-  await assert.rejects(run(p, cmd, ['faster', 'Nope'], { reflection }), /no step titled "Nope"\. The steps:/)
-  assert.equal(fs.readFileSync(tasksFile(p.wp, 'faster'), 'utf8'), TASKS)
+    // refused: no reflection, a part missing, an unknown title; nothing appended
+    await assert.rejects(run(p, cmd, ['goldens', 'faster', 'Setup in-process']), /needs its reflection/)
+    await assert.rejects(
+      run(p, cmd, ['goldens', 'faster', 'Setup in-process'], { reflection: file(p, 'r1.md', '**Happened:** x\n') }),
+      /lacks \*\*Why different:\*\*, \*\*Next:\*\*/,
+    )
+    await assert.rejects(
+      run(p, cmd, ['goldens', 'faster', 'Nope'], { reflection }),
+      /no step titled "Nope"\. The steps:\n {2}Baseline\n {2}Setup in-process\n {4}Share the host/,
+    )
+    assert.equal(of(p, TICK).length, 0)
 
-  const { out } = await run(p, cmd, ['faster', 'Setup in-process'], { reflection })
-  assert.match(fs.readFileSync(tasksFile(p.wp, 'faster'), 'utf8'), /- \[x\] Setup in-process :when\[\d{4}-\d\d-\d\d \d\d:\d\d\]\n/)
-  const e = readEvents(p.file).at(-1)!
-  assert.equal(e.page, 'goldens')
-  assert.deepEqual(e.data, { id: 'faster', n: 2, total: 5, note: 'ticked Setup in-process', state: 'running', eta: null })
-  assert.match(out, /^goldens: faster 2 \/ 5 · ticked Setup in-process · /)
-  assert.match(out, /\nStill open:\n {4}- \[ \] Share the host\n {4}- \[ \] Share the server\n {2}- \[ \] The slowest 15$/)
+    const { out } = await run(p, cmd, ['goldens', 'faster', 'setup', 'in-process'], { reflection })
+    const [tick] = of(p, TICK)
+    assert.equal(tick!.page, 'goldens')
+    assert.equal(tick!.by, 'agent-1')
+    assert.deepEqual(tick!.data, { id: 'faster', step: 'Setup in-process', reflection: REFLECTION })
+    const e = readEvents(p.file).at(-1)!
+    assert.equal(e.type, 'task:update')
+    assert.deepEqual(e.data, {
+      id: 'faster',
+      n: 1,
+      total: 5,
+      note: 'ticked Setup in-process',
+      state: 'running',
+      eta: null,
+    })
+    assert.match(out, /^goldens: faster 1 \/ 5 · ticked Setup in-process · /)
+    assert.match(
+      out,
+      /\nStill open:\n {2}- \[ \] Baseline\n {4}- \[ \] Share the host\n {4}- \[ \] Share the server\n {2}- \[ \] The slowest 15$/,
+    )
+    await assert.rejects(run(p, cmd, ['goldens', 'faster', 'Setup in-process'], { reflection }), /ticked already/)
 
-  // the last step: the task list runs on until `task done`
-  for (const t of ['Share the host', 'Share the server']) await run(p, cmd, ['faster', t], { reflection })
-  const last = await run(p, cmd, ['faster', 'The slowest 15'], { reflection })
-  assert.equal(readEvents(p.file).at(-1)!.data!.state, 'running')
-  assert.match(last.out, /5 \/ 5 · ticked The slowest 15/)
-  assert.match(last.out, /Every step is ticked\. `workpad task done goldens faster "<note>"` ends it/)
+    // the last step: the task list runs on until `task done`
+    for (const t of ['Baseline', 'Share the host', 'Share the server'])
+      await run(p, cmd, ['goldens', 'faster', t], { reflection })
+    const last = await run(p, cmd, ['goldens', 'faster', 'The slowest 15'], { reflection })
+    assert.equal(readEvents(p.file).at(-1)!.data!.state, 'running')
+    assert.match(last.out, /5 \/ 5 · ticked The slowest 15/)
+    assert.match(last.out, /Every step is ticked\. `workpad task done goldens faster "<note>"` ends it/)
+
+    // shown: the plan with its ticks folded in, on the command line and from the route
+    const shown = await run(p, task().commands!.show!, ['goldens', 'faster'])
+    assert.equal(`${shown.out}\n`, taskOf(readEvents(p.file), 'goldens', 'faster')!.text)
+    assert.match(
+      shown.out,
+      /- \[x\] Setup in-process :when\[\d{4}-\d\d-\d\d \d\d:\d\d\]\n\n {2}Commands a test runs go to one host process per file\.\n\n {2}<details><summary>How it went<\/summary>\n\n {2}\*\*Happened:\*\*/,
+    )
+    await assert.rejects(run(p, task().commands!.show!, ['goldens', 'other']), /other on goldens has no plan/)
+    const hooks = (await task({ checkEvery: 3_600_000 }).setup!({
+      project: { name: 'test', dir: p.dir, wp: p.wp },
+    } as PluginContext))!
+    const get = hooks.routes!['GET /*']!
+    const res = await get(new Request('http://localhost/api/task/goldens/faster'), {} as RouteContext)
+    assert.equal(res.status, 200)
+    assert.match(res.headers.get('content-type')!, /^text\/markdown/)
+    assert.equal(await res.text(), `${shown.out}\n`)
+    assert.equal((await get(new Request('http://localhost/api/task/goldens/nope'), {} as RouteContext)).status, 404)
+  } finally {
+    fine.close()
+  }
 })

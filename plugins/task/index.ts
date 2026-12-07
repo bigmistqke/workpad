@@ -1,8 +1,9 @@
 // Task lists: how far a long piece of work is, an event in the page's log and nothing in its text.
 // The agent doing the work moves it with `workpad task move <page> <id> …` and ends it with `task
 // done` or `task failed`, each of which appends an event and never edits the page; the id is only a
-// name for the work. Its steps, when it has them, are a file of their own, `.workpad/tasks/<id>.md`
-// (tasks.ts): `task new` writes it, `task tick` ticks a step and moves the task list. It shows where
+// name for the work. Its steps, when it has them, are in the log too (tasks.ts): `task new` appends
+// a plan, `task tick` a tick of one of its steps and moves the task list, `task show` prints the plan
+// with its ticks folded in, and `GET /api/task/<page>/<id>` serves that markdown. It shows where
 // events show: a quiet toast on its page (client.ts), `workpad status`, the overview's line. See
 // README.md; where each one stands is read from the log by state.ts, here, on the command line and in
 // the browser alike.
@@ -15,6 +16,7 @@ import path from 'node:path'
 import { definePlugin, html, type Command, type CommandContext, type Plugin } from '@bigmistqke/workpad'
 import { appendEvent, handle, handledIds, read } from '@bigmistqke/workpad/log'
 import { builtinPublic } from '../../src/package.ts'
+import { route } from '../../src/routes.ts'
 import {
   MINUTE,
   NUDGER,
@@ -32,7 +34,7 @@ import {
   parseMove,
   taskListsOf,
 } from './state.ts'
-import { countOf, missingParts, stamp, stepsOf, tasksFile, tick } from './tasks.ts'
+import { PLAN, TICK, missingParts, openLines, planOf, replanProblems, stepsOf, taskOf, titleKey } from './tasks.ts'
 
 export interface TaskOptions {
   /** a running task list without an update this long is stale, in ms (default 15 minutes) */
@@ -82,9 +84,7 @@ const end = (state: 'done' | 'failed'): Command => ({
   args: '<page|file> <id> ["<note>"]',
   run(ctx) {
     const { page, id, rest } = target(ctx, `workpad task ${state} <page> <id> "<note>"`, false)
-    const tasks = readTasks(ctx.project.wp, id)
-    const data = ended(state, rest)
-    move(ctx, page, id, tasks == null ? data : { ...data, ...countOf(tasks) })
+    move(ctx, page, id, ended(state, rest))
   },
 })
 
@@ -97,6 +97,14 @@ export default function task(options: TaskOptions = {}): Plugin {
       [UPDATE]: {
         description:
           'a task list moved (`workpad task move`, `done`, `failed`, `tick`): `{ id, n, total, note, eta, state }`, `n` and `total` null without a count, `eta` seconds from it, `state` running, done or failed',
+      },
+      [PLAN]: {
+        description:
+          "a task list's steps planned (`workpad task new`): `{ id, text }`, the markdown of a `:::timeline` holding a task list. The latest of its page and id is its plan",
+      },
+      [TICK]: {
+        description:
+          "a step of a task list ticked (`workpad task tick`): `{ id, step, reflection }`, `step` its title in the plan; its time and author are the event's",
       },
       [STALE]: {
         handOut: true,
@@ -118,6 +126,22 @@ export default function task(options: TaskOptions = {}): Plugin {
       watches.set(file, timer)
       return {
         client: 'client.js',
+        routes: {
+          // a task list as it is read, its plan with its ticks folded in: for a page to show it
+          'GET /*': route(
+            {
+              description:
+                'a task list as it is read, `/api/task/<page>/<id>`: its plan with its ticks folded in, as markdown',
+            },
+            req => {
+              const parts = new URL(req.url).pathname.split('/').slice(3).map(decodeURIComponent)
+              const id = parts.pop() ?? ''
+              const steps = parts.length ? taskOf(read(file).events, parts.join('/'), id) : null
+              if (!steps) return new Response(`no task list ${id} with a plan on ${parts.join('/')}\n`, { status: 404 })
+              return new Response(steps.text, { headers: { 'content-type': 'text/markdown; charset=utf-8' } })
+            },
+          ),
+        },
         // when it counts as stale, for the page to grey it at the same time
         slots: () =>
           options.staleAfter != null
@@ -128,69 +152,75 @@ export default function task(options: TaskOptions = {}): Plugin {
     commands: {
       move: {
         description:
-          'move a task list on a page, named by an id of your choosing: how far (`287/1413`), a note, and `--eta`. With a tasks file its count is the ticked steps. Appends an event; the page is left as it is',
+          'move a task list on a page, named by an id of your choosing: how far (`287/1413`), a note, and `--eta`. With a plan (`task new`) its count is the ticked steps. Appends an event; the page is left as it is',
         args: '<page|file> <id> [<n>/<total>] "<note>"',
         options: { eta: { type: 'string?', value: 'time', description: 'the time left: 20m, 90s, 1h30m' } },
         run(ctx) {
           const { page, id, rest } = target(ctx, 'workpad task move <page> <id> [<n>/<total>] "<note>" [--eta 20m]')
-          const tasks = readTasks(ctx.project.wp, id)
-          // with a tasks file, the count is its ticked steps: a count given is left out
-          if (tasks != null && parseCount(rest[0]!)) {
-            console.error(`workpad: ${id} has a tasks file: its count is the ticked steps, not ${rest[0]}`)
+          // with a plan, the count is its ticked steps: a count given is left out
+          if (planOf(read(ctx.eventsFile).events, page, id) && parseCount(rest[0]!)) {
+            console.error(`workpad: ${id} has a plan: its count is the ticked steps, not ${rest[0]}`)
             rest.shift()
           }
-          const data = parseMove(rest, (ctx.options.eta as string | undefined) ?? null)
-          move(ctx, page, id, tasks == null ? data : { ...data, ...countOf(tasks) })
+          move(ctx, page, id, parseMove(rest, (ctx.options.eta as string | undefined) ?? null))
         },
       },
       done: end('done'),
       failed: end('failed'),
       new: {
         description:
-          "write a task list's steps, `.workpad/tasks/<id>.md`: a `:::timeline` holding a task list, a heading and a description above it if you like. Checked as `workpad check` checks a page; nothing is written on a problem",
-        args: '<id>',
-        options: { file: { type: 'string', value: 'file|-', description: 'the markdown: a file, or - for standard input' } },
+          "plan a task list's steps on a page: a `:::timeline` holding a task list, a heading and a description above it if you like. Appends a `task:plan` event; checked as `workpad check` checks a page, and against the steps ticked so far, and nothing is appended on a problem",
+        args: '<page|file> <id>',
+        options: {
+          file: { type: 'string', value: 'file|-', description: 'the markdown: a file, or - for standard input' },
+        },
         async run(ctx) {
-          const [id, ...extra] = ctx.positionals
-          if (!id || extra.length || ctx.options.file === undefined)
-            throw new Error('usage: workpad task new <id> --file <file|->')
-          if (!isTaskId(id)) throw new Error(ID_RULE(id))
+          if (ctx.options.file === undefined || ctx.positionals.length !== 2)
+            throw new Error('usage: workpad task new <page> <id> --file <file|->')
+          const { page, id } = target(ctx, 'workpad task new <page> <id> --file <file|->', false)
           const source = readInput(ctx.options.file as string, 'file')
-          const problems = await tasksProblems(ctx, id, source)
+          const before = planOf(read(ctx.eventsFile).events, page, id)
+          const problems = [
+            ...(await tasksProblems(ctx, page, source)),
+            ...replanProblems(source, before?.ticks ?? new Map()),
+          ]
           if (problems.length) {
             process.exitCode = 1
-            console.error(`workpad: nothing written; the tasks of ${id}:\n${problems.map(p => `  ${p}`).join('\n')}`)
+            console.error(`workpad: nothing appended; the plan of ${id}:\n${problems.map(p => `  ${p}`).join('\n')}`)
             return
           }
-          const file = tasksFile(ctx.project.wp, id)
-          const had = fs.existsSync(file)
-          fs.mkdirSync(path.dirname(file), { recursive: true })
-          fs.writeFileSync(file, source.endsWith('\n') ? source : `${source}\n`)
-          const { n, total } = countOf(source)
+          appendEvent(ctx.eventsFile, { page, type: PLAN, data: { id, text: source } }, 'cli', ctx.agent)
+          const { n, total } = taskOf(read(ctx.eventsFile).events, page, id)!
           console.log(
-            `${had ? 'replaced' : 'wrote'} ${path.relative(process.cwd(), file) || file}: ${n} / ${total} ticked. \`workpad task move <page> ${id} "<note>"\` shows it on a page, counted from it; \`workpad task tick ${id} "<title>" --reflection -\` ticks a step`,
+            `${before ? 'replanned' : 'planned'} ${id} on ${page}: ${n} / ${total} ticked. \`workpad task move ${page} ${id} "<note>"\` shows it, counted from it; \`workpad task tick ${page} ${id} "<title>" --reflection -\` ticks a step`,
           )
         },
       },
       tick: {
         description:
-          "tick a step of a task list by its title: `[x]`, when, and the reflection (**Happened:**, **Why different:**, **Next:**) folded under it; moves the task list, and prints the steps still open",
-        args: '<id> <title>',
+          'tick a step of a task list by its title, with its reflection (**Happened:**, **Why different:**, **Next:**): appends a `task:tick` event, moves the task list, and prints the steps still open',
+        args: '<page|file> <id> <title>',
         options: {
           reflection: {
             type: 'string?',
             value: 'file|-',
-            description: 'the after-action reflection: **Happened:**, **Why different:** and **Next:**; a file, or - for standard input',
+            description:
+              'the after-action reflection: **Happened:**, **Why different:** and **Next:**; a file, or - for standard input',
           },
-          eta: { type: 'string?', value: 'time', description: 'the time left, as `workpad task move` takes it: 20m, 90s, 1h30m' },
+          eta: {
+            type: 'string?',
+            value: 'time',
+            description: 'the time left, as `workpad task move` takes it: 20m, 90s, 1h30m',
+          },
         },
         run(ctx) {
-          const [id, ...words] = ctx.positionals
-          const title = words.join(' ').trim()
-          if (!id || !title) throw new Error('usage: workpad task tick <id> <title> --reflection <file|->')
-          if (!isTaskId(id)) throw new Error(ID_RULE(id))
-          const source = readTasks(ctx.project.wp, id)
-          if (source == null) throw new Error(`${id} has no tasks: \`workpad task new ${id} --file -\` writes them`)
+          const usage = 'workpad task tick <page> <id> <title> --reflection <file|->'
+          const { page, id, rest } = target(ctx, usage)
+          const title = rest.join(' ').trim()
+          if (!title) throw new Error(`usage: ${usage}`)
+          const plan = planOf(read(ctx.eventsFile).events, page, id)
+          if (!plan)
+            throw new Error(`${id} on ${page} has no plan: \`workpad task new ${page} ${id} --file -\` plans its steps`)
           if (ctx.options.reflection == null)
             throw new Error(
               `a tick needs its reflection: --reflection - with **Happened:**, **Why different:** and **Next:**, each a line`,
@@ -201,27 +231,39 @@ export default function task(options: TaskOptions = {}): Plugin {
             throw new Error(
               `the reflection lacks ${missing.map(m => `**${m}:**`).join(', ')}: it has three parts, each a line, **Happened:**, **Why different:** and **Next:**. Nothing was ticked`,
             )
-          const next = tick(source, title, reflection, stamp(new Date()))
-          fs.writeFileSync(tasksFile(ctx.project.wp, id), next)
-          const step = stepsOf(source).steps.find(s => s.title.toLowerCase() === title.replace(/\s+/g, ' ').toLowerCase())!
-          // the task list of that id moved last, on whichever page
-          const latest = [...taskListsOf(read(ctx.eventsFile).events).values()]
-            .filter(p => p.id === id)
-            .sort((a, b) => b.ts.localeCompare(a.ts))[0]
-          if (latest) {
-            const data = parseMove([`ticked ${step.title}`], (ctx.options.eta as string | undefined) ?? null)
-            move(ctx, latest.page, id, { ...data, ...countOf(next) })
-          } else {
-            const { n, total } = countOf(next)
-            console.log(`ticked "${step.title}": ${n} / ${total}`)
-            console.error(`workpad: task list ${id} is on no page yet: \`workpad task move <page> ${id} "<note>"\` shows it`)
-          }
-          const open = openLines(next)
+          const { steps } = stepsOf(plan.text)
+          const step = steps.find(s => titleKey(s.title) === titleKey(title))
+          if (!step)
+            throw new Error(
+              `no step titled "${title}". The steps:\n${steps.map(s => `  ${'  '.repeat(s.depth)}${s.title}`).join('\n')}`,
+            )
+          if (plan.ticks.has(titleKey(step.title))) throw new Error(`"${step.title}" is ticked already`)
+          appendEvent(
+            ctx.eventsFile,
+            { page, type: TICK, data: { id, step: step.title, reflection: reflection.trim() } },
+            'cli',
+            ctx.agent,
+          )
+          const data = parseMove([`ticked ${step.title}`], (ctx.options.eta as string | undefined) ?? null)
+          move(ctx, page, id, data)
+          const open = openLines(taskOf(read(ctx.eventsFile).events, page, id)!.text)
           console.log(
             open.length
               ? `Still open:\n${open.join('\n')}`
-              : `Every step is ticked. \`workpad task done ${latest?.page ?? '<page>'} ${id} "<note>"\` ends it`,
+              : `Every step is ticked. \`workpad task done ${page} ${id} "<note>"\` ends it`,
           )
+        },
+      },
+      show: {
+        description:
+          'print a task list as it is read: its latest plan, each ticked step `[x]` with its time and its reflection',
+        args: '<page|file> <id>',
+        run(ctx) {
+          const { page, id } = target(ctx, 'workpad task show <page> <id>', false)
+          const steps = taskOf(read(ctx.eventsFile).events, page, id)
+          if (!steps)
+            throw new Error(`${id} on ${page} has no plan: \`workpad task new ${page} ${id} --file -\` plans its steps`)
+          console.log(steps.text.replace(/\n$/, ''))
         },
       },
     },
@@ -229,22 +271,16 @@ export default function task(options: TaskOptions = {}): Plugin {
   })
 }
 
-/** A task list's tasks file, or null when it has none. */
-function readTasks(wp: string, id: string): string | null {
-  try {
-    return fs.readFileSync(tasksFile(wp, id), 'utf8')
-  } catch {
-    return null
-  }
-}
-
 /**
- * Move task list `id` on `page`: append its update, answer the nudges about it, and print where it
- * stands.
+ * Move task list `id` on `page`: append its update (counted from its plan when it has one), answer
+ * the nudges about it, and print where it stands.
  */
 function move(ctx: CommandContext, page: string, id: string, data: Record<string, unknown>) {
   const before = read(ctx.eventsFile).events
-  const event = appendEvent(ctx.eventsFile, { page, type: UPDATE, data: { id, ...data } }, 'cli', ctx.agent)
+  // with a plan, its count is the ticked steps
+  const steps = taskOf(before, page, id)
+  const counted = steps ? { ...data, n: steps.n, total: steps.total } : data
+  const event = appendEvent(ctx.eventsFile, { page, type: UPDATE, data: { id, ...counted } }, 'cli', ctx.agent)
   // moving it answers the nudges about it
   for (const e of openNudges(before, page, id, handledIds(before))) handle(ctx.eventsFile, e, ctx.agent)
   const p = taskListsOf([...before, event]).get(keyOf(page, id))!
@@ -259,23 +295,17 @@ function readInput(from: string, option: string): string {
 }
 
 /**
- * What is wrong in a tasks file: its shape (a `:::timeline` holding a task list, each step titled
- * once), then what a page's render says of it, from the project's server, as `workpad check` asks.
+ * What is wrong in a plan: its shape (a `:::timeline` holding a task list, each step titled once),
+ * then what a render on its page says of it, from the project's server, as `workpad check` asks.
  */
-export async function tasksProblems(ctx: CommandContext, id: string, source: string): Promise<string[]> {
+export async function tasksProblems(ctx: CommandContext, page: string, source: string): Promise<string[]> {
   const { problems } = stepsOf(source)
   const res = await fetch(`${await ctx.server()}/api/blocks`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-workpad-token': ctx.token },
-    body: JSON.stringify({ page: `-/${path.relative(ctx.project.dir, tasksFile(ctx.project.wp, id))}`, texts: [source] }),
+    body: JSON.stringify({ page, texts: [source] }),
   })
   const out = (await res.json().catch(() => ({}))) as { problems?: string[][]; error?: string }
   if (!res.ok) throw new Error(`the server couldn't check it: ${out.error ?? res.statusText}`)
   return [...new Set([...problems, ...(out.problems?.[0] ?? [])])]
 }
-
-/** The steps not ticked, as lines: `  - [ ] Title`, a sub step a level in. */
-const openLines = (source: string) =>
-  stepsOf(source)
-    .steps.filter(s => s.checked !== true)
-    .map(s => `  ${'  '.repeat(s.depth)}- [ ] ${s.title}`)

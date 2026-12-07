@@ -1,15 +1,18 @@
-// A task list's steps: `.workpad/tasks/<id>.md`, a `:::timeline` whose steps are a task list (see
-// the timeline's README), with a heading and a description above it if the agent likes. Its count is
-// the ticked steps out of all of them, at any depth. `workpad task new` writes it, `workpad task
-// tick` ticks a step by its title, with a reflection folded under it. Text in, text out: the
-// commands (index.ts) read and write the file.
-import path from 'node:path'
-import { parseMarkdown, type MdNode } from '../../src/pages/markdown.ts'
+// A task list's steps, in the log: its plan is a `task:plan` event `{ id, text }` on its page, the
+// markdown of a `:::timeline` whose steps are a task list (see the timeline's README), with a heading
+// and a description above it if the agent likes. Each step ticked is a `task:tick` event `{ id, step,
+// reflection }`, whose time and author are the event's own. The list as it is read is the latest
+// plan with the ticks folded in (taskOf): each ticked step `[x]`, its `:when[<the tick's time>]`, and
+// its reflection folded under it. Its count is the ticked steps out of all of them, at any depth, and
+// its title the plan's first heading. `workpad task new` appends a plan, `workpad task tick` a tick
+// (index.ts).
+import { parseMarkdown, titleText, type MdNode } from '../../src/pages/markdown.ts'
+import type { WpEvent } from '../../src/define.ts'
 
-/** The folder of the tasks files, in the project's `.workpad/`. */
-export const tasksDir = (wp: string) => path.join(wp, 'tasks')
-/** A task list's tasks file, by its id. */
-export const tasksFile = (wp: string, id: string) => path.join(tasksDir(wp), `${id}.md`)
+/** A task list's plan: `{ id, text }`, the markdown of its steps. The latest of its page and id is the plan. */
+export const PLAN = 'task:plan'
+/** A step of a task list ticked: `{ id, step, reflection }`, `step` the step's title as the plan has it. */
+export const TICK = 'task:tick'
 
 export interface Step {
   /** the title line's words: without its marker, its box and its `:when` */
@@ -23,14 +26,15 @@ export interface Step {
 
 /** A list item's marker and the space after it: `- `, `  1. ` */
 const MARKER = /^(\s*(?:[-*+]|\d+[.)])[ \t]+)(\[[ xX]\][ \t]*)?/
+const WHEN = /[ \t]*:when\[[^\]]*\]/g
+const REFLECTION_OPEN = /^\s*<details><summary>How it went<\/summary>/
+const REFLECTION_CLOSE = /<\/details>\s*$/
+
+/** A title as a step is found by: spaces run together, any case. */
+export const titleKey = (title: string) => title.replace(/\s+/g, ' ').trim().toLowerCase()
 
 /** The title words of the line a step starts on. */
-const titleOf = (line: string) =>
-  line
-    .replace(MARKER, '')
-    .replace(/:when\[[^\]]*\]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
+const titleOf = (line: string) => line.replace(MARKER, '').replace(WHEN, '').replace(/\s+/g, ' ').trim()
 
 /** The first `:::timeline` in the tree, at any depth. */
 function timelineIn(node: MdNode): MdNode | null {
@@ -46,7 +50,7 @@ const blank = (n: MdNode) =>
   (n.type === 'text' && !String(n.value ?? '').trim()) ||
   (n.type === 'html' && /^\s*<!--[\s\S]*-->\s*$/.test(String(n.value ?? '')))
 
-/** The steps of a tasks file, in order, sub steps after their step; and what is wrong in it. */
+/** The steps of a plan, in order, sub steps after their step; and what is wrong in it. */
 export function stepsOf(source: string): { steps: Step[]; problems: string[] } {
   const lines = source.split('\n')
   const timeline = timelineIn(parseMarkdown(source))
@@ -70,9 +74,9 @@ export function stepsOf(source: string): { steps: Step[]; problems: string[] } {
   const seen = new Set<string>()
   for (const s of steps) {
     if (!s.title) problems.push('a step without a title: its first line is its title')
-    else if (seen.has(s.title.toLowerCase()))
+    else if (seen.has(titleKey(s.title)))
       problems.push(`two steps titled "${s.title}": \`workpad task tick\` finds a step by its title`)
-    seen.add(s.title.toLowerCase())
+    seen.add(titleKey(s.title))
   }
   return { steps, problems }
 }
@@ -81,6 +85,12 @@ export function stepsOf(source: string): { steps: Step[]; problems: string[] } {
 export function countOf(source: string): { n: number; total: number } {
   const { steps } = stepsOf(source)
   return { n: steps.filter(s => s.checked === true).length, total: steps.length }
+}
+
+/** The text of a plan's first heading, or null without one. */
+export function titleOfPlan(source: string): string | null {
+  const heading = (parseMarkdown(source).children ?? []).find(n => n.type === 'heading')
+  return (heading && titleText(heading.children ?? [])) || null
 }
 
 /** The parts a reflection must have, each a line that starts with its name and a colon. */
@@ -102,43 +112,187 @@ export function stamp(date: Date): string {
   return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())} ${p(date.getHours())}:${p(date.getMinutes())}`
 }
 
+// ---- the plan and its ticks ---------------------------------------------------------------------
+
+/** A step ticked: its `task:tick`. */
+export interface Tick {
+  /** the step's title, as the plan had it when it was ticked */
+  step: string
+  reflection: string
+  /** the event's time, and who ticked it */
+  ts: string
+  by: string | null
+}
+
+/** A task list's latest plan and its ticks (by titleKey), from the log; null without a plan. */
+export function planOf(events: WpEvent[], page: string, id: string): { text: string; ticks: Map<string, Tick> } | null {
+  let text: string | null = null
+  const ticks = new Map<string, Tick>()
+  for (const e of events) {
+    if (e.page !== page || e.from !== 'cli' || e.data?.id !== id) continue
+    if (e.type === PLAN && typeof e.data.text === 'string') text = e.data.text
+    else if (e.type === TICK && typeof e.data.step === 'string')
+      ticks.set(titleKey(e.data.step), {
+        step: e.data.step,
+        reflection: typeof e.data.reflection === 'string' ? e.data.reflection : '',
+        ts: e.ts,
+        by: e.by ?? null,
+      })
+  }
+  return text == null ? null : { text, ticks }
+}
+
 /**
- * The tasks file with the step titled `title` ticked: `[x]`, a `:when[<at>]` at the end of its
- * line, and the reflection folded in a `<details>` under its description, before its sub steps.
- * Throws when there is no such step (saying which there are) or it is ticked already.
+ * The lines of a step's own part: its first line, and its end (a line index, exclusive): before its
+ * sub steps, else past its last line.
  */
-export function tick(source: string, title: string, reflection: string, at: string): string {
-  const { steps } = stepsOf(source)
-  const want = title.replace(/\s+/g, ' ').trim().toLowerCase()
-  const step = steps.find(s => s.title.toLowerCase() === want)
-  if (!step)
-    throw new Error(
-      `no step titled "${title}". The steps:\n${steps.map(s => `  ${'  '.repeat(s.depth)}${s.title}`).join('\n')}`,
-    )
-  if (step.checked === true) throw new Error(`"${step.title}" is ticked already`)
-  const lines = source.split('\n')
+function partOf(step: Step) {
   const first = step.node.position.start.line - 1
-  const line = lines[first]!
-  const marker = MARKER.exec(line)!
-  const indent = ' '.repeat(marker[1]!.length)
-  lines[first] = `${marker[1]}[x] ${line.slice(marker[0].length).trimEnd()} :when[${at}]`
-  // under its description: before its sub steps, else at its end
   const sub = (step.node.children ?? []).find((c: MdNode) => c.type === 'list')
-  const end = sub ? sub.position.start.line - 1 : step.node.position.end.line
-  // the description's last line, past the blank lines before its sub steps
-  let after = end
-  while (after > first + 1 && !lines[after - 1]!.trim()) after--
-  const body = reflection.trim().split('\n')
-  const folded = [
-    '',
-    `${indent}<details><summary>How it went</summary>`,
-    '',
-    ...body.map(l => (l.trim() ? `${indent}${l}` : '')),
-    '',
-    `${indent}</details>`,
-    // an HTML block runs to a blank line: one before the sub steps
-    ...(sub ? [''] : []),
-  ]
-  lines.splice(after, sub ? end - after : 0, ...folded)
+  return { first, end: sub ? sub.position.start.line - 1 : step.node.position.end.line, sub: !!sub }
+}
+
+/** Take a step's `:when` and its folded reflection out of `lines`, in place; its new end. */
+function bareStep(lines: string[], step: Step): number {
+  let { first, end } = partOf(step)
+  lines[first] = lines[first]!.replace(WHEN, '')
+  for (let i = first + 1; i < end; i++) {
+    if (!REFLECTION_OPEN.test(lines[i]!)) continue
+    let j = i
+    while (j < end - 1 && !REFLECTION_CLOSE.test(lines[j]!)) j++
+    // and the blank line before it
+    const from = i > first + 1 && !lines[i - 1]!.trim() ? i - 1 : i
+    lines.splice(from, j + 1 - from)
+    end -= j + 1 - from
+    break
+  }
+  return end
+}
+
+/**
+ * The plan with each ticked step folded in: `[x]`, a `:when[<at>]` at the end of its line, and the
+ * reflection in a `<details>` under its description, before its sub steps. What a step already had
+ * of these (a plan written from `workpad task show`) is replaced.
+ */
+export function fold(
+  plan: string,
+  ticks: Map<string, Tick>,
+  at: (tick: Tick) => string = t => stamp(new Date(t.ts)),
+): string {
+  const lines = plan.split('\n')
+  // the last step first: what changes is at or below a step's first line, so those above keep their place
+  for (const step of stepsOf(plan).steps.toReversed()) {
+    const tick = ticks.get(titleKey(step.title))
+    if (!tick) continue
+    const { first, sub } = partOf(step)
+    const end = bareStep(lines, step)
+    const line = lines[first]!
+    const marker = MARKER.exec(line)!
+    const indent = ' '.repeat(marker[1]!.length)
+    lines[first] = `${marker[1]}[x] ${line.slice(marker[0].length).trimEnd()} :when[${at(tick)}]`
+    // the description's last line, past the blank lines before its sub steps
+    let after = end
+    while (after > first + 1 && !lines[after - 1]!.trim()) after--
+    const body = tick.reflection.trim().split('\n')
+    const folded = [
+      '',
+      `${indent}<details><summary>How it went</summary>`,
+      '',
+      ...body.map(l => (l.trim() ? `${indent}${l}` : '')),
+      '',
+      `${indent}</details>`,
+      // an HTML block runs to a blank line: one before the sub steps
+      ...(sub ? [''] : []),
+    ]
+    lines.splice(after, sub ? end - after : 0, ...folded)
+  }
   return lines.join('\n')
+}
+
+/** A task list as it is read: the plan with its ticks folded in, its count and its title. */
+export interface TaskSteps {
+  /** the folded markdown, for showing */
+  text: string
+  /** the plan's first heading, or null */
+  title: string | null
+  n: number
+  total: number
+}
+
+/** The task list `id` on `page` as it is read, from the log: its plan with its ticks folded in; null without a plan. */
+export function taskOf(events: WpEvent[], page: string, id: string): TaskSteps | null {
+  const plan = planOf(events, page, id)
+  if (!plan) return null
+  const text = fold(plan.text, plan.ticks)
+  return { text, title: titleOfPlan(plan.text), ...countOf(text) }
+}
+
+/**
+ * What is wrong with `plan` as a new plan, given the ticks so far: a ticked step it drops or leaves
+ * unticked (found by title), and a step `[x]` that no tick ticked.
+ */
+export function replanProblems(plan: string, ticks: Map<string, Tick>): string[] {
+  const { steps } = stepsOf(plan)
+  const byKey = new Map(steps.map(s => [titleKey(s.title), s]))
+  const problems: string[] = []
+  for (const [key, tick] of ticks) {
+    const step = byKey.get(key)
+    if (!step) problems.push(`it drops "${tick.step}", which is ticked: a ticked step stays in the plan`)
+    else if (step.checked !== true) problems.push(`it unticks "${step.title}": a ticked step stays \`[x]\``)
+  }
+  for (const s of steps)
+    if (s.checked === true && !ticks.has(titleKey(s.title)))
+      problems.push(
+        `"${s.title}" is \`[x]\` but no tick ticked it: \`workpad task tick\` ticks it, with its reflection`,
+      )
+  return problems
+}
+
+/** The steps not ticked, as lines: `  - [ ] Title`, a sub step a level in. */
+export const openLines = (folded: string) =>
+  stepsOf(folded)
+    .steps.filter(s => s.checked !== true)
+    .map(s => `  ${'  '.repeat(s.depth)}- [ ] ${s.title}`)
+
+// ---- from a tasks file --------------------------------------------------------------------------
+
+/**
+ * A tasks file of an older workpad (`.workpad/tasks/<id>.md`, the plan with its ticks written in) as
+ * what the log holds now: the plan, without the `:when` and the reflections of its ticked steps, and
+ * a tick for each `[x]` step, at its `:when` (else `fallback`) with its reflection.
+ */
+export function fromTasksFile(
+  source: string,
+  fallback: Date,
+): { plan: string; ticks: { step: string; reflection: string; ts: string }[] } {
+  const lines = source.split('\n')
+  const ticks: { step: string; reflection: string; ts: string }[] = []
+  for (const step of stepsOf(source).steps.toReversed()) {
+    if (step.checked !== true) continue
+    const { first, end } = partOf(step)
+    const when = /:when\[([^\]]*)\]/.exec(lines[first]!)?.[1]
+    const time =
+      when && /^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(when.trim()) ? new Date(when.trim().replace(' ', 'T')) : fallback
+    let reflection = ''
+    const open = lines.slice(first + 1, end).findIndex(l => REFLECTION_OPEN.test(l))
+    if (open >= 0) {
+      const body: string[] = []
+      for (let i = first + 1 + open; i < end; i++) {
+        body.push(lines[i]!)
+        if (REFLECTION_CLOSE.test(lines[i]!)) break
+      }
+      const indent = MARKER.exec(lines[first]!)![1]!.length
+      reflection = body
+        .join('\n')
+        .replace(REFLECTION_OPEN, '')
+        .replace(REFLECTION_CLOSE, '')
+        .split('\n')
+        .map(l => l.slice(Math.min(indent, l.length - l.trimStart().length)))
+        .join('\n')
+        .trim()
+    }
+    bareStep(lines, step)
+    ticks.unshift({ step: step.title, reflection, ts: (Number.isNaN(time.getTime()) ? fallback : time).toISOString() })
+  }
+  return { plan: lines.join('\n'), ticks }
 }
