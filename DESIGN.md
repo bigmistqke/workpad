@@ -673,7 +673,7 @@ that name, so two plugins can't collide:
   address: the site makes them. Its data goes in `.workpad/<name>/`.
 
 The built-in plugins are in `plugins/<name>/`: ansi, alert, chat, code,
-comments, details, draft, form (with its input blocks), grid, iframe,
+comments, details, dock, draft, form (with its input blocks), grid, iframe,
 lightbox, mermaid, quiet, tabs and window. Every project has them (`builtins()` in `plugins/index.ts`); a
 config's `plugins` add to them, and one with a built-in's name replaces it
 in its place, so options are given by replacing (`code({ themes })`, from
@@ -1634,7 +1634,7 @@ interface above; in the browser, the page module (`src/client/page/`).
 
    Docking is something the reader asks for, sometimes handy, never
    needed: ↘ lifts the chat's window to the bottom right, above the page's
-   bar (`src/client/page/dock.ts`), where it stays while the page
+   bar (the dock plugin, `plugins/dock/`), where it stays while the page
    scrolls, to keep talking while reading elsewhere (say, while the agent
    adds sketches further up). Its place in the page is a slim bar, "in
    the dock"; a click on it, or ↘ again, brings it back, as does the
@@ -1646,7 +1646,7 @@ interface above; in the browser, the page module (`src/client/page/`).
    (`data-wp-dockable`, a capability it states, as HTML's `draggable`
    does), and the dock renders its ↘ once on the page as a window button,
    `<template data-wp-window-button for="[data-wp-dockable]">`
-   (`src/pages/dock.ts`), and its ↖ and ✕ as another, for the docked
+   (`plugins/dock/buttons.ts`, in the dock's `overlay` slot), and its ↖ and ✕ as another, for the docked
    window (`for="[data-wp-dockable][data-wp-docked]"`, `--undock-to` and
    `--undock`). The page copies each such template into the bar
    (`.wp-window-buttons`) of every window its `for` matches
@@ -1658,8 +1658,11 @@ interface above; in the browser, the page module (`src/client/page/`).
    `command="--dock"` and `commandfor` the chat window's id; a finished
    question's chat opened in place sends its window `--undock` first, which
    puts it back only if it is docked. Whether a chat is docked they read off
-   its window, `data-wp-docked`, which the dock sets. Only the page's
-   start-up imports `dock.ts`. The core's part knows only
+   its window, `data-wp-docked`, which the dock sets. Nothing imports the
+   dock: it is a plugin, and the core keeps only its names
+   (`data-wp-dockable`, `data-wp-docked`, `--dock`, `--undock`,
+   `--wp-dock-top`); as `data-wp-docked` changes, the page shows the
+   window's fold open and copies its buttons in. The core's part knows only
    "a template is copied into the bars it is for", never what the button
    does; another plugin offering a button on windows adds one more
    template. The copying is the browser's: a chat's window is an island

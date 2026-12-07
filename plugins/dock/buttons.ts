@@ -1,13 +1,13 @@
-// The dock's buttons (the browser's side: src/client/page/dock.ts), rendered once on every page as
-// window buttons: the page copies each into the bar of every window its `for` matches, with
-// `commandfor` set to that window's id (src/client/page/window-buttons.ts). A press sends its
-// command to the window; the dock takes it.
+// The dock's buttons (the browser's side: client.ts), rendered once on every page as window buttons,
+// in the dock's element of the `overlay` slot (index.ts): the page copies each into the bar of every
+// window its `for` matches, with `commandfor` set to that window's id
+// (src/client/page/window-buttons.ts). A press sends its command to the window; the dock takes it.
 //   ↘ on every window that states it can be docked (`data-wp-dockable`, a chat's: plugins/chat):
 //     `--dock`, into the dock; again, back
 //   ↖ and ✕ on the docked window (`data-wp-docked`), which is the dock: `--undock-to`, back to its
 //     place on the page and there; `--undock`, back
-import { html, raw } from '../html.ts'
-import { CLOSE_ICON, DOCK_ICON } from '../icons.ts'
+import { html, raw } from '../../src/html.ts'
+import { CLOSE_ICON, DOCK_ICON } from '../../src/icons.ts'
 
 export const DOCK_BUTTON = html`<template data-wp-window-button for="[data-wp-dockable]"
   ><button
@@ -17,6 +17,7 @@ export const DOCK_BUTTON = html`<template data-wp-window-button for="[data-wp-do
     data-wp-frame="dock-button"
     command="--dock"
     commandfor=""
+    aria-pressed="false"
     title="Dock it: keep it at the bottom right while you scroll"
     aria-label="dock"
   >${raw(DOCK_ICON)}</button

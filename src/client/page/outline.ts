@@ -18,16 +18,17 @@
 // finished question opens again around it), the messages they came for marked. A docked chat's
 // line shows it in the dock. On hover of a line with a chat, its ↘ docks that chat, or puts it
 // back, as the chat's own ↘ on the page does: it is a button that sends `--dock` to the chat's window
-// (dock.ts takes it), and whether the chat is docked is read off its window (`data-wp-docked`). The
+// (plugins/dock takes it), and whether the chat is docked is read off its window (`data-wp-docked`). The
 // panel closes on a pick. It is the browser's own popover (auto): Esc and a click outside close it.
-// Opened after the docked chat, which is a popover too (dock.ts), it is drawn above it.
+// Opened after the docked chat, which is a popover too (plugins/dock), it is drawn above it.
 import type { Api, FormState } from '../../define.ts'
 import { html, raw } from '../../html.ts'
 import { CHAT_ICON, QUESTION_ICON } from '../../icons.ts'
 import { jumpTo } from '../scroll'
 import { bottomBar } from './bar'
 import { liftToasts } from './lift'
-import { chatsOf, jumpToWaiting, openInPlace, question } from './waiting'
+import { chatsOf, jumpToWaiting, openInPlace } from './waiting'
+import { question } from './question'
 import { unfoldTo } from './window'
 import { windowId } from './window-buttons'
 
@@ -190,7 +191,7 @@ const chatCount = (chat: Chat) =>
 
 /**
  * The ↘ of a line with a chat: docks it, or puts it back, sending `--dock` to its window as the
- * window's own ↘ does (dock.ts); shown on hover, or while it is docked.
+ * window's own ↘ does (plugins/dock); shown on hover, or while it is docked.
  */
 function dockButton(chat: Chat | undefined) {
   if (!chat) return html`<span></span>`

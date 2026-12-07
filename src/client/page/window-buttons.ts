@@ -1,5 +1,5 @@
 // A window's buttons from elsewhere: a plugin that offers an action on other plugins' windows (the
-// dock's ↘, src/pages/dock.ts) renders its button once on the page, as a template:
+// dock's ↘, plugins/dock/buttons.ts) renders its button once on the page, as a template:
 //
 //   <template data-wp-window-button for="[data-wp-dockable]">
 //     <button type="button" class="wp-window-button" command="--dock" commandfor>…</button>
@@ -103,7 +103,14 @@ export function trackWindowButtons(api: Api) {
       applyWindowButtons()
     })
   }
-  new MutationObserver(queue).observe(document.body, { childList: true, subtree: true })
+  // and as a window says it can be docked, or is (`data-wp-dockable`, `data-wp-docked`: the dock's
+  // buttons are for those, plugins/dock)
+  new MutationObserver(queue).observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['data-wp-dockable', 'data-wp-docked'],
+  })
   api.onRendered(applyWindowButtons)
   applyWindowButtons()
 }

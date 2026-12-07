@@ -9,7 +9,7 @@
 // chevron in front of the title, or a click on the bar's empty part or its title, folds it and
 // unfolds it; a parked form (marked data-wp-parked by the core) starts folded. The bar's other
 // controls keep their own meaning, and so does a bar that has one already: a docked chat's, which
-// shows whole in the dock (dock.ts), and a chat opened under a finished question (waiting.ts folds
+// shows whole in the dock (plugins/dock), and a chat opened under a finished question (waiting.ts folds
 // it back). A decided
 // question (marked data-wp-decided) folds its own way, to its card (waiting.ts), and is not folded
 // here; which decided question the reader unfolded is kept here too, with the others (`decidedOpen`).
@@ -137,7 +137,7 @@ export function applyFolds() {
     const fold = foldOf(win)
     if (!fold) continue
     // a decided question folds to its card instead (waiting.ts): shown, it is unfolded; a chat a
-    // finished question opened under it shows whole, and so does a docked one (dock.ts), its fold
+    // finished question opened under it shows whole, and so does a docked one (plugins/dock), its fold
     // kept for when it is back
     const folded =
       !win.hasAttribute('data-wp-decided') &&
@@ -216,6 +216,13 @@ export function trackWindows(api: Api) {
   document.addEventListener('wp-reveal', e => unfoldTo(e.target as Element))
   // a chat drawn (plugins/chat): its fold
   document.addEventListener('wp-chat-window', () => applyFolds())
+  // a window docked or back (`data-wp-docked`, set by whatever docks windows: plugins/dock): it shows
+  // whole while docked, its fold kept for when it is back
+  new MutationObserver(applyFolds).observe(document.body, {
+    attributes: true,
+    attributeFilter: ['data-wp-docked'],
+    subtree: true,
+  })
   document.addEventListener('click', e => {
     const win = (e.target as Element).closest?.('[data-wp-maximize]')?.closest<HTMLElement>('.wp-window')
     if (!win) return

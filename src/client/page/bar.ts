@@ -1,7 +1,7 @@
 // The page's bar, at the bottom right of the window: one floating pill holding what waits for the
 // reader, side by side (open questions, unread, not received, new: cycle.ts, each shown only while
 // it counts something), then a rule and ☰, which opens the page's table of contents above it (outline.ts).
-// A chat the reader docked (dock.ts) stands above it too. What is in it is the callers'; this
+// A chat the reader docked (plugins/dock) stands above it too. What is in it is the callers'; this
 // makes the bar once, the first time it is asked for, in the page's root, after its content.
 import { STRUCTURE_ICON } from '../../icons.ts'
 

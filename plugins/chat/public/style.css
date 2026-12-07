@@ -18,7 +18,7 @@
   margin-bottom: calc(-1 * var(--space-lg));
 }
 /* A chat as a window where it is (client.tsx): the page's window (base.css .wp-window), its bar
-   with its name, how many are unread, and ↘, which docks it (dock.ts), lit while it is there. On its
+   with its name, how many are unread, and ↘, which docks it (plugins/dock), lit while it is there. On its
    own it is framed; in a form, a band across the form's window. */
 .wp-chat-window {
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
@@ -268,7 +268,7 @@ html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
 .wp-chat-window[data-form] > .wp-window-bar > .wp-window-name {
   align-items: center;
 }
-/* Docked (src/client/page/dock.ts lifts the window to the bottom right, base.css): its messages take
+/* Docked (plugins/dock lifts the window to the bottom right, base.css): its messages take
    what the dock has room for and scroll, their end handing nothing to the page, the box under them.
    Of any height too: the page doesn't scroll what is in the dock */
 .wp-chat-window[data-wp-docked] > .wp-chat-home {

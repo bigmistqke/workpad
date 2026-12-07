@@ -9,12 +9,12 @@
 // a title bar with its title, how many of its messages are unread (the badge, only while there are
 // any), and the buttons other plugins offer on it (`.wp-window-buttons`): the dock's ↘, as the chat
 // says it can be docked (`data-wp-dockable`), which lifts the window itself to the bottom right,
-// above the page's bar (src/client/page/dock.ts), where it stays while the page scrolls. Its title is
+// above the page's bar (plugins/dock), where it stays while the page scrolls. Its title is
 // its label, else its name: in a form, its own name in it (`pick`, not `logger/pick`; the form's own
 // chat, the form's name). The window carries it (`data-title`), so the dock, ☰ and a finished
 // question's bars name it the same. In a form its bar shows a speech bubble instead of the title (the
 // form's bar names the question), its title on hover and to a screen reader. Under the bar, every one
-// of its messages and the box to reply in. Docked (dock.ts marks it `data-wp-docked`), it is the same
+// of its messages and the box to reply in. Docked (plugins/dock marks it `data-wp-docked`), it is the same
 // window, its messages scrolling in it, as when maximized (style.css); the dock leaves a slim bar of its
 // own in its place. Its chevron, last in the bar, folds it to its bar and unfolds it
 // (src/client/page/window.ts).
@@ -364,7 +364,7 @@ function Chat(props: ChatProps) {
     if (on) document.dispatchEvent(new CustomEvent('wp-chat-maximize', { detail: win }))
     // off, it is back at the newest message
   }
-  // docked (the dock marks the window, src/client/page/dock.ts): its messages scroll in it
+  // docked (the dock marks the window, plugins/dock): its messages scroll in it
   const docked = () => win!.hasAttribute('data-wp-docked')
   onSettled(() => {
     win!.dispatchEvent(new CustomEvent('wp-chat-window', { bubbles: true }))

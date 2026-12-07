@@ -24,6 +24,7 @@ import { applyFolds, decidedOpen, setDecidedOpen } from './window'
 import { sendCommand, windowId } from './window-buttons'
 import { ago } from './time'
 import { QUESTIONS_HASH, UNREAD_HASH, WAITING_HASH } from './elsewhere'
+import { question } from './question'
 
 let main: HTMLElement
 let api: Api
@@ -53,7 +54,7 @@ const unreadIds = () => api.attention().flatMap(i => (i.kind === 'read' && !isVe
 
 /**
  * Where an unread message is on the page: its own element (also one its chat's window leaves out, or one
- * of the docked chat, which the dock shows: page/dock.ts), else the one holding it.
+ * of the docked chat, which the dock shows: plugins/dock), else the one holding it.
  */
 function messageTarget(id: string): HTMLElement | null {
   const own = document.querySelector<HTMLElement>(`[data-wp-message="${CSS.escape(id)}"]`)
@@ -96,7 +97,7 @@ let dismissed: Set<string> | null = null
 // (plugins/form); folded, it shows instead its card: a bar (the chevron, ✓, the question's first
 // sentence, how it was decided when that says more than the ✓, "received by …"),
 // the answer after a ↳, and a bar at its foot for each of its chats (base.css .wp-window-foot): its
-// name and how many of its messages are unread, or "in the dock" while it is docked (page/dock.ts
+// name and how many of its messages are unread, or "in the dock" while it is docked (plugins/dock
 // marks it). The window holds none of their messages: the chats stay in the form, hidden, so an
 // agent's new message counts on its bar and in ☰, as for any chat, and opens nothing. A click on a
 // chat's bar opens that chat under the card, there to read and answer (docked: back from the dock).
@@ -117,21 +118,6 @@ let dismissed: Set<string> | null = null
 function decidedBy(name: string, state: FormState, last: WpEvent | null | undefined): string | null {
   if (state === 'settled') return settleOf(name, api.events())?.id ?? 'settled'
   return last?.id ?? null
-}
-
-/** The question a form asks, short: the title in its bar, else its first block's first sentence. */
-export function question(form: HTMLFormElement) {
-  const own = '.wp-folded, .wp-form-bar, .wp-form-held, .wp-form-settled, .wp-form-status, .wp-form-chat'
-  const body = form.querySelector<HTMLElement>(':scope > .wp-fold > .wp-form-body') ?? form
-  const first =
-    form.querySelector<HTMLElement>(':scope > .wp-fold > .wp-form-bar .wp-window-title') ??
-    [...body.children].find(
-      (el): el is HTMLElement => el instanceof HTMLElement && !el.matches(own) && !!el.textContent?.trim(),
-    )
-  const text = (first?.textContent ?? '').replace(/\s+/g, ' ').trim()
-  // up to and with the first "?" or "." that ends a sentence
-  const sentence = /^.*?[?.](?=\s|$)/.exec(text)?.[0] ?? text
-  return sentence.length > 160 ? `${sentence.slice(0, 160)}…` : sentence
 }
 
 /** A form's chats, in their order in it: its own and those written in it (plugins/form). */
@@ -204,7 +190,7 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
     let bar = el.querySelector<HTMLElement>(`:scope > .wp-folded-chat[data-chat="${CSS.escape(chat)}"]`)
     if (!bar) {
       // the bar opens the chat here; its ↘ docks it, sending `--dock` to the chat's window as the
-      // window's own ↘ does (dock.ts) (a button can't hold another: two, side by side)
+      // window's own ↘ does (plugins/dock) (a button can't hold another: two, side by side)
       bar = document.createElement('div')
       bar.className = 'wp-window-foot wp-folded-chat'
       bar.dataset.chat = chat
@@ -227,7 +213,7 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
     // the count of the question's own chat reads as a note, not as a title (base.css)
     bar.toggleAttribute('data-wp-own', own)
     badge(bar.querySelector<HTMLElement>('.wp-unread-badge')!, fresh)
-    // "in the dock" while it is there, as its window says it (dock.ts marks both)
+    // "in the dock" while it is there, as its window says it (plugins/dock marks both)
     const docked = win.hasAttribute('data-wp-docked')
     bar.toggleAttribute('data-wp-docked', docked)
     // open here: its window shows under the card instead (base.css)
@@ -631,7 +617,7 @@ function lateAnswers(): WpEvent[] {
 /**
  * Where the late answers are on the page, top to bottom: a form's line goes to its form; one in a chat
  * that doesn't show it (a finished question's) to itself, which shows it, and so does one in the
- * docked chat, where it is (page/dock.ts).
+ * docked chat, where it is (plugins/dock).
  */
 function lateTargets(): HTMLElement[] {
   return [
@@ -713,7 +699,7 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     const win = bar ? chatsOf(form).find(w => w.dataset.chat === bar.dataset.chat) : undefined
     if (bar && !win) return
     if (win) {
-      // out of the dock first, if it is there (dock.ts)
+      // out of the dock first, if it is there (plugins/dock)
       sendCommand(win, '--undock')
       // it opens where its bar was, under the reader's pointer: the page doesn't move
       openInPlace(win)
@@ -751,7 +737,7 @@ export function trackWaiting(root: HTMLElement, core: Api) {
   main.addEventListener('change', picked)
   // going to a finished question (☰, a link to it): it unfolds. To one of its chats (#chat:…), or to
   // a message in one (#message:…, a pill's jump): that chat opens under the card, there to read. One
-  // in the dock shows there (page/dock.ts), and no wp-reveal comes from it (scroll.ts). Told by wp-reveal, not folded in a <details> as
+  // in the dock shows there (plugins/dock), and no wp-reveal comes from it (scroll.ts). Told by wp-reveal, not folded in a <details> as
   // a window's question is (page/window.ts): what the card hides is the whole form but the card, and
   // of a chat opened under it everything beside the way to it, at every depth (base.css,
   // data-wp-path), which no one <details> holds. So the browser's search and a #fragment don't reach
@@ -775,6 +761,10 @@ export function trackWaiting(root: HTMLElement, core: Api) {
   })
   // a form's chat drawn: its bar knows it
   document.addEventListener('wp-chat-window', () => show())
+  // a chat docked or back (its window's `data-wp-docked`, plugins/dock): its bar says so
+  new MutationObserver(records => {
+    if (records.some(r => (r.target as Element).matches('.wp-chat-window'))) show()
+  }).observe(main, { attributes: true, attributeFilter: ['data-wp-docked'], subtree: true })
   api.forms.on(show)
   // a message read, or a new one
   api.events.on(() => show())

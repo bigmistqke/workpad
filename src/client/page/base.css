@@ -1359,7 +1359,7 @@ form[data-wp-just-sent] .wp-folded-how {
   border-radius: 0 0 var(--radius, 6px) var(--radius, 6px);
 }
 /* a chat's bar: the part that opens it here, then its ↘, which docks it (lit while it is there, as
-   its window's: dock.ts marks it) */
+   its window's: plugins/dock marks it) */
 .wp-folded-chat {
   padding-top: 0;
   padding-bottom: 0;
@@ -2477,7 +2477,7 @@ a.wp-board-task:is(:hover, :focus-visible) .wp-board-task-text {
    rows and the inbox menu (open questions, unread messages), the page's bar (cycle.ts) and the lines
    of ☰ (outline.ts).
    .wp-unread-badge: the number alone, where what it counts is already named, a chat's unread
-   messages (dock.ts badge()): the docked chat's bar, a chat window's bar, a finished question's bar
+   messages (badge.ts): the docked chat's bar, a chat window's bar, a finished question's bar
    for it. Only while there are any; in a bar, right-aligned, left of its ↘ */
 .wp-unread-badge,
 .wp-count-pill {
@@ -2540,126 +2540,9 @@ button.wp-count-pill:is(:hover, :focus-visible) {
   height: 11px;
   flex: none;
 }
-/* The docked window (dock.ts): the window itself, lifted into the top layer (a manual popover), at
-   the bottom right above the bar, where it stays while the page scrolls; its messages scroll inside
-   it, never the page. Framed whatever it is on the page (a band across a form's window there), and
-   drawn whatever hides its place (display !important: a finished question hides all its form but
-   its card that way) */
-.wp-window[data-wp-docked]:popover-open {
-  position: fixed;
-  inset: auto 16px var(--wp-above-bar) auto;
-  margin: 0;
-  padding: 0;
-  width: min(28rem, calc(100vw - 32px));
-  height: auto;
-  max-height: min(36rem, calc(100vh - var(--wp-nav-height, 0px) - var(--wp-inset-bottom, 0px) - 90px));
-  box-sizing: border-box;
-  display: flex !important;
-  flex-direction: column;
-  visibility: visible;
-  border: var(--hairline) solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg);
-  color: var(--text);
-  box-shadow: var(--shadow-pop);
-  overflow: hidden;
-}
-/* its bar at its top, not stuck under the page's header */
-.wp-window[data-wp-docked]:popover-open > .wp-window-bar {
-  position: relative;
-  top: auto;
-  flex: none;
-  cursor: auto;
-}
-/* named as in ☰ (a form's own chat by its question, dock.ts data-wp-dock-title): that name only */
-.wp-window[data-wp-docked] > .wp-window-bar > .wp-window-name[data-wp-dock-title] > * {
-  display: none;
-}
-.wp-window[data-wp-docked] > .wp-window-bar > .wp-window-name[data-wp-dock-title]::before {
-  content: attr(data-wp-dock-title);
-  color: var(--text);
-  font: var(--wp-window-title-weight) var(--wp-window-title-size) / 1.35 var(--wp-window-title-font);
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* in the dock: ↖ and ✕ (src/pages/dock.ts), not its ↘, its chevron or what fills the view from the
-   page */
-.wp-window[data-wp-docked] > .wp-window-bar :is([data-wp-dock], .wp-window-fold, [data-wp-chat-maximize]) {
-  display: none;
-}
-.wp-dock-close > svg {
-  width: 15px;
-  height: 15px;
-}
-/* The way to the docked window where something hides its place (dock.ts marks it data-wp-dock-path):
-   the top layer draws it whatever its ancestors do to its place, but not under one with no box or
-   whose content is skipped. Under a folded details, a part hidden until found and a finished
-   question's form, that way is drawn with no box of its own, and all beside it hidden: what hides it
-   looks as it did */
-details:not([open])[data-wp-dock-path]::details-content {
-  display: contents;
-  content-visibility: visible;
-}
-[hidden='until-found'][data-wp-dock-path] {
-  content-visibility: visible;
-  /* where the browser hides it as plain `hidden` (no until-found: Safari), no box, as below */
-  display: contents !important;
-}
-:is(details:not([open]), [hidden='until-found']) [data-wp-dock-path][data-wp-dock-path] {
-  display: contents !important;
-}
-:is(details:not([open]), [hidden='until-found'])[data-wp-dock-path] > :not(summary, [data-wp-dock-path], [data-wp-docked]),
-:is(details:not([open]), [hidden='until-found']) [data-wp-dock-path] > :not([data-wp-dock-path], [data-wp-docked]) {
-  display: none !important;
-}
-/* in a finished question, beside the way to another of its chats opened under it (data-wp-path,
-   waiting.ts), which stays as it is */
-form[data-wp-folded] [data-wp-dock-path]:not([data-wp-path])[data-wp-dock-path] {
-  display: contents !important;
-}
-form[data-wp-folded] [data-wp-dock-path]:not([data-wp-path])
-  > :not([data-wp-dock-path], [data-wp-docked], [data-wp-path], .wp-chat-window[data-wp-unfolded]) {
-  display: none !important;
-}
-/* In its place on the page, the dock's slim bar (dock.ts): its title, "in the dock", its unread
-   count and a lit ↘; a click on it brings the window back */
-.wp-dock-place {
-  display: block;
-  padding: 0;
-}
-.wp-dock-place-bar {
-  width: 100%;
-  border: 0;
-  border-radius: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.wp-dock-place-bar:hover {
-  color: var(--text);
-}
-.wp-dock-place-bar > .wp-window-button {
-  color: var(--accent);
-}
-.wp-dock-place-note {
-  font: var(--ui-small) / var(--ui-line-height) var(--sans);
-}
-.wp-dock-place-icon {
-  display: inline-grid;
-  place-items: center;
-  align-self: center;
-}
-.wp-dock-place-icon[hidden] {
-  display: none;
-}
-.wp-dock-place-icon > svg {
-  display: block;
-  width: 14px;
-  height: 14px;
-}
-
 /* The window: the one frame of workpad's boxes. A window around a block (src/pages/window.ts, the
    `:window` block, compose=window), a chat (plugins/chat), a form, open or finished (plugins/form,
-   waiting.ts) are each one; docked, a chat's window is lifted out of the page as it is (dock.ts):
+   waiting.ts) are each one; docked, a chat's window is lifted out of the page as it is (plugins/dock):
      .wp-window          the frame
      .wp-window-bar      the bar on top: .wp-window-name (its .wp-window-title), then
                          .wp-window-state (a word in --wp-window-state-color) or a chat's

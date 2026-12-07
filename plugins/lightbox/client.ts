@@ -62,7 +62,7 @@ function open(scope: Element, picture: HTMLImageElement) {
     else if (target.closest('.wp-lightbox-close') || target === overlay || target.matches('.wp-lightbox-stage')) close()
   })
   place?.append(overlay)
-  // in the top layer, as the docked chat is (src/client/page/dock.ts): opened after it, above it
+  // in the top layer, as the docked chat is (plugins/dock): opened after it, above it
   overlay.popover = 'manual'
   if (overlay.isConnected) overlay.showPopover()
   show()

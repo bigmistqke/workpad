@@ -802,7 +802,7 @@ style: session.css
 [data-wp-frame] { display: none }
 ```
 
-The built-in plugins are alert, ansi, badge, chat, code, columns, comments, details, draft,
+The built-in plugins are alert, ansi, badge, chat, code, columns, comments, details, dock, draft,
 forge, form, grid, iframe, lightbox, mermaid, quiet, tabs, task, timeline, toc and window: every
 project has them, and `workpad docs` shows how to write each. A config's `plugins` add to
 them, and one with a built-in's name replaces it. The table of contents (`toc`) shows on a page

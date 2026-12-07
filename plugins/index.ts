@@ -10,6 +10,7 @@ import code from './code/index.ts'
 import columns from './columns/index.ts'
 import comments from './comments/index.ts'
 import details from './details/index.ts'
+import dock from './dock/index.ts'
 import forge from './forge/index.ts'
 import form from './form/index.ts'
 import action from './action/index.ts'
@@ -29,6 +30,8 @@ import task from './task/index.ts'
 
 export function builtins(): Plugin[] {
   return [
+    // first: its stylesheet was the core's, before the others'
+    dock(),
     alert(),
     chat(),
     code(),

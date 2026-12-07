@@ -1,4 +1,4 @@
-// The docked chat is its own window, lifted into the top layer (src/client/page/dock.ts): the top
+// The docked chat is its own window, lifted into the top layer (plugins/dock): the top
 // layer draws it whatever its place does, but not under an ancestor that hides what it holds. Each
 // place that hides a chat keeps it drawn in the dock, and looks as it did: a folded <details>, a tab
 // not showing (hidden until found, or `same-height`, hidden by visibility), a finished question, and

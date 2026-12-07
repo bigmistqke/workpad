@@ -11,7 +11,7 @@
 // Find-in-page and a #fragment, and `reveal` the same way, both telling its owner by `beforematch`.
 // The rest is told by `wp-reveal`: a closed details (a window folded to its bar is one:
 // page/window.ts), a finished question's chat (page/waiting.ts). What is in the top layer (an open
-// popover: the docked chat, page/dock.ts) is drawn whatever hides its place: only what hides it
+// popover: the docked chat, plugins/dock) is drawn whatever hides its place: only what hides it
 // inside the popover is shown, and it is gone to where it is, the page left still. Something drawn
 // after the page (a chat's messages) is waited for a moment. The page's own hashes (`#wp-waiting`)
 // are left to theirs.
@@ -102,7 +102,7 @@ export function scrollToTarget(root: ParentNode, where: string): boolean {
  * it otherwise (a folded window, a finished question, tabs of the same height) is told by `wp-reveal`
  * from it, which bubbles; so is what can say where to
  * go instead, in the event's detail (`to`: a comment's badge in the margin, plugins/comments). In an
- * open popover (the docked chat, page/dock.ts), only what is inside it: what hides its place outside
+ * open popover (the docked chat, plugins/dock), only what is inside it: what hides its place outside
  * doesn't hide it, and stays as it is.
  */
 export function reveal(target: HTMLElement): HTMLElement {
