@@ -68,5 +68,6 @@ details.wp-task-log > summary {
   position: static;
   display: block;
   font: var(--ui-tiny, 0.75rem) / 1.4 var(--sans);
-  letter-spacing: 0.03em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
