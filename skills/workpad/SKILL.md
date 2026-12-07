@@ -363,13 +363,17 @@ working folder, or absolute): `workpad append` uploads it.
   the decision in the form's place in one step, `--replace-with -` with
   the decision on standard input, as a callout (below). A settled form
   counts nowhere; if the user answers it after all, it is open again.
-- A decision written on a page (in a form's place, in the TL;DR, in a
-  section) goes in a success callout titled Decided, so it reads as
-  settled at a glance:
+- A decision written on a page goes in a success callout titled Decided,
+  so it reads as settled at a glance. The page's decisions sit at its top,
+  after the TL;DR and before the `---` that ends it:
 
   ```md
+  TL;DR Where things stand, and what's left to decide.
+
   > [!SUCCESS] Decided
   > A form in a chat message counts until you write after it in that chat.
+
+  ---
   ```
 - Waiting on something else (another merge request, a decision elsewhere):
   `workpad hold <file> <form> "waits for !2145"`. It shows held, with the
