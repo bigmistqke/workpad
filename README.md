@@ -685,8 +685,12 @@ and its blocks by attribute, not by class name:
 - `data-wp-frame="header"` the bar at the top, `bar` the bar at the bottom
   right, `outline` ☰'s panel, `dock` the docked chat, `toasts` the toasts
   at the top right, `dock-button` the ↘ in a chat's bar (the dock's, copied
-  into every window marked `data-wp-dockable`). `dock` exists once a
-  chat is docked and `toasts` once one is shown;
+  into every window marked `data-wp-dockable`), `gone` the folded
+  "No longer on this page" after the content, where plugins list what is
+  gone from the page (the chat plugin its chats whose form or block was
+  removed, the comments plugin its threads whose text was). `dock` exists
+  once a chat is docked and `toasts` once one is shown; `gone` shows only
+  while something is listed in it;
 - `data-block="<block name>"` on every block (`data-block="form"`,
   `data-block="alert"`, ...).
 

@@ -20,6 +20,8 @@ test('each part of the frame has its data-wp-frame, and one rule hides them all'
   assert.deepEqual(await on('header'), ['wp-nav'])
   assert.deepEqual(await on('bar'), ['wp-bar'])
   assert.deepEqual(await on('outline'), ['wp-outline'])
+  assert.deepEqual(await on('gone'), ['wp-frame-gone'])
+  assert.equal(await frame('gone').isVisible(), false, 'nothing is gone from the page: not shown')
   await until('a ↘', () => frame('dock-button').count())
   assert.deepEqual(await on('dock'), [], 'no dock until a chat is docked')
   await frame('dock-button').first().click()

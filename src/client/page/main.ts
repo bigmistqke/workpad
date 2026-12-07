@@ -21,6 +21,7 @@ import { trackWindowButtons } from './window-buttons'
 import { trackHeadingLinks } from './heading-link'
 import { trackDock } from './dock'
 import { trackOutline } from './outline'
+import { trackGone } from './gone'
 import { html } from '../../html.ts'
 
 interface Island {
@@ -598,6 +599,8 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   trackHeadingLinks(main)
   trackWindows(core)
   trackWindowButtons(core)
+  // what is no longer on the page, after its content: shown while a plugin lists something in it
+  trackGone(root)
   // the bar at the bottom right: what waits (above), ☰ for the page's contents, the docked chat
   if (!isDir) {
     trackDock(main, core)

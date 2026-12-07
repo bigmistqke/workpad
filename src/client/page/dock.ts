@@ -165,7 +165,9 @@ function reveal(e: Event) {
 }
 
 export function trackDock(root: HTMLElement, core: Api) {
-  main = root
+  // the reading area: the content, and what is no longer on it after it (page/gone.ts), whose chats
+  // dock too
+  main = root.closest<HTMLElement>('.wp-body') ?? root
   api = core
   current = stored()
   panel = document.createElement('section')

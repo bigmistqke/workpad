@@ -91,6 +91,7 @@ const before = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCU
 const textOf = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim()
 
 /** The page's own `##` and `###` (direct children of main, as base.css numbers them). */
+const readingArea = () => main.closest<HTMLElement>('.wp-body') ?? main
 const headingEls = () => [...main.querySelectorAll<HTMLElement>(':scope > h2, :scope > h3')]
 
 /** The page's own `##` and `###`, with their numbers as the page shows them. */
@@ -125,7 +126,8 @@ function contents(): Line[] {
   // headings, questions and chats of their own, in the page's order
   const items: { el: HTMLElement; line?: Line }[] = [
     ...headings().map(line => ({ el: line.el, line })),
-    ...[...main.querySelectorAll<HTMLElement>('form[name], .wp-chat-window[data-chat]:not([data-form])')]
+    // in the reading area: the content, and what is no longer on it after it (page/gone.ts)
+    ...[...readingArea().querySelectorAll<HTMLElement>('form[name], .wp-chat-window[data-chat]:not([data-form])')]
       .filter(ofPage)
       .map(el => ({ el })),
   ]

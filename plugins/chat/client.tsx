@@ -22,7 +22,8 @@ import { createEffect, createMemo, createSignal, For, getOwner, Loading, onSettl
 import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from './index'
 import type { ClientApi, Delivery, Mount, WpEvent } from '@bigmistqke/workpad'
-import { chatsGone, GONE_BLOCK, THREAD_BLOCK } from './gone'
+import { Portal } from '@solidjs/web'
+import { chatsGone, THREAD_BLOCK } from './gone'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
@@ -791,7 +792,9 @@ function Bubble(props: { text: string; event?: WpEvent; quiet?: boolean }) {
 /**
  * The chats whose block is gone from the page (gone.ts), after its content: each drawn as a chat,
  * so what waits in it can be read and answered, with a button that removes it from the log, as
- * `workpad chat prune` does. Nothing while there are none.
+ * `workpad chat prune` does. Nothing while there are none. A section of its own, with its heading,
+ * in the page's folded place for what is no longer on it (`data-wp-frame="gone"`), where the core
+ * names it in the summary; where the page has no such place, where the island is.
  */
 function Gone() {
   const wp = useWorkpad()
@@ -805,7 +808,8 @@ function Gone() {
     return [...chatsGone(wp.events(), on).keys()].filter(name => !removed().has(name))
   })
   // what is outside this list: its own chats aren't the page's
-  const outside = (el: Element) => !el.closest(`[data-block="${GONE_BLOCK}"]`)
+  const outside = (el: Element) => !el.closest('.wp-chats-gone')
+  const place = document.querySelector<HTMLElement>('[data-wp-frame="gone"]')
   const look = () => {
     const islands = [...document.querySelectorAll(`[data-block="${THREAD_BLOCK}"]`)].filter(outside)
     // one not drawn yet (its island mounting, or a form just put back): asked again once it is
@@ -844,24 +848,29 @@ function Gone() {
   }
   return (
     <Show when={gone().length}>
-      {n => (
-        <section class="wp-chats-gone" aria-label="chats no longer on this page">
-          <p class="wp-chats-gone-title">
-            {n()} chat{n() === 1 ? '' : 's'} no longer on this page: {n() === 1 ? 'its' : 'their'} form or chat block
-            was removed. What was said is kept until you remove it.
-          </p>
-          <For each={gone()}>
-            {name => (
-              <div class="wp-chat-gone" data-chat-gone={name}>
-                <Chat chat={name} title={null} form={null} choices={[]} expand={false} />
-                <button type="button" class="wp-chat-gone-remove" onClick={() => remove(name)}>
-                  Remove this chat
-                </button>
-              </div>
-            )}
-          </For>
-        </section>
-      )}
+      {n => {
+        const list = (
+          <section class="wp-chats-gone">
+            <h3 class="wp-chats-gone-title">
+              {n()} chat{n() === 1 ? '' : 's'}
+            </h3>
+            <p class="wp-chats-gone-note">
+              {n() === 1 ? 'Its' : 'Their'} form or chat block was removed. What was said is kept until you remove it.
+            </p>
+            <For each={gone()}>
+              {name => (
+                <div class="wp-chat-gone" data-chat-gone={name}>
+                  <Chat chat={name} title={null} form={null} choices={[]} expand={false} />
+                  <button type="button" class="wp-chat-gone-remove" onClick={() => remove(name)}>
+                    Remove this chat
+                  </button>
+                </div>
+              )}
+            </For>
+          </section>
+        )
+        return place ? <Portal mount={place}>{list}</Portal> : list
+      }}
     </Show>
   )
 }

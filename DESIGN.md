@@ -710,6 +710,24 @@ the api. Unread is every unread message, and a chat whose block is gone is
 listed after the page by the chat plugin, so the core knows nothing of
 chats there.
 
+What is no longer on the page has one place, after its content: a folded
+`<details>` the core draws (`data-wp-frame="gone"`), into which each
+plugin puts a section of its own with a heading, found by that hook in the
+browser: the chat plugin its chats whose block is gone, the comments plugin
+its threads whose text is. The core reads no section's meaning. It shows
+the details while a section in it shows (not `hidden`), and its summary
+("No longer on this page") names the sections' first headings ("1 chat, 2
+comment threads"), so a plugin says its own count in its own words. The
+sections are laid out in a column by their CSS `order`, each plugin's
+stylesheet giving its own (chats 1, comment threads 2), so which plugin
+draws first doesn't move them; the summary follows that order. Going to
+something in it opens it as any details does (`jumpTo`, Find-in-page, a
+#fragment). The core sets `hidden` on it by script, beside the summary,
+rather than by a `:has()` rule, which WebKit doesn't always lay out again
+(the bar's rule, `page/bar.ts`). What finds the page's chats (☰, the dock,
+a window's fold) looks in the reading area, `.wp-body`, which holds the
+content and this place.
+
 ### Names a stylesheet can count on
 
 **A class names a kind of element; a data attribute carries a value or a
@@ -719,7 +737,7 @@ on data attributes:
 
 | | promise | examples |
 |---|---|---|
-| hooks: data attributes | documented, changed only as a breaking change | `data-block="chat"` on every block, `data-wp-frame="header"`, `"bar"`, `"outline"`, `"dock"`, `"toasts"`, `"dock-button"` |
+| hooks: data attributes | documented, changed only as a breaking change | `data-block="chat"` on every block, `data-wp-frame="header"`, `"bar"`, `"outline"`, `"dock"`, `"toasts"`, `"dock-button"`, `"gone"` |
 | class names: a structure | predictable from where they come from, not frozen | `wp-<plugin>-<part>` for a plugin's markup (`wp-chat-bubble`, `wp-form-option`), `wp-frame-<part>` for the frame, `wp-<name>` only for a short list of shared pieces (`wp-window`, `wp-window-bar`, `wp-count-pill`) |
 
 A page update keeps an element's `data-wp-*` attributes but not its
@@ -804,7 +822,10 @@ it), and so are replies (`comments:reply`) and closing a thread
 edits, and highlighted with the CSS Highlight API, so the page's markup
 never changes for them. A badge in the margin opens each open thread; it
 is filled when the agent spoke last, and has a dot while a reply in it is
-unread. How an agent answers is in its
+unread. A thread whose passage is gone, with nothing of where it was left
+to place it by, is listed with its quote in its own section of the folded
+"No longer on this page" after the content (`data-wp-frame="gone"`), its
+badge beside it (beside the summary while it is folded). How an agent answers is in its
 `docs()`, which `workpad docs` prints with the other plugins': a plugin
 documents what it sends to the log.
 
@@ -1515,8 +1536,9 @@ interface above; in the browser, the page module (`src/client/page/`).
 
    A chat no longer on the page (its form or block removed or renamed) keeps
    its talk in the log, and the chat plugin lists it after the page's
-   content (`::chats-gone`, which every page ends with), drawn as a chat,
-   until one of its name is back. Unread is every unread message, wherever
+   content (`::chats-gone`, which every page ends with, puts its section in
+   the folded "No longer on this page", `data-wp-frame="gone"`), drawn as a
+   chat, until one of its name is back. Unread is every unread message, wherever
    its chat is: the core doesn't ask which chats a page shows, so what the
    agent wrote in such a chat counts in the page's bar and the server's
    counts, and is read in that list. The list has a button that removes the

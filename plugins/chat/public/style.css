@@ -493,15 +493,14 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   color: var(--muted);
 }
 
-/* The chats whose block is gone from the page (gone.ts), listed after its content: a line saying
-   so, then each chat as a chat is, its remove button under it */
+/* The chats whose block is gone from the page (gone.ts), in the page's place for what is no longer
+   on it (data-wp-frame="gone"), first there: a heading, a line saying why, then each chat as a chat
+   is, its remove button under it */
 .wp-chats-gone {
-  margin-top: var(--gap-section);
-  padding-top: var(--gap-block);
-  border-top: var(--hairline) solid var(--border);
+  order: 1;
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
-.wp-chats-gone-title {
+.wp-chats-gone-note {
   margin: 0 0 var(--gap-block);
   color: var(--muted);
   font-size: var(--ui-small);

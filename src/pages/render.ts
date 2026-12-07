@@ -40,6 +40,16 @@ const THEME_SCRIPT = raw(
   `<script>try{const t=localStorage.getItem('wp-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;const b=new URLSearchParams(location.search).get('columns')||localStorage.getItem('wp-board');if(b==='project')document.documentElement.dataset.wpBoard=b}catch{}</script>`,
 )
 
+/**
+ * After the page's content, one folded place for what is no longer on the page (`data-wp-frame="gone"`):
+ * plugins put their own sections in it, each with a heading (the chat plugin its chats whose block is
+ * gone, the comments plugin its threads whose passage is). The core knows none of them: it shows the
+ * place while a section in it shows, and its summary names their headings (src/client/page/gone.ts).
+ */
+const GONE = html`<details class="wp-frame-gone" data-wp-frame="gone" hidden>
+  <summary>No longer on this page<span class="wp-frame-gone-counts"></span></summary>
+</details>`
+
 const CODE_LANG: Record<string, string> = {
   js: 'javascript',
   mjs: 'javascript',
@@ -959,12 +969,12 @@ export function createRender(
       title: out.title || page.id || ctx.project.name,
       head: html`${THEME_SCRIPT} ${links.map(href => html`<link rel="stylesheet" href="${href}" />`)}`,
       // the page's content is HTML already: markdown's output, or what was built above
-      // the reading area: the content, and what the browser lists after it (chats and comments no
-      // longer on the page), which go in it as the content's siblings
+      // the reading area: the content, and after it one folded place for what plugins list as no
+      // longer on the page (GONE), each its own section in it
       // after the content, the buttons a plugin offers on other plugins' windows (the dock's ↘),
       // which the browser copies into the bars they are for (src/client/page/window-buttons.ts)
       html: html`${nav}
-        <div class="wp-body"><main id="wp-main">${raw(out.html)}</main></div>
+        <div class="wp-body"><main id="wp-main">${raw(out.html)}</main>${GONE}</div>
         ${DOCK_BUTTON}`,
       // the client mounts `islands` and links `styles`
       data: { islands, styles: ownStyle ? [...styles, ownStyle] : styles, mtime: page.mtime },

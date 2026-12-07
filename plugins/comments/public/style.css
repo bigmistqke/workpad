@@ -231,29 +231,20 @@
   color: var(--wp-sending, #9a9fa7);
 }
 
-/* comments on text no longer on the page, with nothing of where it was left: listed after the
-   page's content, each quote with its badge beside it; a click opens the thread */
-.wp-orphan-comments-title {
-  margin: var(--gap-section) 0 var(--space-md);
-  color: var(--muted, #696e76);
-  font-size: var(--ui-small);
-}
-/* laid out as the page's content */
+/* comments on text no longer on the page, with nothing of where it was left: in the page's place
+   for what is no longer on it (data-wp-frame="gone"), after the chats there: a heading, a line
+   saying why, then each quote with its badge beside it; a click opens the thread */
 .wp-orphan-comments {
-  max-width: calc(var(--measure) + 66px);
-  margin: 0 auto;
-  position: relative;
-  left: calc(var(--wp-aside, 0px) / 2);
-  padding: 0 var(--space-2xl) 220px;
-  box-sizing: border-box;
+  order: 2;
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
 }
 .wp-orphan-comments[hidden] {
   display: none;
 }
-/* the page's bottom space goes below the list */
-main:has(~ .wp-orphan-comments:not([hidden])) {
-  padding-bottom: 0;
+.wp-orphan-comments-note {
+  margin: 0 0 var(--space-md);
+  color: var(--muted, #696e76);
+  font-size: var(--ui-small);
 }
 .wp-orphan-comments .wp-thread-quote {
   cursor: pointer;

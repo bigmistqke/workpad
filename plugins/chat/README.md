@@ -182,7 +182,8 @@ submit stays a choice.
 
 A chat is found by its name. Remove or rename a form or a chat block and its
 chat is no longer in its place, its talk kept in the log: the page lists it
-after its content, where its messages are read (one you write there is unread
+after its content, under "No longer on this page" (folded until opened; the
+unread pill and ☰ open it), where its messages are read (one you write there is unread
 like any other) and the reader can remove it. Bring it back under its name and
 the chat is in its place again. `workpad check` names each such chat (the chat
 plugin's `check`) until it is back or pruned. So rework a question in its form rather than replacing the

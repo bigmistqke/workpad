@@ -24,7 +24,7 @@ import { setAttr } from '../dom'
 
 // those that can fill it: the windows with the button (a chat's or a form's has none)
 const windows = () =>
-  [...document.querySelectorAll<HTMLElement>('#wp-main [data-wp-maximize]')].map(b =>
+  [...document.querySelectorAll<HTMLElement>('.wp-body [data-wp-maximize]')].map(b =>
     b.closest<HTMLElement>('.wp-window')!,
   )
 let maximized: number | null = null
@@ -71,12 +71,13 @@ function storeFolds() {
 
 const FOLDABLE = 'form.wp-form.wp-window, .wp-chat-window'
 /**
- * A window that folds: an open form's or a chat's on the page, one in a chat's messages too (a
- * question asked in the chat folds as one on the page does). Not the dock's copy of a chat's
+ * A window that folds: an open form's or a chat's on the page (in its reading area, .wp-body: its
+ * content and what is no longer on it, after it), one in a chat's messages too (a question asked in
+ * the chat folds as one on the page does). Not the dock's copy of a chat's
  * messages, outside the page: its window on the page is the one that folds.
  */
-const foldable = (el: Element | null): el is HTMLElement => !!el?.matches(FOLDABLE) && !!el.closest('#wp-main')
-const foldables = () => [...document.querySelectorAll<HTMLElement>(`#wp-main :is(${FOLDABLE})`)].filter(foldable)
+const foldable = (el: Element | null): el is HTMLElement => !!el?.matches(FOLDABLE) && !!el.closest('.wp-body')
+const foldables = () => [...document.querySelectorAll<HTMLElement>(`.wp-body :is(${FOLDABLE})`)].filter(foldable)
 
 /** Its key in what is kept: `form:<name>` or `chat:<name>`. */
 const keyOf = (win: HTMLElement) =>

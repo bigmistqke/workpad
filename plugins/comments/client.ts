@@ -72,7 +72,9 @@ new MutationObserver(() => {
 }).observe(popover, { childList: true, subtree: true, characterData: true })
 
 // Comments on text no longer on the page, with nothing of where it was left to place them by: listed
-// after the page's content, each with its quote, its badge beside it
+// after the page's content, each with its quote, its badge beside it. A section of its own, with its
+// heading, in the page's folded place for what is no longer on it (data-wp-frame="gone"), where the
+// core names it in the summary; where the page has no such place, right after the content
 const gone = document.createElement('section')
 gone.className = 'wp-orphan-comments'
 gone.hidden = true
@@ -254,8 +256,10 @@ function draw() {
       // nothing of there is left), still open until closed
       let top: number
       const row = gone.querySelector<HTMLElement>(`[data-row="${CSS.escape(t.id)}"]`)
+      // its row in a folded details: beside that details' summary
+      const beside = row && !row.checkVisibility() ? row.closest('details')?.querySelector(':scope > summary') : row
       if (rect) top = rect.top + scrollY
-      else if (row) top = row.getBoundingClientRect().top + scrollY
+      else if (beside) top = beside.getBoundingClientRect().top + scrollY
       else {
         const at = Math.round(was.get(t.id) ?? column.top)
         const n = detachedAt.get(at) ?? 0
@@ -274,15 +278,21 @@ function draw() {
 
 /** The list of comments with nowhere on the page left: drawn again only when they change. */
 function listGone(list: Thread[]) {
-  if (!gone.isConnected || gone.previousElementSibling !== main) main.after(gone)
+  const place = root.querySelector('[data-wp-frame="gone"]')
+  if (place) {
+    if (gone.parentElement !== place) place.append(gone)
+  } else if (!gone.isConnected || gone.previousElementSibling !== main) main.after(gone)
   const key = list.map(t => t.id).join(' ')
   if (key === goneKey) return
   goneKey = key
   gone.hidden = !list.length
   // built as elements: a quote keeps its whitespace (its style), so none may come from markup
-  const title = document.createElement('p')
+  const title = document.createElement('h3')
   title.className = 'wp-orphan-comments-title'
-  title.textContent = `${list.length} comment${list.length === 1 ? '' : 's'} on text no longer on this page`
+  title.textContent = `${list.length} comment thread${list.length === 1 ? '' : 's'}`
+  const note = document.createElement('p')
+  note.className = 'wp-orphan-comments-note'
+  note.textContent = `The text ${list.length === 1 ? 'it was' : 'they were'} on is no longer on this page.`
   const quotes = list.map(t => {
     const quote = document.createElement('blockquote')
     quote.className = 'wp-thread-quote'
@@ -290,7 +300,7 @@ function listGone(list: Thread[]) {
     quote.textContent = String(t.comment.data.quote ?? '')
     return quote
   })
-  gone.replaceChildren(...(list.length ? [title, ...quotes] : []))
+  gone.replaceChildren(...(list.length ? [title, note, ...quotes] : []))
 }
 
 /** Called after the page re-rendered, and whenever the log changed. */

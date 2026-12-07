@@ -1,5 +1,6 @@
 // A chat whose block is gone from the page (its form rewritten away) is listed after the page's
-// content, drawn as a chat: what the agent writes in it is unread like any message, and is read
+// content, in the folded "No longer on this page" (data-wp-frame="gone") with the comment threads
+// whose text is gone, each kind under its own heading; drawn as a chat: what the agent writes in it is unread like any message, and is read
 // there. Its button removes it from the log, as `workpad chat prune` does. The form back, its chat is
 // under it again and the list is empty.
 import { test } from 'node:test'
@@ -25,10 +26,19 @@ test('a chat whose form is gone is listed after the page, unread until read ther
   )
   assert.equal(await page.locator('.wp-chats-gone').count(), 0, 'no list while its form is there')
 
+  assert.equal(await page.locator('[data-wp-frame="gone"]').isVisible(), false, 'nothing gone: no details')
+
   proj.page('q', '# Q\n\nThe question is gone.\n')
+  const place = page.locator('[data-wp-frame="gone"]')
   const listed = page.locator('.wp-chats-gone .wp-chat-gone[data-chat-gone=pick]')
+  await listed.waitFor({ state: 'attached' })
+  await place.waitFor({ state: 'visible' })
+  assert.equal(await place.evaluate(d => (d as HTMLDetailsElement).open), false, 'folded')
+  assert.equal(await listed.isVisible(), false, 'folded away')
+  assert.equal((await page.locator('.wp-chats-gone-title').textContent())?.trim(), '1 chat')
+  assert.match((await place.locator(':scope > summary').textContent()) ?? '', /^No longer on this page\s*1 chat$/)
+  await place.locator(':scope > summary').click()
   await listed.waitFor({ state: 'visible' })
-  assert.match(await page.locator('.wp-chats-gone-title').textContent() ?? '', /1 chat no longer on this page/)
   assert.match(await listed.locator('.wp-chat-window[data-chat=pick]').textContent() ?? '', /about pick/)
   // after the page's content: below its text
   assert.ok(
@@ -55,6 +65,7 @@ test('a chat whose form is gone is listed after the page, unread until read ther
     page.evaluate(() => !!document.querySelector('form[name=pick] .wp-chat')?.textContent?.includes('still here') || null),
   )
   await until('the list empty', async () => (await page.locator('.wp-chats-gone').count()) === 0 || null)
+  await until('no details', async () => !(await place.isVisible()) || null)
   assert.deepEqual(errors, [])
 })
 
@@ -76,10 +87,22 @@ test('an unread message in a chat whose form is gone is counted, and its remove 
   assert.equal(await pill.getAttribute('aria-label'), 'unread: 1', 'counted though its form is gone')
   await until('a count in the tab title', async () => /^\(/.test(await page.title()) || null)
 
-  // the pill goes to it: in the list after the page
+  // the pill goes to it: in the list after the page, which it unfolds, and lands on the message
+  const place = page.locator('[data-wp-frame="gone"]')
+  await place.waitFor({ state: 'visible' })
+  assert.equal(await place.evaluate(d => (d as HTMLDetailsElement).open), false, 'folded until gone to')
   await pill.click()
   const listed = page.locator('.wp-chat-gone[data-chat-gone=pick]')
   await listed.waitFor({ state: 'visible' })
+  assert.equal(await place.evaluate(d => (d as HTMLDetailsElement).open), true, 'unfolded')
+  const message = proj.events().findLast(e => e.type === 'chat:message')!
+  await until('the message in view', () =>
+    page.evaluate(id => {
+      const el = document.querySelector(`.wp-chat-gone [data-wp-message="${id}"]`)
+      const r = el?.getBoundingClientRect()
+      return (!!r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight) || null
+    }, message.id),
+  )
 
   // removed: asked first; then out of the list, the log and the count
   page.once('dialog', d => d.accept())
@@ -87,5 +110,53 @@ test('an unread message in a chat whose form is gone is counted, and its remove 
   await until('out of the log', () => proj.events().every(e => e.data?.chat !== 'pick' && e.type !== 'pick/1') || null)
   await until('out of the list', async () => (await page.locator('.wp-chats-gone').count()) === 0 || null)
   await until('no longer counted', () => pill.isHidden())
+  await until('no details', async () => !(await place.isVisible()) || null)
+  assert.deepEqual(errors, [])
+})
+
+test('a gone chat and a gone comment thread share one folded details: two headings, chats first, both counted', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { q: '# Q\n\nRewritten: no form here.\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  say(proj, 'q', 'pick', 'about pick')
+  say(proj, 'q', 'other', 'about other')
+  // a comment on text that is gone, with nothing of where it was left
+  proj.cli(
+    'append',
+    '--page',
+    'q',
+    '--type',
+    'comments:new',
+    '--data',
+    JSON.stringify({ quote: 'a passage long gone', before: 'nothing like it', after: 'here at all', block: 50, text: 'hm' }),
+  )
+  await page.goto(proj.url('q'))
+  const place = page.locator('[data-wp-frame="gone"]')
+  await until('both listed', async () =>
+    (await place.locator('.wp-chat-gone').count()) === 2 && (await place.locator('.wp-orphan-comments [data-row]').count()) === 1
+      ? true
+      : null,
+  )
+  await place.waitFor({ state: 'visible' })
+  assert.equal(await page.locator('[data-wp-frame="gone"]').count(), 1, 'one details')
+  assert.equal(await place.evaluate(d => (d as HTMLDetailsElement).open), false, 'folded')
+  // ☰ lists the gone chats, and going to one from there unfolds the details
+  await page.locator('#wp-bar .wp-bar-menu').click()
+  const line = page.locator('#wp-outline .wp-outline-line[data-chat=other]')
+  await line.waitFor({ state: 'visible' })
+  assert.equal(await page.locator('#wp-outline .wp-outline-line[data-chat=pick]').count(), 1)
+  await line.locator('.wp-outline-title').click()
+  await until('unfolded', () => place.evaluate(d => (d as HTMLDetailsElement).open || null))
+  await page.locator('.wp-chat-gone[data-chat-gone=other]').waitFor({ state: 'visible' })
+  const headings = await place.evaluate(d =>
+    [...d.querySelectorAll<HTMLElement>('h2, h3')]
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
+      .map(h => h.textContent!.trim()),
+  )
+  assert.deepEqual(headings, ['2 chats', '1 comment thread'], 'chats, then comment threads')
+  assert.match((await place.locator(':scope > summary').textContent()) ?? '', /^No longer on this page\s*2 chats, 1 comment thread$/)
   assert.deepEqual(errors, [])
 })

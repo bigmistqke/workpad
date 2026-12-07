@@ -910,7 +910,8 @@ test("a config plugin with a built-in's name replaces it; a plugin's style is on
   fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'c.md'), ':::details[Why]\nThere.\n:::\n')
   const page = await (await fetch(`${base}/c`)).text()
   assert.match(page, /class="mine"/)
-  assert.doesNotMatch(page, /<details/)
+  // in the content: the page's own folded "no longer on this page" after it is the core's
+  assert.doesNotMatch(page.slice(page.indexOf('<main'), page.indexOf('</main>')), /<details/)
   assert.match(page, /every\.css/)
 })
 
