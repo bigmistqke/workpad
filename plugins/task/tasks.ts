@@ -216,7 +216,10 @@ export function fold(
           [
             '',
             `${indent}<div class="wp-task-reflection">`,
-            ...body.flatMap(l => (l.trim() ? ['', `${indent}${l.trim()}`] : [])),
+            // its label without the colon: the column says it is one
+            ...body.flatMap(l =>
+              l.trim() ? ['', `${indent}${l.trim().replace(/^\*\*([^*]+?)(?::\*\*|\*\*:)/, '**$1**')}`] : [],
+            ),
             '',
             `${indent}</div>`,
           ]
