@@ -18,13 +18,67 @@ test('migrateLog: workpad:read becomes workpad:flag { flag: seen }, only with --
   const dry = migrateLog(file, false)
   assert.deepEqual(
     dry.map(m => [m.migration.name, m.changes]),
-    [['read → flag', 1]],
+    [
+      ['read → flag', 1],
+      ['chat:new', 1],
+    ],
   )
   assert.ok(fs.readFileSync(file, 'utf8').includes('workpad:read'), 'a dry run changes nothing')
   migrateLog(file, true)
-  const after = readEvents(file)
+  const after = readEvents(file).filter(e => e.type !== 'chat:new')
   assert.deepEqual(after[1], { ...lines[1], type: 'workpad:flag', data: { ids: ['a'], flag: 'seen' } })
   assert.deepEqual(after[0], lines[0])
+  assert.deepEqual(migrateLog(file, true), [], 'run again: nothing to do')
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('migrateLog: a chat with messages and no chat:new gets one, source document, before its first message, once', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-migrate-log-'))
+  const file = path.join(dir, 'events.ndjson')
+  const msg = (id: string, ts: string, page: string, chat: string) => ({
+    id,
+    ts,
+    page,
+    type: 'chat:message',
+    action: null,
+    data: { chat, text: id },
+  })
+  const lines = [
+    msg('a', '2026-01-01T00:00:00.000Z', 'p', 'gone-now'),
+    msg('b', '2026-01-02T00:00:00.000Z', 'p', 'gone-now'),
+    { id: 'n', ts: '2026-01-03T00:00:00.000Z', page: 'p', type: 'chat:new', action: null, data: { chat: 'win', source: 'task' }, from: 'cli' },
+    msg('c', '2026-01-04T00:00:00.000Z', 'p', 'win'),
+    msg('d', '2026-01-05T00:00:00.000Z', 'old', 'notes'),
+    // the page moved: its chat on the new id is the same chat
+    { id: 'm', ts: '2026-01-06T00:00:00.000Z', page: 'new', type: 'workpad:moved', action: null, data: { from: 'old' }, from: 'cli' },
+    msg('e', '2026-01-07T00:00:00.000Z', 'new', 'notes'),
+  ]
+  fs.writeFileSync(file, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
+  assert.deepEqual(
+    migrateLog(file, false).map(m => [m.migration.name, m.changes]),
+    [['chat:new', 2]],
+  )
+  assert.equal(fs.readFileSync(file, 'utf8').split('\n').length - 1, lines.length, 'a dry run changes nothing')
+  migrateLog(file, true)
+  const raw = fs
+    .readFileSync(file, 'utf8')
+    .trim()
+    .split('\n')
+    .map(l => JSON.parse(l))
+  assert.deepEqual(
+    raw.map(e => (e.type === 'chat:new' && e.id !== 'n' ? [e.type, e.page, e.data, e.ts, e.from] : e.id)),
+    [
+      ['chat:new', 'p', { chat: 'gone-now', source: 'document' }, '2026-01-01T00:00:00.000Z', 'cli'],
+      'a',
+      'b',
+      'n',
+      'c',
+      ['chat:new', 'old', { chat: 'notes', source: 'document' }, '2026-01-05T00:00:00.000Z', 'cli'],
+      'd',
+      'm',
+      'e',
+    ],
+  )
   assert.deepEqual(migrateLog(file, true), [], 'run again: nothing to do')
   fs.rmSync(dir, { recursive: true, force: true })
 })
@@ -41,10 +95,13 @@ test('migrateLog: progress:update and progress:stale become task:update and task
   fs.writeFileSync(file, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
   assert.deepEqual(
     migrateLog(file, false).map(m => [m.migration.name, m.changes]),
-    [['progress → task', 2]],
+    [
+      ['progress → task', 2],
+      ['chat:new', 1],
+    ],
   )
   migrateLog(file, true)
-  assert.deepEqual(readEvents(file), [{ ...lines[0], type: 'task:update' }, { ...lines[1], type: 'task:stale' }, lines[2]])
+  assert.deepEqual(readEvents(file).filter(e => e.type !== 'chat:new'), [{ ...lines[0], type: 'task:update' }, { ...lines[1], type: 'task:stale' }, lines[2]])
   assert.deepEqual(migrateLog(file, true), [], 'run again: nothing to do')
   fs.rmSync(dir, { recursive: true, force: true })
 })
