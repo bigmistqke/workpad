@@ -17,20 +17,34 @@
 
 /* a ticked step's "How it went" in the window (tasks.ts windowTextOf): shown, smaller than the step,
    as a small table: each part's label muted in a column, its words beside it */
-.wp-task-reflection {
+.wp-task-reflection,
+.wp-task-loglines {
   margin: var(--space-sm, 6px) 0;
   font-family: var(--sans);
   font-size: 0.82em;
   line-height: 1.45;
 }
-.wp-task-reflection > p {
+.wp-task-reflection > p,
+.wp-task-loglines > p {
   position: relative;
   margin: 0 0 3px;
   padding-left: 8.5em;
 }
-.wp-task-reflection > p > strong:first-child {
+.wp-task-reflection > p > strong:first-child,
+.wp-task-loglines > p > strong:first-child {
   position: absolute;
   left: 0;
   font-weight: 400;
   color: var(--muted);
+}
+
+/* the log: a small table too, its time muted in the column; its fold's label serif, as the window's text */
+.wp-task-loglines > p {
+  padding-left: 3.5em;
+}
+.wp-task-loglines > p > strong:first-child {
+  font-variant-numeric: tabular-nums;
+}
+details.wp-task-log > summary {
+  font-family: var(--serif, Georgia, serif);
 }

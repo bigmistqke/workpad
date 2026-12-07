@@ -234,7 +234,11 @@ export function fold(
           '',
           `${indent}<details class="wp-task-log"><summary>Log (${logged.length})</summary>`,
           '',
-          ...logged.flatMap(l => [`${indent}\`${stamp(new Date(l.ts)).slice(11)}\` ${l.note}`, '']),
+          `${indent}<div class="wp-task-loglines">`,
+          '',
+          ...logged.flatMap(l => [`${indent}**${stamp(new Date(l.ts)).slice(11)}** ${l.note}`, '']),
+          `${indent}</div>`,
+          '',
           `${indent}</details>`,
         ]
       : []
