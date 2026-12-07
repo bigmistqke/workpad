@@ -13,10 +13,6 @@ import { browser, project, until, type Project } from './project.ts'
 const say = (proj: Project, page: string, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
-/** The chat in the dock, as this browser keeps it, set before the page loads. */
-const keep = (page: Page, chat: string) =>
-  page.addInitScript(c => localStorage.setItem(`wp-dock:${location.pathname}`, JSON.stringify(`chat:${c}`)), chat)
-
 const DOCKED = '.wp-chat-window[data-wp-docked]:popover-open'
 
 /**
@@ -37,9 +33,10 @@ const drawn = (page: Page) =>
     return { ok: !!hit && win.contains(hit), why: `hit ${hit?.className}` }
   })
 
-const open = async (proj: Project, page: Page, name: string) => {
+/** Page `name` opened with chat `chat` in the dock, as its address says (`?dock=chat:<chat>`). */
+const open = async (proj: Project, page: Page, name: string, chat: string) => {
   await page.setViewportSize({ width: 1000, height: 700 })
-  await page.goto(proj.url(name))
+  await page.goto(`${proj.url(name)}?dock=chat:${chat}`)
   await page.locator(DOCKED).waitFor({ state: 'attached' })
 }
 
@@ -55,8 +52,7 @@ test('a chat in a folded details docks: drawn in the dock, the details still fol
     await proj.close()
   })
   say(proj, 'p', 'inside', 'A message in the folded details.')
-  await keep(page, 'inside')
-  await open(proj, page, 'p')
+  await open(proj, page, 'p', 'inside')
   const result = await until('drawn', async () => ((await drawn(page)).ok ? true : null))
   assert.ok(result)
   assert.equal(await page.locator('details:has(.wp-chat-window)').evaluate(d => (d as HTMLDetailsElement).open), false)
@@ -85,8 +81,7 @@ for (const attr of ['', '{same-height}'])
         await proj.close()
       })
       say(proj, 'p', 'tabbed', 'A message in the second tab.')
-      await keep(page, 'tabbed')
-      await open(proj, page, 'p')
+      await open(proj, page, 'p', 'tabbed')
       await until('drawn', async () => ((await drawn(page)).ok ? true : null))
       assert.ok(await page.getByText('The first tab.').isVisible(), 'the first tab still showing')
       assert.ok(await page.getByText("The second tab's text.").isHidden(), 'the second still hidden')
@@ -120,8 +115,7 @@ test("a finished question's chat docks: drawn while its form shows only its card
     },
   )
   assert.equal(out.status, 0, out.stderr)
-  await keep(page, 'pick')
-  await open(proj, page, 'q')
+  await open(proj, page, 'q', 'pick')
   await page.locator('form[name=pick][data-wp-folded]').waitFor({ state: 'attached' })
   await until('drawn', async () => ((await drawn(page)).ok ? true : null))
   assert.ok(await page.locator('form[name=pick] input[type=radio]').first().isHidden(), 'the question still folded')
@@ -142,8 +136,7 @@ test('a chat whose block is gone docks from its folded place after the page', { 
     await proj.close()
   })
   say(proj, 'q', 'old', 'From a chat no longer on the page.')
-  await keep(page, 'old')
-  await open(proj, page, 'q')
+  await open(proj, page, 'q', 'old')
   await until('drawn', async () => ((await drawn(page)).ok ? true : null))
   const place = page.locator('[data-wp-frame="gone"]')
   assert.equal(await place.evaluate(d => (d as HTMLDetailsElement).open), false, 'still folded')
@@ -162,8 +155,7 @@ test(
       await proj.close()
     })
     say(proj, 'p', 'talk', 'Hello.')
-    await keep(page, 'talk')
-    await open(proj, page, 'p')
+    await open(proj, page, 'p', 'talk')
     await until('drawn', async () => ((await drawn(page)).ok ? true : null))
     await page.locator(`${DOCKED} textarea`).fill('a draft')
     await page.locator(`${DOCKED} textarea`).focus()
@@ -206,8 +198,7 @@ test('☰ opens above the docked window; its toasts stand above it', { timeout: 
     await proj.close()
   })
   say(proj, 'p', 'talk', 'Hello.')
-  await keep(page, 'talk')
-  await open(proj, page, 'p')
+  await open(proj, page, 'p', 'talk')
   await until('drawn', async () => ((await drawn(page)).ok ? true : null))
   const top = await page.locator(DOCKED).evaluate(el => el.getBoundingClientRect().top)
   await until('the toasts lifted', async () => {
@@ -243,8 +234,7 @@ for (const height of ['auto', 'stretch', '300'])
       await proj.close()
     })
     for (let i = 0; i < 30; i++) say(proj, 'p', 'talk', `Message ${i}: ${'some words of talk. '.repeat(4)}`)
-    await keep(page, 'talk')
-    await open(proj, page, 'p')
+    await open(proj, page, 'p', 'talk')
     await until('drawn', async () => ((await drawn(page)).ok ? true : null))
     const list = page.locator(`${DOCKED} .wp-chat-messages`)
     const s = await list.evaluate(el => ({

@@ -9,35 +9,21 @@
 // on the page: it sits in a part of the reading area hidden until found, which the dock keeps drawn
 // for the window it lifts out of it, and it exists only while docked. Once the dock lets it go (its
 // ✕, or another window docked), it is gone, and a click on the toast opens it again. Which one is
-// open is kept per page in this browser, so after a reload it opens again, and the dock, which keeps
-// it by its id, docks it again.
+// docked is in the page's address (`?dock=task:<id>`, the dock's), so a link or a reload with it
+// opens it, and the dock docks it.
 import type { Api, ToastBar } from '../../src/define.ts'
+import { viewParam } from '../../src/client/url.ts'
 import { PLAN, TICK, UPDATE, type TaskList } from './state.ts'
 import { taskOf, windowTextOf, withoutTitle } from './tasks.ts'
 
-/** The window's id: its own, not `task:<id>`, which a link to the task list's toast is. */
+/** The window's id; the address names it `task:<id>` (plugins/dock maps the one to the other). */
 export const windowIdOf = (id: string) => `task-window:${id}`
 
 /** The window of a task list, opened and docked; at most one is open at a time, as the dock holds one. */
 export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string | null) => void = () => {}) {
   const body = root.closest<HTMLElement>('.wp-body') ?? root.querySelector<HTMLElement>('.wp-body') ?? root
-  const openKey = `wp-task-window:${location.pathname}`
-  const stored = (): string | null => {
-    try {
-      const v = JSON.parse(localStorage.getItem(openKey) ?? 'null')
-      return typeof v === 'string' ? v : null
-    } catch {
-      return null
-    }
-  }
-  const store = (id: string | null) => {
-    try {
-      if (id) localStorage.setItem(openKey, JSON.stringify(id))
-      else localStorage.removeItem(openKey)
-    } catch {
-      /* storage unavailable */
-    }
-  }
+  // the task list the page's address docks (`?dock=task:<id>`, which the dock writes: plugins/dock)
+  const linked = (): string | null => /^task:(.+)$/.exec(viewParam('dock') ?? '')?.[1] ?? null
 
   // where the windows are: in the reading area, where the dock looks, hidden until found, so nothing
   // shows there (the dock keeps the way to a docked window drawn, and all beside it hidden)
@@ -88,7 +74,6 @@ export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string |
     open.observer.disconnect()
     open.win.remove()
     open = null
-    store(null)
     onDocked(null)
   }
 
@@ -113,12 +98,11 @@ export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string |
       })
       observer.observe(win, { attributes: true, attributeFilter: ['data-wp-docked'] })
       open = { id, win, from: '', observer }
-      store(id)
       placeOf().append(win)
       void draw(open)
     }
     const win = open!.win
-    // the dock docks the window it kept as it comes (after a reload); any other, it is told to
+    // the dock docks the window the address names as it comes (a link, a reload); any other, it is told to
     requestAnimationFrame(() => {
       if (open?.win === win && !win.hasAttribute('data-wp-docked'))
         win.dispatchEvent(new CommandEvent('command', { command: '--dock' }))
@@ -151,12 +135,11 @@ export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string |
     show,
     toggle,
     line,
-    /** The page's task lists now: the open window drawn again when its own changed, opened again after a reload. */
+    /** The page's task lists now: the open window drawn again when its own changed, opened as the address docks it (a link, a reload). */
     sync(list: TaskList[]) {
       if (!open) {
-        const id = stored()
+        const id = linked()
         if (id && list.some(t => t.id === id)) show(id)
-        else if (id) store(null)
         return
       }
       if (drawnFrom(open.id) !== open.from) void draw(open)

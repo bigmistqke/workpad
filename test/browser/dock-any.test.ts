@@ -1,11 +1,12 @@
 // Any window that says it can be docked (`data-wp-dockable`) docks, not only a chat: here a window
 // written in a page's own HTML, around an open question. It gets the dock's ↘; docked, it is lifted
 // into the top layer as it is, named by the title in its bar, its place a slim bar that copies that
-// title and counts what waits inside it (the open question, by scope); it is kept by its id in this
-// browser (`wp-dock:<path>`), docked again after a reload; ✕ puts it back.
+// title and counts what waits inside it (the open question, by scope); it is kept by its id in the
+// page's address (`?dock=<id>`, no step for Back, the rest of the address kept), docked again after
+// a reload; ✕ puts it back; the page opened bare docks nothing.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { browser, project, still, until } from './project.ts'
 
 const PAGE = `# Any
 
@@ -36,7 +37,8 @@ test('a window that is not a chat docks, counted and kept by its own id', { time
     await proj.close()
   })
   await page.setViewportSize({ width: 1000, height: 800 })
-  await page.goto(proj.url('any'))
+  await page.goto(`${proj.url('any')}?other=1#after`)
+  const steps = await page.evaluate(() => history.length)
   const win = page.locator('#notes')
   const dockButton = win.locator(':scope > .wp-window-bar > .wp-window-buttons > [data-wp-dock]')
   await until('its ↘', () => dockButton.count())
@@ -67,8 +69,9 @@ test('a window that is not a chat docks, counted and kept by its own id', { time
   await until('the open question counted', async () => (await place.locator('.wp-unread-badge').textContent()) === '1' || null)
   assert.match((await place.locator('.wp-dock-place-bar').getAttribute('aria-label'))!, /^Notes, 1 waiting, in the dock/)
 
-  // kept by its id, and docked again after a reload
-  assert.equal(await page.evaluate(() => localStorage.getItem(`wp-dock:${location.pathname}`)), '"notes"')
+  // kept by its id in the address, the rest of it as it was, no step for Back; docked again after a reload
+  assert.equal(await page.evaluate(() => location.search + location.hash), '?other=1&dock=notes#after')
+  assert.equal(await page.evaluate(() => history.length), steps)
   await page.reload()
   await docked.waitFor({ state: 'visible' })
 
@@ -76,7 +79,7 @@ test('a window that is not a chat docks, counted and kept by its own id', { time
   await docked.locator('.wp-dock-close').click()
   await until('back', async () => (await win.getAttribute('data-wp-docked')) === null || null)
   assert.equal(await win.evaluate(el => el.matches(':popover-open')), false)
-  assert.equal(await page.evaluate(() => localStorage.getItem(`wp-dock:${location.pathname}`)), null)
+  assert.equal(await page.evaluate(() => location.search + location.hash), '?other=1#after')
   assert.equal(await place.count(), 0)
   assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--wp-dock-top')), '')
   assert.equal(await dockButton.getAttribute('aria-pressed'), 'false')
@@ -89,5 +92,13 @@ test('a window that is not a chat docks, counted and kept by its own id', { time
   await until('out of the dock', async () => (await win.getAttribute('data-wp-docked')) === null || null)
   await page.keyboard.press('Escape')
   assert.equal(await page.locator(DOCKED).count(), 0, 'not docked again once ☰ closes')
+
+  // docked, then the page opened bare: nothing docked
+  await dockButton.click()
+  await docked.waitFor({ state: 'visible' })
+  await page.goto(proj.url('any'))
+  await until('its ↘', () => dockButton.count())
+  await still()
+  assert.equal(await page.locator(DOCKED).count(), 0, 'nothing docked on the bare page')
   assert.deepEqual(errors, [])
 })

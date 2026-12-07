@@ -1,7 +1,7 @@
 // A chat is a window where its question is: every message and the box, and a title bar whose ↘ docks
 // it, on request: the window itself is lifted into the top layer, above the page's bar at the bottom
 // right, where it stays while the page scrolls, and a slim bar in its place says "in the dock". One at
-// a time, kept in this browser; ✕ (or the slim bar) puts it back. When the agent writes, nothing
+// a time, kept in the page's address (`?dock=chat:<name>`); ✕ (or the slim bar) puts it back. When the agent writes, nothing
 // docks: the badges count it. A jump to a message of the docked chat lands in it; one of a chat not
 // docked lands where it is. With WORKPAD_SHOTS set, screenshots, light and dark.
 import { test } from 'node:test'
@@ -15,10 +15,6 @@ const SHOTS = process.env.WORKPAD_SHOTS
 
 const say = (proj: Project, page: string, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
-
-/** The chat in the dock, as this browser keeps it, set before the page loads. */
-const keep = (page: Page, chat: string) =>
-  page.addInitScript(c => localStorage.setItem(`wp-dock:${location.pathname}`, JSON.stringify(`chat:${c}`)), chat)
 
 const shoot = async (page: Page, name: string) => {
   if (!SHOTS) return
@@ -192,12 +188,11 @@ test(
       await b.close()
       await proj.close()
     })
-    await keep(page, 'older')
-    say(proj, 'p', 'older', 'first')
+        say(proj, 'p', 'older', 'first')
     say(proj, 'p', 'newer', 'second')
     // nothing read: the chats not in view
     await page.setViewportSize({ width: 1000, height: 200 })
-    await page.goto(proj.url('p'))
+    await page.goto(`${proj.url('p')}?dock=chat:older`)
     const panel = page.locator(DOCKED)
     await panel.waitFor({ state: 'visible' })
     assert.equal(await docked(page), 'older', 'the kept one')
@@ -306,9 +301,8 @@ test(
     )
     // the tab counts as hidden: nothing is read by being in view
     await page.addInitScript(() => Object.defineProperty(document, 'visibilityState', { get: () => 'hidden' }))
-    await keep(page, 'talk')
-    await page.setViewportSize({ width: 1000, height: 700 })
-    await page.goto(proj.url('p'))
+        await page.setViewportSize({ width: 1000, height: 700 })
+    await page.goto(`${proj.url('p')}?dock=chat:talk`)
     const pill = page.locator('#wp-bar [data-pill=unread]')
     await pill.waitFor({ state: 'visible' })
     assert.equal(await pill.getAttribute('aria-label'), 'unread: 14')
@@ -350,9 +344,8 @@ test('the dock opens at the newest message and keeps to it, unless the reader sc
     await proj.close()
   })
   for (let i = 1; i <= 24; i++) say(proj, 'q', 'pick', `message ${i}: ${'a line of text that takes room. '.repeat(3)}`)
-  await keep(page, 'pick')
-  await page.setViewportSize({ width: 1000, height: 800 })
-  await page.goto(proj.url('q'))
+    await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto(`${proj.url('q')}?dock=chat:pick`)
   const scroller = page.locator(`${DOCKED} .wp-chat-messages`)
   await until('the dock holds them', () => page.locator(`${DOCKED} .wp-chat-message`).count().then(n => n >= 24 || null))
   const gap = () => scroller.evaluate(s => s.scrollHeight - s.scrollTop - s.clientHeight)

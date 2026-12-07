@@ -3,7 +3,7 @@
 // elsewhere. Only on request: the ↘ in a window's bar docks it. Nothing docks by itself: when the
 // agent writes in a chat, its counts go up where it is and in ☰. One window at a time: docking another
 // puts the first back in its place; ✕ in its bar puts it back too, as does ↘ again. Which is docked
-// is the reader's, kept per page in this browser, by the window's anchor (`keyOf`).
+// is in the page's address (`?dock=`), by the window's anchor (`keyOf`).
 //
 // What can be docked is any window that says so (`data-wp-dockable`), as a chat's does
 // (plugins/chat/client.tsx); the dock knows nothing of what is in it. It is named by its
@@ -42,6 +42,7 @@ import { DOCK_ICON } from '../../src/icons.ts'
 import { liftToasts } from '../../src/client/page/lift.ts'
 import { setAttr } from '../../src/client/dom.ts'
 import { badge } from '../../src/client/page/badge.ts'
+import { setView, viewParam } from '../../src/client/url.ts'
 
 let main: HTMLElement
 let api: Api
@@ -79,24 +80,17 @@ function titleOf(win: HTMLElement): string {
   return win.getAttribute('aria-label')?.trim() || bar?.textContent?.trim() || keyOf(win)
 }
 
-// the docked window: per page, in this browser
-const dockKey = () => `wp-dock:${location.pathname}`
-function stored(): string | null {
-  try {
-    const v = JSON.parse(localStorage.getItem(dockKey()) ?? 'null')
-    return typeof v === 'string' ? v : null
-  } catch {
-    return null
-  }
+// The docked window is in the page's address (`?dock=<name>`, src/client/url.ts), so a link, a
+// reload, Back and Forward dock what it says, and a page opened bare docks nothing. Named there as
+// a link names it: a chat `chat:<name>`, a task list `task:<id>` (its window is `task-window:<id>`,
+// plugins/task/window.ts), any other window by its anchor.
+const toUrl = (key: string) => key.replace(/^task-window:/, 'task:')
+const fromUrl = (name: string) => name.replace(/^task:/, 'task-window:')
+const stored = (): string | null => {
+  const name = viewParam('dock')
+  return name ? fromUrl(name) : null
 }
-function store(name: string | null) {
-  try {
-    if (name) localStorage.setItem(dockKey(), JSON.stringify(name))
-    else localStorage.removeItem(dockKey())
-  } catch {
-    /* storage unavailable */
-  }
-}
+const store = (key: string | null) => setView({ dock: key && toUrl(key) })
 
 /** How many things wait for the reader in a window: whatever of the page's attention list is in it. */
 const waitingIn = (win: HTMLElement) => api.attentionIn(win).length
