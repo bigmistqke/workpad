@@ -28,7 +28,7 @@ import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
 import { CHAT_ICON, MAXIMIZE_ICON, FOLD_ICON } from '../../src/icons.ts'
-import { storageKey } from '../../src/client/base.ts'
+import { setView, viewParam } from '../../src/client/url.ts'
 import { follow } from '../../src/client/follow.ts'
 import { scrollToAnchor } from '../../src/client/scroll.ts'
 import { question } from '../../src/client/page/question.ts'
@@ -78,27 +78,16 @@ function written(submit: WpEvent, choiceNames: string[]) {
 /**
  * Which chats the reader turned scrolling on for, by name, for as long as this page is open: a page
  * update can draw a chat again, and it keeps to what they chose (the window's `data-wp-chat-maximized` too).
- * Across visits the maximized chat is kept in this browser's storage (`wp-chat-maximized:<path>`, its name),
- * like the windows' folds: a reload or a return maximizes it again. View state, not in the log.
+ * Across visits the maximized chat is in the page's address (`?max=chat:<name>`, see src/client/url.ts):
+ * a reload or a return to the address maximizes it again. View state, not in the log.
  */
 const maximizedChats = new Map<string, boolean>()
 
-const maximizedKey = () => storageKey(`wp-chat-maximized:${location.pathname}`)
 const storedMaximized = () => {
-  try {
-    return localStorage.getItem(maximizedKey())
-  } catch {
-    return null
-  }
+  const max = viewParam('max')
+  return max?.startsWith('chat:') ? max.slice('chat:'.length) : null
 }
-const storeMaximized = (name: string | null) => {
-  try {
-    if (name == null) localStorage.removeItem(maximizedKey())
-    else localStorage.setItem(maximizedKey(), name)
-  } catch {
-    /* storage unavailable */
-  }
-}
+const storeMaximized = (name: string | null) => setView({ max: name == null ? null : `chat:${name}` })
 
 /** A chat's title: its label, else its name; in a form, its name in the form (the form's own: the form's). */
 const chatTitle = (props: ChatProps) =>
@@ -289,7 +278,7 @@ function Chat(props: ChatProps) {
   const set = (on: boolean) => {
     win!.toggleAttribute('data-wp-chat-maximized', on)
     maximizedChats.set(props.chat, on)
-    // kept for the next visit; a chat going off because another turned on leaves the other's name
+    // kept in the address; a chat going off because another turned on leaves the other's name
     if (on) storeMaximized(props.chat)
     else if (storedMaximized() === props.chat) storeMaximized(null)
     setMaximized(on)
