@@ -833,6 +833,10 @@ test("blocks a plugin's client asks for: every block as on the page, islands nam
     ids.map(id => islands[id]!.props.chat).sort(),
     ['note-1', 'note-2'],
   )
+  // what is wrong in each text, as a page's render says
+  const checked = (await (await ask('notes', ['Fine.', ':::nosuchblock\nx\n:::'])).json()) as { problems: string[][] }
+  assert.deepEqual(checked.problems[0], [])
+  assert.match(checked.problems[1]![0]!, /no block `:::nosuchblock`/)
   assert.equal((await ask('../../etc/passwd', ['x'])).status, 200, 'resolved inside the pages')
   assert.equal((await ask('', 'x' as any)).status, 400)
 })

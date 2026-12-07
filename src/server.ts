@@ -1640,13 +1640,15 @@ export function createServer(
         return sendJson(res, 200, { html: out.map(o => o.html), styles: [...new Set(out.flatMap(o => o.styles))] })
       }
       // markdown a plugin's client puts in what it draws (Api.blocks), rendered with every block as
-      // on the page: { page, texts } → { html, islands, styles }
+      // on the page: { page, texts } → { html, islands, styles, problems }, `problems` what is wrong
+      // in each text, as a page's render says (a command checks markdown with it before it writes)
       if (p === '/api/blocks' && req.method === 'POST') {
         const { page: id, texts } = JSON.parse(await readBody(req)) as { page?: unknown; texts?: unknown }
         if (typeof id !== 'string' || !Array.isArray(texts))
           return sendJson(res, 400, { error: 'page: a page id; texts: an array of strings' })
         const { pages } = await config()
-        if (!pages) return sendJson(res, 200, { html: texts.map(() => ''), islands: {}, styles: [] })
+        if (!pages)
+          return sendJson(res, 200, { html: texts.map(() => ''), islands: {}, styles: [], problems: texts.map(() => []) })
         // the page's file, which relative files resolve from: never one outside the project
         const file = id.startsWith('-/') ? inside(project.dir, id.slice(2)) : inside(project.pagesDir, `${id}.md`)
         if (!file) return sendJson(res, 400, { error: `no page ${id}` })
@@ -1662,6 +1664,7 @@ export function createServer(
           html: out.map(o => o.html),
           islands: Object.assign({}, ...out.map(o => o.islands)),
           styles: [...new Set(out.flatMap(o => o.styles))],
+          problems: out.map(o => o.problems),
         })
       }
       if (p === '/api/messages' && req.method === 'POST') {

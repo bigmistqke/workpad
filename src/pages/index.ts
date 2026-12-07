@@ -57,13 +57,14 @@ export interface Pages {
   ): Promise<{ html: string; islands: Record<string, Island>; styles: string[] }>
   /**
    * Markdown a plugin's client asks for (Api.blocks), as on the page `where.page`: every block, its
-   * islands' ids starting with `prefix`. With the islands to mount and the stylesheets it needs.
+   * islands' ids starting with `prefix`. With the islands to mount, the stylesheets it needs, and
+   * what is wrong in it, as a page's render says (Rendered.problems).
    */
   blocks(
     text: string,
     ctx: RenderContext,
     where: { page: string; file: string; prefix: string },
-  ): Promise<{ html: string; islands: Record<string, Island>; styles: string[] }>
+  ): Promise<{ html: string; islands: Record<string, Island>; styles: string[]; problems: string[] }>
   /**
    * The badges of a page's first heading (`heading`: what follows its `#`) as HTML, as the page
    * draws them: what the overview shows after the page's title. Empty without one.

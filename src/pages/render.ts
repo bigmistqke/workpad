@@ -712,7 +712,12 @@ export function createBlocksRender(
       composers,
       prefix: where.prefix,
     })
-    return { html: String(out.html), islands: served(out.islands, ctx), styles: out.styles.map(s => ctx.asset(s)) }
+    return {
+      html: String(out.html),
+      islands: served(out.islands, ctx),
+      styles: out.styles.map(s => ctx.asset(s)),
+      problems: out.problems,
+    }
   }
 }
 

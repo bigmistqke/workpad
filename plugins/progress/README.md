@@ -20,6 +20,28 @@ one until the reader clicks it. `workpad status` lists the running ones,
 and the shared server's overview shows each page's on its card: a click on
 that line opens the page and lights its card up (`<page>#progress:<id>`).
 
+**Tasks.** A progress can have its steps written down: `.workpad/tasks/<id>.md`,
+a task list in a `:::timeline` (the timeline takes a list as its steps), with
+a heading and a description above it if you like. `workpad task new <id>
+--file -` writes it, checked first as `workpad check` checks a page: on a
+problem it exits 1 and writes nothing. While a progress has a tasks file,
+its count is the ticked steps out of all of them, sub steps included; a
+count given to `workpad progress` is left out. The file goes by the id
+alone, so a progress of that id on any page counts from it.
+
+```sh
+workpad task new faster --file - <<'EOF'
+# Faster tests
+
+:::timeline
+- [ ] Setup in-process
+
+  Commands a test runs go to one host process per file.
+- [ ] The slowest 15
+:::
+EOF
+```
+
 Ids are per page, letters, digits, `-` and `_`. Several on a page are one
 per piece of work. When the page talks about the work, say so in words
 ("the import runs; its progress is in the corner"): the card is not part of

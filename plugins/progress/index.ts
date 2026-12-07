@@ -9,7 +9,7 @@
 // answer, so a channel pushes it and a `listen --wait` returns with it.
 import fs from 'node:fs'
 import path from 'node:path'
-import { definePlugin, html, type Plugin } from '@bigmistqke/workpad'
+import { definePlugin, html, type CommandContext, type Plugin } from '@bigmistqke/workpad'
 import { appendEvent, handle, handledIds, read } from '@bigmistqke/workpad/log'
 import { builtinPublic } from '../../src/package.ts'
 import {
@@ -25,8 +25,10 @@ import {
   nudgesDue,
   openNudges,
   parseArgs,
+  parseCount,
   progressOf,
 } from './state.ts'
+import { countOf, stepsOf, tasksFile } from './tasks.ts'
 
 export interface ProgressOptions {
   /** a running progress without an update this long is stale, in ms (default 15 minutes) */
@@ -110,16 +112,102 @@ export default function progress(options: ProgressOptions = {}): Plugin {
           if (!isProgressId(id)) throw new Error(`progress id ${JSON.stringify(id)}: letters, digits, - and _`)
           const page = ctx.page(target)
           if (!pageExists(ctx.project.wp, ctx.project.dir, page)) throw new Error(`no page ${page}`)
+          const tasks = readTasks(ctx.project.wp, id)
+          // with a tasks file, the count is its ticked steps: a count given is left out
+          if (tasks != null && parseCount(rest[0]!)) {
+            console.error(`workpad: ${id} has a tasks file: its count is the ticked steps, not ${rest[0]}`)
+            rest.shift()
+          }
           const data = parseArgs(rest, (ctx.options.eta as string | undefined) ?? null)
-          const before = read(ctx.eventsFile).events
-          const event = appendEvent(ctx.eventsFile, { page, type: UPDATE, data: { id, ...data } }, 'cli', ctx.agent)
-          // moving it answers the nudges about it
-          for (const e of openNudges(before, page, id, handledIds(before))) handle(ctx.eventsFile, e, ctx.agent)
-          const p = progressOf([...before, event]).get(keyOf(page, id))!
-          console.log(`${page}: ${line(p, Date.parse(event.ts))}`)
+          move(ctx, page, id, tasks == null ? data : { ...data, ...countOf(tasks) })
         },
       },
     },
     docs: () => fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8'),
+  })
+}
+
+/** A progress's tasks file, or null when it has none. */
+function readTasks(wp: string, id: string): string | null {
+  try {
+    return fs.readFileSync(tasksFile(wp, id), 'utf8')
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Move progress `id` on `page`: append its update, answer the nudges about it, and print where it
+ * stands; and say so when the page shows no marker for it.
+ */
+function move(ctx: CommandContext, page: string, id: string, data: Record<string, unknown>) {
+  const before = read(ctx.eventsFile).events
+  const event = appendEvent(ctx.eventsFile, { page, type: UPDATE, data: { id, ...data } }, 'cli', ctx.agent)
+  // moving it answers the nudges about it
+  for (const e of openNudges(before, page, id, handledIds(before))) handle(ctx.eventsFile, e, ctx.agent)
+  const p = progressOf([...before, event]).get(keyOf(page, id))!
+  console.log(`${page}: ${line(p, Date.parse(event.ts))}`)
+}
+
+/** What `--file` or `--reflection` gives: a file, or `-` for standard input. */
+function readInput(from: string, option: string): string {
+  if (from === '-') return fs.readFileSync(0, 'utf8')
+  if (!fs.existsSync(from)) throw new Error(`--${option} ${from}: no such file`)
+  return fs.readFileSync(from, 'utf8')
+}
+
+/**
+ * What is wrong in a tasks file: its shape (a `:::timeline` holding a task list, each step titled
+ * once), then what a page's render says of it, from the project's server, as `workpad check` asks.
+ */
+export async function tasksProblems(ctx: CommandContext, id: string, source: string): Promise<string[]> {
+  const { problems } = stepsOf(source)
+  const res = await fetch(`${await ctx.server()}/api/blocks`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-workpad-token': ctx.token },
+    body: JSON.stringify({ page: `-/${path.relative(ctx.project.dir, tasksFile(ctx.project.wp, id))}`, texts: [source] }),
+  })
+  const out = (await res.json().catch(() => ({}))) as { problems?: string[][]; error?: string }
+  if (!res.ok) throw new Error(`the server couldn't check it: ${out.error ?? res.statusText}`)
+  return [...new Set([...problems, ...(out.problems?.[0] ?? [])])]
+}
+
+/**
+ * `workpad task new <id>` writes a progress's tasks file. The progress plugin reads it for its
+ * count (README.md).
+ */
+export function task(): Plugin {
+  return definePlugin({
+    name: 'task',
+    docs: () => "A progress's tasks, `.workpad/tasks/<id>.md`: see **Tasks** in `workpad docs progress`.\n",
+    commands: {
+      new: {
+        description:
+          "write a progress's tasks, `.workpad/tasks/<id>.md`: a `:::timeline` holding a task list, a heading and a description above it if you like. Checked as `workpad check` checks a page; nothing is written on a problem",
+        args: '<id>',
+        options: { file: { type: 'string', value: 'file|-', description: 'the markdown: a file, or - for standard input' } },
+        async run(ctx) {
+          const [id, ...extra] = ctx.positionals
+          if (!id || extra.length || ctx.options.file === undefined)
+            throw new Error('usage: workpad task new <id> --file <file|->')
+          if (!isProgressId(id)) throw new Error(`progress id ${JSON.stringify(id)}: letters, digits, - and _`)
+          const source = readInput(ctx.options.file as string, 'file')
+          const problems = await tasksProblems(ctx, id, source)
+          if (problems.length) {
+            process.exitCode = 1
+            console.error(`workpad: nothing written; the tasks of ${id}:\n${problems.map(p => `  ${p}`).join('\n')}`)
+            return
+          }
+          const file = tasksFile(ctx.project.wp, id)
+          const had = fs.existsSync(file)
+          fs.mkdirSync(path.dirname(file), { recursive: true })
+          fs.writeFileSync(file, source.endsWith('\n') ? source : `${source}\n`)
+          const { n, total } = countOf(source)
+          console.log(
+            `${had ? 'replaced' : 'wrote'} ${path.relative(process.cwd(), file) || file}: ${n} / ${total} ticked. \`workpad progress <page> ${id} …\` counts from it`,
+          )
+        },
+      },
+    },
   })
 }
