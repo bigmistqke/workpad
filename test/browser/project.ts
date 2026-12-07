@@ -8,6 +8,7 @@ import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_pr
 import { fileURLToPath } from 'node:url'
 import { Writable } from 'node:stream'
 import { run } from '../../src/cli.ts'
+import { BUILTIN_COMMANDS } from '../../src/loader.ts'
 import { after } from 'node:test'
 import {
   chromium,
@@ -19,6 +20,26 @@ import {
 } from 'playwright'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
+
+/**
+ * Where the helpers' time goes: with WORKPAD_TEST_TIMING=<file>, each command, server start and
+ * browser context appends a line {file, what, ms} there (summed per file and kind).
+ */
+const TIMING = process.env.WORKPAD_TEST_TIMING
+const testFile = path.basename(process.argv[1] ?? '')
+function timed<T>(what: string, f: () => T): T {
+  if (!TIMING) return f()
+  const start = performance.now()
+  const note = () =>
+    fs.appendFileSync(
+      TIMING,
+      `${JSON.stringify({ file: testFile, what, ms: Math.round(performance.now() - start) })}\n`,
+    )
+  const out = f()
+  if (out instanceof Promise) return out.finally(note) as T
+  note()
+  return out
+}
 
 /** What a command printed, and how it exited. */
 export interface Ran {
@@ -49,6 +70,73 @@ export async function call(
   const [stdout, stderr] = [sink(), sink()]
   const status = await run(args, { cwd, env, stdout: stdout.stream, stderr: stderr.stream })
   return { stdout: stdout.text(), stderr: stderr.text(), status }
+}
+
+/**
+ * The commands a test runs by name (Project.cli, cliWith, run) that finish on their own run in the
+ * file's command host (command-host.ts): one process that loaded the command line once, where each
+ * command is a call of run(). A process of its own for each took about half a second of CPU, and a
+ * test runs twenty or thirty to build its page. What is about the process stays one: a wait
+ * (listen, --wait, --follow, --channel), the server (serve), the terminal, and the hooks and
+ * channels Claude Code and OpenCode run (claude, opencode), which read the process's standard input.
+ */
+const HOST = fileURLToPath(new URL('./command-host.ts', import.meta.url))
+const AS_PROCESS = new Set(['serve', 'listen', 'terminal', 'claude', 'opencode'])
+const WAITS = new Set(['--wait', '--follow', '--channel'])
+
+function asProcess(args: string[], input: string | undefined): boolean {
+  const i = args[0] === '-C' ? 2 : args[0]?.startsWith('-C') ? 1 : 0
+  const cmd = args[i] ?? ''
+  // a plugin's command reads standard input as the process's: given some, it gets a process
+  if (input !== undefined && !BUILTIN_COMMANDS.has(cmd)) return true
+  return AS_PROCESS.has(cmd) || args.some(a => WAITS.has(a))
+}
+
+let host: { requests: number; answers: number } | undefined
+function startHost() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-host-'))
+  const [requests, answers] = [path.join(dir, 'requests'), path.join(dir, 'answers')]
+  execFileSync('mkfifo', [requests, answers])
+  const child = spawn(process.execPath, [HOST, requests, answers], { stdio: ['ignore', 'ignore', 'inherit'] })
+  child.unref()
+  process.on('exit', () => {
+    child.kill()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+  // in the order the host opens them: each open waits for the other end
+  return { requests: fs.openSync(requests, 'w'), answers: fs.openSync(answers, 'r') }
+}
+
+/** Run a command in the file's command host, and wait for it, as for a process. */
+function hostRun(args: string[], cwd: string, env: NodeJS.ProcessEnv, input?: string): Ran {
+  host ??= startHost()
+  fs.writeSync(host.requests, `${JSON.stringify({ args, cwd, env, stdin: input })}\n`)
+  const chunks: Buffer[] = []
+  const buf = Buffer.alloc(64 * 1024)
+  for (;;) {
+    const n = fs.readSync(host.answers, buf, 0, buf.length, null)
+    if (n === 0) throw new Error(`the command host ended during workpad ${args.join(' ')}`)
+    chunks.push(Buffer.from(buf.subarray(0, n)))
+    if (buf[n - 1] === 0x0a) break
+  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as Ran
+}
+
+/** Run a command in the command host, or as a process where that is what it is about (see HOST). */
+function command(args: string[], cwd: string, env: NodeJS.ProcessEnv, input?: string): Ran {
+  if (!asProcess(args, input)) return timed(`host ${args[0]}`, () => hostRun(args, cwd, env, input))
+  return timed(`process ${args[0]}`, () => {
+    const r = spawnSync(process.execPath, [CLI, ...args], { cwd, env, encoding: 'utf8', input: input ?? '' })
+    return { stdout: r.stdout, stderr: r.stderr, status: r.status ?? -1 }
+  })
+}
+
+/** As execFileSync: its standard output, or it throws with what it printed if it failed. */
+function commandOutput(args: string[], cwd: string, env: NodeJS.ProcessEnv): string {
+  const r = command(args, cwd, env)
+  if (r.status === 0) return r.stdout
+  process.stderr.write(r.stderr)
+  throw Object.assign(new Error(`Command failed: workpad ${args.join(' ')}\n${r.stderr}`), r)
 }
 
 /** A port nothing listens on right now. */
@@ -96,7 +184,11 @@ export interface Project {
  * A project with `config` as its config (none: the defaults) and `pages` by name, its server
  * running. `files` are other files in its folder, by path.
  */
-export async function project({
+export function project(options: Parameters<typeof makeProject>[0] = {}): Promise<Project> {
+  return timed('project()', () => makeProject(options))
+}
+
+async function makeProject({
   config,
   pages = {},
   files = {},
@@ -111,10 +203,10 @@ export async function project({
   delete env.CLAUDE_CODE_SESSION_ID
   delete env.OPENCODE_SESSION_ID
   const children: ChildProcess[] = []
-  const cli = (...args: string[]) => execFileSync(process.execPath, [CLI, ...args], { cwd: dir, env, encoding: 'utf8' })
+  const cli = (...args: string[]) => commandOutput(args, dir, env)
   // in this process: every test makes a project, and a process for each command takes long
   const inProcess = async (...args: string[]) => {
-    const r = await call(args, { cwd: dir, env })
+    const r = await timed(`in-process ${args[0]}`, () => call(args, { cwd: dir, env }))
     if (r.status !== 0) throw new Error(`workpad ${args.join(' ')} exited with ${r.status}: ${r.stderr}`)
     return r
   }
@@ -132,6 +224,7 @@ export async function project({
   }
   for (const [name, source] of Object.entries(pages)) page(name, source)
   const spawnWith = (extra: Record<string, string>, ...args: string[]) => {
+    timed(`spawn ${args[0]}`, () => 0)
     const child = spawn(process.execPath, [CLI, ...args], { cwd: dir, env: { ...env, ...extra } })
     let out = ''
     child.stdout!.on('data', d => {
@@ -169,17 +262,8 @@ export async function project({
     url: name => `http://localhost:${listening()}/${name}`,
     cli,
     call: (...args) => call(args, { cwd: dir, env }),
-    cliWith: (extra, ...args) =>
-      execFileSync(process.execPath, [CLI, ...args], { cwd: dir, env: { ...env, ...extra }, encoding: 'utf8' }),
-    run(args, { input = '', env: extra = {} } = {}) {
-      const r = spawnSync(process.execPath, [CLI, ...args], {
-        cwd: dir,
-        env: { ...env, ...extra },
-        encoding: 'utf8',
-        input,
-      })
-      return { stdout: r.stdout, stderr: r.stderr, status: r.status ?? -1 }
-    },
+    cliWith: (extra, ...args) => commandOutput(args, dir, { ...env, ...extra }),
+    run: (args, { input, env: extra = {} } = {}) => command(args, dir, { ...env, ...extra }, input),
     spawn: (...args: string[]) => spawnWith({}, ...args),
     spawnWith,
     events,
@@ -199,24 +283,25 @@ export async function project({
       })
       cli('handled', ...ids)
     },
-    async close() {
-      for (const c of children) c.kill()
-      // the terminal's host, if a test started one
-      if (fs.existsSync(path.join(dir, '.workpad', 'terminal')))
-        try {
-          cli('terminal', 'stop')
-        } catch {
-          /* gone already */
-        }
+    close: () => timed('close', close),
+  }
+  async function close() {
+    for (const c of children) c.kill()
+    // the terminal's host, if a test started one
+    if (fs.existsSync(path.join(dir, '.workpad', 'terminal')))
       try {
-        const { pid } = JSON.parse(fs.readFileSync(path.join(dir, '.workpad', 'server.json'), 'utf8'))
-        process.kill(pid)
+        cli('terminal', 'stop')
       } catch {
         /* gone already */
       }
-      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-      fs.rmSync(state, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
-    },
+    try {
+      const { pid } = JSON.parse(fs.readFileSync(path.join(dir, '.workpad', 'server.json'), 'utf8'))
+      process.kill(pid)
+    } catch {
+      /* gone already */
+    }
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    fs.rmSync(state, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 }
 
@@ -242,7 +327,7 @@ export const SKIP_WEBKIT: string | false = process.env.WORKPAD_SKIP_WEBKIT
  */
 let shared: Promise<Browser> | undefined
 const sharedChromium = (): Promise<Browser> =>
-  (shared ??= chromium.launch().then(b => {
+  (shared ??= timed('chromium launch', () => chromium.launch()).then(b => {
     // crashed or closed: the next test launches another
     b.on('disconnected', () => (shared = undefined))
     return b
@@ -288,7 +373,7 @@ export async function browser(
 ): Promise<{ browser: Browser; page: Page; errors: string[]; newPage(): Promise<Page> }> {
   const handle = await chromiumForTest()
   // one context for all pages: they share cookies (the project's token), like windows of one browser
-  const context = await handle.newContext(options)
+  const context = await timed('browser context', () => handle.newContext(options))
   const errors: string[] = []
   const newPage = async () => {
     const page = await context.newPage()
