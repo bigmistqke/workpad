@@ -53,3 +53,20 @@ details.wp-task-log > summary {
   font-family: var(--serif, Georgia, serif);
   font-size: 0.9em;
 }
+
+/* the Debrief: each label small in the sans above its words, which are in the serif as the window's text */
+.wp-task-reflection {
+  font-family: inherit;
+  font-size: 0.95em;
+  line-height: 1.5;
+}
+.wp-task-reflection > p {
+  padding-left: 0;
+  margin: 0 0 var(--space-sm, 6px);
+}
+.wp-task-reflection > p > strong:first-child {
+  position: static;
+  display: block;
+  font: var(--ui-tiny, 0.75rem) / 1.4 var(--sans);
+  letter-spacing: 0.03em;
+}
