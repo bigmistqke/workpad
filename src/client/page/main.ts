@@ -231,18 +231,6 @@ function sameField(from: Element, to: Element) {
 }
 
 /**
- * An element's attributes made those of its new render, as the patch makes them: what a plugin
- * marked on it (`data-wp-*`) stays unless the new render sets it, and data-wp-mounted is the page's
- * own, so a replaced island mounts afresh. For an element whose children the patch leaves alone.
- */
-function patchAttributes(from: Element, to: Element) {
-  for (const { name, value } of [...to.attributes])
-    if (from.getAttribute(name) !== value && !readerSet(from, name)) from.setAttribute(name, value)
-  for (const { name } of [...from.attributes])
-    if (!to.hasAttribute(name) && !browserSet(from, name)) from.removeAttribute(name)
-}
-
-/**
  * An attribute of `el` that the browser set, not the server, kept when the new render lacks it:
  * a plugin's mark (`data-wp-*`; data-wp-mounted is the page's own, so a replaced island mounts
  * afresh), and `hidden="until-found"` on what a plugin hides until it is found (a tab not showing),
@@ -432,12 +420,6 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
         // <details> open state was set on the new tree by detailsKeys(), matched by identity, not position
         // the new-content mark, if what it shows stays the same
         carryMark(from, to)
-        // what the browser draws into an element (`data-wp-drawn`) is not the server's to redraw: its
-        // placeholder would show for a frame. Its attributes still patch, its children stay.
-        if (from.hasAttribute('data-wp-drawn') && to.hasAttribute('data-wp-drawn')) {
-          patchAttributes(from, to)
-          return false
-        }
         return true
       },
       beforeAttributeUpdated(name, el, how) {

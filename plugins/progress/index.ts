@@ -1,14 +1,15 @@
-// :progress{id=…} — how far a piece of work is, shown live where it is written on a page; the agent
-// doing the work moves it with `workpad progress`, which appends an event and never edits the page.
-// See README.md; where each one stands is read from the log by state.ts, here, on the command line
-// and in the browser alike.
+// Progress: how far a piece of work is, an event in the page's log and nothing in its text. The agent
+// doing the work moves it with `workpad progress <page> <id> …`, which appends an event and never
+// edits the page; the id is only a name for the work. It shows where events show: a quiet toast on
+// its page (client.ts), `workpad status`, the overview's row. See README.md; where each one stands is
+// read from the log by state.ts, here, on the command line and in the browser alike.
 //
 // The server watches the log for progress gone stale (past its ETA, or without an update for a
 // while) and nudges the agent that last moved it: a `progress:stale` event, handed out like an
 // answer, so a channel pushes it and a `listen --wait` returns with it.
 import fs from 'node:fs'
 import path from 'node:path'
-import { definePlugin, html, anchorTaken, type DirectiveContext, type Plugin } from '@bigmistqke/workpad'
+import { definePlugin, html, type Plugin } from '@bigmistqke/workpad'
 import { appendEvent, handle, handledIds, read } from '@bigmistqke/workpad/log'
 import { builtinPublic } from '../../src/package.ts'
 import {
@@ -21,7 +22,6 @@ import {
   isProgressId,
   keyOf,
   line,
-  markedOn,
   nudgesDue,
   openNudges,
   parseArgs,
@@ -37,24 +37,6 @@ export interface ProgressOptions {
   checkEvery?: number
   /** the time, for tests: ms since the epoch */
   now?: () => number
-}
-
-/** `:progress{id=probe}`: the marker, drawn by the page's client from the log; "waiting to start" until then. */
-function render(ctx: DirectiveContext) {
-  const id = ctx.attrs.id ?? ''
-  if (!id) {
-    ctx.problem('`:progress` needs an id, which `workpad progress` moves it by: `:progress{id=probe}`')
-    return html``
-  }
-  if (!isProgressId(id)) ctx.problem(`\`:progress{id=${id}}\`: an id is letters, digits, - and _`)
-  const anchor = ctx.anchor('progress', id)
-  // the body is the browser's to draw: quiet, so a progress moving never marks the block new, and
-  // drawn, so a patch of the page leaves it as it is instead of flashing the placeholder
-  return html`<span class="wp-progress" data-progress="${id}" ${anchor ? html` id="${anchor}"` : ''}
-    >${!anchor ? anchorTaken('progress', id) : ''}<span class="wp-progress-body" data-wp-quiet data-wp-drawn
-      ><span class="wp-progress-dot"></span><span class="wp-progress-note">waiting to start</span></span
-    ></span
-  >`
 }
 
 // one watch per log: a config loaded again sets the plugin up again, and takes over the watch
@@ -76,31 +58,11 @@ function pageExists(wp: string, dir: string, page: string) {
   return fs.existsSync(path.join(pages, `${page}.md`)) || fs.existsSync(path.join(pages, page, 'index.md'))
 }
 
-/** The page's source, when it has one to look in for its marker. */
-function sourceOf(wp: string, page: string): string | null {
-  const pages = path.join(wp, 'pages')
-  for (const file of [path.join(pages, `${page}.md`), path.join(pages, page, 'index.md')])
-    try {
-      return fs.readFileSync(file, 'utf8')
-    } catch {
-      /* not this one */
-    }
-  return null
-}
-
 export default function progress(options: ProgressOptions = {}): Plugin {
   const now = options.now ?? Date.now
   return definePlugin({
     name: 'progress',
     public: builtinPublic('progress'),
-    blocks: {
-      progress: {
-        menu: { group: 'mark', summary: 'how far a long piece of work is, moved live by `workpad progress`' },
-        attrs: ['id'],
-        style: 'style.css',
-        html: ctx => render(ctx as DirectiveContext),
-      },
-    },
     events: {
       [UPDATE]: {
         description:
@@ -136,7 +98,7 @@ export default function progress(options: ProgressOptions = {}): Plugin {
     commands: {
       '': {
         description:
-          'move a `:progress{id=…}` on a page: how far (`287/1413`), a note, and `--eta`; or `done`, `failed`. Appends an event; the page is left as it is',
+          'move a progress on a page, named by an id of your choosing: how far (`287/1413`), a note, and `--eta`; or `done`, `failed`. Appends an event; the page is left as it is',
         args: '<page|file> <id> [<n>/<total> | done | failed] "<note>"',
         options: { eta: { type: 'string?', value: 'time', description: 'the time left: 20m, 90s, 1h30m' } },
         run(ctx) {
@@ -155,12 +117,6 @@ export default function progress(options: ProgressOptions = {}): Plugin {
           for (const e of openNudges(before, page, id, handledIds(before))) handle(ctx.eventsFile, e, ctx.agent)
           const p = progressOf([...before, event]).get(keyOf(page, id))!
           console.log(`${page}: ${line(p, Date.parse(event.ts))}`)
-          const source = sourceOf(ctx.project.wp, page)
-          // a marker in one of the agent's chat messages on the page shows it as well as one in its text
-          if (source != null && !markedOn(source, before, page, id))
-            console.error(
-              `workpad: ${page} has no :progress{id=${id}}, in its text or a chat message of yours: put one where it should show (the corner shows it all the same)`,
-            )
         },
       },
     },

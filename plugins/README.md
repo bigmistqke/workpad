@@ -337,13 +337,6 @@ the page's styles alone:
   the comment threads' 2), so which plugin draws first doesn't move them.
   Going to something in it unfolds it.
 
-- **Drawn by the browser.** The page is patched on every update, and an
-  element the server writes as a placeholder for the client to fill (a
-  progress marker's body) would show the placeholder for a frame each time.
-  Put `data-wp-drawn` on it: a patch updates its attributes but leaves its
-  children as the client drew them. It is for content only the browser
-  knows; a client block's island needs none, it is kept already.
-
 - **Keys.** The page has its own keys, and space scrolls it. A block that
   takes keys (play, switch) listens on its own element, made focusable
   (`tabIndex = 0`) and focused when the reader clicks in it, never on

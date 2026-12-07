@@ -758,6 +758,21 @@ code. A page that still has such a fence shows it as code. The fence
 named by a bare attribute (`fence: 'attr'`) that only it used went with
 it, and so did the config's `live`.
 
+### Progress, an event and not a marker (`plugins/progress/`)
+
+`workpad progress <page> <id> …` appends a `progress:update` to the log,
+and that is all a progress is. It shows where events show: a quiet toast on
+its page, `workpad status`, the overview's line on the page's card. It
+once was a `:progress{id=…}` marker in the page's text as well, a pill the
+browser drew into a placeholder the server wrote. In use it sat badly: a
+pill in mid-sentence, and a placeholder that flashed on every patch until
+the core learnt to leave it alone (`data-wp-drawn`, gone with it). The id
+is a name for the piece of work, needing nothing on the page, and the
+command says nothing when the page doesn't mention it. A link to a
+progress (`<page>#progress:<id>`, the overview's line) opens the page and
+lights its toast up; the page stays at its top. `workpad migrate` takes
+old markers out.
+
 ### Routes (a plugin's `routes`)
 
 Code that answers requests: what a plugin's browser code or the command

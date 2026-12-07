@@ -1,6 +1,6 @@
 // What a page update does to what the reader has in front of them, measured: a chat with thirty
 // messages (one with an iframe sketch, one with a settled form), a form with its own chat, tabs, a
-// progress marker and six plain paragraphs (one with a comment on it), and six kinds of edit. Per
+// paragraph and six plain paragraphs (one with a comment on it), and six kinds of edit. Per
 // edit it counts the chat blocks taken out of the page and put back, iframe reloads, islands mounted
 // again, the chat list's scroll, the focus and what was typed in the chat's box, CSS animations
 // started again, mutations inside the chat windows, the plain paragraphs whose text was rewritten,
@@ -20,12 +20,12 @@ const blocks = {
   middle: 'A middle paragraph.',
   form: ':::form[Pick one]{name=pick}\nThe form text.\n\n- (  ) a\n- (  ) b\n:::',
   tabs: '::::tabs\n:::item[One]\nFirst tab.\n:::\n\n:::item[Two]\nSecond tab.\n:::\n::::',
-  progress: 'Building it :progress{id=p}',
+  build: 'Building it.',
   closing: 'A closing paragraph.',
   paras: PARAS.join('\n\n'),
 }
 type Key = keyof typeof blocks
-const ORDER: Key[] = ['intro', 'heading', 'chat', 'middle', 'form', 'tabs', 'progress', 'closing', 'paras']
+const ORDER: Key[] = ['intro', 'heading', 'chat', 'middle', 'form', 'tabs', 'build', 'closing', 'paras']
 const source = (b: Record<Key, string>, order = ORDER, above = '') =>
   `# Morph\n\n${order.map(k => (k === 'heading' ? `${above}${b[k]}` : b[k])).join('\n\n')}\n`
 
@@ -40,7 +40,7 @@ const scenarios: { name: string; text: string; select?: boolean }[] = [
   },
   {
     name: 'e. two blocks swapped (chat and form)',
-    text: source(blocks, ['intro', 'heading', 'form', 'middle', 'chat', 'tabs', 'progress', 'closing', 'paras']),
+    text: source(blocks, ['intro', 'heading', 'form', 'middle', 'chat', 'tabs', 'build', 'closing', 'paras']),
   },
   {
     name: 'f. paragraph added above six plain paragraphs',
@@ -69,7 +69,6 @@ test('morph compare: what a page update keeps', { timeout: 300000 }, async t => 
   } catch {
     settled = false
   }
-  proj.cliWith({ WORKPAD_AGENT: 'agent-probe' }, 'progress', 'p', 'p', '3/10', 'images')
   proj.cli(
     'append',
     '--page',
@@ -88,10 +87,10 @@ test('morph compare: what a page update keeps', { timeout: 300000 }, async t => 
     await until('the chat messages', async () => (await page.locator('.wp-chat-window[data-chat=talk] .wp-chat-message').count()) >= 30 || null, 15000)
     await until('the sketch', async () => (await page.locator('.wp-chat-window[data-chat=talk] iframe').count()) || null, 10000)
     await page.waitForTimeout(1000)
-    // a probe animation on each chat window and the progress marker: started again if taken out of the page
+    // a probe animation on each chat window: started again if taken out of the page
     await page.addStyleTag({
       content: `@keyframes wp-probe { from { outline-color: transparent } to { outline-color: transparent } }
-        .wp-chat-window, .wp-progress { animation: wp-probe 10s linear infinite }`,
+        .wp-chat-window { animation: wp-probe 10s linear infinite }`,
     })
     await list.evaluate(l => (l.scrollTop = (l.scrollHeight - l.clientHeight) / 2))
     // the box keeps a draft across loads: emptied first

@@ -1,8 +1,9 @@
-// `:progress` on a page, moved by `workpad progress`: the marker updates live in each state
-// (waiting, running with and without a count, done, failed, stale); the corner has a quiet card for
-// it while it runs, a click going to the marker, and a done one leaves the stack after a few seconds, a failed one stays until clicked to; a stale
-// one is nudged once. And the shared server's overview: a running progress is a line on its page's
-// card, which counts as active. With PROGRESS_SHOTS set to a folder, screenshots land there.
+// Progress on a page, moved by `workpad progress`, with nothing in the page's text: the corner has a
+// quiet card per progress, live through its states (running with and without a count, done, failed,
+// stale); a done one leaves the stack after a few seconds, a failed one stays until clicked; a stale
+// one is nudged once. A link to a progress (`#progress:<id>`) lights its card up. And the shared
+// server's overview: a running progress is a line on its page's card, which counts as active.
+// With PROGRESS_SHOTS set to a folder, screenshots land there.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -10,7 +11,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
-import type { Page } from 'playwright'
+import type { Locator, Page } from 'playwright'
 import { createHub } from '../../src/hub.ts'
 import { appendEvent } from '../../src/events.ts'
 import { browser, project, until } from './project.ts'
@@ -24,6 +25,9 @@ const shot = async (page: Page, name: string, selector?: string) => {
   else await page.screenshot({ path: file })
 }
 
+/** Whether a card is lit up now (a link's flash, an animation on it). */
+const lit = (card: Locator) => card.evaluate(el => el.getAnimations().length > 0 || null)
+
 const CONFIG = `import progress from '@bigmistqke/workpad/progress'
 export default { plugins: [progress({ staleAfter: 4000, checkEvery: 250 })] }
 `
@@ -34,21 +38,13 @@ const PAGE = `# Goldens
 
 ## The probe
 
-Captures 3 and 4 :progress{id=probe}
-
-## The stack
-
-Building it :progress{id=build}
-
-## The copy
-
-Copying the disk :progress{id=disk}
+Captures 3 and 4 run.
 
 ${filler}
 `
 
 test(
-  'progress: the marker moves live through its states, the corner has a card per progress, a stale one is nudged once',
+  'progress: the corner has a card per progress, live through its states, a stale one is nudged once',
   { timeout: 90000 },
   async t => {
     const proj = await project({ config: CONFIG, pages: { goldens: PAGE } })
@@ -60,89 +56,74 @@ test(
     await page.emulateMedia({ colorScheme: 'dark' })
     await page.setViewportSize({ width: 900, height: 700 })
     await page.goto(proj.url('goldens'))
-    const marker = (id: string) => page.locator(`.wp-progress[data-progress=${id}]`)
-    const state = (id: string) => marker(id).getAttribute('data-wp-progress')
-    await until('the markers drawn', async () => (await state('probe')) === 'waiting')
-    assert.equal(await marker('probe').innerText(), 'waiting to start')
+    const cardOf = (id: string) => page.locator(`.wp-toasts [data-toast=progress-${id}]`)
+    const textOf = (id: string) => cardOf(id).locator('.wp-toast-text').innerText()
+    const metaOf = (id: string) => cardOf(id).locator('.wp-toast-meta').innerText()
+    await page.waitForTimeout(300)
     assert.equal(await page.locator('[data-toast^=progress-]').count(), 0, 'no card before any update')
-    await shot(page, 'marker-waiting', 'p:has(> .wp-progress[data-progress=probe])')
+    assert.equal(await page.locator('.wp-progress').count(), 0, 'nothing of it in the text')
 
     // running, with a count and an ETA: live, without a reload
     const as = { WORKPAD_AGENT: 'agent-probe' }
     const said = proj.cliWith(as, 'progress', 'goldens', 'probe', '287/1413', 'captures 3 and 4', '--eta', '20m')
     assert.match(said, /goldens: probe 287 \/ 1,413 · captures 3 and 4 · ~20 min left/)
-    await until('the probe running', async () => (await state('probe')) === 'running')
-    const text = await marker('probe').innerText()
-    assert.match(text, /287 \/ 1,413/)
-    assert.match(text, /captures 3 and 4/)
-    assert.match(text, /~20 min left/)
-    assert.match(text, /just now/)
-    assert.equal(await marker('probe').locator('[role=progressbar]').getAttribute('aria-valuenow'), '287')
-    await shot(page, 'marker-running', 'p:has(> .wp-progress[data-progress=probe])')
-    const card = page.locator('[data-toast=progress-probe]')
+    const card = cardOf('probe')
     await card.waitFor()
     assert.equal(await card.getAttribute('data-kind'), 'quiet')
-    assert.equal(await card.locator('.wp-toast-text').innerText(), 'probe · 287 / 1,413')
-    assert.equal(await card.locator('.wp-toast-meta').innerText(), '~20 min left')
+    assert.equal(await textOf('probe'), 'probe · 287 / 1,413')
+    assert.equal(await metaOf('probe'), '~20 min left')
     const filled = await card.locator('.wp-toast-bar span').evaluate(el => {
       const bar = el.parentElement!.getBoundingClientRect().width
       return Math.round((el.getBoundingClientRect().width / bar) * 100)
     })
     assert.equal(filled, 20, 'its bar a fifth full')
+    assert.equal(await page.locator('.wp-progress').count(), 0, 'still nothing in the text')
 
-    // the card stays while it runs, the marker out of view; a click goes to it
+    // the card stays while it runs, wherever the page is scrolled; a click leaves it there
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
     await page.waitForTimeout(300)
-    assert.ok(await card.isVisible(), 'there with its marker out of view')
+    assert.ok(await card.isVisible(), 'there at the page’s end')
     await shot(page, 'corner-running')
     await card.click()
-    await until('the marker in view', async () => {
-      const box = await marker('probe').boundingBox()
-      return box && box.y > 0 && box.y < 700
-    })
+    await page.waitForTimeout(300)
     assert.ok(await card.isVisible(), 'a running one stays after the click')
 
-    // without a count: the word and a pulsing dot
+    // a link to it lights it up
+    await page.evaluate(() => (location.hash = '#progress:probe'))
+    await until('the card lit up', () => lit(card))
+
+    // without a count: the note, and a bar going along
     proj.cliWith(as, 'progress', 'goldens', 'build', 'building the stack')
-    await until('the build running', async () => (await state('build')) === 'running')
-    assert.match(await marker('build').innerText(), /running\s+building the stack/)
-    assert.equal(await marker('build').locator('[role=progressbar]').count(), 0)
-    await shot(page, 'marker-running-no-count', 'p:has(> .wp-progress[data-progress=build])')
+    await cardOf('build').waitFor()
+    assert.equal(await textOf('build'), 'build · building the stack')
+    assert.notEqual(await cardOf('build').locator('.wp-toast-bar').getAttribute('data-indeterminate'), null)
 
-    // failed
+    // failed: stays until clicked
     proj.cliWith(as, 'progress', 'goldens', 'disk', 'failed', 'Docker ran out of disk')
-    await until('the copy failed', async () => (await state('disk')) === 'failed')
-    assert.match(await marker('disk').innerText(), /failed\s+Docker ran out of disk\s+\d\d:\d\d/)
-    await shot(page, 'marker-failed', 'p:has(> .wp-progress[data-progress=disk])')
-    assert.equal(
-      await page.locator('[data-toast=progress-disk] .wp-toast-text').innerText(),
-      '✗ disk · Docker ran out of disk',
+    await until('the copy failed', async () =>
+      (await cardOf('disk').count()) && (await textOf('disk')) === '✗ disk · Docker ran out of disk' ? true : null,
     )
+    assert.equal(await cardOf('disk').locator('.wp-toast-bar').getAttribute('data-tone'), 'bad')
+    await shot(page, 'corner-failed')
+    await cardOf('disk').click()
+    await until('the failed card clicked away', async () => (await cardOf('disk').count()) === 0)
 
-    // done: the card says so for a few seconds, then leaves the stack; the marker on the page keeps saying it
+    // done: the card says so for a few seconds, then leaves the stack
     proj.cliWith(as, 'progress', 'goldens', 'probe', 'done', 'all 287 checked')
-    await until('the probe done', async () => (await state('probe')) === 'done')
-    assert.match(await marker('probe').innerText(), /done\s+all 287 checked\s+\d\d:\d\d/)
-    await shot(page, 'marker-done', 'p:has(> .wp-progress[data-progress=probe])')
-    await until(
-      'the done card',
-      async () => (await card.locator('.wp-toast-text').innerText()) === '✓ probe · all 287 checked',
-    )
+    await until('the done card', async () => (await textOf('probe')) === '✓ probe · all 287 checked')
     assert.equal(await card.locator('.wp-toast-bar').getAttribute('data-tone'), 'good')
-    assert.equal(await page.locator('.wp-toasts [data-toast=progress-probe]').count(), 1, 'in the stack')
     assert.equal(await page.locator('#wp-bar [data-toast]').count(), 0, 'not in the bar')
     await until('the done card leaves the stack', async () => (await card.count()) === 0, 15000)
-    assert.match(await marker('probe').innerText(), /done/, 'the marker still says done')
     await page.reload()
-    await until('the markers drawn again', async () => (await state('probe')) === 'done')
+    await cardOf('build').waitFor()
     await page.waitForTimeout(300)
     assert.equal(await card.count(), 0, 'once gone, it stays away')
+    assert.equal(await cardOf('disk').count(), 0, 'a failed one clicked away stays away')
 
-    // stale: the build has had no update for longer than the project's 4 s; it greys, and the
-    // agent that moved it is nudged once
-    await until('the build stale', async () => (await marker('build').getAttribute('data-wp-stale')) !== null, 10000)
-    assert.match(await marker('build').innerText(), /no update for \d+ s/)
-    await shot(page, 'marker-stale', 'p:has(> .wp-progress[data-progress=build])')
+    // stale: the build has had no update for longer than the project's 4 s; its card says so, and
+    // the agent that moved it is nudged once
+    await until('the build stale', async () => /^no update \d+ s$/.test(await metaOf('build')) || null, 10000)
+    await shot(page, 'corner-stale')
     const nudges = () => proj.events().filter(e => e.type === 'progress:stale' && e.data.id === 'build')
     await until('the nudge', () => nudges().length === 1)
     await page.waitForTimeout(1500)
@@ -154,9 +135,10 @@ test(
     assert.match(got, /build has had no update for/)
     // `workpad status` lists what runs
     assert.match(proj.cliWith(as, 'status'), /running:\n {2}goldens: build · building the stack · .+ \(you\)\n/)
-    // moving it answers the nudge and ungreys it
+    // moving it answers the nudge, and its card moves on
     proj.cliWith(as, 'progress', 'goldens', 'build', '3/10', 'images')
-    await until('the build moving again', async () => (await marker('build').getAttribute('data-wp-stale')) === null)
+    await until('the build moving again', async () => (await textOf('build')) === 'build · 3 / 10')
+    assert.doesNotMatch(await metaOf('build'), /no update/)
     assert.deepEqual(errors, [])
   },
 )
@@ -173,7 +155,7 @@ test(
       const when = new Date(Date.now() - hoursAgo * 3_600_000)
       fs.utimesSync(file, when, when)
     }
-    pageFile('jobs/goldens', 'goldens', '# Goldens\n\nThe probe :progress{id=probe}\n', 6)
+    pageFile('jobs/goldens', 'goldens', '# Goldens\n\nThe probe runs.\n', 6)
     pageFile('jobs/other', 'notes', '# Old notes\n', 6)
     const machine = path.join(root, 'machine')
     fs.mkdirSync(machine)
@@ -213,7 +195,7 @@ test(
     assert.match(
       (await card.locator('a.wp-board-progress').getAttribute('href')) ?? '',
       /\/goldens#progress:probe$/,
-      'the line links to its marker on the page',
+      'the line links to the progress on the page',
     )
     assert.equal(
       await tab.locator('.wp-board[data-board=state] .wp-board-quiet .wp-board-card', { hasText: 'Old notes' }).count(),
@@ -221,9 +203,12 @@ test(
       'a page without work running, as old, is quiet',
     )
     await shot(tab, 'overview-card', '.wp-board[data-board=state] .wp-board-active')
-    // a click on the line goes to the marker, not to the page's top as the rest of the row does
+    // a click on the line opens the page with its card lit up
     await card.locator('.wp-board-progress-text').click()
     await tab.waitForURL(/\/goldens#progress:probe$/)
+    const toast = tab.locator('.wp-toasts [data-toast=progress-probe]')
+    await toast.waitFor()
+    await until('the card lit up', () => toast.evaluate(el => el.getAnimations().length > 0 || null))
     await tab.goto(`${base}/`)
     // running for hours without a word: still active, however long ago the page changed; greyed
     const old = new Date(Date.now() - 5 * 3_600_000).toISOString()

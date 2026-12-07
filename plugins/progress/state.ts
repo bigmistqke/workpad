@@ -1,4 +1,4 @@
-// Where each `:progress` stands, from the log alone: no Node and no DOM in it, so the server (the
+// Where each progress stands, from the log alone: no Node and no DOM in it, so the server (the
 // nudges), the command line (`workpad progress`, `workpad status`), the overview and the page in the
 // browser all read the same thing.
 //
@@ -53,29 +53,8 @@ export interface Progress {
 /** A key for a progress across pages: its page and id. */
 export const keyOf = (page: string, id: string) => `${page}\n${id}`
 
-/** An id as written in `:progress{id=…}` and on the command line: letters, digits, `-` and `_`. */
+/** A progress's id, as given on the command line: letters, digits, `-` and `_`. */
 export const isProgressId = (id: string) => /^[A-Za-z0-9_-]+$/.test(id)
-
-/** Whether markdown `text` has a `:progress{id=<id>}` in it. */
-export const hasMarker = (text: string, id: string) =>
-  new RegExp(`:progress\\{[^}]*\\bid=["']?${id}(?![\\w-])`).test(text)
-
-/**
- * Whether page `page` shows a marker for `id`: in its source (null: none to look in), or in one of
- * the agent's chat messages on it, each a small page of its own. A message another took the place
- * of (`replaces`) shows no more.
- */
-export function markedOn(source: string | null, events: WpEvent[], page: string, id: string): boolean {
-  if (source != null && hasMarker(source, id)) return true
-  const messages = events.filter(e => e.type === 'chat:message' && e.from === 'cli' && e.page === page)
-  const replaced = new Set(
-    messages
-      .map(e => e.data?.replaces)
-      .filter(Boolean)
-      .map(String),
-  )
-  return messages.some(e => !replaced.has(e.id) && hasMarker(String(e.data?.text ?? ''), id))
-}
 
 /** `287/1413` (spaces and thousands separators allowed): the count and the total, or null. */
 export function parseCount(s: string): { n: number; total: number } | null {

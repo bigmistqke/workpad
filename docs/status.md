@@ -4,7 +4,7 @@
 waiting for the user (no answer yet, or a listen asks for a new one), the
 answers nobody received, the answers received and not handled (with
 `workpad handled`), the chats waiting for a reply, and who is listening,
-with the `listen` command that takes them, and the `:progress` running. It
+with the `listen` command that takes them, and the progress running. It
 covers every page: it is your inbox. Run it when you resume work, or when
 you're unsure what is still open.
 

@@ -15,7 +15,6 @@ import {
   isStale,
   keyOf,
   line,
-  markedOn,
   nudgesDue,
   parseArgs,
   parseCount,
@@ -177,7 +176,7 @@ function tempProject() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-progress-'))
   const wp = path.join(dir, '.workpad')
   fs.mkdirSync(path.join(wp, 'pages'), { recursive: true })
-  fs.writeFileSync(path.join(wp, 'pages', 'goldens.md'), '# Goldens\n\nThe probe :progress{id=probe}\n')
+  fs.writeFileSync(path.join(wp, 'pages', 'goldens.md'), '# Goldens\n\nThe probe runs.\n')
   return { dir, wp, file: path.join(wp, 'events.ndjson') }
 }
 
@@ -225,48 +224,13 @@ test('progress: the command appends an update, by the agent that runs it, and le
   assert.deepEqual(e!.data, { id: 'probe', n: 287, total: 1413, note: 'captures 3 and 4', state: 'running', eta: 1200 })
   assert.match(out, /^goldens: probe 287 \/ 1,413 · captures 3 and 4 · ~20 min left · just now$/)
   assert.equal(fs.readFileSync(path.join(p.wp, 'pages', 'goldens.md'), 'utf8'), before)
-  // an id the page doesn't show is said
+  // the id only names the work: nothing on the page needs it, and nothing is said about it
   const other = await runCommand(p, ['goldens', 'build', 'compiling'])
-  assert.match(other.err, /goldens has no :progress\{id=build\}/)
+  assert.equal(other.err, '')
+  assert.match(other.out, /^goldens: build · compiling · just now$/)
   await assert.rejects(runCommand(p, ['nowhere', 'probe', '1/2', 'x']), /no page nowhere/)
   await assert.rejects(runCommand(p, ['goldens', 'pro be', '1/2']), /letters, digits/)
   await assert.rejects(runCommand(p, ['goldens', 'probe']), /usage/)
-})
-
-test("progress: a marker in an agent's chat message on the page counts as one the page shows", async () => {
-  const p = tempProject()
-  const say = (text: string, extra: Record<string, unknown> = {}, page = 'goldens') =>
-    appendEvent(p.file, { page, type: 'chat:message', data: { chat: 'page', text, ...extra } }, 'cli', 'agent-1')
-  // the reader's message, or the agent's on another page, is no marker of this page
-  appendEvent(p.file, { page: 'goldens', type: 'chat:message', data: { chat: 'page', text: ':progress{id=build}' } })
-  say('Building :progress{id=build}', {}, 'other')
-  assert.match((await runCommand(p, ['goldens', 'build', 'compiling'])).err, /goldens has no :progress\{id=build\}/)
-  const first = say('Building the stack :progress{id=build}')
-  assert.equal((await runCommand(p, ['goldens', 'build', 'compiling'])).err, '')
-  // a correction without it takes the marker away
-  say('Building the stack', { replaces: first.id })
-  assert.match((await runCommand(p, ['goldens', 'build', 'compiling'])).err, /goldens has no :progress\{id=build\}/)
-})
-
-test('progress: markedOn looks in the source, then in the agent’s messages', () => {
-  const msg = (id: string, text: string, data: Record<string, unknown> = {}): WpEvent => ({
-    id,
-    ts: at(0),
-    page: 'goldens',
-    type: 'chat:message',
-    action: null,
-    data: { chat: 'page', text, ...data },
-    from: 'cli',
-    by: 'agent-1',
-  })
-  assert.equal(markedOn('The probe :progress{id=probe}', [], 'goldens', 'probe'), true)
-  assert.equal(markedOn('The probe :progress{id=probe-2}', [], 'goldens', 'probe'), false)
-  assert.equal(markedOn(null, [msg('m1', 'now :progress{id="probe"}')], 'goldens', 'probe'), true)
-  assert.equal(markedOn('', [msg('m1', 'now :progress{id=probe}')], 'other', 'probe'), false)
-  assert.equal(
-    markedOn('', [msg('m1', 'now :progress{id=probe}'), msg('m2', 'now', { replaces: 'm1' })], 'goldens', 'probe'),
-    false,
-  )
 })
 
 test('progress: a stale one nudges the agent that moved it once, handed out as an answer; moving it handles the nudge', async () => {

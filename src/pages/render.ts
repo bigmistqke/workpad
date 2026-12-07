@@ -468,8 +468,8 @@ function waitingPills(w: Waiting, url: string | null) {
 
 /**
  * A page's running progress on its card: a small bar (or a dot, without a count), its id, count and
- * note. A link to its marker on the page (#progress:<id>, plugins/progress), as the pills link to
- * what waits.
+ * note. A link to the page that lights up its toast there (#progress:<id>, plugins/progress), as
+ * the pills link to what waits.
  */
 function progressLine(p: NonNullable<IndexPage['progress']>, url: string) {
   const count =
