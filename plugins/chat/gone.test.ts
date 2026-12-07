@@ -35,7 +35,22 @@ test('chatsGone: the chats with messages nothing on the page shows, each as it s
   assert.equal(chatsGone(events, new Set(['shown', 'gone', 'also-gone'])).size, 0)
 })
 
-test("chatsDrawn: the chats a render draws, by its islands of the chat's thread block", () => {
+test("chatsGone: only a document chat can be gone; one a plugin opened never is; one with no chat:new as before", () => {
+  const msg = (id: string, chat: string) => event(id, 'chat:message', { chat, text: id })
+  const born = (chat: string, source: string) => event(`new-${chat}`, 'chat:new', { chat, source }, 'cli')
+  const events = [
+    born('doc', 'document'),
+    msg('d1', 'doc'),
+    born('win', 'task'),
+    msg('w1', 'win'),
+    msg('o1', 'old'),
+    born('quiet', 'document'),
+  ]
+  assert.deepEqual([...chatsGone(events, new Set()).keys()], ['doc', 'old'], 'no messages: nothing to list')
+  assert.deepEqual([...chatsGone(events, new Set(['doc'])).keys()], ['old'])
+})
+
+test("chatsDrawn:the chats a render draws, by its islands of the chat's thread block", () => {
   const data = {
     islands: {
       1: { block: 'chat-thread', props: { chat: 'pick' } },

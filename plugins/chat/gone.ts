@@ -4,6 +4,7 @@
 // content (client.tsx, `::chats-gone`, which every page ends with), where they can be read and
 // removed, and `workpad check` names them (index.ts, `check`) until they are back or pruned.
 import type { WpEvent } from '@bigmistqke/workpad'
+import { chatSources, DOCUMENT } from '../../src/chat-new.ts'
 
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
@@ -17,12 +18,16 @@ export const GONE_BLOCK = 'chats-gone'
 /**
  * The chats with messages on a page that nothing on it shows (`shown`: the chats its content draws,
  * by name), in the order of their first message, each with its messages as they show: in order,
- * those a later one replaced (`replaces`) left out.
+ * those a later one replaced (`replaces`) left out. Only a chat the page's markdown drew can be gone:
+ * one whose birth (`chat:new`, src/chat-new.ts) says another source (a plugin's window) never is. A
+ * chat from before that event, with none, goes by its block alone.
  */
 export function chatsGone(events: readonly WpEvent[], shown: ReadonlySet<string>): Map<string, WpEvent[]> {
+  const sources = chatSources(events)
   const chats = new Map<string, WpEvent[]>()
   for (const e of events) {
     if (e.type !== MESSAGE || typeof e.data?.chat !== 'string' || shown.has(e.data.chat)) continue
+    if ((sources.get(e.data.chat) ?? DOCUMENT) !== DOCUMENT) continue
     chats.set(e.data.chat, [...(chats.get(e.data.chat) ?? []), e])
   }
   for (const [chat, messages] of chats) {
