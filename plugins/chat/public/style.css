@@ -169,14 +169,17 @@
 [data-wp-below] > .wp-chat-latest {
   display: grid;
 }
-/* on: the window from just under the page's header to the view's foot, or, while a chat is docked,
-   to just above the dock (--wp-dock-top, src/client/page/lift.ts, as the toasts keep clear of it):
-   the dock never covers it. The bar is hidden meanwhile (base.css) */
+/* on: the window from just under the page's header to 10px above the page's bar (--wp-bar-top) or,
+   while a chat is docked, above the dock (--wp-dock-top); both published by src/client/page/lift.ts
+   while shown. Neither covers it, and it follows them as they come, go and grow. */
 .wp-chat-window[data-wp-chat-maximized]:not(.wp-chat-bubble *) {
   box-sizing: border-box;
   height: calc(
     100dvh - var(--wp-nav-height, 0px) -
-      max(calc(16px + var(--wp-inset-bottom, 0px)), calc(var(--wp-dock-top, 0px) + 10px))
+      max(
+        calc(16px + var(--wp-inset-bottom, 0px)),
+        calc(max(var(--wp-bar-top, 0px), var(--wp-dock-top, 0px)) + 10px)
+      )
   );
   display: flex;
   flex-direction: column;

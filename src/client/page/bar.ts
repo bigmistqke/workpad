@@ -4,6 +4,7 @@
 // A chat the reader docked (plugins/dock) stands above it too. What is in it is the callers'; this
 // makes the bar once, the first time it is asked for, in the page's root, after its content.
 import { STRUCTURE_ICON } from '../../icons.ts'
+import { liftToasts } from './lift'
 
 export interface Bar {
   /** the bar itself (#wp-bar) */
@@ -45,6 +46,8 @@ export function bottomBar(): Bar {
     pills.hidden = !any
   }
   sync()
+  // its top, for a maximized chat to end above it (plugins/chat/public/style.css)
+  liftToasts(el, '--wp-bar-top')()
   bar = { el, pills, menu, sync }
   return bar
 }
