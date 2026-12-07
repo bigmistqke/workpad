@@ -621,9 +621,18 @@ details:where(:not(.wp-fold))[open] > :last-child {
 /* an open details' summary stays at the top while its content is read, under the header and the
    summaries of the details around it (sticky.ts says how far down): in the reading area, the
    content and the lists after it, never in the header or what floats over the page */
+/* where an open summary's stack starts: under the page's header, or at the top of a window's body,
+   which scrolls by itself (docked, maximized, or tall) */
+.wp-body {
+  --wp-sticky-base: var(--wp-nav-height, 0px);
+}
+.wp-window-body {
+  /* its padding pushes a sticky summary down from the top: taken back, so it sticks at the edge */
+  --wp-sticky-base: calc(-1 * var(--wp-window-pad, 0px));
+}
 .wp-body details:where(:not(.wp-fold))[open] > summary {
   position: sticky;
-  top: var(--wp-sticky-top, 0px);
+  top: calc(var(--wp-sticky-base) + var(--wp-sticky-inset, 0px));
   z-index: var(--wp-sticky-z, 3);
   /* the header's glass: the page shows faintly through it, blurred */
   background: color-mix(in srgb, var(--bg) 88%, transparent);

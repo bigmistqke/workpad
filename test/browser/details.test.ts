@@ -58,3 +58,40 @@ test('an open details keeps its summary at the top, and a nested one stacks belo
   assert.ok(Math.abs(summaryTop - nav) < 1.5, `the title is where it was stuck (${summaryTop} vs ${nav})`)
   assert.deepEqual(errors, [])
 })
+
+// A window's body scrolls by itself (docked, maximized, or tall): an open summary in it sticks at
+// the body's top, not a header's height below it (--wp-sticky-base)
+const WINDOWED = `# Windowed
+
+<section class="wp-window" id="notes">
+<header class="wp-window-bar"><span class="wp-window-name"><span class="wp-window-title">Notes</span></span><span class="wp-window-buttons"></span></header>
+<div class="wp-window-body" style="max-height:300px">
+
+:::details[How it went]{open}
+${filler(60, 'Went')}
+:::
+
+</div>
+</section>
+
+${filler(40, 'After')}
+`
+
+test('in a window that scrolls by itself, an open summary sticks at its body’s top', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { w: WINDOWED } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('w'))
+  const body = page.locator('#notes .wp-window-body')
+  await body.evaluate(el => el.scrollBy(0, 600))
+  await steady('the body scrolled', () => body.evaluate(el => el.scrollTop))
+  const { bodyTop, summaryTop } = await body.evaluate(el => ({
+    bodyTop: el.getBoundingClientRect().top,
+    summaryTop: el.querySelector('details > summary')!.getBoundingClientRect().top,
+  }))
+  assert.ok(Math.abs(summaryTop - bodyTop) < 1.5, `at the body's top (${summaryTop} vs ${bodyTop})`)
+  assert.deepEqual(errors, [])
+})
