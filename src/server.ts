@@ -12,8 +12,8 @@
 //   /api/wp/health  the server's health: which project, its process and version
 //   /api/<plugin>/…  a plugin's own routes (see PluginRoute in define.ts), WebSockets too
 //   /api/wp/…   the core's own plugin (core.ts): the stored page, its render, events, live
-//                    changes; and the API onto the project's state (state.ts, the README's API
-//                    section): its pages, forms, chats, agents, a stream of its events, and what an
+//                    changes; and the API onto the project's state (state.ts, guide/api.md):
+//                    its pages, forms, chats, agents, a stream of its events, and what an
 //                    agent writes (a page, a form's state)
 //
 // The core reads pages as they are stored and renders them as markdown, with the blocks the project's

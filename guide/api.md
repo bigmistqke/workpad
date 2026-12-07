@@ -1,0 +1,98 @@
+# The API: workpad's state as data
+
+A script that builds boards of its own (every form waiting for you across
+projects, open merge requests, a kanban) or acts on them reads workpad's
+state through `@bigmistqke/workpad/api`, a typed client whose every call
+is an HTTP request to a server: it works from another process, a container
+or another machine as well as from the project's folder.
+
+```ts
+import { connect } from '@bigmistqke/workpad/api'
+
+const wp = await connect()   // $WORKPAD_PROJECT's project, else this folder's (its server, or the shared server's path for it), else the shared server
+// or: connect('/path/to/project'), connect('http://localhost:4777'),
+//     connect('https://workpad.local/rg/develop'), connect({ shared: true, agent: 'mini' })
+
+for (const form of await wp.forms({ state: 'open' }))
+  console.log(form.project, form.page, form.question, form.options.map(o => o.label), form.askedAt, form.url)
+
+const merge = await wp.form({ project: '/rg/jobs', page: 'awaiting-you', name: 'merge-2152' })
+await wp.hold(merge!, 'waits for !2145')     // and later: wp.release(merge!)
+
+for await (const e of wp.live({ kind: ['answer', 'chat'] }))
+  console.log(e.project, e.page, e.type, e.data)
+```
+
+Connected to the shared server, the lists cover every project it serves,
+each item with its project's path (`project`: `/rg/develop`; `''` on a
+project's own server); name one with `project` (its path, folder or name).
+A form as a list gave it is a reference to it (`wp.hold(form, …)`), as is
+`'page#name'` on one project.
+
+| call | what it gives or does |
+| --- | --- |
+| `projects()` | the projects: `base` (their path), `name`, `label`, `dir`, `entry` |
+| `pages(scope?)` | each page: `title`, `url`, `file`, `modified`, `subscribers`, its questions (`forms`), how much `awaiting` the reader |
+| `forms({ project?, page?, state?, name? })` | each question: `name`, `question` (its text), `options` (`field`, `label`, `value`, `kind`, `recommended`, `other`), `buttons`, `anchor` (`form:<name>`, or `message:<id>` for one in a chat message), `url`, `askedAt`, `state` (open, pending, received, handled, held, settled, parked), `hold` (`reason`, `since`, `by`), the latest `answer`, its `chat` |
+| `form(ref)` | one form, or null |
+| `status(scope?)` | what `workpad status` reports, per page (`PageStatus`) |
+| `chats({ project?, page?, chat? })` | each chat's `messages`, and whether it is `awaitingReply` |
+| `events({ project?, page?, type?, kind?, since? })` | the log's events, each with its `project` and `kind` (answer, chat, comment, mark, other) |
+| `live({ …the same, signal? })` | the events as they come, an async iterable; `since` replays what came after an event first |
+| `subscriptions(scope?)`, `agents({ project? })`, `listeners(scope?)` | who is subscribed where; each agent's `name`, `subscribed`, `listening`, `lastSeen`; who listens now |
+| `anchors(page, { project? })` | what a page can be linked to |
+| `writePage(page, markdown, { project? })` | write a page whole; a page made is subscribed to by whoever writes (a form keeps its answers while it keeps its name) |
+| `hold(form, reason)`, `release(form)`, `settle(form)` | a form's state, as `workpad hold`, `release` and `settle` |
+| `handled(events, { project? })` | done with these answers, as `workpad handled` |
+
+Writes send the project's token (`.workpad/token`): read from the
+project's folder when the machine has it, else given, `connect({ token })`
+(one, or a function of the project). Who writes is `agent` (default
+`WORKPAD_AGENT`), the `by` of what is appended. A failed call throws a
+`WorkpadError` with the server's `status` and message. Every type is
+exported (`FormInfo`, `PageInfo`, `LiveEvent`, `FormState`, …).
+
+A command gets the same client as `ctx.wp`, connected to its project's
+server (started at its first call) and writing as whoever runs it:
+
+```ts
+commands: {
+  '': {
+    description: 'what waits for the reader here',
+    async run(ctx) {
+      for (const f of await ctx.wp.forms({ state: 'open' })) console.log(`${f.page}#${f.name}: ${f.question}`)
+    },
+  },
+},
+```
+
+## Over HTTP
+
+The client is a thin layer on the server's endpoints, which any language
+can call. A project's are at its path (`/rg/develop/api/wp/…` under the
+shared server); the shared server answers the lists and the stream at its
+root for every project.
+
+| endpoint | |
+| --- | --- |
+| `GET /api/wp/projects` | the projects served |
+| `GET /api/wp/pages?page=` | the pages, `page` and those below it |
+| `GET /api/wp/forms?page=&state=open,held&name=` | the forms (`state` and `name` take several, comma-separated) |
+| `GET /api/wp/chats?page=&chat=` | the chats |
+| `GET /api/wp/subscriptions?page=&agent=`, `GET /api/wp/agents` | subscriptions, agents |
+| `GET /api/wp/stream?page=&type=&kind=&since=` | the log as it grows, as server-sent events: `event: event`, its `data` a `LiveEvent` |
+| `GET /api/wp/status?page=`, `GET /api/wp/events?page=&type=&kind=&since=`, `GET /api/wp/listeners?page=`, `GET /api/wp/anchors?page=` | one project's |
+| `POST /api/wp/forms/hold` `{ page, forms, reason, agent? }` | hold forms (token) |
+| `POST /api/wp/forms/release` `{ page, forms, agent? }` | release them (token) |
+| `POST /api/wp/forms/settle` `{ page, forms \| all: true, agent? }` | settle them (token) |
+| `POST /api/wp/handled` `{ ids, agent? }` | mark answers handled (token) |
+| `POST /api/wp/page` `{ page, markdown, agent? }` | write a page (token) |
+
+The token goes in the header `x-workpad-token`; a write without it is
+refused (403), one the state doesn't allow (holding an answered form,
+releasing one not held) is a 400 with what is wrong. The stream is
+server-sent events rather than the pages' WebSocket (`/api/wp/live`): that one
+only tells a page that something changed, and is for the server's own pages;
+a script wants the events themselves, over plain HTTP that any proxy passes
+and `fetch` reads, and picks up after a dropped connection where it was
+(`since`, as the client does).

@@ -13,7 +13,7 @@
 //
 // A command gets the same client as `ctx.wp` (CommandContext), connected to its project.
 //
-// It sits on the server's HTTP API (the README's API section), which any language can call:
+// It sits on the server's HTTP API (guide/api.md), which any language can call:
 // the routes of the core's own plugin, `workpad`:
 //   GET  /api/wp/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
 //   GET  /api/wp/status | events | listeners | anchors              per project

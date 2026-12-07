@@ -742,7 +742,7 @@ would make screen readers announce it.
 
 Our own names, where HTML has none: `data-wp-dockable` (a block states it
 can be docked) and `data-wp-window-button for` (a plugin's button for other
-plugins' windows), documented for plugin authors in the README and
+plugins' windows), documented for plugin authors in `guide/plugins.md` and
 `plugins/README.md`. A name no plugin reads is inert, as an unknown
 attribute is. What happened in a block (unread, counts, threads) is never
 put on the page as names: those are facts in the event log, read through

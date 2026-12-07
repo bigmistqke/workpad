@@ -25,7 +25,7 @@ not the chat's: a chat's window says it can be docked (`data-wp-dockable`)
 and has a place in its bar for the buttons other plugins offer on it
 (`.wp-window-buttons`), and the page copies the dock's ↘ in there
 (`<template data-wp-window-button for="[data-wp-dockable]">`, see
-[Writing a plugin](../README.md)).
+[Writing a plugin](../../guide/plugins.md#writing-a-plugin)).
 
 The chevron in front of a chat's title, or a click on the bar, folds the
 chat to its bar and unfolds it, kept in the reader's browser per page. A

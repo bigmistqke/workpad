@@ -1,5 +1,5 @@
 // Workpad's state as data: the shapes the server's API answers with (GET /api/wp/forms, …/pages,
-// …/chats, …/agents, …/subscriptions, …/stream; see the README's API section), and how
+// …/chats, …/agents, …/subscriptions, …/stream; see guide/api.md), and how
 // each is made from what the server knows: the pages' status, what their forms ask, the log and who
 // listens. No disk and no HTTP in it: the server reads and hands over, the client library
 // (`@bigmistqke/workpad/api`, src/api.ts) asks over HTTP and gets these.

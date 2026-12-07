@@ -1,0 +1,120 @@
+# Many projects, one server
+
+See also: [Configuration](configuration.md), for a project's config.
+
+With many checkouts at once (git worktrees, job folders), one server per
+project means one port per project, and no place that shows them all. A
+machine config gathers them under one server instead:
+
+```json
+// ~/.config/workpad/config.json  ($XDG_CONFIG_HOME/workpad, or $WORKPAD_HOME)
+{
+  "port": 4777,
+  "entries": {
+    "rg": {
+      "include": ["~/rg/develop", "~/rg/develop/.claude/worktrees/*", "~/rg/worksite/jobs/*"],
+      "exclude": ["~/rg/worksite/archive/**"]
+    }
+  }
+}
+```
+
+Every folder an include matches, that no exclude matches and that has a
+`.workpad/` folder, is a project of that entry. It is served at
+`/<entry>/<path>/`, where `<path>` is the include's last plain folder and what
+its wildcards matched: `/rg/develop/`, `/rg/worktrees/cmux/`,
+`/rg/jobs/2026-11-19-solid-port/`. A second folder that would get the same path
+gets `-2`. The server looks for projects again every few seconds, so a new
+worktree with a `.workpad/` shows up, and a removed one goes, without a
+restart.
+
+An entry's `files` is the default `files` of each of its projects, with a
+config and without: `"files": false` serves none of their own files and
+watches only their `.workpad/`, and `"files": { "include": [...], "exclude":
+[...] }` says which, as in a project's config (below). A project's config
+that sets `files` still has its way. Left out, a project serves its files, as
+without the machine config.
+
+- **`/` is the board of every project,** as a project's own overview is the
+  board of its pages, and it looks and updates the same: a column per state
+  (*Waiting for you*, *Active*, *Quiet*), each page a card saying its project
+  and what waits on it, or, with the switch, a column per project, its
+  documents folded under its pages. Projects without pages are folded at the
+  end, under the server's version and the folders it is boxed to.
+- **Chats are a column of the board,** next to *Waiting for you*, in either
+  view: every chat with messages, the newest first, each with its page, when
+  its last message came and how many you haven't read, its question for a
+  form's chat, and the first line of that message. A click opens the chat in
+  place. All of them, the column scrolling; a folder's
+  overview lists its own above its pages.
+- **A project's documents are a column too,** after *Quiet* in a project's
+  own overview: its markdown files, each with its folder and when it was
+  edited, sorted from the column's bar (by folder, last updated, by title;
+  your choice is in the address, `?sort=`). By project, they are folded under the project's
+  pages.
+- **One project, no switch.** A board of a single project has no *By state
+  | By project*: its columns are the state view.
+- **Every page's menu of what waits elsewhere** (the inbox in its header)
+  lists the other projects of its entry too, under each project's name.
+- **Commands work as before,** in the project's folder: `show`, `url`,
+  `listen`, `append`, `events`, `status` act on their own project and find the
+  shared server. Events stay in each project's own `.workpad/events.ndjson`.
+  A project outside every include runs its own server, as without the config.
+- **A listen without a page covers the whole entry.** `workpad listen`
+  without `--page` in a project of an entry listens on every page of each of
+  the entry's projects, from each project's own log, and says where each
+  answer is from (`project`, its folder, and the page's `url`). So an agent
+  overseeing the others runs `workpad listen` once (it runs on) and hears
+  everything, also what the others hear.
+- **Commands never start the shared server.** `show` without it says so; a
+  `listen` waits for it to appear, and the answers in the log reach it either
+  way; `status` and `docs` answer without it. A project outside every include
+  still starts its own, with `show`.
+- **You start it, outside the agents' sandboxes:** `workpad serve` outside
+  any project, in a terminal or as a login service. It runs every project's
+  config and plugins (the terminal runs programs), so it can do whatever any
+  of them can; started from inside one agent's sandbox, it would be boxed in
+  there and miss the other folders. Box it on its own instead, with a
+  wrapper of your own, as you may do for your agent: `workpad paths
+  --write` and `--read` print what it needs (`:` between folders), so the
+  box follows the config:
+  ```sh
+  safehouse --workdir= --add-dirs="$(workpad paths --write)" \
+    --add-dirs-ro="$(workpad paths --read)" \
+    -- WORKPAD_SANDBOX="$(workpad paths --write)" workpad serve
+  ```
+  `$WORKPAD_SANDBOX`, when set, is what the overview says it is boxed to.
+  The server writes only its state folder (`~/.local/state/workpad`:
+  `server.json`, its log, the overview's project) and reads the config, so
+  nothing running inside it can change how it is served or boxed next time.
+  See [DESIGN.md](../DESIGN.md#entries-one-server-for-many-projects).
+- **Versions.** The server records its version (in `server.json` in its state
+  folder, and in the overview). `serve` from a newer workpad takes an older
+  server over: it asks it to exit and starts in its place. A command from a
+  newer workpad uses an older server and says to restart it; an older one
+  never replaces a newer one.
+- **In a container.** A shared server in a container (Docker, OrbStack),
+  with every folder mounted at its own path, is reached from outside it.
+  These fields of the config say how; each one left out keeps the default:
+  - `"host": "0.0.0.0"` (or `$WORKPAD_HOST`): the address the servers
+    listen on, the shared one and a project's own. By default `127.0.0.1`:
+    this machine alone.
+  - `"origins": ["https://workpad.local"]`: where else a page may be
+    open, to follow its changes and use the project's token (the terminal).
+    By default only a page at `http://localhost` or `http://127.0.0.1` may;
+    one of any other site never can.
+  - `"url": "https://workpad.local"` (or `$WORKPAD_URL`): where the
+    shared server is reached, when not at `http://localhost:<port>`: a
+    scheme, a host and a port, no path. The server records it in its
+    `server.json`, and the commands reach it there and print it (`show`,
+    `url --full`). `$WORKPAD_URL` does the same for a project's own server
+    started with it. By default `http://localhost:<port>`.
+  - `"files": false` on an entry (see above) keeps its projects from
+    watching more than their `.workpad/`; `"files": { "exclude": ["**/dist"]
+    }` leaves out what nothing needs to show. A page's own folder is watched
+    besides, once it is opened, so a page in a folder made and written into
+    at once (which a container's mount may say nothing of) still goes live.
+- **A project per checkout.** A folder is a project once it has a
+  `.workpad/`: have whatever makes worktrees and job folders run
+  `workpad init` in each, and every one appears on the index by itself, its
+  pages and answers its own.

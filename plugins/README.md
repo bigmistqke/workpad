@@ -191,12 +191,12 @@ export default function mount(root, page, api) {
   page changed, the log grew, an agent listens, a stylesheet changed; it
   gives the function that stops it) and `follow(page, { dir })` (a tab shows
   the page: watched, and counted; it gives the function that ends it). A
-  route gets the same in its own `ctx`, as the README's "Routes of the
-  project's own" says. It returns:
+  route gets the same in its own `ctx`, as the guide's ["Routes of the
+  project's own"](../guide/plugins.md#routes-of-the-projects-own) says. It returns:
   - `routes`, by method and path (`'POST /start'` is mounted at
     `/api/<name>/start`, `'GET /'` at `/api/<name>`, `'GET /files/*'` at
     `/files` and all below it), each a function `(req, ctx) => Response`
-    from a web Request, as the README's "Routes of the project's own" says.
+    from a web Request, as the guide's ["Routes of the project's own"](../guide/plugins.md#routes-of-the-projects-own) says.
     A route needs the project's token unless it says `auth: false`, which
     the core checks before its code runs. `json({ body, query }, fn)` makes
     one that takes and answers JSON, its fields checked first;
