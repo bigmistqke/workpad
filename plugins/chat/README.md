@@ -179,5 +179,10 @@ When you take a question or a chat off a page for good, remove its talk too,
 so it doesn't stay behind in the log:
 
 ```sh
-workpad chat prune <file> <name>
+workpad chat prune <file> <name> [<name>…]
+workpad chat prune <file> --gone
 ```
+
+Name several chats to prune each, or give `--gone` to prune every chat whose
+block is no longer on the page (the chats `workpad check` lists). Naming chats
+together with `--gone` is an error. It works on one page at a time.

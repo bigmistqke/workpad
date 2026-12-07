@@ -57,4 +57,4 @@ export function chatsDrawn(data: unknown): Set<string> {
 /** What `workpad check` says of a chat whose block is gone, with how to settle it. */
 export const goneProblem = (page: string, chat: string, messages: number) =>
   `chat \`${chat}\` (${messages} message${messages === 1 ? '' : 's'}) has no form or chat block on this page any more: ` +
-  `restore the form, put \`:::chat{name=${chat}}\` where it belongs, or \`workpad chat prune ${page} ${chat}\``
+  `restore the form, put \`:::chat{name=${chat}}\` where it belongs, or \`workpad chat prune ${page} ${chat}\` (\`--gone\` instead of the name: every such chat)`

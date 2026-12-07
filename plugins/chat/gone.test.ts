@@ -51,7 +51,7 @@ test("chatsDrawn: the chats a render draws, by its islands of the chat's thread 
 test('goneProblem: the chat, how many messages, and how to settle it', () => {
   assert.equal(
     goneProblem('q', 'pick', 2),
-    'chat `pick` (2 messages) has no form or chat block on this page any more: restore the form, put `:::chat{name=pick}` where it belongs, or `workpad chat prune q pick`',
+    'chat `pick` (2 messages) has no form or chat block on this page any more: restore the form, put `:::chat{name=pick}` where it belongs, or `workpad chat prune q pick` (`--gone` instead of the name: every such chat)',
   )
   assert.match(goneProblem('q', 'notes', 1), /\(1 message\)/)
 })

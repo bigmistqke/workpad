@@ -42,8 +42,8 @@ test('check: a chat nothing on the page shows any more, until it is back or prun
   assert.equal(
     gone.stdout,
     'q\n' +
-      '  chat `pick` (2 messages) has no form or chat block on this page any more: restore the form, put `:::chat{name=pick}` where it belongs, or `workpad chat prune q pick`\n' +
-      '  chat `notes` (1 message) has no form or chat block on this page any more: restore the form, put `:::chat{name=notes}` where it belongs, or `workpad chat prune q notes`\n',
+      '  chat `pick` (2 messages) has no form or chat block on this page any more: restore the form, put `:::chat{name=pick}` where it belongs, or `workpad chat prune q pick` (`--gone` instead of the name: every such chat)\n' +
+      '  chat `notes` (1 message) has no form or chat block on this page any more: restore the form, put `:::chat{name=notes}` where it belongs, or `workpad chat prune q notes` (`--gone` instead of the name: every such chat)\n',
   )
 
   // one back as a chat block, the other pruned: nothing wrong

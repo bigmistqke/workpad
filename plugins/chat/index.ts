@@ -6,7 +6,7 @@
 // a form's chat is talk about the question, never a choice.
 import fs from 'node:fs'
 import path from 'node:path'
-import { prune } from '@bigmistqke/workpad/log'
+import { prune, read as readEvents } from '@bigmistqke/workpad/log'
 import { definePlugin, type Plugin, type WpEvent } from '@bigmistqke/workpad'
 import { anchorTaken, html, raw, type Block, type DirectiveContext } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
@@ -201,16 +201,37 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
     commands: {
       prune: {
         description:
-          "remove one chat's messages from the log, and the answers to the forms in them, the page kept: for a question taken off a page, so its talk doesn't stay behind",
-        args: '<page|file> <chat>',
-        run(ctx) {
-          const [target, chat] = ctx.positionals
-          if (!target || !chat) throw new Error('usage: workpad chat prune <page|file> <chat>')
+          "remove chats' messages from the log, and the answers to the forms in them, the page kept: for a question taken off a page, so its talk doesn't stay behind. Name the chats, or `--gone` for every chat whose block is no longer on the page, the ones `workpad check` lists",
+        args: '<page|file> <chat> [<chat>…]',
+        options: {
+          gone: { type: 'boolean?', description: 'prune every chat whose block is gone from the page, instead of naming them' },
+        },
+        async run(ctx) {
+          const [target, ...named] = ctx.positionals
+          const gone = ctx.options.gone === true
+          if (!target || (!named.length && !gone) || (named.length && gone))
+            throw new Error(
+              'usage: workpad chat prune <page|file> <chat> [<chat>…]\n       workpad chat prune <page|file> --gone\n(name the chats or give --gone, not both)',
+            )
           const page = ctx.page(target)
-          const { messages, answers } = pruneChat(ctx.eventsFile, page, chat)
-          console.log(
-            `pruned ${messages} message${messages === 1 ? '' : 's'} of chat ${chat} on ${page}${answers ? `, and ${answers} answer${answers === 1 ? '' : 's'} to the forms in them` : ''}`,
-          )
+          let chats = [...new Set(named)]
+          if (gone) {
+            // the render says which chats the page draws: the same a `workpad check` goes by (`check`, below)
+            const res = await fetch(`${await ctx.server()}/api/render?page=${encodeURIComponent(page)}`)
+            if (!res.ok) throw new Error(`no such page: ${page}`)
+            const { data = null } = (await res.json()) as { data?: unknown }
+            chats = [...chatsGone(readEvents(ctx.eventsFile).events.filter(e => e.page === page), chatsDrawn(data)).keys()]
+            if (!chats.length) {
+              console.log(`no chats gone on ${page}`)
+              return
+            }
+          }
+          for (const chat of chats) {
+            const { messages, answers } = pruneChat(ctx.eventsFile, page, chat)
+            console.log(
+              `pruned ${messages} message${messages === 1 ? '' : 's'} of chat ${chat} on ${page}${answers ? `, and ${answers} answer${answers === 1 ? '' : 's'} to the forms in them` : ''}`,
+            )
+          }
         },
       },
     },
