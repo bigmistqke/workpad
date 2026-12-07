@@ -133,8 +133,6 @@ export default function task(options: TaskOptions = {}): Plugin {
             {
               description:
                 'a task list as it is read, `/api/task/<page>/<id>`: its plan with its ticks folded in, as markdown',
-              // what the page's events hold, which are readable without the token: its window reads it
-              auth: false,
             },
             req => {
               const parts = new URL(req.url).pathname.split('/').slice(3).map(decodeURIComponent)
