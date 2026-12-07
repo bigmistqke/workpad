@@ -98,10 +98,13 @@ const mount: PluginMount = (_root: HTMLElement, page: PageHandle, api) => {
   const DONE_FOR = 5000
   const leaving = new Set<string>()
   let first = true
+  // the progress the markers were last drawn from: an event of another kind changes nothing of them
+  let drawnFrom = ''
 
   function draw() {
     const now = Date.now()
     const list = progressOn(api.events(), api.page)
+    drawnFrom = JSON.stringify(list)
     // done before the page was opened: nothing to say again
     if (first) for (const p of list) if (p.state === 'done') remember(p.event)
     first = false
@@ -155,7 +158,11 @@ const mount: PluginMount = (_root: HTMLElement, page: PageHandle, api) => {
   }
 
   draw()
-  api.events.on(() => draw())
+  // the page's events changed: drawn again only when its progress did (the reader's flags, an
+  // answer, a message leave the toasts as they are)
+  api.events.on(events => {
+    if (JSON.stringify(progressOn(events, api.page)) !== drawnFrom) draw()
+  })
   setInterval(() => draw(), 10_000)
   toLinked()
   addEventListener('hashchange', toLinked)
