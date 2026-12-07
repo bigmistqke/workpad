@@ -684,7 +684,7 @@ Chromium:
 |---|---|---|
 | folding a window | `<details>` / `<summary>` (a button in the summary doesn't toggle it) | done: an open form's and a chat's window, also in a chat message |
 | a link or Find opening what hides its target | `hidden="until-found"` + `beforematch` | done for tabs and folded windows; `same-height` tabs, a finished question and the redirects (dock, comment badges) still use `wp-reveal` |
-| a button acting on another element | `command` / `commandfor` (invoker commands) | done: the dock's ↘, a `<template data-wp-window-button>` (see Pages) |
+| a button acting on another element | `command` / `commandfor` (invoker commands) | done: the dock's ↘, a `<template data-wp-window-button>` (see Pages), and ☰'s and a finished question's ↘, `--dock` and `--undock` sent to a chat's window |
 | a window and its title | `<section aria-labelledby>`, its bar a `<header>` | to do: the core reads `.wp-window-title` |
 | a chat: lines added at the end, in order | `role="log"`, each message an `<article>` | to do: `.wp-chat` checks in reading and progress |
 | a finished question kept open while its chat is written in | `aria-busy` on what is being written in | to do: `writing()` in waiting.ts reaches into the chat's box |
@@ -1456,7 +1456,14 @@ interface above; in the browser, the page module (`src/client/page/`).
    (`.wp-window-buttons`) of every window its `for` matches
    (`src/client/page/window-buttons.ts`), setting each `commandfor` in it
    to the window's id, so the button is an invoker command (`--dock`)
-   sent to that window, which the dock takes. The core's part knows only
+   sent to that window, which the dock takes. The rest of the page reaches
+   the dock the same way, never by importing it: ☰'s ↘ on a line with a
+   chat and a finished question's ↘ on its bar for a chat are buttons with
+   `command="--dock"` and `commandfor` the chat window's id; a finished
+   question's chat opened in place sends its window `--undock` first, which
+   puts it back only if it is docked. Whether a chat is docked they read off
+   its window, `data-wp-docked`, which the dock sets. Only the page's
+   start-up imports `dock.ts`. The core's part knows only
    "a template is copied into the bars it is for", never what the button
    does; another plugin offering a button on windows adds one more
    template. The copying is the browser's: a chat's window is an island
@@ -1573,7 +1580,9 @@ interface above; in the browser, the page module (`src/client/page/`).
    capitals that weren't links, two type systems and indents that didn't
    line up. The panel is the browser's own popover (auto), so Esc
    and a click outside close it with no script of ours; while it is open
-   the docked chat waits under it. These pills used to be toasts in the
+   the docked chat waits under it, a CSS rule
+   (`:root:has(.wp-outline:popover-open) .wp-chat-panel`), not a call
+   from ☰ into the dock. These pills used to be toasts in the
    top-right corner, and the bottom right the dock's: two places, two
    speech bubbles.
 

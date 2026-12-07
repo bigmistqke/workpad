@@ -19,14 +19,24 @@ import { answerParts, dropDraft, fillAnswer, hasDraft, readForm } from '../forms
 import { setAttr, setHidden, setText } from '../dom'
 import { jumpTo } from '../scroll'
 import { cycle, topOf, type Cycle } from './cycle'
-import { badge, isDocked, oneLine, toggleDock, undock } from './dock'
+import { badge } from './badge'
 import { applyFolds, decidedOpen, setDecidedOpen } from './window'
+import { sendCommand, windowId } from './window-buttons'
 import { ago } from './time'
 import { QUESTIONS_HASH, UNREAD_HASH, WAITING_HASH } from './elsewhere'
 
 let main: HTMLElement
 let api: Api
 let forms: FormStatus[] = []
+
+/** A message as one line, for a settled question's box: its words, without markdown's marks. */
+const oneLine = (text: string) =>
+  text
+    .replace(/^\s*:{2,}.*$/gm, '')
+    .replace(/[`*_#>|~]/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim()
 
 const inState = (state: FormState) => forms.filter(f => f.state === state && f.form.isConnected).map(f => f.form)
 
@@ -184,7 +194,8 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
     const chat = win.dataset.chat!
     let bar = el.querySelector<HTMLElement>(`:scope > .wp-folded-chat[data-chat="${CSS.escape(chat)}"]`)
     if (!bar) {
-      // the bar opens the chat here; its ↘ docks it (a button can't hold another: two, side by side)
+      // the bar opens the chat here; its ↘ docks it, sending `--dock` to the chat's window as the
+      // window's own ↘ does (dock.ts) (a button can't hold another: two, side by side)
       bar = document.createElement('div')
       bar.className = 'wp-window-foot wp-folded-chat'
       bar.dataset.chat = chat
@@ -193,7 +204,7 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
         `<span class="wp-window-name"><span class="wp-folded-chat-icon" aria-hidden="true">${CHAT_ICON}</span>` +
         '<span class="wp-window-title"></span><span class="wp-chat-docked-note">in the dock</span></span>' +
         '<span class="wp-unread-badge" hidden></span></button>' +
-        '<button type="button" class="wp-window-button wp-folded-chat-dock" data-wp-dock data-wp-frame="dock-button" ' +
+        '<button type="button" class="wp-window-button wp-folded-chat-dock" data-wp-dock data-wp-frame="dock-button" command="--dock" ' +
         'title="Dock it: keep it at the bottom right while you scroll" aria-label="dock">↘</button>'
     }
     const fresh = unread.filter(e => e.type === 'chat:message' && e.data.chat === chat).length
@@ -217,7 +228,9 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
       'aria-label',
       `chat${own ? ' about this question' : ` ${title}`}${fresh ? `, ${fresh} unread` : ''}${docked ? ', in the dock: bring it back' : ': open it here'}`,
     )
-    setAttr(bar.querySelector('.wp-folded-chat-dock')!, 'aria-pressed', String(docked))
+    const dockButton = bar.querySelector('.wp-folded-chat-dock')!
+    setAttr(dockButton, 'aria-pressed', String(docked))
+    setAttr(dockButton, 'commandfor', windowId(win))
     return bar
   })
   for (const old of el.querySelectorAll(':scope > .wp-folded-chat'))
@@ -680,16 +693,16 @@ export function trackWaiting(root: HTMLElement, core: Api) {
       return
     }
     if (own) return
+    // a chat's ↘: its press sends `--dock` to the chat's window (not cancelled: the command is the
+    // click's default)
+    if (target.closest('.wp-folded-chat-dock')) return
     e.preventDefault()
     const bar = target.closest<HTMLElement>('.wp-folded-chat')
     const win = bar ? chatsOf(form).find(w => w.dataset.chat === bar.dataset.chat) : undefined
     if (bar && !win) return
-    if (win && target.closest('.wp-folded-chat-dock')) {
-      toggleDock(win.dataset.chat!)
-      return
-    }
     if (win) {
-      if (isDocked(win.dataset.chat!)) undock()
+      // out of the dock first, if it is there (dock.ts)
+      sendCommand(win, '--undock')
       // it opens where its bar was, under the reader's pointer: the page doesn't move
       openInPlace(win)
       return

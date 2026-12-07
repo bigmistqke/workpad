@@ -29,6 +29,25 @@ const areaOf = (win: Element) =>
 const copyOf = new WeakMap<Element, HTMLTemplateElement>()
 let windowIds = 0
 
+/**
+ * A window's id, for a button's `commandfor` to name it: its own, or one given now. Also for a
+ * button the page draws elsewhere that acts on the window (☰'s ↘, a finished question's: outline.ts,
+ * waiting.ts).
+ */
+export function windowId(win: Element) {
+  if (!win.id) win.id = `wp-window-${++windowIds}`
+  return win.id
+}
+
+/**
+ * Send a window a command, as a button with `command` and `commandfor` does when pressed: for an
+ * action that is part of another one, with no button of its own (a finished question's chat opened
+ * in place leaves the dock first: waiting.ts).
+ */
+export function sendCommand(win: Element, command: `--${string}`) {
+  win.dispatchEvent(new CommandEvent('command', { command }))
+}
+
 /** The windows `for` matches, or none when it is no selector. */
 function matching(selector: string): Element[] {
   try {
@@ -62,9 +81,9 @@ export function applyWindowButtons() {
     if (!want) continue
     for (const [template, win] of want) {
       if (has.has(template)) continue
-      if (!win.id) win.id = `wp-window-${++windowIds}`
+      const id = windowId(win)
       const copy = template.content.cloneNode(true) as DocumentFragment
-      for (const el of copy.querySelectorAll('[commandfor]')) el.setAttribute('commandfor', win.id)
+      for (const el of copy.querySelectorAll('[commandfor]')) el.setAttribute('commandfor', id)
       // its elements only: the whitespace around them is the template's layout, not the bar's
       const els = [...copy.children]
       for (const el of els) copyOf.set(el, template)

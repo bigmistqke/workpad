@@ -17,18 +17,20 @@
 // does: waiting.ts jumpToWaiting); its chat's count, and a chat's line, to the chat, open in place (a
 // finished question opens again around it), the messages they came for marked. A docked chat's
 // line shows it in the dock. On hover of a line with a chat, its ↘ docks that chat, or puts it
-// back, as the chat's own ↘ on the page does. The panel closes on a pick. It is the browser's own
-// popover (auto): Esc and a click outside close it. While it is open the docked chat waits under
-// it (dock.ts).
+// back, as the chat's own ↘ on the page does: it is a button that sends `--dock` to the chat's window
+// (dock.ts takes it), and whether the chat is docked is read off its window (`data-wp-docked`). The
+// panel closes on a pick. It is the browser's own popover (auto): Esc and a click outside close it.
+// While it is open the docked chat waits under it (base.css hides the dock while this is
+// `:popover-open`).
 import type { Api, FormState } from '../../define.ts'
 import { html, raw } from '../../html.ts'
 import { CHAT_ICON, QUESTION_ICON } from '../../icons.ts'
 import { jumpTo } from '../scroll'
 import { bottomBar } from './bar'
 import { liftToasts } from './lift'
-import { coverDock, dock, isDocked, undock } from './dock'
 import { chatsOf, jumpToWaiting, openInPlace, question } from './waiting'
 import { unfoldTo } from './window'
+import { windowId } from './window-buttons'
 
 const ID = 'wp-outline'
 const FILTER_KEY = 'wp-outline-filter'
@@ -187,15 +189,19 @@ const chatCount = (chat: Chat) =>
         >`
       : ''
 
-/** The ↘ of a line with a chat: docks it, or puts it back; shown on hover, or while it is docked. */
+/**
+ * The ↘ of a line with a chat: docks it, or puts it back, sending `--dock` to its window as the
+ * window's own ↘ does (dock.ts); shown on hover, or while it is docked.
+ */
 function dockButton(chat: Chat | undefined) {
   if (!chat) return html`<span></span>`
-  const name = chat.win.dataset.chat!
-  const docked = isDocked(name)
+  const docked = chat.win.hasAttribute('data-wp-docked')
   return html`<button
     type="button"
     class="wp-outline-dock"
-    data-dock="${name}"
+    data-dock="${chat.win.dataset.chat!}"
+    command="--dock"
+    commandfor="${windowId(chat.win)}"
     aria-pressed="${String(docked)}"
     title="${docked ? 'Put it back on the page' : 'Dock it: keep it at the bottom right while you scroll'}"
     aria-label="${docked ? 'put back' : 'dock'}"
@@ -310,7 +316,7 @@ function draw(opening = false) {
 
 /** A chat open where it is, the messages the reader came for marked; the page at its question. */
 function goToChat(win: HTMLElement) {
-  if (isDocked(win.dataset.chat!)) return
+  if (win.hasAttribute('data-wp-docked')) return
   openInPlace(win)
   // folded by the reader (page/window.ts), and the form it is in: unfolded, to read it
   unfoldTo(win)
@@ -360,12 +366,11 @@ export function trackOutline(root: HTMLElement, core: Api) {
         light()
       })
   }
-  // before it shows or goes (toggle comes a task later): the docked chat under it at once
+  // before it shows or goes (toggle comes a task later)
   panel.addEventListener('beforetoggle', e => {
     const open = (e as ToggleEvent).newState === 'open'
     bar.menu.setAttribute('aria-expanded', String(open))
     bar.menu.toggleAttribute('data-open', open)
-    coverDock(open)
     if (open) {
       draw(true)
       addEventListener('scroll', follow, { passive: true })
@@ -388,15 +393,9 @@ export function trackOutline(root: HTMLElement, core: Api) {
       setFilter(pick.dataset.filter as Filter)
       return draw()
     }
-    // a line's ↘: the chat into the dock, or back; the panel closes on the dock
-    const dockIt = target.closest<HTMLElement>('.wp-outline-dock')
-    if (dockIt) {
-      const name = dockIt.dataset.dock!
-      panel.hidePopover()
-      if (isDocked(name)) undock()
-      else dock(name)
-      return
-    }
+    // a line's ↘: the panel closes on the dock, and the press goes on to send `--dock` to the chat's
+    // window (not cancelled: the command is the click's default)
+    if (target.closest('.wp-outline-dock')) return panel.hidePopover()
     const line = shown[Number(target.closest<HTMLElement>('.wp-outline-line')?.dataset.row)]
     if (!line) return
     e.preventDefault()

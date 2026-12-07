@@ -10,13 +10,17 @@
 // chat's: the server renders it once on the page as a window button (src/pages/dock.ts), which the
 // page copies into the bar of every such window (window-buttons.ts), naming the window with
 // `commandfor`; a press sends `--dock` to that window, taken here. Docked, it stays there as a slim
-// bar saying "in the dock" (marked `data-wp-docked`, its ↘ lit); a click on that bar brings it back. The panel holds a second drawing
-// of the chat's messages and box, asked of the window with `wp-chat-view`, with the same draft. A
-// finished question (page/waiting.ts) says it of its bar for the chat too (`data-wp-docked`).
+// bar saying "in the dock" (marked `data-wp-docked`, its ↘ lit); a click on that bar brings it back.
+// The panel holds a second drawing of the chat's messages and box, asked of the window with
+// `wp-chat-view`, with the same draft. A finished question (page/waiting.ts) says it of its bar for
+// the chat too (`data-wp-docked`).
 //
-// How many are unread is said the same everywhere a chat is named: the badge (`badge()`, base.css
-// .wp-unread-badge), an accent pill with the number, only while there are any: on the panel's bar,
-// a chat window's bar and a finished question's bar for it (right-aligned, left of its ↘).
+// The rest of the page reaches the dock the same way, never by importing it: ☰'s ↘ on a line with a
+// chat (outline.ts) and a finished question's ↘ on its bar for a chat (waiting.ts) are buttons that
+// send `--dock` to the chat's window; a finished question's chat opened in place sends it `--undock`,
+// which puts it back only if it is here. Whether a chat is docked they read off its window
+// (`data-wp-docked`). While ☰'s panel is open over the corner, the panel waits under it: base.css
+// hides it while `.wp-outline` is `:popover-open`.
 import type { Api } from '../../define.ts'
 import { html, raw } from '../../html.ts'
 import { CHAT_ICON, CLOSE_ICON } from '../../icons.ts'
@@ -24,9 +28,9 @@ import { jumpTo } from '../scroll'
 import { follow } from '../follow'
 import { bottomBar } from './bar'
 import { liftToasts } from './lift'
-import { setAttr, setHidden, setText } from '../dom'
+import { setAttr } from '../dom'
+import { badge } from './badge'
 import { applyWindowButtons } from './window-buttons'
-// (each needs the other only once the page runs: waiting.ts asks whether a chat is docked)
 import { question } from './waiting'
 
 let main: HTMLElement
@@ -34,8 +38,6 @@ let api: Api
 let panel: HTMLElement
 // the chat in the panel now, by name
 let current: string | null = null
-// ☰ is open over where the panel is: the panel waits under it (outline.ts)
-let covered = false
 // says where the panel's top is, for the toasts above it (lift.ts)
 let lift: () => void = () => {}
 
@@ -64,33 +66,15 @@ function store(name: string | null) {
   }
 }
 
-/** A message as one line, for a settled question's box (waiting.ts): its words, without markdown's marks. */
-export const oneLine = (text: string) =>
-  text
-    .replace(/^\s*:{2,}.*$/gm, '')
-    .replace(/[`*_#>|~]/g, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\s+/g, ' ')
-    .trim()
-
-/** Set a chat's unread badge (base.css .wp-unread-badge): its number, shown only while there are any. */
-export function badge(el: HTMLElement, unread: number) {
-  setText(el, unread ? String(unread) : '')
-  setHidden(el, !unread)
-}
-
 /**
  * What a chat is called in the panel: a form's own chat by its question (waiting.ts), another
  * by its title (its block's label, plugins/chat), else its name.
  */
-export function chatTitle(win: HTMLElement) {
+function chatTitle(win: HTMLElement) {
   const form = win.closest('form')
   const own = form && win.dataset.form === form.getAttribute('name') && win.dataset.chat === win.dataset.form
   return (own && question(form)) || win.dataset.title || win.dataset.chat!
 }
-
-/** Whether a chat is in the dock. */
-export const isDocked = (name: string) => current === name
 
 /** How many of a chat's messages are unread. */
 const unreadIn = (name: string) =>
@@ -111,7 +95,6 @@ function draw() {
   for (const bar of main.querySelectorAll<HTMLElement>('.wp-folded-chat[data-chat]'))
     bar.toggleAttribute('data-wp-docked', bar.dataset.chat === current && !!win)
   // on the page only while a chat is docked: above the bar, in the page's root
-  panel.hidden = covered
   if (!win) {
     delete panel.dataset.chat
     panel.remove()
@@ -144,7 +127,7 @@ function scrollToLatest() {
 }
 
 /** Into the dock, in the place of the one there (which goes back to its own). */
-export function dock(name: string) {
+function dock(name: string) {
   const was = current
   current = name
   store(name)
@@ -153,22 +136,16 @@ export function dock(name: string) {
 }
 
 /** ↘ on a chat: into the dock; when it is there, back. */
-export function toggleDock(name: string) {
+function toggleDock(name: string) {
   if (current === name) undock()
   else dock(name)
 }
 
 /** Out of the dock, back where it is on the page. */
-export function undock() {
+function undock() {
   current = null
   store(null)
   body().replaceChildren()
-  draw()
-}
-
-/** ☰ open over the panel: it waits under it until ☰ closes (outline.ts). */
-export function coverDock(on: boolean) {
-  covered = on
   draw()
 }
 
@@ -181,8 +158,6 @@ function reveal(e: Event) {
   const win = target.closest?.<HTMLElement>(DOCKABLE)
   const id = target.closest?.<HTMLElement>('[data-wp-id]')?.dataset.wpId
   if (!win || !id || !target.closest('.wp-chat-home') || win.dataset.chat !== current) return
-  // ☰ closes as its row is picked; the panel shows again
-  coverDock(false)
   const copy = panel.querySelector<HTMLElement>(`[data-wp-id="${CSS.escape(id)}"]`)
   if (!copy) return
   const detail = (e as CustomEvent<{ to?: HTMLElement } | null>).detail
@@ -237,14 +212,18 @@ export function trackDock(root: HTMLElement, core: Api) {
   bottomBar()
   // a window drawn (plugins/chat)
   document.addEventListener('wp-chat-window', () => draw())
-  // a window's ↘ (src/pages/dock.ts, copied into its bar): `--dock`, sent to the window. A command
-  // does not bubble: taken on its way down
+  // a command sent to a dockable window. `--dock`, a ↘ (the window's own, src/pages/dock.ts copied
+  // into its bar; ☰'s, outline.ts; a finished question's, waiting.ts): into the dock; again, back.
+  // `--undock` (a finished question's chat opened in place, waiting.ts): back, if it is here. A
+  // command does not bubble: taken on its way down
   document.addEventListener(
     'command',
     e => {
       const win = e.target as HTMLElement
-      if ((e as Event & { command?: string }).command !== '--dock' || !win.matches?.(DOCKABLE)) return
-      toggleDock(win.dataset.chat!)
+      const { command } = e as CommandEvent
+      if (!win.matches?.(DOCKABLE)) return
+      if (command === '--dock') toggleDock(win.dataset.chat!)
+      else if (command === '--undock' && win.dataset.chat === current) undock()
     },
     { capture: true },
   )

@@ -205,7 +205,7 @@ test(
       }),
     )
     assert.equal(await page.locator('form[name=strategy] .wp-chat-message.wp-chat-fresh').count(), 2, 'its new marked')
-    assert.equal(await page.locator('#wp-dock:not([hidden])').count(), 0, 'nothing docked')
+    assert.equal(await page.locator('#wp-dock').count(), 0, 'nothing docked')
     await shoot(page, 'row-clicked')
 
     // a line's ↘ (on hover) docks its chat, as the chat's own ↘ does; again, it goes back
@@ -213,11 +213,13 @@ test(
     await panel.locator('.wp-outline-line[data-form=strategy]').hover()
     await panel.locator('.wp-outline-dock[data-dock=strategy]').click()
     assert.ok(await panel.isHidden(), 'the panel closes on the dock')
-    await page.locator('#wp-dock[data-chat=strategy]:not([hidden])').waitFor()
+    await page.locator('#wp-dock[data-chat=strategy]').waitFor()
+    // ☰ open over the corner: the docked chat waits under it
     await menu.click()
+    assert.ok(await page.locator('#wp-dock').isHidden(), 'the dock waits under ☰')
     assert.equal(await panel.locator('.wp-outline-dock[data-dock=strategy]').getAttribute('aria-pressed'), 'true')
     await panel.locator('.wp-outline-dock[data-dock=strategy]').click()
-    await until('back on the page', async () => (await page.locator('#wp-dock:not([hidden])').count()) === 0 || null)
+    await until('back on the page', async () => (await page.locator('#wp-dock').count()) === 0 || null)
     assert.deepEqual(errors, [])
   },
 )

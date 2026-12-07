@@ -2499,7 +2499,8 @@ button.wp-count-pill:is(:hover, :focus-visible) {
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
   overflow: hidden;
 }
-.wp-chat-panel[hidden] {
+/* ☰'s panel (outline.ts) open over the same corner: the docked chat waits under it until it closes */
+:root:has(.wp-outline:popover-open) .wp-chat-panel {
   display: none;
 }
 /* its bar is the window's (.wp-window-bar): a speech bubble, its title, its unread badge and ✕ */
