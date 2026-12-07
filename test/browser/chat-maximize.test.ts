@@ -4,6 +4,9 @@
 // updates. A chat is minimized (folded), as it is, or maximized, never two at once: folding a
 // maximized chat restores it, and maximizing a folded one unfolds it, its messages shown.
 import { test } from 'node:test'
+import path from 'node:path'
+import os from 'node:os'
+import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import { browser, folded, project, scrollList, steady, still, until } from './project.ts'
 
@@ -293,7 +296,10 @@ test('maximized, a chat hides the toasts; restored, they are back', { timeout: 6
   })
   say(proj, 'talk', 'A line of talk.')
   await page.goto(proj.url('p'))
-  proj.cli('task', 'move', 'p', 'probe', '1/3', 'a note')
+  const plan = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-plan-')), 'plan.md')
+  fs.writeFileSync(plan, '# Probe\n\n:::timeline\n- [ ] One\n- [ ] Two\n:::\n')
+  proj.cli('task', 'new', 'p', 'probe', '--file', plan)
+  proj.cli('task', 'move', 'p', 'probe', 'a note')
   const toast = page.locator('.wp-toast').first()
   await toast.waitFor()
   const win = page.locator('.wp-chat-window[data-chat=talk]')

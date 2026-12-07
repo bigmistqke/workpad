@@ -582,3 +582,7 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   justify-self: stretch;
   margin: 0;
 }
+
+/* A maximized chat fills the page above the bar: the toasts hide until it is restored or folded,
+   so none covers its input */
+:root[data-wp-chat-maximized] .wp-toasts { display: none; }
