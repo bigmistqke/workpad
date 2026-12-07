@@ -234,7 +234,11 @@ Work that takes more than a few minutes (a test run, a build) gets a
 progress: `workpad progress <file> <id> 287/1413 "note" --eta 20m`, ended
 with `done` or `failed`. It shows as a toast on its page and on the
 overview, with nothing to put in the page; a stale one nudges you
-(`workpad docs progress`).
+(`workpad docs progress`). The one doing the work moves it, as a CI job
+posts its own status: when you hand work to another agent, tell it the
+exact `workpad progress` command (with `-C <your project>` from a
+worktree) to run at each step and at the end, rather than guessing its
+progress from outside.
 
 ### Write for a reader who comes back later
 
