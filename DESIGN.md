@@ -31,6 +31,13 @@ conversation; the page holds overview, detail and decisions.
   its content, an unknown fence as a code block, a block that throws as an
   error box in place of that block only. A config that fails to load leaves
   pages as their raw text, with the error above it.
+- **Plugins share what a block is, not what another plugin does.** They
+  don't import each other, and the core holds no plugin's behaviour. A
+  block says what it is, or what it can be (a capability it states, as
+  HTML's `draggable`), in HTML and ARIA wherever those have a name for it,
+  and each plugin picks by that what it acts on. The test for a name of our
+  own: does it still mean something with the plugin that reads it gone? See
+  [What plugins share](#what-plugins-share).
 - **Self-documenting.** The core says how pages are written and which
   plugin brings which block; each plugin documents its blocks, its events,
   commands and routes. All of it is served at `/_/docs` and printed by
@@ -631,6 +638,43 @@ config, like what a config imports itself.
   Code hooks, comments. A behaviour that is half a core protocol and half
   a page's look is neither: named forms are the core's protocol, and how
   they look is the page's.
+
+### What plugins share
+
+Behaviour that touches more than one plugin goes through a name the
+browser already has, where there is one, and through our own only where
+there is none. The map, each row checked in WebKit (Safari 27.2) as well as
+Chromium:
+
+| behaviour | HTML / ARIA | state |
+|---|---|---|
+| folding a window | `<details>` / `<summary>` (a button in the summary doesn't toggle it) | done: an open form's and a chat's window, also in a chat message |
+| a link or Find opening what hides its target | `hidden="until-found"` + `beforematch` | done for tabs and folded windows; `same-height` tabs, a finished question and the redirects (dock, comment badges) still use `wp-reveal` |
+| a button acting on another element | `command` / `commandfor` (invoker commands) | done: the dock's ↘, a `<template data-wp-window-button>` (see Pages) |
+| a window and its title | `<section aria-labelledby>`, its bar a `<header>` | to do: the core reads `.wp-window-title` |
+| a chat: lines added at the end, in order | `role="log"`, each message an `<article>` | to do: `.wp-chat` checks in reading and progress |
+| a finished question kept open while its chat is written in | `aria-busy` on what is being written in | to do: `writing()` in waiting.ts reaches into the chat's box |
+| a docked chat | `popover` + `:popover-open`, in the top layer (not under `display: none`) | to do: dock.ts keeps a second drawing of the chat |
+| the chat box typed in before a reload gets the keyboard back | `autofocus` | to do: the chat case in place.ts |
+| ☰'s lines | headings and labelled regions (landmarks) | to do: the chat half of `outline.ts` |
+| tabs, lightbox | `role=tablist/tab/tabpanel`, `<dialog>` | to do |
+| in focus, maximized | `<dialog>` (`showModal`) or `:fullscreen` | a partial fit |
+| a question that waits | `required` → `form:invalid` | a partial fit: only answers given on the page |
+
+Not in WebKit: `moveBefore()` and `<dialog closedby>`. Besides the
+decoupling, a screen reader gets the structure ☰ shows. And a misused
+name shows itself: `aria-live` put somewhere only so a plugin finds it
+would make screen readers announce it.
+
+Our own names, where HTML has none: `data-wp-dockable` (a block states it
+can be docked) and `data-wp-window-button for` (a plugin's button for other
+plugins' windows), documented for plugin authors in the README and
+`plugins/README.md`. A name no plugin reads is inert, as an unknown
+attribute is. What happened in a block (unread, counts, threads) is never
+put on the page as names: those are facts in the event log, read through
+the api. Unread is every unread message, and a chat whose block is gone is
+listed after the page by the chat plugin, so the core knows nothing of
+chats there.
 
 ### Live blocks, removed
 
