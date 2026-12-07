@@ -86,6 +86,17 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents and plugins
 
+- **Breaking:** workpad's own HTTP endpoints are now routes of its built-in plugin `workpad`,
+  under `/api/workpad/…`: `/api/forms` is `/api/workpad/forms`, `/api/events` is
+  `/api/workpad/events`, and likewise for projects, pages, chats, subscriptions, agents, status,
+  listeners, attention, channels, stamps, handed-out, docs, page, render, anchors, markdown, blocks,
+  messages, scroll, created, ping, forms/hold|release|settle, handled, move, stream, listen and
+  channel. The shared server's own index, files, lists, stream and listens moved the same way. The
+  old paths answer nothing; a script or plugin that calls `/api/<name>` itself must add `workpad/`.
+  `@bigmistqke/workpad/api`, the command line and `workpad fetch '@workpad/…'` already use the new
+  paths. `/api/health` (and the shared server's `/api/shutdown`) stay where they are. A plugin may
+  now be named like one of the old endpoints (`forms`, `events`, `status`, …); only `workpad` and
+  `health` are taken. A tab left open from before the update reloads to work again.
 - **`workpad url` and `workpad show` take `--dock task:<id>` or `--dock chat:<name>`,** which links to
   the page with that window docked.
 - **Ticking a task list's last step ends it as done.** Its card says ✓, all steps done, and has a

@@ -398,24 +398,24 @@ commands: {
 ### Over HTTP
 
 The client is a thin layer on the server's endpoints, which any language
-can call. A project's are at its path (`/rg/develop/api/…` under the
+can call. A project's are at its path (`/rg/develop/api/workpad/…` under the
 shared server); the shared server answers the lists and the stream at its
 root for every project.
 
 | endpoint | |
 | --- | --- |
-| `GET /api/projects` | the projects served |
-| `GET /api/pages?page=` | the pages, `page` and those below it |
-| `GET /api/forms?page=&state=open,held&name=` | the forms (`state` and `name` take several, comma-separated) |
-| `GET /api/chats?page=&chat=` | the chats |
-| `GET /api/subscriptions?page=&agent=`, `GET /api/agents` | subscriptions, agents |
-| `GET /api/stream?page=&type=&kind=&since=` | the log as it grows, as server-sent events: `event: event`, its `data` a `LiveEvent` |
-| `GET /api/status?page=`, `GET /api/events?page=&type=&kind=&since=`, `GET /api/listeners?page=`, `GET /api/anchors?page=` | one project's |
-| `POST /api/forms/hold` `{ page, forms, reason, agent? }` | hold forms (token) |
-| `POST /api/forms/release` `{ page, forms, agent? }` | release them (token) |
-| `POST /api/forms/settle` `{ page, forms \| all: true, agent? }` | settle them (token) |
-| `POST /api/handled` `{ ids, agent? }` | mark answers handled (token) |
-| `POST /api/page` `{ page, markdown, agent? }` | write a page (token) |
+| `GET /api/workpad/projects` | the projects served |
+| `GET /api/workpad/pages?page=` | the pages, `page` and those below it |
+| `GET /api/workpad/forms?page=&state=open,held&name=` | the forms (`state` and `name` take several, comma-separated) |
+| `GET /api/workpad/chats?page=&chat=` | the chats |
+| `GET /api/workpad/subscriptions?page=&agent=`, `GET /api/workpad/agents` | subscriptions, agents |
+| `GET /api/workpad/stream?page=&type=&kind=&since=` | the log as it grows, as server-sent events: `event: event`, its `data` a `LiveEvent` |
+| `GET /api/workpad/status?page=`, `GET /api/workpad/events?page=&type=&kind=&since=`, `GET /api/workpad/listeners?page=`, `GET /api/workpad/anchors?page=` | one project's |
+| `POST /api/workpad/forms/hold` `{ page, forms, reason, agent? }` | hold forms (token) |
+| `POST /api/workpad/forms/release` `{ page, forms, agent? }` | release them (token) |
+| `POST /api/workpad/forms/settle` `{ page, forms \| all: true, agent? }` | settle them (token) |
+| `POST /api/workpad/handled` `{ ids, agent? }` | mark answers handled (token) |
+| `POST /api/workpad/page` `{ page, markdown, agent? }` | write a page (token) |
 
 The token goes in the header `x-workpad-token`; a write without it is
 refused (403), one the state doesn't allow (holding an answered form,
@@ -687,8 +687,8 @@ answer that isn't 2xx goes to standard error, and it exits 1. `workpad
 docs <plugin>` lists its routes. A plugin's browser code asks one at
 `api.url('/api/<plugin>/…')`.
 
-A plugin can't be named like a path of workpad's own API (`forms`,
-`events`, `page`, `status`, …), which its routes would be mounted over.
+A plugin can't be named `workpad`, whose routes are workpad's own API (`/api/workpad/…`), nor
+`health`.
 
 ### Roles: who hears what
 
