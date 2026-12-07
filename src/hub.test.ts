@@ -133,7 +133,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
     fs.rmSync(empty, { recursive: true })
     hub.rescan()
   }
-  const health = (await (await fetch(`${base}/api/health`)).json()) as {
+  const health = (await (await fetch(`${base}/api/workpad/health`)).json()) as {
     hub: boolean
     version: string
     projects: { group: string; name: string }[]
@@ -176,11 +176,9 @@ test('a held question waits for no one: not open in the index, its page not in t
 })
 
 test("the shared server's own endpoints are at /api/workpad/…: the old paths answer nothing", async () => {
-  for (const path of ['index', 'files?base=/rg/develop', 'pages', 'forms', 'stream', 'listen?entry=rg'])
+  for (const path of ['health', 'index', 'files?base=/rg/develop', 'pages', 'forms', 'stream', 'listen?entry=rg'])
     assert.equal((await fetch(`${base}/api/${path}`)).status, 404, `/api/${path}`)
-  // the exceptions, for now: how two versions of workpad find each other
-  assert.equal((await fetch(`${base}/api/health`)).status, 200)
-  assert.equal((await fetch(`${base}/api/shutdown`, { method: 'POST', body: '{}' })).status, 409)
+  assert.equal((await fetch(`${base}/api/shutdown`, { method: 'POST', body: '{}' })).status, 404)
 })
 
 test("an entry's projects, as a page's menu of what waits elsewhere asks for them", async () => {
@@ -224,7 +222,7 @@ test('a project appearing or going is served or not, without a restart', async (
   assert.equal((await fetch(`${base}/rg/worktrees/fresh/plan`)).status, 404)
   const fresh = project('rg/develop/.claude/worktrees/fresh')
   // what a command does for a project it does not find
-  await fetch(`${base}/api/health?rescan`)
+  await fetch(`${base}/api/workpad/health?rescan`)
   assert.equal((await fetch(`${base}/rg/worktrees/fresh/plan`)).status, 200)
   fs.rmSync(fresh, { recursive: true })
   hub.rescan()
@@ -386,7 +384,7 @@ test("an entry's files: false: its projects serve none of their files, unless a 
 
 test('only a newer workpad makes it exit; an older one, one as new, or a page cannot', async () => {
   const ask = (version: string, headers: Record<string, string> = {}) =>
-    fetch(`${base}/api/shutdown`, {
+    fetch(`${base}/api/workpad/shutdown`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify({ version }),

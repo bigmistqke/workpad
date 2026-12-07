@@ -6,10 +6,10 @@
 //                      a project of the server's own (overview/ in the machine folder), rendered and
 //                      live like any project's overview
 //   /<entry>/<path>/…  a project, as its own server serves it at / (createServer with a base)
-//   /api/health        { hub: true, pid, version, overview, projects }; `?rescan` looks for projects first
+//   /api/workpad/health        { hub: true, pid, version, overview, projects }; `?rescan` looks for projects first
 //   /api/workpad/index every project's pages and what is open on them, as JSON (?entry=: one entry's),
 //                      for a page's menu of what waits elsewhere
-//   /api/shutdown      POST { version }: a newer workpad takes over; an older one is refused
+//   /api/workpad/shutdown      POST { version }: a newer workpad takes over; an older one is refused
 //   /api/workpad/projects, …/pages, …/forms, …/chats, …/subscriptions, …/agents
 //                      the API's lists (state.ts) across every project, each item with its
 //                      project's path (`project`): every open form of the machine in one ask
@@ -49,7 +49,7 @@ export interface HubOptions {
   home?: string
   /** how often to look for projects coming and going, in ms */
   interval?: number
-  /** a newer workpad asked this one to make way (POST /api/shutdown) */
+  /** a newer workpad asked this one to make way (POST /api/workpad/shutdown) */
   onShutdown?: () => void
   /** the version this server says it is (tests); default the package's */
   version?: string
@@ -292,7 +292,7 @@ export function createHub({
     try {
       const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')
       const p = decodeURIComponent(url.pathname)
-      if (p === '/api/health') {
+      if (p === '/api/workpad/health') {
         if (url.searchParams.has('rescan')) entries.rescan()
         // overview: the folder of the project at /, as a page of it knows it (see strayed in client/runtime.ts)
         return sendJson(res, 200, {
@@ -313,7 +313,7 @@ export function createHub({
           (await index()).filter(x => !entry || x.entry === entry),
         )
       }
-      if (p === '/api/shutdown' && req.method === 'POST') {
+      if (p === '/api/workpad/shutdown' && req.method === 'POST') {
         // only from the command line: a page of a project has an Origin
         if (req.headers.origin) return sendJson(res, 403, { error: 'not from a browser' })
         let asker = ''

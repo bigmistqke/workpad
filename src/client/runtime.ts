@@ -424,7 +424,7 @@ if (!handoff.client)
 const reloadWhenUp = async () => {
   if (stray) return
   try {
-    const res = await fetch(url('/api/health'), { cache: 'no-store' })
+    const res = await fetch(url('/api/workpad/health'), { cache: 'no-store' })
     if (res.ok) return ownServer(await res.json()) ? location.reload() : strayed()
   } catch {
     /* not up yet */
@@ -444,7 +444,7 @@ const ownServer = (health: { dir?: string; overview?: string } | null) =>
 /** Does the server at this page's address still serve its project? True when it can't be told. */
 async function stillOwn(): Promise<boolean> {
   try {
-    return ownServer(await (await fetch(url('/api/health'), { cache: 'no-store' })).json())
+    return ownServer(await (await fetch(url('/api/workpad/health'), { cache: 'no-store' })).json())
   } catch {
     return true
   }

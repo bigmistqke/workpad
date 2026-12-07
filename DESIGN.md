@@ -212,7 +212,7 @@ config only says what the server serves, and so what boxes it may be given
 - **Projects come and go.** Globs could match folders anywhere below their
   wildcards, and watching all of them would cost more than looking: the
   server runs discovery again every 1.5 s (a few folder listings), and at
-  once when a command asks for a project it doesn't have (`/api/health?rescan`,
+  once when a command asks for a project it doesn't have (`/api/workpad/health?rescan`,
   for a worktree made a moment ago). A project that goes has its server closed.
 - **The overview at `/`** is where the reader starts: every project's pages,
   as columns side by side that scroll sideways, the page as wide as the
@@ -306,9 +306,9 @@ config only says what the server serves, and so what boxes it may be given
   over an older one, as it does a project's; that put it in whichever agent's
   sandbox got there first.
 - **Versions.** The shared server records its version in `server.json` in
-  its state folder and says it at `/api/health` and on the overview. `serve`
+  its state folder and says it at `/api/workpad/health` and on the overview. `serve`
   from a newer workpad takes it over: it posts its version to
-  `/api/shutdown`, which the server accepts only from a newer version and not
+  `/api/workpad/shutdown`, which the server accepts only from a newer version and not
   from a page (no `Origin`), waits for it to go (else ends its process, for
   one from before that route), and listens in its place. A command from a
   newer workpad uses an older server and says to restart it; nothing older
@@ -900,10 +900,9 @@ its own, which took nothing in and could only poll.
   the streams are open, as pages are. The old paths (`/api/forms`,
   `/api/events`, …) answer nothing: no shim. The shared server's own
   endpoints moved alike (`/api/workpad/index`, its lists, stream and
-  listens), written by hand still, since it has no plugins. One name stays
-  outside, for now: `/api/health` (and the shared server's `/api/shutdown`),
-  how two versions of workpad find each other; moved, a newer command
-  wouldn't see an older server running.
+  listens), written by hand still, since it has no plugins. So are
+  `/api/workpad/health` and the shared server's `/api/workpad/shutdown`; the
+  old `/api/health` and `/api/shutdown` answer nothing either.
 - **One URL.** The command line asks `workpad fetch 'feed/latest?n=5'`
   (`/api/feed/latest?n=5`), with curl's flags (`-X`, `-d`, `-H`), which are
   fetch's options by another name; `@workpad/…` is workpad's API there.

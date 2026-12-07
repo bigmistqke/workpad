@@ -213,7 +213,7 @@ export async function probe(url: string): Promise<Target> {
   const clean = url.replace(/\/+$/, '')
   let health: { hub?: boolean; base?: string }
   try {
-    const res = await fetch(`${clean}/api/health`, { signal: AbortSignal.timeout(5000) })
+    const res = await fetch(`${clean}/api/workpad/health`, { signal: AbortSignal.timeout(5000) })
     health = (await res.json()) as typeof health
   } catch (err) {
     throw new Error(`no workpad server answers at ${clean}: ${(err as Error).message}`)

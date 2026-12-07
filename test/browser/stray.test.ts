@@ -41,7 +41,7 @@ test("a tab back on its port finds another project's server there: it says so, a
     "b's server on a's port",
     async () => {
       try {
-        return (await (await fetch(`http://127.0.0.1:${port}/api/health`)).json()).dir === bDir || null
+        return (await (await fetch(`http://127.0.0.1:${port}/api/workpad/health`)).json()).dir === bDir || null
       } catch {
         return null
       }

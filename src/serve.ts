@@ -152,7 +152,7 @@ export async function listenOwn(
 async function servesProject(port: number, dir: string): Promise<boolean> {
   for (let i = 0; i < 5; i++) {
     try {
-      const res = await fetch(`http://localhost:${port}/api/health`, { signal: AbortSignal.timeout(1000) })
+      const res = await fetch(`http://localhost:${port}/api/workpad/health`, { signal: AbortSignal.timeout(1000) })
       return res.ok && (await res.json())?.dir === dir
     } catch {}
     await new Promise(r => setTimeout(r, 300))
@@ -240,7 +240,7 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
 async function takeOver(other: SharedServer) {
   console.log(`workpad ${VERSION}: taking over from the shared server ${other.version} at ${other.origin}`)
   try {
-    await fetch(`${other.origin}/api/shutdown`, {
+    await fetch(`${other.origin}/api/workpad/shutdown`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ version: VERSION }),
@@ -249,7 +249,7 @@ async function takeOver(other: SharedServer) {
   } catch {}
   const gone = async () => {
     try {
-      await fetch(`${other.origin}/api/health`, { signal: AbortSignal.timeout(300) })
+      await fetch(`${other.origin}/api/workpad/health`, { signal: AbortSignal.timeout(300) })
       return false
     } catch {
       return true
@@ -259,7 +259,7 @@ async function takeOver(other: SharedServer) {
     if (await gone()) return
     await new Promise(r => setTimeout(r, 200))
   }
-  // one from before /api/shutdown: its process, by the pid it gave
+  // one that does not know /api/workpad/shutdown (from before it moved): its process, by the pid it gave
   try {
     process.kill(other.pid, 'SIGTERM')
   } catch {}

@@ -2435,7 +2435,7 @@ token
               }
               const health = isShared(project)
                 ? await sharedServer(machineServerFile())
-                : await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(5000) })
+                : await fetch(`${base}/api/workpad/health`, { signal: AbortSignal.timeout(5000) })
                     .then(r => r.json())
                     .catch(() => null)
               return { base, version: String(health?.version ?? 'unknown') }

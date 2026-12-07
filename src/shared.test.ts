@@ -34,7 +34,7 @@ const until = async <T>(what: string, check: () => T | Promise<T>, timeout = 150
 
 const health = async (port: number) => {
   try {
-    return (await (await fetch(`http://127.0.0.1:${port}/api/health`)).json()) as Record<string, any>
+    return (await (await fetch(`http://127.0.0.1:${port}/api/workpad/health`)).json()) as Record<string, any>
   } catch {
     return null
   }
@@ -174,17 +174,17 @@ test("$WORKPAD_URL: a project's own server records it, and its commands print it
   assert.equal(record.port, Number(m.env.WORKPAD_PORT))
 })
 
-/** A stand-in for a shared server of another version: its health, and /api/shutdown as an older one has it. */
+/** A stand-in for a shared server of another version: its health, and /api/workpad/shutdown. */
 function fakeShared(m: Awaited<ReturnType<typeof machine>>, version: string, dir: string) {
   const script = `
     const http = require('node:http'), fs = require('node:fs')
     const [port, version, dir, file] = process.argv.slice(1)
     http.createServer((req, res) => {
-      if (req.url.startsWith('/api/health')) {
+      if (req.url.startsWith('/api/workpad/health')) {
         res.setHeader('content-type', 'application/json')
         return res.end(JSON.stringify({ ok: true, hub: true, pid: process.pid, version, projects: [{ entry: 'rg', dir, base: '/rg/jobs/a' }] }))
       }
-      if (req.url === '/api/shutdown') { res.end('{}'); return process.exit(0) }
+      if (req.url === '/api/workpad/shutdown') { res.end('{}'); return process.exit(0) }
       res.end('fake')
     }).listen(Number(port), '127.0.0.1', () => fs.writeFileSync(file, JSON.stringify({ port: Number(port), pid: process.pid, version })))
   `
@@ -418,7 +418,7 @@ test('listen --unfollowed takes the pages no session follows, in every project o
 
   // a project that appears meanwhile: its page joins too
   const c = m.make('jobs/c')
-  await fetch(`http://127.0.0.1:${m.port}/api/health?rescan`)
+  await fetch(`http://127.0.0.1:${m.port}/api/workpad/health?rescan`)
   await until('the coordinator on c', async () => (await listeners('c')).some(l => l.agent === 'lead'))
   const onC = await answer('c', 'C')
   await until("c's answer", () => coordinator.output().includes(onC.id))

@@ -9,7 +9,7 @@
 //   /_/docs          how to write pages here: markdown, and each plugin's docs
 //   /_/file/<path>   a file a plugin asked to serve (its client, a stylesheet)
 //   /_/auth          sets the project's token as a cookie (see auth.ts)
-//   /api/health      the server's health: which project, its process and version
+//   /api/workpad/health  the server's health: which project, its process and version
 //   /api/<plugin>/…  a plugin's own routes (see PluginRoute in define.ts), WebSockets too
 //   /api/workpad/…   the core's own plugin (core.ts): the stored page, its render, events, live
 //                    changes; and the API onto the project's state (state.ts, the README's API
@@ -1669,6 +1669,8 @@ export function createServer(
       // since a sandboxed frame asks from no origin and sends no cookie
       if (p.startsWith('/_/') && isWorkpadFile(p.slice(3)))
         return send(res, 200, workpadFile(p.slice(3))!, 'text/css; charset=utf-8')
+      if (p === '/api/workpad/health')
+        return sendJson(res, 200, { ok: true, dir: project.dir, pid: process.pid, version: VERSION, base })
       if (auth.handle(req, res, p, q)) return
       if (p.startsWith('/api/')) {
         const hooks = await routeHooks()
@@ -1699,8 +1701,6 @@ export function createServer(
         }
         return sendFile(res, file)
       }
-      if (p === '/api/health')
-        return sendJson(res, 200, { ok: true, dir: project.dir, pid: process.pid, version: VERSION, base })
       const path_ = p.replace(/^\/+/, '').replace(/\/+$/, '')
       // a page is named without .md; a repository path is the file's own
       const id = isRepoId(path_) ? path_ : path_.replace(/\.md$/, '')

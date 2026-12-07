@@ -92,7 +92,7 @@ function stream(url: string) {
 const { base, dir, server } = await serve()
 
 test('health names the project', async () => {
-  const health = await (await fetch(`${base}/api/health`)).json()
+  const health = await (await fetch(`${base}/api/workpad/health`)).json()
   assert.equal(health.dir, dir)
 })
 
@@ -551,12 +551,12 @@ test('the live channel is the core plugin\'s: /api/live and /api/watch are gone'
 test("the core's endpoints are the workpad plugin's: their old /api/<name> paths answer nothing", async () => {
   const gets = [
     'projects', 'pages', 'forms', 'chats', 'subscriptions', 'agents', 'events?page=q', 'status', 'listeners',
-    'attention?page=q', 'channels', 'stamps', 'handed-out', 'docs', 'page?page=q', 'render?page=q',
+    'health', 'attention?page=q', 'channels', 'stamps', 'handed-out', 'docs', 'page?page=q', 'render?page=q',
     'anchors?page=q', 'stream', 'listen?page=q', 'channel?id=c&session=s',
   ]
   const posts = [
     'markdown', 'render', 'blocks', 'messages', 'events', 'scroll', 'created', 'ping', 'forms/hold',
-    'forms/release', 'forms/settle', 'handled', 'page', 'move',
+    'shutdown', 'forms/release', 'forms/settle', 'handled', 'page', 'move',
   ]
   for (const path of gets) {
     const res = await fetch(`${base}/api/${path}`)
@@ -568,9 +568,6 @@ test("the core's endpoints are the workpad plugin's: their old /api/<name> paths
     assert.equal(res.status, 404, `POST /api/${path}`)
     await res.body?.cancel()
   }
-  // the one exception, for now: how two versions of workpad find each other
-  assert.equal((await fetch(`${base}/api/health`)).status, 200)
-  assert.equal((await fetch(`${base}/api/workpad/health`)).status, 404)
 })
 
 test('a config that fails to load keeps the live channel, so its tabs hear the fix', async () => {
