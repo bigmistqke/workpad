@@ -14,14 +14,15 @@
 // question (marked data-wp-decided) folds its own way, to its card (waiting.ts), and is not folded
 // here; which decided question the reader unfolded is kept here too, with the others (`decidedOpen`).
 // Folding only hides: a folded open form still waits for its answer, and a folded chat still counts
-// its unread messages in its bar. Which are folded is the reader's, kept in this browser per page and
-// window (`form:<name>`, `chat:<name>`, `decided:<name>`), across reloads and the page's updates: a
+// its unread messages in its bar. Which are folded is the reader's, kept in the page's address (`?fold=`)
+// by window (`form:<name>`, `chat:<name>`, `decided:<name>`), across reloads and the page's updates: a
 // click on the bar is taken from the browser and kept here, and a fold the browser opened itself
 // (Find-in-page, a #fragment, scroll.ts opening the details around where it goes) is kept as the
 // reader's unfold. Going to a window (☰, the bar's pills, a link) unfolds it and what holds it
 // (`unfoldTo`).
 import type { Api } from '../../define.ts'
 import { setAttr } from '../dom'
+import { setView, viewList } from '../url'
 
 // those that can fill it: the windows with the button (a chat's or a form's has none)
 const windows = () =>
@@ -48,26 +49,26 @@ function apply() {
 }
 
 // the windows the reader folded (true) or unfolded (false) against how they start, and the decided
-// questions they unfolded (the decision they unfolded: its id): per page, in this browser
-const foldKey = () => `wp-fold:${location.pathname}`
+// questions they unfolded (the decision they unfolded: its id): in the page's address, a list
+// (`?fold=chat:notes,-form:pick,decided:size@<id>`, ../url.ts): a window folded by its key, one
+// unfolded by its key after a `-`, a decided question unfolded by its key, `@` and the decision's id
+// (an event's id has no `@`)
 let folds: Record<string, boolean | string> = {}
 let loaded = false
 function loadFolds() {
   loaded = true
-  try {
-    const v = JSON.parse(localStorage.getItem(foldKey()) ?? '{}')
-    folds = v && typeof v === 'object' && !Array.isArray(v) ? v : {}
-  } catch {
-    folds = {}
+  folds = {}
+  for (const entry of viewList('fold')) {
+    const at = entry.lastIndexOf('@')
+    if (entry.startsWith('decided:') && at > 0) folds[entry.slice(0, at)] = entry.slice(at + 1)
+    else if (entry.startsWith('-')) folds[entry.slice(1)] = false
+    else folds[entry] = true
   }
 }
 function storeFolds() {
-  try {
-    if (Object.keys(folds).length) localStorage.setItem(foldKey(), JSON.stringify(folds))
-    else localStorage.removeItem(foldKey())
-  } catch {
-    /* storage unavailable */
-  }
+  setView({
+    fold: Object.entries(folds).map(([key, v]) => (typeof v === 'string' ? `${key}@${v}` : v ? key : `-${key}`)),
+  })
 }
 
 const FOLDABLE = 'form.wp-form.wp-window, .wp-chat-window'

@@ -1,11 +1,12 @@
 // How a page is viewed is in its address's query (DESIGN.md): what is docked (`dock`), the windows'
 // folds (`fold`), the overview's sort (`sort`). Read and written here, part by part, so a part this
-// doesn't change stays as it was written, and the address stays readable: `:` and `/` are written
-// as they are, a list is comma-joined (a comma in a value escaped, as all else), a flag is a bare name.
+// doesn't change stays as it was written, and the address stays readable: `:`, `/` and `@`
+// are written as they are, a list is comma-joined (a comma in a value escaped, as all else), a
+// flag is a bare name.
 // Written with `history.replaceState`: a change of view is no step for Back, and the hash stays.
 // Holds nothing: plugins take it too.
 
-const encode = (s: string) => encodeURIComponent(s).replace(/%3A/gi, ':').replace(/%2F/gi, '/')
+const encode = (s: string) => encodeURIComponent(s).replace(/%3A/gi, ':').replace(/%2F/gi, '/').replace(/%40/gi, '@')
 const decode = (s: string) => {
   try {
     return decodeURIComponent(s.replace(/\+/g, ' '))

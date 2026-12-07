@@ -111,7 +111,8 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   assert.equal(await change.count(), 0)
   assert.equal(await flag(form, 'data-wp-changing'), false)
 
-  // kept unfolded across a reload
+  // kept unfolded across a reload: in the page's address, by the decision unfolded
+  assert.match(await page.evaluate(() => location.search), /^\?fold=decided:logger@[0-9a-z]+-[0-9a-f]+$/)
   await page.reload()
   await page.waitForSelector('form[name=logger][data-wp-decided]')
   await still()

@@ -714,7 +714,7 @@ function Chat(props: ChatProps) {
         background (style.css draws it as generated content, so it is no text of the bar) */}
       <summary class="wp-window-bar" data-wp-scroll-hint-key={scrollKey} data-wp-scroll-hint-text="+ scroll">
         {/* folds the window to its bar and unfolds it, as a click on the bar does: the reader's,
-          kept in this browser (src/client/page/window.ts, which also hides it where nothing folds).
+          kept in the page's address (src/client/page/window.ts, which also hides it where nothing folds).
           Only a sign: the bar is the control, the summary of the window's details */}
         <span class="wp-window-button wp-window-fold" data-wp-unfold aria-hidden="true" title="Fold" innerHTML={FOLD_ICON} />
         <span class="wp-window-name">

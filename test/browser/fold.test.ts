@@ -1,8 +1,8 @@
 // An open form's window and a chat's fold to their bar: the chevron at the bar's end, or a click on
 // the bar, folds and unfolds it. Folding only hides: a folded open form still says "unanswered" and
 // still waits (the tab title), a folded chat's bar still counts its unread messages, and a new one
-// unfolds nothing. The fold is the reader's, kept in this browser across a reload and the page's
-// updates. ☰, a pill or a link (#form:…) going to a folded window unfolds it. A docked chat that was
+// unfolds nothing. The fold is the reader's, kept in the page's address (`?fold=`) across a reload and
+// the page's updates; the page opened bare has nothing folded. ☰, a pill or a link (#form:…) going to a folded window unfolds it. A docked chat that was
 // folded is folded again once back. With WORKPAD_FOLD_SHOT set, a screenshot of the page with a
 // folded form and a folded chat, there.
 import { test } from 'node:test'
@@ -92,7 +92,8 @@ test(
       await page.screenshot({ path: process.env.WORKPAD_FOLD_SHOT, fullPage: true })
     }
 
-    // across a reload and an update of the page
+    // in the page's address; across a reload and an update of the page
+    assert.equal(await page.evaluate(() => location.search), '?fold=form:pick,chat:page')
     await page.reload()
     await until('folded again', () => folded(chat).then(v => v || null))
     assert.equal(await folded(form), true)
@@ -139,6 +140,16 @@ test(
     assert.equal(await folded(form), true, 'Enter folds')
     await page.keyboard.press('Enter')
     assert.equal(await folded(form), false, 'Enter unfolds')
+
+    // folded, then the page opened bare: nothing folded
+    await formChevron.click()
+    assert.equal(await folded(form), true)
+    assert.match(await page.evaluate(() => location.search), /[?&]fold=form:pick(&|$)/)
+    await page.goto(proj.url('p'))
+    await until('open', () => form.getAttribute('data-wp-open').then(v => v != null || null))
+    await still()
+    assert.equal(await folded(form), false, 'unfolded on the bare page')
+    assert.equal(await folded(chat), false)
 
     assert.deepEqual(errors, [])
   },
@@ -302,7 +313,7 @@ test('a #fragment into a folded window opens it, by the browser, and it stays op
   assert.equal(await go(`#message:${said.id}`, '.wp-chat-window[data-chat=page]'), true, 'by the browser')
   await until('the chat unfolds', () => folded(chat).then(v => !v || null))
   assert.equal(await chat.locator('.wp-chat-message').first().isVisible(), true)
-  await page.evaluate(() => history.replaceState(null, '', location.pathname))
+  await page.evaluate(() => history.replaceState(null, '', location.pathname + location.search))
   await page.reload()
   await until('the chat drawn again', () => chat.locator('.wp-chat-message').count())
   assert.equal(await folded(form), false, 'unfolded by the browser, kept so')
@@ -316,7 +327,7 @@ test('a #fragment into a folded window opens it, by the browser, and it stays op
 
   // folded, across a reload and an update
   await chevron.click()
-  await page.evaluate(() => history.replaceState(null, '', location.pathname))
+  await page.evaluate(() => history.replaceState(null, '', location.pathname + location.search))
   await page.reload()
   await until('folded again', () => folded(form).then(v => v || null))
   proj.page('p', WINDOWS.replace('Between.', 'Between, changed.'))

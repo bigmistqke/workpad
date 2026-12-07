@@ -220,7 +220,7 @@ const form: Block = {
       : ''
     // parked (`parked`): an idea set aside, which waits for no one until answered (the core marks it
     // data-wp-parked then: src/client/forms.ts). Its window starts folded to its bar. Any form's
-    // chevron, or a click on its bar, folds and unfolds it, the reader's choice kept in this browser
+    // chevron, or a click on its bar, folds and unfolds it, the reader's choice kept in the page's address
     // (src/client/page/window.ts)
     const parked = 'parked' in c.attrs
     return html`${!id ? anchorTaken('form', name) : ''}

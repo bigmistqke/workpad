@@ -67,6 +67,8 @@ test('parked: folded to its bar with only "parked", unfolds, not counted as open
   assert.equal(await parked.locator('button[name=action]').isVisible(), true)
   assert.equal(await folded(parked), false)
   assert.equal((await state()).text, '"● parked"', 'still parked, unfolded')
+  // unfolded against how it starts: in the page's address after a `-`
+  assert.equal(await page.evaluate(() => location.search), '?fold=-form:start-history')
   // unfolded across an update of the page
   proj.page('p', PAGE.replace('Keep each version', 'Keep every version'))
   await page.waitForSelector('text=Keep every version')
