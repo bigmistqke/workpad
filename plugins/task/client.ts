@@ -102,10 +102,11 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
 
   const windows = taskWindows(api, root)
 
-  // a click opens its window, docked; on an ended one it also says the reader has seen it: it goes
+  // a click opens its window, docked, and again undocks it; on an ended one it also says the reader
+  // has seen it: it goes
   function clicked(id: string) {
     const p = current.get(id)
-    windows.show(id)
+    windows.toggle(id)
     if (!p || p.state === 'running') return
     remember(p.event)
     toasts.get(id)?.close()

@@ -32,7 +32,7 @@ const REFLECTION = `**Happened:** commands 28.2 s → 3.7 s on 3 files.
 **Next:** the slowest 15.
 `
 
-test('task window: the toast docks it, a tick updates it, it stays after a reload, ✕ closes it', { timeout: 90000 }, async t => {
+test('task window: the toast docks it, a tick updates it, it stays after a reload, ✕ or the toast again closes it', { timeout: 90000 }, async t => {
   const proj = await project({ pages: { goldens: PAGE } })
   const { browser: b, page, errors } = await browser()
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'task-window-'))
@@ -103,5 +103,11 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   assert.equal(await other.locator('.wp-window-title').textContent(), 'Other work')
   await until('its step', async () => ((await other.locator('.wp-window-body').innerText()).includes('Only step') ? true : null))
   await until('the other one closed', async () => ((await win.count()) === 0 ? true : null))
+
+  // a click on the toast of the docked one again: undocked, and gone
+  await page.locator('.wp-toasts [data-toast=task-other]').click()
+  await until('undocked by its toast', async () =>
+    (await page.locator('[id="task-window:other"]').count()) === 0 ? true : null,
+  )
   assert.deepEqual(errors, [])
 })

@@ -121,8 +121,16 @@ export function taskWindows(api: Api, root: HTMLElement) {
     })
   }
 
+  /** A click on the toast: task list `id`'s window docked, or, already docked, undocked (which ends it). */
+  function toggle(id: string) {
+    if (open?.id === id && open.win.hasAttribute('data-wp-docked'))
+      open.win.dispatchEvent(new CommandEvent('command', { command: '--undock' }))
+    else show(id)
+  }
+
   return {
     show,
+    toggle,
     /** The page's task lists now: the open window drawn again when its own changed, opened again after a reload. */
     sync(list: TaskList[]) {
       if (!open) {
