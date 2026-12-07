@@ -1,36 +1,22 @@
-How far a long piece of work is, live: a task list, which the agent doing
-the work moves with `workpad task move` and ends with `workpad task done`
-or `task failed`. Each appends an event to the page's log and leaves the
-page as it is, so it never fights another writer, and a job can move a task
-list on a page that isn't its own. Nothing goes in the page's text: the id
-is a name of your choosing for the piece of work.
+How far a long piece of work is, live: a task list. The agent doing the
+work plans its steps with `workpad task new`, ticks each with `workpad task
+tick`, moves it with `workpad task move` and ends it with `workpad task
+done` or `task failed`. Each appends an event to the page's log and leaves
+the page as it is, so it never fights another writer, and a job can move a
+task list on a page that isn't its own. Nothing goes in the page's text:
+the id is a name of your choosing for the piece of work.
 
-```sh
-workpad task move goldens probe 287/1413 "captures 3 and 4"
-workpad task move goldens probe "building the stack"        # no count
-workpad task move goldens probe 1413/1413 "all 287 checked" # n = total: done
-workpad task done goldens probe "all 287 checked"
-workpad task failed goldens probe "Docker ran out of disk"
-```
+Every task list has a plan. `task move`, `task done` and `task failed` on
+an id without one exit 1, write nothing, and point to `workpad task new
+<page> <id> --file -`.
 
-On its page it is a small card in the corner's stack, like a toast, of two
-lines. The first has its title (its plan's first heading, else its id) and
-how long ago it moved; the second the count (`2/6`, `287/1413`) and, with a
-plan, the step it is on, else the note. Done, it says ✓ and that every step
-is done; failed, ✗ and the step it stopped at with the note. Its bar is a
-thin line along the bottom. It is there while the work runs; a done one stays a few seconds, a failed
-one until the reader clicks it. `workpad status` lists the running ones,
-and the shared server's overview shows each page's on its card: a click on
-that line opens the page and lights its card up (`<page>#task:<id>`).
-
-**Steps.** A task list can have its steps planned: a task list in a
-`:::timeline` (the timeline takes a list as its steps), with a heading and a
-description above it if you like. `workpad task new <page> <id> --file -`
-appends it to the log as a `task:plan` event, checked first as `workpad
-check` checks a page on that page: on a problem it exits 1 and appends
-nothing. While a task list has a plan, its count is the ticked steps out of
-all of them, sub steps included; a count given to `workpad task move` is
-left out.
+**Steps.** A plan is a task list in a `:::timeline` (the timeline takes a
+list as its steps), with a heading and a description above it if you like.
+`workpad task new <page> <id> --file -` appends it to the log as a
+`task:plan` event, checked first as `workpad check` checks a page on that
+page: on a problem it exits 1 and appends nothing. The task list's count is
+the ticked steps out of all of them, sub steps included; a count given to
+`workpad task move` is left out.
 
 ```sh
 workpad task new goldens faster --file - <<'EOF'
@@ -43,7 +29,26 @@ workpad task new goldens faster --file - <<'EOF'
 - [ ] The slowest 15
 :::
 EOF
+workpad task move goldens faster "building the stack"
+workpad task done goldens faster "all of it faster"
+workpad task failed goldens faster "Docker ran out of disk"
 ```
+
+On its page it is a small card in the corner's stack, like a toast, of two
+lines. The first has its title (its plan's first heading, else its id) and
+how long ago it moved; the second the count (`2/6`) and the step it is on.
+Done, it says ✓ and that every step is done; failed, ✗ and the step it
+stopped at with the note. Its bar is a thin line along the bottom. It is
+there while the work runs; a done one stays a few seconds, a failed one
+until the reader clicks it. `workpad status` lists the running ones, and
+the shared server's overview shows each page's on its card: a click on
+that line opens the page and lights its card up (`<page>#task:<id>`).
+
+A click on the card opens the task list's window, docked at the bottom
+right: its title in the bar, and under it its steps as `task show` prints
+them (without the heading the title comes from), rendered as the page
+renders a timeline. It follows the task list live, and stays docked across
+reloads until its ✕ closes it; the card opens it again.
 
 `workpad task tick <page> <id> "<title>" --reflection -` ticks a step, found
 by its title (an unknown one lists the titles), with a `task:tick` event:
@@ -102,4 +107,5 @@ Steps were once a file, `.workpad/tasks/<id>.md`, edited by `task new
 <id>` and `task tick <id>`: `workpad migrate` lists each, and `--write`
 turns it into a `task:plan` on the page its task list last moved on and a
 `task:tick` for each ticked step, at its `:when` with its reflection, then
-removes it.
+removes it. A task list moved without a plan, before every task list had
+one, stays in the log as it was.

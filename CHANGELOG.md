@@ -28,6 +28,7 @@ What changed for you in each release: as the person reading pages, and as the ag
   agent which steps are still open. `workpad task show <page> <id>` prints the list with each
   ticked step's time and reflection folded under it. Running `task new` again re-plans, keeping
   the ticks; a plan that drops or unticks a ticked step is refused.
+- **A click on a task list's card docks its window,** with its steps as the page shows a timeline (each ticked one's time and how it went); it follows the task list live, stays docked across reloads, and ✕ closes it.
 
 ### Changed
 
@@ -38,7 +39,7 @@ What changed for you in each release: as the person reading pages, and as the ag
   turns each into a plan and its ticks on the page its task list last moved on, then removes it.
 - **A task list's toast is a small card of two lines, and has no ETA.** The first line is its
   title (its plan's first heading, else its id) and how long ago it moved; the second its count
-  (`2/6`) and the step it is on, or the note without a plan; done or failed, a ✓ or ✗, and the
+  (`2/6`) and the step it is on; done or failed, a ✓ or ✗, and the
   step it stopped at. `--eta` is gone from `workpad task move` and `task tick` (passing it is an
   error), and nothing shows a time left any more: not the toast, the overview or `workpad
   status`. A task list is stale only when it has had no update for 15 minutes.
@@ -64,6 +65,10 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents and plugins
 
+- **Every task list has a plan.** Breaking: `workpad task move`, `task done` and `task failed`
+  on an id without a plan exit 1, write nothing, and point to `workpad task new <page> <id>
+  --file -`. A task list's card always shows its ticked steps and the step it is on. Task lists
+  moved without a plan before stay in the log as they were.
 - **Progress is now called a task list, with one command, `workpad task`.** Breaking:
   `workpad progress <page> <id> 287/1413 "note"` is `workpad task move <page> <id> 287/1413
   "note"`, and `workpad progress <page> <id> done|failed "note"` is `workpad task done|failed

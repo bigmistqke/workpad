@@ -254,12 +254,14 @@ you changed. The same holds for acting on an answer: when a step is done or
 a decision made, the page says so.
 
 Work that takes more than a few minutes (a test run, a build) gets a
-task list: `workpad task move <file> <id> 287/1413 "note"`, ended
-with `workpad task done <file> <id> "note"` or `task failed`. It shows as a
-toast on its page and on the overview, with nothing to put in the page; a
-stale one nudges you (`workpad docs task`). Work in steps gets a plan:
-`workpad task new <file> <id> --file -` takes a task list in a
-`:::timeline`, and the task list counts its ticked steps. Tick each step
+task list, and every task list starts with its plan: `workpad task new
+<file> <id> --file -` takes a task list in a `:::timeline` (a heading
+above it is its title), and the task list counts its ticked steps. Move it
+with `workpad task move <file> <id> "note"` and end it with `workpad task
+done <file> <id> "note"` or `task failed`; without a plan these exit 1 and
+write nothing. It shows as a toast on its page and on the overview, with
+nothing to put in the page; a click on the toast docks its steps in a
+window; a stale one nudges you (`workpad docs task`). Tick each step
 with `workpad task tick <file> <id> "<title>" --reflection -`: the
 reflection is required, a line each for **Happened:**, **Why different:**
 and **Next:**, and the steps it prints back are the ones to re-plan.
