@@ -121,7 +121,8 @@
     "check": "tsc -p tsconfig.json",
     "format": "prettier --write .",
     "test": "node --test --test-force-exit 'src/**/*.test.ts' 'plugins/**/*.test.ts'",
-    "test:browser": "node --test --test-force-exit --test-concurrency=4 'test/browser/*.test.ts'"
+    "test:browser": "node --test --test-force-exit --test-concurrency=4 'test/browser/*.test.ts'",
+    "test:browser:changed": "node scripts/test-changed.ts"
   },
   "engines": {
     "node": ">=22.18"

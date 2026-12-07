@@ -1095,6 +1095,10 @@ changes only when you run `npm run build`. Without a global command,
 - `npm run test:browser`: forms, comments and the terminal in a real browser
   (Playwright; `npx playwright install chromium` once). Each test runs a
   throwaway project with its own server, from source
+- `npm run test:browser:changed`: only the browser tests for what changed
+  against `main` (committed or not): a test file that changed, one named
+  after a changed file or naming it; all of them when `test/browser/project.ts`
+  or the build changed. It prints which and why; `--list` stops there
 - `npm run check`: type-check everything
 - `npm run build`: build `dist/`, what the package ships; `node
   dist/bin/workpad.js` runs it as an installed copy would
