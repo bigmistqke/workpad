@@ -23,12 +23,11 @@ export async function projectIndex(
   } catch (err) {
     return { ...at, pages: [], active: 0, chats: [], error: (err as Error).message }
   }
-  // each page's running progress, the one moved last (plugins/progress): its line on the card
+  // each page's running progresses (plugins/progress), the one moved last first: a line each on the card
   const now = Date.now()
-  const runs = new Map<string, IndexPage['progress']>()
+  const runs = new Map<string, NonNullable<IndexPage['progress']>>()
   for (const r of running(readEvents(eventsFile)))
-    if (!runs.has(r.page))
-      runs.set(r.page, { id: r.id, note: r.note, n: r.n, total: r.total, ts: r.ts, stale: isStale(r, now) })
+    runs.set(r.page, [...(runs.get(r.page) ?? []), { id: r.id, note: r.note, n: r.n, total: r.total, ts: r.ts, stale: isStale(r, now) }])
   const pages = statuses
     .map((p): IndexPage => ({
       page: p.page,
@@ -40,7 +39,7 @@ export async function projectIndex(
       open: p.open,
       unread: p.unread.length,
       unreceived: p.unreceived.length,
-      progress: runs.get(p.page) ?? null,
+      progress: runs.get(p.page) ?? [],
     }))
     .toSorted((a, b) => b.updated - a.updated)
   return { ...at, pages, active: pages[0]?.updated ?? 0, chats }

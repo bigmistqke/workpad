@@ -472,7 +472,7 @@ function waitingPills(w: Waiting, url: string | null) {
  * note. A link to the page that lights up its toast there (#progress:<id>, plugins/progress), as
  * the pills link to what waits.
  */
-function progressLine(p: NonNullable<IndexPage['progress']>, url: string) {
+function progressLine(p: NonNullable<IndexPage['progress']>[number], url: string) {
   const count =
     p.n != null && p.total != null ? `${p.n.toLocaleString('en-US')} / ${p.total.toLocaleString('en-US')}` : ''
   const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : null
@@ -503,7 +503,7 @@ function card(c: Card<BoardProject>, withProject: boolean) {
         withProject && html`<span class="wp-board-project">${c.project.label}</span>`
       }</span
     >
-    ${c.page.progress && progressLine(c.page.progress, c.page.url)}
+    ${(c.page.progress ?? []).map(p => progressLine(p, c.page.url))}
   </li>`
 }
 

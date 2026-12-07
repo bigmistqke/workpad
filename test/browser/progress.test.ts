@@ -173,8 +173,14 @@ test(
       server.close()
       fs.rmSync(root, { recursive: true, force: true })
     })
-    // the page written hours ago; the progress moved now
+    // the page written hours ago; two progresses moved now, the probe last
     const events = path.join(root, 'jobs/goldens/.workpad/events.ndjson')
+    appendEvent(
+      events,
+      { page: 'goldens', type: 'progress:update', data: { id: 'build', note: 'building the stack', state: 'running' } },
+      'cli',
+      'agent-build',
+    )
     appendEvent(
       events,
       {
@@ -190,10 +196,19 @@ test(
     await tab.goto(`${base}/`)
     const card = tab.locator('.wp-board[data-board=state] .wp-board-active .wp-board-card', { hasText: 'Goldens' })
     await card.waitFor()
-    assert.equal(await card.locator('.wp-board-progress-text').innerText(), 'probe · 287 / 1,413 · captures 3 and 4')
+    // every running progress has its line, the one moved last first, each across the whole row
+    assert.deepEqual(await card.locator('.wp-board-progress-text').allInnerTexts(), [
+      'probe · 287 / 1,413 · captures 3 and 4',
+      'build · building the stack',
+    ])
+    // across the whole row, so a pills column beside the title doesn't cut its note short
+    assert.deepEqual(
+      await card.locator('.wp-board-progress').first().evaluate(e => [getComputedStyle(e).gridColumnStart, getComputedStyle(e).gridColumnEnd]),
+      ['1', '-1'],
+    )
     assert.equal(await card.locator('.wp-board-progress-bar > span').getAttribute('style'), 'width:20.3%')
     assert.match(
-      (await card.locator('a.wp-board-progress').getAttribute('href')) ?? '',
+      (await card.locator('a.wp-board-progress').first().getAttribute('href')) ?? '',
       /\/goldens#progress:probe$/,
       'the line links to the progress on the page',
     )
@@ -204,7 +219,7 @@ test(
     )
     await shot(tab, 'overview-card', '.wp-board[data-board=state] .wp-board-active')
     // a click on the line opens the page with its card lit up
-    await card.locator('.wp-board-progress-text').click()
+    await card.locator('.wp-board-progress-text').first().click()
     await tab.waitForURL(/\/goldens#progress:probe$/)
     const toast = tab.locator('.wp-toasts [data-toast=progress-probe]')
     await toast.waitFor()
@@ -215,7 +230,8 @@ test(
     fs.writeFileSync(events, fs.readFileSync(events, 'utf8').replace(/"ts":"[^"]+"/, `"ts":"${old}"`))
     await tab.reload()
     await card.waitFor()
-    assert.notEqual(await card.locator('.wp-board-progress').getAttribute('data-stale'), null)
+    // (the first event in the log is the build's)
+    assert.notEqual(await card.locator('.wp-board-progress', { hasText: 'build' }).getAttribute('data-stale'), null)
     // done: no line, and it goes by its age again
     appendEvent(
       events,
@@ -227,6 +243,7 @@ test(
       'cli',
       'agent-probe',
     )
+    appendEvent(events, { page: 'goldens', type: 'progress:update', data: { id: 'build', note: 'built', state: 'done' } }, 'cli', 'agent-build')
     await tab.reload()
     await tab.locator('.wp-board-card', { hasText: 'Goldens' }).first().waitFor()
     assert.equal(await tab.locator('.wp-board-progress').count(), 0)

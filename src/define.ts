@@ -617,8 +617,8 @@ export interface IndexPage {
   unread: number
   /** the reader's answers no agent received */
   unreceived: number
-  /** the progress running on it that moved last (plugins/progress), or null: its line on the card */
-  progress?: IndexProgress | null
+  /** the progresses running on it (plugins/progress), the one moved last first: a line each on the card */
+  progress?: IndexProgress[]
 }
 
 /** A running progress, as a card on the overview shows it. */

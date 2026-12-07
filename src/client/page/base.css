@@ -1829,7 +1829,12 @@ input.wp-board-search::placeholder {
 }
 .wp-board-cards > li > .wp-board-marks {
   grid-column: 2;
-  grid-row: 1 / span 3;
+  grid-row: 1 / span 2;
+}
+/* a running progress is a line across the whole row, under the title and the marks beside it: its
+   note isn't cut short by a pill's column it doesn't share a line with */
+.wp-board-cards > li > .wp-board-progress {
+  grid-column: 1 / -1;
 }
 .wp-board-pills {
   display: flex;
