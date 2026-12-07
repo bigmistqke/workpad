@@ -16,7 +16,6 @@ import {
   messagesChanged,
   setAttention,
   trackReading,
-  unread as unreadNow,
 } from './read'
 import { FLAG, SCROLL, fromReader, isVersion } from '../status.ts'
 import { blocks, markdown, markdownNow, message, messageNow } from './markdown'
@@ -59,10 +58,8 @@ const moduleUrl = (path: string) => new URL(path, document.baseURI).href
 
 let events: WpEvent[] = []
 const eventsValue = reactive(() => events)
-// what waits for the reader (read.ts): the server's list, less what was done here since; what is
-// unread is the messages in it
+// what waits for the reader (read.ts): the server's list, less what was done here since
 const attention = reactive(attentionNow)
-const unread = reactive(unreadNow)
 function setEvents(next: WpEvent[]) {
   events = next
   eventsChanged(events)
@@ -71,7 +68,6 @@ function setEvents(next: WpEvent[]) {
 }
 function attentionChanged() {
   attention.notify()
-  unread.notify()
   messagesChanged()
   titleCounts()
 }
@@ -311,7 +307,6 @@ const api: Api = {
   },
   attention,
   attentionIn,
-  unread,
   markRead: ids => {
     markRead(ids)
     attentionChanged()

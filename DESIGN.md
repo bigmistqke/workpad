@@ -494,7 +494,8 @@ finished page: whatever names a file asks the site for its address.
   `render()` (the server render, afresh) and `stored()` (the stored page,
   afresh). `api` has the page's `events`, `last(type)` and `append(type,
   data, action)`, the `listeners`, `forms`, `attention` (what waits for the
-  reader, see Events) and `unread` messages, `flag(ids)`, and three
+  reader, see Events), `attentionIn(el)` (what of it is in an element),
+  `flag(ids)`, and three
   things the page's parts share:
   `rendered()` (the page module says it patched its content, and plugins
   listening with `onRendered` put back what they add to it), `slot(name,
@@ -1106,8 +1107,19 @@ list: a tab gets it at load (`/api/attention`) and on the live channel
 (`attention`, after the page, its events or who listens changed, only when it
 changed), with the last event it was worked out from (`upTo`), so the tab
 takes off at once what the reader did after it (an answer, a flag), and
-never waits on the server to show it (`src/client/read.ts`, `api.attention`;
-`api.unread` is the messages in it).
+never waits on the server to show it (`src/client/read.ts`, `api.attention`).
+
+What waits in a part of the page is counted by scope, never by what the
+items are: an item counts for an element when its anchor is the element's
+id, or that of an element inside it (`within` in `src/client/read.ts`,
+`api.attentionIn(el)`), or that of the nearest element around it with an id:
+a chat's window is drawn inside the element named `chat:<name>` (its block,
+or its island in a form), and stands for it. So a chat's badge, its bar in the dock, its line in the
+outline and its bar on a finished question count what is anchored in its
+window, and the overview's conversations count the items anchored at
+`chat:<name>`; none of them knows what a chat message is. `api.unread`, the
+messages in the list, is gone: a part that wants the messages takes them from
+`api.attention`.
 
 An item's anchor is where it shows: the element it is drawn in if that is
 always drawn, else its container, so that counting within a scope finds it

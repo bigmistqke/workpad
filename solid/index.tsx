@@ -26,8 +26,6 @@ export interface Workpad {
   listeners(): Listener[]
   /** the page's named forms and where each stands. Reactive. */
   forms(): FormStatus[]
-  /** the agent's messages the reader hasn't read. Reactive. */
-  unread(): WpEvent[]
   /** what waits for the reader on the page: questions, messages, changed blocks (see Api.attention). Reactive. */
   attention(): AttentionItem[]
   /** where each of the reader's events for an agent went, by its id (see Api.delivery). Reactive. */
@@ -48,7 +46,7 @@ export interface Workpad {
 
 const WorkpadContext = createContext<Workpad>()
 
-/** The page's events, theme, listeners, forms, unread messages and deliveries, as signals. Use inside a component passed to solid(). */
+/** The page's events, theme, listeners, forms, what waits for the reader and deliveries, as signals. Use inside a component passed to solid(). */
 export const useWorkpad = (): Workpad => useContext(WorkpadContext)
 
 /** Turn a Solid component into a template client: `export default solid(MyComponent)`. */
@@ -67,7 +65,6 @@ export function solid<Props extends object>(Component: Component<Props>): Mount<
       const theme = signal(api.theme)
       const listeners = signal(api.listeners)
       const forms = signal(api.forms)
-      const unread = signal(api.unread)
       const attention = signal(api.attention)
       const delivery = signal(api.delivery)
       const value: Workpad = {
@@ -78,7 +75,6 @@ export function solid<Props extends object>(Component: Component<Props>): Mount<
         theme,
         listeners,
         forms,
-        unread,
         attention,
         delivery,
         markdown: api.markdown,

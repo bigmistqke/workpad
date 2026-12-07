@@ -14,7 +14,7 @@
 // received"), which goes to each: an element marked `data-wp-delivery="late"`.
 import type { Api, FormState, FormStatus, WpEvent } from '../../define.ts'
 import { CHAT_ICON, FOLD_ICON, LATE_ICON, QUESTION_ICON } from '../../icons.ts'
-import { fromReader, isQuestionName, settleOf } from '../../status.ts'
+import { fromReader, isQuestionName, isVersion, settleOf } from '../../status.ts'
 import { answerParts, dropDraft, fillAnswer, hasDraft, readForm } from '../forms'
 import { setAttr, setHidden, setText } from '../dom'
 import { jumpTo } from '../scroll'
@@ -48,8 +48,8 @@ function waitingForms(): HTMLFormElement[] {
   return forms.filter(f => open.has(`form:${f.name}`) && f.form.isConnected).map(f => f.form)
 }
 
-/** The agent's messages the reader hasn't read, by id. */
-const unreadIds = () => api.unread().map(e => e.id)
+/** The agent's messages the reader hasn't read, by id: what of the attention list is to read, but a block's version. */
+const unreadIds = () => api.attention().flatMap(i => (i.kind === 'read' && !isVersion(i.id) ? [i.id] : []))
 
 /**
  * Where an unread message is on the page: its own element (also one its chat's window leaves out, or one

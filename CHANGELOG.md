@@ -25,6 +25,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 - A page's status has an `attention` list: what waits for the reader, each with where it shows
   (`/api/attention`, `api.attention()` in the browser). An event type declared `forReader` can
   say where its messages show with `anchor: (data) => id`.
+- **`api.unread` is gone** (and `unread()` in the Solid wrapper): read `api.attention()`, whose
+  items name the element they show in (`anchor`), and `api.attentionIn(el)` for what waits in a
+  part of the page. A chat's unread count is what is anchored in its window.
 
 ## 0.22.0
 

@@ -260,8 +260,10 @@ is replaced on a live update; it replaces the server's HTML when it mounts.
 A page module (`setup`'s `client`) gets `mount(root, page, api)`. Both get
 the page's `api`: its `events` and `append` (which comes back through
 `events.on`), the `listeners`, `forms`, `attention` (what waits for the
-reader on the page: questions, messages, changed blocks) and `unread`
-messages, `flag(ids)` to set the reader's `seen` flag, `onRendered`
+reader on the page: questions, messages, changed blocks, each with the id
+of the element it shows in, its `anchor`), `attentionIn(el)` (what of it is
+in an element: to count what waits in a part of the page without knowing
+what it is), `flag(ids)` to set the reader's `seen` flag, `onRendered`
 (after a live update, to put back what it adds), the page's `frontmatter`
 on the page handle (YAML, as parsed) and the plugin's own `settings` in it
 (under `plugins:` by its name: `plugins: { toc: true }` is `true` for toc), `slot()` for its elements in the page's slots, `toast()` for a label stacked at

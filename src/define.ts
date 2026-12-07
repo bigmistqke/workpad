@@ -977,11 +977,6 @@ export interface Api {
    */
   attentionIn(scope: Element): AttentionItem[]
   /**
-   * The agent's messages on this page the reader hasn't read, oldest first (see
-   * EventSpec.forReader): the messages in `attention`.
-   */
-  unread: Reactive<WpEvent[]>
-  /**
    * The agent's messages read otherwise than by being seen (a thread closed): those of `ids` still
    * waiting flagged `seen`. An element marked `data-wp-message="<event id>"` reads its message once
    * it has been in view.

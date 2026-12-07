@@ -233,7 +233,7 @@ function draw() {
     if (!t.range?.getClientRects().length) was.set(t.id, t.index ? whereItWas(t.index, t.comment.data) : null)
   listGone(threads.filter(t => was.has(t.id) && was.get(t.id) == null))
   const column = main.getBoundingClientRect()
-  const unreadIds = new Set(api.unread().map(e => e.id))
+  const unreadIds = new Set(api.attention().map(i => i.id))
   // badges of passages gone from the page, by where they were: a second one at a place goes below
   const detachedAt = new Map<number, number>()
   layer.replaceChildren(

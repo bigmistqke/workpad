@@ -159,7 +159,7 @@ function sectionOf(el: Element): number {
 /** A dot on the sections where something waits for the reader. */
 function mark() {
   const waiting = new Set<number>()
-  const unread = new Set(api.unread().map(e => e.id))
+  const unread = new Set(api.attention().map(i => i.id))
   const els = [
     ...main.querySelectorAll('form[data-wp-open]'),
     ...[...main.querySelectorAll<HTMLElement>('[data-wp-message]')].filter(el => unread.has(el.dataset.wpMessage!)),

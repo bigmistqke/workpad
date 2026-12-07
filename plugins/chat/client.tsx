@@ -828,8 +828,8 @@ function Gone() {
       return
     }
     // its unread messages are gone with it: none waits for the reader any more
-    const unread = wp.unread().filter(e => e.type === MESSAGE && e.data.chat === name)
-    if (unread.length) clientApi.markRead(unread.map(e => e.id))
+    const unread = wp.attention().flatMap(i => (i.anchor === `chat:${name}` ? [i.id] : []))
+    if (unread.length) clientApi.markRead(unread)
     setRemoved(was => new Set([...was, name]))
   }
   return (
