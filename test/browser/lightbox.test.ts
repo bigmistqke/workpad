@@ -77,7 +77,7 @@ test('lightbox: opened while a chat is docked, it is drawn above the dock', { ti
     await b.close()
     await proj.close()
   })
-  await page.addInitScript(() => localStorage.setItem(`wp-chat-dock:${location.pathname}`, JSON.stringify('talk')))
+  await page.addInitScript(() => localStorage.setItem(`wp-dock:${location.pathname}`, JSON.stringify('chat:talk')))
   await page.setViewportSize({ width: 1000, height: 700 })
   await page.goto(proj.url('l'))
   const docked = page.locator('[data-wp-docked]:popover-open')

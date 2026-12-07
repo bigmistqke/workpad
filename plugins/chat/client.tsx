@@ -31,6 +31,7 @@ import { CHAT_ICON, MAXIMIZE_ICON, FOLD_ICON } from '../../src/icons.ts'
 import { storageKey } from '../../src/client/base.ts'
 import { follow } from '../../src/client/follow.ts'
 import { scrollToAnchor } from '../../src/client/scroll.ts'
+import { question } from '../../src/client/page/question.ts'
 import { authorHue, authorName } from './authors'
 
 /** A message in a chat: the chat block's own event type. */
@@ -366,6 +367,20 @@ function Chat(props: ChatProps) {
   }
   // docked (the dock marks the window, plugins/dock): its messages scroll in it
   const docked = () => win!.hasAttribute('data-wp-docked')
+  // In a form its bar has no title, only a speech bubble: the window says what it is called (its
+  // `aria-label`, which the dock names it by), the form's own chat by the form's question, another by
+  // its title. Again when the page changes, which can change the question
+  onSettled(() => {
+    const label = () => {
+      if (!props.form || !win) return
+      const form = win.closest('form')
+      const own = !!form && props.chat === props.form && form.getAttribute('name') === props.form
+      const text = (own && question(form!)) || chatTitle(props)
+      if (win.getAttribute('aria-label') !== text) win.setAttribute('aria-label', text)
+    }
+    label()
+    return clientApi.onRendered(label)
+  })
   onSettled(() => {
     win!.dispatchEvent(new CustomEvent('wp-chat-window', { bubbles: true }))
     // its messages scroll: it opens at the newest, and keeps to it. On the page they scroll only

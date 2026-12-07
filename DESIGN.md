@@ -1670,8 +1670,16 @@ interface above; in the browser, the page module (`src/client/page/`).
    used to be a row of bubbles, a panel each, a (…) pill with a list of
    every chat, and docking on its own when a message was asked for: a
    second flow beside the page, two speech bubbles in two corners. When
-   the agent writes, nothing opens. Which chat is docked is kept per page
-   in localStorage, by the window's name.
+   the agent writes, nothing opens. Which window is docked is kept per
+   page in localStorage (`wp-dock:<path>`), by the window's anchor: its
+   own id, else the nearest one around it (a chat's `chat:<name>`).
+
+   Any window that says it can be docked docks, not only a chat: the dock
+   knows nothing of what is in it. It names the window by its
+   `aria-label`, else the title in its bar (a chat in a form, whose bar
+   has only a speech bubble, puts its name there: the form's own chat its
+   question), copies what the bar names it by into its slim bar, and counts
+   what waits in it by scope (`api.attentionIn`).
 
    The docked chat is its own window, lifted into the browser's top layer:
    the dock marks it `data-wp-docked`, makes it `popover="manual"` and

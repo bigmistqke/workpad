@@ -255,6 +255,11 @@ html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
 .wp-window-button[data-wp-chat-maximize] {
   background: none;
 }
+/* docked: no maximize button; the dock is no place to fill the view from (the dock hides a
+   window's own, plugins/dock) */
+.wp-chat-window[data-wp-docked] > .wp-window-bar > [data-wp-chat-maximize] {
+  display: none;
+}
 /* "in the dock", on a finished question's bar for a chat that is (src/client/page/waiting.ts) */
 .wp-chat-docked-note {
   display: none;

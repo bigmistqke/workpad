@@ -232,7 +232,7 @@ test('maximized, a chat ends above the dock while a chat is docked, and grows ba
   })
   for (let i = 0; i < 20; i++) say(proj, 'talk', `Message ${i}: a line of talk from the agent.`)
   say(proj, 'side', 'in the dock')
-  await page.addInitScript(() => localStorage.setItem(`wp-chat-dock:${location.pathname}`, JSON.stringify('side')))
+  await page.addInitScript(() => localStorage.setItem(`wp-dock:${location.pathname}`, JSON.stringify('chat:side')))
   await page.setViewportSize({ width: 1000, height: 1000 })
   await page.goto(proj.url('p'))
   const dock = page.locator('[data-wp-docked]:popover-open')

@@ -15,7 +15,7 @@ const say = (proj: Project, page: string, chat: string, text: string) =>
 
 /** The chat in the dock, as this browser keeps it, set before the page loads. */
 const keep = (page: Page, chat: string) =>
-  page.addInitScript(c => localStorage.setItem(`wp-chat-dock:${location.pathname}`, JSON.stringify(c)), chat)
+  page.addInitScript(c => localStorage.setItem(`wp-dock:${location.pathname}`, JSON.stringify(`chat:${c}`)), chat)
 
 const DOCKED = '.wp-chat-window[data-wp-docked]:popover-open'
 

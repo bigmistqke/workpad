@@ -37,6 +37,10 @@ What changed for you in each release: as the person reading pages, and as the ag
   step it stopped at. `--eta` is gone from `workpad task move` and `task tick` (passing it is an
   error), and nothing shows a time left any more: not the toast, the overview or `workpad
   status`. A task list is stale only when it has had no update for 15 minutes.
+- **Any window can be docked, not only a chat.** Docking is a plugin of its own now (`dock`),
+  and a plugin's window offers itself to it with `data-wp-dockable`. Which window is docked is
+  kept under a new key, so a chat you had docked before this release opens back on the page:
+  dock it again with ↘.
 - **A chat maximizes instead of going into focus.** The four-arrow button in a chat's bar is now
   called Maximize the chat, and Restore the chat while the chat fills the view.
 - **A chat is folded, as it is, or maximized, never two at once.** Folding a maximized chat, by its

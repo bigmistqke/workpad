@@ -31,7 +31,8 @@
   flex: none;
   cursor: auto;
 }
-/* named as in ☰ (a form's own chat by its question, client.ts data-wp-dock-title): that name only */
+/* named by what it is called (its aria-label, else its bar's title: client.ts data-wp-dock-title), a
+   form's own chat by its question: that name only */
 .wp-window[data-wp-docked] > .wp-window-bar > .wp-window-name[data-wp-dock-title] > * {
   display: none;
 }
@@ -43,8 +44,8 @@
   text-overflow: ellipsis;
 }
 /* in the dock: ↖ and ✕ (buttons.ts), not its ↘, its chevron or what fills the view from the
-   page */
-.wp-window[data-wp-docked] > .wp-window-bar :is([data-wp-dock], .wp-window-fold, [data-wp-chat-maximize]) {
+   page (a window's ⤢; a plugin hides its own such buttons, as the chat does) */
+.wp-window[data-wp-docked] > .wp-window-bar :is([data-wp-dock], .wp-window-fold, [data-wp-maximize]) {
   display: none;
 }
 .wp-dock-close > svg {
@@ -78,11 +79,11 @@ form[data-wp-folded] [data-wp-dock-path]:not([data-wp-path])[data-wp-dock-path] 
   display: contents !important;
 }
 form[data-wp-folded] [data-wp-dock-path]:not([data-wp-path])
-  > :not([data-wp-dock-path], [data-wp-docked], [data-wp-path], .wp-chat-window[data-wp-unfolded]) {
+  > :not([data-wp-dock-path], [data-wp-docked], [data-wp-path], [data-wp-unfolded]) {
   display: none !important;
 }
-/* In its place on the page, the dock's slim bar (client.ts): its title, "in the dock", its unread
-   count and a lit ↘; a click on it brings the window back */
+/* In its place on the page, the dock's slim bar (client.ts): a copy of what the window's bar names
+   it by, "in the dock", how much waits in it and a lit ↘; a click on it brings the window back */
 .wp-dock-place {
   display: block;
   padding: 0;
@@ -105,15 +106,17 @@ form[data-wp-folded] [data-wp-dock-path]:not([data-wp-path])
 .wp-dock-place-note {
   font: var(--ui-small) / var(--ui-line-height) var(--sans);
 }
-.wp-dock-place-icon {
+.wp-dock-place-name {
+  display: contents;
+}
+/* an icon in the name (a chat's speech bubble in a form): centred, at the bar's icon size */
+.wp-dock-place-name > :has(> svg) {
   display: inline-grid;
   place-items: center;
   align-self: center;
+  height: auto;
 }
-.wp-dock-place-icon[hidden] {
-  display: none;
-}
-.wp-dock-place-icon > svg {
+.wp-dock-place-name svg {
   display: block;
   width: 14px;
   height: 14px;

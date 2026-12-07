@@ -1,16 +1,16 @@
 // The dock (index.ts), in the browser: one window the reader lifted out of the page to the bottom
 // right, above the page's bar, where it stays while the page scrolls: to keep talking while reading
-// elsewhere. Only on request: the ↘ in a chat's bar docks it. Nothing docks by itself: when the agent
-// writes, the chat's counts go up where it is and in ☰. One window at a time: docking another puts
-// the first back in its place; ✕ in its bar puts it back too, as does ↘ again. Which is docked is the
-// reader's, kept per page in this browser, by the window's name.
+// elsewhere. Only on request: the ↘ in a window's bar docks it. Nothing docks by itself: when the
+// agent writes in a chat, its counts go up where it is and in ☰. One window at a time: docking another
+// puts the first back in its place; ✕ in its bar puts it back too, as does ↘ again. Which is docked
+// is the reader's, kept per page in this browser, by the window's anchor (`keyOf`).
 //
-// What can be docked is a window that says so (`data-wp-dockable`), named by its chat (`data-chat`):
-// the chat plugin's window where its question is (plugins/chat/client.tsx). The dock is that window
-// itself, lifted into the browser's top layer: marked `data-wp-docked`, made a manual popover and
+// What can be docked is any window that says so (`data-wp-dockable`), as a chat's does
+// (plugins/chat/client.tsx); the dock knows nothing of what is in it. It is named by its
+// `aria-label`, else the title in its bar (`titleOf`). The dock is that window itself, lifted into the browser's top layer: marked `data-wp-docked`, made a manual popover and
 // shown (`showPopover()`), with no copy of it anywhere. It stays where it is in the page's DOM, so its
-// messages, its box, its draft, its unread marks and every link to a message in it are the window's
-// own, and nothing else has to know it moved. Where it sits and how large it is is CSS (style.css,
+// content (a chat's messages, its box, its draft, its unread marks, every link into it) is the
+// window's own, and nothing else has to know it moved. Where it sits and how large it is is CSS (style.css,
 // `[data-wp-docked]:popover-open`). A popover opened after it (☰'s panel) is drawn above it by the
 // browser. As a manual popover, Esc and a click outside leave it docked.
 //
@@ -20,32 +20,32 @@
 // page to the docked window is marked (`data-wp-dock-path` on each of its ancestors), and where one
 // of those hides it, style.css keeps that way drawn with no box of its own and hides all beside it.
 //
-// In its place on the page stays a slim bar of the dock's (`.wp-dock-place`): its title, "in the
-// dock" and its unread count; a click on it brings the window back. Hidden with the rest where its
-// place is hidden (a finished question has its own bar for the chat, src/client/page/waiting.ts,
-// which reads the window's `data-wp-docked`). The bar's buttons are the dock's window buttons
+// In its place on the page stays a slim bar of the dock's (`.wp-dock-place`): what the window's bar
+// names it by (a copy of its name), "in the dock" and how much waits in it (`api.attentionIn`, what
+// of the page's attention list is inside it); a click on it brings the window back. Hidden with the
+// rest where its place is hidden (a finished question has its own bar for a chat,
+// src/client/page/waiting.ts, which reads the window's `data-wp-docked`). The bar's buttons are the dock's window buttons
 // (buttons.ts, copied in by src/client/page/window-buttons.ts): ↘ on every dockable window, ↖ and ✕
 // on the docked one.
 //
 // The rest of the page reaches the dock by commands sent to the window, never by importing this:
 // ☰'s ↘ on a line with a chat and a finished question's ↘ on its bar for a chat send `--dock`; a
 // finished question's chat opened in place sends `--undock`, which puts it back only if it is here.
-// Whether a chat is docked they read off its window (`data-wp-docked`). The core knows only those
+// Whether a window is docked they read off it (`data-wp-docked`). The core knows only those
 // names and `--wp-dock-top`: as `data-wp-docked` changes, it shows the window's fold open
 // (page/window.ts) and copies the buttons in (window-buttons.ts).
 //
 // Bundled on its own, as every plugin's browser code is, so it takes from the core only modules that
 // hold nothing; the page's state it reaches through the api and the DOM.
 import type { Api, PluginMount } from '../../src/define.ts'
-import { CHAT_ICON, DOCK_ICON } from '../../src/icons.ts'
+import { DOCK_ICON } from '../../src/icons.ts'
 import { liftToasts } from '../../src/client/page/lift.ts'
-import { setAttr, setHidden, setText } from '../../src/client/dom.ts'
+import { setAttr } from '../../src/client/dom.ts'
 import { badge } from '../../src/client/page/badge.ts'
-import { question } from '../../src/client/page/question.ts'
 
 let main: HTMLElement
 let api: Api
-// the docked window, by its name
+// the docked window, by its anchor (keyOf)
 let current: string | null = null
 // says where the docked window's top is, for the toasts above it (lift.ts)
 let lift: (panel?: HTMLElement | null) => void = () => {}
@@ -54,13 +54,33 @@ let place: HTMLElement
 // the docked window's ancestors, marked
 let path = new Set<HTMLElement>()
 
-// what can be docked: a window that says so (a chat's), named by its chat
-const DOCKABLE = '[data-wp-dockable][data-chat]'
+// what can be docked: a window that says so
+const DOCKABLE = '[data-wp-dockable]'
 const windows = () => [...main.querySelectorAll<HTMLElement>(DOCKABLE)]
-const windowOf = (name: string) => windows().find(w => w.dataset.chat === name) ?? null
+
+// the id the page gives a window that has none, for a button to name it (window-buttons.ts
+// `windowId`): not the window's own, and not the same after a reload
+const GIVEN_ID = /^wp-window-\d+$/
+
+/**
+ * What a window is kept by: its anchor, as a link names it and as what waits in it is counted
+ * (`api.attentionIn`): its own id, else that of the nearest element around it with one (a chat's
+ * island, `chat:<name>`). A window with neither goes by its place among the dockable ones (`#2`).
+ */
+function keyOf(win: HTMLElement): string {
+  if (win.id && !GIVEN_ID.test(win.id)) return win.id
+  return win.parentElement?.closest('[id]')?.id || `#${windows().indexOf(win)}`
+}
+const windowOf = (key: string) => windows().find(w => keyOf(w) === key) ?? null
+
+/** What the docked window is called: its `aria-label`, else the title in its bar, else its anchor. */
+function titleOf(win: HTMLElement): string {
+  const bar = win.querySelector(':scope > .wp-window-bar .wp-window-title')
+  return win.getAttribute('aria-label')?.trim() || bar?.textContent?.trim() || keyOf(win)
+}
 
 // the docked window: per page, in this browser
-const dockKey = () => `wp-chat-dock:${location.pathname}`
+const dockKey = () => `wp-dock:${location.pathname}`
 function stored(): string | null {
   try {
     const v = JSON.parse(localStorage.getItem(dockKey()) ?? 'null')
@@ -78,18 +98,8 @@ function store(name: string | null) {
   }
 }
 
-/**
- * What a docked chat is called in its bar: a form's own chat by its question, another by its title
- * (its block's label, plugins/chat), else its name.
- */
-function chatTitle(win: HTMLElement) {
-  const form = win.closest('form')
-  const own = form && win.dataset.form === form.getAttribute('name') && win.dataset.chat === win.dataset.form
-  return (own && question(form)) || win.dataset.title || win.dataset.chat!
-}
-
-/** How many things wait for the reader in a window: its unread messages, whatever else is in it. */
-const unreadIn = (win: HTMLElement) => api.attentionIn(win).length
+/** How many things wait for the reader in a window: whatever of the page's attention list is in it. */
+const waitingIn = (win: HTMLElement) => api.attentionIn(win).length
 
 /** In the top layer, or out of it: a popover only while docked (a closed one is `display: none`). */
 function lifted(win: HTMLElement, on: boolean) {
@@ -111,19 +121,27 @@ function markPath(win: HTMLElement | null) {
   path = next
 }
 
-/** The slim bar where the docked window is on the page: its title, "in the dock", its unread count. */
+// what the slim bar's copy of the docked window's name was copied from
+let copied = ''
+
+/**
+ * The slim bar where the docked window is on the page: what its bar names it by (a copy: a title, a
+ * chat's speech bubble), "in the dock", how much waits in it.
+ */
 function drawPlace(win: HTMLElement) {
-  const own = !!win.dataset.form
   setAttr(place, 'class', `wp-window wp-dock-place${win.classList.contains('wp-window-band') ? ' wp-window-band' : ''}`)
-  setHidden(place.querySelector<HTMLElement>('.wp-dock-place-icon')!, !own)
-  const title = place.querySelector<HTMLElement>('.wp-window-title')!
-  setText(title, own ? '' : (win.dataset.title ?? win.dataset.chat!))
-  const fresh = unreadIn(win)
+  const name = win.querySelector(':scope > .wp-window-bar > .wp-window-name')
+  const from = name?.innerHTML ?? ''
+  if (from !== copied) {
+    copied = from
+    place.querySelector('.wp-dock-place-name')!.replaceChildren(...[...(name?.children ?? [])].map(c => c.cloneNode(true)))
+  }
+  const fresh = waitingIn(win)
   badge(place.querySelector<HTMLElement>('.wp-unread-badge')!, fresh)
   setAttr(
     place.querySelector('.wp-dock-place-bar')!,
     'aria-label',
-    `chat ${chatTitle(win)}${fresh ? `, ${fresh} unread` : ''}, in the dock: bring it back`,
+    `${titleOf(win)}${fresh ? `, ${fresh} waiting` : ''}, in the dock: bring it back`,
   )
   if (win.previousElementSibling !== place) win.before(place)
 }
@@ -134,9 +152,9 @@ function draw() {
   for (const w of windows()) {
     const on = w === win
     setAttr(w, 'data-wp-docked', on)
-    // named in its bar as in ☰: a form's own chat by its question
+    // named in its bar by what it is called (a form's own chat: by its question, its aria-label)
     const name = w.querySelector(':scope > .wp-window-bar > .wp-window-name')
-    if (name) setAttr(name, 'data-wp-dock-title', on ? chatTitle(w) : null)
+    if (name) setAttr(name, 'data-wp-dock-title', on ? titleOf(w) : null)
     lifted(w, on)
   }
   // the ↘s lit or not; the docked window's buttons (↖ ✕) and its fold, open while docked, the page
@@ -152,9 +170,9 @@ function draw() {
 }
 
 /** Into the dock, in the place of the one there (which goes back to its own). */
-function dock(name: string) {
-  current = name
-  store(name)
+function dock(key: string) {
+  current = key
+  store(key)
   draw()
 }
 
@@ -176,27 +194,26 @@ const mount: PluginMount = (root, page, core) => {
   place = document.createElement('div')
   place.innerHTML =
     '<button type="button" class="wp-window-bar wp-dock-place-bar" title="In the dock: bring it back">' +
-    `<span class="wp-window-name"><span class="wp-dock-place-icon" aria-hidden="true">${CHAT_ICON}</span>` +
-    '<span class="wp-window-title"></span><span class="wp-dock-place-note">in the dock</span></span>' +
+    '<span class="wp-window-name"><span class="wp-dock-place-name"></span><span class="wp-dock-place-note">in the dock</span></span>' +
     `<span class="wp-unread-badge" hidden></span><span class="wp-window-button" aria-hidden="true">${DOCK_ICON}</span></button>`
   place.addEventListener('click', () => undock())
   lift = liftToasts(null, '--wp-dock-top')
-  // a window drawn (plugins/chat)
-  document.addEventListener('wp-chat-window', () => draw())
-  // a ↘ copied into a window's bar (the page does that as windows come: window-buttons.ts), lit or
-  // not; once for a batch of changes
+  // a window drawn (a chat's, as its island mounts) or named anew (its aria-label), or a ↘ copied
+  // into its bar (the page does that as windows come: window-buttons.ts), lit or not; once for a
+  // batch of changes
   let queued = false
   new MutationObserver(records => {
     if (queued) return
     const ours = (n: Node) =>
       n instanceof Element && (n.matches('[data-wp-dock], [data-wp-dockable]') || !!n.querySelector('[data-wp-dock], [data-wp-dockable]'))
-    if (!records.some(r => [...r.addedNodes].some(ours) || [...r.removedNodes].some(ours))) return
+    const named = (r: MutationRecord) => r.type === 'attributes' && (r.target as Element).matches(DOCKABLE)
+    if (!records.some(r => named(r) || [...r.addedNodes].some(ours) || [...r.removedNodes].some(ours))) return
     queued = true
     queueMicrotask(() => {
       queued = false
       draw()
     })
-  }).observe(main, { childList: true, subtree: true })
+  }).observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label'] })
   // A command sent to a dockable window. `--dock`, a ↘ (the window's own, buttons.ts copied into its
   // bar; ☰'s; a finished question's): into the dock; again, back. `--undock` (the docked window's ✕;
   // a finished question's chat opened in place): back, if it is here. `--undock-to` (its ↖): back,
@@ -208,8 +225,8 @@ const mount: PluginMount = (root, page, core) => {
       const win = e.target as HTMLElement
       const { command } = e as CommandEvent
       if (!win.matches?.(DOCKABLE)) return
-      const here = win.dataset.chat === current
-      if (command === '--dock') return here ? undock() : dock(win.dataset.chat!)
+      const here = !!current && keyOf(win) === current
+      if (command === '--dock') return here ? undock() : dock(keyOf(win))
       if (!here) return
       if (command === '--undock') undock()
       else if (command === '--undock-to') {
