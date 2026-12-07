@@ -344,7 +344,8 @@ It prints `appended <id>`, for `workpad edit`. Your messages are small
 pages: write them with any block. When a question comes up in a chat, ask
 it right there, as a form in your message: `:::form{name=scope}` in the
 chat `logger` is the question `logger/scope`, handled like one on the page;
-a form with a single `:button[…]` is a one-press answer. Editing the
+it stops counting for the reader once they write in that chat after it, and
+stays in `workpad status` until you settle it; a form with a single `:button[…]` is a one-press answer. Editing the
 message keeps its form's answers while the form keeps its name.
 
 A picture the reader pastes into a chat arrives as `![](…)` in the text,

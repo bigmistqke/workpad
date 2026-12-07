@@ -6,6 +6,10 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### New
 
+- **A question asked in a chat stops waiting on you once you answer in words.** A form an agent
+  puts in a chat message leaves the bar's count, ☰ and the overview as soon as you write a message in
+  that chat after it. The agent still sees it in `workpad status` until it settles it, and pressing
+  one of its options still answers it.
 - **Callouts take GitHub's colours, so each kind reads apart.** `NOTE` blue, `TIP` teal, `IMPORTANT`
   purple, `WARNING` amber, `CAUTION` red, `SUCCESS` green; `QUESTION` is coloured as `WARNING`, `DANGER` as
   `CAUTION`.

@@ -67,7 +67,11 @@ chat: `:::form{name=scope}` in the chat `logger` is the form `logger/scope`,
 its answers are events of that type, and a link to it is
 `#form:logger/scope`. One without a name is numbered in the chat:
 `logger/1`, `logger/2`. It has no chat of its own: the chat it is in is its
-chat. A form on the page can't have a `/` in its name.
+chat. A form on the page can't have a `/` in its name. It counts as waiting
+for the reader, like a form on the page, until the reader sends a message in
+that chat after it; then it leaves the bar, ☰ and the overview, but stays in
+`workpad status` until you settle it. Pressing one of its options still
+answers it.
 
 To rework a message (an option more, a typo), edit it in place:
 `workpad edit <its id> --text-file -` with the new text on standard input. It updates in the reader's
