@@ -859,8 +859,8 @@ Not started.
   it and unfolds it. Folded, an open form still says "● unanswered" and
   still waits for you; a folded chat's bar still counts its unread
   messages, and a new one unfolds nothing. Your browser keeps what you
-  folded, per page; going to it from ☰, a pill or a link unfolds it. One
-  part shown alone, or a page without its chrome, folds nothing.
+  folded, per page; going to it from ☰, a pill or a link unfolds it. A
+  page without its chrome folds nothing.
 - **What waits for you.** Your to-do, not whether an agent's process runs:
   a question you haven't answered (or one the agent asks again), and a
   message from the agent you haven't read (a reply to your comment, a chat
@@ -949,15 +949,6 @@ Not started.
   `?theme=dark` pins the theme. `::chat{name=page fill}` alone on such a
   page fills the window: a chat without a frame or bar, its messages
   scrolling above the box.
-- **One part alone.** `/<page>/~<part>` shows one part of a page, by the
-  name a link uses: `~chat:notes` (a chat block, filling the window),
-  `~form:pick`, or a heading's anchor, `~the-pieces`, for that heading and
-  what follows it up to the next heading of its level. Only that part is
-  rendered, live, its forms and chats working. The header stays, its path
-  going on into the part (`workpad / design / round-table / The pieces`),
-  the page's name a link back to all of it; add `?chrome=none` for the part
-  bare. A part the page doesn't have lists those it has.
-  `workpad show <page>/~<part>` prints its address.
 - **Reading.** Updates keep your place: focus, typed values, open
   `<details>` and scroll. A frame with breadcrumbs, the time of the last
   update and a theme toggle. Numbered headings. An overview of the

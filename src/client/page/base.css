@@ -2695,8 +2695,8 @@ form.wp-window > .wp-fold,
 }
 /* the chevron that folds it, in front of the title, left of the bar's name: turned down while it is
    unfolded, › folded. A chat a finished question opened under it is unfolded (its bar folds it
-   back: waiting.ts). None where nothing folds: a page without its chrome or one part alone
-   (data-wp-no-fold), the dock's copy of a chat's messages (its window on the page folds), a docked
+   back: waiting.ts). None where nothing folds: a page without its chrome (data-wp-no-fold),
+   the dock's copy of a chat's messages (its window on the page folds), a docked
    chat's slim bar */
 .wp-window-fold svg {
   transition: rotate 0.15s;

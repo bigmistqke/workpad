@@ -80,12 +80,10 @@ test(
       )
     }
 
-    // the old address redirects, its query and a part's path kept; another missing page doesn't
+    // the old address redirects, its query kept; another missing page doesn't
     const old = await fetch(proj.url('scratch/notes') + '?x=1', { redirect: 'manual' })
     assert.equal(old.status, 302)
     assert.equal(old.headers.get('location'), '/docs/notes?x=1')
-    const part = await fetch(proj.url('scratch/notes/~intro'), { redirect: 'manual' })
-    assert.equal(part.headers.get('location'), '/docs/notes/~intro')
     assert.equal((await fetch(proj.url('scratch/none'), { redirect: 'manual' })).status, 404)
 
     // the agent listening on the old id hears a new message on the moved page

@@ -51,7 +51,6 @@ import { thread } from '../src/thread.ts'
 import { markdownFiles, migrate } from '../src/migrate.ts'
 import { OLD, machineSteps, oldProjectDir, projectSteps } from '../src/rename.ts'
 import { anchorsOf, closest, hashOf, nearest, type Anchor } from '../src/anchors.ts'
-import { splitPart } from '../src/parts.ts'
 import {
   addBlock,
   answeredText,
@@ -1192,12 +1191,10 @@ switch (cmd) {
   case 'show': {
     if (!positionals[0]) throw new Error('usage: workpad show <page|file> [<anchor>]')
     const base = await ensureServer()
-    // `<page>/~<part>`: the address of that part alone (src/parts.ts)
-    const split = splitPart(positionals[0])
-    const id = pageId(project, split ? split.page : positionals[0])
+    const id = pageId(project, positionals[0])
     const anchor = positionals.slice(1).join(' ').trim()
     if (anchor) await checkAnchor(project!, base, id, anchor)
-    console.log(`${base}/${id}${split ? `/~${split.part}` : ''}${anchor ? hashOf(anchor) : ''}`)
+    console.log(`${base}/${id}${anchor ? hashOf(anchor) : ''}`)
     // an agent shows its page: it follows it
     await followPage(project!, base, id)
     break

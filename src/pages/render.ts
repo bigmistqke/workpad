@@ -10,7 +10,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
-import { headingBadgeNodes, headingTitle, renderMarkdown, type Island, type MdNode, type PartShown, type RenderOptions } from './markdown.ts'
+import { headingBadgeNodes, headingTitle, renderMarkdown, type Island, type MdNode } from './markdown.ts'
 import { html, raw, type Html } from '../html.ts'
 import { CHAT_ICON, INBOX_ICON, QUESTION_ICON, awaitingLabel } from '../icons.ts'
 import type { BlockGroup, IndexPage, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
@@ -27,8 +27,6 @@ interface Content {
   islands: Record<string, Island>
   styles: string[]
   problems?: string[]
-  /** the part of the page asked for (RenderContext.part), found or not */
-  part?: PartShown
 }
 
 const BASE_CSS = new URL('../client/page/base.css', import.meta.url)
@@ -98,19 +96,6 @@ function crumbs(id: string, name: string, base: string, entry?: RenderContext['e
   const above = entry ? html`<a href="/">workpad</a> / ` : ''
   return html`${above}<a href="${base}/">${name}</a
     >${parts.map((p, i) => html` / <a href="${base}/${parts.slice(0, i + 1).join('/')}">${p}</a>`)}`
-}
-
-/** What a part the page doesn't have shows (`/<page>/~<part>`): that it isn't there, and the parts the page has. */
-function missingPart(asked: string, page: string, base: string, parts: { id: string; label: string }[]) {
-  return html`<h1>No part “${asked}” here</h1>
-    <p>
-      ${parts.length ? 'The parts of' : 'There are no parts of'} <a href="${base}/${page}">${page || 'this page'}</a> to
-      show alone${parts.length ? ':' : '.'}
-    </p>
-    ${parts.length > 0 &&
-    html`<ul class="wp-parts">
-      ${parts.map(p => html`<li><a href="${base}/${page}/~${p.id}"><code>~${p.id}</code></a> ${p.id === p.label ? '' : p.label}</li>`)}
-    </ul>`}`
 }
 
 const time = (ts: number) => html`<time data-ts="${ts}"></time>`
@@ -795,7 +780,7 @@ export function createRender(
     .map(s => ({ plugin: s.plugin, file: stylePath(s.file) }))
     .filter((s): s is { plugin: string; file: string } => !!s.file)
   /** `content`: the markdown without its frontmatter. */
-  async function markdown(content: string, page: string, file: string, ctx: RenderContext, part?: RenderOptions['part']) {
+  async function markdown(content: string, page: string, file: string, ctx: RenderContext) {
     const { blocks: set, code, alert } = blocks()
     const skip = ctx.skip
     return renderMarkdown(content, {
@@ -812,7 +797,6 @@ export function createRender(
       linkFor: ctx.urlFor,
       workpadUrl: workpadUrlOf(ctx),
       textLinks: textLinks(ctx.project.dir),
-      part,
       // a build leaves out a skipped plugin's composing too: the block as it is
       composers: skip
         ? new Map(
@@ -828,8 +812,7 @@ export function createRender(
     const { project } = ctx
     switch (page.kind) {
       case 'page':
-        // one part alone: the page as written ends where its source does (Plugin.end adds after it)
-        return markdown(page.body, page.id, page.file, ctx, ctx.part ? { id: ctx.part, end: body(page.source).trimEnd().length } : undefined)
+        return markdown(page.body, page.id, page.file, ctx)
       case 'pages': {
         // the overview as a board: the shared server's of every project, a project's own of its pages;
         // under a list of pages (no board), its documents and where it is
@@ -938,10 +921,6 @@ export function createRender(
       else if (!fs.existsSync(file)) (out.problems ??= []).push(`frontmatter: \`style: ${own}\`: no such file`)
       else ownStyle = ctx.asset(file)
     }
-    // one part of the page (`/<page>/~<part>`): the header's path goes on into it; one the page
-    // doesn't have (or a page with no parts: the overview, a folder) says so, with those it has
-    const part: PartShown | undefined = ctx.part == null ? undefined : (out.part ?? { found: false, parts: [] })
-    if (part && !part.found) out = { ...out, html: missingPart(ctx.part!, page.id, ctx.base ?? '', part.parts), islands: {} }
     // a built page: the project's name and the theme; nothing of the server's (crumbs into its
     // folders, when it was updated, whether it is live)
     const nav =
@@ -956,7 +935,7 @@ export function createRender(
             ></button>
           </nav>`
         : html`<nav class="wp-nav" data-wp-frame="header">
-            <span>${crumbs(page.id, ctx.entry?.label || ctx.project.name, ctx.base ?? '', ctx.entry)}${part?.found && html` / <span class="wp-part">${part.label}</span>`}</span
+            <span>${crumbs(page.id, ctx.entry?.label || ctx.project.name, ctx.base ?? '', ctx.entry)}</span
             >${page.mtime != null && html`<span class="wp-meta">updated <time id="wp-updated" data-ts="${page.mtime}"></time></span>`}<span
               data-wp-slot="header"
             ></span
@@ -977,7 +956,7 @@ export function createRender(
       ...(ownStyle ? [ownStyle] : []),
     ]
     return {
-      title: part?.found ? `${part.label} · ${out.title || page.id}` : out.title || page.id || ctx.project.name,
+      title: out.title || page.id || ctx.project.name,
       head: html`${THEME_SCRIPT} ${links.map(href => html`<link rel="stylesheet" href="${href}" />`)}`,
       // the page's content is HTML already: markdown's output, or what was built above
       // the reading area: the content, and what the browser lists after it (chats and comments no
@@ -987,7 +966,6 @@ export function createRender(
       // the client mounts `islands` and links `styles`
       data: { islands, styles: ownStyle ? [...styles, ownStyle] : styles, mtime: page.mtime },
       problems: out.problems ?? [],
-      ...(part && !part.found && { notFound: true }),
     }
   }
 }

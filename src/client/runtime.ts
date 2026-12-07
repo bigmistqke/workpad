@@ -10,7 +10,6 @@ import { markRead, messagesChanged, readsArrived, trackReading, unread as unread
 import { READ, SCROLL, fromReader } from '../status.ts'
 import { blocks, markdown, markdownNow, message, messageNow } from './markdown'
 import { jumpTo, scrollToAnchor, scrollToTarget } from './scroll'
-import { partOfPath } from '../parts.ts'
 import { reactive } from './reactive'
 import { url } from './base.ts'
 
@@ -39,9 +38,7 @@ interface Handoff {
 const handoff: Handoff = JSON.parse(document.getElementById('wp-page')!.textContent!)
 const root = document.getElementById('wp-root')!
 const page = handoff.id
-// one part of the page alone (`/<page>/~<part>`): its render is the part's
-const part = partOfPath(location.pathname)
-const renderUrl = () => url(`/api/render?page=${encodeURIComponent(page)}${part ? `&part=${encodeURIComponent(part)}` : ''}`)
+const renderUrl = () => url(`/api/render?page=${encodeURIComponent(page)}`)
 const isDir = handoff.kind === 'pages' || handoff.kind === 'folder'
 // a built page has no server: no events, no listeners, no live channel, nothing to record
 const live = handoff.live !== false

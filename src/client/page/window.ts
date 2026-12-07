@@ -18,9 +18,8 @@
 // click on the bar is taken from the browser and kept here, and a fold the browser opened itself
 // (Find-in-page, a #fragment, scroll.ts opening the details around where it goes) is kept as the
 // reader's unfold. Going to a window (☰, the bar's pills, a link) unfolds it and what holds it
-// (`unfoldTo`). Nothing folds on a page without its chrome or on one part shown alone.
+// (`unfoldTo`). Nothing folds on a page without its chrome.
 import type { Api } from '../../define.ts'
-import { partOfPath } from '../../parts.ts'
 import { bare } from '../base'
 import { setAttr } from '../dom'
 
@@ -71,8 +70,8 @@ function storeFolds() {
   }
 }
 
-/** Whether windows fold on this view: not without its chrome, nor on one part alone. */
-const folding = () => !bare() && partOfPath(location.pathname) == null
+/** Whether windows fold on this view: not without its chrome. */
+const folding = () => !bare()
 
 const FOLDABLE = 'form.wp-form.wp-window, .wp-chat-window:not([data-wp-fill])'
 /**

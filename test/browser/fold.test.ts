@@ -3,8 +3,8 @@
 // still waits (the tab title), a folded chat's bar still counts its unread messages, and a new one
 // unfolds nothing. The fold is the reader's, kept in this browser across a reload and the page's
 // updates. ☰, a pill or a link (#form:…) going to a folded window unfolds it. A docked chat that was
-// folded is folded again once back. One part alone (`/<page>/~<part>`) has no chevron. With
-// WORKPAD_FOLD_SHOT set, a screenshot of the page with a folded form and a folded chat, there.
+// folded is folded again once back. With WORKPAD_FOLD_SHOT set, a screenshot of the page with a
+// folded form and a folded chat, there.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
@@ -137,18 +137,6 @@ test(
     await page.keyboard.press('Enter')
     assert.equal(await folded(form), false, 'Enter unfolds')
 
-    // one part alone: nothing folds, no chevron, and the bar folds nothing
-    await formChevron.click()
-    await page.goto(proj.url('p/~form:pick'))
-    await until('the part', () => page.locator('form[name=pick][data-wp-open]').count())
-    assert.equal(
-      await page.locator('form[name=pick] [data-wp-unfold]').first().isVisible(),
-      false,
-      'no chevron on a part',
-    )
-    assert.equal(await shown(page, QUESTION), true)
-    await page.locator('form[name=pick] > .wp-fold > .wp-form-bar .wp-window-title').click()
-    assert.equal(await folded(page.locator('form[name=pick]')), false, 'a click on the bar folds nothing on a part')
     assert.deepEqual(errors, [])
   },
 )

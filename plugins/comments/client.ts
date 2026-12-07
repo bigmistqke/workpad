@@ -19,12 +19,7 @@
 import type { Api, PluginMount, PageHandle, WpEvent } from '../../src/define'
 import { html, raw } from '../../src/html.ts'
 import { follows } from '../../src/runs.ts'
-import { partOfPath } from '../../src/parts.ts'
 import { reveal } from '../../src/client/scroll'
-
-// one part of the page alone (`/<page>/~<part>`): a thread on text elsewhere on the page shows
-// nowhere (it isn't gone, only not here), and a new comment's block is no place on the whole page
-const inPart = partOfPath(location.pathname) != null
 
 const NEW = 'comments:new',
   REPLY = 'comments:reply',
@@ -213,7 +208,6 @@ function collect(): Thread[] {
       range: locate(index, comment.data),
       index,
     }))
-    .filter(t => !inPart || t.range)
 }
 
 const lastFromAgent = (t: Thread) => t.replies.at(-1)?.from === 'cli'
@@ -496,7 +490,7 @@ function prepare(range: Range): boolean {
     quote,
     before: index.text.slice(Math.max(0, s - CONTEXT), s),
     after: index.text.slice(s + quote.length, s + quote.length + CONTEXT),
-    block: block && !inPart ? [...main.children].indexOf(block) : -1,
+    block: block ? [...main.children].indexOf(block) : -1,
   }
   // where the passage is from, when its block says (see the top of this file)
   const places = [...main.querySelectorAll<HTMLElement>('[data-wp-at]')]

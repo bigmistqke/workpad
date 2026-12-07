@@ -339,14 +339,6 @@ within a project, a relative link to the page's file
 (`decisions.md#form:logger`). The page opens at the link and shows what
 hides it (a closed details, a docked chat, a finished question's chat).
 
-A part of a page has an address of its own: `/<page>/~<part>`, by the same
-names (`~chat:notes`, `~form:logger`, `~open-questions` for that section),
-shows that part alone; `workpad show <file>/~<part>` prints it. Add
-`?chrome=none` to show it without the header, as a window of its own would
-(`chrome: none` in a page's frontmatter does it for the whole page). A
-chat that should take the whole height of such a window says so:
-`::chat[…]{name=page fill}`.
-
 `workpad scroll <file> <where>` scrolls the page's open tabs to an anchor,
 a heading, a form or any text and lights it up: to point at a part of a
 long page, or a question you just added. It exits 1 when nothing matches or

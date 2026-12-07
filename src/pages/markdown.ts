@@ -732,72 +732,6 @@ export interface RenderOptions {
   chat?: { name: string; first: number; prefix: string }
   /** blocks rendered for a plugin's client (Api.blocks), not a page: its islands' ids start with this */
   prefix?: string
-  /**
-   * One part of the page, rendered alone (`/<page>/~<part>`, src/parts.ts): `id` as a link names it
-   * (`chat:<name>`, `form:<name>`, a heading's anchor). `end`: where the page as written ends in the
-   * source, so what the plugins add after it (Plugin.end, the chat every page ends with) is in no
-   * section.
-   */
-  part?: { id: string; end?: number }
-}
-
-/** A part the page was asked for (RenderOptions.part): found, with how the header names it, or not, with those the page has. */
-export type PartShown = { found: true; label: string } | { found: false; parts: { id: string; label: string }[] }
-
-const nameOf = (node: MdNode, fallback: string): string =>
-  node.attributes?.name || node.attributes?.id || fallback
-
-/**
- * A page's parts, in page order: its top-level headings (each a section), its forms, and its chat
- * blocks (a chat in a form is the form's, shown with it). Each with what the reader sees of it.
- */
-function partsOf(tree: MdNode, resolve: (name: string) => unknown): { id: string; label: string; node: MdNode }[] {
-  const out: { id: string; label: string; node: MdNode }[] = []
-  for (const node of tree.children ?? [])
-    if (node.type === 'heading' && node.data?.hProperties?.id)
-      out.push({ id: node.data.hProperties.id, label: titleWords(node.children ?? [], resolve), node })
-  const walk = (node: MdNode) => {
-    if (node.type === 'containerDirective' && node.name === 'form') {
-      const name = nameOf(node, 'form')
-      return void out.push({ id: `form:${name}`, label: `form:${name}`, node })
-    }
-    if ((node.type === 'containerDirective' || node.type === 'leafDirective') && node.name === 'chat') {
-      const name = nameOf(node, 'chat')
-      return void out.push({ id: `chat:${name}`, label: `chat:${name}`, node })
-    }
-    node.children?.forEach(walk)
-  }
-  walk(tree)
-  return out
-}
-
-/**
- * The part `id` of a page's tree: a section (its heading, and what follows up to the next heading of
- * its level or higher, or the end of the page as written), a form, or a chat block, which fills
- * what holds it (its `fill`). Null when the page has none such.
- */
-function pickPart(
-  tree: MdNode,
-  { id, end }: { id: string; end?: number },
-  resolve: (name: string) => unknown,
-): { nodes: MdNode[]; label: string } | null {
-  const found = partsOf(tree, resolve).find(p => p.id === id)
-  if (!found) return null
-  const { node, label } = found
-  if (node.type !== 'heading') {
-    if (node.name === 'chat') node.attributes = { ...node.attributes, fill: '' }
-    return { nodes: [node], label }
-  }
-  const kids = tree.children ?? []
-  const at = kids.indexOf(node)
-  let to = at + 1
-  while (
-    to < kids.length &&
-    !(kids[to].type === 'heading' && kids[to].depth <= node.depth) &&
-    !(end != null && (kids[to].position?.start?.offset ?? 0) >= end)
-  )
-    to++
-  return { nodes: kids.slice(at, to), label }
 }
 
 export interface Island {
@@ -813,7 +747,7 @@ export interface Island {
  */
 export async function renderMarkdown(
   source: string | MdNode,
-  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat, prefix, workpadUrl, part }: RenderOptions,
+  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat, prefix, workpadUrl }: RenderOptions,
 ) {
   let nextId = 0
   const islands: Record<string, Island> = {}
@@ -1209,23 +1143,11 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   const tree = typeof source === 'string' ? parse(source) : source
   const h1 = tree.children?.find(n => n.type === 'heading' && n.depth === 1)
   const title = h1 ? titleText(h1.children ?? []) || null : null
-  // one part of the page: only it renders; one it doesn't have, nothing, with the parts it has
-  let shown: PartShown | undefined
-  if (part) {
-    const picked = pickPart(tree, part, resolve)
-    if (!picked) {
-      const parts = partsOf(tree, resolve).map(({ id, label }) => ({ id, label }))
-      return { html: '', title, islands, styles: [] as string[], problems, part: { found: false, parts } as PartShown }
-    }
-    tree.children = picked.nodes
-    shown = { found: true, label: picked.label }
-  }
   if (!message && !chat) survey(tree, false)
   await transform(tree)
   const out = stringify(tree.children ?? [])
-  // a link to a place on this page that isn't there; a chat message's (#message:) are drawn later.
-  // Not in a part alone: the rest of the page is there, just not shown
-  if (links.length && !part) {
+  // a link to a place on this page that isn't there; a chat message's (#message:) are drawn later
+  if (links.length) {
     const ids = anchorsOf(String(out)).map(a => a.id)
     for (const url of links) {
       let id = url.slice(1)
@@ -1240,5 +1162,5 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   }
   // blocks of one plugin can share a stylesheet (the form and its fields): linked once
   const styles = [...new Set([...used.values()].map(t => t.style).filter((s): s is string => !!s))]
-  return { html: out, title, islands, styles, problems, part: shown }
+  return { html: out, title, islands, styles, problems }
 }

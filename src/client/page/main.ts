@@ -22,7 +22,6 @@ import { trackDock } from './dock'
 import { trackOutline } from './outline'
 import { html } from '../../html.ts'
 import { bare } from '../base'
-import { partOfPath } from '../../parts.ts'
 
 interface Island {
   block: string
@@ -584,9 +583,7 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   countItems(main)
   // what is new, what waits, what is elsewhere, whether it's live: the server's, not a built page's
   if (handle.live) {
-    // what was seen of a part alone is the part's: the whole page's other blocks aren't new for it
-    const part = partOfPath(location.pathname)
-    if (!isDir) trackInitial(main, part ? `${page}/~${part}` : page, core)
+    if (!isDir) trackInitial(main, page, core)
     if (!isDir) trackWaiting(main, core)
     trackElsewhere(root, handle, core)
     trackLive(root, handle, core)

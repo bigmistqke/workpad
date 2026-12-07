@@ -833,7 +833,7 @@ written with the moved page's id (`appendEvent`), and a command given the
 old id (`listen --page`, `archive`, `status`) takes it as the page's new
 id the same way: an agent or a tab that still knows the old id reaches the
 page, not nobody, until a page is made there again. The old address
-redirects (`/<from>` and `/<from>/~<part>` to the same under `<to>`, the
+redirects (`/<from>` to `/<to>`, the
 query kept, the hash kept by the browser) while no page is at `<from>`, so
 links in other pages still lead there, and a tab open on the page reloads
 into the redirect. Archive and destroy take the page as it is now: its
@@ -1224,21 +1224,6 @@ interface above; in the browser, the page module (`src/client/page/`).
    window of its own) gets the content alone, edge to edge. The theme, the
    live connection, read marks and comments stay; toasts only for what
    failed. `?theme=light|dark` pins the theme for the visit.
-   One part alone, `/<page>/~<part>` (`src/parts.ts`): the part is named
-   as a link names it (`chat:<name>`, `form:<name>`, a heading's anchor),
-   and only it is rendered, on the server: the markdown renderer picks it
-   out of the parsed page (`RenderOptions.part`) before its blocks run, so
-   the rest isn't hidden in the browser but never there. A section runs to
-   the next heading of its level or higher, or to the end of the page as
-   written (what plugins add at its end, the page's chat, is no section's).
-   A chat alone fills the window (`fill`). The header's path goes on into
-   the part; a part the page doesn't have is a 404 listing those it has.
-   The browser asks for the part's render on each update (`&part=` on
-   `/api/render`), keeps what was seen of it apart from the whole page's,
-   and comments on text elsewhere on the page don't show there. A last
-   path segment starting with `~` is always a part (a page named `~x`
-   can't be reached), but under `-/` (the project's files, whose names may
-   hold one), `_/` and `api/`, which have no parts.
 4. Patches the page in place when it changes, with idiomorph: focus, caret,
    typed values, open `<details>` (found by their heading and summary, so a
    block added above one keeps it open), the reader's place on the page,

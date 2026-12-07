@@ -133,9 +133,8 @@ going on; chats written in its prose (and its own, when placed there)
 fold with the question. It still waits for an answer: it is counted in the
 page's bar, ☰ and the overview, and going to it from there, or by a
 `#form:<name>` link, unfolds it. What the reader folded is theirs, kept
-in their browser per page across reloads and the page's updates. One part
-shown alone (`/<page>/~form:<name>`) or a page without its chrome has no
-chevron. A finished form folds its own way (below).
+in their browser per page across reloads and the page's updates. A page
+without its chrome has no chevron. A finished form folds its own way (below).
 
 Finished (an agent received or handled the answer, or it was settled), the
 window folds to a card: its bar has the chevron, ✓ and the question's first

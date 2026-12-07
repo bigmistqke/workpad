@@ -5,7 +5,6 @@
 //
 //   /                the overview: the project's pages
 //   /<page>          a page from .workpad/pages/<page>.md
-//   /<page>/~<part>  one part of it alone: chat:<name>, form:<name>, or a heading's section (parts.ts)
 //   /-/<path>        a file of the project, from the repository (unless the config sets files: false)
 //   /_/docs          how to write pages here: markdown, and each plugin's docs
 //   /_/file/<path>   a file a plugin asked to serve (its client, a stylesheet)
@@ -59,7 +58,6 @@ import { FormStateError, holdForms, releaseForms, settleForms } from './formstat
 import { MOVED, afterMove, currentId, movedTo } from './moves.ts'
 import { movePage } from './move.ts'
 import { anchorsOf } from './anchors.ts'
-import { splitPart } from './parts.ts'
 import { checkRole, rolesOf, ROLE, sameRole } from './roles.ts'
 import type { FormDetail } from './pages/markdown.ts'
 import { html, raw } from './html.ts'
@@ -475,7 +473,7 @@ export function createServer(
   })
 
   /** Render a stored page as markdown, with the plugins' blocks, and anything the reader should be told. */
-  async function render(page: StoredPage, view: Pick<RenderContext, 'chrome' | 'part'> = {}): Promise<Render> {
+  async function render(page: StoredPage, view: Pick<RenderContext, 'chrome'> = {}): Promise<Render> {
     const { pages, errors } = await config()
     const notices = errors.map(e => `config: ${(e as Error).message}`)
     if (page.kind === 'page' && page.frontmatterError) notices.push(`frontmatter: ${page.frontmatterError}`)
@@ -721,15 +719,13 @@ export function createServer(
 
   /**
    * Where the address of a page that moved away points, while no page is there: the page's new
-   * address, with what followed the page id in the path (a part, `/~<part>`) kept. Null for any other.
+   * address. Null for any other.
    */
   function movedAddress(id: string): string | null {
     if (isRepoId(id) || id.startsWith('_/')) return null
-    const cut = id.indexOf('/~')
-    const page = cut < 0 ? id : id.slice(0, cut)
-    const to = movedTo(readEvents(project.eventsFile), page)
+    const to = movedTo(readEvents(project.eventsFile), id)
     if (!to || !fs.existsSync(path.join(project.pagesDir, `${to}.md`))) return null
-    return pageUrl(base, to + (cut < 0 ? '' : id.slice(cut)))
+    return pageUrl(base, to)
   }
 
   /** POST /api/move: { from, to, agent? } → { from, to, event, follows }. The page's listeners go along. */
@@ -1372,7 +1368,7 @@ export function createServer(
       }
     }
     const found = stored(id)
-    // a page that moved: its old address leads to it (a part's too), while no page is there
+    // a page that moved: its old address leads to it, while no page is there
     const moved = found ? null : movedAddress(id)
     if (moved) return { redirect: moved }
     if (!found)
@@ -1796,8 +1792,7 @@ export function createServer(
         const r = await resolve(q.page ?? '', '/')
         if (!('page' in r)) return sendJson(res, 404, { error: 'notFound' in r ? r.notFound : 'not a page' })
         if (p === '/api/page') return sendJson(res, 200, r.page)
-        // a page's part alone (`/<page>/~<part>`) updates as itself
-        const { out, notices } = await render(r.page, q.part ? { part: q.part } : {})
+        const { out, notices } = await render(r.page)
         return sendJson(res, 200, { ...out, notices, mtime: r.page.mtime, frontmatter: frontmatterOf(r.page) })
       }
       if (p === '/api/watch') {
@@ -1829,22 +1824,14 @@ export function createServer(
         return
       }
 
-      // how the page is shown: `?chrome=none`, the page without the document around it; and one
-      // part of it alone, `/<page>/~<part>` (parts.ts)
-      const split = splitPart(p.replace(/^\/+/, ''))
-      const view: Pick<RenderContext, 'chrome' | 'part'> = {
-        ...(q.chrome === 'none' && { chrome: 'none' }),
-        ...(split && { part: split.part }),
-      }
-      const path_ = (split ? split.page : p).replace(/^\/+/, '').replace(/\/+$/, '')
+      // how the page is shown: `?chrome=none`, the page without the document around it
+      const view: Pick<RenderContext, 'chrome'> = q.chrome === 'none' ? { chrome: 'none' } : {}
+      const path_ = p.replace(/^\/+/, '').replace(/\/+$/, '')
       // a page is named without .md; a repository path is the file's own
       const id = isRepoId(path_) ? path_ : path_.replace(/\.md$/, '')
-      // (a part of a folder is no redirect to the folder: there is none, and it says so)
-      const r = await resolve(id, split ? `/${path_}/` : p)
+      const r = await resolve(id, p)
       if ('redirect' in r) {
-        // a moved page's part goes to the same part where the page is now
-        const part = split ? p.slice(p.indexOf('/~')) : ''
-        res.writeHead(302, { location: r.redirect + part + url.search })
+        res.writeHead(302, { location: r.redirect + url.search })
         res.end()
         return
       }
@@ -1856,10 +1843,9 @@ export function createServer(
         const said = r.notFound.replace(/[\\`*_[\]{}()<>#!:|~&-]/g, '\\$&')
         const md = `# Not found\n\n${said}\n`
         const missing: PageSource = { kind: 'page', id, file: '', mtime: null, source: md, body: md, frontmatter: {} }
-        return send(res, 404, await page(req, missing, await render(missing, { chrome: view.chrome })))
+        return send(res, 404, await page(req, missing, await render(missing, view)))
       }
-      const shown = await render(r.page, view)
-      return send(res, shown.out.notFound ? 404 : 200, await page(req, r.page, shown))
+      return send(res, 200, await page(req, r.page, await render(r.page, view)))
     } catch (err) {
       console.error(err)
       send(res, 500, String((err as Error)?.stack || err), 'text/plain')
