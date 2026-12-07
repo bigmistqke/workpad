@@ -1,5 +1,6 @@
 // `workpad <command> --help`: every command, built in or a plugin's, says what it takes and does,
-// and does nothing else. A wait asked about never hands an answer out.
+// and does nothing else. A wait asked about never hands an answer out. The commands asked about run
+// in this process (Project.call): help is all they do, and some forty processes take long.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -17,20 +18,25 @@ test('--help on any command prints its help and runs nothing', { timeout: 60000 
     path.join(proj.dir, '.workpad', 'events.ndjson'),
     JSON.stringify({ id: 'a1', ts: new Date().toISOString(), page: 'p', type: 'q', action: 'Go', data: {} }) + '\n',
   )
+  const help = async (...args: string[]) => {
+    const r = await proj.call(...args)
+    assert.equal(r.status, 0, r.stderr)
+    return r.stdout
+  }
 
   for (const name of BUILTIN_COMMANDS) {
     if (name === 'help') continue
-    assert.match(proj.cli(name, '--help'), new RegExp(`^usage: workpad ${name}\\b`), name)
+    assert.match(await help(name, '--help'), new RegExp(`^usage: workpad ${name}\\b`), name)
   }
-  assert.match(proj.cli('listen', '--page', 'p', '-h'), /^usage: workpad listen/)
+  assert.match(await help('listen', '--page', 'p', '-h'), /^usage: workpad listen/)
   assert.ok(!proj.events().some(e => e.type === 'workpad:handled'), 'nothing received: the answer still waits')
 
   // a plugin's command, and all of a plugin's commands
-  assert.match(proj.cli('chat', 'prune', '--help'), /^usage: workpad chat prune <page\|file> <chat>/)
-  assert.match(proj.cli('chat', '--help'), /workpad chat prune/)
+  assert.match(await help('chat', 'prune', '--help'), /^usage: workpad chat prune <page\|file> <chat>/)
+  assert.match(await help('chat', '--help'), /workpad chat prune/)
   // as `help <command>`
-  assert.match(proj.cli('help', 'prune'), /^usage: workpad prune/)
-  assert.match(proj.cli('help', 'chat', 'prune'), /^usage: workpad chat prune/)
+  assert.match(await help('help', 'prune'), /^usage: workpad prune/)
+  assert.match(await help('help', 'chat', 'prune'), /^usage: workpad chat prune/)
 })
 
 test('--version prints the version that runs, and nothing else, also outside a project', () => {

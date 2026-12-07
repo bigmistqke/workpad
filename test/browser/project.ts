@@ -6,6 +6,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { Writable } from 'node:stream'
+import { run } from '../../src/cli.ts'
 import { after } from 'node:test'
 import {
   chromium,
@@ -17,6 +19,37 @@ import {
 } from 'playwright'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
+
+/** What a command printed, and how it exited. */
+export interface Ran {
+  stdout: string
+  stderr: string
+  status: number
+}
+
+/**
+ * Run a command of the command line in this process (run(), src/cli.ts), in `cwd` with `env`: no
+ * process to start, nor the modules to load again. For a command that finishes, without stdin: a
+ * wait, or what is about the process (its exit, a signal), runs as a process (Project.run).
+ */
+export async function call(
+  args: string[],
+  { cwd, env = process.env }: { cwd: string; env?: NodeJS.ProcessEnv },
+): Promise<Ran> {
+  const sink = () => {
+    let text = ''
+    const stream = new Writable({
+      write(chunk, _encoding, done) {
+        text += chunk
+        done()
+      },
+    })
+    return { stream, text: () => text }
+  }
+  const [stdout, stderr] = [sink(), sink()]
+  const status = await run(args, { cwd, env, stdout: stdout.stream, stderr: stderr.stream })
+  return { stdout: stdout.text(), stderr: stderr.text(), status }
+}
 
 /** A port nothing listens on right now. */
 function freePort(): Promise<number> {
@@ -39,11 +72,10 @@ export interface Project {
   cli(...args: string[]): string
   /** the same, with more in its environment (as a program in a terminal tab has) */
   cliWith(extra: Record<string, string>, ...args: string[]): string
+  /** run a command that finishes in this process, not a new one (call()): what it printed, and how it exited */
+  call(...args: string[]): Promise<Ran>
   /** run a command with something on its standard input and more in its environment: what it printed, and how it exited */
-  run(
-    args: string[],
-    options?: { input?: string; env?: Record<string, string> },
-  ): { stdout: string; stderr: string; status: number }
+  run(args: string[], options?: { input?: string; env?: Record<string, string> }): Ran
   /** start a long-running command (a wait), and collect what it prints */
   spawn(...args: string[]): ChildProcess & { output(): string }
   /** the same, with more in its environment */
@@ -80,7 +112,13 @@ export async function project({
   delete env.OPENCODE_SESSION_ID
   const children: ChildProcess[] = []
   const cli = (...args: string[]) => execFileSync(process.execPath, [CLI, ...args], { cwd: dir, env, encoding: 'utf8' })
-  cli('init')
+  // in this process: every test makes a project, and a process for each command takes long
+  const inProcess = async (...args: string[]) => {
+    const r = await call(args, { cwd: dir, env })
+    if (r.status !== 0) throw new Error(`workpad ${args.join(' ')} exited with ${r.status}: ${r.stderr}`)
+    return r
+  }
+  await inProcess('init')
   if (config) fs.writeFileSync(path.join(dir, '.workpad', 'config.ts'), config)
   for (const [file, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
@@ -113,7 +151,7 @@ export async function project({
           .map(l => JSON.parse(l))
       : []
   }
-  cli('show', Object.keys(pages)[0] ?? '/')
+  await inProcess('show', Object.keys(pages)[0] ?? '/')
   // The port it listens on, as it recorded it: the one given is only what it tries first. Free when
   // asked for, it can be taken by then (a test run beside this one drew the same), and the server
   // then takes the next free one. Read each time: a test that restarts it gets the one it has now.
@@ -130,6 +168,7 @@ export async function project({
     env,
     url: name => `http://localhost:${listening()}/${name}`,
     cli,
+    call: (...args) => call(args, { cwd: dir, env }),
     cliWith: (extra, ...args) =>
       execFileSync(process.execPath, [CLI, ...args], { cwd: dir, env: { ...env, ...extra }, encoding: 'utf8' }),
     run(args, { input = '', env: extra = {} } = {}) {
@@ -294,7 +333,7 @@ export const still = (ms = STILL): Promise<void> => new Promise(r => setTimeout(
 export async function steady<T>(what: string, read: () => T | Promise<T>, timeout = 5000): Promise<T> {
   const end = Date.now() + timeout
   let last = JSON.stringify(await read())
-  for (let same = 1; same < 4; ) {
+  for (let same = 1; same < 4;) {
     if (Date.now() > end) throw new Error(`timed out waiting to settle: ${what}`)
     await new Promise(r => setTimeout(r, 50))
     const now = JSON.stringify(await read())
@@ -330,4 +369,11 @@ export const scrollList = (el: Locator, top: number | 'end'): Promise<void> =>
  * the summary of (src/client/page/window.ts), closed. A chat's window is that details itself.
  */
 export const folded = (win: Locator): Promise<boolean> =>
-  win.evaluate(w => !(w.matches('details') ? (w as HTMLDetailsElement) : w.querySelector<HTMLDetailsElement>(':scope > details.wp-fold')!).open)
+  win.evaluate(
+    w =>
+      !(
+        w.matches('details')
+          ? (w as HTMLDetailsElement)
+          : w.querySelector<HTMLDetailsElement>(':scope > details.wp-fold')!
+      ).open,
+  )
