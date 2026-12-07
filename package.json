@@ -66,11 +66,6 @@
       "types": "./plugins/forge/index.ts",
       "default": "./dist/plugins/forge/index.js"
     },
-    "./shifts": {
-      "source": "./plugins/shifts/index.ts",
-      "types": "./plugins/shifts/index.ts",
-      "default": "./dist/plugins/shifts/index.js"
-    },
     "./toc": {
       "source": "./plugins/toc/index.ts",
       "types": "./plugins/toc/index.ts",

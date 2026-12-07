@@ -367,8 +367,6 @@ function lineUp(main: HTMLElement, next: HTMLElement, sigs: { from: string[]; to
 }
 
 function morph(html: string, sigs: { from: string[]; to: string[] }) {
-  // about to patch: for a plugin that notes how the page was before (shifts); `wp-patched` follows
-  document.dispatchEvent(new CustomEvent('wp-patching'))
   const open = new Set<string>()
   for (const [el, key] of detailsKeys(main)) if (el.open) open.add(key)
   const focus = focusOf()
@@ -470,7 +468,7 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
     if (el.scrollLeft !== left) el.scrollLeft = left
   }
   giveFocusBack(focus)
-  // The page says it has patched, to a plugin that wants to know what moved (shifts): a DOM event
+  // The page says it has patched, to whoever wants to know what moved: a DOM event
   // only, never in the event log, which holds what happened to the document and not how it was shown.
   // Added and removed by signature; moved: a block taken out and put back (by its signature before).
   const out = new Set<Node>()
