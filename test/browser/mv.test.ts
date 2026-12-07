@@ -121,8 +121,12 @@ test(
     // a page made again at the old id is a new page: nothing of the moved one's, no redirect
     proj.page('scratch/notes', '# Notes again\n')
     assert.equal((await fetch(proj.url('scratch/notes'), { redirect: 'manual' })).status, 200)
-    const fresh = (await (await fetch(proj.url('api/events?page=scratch/notes'))).json()) as unknown[]
-    assert.deepEqual(fresh, [])
+    // its own chat's birth, written as it was drawn the first time: nothing else
+    const fresh = (await (await fetch(proj.url('api/events?page=scratch/notes'))).json()) as { type: string; data: unknown }[]
+    assert.deepEqual(
+      fresh.map(e => [e.type, e.data]),
+      [['chat:new', { chat: 'page', source: 'document' }]],
+    )
     assert.deepEqual(
       errors.filter(e => !/404/.test(e)),
       [],
