@@ -46,6 +46,11 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **`api.unread` is gone** (and `unread()` in the Solid wrapper): read `api.attention()`, whose
   items name the element they show in (`anchor`), and `api.attentionIn(el)` for what waits in a
   part of the page. A chat's unread count is what is anchored in its window.
+- **A page's status has a `forAgent` list in place of `unreceived`, `unhandled` and
+  `awaitingReply`** (`/api/status`, `status()`): what waits for an agent, each `{ id, kind,
+  anchor, since }`. An answer (`kind: 'answer'`) is a reader's event handed to an agent, with its
+  `type` and `state: 'unreceived' | 'unhandled'`; a reply (`kind: 'reply'`) is a chat whose
+  latest message is the reader's, by that message, anchored at `chat:<name>`.
 
 ## 0.22.0
 

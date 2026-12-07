@@ -1109,6 +1109,18 @@ changed), with the last event it was worked out from (`upTo`), so the tab
 takes off at once what the reader did after it (an answer, a flag), and
 never waits on the server to show it (`src/client/read.ts`, `api.attention`).
 
+What waits for the agent is the mirror, one list per page too, worked out
+next to it (`forAgentOf`): `forAgent: { id, kind: 'answer' | 'reply', anchor,
+since }[]`. An answer is a reader's event of a type handed to an agent that no
+agent handled, `unreceived` or, once one has it, `unhandled`, with its type; a
+reply is a chat whose latest message is the reader's, by that message, at
+`chat:<name>`. What a message is, both lists ask one test (`isMessage`: a type
+declared `forReader`, with the data it requires): asked in four places, each
+its own way, a form's field named `chat` once made a chat nobody could answer.
+`workpad status`, the turn-end check, a listen's hints, the overview's counts
+and `chats()` all read that list. Who listens (`unheard`) is about listeners,
+not events, and stays apart.
+
 What waits in a part of the page is counted by scope, never by what the
 items are: an item counts for an element when its anchor is the element's
 id, or that of an element inside it (`within` in `src/client/read.ts`,
