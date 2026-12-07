@@ -271,6 +271,20 @@ test('an ansi fence with a title is put in a window, as its title did', () => {
   migrates('```ansi title=build\nok\n```\n', '```ansi compose=window title=build\nok\n```\n')
 })
 
+test("a chat's expand is height=auto and its fill height=stretch; a height it says stays", () => {
+  const m = only('chat height')
+  migrates('::chat{name=page expand}\n', '::chat{name=page height=auto}\n', m)
+  migrates('::chat[Talk]{name=page fill}\n', '::chat[Talk]{name=page height=stretch}\n', m)
+  migrates(':::chat{expand name=notes}\nAbove.\n:::\n', ':::chat{height=auto name=notes}\nAbove.\n:::\n', m)
+  migrates('> ::chat{name=a fill=""}\n', '> ::chat{name=a height=stretch}\n', m)
+  migrates('::chat{name=a expand height=20rem}\n', '::chat{name=a height=20rem}\n', m)
+  migrates('::chat{name=a expand fill}\n', '::chat{name=a height=auto}\n', m)
+  // not a chat's, and code, stay
+  const as = '::tabs{expand}\n\n```md\n::chat{expand}\n```\n\n`::chat{fill}`\n'
+  assert.equal(migrate(as, m).source, as)
+  assert.equal(migrate('::chat{name=a expand}\n\n::chat{name=b fill}\n', m).applied[0]!.changes, 2)
+})
+
 test('a progress marker alone on its line goes with its line', () => {
   const only = MIGRATIONS.filter(m => m.name === 'progress markers')
   // between two paragraphs: the line, and one of the blank lines around it

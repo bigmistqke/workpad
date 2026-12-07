@@ -366,6 +366,47 @@ const progressMarkers: Migration = {
   },
 }
 
+// ---- chat expand / fill → height -----------------------------------------------------------------
+
+/** The chat's size words before `height`, and the height each is now. */
+const CHAT_SIZES: Record<string, string> = { expand: 'auto', fill: 'stretch' }
+
+/**
+ * A chat's size is its `height`, with CSS's meanings: `expand` is `height=auto`, `fill` is
+ * `height=stretch`. A chat that says a height already keeps it, the old word dropped.
+ */
+const chatHeight: Migration = {
+  name: 'chat height',
+  description: 'a chat\'s expand is height=auto, its fill height=stretch',
+  apply(source) {
+    const chats = nodes(
+      parseMarkdown(source),
+      n => (n.type === 'containerDirective' || n.type === 'leafDirective') && n.name === 'chat',
+    ).filter(n => Object.keys(n.attributes ?? {}).some(k => k in CHAT_SIZES))
+    const edits = chats.flatMap(n => {
+      const from = start(n)
+      const to = lineEnd(source, from)
+      const line = source.slice(from, to)
+      const has = 'height' in (n.attributes ?? {})
+      // the attributes at the line's end: each old word goes, the first as its height
+      let given = has
+      const next = line.replace(/\{([^}]*)\}(\s*)$/, (_, attrs: string, space: string) => {
+        const kept = attrs.replace(
+          /(^|\s)(expand|fill)(=("[^"]*"|'[^']*'|[^\s}]*))?(?=\s|$)/g,
+          (_m: string, lead: string, word: string) => {
+            if (given) return ''
+            given = true
+            return `${lead}height=${CHAT_SIZES[word]}`
+          },
+        )
+        return `{${kept.trim()}}${space}`
+      })
+      return next === line ? [] : [{ from, to, text: next }]
+    })
+    return { source: edit(source, edits), changes: edits.length }
+  },
+}
+
 /**
  * The migrations, in the order they run: each release's renames at the end. steps → tabs comes
  * before items (tabs take items), and callouts are quotes before items count colons.
@@ -377,6 +418,7 @@ export const MIGRATIONS: Migration[] = [
   checkToCheckbox,
   ansiWindow,
   progressMarkers,
+  chatHeight,
 ]
 
 /** A page's markdown in the current syntax, and what changed it: each migration that did, with how often. */
