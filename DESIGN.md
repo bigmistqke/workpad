@@ -57,9 +57,16 @@ conversation; the page holds overview, detail and decisions.
   message or the block, not the page or the tab: seen in one place, it's
   seen everywhere it shows, on every device. So it is keyed by what was
   seen (its id), never by where. How one tab shows it (a scroll, a fold, a
-  focus, a docked chat) stays in that tab: in its memory, in the browser's
-  storage, or as a message to the open tabs that isn't kept. `workpad
-  scroll` is such a message.
+  focus, a docked chat) stays with that tab: in its URL (see below), or as
+  a message to the open tabs that isn't kept. `workpad scroll` is such a
+  message.
+- **How a page is viewed is in its URL.** What's docked, a maximized chat,
+  a window's fold, the overview's view and search: in the URL's `?`, so a
+  link, a reload, Back and Forward all show what the URL says, and a page
+  opened bare shows nothing docked. `#` is only the place the browser
+  scrolls to. The browser's storage keeps only what holds across pages (light
+  or dark, ☰'s switch) and what is the reader's own on this machine (an
+  unsent draft); what can be read from the log is read from the log.
 - **Clean cuts.** A rename or a changed format (an event type, a config
   key, a protocol, a file layout) changes every reader and writer at once.
   The old form isn't read any more, and there are no shims or aliases; the
