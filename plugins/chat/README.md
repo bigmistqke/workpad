@@ -87,7 +87,7 @@ What the block says above the chat is ordinary markdown, and optional:
 `::chat{name=page}` alone is a bare chat. Its label is its title, in its
 window's bar, in the dock and in ☰: `::chat[Naming the logger]{name=naming}`;
 without one, its name is its title. The chat at the bottom of every page
-is `::chat[Questions or remarks about this page]{name=page}`. Give each chat on a page its own
+is `::chat[Questions or remarks about this page]{name=page expand}`. Give each chat on a page its own
 name, other than the page's forms' names: a form's chat has the form's name.
 A chat block written inside a form is one of the form's chats, named in it:
 `::chat{name=speed}` in the form `logger` is the chat `logger/speed`, and a
@@ -117,6 +117,19 @@ buttons only; a press on its messages does nothing. With Alt (Option) held, the
 wheel over a chat scrolls its messages without putting it in focus (a small
 hint in its header says so while the pointer is on them); without Alt the wheel
 scrolls the page. The docked chat scrolls as it always does.
+
+`::chat{expand}` lets a chat grow with its messages instead: no window of a
+limited height, they run on as long as they are, and the page's scroll is
+the chat's. With nothing to scroll inside it, it has no focus button and no
+Alt hint, and the wheel over it, Alt or not, scrolls the page. It opens
+where the page is, not moved to its newest message; its messages are read
+as the page brings them into view, and a `#message:<id>` link or a toast
+goes to the message in the page. The ↓ shows while the chat's end is below
+the view and takes the page down to it ("↓ 2 new" while what is below is
+unread). It still folds to its bar, docks, and in the dock scrolls in the
+panel as any chat. The page's own chat at the end expands: nothing is below
+it. A chat named `page` that a page writes itself expands only when it says
+`expand`, wherever it stands.
 
 A message is a `chat:message` event, `{ "chat": "<name>", "text": "…" }`,
 never an answer: under a form it never makes a choice (only the reader can,

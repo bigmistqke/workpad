@@ -1492,6 +1492,27 @@ interface above; in the browser, the page module (`src/client/page/`).
    the same way (`src/client/follow.ts`): while the reader is at the
    bottom, what comes in or grows keeps them there.
 
+   On the page a chat shows a glimpse of its messages (`--wp-chat-glimpse`),
+   scrolled inside that box once the reader puts it in focus or with Alt
+   and the wheel. For some chats the box adds nothing: the page's own chat
+   at the end has nothing below it. `::chat{expand}` drops the box: the
+   messages run on, as tall as they are, and the page's scroll is the
+   chat's. The chat plugin writes its page chat with `expand`; a page that
+   writes its own `page` chat says `expand` itself if it wants it, since
+   only the page's writer knows whether anything comes after it. An
+   expanded chat has nothing to focus or scroll, so it has no focus button
+   and no Alt hint, and the wheel is the page's. Nothing else changes for
+   it: the list is no box that clips (`overflow: visible`), so
+   `src/client/read.ts` reads its messages as the page scrolls them into
+   view, a jump to a message is a jump in the page (one taller than the view
+   puts the message at the top, under the chat's sticky bar, rather than
+   centring the window), and keeping to the newest, a scroll of the list,
+   moves nothing, so the page isn't taken to the chat as it loads. Its ↓
+   means below in the page: shown while the chat's end is under the view,
+   it sticks to the view above the page's bar and takes the page down. Only
+   the chat on the page expands; docked, the panel scrolls it as any chat.
+   It is not the removed `fill`, which made a chat fill what held it.
+
    A chat no longer on the page (its form or block removed or renamed) keeps
    its talk in the log, and the chat plugin lists it after the page's
    content (`::chats-gone`, which every page ends with), drawn as a chat,

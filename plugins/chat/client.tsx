@@ -382,12 +382,25 @@ function Chat(props: ChatProps) {
     win!.dispatchEvent(new CustomEvent('wp-chat-window', { bubbles: true }))
     // its messages scroll: it opens at the newest, and keeps to it. On the page they scroll only
     // once the reader has turned it on (style.css), so the wheel scrolls the page over it
+    // Expanded (`::chat{expand}`), they don't scroll on their own: the page does, and none of this
+    // moves it. Below means below in the page then: its end under the view's
     const scroller = list
-    const stop = follow(scroller, () => {
+    const marks = () => {
       scroller.toggleAttribute('data-wp-more', scroller.scrollTop > 2)
       // not at its end: the pill to the newest shows (style.css)
-      scroller.toggleAttribute('data-wp-below', scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 40)
-    })
+      scroller.toggleAttribute(
+        'data-wp-below',
+        props.expand
+          ? scroller.getBoundingClientRect().bottom - innerHeight > 40
+          : scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 40,
+      )
+    }
+    const stop = follow(scroller, marks)
+    if (props.expand) {
+      addEventListener('scroll', marks, { passive: true })
+      addEventListener('resize', marks)
+      marks()
+    }
     scroller.scrollTop = scroller.scrollHeight
     // Folded, its messages are not drawn and lose where they were scrolled to: what is shown is kept,
     // and put back when it unfolds (at the end: the end, newest included)
@@ -415,6 +428,7 @@ function Chat(props: ChatProps) {
       win!.toggleAttribute(
         'data-wp-scroll-hint',
         on &&
+          !props.expand &&
           !home.closest('.wp-chat-bubble') &&
           !['data-wp-focus', 'data-wp-docked'].some(a => win!.hasAttribute(a)) &&
           !folded() &&
@@ -439,7 +453,8 @@ function Chat(props: ChatProps) {
       last = e.timeStamp
       if (delta) speed = delta
       if (!same) toChat = e.altKey
-      if (!toChat || home.closest('.wp-chat-bubble')) return
+      // expanded, the page scrolls it: the wheel is the page's, Alt or not
+      if (!toChat || props.expand || home.closest('.wp-chat-bubble')) return
       if (['data-wp-focus', 'data-wp-docked'].some(a => win!.hasAttribute(a)) || folded()) return
       if (scroller.scrollHeight <= scroller.clientHeight) return
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? scroller.clientHeight : 1
@@ -451,7 +466,10 @@ function Chat(props: ChatProps) {
     const hintOff = () => hint(false)
     win!.addEventListener('pointerenter', hintOn)
     win!.addEventListener('pointerleave', hintOff)
-    if (focused.get(props.chat)) set(true)
+    // expanded, there is no focus to put back (one stored from before it expanded is forgotten)
+    if (props.expand) {
+      if (storedFocus() === props.chat) storeFocus(null)
+    } else if (focused.get(props.chat)) set(true)
     else {
       setFocus(win!.hasAttribute('data-wp-focus'))
       // a visit before left it in focus: put it back once its messages are drawn, as a press does
@@ -497,6 +515,8 @@ function Chat(props: ChatProps) {
       away(false)
       win?.removeEventListener('pointerenter', hintOn)
       win?.removeEventListener('pointerleave', hintOff)
+      removeEventListener('scroll', marks)
+      removeEventListener('resize', marks)
       stop()
       unfolds.disconnect()
       scroller.removeEventListener('scroll', remember)
@@ -578,7 +598,8 @@ function Chat(props: ChatProps) {
             )}
           </For>
           {/* to the newest message, shown while the list is not at its end (style.css); it moves the
-            list in code, which works whether it scrolls for the reader or not */}
+            list in code, which works whether it scrolls for the reader or not; an expanded chat's
+            moves the page, its end below the view's */}
           <Show when={!panel}>
             <button
               type="button"
@@ -586,12 +607,15 @@ function Chat(props: ChatProps) {
               title="To the newest message"
               aria-label={fresh() ? `To the newest message, ${fresh()} new` : 'To the newest message'}
               data-unread={fresh() ? '' : undefined}
-              onClick={() =>
-                list.scrollTo({
-                  top: list.scrollHeight,
-                  behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
-                })
-              }
+              onClick={() => {
+                const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+                if (!props.expand) return list.scrollTo({ top: list.scrollHeight, behavior })
+                // expanded: the page goes down to the chat's end, its box just above the page's bar
+                const end = list.parentElement!.getBoundingClientRect().bottom
+                const bar = document.querySelector<HTMLElement>('#wp-bar')?.getBoundingClientRect()
+                const clear = bar && bar.height ? innerHeight - bar.top + 8 : 0
+                scrollTo({ top: scrollY + end - innerHeight + clear, behavior })
+              }}
             >
               {fresh() ? `↓ ${fresh()} new` : '↓'}
             </button>
@@ -665,6 +689,8 @@ function Chat(props: ChatProps) {
       data-chat={props.chat}
       data-title={chatTitle(props)}
       data-form={props.form ?? undefined}
+      // `::chat{expand}`: its messages as tall as they are, the page scrolling them (style.css)
+      data-wp-expand={props.expand ? '' : undefined}
       data-wp-dockable
     >
       {/* data-wp-scroll-hint-text: what the bar hints at while the pointer is on the messages'
@@ -695,17 +721,19 @@ function Chat(props: ChatProps) {
         {/* the buttons other plugins offer on the window, which the page copies in (the dock's ↘,
           for a window that is `data-wp-dockable`: src/client/page/window-buttons.ts) */}
         <span class="wp-window-buttons" />
-        {/* puts the chat in focus and back (a press on their background does too) */}
-        <button
-          type="button"
-          class="wp-window-button"
-          data-wp-chat-focus
-          title={focus() ? 'Unfocus the chat' : 'Focus the chat'}
-          aria-label={focus() ? 'Unfocus the chat' : 'Focus the chat'}
-          aria-pressed={focus() ? 'true' : 'false'}
-          onClick={toggle}
-          innerHTML={FOCUS_ICON}
-        />
+        {/* puts the chat in focus and back; an expanded chat has nothing to focus: the page scrolls it */}
+        <Show when={!props.expand}>
+          <button
+            type="button"
+            class="wp-window-button"
+            data-wp-chat-focus
+            title={focus() ? 'Unfocus the chat' : 'Focus the chat'}
+            aria-label={focus() ? 'Unfocus the chat' : 'Focus the chat'}
+            aria-pressed={focus() ? 'true' : 'false'}
+            onClick={toggle}
+            innerHTML={FOCUS_ICON}
+          />
+        </Show>
       </summary>
       <div class="wp-chat-home">{home}</div>
     </details>
@@ -825,7 +853,7 @@ function Gone() {
           <For each={gone()}>
             {name => (
               <div class="wp-chat-gone" data-chat-gone={name}>
-                <Chat chat={name} title={null} form={null} choices={[]} />
+                <Chat chat={name} title={null} form={null} choices={[]} expand={false} />
                 <button type="button" class="wp-chat-gone-remove" onClick={() => remove(name)}>
                   Remove this chat
                 </button>

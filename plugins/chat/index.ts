@@ -28,6 +28,12 @@ export interface ChatProps {
   title: string | null
   form: string | null
   choices: string[]
+  /**
+   * `::chat{expand}`: its messages run on, as tall as they are, and the page's scroll is the
+   * chat's: no glimpse to scroll in, so nothing to put in focus. The page's own chat at the end is
+   * one. Only on the page: docked, the dock's panel scrolls it as any other
+   */
+  expand: boolean
 }
 
 /** The chat itself: a client island, so the server renders nothing for it. */
@@ -38,6 +44,7 @@ const thread: Block<ChatProps> = {
     title: (ctx as DirectiveContext).attrs.title || null,
     form: (ctx as DirectiveContext).attrs.form || null,
     choices: ((ctx as DirectiveContext).attrs.choices ?? '').split(' ').filter(Boolean),
+    expand: 'expand' in (ctx as DirectiveContext).attrs,
   }),
   html: () => '',
   client: 'client.js',
@@ -70,9 +77,10 @@ export const chatThread = (
   chat: string,
   form?: { form: string; choices: string[]; anchor?: string | null },
   title?: string | null,
+  expand?: boolean,
 ) =>
   c.markdown(
-    `::${THREAD_BLOCK}{chat="${quote(chat)}"${title ? ` title="${quote(title)}"` : ''}${form ? ` form="${quote(form.form)}" choices="${form.choices.join(' ')}"` : ''}${form?.anchor ? ` anchor="${quote(form.anchor)}"` : ''}}`,
+    `::${THREAD_BLOCK}{chat="${quote(chat)}"${title ? ` title="${quote(title)}"` : ''}${form ? ` form="${quote(form.form)}" choices="${form.choices.join(' ')}"` : ''}${form?.anchor ? ` anchor="${quote(form.anchor)}"` : ''}${expand ? ' expand' : ''}}`,
   )
 
 /**
@@ -91,18 +99,20 @@ const chat: Block = {
     const body = c.children.length ? await c.toHtml(c.children) : ''
     // its label is its title, in its window's bar; without one, its name is
     const title = c.labelText?.trim() || null
+    // `{expand}`: as tall as its messages, the page scrolling them (ChatProps.expand)
+    const expand = 'expand' in c.attrs
     const form = c.attrs['wp-form']
     if (form) {
       const choices = (c.attrs['wp-choices'] ?? '').split(' ').filter(Boolean)
       const anchor = c.anchor('chat', name)
       return html`${!anchor ? anchorTaken('chat', name) : ''}${raw(body)}<div class="wp-form-chat">
-          ${raw(await chatThread(c, name, { form, choices, anchor }, title))}
+          ${raw(await chatThread(c, name, { form, choices, anchor }, title, expand))}
         </div>`
     }
     // #chat:<name> goes to it (src/anchors.ts)
     const id = c.anchor('chat', name)
     return html`<section class="wp-chat-block" data-chat="${name}" ${id ? html` id="${id}"` : ''}>
-      ${!id ? anchorTaken('chat', name) : ''}${raw(body)}${raw(await chatThread(c, name, undefined, title))}
+      ${!id ? anchorTaken('chat', name) : ''}${raw(body)}${raw(await chatThread(c, name, undefined, title, expand))}
     </section>`
   },
 }
@@ -128,7 +138,8 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
     name: 'chat',
     // a chat at the bottom of every page, for questions that are about none of its forms: not on a
     // repository's own files, nor on a page that turns it off (`plugins: { chat: false }` in its
-    // frontmatter) or has a chat of that name already. Then, on every page, the list of chats whose
+    // frontmatter) or has a chat of that name already. Nothing is below it, so it expands: its
+    // messages run on and the page scrolls them (ChatProps.expand). Then, on every page, the list of chats whose
     // block is gone from it (gone.ts): talk that stays in the log has a place to be read and removed
     end(page) {
       const own = (page.frontmatter.plugins as Record<string, unknown> | undefined)?.chat
@@ -137,7 +148,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
         !page.id.startsWith('-/') &&
         own !== false &&
         !(mayName(page.body, PAGE_CHAT) && chatNames(page.body).includes(PAGE_CHAT))
-      return `${withChat ? `::chat[Questions or remarks about this page]{name=${PAGE_CHAT}}\n\n` : ''}::${GONE_BLOCK}`
+      return `${withChat ? `::chat[Questions or remarks about this page]{name=${PAGE_CHAT} expand}\n\n` : ''}::${GONE_BLOCK}`
     },
     public: builtinPublic('chat'),
     // a picture pasted or dropped into a chat's box (uploads.ts): kept in .workpad/uploads/, and

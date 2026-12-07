@@ -55,6 +55,21 @@
      the reader's wheel otherwise) */
   overflow-anchor: none;
 }
+/* Expanded (`::chat{expand}`, the page's own chat at the end): no glimpse, its messages as tall as
+   they are and the page's scroll is the chat's. Overflow visible both ways, so it is no box that
+   clips them: they are read as the page brings them into view (src/client/read.ts) */
+.wp-chat-window[data-wp-expand]:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+  max-height: none;
+  overflow: visible;
+  scrollbar-gutter: auto;
+  margin-inline: 0;
+  padding-inline: 0;
+  overflow-anchor: auto;
+}
+/* its pill to the newest sticks to the page's view, above the page's bar */
+.wp-chat-window[data-wp-expand] .wp-chat-latest {
+  bottom: var(--wp-above-bar);
+}
 .wp-chat-window[data-wp-focus]:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
   overflow-y: auto;
   /* its end does not hand the wheel to the page */

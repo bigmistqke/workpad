@@ -166,7 +166,11 @@ export function jumpTo(el: HTMLElement) {
   if (win) {
     const room = innerHeight - offset - (document.querySelector<HTMLElement>('#wp-bar')?.getBoundingClientRect().height ?? 0)
     const box = win.getBoundingClientRect()
-    top = Math.min(atTop, scrollY + box.top - offset - (room - box.height) / 2)
+    if (box.height <= room) top = Math.min(atTop, scrollY + box.top - offset - (room - box.height) / 2)
+    // one taller than the view (an expanded chat, the page scrolling its messages): the target's
+    // start at the top, below the chat's bar, which sticks there too
+    else if (target !== win && !win.querySelector(':scope > .wp-window-bar')?.contains(target))
+      top = atTop - (win.querySelector<HTMLElement>(':scope > .wp-window-bar')?.getBoundingClientRect().height ?? 0)
   }
   scrollTo({ top: Math.max(0, top), behavior: 'instant' })
   flash(target)
