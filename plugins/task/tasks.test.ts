@@ -7,6 +7,7 @@ import path from 'node:path'
 import type { Command, CommandContext, PluginContext, RouteContext, WpEvent } from '../../src/define.ts'
 import { readEvents } from '../../src/events.ts'
 import task from './index.ts'
+import { migrateTasksFiles } from './migrate.ts'
 import {
   PLAN,
   TICK,
@@ -474,4 +475,40 @@ test('task tick: appends a tick, moves the task list, and prints the steps still
   } finally {
     fine.close()
   }
+})
+
+test('migrate: a tasks file becomes a plan and its ticks on the page its task list moved on, and goes', async () => {
+  const p = tempProject()
+  const tasks = path.join(p.wp, 'tasks')
+  fs.mkdirSync(tasks)
+  const folded = fold(PLAN_TEXT.replace('- [ ] Baseline', '- [x] Baseline'), ticks('Baseline'), at)
+  fs.writeFileSync(path.join(tasks, 'faster.md'), folded)
+  fs.writeFileSync(path.join(tasks, 'lost.md'), PLAN_TEXT)
+  await run(p, task().commands!.move!, ['goldens', 'faster', 'starting'])
+
+  // listed first, nothing changed
+  const listed = migrateTasksFiles(p.wp, p.file, false)
+  assert.deepEqual(
+    listed.map(t => [t.id, t.page, t.ticks, t.skipped && /^no task list lost moved on any page/.test(t.skipped)]),
+    [
+      ['faster', 'goldens', 1, null],
+      ['lost', null, 0, true],
+    ],
+  )
+  assert.equal(of(p, PLAN).length, 0)
+  assert.ok(fs.existsSync(path.join(tasks, 'faster.md')))
+
+  migrateTasksFiles(p.wp, p.file, true)
+  assert.equal(fs.existsSync(path.join(tasks, 'faster.md')), false)
+  assert.ok(fs.existsSync(path.join(tasks, 'lost.md')), 'one it cannot place stays')
+  const [tick] = of(p, TICK)
+  assert.equal(tick!.ts, new Date('2026-12-07T18:40').toISOString())
+  assert.deepEqual(tick!.data, { id: 'faster', step: 'Baseline', reflection: REFLECTION })
+  const steps = taskOf(readEvents(p.file), 'goldens', 'faster')!
+  assert.equal(steps.text, folded)
+  assert.deepEqual([steps.n, steps.total], [1, 5])
+  assert.deepEqual(
+    migrateTasksFiles(p.wp, p.file, false).map(t => t.id),
+    ['lost'],
+  )
 })

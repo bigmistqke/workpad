@@ -88,6 +88,7 @@ import { everyPage, everyProject, holdChannel, listen } from './listen.ts'
 import { lastTurnEnd, turnStart } from './turns.ts'
 import { backlogText, talkedForms, talkedMark } from './agents.ts'
 import { line as taskLine, running as runningTasks } from '../plugins/task/state.ts'
+import { migrateTasksFiles } from '../plugins/task/migrate.ts'
 import { keepLocalImages, withImagePaths } from '../plugins/chat/uploads.ts'
 import { readStdin } from './stdin.ts'
 import type { CheckedPage, Listener, PageStatus, WpEvent } from './define.ts'
@@ -1561,13 +1562,29 @@ token
           const what = logged.map(a => `${a.migration.name} ×${a.changes}`).join(', ')
           console.log(`${rel.startsWith('..') ? logFile : rel}\n  ${what}`)
         }
+        // and the tasks files of an older workpad, a task list's plan and ticks as events in the log (plugins/task)
+        const tasks = logFile ? migrateTasksFiles(project!.wp, logFile, !!opts.write) : []
+        for (const t of tasks) {
+          const rel = path.relative(process.cwd(), t.file)
+          const what = t.skipped
+            ? `left as it is: ${t.skipped}`
+            : `a task:plan and ${t.ticks} task:tick${t.ticks === 1 ? '' : 's'} on ${t.page}, then the file removed`
+          console.log(`${rel.startsWith('..') ? t.file : rel}\n  ${what}`)
+        }
+        const tasksMoved = tasks.filter(t => !t.skipped).length
         const pages = (n: number) => `${n} page${n === 1 ? '' : 's'}`
         const folders = renames.filter(r => !r.what.startsWith(' ')).length
         const moved = folders ? `${folders} folder${folders === 1 ? '' : 's'}` : ''
-        if (!changed && !moved && !logged.length) console.log(`nothing to migrate: ${pages(files.length)} in the current syntax`)
+        const tasksFiles = tasksMoved ? `${tasksMoved} tasks file${tasksMoved === 1 ? '' : 's'}` : ''
+        if (!changed && !moved && !logged.length && !tasksMoved) console.log(`nothing to migrate: ${pages(files.length)} in the current syntax`)
         else if (opts.write)
           console.log(
-            [moved && `moved ${moved} to the new name`, changed && `migrated ${pages(changed)}`, logged.length && 'migrated the log']
+            [
+              moved && `moved ${moved} to the new name`,
+              changed && `migrated ${pages(changed)}`,
+              logged.length && 'migrated the log',
+              tasksFiles && `moved ${tasksFiles} into the log`,
+            ]
               .filter(Boolean)
               .join('; '),
           )
@@ -1576,8 +1593,9 @@ token
             moved && `${moved} to move to the new name`,
             changed && `${pages(changed)} to migrate`,
             logged.length && 'the log to migrate',
+            tasksFiles && `${tasksFiles} to move into the log`,
           ].filter(Boolean)
-          const how = moved ? 'does it' : `rewrites ${changed + (logged.length ? 1 : 0) === 1 ? 'it' : 'them'}`
+          const how = moved ? 'does it' : `rewrites ${changed + (logged.length ? 1 : 0) + tasksMoved === 1 ? 'it' : 'them'}`
           console.log(`${todo.join(' and ')}; workpad migrate --write ${how}`)
           exit(1)
         }
