@@ -209,7 +209,7 @@ test('GET /api/workpad/anchors, /api/agents, /api/chats', async () => {
 
   // someone listening now: seen now, listening on its page
   const stop = new AbortController()
-  const listening = await fetch(`${base}/api/listen?page=plan&agent=bob`, { signal: stop.signal })
+  const listening = await fetch(`${base}/api/workpad/listen?page=plan&agent=bob`, { signal: stop.signal })
   try {
     const agents = (await get('/api/agents')).body as {
       id: string

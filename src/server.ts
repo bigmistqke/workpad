@@ -9,10 +9,12 @@
 //   /_/docs          how to write pages here: markdown, and each plugin's docs
 //   /_/file/<path>   a file a plugin asked to serve (its client, a stylesheet)
 //   /_/auth          sets the project's token as a cookie (see auth.ts)
+//   /api/health      the server's health: which project, its process and version
 //   /api/<plugin>/…  a plugin's own routes (see PluginRoute in define.ts), WebSockets too
-//   /api/…           the stored page, its render, events, live changes; and the API onto the
-//                    project's state (state.ts, the README's API section): its pages, forms, chats,
-//                    agents, a stream of its events, and what an agent writes (a page, a form's state)
+//   /api/workpad/…   the core's own plugin (core.ts): the stored page, its render, events, live
+//                    changes; and the API onto the project's state (state.ts, the README's API
+//                    section): its pages, forms, chats, agents, a stream of its events, and what an
+//                    agent writes (a page, a form's state)
 //
 // The core reads pages as they are stored and renders them as markdown, with the blocks the project's
 // plugins bring (pages.ts). When the config fails to load, a page shows as its raw
@@ -103,7 +105,7 @@ const WATCH_BY_FOLDER = process.env.WORKPAD_WATCH
   : process.platform !== 'darwin' && process.platform !== 'win32'
 import { headingIn } from './pages/render.ts'
 import { isWorkpadFile, workpadFile } from './pages/theme.ts'
-import { createRegistry, follows, holdStream, listenerOf } from './listeners.ts'
+import { createRegistry, follows } from './listeners.ts'
 import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
 import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pluginParts, type Render, type SetUp } from './document.ts'
@@ -163,18 +165,18 @@ export interface WorkpadServer {
   handle(req: IncomingMessage, res: ServerResponse): Promise<void>
   /** answer one upgrade request (the HTTP server's 'upgrade' event): the page's live channel, or a plugin route's WebSocket */
   upgrade(req: IncomingMessage, conn: Duplex, head: Buffer): void
-  /** what is open on each page (or on `page` and below), as /api/status gives it */
+  /** what is open on each page (or on `page` and below), as /api/workpad/status gives it */
   status(page?: string | null): Promise<PageStatus[]>
   /** the same, with the chats with messages on those pages, the latest active first (src/conversations.ts) */
   conversations(page?: string | null): Promise<{ statuses: PageStatus[]; chats: IndexChat[] }>
   /**
-   * A list the API answers with (state.ts), as GET /api/<what> gives it: `projects`, `pages`,
+   * A list the API answers with (state.ts), as GET /api/workpad/<what> gives it: `projects`, `pages`,
    * `forms`, `chats`, `subscriptions` or `agents`, filtered by the query. The shared server asks
    * each project for its own and puts them together.
    */
   read(what: ApiList, query: Record<string, string>): Promise<unknown[]>
   /**
-   * Follow the log, as GET /api/stream does: each new event that matches `query` to `send`, with
+   * Follow the log, as GET /api/workpad/stream does: each new event that matches `query` to `send`, with
    * those after `query.since` first when it is given. Returns what stops it.
    */
   stream(query: EventQuery, send: (event: LiveEvent) => void): () => void
@@ -429,6 +431,22 @@ export function createServer(
     handled: (body, by) => handledWrite(body, by),
     writePage: (body, by) => pageWrite(body, by),
     move: (body, by) => moveWrite(body, by),
+    base,
+    hold(end) {
+      streams.add(end)
+      return () => void streams.delete(end)
+    },
+    stream: (q, send) => stream(q, send),
+    // on a page that moved, as the page it is now
+    listen: l => registry.add(l.page ? { ...l, page: nowId(l.page) } : l),
+    unfollowed: (l, onPages) => unfollowed(l, onPages),
+    channel(id, session, confirmed, send) {
+      const channel: Channel = { session, confirmed, send }
+      channels.set(id, channel)
+      return () => {
+        if (channels.get(id) === channel) channels.delete(id)
+      }
+    },
   })
   const coreSetups = new WeakMap<LoadedConfig, Promise<SetUp>>()
   async function coreHooks(): Promise<SetUp> {
@@ -615,7 +633,7 @@ export function createServer(
         console.error('chat:new:', err)
       }
     }
-    // HTML built with `html`: from here on it is a string, for the shell and for /api/render's JSON alike
+    // HTML built with `html`: from here on it is a string, for the shell and for /api/workpad/render's JSON alike
     const strings = { ...out, html: String(out.html ?? ''), ...(out.head != null ? { head: String(out.head) } : {}) }
     return { page: rendered, out: strings, notices }
   }
@@ -815,7 +833,7 @@ export function createServer(
     }
   }
 
-  /** This project, as GET /api/projects lists it. */
+  /** This project, as GET /api/workpad/projects lists it. */
   const projectInfo = (): ProjectInfo => ({
     base,
     name: projectName(),
@@ -1020,8 +1038,8 @@ export function createServer(
   }
 
   // ---- listeners ---------------------------------------------------------------------------------
-  // An agent waiting for answers holds a connection to /api/listen (listeners.ts). Pages show what an
-  // agent is waiting for from these, so nothing depends on the agent marking it.
+  // An agent waiting for answers holds a connection to /api/workpad/listen (listeners.ts). Pages
+  // show what an agent is waiting for from these, so nothing depends on the agent marking it.
   const registry = createRegistry()
   /** The agents' names (`workpad agent name`), as the log says now; told to the pages when they change. */
   let names = namesOf(readEvents(project.eventsFile))
@@ -1030,10 +1048,10 @@ export function createServer(
     registry.list(page).map(l => (l.agent && names.has(l.agent) ? { ...l, name: names.get(l.agent) } : l))
 
   // ---- channels ----------------------------------------------------------------------------------
-  // A plugin that pushes answers into an agent session (a channel) holds a line to /api/channel for
+  // A plugin that pushes answers into an agent session (a channel) holds a line to /api/workpad/channel for
   // it. Whether its messages reach the agent only the agent can say: `workpad agent ping` sends the
-  // session's channels a ping with a code each (/api/ping { session }), the channel pushes it into
-  // the session as a pong, and the agent confirms with the code (/api/ping { code }). Until then a
+  // session's channels a ping with a code each (/api/workpad/ping { session }), the channel pushes it into
+  // the session as a pong, and the agent confirms with the code (/api/workpad/ping { code }). Until then a
   // channel listens on no page (it registers its page listeners once confirmed), so the pages and
   // `workpad status` say nobody listens, and a wait can take them.
   interface Channel {
@@ -1683,62 +1701,6 @@ export function createServer(
       }
       if (p === '/api/health')
         return sendJson(res, 200, { ok: true, dir: project.dir, pid: process.pid, version: VERSION, base })
-      // the log as it grows, as server-sent events (`event: event`, its data a LiveEvent)
-      if (p === '/api/stream') {
-        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
-        res.write(': streaming\n\n')
-        const stop = stream(q, e => res.write(`event: event\nid: ${e.id}\ndata: ${JSON.stringify(e)}\n\n`))
-        const ping = setInterval(() => res.write(': ping\n\n'), 25000)
-        const end = () => {
-          stop()
-          clearInterval(ping)
-          streams.delete(close)
-        }
-        const close = () => {
-          end()
-          res.end()
-        }
-        streams.add(close)
-        req.on('close', end)
-        return
-      }
-      if (p === '/api/listen' && url.searchParams.has('unfollowed')) {
-        // on the pages no one follows, told which they are as they change
-        const stop = unfollowed(listenerOf(url.searchParams), pages =>
-          stream.send('pages', { projects: pages.length ? [{ dir: project.dir, base, pages }] : [] }),
-        )
-        const stream = holdStream(req, res, () => {
-          stop()
-          streams.delete(stream.end)
-        })
-        streams.add(stream.end)
-        return
-      }
-      if (p === '/api/listen') {
-        // any number listen on a page; each is a listener for as long as its connection is open
-        // on a page that moved, as the page it is now
-        const l = listenerOf(url.searchParams)
-        const remove = registry.add(l.page ? { ...l, page: nowId(l.page) } : l)
-        const stream = holdStream(req, res, () => {
-          remove()
-          streams.delete(stream.end)
-        })
-        streams.add(stream.end)
-        return
-      }
-      if (p === '/api/channel') {
-        const id = q.id
-        if (!id || !q.session) return sendJson(res, 400, { error: 'id and session required' })
-        const stream = holdStream(req, res, () => {
-          if (channels.get(id) === channel) channels.delete(id)
-          streams.delete(stream.end)
-        })
-        // one that was confirmed before (this server restarted) says so
-        const channel: Channel = { session: q.session, confirmed: 'confirmed' in q, send: stream.send }
-        channels.set(id, channel)
-        streams.add(stream.end)
-        return
-      }
       const path_ = p.replace(/^\/+/, '').replace(/\/+$/, '')
       // a page is named without .md; a repository path is the file's own
       const id = isRepoId(path_) ? path_ : path_.replace(/\.md$/, '')

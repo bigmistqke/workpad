@@ -13,13 +13,13 @@
 //   /api/workpad/projects, …/pages, …/forms, …/chats, …/subscriptions, …/agents
 //                      the API's lists (state.ts) across every project, each item with its
 //                      project's path (`project`): every open form of the machine in one ask
-//   /api/stream        every project's log as it grows, as server-sent events, each event with its
+//   /api/workpad/stream every project's log as it grows, as server-sent events, each event with its
 //                      project; projects that appear meanwhile are followed too
-//   /api/listen?entry=<name>[&as=<who>]
+//   /api/workpad/listen?entry=<name>[&as=<who>]
 //                      a listen over a whole entry, for as long as the connection is open: held on
 //                      every page of its projects, also those that appear meanwhile; its stream is
 //                      told the entry's projects (listeners.ts). Any number run
-//   /api/listen?unfollowed[&entry=<name>][&agent=<who>]
+//   /api/workpad/listen?unfollowed[&entry=<name>][&agent=<who>]
 //                      a listen on the pages no one follows, across every project (or one entry's):
 //                      held on each, and told them (`event: pages`) as they change (listeners.ts)
 //
@@ -129,7 +129,7 @@ export function createHub({
     el.held.delete(s)
   }
 
-  // the streams across every project (/api/stream): each follows every project's log, and the
+  // the streams across every project (/api/workpad/stream): each follows every project's log, and the
   // projects that appear later
   interface Stream {
     query: Record<string, string>
@@ -327,8 +327,8 @@ export function createHub({
         setImmediate(() => onShutdown?.())
         return
       }
-      if (p === '/api/listen' && url.searchParams.has('unfollowed')) return listenUnfollowed(req, res, url.searchParams)
-      if (p === '/api/listen' && url.searchParams.has('entry')) return listenEntry(req, res, url.searchParams)
+      if (p === '/api/workpad/listen' && url.searchParams.has('unfollowed')) return listenUnfollowed(req, res, url.searchParams)
+      if (p === '/api/workpad/listen' && url.searchParams.has('entry')) return listenEntry(req, res, url.searchParams)
       // the API across every project: each project's list, put together
       const what = /^\/api\/workpad\/(\w+)$/.exec(p)?.[1]
       if (req.method === 'GET' && what && (API_LISTS as readonly string[]).includes(what)) {
@@ -338,7 +338,7 @@ export function createHub({
         )
         return sendJson(res, 200, all.flat())
       }
-      if (p === '/api/stream') return streamAll(req, res, Object.fromEntries(url.searchParams))
+      if (p === '/api/workpad/stream') return streamAll(req, res, Object.fromEntries(url.searchParams))
       // a project's files, for its fold on the overview: listed when the reader opens it, off the
       // event loop, so the overview's render reads no project's files (src/pages/render.ts)
       if (p === '/api/workpad/files') {
@@ -452,7 +452,7 @@ export function createHub({
     ul.tell()
   }
 
-  /** /api/stream across every project: as a project's, each event with its project. */
+  /** /api/workpad/stream across every project: as a project's, each event with its project. */
   function streamAll(req: IncomingMessage, res: ServerResponse, query: Record<string, string>) {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
     res.write(': streaming\n\n')

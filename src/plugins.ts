@@ -97,9 +97,6 @@ const ROUTE = /^(GET|POST|PUT|PATCH|DELETE|\*) (\/[\w\-/.]*)$/
  */
 export const CORE_API = new Set([
   'health',
-  'stream',
-  'listen',
-  'channel',
   // the core's own plugin (core.ts): /api/workpad/…
   'workpad',
 ])

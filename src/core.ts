@@ -17,14 +17,17 @@
 //   POST /api/workpad/blocks | messages         markdown with blocks; the agent's chat messages
 //   POST /api/workpad/events | scroll | created | ping   the browser's events, what tabs are told, a ping
 //   POST /api/workpad/forms/hold | release | settle, handled, page, move   the writes (the token)
+//   GET  /api/workpad/stream | listen | channel  held connections, as server-sent events: the log as
+//                                               it grows, a listener, an agent's channel
 //
 // The writes need the project's token. Every other route is open (`auth: false`): pages, their
 // events and what waits on them are readable without it, as the browser's own events are written.
-import type { AttentionItem, Listener, PageStatus, Plugin, PluginRoute, StoredPage, WpEvent } from './define.ts'
+import type { AttentionItem, Listener, PageStatus, Plugin, PluginRoute, RouteContext, StoredPage, WpEvent } from './define.ts'
 import { route, failure } from './routes.ts'
 import { live } from './live.ts'
 import { handledIds, matches, namesOf, parseLines, read as readLog } from './events.ts'
-import { after, matchesQuery } from './state.ts'
+import { after, matchesQuery, type EventQuery, type LiveEvent } from './state.ts'
+import { heldStream, listenerOf } from './listeners.ts'
 import { agentLabel, receivers } from './status.ts'
 import { MOVED } from './moves.ts'
 import { anchorsOf } from './anchors.ts'
@@ -86,6 +89,18 @@ export interface Core {
   handled(body: Record<string, unknown>, by: string | null): unknown
   writePage(body: Record<string, unknown>, by: string | null): unknown
   move(body: Record<string, unknown>, by: string | null): unknown
+  /** the path the project is served under: '' on its own port, `/rg/develop` under the shared server */
+  base: string
+  /** keep a held connection's `end` until the function it gives is called: the server stopping ends it */
+  hold(end: () => void): () => void
+  /** follow the log: each new event that matches `query` to `send`, those after `query.since` first */
+  stream(query: EventQuery, send: (event: LiveEvent) => void): () => void
+  /** hold a listener (`workpad listen`) until the function it gives is called */
+  listen(listener: Listener): () => void
+  /** hold `listener` on each page no one follows; `onPages` told them as they change */
+  unfollowed(listener: Listener, onPages: (pages: string[]) => void): () => void
+  /** an agent's channel, `id`, of `session`, open until the function it gives is called */
+  channel(id: string, session: string, confirmed: boolean, send: (event: string, data?: unknown) => void): () => void
 }
 
 /** What became of an event, which later events say: who received it, its writer's name, handled. */
@@ -124,10 +139,13 @@ const queryOf = (req: Request): Record<string, string> => Object.fromEntries(new
  * A route of the core's, open without the token, answering JSON: what `fn` returns (a Response as it
  * is), or `{ error }` with the status of what it throws (`failure`), else 500.
  */
-function open(description: string, fn: (req: Request, query: Record<string, string>) => unknown): PluginRoute {
-  return route({ description, auth: false }, async req => {
+function open(
+  description: string,
+  fn: (req: Request, query: Record<string, string>, ctx: RouteContext) => unknown,
+): PluginRoute {
+  return route({ description, auth: false }, async (req, ctx) => {
     try {
-      const out = await fn(req, queryOf(req))
+      const out = await fn(req, queryOf(req), ctx)
       return out instanceof Response ? out : Response.json(out)
     } catch (err) {
       const e = err as { status?: number; message?: string } | null
@@ -302,6 +320,42 @@ export function workpadPlugin(core: Core): Plugin {
         'POST /page': write('write a page: { page, markdown, agent? } → { page, file, url, created }', (body, by) =>
           core.writePage(body, by),
         ),
+        // the log as it grows, as server-sent events (`event: event`, its data a LiveEvent)
+        'GET /stream': open('the log as it grows, as server-sent events: ?page, type, kind, since', (_, q) =>
+          heldStream(
+            'streaming',
+            send => core.stream(q, e => send('event', e, e.id)),
+            end => core.hold(end),
+          ),
+        ),
+        // a listener for as long as its connection is open: any number listen on a page. With
+        // ?unfollowed, on the pages no one follows, told which they are as they change
+        'GET /listen': open('listen for as long as the connection is open: ?page, type, agent; ?unfollowed', (req, _, ctx) => {
+          const params = new URL(req.url).searchParams
+          const listener = listenerOf(params)
+          return heldStream(
+            'listening',
+            send =>
+              params.has('unfollowed')
+                ? core.unfollowed(listener, pages =>
+                    send('pages', { projects: pages.length ? [{ dir: ctx.project.dir, base: core.base, pages }] : [] }),
+                  )
+                : core.listen(listener),
+            end => core.hold(end),
+          )
+        }),
+        // an agent's channel holds its line here, and hears its pings (`event: ping`) on it
+        'GET /channel': open("an agent's channel's line: ?id, session, confirmed", (_, q) => {
+          const id = q.id
+          const session = q.session
+          if (!id || !session) throw failure('id and session required', 400)
+          // one that was confirmed before (this server restarted) says so
+          return heldStream(
+            'listening',
+            send => core.channel(id, session, 'confirmed' in q, (event, data = {}) => send(event, data)),
+            end => core.hold(end),
+          )
+        }),
         'POST /move': write('move a page: { from, to, agent? } → { from, to, event, follows }', (body, by) => core.move(body, by)),
       },
     }),

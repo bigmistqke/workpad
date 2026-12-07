@@ -1,5 +1,5 @@
 // Who listens, as a server holds it. Anyone listening for answers (`workpad listen`, a plugin's
-// channel) holds a connection to /api/listen for as long as it runs: that connection is the
+// channel) holds a connection to /api/workpad/listen for as long as it runs: that connection is the
 // listener, gone when it is. Any number listen on a page, and each hears every answer there: who
 // they are (`agent`) is for the page and `status` to show. A project's server keeps its listeners in a
 // registry; the shared server adds a `listen` without a page in one of an entry's projects to the
@@ -67,7 +67,7 @@ export interface Snapshot {
   projects: Followed[]
 }
 
-/** The listener a /api/listen request asks for. */
+/** The listener a /api/workpad/listen request asks for. */
 export const listenerOf = (q: URLSearchParams): Listener => ({
   page: q.get('page') || '',
   type: q.get('type') || null,
@@ -93,9 +93,65 @@ export interface Unfollowed {
   projects: (Followed & { pages: string[] })[]
 }
 
+/** What a held stream's `open` gets: write an event (`event`, its data as JSON, and its `id` if any). */
+export type SendEvent = (event: string, data: unknown, id?: string) => void
+
 /**
- * Hold a /api/listen connection open as an event stream (with a ping, so nothing between closes it
- * as idle). `send` writes an event on it; `onEnd` runs once, when the agent goes or `end` is called.
+ * A held connection as a route's Response: an event stream, opened with a comment and pinged every
+ * 25 s so nothing between closes it as idle. `open` starts what it streams and gives what stops it;
+ * that runs once, when the client goes or `hold`'s end is called (the server stopping: `hold` keeps
+ * it, and gives what forgets it).
+ */
+export function heldStream(
+  comment: string,
+  open: (send: SendEvent) => () => void,
+  hold: (end: () => void) => () => void = () => () => {},
+): Response {
+  const encoder = new TextEncoder()
+  let finish = () => {}
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      let ended = false
+      const write = (text: string) => {
+        if (ended) return
+        try {
+          controller.enqueue(encoder.encode(text))
+        } catch {
+          /* closed */
+        }
+      }
+      write(`: ${comment}\n\n`)
+      const ping = setInterval(() => write(': ping\n\n'), 25000)
+      let stop = () => {}
+      let release = () => {}
+      finish = () => {
+        if (ended) return
+        ended = true
+        clearInterval(ping)
+        stop()
+        release()
+      }
+      release = hold(() => {
+        finish()
+        try {
+          controller.close()
+        } catch {
+          /* closed */
+        }
+      })
+      stop = open((event, data, id) => write(`event: ${event}\n${id ? `id: ${id}\n` : ''}data: ${JSON.stringify(data)}\n\n`))
+    },
+    cancel() {
+      finish()
+    },
+  })
+  return new Response(body, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } })
+}
+
+/**
+ * Hold a listen of the shared server's (/api/workpad/listen?entry, ?unfollowed) open as an event
+ * stream (with a ping, so nothing between closes it as idle). `send` writes an event on it; `onEnd`
+ * runs once, when the agent goes or `end` is called.
  */
 export function holdStream(req: IncomingMessage, res: ServerResponse, onEnd: () => void) {
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
