@@ -59,6 +59,15 @@ Another project's board, without `cd`: `workpad -C <its folder> <command>`
    form or chat that has answers or messages is refused until you say
    `--drop-answers` or `--keep-answers`.
 
+   For many blocks at once, `anchors`, `get`, `set` and `remove` take a
+   selector instead of an anchor, quoted: `form` (every form),
+   `'form[name^=start-]'`, `'[parked]'`. `set --replace` changes each
+   match and skips (and counts) those without the text; `set --file` on
+   several needs `--all`; the page is written once. `--dry-run` shows the
+   diff and writes nothing. `anchors --json` lists blocks for a script.
+   To change words inside a block, pipe it through any tool: `workpad
+   get <file> '#form:x' | sed '…' | workpad set <file> '#form:x' --file -`.
+
 4. Run `workpad show <file>`: it starts the project's server if needed and
    prints the URL. It also makes you follow the page (`you follow <page>`,
    on standard error, with what brings you its answers: your channel, or
