@@ -116,11 +116,11 @@ test('an expanded chat grows with its messages and the page scrolls it', { timeo
     }, mid)) || null,
   )
 
-  // docked, the dock's panel scrolls it as any chat
+  // docked, it scrolls in the dock as any chat
   await pageChat.locator('[data-wp-dock]').click()
-  await page.locator('#wp-dock:not([hidden])').waitFor()
-  const panel = page.locator('#wp-dock .wp-chat-panel-body > *').first()
-  await until('drawn in the panel', async () => (await page.locator('#wp-dock .wp-chat-message').count()) === 25 || null)
-  assert.equal(await panel.evaluate(el => el.scrollHeight > el.clientHeight + 1), true, 'the panel scrolls')
+  await page.locator('[data-wp-docked]:popover-open').waitFor()
+  const panel = page.locator('[data-wp-docked]:popover-open .wp-chat-messages')
+  await until('all in the dock', async () => (await page.locator('[data-wp-docked]:popover-open .wp-chat-message').count()) === 25 || null)
+  assert.equal(await panel.evaluate(el => el.scrollHeight > el.clientHeight + 1), true, 'it scrolls in the dock')
   assert.deepEqual(errors, [])
 })

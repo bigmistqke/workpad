@@ -8,17 +8,17 @@
 // A chat is a window where it is (the page's .wp-window; in a form, a band across the form's window):
 // a title bar with its title, how many of its messages are unread (the badge, only while there are
 // any), and the buttons other plugins offer on it (`.wp-window-buttons`): the dock's ↘, as the chat
-// says it can be docked (`data-wp-dockable`), which lifts it into the one panel above the page's bar
-// at the bottom right (src/client/page/dock.ts), which stays while the page scrolls. Its title is its label, else its
-// name: in a form, its own name in it (`pick`, not `logger/pick`; the form's own chat, the form's
-// name). The window carries it (`data-title`), so the dock, ☰ and a finished question's bars name it
-// the same. In a form its bar shows a speech bubble instead of the title (the form's bar names the
-// question), its title on hover and to a screen reader. Under the bar, every one of its messages and
-// the box to reply in. Docked, the window is a slim bar saying "in the dock" (dock.ts marks it
-// `data-wp-docked`); a click on it, or ↘ again, brings it back. The panel draws the chat's messages
-// and box again (`view`), from the same messages, with the same draft. Its chevron, last in the bar,
-// folds it to its bar and unfolds it (src/client/page/window.ts).
-import { createEffect, createMemo, createSignal, For, getOwner, Loading, onSettled, runWithOwner, Show } from 'solid-js'
+// says it can be docked (`data-wp-dockable`), which lifts the window itself to the bottom right,
+// above the page's bar (src/client/page/dock.ts), where it stays while the page scrolls. Its title is
+// its label, else its name: in a form, its own name in it (`pick`, not `logger/pick`; the form's own
+// chat, the form's name). The window carries it (`data-title`), so the dock, ☰ and a finished
+// question's bars name it the same. In a form its bar shows a speech bubble instead of the title (the
+// form's bar names the question), its title on hover and to a screen reader. Under the bar, every one
+// of its messages and the box to reply in. Docked (dock.ts marks it `data-wp-docked`), it is the same
+// window, its messages scrolling in it, as in focus (style.css); the dock leaves a slim bar of its
+// own in its place. Its chevron, last in the bar, folds it to its bar and unfolds it
+// (src/client/page/window.ts).
+import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show } from 'solid-js'
 import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from './index'
 import type { ClientApi, Delivery, Mount, WpEvent } from '@bigmistqke/workpad'
@@ -73,15 +73,6 @@ function written(submit: WpEvent, choiceNames: string[]) {
     .map(([, v]) => String(v).trim())
     .join('\n\n')
 }
-
-/**
- * A listener on the element itself. Solid listens for its handlers (onClick) on the island's element,
- * and the messages and the box move out of it, to the dock's panel: what is in them listens on its own.
- */
-const on =
-  <K extends keyof HTMLElementEventMap>(type: K, fn: (e: HTMLElementEventMap[K]) => void) =>
-  (el: HTMLElement) =>
-    el.addEventListener(type, fn as EventListener)
 
 /**
  * Which chats the reader turned scrolling on for, by name, for as long as this page is open: a page
@@ -163,8 +154,8 @@ function Chat(props: ChatProps) {
       return d && (d.state === 'late' || (i === lastOwn && i > lastAgent)) ? { ...shown, delivery: d } : shown
     })
   })
-  // the boxes to write in: the window's, and its panel's in the dock once it has one
-  const boxes = new Set<HTMLTextAreaElement>()
+  // the box to write in
+  let box!: HTMLTextAreaElement
   // what the reader is typing, kept until it is sent: a reload, the page's tab sent elsewhere or the
   // chat drawn again loses nothing; per page and chat, as forms keep theirs (the path tells pages,
   // and on a shared server projects, apart)
@@ -182,14 +173,9 @@ function Chat(props: ChatProps) {
     // measure again: a value set from code fires no input event
     box.dispatchEvent(new Event('input'))
   }
-  // on the element itself: sending empties the box with an input event that doesn't bubble. The
-  // window's box and the panel's are one draft: what is typed in one is in the other too
+  // on the element itself: sending empties the box with an input event that doesn't bubble
   const restore = (el: HTMLTextAreaElement) => {
-    boxes.add(el)
-    el.addEventListener('input', () => {
-      keep(el.value)
-      for (const other of boxes) if (other !== el && other.value !== el.value) write(other, el.value)
-    })
+    el.addEventListener('input', () => keep(el.value))
     try {
       const text = localStorage.getItem(draftKey)
       if (text && !el.value) {
@@ -205,10 +191,9 @@ function Chat(props: ChatProps) {
   // placeholder stands there; one refused (not a picture a chat takes, too large) says so, and goes
   const uploading = new Set<Promise<void>>()
   let uploads = 0
-  /** Put `mark` in place of `old` in whichever box has it (the boxes are one draft); none: it was sent. */
+  /** Put `mark` in place of `old` in the box; not there: it was sent. */
   const swap = (old: string, mark: string) => {
-    const box = [...boxes].find(b => b.value.includes(old))
-    if (!box) return
+    if (!box.value.includes(old)) return
     const at = box.value.indexOf(old)
     const { selectionStart: start, selectionEnd: end } = box
     write(box, box.value.slice(0, at) + mark + box.value.slice(at + old.length))
@@ -262,11 +247,9 @@ function Chat(props: ChatProps) {
     if (text) {
       write(box, '')
       // the reader's own message always shows: the messages go to the newest, where they were scrolled
-      // up or not (the page's list, and the chat as the panel scrolls it)
+      // up or not
       const toEnd = () => {
         list.scrollTop = list.scrollHeight
-        const chat = box.closest<HTMLElement>('.wp-chat')
-        if (chat) chat.scrollTop = chat.scrollHeight
       }
       toEnd()
       requestAnimationFrame(toEnd)
@@ -296,7 +279,7 @@ function Chat(props: ChatProps) {
   let win: HTMLElement | undefined
   // the list of its messages, in the window: what scrolls on the page (not the box under it)
   let list!: HTMLElement
-  // whether the chat is in focus: it fills the view and scrolls (on the page; the docked panel's always does)
+  // whether the chat is in focus: it fills the view and scrolls (on the page; docked, it always does)
   const [focus, setFocus] = createSignal(false)
   const set = (on: boolean) => {
     win!.toggleAttribute('data-wp-focus', on)
@@ -311,8 +294,9 @@ function Chat(props: ChatProps) {
   }
   // In focus, the page around the chat is a second way to put it back, as a modal's backdrop is: over
   // it the button lights as when hovered, a click on it (its own thing still happens) and Esc end the
-  // focus. Not over the chat itself or the page's frame (header, bar, dock, toasts). Only while in focus.
-  const FRAME = '[data-wp-frame], .wp-nav, #wp-bar, #wp-dock, .wp-toasts'
+  // focus. Not over the chat itself or the page's frame (header, bar, toasts), nor over a docked chat.
+  // Only while in focus.
+  const FRAME = '[data-wp-frame], .wp-nav, #wp-bar, .wp-toasts, [data-wp-docked]'
   const outside = (e: Event) => e.target instanceof Element && !win!.contains(e.target) && !e.target.closest(FRAME)
   const awayOver = (e: Event) => {
     if (outside(e)) win!.setAttribute('data-wp-focus-hover', '')
@@ -370,28 +354,22 @@ function Chat(props: ChatProps) {
     if (on) document.dispatchEvent(new CustomEvent('wp-chat-focus', { detail: win }))
     // off, it is back at the newest message
   }
-  // the dock asks for the chat's view for its panel: drawn once, owned by this chat (so it goes when
-  // the chat goes), and given in the event's detail
-  const owner = getOwner()
-  let panelView: HTMLElement | undefined
+  // docked (the dock marks the window, src/client/page/dock.ts): its messages scroll in it
+  const docked = () => win!.hasAttribute('data-wp-docked')
   onSettled(() => {
-    const give = (e: Event) => {
-      panelView ??= runWithOwner(owner, () => view(true))
-      ;(e as CustomEvent<{ view?: HTMLElement }>).detail.view = panelView
-    }
-    win!.addEventListener('wp-chat-view', give)
     win!.dispatchEvent(new CustomEvent('wp-chat-window', { bubbles: true }))
     // its messages scroll: it opens at the newest, and keeps to it. On the page they scroll only
     // once the reader has turned it on (style.css), so the wheel scrolls the page over it
     // Expanded (`::chat{expand}`), they don't scroll on their own: the page does, and none of this
     // moves it. Below means below in the page then: its end under the view's
+    // Docked, an expanded chat scrolls in the dock as any does
     const scroller = list
     const marks = () => {
       scroller.toggleAttribute('data-wp-more', scroller.scrollTop > 2)
       // not at its end: the pill to the newest shows (style.css)
       scroller.toggleAttribute(
         'data-wp-below',
-        props.expand
+        props.expand && !docked()
           ? scroller.getBoundingClientRect().bottom - innerHeight > 40
           : scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 40,
       )
@@ -420,7 +398,21 @@ function Chat(props: ChatProps) {
       if (!shown || was) return
       scroller.scrollTop = kept.end ? scroller.scrollHeight : kept.top
     })
-    unfolds.observe(win!, { attributes: true, attributeFilter: ['open', 'data-wp-docked'] })
+    unfolds.observe(win!, { attributes: true, attributeFilter: ['open'] })
+    // Docked, and back: at the newest, as a chat opens; docked, out of focus (the dock is no place to
+    // fill the view from)
+    let wasDocked = docked()
+    const docks = new MutationObserver(() => {
+      if (wasDocked === docked()) return
+      wasDocked = docked()
+      if (wasDocked && win!.hasAttribute('data-wp-focus')) set(false)
+      requestAnimationFrame(() => {
+        scroller.scrollTop = scroller.scrollHeight
+        marks()
+      })
+    })
+    docks.observe(win!, { attributes: true, attributeFilter: ['data-wp-docked'] })
+    if (wasDocked) requestAnimationFrame(() => (scroller.scrollTop = scroller.scrollHeight))
     // folded to its bar by the reader (its details closed: src/client/page/window.ts)
     const folded = () => win instanceof HTMLDetailsElement && !win.open
     // the hint for Alt + wheel (style.css) shows while the pointer is over the chat window, where there is
@@ -512,7 +504,6 @@ function Chat(props: ChatProps) {
     return () => {
       document.removeEventListener('wp-chat-focus', other)
       if (win?.hasAttribute('data-wp-focus')) document.documentElement.removeAttribute('data-wp-chat-focused')
-      win?.removeEventListener('wp-chat-view', give)
       away(false)
       win?.removeEventListener('pointerenter', hintOn)
       win?.removeEventListener('pointerleave', hintOff)
@@ -520,6 +511,7 @@ function Chat(props: ChatProps) {
       removeEventListener('resize', marks)
       stop()
       unfolds.disconnect()
+      docks.disconnect()
       scroller.removeEventListener('scroll', remember)
     }
   })
@@ -529,20 +521,15 @@ function Chat(props: ChatProps) {
   // the first of them: a line above it says where the new messages begin, until they are read
   const firstUnread = createMemo(() => unreadHere()[0]?.id)
 
-  /**
-   * The messages and the box: in the window, and drawn again for its panel in the dock (`panel`).
-   * The window's are what a link goes to (their ids); the panel's say which message each is in
-   * `data-wp-id`, so a jump to one of a docked chat lands there (dock.ts).
-   */
-  const view = (panel: boolean) => {
-    let box!: HTMLTextAreaElement
+  /** The messages and the box, in the window. */
+  const view = () => {
     return (
       // a div, not a form: forms don't nest, and the box has no name, so it is never part of an answer
       <div class="wp-chat" data-under-form={props.form ? '' : undefined}>
         {/* keyed by id: a new message adds its own element and leaves the others be (the list is
             built anew on every event, so by identity each message would be drawn again, and its
             markdown with it, moving the page under the reader) */}
-        <div class="wp-chat-messages" ref={el => !panel && (list = el)}>
+        <div class="wp-chat-messages" ref={el => (list = el)}>
           <For each={messages()} keyed={m => m.id}>
             {m => (
               // the reader's messages on the right, the agent's on the left
@@ -557,13 +544,13 @@ function Chat(props: ChatProps) {
                     </div>
                   )}
                 </Show>
-                <Show when={!panel && m().id === firstUnread()}>
+                <Show when={m().id === firstUnread()}>
                   <div class="wp-chat-since" role="separator">
                     <span>new</span>
                   </div>
                 </Show>
                 <div
-                  id={m().sending || panel ? undefined : `message:${m().id}`}
+                  id={m().sending ? undefined : `message:${m().id}`}
                   data-wp-id={m().sending ? undefined : m().id}
                   class="wp-chat-message"
                   data-from={m().from}
@@ -586,7 +573,7 @@ function Chat(props: ChatProps) {
                       )}
                     </Show>
                   </span>
-                  <Bubble text={m().text} event={m().event} quiet={panel} />
+                  <Bubble text={m().text} event={m().event} />
                   <Show when={m().delivery}>
                     {d => (
                       <span class="wp-chat-delivery" role="status" data-wp-delivery={d().state}>
@@ -600,70 +587,64 @@ function Chat(props: ChatProps) {
           </For>
           {/* to the newest message, shown while the list is not at its end (style.css); it moves the
             list in code, which works whether it scrolls for the reader or not; an expanded chat's
-            moves the page, its end below the view's */}
-          <Show when={!panel}>
-            <button
-              type="button"
-              class="wp-chat-latest"
-              title="To the newest message"
-              aria-label={fresh() ? `To the newest message, ${fresh()} new` : 'To the newest message'}
-              data-unread={fresh() ? '' : undefined}
-              onClick={() => {
-                const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
-                if (!props.expand) return list.scrollTo({ top: list.scrollHeight, behavior })
-                // expanded: the page goes down to the chat's end, its box just above the page's bar
-                const end = list.parentElement!.getBoundingClientRect().bottom
-                const bar = document.querySelector<HTMLElement>('#wp-bar')?.getBoundingClientRect()
-                const clear = bar && bar.height ? innerHeight - bar.top + 8 : 0
-                scrollTo({ top: scrollY + end - innerHeight + clear, behavior })
-              }}
-            >
-              {fresh() ? `↓ ${fresh()} new` : '↓'}
-            </button>
-          </Show>
+            moves the page, its end below the view's (docked, its list) */}
+          <button
+            type="button"
+            class="wp-chat-latest"
+            title="To the newest message"
+            aria-label={fresh() ? `To the newest message, ${fresh()} new` : 'To the newest message'}
+            data-unread={fresh() ? '' : undefined}
+            onClick={() => {
+              const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+              if (!props.expand || docked()) return list.scrollTo({ top: list.scrollHeight, behavior })
+              // expanded: the page goes down to the chat's end, its box just above the page's bar
+              const end = list.parentElement!.getBoundingClientRect().bottom
+              const bar = document.querySelector<HTMLElement>('#wp-bar')?.getBoundingClientRect()
+              const clear = bar && bar.height ? innerHeight - bar.top + 8 : 0
+              scrollTo({ top: scrollY + end - innerHeight + clear, behavior })
+            }}
+          >
+            {fresh() ? `↓ ${fresh()} new` : '↓'}
+          </button>
         </div>
         <div class="wp-chat-input">
           <textarea
-            ref={[
-              el => (box = el),
-              autosize({ maxRows: 10 }),
-              restore,
-              // Enter sends, Shift+Enter starts a new line; not while an input method is composing
-              on('keydown', e => {
-                if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-                  e.preventDefault()
-                  post(box)
-                }
-              }),
-              // a picture pasted or dropped: uploaded, and named in the text where the cursor is
-              on('paste', e => {
-                const files = filesOf(e.clipboardData)
-                if (!files.length) return
+            ref={[el => (box = el), autosize({ maxRows: 10 }), restore]}
+            // Enter sends, Shift+Enter starts a new line; not while an input method is composing
+            onKeyDown={(e: KeyboardEvent) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
                 e.preventDefault()
-                attach(box, files)
-              }),
-              on('dragover', e => {
-                if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
-              }),
-              on('drop', e => {
-                const files = filesOf(e.dataTransfer)
-                if (!files.length) return
-                e.preventDefault()
-                box.focus()
-                attach(box, files)
-              }),
-            ]}
+                post(box)
+              }
+            }}
+            // a picture pasted or dropped: uploaded, and named in the text where the cursor is
+            onPaste={(e: ClipboardEvent) => {
+              const files = filesOf(e.clipboardData)
+              if (!files.length) return
+              e.preventDefault()
+              attach(box, files)
+            }}
+            onDragOver={(e: DragEvent) => {
+              if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
+            }}
+            onDrop={(e: DragEvent) => {
+              const files = filesOf(e.dataTransfer)
+              if (!files.length) return
+              e.preventDefault()
+              box.focus()
+              attach(box, files)
+            }}
             rows={1}
             placeholder={props.form ? 'Ask about this question' : 'Write a message'}
           />
-          <button type="button" ref={on('click', () => post(box))}>
+          <button type="button" onClick={() => post(box)}>
             {props.form ? 'Ask' : 'Send'}
           </button>
           <Show when={state() === 'open'}>
             <button
               type="button"
               class="wp-chat-settle"
-              ref={on('click', () => settle(box))}
+              onClick={() => settle(box)}
               title="Settle this question; what is in the box says how"
             >
               Settle
@@ -674,7 +655,7 @@ function Chat(props: ChatProps) {
     ) as HTMLElement
   }
   // its messages and box where it is
-  const home = view(false)
+  const home = view()
 
   // the page's window (base.css .wp-window): on its own, a framed window; in a form, a band across
   // the form's window, edge to edge. A <details> (.wp-fold), its bar the summary: the browser folds
@@ -713,9 +694,6 @@ function Chat(props: ChatProps) {
               innerHTML={CHAT_ICON}
             />
           </Show>
-          {/* docked: what is left of it here says where it is (shown while dock.ts marks the
-            window `data-wp-docked`); a click on the bar brings it back */}
-          <span class="wp-chat-docked-note">in the dock</span>
         </span>
         {/* how many are unread: the badge (base.css .wp-unread-badge), left of the ↘ */}
         <Show when={fresh()}>{n => <span class="wp-unread-badge">{n()}</span>}</Show>
@@ -758,7 +736,7 @@ if (typeof document !== 'undefined' && !document.documentElement.hasAttribute('d
 }
 
 /** A message: the reader's as markdown; the agent's as a small page, every block and all (Api.message). */
-function Bubble(props: { text: string; event?: WpEvent; quiet?: boolean }) {
+function Bubble(props: { text: string; event?: WpEvent }) {
   const wp = useWorkpad()
   // already rendered: drawn at once, so a chat drawn anew shows no raw text meanwhile
   const md = createMemo(() =>
@@ -769,15 +747,13 @@ function Bubble(props: { text: string; event?: WpEvent; quiet?: boolean }) {
   // the agent edited it (`workpad edit`: the same message, new text): the page marks it new until
   // the reader has seen it, as a changed block on the page. Compared with the text it showed, not
   // `defer`: the effect runs again as what it reads settles after mount, with the same text, and
-  // that is no edit (it marked every message new, the reader's own too). Said by the window's
-  // only (`quiet` in the panel's), so an edit is new once
+  // that is no edit (it marked every message new, the reader's own too)
   let el: HTMLElement | undefined
   let shown: string | undefined
   createEffect(
     () => props.text,
     text => {
-      if (shown !== undefined && text !== shown && !props.quiet)
-        el?.dispatchEvent(new CustomEvent('wp-changed', { bubbles: true }))
+      if (shown !== undefined && text !== shown) el?.dispatchEvent(new CustomEvent('wp-changed', { bubbles: true }))
       shown = text
     },
   )
@@ -831,7 +807,8 @@ function Gone() {
     }
   })
   async function remove(name: string) {
-    if (!confirm(`Remove the chat ${name}? Its messages, and the answers to the forms in them, go from the log.`)) return
+    if (!confirm(`Remove the chat ${name}? Its messages, and the answers to the forms in them, go from the log.`))
+      return
     const res = await fetch(wp.url('/api/chat/prune'), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

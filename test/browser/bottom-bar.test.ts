@@ -205,7 +205,7 @@ test(
       }),
     )
     assert.equal(await page.locator('form[name=strategy] .wp-chat-message.wp-chat-fresh').count(), 2, 'its new marked')
-    assert.equal(await page.locator('#wp-dock').count(), 0, 'nothing docked')
+    assert.equal(await page.locator('[data-wp-docked]').count(), 0, 'nothing docked')
     await shoot(page, 'row-clicked')
 
     // a line's ↘ (on hover) docks its chat, as the chat's own ↘ does; again, it goes back
@@ -213,19 +213,19 @@ test(
     await panel.locator('.wp-outline-line[data-form=strategy]').hover()
     await panel.locator('.wp-outline-dock[data-dock=strategy]').click()
     assert.ok(await panel.isHidden(), 'the panel closes on the dock')
-    await page.locator('#wp-dock[data-chat=strategy]').waitFor()
-    // ☰ open over the corner: the docked chat waits under it
+    await page.locator('[data-wp-docked][data-chat=strategy]:popover-open').waitFor()
+    // ☰ open over the corner: drawn above the docked chat, which stays
     await menu.click()
-    assert.ok(await page.locator('#wp-dock').isHidden(), 'the dock waits under ☰')
+    assert.equal(await page.locator('[data-wp-docked]:popover-open').count(), 1, 'the dock under ☰')
     assert.equal(await panel.locator('.wp-outline-dock[data-dock=strategy]').getAttribute('aria-pressed'), 'true')
     await panel.locator('.wp-outline-dock[data-dock=strategy]').click()
-    await until('back on the page', async () => (await page.locator('#wp-dock').count()) === 0 || null)
+    await until('back on the page', async () => (await page.locator('[data-wp-docked]').count()) === 0 || null)
     assert.deepEqual(errors, [])
   },
 )
 
 test(
-  'docking on request: one chat in the panel above the bar, its place says so; ✕ puts it back',
+  'docking on request: one chat lifted above the bar, its place says so; ✕ puts it back',
   { timeout: 60000 },
   async t => {
     const { proj, page, errors } = await setUp(t)
@@ -235,7 +235,7 @@ test(
     const strategy = page.locator('form[name=strategy] .wp-chat-window')
     const naming = page.locator('form[name=naming] .wp-chat-window')
     await strategy.locator('.wp-chat-message').first().waitFor()
-    const dock = page.locator('#wp-dock')
+    const dock = page.locator('[data-wp-docked]:popover-open')
     assert.ok(await dock.isHidden(), 'nothing docks by itself')
     say(proj, 'w', 'strategy', 'And another thought.')
     await until('it arrives', async () => (await strategy.locator('.wp-chat-message').count()) === 2 || null)
@@ -244,10 +244,13 @@ test(
     await strategy.locator('[data-wp-dock]').click()
     await dock.waitFor({ state: 'visible' })
     assert.equal(await dock.getAttribute('data-chat'), 'strategy')
-    assert.equal(await dock.locator('.wp-window-title').textContent(), 'Which strategy?')
-    assert.equal(await dock.locator('.wp-chat-message').count(), 2, 'every message')
-    assert.ok(await strategy.locator('.wp-chat-docked-note').isVisible(), '"in the dock" where it was')
-    assert.ok(await strategy.locator('.wp-chat-home').isHidden(), 'its messages only in the dock')
+    assert.equal(
+      await dock.locator(':scope > .wp-window-bar > .wp-window-name').evaluate(el => getComputedStyle(el, '::before').content),
+      '"Which strategy?"',
+    )
+    assert.equal(await dock.locator('.wp-chat-message:visible').count(), 2, 'every message')
+    assert.ok(await page.locator('form[name=strategy] .wp-dock-place').isVisible(), '"in the dock" where it was')
+    assert.match(await page.locator('form[name=strategy] .wp-dock-place').innerText(), /in the dock/)
     // it stays while the page scrolls
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
     assert.ok(await dock.isVisible())
@@ -263,16 +266,23 @@ test(
     const gap = await page.evaluate(
       () =>
         document.getElementById('wp-bar')!.getBoundingClientRect().top -
-        document.getElementById('wp-dock')!.getBoundingClientRect().bottom,
+        document.querySelector('[data-wp-docked]:popover-open')!.getBoundingClientRect().bottom,
     )
     assert.ok(gap >= 0 && gap < 30, `above the bar (${gap})`)
 
-    // ☰ hides it while open
+    // ☰ open is drawn above it (the top layer's order); Esc closes ☰, not the dock
     await page.click('#wp-bar .wp-bar-menu')
     await page.locator('#wp-outline').waitFor({ state: 'visible' })
-    assert.ok(await dock.isHidden(), 'under ☰')
+    const covered = await page.evaluate(() => {
+      const o = document.getElementById('wp-outline')!.getBoundingClientRect()
+      const d = document.querySelector('[data-wp-docked]')!.getBoundingClientRect()
+      const x = Math.max(o.left, d.left) + 5
+      const y = Math.max(o.top, d.top) + 5
+      return !!document.elementFromPoint(x, y)?.closest('#wp-outline')
+    })
+    assert.ok(covered, 'under ☰')
     await page.keyboard.press('Escape')
-    assert.ok(await dock.isVisible(), 'back once ☰ closes')
+    assert.ok(await dock.isVisible(), 'still docked once ☰ closes')
 
     // another replaces it; the first back in its place
     await naming.locator('[data-wp-dock]').click()
@@ -284,12 +294,12 @@ test(
     await dock.waitFor({ state: 'visible' })
     assert.equal(await dock.getAttribute('data-chat'), 'naming')
     // its slim bar brings it back; so does ✕
-    await naming.locator('.wp-window-bar').click()
+    await page.locator('form[name=naming] .wp-dock-place').click()
     assert.ok(await dock.isHidden())
     assert.ok(await naming.locator('.wp-chat-home').isVisible())
     await naming.locator('[data-wp-dock]').click()
     await dock.waitFor({ state: 'visible' })
-    await dock.locator('.wp-chat-panel-close').click()
+    await dock.locator('.wp-dock-close').click()
     assert.ok(await dock.isHidden())
     assert.deepEqual(errors, [])
   },
@@ -330,7 +340,7 @@ test(
       () => proj.events().find(e => e.data?.text === 'Agreed, keep them' && e.data.chat === 'serif') ?? null,
     )
     await until('shown', async () => (await win.locator('.wp-chat-message').count()) === 2 || null)
-    assert.ok(await page.locator('#wp-dock').isHidden(), 'no dock needed')
+    assert.equal(await page.locator('[data-wp-docked]').count(), 0, 'no dock needed')
     assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-folded')), 'still folded after sending')
     // its bar again folds it
     await win.locator('.wp-window-bar').click({ position: { x: 20, y: 10 } })
@@ -338,11 +348,11 @@ test(
     assert.ok(await bar.isVisible())
     // its ↘ still docks it
     await bar.locator('.wp-folded-chat-dock').click()
-    await page.locator('#wp-dock').waitFor({ state: 'visible' })
+    await page.locator('[data-wp-docked]:popover-open').waitFor({ state: 'visible' })
     assert.ok(await bar.locator('.wp-chat-docked-note').isVisible(), '"in the dock"')
     // the bar brings it back, under the question
     await bar.locator('.wp-folded-chat-open').click()
-    assert.ok(await page.locator('#wp-dock').isHidden())
+    assert.equal(await page.locator('[data-wp-docked]').count(), 0)
     await win.locator('textarea').waitFor({ state: 'visible' })
     assert.deepEqual(errors, [])
   },

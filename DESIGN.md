@@ -587,13 +587,13 @@ an image, a video and a frame are themselves, and in a window when asked:
 the window was theirs before, with `bare` to leave it out.
 
 Workpad's boxes are one window. A `:window` (and `compose=window`), a chat,
-a form, open or finished, and the docked chat's panel share one frame
+docked or not, and a form, open or finished, share one frame
 and one set of classes (`.wp-window` in `base.css`): a bar on top with a
 title (in one face for every window, the serif at the text's size, a
 variable: `--wp-window-title-font`; ☰ and the dock name chats in it too), a state ("● unanswered") or a chat's unread badge,
 and icons flush right with nothing around them, among them a place
 (`.wp-window-buttons`) for the buttons other plugins offer on the window
-(the dock's ↘, see the chat below); a body; bars at its foot
+(the dock's ↘, ↖ and ✕, see the chat below); a body; bars at its foot
 for what hangs off it (a finished form's chats); and a band, a window
 drawn across the one it is in, edge to edge (a chat in a form). Each was
 designed on its own before, with its own copy of the bar, and they had
@@ -714,12 +714,12 @@ Chromium:
 | behaviour | HTML / ARIA | state |
 |---|---|---|
 | folding a window | `<details>` / `<summary>` (a button in the summary doesn't toggle it) | done: an open form's and a chat's window, also in a chat message |
-| a link or Find opening what hides its target | `hidden="until-found"` + `beforematch` | done for tabs and folded windows; `same-height` tabs, a finished question and the redirects (dock, comment badges) still use `wp-reveal` |
+| a link or Find opening what hides its target | `hidden="until-found"` + `beforematch` | done for tabs and folded windows; `same-height` tabs, a finished question and the comment badges' redirect still use `wp-reveal` |
 | a button acting on another element | `command` / `commandfor` (invoker commands) | done: the dock's ↘, a `<template data-wp-window-button>` (see Pages), and ☰'s and a finished question's ↘, `--dock` and `--undock` sent to a chat's window |
 | a window and its title | `<section aria-labelledby>`, its bar a `<header>` | to do: the core reads `.wp-window-title` |
 | a chat: lines added at the end, in order | `role="log"`, each message an `<article>` | to do: `.wp-chat` checks in reading and progress |
 | a finished question kept open while its chat is written in | `aria-busy` on what is being written in | to do: `writing()` in waiting.ts reaches into the chat's box |
-| a docked chat | `popover` + `:popover-open`, in the top layer (not under `display: none`) | to do: dock.ts keeps a second drawing of the chat |
+| a docked chat | `popover` + `:popover-open`, in the top layer (not under `display: none`) | done: the chat's own window, `popover="manual"`, the way to it kept drawn where its place is hidden |
 | the chat box typed in before a reload gets the keyboard back | `autofocus` | to do: the chat case in place.ts |
 | ☰'s lines | headings and labelled regions (landmarks) | to do: the chat half of `outline.ts` |
 | tabs, lightbox | `role=tablist/tab/tabpanel`, `<dialog>` | to do |
@@ -768,7 +768,7 @@ on data attributes:
 
 | | promise | examples |
 |---|---|---|
-| hooks: data attributes | documented, changed only as a breaking change | `data-block="chat"` on every block, `data-wp-frame="header"`, `"bar"`, `"outline"`, `"dock"`, `"toasts"`, `"dock-button"`, `"gone"` |
+| hooks: data attributes | documented, changed only as a breaking change | `data-block="chat"` on every block, `data-wp-frame="header"`, `"bar"`, `"outline"`, `"toasts"`, `"dock-button"`, `"gone"` |
 | class names: a structure | predictable from where they come from, not frozen | `wp-<plugin>-<part>` for a plugin's markup (`wp-chat-bubble`, `wp-form-option`), `wp-frame-<part>` for the frame, `wp-<name>` only for a short list of shared pieces (`wp-window`, `wp-window-bar`, `wp-count-pill`) |
 
 A page update keeps an element's `data-wp-*` attributes but not its
@@ -1543,19 +1543,22 @@ interface above; in the browser, the page module (`src/client/page/`).
    necessity for any long talk.
 
    Docking is something the reader asks for, sometimes handy, never
-   needed: ↘ lifts the chat into one panel above the page's bar at the
-   bottom right (`src/client/page/dock.ts`), which stays while the page
+   needed: ↘ lifts the chat's window to the bottom right, above the page's
+   bar (`src/client/page/dock.ts`), where it stays while the page
    scrolls, to keep talking while reading elsewhere (say, while the agent
    adds sketches further up). Its place in the page is a slim bar, "in
    the dock"; a click on it, or ↘ again, brings it back, as does the
-   panel's ✕. One chat at a time: docking another puts the first back. The
+   docked window's ✕; its ↖ brings it back and goes there. One chat at a
+   time: docking another puts the first back. The
    ↘ is the dock's, not the chat's. The chat used to draw it and send the
    dock an event, so the chat knew the dock and the dock the chat's
    markup. Now the chat's window only says it can be docked
    (`data-wp-dockable`, a capability it states, as HTML's `draggable`
    does), and the dock renders its ↘ once on the page as a window button,
    `<template data-wp-window-button for="[data-wp-dockable]">`
-   (`src/pages/dock.ts`). The page copies each such template into the bar
+   (`src/pages/dock.ts`), and its ↖ and ✕ as another, for the docked
+   window (`for="[data-wp-dockable][data-wp-docked]"`, `--undock-to` and
+   `--undock`). The page copies each such template into the bar
    (`.wp-window-buttons`) of every window its `for` matches
    (`src/client/page/window-buttons.ts`), setting each `commandfor` in it
    to the window's id, so the button is an invoker command (`--dock`)
@@ -1575,25 +1578,53 @@ interface above; in the browser, the page module (`src/client/page/`).
    every chat, and docking on its own when a message was asked for: a
    second flow beside the page, two speech bubbles in two corners. When
    the agent writes, nothing opens. Which chat is docked is kept per page
-   in localStorage. The panel is fixed to the window, not a box in the
-   scrolling page, so there is no wheel to fight over; its messages scroll
-   inside it with `overscroll-behavior: contain`. It draws the chat's
-   messages and box a second time, from the same messages: the chat's
-   island hands the dock that drawing (`wp-chat-view`), made under its own
-   owner, so it goes when the chat does. The two boxes are one draft. The
-   window's drawing keeps the ids a link goes to; the panel's marks each
-   message `data-wp-id`, and only the window's says an edited message is
-   new. What is in it listens on its own elements (Solid listens for its
-   handlers on the island's element, which the panel is outside of). The
-   panel sits in `#wp-root`, after the content, so the core's forms and
-   anchors hold in it too. A link, a pill or a jump to a message of the
-   docked chat sends it `wp-reveal`, which says, in the event's detail, to
-   go to the panel's drawing of the message instead; `jumpTo()` scrolls
-   the panel to it, leaving the page where it is.
+   in localStorage, by the window's name.
 
-   A chat's messages on the page and the panel keep to the newest message
-   the same way (`src/client/follow.ts`): while the reader is at the
-   bottom, what comes in or grows keeps them there.
+   The docked chat is its own window, lifted into the browser's top layer:
+   the dock marks it `data-wp-docked`, makes it `popover="manual"` and
+   calls `showPopover()` on it; undocked, `hidePopover()` and the
+   attribute goes (a closed popover is `display: none`). Where it sits and
+   how large it is is CSS (`.wp-window[data-wp-docked]:popover-open`). It
+   stays where it is in the DOM, so its messages, its box and draft, its
+   unread marks, its focus and every link to a message in it are the
+   window's own, and nothing else has to know it moved. It used to be drawn
+   a second time in a panel of the dock's (`#wp-dock`): the chat's island
+   handed the dock that drawing (`wp-chat-view`), the two boxes shared one
+   draft, a jump to a message of the docked chat was redirected to the
+   copy by `wp-reveal`, `jumpTo()` had a branch for the panel, and ☰ hid
+   the panel while it was open. All of that went with the copy. The top
+   layer orders what is in it by when it was opened, so ☰'s panel, a
+   popover opened after the dock, is drawn above it; so is the lightbox,
+   now a popover too. As a manual popover, Esc and a click outside leave
+   it docked. A jump to something in an open popover shows only what
+   hides it inside the popover, and moves only what scrolls in it
+   (`src/client/scroll.ts`), the page left still.
+
+   The top layer ignores what an ancestor does to its place (a
+   `transform`, which a wide block has, `overflow`), but not an ancestor
+   that hides what it holds: under one with no box (`display: none`) or
+   whose content is skipped (a closed `<details>`, a part hidden until
+   found) a popover is not drawn. A chat can be in all of those: a folded
+   details, a tab not showing, a finished question (whose form hides all
+   but its card), the folded place for what is no longer on the page. So
+   the dock marks every ancestor of the docked window
+   (`data-wp-dock-path`), and where one of those hides it, base.css draws
+   that way with no box of its own (`display: contents`, a closed
+   details' `::details-content` shown, `content-visibility: visible`) and
+   hides everything beside it: the place looks as it did. A tab hidden by
+   `visibility` (`same-height`) needs nothing: the window says `visibility:
+   visible`. A window the reader folded shows whole while docked
+   (`page/window.ts` keeps its fold for when it is back). In its place the
+   dock leaves a slim bar of its own (`.wp-dock-place`), hidden with the
+   rest where its place is hidden; a finished question has its own bar for
+   the chat, which says "in the dock". The page's patch leaves an island's
+   children alone, so the window and the slim bar beside it stay; where
+   the browser takes the island out and puts it back (no `moveBefore`),
+   the dock shows the window again after the patch.
+
+   A chat's messages keep to the newest message (`src/client/follow.ts`),
+   on the page and in the dock: while the reader is at the bottom, what
+   comes in or grows keeps them there.
 
    On the page a chat shows a glimpse of its messages (`--wp-chat-glimpse`),
    scrolled inside that box once the reader puts it in focus or with Alt
@@ -1704,10 +1735,9 @@ interface above; in the browser, the page module (`src/client/page/`).
    messages marked. It was the page's structure first: sections in small
    capitals that weren't links, two type systems and indents that didn't
    line up. The panel is the browser's own popover (auto), so Esc
-   and a click outside close it with no script of ours; while it is open
-   the docked chat waits under it, a CSS rule
-   (`:root:has(.wp-outline:popover-open) .wp-chat-panel`), not a call
-   from ☰ into the dock. These pills used to be toasts in the
+   and a click outside close it with no script of ours; opened after the
+   docked chat, which is a popover too, it is drawn above it by the
+   browser, with no rule or call between them. These pills used to be toasts in the
    top-right corner, and the bottom right the dock's: two places, two
    speech bubbles.
 

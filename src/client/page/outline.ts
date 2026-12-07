@@ -20,8 +20,7 @@
 // back, as the chat's own ↘ on the page does: it is a button that sends `--dock` to the chat's window
 // (dock.ts takes it), and whether the chat is docked is read off its window (`data-wp-docked`). The
 // panel closes on a pick. It is the browser's own popover (auto): Esc and a click outside close it.
-// While it is open the docked chat waits under it (base.css hides the dock while this is
-// `:popover-open`).
+// Opened after the docked chat, which is a popover too (dock.ts), it is drawn above it.
 import type { Api, FormState } from '../../define.ts'
 import { html, raw } from '../../html.ts'
 import { CHAT_ICON, QUESTION_ICON } from '../../icons.ts'

@@ -10,9 +10,11 @@
 // hidden until found (`hidden="until-found"`) where it can be: the browser itself shows it for
 // Find-in-page and a #fragment, and `reveal` the same way, both telling its owner by `beforematch`.
 // The rest is told by `wp-reveal`: a closed details (a window folded to its bar is one:
-// page/window.ts), a finished question's chat (page/waiting.ts), a docked chat's message
-// (page/dock.ts). Something drawn after the page (a chat's messages) is waited
-// for a moment. The page's own hashes (`#wp-waiting`) are left to theirs.
+// page/window.ts), a finished question's chat (page/waiting.ts). What is in the top layer (an open
+// popover: the docked chat, page/dock.ts) is drawn whatever hides its place: only what hides it
+// inside the popover is shown, and it is gone to where it is, the page left still. Something drawn
+// after the page (a chat's messages) is waited for a moment. The page's own hashes (`#wp-waiting`)
+// are left to theirs.
 
 import { untilFound } from './dom'
 
@@ -99,19 +101,24 @@ export function scrollToTarget(root: ParentNode, where: string): boolean {
  * each, the innermost first, so its owner can show it its own way, and its `hidden` goes. What hides
  * it otherwise (a folded window, a finished question, tabs of the same height) is told by `wp-reveal`
  * from it, which bubbles; so is what can say where to
- * go instead, in the event's detail (`to`: a docked chat's message drawn in its panel, page/dock.ts;
- * a comment's badge in the margin, plugins/comments).
+ * go instead, in the event's detail (`to`: a comment's badge in the margin, plugins/comments). In an
+ * open popover (the docked chat, page/dock.ts), only what is inside it: what hides its place outside
+ * doesn't hide it, and stays as it is.
  */
 export function reveal(target: HTMLElement): HTMLElement {
+  const top = target.closest<HTMLElement>(':popover-open')
   const hiding: HTMLElement[] = []
-  for (let el: HTMLElement | null = target; el; el = el.parentElement)
+  for (let el: HTMLElement | null = target; el && el !== top?.parentElement; el = el.parentElement)
     if (untilFound(el)) hiding.push(el)
   for (const el of hiding) {
     el.dispatchEvent(new Event('beforematch', { bubbles: true }))
     el.removeAttribute('hidden')
   }
   const detail: { to?: HTMLElement } = {}
+  const stop = (e: Event) => e.stopPropagation()
+  top?.addEventListener('wp-reveal', stop)
   target.dispatchEvent(new CustomEvent('wp-reveal', { bubbles: true, detail }))
+  top?.removeEventListener('wp-reveal', stop)
   return detail.to ?? target
 }
 
@@ -135,18 +142,23 @@ function toFound(found: HTMLElement | null): boolean {
  */
 export function jumpTo(el: HTMLElement) {
   const target = reveal(el)
+  // in an open popover (the docked chat): the details inside it only
+  const lifted = target.closest<HTMLElement>(':popover-open')
   for (
     let d = (target.tagName === 'SUMMARY' ? target.parentElement?.parentElement : target)?.closest('details');
-    d;
+    d && (!lifted || lifted.contains(d));
     d = d.parentElement?.closest('details')
   )
     d.open = true
   target.dispatchEvent(new CustomEvent('wp-jump', { bubbles: true }))
-  // in the docked chat's panel (page/dock.ts): at the top of the panel's messages, the page left
-  // where it is
-  const scroller = target.closest('.wp-chat-panel') && target.closest<HTMLElement>('.wp-chat-panel-body > *')
-  if (scroller) {
-    scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8
+  // in an open popover: it is where it is, above the page; what scrolls in it (a docked chat's
+  // messages) brings the target to its top, the page left still
+  if (lifted) {
+    for (let box = target.parentElement; box && lifted.contains(box); box = box.parentElement)
+      if (box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY)) {
+        box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top - 8
+        break
+      }
     return flash(target)
   }
   target.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })

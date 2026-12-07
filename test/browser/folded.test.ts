@@ -27,7 +27,7 @@ const say = (proj: Project, page: string, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 /** The docked chat, or none. */
-const docked = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('#wp-dock:not([hidden])')?.dataset.chat ?? '')
+const docked = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('[data-wp-docked]:popover-open')?.dataset.chat ?? '')
 
 /** What a bar reads, as shown. */
 const reads = async (el: { innerText(): Promise<string> }) => (await el.innerText()).replace(/\s+/g, '')
@@ -151,11 +151,11 @@ test(
     // the ↘: into the dock, lit; the form stays decided
     await bar.locator('.wp-folded-chat-dock').click()
     await until('docked', async () => (await docked(page)) === 'go' || null)
-    assert.equal(await page.locator('#wp-dock .wp-chat-message').count(), 3)
+    assert.equal(await page.locator('[data-wp-docked]:popover-open .wp-chat-message:visible').count(), 3)
     assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-folded')), 'the form stays decided')
     assert.notEqual(await lit(), unlit, 'lit while in the dock')
     assert.equal(await reads(bar), '3messagesinthedock↘', 'it says where the chat is')
-    await page.locator('#wp-dock .wp-chat-panel-close').click()
+    await page.locator('[data-wp-docked]:popover-open .wp-dock-close').click()
 
     // the chevron unfolds it: the form again, its answer in it, with its chat window (its last
     // messages and the box) at its foot

@@ -375,7 +375,7 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
   // An element the patch moves keeps its state where the browser can move it (moveBefore), but
   // elsewhere (Safari) it is taken out of the page for a moment and forgets how far it was scrolled
   // (a chat's message list, a code block): so what is scrolled is noted here and put back below,
-  // before anything is drawn. The dock's panel is outside `main` and not patched.
+  // before anything is drawn.
   const scrolled: { el: Element; top: number; left: number; bottom: boolean }[] = []
   for (const el of main.querySelectorAll('*'))
     if (el.scrollTop || el.scrollLeft)
@@ -544,7 +544,7 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   // the islands of an agent's chat message (Api.message): mounted like the page's own once it is in
   document.addEventListener('wp-islands', e => Object.assign(islands, (e as CustomEvent).detail))
   // what changed in place (an agent's message, edited): new until seen, as a changed block is; from
-  // the root, as a chat's messages can be in the dock after the content (dock.ts)
+  // the root, as a chat's messages can be after the content (what is no longer on the page)
   root.addEventListener('wp-changed', e => markChanged(e.target as Element))
   api = { ...core, theme: currentTheme }
   const isDir = handle.kind === 'pages' || handle.kind === 'folder'
@@ -583,7 +583,7 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   trackWindowButtons(core)
   // what is no longer on the page, after its content: shown while a plugin lists something in it
   trackGone(root)
-  // the bar at the bottom right: what waits (above), ☰ for the page's contents, the docked chat
+  // the bar at the bottom right: what waits (above), ☰ for the page's contents; the docked chat above it
   if (!isDir) {
     trackDock(main, core)
     trackOutline(main, core)

@@ -37,7 +37,7 @@ export interface CycleOptions {
   when?: () => boolean
 }
 
-/** Where an element is, top to bottom: one with no box (a docked chat's, a finished question's) goes last. */
+/** Where an element is, top to bottom: one with no box (a finished question's chat) goes last. */
 export const topOf = (el: Element) => (el.getClientRects().length ? el.getBoundingClientRect().top : Infinity)
 
 export function cycle(

@@ -21,12 +21,13 @@ test('a template marked data-wp-window-button is copied into the bars its `for` 
   const table = page.locator('.wp-window:has(> .wp-window-bar .wp-window-title:text-is("A table"))')
   await until('the chat drawn', () => chat.count())
 
-  // the dock's template, rendered once by the server, outside the content
+  // the dock's templates, rendered once by the server, outside the content: ↘ for a window that can
+  // be docked, ↖ and ✕ for the docked one
   const template = await page.evaluate(() => {
-    const all = document.querySelectorAll<HTMLTemplateElement>('template[data-wp-window-button]')
-    return { count: all.length, for: all[0]?.getAttribute('for'), inMain: !!all[0]?.closest('#wp-main') }
+    const all = [...document.querySelectorAll<HTMLTemplateElement>('template[data-wp-window-button]')]
+    return { for: all.map(t => t.getAttribute('for')), inMain: all.some(t => !!t.closest('#wp-main')) }
   })
-  assert.deepEqual(template, { count: 1, for: '[data-wp-dockable]', inMain: false })
+  assert.deepEqual(template, { for: ['[data-wp-dockable]', '[data-wp-dockable][data-wp-docked]'], inMain: false })
 
   // the chat says it can be docked and gets ↘ in its bar's buttons, naming it; the table's window doesn't
   assert.equal(await chat.getAttribute('data-wp-dockable'), '')
@@ -60,14 +61,17 @@ test('a template marked data-wp-window-button is copied into the bars its `for` 
   await until('the pin gone', async () => (await pin.count()) === 0 || null)
   assert.equal(await dockButton.count(), 1, '↘ stays')
 
-  // a press on ↘ docks the chat; again, it is back
+  // a press on ↘ docks the chat, whose bar then has the dock's ↖ and ✕ (their own template, for a
+  // docked window); ✕ puts it back, and they go
   await dockButton.click()
-  await page.locator('#wp-dock').waitFor({ state: 'visible' })
-  assert.equal(await page.locator('#wp-dock').getAttribute('data-chat'), 'notes')
+  await page.locator('[data-wp-docked]:popover-open').waitFor({ state: 'visible' })
+  assert.equal(await page.locator('[data-wp-docked]:popover-open').getAttribute('data-chat'), 'notes')
   assert.equal(await dockButton.getAttribute('aria-pressed'), 'true')
   assert.equal(await chat.getAttribute('data-wp-docked'), '')
-  await dockButton.click()
+  assert.equal(await chat.locator('.wp-dock-close').getAttribute('commandfor'), await chat.getAttribute('id'))
+  await chat.locator('.wp-dock-close').click()
   await until('back', async () => (await chat.getAttribute('data-wp-docked')) === null || null)
+  await until('its ✕ gone', async () => (await chat.locator('.wp-dock-close, .wp-dock-goto').count()) === 0 || null)
   assert.equal(await dockButton.getAttribute('aria-pressed'), 'false')
 
   // a page update leaves one ↘, as it was

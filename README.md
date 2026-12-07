@@ -765,14 +765,15 @@ A project's stylesheet (or a page's own, see below) can find the page's frame
 and its blocks by attribute, not by class name:
 
 - `data-wp-frame="header"` the bar at the top, `bar` the bar at the bottom
-  right, `outline` ☰'s panel, `dock` the docked chat, `toasts` the toasts
-  at the top right, `dock-button` the ↘ in a chat's bar (the dock's, copied
-  into every window marked `data-wp-dockable`), `gone` the folded
-  "No longer on this page" after the content, where plugins list what is
-  gone from the page (the chat plugin its chats whose form or block was
-  removed, the comments plugin its threads whose text was). `dock` exists
-  once a chat is docked and `toasts` once one is shown; `gone` shows only
-  while something is listed in it;
+  right, `outline` ☰'s panel, `toasts` the toasts at the top right,
+  `dock-button` the dock's buttons in a chat's bar (its ↘, copied into every
+  window marked `data-wp-dockable`, and ↖ and ✕ in the docked one), `gone`
+  the folded "No longer on this page" after the content, where plugins list
+  what is gone from the page (the chat plugin its chats whose form or block
+  was removed, the comments plugin its threads whose text was). `toasts`
+  exists once one is shown; `gone` shows only while something is listed in
+  it. The docked chat is no part of the frame: it is the chat's own window,
+  lifted out of the page (`[data-wp-docked]`);
 - `data-block="<block name>"` on every block (`data-block="form"`,
   `data-block="alert"`, ...).
 
@@ -940,12 +941,15 @@ Not started.
   label, else its name) and, while you have unread messages there, a
   badge with how many, left of its ↘; it shows every message and the box
   to reply in. You read and answer a chat where it is. Its ↘ (or the
-  same ↘ by its row in ☰) docks it, when you want to keep talking while you read elsewhere: the chat lifts
-  into one panel above the bar at the bottom right, which stays while you
-  scroll, and its place says "in the dock" (a click on that brings it
-  back). One chat at a time: docking another puts the first back, and the
-  panel's ✕ does too. Nothing docks by itself when the agent writes. The
-  docked chat stays docked in your browser. An open form and a chat fold
+  same ↘ by its row in ☰) docks it, when you want to keep talking while you read elsewhere: the chat's
+  window lifts out of the page to the bottom right, above the bar, where it
+  stays while you scroll, and a slim bar in its place says "in the dock" (a
+  click on that brings it back). It is the same chat, not a copy: what you
+  typed, where you were in it and a link to one of its messages are its
+  own. One chat at a time: docking another puts the first back, and its ✕
+  does too; its ↖ puts it back and takes you there. Esc and a click
+  elsewhere leave it docked, and ☰ opens over it. Nothing docks by itself
+  when the agent writes. The docked chat stays docked in your browser. An open form and a chat fold
   to their bar: the chevron at the bar's end, or a click on the bar, folds
   it and unfolds it. Folded, an open form still says "● unanswered" and
   still waits for you; a folded chat's bar still counts its unread

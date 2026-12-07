@@ -8,8 +8,9 @@
 // Find-in-page and a link's #fragment into it, and makes the bar a control the keyboard reaches. The
 // chevron in front of the title, or a click on the bar's empty part or its title, folds it and
 // unfolds it; a parked form (marked data-wp-parked by the core) starts folded. The bar's other
-// controls keep their own meaning, and so does a bar that has one already: a docked chat's (dock.ts
-// brings it back) and a chat opened under a finished question (waiting.ts folds it back). A decided
+// controls keep their own meaning, and so does a bar that has one already: a docked chat's, which
+// shows whole in the dock (dock.ts), and a chat opened under a finished question (waiting.ts folds
+// it back). A decided
 // question (marked data-wp-decided) folds its own way, to its card (waiting.ts), and is not folded
 // here; which decided question the reader unfolded is kept here too, with the others (`decidedOpen`).
 // Folding only hides: a folded open form still waits for its answer, and a folded chat still counts
@@ -73,8 +74,7 @@ const FOLDABLE = 'form.wp-form.wp-window, .wp-chat-window'
 /**
  * A window that folds: an open form's or a chat's on the page (in its reading area, .wp-body: its
  * content and what is no longer on it, after it), one in a chat's messages too (a question asked in
- * the chat folds as one on the page does). Not the dock's copy of a chat's
- * messages, outside the page: its window on the page is the one that folds.
+ * the chat folds as one on the page does).
  */
 const foldable = (el: Element | null): el is HTMLElement => !!el?.matches(FOLDABLE) && !!el.closest('.wp-body')
 const foldables = () => [...document.querySelectorAll<HTMLElement>(`.wp-body :is(${FOLDABLE})`)].filter(foldable)
@@ -136,9 +136,14 @@ export function applyFolds() {
   for (const win of foldables()) {
     const fold = foldOf(win)
     if (!fold) continue
-    // a decided question folds to its card instead (waiting.ts): shown, it is unfolded; and a chat a
-    // finished question opened under it shows whole
-    const folded = !win.hasAttribute('data-wp-decided') && !win.closest('form[data-wp-folded]') && isFolded(win)
+    // a decided question folds to its card instead (waiting.ts): shown, it is unfolded; a chat a
+    // finished question opened under it shows whole, and so does a docked one (dock.ts), its fold
+    // kept for when it is back
+    const folded =
+      !win.hasAttribute('data-wp-decided') &&
+      !win.hasAttribute('data-wp-docked') &&
+      !win.closest('form[data-wp-folded]') &&
+      isFolded(win)
     // only a change is written: the page's updates count what changed (no-churn)
     if (fold.open === folded) fold.open = !folded
     const chevron = fold.querySelector<HTMLElement>(':scope > .wp-window-bar > [data-wp-unfold]')
@@ -167,7 +172,7 @@ export function trackWindows(api: Api) {
   // a window's chevron, or a click on its bar (not on a link or another of its controls), folds and
   // unfolds it; a bar that means something else already keeps that. The browser's own toggle of the
   // details is taken from it: the fold is the reader's, kept here. A key that presses the bar (Enter, Space) clicks it. Before the page's other clicks: a
-  // docked chat's bar, which dock.ts brings back, is not folded too
+  // docked chat's bar does not fold it
   document.addEventListener(
     'click',
     e => {

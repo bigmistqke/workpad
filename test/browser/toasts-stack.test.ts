@@ -130,10 +130,10 @@ test(
 
     const win = page.locator('form[name=pick] .wp-chat-window')
     await win.locator('[data-wp-dock]').click()
-    await page.locator('#wp-dock').waitFor({ state: 'visible' })
-    await rests('above the dock', e => e.panel !== null && e.toast <= e.panel, '#wp-dock')
-    await page.locator('#wp-dock .wp-chat-panel-close').click()
-    await rests('back at the bottom', e => e.h - e.toast < 40, '#wp-dock')
+    await page.locator('[data-wp-docked]:popover-open').waitFor({ state: 'visible' })
+    await rests('above the dock', e => e.panel !== null && e.toast <= e.panel, '[data-wp-docked]:popover-open')
+    await page.locator('[data-wp-docked] .wp-dock-close').click()
+    await rests('back at the bottom', e => e.h - e.toast < 40, '[data-wp-docked]:popover-open')
 
     await page.click('#wp-bar .wp-bar-menu')
     await page.locator('#wp-outline:popover-open').waitFor()

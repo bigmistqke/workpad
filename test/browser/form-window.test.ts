@@ -27,7 +27,7 @@ const say = (proj: Project, page: string, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 /** The docked chat, or none. */
-const docked = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('#wp-dock:not([hidden])')?.dataset.chat ?? '')
+const docked = (page: Page) => page.evaluate(() => document.querySelector<HTMLElement>('[data-wp-docked]:popover-open')?.dataset.chat ?? '')
 
 const PAGE = `# Logging
 
@@ -218,12 +218,15 @@ test('form window: its bar holds the title and the state; chats are bands across
   assert.equal(await feet.nth(0).evaluate(f => f.hasAttribute('data-wp-docked')), false)
   await pick.locator('[data-wp-dock]').click()
   await until('pick in the dock', async () => ((await docked(page)) === 'logger/pick' || null))
-  // the panel is a window: its bar, its title (a chat written in the form: its own), no count
-  const panel = page.locator('#wp-dock')
+  // docked, it is its window: its bar, its title (a chat written in the form: its own), no count
+  const panel = page.locator('[data-wp-docked]:popover-open')
   assert.ok(await panel.evaluate(p => p.classList.contains('wp-window')))
-  assert.equal(await panel.locator('.wp-window-bar .wp-window-title').textContent(), 'pick')
+  assert.equal(
+    await panel.locator(':scope > .wp-window-bar > .wp-window-name').evaluate(el => getComputedStyle(el, '::before').content),
+    '"pick"',
+  )
   assert.equal(await panel.locator('.wp-window-bar .wp-window-count').count(), 0)
-  await until('all six in the panel', async () => (await panel.locator('.wp-chat-message').count()) === 6 || null)
+  await until('all six in the dock', async () => (await panel.locator('.wp-chat-message:visible').count()) === 6 || null)
   await shoot(page, 'dock-panel')
   wait.kill()
   assert.deepEqual(errors, [])

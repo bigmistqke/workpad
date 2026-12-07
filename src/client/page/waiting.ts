@@ -621,14 +621,17 @@ function lateAnswers(): WpEvent[] {
 
 /**
  * Where the late answers are on the page, top to bottom: a form's line goes to its form; one in a chat
- * that doesn't show it (a finished question's, or the docked one) to itself, which shows it (waiting.ts, page/dock.ts).
+ * that doesn't show it (a finished question's) to itself, which shows it, and so does one in the
+ * docked chat, where it is (page/dock.ts).
  */
 function lateTargets(): HTMLElement[] {
   return [
     ...new Set(
       [...document.querySelectorAll<HTMLElement>('[data-wp-delivery=late]')]
         .filter(el => el.getClientRects().length || el.closest('.wp-chat'))
-        .map(el => (el.getClientRects().length ? (el.closest<HTMLElement>('form') ?? el) : el)),
+        .map(el =>
+          el.getClientRects().length && !el.closest(':popover-open') ? (el.closest<HTMLElement>('form') ?? el) : el,
+        ),
     ),
   ].sort((a, b) => topOf(a) - topOf(b))
 }
@@ -739,7 +742,7 @@ export function trackWaiting(root: HTMLElement, core: Api) {
   main.addEventListener('change', picked)
   // going to a finished question (☰, a link to it): it unfolds. To one of its chats (#chat:…), or to
   // a message in one (#message:…, a pill's jump): that chat opens under the card, there to read. One
-  // in the dock is the dock's to show (page/dock.ts). Told by wp-reveal, not folded in a <details> as
+  // in the dock shows there (page/dock.ts), and no wp-reveal comes from it (scroll.ts). Told by wp-reveal, not folded in a <details> as
   // a window's question is (page/window.ts): what the card hides is the whole form but the card, and
   // of a chat opened under it everything beside the way to it, at every depth (base.css,
   // data-wp-path), which no one <details> holds. So the browser's search and a #fragment don't reach

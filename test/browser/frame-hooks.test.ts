@@ -23,10 +23,12 @@ test('each part of the frame has its data-wp-frame, and one rule hides them all'
   assert.deepEqual(await on('gone'), ['wp-frame-gone'])
   assert.equal(await frame('gone').isVisible(), false, 'nothing is gone from the page: not shown')
   await until('a ↘', () => frame('dock-button').count())
-  assert.deepEqual(await on('dock'), [], 'no dock until a chat is docked')
   await frame('dock-button').first().click()
-  await until('the dock', () => frame('dock').count())
-  assert.deepEqual(await on('dock'), ['wp-dock'])
+  // docked, the chat is the page's content lifted, not the frame: its ↖ and ✕ are
+  const docked = page.locator('[data-wp-docked]:popover-open')
+  await docked.waitFor()
+  assert.equal(await docked.getAttribute('data-wp-frame'), null)
+  assert.equal(await docked.locator('.wp-dock-goto[data-wp-frame="dock-button"], .wp-dock-close[data-wp-frame="dock-button"]').count(), 2)
   assert.equal(
     await page.locator('[data-wp-dock]:not([data-wp-frame="dock-button"])').count(),
     0,
@@ -38,7 +40,7 @@ test('each part of the frame has its data-wp-frame, and one rule hides them all'
   await page.addStyleTag({ content: '[data-wp-frame] { display: none }' })
   assert.equal(await frame('header').isVisible(), false)
   assert.equal(await frame('bar').isVisible(), false)
-  assert.equal(await frame('dock').isVisible(), false)
+  assert.equal(await docked.locator('.wp-dock-close').isVisible(), false)
   assert.equal(await frame('dock-button').first().isVisible(), false)
   assert.ok(await page.getByText('First line.').isVisible(), 'the content stays')
   assert.deepEqual(errors, [])

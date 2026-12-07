@@ -103,9 +103,10 @@ test(
 
     // docked and back: folded as it was
     await chat.locator('[data-wp-dock]').click()
-    await page.locator('#wp-dock:not([hidden])').waitFor()
+    await page.locator('[data-wp-docked]:popover-open').waitFor()
     assert.equal(await chatChevron.isVisible(), false, 'no chevron on the docked bar')
-    await page.locator('#wp-dock .wp-chat-panel-close').click()
+    assert.ok(await chat.locator('.wp-chat-home textarea').isVisible(), 'shown whole in the dock')
+    await page.locator('[data-wp-docked]:popover-open .wp-dock-close').click()
     assert.equal(await folded(chat), true, 'folded once back')
 
     // a link to the form unfolds it

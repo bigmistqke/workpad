@@ -1,5 +1,5 @@
-/* A chat: the reader's messages on the right, the agent's on the left; never part of an answer. The
-   dock's panel for it is the page's (base.css .wp-chat-panel). */
+/* A chat: the reader's messages on the right, the agent's on the left; never part of an answer.
+   Docked, it is the same window, lifted to the bottom right (base.css, the docked window). */
 .wp-chat {
   display: flex;
   flex-direction: column;
@@ -39,8 +39,7 @@
    (client.tsx: a press on their background or the focus button in the bar sets data-wp-focus on the
    window). Off, there is no
    scrollbar and the wheel scrolls the page, the newest message kept in view, and a fade at the top
-   says there is more above. Not one in a message; the docked panel's (base.css .wp-chat-panel)
-   scrolls as it did. */
+   says there is more above. Not one in a message; docked, they scroll (below). */
 .wp-chat-window:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
   max-height: var(--wp-chat-glimpse);
   overflow-y: hidden;
@@ -134,23 +133,23 @@
 }
 /* on: the window from just under the page's header to above the bar; the dock's and ☰'s panels
    open over it and leave it as it is */
-.wp-chat-window[data-wp-focus]:not(.wp-chat-bubble *):not([data-wp-docked]) {
+.wp-chat-window[data-wp-focus]:not(.wp-chat-bubble *) {
   box-sizing: border-box;
   height: calc(100dvh - var(--wp-nav-height, 0px) - 62px - var(--wp-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
 }
-.wp-chat-window[data-wp-focus]:not([data-wp-docked]) > .wp-chat-home {
+.wp-chat-window[data-wp-focus] > .wp-chat-home {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.wp-chat-window[data-wp-focus]:not([data-wp-docked]) > .wp-chat-home > .wp-chat {
+.wp-chat-window[data-wp-focus] > .wp-chat-home > .wp-chat {
   flex: 1 1 auto;
   min-height: 0;
 }
-.wp-chat-window[data-wp-focus]:not([data-wp-docked]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+.wp-chat-window[data-wp-focus] > .wp-chat-home > .wp-chat > .wp-chat-messages {
   flex: 1 1 auto;
   min-height: 0;
   max-height: none;
@@ -214,8 +213,7 @@ html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
 .wp-window-button[data-wp-chat-focus] {
   background: none;
 }
-/* docked (dock.ts marks it): a slim bar saying so, its messages in the dock's panel; a click on the
-   bar brings it back */
+/* "in the dock", on a finished question's bar for a chat that is (src/client/page/waiting.ts) */
 .wp-chat-docked-note {
   display: none;
   font: var(--ui-small) / var(--ui-line-height) var(--sans);
@@ -224,19 +222,37 @@ html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
 [data-wp-docked] .wp-chat-docked-note {
   display: inline;
 }
-/* in a form, its name is the speech bubble alone: "in the dock" centred on it, not on its baseline */
+/* in a form, its name is the speech bubble alone, centred on it, not on its baseline */
 .wp-chat-window[data-form] > .wp-window-bar > .wp-window-name {
   align-items: center;
 }
+/* Docked (src/client/page/dock.ts lifts the window to the bottom right, base.css): its messages take
+   what the dock has room for and scroll, their end handing nothing to the page, the box under them.
+   Expanded too: the page doesn't scroll what is in the dock */
 .wp-chat-window[data-wp-docked] > .wp-chat-home {
-  display: none;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
-.wp-chat-window[data-wp-docked] > .wp-window-bar {
-  border-bottom: 0;
-  cursor: pointer;
+.wp-chat-window[data-wp-docked] > .wp-chat-home > .wp-chat {
+  flex: 1 1 auto;
+  min-height: 0;
 }
-.wp-chat-window[data-wp-docked] > .wp-window-bar:hover .wp-chat-docked-note {
-  color: var(--text);
+.wp-chat-window[data-wp-docked]:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  margin-inline: calc(-1 * var(--space-xl));
+  padding-inline: var(--space-xl);
+  overflow-anchor: none;
+}
+.wp-chat-window[data-wp-docked] .wp-chat-latest {
+  bottom: var(--space-md);
 }
 /* folded to its bar by the reader (src/client/page/window.ts closes the window's details, whose
    summary its bar is): its messages and box go, its bar stays with the unread badge. One a finished

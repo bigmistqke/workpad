@@ -1402,9 +1402,6 @@ form[data-wp-folded] .wp-chat-window[data-wp-unfolded] {
 form[data-wp-folded] .wp-chat-window[data-wp-unfolded] > .wp-window-bar {
   cursor: pointer;
 }
-form[data-wp-folded] .wp-chat-window[data-wp-unfolded][data-wp-docked] {
-  display: none !important;
-}
 .wp-folded-chat[data-wp-unfolded]:not([data-wp-docked]) {
   display: none;
 }
@@ -2520,83 +2517,126 @@ button.wp-count-pill:is(:hover, :focus-visible) {
   height: 11px;
   flex: none;
 }
-/* the docked chat (dock.ts): a window (.wp-window) fixed above the bar, which stays while the page
-   scrolls, its messages scrolling inside it, never the page */
-:where(.wp-chat-panel.wp-window) {
-  display: flex;
-}
-.wp-chat-panel.wp-window {
+/* The docked window (dock.ts): the window itself, lifted into the top layer (a manual popover), at
+   the bottom right above the bar, where it stays while the page scrolls; its messages scroll inside
+   it, never the page. Framed whatever it is on the page (a band across a form's window there), and
+   drawn whatever hides its place (display !important: a finished question hides all its form but
+   its card that way) */
+.wp-window[data-wp-docked]:popover-open {
   position: fixed;
   inset: auto 16px var(--wp-above-bar) auto;
-  z-index: 30;
   margin: 0;
   padding: 0;
   width: min(28rem, calc(100vw - 32px));
+  height: auto;
   max-height: min(36rem, calc(100vh - var(--wp-nav-height, 0px) - var(--wp-inset-bottom, 0px) - 90px));
   box-sizing: border-box;
+  display: flex !important;
   flex-direction: column;
+  visibility: visible;
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--bg);
   color: var(--text);
   box-shadow: var(--shadow-pop);
-  font: var(--ui-text)/var(--ui-line-height) var(--sans);
   overflow: hidden;
 }
-/* ☰'s panel (outline.ts) open over the same corner: the docked chat waits under it until it closes */
-:root:has(.wp-outline:popover-open) .wp-chat-panel {
+/* its bar at its top, not stuck under the page's header */
+.wp-window[data-wp-docked]:popover-open > .wp-window-bar {
+  position: relative;
+  top: auto;
+  flex: none;
+  cursor: auto;
+}
+/* named as in ☰ (a form's own chat by its question, dock.ts data-wp-dock-title): that name only */
+.wp-window[data-wp-docked] > .wp-window-bar > .wp-window-name[data-wp-dock-title] > * {
   display: none;
 }
-/* its bar is the window's (.wp-window-bar): a speech bubble, its title, its unread badge and ✕ */
-.wp-chat-panel > .wp-window-bar {
-  flex: none;
+.wp-window[data-wp-docked] > .wp-window-bar > .wp-window-name[data-wp-dock-title]::before {
+  content: attr(data-wp-dock-title);
+  color: var(--text);
+  font: var(--wp-window-title-weight) var(--wp-window-title-size) / 1.35 var(--wp-window-title-font);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.wp-chat-panel-icon {
-  display: inline-grid;
-  place-items: center;
-  color: var(--muted);
+/* in the dock: ↖ and ✕ (src/pages/dock.ts), not its ↘, its chevron or what fills the view from the
+   page */
+.wp-window[data-wp-docked] > .wp-window-bar :is([data-wp-dock], .wp-window-fold, [data-wp-chat-focus]) {
+  display: none;
 }
-/* the docked panel's ✕ at the size of a chat window's focus icon (icons.ts FOCUS_ICON, 15px) */
-.wp-chat-panel-close > svg {
+.wp-dock-close > svg {
   width: 15px;
   height: 15px;
 }
-.wp-chat-panel-icon > svg {
+/* The way to the docked window where something hides its place (dock.ts marks it data-wp-dock-path):
+   the top layer draws it whatever its ancestors do to its place, but not under one with no box or
+   whose content is skipped. Under a folded details, a part hidden until found and a finished
+   question's form, that way is drawn with no box of its own, and all beside it hidden: what hides it
+   looks as it did */
+details:not([open])[data-wp-dock-path]::details-content {
+  display: contents;
+  content-visibility: visible;
+}
+[hidden='until-found'][data-wp-dock-path] {
+  content-visibility: visible;
+  /* where the browser hides it as plain `hidden` (no until-found: Safari), no box, as below */
+  display: contents !important;
+}
+:is(details:not([open]), [hidden='until-found']) [data-wp-dock-path][data-wp-dock-path] {
+  display: contents !important;
+}
+:is(details:not([open]), [hidden='until-found'])[data-wp-dock-path] > :not(summary, [data-wp-dock-path], [data-wp-docked]),
+:is(details:not([open]), [hidden='until-found']) [data-wp-dock-path] > :not([data-wp-dock-path], [data-wp-docked]) {
+  display: none !important;
+}
+/* in a finished question, beside the way to another of its chats opened under it (data-wp-path,
+   waiting.ts), which stays as it is */
+form[data-wp-folded] [data-wp-dock-path]:not([data-wp-path])[data-wp-dock-path] {
+  display: contents !important;
+}
+form[data-wp-folded] [data-wp-dock-path]:not([data-wp-path])
+  > :not([data-wp-dock-path], [data-wp-docked], [data-wp-path], .wp-chat-window[data-wp-unfolded]) {
+  display: none !important;
+}
+/* In its place on the page, the dock's slim bar (dock.ts): its title, "in the dock", its unread
+   count and a lit ↘; a click on it brings the window back */
+.wp-dock-place {
+  display: block;
+  padding: 0;
+}
+.wp-dock-place-bar {
+  width: 100%;
+  border: 0;
+  border-radius: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.wp-dock-place-bar:hover {
+  color: var(--text);
+}
+.wp-dock-place-bar > .wp-window-button {
+  color: var(--accent);
+}
+.wp-dock-place-note {
+  font: var(--ui-small) / var(--ui-line-height) var(--sans);
+}
+.wp-dock-place-icon {
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+}
+.wp-dock-place-icon[hidden] {
+  display: none;
+}
+.wp-dock-place-icon > svg {
   display: block;
   width: 14px;
   height: 14px;
 }
-/* flex-basis auto, not 0: in a column whose height is only capped (max-height), WebKit sizes a
-   0-basis child to nothing; auto takes the content's height and min-height 0 lets it shrink */
-.wp-chat-panel-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-/* the messages scroll, and their scroll stops at their ends (it doesn't pass to the page); the box
-   stays at the bottom */
-.wp-chat-panel-body > * {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  /* never sideways: what is wider (code, a table) scrolls in its own block, as in a bubble */
-  overflow-x: hidden;
-  overscroll-behavior: contain;
-  padding: var(--space-xl);
-}
-.wp-chat-panel-body .wp-chat-input {
-  position: sticky;
-  bottom: calc(-1 * var(--space-xl));
-  margin: 0 calc(-1 * var(--space-xl)) calc(-1 * var(--space-xl));
-  padding: var(--space-md) var(--space-xl) var(--space-xl);
-  background: var(--bg);
-  border-top: var(--hairline) solid var(--border);
-}
 
 /* The window: the one frame of workpad's boxes. A window around a block (src/pages/window.ts, the
    `:window` block, compose=window), a chat (plugins/chat), a form, open or finished (plugins/form,
-   waiting.ts), and a chat's panel in the dock (dock.ts) are each one:
+   waiting.ts) are each one; docked, a chat's window is lifted out of the page as it is (dock.ts):
      .wp-window          the frame
      .wp-window-bar      the bar on top: .wp-window-name (its .wp-window-title), then
                          .wp-window-state (a word in --wp-window-state-color) or a chat's
@@ -2747,8 +2787,7 @@ form.wp-window > .wp-fold,
 }
 /* the chevron that folds it, in front of the title, left of the bar's name: turned down while it is
    unfolded, › folded. A chat a finished question opened under it is unfolded (its bar folds it
-   back: waiting.ts). None on the dock's copy of a chat's messages (its window on the page folds),
-   nor on a docked chat's slim bar */
+   back: waiting.ts). None in the dock (the docked window, above) */
 .wp-window-fold svg {
   transition: rotate 0.15s;
   rotate: 90deg;
@@ -2764,12 +2803,8 @@ form.wp-window > .wp-fold,
 .wp-fold:not([open]) > .wp-window-bar > .wp-window-fold svg {
   rotate: 0deg;
 }
-#wp-dock .wp-window-fold,
-.wp-chat-window[data-wp-docked] > .wp-window-bar > .wp-window-fold {
-  display: none;
-}
 /* a click on its bar folds it too */
-.wp-fold:not(#wp-dock *) > .wp-window-bar {
+.wp-fold > .wp-window-bar {
   cursor: pointer;
 }
 /* a band across the window it is in: as wide as that window, edge to edge, its bar ruled above

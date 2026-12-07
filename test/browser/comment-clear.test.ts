@@ -29,16 +29,16 @@ test('a thread opened near the bottom scrolls clear of the bar and the dock', { 
   const badge = page.locator('.wp-comment-badge:not([data-detached])')
   await badge.waitFor()
 
-  // the page's chat docked: a panel above the bar
+  // the page's chat docked, above the bar
   await page.locator('.wp-chat-window[data-chat=page] [data-wp-dock]').click()
-  await page.locator('#wp-dock').waitFor({ state: 'visible' })
+  await page.locator('[data-wp-docked]:popover-open').waitFor({ state: 'visible' })
 
   const check = async (what: string) => {
     // the badge low on the screen, just above the dock's top
     await page.evaluate(() => {
       const b = document.querySelector<HTMLElement>('.wp-comment-badge:not([data-detached])')!
-      const dock = document.getElementById('wp-dock')
-      const covered = dock && !dock.hidden ? innerHeight - dock.getBoundingClientRect().top : 80
+      const dock = document.querySelector('[data-wp-docked]:popover-open')
+      const covered = dock ? innerHeight - dock.getBoundingClientRect().top : 80
       scrollBy(0, b.getBoundingClientRect().top - (innerHeight - covered - 40))
     })
     await badge.click()
@@ -47,8 +47,8 @@ test('a thread opened near the bottom scrolls clear of the bar and the dock', { 
     const g = await page.evaluate(() => {
       const thread = document.querySelector('.wp-thread')!.getBoundingClientRect()
       const bar = document.getElementById('wp-bar')!.getBoundingClientRect()
-      const dock = document.getElementById('wp-dock')
-      const d = dock && !dock.hidden && dock.getClientRects().length ? dock.getBoundingClientRect().top : innerHeight
+      const dock = document.querySelector('[data-wp-docked]:popover-open')
+      const d = dock && dock.getClientRects().length ? dock.getBoundingClientRect().top : innerHeight
       return { bottom: thread.bottom, cover: Math.min(bar.top, d) }
     })
     assert.ok(g.bottom <= g.cover - 4, `${what}: the thread ends above what covers the bottom (${g.bottom} vs ${g.cover})`)
@@ -57,8 +57,8 @@ test('a thread opened near the bottom scrolls clear of the bar and the dock', { 
   }
   await check('docked')
   // undocked: clear of the bar alone
-  await page.locator('#wp-dock [data-wp-dock], #wp-dock .wp-chat-panel-close, #wp-dock button[aria-label*=lose]').first().click()
-  await until('undocked', async () => (await page.locator('#wp-dock').isVisible()) === false || null)
+  await page.locator('[data-wp-docked]:popover-open .wp-dock-close').click()
+  await until('undocked', async () => (await page.locator('[data-wp-docked]:popover-open').count()) === 0 || null)
   await check('the bar')
   assert.deepEqual(errors, [])
 })

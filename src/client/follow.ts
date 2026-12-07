@@ -1,7 +1,7 @@
 // Keeping to the newest message, as a chat does: while the reader is at the bottom of a scroller, a
 // message that comes in (or grows, as an answer streams, or the box grows as they type) keeps them
-// there; scrolled up to read back, they stay where they are. A chat's messages on the page
-// (plugins/chat) and the dock's panel (page/dock.ts) each keep to theirs.
+// there; scrolled up to read back, they stay where they are. A chat's messages (plugins/chat), on
+// the page and in the dock, keep to theirs.
 
 /**
  * Keep `scroller` at its bottom while the reader is there; what it returns stops it. `after` is

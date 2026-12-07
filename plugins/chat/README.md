@@ -17,9 +17,10 @@ shows every message and the box to reply in: the reader reads and answers a
 chat where it is. Nothing opens when you write: the counts go up, on the
 chat's bar, in the page's bar at the bottom right and in its ☰, whose rows
 take the reader to each chat. The reader can dock a chat (its ↘) to keep
-talking while reading elsewhere: it lifts into one panel above the page's
-bar, which stays while the page scrolls, and its place says "in the dock".
-One at a time, kept in their browser; ✕ puts it back. The ↘ is the dock's,
+talking while reading elsewhere: its window itself lifts to the bottom right
+above the page's bar (the browser's top layer), where it stays while the
+page scrolls, and a slim bar in its place says "in the dock". One at a
+time, kept in their browser; ✕ puts it back. The ↘ is the dock's,
 not the chat's: a chat's window says it can be docked (`data-wp-dockable`)
 and has a place in its bar for the buttons other plugins offer on it
 (`.wp-window-buttons`), and the page copies the dock's ↘ in there
@@ -126,8 +127,8 @@ where the page is, not moved to its newest message; its messages are read
 as the page brings them into view, and a `#message:<id>` link or a toast
 goes to the message in the page. The ↓ shows while the chat's end is below
 the view and takes the page down to it ("↓ 2 new" while what is below is
-unread). It still folds to its bar, docks, and in the dock scrolls in the
-panel as any chat. The page's own chat at the end expands: nothing is below
+unread). It still folds to its bar, docks, and in the dock scrolls in it
+as any chat. The page's own chat at the end expands: nothing is below
 it. A chat named `page` that a page writes itself expands only when it says
 `expand`, wherever it stands.
 
