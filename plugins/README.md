@@ -187,7 +187,12 @@ export default function mount(root, page, api) {
 - **`setup(ctx)`**, which runs once per loaded config on the server. Its
   `ctx` has the project, the plugin's folder, `authorized(req)`, the
   config as written (`config`), the project's state through its server
-  (`wp`, as a command's). It returns:
+  (`wp`, as a command's), `onChange(fn)` (hear what the server hears: a
+  page changed, the log grew, an agent listens, a stylesheet changed; it
+  gives the function that stops it) and `follow(page, { dir })` (a tab shows
+  the page: watched, and counted; it gives the function that ends it). A
+  route gets the same in its own `ctx`, as the README's "Routes of the
+  project's own" says. It returns:
   - `routes`, by method and path (`'POST /start'` is mounted at
     `/api/<name>/start`, `'GET /'` at `/api/<name>`, `'GET /files/*'` at
     `/files` and all below it), each a function `(req, ctx) => Response`

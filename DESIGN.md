@@ -858,7 +858,7 @@ its own, which took nothing in and could only poll.
   with the shape of Deno's `Deno.upgradeWebSocket`, not `sse()`. A browser
   keeps at most six HTTP/1.1 connections to an origin and every workpad
   tab shares one, so each open stream takes one of six from every tab (why
-  the page's own channel, `/api/live`, is a WebSocket too); WebSockets
+  the page's own channel, `/api/workpad/live`, is a WebSocket too); WebSockets
   don't count. Deno's shape because it keeps a route `req => Response`:
   the server notes the upgrade's Request, `upgradeWebSocket` gives a socket
   not yet open and a Response that stands for the upgrade (Node can't make
@@ -869,7 +869,24 @@ its own, which took nothing in and could only poll.
   handlers. Text only, up to 1 MiB a message: workpad speaks JSON. An
   upgrade goes to the `GET` route of its path, checked as its request is
   (the token, unless `auth: false`), and its origin always, as
-  `/api/live`'s, since a WebSocket has no CORS.
+  the live channel's, since a WebSocket has no CORS.
+- **What the server hears, a route hears: `ctx.onChange(fn)`**, each a
+  `Change` (a page, the log, who listens, a stylesheet, browser code, files
+  beside the pages, a page made, another project), until the function it
+  gives is called; and **`ctx.follow(page)`**, a tab showing a page, which
+  the server watches and counts (`workpad scroll`'s and `workpad new`'s
+  tabs). Subscribed per socket, not per setup: a config loaded anew sets
+  the plugins up again, and a socket opened before keeps hearing. Both are
+  arguments, not imports: the shared server runs several projects in one
+  process, and an import couldn't tell whose server it is.
+- **The core is a plugin too: `workpad`** (`src/live.ts`), its routes at
+  `/api/workpad/…`, written with what any plugin's are. It is loaded apart
+  from the config, so a config that fails to load, which has no plugins,
+  still has it, and the tabs hear the fix; no other plugin can take its
+  name. Its one route so far is the live channel; what it needs beyond a
+  route's context (what waits for the reader on a page) the server hands
+  it when it makes it. The core's other endpoints are still the server's
+  own.
 - **One URL.** The command line asks `workpad fetch 'feed/latest?n=5'`
   (`/api/feed/latest?n=5`), with curl's flags (`-X`, `-d`, `-H`), which are
   fetch's options by another name; `@workpad/…` is workpad's API there.
@@ -1435,8 +1452,8 @@ files it imports get a version in their URL, so a change loads them afresh.
 Nothing compiles browser code: a plugin's or block's browser module is
 served as the file it is, so packages ship JavaScript.
 
-The browser listens on a WebSocket at `/api/live` (`src/ws.ts`), each
-message `{ event, data }`: `change` (its page changed), `events` (the log
+The browser listens on a WebSocket at `/api/workpad/live`, the core
+plugin's route (`src/live.ts`, `src/ws.ts`), each message `{ event, data }`: `change` (its page changed), `events` (the log
 grew by an event of its page, or of a page it lists), `status` (the log grew
 by other pages' events only: its inbox of what waits elsewhere reloads, the
 page doesn't), `listeners`, `style` (a stylesheet changed: reloaded in place),

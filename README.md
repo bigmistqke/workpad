@@ -420,7 +420,7 @@ root for every project.
 The token goes in the header `x-workpad-token`; a write without it is
 refused (403), one the state doesn't allow (holding an answered form,
 releasing one not held) is a 400 with what is wrong. The stream is
-server-sent events rather than the pages' WebSocket (`/api/live`): that one
+server-sent events rather than the pages' WebSocket (`/api/workpad/live`): that one
 only tells a page that something changed, and is for the server's own pages;
 a script wants the events themselves, over plain HTTP that any proxy passes
 and `fetch` reads, and picks up after a dropped connection where it was
@@ -595,8 +595,38 @@ The method is `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, or `*` for any. The
 Request's URL is the whole one asked for, its sub-path and query in it
 (`new URL(req.url).searchParams.get('n')`), and so is a body (`await
 req.json()`). A route gets a second argument too, its context: the project,
-the plugin's folder, the config, the project's state (`wp`) and whether the
-request carries the project's token (`authorized`).
+the plugin's folder, the config, the project's state (`wp`), whether the
+request carries the project's token (`authorized`), and two ways to keep up
+with the project:
+
+- `ctx.onChange(fn)` calls `fn` with each thing the server hears, until the
+  function it returns is called: `{ type: 'change', page }` (a page changed;
+  no `page`: every page may have), `{ type: 'events', pages }` (the log grew
+  on those pages; no `pages`: on any), `{ type: 'listeners' }` (an agent
+  started or stopped waiting), `{ type: 'style' }`, `{ type: 'reload' }`
+  (browser code changed), `{ type: 'files', urls }` (files beside the pages
+  changed), `{ type: 'created', page, title }` (`workpad new` made a page) and
+  `{ type: 'elsewhere' }` (under a shared server, another project's). A
+  route that pushes to its page subscribes when its socket opens and stops
+  when it closes, so it needs no polling.
+- `ctx.follow(page, { dir })` says a tab shows `page` (with `dir`, the pages
+  listed under it), until the function it returns is called: the server
+  watches the page's file from then on, and counts the tab in what `workpad
+  scroll` and `workpad new` say they reached.
+
+```ts
+'GET /changes'(req, ctx) {
+  const { socket, response } = upgradeWebSocket(req)
+  const off = ctx.onChange(change => socket.send(JSON.stringify(change)))
+  socket.onclose = () => off()
+  return response
+},
+```
+
+workpad's own live channel is a route like that, of the core's own plugin,
+`workpad`: `/api/workpad/live`, which every page opens. That plugin is
+always there, apart from the config (a config that fails to load still has
+it), and no other plugin can be named `workpad`.
 
 A route needs the project's token, from the cookie a link from the command
 line sets or the `x-workpad-token` header, and the server refuses a request

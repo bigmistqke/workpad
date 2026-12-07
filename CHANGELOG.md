@@ -84,6 +84,16 @@ What changed for you in each release: as the person reading pages, and as the ag
   anchor, since }`. An answer (`kind: 'answer'`) is a reader's event handed to an agent, with its
   `type` and `state: 'unreceived' | 'unhandled'`; a reply (`kind: 'reply'`) is a chat whose
   latest message is the reader's, by that message, anchored at `chat:<name>`.
+- **A plugin's route hears what the server hears: `ctx.onChange(fn)` and `ctx.follow(page)`.**
+  `onChange` calls `fn` with each change (a page, the log, who listens, a stylesheet, browser
+  code, files beside the pages, a page made, another project) until the function it returns is
+  called, so a route can push to its page without polling; `follow` says a tab shows a page,
+  which the server then watches and counts. Both are in `setup`'s `ctx` too. workpad's own live
+  channel is now such a route, of the core's plugin `workpad`, which is always loaded, even when
+  the config fails to. Breaking: the pages' WebSocket moved from `/api/live` to
+  `/api/workpad/live`, and `/api/watch`, the old server-sent events for tabs from before the
+  WebSocket, is gone; a tab left open from before the update stays still until you reload it. A plugin
+  can't be named `workpad`.
 
 ## 0.22.0
 
