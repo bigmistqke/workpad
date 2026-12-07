@@ -278,12 +278,14 @@ test(
       'a page without work running, as old, is quiet',
     )
     await shot(tab, 'overview-card', '.wp-board[data-board=state] .wp-board-active')
-    // a click on the line opens the page with its card lit up
+    // a click on the line opens the page with its card lit up and its window docked
     await card.locator('.wp-board-task-text').first().click()
     await tab.waitForURL(/\/goldens#task:probe$/)
     const toast = tab.locator('.wp-toasts [data-toast=task-probe]')
     await toast.waitFor()
     await until('the card lit up', () => toast.evaluate(el => el.getAnimations().length > 0 || null))
+    // and its window opened in the dock
+    await tab.locator('[id="task-window:probe"][data-wp-docked]:popover-open').waitFor({ state: 'visible' })
     await tab.goto(`${base}/`)
     // running for hours without a word: still active, however long ago the page changed; greyed
     const old = new Date(Date.now() - 5 * 3_600_000).toISOString()

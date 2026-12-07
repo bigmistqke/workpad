@@ -2,7 +2,7 @@
 // log, again as updates come and every few seconds for its times. It is there while the work runs;
 // a done one stays a few seconds, a failed one until the reader clicks it, which is kept per page in
 // localStorage, by the update that ended it. Nothing of it is in the page's text: a link to a
-// task list (`#task:<id>`, the overview's line) opens the page and lights its toast up. A click on
+// task list (`#task:<id>`, the overview's line) opens the page, its window docked, and lights its toast up. A click on
 // the toast opens the task list's window, docked (window.ts).
 import type { PageHandle, PluginMount, Toast, ToastOptions } from '../../src/define.ts'
 import { STALE_AFTER, ago, isStale, span, taskListsOn, thousands, type TaskList } from './state.ts'
@@ -183,11 +183,14 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
     markDocked()
   }
 
-  // a link to a task list: its toast lit up (the page stays at its top: the task list has no place in it)
+  // a link to a task list (the overview's row): its window opened in the dock, and its toast lit up
+  // (the page stays at its top: the task list has no place in it)
   const toLinked = () => {
     const id = linked()
     const el = id && document.querySelector<HTMLElement>(`.wp-toasts [data-toast="task-${CSS.escape(id)}"]`)
-    if (el) flash(el)
+    if (!id || !el) return
+    flash(el)
+    windows.show(id)
   }
 
   draw()
