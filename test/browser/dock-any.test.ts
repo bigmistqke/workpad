@@ -55,6 +55,13 @@ test('a window that is not a chat docks, counted and kept by its own id', { time
   assert.ok(await docked.getByText('Which one?').isVisible(), 'what is in it, shown in the dock')
   assert.ok(await docked.locator('.wp-dock-close').isVisible())
   assert.ok(await dockButton.isHidden(), 'its ↘ hidden in the dock')
+  // ☰'s panel open: the docked window hides under it; closed, it is back
+  await page.click('#wp-bar .wp-bar-menu')
+  await page.locator('#wp-outline:popover-open').waitFor()
+  assert.equal(await docked.evaluate(el => getComputedStyle(el).visibility), 'hidden', 'hidden under ☰’s panel')
+  await page.keyboard.press('Escape')
+  await page.locator('#wp-outline:popover-open').waitFor({ state: 'detached' })
+  assert.equal(await docked.evaluate(el => getComputedStyle(el).visibility), 'visible', 'back once ☰’s panel closes')
   // the toasts and the rest keep clear of it
   const top = await page.evaluate(() => document.documentElement.style.getPropertyValue('--wp-dock-top'))
   assert.ok(parseFloat(top) > 0, `--wp-dock-top while docked (${top})`)

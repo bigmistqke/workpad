@@ -121,3 +121,9 @@ form[data-wp-folded] [data-wp-dock-path]:not([data-wp-path])
   width: 14px;
   height: 14px;
 }
+
+/* while ☰'s panel is open, the docked window hides under it: the panel is what is being read; it
+   shows again, as it was, when the panel closes */
+:root:has(#wp-outline:popover-open) [data-wp-docked]:popover-open {
+  visibility: hidden;
+}
