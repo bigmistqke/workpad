@@ -6,6 +6,7 @@
 // and the command exits 1.
 import fs from 'node:fs'
 import { reach } from './reach.ts'
+import { readStdin } from './stdin.ts'
 
 export interface FetchArgs {
   url: string
@@ -65,7 +66,7 @@ export function parseFetchArgs(args: string[]): FetchArgs {
 /** The body `-d` names: the text, a file's content, or standard input's. */
 export function bodyOf(
   data: string | null,
-  stdin: () => Uint8Array = () => fs.readFileSync(0),
+  stdin: () => Uint8Array = readStdin,
 ): Uint8Array<ArrayBuffer> | string | null {
   if (data === null) return null
   if (data === '@-') return Uint8Array.from(stdin())

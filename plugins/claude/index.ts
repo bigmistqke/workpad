@@ -29,6 +29,7 @@ import { channel } from './channel.ts'
 import { doctor } from './doctor.ts'
 import { recordSession } from './session.ts'
 import { recordTurn } from '../../src/turns.ts'
+import { readStdin } from '../../src/stdin.ts'
 
 type Mode = 'session' | 'stop'
 
@@ -114,7 +115,7 @@ const claudeDir = (ctx: CommandContext) => path.resolve((ctx.options['claude-dir
 function hookInput(): { session_id?: string; stop_hook_active?: boolean; transcript_path?: string } {
   if (process.stdin.isTTY) return {}
   try {
-    return JSON.parse(fs.readFileSync(0, 'utf8') || '{}')
+    return JSON.parse(readStdin().toString('utf8') || '{}')
   } catch {
     return {}
   }

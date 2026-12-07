@@ -100,6 +100,7 @@ import { lastTurnEnd, turnStart } from '../src/turns.ts'
 import { backlogText, talkedForms, talkedMark } from '../src/agents.ts'
 import { line as progressLine, running as runningProgress } from '../plugins/progress/state.ts'
 import { keepLocalImages, withImagePaths } from '../plugins/chat/uploads.ts'
+import { readStdin } from '../src/stdin.ts'
 import type { CheckedPage, Listener, PageStatus, WpEvent } from '../src/define.ts'
 
 // a failing command prints its message, not a stack trace
@@ -508,7 +509,7 @@ function writePage(proj: Project, page: { id: string; file: string }, source: st
  * which never passes through the shell's quoting that way (a heredoc with a quoted delimiter, or a file).
  */
 function readInput(from: string, option: string): string {
-  if (from === '-') return fs.readFileSync(0, 'utf8')
+  if (from === '-') return readStdin().toString('utf8')
   if (!fs.existsSync(from)) throw new Error(`${option} ${from}: no such file`)
   return fs.readFileSync(from, 'utf8')
 }
