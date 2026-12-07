@@ -19,6 +19,7 @@ import {
   stepsOf,
   taskOf,
   titleOfPlan,
+  withoutTitle,
   type Tick,
 } from './tasks.ts'
 
@@ -65,6 +66,12 @@ test('tasks: the steps of the timeline, sub steps too; the count is the ticked o
   assert.deepEqual(countOf(PLAN_TEXT), { n: 0, total: 5 })
   assert.equal(titleOfPlan(PLAN_TEXT), 'Faster tests')
   assert.equal(titleOfPlan(':::timeline\n- [ ] a\n:::\n'), null)
+})
+
+test('tasks: a plan without its title starts at what follows its first heading', () => {
+  assert.ok(withoutTitle(PLAN_TEXT).startsWith('Make the browser suite faster.\n\n:::timeline'))
+  assert.equal(withoutTitle('Intro\n\n## Steps\n\n:::timeline\n- [ ] a\n:::\n'), 'Intro\n\n:::timeline\n- [ ] a\n:::\n')
+  assert.equal(withoutTitle(':::timeline\n- [ ] a\n:::\n'), ':::timeline\n- [ ] a\n:::\n')
 })
 
 test('tasks: a plan without a timeline, with more than a list in it, or a title twice is a problem', () => {
@@ -337,17 +344,11 @@ test('task new again: a new plan, its ticks carried over by title; refused when 
   }
 })
 
-test('task move: with a plan its count is the ticked steps; without one n/m as given', async () => {
+test('task move: its count is the ticked steps; without a plan it is refused', async () => {
   const p = tempProject()
   const cmd = task().commands!.move!
-  await run(p, cmd, ['goldens', 'faster', '3/7', 'counted by hand'])
-  assert.deepEqual(readEvents(p.file).at(-1)!.data, {
-    id: 'faster',
-    n: 3,
-    total: 7,
-    note: 'counted by hand',
-    state: 'running',
-  })
+  await assert.rejects(run(p, cmd, ['goldens', 'faster', '3/7', 'counted by hand']), /has no plan/)
+  assert.equal(fs.existsSync(p.file), false, 'nothing written')
 
   fs.appendFileSync(
     p.file,
@@ -468,7 +469,19 @@ test('migrate: a tasks file becomes a plan and its ticks on the page its task li
   const folded = fold(PLAN_TEXT.replace('- [ ] Baseline', '- [x] Baseline'), ticks('Baseline'), at)
   fs.writeFileSync(path.join(tasks, 'faster.md'), folded)
   fs.writeFileSync(path.join(tasks, 'lost.md'), PLAN_TEXT)
-  await run(p, task().commands!.move!, ['goldens', 'faster', 'starting'])
+  // an update from before every task list had a plan, as such a log has it
+  fs.writeFileSync(
+    p.file,
+    JSON.stringify({
+      id: 'u1',
+      ts: new Date().toISOString(),
+      page: 'goldens',
+      type: 'task:update',
+      action: null,
+      data: { id: 'faster', n: null, total: null, note: 'starting', state: 'running' },
+      from: 'cli',
+    }) + '\n',
+  )
 
   // listed first, nothing changed
   const listed = migrateTasksFiles(p.wp, p.file, false)

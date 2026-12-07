@@ -1,8 +1,8 @@
 // A task list's window (client.ts opens it when its toast is clicked): the task list as it is read,
-// docked. Its plan with its ticks folded in, as `GET /api/task/<page>/<id>` serves it (tasks.ts
+// docked. Its plan with its ticks folded in, read from the page's events as everywhere else (tasks.ts
 // `taskOf`), rendered as the page renders markdown (`api.blocks`): the timeline, the `:when` stamps,
-// the "How it went" details. Without a plan, its count and its note. Its bar names it by the task
-// list's title (the plan's first heading, else its id), and the dock's buttons go in it.
+// the "How it went" details. Its bar names it by the task list's title (the plan's first heading,
+// else its id), so its body starts after that heading; the dock's buttons go in its bar.
 //
 // It says it can be docked (`data-wp-dockable`) and is docked as it opens (the command `--dock`,
 // plugins/dock), so it is the dock's window with nothing of its own drawn around it. It has no place
@@ -13,6 +13,7 @@
 // it by its id, docks it again.
 import type { Api } from '../../src/define.ts'
 import { PLAN, TICK, UPDATE, type TaskList } from './state.ts'
+import { taskOf, withoutTitle } from './tasks.ts'
 
 /** The window's id: its own, not `task:<id>`, which a link to the task list's toast is. */
 export const windowIdOf = (id: string) => `task-window:${id}`
@@ -68,26 +69,13 @@ export function taskWindows(api: Api, root: HTMLElement) {
       .map(e => e.id)
       .join(' ')
 
-  /** What the window shows: the plan as it is read, else the count and the note. */
-  async function draw(o: Open, p: TaskList | undefined) {
+  /** What the window shows: the plan as it is read, without its title, which is in its bar. */
+  async function draw(o: Open) {
     const from = drawnFrom(o.id)
     o.from = from
-    const title = p?.plan?.title || o.id
-    o.win.querySelector('.wp-window-title')!.textContent = title
-    // its plan, when it has one (as tasks.ts planOf reads the log)
-    const planned = api
-      .events()
-      .some(e => e.page === api.page && e.from === 'cli' && e.type === PLAN && e.data?.id === o.id)
-    const path = [...api.page.split('/'), o.id].map(encodeURIComponent).join('/')
-    const res = planned ? await fetch(api.url(`/api/task/${path}`)).catch(() => null) : null
-    let html: string
-    if (res?.ok) html = await api.blocks(await res.text())
-    else {
-      const count = p && p.n != null && p.total != null ? `${p.n}/${p.total}` : ''
-      const text = document.createElement('p')
-      text.textContent = [count, p?.note ?? ''].filter(Boolean).join(' ')
-      html = text.outerHTML
-    }
+    const steps = taskOf(api.events(), api.page, o.id)
+    o.win.querySelector('.wp-window-title')!.textContent = steps?.title || o.id
+    const html = steps ? await api.blocks(withoutTitle(steps.text)) : ''
     // drawn again meanwhile, or closed: that one is what shows
     if (open !== o || o.from !== from) return
     const content = o.win.querySelector<HTMLElement>('.wp-window-body')!
@@ -102,8 +90,8 @@ export function taskWindows(api: Api, root: HTMLElement) {
     store(null)
   }
 
-  /** Open task list `id`'s window and dock it; `p` is where it stands now. */
-  function show(id: string, p: TaskList | undefined) {
+  /** Open task list `id`'s window and dock it. */
+  function show(id: string) {
     if (open?.id !== id) {
       close()
       const win = document.createElement('section')
@@ -123,7 +111,7 @@ export function taskWindows(api: Api, root: HTMLElement) {
       open = { id, win, from: '', observer }
       store(id)
       placeOf().append(win)
-      void draw(open, p)
+      void draw(open)
     }
     const win = open!.win
     // the dock docks the window it kept as it comes (after a reload); any other, it is told to
@@ -139,13 +127,11 @@ export function taskWindows(api: Api, root: HTMLElement) {
     sync(list: TaskList[]) {
       if (!open) {
         const id = stored()
-        const p = id ? list.find(t => t.id === id) : undefined
-        if (id && p) show(id, p)
+        if (id && list.some(t => t.id === id)) show(id)
         else if (id) store(null)
         return
       }
-      const p = list.find(t => t.id === open!.id)
-      if (drawnFrom(open.id) !== open.from) void draw(open, p)
+      if (drawnFrom(open.id) !== open.from) void draw(open)
     },
   }
 }

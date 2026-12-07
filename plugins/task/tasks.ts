@@ -6,7 +6,7 @@
 // its reflection folded under it. Its count is the ticked steps out of all of them, at any depth, and
 // its title the plan's first heading. `workpad task new` appends a plan, `workpad task tick` a tick
 // (index.ts).
-import { parseMarkdown, titleText, type MdNode } from '../../src/pages/markdown.ts'
+import { parseMarkdown, titleText, type MdNode } from '../../src/pages/parse.ts'
 import type { WpEvent } from '../../src/define.ts'
 
 // the event types, in state.ts: the browser reads them without the markdown parser
@@ -90,6 +90,20 @@ export function countOf(source: string): { n: number; total: number } {
 export function titleOfPlan(source: string): string | null {
   const heading = (parseMarkdown(source).children ?? []).find(n => n.type === 'heading')
   return (heading && titleText(heading.children ?? [])) || null
+}
+
+/**
+ * A plan without its first heading, which names it (titleOfPlan) where its name is shown apart (the
+ * bar of its window): the heading's lines and the blank lines after them taken out.
+ */
+export function withoutTitle(source: string): string {
+  const heading = (parseMarkdown(source).children ?? []).find(n => n.type === 'heading')
+  if (!heading) return source
+  const lines = source.split('\n')
+  let end = heading.position.end.line
+  while (end < lines.length && !lines[end]!.trim()) end++
+  lines.splice(heading.position.start.line - 1, end - heading.position.start.line + 1)
+  return lines.join('\n')
 }
 
 /** The parts a reflection must have, each a line that starts with its name and a colon. */

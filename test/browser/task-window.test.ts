@@ -1,7 +1,7 @@
 // A task list's window: a click on its toast opens it, docked, with its plan as the page renders it
-// (the timeline, the `:when` stamps, the "How it went" details), its title the plan's first heading.
-// A tick updates it live; it is still docked after a reload; ✕ closes it and the toast opens it
-// again. It has no ↖: it exists only while docked. Without a plan, its count and note.
+// (the timeline, the `:when` stamps, the "How it went" details), its title the plan's first heading,
+// in its bar and not again in its body. A tick updates it live; it is still docked after a reload; ✕
+// closes it and the toast opens it again. It has no ↖: it exists only while docked, one at a time.
 // With TASK_SHOTS set to a folder, a screenshot of the docked window lands there.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -47,7 +47,9 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   fs.writeFileSync(reflection, REFLECTION)
   proj.cli('task', 'new', 'goldens', 'faster', '--file', plan)
   proj.cli('task', 'move', 'goldens', 'faster', 'starting')
-  proj.cli('task', 'move', 'goldens', 'plain', '3/10', 'the third')
+  fs.writeFileSync(path.join(tmp, 'other.md'), '# Other work\n\n:::timeline\n- [ ] Only step\n:::\n')
+  proj.cli('task', 'new', 'goldens', 'other', '--file', path.join(tmp, 'other.md'))
+  proj.cli('task', 'move', 'goldens', 'other', 'going')
 
   await page.setViewportSize({ width: 1000, height: 800 })
   await page.goto(proj.url('goldens'))
@@ -63,6 +65,8 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   assert.equal(await win.locator('.wp-window-title').textContent(), 'Faster tests')
   await until('its steps', async () => (await docked.innerText()).includes('The slowest 15') || null)
   assert.ok(await docked.getByText('Setup in-process').isVisible())
+  // its title is in its bar, not again in its body
+  assert.equal(await docked.locator('.wp-window-body').getByText('Faster tests').count(), 0)
   assert.ok(await docked.locator('.wp-dock-close').isVisible(), 'its ✕')
   assert.equal(await docked.locator('.wp-dock-goto').isVisible(), false, 'no ↖')
   assert.equal(await page.locator('.wp-dock-place').isVisible(), false, 'no place on the page')
@@ -92,12 +96,12 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   await page.locator('.wp-toasts [data-toast=task-faster]').click()
   await docked.waitFor({ state: 'visible' })
 
-  // without a plan: its count and its note
-  await page.locator('.wp-toasts [data-toast=task-plain]').click()
-  const plain = page.locator('[id="task-window:plain"][data-wp-docked]:popover-open')
-  await plain.waitFor({ state: 'visible' })
-  assert.equal(await plain.locator('.wp-window-title').textContent(), 'plain')
-  await until('its count and note', async () => ((await plain.locator('.wp-window-body').innerText()).trim() === '3/10 the third' ? true : null))
-  assert.equal(await win.count(), 0, 'one at a time: the other one closed')
+  // one at a time: another task list's window takes its place
+  await page.locator('.wp-toasts [data-toast=task-other]').click()
+  const other = page.locator('[id="task-window:other"][data-wp-docked]:popover-open')
+  await other.waitFor({ state: 'visible' })
+  assert.equal(await other.locator('.wp-window-title').textContent(), 'Other work')
+  await until('its step', async () => ((await other.locator('.wp-window-body').innerText()).includes('Only step') ? true : null))
+  await until('the other one closed', async () => ((await win.count()) === 0 ? true : null))
   assert.deepEqual(errors, [])
 })
