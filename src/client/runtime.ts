@@ -485,6 +485,14 @@ const onLive: Record<string, (data: unknown) => void> = {
   listeners: () => loadListeners(),
   // under a shared server: what waits in another project changed (the page's menu of it listens)
   elsewhere: () => document.dispatchEvent(new Event('wp-elsewhere')),
+  // a page was made (`workpad new`): said here, and a click opens it; its own tab isn't told
+  created: data => {
+    const { page: made, title } = data as { page: string; title: string }
+    api.toast(`New page: ${title}`, {
+      name: 'created',
+      onClick: () => location.assign(url(`/${made.split('/').map(encodeURIComponent).join('/')}`)),
+    })
+  },
   // files beside the pages that are no pages changed (a framed .html, its .css): their addresses,
   // for what shows them to load them again (the iframe plugin's frames)
   files: data => document.dispatchEvent(new CustomEvent('wp-files', { detail: (data as { urls: string[] }).urls })),

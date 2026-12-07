@@ -1860,6 +1860,21 @@ export function createServer(
         const { out, notices } = await render(page)
         return sendJson(res, 200, { ...out, notices, mtime: null, frontmatter: frontmatterOf(page) })
       }
+      // a page was made (`workpad new`): the tabs open on other pages say so, with its title. A
+      // message to the open tabs, not kept. { page } → { tabs }
+      if (p === '/api/created' && req.method === 'POST') {
+        const { page: id } = JSON.parse(await readBody(req)) as { page?: unknown }
+        if (typeof id !== 'string' || !id || isRepoId(id)) return sendJson(res, 400, { error: 'page required' })
+        const { pages: renderer } = await config()
+        const { title } = questionsOf(renderer, id, path.join(project.pagesDir, `${id}.md`))
+        let tabs = 0
+        for (const c of clients)
+          if (c.isDir || (c.page !== id && c.page + '/index' !== id)) {
+            c.send('created', { page: id, title })
+            tabs++
+          }
+        return sendJson(res, 200, { tabs })
+      }
       if (p === '/api/page' || p === '/api/render') {
         const r = await resolve(q.page ?? '', '/')
         if (!('page' in r)) return sendJson(res, 404, { error: 'notFound' in r ? r.notFound : 'not a page' })

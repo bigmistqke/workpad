@@ -1206,6 +1206,13 @@ token
         }
         // who made the page is subscribed to it: what is left on it is theirs to see to
         subscribe(proj, made.id, await whoAmI(proj), { own: true })
+        // the reader's open tabs say a page was made (with no server running, none is open)
+        if (base)
+          await fetch(`${base}/api/created`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ page: made.id }),
+          }).catch(() => {})
         if (content === null) console.log(made.file)
         else {
           // as show: its URL, and the agent follows it
