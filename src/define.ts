@@ -1245,6 +1245,13 @@ export interface DirectiveContext extends BaseContext {
    * markdown (an iframe's HTML). Null for a line or an inline block.
    */
   source: string | null
+  /**
+   * What comes after the block on the page, as mdast nodes, when it stands at the page's top level
+   * (not inside another block, a list or a quote): what the plugins add at the page's end
+   * (Plugin.end) included. Null inside something, and in a chat message. A block that behaves
+   * otherwise at the page's end (the chat grows there) reads it.
+   */
+  after: unknown[] | null
   /** the content as items: its `:::item[Title]` containers, and a form or a details directly in it (Item) */
   items(): Promise<Item[]>
 }

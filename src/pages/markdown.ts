@@ -1036,7 +1036,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     }
   }
 
-  async function directive(node: MdNode, quoted = false): Promise<MdNode> {
+  async function directive(node: MdNode, quoted = false, after: MdNode[] | null = null): Promise<MdNode> {
     const { label, children } = splitLabel(node)
     // a message has no directives: no buttons or forms in it, so they show as written; the alerts'
     // block takes quotes, never a directive of its name
@@ -1075,6 +1075,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
       labelText: label ? toString({ type: 'root', children: label } as any) : null,
       children,
       source: node.type === 'containerDirective' ? ((node.data?.source as string | undefined) ?? null) : null,
+      after,
       node,
       // what is outside an item is a problem for a block that takes items, not for one whose
       // client gets them only by default (defaults())
@@ -1133,7 +1134,9 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     if (!kids) return
     for (let i = 0; i < kids.length; i++) {
       const node = kids[i]
-      if (DIRECTIVES.has(node.type)) kids[i] = await directive(node)
+      // at the page's top level, a block is told what follows it (DirectiveContext.after)
+      if (DIRECTIVES.has(node.type))
+        kids[i] = await directive(node, false, parent === tree && !chat && !message ? kids.slice(i + 1) : null)
       else if (node.type === 'code') kids[i] = await fence(node)
       else if (node.type === 'blockquote' && alert && !message && alertOf(node)) kids[i] = await directive(alertOf(node)!(alert), true)
       else await transform(node)

@@ -23,6 +23,8 @@ Which logger do we use?
 Storage: one log per project.
 
 ::chat{name=page}
+
+Not the last block, so the page's chat keeps its glimpse and its focus button.
 `
 
 const say = (proj: Project, chat: string, text: string) =>

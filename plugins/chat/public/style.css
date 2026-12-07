@@ -54,10 +54,11 @@
      the reader's wheel otherwise) */
   overflow-anchor: none;
 }
-/* Expanded (`::chat{expand}`, the page's own chat at the end): no glimpse, its messages as tall as
-   they are and the page's scroll is the chat's. Overflow visible both ways, so it is no box that
-   clips them: they are read as the page brings them into view (src/client/read.ts) */
-.wp-chat-window[data-wp-expand]:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+/* Its `height` (client.tsx sets data-wp-height), with CSS's meanings. `auto` (`::chat{height=auto}`,
+   and the page's own chat at the end): no glimpse, its messages as tall as they are and the page's
+   scroll is the chat's. Overflow visible both ways, so it is no box that clips them: they are read
+   as the page brings them into view (src/client/read.ts) */
+.wp-chat-window[data-wp-height='auto']:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
   max-height: none;
   overflow: visible;
   scrollbar-gutter: auto;
@@ -66,8 +67,40 @@
   overflow-anchor: auto;
 }
 /* its pill to the newest sticks to the page's view, above the page's bar */
-.wp-chat-window[data-wp-expand] .wp-chat-latest {
+.wp-chat-window[data-wp-height='auto'] .wp-chat-latest {
   bottom: var(--wp-above-bar);
+}
+/* `stretch`: the view under the page's header and above its bar, as a chat in focus is, without
+   holding the page still; its messages scroll in it, the box at its foot always in view. A length
+   (`box`): that height, its messages scrolling in it as a glimpse does, once in focus. Folded, the
+   bar alone, as any chat */
+.wp-chat-window[data-wp-height='stretch']:not(.wp-chat-bubble *):not([data-wp-docked]) {
+  --wp-chat-height: calc(100dvh - var(--wp-nav-height, 0px) - 62px - var(--wp-inset-bottom, 0px));
+}
+.wp-chat-window[open]:is([data-wp-height='stretch'], [data-wp-height='box']):not(.wp-chat-bubble *):not([data-wp-docked]):not([data-wp-focus]) {
+  box-sizing: border-box;
+  height: var(--wp-chat-height);
+  display: flex;
+  flex-direction: column;
+}
+.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not([data-wp-docked]):not([data-wp-focus]) > .wp-chat-home {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not([data-wp-docked]):not([data-wp-focus]) > .wp-chat-home > .wp-chat {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not(.wp-chat-bubble *):not([data-wp-docked]):not([data-wp-focus]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+.wp-chat-window[data-wp-height='stretch']:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .wp-chat-window[data-wp-focus]:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
   overflow-y: auto;
@@ -228,7 +261,7 @@ html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
 }
 /* Docked (src/client/page/dock.ts lifts the window to the bottom right, base.css): its messages take
    what the dock has room for and scroll, their end handing nothing to the page, the box under them.
-   Expanded too: the page doesn't scroll what is in the dock */
+   Of any height too: the page doesn't scroll what is in the dock */
 .wp-chat-window[data-wp-docked] > .wp-chat-home {
   flex: 1 1 auto;
   min-height: 0;

@@ -9,7 +9,7 @@ import path from 'node:path'
 import { prune, read as readEvents } from '@bigmistqke/workpad/log'
 import { definePlugin, type Plugin, type WpEvent } from '@bigmistqke/workpad'
 import { failure, json } from '../../src/routes.ts'
-import { anchorTaken, html, raw, type Block, type DirectiveContext } from '@bigmistqke/workpad'
+import { anchorTaken, cssLength, html, raw, type Block, type DirectiveContext } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
 import { isQuestionName } from '../../src/status.ts'
 import { chatNames } from '../../src/pages/markdown.ts'
@@ -30,12 +30,20 @@ export interface ChatProps {
   form: string | null
   choices: string[]
   /**
-   * `::chat{expand}`: its messages run on, as tall as they are, and the page's scroll is the
-   * chat's: no glimpse to scroll in, so nothing to put in focus. The page's own chat at the end is
-   * one. Only on the page: docked, the dock's panel scrolls it as any other
+   * How tall it is on the page, its `height` with CSS's meanings (chatHeight): null, the glimpse;
+   * `auto`, as tall as its messages, the page's scroll the chat's (nothing to put in focus);
+   * `stretch`, the view under the page's header and above its bar, its messages scrolling in it;
+   * else a length, that box. Only on the page: docked, the dock's panel scrolls it as any other
    */
-  expand: boolean
+  height: string | null
 }
+
+/**
+ * A chat's `height` as written: `auto`, `stretch`, or a length as every block reads one
+ * (cssLength); undefined for anything else.
+ */
+export const chatHeight = (value: string | undefined): string | undefined =>
+  value === 'auto' || value === 'stretch' ? value : cssLength(value)
 
 /** The chat itself: a client island, so the server renders nothing for it. */
 const thread: Block<ChatProps> = {
@@ -45,7 +53,7 @@ const thread: Block<ChatProps> = {
     title: (ctx as DirectiveContext).attrs.title || null,
     form: (ctx as DirectiveContext).attrs.form || null,
     choices: ((ctx as DirectiveContext).attrs.choices ?? '').split(' ').filter(Boolean),
-    expand: 'expand' in (ctx as DirectiveContext).attrs,
+    height: (ctx as DirectiveContext).attrs.height || null,
   }),
   html: () => '',
   client: 'client.js',
@@ -78,10 +86,10 @@ export const chatThread = (
   chat: string,
   form?: { form: string; choices: string[]; anchor?: string | null },
   title?: string | null,
-  expand?: boolean,
+  height?: string | null,
 ) =>
   c.markdown(
-    `::${THREAD_BLOCK}{chat="${quote(chat)}"${title ? ` title="${quote(title)}"` : ''}${form ? ` form="${quote(form.form)}" choices="${form.choices.join(' ')}"` : ''}${form?.anchor ? ` anchor="${quote(form.anchor)}"` : ''}${expand ? ' expand' : ''}}`,
+    `::${THREAD_BLOCK}{chat="${quote(chat)}"${title ? ` title="${quote(title)}"` : ''}${form ? ` form="${quote(form.form)}" choices="${form.choices.join(' ')}"` : ''}${form?.anchor ? ` anchor="${quote(form.anchor)}"` : ''}${height ? ` height="${quote(height)}"` : ''}}`,
   )
 
 /**
@@ -91,6 +99,7 @@ export const chatThread = (
  */
 const chat: Block = {
   style,
+  attrs: ['name', 'height', 'wp-form', 'wp-choices'],
   async html(ctx) {
     const c = ctx as DirectiveContext
     const name = c.attrs.name || c.attrs.id || 'chat'
@@ -100,26 +109,55 @@ const chat: Block = {
     const body = c.children.length ? await c.toHtml(c.children) : ''
     // its label is its title, in its window's bar; without one, its name is
     const title = c.labelText?.trim() || null
-    // `{expand}`: as tall as its messages, the page scrolling them (ChatProps.expand)
-    const expand = 'expand' in c.attrs
     const form = c.attrs['wp-form']
+    const height = heightOf(c, name, !!form)
     if (form) {
       const choices = (c.attrs['wp-choices'] ?? '').split(' ').filter(Boolean)
       const anchor = c.anchor('chat', name)
       return html`${!anchor ? anchorTaken('chat', name) : ''}${raw(body)}<div class="wp-form-chat">
-          ${raw(await chatThread(c, name, { form, choices, anchor }, title, expand))}
+          ${raw(await chatThread(c, name, { form, choices, anchor }, title, height))}
         </div>`
     }
     // #chat:<name> goes to it (src/anchors.ts)
     const id = c.anchor('chat', name)
     return html`<section class="wp-chat-block" data-chat="${name}" ${id ? html` id="${id}"` : ''}>
-      ${!id ? anchorTaken('chat', name) : ''}${raw(body)}${raw(await chatThread(c, name, undefined, title, expand))}
+      ${!id ? anchorTaken('chat', name) : ''}${raw(body)}${raw(await chatThread(c, name, undefined, title, height))}
     </section>`
   },
 }
 
 /** The chat at the bottom of every page (see `end`): for what is about none of its questions. */
 export const PAGE_CHAT = 'page'
+
+/** What draws nothing after a block: an HTML comment, a link's definition, the list of gone chats. */
+const drawsNothing = (node: unknown) => {
+  const n = node as { type: string; name?: string; value?: string }
+  return (
+    n.type === 'definition' ||
+    (n.type === 'html' && /^\s*(<!--[\s\S]*?-->\s*)*$/.test(n.value ?? '')) ||
+    (n.type === 'leafDirective' && n.name === GONE_BLOCK)
+  )
+}
+
+/**
+ * How tall the chat is (ChatProps.height): its own `height` when it says one. Else the page's own
+ * chat, `page`, is `auto` when it is the page's last block, nothing it draws after it: below it is
+ * only the page's end, so a box of its own adds nothing and the page scrolls it. That is the one the
+ * chat plugin adds at every page's end (`end`) and one a page writes there itself. Anywhere else, the
+ * glimpse.
+ */
+function heightOf(c: DirectiveContext, name: string, inForm: boolean): string | null {
+  const written = c.attrs.height
+  if (written !== undefined) {
+    const height = chatHeight(written)
+    if (height) return height
+    c.problem(
+      `\`::chat\` reads \`height=${written}\` as nothing: it takes \`auto\`, \`stretch\`, or a length (\`24rem\`, \`60vh\`, \`400\` for px)`,
+    )
+    return null
+  }
+  return !inForm && name === PAGE_CHAT && c.after?.every(drawsNothing) ? 'auto' : null
+}
 
 /**
  * Whether a page's text could name a chat (or a form, whose chat it is) `name`: a `name=` or `id=`
@@ -139,8 +177,8 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
     name: 'chat',
     // a chat at the bottom of every page, for questions that are about none of its forms: not on a
     // repository's own files, nor on a page that turns it off (`plugins: { chat: false }` in its
-    // frontmatter) or has a chat of that name already. Nothing is below it, so it expands: its
-    // messages run on and the page scrolls them (ChatProps.expand). Then, on every page, the list of chats whose
+    // frontmatter) or has a chat of that name already. Nothing is below it, so it grows with its
+    // messages and the page scrolls them (heightOf). Then, on every page, the list of chats whose
     // block is gone from it (gone.ts): talk that stays in the log has a place to be read and removed
     end(page) {
       const own = (page.frontmatter.plugins as Record<string, unknown> | undefined)?.chat
@@ -149,7 +187,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
         !page.id.startsWith('-/') &&
         own !== false &&
         !(mayName(page.body, PAGE_CHAT) && chatNames(page.body).includes(PAGE_CHAT))
-      return `${withChat ? `::chat[Questions or remarks about this page]{name=${PAGE_CHAT} expand}\n\n` : ''}::${GONE_BLOCK}`
+      return `${withChat ? `::chat[Questions or remarks about this page]{name=${PAGE_CHAT}}\n\n` : ''}::${GONE_BLOCK}`
     },
     public: builtinPublic('chat'),
     // a picture pasted or dropped into a chat's box (uploads.ts): kept in .workpad/uploads/, and
