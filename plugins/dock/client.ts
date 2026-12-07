@@ -197,6 +197,15 @@ const mount: PluginMount = (root, page, core) => {
     '<span class="wp-window-name"><span class="wp-dock-place-name"></span><span class="wp-dock-place-note">in the dock</span></span>' +
     `<span class="wp-unread-badge" hidden></span><span class="wp-window-button" aria-hidden="true">${DOCK_ICON}</span></button>`
   place.addEventListener('click', () => undock())
+  // ☰'s panel opening: whatever is docked leaves the dock (a chat back to its place, a window that
+  // exists only while docked, as a task list's, closed). toggle doesn't bubble: heard on the way down
+  document.addEventListener(
+    'toggle',
+    e => {
+      if (current && (e.target as Element).id === 'wp-outline' && (e as ToggleEvent).newState === 'open') undock()
+    },
+    true,
+  )
   lift = liftToasts(null, '--wp-dock-top')
   // a window drawn (a chat's, as its island mounts) or named anew (its aria-label), or a ↘ copied
   // into its bar (the page does that as windows come: window-buttons.ts), lit or not; once for a
