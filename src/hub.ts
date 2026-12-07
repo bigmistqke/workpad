@@ -7,10 +7,10 @@
 //                      live like any project's overview
 //   /<entry>/<path>/…  a project, as its own server serves it at / (createServer with a base)
 //   /api/health        { hub: true, pid, version, overview, projects }; `?rescan` looks for projects first
-//   /api/index         every project's pages and what is open on them, as JSON (?entry=: one entry's),
+//   /api/workpad/index every project's pages and what is open on them, as JSON (?entry=: one entry's),
 //                      for a page's menu of what waits elsewhere
 //   /api/shutdown      POST { version }: a newer workpad takes over; an older one is refused
-//   /api/projects, /api/pages, /api/forms, /api/chats, /api/subscriptions, /api/agents
+//   /api/workpad/projects, …/pages, …/forms, …/chats, …/subscriptions, …/agents
 //                      the API's lists (state.ts) across every project, each item with its
 //                      project's path (`project`): every open form of the machine in one ask
 //   /api/stream        every project's log as it grows, as server-sent events, each event with its
@@ -305,7 +305,7 @@ export function createHub({
           projects: list(),
         })
       }
-      if (p === '/api/index') {
+      if (p === '/api/workpad/index') {
         const entry = url.searchParams.get('entry')
         return sendJson(
           res,
@@ -330,7 +330,7 @@ export function createHub({
       if (p === '/api/listen' && url.searchParams.has('unfollowed')) return listenUnfollowed(req, res, url.searchParams)
       if (p === '/api/listen' && url.searchParams.has('entry')) return listenEntry(req, res, url.searchParams)
       // the API across every project: each project's list, put together
-      const what = /^\/api\/(\w+)$/.exec(p)?.[1]
+      const what = /^\/api\/workpad\/(\w+)$/.exec(p)?.[1]
       if (req.method === 'GET' && what && (API_LISTS as readonly string[]).includes(what)) {
         const query = Object.fromEntries(url.searchParams)
         const all = await Promise.all(
@@ -341,7 +341,7 @@ export function createHub({
       if (p === '/api/stream') return streamAll(req, res, Object.fromEntries(url.searchParams))
       // a project's files, for its fold on the overview: listed when the reader opens it, off the
       // event loop, so the overview's render reads no project's files (src/pages/render.ts)
-      if (p === '/api/files') {
+      if (p === '/api/workpad/files') {
         const s = [...served.values()].find(x => x.base === url.searchParams.get('base'))
         if (!s) return sendJson(res, 404, { error: 'no such project' })
         if (!(await s.server.files().catch(() => false))) return sendJson(res, 403, { error: 'its files are not served' })

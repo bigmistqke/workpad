@@ -118,7 +118,7 @@ test("the browser's id is kept, and the same send again is appended once", async
   const first = await send('m0abc12-0123456789ab')
   assert.equal(first.id, 'm0abc12-0123456789ab')
   assert.deepEqual(await send('m0abc12-0123456789ab'), first, 'a retry gets what the first send got')
-  const listed = await (await fetch(`${base}/api/events?page=retry`)).json()
+  const listed = await (await fetch(`${base}/api/workpad/events?page=retry`)).json()
   assert.equal(listed.length, 1)
   // an id not of the log's form is not taken: the server makes one
   assert.notEqual((await send('../x')).id, '../x')
@@ -185,7 +185,7 @@ test('events say who received them: the name the agent gave itself, else its id 
       }),
   })
   const listed: { id: string; received?: true; receivedBy?: string }[] = await (
-    await fetch(`${base}/api/events?page=q&type=pick`)
+    await fetch(`${base}/api/workpad/events?page=q&type=pick`)
   ).json()
   assert.deepEqual(
     listed.map(e => [e.received ?? null, e.receivedBy ?? null]),
@@ -207,7 +207,7 @@ test("a tab's events come whole, then only what came after and the earlier ones'
     cursor: string
   }
   const load = async (cursor: string): Promise<Got> =>
-    (await fetch(`${base}/api/events?page=q&cursor=${encodeURIComponent(cursor)}`)).json()
+    (await fetch(`${base}/api/workpad/events?page=q&cursor=${encodeURIComponent(cursor)}`)).json()
   const post = async (data: Record<string, unknown>) =>
     (
       await fetch(`${base}/api/events`, {
@@ -254,7 +254,7 @@ test("a tab's events come whole, then only what came after and the earlier ones'
   assert.equal(again.full, true)
   assert.equal(again.events.find(e => e.id === first.id)!.data.text, 'one, edited')
   // without a cursor, the list as ever
-  assert.ok(Array.isArray(await (await fetch(`${base}/api/events?page=q`)).json()))
+  assert.ok(Array.isArray(await (await fetch(`${base}/api/workpad/events?page=q`)).json()))
 })
 
 test('events go into the log and come back filtered, picked ones marked', async () => {
@@ -265,7 +265,7 @@ test('events go into the log and come back filtered, picked ones marked', async 
     })
   ).json()
   assert.equal(posted.type, 'note')
-  const listed = await (await fetch(`${base}/api/events?page=q&type=note`)).json()
+  const listed = await (await fetch(`${base}/api/workpad/events?page=q&type=note`)).json()
   assert.deepEqual(
     listed.map((e: { id: string }) => e.id),
     [posted.id],
@@ -789,7 +789,7 @@ test('code fences show their text: ```text is code, not a text field, and a diff
 
 test('a message is markdown, rendered like a page, diagrams too, without raw HTML or directives', async () => {
   const { base } = await serve()
-  const res = await fetch(`${base}/api/markdown`, {
+  const res = await fetch(`${base}/api/workpad/markdown`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({

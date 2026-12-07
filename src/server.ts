@@ -29,10 +29,8 @@ import {
   isEventId,
   readEvents,
   read as readLog,
-  parseLines,
   follow,
   handle as handleEvent,
-  matches,
   handledIds,
   forAgent,
   namesOf,
@@ -82,12 +80,10 @@ import { upgradeRoute } from './upgrade.ts'
 import { FROM_SOURCE, PACKAGE_DIR, VERSION } from './package.ts'
 import {
   SCROLL,
-  agentLabel,
   agentMessagesIn,
   awaiting,
   isAgentMessage,
   projectStatus,
-  receivers,
   refusal,
   type ProjectStatus,
 } from './status.ts'
@@ -128,7 +124,7 @@ import type {
   Change,
   Plugin,
 } from './define.ts'
-import { workpadPlugin } from './live.ts'
+import { workpadPlugin, API_LISTS, type ApiList } from './core.ts'
 
 const ENGINE_DIR = PACKAGE_DIR
 const MIME: Record<string, string> = {
@@ -158,35 +154,6 @@ const APPENDED_KEPT = 1000
 
 // files in .workpad/ that are the server's own bookkeeping, not content
 const OWN_FILES = new Set(['events.ndjson', 'server.json', 'server.log', 'server.lock', 'token'])
-
-/** What became of an event, which later events say (GET /api/events): who received it, its writer's name, handled. */
-type Marks = Pick<WpEvent, 'received' | 'receivedBy' | 'byName' | 'handled'>
-
-/** Each event with its marks as the log `log` says them: received by a wait, handled by the agent (status.ts). */
-function marked(log: WpEvent[], names = namesOf(log)) {
-  const received = receivers(log)
-  const handled = handledIds(log)
-  return (e: WpEvent): WpEvent => {
-    const by = received.get(e.id)
-    return {
-      ...e,
-      ...(received.has(e.id) && { received: true }),
-      // who, as the page says it ("received by …")
-      ...(by && { receivedBy: agentLabel(by, names) }),
-      // who wrote it, by name: a chat shows each agent as itself (plugins/chat/authors.ts)
-      ...(e.by && names.has(e.by) && { byName: names.get(e.by) }),
-      ...(handled.has(e.id) && { handled: true }),
-    }
-  }
-}
-
-/** An event's marks alone, always in one order, so two can be compared as JSON. */
-const marksOf = (e: WpEvent): Marks => ({
-  received: e.received,
-  receivedBy: e.receivedBy,
-  byName: e.byName,
-  handled: e.handled,
-})
 
 export type { BuildResult }
 
@@ -242,9 +209,7 @@ export interface WorkpadServer {
   close(): void
 }
 
-/** The lists the API answers with, by the path they are at: GET /api/<what>. */
-export const API_LISTS = ['projects', 'pages', 'forms', 'chats', 'subscriptions', 'agents'] as const
-export type ApiList = (typeof API_LISTS)[number]
+export { API_LISTS, type ApiList }
 
 /** How a server is mounted: on a port of its own (the default), or under a path of a shared server. */
 export interface ServerOptions {
@@ -368,7 +333,25 @@ export function createServer(
 
   // The core's own plugin, `workpad` (live.ts): set up apart from the config's plugins, so a config
   // that fails to load, which has none, still has it. Its folder is .workpad/ itself.
-  const core = workpadPlugin({ attention: id => attention(id) })
+  const core = workpadPlugin({
+    eventsFile: project.eventsFile,
+    nowId: (id, log) => nowId(id, log),
+    attention: id => attention(id),
+    status: page => status(page),
+    listeners: page => listenersFor(page),
+    read: (what, q) => readList(what, q),
+    channels: () => [...channels.values()].map(c => ({ session: c.session, confirmed: c.confirmed })),
+    handedOut: async () => [...(await config()).handedOut],
+    stamps: () => stamps(),
+    docs: () => docs(),
+    markdown: async texts => {
+      const { pages } = await config()
+      const out = await Promise.all(
+        texts.map(t => (pages ? readerMessage(pages, t) : Promise.resolve({ html: String(html`${t}`), styles: [] }))),
+      )
+      return { html: out.map(o => o.html), styles: [...new Set(out.flatMap(o => o.styles))] }
+    },
+  })
   const coreSetups = new WeakMap<LoadedConfig, Promise<SetUp>>()
   async function coreHooks(): Promise<SetUp> {
     const c = await config()
@@ -1644,20 +1627,6 @@ export function createServer(
         appendEvent(project.eventsFile, { page: id, type: SCROLL, data: { to } }, 'cli')
         return sendJson(res, 200, { tabs: tabsOn(id) })
       }
-      // messages (comments, chat) written in markdown, as HTML: { texts } → { html, styles }
-      if (p === '/api/markdown' && req.method === 'POST') {
-        const { texts } = JSON.parse(await readBody(req)) as { texts?: unknown }
-        if (!Array.isArray(texts)) return sendJson(res, 400, { error: 'texts: an array of strings' })
-        const { pages } = await config()
-        const out = await Promise.all(
-          texts.map(t =>
-            pages
-              ? readerMessage(pages, String(t ?? ''))
-              : Promise.resolve({ html: String(html`${String(t ?? '')}`), styles: [] }),
-          ),
-        )
-        return sendJson(res, 200, { html: out.map(o => o.html), styles: [...new Set(out.flatMap(o => o.styles))] })
-      }
       // markdown a plugin's client puts in what it draws (Api.blocks), rendered with every block as
       // on the page: { page, texts } → { html, islands, styles, problems }, `problems` what is wrong
       // in each text, as a page's render says (a command checks markdown with it before it writes)
@@ -1702,10 +1671,6 @@ export function createServer(
           styles: [...new Set(out.flatMap(o => o?.styles ?? []))],
         })
       }
-      // the API's lists (state.ts): projects, pages, forms, chats, subscriptions, agents
-      const list = /^\/api\/(\w+)$/.exec(p)?.[1]
-      if (req.method === 'GET' && list && (API_LISTS as readonly string[]).includes(list))
-        return sendJson(res, 200, await readList(list as ApiList, q))
       if (req.method === 'POST' && /^\/api\/forms\/(hold|release|settle)$/.test(p))
         return formWrite(p.slice('/api/forms/'.length), req, res)
       if (p === '/api/handled' && req.method === 'POST') return handledWrite(req, res)
@@ -1735,50 +1700,6 @@ export function createServer(
         req.on('close', end)
         return
       }
-      if (p === '/api/events') {
-        const { events: log, text } = readLog(project.eventsFile)
-        // an old id of a page that moved: the page it is now
-        if (q.page) q.page = nowId(q.page, log)
-        // `type` and `kind` may be several, comma-separated (state.ts); `page` and `exact` as ever
-        const wanted = (e: WpEvent) => matches(e, { ...q, type: null }) && matchesQuery(e, q)
-        if (q.cursor === undefined) {
-          // the marks as the events after `since` make them; the names as the whole log gives them
-          const all = after(log, q.since)
-          return sendJson(res, 200, all.filter(wanted).map(marked(all, namesOf(log))))
-        }
-        // A tab's events (the runtime): `cursor` says how far the log was when it last loaded them
-        // ('' at first: none), and what comes back is what came after: the new events, and the marks
-        // of the earlier ones that changed meanwhile (the new events made them; see marked). Whole
-        // (`full`) when the log up to there is no longer what it was (an event edited or taken out:
-        // the cursor holds its length and a hash of it), or a page moved (its earlier events are on
-        // another page now).
-        const cursorOf = (upTo: string) =>
-          `${upTo.length}:${crypto.createHash('sha1').update(upTo).digest('hex').slice(0, 16)}`
-        const length = Number(q.cursor.slice(0, q.cursor.indexOf(':')))
-        const seen = q.cursor.includes(':') && length <= text.length ? text.slice(0, length) : null
-        const at = seen !== null && cursorOf(seen) === q.cursor ? parseLines(seen).length : -1
-        const fresh = log.slice(at)
-        const cursor = cursorOf(text)
-        if (at < 0 || fresh.some(e => e.type === MOVED))
-          return sendJson(res, 200, { full: true, events: log.filter(wanted).map(marked(log)), cursor })
-        const before = log.slice(0, at).filter(wanted)
-        const [then, now] = [before.map(marked(log.slice(0, at))), before.map(marked(log))]
-        const marks: Record<string, Marks> = {}
-        for (let i = 0; i < now.length; i++) {
-          const m = marksOf(now[i]!)
-          if (JSON.stringify(m) !== JSON.stringify(marksOf(then[i]!))) marks[now[i]!.id] = m
-        }
-        return sendJson(res, 200, { events: fresh.filter(wanted).map(marked(log)), marks, cursor })
-      }
-      if (p === '/api/docs') return sendJson(res, 200, await docs())
-      if (p === '/api/status') return sendJson(res, 200, await status(q.page || null))
-      if (p === '/api/listeners') return sendJson(res, 200, listenersFor(q.page ?? null))
-      // what waits for the reader on a page, as its tabs are sent it (`attention` on the live channel)
-      if (p === '/api/attention') return sendJson(res, 200, await attention(nowId(q.page ?? '')))
-      if (p === '/api/stamps') return sendJson(res, 200, stamps())
-      // the plugins' event types handed to an agent, as this server counts them in its status: a
-      // hand-out that runs for long (a channel) takes them from here too (liveForAgent in bin/workpad.ts)
-      if (p === '/api/handed-out') return sendJson(res, 200, [...(await config()).handedOut])
       if (p === '/api/listen' && url.searchParams.has('unfollowed')) {
         // on the pages no one follows, told which they are as they change
         const stop = unfollowed(listenerOf(url.searchParams), pages =>
@@ -1803,13 +1724,6 @@ export function createServer(
         streams.add(stream.end)
         return
       }
-      // the channels open now, for `workpad claude doctor`: whose session, and whether a ping confirmed it
-      if (p === '/api/channels')
-        return sendJson(
-          res,
-          200,
-          [...channels.values()].map(c => ({ session: c.session, confirmed: c.confirmed })),
-        )
       if (p === '/api/channel') {
         const id = q.id
         if (!id || !q.session) return sendJson(res, 400, { error: 'id and session required' })

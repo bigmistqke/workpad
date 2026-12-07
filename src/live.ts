@@ -1,11 +1,7 @@
-// The core's own plugin, `workpad`: its routes are at /api/workpad/…, written as any plugin's are,
-// with what any plugin's route gets (RouteContext). It is loaded apart from the project's config
-// (server.ts), so a config that fails to load still has it, and the tabs hear the fix.
-//
-// Its one route so far is the pages' live channel, GET /api/workpad/live: a WebSocket per tab, each
-// message `{ event, data }`. The tab follows its page (`ctx.follow`), which has the core watch the
-// page's file and count the tab (what `workpad scroll` and `workpad new` say they reached), and hears
-// what the server hears (`ctx.onChange`), filtered by the page it shows:
+// The pages' live channel, GET /api/workpad/live, a route of the core's own plugin (core.ts): a
+// WebSocket per tab, each message `{ event, data }`. The tab follows its page (`ctx.follow`), which
+// has the core watch the page's file and count the tab (what `workpad scroll` and `workpad new` say
+// they reached), and hears what the server hears (`ctx.onChange`), filtered by the page it shows:
 //
 // - `change`: its page changed;
 // - `events`: the log grew by an event of its page (or of a page it lists); `status`: by another
@@ -20,16 +16,12 @@
 //
 // A WebSocket and not server-sent events: a browser keeps at most six HTTP/1.1 connections to an
 // origin, and every workpad tab shares one (ws.ts).
-import type { AttentionItem, Change, Plugin, RouteContext } from './define.ts'
-import { route } from './routes.ts'
+import type { AttentionItem, Change, RouteContext } from './define.ts'
 import { upgradeWebSocket } from './upgrade.ts'
 import { isRepoId } from './site.ts'
 
-/** The plugin's name, and the prefix of its routes: /api/workpad/… */
-export const CORE_PLUGIN = 'workpad'
-
-/** What the core's plugin asks of the server beyond a route's context. */
-export interface Core {
+/** What the live channel asks of the server beyond its context. */
+export interface Attention {
   /** what waits for the reader on page `id`, as its tabs are sent it */
   attention(id: string): Promise<{ items: AttentionItem[]; upTo: string | null }>
 }
@@ -46,26 +38,8 @@ const ATTENTION_AFTER = new Set(['change', 'events', 'listeners'])
 // what a burst of changes is gathered over, so twice told is once
 const GATHER = 60
 
-/** The core's plugin, with what it asks of the server. */
-export function workpadPlugin(core: Core): Plugin {
-  return {
-    name: CORE_PLUGIN,
-    setup: () => ({
-      routes: {
-        'GET /live': route(
-          {
-            description: "a page's live channel: a WebSocket that says what changed (?page=<id>, &dir for a list of pages)",
-            // pages and their events are readable without the token; a WebSocket's origin is checked always
-            auth: false,
-          },
-          (req, ctx) => live(req, ctx, core),
-        ),
-      },
-    }),
-  }
-}
-
-function live(req: Request, ctx: RouteContext, core: Core): Response {
+/** GET /api/workpad/live: a tab's WebSocket, as the core's plugin (core.ts) answers it. */
+export function live(req: Request, ctx: RouteContext, core: Attention): Response {
   const url = new URL(req.url)
   const tab = { page: url.searchParams.get('page') ?? '', dir: url.searchParams.has('dir') }
   const { socket, response } = upgradeWebSocket(req)
@@ -90,7 +64,7 @@ function live(req: Request, ctx: RouteContext, core: Core): Response {
   let attentionSent: string | null = null
   async function sendAttention() {
     if (tab.dir || isRepoId(tab.page) || tab.page.startsWith('_/')) return
-    let now: Awaited<ReturnType<Core['attention']>>
+    let now: Awaited<ReturnType<Attention['attention']>>
     try {
       now = await core.attention(tab.page)
     } catch (err) {

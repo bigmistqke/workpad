@@ -67,7 +67,7 @@ test('each project is served under its path, its URLs starting with it', async (
   assert.equal(notes.status, 200)
   assert.match(await notes.text(), /Notes/)
   // the project's own API, under its path
-  const status = (await (await fetch(`${base}/rg/develop/api/status`)).json()) as { page: string; open: string[] }[]
+  const status = (await (await fetch(`${base}/rg/develop/api/workpad/status`)).json()) as { page: string; open: string[] }[]
   assert.deepEqual(
     status.map(s => [s.page, s.open]),
     [['plan', ['pick']]],
@@ -157,7 +157,7 @@ test('a held question waits for no one: not open in the index, its page not in t
       JSON.stringify({ id: `${Date.now().toString(36)}-${type.length}abcdef`, ts: new Date().toISOString(), page: 'plan', type, action: null, data, from: 'cli' }) + '\n',
     )
   const plan = async () =>
-    ((await (await fetch(`${base}/api/index`)).json()) as { base: string; pages: { page: string; open: string[] }[] }[])
+    ((await (await fetch(`${base}/api/workpad/index`)).json()) as { base: string; pages: { page: string; open: string[] }[] }[])
       .find(p => p.base === '/rg/develop')!
       .pages.find(p => p.page === 'plan')!
   const waiting = async () =>
@@ -176,7 +176,7 @@ test('a held question waits for no one: not open in the index, its page not in t
 })
 
 test("an entry's projects, as a page's menu of what waits elsewhere asks for them", async () => {
-  const projects = (await (await fetch(`${base}/api/index?entry=rg`)).json()) as {
+  const projects = (await (await fetch(`${base}/api/workpad/index?entry=rg`)).json()) as {
     label: string
     pages: { url: string; open: string[] }[]
   }[]
@@ -185,7 +185,7 @@ test("an entry's projects, as a page's menu of what waits elsewhere asks for the
     ['develop', 'worktrees › cmux'],
   )
   assert.deepEqual(projects[0]!.pages, [{ ...projects[0]!.pages[0]!, url: '/rg/develop/plan', open: ['pick'] }])
-  assert.deepEqual(await (await fetch(`${base}/api/index?entry=other`)).json(), [])
+  assert.deepEqual(await (await fetch(`${base}/api/workpad/index?entry=other`)).json(), [])
   // the project's crumb names it as the entry does
   const crumbs = /<nav class="wp-nav"[^>]*>\s*<span>([\s\S]*?)<\/span>/.exec(
     await (await fetch(`${base}/rg/worktrees/cmux/notes`)).text(),
@@ -247,7 +247,7 @@ test('a listen over an entry is told its projects, held on each, and follows the
   }
   const last = () => told.at(-1)?.projects ?? []
   const leads = async (project: string) =>
-    ((await (await fetch(`${base}${project}/api/listeners`)).json()) as { agent: string | null }[]).filter(
+    ((await (await fetch(`${base}${project}/api/workpad/listeners`)).json()) as { agent: string | null }[]).filter(
       l => l.agent === 'lead',
     ).length
   await until('told at once', () => told.length > 0)
@@ -277,11 +277,11 @@ test('a listen over an entry is told its projects, held on each, and follows the
 })
 
 test("a plugin's browser module that writes /api/… itself reaches its project, by the page that asked", async () => {
-  const res = await fetch(`${base}/api/status`, { headers: { referer: `${base}/rg/develop/plan` } })
+  const res = await fetch(`${base}/api/workpad/status`, { headers: { referer: `${base}/rg/develop/plan` } })
   assert.equal(res.status, 200)
   assert.equal(((await res.json()) as unknown[]).length, 1)
   // without a project's page asking, it is the overview's own (which has no pages)
-  assert.deepEqual(await (await fetch(`${base}/api/status`)).json(), [])
+  assert.deepEqual(await (await fetch(`${base}/api/workpad/status`)).json(), [])
 })
 
 test("a page at one of the config's origins opens its live channel; another site does not", async () => {

@@ -66,7 +66,7 @@ const told = (u: ReturnType<typeof hold>, want: string[]) =>
   until(`told ${want.join(', ') || 'none'}`, () => JSON.stringify(u.pages()) === JSON.stringify(want))
 
 const listeners = async (page: string) =>
-  (await (await fetch(`${base}/api/listeners?page=${page}`)).json()) as { agent: string | null; unfollowed?: true }[]
+  (await (await fetch(`${base}/api/workpad/listeners?page=${page}`)).json()) as { agent: string | null; unfollowed?: true }[]
 
 test('a page no one follows is taken; it drops out while a listen follows it, and comes back when it goes', async () => {
   const u = hold('unfollowed=1&agent=lead')
@@ -109,7 +109,7 @@ test("a subscriber whose channel isn't confirmed follows nothing; a page made la
   appendEvent(path.join(dir, '.workpad', 'events.ndjson'), { page: 'plan', type: SUBSCRIBE }, 'cli', 's1')
   const channel = new AbortController()
   void fetch(`${base}/api/channel?id=c1&session=s1`, { signal: channel.signal }).catch(() => {})
-  await until('the channel open', async () => (await (await fetch(`${base}/api/channels`)).json()).length === 1)
+  await until('the channel open', async () => (await (await fetch(`${base}/api/workpad/channels`)).json()).length === 1)
   await new Promise(r => setTimeout(r, 200))
   assert.deepEqual(u.pages(), ['notes/a', 'plan'], 'still taken')
   channel.abort()
