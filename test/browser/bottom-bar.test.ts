@@ -214,12 +214,13 @@ test(
     await panel.locator('.wp-outline-dock[data-dock=strategy]').click()
     assert.ok(await panel.isHidden(), 'the panel closes on the dock')
     await page.locator('[data-wp-docked][data-chat=strategy]:popover-open').waitFor()
-    // ☰ open over the corner: drawn above the docked chat, which stays
+    // ☰ opened takes it out of the dock, back where it is on the page
     await menu.click()
-    assert.equal(await page.locator('[data-wp-docked]:popover-open').count(), 1, 'the dock under ☰')
-    assert.equal(await panel.locator('.wp-outline-dock[data-dock=strategy]').getAttribute('aria-pressed'), 'true')
-    await panel.locator('.wp-outline-dock[data-dock=strategy]').click()
-    await until('back on the page', async () => (await page.locator('[data-wp-docked]').count()) === 0 || null)
+    await until('☰ took it out of the dock', async () => (await page.locator('[data-wp-docked]').count()) === 0 || null)
+    // opened again, its line's ↘ says it is on the page
+    await page.keyboard.press('Escape')
+    await menu.click()
+    assert.equal(await panel.locator('.wp-outline-dock[data-dock=strategy]').getAttribute('aria-pressed'), 'false')
     assert.deepEqual(errors, [])
   },
 )
@@ -270,19 +271,15 @@ test(
     )
     assert.ok(gap >= 0 && gap < 30, `above the bar (${gap})`)
 
-    // ☰ open is drawn above it (the top layer's order); Esc closes ☰, not the dock
+    // ☰ opened takes it out of the dock, back in its place; Esc closes ☰ and it stays out
     await page.click('#wp-bar .wp-bar-menu')
     await page.locator('#wp-outline').waitFor({ state: 'visible' })
-    const covered = await page.evaluate(() => {
-      const o = document.getElementById('wp-outline')!.getBoundingClientRect()
-      const d = document.querySelector('[data-wp-docked]')!.getBoundingClientRect()
-      const x = Math.max(o.left, d.left) + 5
-      const y = Math.max(o.top, d.top) + 5
-      return !!document.elementFromPoint(x, y)?.closest('#wp-outline')
-    })
-    assert.ok(covered, 'under ☰')
+    await until('☰ took it out of the dock', async () => (await dock.count()) === 0 || null)
+    assert.ok(await strategy.locator('.wp-chat-home').isVisible(), 'back in its place')
     await page.keyboard.press('Escape')
-    assert.ok(await dock.isVisible(), 'still docked once ☰ closes')
+    assert.equal(await page.locator('[data-wp-docked]').count(), 0, 'not docked again once ☰ closes')
+    await strategy.locator('[data-wp-dock]').click()
+    await dock.waitFor({ state: 'visible' })
 
     // another replaces it; the first back in its place
     await naming.locator('[data-wp-dock]').click()
