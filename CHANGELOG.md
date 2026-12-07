@@ -6,6 +6,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### New
 
+- **A tick's reflection needs **Why different:** only when the step went otherwise than planned.**
+  Leave it out rather than write "As planned"; the window shows only the parts that are there.
 - **A toast's ✕ sits in a small circle on its top-right corner,** shown while you hover the toast
   (always on a touch screen), so the toast holds only what it says.
 - **How a page is viewed is in its address.** The docked window is `?dock=chat:<name>` or

@@ -110,8 +110,11 @@ export function withoutTitle(source: string): string {
 export const REFLECTION_PARTS = ['Happened', 'Why different', 'Next'] as const
 
 /** The parts missing from a reflection: `**Happened:** …`, `Happened: …`, each with words after it. */
+// the parts a tick needs: Why different is left out when the step went as planned
+export const REQUIRED_PARTS = ['Happened', 'Next'] as const
+
 export function missingParts(reflection: string): string[] {
-  return REFLECTION_PARTS.filter(
+  return REQUIRED_PARTS.filter(
     part =>
       !new RegExp(`^[ \\t>*_-]*(?:\\*\\*|__)?${part}(?:\\*\\*|__)?[ \\t]*:(?:\\*\\*|__)?[ \\t]*[^\\s*_]`, 'im').test(
         reflection,

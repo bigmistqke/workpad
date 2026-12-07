@@ -264,8 +264,9 @@ write nothing. It shows as a toast on its page and on the overview, with
 nothing to put in the page; a click on the toast docks its steps in a
 window; a stale one nudges you (`workpad docs task`). Tick each step
 with `workpad task tick <file> <id> "<title>" --reflection -`: the
-reflection is required, a line each for **Happened:**, **Why different:**
-and **Next:**, and the steps it prints back are the ones to re-plan.
+reflection is required, a line each for **Happened:** and **Next:**,
+with **Why different:** between them only when the step didn't go as
+planned (leave it out rather than write "As planned"), and the steps it prints back are the ones to re-plan.
 `workpad task show <file> <id>` prints the list with its ticks; to
 re-plan, edit that and give it to `task new` again (a ticked step stays
 `[x]`). The one doing the

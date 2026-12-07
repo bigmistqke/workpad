@@ -81,11 +81,12 @@ test('tasks: a plan without a timeline, with more than a list in it, or a title 
   assert.match(stepsOf(':::timeline\n:::\n').problems[0]!, /a list and nothing else/)
 })
 
-test('tasks: a reflection has Happened, Why different and Next, each with words after it', () => {
+test('tasks: a reflection has Happened and Next, each with words after it; Why different only when the step changed', () => {
   assert.deepEqual(missingParts(REFLECTION), [])
   assert.deepEqual(missingParts('Happened: x\nwhy different: y\n- **Next**: z'), [])
-  assert.deepEqual(missingParts('**Happened:** x\n**Next:**\n'), ['Why different', 'Next'])
-  assert.deepEqual(missingParts(''), ['Happened', 'Why different', 'Next'])
+  assert.deepEqual(missingParts('**Happened:** x\n**Next:** z\n'), [])
+  assert.deepEqual(missingParts('**Happened:** x\n**Next:**\n'), ['Next'])
+  assert.deepEqual(missingParts(''), ['Happened', 'Next'])
 })
 
 test('tasks: the fold sets [x], the time on its line, and the reflection under its description', () => {
@@ -401,7 +402,7 @@ test('task tick: appends a tick, moves the task list, and prints the steps still
     await assert.rejects(run(p, cmd, ['goldens', 'faster', 'Setup in-process']), /needs its reflection/)
     await assert.rejects(
       run(p, cmd, ['goldens', 'faster', 'Setup in-process'], { reflection: file(p, 'r1.md', '**Happened:** x\n') }),
-      /lacks \*\*Why different:\*\*, \*\*Next:\*\*/,
+      /lacks \*\*Next:\*\*/,
     )
     await assert.rejects(
       run(p, cmd, ['goldens', 'faster', 'Nope'], { reflection }),

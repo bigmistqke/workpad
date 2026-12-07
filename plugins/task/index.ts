@@ -206,14 +206,14 @@ export default function task(options: TaskOptions = {}): Plugin {
       },
       tick: {
         description:
-          'tick a step of a task list by its title, with its reflection (**Happened:**, **Why different:**, **Next:**): appends a `task:tick` event, moves the task list, and prints the steps still open',
+          'tick a step of a task list by its title, with its reflection (**Happened:**, **Why different:** when it went otherwise than planned, **Next:**): appends a `task:tick` event, moves the task list, and prints the steps still open',
         args: '<page|file> <id> <title>',
         options: {
           reflection: {
             type: 'string?',
             value: 'file|-',
             description:
-              'the after-action reflection: **Happened:**, **Why different:** and **Next:**; a file, or - for standard input',
+              'the after-action reflection: **Happened:** and **Next:**, with **Why different:** between them when the step didn\'t go as planned; a file, or - for standard input',
           },
         },
         run(ctx) {
@@ -226,13 +226,13 @@ export default function task(options: TaskOptions = {}): Plugin {
             throw new Error(`${id} on ${page} has no plan: \`workpad task new ${page} ${id} --file -\` plans its steps`)
           if (ctx.options.reflection == null)
             throw new Error(
-              `a tick needs its reflection: --reflection - with **Happened:**, **Why different:** and **Next:**, each a line`,
+              `a tick needs its reflection: --reflection - with **Happened:** and **Next:**, each a line, and **Why different:** when the step didn't go as planned`,
             )
           const reflection = readInput(ctx.options.reflection as string, 'reflection')
           const missing = missingParts(reflection)
           if (missing.length)
             throw new Error(
-              `the reflection lacks ${missing.map(m => `**${m}:**`).join(', ')}: it has three parts, each a line, **Happened:**, **Why different:** and **Next:**. Nothing was ticked`,
+              `the reflection lacks ${missing.map(m => `**${m}:**`).join(', ')}: it has **Happened:** and **Next:**, each a line, and **Why different:** when the step didn't go as planned. Nothing was ticked`,
             )
           const { steps } = stepsOf(plan.text)
           const step = steps.find(s => titleKey(s.title) === titleKey(title))
