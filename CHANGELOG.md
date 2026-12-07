@@ -6,6 +6,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### New
 
+- **A toast's ✕ sits in a small circle on its top-right corner,** shown while you hover the toast
+  (always on a touch screen), so the toast holds only what it says.
 - **How a page is viewed is in its address.** The docked window is `?dock=chat:<name>` or
   `?dock=task:<id>`, the windows' folds are `?fold=`, the overview's columns `?columns=` and a list's
   sort `?sort=<list>:<value>`. A link, a reload, Back and Forward show what the address says, and a
