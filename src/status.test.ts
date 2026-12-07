@@ -359,6 +359,12 @@ test('projectStatus: per page from the log and who listens; picked marks and whe
   assert.equal(s.lastAnswered('gone'), null)
 })
 
+test("handledIds: a chat's birth (chat:new, from the server) is no reply: it handles nothing", () => {
+  const answer: WpEvent = { ...event('a1', 'quick'), data: { chat: 'talk', text: 'hi' } }
+  const birth: WpEvent = { ...event('b1', 'chat:new', 'cli'), data: { chat: 'talk', source: 'document' } }
+  assert.deepEqual([...handledIds([answer, birth])], [])
+})
+
 test("handledIds: a reply in a form's chat handles the reader's settle and reopen of it", () => {
   const replyIn = (id: string, chat: string): WpEvent => ({ ...event(id, 'chat:message', 'cli'), data: { chat, text: 'ok' } })
   const done = handledIds([readerSettle('s1'), reopen('o1'), readerSettle('s2', 'other'), replyIn('r1', 'pick')])

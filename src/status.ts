@@ -485,6 +485,8 @@ export function handledIds(events: WpEvent[]): Set<string> {
       continue
     }
     if (e.type.startsWith('workpad:')) continue
+    // a chat's birth is the server's note, not an agent's reply: it handles nothing
+    if (e.type === CHAT_NEW) continue
     if (fromReader(e)) {
       file(`id:${e.id}`, e.id)
       if (d.replyTo) file(`id:${d.replyTo}`, e.id)
