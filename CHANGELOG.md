@@ -16,6 +16,11 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **A timeline takes a list as its steps.** Inside `:::timeline`, each item of a markdown list is
   a step: its first line the title, the rest its body, a list inside it its sub steps. In a task
   list, `[x]` fills a step's dot, and the first `[ ]` is the current step, ringed.
+- **A timeline's steps have anchors, and `workpad tick` ticks one.** Each step of a timeline written
+  as a list is `#step:<its title's slug>`: `workpad anchors` lists it, and `get`, `set`, `add
+  --after`, `move` and `remove` change one step, leaving the rest as written (a ticked step is only
+  removed with `--drop-answers`). `workpad tick <page> '#step:…'` ticks its box, `--untick` turns it
+  back; a form's choices stay the reader's, and tick refuses them.
 - **A task list can show its steps.** An agent plans a task list's steps with
   `workpad task new <page> <id> --file -`, checked before it is kept, and the task list counts the
   ticked steps out of all of them. `workpad task tick <page> <id> "<title>" --reflection -` ticks

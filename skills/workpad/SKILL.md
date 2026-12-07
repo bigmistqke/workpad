@@ -85,6 +85,15 @@ Another project's board, without `cd`: `workpad -C <its folder> <command>`
    form or chat that has answers or messages is refused until you say
    `--drop-answers` or `--keep-answers`.
 
+   A `:::timeline` written as a list has an anchor per step, `#step:<its
+   title's slug>` (`- [ ] Server start` is `#step:server-start`). The same
+   commands change one step: `add --after '#step:…'` puts in a step (a list
+   item) at its depth, `move`, `set` and `remove` take one. `workpad tick
+   <file> '#step:…'` ticks its box (`--untick` turns it back), changing the
+   markdown and nothing else. Removing a ticked step is refused unless
+   `--drop-answers`. A form's choices are never yours to tick: tick refuses
+   them.
+
    For many blocks at once, `anchors`, `get`, `set` and `remove` take a
    selector instead of an anchor, quoted: `form` (every form),
    `'form[name^=start-]'`, `'[parked]'`. `set --replace` changes each
