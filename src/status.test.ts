@@ -566,3 +566,23 @@ test('projectStatus: each page has its attention list; flags from the agent coun
     ['b@2'],
   )
 })
+
+test('a form whose field is named chat is answered, not a chat waiting for a reply', () => {
+  // the form `chat` with :radio[…]{name=chat}: its answer carries the option chosen as `chat`
+  const ev = (id: string, type: string, ts: string, data: Record<string, unknown>, from?: string): WpEvent =>
+    ({ id, ts, page: 'p', type, action: null, data, ...(from ? { from } : {}) }) as WpEvent
+  const status = (events: WpEvent[]) =>
+    projectStatus({
+      pages: [{ id: 'p', file: '/p/p.md', title: 'P', asks: ['chat'] }],
+      events,
+      listeners: () => [],
+      forAgent: type => !type.includes(':'),
+      forReader: new Map([['chat:message', ['chat', 'text']]]),
+    }).pages[0]!.awaitingReply
+  const answer = ev('a1', 'chat', '2026-12-07T18:54:43Z', { chat: 'Whoever follows the page, like any chat' })
+  assert.deepEqual(status([answer]), [], 'the answer is no message')
+  const asked = ev('m1', 'chat:message', '2026-12-07T18:54:41Z', { chat: 'chat', text: 'park it' })
+  assert.deepEqual(status([asked, answer]), ['chat'], 'the reader’s message in the form’s chat waits')
+  const reply = ev('m2', 'chat:message', '2026-12-07T18:54:53Z', { chat: 'chat', text: 'parked' }, 'cli')
+  assert.deepEqual(status([asked, answer, reply]), [], 'until the agent replies there')
+})

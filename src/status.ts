@@ -492,12 +492,14 @@ export function handledIds(events: WpEvent[]): Set<string> {
 
 /**
  * The chats on a page waiting for the agent: those whose latest message is the reader's. A chat is
- * what events share a `chat` name.
+ * what messages share a `chat` name; a message is an event of a type declared `forReader`. Only
+ * those: a form's answer is no message, though a field of the form named `chat` puts
+ * a `chat` in its data (the option chosen), which would make a chat of that name nobody can answer.
  */
-export function awaitingReply(events: WpEvent[]): string[] {
+export function awaitingReply(events: WpEvent[], forReader: ReadonlyMap<string, readonly string[]>): string[] {
   const lastBy = new Map<string, WpEvent>()
   for (const e of events)
-    if (typeof e.data?.chat === 'string' && !e.type.startsWith('workpad:')) lastBy.set(e.data.chat, e)
+    if (typeof e.data?.chat === 'string' && forReader.has(e.type)) lastBy.set(e.data.chat, e)
   return [...lastBy].filter(([, e]) => fromReader(e)).map(([chat]) => chat)
 }
 
@@ -639,7 +641,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
         // no agent received, and those received but not handled
         unreceived: own.filter(e => fromReader(e) && forAgent(e.type) && !received.has(e.id) && !handled.has(e.id)),
         unhandled: own.filter(e => fromReader(e) && forAgent(e.type) && received.has(e.id) && !handled.has(e.id)),
-        awaitingReply: awaitingReply(own),
+        awaitingReply: awaitingReply(own, forReader),
         // what an agent last did on the page besides editing it (a message, a question in a chat):
         // the reader's own events and the log's bookkeeping (received, handled, read…) aren't news
         updated: own.findLast(e => !fromReader(e) && !e.type.startsWith('workpad:'))?.ts ?? null,
