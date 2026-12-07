@@ -92,14 +92,10 @@ export function fromQuery(spec: Record<string, FieldType> = {}, params: URLSearc
 const ROUTE = /^(GET|POST|PUT|PATCH|DELETE|\*) (\/[\w\-/.]*)$/
 
 /**
- * The names below /api/ the core takes: its health (server.ts), and its own plugin, `workpad`
- * (core.ts). A plugin can't be named like one, as its routes would be mounted over the core's.
+ * The name below /api/ the core takes: its own plugin, `workpad` (core.ts), whose routes include
+ * the health check. A plugin can't be named like it, as its routes would be mounted over the core's.
  */
-export const CORE_API = new Set([
-  'health',
-  // the core's own plugin (core.ts): /api/workpad/…
-  'workpad',
-])
+export const CORE_API = new Set(['workpad'])
 
 /** A plugin's routes, checked and mounted under /api/<name>/. Throws on a malformed one. */
 export function mountRoutes(name: string, routes: Record<string, PluginRoute> = {}): MountedRoute[] {

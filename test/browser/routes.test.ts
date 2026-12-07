@@ -125,12 +125,20 @@ export default { plugins: [definePlugin({ name: 'mine', setup: () => ({ routes: 
 })
 
 test(
-  "a plugin named like a path of workpad's API is refused, saying why",
+  'a plugin named workpad is refused, saying why; forms and health are accepted',
   { timeout: 60000 },
   async t => {
-    const proj = await project({ config: `export default { plugins: [{ name: 'forms' }] }\n` })
-    t.after(() => proj.close())
-    assert.match(proj.run(['help']).stderr, /plugin name "forms" in .*config\.ts is taken by the core's API \(\/api\/forms\)/)
+    const refused = await project({ config: `export default { plugins: [{ name: 'workpad' }] }\n` })
+    t.after(() => refused.close())
+    assert.match(
+      refused.run(['help']).stderr,
+      /plugin name "workpad" in .*config\.ts is taken by the core's API \(\/api\/workpad\)/,
+    )
+    const accepted = await project({
+      config: `export default { plugins: [{ name: 'forms' }, { name: 'health' }] }\n`,
+    })
+    t.after(() => accepted.close())
+    assert.doesNotMatch(accepted.run(['help']).stderr, /taken by the core/)
   },
 )
 
