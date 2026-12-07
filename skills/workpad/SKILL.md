@@ -30,13 +30,39 @@ Another project's board, without `cd`: `workpad -C <its folder> <command>`
    each block you will use. Do not rely on memory for block syntax; the set
    differs per project. If it says there is no project, ask the user before
    running `workpad init`: it adds a folder to their repository.
-2. Run `workpad new <topic>` (subfolders are fine: `task/plan`). It creates
-   an empty page with a name no other page has and prints its path. That
-   file is yours: other agents may be writing pages in the same project, so
-   never write a page you did not get from `workpad new`, and never pick a
-   page name yourself.
-3. Write the fresh page from `workpad new` with your file tool (Write).
-   From then on change it by anchor, never by reading or patching its
+2. Write the page in one command: `workpad new <topic> --file -`, its
+   markdown on standard input (subfolders are fine: `task/plan`):
+
+   ```sh
+   workpad new task/plan --file - <<'EOF'
+   # The plan
+   …
+   EOF
+   ```
+
+   It checks the page as it would render, as `workpad check` does (a block
+   nobody brings, a diagram that doesn't parse, a link to an anchor that
+   isn't there). With problems it prints them, exits 1 and writes nothing:
+   fix them and run it again; the name is still free. Without, it writes
+   the page under a name no other page has (`task/plan`, `task/plan-2`, …),
+   starts the project's server if needed, prints the page's URL, and makes
+   you follow the page (`you follow <page>`, on standard error, with what
+   brings you its answers: your channel, or the `listen` to run). The
+   reader's open tabs show a toast for it. That page is yours: other agents
+   may be writing pages in the same project, so never write a page you did
+   not get from `workpad new`, and never pick a page name yourself. Refer
+   to it by the name in its URL (`task/plan-2`).
+
+   Give the user the URL the first time, opened beside the conversation
+   where you can (`workpad docs browser`: workpad's terminal drawer, cmux,
+   herdr); after that, just keep changing the page; `workpad show <page>`
+   prints the URL again. When the project is served by the user's shared
+   server and that isn't running, `new` and `show` say so and start
+   nothing: tell the user, don't start it yourself (it is started outside
+   your sandbox). Should a command say it `cannot read` workpad's config,
+   your sandbox lacks a grant: tell the user rather than working around
+   it. A `listen` still works meanwhile: it waits for the server.
+3. Change the page by anchor, never by reading or patching its
    file, and never with a shell regex (`sed`, `perl`, `python -c`): a
    pattern that misses leaves the page half-changed. `workpad anchors
    <file>` lists the blocks (a form, a heading's section, a chat, a named
@@ -68,28 +94,16 @@ Another project's board, without `cd`: `workpad -C <its folder> <command>`
    To change words inside a block, pipe it through any tool: `workpad
    get <file> '#form:x' | sed '…' | workpad set <file> '#form:x' --file -`.
 
-4. Run `workpad show <file>`: it starts the project's server if needed and
-   prints the URL. It also makes you follow the page (`you follow <page>`,
-   on standard error, with what brings you its answers: your channel, or
-   the `listen` to run). Give the user the URL the first time, opened beside the
-   conversation where you can (`workpad docs browser`: workpad's terminal
-   drawer, cmux, herdr); after that, just keep changing the page. When the
-   project is served by the user's shared server and that isn't running,
-   `show` says so and starts nothing: tell the user, don't start it
-   yourself (it is started outside your sandbox). Should a command say it
-   `cannot read` workpad's config, your sandbox lacks a grant: tell the
-   user rather than working around it. A `listen` still works meanwhile: it
-   waits for the server.
-5. Run `workpad check <file>` after each round of writing: it lists what is
+4. Run `workpad check <file>` after each round of changes: it lists what is
    wrong as the page renders (a block nobody brings, an input outside its
    form because a block is one colon short, a diagram that doesn't parse,
    an attribute a block doesn't read, a link to an anchor that isn't there,
    a chat whose form you removed: put it back or prune it) and exits 1. Fix
-   it before telling the user the page is ready. Like `show`, it makes you
+   it before telling the user the page is ready. Like `new` and `show`, it makes you
    follow the pages you name: a page you write is a page you follow. After an update that
    changed the syntax, `workpad migrate` lists the pages written the old
    way and `workpad migrate --write` rewrites them.
-6. A page that has done its job, once you've acted on its answers:
+5. A page that has done its job, once you've acted on its answers:
    `workpad archive <file>` keeps it in `.workpad/archive/` with what was
    answered on it, out of the overview and `workpad status`. A throwaway
    page (a check, a demo): `workpad destroy <file>`, which keeps nothing.

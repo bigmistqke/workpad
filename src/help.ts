@@ -51,9 +51,16 @@ export const COMMAND_HELP: Record<string, CommandHelp> = {
   },
   root: { usage: '', summary: "print where pages go (this project's .workpad/pages)" },
   new: {
-    usage: '<name>',
-    summary: 'create a page under a name no other page has (name, name-2, …), print its path',
-    details: 'Subfolders are fine (task/plan). Whoever runs it (--agent, WORKPAD_AGENT, a plugin\'s session) is subscribed to the page.',
+    usage: '<name> [--file <file|->]',
+    summary: 'create a page under a name no other page has (name, name-2, …): with --file, checked and written, its URL printed; else empty, its path printed',
+    details: `Subfolders are fine (task/plan). With --file, the page's content from a file, or - for standard
+input (a heredoc with a quoted delimiter: nothing in it passes through the shell's quoting). It is
+checked as \`workpad check\` checks a page, as it would render, before anything is written: with
+problems they are printed as check prints them, it exits 1, no file is written and the name stays
+free. Without, the page is written, the server started if needed (as \`workpad show\`), and its URL
+printed. Without --file, an empty page, its path printed. Whoever runs it (--agent, WORKPAD_AGENT,
+a plugin's session) is subscribed to the page and follows it. The reader's open tabs on other pages
+show a toast for it, which opens it.`,
   },
 
   agent: {

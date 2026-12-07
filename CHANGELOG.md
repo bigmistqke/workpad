@@ -6,6 +6,13 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### New
 
+- **A new page says so in your open tabs.** When an agent makes a page, a toast "New page: …"
+  shows in the tabs you have open, and a click on it opens the page.
+- **`workpad new <name> --file -` writes a page in one command,** its content on standard input
+  (or from a file). It is checked first, as `workpad check` checks a page: with problems they are
+  printed, it exits 1, and nothing is written, so a broken page never shows up and the name stays
+  free. Otherwise the page is written, the server started if needed, and its URL printed.
+
 - **A timeline takes a list as its steps.** Inside `:::timeline`, each item of a markdown list is
   a step: its first line the title, the rest its body, a list inside it its sub steps. In a task
   list, `[x]` fills a step's dot, and the first `[ ]` is the current step, ringed.
