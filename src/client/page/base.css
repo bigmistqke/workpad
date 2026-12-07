@@ -2767,9 +2767,10 @@ form.wp-window > .wp-fold,
 :root[data-wp-window-maximized] {
   overflow: hidden;
 }
-/* a maximized window or a maximized chat is the whole view: the bar (the waiting count, ☰) and its
-   outline would only float over it, pointing at a page that's hidden behind it */
-:root:is([data-wp-window-maximized], [data-wp-chat-maximized]) :is(#wp-bar, .wp-outline) {
+/* a maximized window is the whole view: the bar (the waiting count, ☰) and its outline would only
+   float over it, pointing at a page that's hidden behind it. A maximized chat keeps the bar: it ends
+   above it (plugins/chat/public/style.css) */
+:root[data-wp-window-maximized] :is(#wp-bar, .wp-outline) {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {
