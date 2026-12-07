@@ -2007,7 +2007,7 @@ a.wp-board-task:is(:hover, :focus-visible) .wp-board-task-text {
   white-space: nowrap;
 }
 .wp-convo-chat {
-  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  font: var(--ui-tiny)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
 .wp-convo-chat > svg {
@@ -2017,7 +2017,7 @@ a.wp-board-task:is(:hover, :focus-visible) .wp-board-task-text {
   vertical-align: -0.1em;
 }
 .wp-convo-last {
-  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  font: var(--ui-tiny)/var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
 /* a project's files in its column (the shared server's overview): rows like its pages above them,
