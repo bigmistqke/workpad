@@ -38,6 +38,8 @@ import {
   namesOf,
   subscriptions,
   SUBSCRIBE,
+  chatNew,
+  DOCUMENT,
 } from './events.ts'
 import {
   after,
@@ -542,6 +544,16 @@ export function createServer(
     }
     // what is wrong on the page (Rendered.problems): told above it, as a config error is
     for (const p of out.problems ?? []) notices.push(p)
+    // a chat its markdown draws, rendered for the first time: its birth in the log (chat-new.ts), once.
+    // Only a page on disk (`mtime`), not a source rendered before it is written nor the page that
+    // says a page isn't there
+    if (rendered && pages && page.kind === 'page' && page.mtime != null) {
+      try {
+        chatNew(project.eventsFile, page.id, pages.asks(page).chats, DOCUMENT)
+      } catch (err) {
+        console.error('chat:new:', err)
+      }
+    }
     // HTML built with `html`: from here on it is a string, for the shell and for /api/render's JSON alike
     const strings = { ...out, html: String(out.html ?? ''), ...(out.head != null ? { head: String(out.head) } : {}) }
     return { page: rendered, out: strings, notices }
