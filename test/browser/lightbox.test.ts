@@ -67,3 +67,33 @@ test(
     )
   },
 )
+
+test('lightbox: opened while a chat is docked, it is drawn above the dock', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { l: `${PAGE}\n:::chat{name=talk}\n:::\n` } })
+  const fs = await import('node:fs')
+  for (const f of ['a.png', 'b.png']) fs.writeFileSync(`${proj.dir}/.workpad/pages/${f}`, PNG, 'latin1')
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.addInitScript(() => localStorage.setItem(`wp-chat-dock:${location.pathname}`, JSON.stringify('talk')))
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.goto(proj.url('l'))
+  const docked = page.locator('[data-wp-docked]:popover-open')
+  await docked.waitFor()
+  await page.locator('[data-lightbox] img').first().click()
+  await page.locator('.wp-lightbox').waitFor()
+  const hit = await docked.evaluate(d => {
+    const r = d.getBoundingClientRect()
+    return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('.wp-lightbox') != null
+  })
+  assert.ok(hit, 'the lightbox over the docked chat')
+  await page.keyboard.press('Escape')
+  await page.locator('.wp-lightbox').waitFor({ state: 'detached' })
+  assert.equal(await docked.count(), 1, 'still docked')
+  assert.deepEqual(
+    errors.filter(e => !/clip\.mp4|404/.test(e)),
+    [],
+  )
+})

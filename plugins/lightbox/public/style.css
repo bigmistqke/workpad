@@ -12,6 +12,14 @@
   place-items: center;
   grid-template-rows: 1fr auto;
   padding: var(--space-3xl) var(--space-2xl);
+  /* a popover: none of the browser's own frame and size for one */
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: inherit;
 }
 .wp-lightbox-stage {
   display: grid;
