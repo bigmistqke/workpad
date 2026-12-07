@@ -2,7 +2,7 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
-## Unreleased
+## 0.23.0
 
 > [!WARNING]
 > **Stop your running workpad server before you update.** Every endpoint moved to
