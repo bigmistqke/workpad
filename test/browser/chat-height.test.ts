@@ -24,7 +24,7 @@ const style = (win: Locator) =>
   })
 /** The ids of the messages the log has as read. */
 const readIds = (proj: Project) =>
-  new Set(proj.events().filter(e => e.type === 'workpad:read').flatMap(e => (e.data?.ids ?? []) as string[]))
+  new Set(proj.events().filter(e => e.type === 'workpad:flag' && e.data?.flag === 'seen').flatMap(e => (e.data?.ids ?? []) as string[]))
 const inView = (page: Page, id: string) =>
   page.evaluate(id => {
     const r = document.getElementById(`message:${id}`)!.getBoundingClientRect()
