@@ -75,7 +75,7 @@
    (`box`): that height, its messages scrolling in it as a glimpse does, once in focus. Folded, the
    bar alone, as any chat */
 .wp-chat-window[data-wp-height='stretch']:not(.wp-chat-bubble *):not([data-wp-docked]) {
-  --wp-chat-height: calc(100dvh - var(--wp-nav-height, 0px) - 16px - var(--wp-inset-bottom, 0px));
+  --wp-chat-height: calc(100dvh - var(--wp-nav-height, 0px) - 62px - var(--wp-inset-bottom, 0px));
 }
 .wp-chat-window[open]:is([data-wp-height='stretch'], [data-wp-height='box']):not(.wp-chat-bubble *):not([data-wp-docked]):not([data-wp-focus]) {
   box-sizing: border-box;
