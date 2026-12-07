@@ -1,0 +1,84 @@
+// Any window that says it can be docked (`data-wp-dockable`) docks, not only a chat: here a window
+// written in a page's own HTML, around an open question. It gets the dock's ↘; docked, it is lifted
+// into the top layer as it is, named by the title in its bar, its place a slim bar that copies that
+// title and counts what waits inside it (the open question, by scope); it is kept by its id in this
+// browser (`wp-dock:<path>`), docked again after a reload; ✕ puts it back.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { browser, project, until } from './project.ts'
+
+const PAGE = `# Any
+
+<section class="wp-window" id="notes" data-wp-dockable>
+<header class="wp-window-bar"><span class="wp-window-name"><span class="wp-window-title">Notes</span></span><span class="wp-window-buttons"></span></header>
+<div class="wp-window-body">
+
+:::form{name=pick}
+Which one?
+
+:radio[a]{name=x}
+:radio[b]{name=x}
+:::
+
+</div>
+</section>
+
+After the window.
+`
+
+const DOCKED = '#notes[data-wp-docked]:popover-open'
+
+test('a window that is not a chat docks, counted and kept by its own id', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { any: PAGE } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto(proj.url('any'))
+  const win = page.locator('#notes')
+  const dockButton = win.locator(':scope > .wp-window-bar > .wp-window-buttons > [data-wp-dock]')
+  await until('its ↘', () => dockButton.count())
+  assert.equal(await win.getAttribute('data-chat'), null, 'no chat')
+  assert.equal(await dockButton.getAttribute('aria-pressed'), 'false')
+
+  // ↘: the window itself, lifted to the bottom right, named by its bar's title
+  const before = await win.elementHandle()
+  await dockButton.click()
+  const docked = page.locator(DOCKED)
+  await docked.waitFor({ state: 'visible' })
+  assert.ok(await docked.evaluate((el, was) => el === was, before), 'the same element')
+  assert.equal(await win.locator(':scope > .wp-window-bar > .wp-window-name').getAttribute('data-wp-dock-title'), 'Notes')
+  const box = await docked.evaluate(el => ({ right: innerWidth - el.getBoundingClientRect().right }))
+  assert.ok(box.right < 30, `at the right (${JSON.stringify(box)})`)
+  assert.ok(await docked.getByText('Which one?').isVisible(), 'what is in it, shown in the dock')
+  assert.ok(await docked.locator('.wp-dock-close').isVisible())
+  assert.ok(await dockButton.isHidden(), 'its ↘ hidden in the dock')
+  // the toasts and the rest keep clear of it
+  const top = await page.evaluate(() => document.documentElement.style.getPropertyValue('--wp-dock-top'))
+  assert.ok(parseFloat(top) > 0, `--wp-dock-top while docked (${top})`)
+
+  // its place: the slim bar, with the title copied from its bar and what waits in it counted
+  const place = page.locator('.wp-dock-place')
+  assert.ok(await place.isVisible())
+  assert.ok(await place.evaluate(el => el.nextElementSibling?.id === 'notes'), 'where the window is')
+  assert.match(await place.innerText(), /Notes[\s\S]*in the dock/)
+  await until('the open question counted', async () => (await place.locator('.wp-unread-badge').textContent()) === '1' || null)
+  assert.match((await place.locator('.wp-dock-place-bar').getAttribute('aria-label'))!, /^Notes, 1 waiting, in the dock/)
+
+  // kept by its id, and docked again after a reload
+  assert.equal(await page.evaluate(() => localStorage.getItem(`wp-dock:${location.pathname}`)), '"notes"')
+  await page.reload()
+  await docked.waitFor({ state: 'visible' })
+
+  // ✕: back where it is, nothing kept, no slim bar
+  await docked.locator('.wp-dock-close').click()
+  await until('back', async () => (await win.getAttribute('data-wp-docked')) === null || null)
+  assert.equal(await win.evaluate(el => el.matches(':popover-open')), false)
+  assert.equal(await page.evaluate(() => localStorage.getItem(`wp-dock:${location.pathname}`)), null)
+  assert.equal(await place.count(), 0)
+  assert.equal(await page.evaluate(() => document.documentElement.style.getPropertyValue('--wp-dock-top')), '')
+  assert.equal(await dockButton.getAttribute('aria-pressed'), 'false')
+  assert.deepEqual(errors, [])
+})
