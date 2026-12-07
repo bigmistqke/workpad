@@ -88,7 +88,7 @@ What the block says above the chat is ordinary markdown, and optional:
 `::chat{name=page}` alone is a bare chat. Its label is its title, in its
 window's bar, in the dock and in ☰: `::chat[Naming the logger]{name=naming}`;
 without one, its name is its title. The chat at the bottom of every page
-is `::chat[Questions or remarks about this page]{name=page expand}`. Give each chat on a page its own
+is `::chat[Questions or remarks about this page]{name=page}`. Give each chat on a page its own
 name, other than the page's forms' names: a form's chat has the form's name.
 A chat block written inside a form is one of the form's chats, named in it:
 `::chat{name=speed}` in the form `logger` is the chat `logger/speed`, and a
@@ -119,7 +119,17 @@ wheel over a chat scrolls its messages without putting it in focus (a small
 hint in its header says so while the pointer is on them); without Alt the wheel
 scrolls the page. The docked chat scrolls as it always does.
 
-`::chat{expand}` lets a chat grow with its messages instead: no window of a
+A chat's size is its `height`, with CSS's meanings, as the window's, the
+iframe's and the tabs' `height` read:
+
+| `height` | the chat |
+|---|---|
+| none | the window of a limited height above, its glimpse |
+| `auto` | as tall as its messages; the page scrolls them |
+| `stretch` | the view under the page's header and above its bar; its messages scroll in it, its box always in view |
+| a length: `24rem`, `60vh`, `400` (px) | that box; its messages a glimpse in it, scrolled in focus |
+
+`::chat{height=auto}` lets a chat grow with its messages: no window of a
 limited height, they run on as long as they are, and the page's scroll is
 the chat's. With nothing to scroll inside it, it has no focus button and no
 Alt hint, and the wheel over it, Alt or not, scrolls the page. It opens
@@ -128,9 +138,20 @@ as the page brings them into view, and a `#message:<id>` link or a toast
 goes to the message in the page. The ↓ shows while the chat's end is below
 the view and takes the page down to it ("↓ 2 new" while what is below is
 unread). It still folds to its bar, docks, and in the dock scrolls in it
-as any chat. The page's own chat at the end expands: nothing is below
-it. A chat named `page` that a page writes itself expands only when it says
-`expand`, wherever it stands.
+as any chat. The chat named `page` is `height=auto` when it is the
+page's last block (after it only blank lines, comments, or what draws
+nothing): the one added at every page's end, and one a page writes there
+itself. Nothing is below it, so a box of its own adds nothing. Written
+anywhere else it keeps its glimpse; a `height` it says wins either way.
+
+`::chat{height=stretch}` fills the view under the page's header and above
+its bar, as a chat in focus does, without holding the page still: its
+messages scroll in it under the wheel and its box stays in view, so it has
+no focus button either. A page that is one conversation ends with
+`::chat{name=page height=stretch}`.
+
+`expand` and `fill` are gone: they are `height=auto` and `height=stretch`,
+and `workpad migrate --write` rewrites pages that still say them.
 
 A message is a `chat:message` event, `{ "chat": "<name>", "text": "…" }`,
 never an answer: under a form it never makes a choice (only the reader can,

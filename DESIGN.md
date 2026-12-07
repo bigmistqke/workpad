@@ -1628,24 +1628,35 @@ interface above; in the browser, the page module (`src/client/page/`).
 
    On the page a chat shows a glimpse of its messages (`--wp-chat-glimpse`),
    scrolled inside that box once the reader puts it in focus or with Alt
-   and the wheel. For some chats the box adds nothing: the page's own chat
-   at the end has nothing below it. `::chat{expand}` drops the box: the
-   messages run on, as tall as they are, and the page's scroll is the
-   chat's. The chat plugin writes its page chat with `expand`; a page that
-   writes its own `page` chat says `expand` itself if it wants it, since
-   only the page's writer knows whether anything comes after it. An
-   expanded chat has nothing to focus or scroll, so it has no focus button
-   and no Alt hint, and the wheel is the page's. Nothing else changes for
-   it: the list is no box that clips (`overflow: visible`), so
-   `src/client/read.ts` reads its messages as the page scrolls them into
-   view, a jump to a message is a jump in the page (one taller than the view
-   puts the message at the top, under the chat's sticky bar, rather than
-   centring the window), and keeping to the newest, a scroll of the list,
-   moves nothing, so the page isn't taken to the chat as it loads. Its ↓
-   means below in the page: shown while the chat's end is under the view,
-   it sticks to the view above the page's bar and takes the page down. Only
-   the chat on the page expands; docked, the panel scrolls it as any chat.
-   It is not the removed `fill`, which made a chat fill what held it.
+   and the wheel. Its size is one attribute, `height`, with CSS's
+   meanings, read as every block reads a `height` (`cssLength`,
+   src/pages/window.ts): none is the glimpse; a length is that box, a
+   glimpse in it; `stretch` is the view under the page's header and above
+   its bar, as focus draws a chat but with the page free, its messages
+   scrolling in it and its box in view (nothing to focus, so no focus
+   button); `auto` drops the box. There were two words for these, `expand`
+   and `fill`; they went without an alias, and `workpad migrate` rewrites
+   them, because a third word would have been a third way to say a height.
+
+   For some chats the box adds nothing: the page's own chat at the end has
+   nothing below it. So the chat named `page` is `auto` when it is the
+   page's last block, only what draws nothing after it (blank lines, a
+   comment, a link's definition, the list of gone chats): one rule for the
+   chat the plugin adds and one the page writes there. The core tells a
+   block at the page's top level what follows it (`DirectiveContext.after`)
+   for this; a `page` chat elsewhere keeps its glimpse, and a `height` it
+   says wins. A grown chat (`auto`) has nothing to focus or scroll, so it
+   has no focus button and no Alt hint, and the wheel is the page's.
+   Nothing else changes for it: the list is no box that clips (`overflow:
+   visible`), so `src/client/read.ts` reads its messages as the page
+   scrolls them into view, a jump to a message is a jump in the page (one
+   taller than the view puts the message at the top, under the chat's
+   sticky bar, rather than centring the window), and keeping to the
+   newest, a scroll of the list, moves nothing, so the page isn't taken to
+   the chat as it loads. Its ↓ means below in the page: shown while the
+   chat's end is under the view, it sticks to the view above the page's bar
+   and takes the page down. Only the chat on the page takes its height;
+   docked, the panel scrolls it as any chat.
 
    A chat no longer on the page (its form or block removed or renamed) keeps
    its talk in the log, and the chat plugin lists it after the page's

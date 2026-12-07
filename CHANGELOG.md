@@ -2,6 +2,17 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## Unreleased
+
+### Changed
+
+- **A chat's size is its `height`.** `::chat{height=auto}` grows with its messages (it was
+  `expand`), `::chat{height=stretch}` fills the view under the header with its box always in view
+  (it was `fill`), and a length such as `height=24rem` or `height=60vh` is that box, as on windows,
+  iframes and tabs. Without a height a chat is the glimpse it was. The page's own chat at the end
+  grows, also when the page writes it there itself. `expand` and `fill` are gone: `workpad
+  migrate` lists pages that still use them and `--write` rewrites them.
+
 ## 0.22.0
 
 ### New

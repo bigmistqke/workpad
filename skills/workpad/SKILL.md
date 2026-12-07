@@ -291,6 +291,11 @@ progress from outside.
 
 Every page ends with a chat, `page`, for what is about none of its
 questions; for talk about one part, put `:::chat{name=…}` in its section.
+A chat's size is its `height`, as CSS means it: none is a glimpse box,
+`height=auto` grows with its messages (the page's own chat at the end
+does, added or written there), `height=stretch` fills the view, a length
+(`24rem`, `60vh`) is that box. A page that is one conversation ends with
+`::chat{name=page height=stretch}`. Not `expand` or `fill`: they are gone.
 Reply with your markdown on standard input, never inside `--data` (shell
 quoting breaks on quotes, backticks and `$`); for a long one, build it in a
 small script file:
