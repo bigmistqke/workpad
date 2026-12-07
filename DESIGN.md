@@ -38,6 +38,27 @@ conversation; the page holds overview, detail and decisions.
   and each plugin picks by that what it acts on. The test for a name of our
   own: does it still mean something with the plugin that reads it gone? See
   [What plugins share](#what-plugins-share).
+- **Lean on what already exists, with its meaning.** A syntax, an
+  attribute, a flag or a contract takes a precedent people and agents
+  already know, and means what it means there: selectors as in CSS
+  (`form[name^=start-]`), a chat's `height=auto|stretch|<length>` as CSS's,
+  editing inside a block as a Unix pipe (`workpad get … | sed … | workpad
+  set … --file -`), a route as `(req, ctx) => Response` and its socket as
+  Deno's `upgradeWebSocket`. Behaviour in the browser is the browser's:
+  `<details>`, `popover`, an overflowing box, `scrollIntoView`, CSS; no
+  script that fights it (follows a scroll, restores one the reader didn't
+  ask for). A helper is sugar over the primitive (`sse()` writes the bytes
+  anyone could), never a protocol of ours. Where nothing fits, say so
+  before inventing.
+- **Clean cuts.** A rename or a changed format (an event type, a config
+  key, a protocol, a file layout) changes every reader and writer at once.
+  The old form isn't read any more, and there are no shims or aliases; the
+  changelog says what stopped working, and `workpad migrate` rewrites pages
+  where pages are concerned.
+- **One package.** Everything is `@bigmistqke/workpad`, with subpath
+  exports. A new feature is a plugin under `plugins/`, not a package, and a
+  plugin knows as little of its domain as it can: a review is diff fences,
+  line comments and a script in the skill, not a plugin that knows git.
 - **Self-documenting.** The core says how pages are written and which
   plugin brings which block; each plugin documents its blocks, its events,
   commands and routes. All of it is served at `/_/docs` and printed by
@@ -1886,6 +1907,20 @@ the page module and the built-in plugins find their browser files in `dist/`
 and from the build alike.
 Paths into the package are found from its root (`src/package.ts`), since a
 module in `dist/` sits at another depth than its source.
+
+## Code
+
+- **Sizes come from `base.css`.** Spacing, sizes and ratios in any
+  stylesheet are its custom properties (`--space-*`, `--ui-small`,
+  `--code-scale`, …). A factor that's needed and missing gets a name there,
+  not a literal (`0.87`, `5.5rem`), and two places that do the same thing
+  share one variable.
+- **Static imports.** `import`, and `import type` for types, at the top;
+  never an inline `import('node:http').IncomingMessage`. A dynamic
+  `import()` only where it saves start-up time or has to fail readably,
+  with a comment saying which: the CLI runs on every Claude Code hook, so
+  its start-up counts. Today that's the server in `bin/workpad.ts`, shiki,
+  and node-pty. Measure before claiming a cost.
 
 ## Files
 
