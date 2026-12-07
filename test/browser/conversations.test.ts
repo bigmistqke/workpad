@@ -71,6 +71,23 @@ test(
     )
     assert.deepEqual(columns.slice(0, 4), ['Waiting for you', 'Active', 'Quiet', 'Chats'])
     assert.match((await page.textContent('.wp-convo .wp-convo-side time'))!, /just now|s ago/)
+    // a long project label (the shared server's overview) in a narrow column: the label gives way, the
+    // title keeps a few words' room and the pill stays inside the row
+    await page.setViewportSize({ width: 700, height: 800 })
+    const fit = await page.evaluate(() => {
+      const row = document.querySelector<HTMLElement>('.wp-convos .wp-convo')!
+      const side = row.querySelector('.wp-convo-side')!
+      const label = document.createElement('span')
+      label.className = 'wp-board-project'
+      label.textContent = 'jobs › 2026-12-07-check-speed-and-a-very-long-folder-name'
+      side.prepend(label)
+      ;(row.closest('.wp-convos') as HTMLElement).style.width = '300px'
+      const title = row.querySelector('.wp-convo-where')!.getBoundingClientRect()
+      const pill = row.querySelector('.wp-count-pill')!.getBoundingClientRect()
+      return { title: title.width, pillRight: pill.right, rowRight: row.getBoundingClientRect().right }
+    })
+    assert.ok(fit.title >= 60, `the title keeps room (${fit.title}px)`)
+    assert.ok(fit.pillRight <= fit.rowRight + 0.5, `the pill stays in the row (${fit.pillRight} > ${fit.rowRight})`)
     assert.deepEqual(errors, [])
   },
 )
