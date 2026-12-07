@@ -1,5 +1,7 @@
 # pages are working documents; remove this line to keep them in git
 pages/
+# pages that did their job, kept with their answers by `workpad archive`
+archive/
 # form submits from the pages, which ones `workpad wait` handed out, and the running server's port and output
 events.ndjson
 delivered.json

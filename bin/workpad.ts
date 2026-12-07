@@ -649,6 +649,8 @@ ${named ? `  name: '${name}',\n` : ''}${home ? '  // only .workpad/ is served: t
     path.join(wp, '.gitignore'),
     `# pages are working documents; remove this line to keep them in git
 pages/
+# pages that did their job, kept with their answers by \`workpad archive\`
+archive/
 # events from the pages (and which ones an agent received), and the running server's port and output
 events.ndjson
 server.json
