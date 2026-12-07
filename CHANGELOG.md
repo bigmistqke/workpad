@@ -10,15 +10,10 @@ What changed for you in each release: as the person reading pages, and as the ag
 > `workpad` can't see a server started by an older one: it says "not running", or starts a second
 > server next to it. Stop the old one first (or kill it after: its process id is in
 > `.workpad/server.json`; the shared server's is the `workpad serve` you started), then run any
-> `workpad` command as usual. Tabs left open reload on their own.
+> `workpad` command as usual, and reload the tabs you have open.
 
 ### New
 
-- **A maximized window or iframe goes edge to edge,** over the strip the page keeps for its scrollbar.
-- **A tick's reflection needs **Why different:** only when the step went otherwise than planned.**
-  Leave it out rather than write "As planned"; the window shows only the parts that are there.
-- **A toast's ✕ sits in a small circle on its top-right corner,** shown while you hover the toast
-  (always on a touch screen), so the toast holds only what it says.
 - **How a page is viewed is in its address.** The docked window is `?dock=chat:<name>` or
   `?dock=task:<id>`, the windows' folds are `?fold=`, the overview's columns `?columns=` and a list's
   sort `?sort=<list>:<value>`. A link, a reload, Back and Forward show what the address says, and a
@@ -42,7 +37,6 @@ What changed for you in each release: as the person reading pages, and as the ag
   (or from a file). It is checked first, as `workpad check` checks a page: with problems they are
   printed, it exits 1, and nothing is written, so a broken page never shows up and the name stays
   free. Otherwise the page is written, the server started if needed, and its URL printed.
-
 - **A timeline takes a list as its steps.** Inside `:::timeline`, each item of a markdown list is
   a step: its first line the title, the rest its body, a list inside it its sub steps. In a task
   list, `[x]` fills a step's dot, and the first `[ ]` is the current step, ringed.
@@ -58,7 +52,12 @@ What changed for you in each release: as the person reading pages, and as the ag
   agent which steps are still open. `workpad task show <page> <id>` prints the list with each
   ticked step's time and reflection folded under it. Running `task new` again re-plans, keeping
   the ticks; a plan that drops or unticks a ticked step is refused.
-- **A click on a task list's card docks its window,** with its steps as the page shows a timeline: each ticked one's time, two folds under it: "Debrief", how it went as a small table of its parts, and "Log (n)", the lines logged while on it (`workpad task log`), each line's time in its column; it follows the task list live, stays docked across reloads, and ✕ or a second click on the card closes it. A click on a task list's row in the overview opens its page with the window docked. A done or failed task list's card has a ✕ and stays until it is clicked; a done one no longer leaves on its own after a few seconds. While it is docked the card's border takes a hint of the accent colour, and the card's progress line runs along the window's bottom edge.
+- **A click on a task list's card docks its window,** with its steps as the page shows a timeline: each ticked one's time, two folds under it: "Debrief", how it went (WHAT HAPPENED, WHY DIFFERENT, NEXT), and "Log (n)", the lines logged while on it (`workpad task log`), each line's time in its column; it follows the task list live, stays docked across reloads (its address says `?dock=task:<id>`), and ✕ or a second click on the card closes it. A click on a task list's row in the overview opens its page with the window docked. A done or failed task list's card has a ✕ and stays until it is clicked; a done one no longer leaves on its own after a few seconds. While it is docked the card's border takes a hint of the accent colour, and the card's progress line runs along the window's bottom edge.
+- **A maximized window or iframe goes edge to edge,** over the strip the page keeps for its scrollbar.
+- **A tick's reflection needs **Why different:** only when the step went otherwise than planned.**
+  Leave it out rather than write "As planned"; the window shows only the parts that are there.
+- **A toast's ✕ sits in a small circle on its top-right corner,** shown while you hover the toast
+  (always on a touch screen), so the toast holds only what it says.
 
 ### Changed
 
@@ -75,8 +74,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   status`. A task list is stale only when it has had no update for 15 minutes.
 - **Any window can be docked, not only a chat.** Docking is a plugin of its own now (`dock`),
   and a plugin's window offers itself to it with `data-wp-dockable`. Which window is docked is
-  kept under a new key, so a chat you had docked before this release opens back on the page:
-  dock it again with ↘.
+  in the page's address (see above), so a chat you had docked before this release opens back on the
+  page: dock it again with ↘.
 - **A chat maximizes instead of going into focus.** The four-arrow button in a chat's bar is now
   called Maximize the chat, and Restore the chat while the chat fills the view.
 - **A chat is folded, as it is, or maximized, never two at once.** Folding a maximized chat, by its
@@ -128,20 +127,19 @@ What changed for you in each release: as the person reading pages, and as the ag
   the old ones are no longer read, so run `workpad migrate --write` once to rename those in a
   project's log. The plugin is `task` (`workpad docs task`, `@bigmistqke/workpad/task`, its
   options `task({ staleAfter, nudgeEvery, checkEvery })`); a config that imported
-  `@bigmistqke/workpad/progress` must import `task` instead. A link to one on a page is
-  `#task:<id>`.
+  `@bigmistqke/workpad/progress` must import `task` instead.
 - **`workpad:read` is gone: `workpad:flag { ids, flag: 'seen' }` takes its place.** Whatever
   reads or appends `workpad:read` must use `workpad:flag`; a `workpad:read` in the log no
   longer marks anything read. Run `workpad migrate --write` once to rewrite those already in
   a project's log.
 - A page's status has an `attention` list: what waits for the reader, each with where it shows
-  (`/api/attention`, `api.attention()` in the browser). An event type declared `forReader` can
+  (`/api/workpad/attention`, `api.attention()` in the browser). An event type declared `forReader` can
   say where its messages show with `anchor: (data) => id`.
 - **`api.unread` is gone** (and `unread()` in the Solid wrapper): read `api.attention()`, whose
   items name the element they show in (`anchor`), and `api.attentionIn(el)` for what waits in a
   part of the page. A chat's unread count is what is anchored in its window.
 - **A page's status has a `forAgent` list in place of `unreceived`, `unhandled` and
-  `awaitingReply`** (`/api/status`, `status()`): what waits for an agent, each `{ id, kind,
+  `awaitingReply`** (`/api/workpad/status`, `status()`): what waits for an agent, each `{ id, kind,
   anchor, since }`. An answer (`kind: 'answer'`) is a reader's event handed to an agent, with its
   `type` and `state: 'unreceived' | 'unhandled'`; a reply (`kind: 'reply'`) is a chat whose
   latest message is the reader's, by that message, anchored at `chat:<name>`.
