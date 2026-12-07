@@ -13,7 +13,7 @@
 import fs from 'node:fs'
 import { builtinPublic } from '../../src/package.ts'
 import { definePlugin, type Plugin } from '@bigmistqke/workpad'
-import { html, type DirectiveContext } from '@bigmistqke/workpad'
+import { cssLength, html, type DirectiveContext } from '@bigmistqke/workpad'
 
 /** what a sketch may do: scripts, popups and forms; never the page's origin (allow-same-origin) */
 export const SANDBOX = 'allow-scripts allow-popups allow-forms'
@@ -23,12 +23,8 @@ export const SKETCH_COMPOSE: string | null = 'window'
 /** http(s), protocol-relative, or a path on this server; never `javascript:` or `data:`. */
 export const safeSrc = (src: string) => /^(https?:)?\/\//i.test(src) || !/^[a-z][a-z0-9+.-]*:/i.test(src)
 
-/** A height in px (a bare number) or a CSS length; else the default. */
-export function height(value: string | undefined): string {
-  if (value && /^\d+(\.\d+)?$/.test(value)) return `${value}px`
-  if (value && /^\d+(\.\d+)?(px|em|rem|vh|svh|dvh)$/.test(value)) return value
-  return '480px'
-}
+/** A height as every block reads one (cssLength); else the default. */
+export const height = (value: string | undefined): string => cssLength(value) ?? '480px'
 
 // a start tag, its attributes one by one: a value quoted either way, or bare. Each attribute after
 // whitespace, so a run of letters has one reading (no backtracking through the ways to split it)

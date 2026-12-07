@@ -30,6 +30,8 @@ test('iframe: a height in pixels or a CSS length, else the default', () => {
   assert.equal(height('20rem'), '20rem')
   assert.equal(height(undefined), '480px')
   assert.equal(height('100%; background: red'), '480px')
+  assert.equal(height(' 12lvh '), '12lvh')
+  assert.equal(height('auto'), '480px')
 })
 
 // ---- a sketch: `:::iframe` around HTML ----

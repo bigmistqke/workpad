@@ -16,6 +16,18 @@ const OPEN = svg(
 const MAXIMIZE = svg('<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>')
 const RESTORE = svg('<path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/>')
 
+/**
+ * A block's `height` as CSS reads it: a bare number in px, or a length in px, em, rem, vh, svh, dvh
+ * or lvh; anything else is none. The window, the iframe, the tabs, the columns and the chat read
+ * their `height` with it, so a length means the same on every block.
+ */
+export function cssLength(value: string | undefined): string | undefined {
+  const v = value?.trim()
+  if (v && /^\d+(\.\d+)?$/.test(v)) return `${v}px`
+  if (v && /^\d+(\.\d+)?(px|em|rem|vh|svh|dvh|lvh)$/.test(v)) return v
+  return undefined
+}
+
 export interface WindowOptions {
   /** what the window shows, as HTML */
   body: Html | string

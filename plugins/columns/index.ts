@@ -3,10 +3,10 @@
 // staying on top. The row and its columns are base.css's .wp-columns, which the overview's board is
 // too, so the two look the same. Rendered on the server; no script.
 import fs from 'node:fs'
-import { definePlugin, html, raw, type DirectiveContext, type Plugin } from '@bigmistqke/workpad'
+import { cssLength, definePlugin, html, raw, type DirectiveContext, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
 
-/** A length in px (a bare number) or a CSS length; else none. */
+/** A width in px (a bare number) or a CSS length; else none. A height reads as every block's (cssLength). */
 export const length = (value: string | undefined, units: RegExp) =>
   value && /^\d+(\.\d+)?$/.test(value.trim())
     ? `${value.trim()}px`
@@ -15,7 +15,6 @@ export const length = (value: string | undefined, units: RegExp) =>
       : undefined
 
 const WIDTH = /^\d+(\.\d+)?(px|em|rem|ch)$/
-const HEIGHT = /^\d+(\.\d+)?(px|em|rem|vh|svh|dvh|lvh)$/
 
 /**
  * A column per item (DirectiveContext.items): an `:::item[Title]`, a window titled by its label. A
@@ -25,7 +24,7 @@ const HEIGHT = /^\d+(\.\d+)?(px|em|rem|vh|svh|dvh|lvh)$/
 export async function render(ctx: DirectiveContext) {
   const items = await ctx.items()
   const width = length(ctx.attrs.width, WIDTH)
-  const height = length(ctx.attrs.height, HEIGHT)
+  const height = cssLength(ctx.attrs.height)
   const style = [width && `--wp-column-width:${width}`, height && `--wp-column-height:${height}`].filter(Boolean).join(';')
   // an item's title and html are HTML already
   const columns = items.map(s =>

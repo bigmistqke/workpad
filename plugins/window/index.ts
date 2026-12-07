@@ -4,7 +4,7 @@
 // compose). `::image[label]{src}` and `::video[label]{src}` are one image or video: alone, or in a
 // window with `compose=window`.
 import fs from 'node:fs'
-import { definePlugin, html, raw, windowFrame, type DirectiveContext, type Plugin } from '@bigmistqke/workpad'
+import { cssLength, definePlugin, html, raw, windowFrame, type DirectiveContext, type Plugin } from '@bigmistqke/workpad'
 
 interface Node {
   type: string
@@ -23,14 +23,6 @@ export function openOf(children: Node[]): string | null {
   if (only.type === 'html') return /^\s*<(?:video|img|audio)\b[^>]*\bsrc="([^"]+)"/i.exec(only.value ?? '')?.[1] ?? null
   return null
 }
-
-/** A height in px (a bare number) or a CSS length; else none. */
-const height = (value: string | undefined) =>
-  value && /^\d+(\.\d+)?$/.test(value)
-    ? `${value}px`
-    : value && /^\d+(\.\d+)?(px|em|rem|vh|svh|dvh)$/.test(value)
-      ? value
-      : undefined
 
 /** http(s), protocol-relative, or a path on this server; never `javascript:` or `data:`. */
 const safeSrc = (src: string) => /^(https?:)?\/\//i.test(src) || !/^[a-z][a-z0-9+.-]*:/i.test(src)
@@ -70,7 +62,7 @@ export async function render(ctx: DirectiveContext) {
     label: ctx.label,
     open: openOf(ctx.children as Node[]),
     wide: 'wide' in ctx.attrs,
-    height: height(ctx.attrs.height),
+    height: cssLength(ctx.attrs.height),
     body: await ctx.toHtml(ctx.children),
   })
 }

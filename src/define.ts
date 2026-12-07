@@ -12,7 +12,7 @@ import type { Workpad } from './api.ts'
 
 // HTML from a template literal, escaped by default: for a block, a plugin's `slots`
 export { html, raw, escape, Html } from './html.ts'
-export { windowFrame, type WindowOptions } from './pages/window.ts'
+export { windowFrame, cssLength, type WindowOptions } from './pages/window.ts'
 export { sse, json, route, failure, type Send, type JsonRoute, type JsonRequest } from './routes.ts'
 export { upgradeWebSocket, type WorkpadWebSocket, type WorkpadCloseEvent } from './upgrade.ts'
 export { anchorTaken, slugText } from './anchors.ts'

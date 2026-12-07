@@ -7,6 +7,7 @@
 // Marked up as ARIA's tabs (a tablist of tabs, each controlling its tabpanel), as HTML has none.
 import fs from 'node:fs'
 import {
+  cssLength,
   definePlugin,
   html,
   raw,
@@ -16,14 +17,6 @@ import {
   type Plugin,
 } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
-
-/** A height in px (a bare number) or a CSS length; else none. */
-const height = (value: string | undefined) =>
-  value && /^\d+(\.\d+)?$/.test(value)
-    ? `${value}px`
-    : value && /^\d+(\.\d+)?(px|em|rem|vh|svh|dvh)$/.test(value)
-      ? value
-      : undefined
 
 const svg = (d: string) =>
   raw(
@@ -86,7 +79,7 @@ export async function render(ctx: DirectiveContext) {
     className: 'wp-tabs-window',
     controls,
     wide: 'wide' in ctx.attrs,
-    height: height(ctx.attrs.height),
+    height: cssLength(ctx.attrs.height),
     body,
   })
 }
