@@ -26,7 +26,7 @@ chat to its bar and unfolds it, kept in the reader's browser per page. A
 folded chat's bar still shows its unread badge, and a new message unfolds
 nothing; ☰'s row for it, or a `#chat:<name>` link, does. Docked, it stays
 folded for when it is back. A form or a window in a message folds the
-same way. One on a page without its chrome has no chevron.
+same way.
 
 Each message shows when it was written, right after who wrote it (`09:14`,
 the full date on hover), and a divider names each new day (Today,

@@ -701,12 +701,6 @@ export interface RenderContext {
   workpadUrl?(name: string): string
   /** under a shared server: the entry the project is in, and how the project is known in it (`worktrees › cmux`) */
   entry?: { name: string; label?: string }
-  /**
-   * `none`: the page without the document around it (`?chrome=none`; a page's frontmatter can say
-   * it too): no header, no bar or dock, no padding or reading width. The theme, the live connection
-   * and read marks stay, and toasts for errors.
-   */
-  chrome?: 'none'
 }
 
 /**

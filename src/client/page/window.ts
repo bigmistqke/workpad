@@ -18,9 +18,8 @@
 // click on the bar is taken from the browser and kept here, and a fold the browser opened itself
 // (Find-in-page, a #fragment, scroll.ts opening the details around where it goes) is kept as the
 // reader's unfold. Going to a window (☰, the bar's pills, a link) unfolds it and what holds it
-// (`unfoldTo`). Nothing folds on a page without its chrome.
+// (`unfoldTo`).
 import type { Api } from '../../define.ts'
-import { bare } from '../base'
 import { setAttr } from '../dom'
 
 // those that can fill it: the windows with the button (a chat's or a form's has none)
@@ -69,9 +68,6 @@ function storeFolds() {
     /* storage unavailable */
   }
 }
-
-/** Whether windows fold on this view: not without its chrome. */
-const folding = () => !bare()
 
 const FOLDABLE = 'form.wp-form.wp-window, .wp-chat-window'
 /**
@@ -126,11 +122,9 @@ const foldOf = (win: Element) =>
 const windowOf = (fold: Element) => (fold.matches('.wp-window') ? fold : fold.parentElement)
 
 /**
- * Whether the reader folds `win` here: a window that folds, on a view where windows fold, whose bar
- * means no other thing (a docked chat's, a decided question's, a chat opened under a finished one).
+ * Whether the reader folds `win` here: a window that folds, whose bar means no other thing (a docked chat's, a decided question's, a chat opened under a finished one).
  */
 const foldsHere = (win: Element | null): win is HTMLElement =>
-  folding() &&
   foldable(win) &&
   !win.hasAttribute('data-wp-docked') &&
   !win.hasAttribute('data-wp-decided') &&
@@ -138,14 +132,12 @@ const foldsHere = (win: Element | null): win is HTMLElement =>
 
 /** Each window's fold as kept: drawn again (page/waiting.ts, once a question was decided or opened). */
 export function applyFolds() {
-  const on = folding()
-  document.documentElement.toggleAttribute('data-wp-no-fold', !on)
   for (const win of foldables()) {
     const fold = foldOf(win)
     if (!fold) continue
     // a decided question folds to its card instead (waiting.ts): shown, it is unfolded; and a chat a
     // finished question opened under it shows whole
-    const folded = on && !win.hasAttribute('data-wp-decided') && !win.closest('form[data-wp-folded]') && isFolded(win)
+    const folded = !win.hasAttribute('data-wp-decided') && !win.closest('form[data-wp-folded]') && isFolded(win)
     // only a change is written: the page's updates count what changed (no-churn)
     if (fold.open === folded) fold.open = !folded
     const chevron = fold.querySelector<HTMLElement>(':scope > .wp-window-bar > [data-wp-unfold]')
@@ -158,7 +150,6 @@ export function applyFolds() {
  * keeps its fold for when it is back.
  */
 export function unfoldTo(el: Element | null) {
-  if (!folding()) return
   let changed = false
   for (let win = el?.closest(FOLDABLE) ?? null; win; win = win.parentElement?.closest(FOLDABLE) ?? null) {
     // a decided question unfolds its own way (waiting.ts, on the same wp-reveal)
@@ -174,8 +165,7 @@ export function trackWindows(api: Api) {
   if (!loaded) loadFolds()
   // a window's chevron, or a click on its bar (not on a link or another of its controls), folds and
   // unfolds it; a bar that means something else already keeps that. The browser's own toggle of the
-  // details is taken from it: the fold is the reader's, kept here, and there is none where nothing
-  // folds. A key that presses the bar (Enter, Space) clicks it. Before the page's other clicks: a
+  // details is taken from it: the fold is the reader's, kept here. A key that presses the bar (Enter, Space) clicks it. Before the page's other clicks: a
   // docked chat's bar, which dock.ts brings back, is not folded too
   document.addEventListener(
     'click',
@@ -194,7 +184,7 @@ export function trackWindows(api: Api) {
     { capture: true },
   )
   // a fold the browser opened (Find-in-page, a #fragment into it) or the page did (scroll.ts, going
-  // to what it holds): the reader's unfold, kept. Where nothing folds, it is drawn as kept again
+  // to what it holds): the reader's unfold, kept
   document.addEventListener(
     'toggle',
     e => {

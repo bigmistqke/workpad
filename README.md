@@ -859,8 +859,7 @@ Not started.
   it and unfolds it. Folded, an open form still says "● unanswered" and
   still waits for you; a folded chat's bar still counts its unread
   messages, and a new one unfolds nothing. Your browser keeps what you
-  folded, per page; going to it from ☰, a pill or a link unfolds it. A
-  page without its chrome folds nothing.
+  folded, per page; going to it from ☰, a pill or a link unfolds it.
 - **What waits for you.** Your to-do, not whether an agent's process runs:
   a question you haven't answered (or one the agent asks again), and a
   message from the agent you haven't read (a reply to your comment, a chat
@@ -940,13 +939,6 @@ Not started.
 - **What changed.** A block you haven't seen gets a bar until it has been
   in view a moment, remembered per page, so coming back shows what changed
   since. `:::quiet` content never counts as new.
-- **Without the chrome.** `chrome: none` in a page's frontmatter, or
-  `?chrome=none` on any page's address, shows the content alone, edge to
-  edge: no header, no bar at the bottom right, no dock and no padding or
-  reading width. It stays live, with its forms, chats, comments and read
-  marks; only toasts that say something failed show. For a page shown
-  inside something else, such as a window of its own. `?theme=light` or
-  `?theme=dark` pins the theme.
 - **Reading.** Updates keep your place: focus, typed values, open
   `<details>` and scroll. A frame with breadcrumbs, the time of the last
   update and a theme toggle. Numbered headings. An overview of the

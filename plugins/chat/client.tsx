@@ -26,7 +26,7 @@ import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
 import { CHAT_ICON, DOCK_ICON, FOCUS_ICON, FOLD_ICON } from '../../src/icons.ts'
-import { bare, storageKey } from '../../src/client/base.ts'
+import { storageKey } from '../../src/client/base.ts'
 import { follow } from '../../src/client/follow.ts'
 import { scrollToAnchor } from '../../src/client/scroll.ts'
 import { authorHue, authorName } from './authors'
@@ -691,19 +691,17 @@ function Chat(props: ChatProps) {
         </span>
         {/* how many are unread: the badge (base.css .wp-unread-badge), left of the ↘ */}
         <Show when={fresh()}>{n => <span class="wp-unread-badge">{n()}</span>}</Show>
-        {/* lit while it is in the dock; a page without its chrome has no dock */}
-        {!bare() && (
-          <button
-            type="button"
-            class="wp-window-button"
-            data-wp-chat-dock
-            data-wp-frame="dock-button"
-            title="Dock it: keep it at the bottom right while you scroll"
-            aria-label="dock"
-            onClick={dock}
-            innerHTML={DOCK_ICON}
-          />
-        )}
+        {/* lit while it is in the dock */}
+        <button
+          type="button"
+          class="wp-window-button"
+          data-wp-chat-dock
+          data-wp-frame="dock-button"
+          title="Dock it: keep it at the bottom right while you scroll"
+          aria-label="dock"
+          onClick={dock}
+          innerHTML={DOCK_ICON}
+        />
         {/* puts the chat in focus and back (a press on their background does too) */}
         <button
           type="button"

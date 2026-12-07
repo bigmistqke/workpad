@@ -1218,12 +1218,6 @@ interface above; in the browser, the page module (`src/client/page/`).
    comment popover in the browser uses the same. Stylesheets are linked in
    this order: the page's own (`base.css`), every plugin's `style`, the
    `style` of each block used on the page, then the config's `style`.
-   Without its chrome (`chrome: none` in the frontmatter, or `?chrome=none`)
-   the header isn't rendered, and the browser mounts no bar, ☰, dock or a
-   chat's ↘ (`bare()` in `src/client/base.ts`): what embeds a page (a
-   window of its own) gets the content alone, edge to edge. The theme, the
-   live connection, read marks and comments stay; toasts only for what
-   failed. `?theme=light|dark` pins the theme for the visit.
 4. Patches the page in place when it changes, with idiomorph: focus, caret,
    typed values, open `<details>` (found by their heading and summary, so a
    block added above one keeps it open), the reader's place on the page,

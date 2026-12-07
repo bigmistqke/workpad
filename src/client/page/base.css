@@ -142,10 +142,6 @@ html {
      page growing past the window, a chat put in focus (which hides it) */
   scrollbar-gutter: stable;
 }
-/* not a page without its chrome: a window of its own, which takes the whole width */
-html:has(.wp-body[data-wp-chrome='none']) {
-  scrollbar-gutter: auto;
-}
 body {
   margin: 0;
   background: var(--bg);
@@ -168,14 +164,6 @@ main {
   left: calc(var(--wp-aside, 0px) / 2);
   /* under the header, which takes its own room (sticky): a little air, not a band */
   padding: 48px var(--space-2xl) 220px;
-}
-/* a page without its chrome (`chrome: none`, render.ts): no padding and no reading width, its content
-   edge to edge */
-.wp-body[data-wp-chrome='none'] > main {
-  --indent: 0px;
-  max-width: none;
-  left: 0;
-  padding: 0;
 }
 main > :first-child {
   margin-top: 0;
@@ -2695,9 +2683,8 @@ form.wp-window > .wp-fold,
 }
 /* the chevron that folds it, in front of the title, left of the bar's name: turned down while it is
    unfolded, › folded. A chat a finished question opened under it is unfolded (its bar folds it
-   back: waiting.ts). None where nothing folds: a page without its chrome (data-wp-no-fold),
-   the dock's copy of a chat's messages (its window on the page folds), a docked
-   chat's slim bar */
+   back: waiting.ts). None on the dock's copy of a chat's messages (its window on the page folds),
+   nor on a docked chat's slim bar */
 .wp-window-fold svg {
   transition: rotate 0.15s;
   rotate: 90deg;
@@ -2713,13 +2700,12 @@ form.wp-window > .wp-fold,
 .wp-fold:not([open]) > .wp-window-bar > .wp-window-fold svg {
   rotate: 0deg;
 }
-:root[data-wp-no-fold] .wp-window-fold,
 #wp-dock .wp-window-fold,
 .wp-chat-window[data-wp-docked] > .wp-window-bar > .wp-window-fold {
   display: none;
 }
 /* a click on its bar folds it too */
-:root:not([data-wp-no-fold]) .wp-fold:not(#wp-dock *) > .wp-window-bar {
+.wp-fold:not(#wp-dock *) > .wp-window-bar {
   cursor: pointer;
 }
 /* a band across the window it is in: as wide as that window, edge to edge, its bar ruled above

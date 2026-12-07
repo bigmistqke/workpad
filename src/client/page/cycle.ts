@@ -6,7 +6,6 @@
 // to the one before, round at either end. What the list is, top to bottom, and how to go to one,
 // are the caller's.
 import { CLOSE_ICON } from '../../icons.ts'
-import { bare } from '../base'
 import { bottomBar } from './bar'
 import { viewBottom } from './view'
 
@@ -57,8 +56,7 @@ export function cycle(
     const i = !current ? -1 : all[at] === current ? at : all.indexOf(current)
     return i >= 0 && Math.abs(scrollY - scrolledTo) < 40 ? i : -1
   }
-  // a page without its chrome has no bar: the pill counts, and is nowhere
-  const bar = bare() ? null : bottomBar()
+  const bar = bottomBar()
   const el = document.createElement('button')
   el.type = 'button'
   el.className = 'wp-count-pill wp-bar-pill'
@@ -84,13 +82,13 @@ export function cycle(
     }
     step(e.shiftKey)
   })
-  bar?.pills.append(el)
+  bar.pills.append(el)
   let shown = ''
   function hide() {
     current = null
     shown = ''
     el.hidden = true
-    bar?.sync()
+    bar.sync()
   }
   function refresh() {
     const all = when() ? list() : []
@@ -107,7 +105,7 @@ export function cycle(
     shown = n
     if (el.hidden) {
       el.hidden = false
-      bar?.sync()
+      bar.sync()
     }
   }
   function step(back = false) {
