@@ -2,7 +2,7 @@
 // log, again as updates come and every few seconds for its times. It is there while the work runs;
 // a done one stays a few seconds, a failed one until the reader clicks it, which is kept per page in
 // localStorage, by the update that ended it. Nothing of it is in the page's text: a link to a
-// task list (`#task:<id>`, the overview's line) opens the page, its window docked, and lights its toast up. A click on
+// task list (`?dock=task:<id>`, the overview's line) opens the page with its window docked. A click on
 // the toast opens the task list's window, docked (window.ts).
 import type { PageHandle, PluginMount, Toast, ToastOptions } from '../../src/define.ts'
 import { STALE_AFTER, ago, isStale, span, taskListsOn, thousands, type TaskList } from './state.ts'
@@ -48,31 +48,6 @@ function toastOf(
     sub: { lead, text: p.plan?.step ?? '' },
     bar: { value: fraction(p), tone: 'accent' },
   }
-}
-
-/** The task list a link names, `#task:<id>`; null for any other hash. */
-function linked(): string | null {
-  try {
-    const m = /^#task:(.+)$/.exec(decodeURIComponent(location.hash))
-    return m ? m[1]! : null
-  } catch {
-    return null
-  }
-}
-
-/** A toast lit up a moment, as a link's target is (scroll.ts), keeping its round ends. */
-function flash(el: HTMLElement) {
-  const tone = getComputedStyle(el).getPropertyValue('--accent').trim() || '#1d5bbf'
-  el.animate(
-    [
-      { outline: `3px solid ${tone}`, outlineOffset: '3px' },
-      { outline: '3px solid transparent', outlineOffset: '3px' },
-    ],
-    {
-      duration: 2000,
-      easing: 'ease-out',
-    },
-  )
 }
 
 const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
@@ -187,16 +162,6 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
     markDocked()
   }
 
-  // a link to a task list (the overview's row): its window opened in the dock, and its toast lit up
-  // (the page stays at its top: the task list has no place in it)
-  const toLinked = () => {
-    const id = linked()
-    const el = id && document.querySelector<HTMLElement>(`.wp-toasts [data-toast="task-${CSS.escape(id)}"]`)
-    if (!id || !el) return
-    flash(el)
-    windows.show(id)
-  }
-
   draw()
   windows.sync(taskListsOn(api.events(), api.page))
   // the page's events changed: drawn again only when its task lists did (the reader's flags, an
@@ -207,8 +172,6 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
     windows.sync(list)
   })
   setInterval(() => draw(), 10_000)
-  toLinked()
-  addEventListener('hashchange', toLinked)
 }
 
 export default mount

@@ -1,6 +1,6 @@
 // Task lists on a page, planned and moved by `workpad task`, with nothing in the page's text: the
 // corner has a quiet card per task list, live through its states (running, done, failed, stale); an ended one (done or failed) has a ✕ and stays until it is clicked; a stale
-// one is nudged once. A link to a task list (`#task:<id>`) lights its card up. And the shared
+// one is nudged once. A link to a task list (`?dock=task:<id>`) docks its window. And the shared
 // server's overview: a running task list is a line on its page's card, which counts as active.
 // With TASK_SHOTS set to a folder, screenshots land there.
 import { test } from 'node:test'
@@ -10,7 +10,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
-import type { Locator, Page } from 'playwright'
+import type { Page } from 'playwright'
 import { createHub } from '../../src/hub.ts'
 import { appendEvent } from '../../src/events.ts'
 import { browser, project, still, until } from './project.ts'
@@ -23,9 +23,6 @@ const shot = async (page: Page, name: string, selector?: string) => {
   if (selector) await page.locator(selector).screenshot({ path: file })
   else await page.screenshot({ path: file })
 }
-
-/** Whether a card is lit up now (a link's flash, an animation on it). */
-const lit = (card: Locator) => card.evaluate(el => el.getAnimations().length > 0 || null)
 
 const CONFIG = `import task from '@bigmistqke/workpad/task'
 export default { plugins: [task({ staleAfter: 4000, checkEvery: 250 })] }
@@ -126,10 +123,6 @@ test(
     await still()
     assert.ok(await card.isVisible(), 'a running one stays after the click')
 
-    // a link to it lights it up
-    await page.evaluate(() => (location.hash = '#task:probe'))
-    await until('the card lit up', () => lit(card))
-
     // another: none of its steps ticked yet
     proj.cliWith(as, 'task', 'new', 'goldens', 'build', '--file', write('build.md', timeline('Stack', 'Images')))
     proj.cliWith(as, 'task', 'log', 'goldens', 'build', 'building the stack')
@@ -152,8 +145,13 @@ test(
     await cardOf('disk').click()
     await page.locator('[id="task-window:disk"][data-wp-docked]:popover-open').waitFor({ state: 'visible' })
     assert.equal(await cardOf('disk').count(), 1, 'the card stays after a click')
+    // docked, it is in the page's address, and a reload docks it again
+    assert.equal(await page.evaluate(() => location.search), '?dock=task:disk')
+    await page.reload()
+    await page.locator('[id="task-window:disk"][data-wp-docked]:popover-open').waitFor({ state: 'visible' })
     await cardOf('disk').click()
     await page.locator('[id="task-window:disk"]').waitFor({ state: 'detached' })
+    assert.equal(await page.evaluate(() => location.search), '', 'undocked: out of the address')
     await cardOf('disk').locator('.wp-toast-dismiss').click()
     await until('the failed card dismissed', async () => (await cardOf('disk').count()) === 0)
 
@@ -280,7 +278,7 @@ test(
     assert.equal(await card.locator('.wp-board-task-bar > span').getAttribute('style'), 'width:20.3%')
     assert.match(
       (await card.locator('a.wp-board-task').first().getAttribute('href')) ?? '',
-      /\/goldens#task:probe$/,
+      /\/goldens\?dock=task:probe$/,
       'the line links to the task list on the page',
     )
     assert.equal(
@@ -289,13 +287,9 @@ test(
       'a page without work running, as old, is quiet',
     )
     await shot(tab, 'overview-card', '.wp-board[data-board=state] .wp-board-active')
-    // a click on the line opens the page with its card lit up and its window docked
+    // a click on the line opens the page with its window docked
     await card.locator('.wp-board-task-text').first().click()
-    await tab.waitForURL(/\/goldens#task:probe$/)
-    const toast = tab.locator('.wp-toasts [data-toast=task-probe]')
-    await toast.waitFor()
-    await until('the card lit up', () => toast.evaluate(el => el.getAnimations().length > 0 || null))
-    // and its window opened in the dock
+    await tab.waitForURL(/\/goldens\?dock=task:probe$/)
     await tab.locator('[id="task-window:probe"][data-wp-docked]:popover-open').waitFor({ state: 'visible' })
     await tab.goto(`${base}/`)
     // running for hours without a word: still active, however long ago the page changed; greyed

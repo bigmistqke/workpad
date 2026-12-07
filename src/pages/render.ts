@@ -468,8 +468,8 @@ function waitingPills(w: Waiting, url: string | null) {
 
 /**
  * A page's running task list on its card: a small bar (or a dot, without a count), its id, count and
- * note. A link to the page that lights up its toast there (#task:<id>, plugins/task), as
- * the pills link to what waits.
+ * note. A link to the page with the task list's window docked there (`?dock=task:<id>`, plugins/dock and
+ * plugins/task), as the pills link to what waits.
  */
 function taskLine(p: NonNullable<IndexPage['tasks']>[number], url: string) {
   const count =
@@ -477,7 +477,7 @@ function taskLine(p: NonNullable<IndexPage['tasks']>[number], url: string) {
   const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : null
   return html`<a
     class="wp-board-task"
-    href="${url}#task:${encodeURIComponent(p.id)}"
+    href="${url}?dock=task:${encodeURIComponent(p.id)}"
     ${p.stale ? html` data-stale` : ''}
     title="${p.id}: running${p.stale ? ', no update for a while' : ''}"
     >${
