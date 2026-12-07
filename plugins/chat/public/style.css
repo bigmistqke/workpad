@@ -12,6 +12,11 @@
   flex-direction: column;
   gap: var(--space-lg);
 }
+/* no messages yet: no gap above the box for them, so the box sits as far under the bar as above the
+   window's foot (kept in the layout, at no height, for what measures it) */
+.wp-chat-messages:not(:has(> .wp-chat-message)) {
+  margin-bottom: calc(-1 * var(--space-lg));
+}
 /* A chat as a window where it is (client.tsx): the page's window (base.css .wp-window), its bar
    with its name, how many are unread, and ↘, which docks it (dock.ts), lit while it is there. On its
    own it is framed; in a form, a band across the form's window. */
