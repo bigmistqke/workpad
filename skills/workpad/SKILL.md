@@ -361,8 +361,16 @@ working folder, or absolute): `workpad append` uploads it.
   decision first.
 - Moot without a reply: `workpad settle <file> <form>` (or `--all`); to put
   the decision in the form's place in one step, `--replace-with -` with
-  the decided line (`**Decided:** …`) on standard input. A settled form
+  the decision on standard input, as a callout (below). A settled form
   counts nowhere; if the user answers it after all, it is open again.
+- A decision written on a page (in a form's place, in the TL;DR, in a
+  section) goes in a success callout titled Decided, so it reads as
+  settled at a glance:
+
+  ```md
+  > [!SUCCESS] Decided
+  > A form in a chat message counts until you write after it in that chat.
+  ```
 - Waiting on something else (another merge request, a decision elsewhere):
   `workpad hold <file> <form> "waits for !2145"`. It shows held, with the
   reason, counts nowhere as waiting, and isn't settled: `workpad release
