@@ -43,8 +43,8 @@ there while the work runs; an ended one, done or failed, gets a ✕ and
 stays until the reader clicks it. A click on the card docks its window,
 and again undocks it. `workpad status` lists the running ones, and the
 shared server's overview shows each page's on its card: a click on that
-line opens the page, its window docked and its card lit up
-(`<page>#task:<id>`).
+line opens the page with its window docked
+(`<page>?dock=task:<id>`).
 
 A click on the card opens the task list's window, docked at the bottom
 right: its title in the bar, and under it its steps as `task show` prints

@@ -6,6 +6,14 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### New
 
+- **How a page is viewed is in its address.** The docked window is `?dock=chat:<name>` or
+  `?dock=task:<id>`, the windows' folds are `?fold=`, the overview's columns `?columns=` and a list's
+  sort `?sort=<list>:<value>`. A link, a reload, Back and Forward show what the address says, and a
+  page opened bare has nothing docked or folded. Your browser no longer remembers these per page:
+  what you docked, folded, chose for the overview's columns or sorted before this version is not
+  restored.
+- **A link to a task list is `<page>?dock=task:<id>`.** `#task:<id>` no longer docks anything, and
+  opening the page by that link no longer lights the task's card.
 - **A question asked in a chat stops waiting on you once you answer in words.** A form an agent
   puts in a chat message leaves the bar's count, ☰ and the overview as soon as you write a message in
   that chat after it. The agent still sees it in `workpad status` until it settles it, and pressing
@@ -72,6 +80,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents and plugins
 
+- **`workpad url` and `workpad show` take `--dock task:<id>` or `--dock chat:<name>`,** which links to
+  the page with that window docked.
 - **Ticking a task list's last step ends it as done.** Its card says ✓, all steps done, and has a
   ✕ to close it; `workpad task done` is no longer needed after the last tick.
 - **A task list's line of what is going on is logged with `workpad task log`.** Breaking: it was

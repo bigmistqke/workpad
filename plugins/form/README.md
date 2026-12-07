@@ -133,7 +133,7 @@ going on; chats written in its prose (and its own, when placed there)
 fold with the question. It still waits for an answer: it is counted in the
 page's bar, ☰ and the overview, and going to it from there, or by a
 `#form:<name>` link, unfolds it. What the reader folded is theirs, kept
-in their browser per page across reloads and the page's updates. A
+in the page's address (`?fold=`) across reloads and the page's updates. A
 finished form folds its own way (below).
 
 Finished (an agent received or handled the answer, or it was settled), the

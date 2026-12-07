@@ -400,7 +400,8 @@ an anchor: a heading by its slug, as on GitHub (`## Open questions` is
 <anchor>` prints the link from the server's root, which works however the
 user opens the board, and exits 1 for an anchor the page doesn't have;
 paste it as `[the logger question](…)`. `--full` prints the whole URL, for
-outside a board. Within a page, `[see below](#open-questions)` is enough;
+outside a board. `--dock task:<id>` (or `chat:<name>`) links to the page
+with that window docked, and `workpad show` takes it too. Within a page, `[see below](#open-questions)` is enough;
 within a project, a relative link to the page's file
 (`decisions.md#form:logger`). The page opens at the link and shows what
 hides it (a closed details, a docked chat, a finished question's chat).

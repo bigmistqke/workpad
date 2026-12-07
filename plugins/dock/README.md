@@ -1,7 +1,7 @@
 The dock: a window the reader lifts out of the page to the bottom right,
 above the page's bar, where it stays while the page scrolls. ↘ in a window's
 bar docks it, ↘ again or ✕ puts it back, ↖ puts it back and goes to it. One
-window at a time; which one is kept per page in this browser. Nothing docks
+window at a time; which one is in the page's address (`?dock=chat:<name>`, `?dock=task:<id>`). Nothing docks
 by itself.
 
 It is built in, and has nothing to write on a page. A plugin's window

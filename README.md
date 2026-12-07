@@ -192,7 +192,7 @@ without the machine config.
 - **A project's documents are a column too,** after *Quiet* in a project's
   own overview: its markdown files, each with its folder and when it was
   edited, sorted from the column's bar (by folder, last updated, by title;
-  your choice is kept). By project, they are folded under the project's
+  your choice is in the address, `?sort=`). By project, they are folded under the project's
   pages.
 - **One project, no switch.** A board of a single project has no *By state
   | By project*: its columns are the state view.
@@ -979,12 +979,12 @@ Not started.
   own. One chat at a time: docking another puts the first back, and its ✕
   does too; its ↖ puts it back and takes you there. Esc and a click
   elsewhere leave it docked, and ☰ opens over it. Nothing docks by itself
-  when the agent writes. The docked chat stays docked in your browser. An open form and a chat fold
+  when the agent writes. The docked chat is in the page's address (`?dock=chat:<name>`), so a link or a reload keeps it docked. An open form and a chat fold
   to their bar: the chevron at the bar's end, or a click on the bar, folds
   it and unfolds it. Folded, an open form still says "● unanswered" and
   still waits for you; a folded chat's bar still counts its unread
-  messages, and a new one unfolds nothing. Your browser keeps what you
-  folded, per page; going to it from ☰, a pill or a link unfolds it.
+  messages, and a new one unfolds nothing. What you folded is in the page's
+  address (`?fold=`); going to it from ☰, a pill or a link unfolds it.
 - **What waits for you.** Your to-do, not whether an agent's process runs:
   a question you haven't answered (or one the agent asks again), and a
   message from the agent you haven't read (a reply to your comment, a chat
