@@ -4,7 +4,7 @@
 // a line per question (a form) and per chat that is not a question's own, muted, starting where the
 // heading's text starts. A question's own chat is on the question's line: its unread as a pill, or
 // how many messages it holds. At a line's end, flush with the panel's edge, the page's pills: a
-// question that waits, unread messages; a decided question's ✓ before its title. The page's own chat last. The
+// unread messages; before a question's title a little box: empty while it waits (its row bright), ticked once decided. The page's own chat last. The
 // section the reader is reading is lit at the panel's left edge, following the scroll
 // while the panel is open.
 //
@@ -23,7 +23,7 @@
 // Opened after the docked chat, which is a popover too (plugins/dock), it is drawn above it.
 import type { Api, FormState } from '../../define.ts'
 import { html, raw } from '../../html.ts'
-import { CHAT_ICON, QUESTION_ICON } from '../../icons.ts'
+import { BOX_ICON, CHAT_ICON, QUESTION_ICON } from '../../icons.ts'
 import { jumpTo } from '../scroll'
 import { bottomBar } from './bar'
 import { liftToasts } from './lift'
@@ -236,7 +236,13 @@ function drawLine(line: Line, i: number) {
       data-form="${line.form.getAttribute('name') ?? ''}"
       ${done && !open ? html`data-done` : ''}
     >
-      ${done && !open ? html`<span class="wp-outline-done" title="decided">✓</span>` : ''}<button type="button" class="wp-outline-title" title="${title}">${title}</button>${dockButton(own)}<span
+      ${
+        open
+          ? html`<span class="wp-outline-open" title="waiting for your answer">${raw(BOX_ICON)}</span>`
+          : done
+            ? html`<span class="wp-outline-done" title="decided">${raw(QUESTION_ICON)}</span>`
+            : ''
+      }<button type="button" class="wp-outline-title" title="${title}">${title}</button>${dockButton(own)}<span
         class="wp-outline-end"
         >${
           own
@@ -247,12 +253,6 @@ function drawLine(line: Line, i: number) {
               >
                 ${chatCount(own)}
               </button>`
-            : ''
-        }${
-          open
-            ? html`<span class="wp-count-pill" data-kind="question" title="waiting for your answer"
-                >${raw(QUESTION_ICON)}</span
-              >`
             : ''
         }</span
       >

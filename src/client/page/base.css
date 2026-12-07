@@ -2426,10 +2426,19 @@ a.wp-board-task:is(:hover, :focus-visible) .wp-board-task-text {
 .wp-outline-talk:hover .wp-outline-note {
   color: var(--text);
 }
-/* a decided question's ✓: in the number column, right before its title */
-.wp-outline-line > .wp-outline-done {
+/* a question's little box, in the number column right before its title: empty while it waits, its
+   row in the text's colour; ticked once decided, the row muted */
+.wp-outline-line > :is(.wp-outline-done, .wp-outline-open) {
   grid-column: 1;
   justify-self: end;
+  display: inline-flex;
+}
+.wp-outline-line > :is(.wp-outline-done, .wp-outline-open) > svg {
+  width: 12px;
+  height: 12px;
+}
+.wp-outline-line:has(> .wp-outline-open) {
+  color: var(--text);
 }
 /* how many messages a chat holds, all read; a decided question's ✓: muted */
 .wp-outline-note,

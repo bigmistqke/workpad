@@ -45,7 +45,7 @@ const rows = (page: Page) =>
       if (line.dataset.kind === 'heading') return `${el.querySelector('.wp-outline-no')!.textContent} ${title}`
       const pills = [...el.querySelectorAll('.wp-count-pill')].map(p => p.textContent!.trim() || 'pill')
       const note = el.querySelector('.wp-outline-note')?.textContent!.trim()
-      return `  ${line.dataset.kind} ${title}${pills.length ? ` [${pills.join(' ')}]` : ''}${note ? ` (${note})` : ''}${el.querySelector('.wp-outline-done') ? ' ✓' : ''}`
+      return `  ${line.dataset.kind} ${title}${pills.length ? ` [${pills.join(' ')}]` : ''}${note ? ` (${note})` : ''}${el.querySelector('.wp-outline-done') ? ' ✓' : ''}${el.querySelector('.wp-outline-open') ? ' ☐' : ''}`
     }),
   )
 
@@ -155,9 +155,9 @@ test(
     assert.deepEqual(await rows(page), [
       '1 The strategy',
       // its own chat's unread on the question's line, not a line of its own
-      '  form Which strategy? [2 pill]',
+      '  form Which strategy? [2] ☐',
       '2 Chat bars',
-      '  form Name or icon? [pill]',
+      '  form Name or icon? ☐',
       '  chat Questions or remarks about this page [1]',
     ])
     assert.equal(await panel.locator('.wp-outline-filter [aria-pressed=true]').textContent(), 'Needs you')
@@ -173,10 +173,10 @@ test(
     await panel.locator('.wp-outline-filter [data-filter=all]').click()
     assert.deepEqual(await rows(page), [
       '1 The strategy',
-      '  form Which strategy? [2 pill]',
+      '  form Which strategy? [2] ☐',
       '  form Serif titles? ✓',
       '2 Chat bars',
-      '  form Name or icon? [pill]',
+      '  form Name or icon? ☐',
       '3 Small fixes',
       '  chat Questions or remarks about this page [1]',
     ])
