@@ -149,12 +149,14 @@ const CORNER_STYLE =
   '@keyframes wp-toast-stripe{from{left:-30%}to{left:100%}}.wp-toast-bar[data-indeterminate] span{width:30%;animation:wp-toast-stripe 1.6s ease-in-out infinite}' +
   '@media (prefers-reduced-motion:reduce){.wp-toast-bar[data-indeterminate] span{animation:none;left:0;width:100%;opacity:.5}}' +
   // a toast with a second line (ToastOptions.sub, a task list): a small card of two lines, its text
-  // and time on the first, its lead (a count) and its words on the second, each cut with … on its own
-  '.wp-toast[data-sub]{display:inline-grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:1px;max-width:min(20rem,calc(100vw - 32px));box-sizing:border-box;padding:6px 14px 8px;border-radius:12px}' +
+  // and time on the first, its words and its lead (a count) on the second, the lead at the right
+  // under the time; the words (the step it's on) at the title's size, the time and the count
+  // smaller, and the words and the text each cut with … on their own
+  '.wp-toast[data-sub]{display:inline-grid;align-items:baseline;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:1px;max-width:min(20rem,calc(100vw - 32px));box-sizing:border-box;padding:6px 14px 8px;border-radius:12px}' +
   '.wp-toast[data-sub]:has(>.wp-toast-text>.wp-toast-icon){padding-left:14px}.wp-toast[data-sub] .wp-toast-icon{width:auto}' +
-  '.wp-toast[data-sub] .wp-toast-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}' +
-  '.wp-toast-sub{grid-column:1/-1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted,#696e76);font-weight:400}' +
-  '.wp-toast-lead{margin-right:6px;font-size:.86em;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--accent,#1d5bbf) 70%,var(--muted,#696e76))}' +
+  '.wp-toast[data-sub] .wp-toast-meta{font-size:.82em;justify-self:end}.wp-toast[data-sub] .wp-toast-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}' +
+  '.wp-toast-sub{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:baseline;min-width:0;color:var(--muted,#696e76);font-weight:400}.wp-toast-words{grid-column:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+  '.wp-toast-lead{grid-column:2;justify-self:end;font-size:.82em;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--accent,#1d5bbf) 70%,var(--muted,#696e76))}' +
   '.wp-toast[data-tone=good] :is(.wp-toast-lead,.wp-toast-icon){color:color-mix(in srgb,var(--ok,#1a7a49) 70%,var(--muted,#696e76))}' +
   '.wp-toast[data-tone=bad] :is(.wp-toast-lead,.wp-toast-icon){color:color-mix(in srgb,var(--bad,#c4352b) 70%,var(--muted,#696e76))}'
 

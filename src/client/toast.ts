@@ -110,7 +110,9 @@ export function createToast() {
       const lead = to.lead
         ? Object.assign(document.createElement('span'), { className: 'wp-toast-lead', textContent: to.lead })
         : null
-      subEl.replaceChildren(...(lead ? [lead] : []), to.text ?? '')
+      const words = Object.assign(document.createElement('span'), { className: 'wp-toast-words', textContent: to.text ?? '' })
+      // the words under the text, the lead (a count) under the time, at the right
+      subEl.replaceChildren(words, ...(lead ? [lead] : []))
       el.dataset.sub = ''
       el.dataset.tone = to.tone ?? 'accent'
       if (!subEl.isConnected) (metaEl ?? label).after(subEl)

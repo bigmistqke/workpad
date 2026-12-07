@@ -63,7 +63,7 @@ test(
     const subOf = (id: string) =>
       cardOf(id)
         .locator('.wp-toast-sub')
-        .evaluate(el => [el.querySelector('.wp-toast-lead')?.textContent ?? null, el.lastChild?.textContent ?? ''])
+        .evaluate(el => [el.querySelector('.wp-toast-lead')?.textContent ?? null, el.querySelector('.wp-toast-words')?.textContent ?? ''])
     await still()
     assert.equal(await page.locator('[data-toast^=task-]').count(), 0, 'no card before any update')
     assert.equal(await page.locator('.wp-progress').count(), 0, 'nothing of it in the text')
@@ -83,6 +83,25 @@ test(
     // as wide as its lines need, up to 20rem: these short ones leave it narrower
     const width = await card.evaluate(el => el.getBoundingClientRect().width)
     assert.ok(width < 16 * 20 - 40, `as wide as its lines ${width}`)
+    // its title and time on one text line: their baselines meet, though their sizes differ
+    const base = (sel: string) =>
+      card.locator(sel).evaluate(el => {
+        const probe = document.createElement('span')
+        probe.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'
+        el.append(probe)
+        const y = probe.getBoundingClientRect().top
+        probe.remove()
+        return y
+      })
+    const [title, time] = [await base('.wp-toast-text'), await base('.wp-toast-meta')]
+    assert.ok(Math.abs(title - time) < 0.3, `title and time on one baseline ${JSON.stringify({ title, time })}`)
+    // the step it is on reads at the title's size; the count and the time are smaller
+    const size = (sel: string) => card.locator(sel).evaluate(el => parseFloat(getComputedStyle(el).fontSize))
+    const step = await size('.wp-toast-sub')
+    assert.ok(step > (await size('.wp-toast-lead')) && step > (await size('.wp-toast-meta')), 'the step larger than count and time')
+    // the count at the right, under the time
+    const right = (sel: string) => card.locator(sel).evaluate(el => Math.round(el.getBoundingClientRect().right))
+    assert.equal(await right('.wp-toast-lead'), await right('.wp-toast-meta'), 'the count right-aligned under the time')
     const filled = await card.locator('.wp-toast-bar span').evaluate(el => {
       const bar = el.parentElement!.getBoundingClientRect().width
       return Math.round((el.getBoundingClientRect().width / bar) * 100)
