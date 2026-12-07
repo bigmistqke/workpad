@@ -796,8 +796,12 @@ it, and so did the config's `live`.
 `workpad task move <page> <id> …` (and `task done`, `task failed`) appends
 a `task:update` to the log, and that is all a task list is on its page. It
 shows where events show: a quiet toast on its page, `workpad status`, the
-overview's line on the page's card. Its steps, when it has them, are a file
-of their own (`.workpad/tasks/<id>.md`), not the page's text. It was named
+overview's line on the page's card. Its steps, when it has them, are in the
+log too, not the page's text: a `task:plan` with their markdown and a
+`task:tick` for each step ticked, folded together when it is read. They were
+a file of their own once (`.workpad/tasks/<id>.md`), whose ticks wrote a
+`:when` the event already has, and which needed a folder to skip; `workpad
+migrate --write` turns such a file into events. It was named
 progress until "task list" took its place, one concept and one command:
 `workpad progress` and the `progress:*` events went in one cut, and
 `workpad migrate --write` renames the events in a log. It once was a

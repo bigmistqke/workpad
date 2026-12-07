@@ -248,12 +248,15 @@ Work that takes more than a few minutes (a test run, a build) gets a
 task list: `workpad task move <file> <id> 287/1413 "note" --eta 20m`, ended
 with `workpad task done <file> <id> "note"` or `task failed`. It shows as a
 toast on its page and on the overview, with nothing to put in the page; a
-stale one nudges you (`workpad docs task`). Work in steps gets a tasks
-file: `workpad task new <id> --file -` takes a task list in a
+stale one nudges you (`workpad docs task`). Work in steps gets a plan:
+`workpad task new <file> <id> --file -` takes a task list in a
 `:::timeline`, and the task list counts its ticked steps. Tick each step
-with `workpad task tick <id> "<title>" --reflection -`: the reflection is
-required, a line each for **Happened:**, **Why different:** and **Next:**,
-and the steps it prints back are the ones to re-plan. The one doing the
+with `workpad task tick <file> <id> "<title>" --reflection -`: the
+reflection is required, a line each for **Happened:**, **Why different:**
+and **Next:**, and the steps it prints back are the ones to re-plan.
+`workpad task show <file> <id>` prints the list with its ticks; to
+re-plan, edit that and give it to `task new` again (a ticked step stays
+`[x]`). The one doing the
 work moves it, as a CI job posts its own status: when you hand work to
 another agent, tell it the exact `workpad task move` / `task tick` / `task
 done` commands (with `-C <your project>` from a worktree) to run at each

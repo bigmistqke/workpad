@@ -16,14 +16,21 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **A timeline takes a list as its steps.** Inside `:::timeline`, each item of a markdown list is
   a step: its first line the title, the rest its body, a list inside it its sub steps. In a task
   list, `[x]` fills a step's dot, and the first `[ ]` is the current step, ringed.
-- **A task list can show its steps.** An agent writes a task list's steps with
-  `workpad task new <id> --file -`, checked before it is written, and the task list counts the
-  ticked steps out of all of them. `workpad task tick <id> "<title>" --reflection -` ticks one,
-  with what happened, why it went otherwise than planned, and what comes next folded under it,
-  and tells the agent which steps are still open.
+- **A task list can show its steps.** An agent plans a task list's steps with
+  `workpad task new <page> <id> --file -`, checked before it is kept, and the task list counts the
+  ticked steps out of all of them. `workpad task tick <page> <id> "<title>" --reflection -` ticks
+  one, with what happened, why it went otherwise than planned, and what comes next, and tells the
+  agent which steps are still open. `workpad task show <page> <id>` prints the list with each
+  ticked step's time and reflection folded under it. Running `task new` again re-plans, keeping
+  the ticks; a plan that drops or unticks a ticked step is refused.
 
 ### Changed
 
+- **A task list's steps live in the log, not in a file.** The plan and each tick are events on
+  the task list's page, so a tick's time and author are the event's, and `.workpad/tasks/` is
+  gone. `workpad task new` and `task tick` take the page first now: `task new <page> <id>`,
+  `task tick <page> <id> "<title>"`. `workpad migrate` lists the tasks files left, and `--write`
+  turns each into a plan and its ticks on the page its task list last moved on, then removes it.
 - **A chat maximizes instead of going into focus.** The four-arrow button in a chat's bar is now
   called Maximize the chat, and Restore the chat while the chat fills the view.
 - **A chat is folded, as it is, or maximized, never two at once.** Folding a maximized chat, by its

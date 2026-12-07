@@ -21,17 +21,17 @@ one until the reader clicks it. `workpad status` lists the running ones,
 and the shared server's overview shows each page's on its card: a click on
 that line opens the page and lights its card up (`<page>#task:<id>`).
 
-**Steps.** A task list can have its steps written down: `.workpad/tasks/<id>.md`,
-a task list in a `:::timeline` (the timeline takes a list as its steps), with
-a heading and a description above it if you like. `workpad task new <id>
---file -` writes it, checked first as `workpad check` checks a page: on a
-problem it exits 1 and writes nothing. While a task list has a tasks file,
-its count is the ticked steps out of all of them, sub steps included; a
-count given to `workpad task move` is left out. The file goes by the id
-alone, so a task list of that id on any page counts from it.
+**Steps.** A task list can have its steps planned: a task list in a
+`:::timeline` (the timeline takes a list as its steps), with a heading and a
+description above it if you like. `workpad task new <page> <id> --file -`
+appends it to the log as a `task:plan` event, checked first as `workpad
+check` checks a page on that page: on a problem it exits 1 and appends
+nothing. While a task list has a plan, its count is the ticked steps out of
+all of them, sub steps included; a count given to `workpad task move` is
+left out.
 
 ```sh
-workpad task new faster --file - <<'EOF'
+workpad task new goldens faster --file - <<'EOF'
 # Faster tests
 
 :::timeline
@@ -43,24 +43,36 @@ workpad task new faster --file - <<'EOF'
 EOF
 ```
 
-`workpad task tick <id> "<title>" --reflection -` ticks a step, found by its
-title (an unknown one lists the titles): it sets `[x]`, puts `:when[<date
-time>]` at the end of its line, and folds the reflection under the step's
-description in a `<details><summary>How it went</summary>`. The reflection
-is required, with three parts, each a line: **Happened:** what was done and
-its numbers, **Why different:** where it went otherwise than planned, and
-**Next:** what that changes. Then it moves the task list of that id that
-moved last, with the new count (`--eta` as `workpad task move` takes it),
-and prints the steps still open, to re-plan by. Ticking the last step
-doesn't end the task list: `workpad task done <page> <id> "<note>"` does.
+`workpad task tick <page> <id> "<title>" --reflection -` ticks a step, found
+by its title (an unknown one lists the titles), with a `task:tick` event:
+its time and author are the event's. The reflection is required, with three
+parts, each a line: **Happened:** what was done and its numbers, **Why
+different:** where it went otherwise than planned, and **Next:** what that
+changes. A step ticked already is refused. Then it moves the task list with
+the new count (`--eta` as `workpad task move` takes it), and prints the
+steps still open, to re-plan by. Ticking the last step doesn't end the task
+list: `workpad task done <page> <id> "<note>"` does.
 
 ```sh
-workpad task tick faster "Setup in-process" --reflection - <<'EOF'
+workpad task tick goldens faster "Setup in-process" --reflection - <<'EOF'
 **Happened:** commands 28.2 s → 3.7 s on 3 files.
 **Why different:** the server start, 460 ms a test, is left.
 **Next:** the slowest 15.
 EOF
 ```
+
+`workpad task show <page> <id>` prints the task list as it is read: the
+latest plan with its ticks folded in, each ticked step `[x]` with
+`:when[<date time>]` at the end of its line and its reflection under its
+description in a `<details><summary>How it went</summary>`. `GET
+/api/task/<page>/<id>` serves the same markdown.
+
+**Re-planning** is `workpad task new` again, with the whole new plan. It
+replaces the plan, and the ticks carry over by title. It is refused when it
+drops a ticked step or leaves one `[ ]`: a ticked step stays, as `[x]`. A
+step `[x]` that no tick ticked is refused too. Editing what `task show`
+prints is the easy way: its times and reflections come from the ticks, so
+what it has of them is left as the ticks say.
 
 Ids are per page, letters, digits, `-` and `_`. Several on a page are one
 per piece of work. When the page talks about the work, say so in words
@@ -84,3 +96,8 @@ The times are the plugin's options, in milliseconds, in the config:
 progress`, `progress:*` events). `workpad migrate --write` renames the
 events in the log. A page may still have `:progress{id=…}` markers in its
 text: `workpad migrate` lists them, and `migrate --write` takes them out.
+Steps were once a file, `.workpad/tasks/<id>.md`, edited by `task new
+<id>` and `task tick <id>`: `workpad migrate` lists each, and `--write`
+turns it into a `task:plan` on the page its task list last moved on and a
+`task:tick` for each ticked step, at its `:when` with its reflection, then
+removes it.
