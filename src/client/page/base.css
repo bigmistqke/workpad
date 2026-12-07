@@ -393,8 +393,7 @@ li:has(> input[type='checkbox']) {
 li > input[type='checkbox'] {
   margin-right: var(--space-md);
 }
-/* a task list (`- [ ]`, `- [x]`): the box drawn here, not the browser's greyed-out one (it can't be
-   clicked, but it should read as open or done); done items muted; a nested list under its text */
+/* a task list (`- [ ]`, `- [x]`): its list without bullets, a nested list under its text */
 .contains-task-list {
   padding-left: 0;
 }
@@ -405,7 +404,10 @@ li > input[type='checkbox'] {
 .task-list-item > .contains-task-list {
   padding-left: calc(1em + var(--space-md));
 }
-.task-list-item > input[type='checkbox'] {
+/* every checkbox and radio drawn alike: a task list's (which can't be clicked, but should read as
+   open or done, not as the browser's greyed-out box) and a form's choice, so a list of tasks and a
+   question's options look like one family */
+input:is([type='checkbox'], [type='radio']) {
   appearance: none;
   flex: none;
   width: 1em;
@@ -416,11 +418,31 @@ li > input[type='checkbox'] {
   border-radius: 4px;
   background: var(--surface);
 }
-.task-list-item > input[type='checkbox']:checked {
+input[type='radio'] {
+  border-radius: 50%;
+}
+input:is([type='checkbox'], [type='radio']):checked {
   border-color: var(--accent);
+  background: var(--accent);
+}
+input[type='checkbox']:checked {
   background: var(--accent)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
     center / 85% no-repeat;
+}
+/* a chosen radio: a ring of the accent around the surface's dot */
+input[type='radio']:checked {
+  box-shadow: inset 0 0 0 0.2em var(--surface);
+}
+input:is([type='checkbox'], [type='radio']):enabled {
+  cursor: pointer;
+}
+input:is([type='checkbox'], [type='radio']):enabled:hover:not(:checked) {
+  border-color: var(--accent);
+}
+input:is([type='checkbox'], [type='radio']):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) var(--tint-strong), transparent);
+  outline-offset: 1px;
 }
 /* done: its own line muted, an open item nested under it as it is */
 .task-list-item:has(> input:checked):not(:has(> .contains-task-list)) {
@@ -1005,10 +1027,6 @@ select:focus {
   outline: 2px solid color-mix(in srgb, var(--accent) var(--tint-strong), transparent);
   outline-offset: 0;
   border-color: var(--accent);
-}
-input[type='checkbox'],
-input[type='radio'] {
-  accent-color: var(--accent);
 }
 button {
   font: 500 var(--ui-small)/1.3 var(--sans);
