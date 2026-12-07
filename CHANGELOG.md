@@ -40,7 +40,7 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **A task list's toast is a small card of two lines, and has no ETA.** The first line is its
   title (its plan's first heading, else its id) and how long ago it moved; the second its count
   (`2/6`) and the step it is on; done or failed, a ✓ or ✗, and the
-  step it stopped at. `--eta` is gone from `workpad task move` and `task tick` (passing it is an
+  step it stopped at. `--eta` is gone from `workpad task log` and `task tick` (passing it is an
   error), and nothing shows a time left any more: not the toast, the overview or `workpad
   status`. A task list is stale only when it has had no update for 15 minutes.
 - **Any window can be docked, not only a chat.** Docking is a plugin of its own now (`dock`),
@@ -65,18 +65,20 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents and plugins
 
+- **A task list's line of what is going on is logged with `workpad task log`.** Breaking: it was
+  `workpad task move`, which now exits 1, writes nothing and names `task log`. It does the same:
+  it adds the line to the task list's log and resets its time.
 - **A chat's birth is now an event in the log, `chat:new { chat, source }`.** The server writes it,
   with `source: "document"`, the first time it renders a page with that chat. Only such a chat can
   be "gone" (listed under "No longer on this page", named by `workpad check`, pruned by `workpad
   chat prune --gone`); a chat a plugin opens, with its own name as `source`, never is. Run `workpad
   migrate --write` to add a `chat:new` to each chat that already has messages.
-- **Every task list has a plan.** Breaking: `workpad task move`, `task done` and `task failed`
+- **Every task list has a plan.** Breaking: `workpad task log`, `task done` and `task failed`
   on an id without a plan exit 1, write nothing, and point to `workpad task new <page> <id>
   --file -`. A task list's card always shows its ticked steps and the step it is on. Task lists
   moved without a plan before stay in the log as they were.
 - **Progress is now called a task list, with one command, `workpad task`.** Breaking:
-  `workpad progress <page> <id> 287/1413 "note"` is `workpad task move <page> <id> 287/1413
-  "note"`, and `workpad progress <page> <id> done|failed "note"` is `workpad task done|failed
+  `workpad progress <page> <id> "note"` is `workpad task log <page> <id> "note"`, and `workpad progress <page> <id> done|failed "note"` is `workpad task done|failed
   <page> <id> "note"`. `workpad progress` is gone: it exits 1 and prints the command it is now.
   The log's `progress:update` and `progress:stale` events are `task:update` and `task:stale`;
   the old ones are no longer read, so run `workpad migrate --write` once to rename those in a

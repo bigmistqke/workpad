@@ -256,8 +256,8 @@ a decision made, the page says so.
 Work that takes more than a few minutes (a test run, a build) gets a
 task list, and every task list starts with its plan: `workpad task new
 <file> <id> --file -` takes a task list in a `:::timeline` (a heading
-above it is its title), and the task list counts its ticked steps. Move it
-with `workpad task move <file> <id> "note"` and end it with `workpad task
+above it is its title), and the task list counts its ticked steps. Log a line
+on it with `workpad task log <file> <id> "line"` and end it with `workpad task
 done <file> <id> "note"` or `task failed`; without a plan these exit 1 and
 write nothing. It shows as a toast on its page and on the overview, with
 nothing to put in the page; a click on the toast docks its steps in a
@@ -269,7 +269,7 @@ and **Next:**, and the steps it prints back are the ones to re-plan.
 re-plan, edit that and give it to `task new` again (a ticked step stays
 `[x]`). The one doing the
 work moves it, as a CI job posts its own status: when you hand work to
-another agent, tell it the exact `workpad task move` / `task tick` / `task
+another agent, tell it the exact `workpad task log` / `task tick` / `task
 done` commands (with `-C <your project>` from a worktree) to run at each
 step and at the end, rather than guessing how far it is from outside.
 

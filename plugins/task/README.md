@@ -1,12 +1,12 @@
 How far a long piece of work is, live: a task list. The agent doing the
 work plans its steps with `workpad task new`, ticks each with `workpad task
-tick`, moves it with `workpad task move` and ends it with `workpad task
+tick`, logs what it is doing with `workpad task log` and ends it with `workpad task
 done` or `task failed`. Each appends an event to the page's log and leaves
 the page as it is, so it never fights another writer, and a job can move a
 task list on a page that isn't its own. Nothing goes in the page's text:
 the id is a name of your choosing for the piece of work.
 
-Every task list has a plan. `task move`, `task done` and `task failed` on
+Every task list has a plan. `task log`, `task done` and `task failed` on
 an id without one exit 1, write nothing, and point to `workpad task new
 <page> <id> --file -`.
 
@@ -16,7 +16,7 @@ list as its steps), with a heading and a description above it if you like.
 `task:plan` event, checked first as `workpad check` checks a page on that
 page: on a problem it exits 1 and appends nothing. The task list's count is
 the ticked steps out of all of them, sub steps included; a count given to
-`workpad task move` is left out.
+`workpad task log` is left out.
 
 ```sh
 workpad task new goldens faster --file - <<'EOF'
@@ -29,7 +29,7 @@ workpad task new goldens faster --file - <<'EOF'
 - [ ] The slowest 15
 :::
 EOF
-workpad task move goldens faster "building the stack"
+workpad task log goldens faster "building the stack"
 workpad task done goldens faster "all of it faster"
 workpad task failed goldens faster "Docker ran out of disk"
 ```
