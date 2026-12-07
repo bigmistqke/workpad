@@ -2,6 +2,88 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## 0.22.0
+
+### New
+
+- **Chats are windows.** A chat sits where its question is, as a window with a bar, and folds to
+  that bar like an open form does. Press ↘ in its bar to dock it at the bottom right: it stays in
+  view while you scroll the page, one chat at a time, and ↖ takes you back to where it lives.
+- **Read a chat in focus.** The focus button in a chat's bar lets it fill the view and scroll on
+  its own while the page holds still. Esc, a click on the page around it, or going elsewhere on
+  the page puts it back. On the page, hold ⌥ and scroll over a chat to scroll its messages,
+  trackpad momentum included.
+- **☰ is the page's table of contents,** numbered as the page is, with what waits for you marked
+  on each line. A line with a chat counts its unread messages, and its ↘ docks that chat.
+- **What waits sits in one bar at the bottom right:** a pill for open questions and one for
+  unread messages, each taking you to the next one. Toasts and running progress stack at the
+  bottom left, above a docked chat.
+- **A finished question is one box.** It shows the question, your answer in words, and its chat's
+  bar, which opens the talk right under the answer. Press ✎ to change your answer, and the box
+  unfolds into the question again.
+- **Who said what.** When several agents talk in one chat, each shows under its own name, in a
+  colour of its own.
+- **Pictures in chats.** Paste or drop a picture into a chat to send it. An agent sends one by
+  naming the file in its message.
+- **The overview is a board.** Its columns list the pages, the documents and the conversations
+  going on, and each column scrolls on its own. A row shows a pill per kind of thing that waits,
+  with the page's badges at its right.
+- **Columns:** a `columns` block lays items out side by side in columns that scroll, like a kanban
+  board.
+- **A page can bring its own stylesheet** with `style: page.css` in its frontmatter. The page's
+  header, bar, outline, dock and toasts carry `data-wp-frame`, a stable name for a stylesheet to
+  select them by.
+- **Routes:** the config's `routes` are the project's own endpoints, each a function from a
+  `Request` to a `Response` (`sse()` streams one). `workpad fetch <route>` calls one from the
+  shell with curl's flags, and `workpad fetch '@workpad/forms?state=open'` reaches workpad's own
+  API.
+
+### Better
+
+- **A page update leaves the page alone.** Only what changed is written, and blocks move without
+  being taken out of the page. A sketch in an iframe no longer reloads, a selection and a
+  comment's highlight stay, chats don't collapse and refill or jump to their top, and a progress
+  marker no longer flashes. A reload keeps where you were and the box you were typing in.
+- **Find in page and links open what is folded:** a tab that isn't showing, a folded window, a
+  folded details, a passage a comment points at.
+- **Everything that folds has a chevron** in front of its title.
+- **Comment threads** open at their newest message and scroll inside their bubble, with the reply
+  box below. A reply you send always scrolls into view.
+- **Faster tabs:** a tab loads only what changed in the log, not its page's whole history.
+- **Every unread message counts.** A chat whose block was taken off the page is listed after the
+  page, where its messages can still be read, with a button to remove it.
+- **Grid cards** are each as tall as their own content.
+- **Code in a chat message** reads at the message's size, and in your own messages it is tinted
+  so it can be read on the bubble.
+- **A table that scrolls** keeps its scrollbar clear of the text after it.
+
+### Removed
+
+- **Live blocks.** A ` ```js live ` fence no longer runs a script in the reader's browser. It
+  shows as ordinary code. Something like it belongs in a plugin with its own block.
+- **The config's `commands`** (with `live: true` and `every`) are replaced by `routes`.
+- **For plugin authors:** `push()` and `api.onPush` are gone (serve a route that answers with
+  server-sent events instead), and so is `PluginContext.runCommand`.
+
+### For agents
+
+- **Change a page by anchor, without opening its file.** `workpad get` prints a page or one block
+  of it. `add`, `remove` and `move` change one block next to another or inside a container.
+  `set --replace '<old>' '<new>'` changes one text in a block. Taking off a form or chat that has
+  answers is refused until you say what happens to them.
+- **Showing or checking a page follows it,** so the reader's answers there reach you.
+- **Name yourself:** `workpad agent name "<what you're doing>"`. Your chat messages show under
+  that name.
+- **Roles** in the config say what an agent hears (`roles: { worker: { hears: ['jobs/{job}/'] } }`),
+  and a newly confirmed channel brings what comes after its confirm, not what earlier sessions
+  left behind.
+- **Another project's board:** `workpad -C <folder> <command>`, as `git -C` does. A git worktree
+  uses its main checkout's board.
+- **Move a page** with `workpad mv <page> <new page>`: its comments, chats and answers follow it.
+- **`workpad check`** asks the plugins what is wrong on the page too. The chat plugin names chats
+  whose block is gone. `workpad append` refuses a page that doesn't exist.
+- **`workpad init`** ignores `.workpad/archive/` in git, beside the pages.
+
 ## 0.21.0
 
 ### New
