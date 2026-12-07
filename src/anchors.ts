@@ -87,6 +87,13 @@ export function anchorsOf(html: string): Anchor[] {
 /** A hash as a link writes it: escaped where it must be, the colon and slash of an id left readable. */
 export const hashOf = (id: string): string => '#' + encodeURIComponent(id).replace(/%3A/gi, ':').replace(/%2F/gi, '/')
 
+/**
+ * The query that docks window `name` on the page (`?dock=task:<id>`, `?dock=chat:<name>`), written as
+ * the page writes it (src/client/url.ts); none without one.
+ */
+export const dockQuery = (name: string | undefined): string =>
+  name ? '?dock=' + encodeURIComponent(name).replace(/%3A/gi, ':').replace(/%2F/gi, '/').replace(/%40/gi, '@') : ''
+
 /** How many single-character edits turn `a` into `b`. */
 function distance(a: string, b: string): number {
   let row = Array.from({ length: b.length + 1 }, (_, j) => j)

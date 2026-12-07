@@ -92,6 +92,10 @@ test(
     }
     assert.equal(proj.cli('url', 's', 'form:far-question').trim(), '/s#form:far-question')
     assert.equal(proj.cli('url', 's', 'form:far-question', '--full').trim(), `${proj.url('s')}#form:far-question`)
+    // --dock: the window the link docks, before the place it goes to
+    assert.equal(proj.cli('url', 's', '--dock', 'task:probe').trim(), '/s?dock=task:probe')
+    assert.equal(proj.cli('url', 's', 'form:far-question', '--dock', 'chat:a b').trim(), '/s?dock=chat:a%20b#form:far-question')
+    assert.equal(proj.cli('show', 's', '--dock', 'chat:talk').trim(), `${proj.url('s')}?dock=chat:talk`)
     assert.match(
       fails('url', 's', 'form:no-such') ?? '',
       /no anchor #form:no-such on s; there are:[\s\S]*#form:far-question/,

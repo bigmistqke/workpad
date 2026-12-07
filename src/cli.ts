@@ -56,7 +56,7 @@ import { markdownFiles, migrate } from './migrate.ts'
 import { migrateLog } from './migrate-log.ts'
 import { OLD, machineSteps, oldProjectDir, projectSteps } from './rename.ts'
 import { unifiedDiff } from './diff.ts'
-import { anchorsOf, closest, hashOf, nearest, type Anchor } from './anchors.ts'
+import { anchorsOf, closest, dockQuery, hashOf, nearest, type Anchor } from './anchors.ts'
 import {
   addBlock,
   answeredText,
@@ -248,6 +248,8 @@ in a project lists the commands, \`workpad docs <plugin>\` its routes.`
               write: { type: 'boolean' },
               read: { type: 'boolean' },
               full: { type: 'boolean' },
+              // show and url: the window the URL docks (`task:<id>`, `chat:<name>`)
+              dock: { type: 'string' },
               agent: { type: 'string' },
               role: { type: 'string' },
               set: { type: 'string', multiple: true },
@@ -1479,12 +1481,12 @@ token
         )
       }
       case 'show': {
-        if (!positionals[0]) throw new Error('usage: workpad show <page|file> [<anchor>]')
+        if (!positionals[0]) throw new Error('usage: workpad show <page|file> [<anchor>] [--dock <window>]')
         const base = await ensureServer()
         const id = pageId(project, positionals[0])
         const anchor = positionals.slice(1).join(' ').trim()
         if (anchor) await checkAnchor(project!, base, id, anchor)
-        console.log(`${base}/${id}${anchor ? hashOf(anchor) : ''}`)
+        console.log(`${base}/${id}${dockQuery(opts.dock)}${anchor ? hashOf(anchor) : ''}`)
         // an agent shows its page: it follows it
         await followPage(project!, base, id)
         break
@@ -1497,7 +1499,7 @@ token
         const base = await serverOf(proj)
         const anchor = positionals.slice(1).join(' ').trim()
         if (anchor) await checkAnchor(proj, base, id, anchor)
-        const link = `${base}/${id}${anchor ? hashOf(anchor) : ''}`
+        const link = `${base}/${id}${dockQuery(opts.dock)}${anchor ? hashOf(anchor) : ''}`
         console.log(opts.full ? link : link.slice(new URL(base).origin.length))
         break
       }

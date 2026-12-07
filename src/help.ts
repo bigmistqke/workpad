@@ -99,16 +99,16 @@ opencode()). Alone, it says your id and your name.
   },
 
   show: {
-    usage: '<page|file> [<anchor>]',
+    usage: '<page|file> [<anchor>] [--dock <window>]',
     summary: "start this project's server if needed, print the page's URL",
     details:
-      "Any file of the project renders too (README.md). Under a shared server that isn't running, says so and starts nothing. With an anchor (`form:logger`, a heading's slug: see `workpad anchors`), the URL opens the page there; one the page doesn't have exits 1. Whoever runs it (--agent, WORKPAD_AGENT, a plugin's session) follows the page, as one that made it with `workpad new` does: it says so on standard error (`you follow <page>`), with what brings its answers (your channel, a listen of yours, or the listen to run), those that waited before you followed it first.",
+      "Any file of the project renders too (README.md). Under a shared server that isn't running, says so and starts nothing. With an anchor (`form:logger`, a heading's slug: see `workpad anchors`), the URL opens the page there; one the page doesn't have exits 1. With `--dock task:<id>` or `--dock chat:<name>`, the URL opens the page with that task list's or chat's window docked (`?dock=…`). Whoever runs it (--agent, WORKPAD_AGENT, a plugin's session) follows the page, as one that made it with `workpad new` does: it says so on standard error (`you follow <page>`), with what brings its answers (your channel, a listen of yours, or the listen to run), those that waited before you followed it first.",
   },
   url: {
-    usage: '<page|file> [<anchor>] [--full]',
+    usage: '<page|file> [<anchor>] [--dock <window>] [--full]',
     summary: 'a link to a page, or to a place on it, for a message or a page: from the server root',
     details:
-      "The link leaves out the server's address (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; --full prints the whole URL, for outside a board. The page can be another project's: name its file. An anchor the page doesn't have exits 1, listing those it has.",
+      "The link leaves out the server's address (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; --full prints the whole URL, for outside a board. The page can be another project's: name its file. An anchor the page doesn't have exits 1, listing those it has. `--dock task:<id>` or `--dock chat:<name>` links to the page with that task list's or chat's window docked (`?dock=…`).",
   },
   settle: {
     usage: '<page|file> <form>… | --all | <form> --replace-with <file|->',
