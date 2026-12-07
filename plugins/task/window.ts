@@ -13,7 +13,7 @@
 // it by its id, docks it again.
 import type { Api, ToastBar } from '../../src/define.ts'
 import { PLAN, TICK, UPDATE, type TaskList } from './state.ts'
-import { taskOf, withoutTitle } from './tasks.ts'
+import { taskOf, windowTextOf, withoutTitle } from './tasks.ts'
 
 /** The window's id: its own, not `task:<id>`, which a link to the task list's toast is. */
 export const windowIdOf = (id: string) => `task-window:${id}`
@@ -75,7 +75,8 @@ export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string |
     o.from = from
     const steps = taskOf(api.events(), api.page, o.id)
     o.win.querySelector('.wp-window-title')!.textContent = steps?.title || o.id
-    const html = steps ? await api.blocks(withoutTitle(steps.text)) : ''
+    const text = windowTextOf(api.events(), api.page, o.id)
+    const html = text ? await api.blocks(withoutTitle(text)) : ''
     // drawn again meanwhile, or closed: that one is what shows
     if (open !== o || o.from !== from) return
     const content = o.win.querySelector<HTMLElement>('.wp-window-body')!

@@ -10,7 +10,7 @@ import { parseMarkdown, titleText, type MdNode } from '../../src/pages/parse.ts'
 import type { WpEvent } from '../../src/define.ts'
 
 // the event types, in state.ts: the browser reads them without the markdown parser
-import { PLAN, TICK } from './state.ts'
+import { PLAN, TICK, UPDATE } from './state.ts'
 export { PLAN, TICK }
 
 export interface Step {
@@ -191,35 +191,99 @@ export function fold(
   plan: string,
   ticks: Map<string, Tick>,
   at: (tick: Tick) => string = t => stamp(new Date(t.ts)),
+  window?: { logs: Map<string, LogLine[]> },
 ): string {
   const lines = plan.split('\n')
   // the last step first: what changes is at or below a step's first line, so those above keep their place
   for (const step of stepsOf(plan).steps.toReversed()) {
     const tick = ticks.get(titleKey(step.title))
-    if (!tick) continue
+    const logged = window?.logs.get(titleKey(step.title)) ?? []
+    if (!tick && !logged.length) continue
     const { first, sub } = partOf(step)
     const end = bareStep(lines, step)
     const line = lines[first]!
     const marker = MARKER.exec(line)!
     const indent = ' '.repeat(marker[1]!.length)
-    lines[first] = `${marker[1]}[x] ${line.slice(marker[0].length).trimEnd()} :when[${at(tick)}]`
+    if (tick) lines[first] = `${marker[1]}[x] ${line.slice(marker[0].length).trimEnd()} :when[${at(tick)}]`
     // the description's last line, past the blank lines before its sub steps
     let after = end
     while (after > first + 1 && !lines[after - 1]!.trim()) after--
-    const body = tick.reflection.trim().split('\n')
-    const folded = [
-      '',
-      `${indent}<details><summary>How it went</summary>`,
-      '',
-      ...body.map(l => (l.trim() ? `${indent}${l}` : '')),
-      '',
-      `${indent}</details>`,
-      // an HTML block runs to a blank line: one before the sub steps
-      ...(sub ? [''] : []),
-    ]
-    lines.splice(after, sub ? end - after : 0, ...folded)
+    const body = tick ? tick.reflection.trim().split('\n') : []
+    const folded = !tick
+      ? []
+      : window
+        ? // in the window: shown, not folded, each part its own line, set as a small table (style.css)
+          [
+            '',
+            `${indent}<div class="wp-task-reflection">`,
+            ...body.flatMap(l => (l.trim() ? ['', `${indent}${l.trim()}`] : [])),
+            '',
+            `${indent}</div>`,
+          ]
+        : [
+            '',
+            `${indent}<details><summary>How it went</summary>`,
+            '',
+            ...body.map(l => (l.trim() ? `${indent}${l}` : '')),
+            '',
+            `${indent}</details>`,
+          ]
+    // what the agent logged while on it: folded, a line each with its time
+    const log = logged.length
+      ? [
+          '',
+          `${indent}<details class="wp-task-log"><summary>Log (${logged.length})</summary>`,
+          '',
+          ...logged.flatMap(l => [`${indent}\`${stamp(new Date(l.ts)).slice(11)}\` ${l.note}`, '']),
+          `${indent}</details>`,
+        ]
+      : []
+    // an HTML block runs to a blank line: one before the sub steps
+    lines.splice(after, sub ? end - after : 0, ...folded, ...log, ...(sub ? [''] : []))
   }
   return lines.join('\n')
+}
+
+/** A line the agent logged on a task list (`workpad task log`, `done`, `failed`): when, and what it said. */
+export interface LogLine {
+  ts: string
+  note: string
+}
+
+/**
+ * The lines logged on task list `id`, by the step it was on then (titleKey; the last step once every
+ * one is ticked). The update a tick writes along with it is no line of its own.
+ */
+export function logOf(events: WpEvent[], page: string, id: string, last: string | null): Map<string, LogLine[]> {
+  const logs = new Map<string, LogLine[]>()
+  let afterTick = false
+  for (const e of events) {
+    if (e.page !== page || e.from !== 'cli' || e.data?.id !== id) continue
+    if (e.type === TICK) {
+      afterTick = true
+      continue
+    }
+    if (e.type !== UPDATE) continue
+    const was = afterTick
+    afterTick = false
+    const note = typeof e.data.note === 'string' ? e.data.note.trim() : ''
+    if (was || !note) continue
+    const plan = e.data.plan as { step?: string | null } | undefined
+    const step = plan?.step ?? last
+    if (!step) continue
+    const key = titleKey(step)
+    logs.set(key, [...(logs.get(key) ?? []), { ts: e.ts, note }])
+  }
+  return logs
+}
+
+/** The task list `id` as its window shows it: its reflections set as small tables, and its log under each step; null without a plan. */
+export function windowTextOf(events: WpEvent[], page: string, id: string): string | null {
+  const plan = planOf(events, page, id)
+  if (!plan) return null
+  const steps = stepsOf(plan.text).steps
+  const logs = logOf(events, page, id, steps.at(-1)?.title ?? null)
+  return fold(plan.text, plan.ticks, undefined, { logs })
 }
 
 /** A task list as it is read: the plan with its ticks folded in, its count and its title. */

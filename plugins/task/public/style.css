@@ -14,3 +14,23 @@
 .wp-task-window[data-wp-docked] {
   overflow: hidden;
 }
+
+/* a ticked step's "How it went" in the window (tasks.ts windowTextOf): shown, smaller than the step,
+   as a small table: each part's label muted in a column, its words beside it */
+.wp-task-reflection {
+  margin: var(--space-sm, 6px) 0;
+  font-family: var(--sans);
+  font-size: 0.82em;
+  line-height: 1.45;
+}
+.wp-task-reflection > p {
+  position: relative;
+  margin: 0 0 3px;
+  padding-left: 8.5em;
+}
+.wp-task-reflection > p > strong:first-child {
+  position: absolute;
+  left: 0;
+  font-weight: 400;
+  color: var(--muted);
+}
