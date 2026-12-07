@@ -284,6 +284,28 @@ test('maximized, a chat keeps the bar and ends above it', { timeout: 60000 }, as
   assert.deepEqual(errors, [])
 })
 
+test('maximized, a chat hides the toasts; restored, they are back', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: `# P\n\n:::chat{name=talk}\n:::\n` } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  say(proj, 'talk', 'A line of talk.')
+  await page.goto(proj.url('p'))
+  proj.cli('task', 'move', 'p', 'probe', '1/3', 'a note')
+  const toast = page.locator('.wp-toast').first()
+  await toast.waitFor()
+  const win = page.locator('.wp-chat-window[data-chat=talk]')
+  await win.locator('[data-wp-chat-maximize]').click()
+  await until('maximized', async () => ((await win.getAttribute('data-wp-chat-maximized')) === '' ? true : null))
+  assert.equal(await toast.isVisible(), false, 'no toast over a maximized chat')
+  await win.locator('[data-wp-chat-maximize]').click()
+  await until('restored', async () => ((await win.getAttribute('data-wp-chat-maximized')) === null ? true : null))
+  assert.ok(await toast.isVisible(), 'the toast is back once the chat is restored')
+  assert.deepEqual(errors, [])
+})
+
 test('a chat folded and unfolded shows its messages where they were', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: '# P\n\nSome text.\n\n:::chat{name=talk}\n:::\n' } })
   const { browser: b, page, errors } = await browser()
