@@ -102,7 +102,7 @@ test(
     assert.equal(await folded(chat), true)
 
     // docked and back: folded as it was
-    await chat.locator('[data-wp-chat-dock]').click()
+    await chat.locator('[data-wp-dock]').click()
     await page.locator('#wp-dock:not([hidden])').waitFor()
     assert.equal(await chatChevron.isVisible(), false, 'no chevron on the docked bar')
     await page.locator('#wp-dock .wp-chat-panel-close').click()

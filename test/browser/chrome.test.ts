@@ -11,7 +11,7 @@ const PAGE = '# Session\n\n:::form{name=pick}\nWhich one?\n\n:radio[a]{name=x}\n
 const chromeOf = (page: Page) =>
   page.evaluate(() => ({
     nav: !!document.querySelector('.wp-nav'),
-    dockButtons: document.querySelectorAll('[data-wp-chat-dock]').length,
+    dockButtons: document.querySelectorAll('[data-wp-dock]').length,
     maxWidth: getComputedStyle(document.getElementById('wp-main')!).maxWidth,
   }))
 

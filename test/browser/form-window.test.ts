@@ -216,7 +216,7 @@ test('form window: its bar holds the title and the state; chats are bands across
   await until('logger in the dock', async () => ((await docked(page)) === 'logger' || null))
   await until('lit', async () => (await feet.nth(1).evaluate(f => f.hasAttribute('data-wp-docked'))) || null)
   assert.equal(await feet.nth(0).evaluate(f => f.hasAttribute('data-wp-docked')), false)
-  await pick.locator('[data-wp-chat-dock]').click()
+  await pick.locator('[data-wp-dock]').click()
   await until('pick in the dock', async () => ((await docked(page)) === 'logger/pick' || null))
   // the panel is a window: its bar, its title (a chat written in the form: its own), no count
   const panel = page.locator('#wp-dock')

@@ -7,8 +7,9 @@
 //
 // A chat is a window where it is (the page's .wp-window; in a form, a band across the form's window):
 // a title bar with its title, how many of its messages are unread (the badge, only while there are
-// any), and ↘, which docks it: lifts it into the one panel above the page's bar at the bottom right
-// (src/client/page/dock.ts), which stays while the page scrolls. Its title is its label, else its
+// any), and the buttons other plugins offer on it (`.wp-window-buttons`): the dock's ↘, as the chat
+// says it can be docked (`data-wp-dockable`), which lifts it into the one panel above the page's bar
+// at the bottom right (src/client/page/dock.ts), which stays while the page scrolls. Its title is its label, else its
 // name: in a form, its own name in it (`pick`, not `logger/pick`; the form's own chat, the form's
 // name). The window carries it (`data-title`), so the dock, ☰ and a finished question's bars name it
 // the same. In a form its bar shows a speech bubble instead of the title (the form's bar names the
@@ -25,7 +26,7 @@ import { chatsGone, GONE_BLOCK, THREAD_BLOCK } from './gone'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
-import { CHAT_ICON, DOCK_ICON, FOCUS_ICON, FOLD_ICON } from '../../src/icons.ts'
+import { CHAT_ICON, FOCUS_ICON, FOLD_ICON } from '../../src/icons.ts'
 import { storageKey } from '../../src/client/base.ts'
 import { follow } from '../../src/client/follow.ts'
 import { scrollToAnchor } from '../../src/client/scroll.ts'
@@ -368,8 +369,6 @@ function Chat(props: ChatProps) {
     if (on) document.dispatchEvent(new CustomEvent('wp-chat-focus', { detail: win }))
     // off, it is back at the newest message
   }
-  /** Into the dock (dock.ts), or back from it when it is there. */
-  const dock = () => win?.dispatchEvent(new CustomEvent('wp-chat-dock', { bubbles: true }))
   // the dock asks for the chat's view for its panel: drawn once, owned by this chat (so it goes when
   // the chat goes), and given in the event's detail
   const owner = getOwner()
@@ -655,7 +654,8 @@ function Chat(props: ChatProps) {
   // the page's window (base.css .wp-window): on its own, a framed window; in a form, a band across
   // the form's window, edge to edge. A <details> (.wp-fold), its bar the summary: the browser folds
   // its messages and box to the bar (src/client/page/window.ts keeps the reader's fold), and opens
-  // it for Find-in-page and a #fragment into it
+  // it for Find-in-page and a #fragment into it. It says it can be docked (`data-wp-dockable`, as
+  // `draggable` says an element can be dragged): whatever docks windows offers its button on it
   const classes = props.form ? 'wp-window wp-window-band wp-chat-window' : 'wp-window wp-chat-window'
   return (
     <details
@@ -665,6 +665,7 @@ function Chat(props: ChatProps) {
       data-chat={props.chat}
       data-title={chatTitle(props)}
       data-form={props.form ?? undefined}
+      data-wp-dockable
     >
       {/* data-wp-scroll-hint-text: what the bar hints at while the pointer is on the messages'
         background (style.css draws it as generated content, so it is no text of the bar) */}
@@ -691,17 +692,9 @@ function Chat(props: ChatProps) {
         </span>
         {/* how many are unread: the badge (base.css .wp-unread-badge), left of the ↘ */}
         <Show when={fresh()}>{n => <span class="wp-unread-badge">{n()}</span>}</Show>
-        {/* lit while it is in the dock */}
-        <button
-          type="button"
-          class="wp-window-button"
-          data-wp-chat-dock
-          data-wp-frame="dock-button"
-          title="Dock it: keep it at the bottom right while you scroll"
-          aria-label="dock"
-          onClick={dock}
-          innerHTML={DOCK_ICON}
-        />
+        {/* the buttons other plugins offer on the window, which the page copies in (the dock's ↘,
+          for a window that is `data-wp-dockable`: src/client/page/window-buttons.ts) */}
+        <span class="wp-window-buttons" />
         {/* puts the chat in focus and back (a press on their background does too) */}
         <button
           type="button"

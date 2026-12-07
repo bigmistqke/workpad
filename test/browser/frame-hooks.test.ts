@@ -26,7 +26,7 @@ test('each part of the frame has its data-wp-frame, and one rule hides them all'
   await until('the dock', () => frame('dock').count())
   assert.deepEqual(await on('dock'), ['wp-dock'])
   assert.equal(
-    await page.locator('[data-wp-chat-dock]:not([data-wp-frame="dock-button"])').count(),
+    await page.locator('[data-wp-dock]:not([data-wp-frame="dock-button"])').count(),
     0,
     'every ↘ is marked',
   )

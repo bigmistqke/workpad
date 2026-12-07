@@ -496,7 +496,7 @@ test(
     await bar.locator('.wp-window-title').hover()
     await page.waitForTimeout(100)
     assert.equal(await colour(), text, 'over the title: lit')
-    await bar.locator('[data-wp-chat-dock]').hover()
+    await bar.locator('[data-wp-dock]').hover()
     await page.waitForTimeout(100)
     assert.equal(await colour(), muted, 'over another button: only that one')
     await chevron.hover()

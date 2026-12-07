@@ -158,7 +158,8 @@ html[data-wp-chat-focused] {
 /* the hint for Alt + wheel: in the bar's row, just before its buttons and spaced as they are (the
    bar's gap), its room kept while hidden so nothing shifts; shown while the pointer is on the chat
    and there is more than fits (client.tsx sets data-wp-scroll-hint) */
-.wp-chat-window > .wp-window-bar > .wp-window-name ~ .wp-window-button {
+.wp-chat-window > .wp-window-bar > .wp-window-name ~ .wp-window-button,
+.wp-chat-window > .wp-window-bar > .wp-window-buttons > * {
   order: 2;
 }
 /* the key (::before) at the size of the buttons' icons, the word (::after) at the bar's tiny size */

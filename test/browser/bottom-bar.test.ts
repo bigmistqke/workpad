@@ -239,7 +239,7 @@ test(
     await until('it arrives', async () => (await strategy.locator('.wp-chat-message').count()) === 2 || null)
     assert.ok(await dock.isHidden(), 'not when a message comes either')
 
-    await strategy.locator('[data-wp-chat-dock]').click()
+    await strategy.locator('[data-wp-dock]').click()
     await dock.waitFor({ state: 'visible' })
     assert.equal(await dock.getAttribute('data-chat'), 'strategy')
     assert.equal(await dock.locator('.wp-window-title').textContent(), 'Which strategy?')
@@ -273,7 +273,7 @@ test(
     assert.ok(await dock.isVisible(), 'back once ☰ closes')
 
     // another replaces it; the first back in its place
-    await naming.locator('[data-wp-chat-dock]').click()
+    await naming.locator('[data-wp-dock]').click()
     await until('replaced', async () => (await dock.getAttribute('data-chat')) === 'naming' || null)
     assert.ok(await strategy.locator('.wp-chat-home').isVisible(), 'the first back in its place')
     assert.equal(await page.locator('.wp-chat-window[data-wp-docked]').count(), 1, 'one at a time')
@@ -285,7 +285,7 @@ test(
     await naming.locator('.wp-window-bar').click()
     assert.ok(await dock.isHidden())
     assert.ok(await naming.locator('.wp-chat-home').isVisible())
-    await naming.locator('[data-wp-chat-dock]').click()
+    await naming.locator('[data-wp-dock]').click()
     await dock.waitFor({ state: 'visible' })
     await dock.locator('.wp-chat-panel-close').click()
     assert.ok(await dock.isHidden())

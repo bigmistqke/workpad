@@ -17,6 +17,7 @@ import { applyBoard, applySearch, trackBoard } from './board'
 import { trackSticky } from './sticky'
 import { beforeUpdate, trackPlace } from './place'
 import { trackWindows } from './window'
+import { trackWindowButtons } from './window-buttons'
 import { trackHeadingLinks } from './heading-link'
 import { trackDock } from './dock'
 import { trackOutline } from './outline'
@@ -596,6 +597,7 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
   trackPlace(main)
   trackHeadingLinks(main)
   trackWindows(core)
+  trackWindowButtons(core)
   // the bar at the bottom right: what waits (above), ☰ for the page's contents, the docked chat
   if (!isDir) {
     trackDock(main, core)

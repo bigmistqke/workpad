@@ -1,4 +1,5 @@
-// A window around a block: a header with its label (or an address), a button that opens what it
+// A window around a block: a header with its label (or an address), the buttons other plugins offer
+// on it (`.wp-window-buttons`: src/client/page/window-buttons.ts), a button that opens what it
 // shows on its own (an address, an image), and one that fills the browser window with it (the page
 // does that: src/client/page/window.ts; the same button, or Esc, puts it back). The iframe block
 // is one around a page, `:::window` one around any markdown; any block can draw one.
@@ -51,6 +52,7 @@ export function windowFrame({
   const header = html`<div class="wp-window-bar">
     <span class="wp-window-name" ${open ? html` title="${open}"` : ''}>${name}</span>
     ${raw(String(controls))}
+    <span class="wp-window-buttons"></span>
     ${open && html`<a class="wp-window-button" href="${open}" target="_blank" rel="noopener" title="Open on its own" aria-label="Open on its own">${OPEN}</a>`}
     <button
       type="button"

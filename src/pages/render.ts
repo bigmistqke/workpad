@@ -18,6 +18,7 @@ import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
 import { isWorkpadFile } from './theme.ts'
 import { ACTIVE_FOR, byProject, byState, total, withoutPages, type Card, type ProjectColumn, type Waiting } from './board.ts'
 import { conversations } from './conversations.ts'
+import { DOCK_BUTTON } from './dock.ts'
 
 type PagesPage = Extract<StoredPage, { kind: 'pages' }>
 type FolderPage = Extract<StoredPage, { kind: 'folder' }>
@@ -960,8 +961,11 @@ export function createRender(
       // the page's content is HTML already: markdown's output, or what was built above
       // the reading area: the content, and what the browser lists after it (chats and comments no
       // longer on the page), which go in it as the content's siblings
+      // after the content, the buttons a plugin offers on other plugins' windows (the dock's ↘),
+      // which the browser copies into the bars they are for (src/client/page/window-buttons.ts)
       html: html`${nav}
-        <div class="wp-body"><main id="wp-main">${raw(out.html)}</main></div>`,
+        <div class="wp-body"><main id="wp-main">${raw(out.html)}</main></div>
+        ${DOCK_BUTTON}`,
       // the client mounts `islands` and links `styles`
       data: { islands, styles: ownStyle ? [...styles, ownStyle] : styles, mtime: page.mtime },
       problems: out.problems ?? [],

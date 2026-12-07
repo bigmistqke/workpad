@@ -55,17 +55,18 @@ test(
     await until('its message', () => win.locator('.wp-chat-message').count())
     assert.equal(await win.getAttribute('data-title'), 'pick')
     assert.equal(await docked(page), '', 'nothing docked')
-    const dockButton = win.locator('[data-wp-chat-dock]')
+    const dockButton = win.locator('[data-wp-dock]')
     assert.equal(await dockButton.getAttribute('aria-pressed'), 'false')
     // an icon, nothing around it; the bar's last icon (the chevron, after it) where the messages below end
     const look = await dockButton.evaluate(el => {
       const s = getComputedStyle(el)
-      const bar = el.parentElement!.getBoundingClientRect()
+      const barEl = el.closest('.wp-window-bar')!
+      const bar = barEl.getBoundingClientRect()
       const messages = el.closest('.wp-chat-window')!.querySelector('.wp-chat-input')!.getBoundingClientRect()
       return {
         border: s.borderTopWidth,
         background: s.backgroundColor,
-        gap: Math.round(bar.right - el.parentElement!.lastElementChild!.getBoundingClientRect().right),
+        gap: Math.round(bar.right - barEl.lastElementChild!.getBoundingClientRect().right),
         inset: Math.round(bar.right - messages.right),
       }
     })
@@ -145,7 +146,7 @@ test('↖ in the docked panel takes the chat back to the page and goes to it; it
   await page.goto(proj.url('q'))
   const win = page.locator('form[name=pick] .wp-chat-window')
   await until('its message', () => win.locator('.wp-chat-message').count())
-  await win.locator('[data-wp-chat-dock]').click()
+  await win.locator('[data-wp-dock]').click()
   const panel = page.locator('#wp-dock')
   await panel.waitFor({ state: 'visible' })
   const size = (sel: string) =>
@@ -198,7 +199,10 @@ test(
     await until('counted', async () => (await newer.locator('.wp-unread-badge').textContent()) === '2' || null)
     assert.equal(await docked(page), 'older', 'nothing docked by itself')
     // its window's bar: the chevron that folds it, then the badge, the number alone, left of ↘ and its focus button
-    assert.deepEqual(await newer.evaluate(bar => [...bar.children].map(c => c.className)), [
+    // (the buttons copied in, ↘, laid out as the bar's own)
+    const laidOut = (bar: Element) =>
+      [...bar.children].flatMap(c => (c.matches('.wp-window-buttons') ? [...c.children] : [c])).map(c => c.className)
+    assert.deepEqual(await newer.evaluate(laidOut), [
       'wp-window-button wp-window-fold',
       'wp-window-name',
       'wp-unread-badge',
@@ -209,7 +213,7 @@ test(
 
     // docking the other: it takes the place of the first, which is back where it is
     await page.setViewportSize({ width: 1000, height: 700 })
-    await newer.locator('[data-wp-chat-dock]').click()
+    await newer.locator('[data-wp-dock]').click()
     await until('replaced', async () => (await docked(page)) === 'newer' || null)
     assert.ok(await page.locator('.wp-chat-window[data-chat=older] .wp-chat-home').isVisible())
     assert.equal(await page.locator('.wp-chat-window[data-wp-docked]').count(), 1)

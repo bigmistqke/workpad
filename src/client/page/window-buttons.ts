@@ -1,0 +1,90 @@
+// A window's buttons from elsewhere: a plugin that offers an action on other plugins' windows (the
+// dock's ↘, src/pages/dock.ts) renders its button once on the page, as a template:
+//
+//   <template data-wp-window-button for="[data-wp-dockable]">
+//     <button type="button" class="wp-window-button" command="--dock" commandfor>…</button>
+//   </template>
+//
+// and the page copies its content into the button area of the bar (`.wp-window-buttons`) of every
+// window that matches `for`, a CSS selector on the window itself. In each copy, every `commandfor`
+// is set to the window's id (one is given to a window without), so a press on the button sends its
+// command to that window (HTML's invoker commands: a `command` event on the window, its `source`
+// the button). A window that stops matching loses its copy at the next pass, and one that starts gets it.
+//
+// Copied in the browser: the windows that take buttons today are islands the browser draws (a chat),
+// which the server never sees. As each window appears (a mutation anywhere on the page) and after
+// every patch of the page. What the buttons do is the plugin's; this knows only templates and bars.
+import type { Api } from '../../define.ts'
+
+const TEMPLATES = 'template[data-wp-window-button][for]'
+
+/** A window's button area: in its own bar, the window's or its fold's (a form's bar is in a details). */
+const areaOf = (win: Element) =>
+  win.querySelector<HTMLElement>(
+    ':scope > .wp-window-bar > .wp-window-buttons, :scope > details.wp-fold > .wp-window-bar > .wp-window-buttons',
+  )
+
+// which template each copied element came from: what is in an area already, and what to take out
+// once its window or its template stops being one
+const copyOf = new WeakMap<Element, HTMLTemplateElement>()
+let windowIds = 0
+
+/** The windows `for` matches, or none when it is no selector. */
+function matching(selector: string): Element[] {
+  try {
+    return [...document.querySelectorAll(selector)]
+  } catch {
+    return []
+  }
+}
+
+/** Copy every template into the bars it matches, and take out the copies that no longer belong. */
+export function applyWindowButtons() {
+  const templates = [...document.querySelectorAll<HTMLTemplateElement>(TEMPLATES)]
+  // each area's templates, in the page's order, with the window that takes them
+  const wanted = new Map<HTMLElement, Map<HTMLTemplateElement, Element>>()
+  for (const template of templates)
+    for (const win of matching(template.getAttribute('for')!)) {
+      const area = areaOf(win)
+      if (!area) continue
+      if (!wanted.has(area)) wanted.set(area, new Map())
+      wanted.get(area)!.set(template, win)
+    }
+  for (const area of document.querySelectorAll<HTMLElement>('.wp-window-buttons')) {
+    const want = wanted.get(area)
+    const has = new Set<HTMLTemplateElement>()
+    for (const el of [...area.children]) {
+      const template = copyOf.get(el)
+      if (!template) continue
+      if (want?.has(template)) has.add(template)
+      else el.remove()
+    }
+    if (!want) continue
+    for (const [template, win] of want) {
+      if (has.has(template)) continue
+      if (!win.id) win.id = `wp-window-${++windowIds}`
+      const copy = template.content.cloneNode(true) as DocumentFragment
+      for (const el of copy.querySelectorAll('[commandfor]')) el.setAttribute('commandfor', win.id)
+      // its elements only: the whitespace around them is the template's layout, not the bar's
+      const els = [...copy.children]
+      for (const el of els) copyOf.set(el, template)
+      area.append(...els)
+    }
+  }
+}
+
+export function trackWindowButtons(api: Api) {
+  // one pass for what a batch of changes brought (a window drawn), not one for each node
+  let queued = false
+  const queue = () => {
+    if (queued) return
+    queued = true
+    queueMicrotask(() => {
+      queued = false
+      applyWindowButtons()
+    })
+  }
+  new MutationObserver(queue).observe(document.body, { childList: true, subtree: true })
+  api.onRendered(applyWindowButtons)
+  applyWindowButtons()
+}

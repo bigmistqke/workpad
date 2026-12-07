@@ -19,7 +19,7 @@ import { answerParts, dropDraft, fillAnswer, hasDraft, readForm } from '../forms
 import { setAttr, setHidden, setText } from '../dom'
 import { jumpTo } from '../scroll'
 import { cycle, topOf, type Cycle } from './cycle'
-import { badge, isDocked, oneLine, undock } from './dock'
+import { badge, isDocked, oneLine, toggleDock, undock } from './dock'
 import { applyFolds, decidedOpen, setDecidedOpen } from './window'
 import { ago } from './time'
 import { QUESTIONS_HASH, UNREAD_HASH, WAITING_HASH } from './elsewhere'
@@ -193,7 +193,7 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
         `<span class="wp-window-name"><span class="wp-folded-chat-icon" aria-hidden="true">${CHAT_ICON}</span>` +
         '<span class="wp-window-title"></span><span class="wp-chat-docked-note">in the dock</span></span>' +
         '<span class="wp-unread-badge" hidden></span></button>' +
-        '<button type="button" class="wp-window-button wp-folded-chat-dock" data-wp-chat-dock data-wp-frame="dock-button" ' +
+        '<button type="button" class="wp-window-button wp-folded-chat-dock" data-wp-dock data-wp-frame="dock-button" ' +
         'title="Dock it: keep it at the bottom right while you scroll" aria-label="dock">↘</button>'
     }
     const fresh = unread.filter(e => e.type === 'chat:message' && e.data.chat === chat).length
@@ -676,7 +676,7 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     const own = chat && form.contains(chat) ? chat : null
     if (own?.hasAttribute('data-wp-unfolded')) {
       // its bar folds it back, but not its buttons that do something else (dock it, put it in focus)
-      if (target.closest('.wp-window-bar') && !target.closest('[data-wp-chat-dock], [data-wp-chat-focus]')) foldChat(own)
+      if (target.closest('.wp-window-bar') && !target.closest('[data-wp-dock], [data-wp-chat-focus]')) foldChat(own)
       return
     }
     if (own) return
@@ -685,7 +685,7 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     const win = bar ? chatsOf(form).find(w => w.dataset.chat === bar.dataset.chat) : undefined
     if (bar && !win) return
     if (win && target.closest('.wp-folded-chat-dock')) {
-      win.dispatchEvent(new CustomEvent('wp-chat-dock', { bubbles: true }))
+      toggleDock(win.dataset.chat!)
       return
     }
     if (win) {

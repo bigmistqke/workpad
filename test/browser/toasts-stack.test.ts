@@ -129,7 +129,7 @@ test(
       until(what, async () => (test(await edges(panel)) ? true : null))
 
     const win = page.locator('form[name=pick] .wp-chat-window')
-    await win.locator('[data-wp-chat-dock]').click()
+    await win.locator('[data-wp-dock]').click()
     await page.locator('#wp-dock').waitFor({ state: 'visible' })
     await rests('above the dock', e => e.panel !== null && e.toast <= e.panel, '#wp-dock')
     await page.locator('#wp-dock .wp-chat-panel-close').click()

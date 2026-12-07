@@ -519,7 +519,9 @@ a form, open or finished, and the docked chat's panel share one frame
 and one set of classes (`.wp-window` in `base.css`): a bar on top with a
 title (in one face for every window, the serif at the text's size, a
 variable: `--wp-window-title-font`; ☰ and the dock name chats in it too), a state ("● unanswered") or a chat's unread badge,
-and icons flush right with nothing around them; a body; bars at its foot
+and icons flush right with nothing around them, among them a place
+(`.wp-window-buttons`) for the buttons other plugins offer on the window
+(the dock's ↘, see the chat below); a body; bars at its foot
 for what hangs off it (a finished form's chats); and a band, a window
 drawn across the one it is in, edge to edge (a chat in a form). Each was
 designed on its own before, with its own copy of the bar, and they had
@@ -1346,7 +1348,22 @@ interface above; in the browser, the page module (`src/client/page/`).
    scrolls, to keep talking while reading elsewhere (say, while the agent
    adds sketches further up). Its place in the page is a slim bar, "in
    the dock"; a click on it, or ↘ again, brings it back, as does the
-   panel's ✕. One chat at a time: docking another puts the first back. It
+   panel's ✕. One chat at a time: docking another puts the first back. The
+   ↘ is the dock's, not the chat's. The chat used to draw it and send the
+   dock an event, so the chat knew the dock and the dock the chat's
+   markup. Now the chat's window only says it can be docked
+   (`data-wp-dockable`, a capability it states, as HTML's `draggable`
+   does), and the dock renders its ↘ once on the page as a window button,
+   `<template data-wp-window-button for="[data-wp-dockable]">`
+   (`src/pages/dock.ts`). The page copies each such template into the bar
+   (`.wp-window-buttons`) of every window its `for` matches
+   (`src/client/page/window-buttons.ts`), setting each `commandfor` in it
+   to the window's id, so the button is an invoker command (`--dock`)
+   sent to that window, which the dock takes. The core's part knows only
+   "a template is copied into the bars it is for", never what the button
+   does; another plugin offering a button on windows adds one more
+   template. The copying is the browser's: a chat's window is an island
+   the server never draws, so there is no bar to copy into on the server. It
    used to be a row of bubbles, a panel each, a (…) pill with a list of
    every chat, and docking on its own when a message was asked for: a
    second flow beside the page, two speech bubbles in two corners. When

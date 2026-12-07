@@ -2556,7 +2556,8 @@ button.wp-count-pill:is(:hover, :focus-visible) {
      .wp-window-bar      the bar on top: .wp-window-name (its .wp-window-title), then
                          .wp-window-state (a word in --wp-window-state-color) or a chat's
                          .wp-unread-badge, then its .wp-window-button icons, flush right,
-                         nothing around them
+                         nothing around them; among them .wp-window-buttons, where the page
+                         copies the buttons other plugins offer on it (the dock's ↘)
      .wp-window-body     what it shows
      .wp-window-foot     a bar at its foot, for what hangs off it (a finished form's chats): the
                          bar's look, a rule above it
@@ -2671,6 +2672,11 @@ button.wp-count-pill:is(:hover, :focus-visible) {
 }
 .wp-window-button[hidden] {
   display: none;
+}
+/* the buttons other plugins offer on a window (page/window-buttons.ts copies them in): laid out
+   as the bar's own, as if nothing held them */
+.wp-window-buttons {
+  display: contents;
 }
 .wp-window-button:hover {
   background: none;

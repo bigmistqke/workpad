@@ -19,7 +19,12 @@ chat's bar, in the page's bar at the bottom right and in its ☰, whose rows
 take the reader to each chat. The reader can dock a chat (its ↘) to keep
 talking while reading elsewhere: it lifts into one panel above the page's
 bar, which stays while the page scrolls, and its place says "in the dock".
-One at a time, kept in their browser; ✕ puts it back.
+One at a time, kept in their browser; ✕ puts it back. The ↘ is the dock's,
+not the chat's: a chat's window says it can be docked (`data-wp-dockable`)
+and has a place in its bar for the buttons other plugins offer on it
+(`.wp-window-buttons`), and the page copies the dock's ↘ in there
+(`<template data-wp-window-button for="[data-wp-dockable]">`, see
+[Writing a plugin](../README.md)).
 
 The chevron in front of a chat's title, or a click on the bar, folds the
 chat to its bar and unfolds it, kept in the reader's browser per page. A

@@ -296,6 +296,30 @@ the page's styles alone:
 
 ## Keys and files
 
+- **A button on other plugins' windows.** A plugin that offers an action on
+  windows it doesn't draw (the dock's ↘ on a chat) renders its button once
+  on the page, in a template:
+
+  ```html
+  <template data-wp-window-button for="[data-wp-dockable]">
+    <button type="button" class="wp-window-button" command="--dock" commandfor>…</button>
+  </template>
+  ```
+
+  The page copies its content into the button area of the bar
+  (`.wp-window-buttons`) of every window that `for` matches, a CSS selector
+  on the window itself, as each window appears and after every update, and
+  takes the copy out once the window or the template is gone. In each copy
+  every `commandfor` is set to that window's id (a window without one is
+  given one), so a press sends the command (HTML's invoker commands) to the
+  window: listen for `command` on the document, in the capture phase, as a
+  command doesn't bubble, and read `event.command` and `event.target`. The
+  core knows nothing of what the button does. Match `for` on what a block
+  states it can be, the way HTML's `draggable` does: a chat's window says
+  `data-wp-dockable`, and the dock offers ↘ on whatever does. A window
+  drawn with `windowFrame` has the button area; a block that draws its own
+  bar puts an empty `<span class="wp-window-buttons">` in it.
+
 - **Drawn by the browser.** The page is patched on every update, and an
   element the server writes as a placeholder for the client to fill (a
   progress marker's body) would show the placeholder for a frame each time.

@@ -684,7 +684,8 @@ and its blocks by attribute, not by class name:
 
 - `data-wp-frame="header"` the bar at the top, `bar` the bar at the bottom
   right, `outline` ☰'s panel, `dock` the docked chat, `toasts` the toasts
-  at the top right, `dock-button` the ↘ in a chat's bar. `dock` exists once a
+  at the top right, `dock-button` the ↘ in a chat's bar (the dock's, copied
+  into every window marked `data-wp-dockable`). `dock` exists once a
   chat is docked and `toasts` once one is shown;
 - `data-block="<block name>"` on every block (`data-block="form"`,
   `data-block="alert"`, ...).
@@ -797,7 +798,11 @@ way, but tabs, the lightbox and the theme toggle need the server.
 
 Everything that extends workpad is a plugin: syntax for pages (blocks),
 behaviour on every page, commands, routes, events, and what goes in the
-page's slots (its header bar, a panel beside the text, a drawer, the corner).
+page's slots (its header bar, a panel beside the text, a drawer, the corner),
+and buttons on other plugins' windows: a
+`<template data-wp-window-button for="…">` on the page is copied into the bar
+of every window its `for` selector matches, as the dock's ↘ is into each
+window that states `data-wp-dockable` (a chat's).
 A plugin is an object with a name, and everything it adds lives under that
 name. Local plugins go in `.workpad/plugins/`.
 
