@@ -2,9 +2,11 @@
 // log, again as updates come and every few seconds for its times. It is there while the work runs;
 // a done one stays a few seconds, a failed one until the reader clicks it, which is kept per page in
 // localStorage, by the update that ended it. Nothing of it is in the page's text: a link to a
-// task list (`#task:<id>`, the overview's line) opens the page and lights its toast up.
+// task list (`#task:<id>`, the overview's line) opens the page and lights its toast up. A click on
+// the toast opens the task list's window, docked (window.ts).
 import type { PageHandle, PluginMount, Toast, ToastOptions } from '../../src/define.ts'
 import { STALE_AFTER, ago, isStale, span, taskListsOn, thousands, type TaskList } from './state.ts'
+import { taskWindows } from './window.ts'
 
 /** How far, 0 to 1, or null without a count. */
 const fraction = (p: TaskList) => (p.n != null && p.total ? p.n / p.total : null)
@@ -72,7 +74,7 @@ function flash(el: HTMLElement) {
   )
 }
 
-const mount: PluginMount = (_root: HTMLElement, page: PageHandle, api) => {
+const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
   if (!page.live) return
   const staleAfter =
     Number(document.querySelector<HTMLMetaElement>('meta[name=wp-task]')?.dataset.staleAfter) || STALE_AFTER
@@ -97,9 +99,12 @@ const mount: PluginMount = (_root: HTMLElement, page: PageHandle, api) => {
   // the task list each toast is of now, read on its click
   const current = new Map<string, TaskList>()
 
-  // a click on an ended one says the reader has seen it: it goes
+  const windows = taskWindows(api, root)
+
+  // a click opens its window, docked; on an ended one it also says the reader has seen it: it goes
   function clicked(id: string) {
     const p = current.get(id)
+    windows.show(id, p)
     if (!p || p.state === 'running') return
     remember(p.event)
     toasts.get(id)?.close()
@@ -171,10 +176,13 @@ const mount: PluginMount = (_root: HTMLElement, page: PageHandle, api) => {
   }
 
   draw()
+  windows.sync(taskListsOn(api.events(), api.page))
   // the page's events changed: drawn again only when its task lists did (the reader's flags, an
-  // answer, a message leave the toasts as they are)
+  // answer, a message leave the toasts as they are); the open window when its task list's did
   api.events.on(events => {
-    if (JSON.stringify(taskListsOn(events, api.page)) !== drawnFrom) draw()
+    const list = taskListsOn(events, api.page)
+    if (JSON.stringify(list) !== drawnFrom) draw()
+    windows.sync(list)
   })
   setInterval(() => draw(), 10_000)
   toLinked()

@@ -92,6 +92,8 @@ export default function task(options: TaskOptions = {}): Plugin {
   return definePlugin({
     name: 'task',
     public: builtinPublic('task'),
+    // its window has no ↖ (window.ts)
+    style: 'style.css',
     events: {
       [UPDATE]: {
         description:

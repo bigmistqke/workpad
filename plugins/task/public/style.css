@@ -1,0 +1,5 @@
+/* A task list's window (window.ts): it exists only while docked, so the dock's ↖, which puts a
+   window back in its place on the page, isn't offered on it; ✕ closes it */
+.wp-task-window[data-wp-docked] .wp-dock-goto {
+  display: none;
+}
