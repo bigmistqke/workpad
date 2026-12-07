@@ -198,7 +198,7 @@ export async function stopReminder(
     .concat(
       stale.map(
         p =>
-          `Your task list ${p.id} on workpad page ${p.page} is stale (${line(p, now)}): log it (\`workpad task log ${p.page} ${p.id} <n>/<total> "<note>"\`), or end it with \`workpad task done\` or \`task failed\`.`,
+          `Your task list ${p.id} on workpad page ${p.page} is stale (${line(p, now)}): log it (\`workpad task log ${p.page} ${p.id} "<line>"\`), or end it with \`workpad task done\` or \`task failed\`.`,
       ),
     )
     .join('\n')
