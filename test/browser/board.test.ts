@@ -15,7 +15,7 @@ import { browser, until } from './project.ts'
 const QUESTION = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n\n:::form[Later]{name=later chat=false parked}\n:button[Start it]\n:::\n`
 
 test(
-  'overview: columns by state, the switch to a column per project, projects without pages folded; live and kept',
+  'overview: columns by state, the switch to a column per project, projects without pages folded; live, and the view in the address only',
   { timeout: 60000 },
   async t => {
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-board-')))
@@ -276,15 +276,14 @@ test(
     state = await columns('state')
     assert.deepEqual(state[1]!.cards[0], 'Fresh one @ jobs › old')
 
-    // kept: the bare address again shows the columns by project
+    // the view is the address's alone: the bare address shows the columns by state
     await tab.goto(`${base}/`)
+    assert.ok((await columns('state')).every(c => c.visible))
+    await tab.goto(`${base}/?columns=project`)
     assert.ok((await columns('project')).every(c => c.visible))
     await tab.click('button[data-wp-board=state]')
     assert.equal(new URL(tab.url()).search, '')
     assert.ok((await columns('state')).every(c => c.visible))
-    // and the address says it, whatever this browser kept
-    await tab.goto(`${base}/?columns=project`)
-    assert.ok((await columns('project')).every(c => c.visible))
     assert.deepEqual(errors, [])
   },
 )

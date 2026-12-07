@@ -37,7 +37,7 @@ const BASE_CSS = new URL('../client/page/base.css', import.meta.url)
 // `html` template: the bundler writes `</script` in strings as `<\/script`, which in a tagged
 // template would change the raw text the tag gets, so it rewrites the template into a helper call
 const THEME_SCRIPT = raw(
-  `<script>try{const t=localStorage.getItem('wp-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;const b=new URLSearchParams(location.search).get('columns')||localStorage.getItem('wp-board');if(b==='project')document.documentElement.dataset.wpBoard=b}catch{}</script>`,
+  `<script>try{const t=localStorage.getItem('wp-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;const b=new URLSearchParams(location.search).get('columns');if(b==='project')document.documentElement.dataset.wpBoard=b}catch{}</script>`,
 )
 
 /**

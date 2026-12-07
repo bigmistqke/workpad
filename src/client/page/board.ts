@@ -1,25 +1,15 @@
 // The shared server's overview as columns (src/pages/board.ts): both layouts are on the page, a
 // column per state and a column per project, and the reader's switch shows one. The choice is
-// the page's address (`?columns=project`), so a link keeps it, and kept in this browser for the next
-// visit to the bare address. It lives on <html>, outside what a live update writes again, so an
-// update never switches back.
-import { storageKey } from '../base.ts'
-
-const KEY = storageKey('wp-board')
+// the page's address (`?columns=project`), so a link keeps it; the bare address shows the columns by
+// state. It lives on <html>, outside what a live update writes again, so an update never switches back.
+import { setView } from '../url.ts'
 const VIEWS = ['state', 'project'] as const
 type View = (typeof VIEWS)[number]
 const isView = (v: string | null | undefined): v is View => VIEWS.includes(v as View)
 
 function chosen(): View {
   const asked = new URLSearchParams(location.search).get('columns')
-  if (isView(asked)) return asked
-  try {
-    const kept = localStorage.getItem(KEY)
-    if (isView(kept)) return kept
-  } catch {
-    /* private window */
-  }
-  return 'state'
+  return isView(asked) ? asked : 'state'
 }
 
 /** Show `view`, and say which on the switch (written again by a live update, so asked each time). */
@@ -86,10 +76,7 @@ export function applySearch() {
 
 function setQuery(q: string) {
   query = q
-  const url = new URL(location.href)
-  if (q) url.searchParams.set('q', q)
-  else url.searchParams.delete('q')
-  history.replaceState(history.state, '', url)
+  setView({ q: q || null })
   applySearch()
 }
 
@@ -121,15 +108,7 @@ export function trackBoard() {
     const button = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wp-board]')
     const view = button?.dataset.wpBoard
     if (!isView(view)) return
-    try {
-      localStorage.setItem(KEY, view)
-    } catch {
-      /* private window */
-    }
-    const url = new URL(location.href)
-    if (view === 'state') url.searchParams.delete('columns')
-    else url.searchParams.set('columns', view)
-    history.replaceState(history.state, '', url)
+    setView({ columns: view === 'state' ? null : view })
     applyBoard(view)
     applySearch()
   })

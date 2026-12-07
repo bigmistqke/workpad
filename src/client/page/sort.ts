@@ -1,9 +1,18 @@
 // A list the reader can sort: a `<select data-wp-sort="<name>">` sorts the `ul` after its heading
 // by what each `li` carries (`data-order`, `data-updated`, `data-title`: the overview's documents).
-// The choice is kept per list in this browser, and put back after a live update, which writes the
-// list again in the server's order.
-import { storageKey } from '../base.ts'
-const KEY = (name: string) => storageKey(`wp-sort:${name}`)
+// The choice is in the page's address, per list (`?sort=<name>:<value>`, several comma-joined:
+// ../url.ts), and put back after a live update, which writes the list again in the server's order.
+import { setView, viewList } from '../url.ts'
+
+/** The sorts the address names, by list: `<name>:<value>`, the value after the last `:`. */
+function sorts(): Map<string, string> {
+  const by = new Map<string, string>()
+  for (const entry of viewList('sort')) {
+    const at = entry.lastIndexOf(':')
+    if (at > 0) by.set(entry.slice(0, at), entry.slice(at + 1))
+  }
+  return by
+}
 
 function sortList(select: HTMLSelectElement) {
   const list = select.closest('section')?.querySelector('ul')
@@ -22,14 +31,10 @@ function sortList(select: HTMLSelectElement) {
 }
 
 export function applySorts() {
+  const kept = sorts()
   for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-wp-sort]')) {
-    let kept: string | null = null
-    try {
-      kept = localStorage.getItem(KEY(select.dataset.wpSort!))
-    } catch {
-      /* private window */
-    }
-    if (kept && [...select.options].some(o => o.value === kept)) select.value = kept
+    const chosen = kept.get(select.dataset.wpSort!)
+    if (chosen && [...select.options].some(o => o.value === chosen)) select.value = chosen
     sortList(select)
   }
 }
@@ -38,11 +43,9 @@ export function trackSorts() {
   document.addEventListener('change', e => {
     const select = e.target as HTMLSelectElement
     if (!select.matches?.('select[data-wp-sort]')) return
-    try {
-      localStorage.setItem(KEY(select.dataset.wpSort!), select.value)
-    } catch {
-      /* private window */
-    }
+    const kept = sorts()
+    kept.set(select.dataset.wpSort!, select.value)
+    setView({ sort: [...kept].map(([name, value]) => `${name}:${value}`) })
     sortList(select)
   })
   applySorts()

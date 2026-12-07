@@ -6,7 +6,7 @@ import path from 'node:path'
 import { browser, project, until } from './project.ts'
 
 test(
-  'overview: documents show when they were updated, and sort by folder, last updated or title; the choice stays',
+  'overview: documents show when they were updated, and sort by folder, last updated or title; the choice stays in the address',
   { timeout: 60000 },
   async t => {
     const proj = await project({
@@ -50,7 +50,8 @@ test(
     assert.deepEqual(await titles(), ['Alpha', 'Beta', 'README.md', 'Zulu'], 'by title')
     await page.selectOption('[data-board=state] select[data-wp-sort=documents]', 'updated')
 
-    // kept across a reload, and across a live update of the overview
+    // in the address, kept across a reload, and across a live update of the overview
+    assert.equal(await page.evaluate(() => location.search), '?sort=documents:updated')
     await page.reload()
     assert.equal(await page.inputValue('[data-board=state] select[data-wp-sort=documents]'), 'updated')
     assert.deepEqual(await titles(), ['Alpha', 'Beta', 'Zulu', 'README.md'])
@@ -58,6 +59,10 @@ test(
     await page.waitForSelector('text=Another page')
     assert.deepEqual(await titles(), ['Alpha', 'Beta', 'Zulu', 'README.md'], 'still sorted after an update')
     assert.equal(await page.inputValue('[data-board=state] select[data-wp-sort=documents]'), 'updated')
+    // the bare address: by folder again
+    await page.goto(proj.url(''))
+    await page.waitForSelector('text=Another page')
+    assert.deepEqual(await titles(), ['Zulu', 'Beta', 'Alpha', 'README.md'], 'by folder on the bare address')
     assert.deepEqual(errors, [])
   },
 )
