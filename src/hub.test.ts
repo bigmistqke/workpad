@@ -202,7 +202,7 @@ test('a page is told when what waits in another project changes, not asked to po
   const seen: string[] = []
   ws.onmessage = e => seen.push(JSON.parse(String(e.data)).event)
   await new Promise(r => (ws.onopen = r))
-  await fetch(`${base}/rg/develop/api/events`, {
+  await fetch(`${base}/rg/develop/api/workpad/events`, {
     method: 'POST',
     body: JSON.stringify({ page: 'plan', type: 'note', data: {} }),
   })

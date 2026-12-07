@@ -140,15 +140,15 @@ test('GET /api/forms: each question with its text, options, buttons, anchor, whe
   assert.deepEqual((await get('/api/forms?state=held')).body, [])
 })
 
-test('POST /api/forms/hold and /release: the token needed, refusals said, the state held and back', async () => {
-  assert.equal((await post('/api/forms/hold', { page: 'plan', forms: ['merge'], reason: 'x' }, false)).status, 403)
-  const wrong = await post('/api/forms/hold', { page: 'plan', forms: ['nope'], reason: 'x' })
+test('POST /api/workpad/forms/hold and /release: the token needed, refusals said, the state held and back', async () => {
+  assert.equal((await post('/api/workpad/forms/hold', { page: 'plan', forms: ['merge'], reason: 'x' }, false)).status, 403)
+  const wrong = await post('/api/workpad/forms/hold', { page: 'plan', forms: ['nope'], reason: 'x' })
   assert.equal(wrong.status, 400)
   assert.match(wrong.body.error, /no form nope on plan: its questions are merge, scope, merge\/check/)
-  assert.equal((await post('/api/forms/hold', { page: 'plan', forms: ['merge'] })).status, 400)
-  assert.equal((await post('/api/forms/hold', { page: 'gone', forms: ['merge'], reason: 'x' })).status, 404)
+  assert.equal((await post('/api/workpad/forms/hold', { page: 'plan', forms: ['merge'] })).status, 400)
+  assert.equal((await post('/api/workpad/forms/hold', { page: 'gone', forms: ['merge'], reason: 'x' })).status, 404)
 
-  const held = await post('/api/forms/hold', {
+  const held = await post('/api/workpad/forms/hold', {
     page: 'plan',
     forms: ['merge'],
     reason: 'waits for !2145',
@@ -168,17 +168,17 @@ test('POST /api/forms/hold and /release: the token needed, refusals said, the st
     ['merge'],
   )
 
-  assert.equal((await post('/api/forms/release', { page: 'plan', forms: ['merge'] })).status, 200)
+  assert.equal((await post('/api/workpad/forms/release', { page: 'plan', forms: ['merge'] })).status, 200)
   assert.equal(((await get('/api/forms?name=merge')).body as FormInfo[])[0]!.state, 'open')
-  const again = await post('/api/forms/release', { page: 'plan', forms: ['merge'] })
+  const again = await post('/api/workpad/forms/release', { page: 'plan', forms: ['merge'] })
   assert.equal(again.status, 400)
   assert.match(again.body.error, /merge isn't held on plan/)
 })
 
-test('POST /api/page: writes a page (the token needed), a page made subscribed to by its writer', async () => {
-  assert.equal((await post('/api/page', { page: 'notes/new', markdown: '# New\n' }, false)).status, 403)
-  assert.equal((await post('/api/page', { page: '../escape', markdown: 'x' })).status, 400)
-  const made = await post('/api/page', { page: 'notes/new', markdown: '# New\n', agent: 'writer' })
+test('POST /api/workpad/page: writes a page (the token needed), a page made subscribed to by its writer', async () => {
+  assert.equal((await post('/api/workpad/page', { page: 'notes/new', markdown: '# New\n' }, false)).status, 403)
+  assert.equal((await post('/api/workpad/page', { page: '../escape', markdown: 'x' })).status, 400)
+  const made = await post('/api/workpad/page', { page: 'notes/new', markdown: '# New\n', agent: 'writer' })
   assert.deepEqual(made.body, {
     page: 'notes/new',
     file: path.join(dir, '.workpad/pages/notes/new.md'),
@@ -186,7 +186,7 @@ test('POST /api/page: writes a page (the token needed), a page made subscribed t
     created: true,
   })
   assert.equal(fs.readFileSync(made.body.file, 'utf8'), '# New\n')
-  const again = await post('/api/page', { page: 'notes/new', markdown: '# Newer\n', agent: 'writer' })
+  const again = await post('/api/workpad/page', { page: 'notes/new', markdown: '# Newer\n', agent: 'writer' })
   assert.equal(again.body.created, false)
   const subs = (await get('/api/subscriptions?agent=writer')).body
   assert.deepEqual(
@@ -280,7 +280,7 @@ test('the client: connect by URL, read, hold and release, answer and handle, the
   })()
   await new Promise(r => setTimeout(r, 300))
   const answer = await (
-    await fetch(`${base}/api/events`, {
+    await fetch(`${base}/api/workpad/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ page: 'plan', type: 'scope', data: { what: ['Pages'] } }),

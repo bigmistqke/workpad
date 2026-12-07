@@ -111,7 +111,7 @@ test('a folder of pages is served with its slash', async () => {
 
 test("the browser's id is kept, and the same send again is appended once", async () => {
   const send = (id: string) =>
-    fetch(`${base}/api/events`, {
+    fetch(`${base}/api/workpad/events`, {
       method: 'POST',
       body: JSON.stringify({ id, page: 'retry', type: 'note', data: { n: 1 } }),
     }).then(r => r.json())
@@ -136,7 +136,7 @@ test('a send retried after the server restarted is appended once: the server kno
   }
   const { base, dir } = await serve({ 'events.ndjson': JSON.stringify(first) + '\n' })
   const again = await (
-    await fetch(`${base}/api/events`, {
+    await fetch(`${base}/api/workpad/events`, {
       method: 'POST',
       body: JSON.stringify({ id: first.id, page: 'q', type: 'pick', data: { x: 'A' } }),
     })
@@ -210,7 +210,7 @@ test("a tab's events come whole, then only what came after and the earlier ones'
     (await fetch(`${base}/api/workpad/events?page=q&cursor=${encodeURIComponent(cursor)}`)).json()
   const post = async (data: Record<string, unknown>) =>
     (
-      await fetch(`${base}/api/events`, {
+      await fetch(`${base}/api/workpad/events`, {
         method: 'POST',
         body: JSON.stringify({ page: 'q', type: 'chat:message', data }),
       })
@@ -259,7 +259,7 @@ test("a tab's events come whole, then only what came after and the earlier ones'
 
 test('events go into the log and come back filtered, picked ones marked', async () => {
   const posted = await (
-    await fetch(`${base}/api/events`, {
+    await fetch(`${base}/api/workpad/events`, {
       method: 'POST',
       body: JSON.stringify({ page: 'q', type: 'note', data: { a: 1 } }),
     })
@@ -574,7 +574,7 @@ test("a plugin's route hears what the server hears (ctx.onChange), and its tabs 
   const token = 'secret'
   const heard = fetch(`${base}/api/probe/heard`, { headers: { 'x-workpad-token': token } }).then(r => r.json())
   await new Promise(r => setTimeout(r, 150))
-  const scrolled = await fetch(`${base}/api/scroll`, {
+  const scrolled = await fetch(`${base}/api/workpad/scroll`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-workpad-token': token },
     body: JSON.stringify({ page: 'q', to: 'Q' }),
@@ -972,7 +972,7 @@ test('two plugins bringing the same block is a config error, shown on the page',
 test("status counts the reader's events for an agent: answers and declared ones, not other plugin events", async () => {
   const { base, server } = await serve()
   const post = (type: string, data = {}) =>
-    fetch(`${base}/api/events`, { method: 'POST', body: JSON.stringify({ page: 'q', type, data }) })
+    fetch(`${base}/api/workpad/events`, { method: 'POST', body: JSON.stringify({ page: 'q', type, data }) })
   await post('votes:up')
   await post('chat:message', { chat: 'talk', text: 'hi' }) // the chat plugin declares it handOut
   await post('pick', { x: 'A' })

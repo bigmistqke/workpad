@@ -128,7 +128,7 @@ test('a listen with no server waits for one, starts none, and gets the answer on
     ).json()) as unknown[]
     return listeners.length > 0
   })
-  await fetch(`http://127.0.0.1:${m.port}/rg/jobs/a/api/events`, {
+  await fetch(`http://127.0.0.1:${m.port}/rg/jobs/a/api/workpad/events`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x: 'A' } }),
@@ -237,7 +237,7 @@ test('a listen without --page in a project of an entry listens on every page of 
   const b = m.make('jobs/b')
   await serve(m)
   const answer = (job: string, x: string) =>
-    fetch(`http://127.0.0.1:${m.port}/rg/jobs/${job}/api/events`, {
+    fetch(`http://127.0.0.1:${m.port}/rg/jobs/${job}/api/workpad/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x } }),
@@ -347,7 +347,7 @@ test('a listen that runs for long hears the events of a plugin added to the conf
     "import notes from './plugins/notes.ts'\nexport default { plugins: [notes] }\n",
   )
   await new Promise(r => setTimeout(r, 3000))
-  await fetch(`http://127.0.0.1:${m.port}/rg/jobs/a/api/events`, {
+  await fetch(`http://127.0.0.1:${m.port}/rg/jobs/a/api/workpad/events`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ page: 'plan', type: 'notes:new', data: { text: 'here' } }),
@@ -363,7 +363,7 @@ test('listen --unfollowed takes the pages no session follows, in every project o
   await serve(m)
   const answer = async (job: string, x: string) =>
     (await (
-      await fetch(`http://127.0.0.1:${m.port}/rg/jobs/${job}/api/events`, {
+      await fetch(`http://127.0.0.1:${m.port}/rg/jobs/${job}/api/workpad/events`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x } }),

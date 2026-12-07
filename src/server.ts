@@ -398,6 +398,37 @@ export function createServer(
         styles: [...new Set(out.flatMap(o => o?.styles ?? []))],
       }
     },
+    async append(body) {
+      if (!body.type) throw failure('event type required', 400)
+      // the browser sends it again when it heard nothing back: appended once, the same answer twice
+      const again = isEventId(body.id) ? appended.get(body.id) : undefined
+      if (again) return again
+      // an event without the data its type requires shows nowhere (a chat message with no text)
+      const refused = refusal(body.type as string, body.data as Record<string, unknown>, (await config()).requires)
+      if (refused) throw failure(refused, 400)
+      const event = appendEvent(project.eventsFile, body as Parameters<typeof appendEvent>[1])
+      appended.set(event.id, event)
+      if (appended.size > APPENDED_KEPT) appended.delete(appended.keys().next().value!)
+      return event
+    },
+    scroll(id, to) {
+      // in the log, so a tab that isn't connected now (a server restarting, a background tab whose
+      // browser holds its timers) still scrolls there once it is back; a page loaded later doesn't
+      // (see the runtime)
+      appendEvent(project.eventsFile, { page: id, type: SCROLL, data: { to } }, 'cli')
+      return { tabs: tabsOn(id) }
+    },
+    async created(id) {
+      const { pages: renderer } = await config()
+      const { title } = questionsOf(renderer, id, path.join(project.pagesDir, `${id}.md`))
+      tell({ type: 'created', page: id, title })
+      return { tabs: [...followers].filter(t => t.dir || (t.page !== id && t.page + '/index' !== id)).length }
+    },
+    ping: body => ping(body),
+    forms: (action, body, by) => formWrite(action, body, by),
+    handled: (body, by) => handledWrite(body, by),
+    writePage: (body, by) => pageWrite(body, by),
+    move: (body, by) => moveWrite(body, by),
   })
   const coreSetups = new WeakMap<LoadedConfig, Promise<SetUp>>()
   async function coreHooks(): Promise<SetUp> {
@@ -844,106 +875,78 @@ export function createServer(
     return pageUrl(base, to)
   }
 
-  /** POST /api/move: { from, to, agent? } → { from, to, event, follows }. The page's listeners go along. */
-  async function moveWrite(req: IncomingMessage, res: ServerResponse) {
-    const w = await writeOf(req, res)
-    if (!w) return
-    const { from, to } = w.body
-    if (typeof from !== 'string' || typeof to !== 'string')
-      return sendJson(res, 400, { error: 'from and to: the page and the id it moves to' })
+  // ---- the API's writes (core.ts): each needs the project's token, checked before it runs; `by` is
+  // who writes (the body's `agent`)
+
+  /** POST /api/workpad/move: { from, to, agent? } → { from, to, event, follows }. The page's listeners go along. */
+  function moveWrite(body: Record<string, unknown>, by: string | null) {
+    const { from, to } = body
+    if (typeof from !== 'string' || typeof to !== 'string') throw failure('from and to: the page and the id it moves to', 400)
     let moved: ReturnType<typeof movePage>
     try {
-      moved = movePage(project, from, to, w.by)
+      moved = movePage(project, from, to, by)
     } catch (err) {
-      return sendJson(res, 409, { error: (err as Error).message })
+      throw failure((err as Error).message, 409)
     }
     registry.move(from, to)
-    return sendJson(res, 200, moved)
-  }
-
-  /** A write of the API: it needs the project's token; its JSON body; and who writes it (`agent`). */
-  async function writeOf(req: IncomingMessage, res: ServerResponse): Promise<{ body: Record<string, unknown>; by: string | null } | null> {
-    if (!auth.authorized(req)) {
-      sendJson(res, 403, { error: "this needs the project's token: send it as the header x-workpad-token (.workpad/token)" })
-      return null
-    }
-    let body: unknown
-    try {
-      body = JSON.parse((await readBody(req)) || '{}')
-    } catch {
-      sendJson(res, 400, { error: 'the body is not JSON' })
-      return null
-    }
-    if (!body || typeof body !== 'object' || Array.isArray(body)) {
-      sendJson(res, 400, { error: 'the body must be a JSON object' })
-      return null
-    }
-    const b = body as Record<string, unknown>
-    return { body: b, by: typeof b.agent === 'string' && b.agent ? b.agent : null }
+    return moved
   }
 
   /** The names of forms in a body: `forms`, a list of names. */
   const formsIn_ = (b: Record<string, unknown>): string[] | null =>
     Array.isArray(b.forms) && b.forms.every(f => typeof f === 'string') ? (b.forms as string[]) : null
 
-  /** POST /api/forms/<hold|release|settle>: { page, forms, reason?, all?, agent? } */
-  async function formWrite(action: string, req: IncomingMessage, res: ServerResponse) {
-    const w = await writeOf(req, res)
-    if (!w) return
-    const { body, by } = w
-    if (typeof body.page !== 'string') return sendJson(res, 400, { error: 'page: the page the forms are on' })
+  /** POST /api/workpad/forms/<hold|release|settle>: { page, forms, reason?, all?, agent? } */
+  async function formWrite(action: 'hold' | 'release' | 'settle', body: Record<string, unknown>, by: string | null) {
+    if (typeof body.page !== 'string') throw failure('page: the page the forms are on', 400)
     const p = (await status(body.page)).find(x => x.page === body.page)
-    if (!p) return sendJson(res, 404, { error: `no page ${body.page}` })
+    if (!p) throw failure(`no page ${body.page}`, 404)
     const forms = formsIn_(body)
     try {
       if (action === 'settle') {
-        if (!forms && body.all !== true) return sendJson(res, 400, { error: 'forms: the names to settle, or all: true' })
+        if (!forms && body.all !== true) throw failure('forms: the names to settle, or all: true', 400)
         const { event, forms: settled, skipped } = settleForms(project.eventsFile, p, forms ?? 'all', by)
-        return sendJson(res, 200, { event, forms: settled, skipped })
+        return { event, forms: settled, skipped }
       }
-      if (!forms) return sendJson(res, 400, { error: 'forms: a list of form names' })
+      if (!forms) throw failure('forms: a list of form names', 400)
       if (action === 'hold') {
-        if (typeof body.reason !== 'string') return sendJson(res, 400, { error: 'reason: why they are held' })
-        return sendJson(res, 200, { event: holdForms(project.eventsFile, p, forms, body.reason, by) })
+        if (typeof body.reason !== 'string') throw failure('reason: why they are held', 400)
+        return { event: holdForms(project.eventsFile, p, forms, body.reason, by) }
       }
-      return sendJson(res, 200, { event: releaseForms(project.eventsFile, p, forms, by) })
+      return { event: releaseForms(project.eventsFile, p, forms, by) }
     } catch (err) {
-      if (err instanceof FormStateError) return sendJson(res, err.status, { error: err.message })
+      if (err instanceof FormStateError) throw failure(err.message, err.status)
       throw err
     }
   }
 
-  /** POST /api/handled: { ids, agent? } → { handled, already } */
-  async function handledWrite(req: IncomingMessage, res: ServerResponse) {
-    const w = await writeOf(req, res)
-    if (!w) return
-    const ids = w.body.ids
-    if (!Array.isArray(ids) || !ids.every(i => typeof i === 'string')) return sendJson(res, 400, { error: 'ids: a list of event ids' })
+  /** POST /api/workpad/handled: { ids, agent? } → { handled, already } */
+  function handledWrite(body: Record<string, unknown>, by: string | null) {
+    const ids = body.ids
+    if (!Array.isArray(ids) || !ids.every(i => typeof i === 'string')) throw failure('ids: a list of event ids', 400)
     const events = readEvents(project.eventsFile)
     const done = handledIds(events)
     const missing = ids.filter(id => !events.some(e => e.id === id))
-    if (missing.length) return sendJson(res, 404, { error: `no event ${missing.join(', ')} in the log` })
-    const handled = ids.filter(id => !done.has(id)).map(id => handleEvent(project.eventsFile, events.find(e => e.id === id)!, w.by))
-    return sendJson(res, 200, { handled, already: ids.filter(id => done.has(id)) })
+    if (missing.length) throw failure(`no event ${missing.join(', ')} in the log`, 404)
+    const handled = ids.filter(id => !done.has(id)).map(id => handleEvent(project.eventsFile, events.find(e => e.id === id)!, by))
+    return { handled, already: ids.filter(id => done.has(id)) }
   }
 
-  /** POST /api/page: { page, markdown, agent? } → { page, file, url, created }. A page made is its writer's (subscribed). */
-  async function pageWrite(req: IncomingMessage, res: ServerResponse) {
-    const w = await writeOf(req, res)
-    if (!w) return
-    const { page: id, markdown } = w.body
-    if (typeof markdown !== 'string') return sendJson(res, 400, { error: 'markdown: the page as text' })
+  /** POST /api/workpad/page: { page, markdown, agent? } → { page, file, url, created }. A page made is its writer's (subscribed). */
+  function pageWrite(body: Record<string, unknown>, by: string | null) {
+    const { page: id, markdown } = body
+    if (typeof markdown !== 'string') throw failure('markdown: the page as text', 400)
     const name = typeof id === 'string' ? id.replace(/\.md$/, '').replace(/^\/+|\/+$/g, '') : ''
     const file = name && !name.split('/').some(part => !part || part === '.' || part === '..' || part === '-' || part === '_')
       ? inside(project.pagesDir, `${name}.md`)
       : null
-    if (!file) return sendJson(res, 400, { error: 'page: a page name like plan or task/plan' })
+    if (!file) throw failure('page: a page name like plan or task/plan', 400)
     const created = !fs.existsSync(file)
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, markdown)
-    if (created && w.by && !subscriptions(readEvents(project.eventsFile)).some(e => e.page === name && e.by === w.by))
-      appendEvent(project.eventsFile, { page: name, type: SUBSCRIBE, data: { own: true } }, 'cli', w.by)
-    return sendJson(res, 200, { page: name, file, url: pageUrl(base, name), created })
+    if (created && by && !subscriptions(readEvents(project.eventsFile)).some(e => e.page === name && e.by === by))
+      appendEvent(project.eventsFile, { page: name, type: SUBSCRIBE, data: { own: true } }, 'cli', by)
+    return { page: name, file, url: pageUrl(base, name), created }
   }
 
   /** How to write pages here, as markdown: the pages' own docs, then each plugin's. */
@@ -1042,6 +1045,54 @@ export function createServer(
   /** the codes of pings sent and not confirmed yet: the channel each went to */
   const pings = new Map<string, string>()
   const pingCode = () => crypto.randomBytes(3).toString('hex')
+
+  /**
+   * POST /api/workpad/ping. { session }: ping its channels → { sent } or { confirmed } (one is
+   * already); { code }: the agent got the pong → { confirmed }. With { role, values }: the agent's
+   * role from now on (roles.ts), checked against the config's; a confirmed channel without one,
+   * none: every page.
+   */
+  async function ping(body: Record<string, unknown>) {
+    const given = typeof body.role === 'string' ? body.role : null
+    const values = (typeof body.values === 'object' && body.values !== null ? body.values : {}) as Record<string, string>
+    if (given !== null) {
+      try {
+        checkRole((await config()).roles, given, values)
+      } catch (err) {
+        throw failure((err as Error).message, 400)
+      }
+    }
+    /** Keep the agent's role: the one given, else (`confirmed`) none, unless it has one */
+    const keepRole = (agent: string, confirmed: boolean) => {
+      const now = rolesOf(readEvents(project.eventsFile)).get(agent)
+      const role = given ?? (confirmed && !now ? null : undefined)
+      if (role === undefined || sameRole(now, role, given === null ? {} : values)) return
+      appendEvent(project.eventsFile, { page: '', type: ROLE, data: { role, values: given === null ? {} : values } }, 'cli', agent)
+    }
+    if (typeof body.code === 'string') {
+      const id = pings.get(body.code)
+      const channel = id ? channels.get(id) : undefined
+      if (!channel) throw failure(`no ping with code ${body.code} waits`, 404)
+      for (const [code, to] of pings) if (to === id) pings.delete(code)
+      channel.confirmed = true
+      channel.send('confirmed', {})
+      keepRole(channel.session, true)
+      return { confirmed: true, agent: channel.session }
+    }
+    if (typeof body.session !== 'string') throw failure('session or code required', 400)
+    keepRole(body.session, false)
+    const theirs = [...channels].filter(([, c]) => c.session === body.session)
+    if (theirs.some(([, c]) => c.confirmed)) {
+      keepRole(body.session, true)
+      return { confirmed: true, agent: body.session }
+    }
+    for (const [id, c] of theirs) {
+      const code = pingCode()
+      pings.set(code, id)
+      c.send('ping', { code })
+    }
+    return { sent: theirs.length, agent: body.session }
+  }
 
   // ---- the unfollowed pages ----------------------------------------------------------------------
   // A listen on the pages no one follows (`workpad listen --unfollowed`, a coordinator's) is held as
@@ -1442,22 +1493,6 @@ export function createServer(
   const sendFile = (res: ServerResponse, file: string) =>
     send(res, 200, fs.readFileSync(file), MIME[path.extname(file).toLowerCase()] || 'application/octet-stream')
 
-  function readBody(req: IncomingMessage): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const chunks: Buffer[] = []
-      let size = 0
-      req.on('data', (c: Buffer) => {
-        size += c.length
-        if (size > 1e6) {
-          reject(new Error('body too large'))
-          req.destroy()
-        } else chunks.push(c)
-      })
-      req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')))
-      req.on('error', reject)
-    })
-  }
-
   /** What a page id resolves to, or why it does not: the response to send instead. */
   type Resolved = { page: StoredPage } | { raw: string } | { redirect: string } | { notFound: string }
 
@@ -1648,37 +1683,6 @@ export function createServer(
       }
       if (p === '/api/health')
         return sendJson(res, 200, { ok: true, dir: project.dir, pid: process.pid, version: VERSION, base })
-      if (p === '/api/events' && req.method === 'POST') {
-        const body = JSON.parse(await readBody(req))
-        if (!body.type) return sendJson(res, 400, { error: 'event type required' })
-        // the browser sends it again when it heard nothing back: appended once, the same answer twice
-        const again = isEventId(body.id) ? appended.get(body.id) : undefined
-        if (again) return sendJson(res, 200, again)
-        // an event without the data its type requires shows nowhere (a chat message with no text)
-        const refused = refusal(body.type, body.data, (await config()).requires)
-        if (refused) return sendJson(res, 400, { error: refused })
-        const event = appendEvent(project.eventsFile, body)
-        appended.set(event.id, event)
-        if (appended.size > APPENDED_KEPT) appended.delete(appended.keys().next().value!)
-        return sendJson(res, 200, event)
-      }
-      // an agent shows the reader a place on a page: every tab with it open scrolls there
-      // ({ page, to }: a heading's text, a form's name or any text) → { tabs }
-      if (p === '/api/scroll' && req.method === 'POST') {
-        const { page: id, to } = JSON.parse(await readBody(req)) as { page?: unknown; to?: unknown }
-        if (typeof id !== 'string' || typeof to !== 'string' || !to.trim())
-          return sendJson(res, 400, { error: 'page and to required' })
-        // in the log, so a tab that isn't connected now (a server restarting, a background tab
-        // whose browser holds its timers) still scrolls there once it is back; a page loaded later
-        // doesn't (see the runtime)
-        appendEvent(project.eventsFile, { page: id, type: SCROLL, data: { to } }, 'cli')
-        return sendJson(res, 200, { tabs: tabsOn(id) })
-      }
-      if (req.method === 'POST' && /^\/api\/forms\/(hold|release|settle)$/.test(p))
-        return formWrite(p.slice('/api/forms/'.length), req, res)
-      if (p === '/api/handled' && req.method === 'POST') return handledWrite(req, res)
-      if (p === '/api/page' && req.method === 'POST') return pageWrite(req, res)
-      if (p === '/api/move' && req.method === 'POST') return moveWrite(req, res)
       // the log as it grows, as server-sent events (`event: event`, its data a LiveEvent)
       if (p === '/api/stream') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' })
@@ -1734,62 +1738,6 @@ export function createServer(
         channels.set(id, channel)
         streams.add(stream.end)
         return
-      }
-      // { session }: ping its channels → { sent } or { confirmed } (one is already); { code }: the
-      // agent got the pong → { confirmed }. With { role, values }: the agent's role from now on
-      // (roles.ts), checked against the config's; a confirmed channel without one, none: every page
-      if (p === '/api/ping' && req.method === 'POST') {
-        const body = JSON.parse(await readBody(req)) as { session?: unknown; code?: unknown; role?: unknown; values?: unknown }
-        const given = typeof body.role === 'string' ? body.role : null
-        const values = (typeof body.values === 'object' && body.values !== null ? body.values : {}) as Record<string, string>
-        if (given !== null) {
-          try {
-            checkRole((await config()).roles, given, values)
-          } catch (err) {
-            return sendJson(res, 400, { error: (err as Error).message })
-          }
-        }
-        /** Keep the agent's role: the one given, else (`confirmed`) none, unless it has one */
-        const keepRole = (agent: string, confirmed: boolean) => {
-          const now = rolesOf(readEvents(project.eventsFile)).get(agent)
-          const role = given ?? (confirmed && !now ? null : undefined)
-          if (role === undefined || sameRole(now, role, given === null ? {} : values)) return
-          appendEvent(project.eventsFile, { page: '', type: ROLE, data: { role, values: given === null ? {} : values } }, 'cli', agent)
-        }
-        if (typeof body.code === 'string') {
-          const id = pings.get(body.code)
-          const channel = id ? channels.get(id) : undefined
-          if (!channel) return sendJson(res, 404, { error: `no ping with code ${body.code} waits` })
-          for (const [code, to] of pings) if (to === id) pings.delete(code)
-          channel.confirmed = true
-          channel.send('confirmed', {})
-          keepRole(channel.session, true)
-          return sendJson(res, 200, { confirmed: true, agent: channel.session })
-        }
-        if (typeof body.session !== 'string') return sendJson(res, 400, { error: 'session or code required' })
-        keepRole(body.session, false)
-        const theirs = [...channels].filter(([, c]) => c.session === body.session)
-        if (theirs.some(([, c]) => c.confirmed)) {
-          keepRole(body.session, true)
-          return sendJson(res, 200, { confirmed: true, agent: body.session })
-        }
-        for (const [id, c] of theirs) {
-          const code = pingCode()
-          pings.set(code, id)
-          c.send('ping', { code })
-        }
-        return sendJson(res, 200, { sent: theirs.length, agent: body.session })
-      }
-      // a page was made (`workpad new`): the tabs open on other pages say so, with its title. A
-      // message to the open tabs, not kept. { page } → { tabs }
-      if (p === '/api/created' && req.method === 'POST') {
-        const { page: id } = JSON.parse(await readBody(req)) as { page?: unknown }
-        if (typeof id !== 'string' || !id || isRepoId(id)) return sendJson(res, 400, { error: 'page required' })
-        const { pages: renderer } = await config()
-        const { title } = questionsOf(renderer, id, path.join(project.pagesDir, `${id}.md`))
-        tell({ type: 'created', page: id, title })
-        const tabs = [...followers].filter(t => t.dir || (t.page !== id && t.page + '/index' !== id)).length
-        return sendJson(res, 200, { tabs })
       }
       const path_ = p.replace(/^\/+/, '').replace(/\/+$/, '')
       // a page is named without .md; a repository path is the file's own

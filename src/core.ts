@@ -15,9 +15,11 @@
 //   GET  /api/workpad/page | render | anchors   a page as stored, rendered, its anchors (?page=<id>)
 //   POST /api/workpad/render                    a source rendered as a page would be: { page, source }
 //   POST /api/workpad/blocks | messages         markdown with blocks; the agent's chat messages
+//   POST /api/workpad/events | scroll | created | ping   the browser's events, what tabs are told, a ping
+//   POST /api/workpad/forms/hold | release | settle, handled, page, move   the writes (the token)
 //
-// Every route here is open (`auth: false`): pages, their events and what waits on them are readable
-// without the project's token, as the browser's own writes are.
+// The writes need the project's token. Every other route is open (`auth: false`): pages, their
+// events and what waits on them are readable without it, as the browser's own events are written.
 import type { AttentionItem, Listener, PageStatus, Plugin, PluginRoute, StoredPage, WpEvent } from './define.ts'
 import { route, failure } from './routes.ts'
 import { live } from './live.ts'
@@ -71,6 +73,19 @@ export interface Core {
   blocks(id: string, texts: string[]): Promise<unknown>
   /** the agent's chat messages `ids`, each as a small page; '' for an id that is no message of the agent's */
   messages(ids: string[]): Promise<unknown>
+  /** append the browser's event (`id`: its own, so a send it retries is appended once) */
+  append(body: Record<string, unknown>): Promise<WpEvent>
+  /** have the tabs on page `id` scroll to `to`: how many show it */
+  scroll(id: string, to: string): { tabs: number }
+  /** tell the tabs on other pages that page `id` was made: how many were told */
+  created(id: string): Promise<{ tabs: number }>
+  /** an agent's channels pinged ({ session }), or a ping confirmed ({ code }); its role ({ role, values }) */
+  ping(body: Record<string, unknown>): Promise<unknown>
+  /** the API's writes, by who writes (`by`, the body's `agent`); each throws a failure with why */
+  forms(action: 'hold' | 'release' | 'settle', body: Record<string, unknown>, by: string | null): Promise<unknown>
+  handled(body: Record<string, unknown>, by: string | null): unknown
+  writePage(body: Record<string, unknown>, by: string | null): unknown
+  move(body: Record<string, unknown>, by: string | null): unknown
 }
 
 /** What became of an event, which later events say: who received it, its writer's name, handled. */
@@ -120,6 +135,18 @@ function open(description: string, fn: (req: Request, query: Record<string, stri
       return Response.json({ error: e?.message ?? String(err) }, { status: e?.status ?? 500 })
     }
   })
+}
+
+/**
+ * A write of the API: it needs the project's token (checked before it runs, as every plugin route's
+ * is); `fn` gets its JSON body and who writes it (the body's `agent`).
+ */
+function write(description: string, fn: (body: Record<string, unknown>, by: string | null) => unknown): PluginRoute {
+  const answer = open(description, async req => {
+    const body = await bodyOf(req)
+    return fn(body, typeof body.agent === 'string' && body.agent ? body.agent : null)
+  })
+  return Object.assign(answer, { auth: true })
 }
 
 /** A request's body: a JSON object, or a failure that says what is wrong with it. */
@@ -243,6 +270,39 @@ export function workpadPlugin(core: Core): Plugin {
           if (!Array.isArray(ids)) throw failure('ids: an array of event ids', 400)
           return core.messages(ids.map(String))
         }),
+        // what the browser writes, open as the pages are: an event appended once, though sent again
+        'POST /events': open('append an event: { type, page, data, id? } → the event as appended', async req =>
+          core.append(await bodyOf(req)),
+        ),
+        // an agent shows the reader a place on a page: every tab with it open scrolls there
+        // ({ page, to }: a heading's text, a form's name or any text) → { tabs }
+        'POST /scroll': open('the tabs on page `page` scroll to `to`: { page, to } → { tabs }', async req => {
+          const { page: id, to } = await bodyOf(req)
+          if (typeof id !== 'string' || typeof to !== 'string' || !to.trim()) throw failure('page and to required', 400)
+          return core.scroll(id, to)
+        }),
+        // a page was made (`workpad new`): the tabs open on other pages say so, with its title. A
+        // message to the open tabs, not kept. { page } → { tabs }
+        'POST /created': open('page `page` was made: the tabs on other pages say so: { page } → { tabs }', async req => {
+          const { page: id } = await bodyOf(req)
+          if (typeof id !== 'string' || !id || isRepoId(id)) throw failure('page required', 400)
+          return core.created(id)
+        }),
+        'POST /ping': open("ping a session's channels ({ session }), or confirm a ping ({ code }); { role, values } sets the agent's role", async req =>
+          core.ping(await bodyOf(req)),
+        ),
+        // the API's writes: the project's token
+        ...Object.fromEntries(
+          (['hold', 'release', 'settle'] as const).map(action => [
+            `POST /forms/${action}`,
+            write(`${action} forms: { page, forms, reason?, all?, agent? }`, (body, by) => core.forms(action, body, by)),
+          ]),
+        ),
+        'POST /handled': write('mark events handled: { ids, agent? } → { handled, already }', (body, by) => core.handled(body, by)),
+        'POST /page': write('write a page: { page, markdown, agent? } → { page, file, url, created }', (body, by) =>
+          core.writePage(body, by),
+        ),
+        'POST /move': write('move a page: { from, to, agent? } → { from, to, event, follows }', (body, by) => core.move(body, by)),
       },
     }),
   }
