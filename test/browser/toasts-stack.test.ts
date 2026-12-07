@@ -98,7 +98,7 @@ test(
 )
 
 test(
-  'beside a docked chat the stack stays at the bottom when it fits, and hides when it does not; above ☰’s panel while it is open',
+  'beside a docked chat or ☰’s panel the stack stays at the bottom when it fits, and hides when it does not',
   { timeout: 60000 },
   async t => {
     const proj = await project({
@@ -153,7 +153,9 @@ test(
 
     await page.click('#wp-bar .wp-bar-menu')
     await page.locator('#wp-outline:popover-open').waitFor()
-    await rests('above ☰’s panel', e => e.panel !== null && e.toast <= e.panel, '#wp-outline')
+    // ☰'s panel at the right: the stack stays at the bottom left, shown beside it
+    await rests('at the bottom beside ☰’s panel', e => e.panel !== null && e.h - e.toast < 40, '#wp-outline')
+    assert.equal(await hidden(), false, 'shown beside ☰’s panel')
     await page.keyboard.press('Escape')
     await rests('back at the bottom again', e => e.h - e.toast < 40, '#wp-outline')
     assert.deepEqual(errors, [])

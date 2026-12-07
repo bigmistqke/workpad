@@ -121,10 +121,10 @@ const CORNER_STYLE =
   // the slots (SlotName) and each plugin's element in one: laid out as what is in them says, as if
   // that were where the slot is (a fixed drawer, a panel, a button in the header bar)
   '[data-wp-slot]:not(#wp-corner),[data-wp-slot]>[data-plugin]{display:contents}' +
-  // toasts (api.toast): labels stacked at the bottom left (under the panels at the bottom right: 30), lifted over ☰'s panel while it is open (page/lift.ts), in the page's theme colours where it has them;
-  // beside a docked window when they fit there, else hidden while it is docked (toast.ts `fit`)
+  // toasts (api.toast): labels stacked at the bottom left (under the panels at the bottom right: 30), in the page's theme colours where it has them;
+  // beside a docked window or ☰'s panel when they fit there, else hidden while it is open (toast.ts `fit`)
   '.wp-toasts[data-wp-under-dock]{visibility:hidden;pointer-events:none}' +
-  '.wp-toasts{position:fixed;left:16px;bottom:max(calc(16px + var(--wp-inset-bottom,0px)),calc(var(--wp-outline-top,0px) + 10px));transition:bottom .2s ease;z-index:25;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100vw - 32px)}.wp-toasts:empty{display:none}@media(prefers-reduced-motion:reduce){.wp-toasts{transition:none}}' +
+  '.wp-toasts{position:fixed;left:16px;bottom:calc(16px + var(--wp-inset-bottom,0px));transition:bottom .2s ease;z-index:25;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100vw - 32px)}.wp-toasts:empty{display:none}@media(prefers-reduced-motion:reduce){.wp-toasts{transition:none}}' +
   '.wp-toast{display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;-webkit-user-select:none;padding:5px 14px;border-radius:99px;font:600 .8rem/1.4 var(--sans,system-ui,sans-serif);background:var(--accent,#1d5bbf);color:var(--accent-text,#fff);border:1px solid transparent;box-shadow:0 2px 10px rgb(0 0 0/.18)}' +
   '.wp-toast[hidden]{display:none}.wp-toast[data-kind=warn]{background:var(--warn,#6b4fc0)}.wp-toast[data-kind=alert]{background:var(--bad,#c4352b);color:#fff}' +
   // where an agent scrolled the page to, lit up a moment

@@ -1,6 +1,6 @@
 // Toasts (api.toast): short labels, stacked one above the other at the bottom left of the window
-// (fixed, the newest at the bottom, beside a docked window when they fit there and hidden while it
-// is docked when they don't, under ☰'s panel, above the terminal drawer)
+// (fixed, the newest at the bottom, beside a docked window or ☰'s panel when they fit there and
+// hidden while it is open when they don't, above the terminal drawer)
 // that say what is going on and take the reader there: a speech bubble
 // and "2" (the messages unread), "new 3", "Sent, but no agent is listening". One goes after a few seconds, or on a click; one
 // with `ms: 0` stays until closed, and changes its text, or hides and shows again, through what
@@ -30,15 +30,16 @@ function place() {
   return box
 }
 
-/** Hide the stack while it would overlap the docked window, show it while it fits beside it. */
+/** Hide the stack while it would overlap the docked window or ☰'s panel, show it while it fits beside them. */
 function fit() {
   if (!box) return
-  const docked = document.querySelector<HTMLElement>('[data-wp-docked]:popover-open')
   let clash = false
-  if (docked && box.childElementCount) {
+  if (box.childElementCount) {
     const s = box.getBoundingClientRect()
-    const d = docked.getBoundingClientRect()
-    clash = s.right + 10 > d.left && s.top < d.bottom && s.bottom > d.top
+    for (const open of document.querySelectorAll<HTMLElement>('[data-wp-docked]:popover-open, #wp-outline:popover-open')) {
+      const d = open.getBoundingClientRect()
+      if (s.right + 10 > d.left && s.top < d.bottom && s.bottom > d.top) clash = true
+    }
   }
   box.toggleAttribute('data-wp-under-dock', clash)
 }
