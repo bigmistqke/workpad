@@ -271,6 +271,35 @@ test('an ansi fence with a title is put in a window, as its title did', () => {
   migrates('```ansi title=build\nok\n```\n', '```ansi compose=window title=build\nok\n```\n')
 })
 
+test('a progress marker alone on its line goes with its line', () => {
+  const only = MIGRATIONS.filter(m => m.name === 'progress markers')
+  // between two paragraphs: the line, and one of the blank lines around it
+  migrates('## The probe\n\n:progress{id=probe}\n\nCaptures 3 and 4.\n', '## The probe\n\nCaptures 3 and 4.\n', only)
+  // under a paragraph's line, in a quote, at the page's end without a newline
+  migrates('Building it:\n:progress{id=build}\nNext.\n', 'Building it:\nNext.\n', only)
+  migrates('> Running\n> :progress{id=x}\n', '> Running\n', only)
+  migrates('# Jobs\n\n:progress{id=x}', '# Jobs\n', only)
+  migrates('# Jobs\n\n:progress{id=x}  \n', '# Jobs\n', only)
+})
+
+test('a progress marker in a sentence goes with the space before it', () => {
+  const only = MIGRATIONS.filter(m => m.name === 'progress markers')
+  migrates('Captures 3 and 4 :progress{id=probe}\n', 'Captures 3 and 4\n', only)
+  migrates('The probe :progress{id="probe"} runs, then the build.\n', 'The probe runs, then the build.\n', only)
+  // at the line's start: the space after it
+  migrates(':progress{id=probe} captures 3 and 4\n', 'captures 3 and 4\n', only)
+  // two side by side, and one with a label
+  migrates('Both :progress{id=a} :progress{id=b} run.\n', 'Both run.\n', only)
+  migrates('Done :progress[x]{id=x}.\n', 'Done.\n', only)
+  assert.equal(migrate('Two :progress{id=a} and :progress{id=b}.\n', only).applied[0]!.changes, 2)
+})
+
+test('a page without progress markers is left as it is', () => {
+  const page = '# Jobs\n\nThe progress of the import is in the corner.\n\n`:progress{id=x}` is how it was written.\n'
+  assert.equal(migrate(page).source, page)
+  assert.deepEqual(migrate(page).applied, [])
+})
+
 test('code fences and inline code are left as they are', () => {
   const page = `# The old syntax
 
@@ -366,8 +395,8 @@ test('workpad migrate: a dry run lists what would change and exits 1; --write re
   try {
     const pages = path.join(dir, '.workpad', 'pages')
     fs.mkdirSync(path.join(pages, 'task'), { recursive: true })
-    const old = ':::steps\n### A\nOne.\n:::\n'
-    const current = '::::tabs\n:::item[A]\nOne.\n:::\n::::\n'
+    const old = ':::steps\n### A\nOne.\n:::\n\nThe probe :progress{id=probe}\n'
+    const current = '::::tabs\n:::item[A]\nOne.\n:::\n::::\n\nThe probe\n'
     fs.writeFileSync(path.join(pages, 'task', 'old.md'), old)
     fs.writeFileSync(path.join(pages, 'new.md'), current)
     const run = (...args: string[]) =>
@@ -375,7 +404,7 @@ test('workpad migrate: a dry run lists what would change and exits 1; --write re
 
     const dry = run()
     assert.equal(dry.status, 1, dry.stderr)
-    assert.match(dry.stdout, /task\/old\.md\n {2}steps → tabs, items\n/)
+    assert.match(dry.stdout, /task\/old\.md\n {2}steps → tabs, items, progress markers\n/)
     assert.doesNotMatch(dry.stdout, /new\.md/)
     assert.match(dry.stdout, /1 page to migrate; workpad migrate --write rewrites it/)
     assert.equal(fs.readFileSync(path.join(pages, 'task', 'old.md'), 'utf8'), old, 'a dry run writes nothing')

@@ -314,11 +314,70 @@ const ansiWindow: Migration = {
   },
 }
 
+// ---- :progress markers out -----------------------------------------------------------------------
+
+/** What `lineStart` to the line's end holds is only indentation and quote markers. */
+const blankLine = (source: string, lineStart: number) =>
+  /^[ \t>]*$/.test(source.slice(lineStart, lineEnd(source, lineStart)))
+
+/** Where `source[from, to)` goes when a marker there comes out of the text. */
+function markerOut(source: string, from: number, to: number): Edit {
+  const lineStart = source.lastIndexOf('\n', from - 1) + 1
+  const lineStop = lineEnd(source, to)
+  const before = source.slice(lineStart, from)
+  const after = source.slice(to, lineStop)
+  if (/^[ \t>]*$/.test(before) && /^[ \t]*$/.test(after)) {
+    // alone on its line: the line goes, its newline with it; between two blank lines, one of them too
+    const next = Math.min(lineStop + 1, source.length)
+    const prevBlank = lineStart === 0 || blankLine(source, source.lastIndexOf('\n', lineStart - 2) + 1)
+    if (next === source.length)
+      return { from: prevBlank && lineStart > 0 ? lineStart - 1 : lineStart, to: next, text: '' }
+    if (prevBlank && blankLine(source, next))
+      return { from: lineStart, to: Math.min(lineEnd(source, next) + 1, source.length), text: '' }
+    return { from: lineStart, to: next, text: '' }
+  }
+  // in a sentence: with the space before it, or at the line's start, the space after it
+  const space = /[ \t]*$/.exec(before)![0].length
+  if (space) return { from: from - space, to, text: '' }
+  if (/^[ \t>]*$/.test(before)) return { from, to: to + /^[ \t]*/.exec(after)![0].length, text: '' }
+  return { from, to, text: '' }
+}
+
+/**
+ * A progress is an event in the log, shown as its toast on the page, and no longer a
+ * `:progress{id=…}` marker in the text: each marker comes out.
+ */
+const progressMarkers: Migration = {
+  name: 'progress markers',
+  description: 'a :progress{id=…} marker comes out of the text: a progress shows as its toast',
+  apply(source) {
+    const found = nodes(
+      parseMarkdown(source),
+      n => (n.type === 'textDirective' || n.type === 'leafDirective') && n.name === 'progress',
+    ).filter(n => /^::?progress/.test(source.slice(start(n), start(n) + 11)))
+    // two markers side by side can claim the space between them: one edit for both
+    const edits: Edit[] = []
+    for (const e of found.map(n => markerOut(source, start(n), end(n))).sort((a, b) => a.from - b.from)) {
+      const last = edits[edits.length - 1]
+      if (last && e.from <= last.to) last.to = Math.max(last.to, e.to)
+      else edits.push(e)
+    }
+    return { source: edit(source, edits), changes: found.length }
+  },
+}
+
 /**
  * The migrations, in the order they run: each release's renames at the end. steps → tabs comes
  * before items (tabs take items), and callouts are quotes before items count colons.
  */
-export const MIGRATIONS: Migration[] = [stepsToTabs, calloutToAlert, items, checkToCheckbox, ansiWindow]
+export const MIGRATIONS: Migration[] = [
+  stepsToTabs,
+  calloutToAlert,
+  items,
+  checkToCheckbox,
+  ansiWindow,
+  progressMarkers,
+]
 
 /** A page's markdown in the current syntax, and what changed it: each migration that did, with how often. */
 export function migrate(
