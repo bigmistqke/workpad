@@ -363,7 +363,6 @@ test('task move: with a plan its count is the ticked steps; without one n/m as g
     total: 7,
     note: 'counted by hand',
     state: 'running',
-    eta: null,
   })
 
   fs.appendFileSync(
@@ -378,8 +377,8 @@ test('task move: with a plan its count is the ticked steps; without one n/m as g
       from: 'cli',
     }) + '\n',
   )
-  const counted = await run(p, cmd, ['goldens', 'faster', 'setting up'], { eta: '20m' })
-  assert.match(counted.out, /faster 0 \/ 5 · setting up · ~20 min left/)
+  const counted = await run(p, cmd, ['goldens', 'faster', 'setting up'])
+  assert.match(counted.out, /faster 0 \/ 5 · setting up · just now/)
   const given = await run(p, cmd, ['goldens', 'faster', '5/5', 'all of them'])
   assert.match(given.err, /has a plan: its count is the ticked steps, not 5\/5/)
   assert.deepEqual(readEvents(p.file).at(-1)!.data, {
@@ -388,7 +387,7 @@ test('task move: with a plan its count is the ticked steps; without one n/m as g
     total: 5,
     note: 'all of them',
     state: 'running',
-    eta: null,
+    plan: { title: 'Faster tests', step: 'Baseline' },
   })
   await run(p, task().commands!.done!, ['goldens', 'faster', 'finished'])
   assert.deepEqual(readEvents(p.file).at(-1)!.data, {
@@ -397,7 +396,7 @@ test('task move: with a plan its count is the ticked steps; without one n/m as g
     total: 5,
     note: 'finished',
     state: 'done',
-    eta: null,
+    plan: { title: 'Faster tests', step: 'Baseline' },
   })
 })
 
@@ -438,7 +437,7 @@ test('task tick: appends a tick, moves the task list, and prints the steps still
       total: 5,
       note: 'ticked Setup in-process',
       state: 'running',
-      eta: null,
+      plan: { title: 'Faster tests', step: 'Baseline' },
     })
     assert.match(out, /^goldens: faster 1 \/ 5 · ticked Setup in-process · /)
     assert.match(
@@ -452,6 +451,7 @@ test('task tick: appends a tick, moves the task list, and prints the steps still
       await run(p, cmd, ['goldens', 'faster', t], { reflection })
     const last = await run(p, cmd, ['goldens', 'faster', 'The slowest 15'], { reflection })
     assert.equal(readEvents(p.file).at(-1)!.data!.state, 'running')
+    assert.deepEqual(readEvents(p.file).at(-1)!.data!.plan, { title: 'Faster tests', step: null })
     assert.match(last.out, /5 \/ 5 · ticked The slowest 15/)
     assert.match(last.out, /Every step is ticked\. `workpad task done goldens faster "<note>"` ends it/)
 

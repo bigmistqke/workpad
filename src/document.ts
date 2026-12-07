@@ -147,7 +147,16 @@ const CORNER_STYLE =
   '.wp-toast-bar{position:absolute;left:0;right:0;bottom:0;height:2px;overflow:hidden;background:color-mix(in srgb,var(--muted,#696e76) 22%,transparent)}' +
   '.wp-toast-bar span{position:absolute;inset:0 auto 0 0;width:var(--wp-toast-bar,0%);border-radius:inherit;background:var(--accent,#1d5bbf)}.wp-toast-bar[data-tone=good] span{background:var(--ok,#1a7a49)}.wp-toast-bar[data-tone=bad] span{background:var(--bad,#c4352b)}' +
   '@keyframes wp-toast-stripe{from{left:-30%}to{left:100%}}.wp-toast-bar[data-indeterminate] span{width:30%;animation:wp-toast-stripe 1.6s ease-in-out infinite}' +
-  '@media (prefers-reduced-motion:reduce){.wp-toast-bar[data-indeterminate] span{animation:none;left:0;width:100%;opacity:.5}}'
+  '@media (prefers-reduced-motion:reduce){.wp-toast-bar[data-indeterminate] span{animation:none;left:0;width:100%;opacity:.5}}' +
+  // a toast with a second line (ToastOptions.sub, a task list): a small card of two lines, its text
+  // and time on the first, its lead (a count) and its words on the second, each cut with … on its own
+  '.wp-toast[data-sub]{display:inline-grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:1px;width:min(20rem,calc(100vw - 32px));box-sizing:border-box;padding:6px 14px 8px;border-radius:12px}' +
+  '.wp-toast[data-sub]:has(>.wp-toast-text>.wp-toast-icon){padding-left:14px}.wp-toast[data-sub] .wp-toast-icon{width:auto}' +
+  '.wp-toast[data-sub] .wp-toast-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}' +
+  '.wp-toast-sub{grid-column:1/-1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted,#696e76);font-weight:400}' +
+  '.wp-toast-lead{margin-right:6px;font-size:.86em;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--accent,#1d5bbf) 70%,var(--muted,#696e76))}' +
+  '.wp-toast[data-tone=good] :is(.wp-toast-lead,.wp-toast-icon){color:color-mix(in srgb,var(--ok,#1a7a49) 70%,var(--muted,#696e76))}' +
+  '.wp-toast[data-tone=bad] :is(.wp-toast-lead,.wp-toast-icon){color:color-mix(in srgb,var(--bad,#c4352b) 70%,var(--muted,#696e76))}'
 
 /** How a page is put out: by the server (live) or by a build (a file with no server behind it). */
 export interface Output {

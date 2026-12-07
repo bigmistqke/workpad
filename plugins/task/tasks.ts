@@ -215,6 +215,8 @@ export interface TaskSteps {
   text: string
   /** the plan's first heading, or null */
   title: string | null
+  /** the step it is on: the first not ticked, or null when every step is */
+  step: string | null
   n: number
   total: number
 }
@@ -224,7 +226,14 @@ export function taskOf(events: WpEvent[], page: string, id: string): TaskSteps |
   const plan = planOf(events, page, id)
   if (!plan) return null
   const text = fold(plan.text, plan.ticks)
-  return { text, title: titleOfPlan(plan.text), ...countOf(text) }
+  const { steps } = stepsOf(text)
+  return {
+    text,
+    title: titleOfPlan(plan.text),
+    step: steps.find(s => s.checked !== true)?.title ?? null,
+    n: steps.filter(s => s.checked === true).length,
+    total: steps.length,
+  }
 }
 
 /**

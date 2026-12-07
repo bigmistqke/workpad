@@ -666,7 +666,7 @@ export interface IndexTaskList {
   total: number | null
   /** when it last moved */
   ts: string
-  /** no update for long, or past its ETA */
+  /** no update for long */
   stale: boolean
 }
 
@@ -936,13 +936,26 @@ export interface ToastOptions {
    * of `text`.
    */
   icon?: string
-  /** a few muted words at the right of its line: a time (`~20 min left`, `just now`) */
+  /** a few muted words at the right of its line: a time (`2 min ago`, `just now`) */
   meta?: string
+  /**
+   * a second line, for a quiet toast: it becomes a small card of two lines, each cut with … on its
+   * own. `lead` comes first, small and in its tone (a count: `2/6`), then `text`, muted (the step
+   * it is on). `tone` colours the lead and the icon: the accent, `good` (done) or `bad` (failed)
+   */
+  sub?: ToastSub
   /**
    * a thin bar under its line: how far (0 to 1; null: no count, a stripe that moves), in the
    * accent, or `good` (green) or `bad` (red)
    */
   bar?: ToastBar
+}
+
+/** A toast's second line (ToastOptions.sub). */
+export interface ToastSub {
+  lead?: string
+  text?: string
+  tone?: 'accent' | 'good' | 'bad'
 }
 
 /** A toast's bar (ToastOptions.bar). */
@@ -954,12 +967,13 @@ export interface ToastBar {
 /** A toast on the screen: change what it says (a count), hide it and show it again, or close it. */
 export interface Toast {
   close(): void
-  /** its text, and its `icon`, `meta`, `bar`, `title` and `label` when given (null takes one away) */
+  /** its text, and its `icon`, `meta`, `sub`, `bar`, `title` and `label` when given (null takes one away) */
   update(
     text: string,
     more?: {
       icon?: string | null
       meta?: string | null
+      sub?: ToastSub | null
       bar?: ToastBar | null
       title?: string | null
       label?: string | null

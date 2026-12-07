@@ -21,11 +21,9 @@ import {
   nudgesDue,
   ended,
   parseCount,
-  parseDuration,
   parseMove,
   taskListsOf,
   running,
-  timeLeft,
 } from './state.ts'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
@@ -51,30 +49,18 @@ test('task: a count is n/total, separators allowed; anything else is none', () =
   assert.equal(parseCount('captures 3/4 done'), null)
 })
 
-test('task: a duration is h, m and s, a bare number minutes', () => {
-  assert.equal(parseDuration('20m'), 1200)
-  assert.equal(parseDuration('90s'), 90)
-  assert.equal(parseDuration('1h30m'), 5400)
-  assert.equal(parseDuration('2h'), 7200)
-  assert.equal(parseDuration('5'), 300)
-  assert.equal(parseDuration('soon'), null)
-  assert.equal(parseDuration('20m later'), null)
-})
-
 test('task: the arguments: a count and a note, done and failed their own; n = total is done', () => {
-  assert.deepEqual(parseMove(['287/1413', 'captures 3 and 4'], '20m'), {
+  assert.deepEqual(parseMove(['287/1413', 'captures 3 and 4']), {
     n: 287,
     total: 1413,
     note: 'captures 3 and 4',
     state: 'running',
-    eta: 1200,
   })
   assert.deepEqual(parseMove(['building the stack']), {
     n: null,
     total: null,
     note: 'building the stack',
     state: 'running',
-    eta: null,
   })
   assert.equal(parseMove(['1413/1413', 'all checked']).state, 'done')
   assert.deepEqual(ended('done', ['all 287 checked']), {
@@ -82,13 +68,11 @@ test('task: the arguments: a count and a note, done and failed their own; n = to
     total: null,
     note: 'all 287 checked',
     state: 'done',
-    eta: null,
   })
   assert.equal(ended('failed', ['Docker ran out of disk']).state, 'failed')
   // an end is its own command, not a move's word
   assert.throws(() => parseMove(['done', 'all 287 checked']), /workpad task done/)
   assert.throws(() => parseMove(['5/3', 'x']), /past its total/)
-  assert.throws(() => parseMove(['1/3', 'x'], 'soon'), /--eta soon/)
   assert.throws(() => parseMove([]), /say how far/)
 })
 
@@ -114,25 +98,12 @@ test('task: each is its latest update; one moved after it ended runs again', () 
   assert.equal(again.get(keyOf('goldens', 'probe'))!.started, at(20))
 })
 
-test('task: time left from the ETA, else from the rate so far', () => {
-  const withEta = taskListsOf([update(0, { id: 'p', n: 10, total: 100, note: '', state: 'running', eta: 1200 })]).get(
-    keyOf('goldens', 'p'),
-  )!
-  assert.equal(timeLeft(withEta, T0 + 5 * MINUTE), 15 * MINUTE)
-  const byRate = taskListsOf([
-    update(0, { id: 'p', n: 0, total: 100, note: '', state: 'running' }),
-    update(10, { id: 'p', n: 50, total: 100, note: '', state: 'running' }),
-  ]).get(keyOf('goldens', 'p'))!
-  assert.equal(timeLeft(byRate, T0 + 10 * MINUTE), 10 * MINUTE)
-  assert.match(line(byRate, T0 + 12 * MINUTE), /^p 50 \/ 100 · ~8 min left · 2 min ago$/)
-})
-
-test('task: stale past its ETA, or 15 min without an update; never once ended', () => {
+test('task: stale after 15 min without an update; never once ended; an old ETA is ignored', () => {
   const p = taskListsOf([update(0, { id: 'p', n: 1, total: 10, note: 'x', state: 'running', eta: 300 })]).get(
     keyOf('goldens', 'p'),
   )!
-  assert.equal(isStale(p, T0 + 4 * MINUTE), false)
-  assert.equal(isStale(p, T0 + 6 * MINUTE), true)
+  assert.equal(isStale(p, T0 + 6 * MINUTE), false, 'past what was its ETA')
+  assert.match(line(p, T0 + 6 * MINUTE), /^p 1 \/ 10 · x · 6 min ago$/)
   const q = taskListsOf([update(0, { id: 'q', n: null, total: null, note: 'x', state: 'running' })]).get(
     keyOf('goldens', 'q'),
   )!
@@ -223,14 +194,14 @@ async function runCommand(
 test('task: the command appends an update, by the agent that runs it, and leaves the page be', async () => {
   const p = tempProject()
   const before = fs.readFileSync(path.join(p.wp, 'pages', 'goldens.md'), 'utf8')
-  const { out } = await runCommand(p, ['goldens', 'probe', '287/1413', 'captures 3 and 4'], { eta: '20m' })
+  const { out } = await runCommand(p, ['goldens', 'probe', '287/1413', 'captures 3 and 4'])
   const [e] = readEvents(p.file)
   assert.equal(e!.type, UPDATE)
   assert.equal(e!.page, 'goldens')
   assert.equal(e!.from, 'cli')
   assert.equal(e!.by, 'agent-1')
-  assert.deepEqual(e!.data, { id: 'probe', n: 287, total: 1413, note: 'captures 3 and 4', state: 'running', eta: 1200 })
-  assert.match(out, /^goldens: probe 287 \/ 1,413 · captures 3 and 4 · ~20 min left · just now$/)
+  assert.deepEqual(e!.data, { id: 'probe', n: 287, total: 1413, note: 'captures 3 and 4', state: 'running' })
+  assert.match(out, /^goldens: probe 287 \/ 1,413 · captures 3 and 4 · just now$/)
   assert.equal(fs.readFileSync(path.join(p.wp, 'pages', 'goldens.md'), 'utf8'), before)
   // the id only names the work: nothing on the page needs it, and nothing is said about it
   const other = await runCommand(p, ['goldens', 'build', 'compiling'])
@@ -244,7 +215,7 @@ test('task: the command appends an update, by the agent that runs it, and leaves
   assert.match(done.out, /^goldens: build · done · built · /)
   assert.equal(readEvents(p.file).at(-1)!.data!.state, 'done')
   await runCommand(p, ['goldens', 'probe'], {}, 'agent-1', 'failed')
-  assert.deepEqual(readEvents(p.file).at(-1)!.data, { id: 'probe', n: null, total: null, note: '', state: 'failed', eta: null })
+  assert.deepEqual(readEvents(p.file).at(-1)!.data, { id: 'probe', n: null, total: null, note: '', state: 'failed' })
 })
 
 test('task: a stale one nudges the agent that moved it once, handed out as an answer; moving it handles the nudge', async () => {
@@ -290,9 +261,17 @@ test('workpad progress: gone; it exits 1 and says the task command it is now, no
   const p = tempProject()
   const run = (...args: string[]) =>
     spawnSync(process.execPath, [CLI, 'progress', ...args], { cwd: p.dir, encoding: 'utf8', env: { ...process.env } })
-  const moved = run('goldens', 'probe', '287/1413', 'captures 3 and 4', '--eta', '20m')
+  const moved = run('goldens', 'probe', '287/1413', 'captures 3 and 4')
   assert.equal(moved.status, 1, moved.stdout)
-  assert.match(moved.stderr, /workpad task move goldens probe 287\/1413 "captures 3 and 4" --eta 20m/)
+  assert.match(moved.stderr, /workpad task move goldens probe 287\/1413 "captures 3 and 4"/)
+  // --eta is gone: an option it doesn't know
+  const eta = spawnSync(process.execPath, [CLI, 'task', 'move', 'goldens', 'probe', 'x', '--eta', '20m'], {
+    cwd: p.dir,
+    encoding: 'utf8',
+    env: { ...process.env },
+  })
+  assert.equal(eta.status, 1, eta.stdout)
+  assert.match(eta.stderr, /eta/)
   const failed = run('goldens', 'disk', 'failed', 'out of disk')
   assert.equal(failed.status, 1)
   assert.match(failed.stderr, /workpad task failed goldens disk "out of disk"/)

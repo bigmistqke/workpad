@@ -4,33 +4,45 @@
 // localStorage, by the update that ended it. Nothing of it is in the page's text: a link to a
 // task list (`#task:<id>`, the overview's line) opens the page and lights its toast up.
 import type { PageHandle, PluginMount, Toast, ToastOptions } from '../../src/define.ts'
-import { STALE_AFTER, ago, countText, isStale, leftText, span, taskListsOn, type TaskList } from './state.ts'
-
-const WORDS = { running: 'running', done: 'done', failed: 'failed' } as const
+import { STALE_AFTER, ago, isStale, span, taskListsOn, thousands, type TaskList } from './state.ts'
 
 /** How far, 0 to 1, or null without a count. */
 const fraction = (p: TaskList) => (p.n != null && p.total ? p.n / p.total : null)
 
-/** What a task list's toast says, and its time and bar. */
+/**
+ * What a task list's toast says, a card of two lines: its title (its plan's first heading, else its
+ * id) and the time since it moved; under it the count (`2/6`) and the step it is on, the step it
+ * stopped at with the note when it failed, or without a plan the note.
+ */
 function toastOf(
   p: TaskList,
   now: number,
   staleAfter: number,
-): { text: string } & Pick<ToastOptions, 'icon' | 'meta' | 'bar'> {
-  const what = p.state === 'running' ? countText(p) || p.note : p.note || WORDS[p.state]
-  const icon = p.state === 'done' ? '✓' : p.state === 'failed' ? '✗' : undefined
-  const text = `${p.id}${what ? ` · ${what}` : ''}`
-  if (p.state !== 'running')
+): { text: string } & Pick<ToastOptions, 'icon' | 'meta' | 'bar' | 'sub'> {
+  const text = p.plan?.title || p.id
+  const lead = p.n != null && p.total != null ? `${thousands(p.n)}/${thousands(p.total)}` : undefined
+  const since = ago(now - Date.parse(p.ts))
+  if (p.state === 'done')
     return {
       text,
-      icon,
-      meta: ago(now - Date.parse(p.ts)),
-      bar: { value: 1, tone: p.state === 'done' ? 'good' : 'bad' },
+      icon: '✓',
+      meta: since,
+      sub: { lead, text: p.plan && p.total != null ? `all ${p.total} steps done` : p.note || 'done', tone: 'good' },
+      bar: { value: 1, tone: 'good' },
+    }
+  if (p.state === 'failed')
+    return {
+      text,
+      icon: '✗',
+      meta: since,
+      sub: { lead, text: [p.plan?.step, p.note].filter(Boolean).join(': ') || 'failed', tone: 'bad' },
+      bar: { value: 1, tone: 'bad' },
     }
   const stale = isStale(p, now, staleAfter)
   return {
     text,
-    meta: stale ? `no update ${span(now - Date.parse(p.ts))}` : leftText(p, now) || ago(now - Date.parse(p.ts)),
+    meta: stale ? `no update ${span(now - Date.parse(p.ts))}` : since,
+    sub: { lead, text: p.plan ? (p.plan.step ?? '') : p.note },
     bar: { value: fraction(p), tone: 'accent' },
   }
 }
@@ -128,7 +140,7 @@ const mount: PluginMount = (_root: HTMLElement, page: PageHandle, api) => {
           toasts.delete(p.id)
         }, DONE_FOR)
       }
-      const { text, icon, meta, bar } = toastOf(p, now, staleAfter)
+      const { text, icon, meta, bar, sub } = toastOf(p, now, staleAfter)
       if (!toast) {
         toast = api.toast(text, {
           kind: 'quiet',
@@ -137,11 +149,12 @@ const mount: PluginMount = (_root: HTMLElement, page: PageHandle, api) => {
           order: -3,
           icon,
           meta,
+          sub,
           bar,
           onClick: () => clicked(p.id),
         })
         toasts.set(p.id, toast)
-      } else toast.update(text, { icon: icon ?? null, meta: meta ?? null, bar: bar ?? null })
+      } else toast.update(text, { icon: icon ?? null, meta: meta ?? null, sub: sub ?? null, bar: bar ?? null })
     }
     for (const [id, toast] of toasts)
       if (!byId.has(id)) {

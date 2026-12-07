@@ -8,8 +8,7 @@
 // README.md; where each one stands is read from the log by state.ts, here, on the command line and in
 // the browser alike.
 //
-// The server watches the log for task lists gone stale (past their ETA, or without an update for a
-// while) and nudges the agent that last moved one: a `task:stale` event, handed out like an answer,
+// The server watches the log for task lists gone stale (without an update for a while) and nudges the agent that last moved one: a `task:stale` event, handed out like an answer,
 // so a channel pushes it and a `listen --wait` returns with it.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -96,7 +95,7 @@ export default function task(options: TaskOptions = {}): Plugin {
     events: {
       [UPDATE]: {
         description:
-          'a task list moved (`workpad task move`, `done`, `failed`, `tick`): `{ id, n, total, note, eta, state }`, `n` and `total` null without a count, `eta` seconds from it, `state` running, done or failed',
+          'a task list moved (`workpad task move`, `done`, `failed`, `tick`): `{ id, n, total, note, state, plan }`, `n` and `total` null without a count, `state` running, done or failed, `plan` `{ title, step }` with a plan: its first heading and the first step not ticked',
       },
       [PLAN]: {
         description:
@@ -152,17 +151,16 @@ export default function task(options: TaskOptions = {}): Plugin {
     commands: {
       move: {
         description:
-          'move a task list on a page, named by an id of your choosing: how far (`287/1413`), a note, and `--eta`. With a plan (`task new`) its count is the ticked steps. Appends an event; the page is left as it is',
+          'move a task list on a page, named by an id of your choosing: how far (`287/1413`) and a note. With a plan (`task new`) its count is the ticked steps. Appends an event; the page is left as it is',
         args: '<page|file> <id> [<n>/<total>] "<note>"',
-        options: { eta: { type: 'string?', value: 'time', description: 'the time left: 20m, 90s, 1h30m' } },
         run(ctx) {
-          const { page, id, rest } = target(ctx, 'workpad task move <page> <id> [<n>/<total>] "<note>" [--eta 20m]')
+          const { page, id, rest } = target(ctx, 'workpad task move <page> <id> [<n>/<total>] "<note>"')
           // with a plan, the count is its ticked steps: a count given is left out
           if (planOf(read(ctx.eventsFile).events, page, id) && parseCount(rest[0]!)) {
             console.error(`workpad: ${id} has a plan: its count is the ticked steps, not ${rest[0]}`)
             rest.shift()
           }
-          move(ctx, page, id, parseMove(rest, (ctx.options.eta as string | undefined) ?? null))
+          move(ctx, page, id, parseMove(rest))
         },
       },
       done: end('done'),
@@ -207,11 +205,6 @@ export default function task(options: TaskOptions = {}): Plugin {
             description:
               'the after-action reflection: **Happened:**, **Why different:** and **Next:**; a file, or - for standard input',
           },
-          eta: {
-            type: 'string?',
-            value: 'time',
-            description: 'the time left, as `workpad task move` takes it: 20m, 90s, 1h30m',
-          },
         },
         run(ctx) {
           const usage = 'workpad task tick <page> <id> <title> --reflection <file|->'
@@ -244,8 +237,7 @@ export default function task(options: TaskOptions = {}): Plugin {
             'cli',
             ctx.agent,
           )
-          const data = parseMove([`ticked ${step.title}`], (ctx.options.eta as string | undefined) ?? null)
-          move(ctx, page, id, data)
+          move(ctx, page, id, parseMove([`ticked ${step.title}`]))
           const open = openLines(taskOf(read(ctx.eventsFile).events, page, id)!.text)
           console.log(
             open.length
@@ -277,9 +269,11 @@ export default function task(options: TaskOptions = {}): Plugin {
  */
 function move(ctx: CommandContext, page: string, id: string, data: Record<string, unknown>) {
   const before = read(ctx.eventsFile).events
-  // with a plan, its count is the ticked steps
+  // with a plan, its count is the ticked steps, and it says its title and the step it is on
   const steps = taskOf(before, page, id)
-  const counted = steps ? { ...data, n: steps.n, total: steps.total } : data
+  const counted = steps
+    ? { ...data, n: steps.n, total: steps.total, plan: { title: steps.title, step: steps.step } }
+    : data
   const event = appendEvent(ctx.eventsFile, { page, type: UPDATE, data: { id, ...counted } }, 'cli', ctx.agent)
   // moving it answers the nudges about it
   for (const e of openNudges(before, page, id, handledIds(before))) handle(ctx.eventsFile, e, ctx.agent)

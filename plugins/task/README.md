@@ -6,17 +6,19 @@ list on a page that isn't its own. Nothing goes in the page's text: the id
 is a name of your choosing for the piece of work.
 
 ```sh
-workpad task move goldens probe 287/1413 "captures 3 and 4" --eta 20m
+workpad task move goldens probe 287/1413 "captures 3 and 4"
 workpad task move goldens probe "building the stack"        # no count
 workpad task move goldens probe 1413/1413 "all 287 checked" # n = total: done
 workpad task done goldens probe "all 287 checked"
 workpad task failed goldens probe "Docker ran out of disk"
 ```
 
-On its page it is a card in the corner's stack, like a toast: its id, the
-count (or the note, without one), the time left (`--eta`, else from the rate
-so far) or how long ago it moved, and its bar a thin line along the bottom.
-It is there while the work runs; a done one stays a few seconds, a failed
+On its page it is a small card in the corner's stack, like a toast, of two
+lines. The first has its title (its plan's first heading, else its id) and
+how long ago it moved; the second the count (`2/6`, `287/1413`) and, with a
+plan, the step it is on, else the note. Done, it says ✓ and that every step
+is done; failed, ✗ and the step it stopped at with the note. Its bar is a
+thin line along the bottom. It is there while the work runs; a done one stays a few seconds, a failed
 one until the reader clicks it. `workpad status` lists the running ones,
 and the shared server's overview shows each page's on its card: a click on
 that line opens the page and lights its card up (`<page>#task:<id>`).
@@ -49,7 +51,7 @@ its time and author are the event's. The reflection is required, with three
 parts, each a line: **Happened:** what was done and its numbers, **Why
 different:** where it went otherwise than planned, and **Next:** what that
 changes. A step ticked already is refused. Then it moves the task list with
-the new count (`--eta` as `workpad task move` takes it), and prints the
+the new count, and prints the
 steps still open, to re-plan by. Ticking the last step doesn't end the task
 list: `workpad task done <page> <id> "<note>"` does.
 
@@ -79,8 +81,8 @@ per piece of work. When the page talks about the work, say so in words
 ("the import runs; its task list is in the corner"): the card is not part
 of the text.
 
-**Stale:** a running task list past its ETA, or without an update for 15
-minutes, is stale: its card says how long it has had no update. The server
+**Stale:** a running task list without an update for 15 minutes is
+stale: its card says how long it has had no update. The server
 then nudges the agent that last moved it, once, and again at most every 15
 minutes while it stays stale: a `task:stale` event, handed out like an
 answer (a channel pushes it, `workpad listen --wait` returns with it, the

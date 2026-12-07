@@ -31,6 +31,12 @@ What changed for you in each release: as the person reading pages, and as the ag
   gone. `workpad task new` and `task tick` take the page first now: `task new <page> <id>`,
   `task tick <page> <id> "<title>"`. `workpad migrate` lists the tasks files left, and `--write`
   turns each into a plan and its ticks on the page its task list last moved on, then removes it.
+- **A task list's toast is a small card of two lines, and has no ETA.** The first line is its
+  title (its plan's first heading, else its id) and how long ago it moved; the second its count
+  (`2/6`) and the step it is on, or the note without a plan; done or failed, a ✓ or ✗, and the
+  step it stopped at. `--eta` is gone from `workpad task move` and `task tick` (passing it is an
+  error), and nothing shows a time left any more: not the toast, the overview or `workpad
+  status`. A task list is stale only when it has had no update for 15 minutes.
 - **A chat maximizes instead of going into focus.** The four-arrow button in a chat's bar is now
   called Maximize the chat, and Restore the chat while the chat fills the view.
 - **A chat is folded, as it is, or maximized, never two at once.** Folding a maximized chat, by its

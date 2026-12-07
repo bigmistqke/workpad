@@ -7,7 +7,7 @@
 // adds a ✕ that runs it and closes the toast. A toast stays short: what more there is to say goes in
 // `details`, which a ▸ unfolds under it; unfolded, it doesn't go by itself until folded again. Their look is the core's (server.ts), in the page's
 // theme colours.
-import type { Toast, ToastBar, ToastOptions } from '../define.ts'
+import type { Toast, ToastBar, ToastOptions, ToastSub } from '../define.ts'
 import { CLOSE_ICON } from '../icons.ts'
 
 let box: HTMLElement | null = null
@@ -36,6 +36,7 @@ export function createToast() {
       details,
       icon,
       meta,
+      sub,
       bar,
       title,
       label: called,
@@ -96,7 +97,26 @@ export function createToast() {
       barEl.style.setProperty('--wp-toast-bar', to.value == null ? '' : `${Math.max(0, Math.min(1, to.value)) * 100}%`)
       if (!barEl.isConnected) el.append(barEl)
     }
+    // a second line under it (a task list's count and step): the toast a card of two lines
+    let subEl: HTMLElement | null = null
+    const setSub = (to: ToastSub | null | undefined) => {
+      if (!to) {
+        subEl?.remove()
+        delete el.dataset.sub
+        delete el.dataset.tone
+        return
+      }
+      subEl ??= Object.assign(document.createElement('span'), { className: 'wp-toast-sub' })
+      const lead = to.lead
+        ? Object.assign(document.createElement('span'), { className: 'wp-toast-lead', textContent: to.lead })
+        : null
+      subEl.replaceChildren(...(lead ? [lead] : []), to.text ?? '')
+      el.dataset.sub = ''
+      el.dataset.tone = to.tone ?? 'accent'
+      if (!subEl.isConnected) (metaEl ?? label).after(subEl)
+    }
     setMeta(meta)
+    setSub(sub)
     setBar(bar)
     let more: HTMLElement | null = null
     let detail: HTMLElement | null = null
@@ -148,6 +168,7 @@ export function createToast() {
         words.data = iconEl?.parentNode === label ? ` ${next}` : next
         if (more && 'icon' in more) setIcon(more.icon)
         if (more && 'meta' in more) setMeta(more.meta)
+        if (more && 'sub' in more) setSub(more.sub)
         if (more && 'bar' in more) setBar(more.bar)
         if (more?.title !== undefined) el.title = more.title ?? ''
         if (more?.label !== undefined)

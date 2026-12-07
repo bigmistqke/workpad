@@ -245,7 +245,7 @@ you changed. The same holds for acting on an answer: when a step is done or
 a decision made, the page says so.
 
 Work that takes more than a few minutes (a test run, a build) gets a
-task list: `workpad task move <file> <id> 287/1413 "note" --eta 20m`, ended
+task list: `workpad task move <file> <id> 287/1413 "note"`, ended
 with `workpad task done <file> <id> "note"` or `task failed`. It shows as a
 toast on its page and on the overview, with nothing to put in the page; a
 stale one nudges you (`workpad docs task`). Work in steps gets a plan:

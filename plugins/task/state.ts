@@ -2,14 +2,18 @@
 // nudges), the command line (`workpad task`, `workpad status`), the overview and the page in the
 // browser all read the same thing.
 //
-// A task list is the latest `task:update` of its page and id: `{ id, n, total, note, eta, state }`.
+// A task list is the latest `task:update` of its page and id: `{ id, n, total, note, state, plan }`.
 // A run starts at the first update after the last that ended one (done or failed), so a task list
-// moved again after it ended runs again. It is stale while it runs and is past its ETA, or has had
-// no update for STALE_AFTER; then the server appends a `task:stale` nudge for the agent that
+// moved again after it ended runs again. It is stale while it runs and has had no update for
+// STALE_AFTER; then the server appends a `task:stale` nudge for the agent that
 // last moved it, once, and again at most every NUDGE_EVERY while it stays stale.
 import type { WpEvent } from '../../src/define.ts'
 
-/** The event `workpad task move`, `done` and `failed` append: `{ id, n, total, note, eta, state }`. */
+/**
+ * The event `workpad task move`, `done`, `failed` and `tick` append: `{ id, n, total, note, state,
+ * plan }`, `plan` `{ title, step }` when the task list has a plan (tasks.ts): its first heading and
+ * the step it is on, the first not ticked.
+ */
 export const UPDATE = 'task:update'
 /**
  * The server's nudge to the agent that last moved a stale task list: `{ id, to, nudge, since, at }`,
@@ -36,14 +40,12 @@ export interface TaskList {
   total: number | null
   note: string
   state: TaskState
-  /** the time left the agent gave (`--eta`), in seconds from `ts`; null without one */
-  eta: number | null
+  /** from its plan, when it has one: its title (the first heading) and the step it is on, each or null */
+  plan: { title: string | null; step: string | null } | null
   /** when it last moved: the latest update's time */
   ts: string
   /** when its run started: the first update after the last one that ended a run */
   started: string
-  /** the first update with a count in this run, for a rate when no ETA was given */
-  first: { n: number; ts: string } | null
   /** the agent that last moved it, when the command line knew */
   by: string | null
   /** the latest update's id */
@@ -66,32 +68,11 @@ export function parseCount(s: string): { n: number; total: number } | null {
   return { n, total }
 }
 
-/** `20m`, `90s`, `1h30m`, `2h`; a bare number is minutes. Seconds, or null when it isn't one. */
-export function parseDuration(s: string): number | null {
-  const t = s.trim().toLowerCase()
-  if (/^\d+(\.\d+)?$/.test(t)) return Math.round(Number(t) * 60)
-  const re = /(\d+(?:\.\d+)?)\s*(h|hr|hours?|m|min|mins|minutes?|s|sec|secs|seconds?)/gy
-  let total = 0
-  let at = 0
-  let m: RegExpExecArray | null
-  while ((m = re.exec(t))) {
-    const unit = m[2]![0]
-    total += Number(m[1]) * (unit === 'h' ? 3600 : unit === 'm' ? 60 : 1)
-    at = re.lastIndex
-    while (t[at] === ' ') at++
-    re.lastIndex = at
-  }
-  return at === t.length && at > 0 ? Math.round(total) : null
-}
-
 /**
  * What `workpad task move <page> <id> …` says, after the page and id: how far (`287/1413`, optional)
  * and a note; the update's data, or why not. A count at its total is done.
  */
-export function parseMove(
-  args: string[],
-  eta?: string | null,
-): { n: number | null; total: number | null; note: string; state: TaskState; eta: number | null } {
+export function parseMove(args: string[]): { n: number | null; total: number | null; note: string; state: TaskState } {
   const [first, ...rest] = args
   if (first === undefined) throw new Error('say how far: `<n>/<total> "<note>"` or `"<note>"`')
   if (first === 'done' || first === 'failed')
@@ -107,12 +88,7 @@ export function parseMove(
     words = rest
     if (n === total) state = 'done'
   }
-  let seconds: number | null = null
-  if (eta != null && eta !== '') {
-    seconds = parseDuration(eta)
-    if (seconds == null) throw new Error(`--eta ${eta}: a time such as 20m, 90s or 1h30m`)
-  }
-  return { n, total, note: words.join(' ').trim(), state, eta: state === 'running' ? seconds : null }
+  return { n, total, note: words.join(' ').trim(), state }
 }
 
 /** What `workpad task done|failed <page> <id> "<note>"` says: the update's data. */
@@ -121,10 +97,10 @@ export const ended = (state: 'done' | 'failed', args: string[]) => ({
   total: null,
   note: args.join(' ').trim(),
   state,
-  eta: null,
 })
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+const str = (v: unknown): string | null => (typeof v === 'string' && v ? v : null)
 
 /**
  * Every task list in the log, by page and id (keyOf), each as its latest update says, with its run's
@@ -145,7 +121,7 @@ export function taskListsOf(events: WpEvent[]): Map<string, TaskList> {
     // a new run after one ended
     const fresh = !before || before.state !== 'running'
     const started = fresh ? e.ts : before.started
-    const first = fresh ? null : before.first
+    const plan = d.plan && typeof d.plan === 'object' ? (d.plan as Record<string, unknown>) : null
     out.set(key, {
       page: e.page,
       id,
@@ -153,10 +129,9 @@ export function taskListsOf(events: WpEvent[]): Map<string, TaskList> {
       total,
       note: typeof d.note === 'string' ? d.note : '',
       state,
-      eta: num(d.eta),
+      plan: plan && { title: str(plan.title), step: str(plan.step) },
       ts: e.ts,
       started,
-      first: first ?? (n != null ? { n, ts: e.ts } : null),
       by: e.by ?? null,
       event: e.id,
     })
@@ -173,25 +148,9 @@ export const taskListsOn = (events: WpEvent[], page: string): TaskList[] => [
 export const running = (events: WpEvent[]): TaskList[] =>
   [...taskListsOf(events).values()].filter(p => p.state === 'running').sort((a, b) => b.ts.localeCompare(a.ts))
 
-/**
- * Milliseconds left, as the agent said (`--eta`), else as the rate since the run's first count
- * says; null when neither can tell. Below zero: past it.
- */
-export function timeLeft(p: TaskList, now: number): number | null {
-  if (p.state !== 'running') return null
-  const at = Date.parse(p.ts)
-  if (p.eta != null) return at + p.eta * 1000 - now
-  if (p.n == null || p.total == null || !p.first || p.n <= p.first.n) return null
-  const rate = (p.n - p.first.n) / (at - Date.parse(p.first.ts))
-  if (!(rate > 0)) return null
-  return at + (p.total - p.n) / rate - now
-}
-
-/** Is it stale at `now`: running, and past the ETA it was given, or without an update for `after`? */
+/** Is it stale at `now`: running, and without an update for `after`? */
 export function isStale(p: TaskList, now: number, after = STALE_AFTER): boolean {
-  if (p.state !== 'running') return false
-  if (now - Date.parse(p.ts) >= after) return true
-  return p.eta != null && Date.parse(p.ts) + p.eta * 1000 < now
+  return p.state === 'running' && now - Date.parse(p.ts) >= after
 }
 
 // ---- words ------------------------------------------------------------------------------------
@@ -217,23 +176,13 @@ export function span(ms: number): string {
 /** `just now`, `40 s ago`, `2 min ago`. */
 export const ago = (ms: number) => (ms < 10_000 ? 'just now' : `${span(ms)} ago`)
 
-/** `~20 min left`, or '' when it can't tell or is past it. */
-export function leftText(p: TaskList, now: number): string {
-  const left = timeLeft(p, now)
-  return left == null || left <= 0 ? '' : `~${span(left)} left`
-}
-
-/** The line a task list is in words: `probe 287 / 1,413 · captures 3 and 4 · ~20 min left · 2 min ago`. */
+/** The line a task list is in words: `probe 287 / 1,413 · captures 3 and 4 · 2 min ago`. */
 export function line(p: TaskList, now: number): string {
   const parts = [[p.id, countText(p)].filter(Boolean).join(' ')]
   if (p.state !== 'running') parts.push(p.state)
   if (p.note) parts.push(p.note)
   if (isStale(p, now)) parts.push(`no update for ${span(now - Date.parse(p.ts))}`)
-  else {
-    const left = leftText(p, now)
-    if (left) parts.push(left)
-    parts.push(ago(now - Date.parse(p.ts)))
-  }
+  else parts.push(ago(now - Date.parse(p.ts)))
   return parts.join(' · ')
 }
 
@@ -249,9 +198,7 @@ export interface Nudge {
 /** The nudge for a stale task list, in words: what is stale, and what to run. */
 export function nudgeText(p: TaskList, now: number): string {
   const how = [countText(p), p.note].filter(Boolean).join(', ')
-  return `${p.id} has had no update for ${span(now - Date.parse(p.ts))}${how ? ` (${how})` : ''}${
-    isStale(p, now) && p.eta != null && now - Date.parse(p.ts) < STALE_AFTER ? ', past its ETA' : ''
-  } → workpad task move ${p.page} ${p.id} …, or task done/failed`
+  return `${p.id} has had no update for ${span(now - Date.parse(p.ts))}${how ? ` (${how})` : ''} → workpad task move ${p.page} ${p.id} …, or task done/failed`
 }
 
 /**

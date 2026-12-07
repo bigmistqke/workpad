@@ -59,19 +59,27 @@ test(
     const cardOf = (id: string) => page.locator(`.wp-toasts [data-toast=task-${id}]`)
     const textOf = (id: string) => cardOf(id).locator('.wp-toast-text').innerText()
     const metaOf = (id: string) => cardOf(id).locator('.wp-toast-meta').innerText()
+    // the second line: its lead (the count) and its words
+    const subOf = (id: string) =>
+      cardOf(id)
+        .locator('.wp-toast-sub')
+        .evaluate(el => [el.querySelector('.wp-toast-lead')?.textContent ?? null, el.lastChild?.textContent ?? ''])
     await still()
     assert.equal(await page.locator('[data-toast^=task-]').count(), 0, 'no card before any update')
     assert.equal(await page.locator('.wp-progress').count(), 0, 'nothing of it in the text')
 
-    // running, with a count and an ETA: live, without a reload
+    // running, with a count: live, without a reload. Its id and the time on the first line, the
+    // count and the note on the second
     const as = { WORKPAD_AGENT: 'agent-probe' }
-    const said = proj.cliWith(as, 'task', 'move', 'goldens', 'probe', '287/1413', 'captures 3 and 4', '--eta', '20m')
-    assert.match(said, /goldens: probe 287 \/ 1,413 · captures 3 and 4 · ~20 min left/)
+    const said = proj.cliWith(as, 'task', 'move', 'goldens', 'probe', '287/1413', 'captures 3 and 4')
+    assert.match(said, /goldens: probe 287 \/ 1,413 · captures 3 and 4 · just now/)
     const card = cardOf('probe')
     await card.waitFor()
     assert.equal(await card.getAttribute('data-kind'), 'quiet')
-    assert.equal(await textOf('probe'), 'probe · 287 / 1,413')
-    assert.equal(await metaOf('probe'), '~20 min left')
+    assert.equal(await textOf('probe'), 'probe')
+    assert.equal(await metaOf('probe'), 'just now')
+    assert.deepEqual(await subOf('probe'), ['287/1,413', 'captures 3 and 4'])
+    assert.equal(await card.evaluate(el => getComputedStyle(el).borderRadius), '12px', 'a card, not a pill')
     const filled = await card.locator('.wp-toast-bar span').evaluate(el => {
       const bar = el.parentElement!.getBoundingClientRect().width
       return Math.round((el.getBoundingClientRect().width / bar) * 100)
@@ -95,14 +103,16 @@ test(
     // without a count: the note, and a bar going along
     proj.cliWith(as, 'task', 'move', 'goldens', 'build', 'building the stack')
     await cardOf('build').waitFor()
-    assert.equal(await textOf('build'), 'build · building the stack')
+    assert.equal(await textOf('build'), 'build')
+    assert.deepEqual(await subOf('build'), [null, 'building the stack'])
     assert.notEqual(await cardOf('build').locator('.wp-toast-bar').getAttribute('data-indeterminate'), null)
 
     // failed: stays until clicked
     proj.cliWith(as, 'task', 'failed', 'goldens', 'disk', 'Docker ran out of disk')
     await until('the copy failed', async () =>
-      (await cardOf('disk').count()) && (await textOf('disk')) === '✗ disk · Docker ran out of disk' ? true : null,
+      (await cardOf('disk').count()) && (await textOf('disk')) === '✗ disk' ? true : null,
     )
+    assert.deepEqual(await subOf('disk'), [null, 'Docker ran out of disk'])
     assert.equal(await cardOf('disk').locator('.wp-toast-bar').getAttribute('data-tone'), 'bad')
     await shot(page, 'corner-failed')
     await cardOf('disk').click()
@@ -110,7 +120,8 @@ test(
 
     // done: the card says so for a few seconds, then leaves the stack
     proj.cliWith(as, 'task', 'done', 'goldens', 'probe', 'all 287 checked')
-    await until('the done card', async () => (await textOf('probe')) === '✓ probe · all 287 checked')
+    await until('the done card', async () => (await textOf('probe')) === '✓ probe')
+    assert.deepEqual(await subOf('probe'), [null, 'all 287 checked'])
     assert.equal(await card.locator('.wp-toast-bar').getAttribute('data-tone'), 'good')
     assert.equal(await page.locator('#wp-bar [data-toast]').count(), 0, 'not in the bar')
     await until('the done card leaves the stack', async () => (await card.count()) === 0, 15000)
@@ -137,8 +148,25 @@ test(
     assert.match(proj.cliWith(as, 'status'), /running:\n {2}goldens: build · building the stack · .+ \(you\)\n/)
     // moving it answers the nudge, and its card moves on
     proj.cliWith(as, 'task', 'move', 'goldens', 'build', '3/10', 'images')
-    await until('the build moving again', async () => (await textOf('build')) === 'build · 3 / 10')
+    await until('the build moving again', async () => (await subOf('build'))[0] === '3/10')
+    assert.deepEqual(await subOf('build'), ['3/10', 'images'])
     assert.doesNotMatch(await metaOf('build'), /no update/)
+
+    // with a plan: its title on the first line, the count and the step it is on under it
+    const plan = path.join(proj.dir, 'plan.md')
+    fs.writeFileSync(
+      plan,
+      '# Faster tests\n\n:::timeline\n- [ ] Baseline\n- [ ] Setup in-process\n- [ ] The slowest 15\n:::\n',
+    )
+    const reflection = path.join(proj.dir, 'reflection.md')
+    fs.writeFileSync(reflection, '**Happened:** timed it.\n**Why different:** it was not.\n**Next:** setup.\n')
+    proj.cliWith(as, 'task', 'new', 'goldens', 'faster', '--file', plan)
+    proj.cliWith(as, 'task', 'tick', 'goldens', 'faster', 'Baseline', '--reflection', reflection)
+    await cardOf('faster').waitFor()
+    assert.equal(await textOf('faster'), 'Faster tests')
+    assert.equal(await metaOf('faster'), 'just now')
+    assert.deepEqual(await subOf('faster'), ['1/3', 'Setup in-process'])
+    await shot(page, 'corner-plan')
     assert.deepEqual(errors, [])
   },
 )
@@ -186,7 +214,7 @@ test(
       {
         page: 'goldens',
         type: 'task:update',
-        data: { id: 'probe', n: 287, total: 1413, note: 'captures 3 and 4', state: 'running', eta: 1200 },
+        data: { id: 'probe', n: 287, total: 1413, note: 'captures 3 and 4', state: 'running' },
       },
       'cli',
       'agent-probe',
@@ -203,7 +231,10 @@ test(
     ])
     // across the whole row, so a pills column beside the title doesn't cut its note short
     assert.deepEqual(
-      await card.locator('.wp-board-task').first().evaluate(e => [getComputedStyle(e).gridColumnStart, getComputedStyle(e).gridColumnEnd]),
+      await card
+        .locator('.wp-board-task')
+        .first()
+        .evaluate(e => [getComputedStyle(e).gridColumnStart, getComputedStyle(e).gridColumnEnd]),
       ['1', '-1'],
     )
     assert.equal(await card.locator('.wp-board-task-bar > span').getAttribute('style'), 'width:20.3%')
@@ -243,7 +274,12 @@ test(
       'cli',
       'agent-probe',
     )
-    appendEvent(events, { page: 'goldens', type: 'task:update', data: { id: 'build', note: 'built', state: 'done' } }, 'cli', 'agent-build')
+    appendEvent(
+      events,
+      { page: 'goldens', type: 'task:update', data: { id: 'build', note: 'built', state: 'done' } },
+      'cli',
+      'agent-build',
+    )
     await tab.reload()
     await tab.locator('.wp-board-card', { hasText: 'Goldens' }).first().waitFor()
     assert.equal(await tab.locator('.wp-board-task').count(), 0)
