@@ -10,7 +10,8 @@ test('forge: a config names the repository of a folder without a remote', { time
     pages: { p: '# Decisions\n\n## A form answer of its own (#4774)\n\nSee !12.\n' },
   })
   t.after(() => proj.close())
-  const html = await (await fetch(proj.url('p'))).text()
+  // (each block's version, data-wp-version, left out: what is asked here is the heading's own HTML)
+  const html = (await (await fetch(proj.url('p'))).text()).replace(/ data-wp-version="[^"]*"/g, '')
   assert.doesNotMatch(html, /wp-error/)
   assert.match(
     html,
