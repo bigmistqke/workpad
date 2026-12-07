@@ -20,6 +20,10 @@ export const UPDATE = 'task:update'
  * `at` when it was due (the clock the server goes by, which a test sets).
  */
 export const STALE = 'task:stale'
+/** A task list's plan: `{ id, text }`, the markdown of its steps. The latest of its page and id is the plan. */
+export const PLAN = 'task:plan'
+/** A step of a task list ticked: `{ id, step, reflection }`, `step` the step's title as the plan has it. */
+export const TICK = 'task:tick'
 
 /** Who the server's nudges say they are by (their `by`): no agent, so every agent is handed them. */
 export const NUDGER = 'workpad'

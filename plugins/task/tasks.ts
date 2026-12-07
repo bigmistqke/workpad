@@ -9,10 +9,9 @@
 import { parseMarkdown, titleText, type MdNode } from '../../src/pages/markdown.ts'
 import type { WpEvent } from '../../src/define.ts'
 
-/** A task list's plan: `{ id, text }`, the markdown of its steps. The latest of its page and id is the plan. */
-export const PLAN = 'task:plan'
-/** A step of a task list ticked: `{ id, step, reflection }`, `step` the step's title as the plan has it. */
-export const TICK = 'task:tick'
+// the event types, in state.ts: the browser reads them without the markdown parser
+import { PLAN, TICK } from './state.ts'
+export { PLAN, TICK }
 
 export interface Step {
   /** the title line's words: without its marker, its box and its `:when` */
