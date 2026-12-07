@@ -3,7 +3,7 @@
 // never chose.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { browser, project, still, until } from './project.ts'
 
 test('the questions pill never puts the keyboard on a button: Space after it sends nothing', { timeout: 60000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
@@ -31,7 +31,7 @@ test('the questions pill never puts the keyboard on a button: Space after it sen
   )
   await page.keyboard.press('Space')
   await page.keyboard.press('Enter')
-  await page.waitForTimeout(500)
+  await still()
   assert.deepEqual(
     proj.events().filter(e => e.type === 'drop'),
     [],

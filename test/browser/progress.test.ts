@@ -14,7 +14,7 @@ import type { AddressInfo } from 'node:net'
 import type { Locator, Page } from 'playwright'
 import { createHub } from '../../src/hub.ts'
 import { appendEvent } from '../../src/events.ts'
-import { browser, project, until } from './project.ts'
+import { browser, project, still, until } from './project.ts'
 
 const SHOTS = process.env.PROGRESS_SHOTS
 const shot = async (page: Page, name: string, selector?: string) => {
@@ -59,7 +59,7 @@ test(
     const cardOf = (id: string) => page.locator(`.wp-toasts [data-toast=progress-${id}]`)
     const textOf = (id: string) => cardOf(id).locator('.wp-toast-text').innerText()
     const metaOf = (id: string) => cardOf(id).locator('.wp-toast-meta').innerText()
-    await page.waitForTimeout(300)
+    await still()
     assert.equal(await page.locator('[data-toast^=progress-]').count(), 0, 'no card before any update')
     assert.equal(await page.locator('.wp-progress').count(), 0, 'nothing of it in the text')
 
@@ -81,11 +81,11 @@ test(
 
     // the card stays while it runs, wherever the page is scrolled; a click leaves it there
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
-    await page.waitForTimeout(300)
+    await still()
     assert.ok(await card.isVisible(), 'there at the page’s end')
     await shot(page, 'corner-running')
     await card.click()
-    await page.waitForTimeout(300)
+    await still()
     assert.ok(await card.isVisible(), 'a running one stays after the click')
 
     // a link to it lights it up
@@ -116,7 +116,7 @@ test(
     await until('the done card leaves the stack', async () => (await card.count()) === 0, 15000)
     await page.reload()
     await cardOf('build').waitFor()
-    await page.waitForTimeout(300)
+    await still()
     assert.equal(await card.count(), 0, 'once gone, it stays away')
     assert.equal(await cardOf('disk').count(), 0, 'a failed one clicked away stays away')
 
@@ -126,7 +126,7 @@ test(
     await shot(page, 'corner-stale')
     const nudges = () => proj.events().filter(e => e.type === 'progress:stale' && e.data.id === 'build')
     await until('the nudge', () => nudges().length === 1)
-    await page.waitForTimeout(1500)
+    await still()
     assert.equal(nudges().length, 1, 'once, not again within the 15 minutes')
     assert.equal(nudges()[0]!.data.to, 'agent-probe')
     // handed out like an answer to the agent's listen, which ends with it

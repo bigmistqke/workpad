@@ -4,7 +4,7 @@
 // updates.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, folded, project, until } from './project.ts'
+import { browser, folded, project, scrollList, steady, still, until } from './project.ts'
 
 const say = (proj: Awaited<ReturnType<typeof project>>, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
@@ -49,7 +49,7 @@ test(
     const wheel = async () => {
       await page.mouse.move(box.x + box.width / 2, box.y + 10)
       await page.mouse.wheel(0, -150)
-      await page.waitForTimeout(300)
+      await still()
     }
     const y0 = await page.evaluate(() => scrollY)
     await wheel()
@@ -63,10 +63,10 @@ test(
     const lastBubble = (await win.locator('.wp-chat-message .wp-chat-bubble').last().boundingBox())!
     const listBox = (await scroller.boundingBox())!
     await page.mouse.move(lastBubble.x + 5, lastBubble.y + 5)
-    await page.waitForTimeout(100)
+    await still()
     assert.equal(await colour(), muted, 'a bubble does not light it')
     await page.mouse.move(listBox.x + listBox.width - 6, lastBubble.y + 5)
-    await page.waitForTimeout(100)
+    await still()
     const text = await page.evaluate(() => getComputedStyle(document.body).color)
     assert.equal(await colour(), muted, 'the background does not light it')
     await page.mouse.move(5, 5)
@@ -95,7 +95,7 @@ test(
     assert.equal(await button.getAttribute('aria-label'), 'Unfocus the chat')
     assert.equal(await overflow(), 'auto')
     assert.equal(await win.getAttribute('data-wp-focus'), '')
-    await page.waitForTimeout(500)
+    await steady('the page scrolled to the chat', () => page.evaluate(() => scrollY))
     const y1 = await page.evaluate(() => scrollY)
     const top0 = await scroller.evaluate(s => s.scrollTop)
     // the whole chat is in view: under the header, its box above the bar
@@ -116,31 +116,31 @@ test(
     assert.ok(grown > cappedHeight, 'the list grew')
     // in focus: the accent, white while the button is hovered, the accent again away
     await win.locator('textarea').hover() // inside the chat, off its background
-    await page.waitForTimeout(100)
+    await steady('the colours settled', colour)
     const accent = await page.evaluate(
       () => getComputedStyle(document.querySelector('.wp-chat-window[data-wp-focus] [data-wp-chat-focus]')!).color,
     )
     assert.notEqual(accent, text, 'accent in focus')
     await button.hover()
-    await page.waitForTimeout(100)
+    await until('white over the button', async () => ((await colour()) === text ? true : null))
     assert.equal(await colour(), text, 'hovering the button in focus: white')
     await win.locator('textarea').hover()
-    await page.waitForTimeout(100)
+    await until('the accent away', async () => ((await colour()) === accent ? true : null))
     assert.equal(await colour(), accent, 'away: the accent')
     const now = (await scroller.boundingBox())!
     await page.mouse.move(now.x + now.width / 2, now.y + 20)
     await page.mouse.wheel(0, -150)
-    await page.waitForTimeout(300)
+    await until('the chat scrolled', async () => ((await scroller.evaluate(s => s.scrollTop)) < top0 ? true : null))
     assert.ok((await scroller.evaluate(s => s.scrollTop)) < top0, 'the chat scrolled')
     assert.equal(await page.evaluate(() => scrollY), y1, 'not the page')
     // while on the page stays: the wheel at the chat's end, and over the page's text
     await scroller.evaluate(s => (s.scrollTop = 0))
     await page.mouse.wheel(0, -300)
-    await page.waitForTimeout(300)
+    await still()
     assert.equal(await page.evaluate(() => scrollY), y1, 'the chat at its top: the page not moved')
     await page.mouse.move(20, 300)
     await page.mouse.wheel(0, 300)
-    await page.waitForTimeout(300)
+    await still()
     assert.equal(await page.evaluate(() => scrollY), y1, 'the wheel over the page text: not moved')
     // the scrollbar is flush with the window's inner right edge
     const edge = await win.evaluate((w: HTMLElement) => {
@@ -187,9 +187,9 @@ test(
     await until('shown at the newest', async () => ((await gap()) < 2 ? true : null))
     // sent and confirmed, then read back up
     await until('sent', () => proj.events().find(e => e.data?.text === 'my own') ?? null)
-    await page.waitForTimeout(500)
-    await scroller.evaluate(s => (s.scrollTop = 300))
-    await page.waitForTimeout(100)
+    await steady('the list settled', () => scroller.evaluate(s => s.scrollHeight))
+    await scrollList(scroller, 300)
+    await still()
 
     // the button turns it off, the messages where they were; the keyboard does too
     assert.equal(await scroller.evaluate(s => s.scrollTop), 300, 'not moved by the message')
@@ -207,7 +207,7 @@ test(
     const y2 = await page.evaluate(() => scrollY)
     await page.mouse.move(20, 300)
     await page.mouse.wheel(0, 200)
-    await page.waitForTimeout(300)
+    await until('the page scrolls again', async () => ((await page.evaluate(() => scrollY)) !== y2 ? true : null))
     assert.notEqual(await page.evaluate(() => scrollY), y2, 'the page scrolls again')
     await button.focus()
     await page.keyboard.press('Enter')
@@ -241,7 +241,7 @@ test('in focus, a chat keeps its height when the dock opens over it', { timeout:
   // the docked chat put back: the same height, it opens over the chat
   await page.locator('[data-wp-docked] .wp-dock-close').click()
   await page.locator('[data-wp-docked]').waitFor({ state: 'detached' })
-  await page.waitForTimeout(200)
+  await still()
   assert.equal(await height(), docked, 'the same height with the dock open or closed')
   assert.deepEqual(errors, [])
 })
@@ -263,16 +263,14 @@ test('a chat folded and unfolded shows its messages where they were', { timeout:
   const gap = () => scroller.evaluate(s => s.scrollHeight - s.scrollTop - s.clientHeight)
   await until('at the newest', async () => ((await gap()) < 2 ? true : null))
   // in the middle: folded and unfolded, the same place
-  await scroller.evaluate(s => (s.scrollTop = 250))
-  await page.waitForTimeout(100)
+  await scrollList(scroller, 250)
   await fold.click()
   await until('folded', async () => ((await folded(win)) || null))
   await fold.click()
   await until('unfolded', async () => (!(await folded(win)) || null))
   assert.equal(await scroller.evaluate(s => s.scrollTop), 250, 'where it was')
   // at the end: a message comes in while folded, and unfolded it is at the newest
-  await scroller.evaluate(s => (s.scrollTop = s.scrollHeight))
-  await page.waitForTimeout(100)
+  await scrollList(scroller, 'end')
   await fold.click()
   await until('folded', async () => ((await folded(win)) || null))
   say(proj, 'talk', 'while folded')
@@ -317,14 +315,14 @@ test('in focus, the page around the chat puts it back: a click, a link and Esc',
   // the page's margin, beside the text: white over it; a click on it ends the focus
   const spot = { x: 20, y: 400 }
   await page.mouse.move(spot.x, spot.y)
-  await page.waitForTimeout(100)
+  await until('white over the page', async () => ((await colour()) === text ? true : null))
   assert.equal(await colour(), text, 'over the page: white')
   await page.mouse.click(spot.x, spot.y)
   await until('unfocused', async () => ((await focused()) ? null : true))
   assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wp-chat-focused')), false)
   const y = await page.evaluate(() => scrollY)
   await page.mouse.wheel(0, 200)
-  await page.waitForTimeout(300)
+  await until('the page scrolls again', async () => ((await page.evaluate(() => scrollY)) !== y ? true : null))
   assert.notEqual(await page.evaluate(() => scrollY), y, 'the page scrolls again')
 
   // Esc
@@ -494,13 +492,13 @@ test(
     const muted = await colour()
     assert.notEqual(muted, text)
     await bar.locator('.wp-window-title').hover()
-    await page.waitForTimeout(100)
+    await until('lit over the title', async () => ((await colour()) === text ? true : null))
     assert.equal(await colour(), text, 'over the title: lit')
     await bar.locator('[data-wp-dock]').hover()
-    await page.waitForTimeout(100)
+    await until('only the button hovered lit', async () => ((await colour()) === muted ? true : null))
     assert.equal(await colour(), muted, 'over another button: only that one')
     await chevron.hover()
-    await page.waitForTimeout(100)
+    await until('lit over the chevron', async () => ((await colour()) === text ? true : null))
     assert.equal(await colour(), text, 'over the chevron itself')
     assert.deepEqual(errors, [])
   },
@@ -554,7 +552,7 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   const list0 = await top()
   const y0 = await page.evaluate(() => scrollY)
   await page.mouse.wheel(0, -150)
-  await page.waitForTimeout(300)
+  await until('the page scrolled', async () => ((await page.evaluate(() => scrollY)) !== y0 ? true : null))
   assert.notEqual(await page.evaluate(() => scrollY), y0, 'the page scrolled')
   assert.equal(await top(), list0, 'the list did not')
 
@@ -565,7 +563,7 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   const y1 = await page.evaluate(() => scrollY)
   await page.keyboard.down('Alt')
   await page.mouse.wheel(0, -200)
-  await page.waitForTimeout(300)
+  await until('the list scrolled up', async () => ((await top()) < list0 - 100 ? true : null))
   await page.keyboard.up('Alt')
   assert.ok((await top()) < list0 - 100, 'the list scrolled up')
   assert.equal(await page.evaluate(() => scrollY), y1, 'the page did not')
@@ -587,10 +585,11 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
     }, id)
   const before = await firstShown()
   await win.locator('[data-wp-chat-focus]').click()
-  await page.waitForTimeout(300)
+  await until('the same place in focus', async () => (before && (await shownAt(before)) ? true : null))
   assert.ok(before && (await shownAt(before)), 'the same place in focus')
   await win.locator('[data-wp-chat-focus]').click()
-  await page.waitForTimeout(300)
+  await until('out of focus', async () => ((await win.getAttribute('data-wp-focus')) === null ? true : null))
+  await steady('the page settled', () => page.evaluate(() => scrollY))
 
   // one gesture goes to one place: Alt let go mid-gesture (a trackpad's momentum goes on), the rest
   // still scrolls the list; a new gesture after a pause goes to the page
@@ -612,7 +611,7 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   // the hand again: it stopped the momentum, so its scroll comes after a pause; the page's
   await page.waitForTimeout(160)
   await page.mouse.wheel(0, -80)
-  await page.waitForTimeout(300)
+  await until('the page scrolled by hand', async () => ((await page.evaluate(() => scrollY)) !== y2 ? true : null))
   assert.equal(await top(), end, 'the list stays')
   assert.notEqual(await page.evaluate(() => scrollY), y2, 'a scroll by hand without Alt scrolls the page')
 
@@ -621,7 +620,7 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   await page.mouse.move(300, 300)
   await page.keyboard.down('Alt')
   await page.mouse.wheel(0, 200)
-  await page.waitForTimeout(300)
+  await until('the page scrolled with Alt over text', async () => ((await page.evaluate(() => scrollY)) > 0 ? true : null))
   await page.keyboard.up('Alt')
   assert.ok((await page.evaluate(() => scrollY)) > 0, 'the page scrolled with Alt over text')
 })
@@ -643,15 +642,15 @@ test('a press on a chat background does nothing; no scroll hint without more mes
   // nothing to scroll: no hint
   await page.mouse.move(spot.x, spot.y)
   await page.mouse.move(spot.x - 1, spot.y)
-  await page.waitForTimeout(200)
+  await still()
   assert.equal(await win.evaluate(w => w.hasAttribute('data-wp-scroll-hint')), false, 'no hint without more messages')
   const state = () => win.evaluate(w => [w.hasAttribute('data-wp-focus'), w.hasAttribute('data-wp-docked')])
   await page.mouse.click(spot.x, spot.y)
-  await page.waitForTimeout(200)
+  await still()
   assert.deepEqual(await state(), [false, false], 'a press does nothing')
   await page.keyboard.down('Shift')
   await page.mouse.click(spot.x, spot.y)
   await page.keyboard.up('Shift')
-  await page.waitForTimeout(200)
+  await still()
   assert.deepEqual(await state(), [false, false], 'Shift + press does nothing')
 })

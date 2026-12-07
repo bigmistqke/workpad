@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { browser, folded, project, until, type Project } from './project.ts'
+import { browser, folded, project, still, until, type Project } from './project.ts'
 
 const PAGE = `# Fold
 
@@ -173,11 +173,11 @@ test('a form folded and unfolded again keeps its bar where it was, not its chat 
   for (let i = 0; i < 3; i++) {
     await chevron.click()
     assert.equal(await folded(form), true, `folded, round ${i}`)
-    await page.waitForTimeout(100)
+    await still()
     assert.equal(await top(), start, `folded, its bar stays, round ${i}`)
     await chevron.click()
     assert.equal(await folded(form), false, `unfolded, round ${i}`)
-    await page.waitForTimeout(100)
+    await still()
     assert.equal(await top(), start, `unfolded, its bar stays, round ${i}`)
   }
   assert.deepEqual(errors, [])

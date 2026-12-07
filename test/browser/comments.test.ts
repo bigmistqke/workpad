@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { browser, project, until } from './project.ts'
+import { browser, project, scrollList, still, until } from './project.ts'
 
 const CONFIG = `import { defineConfig } from '@bigmistqke/workpad'
 import comments from '@bigmistqke/workpad/comments'
@@ -73,7 +73,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await until('the badge shows the agent replied', () =>
     page.$eval('.wp-comment-badge', b => b.hasAttribute('data-agent') && b.textContent === '2'),
   )
-  await page.waitForTimeout(1300)
+  await still(1300) // past the unread toast's 1 s delay (src/client/page/waiting.ts)
   assert.ok(await page.locator('[data-pill=unread]').isHidden(), 'no toast: the reply shows in the open thread')
 
   // with the thread closed, the agent's replies are unread: counted in a toast that stays, and a dot
@@ -110,7 +110,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   // its ✕ puts it away, the replies still unread; it comes back with the next one
   await toast.locator('.wp-bar-pill-dismiss').click()
   await toast.waitFor({ state: 'hidden' })
-  await page.waitForTimeout(1300)
+  await still(1300) // past the unread toast's 1 s delay
   assert.ok(await toast.isHidden(), 'it stays away')
   assert.ok(await page.$eval('.wp-comment-badge', b => b.hasAttribute('data-unread')), 'still unread')
   proj.cli(
@@ -152,7 +152,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   // read stays read across a reload
   await page.reload()
   await page.waitForSelector('.wp-comment-badge')
-  await page.waitForTimeout(500)
+  await still()
   assert.ok(await page.locator('[data-pill=unread]').isHidden(), 'no toast for replies read before')
 
   // a double-click outside the open thread closes it
@@ -451,11 +451,10 @@ test('a long thread opens at its newest message and keeps to it, unless the read
   await until('the new one', () => thread.locator('.wp-thread-message', { hasText: 'the newest one' }).count())
   await until('still at the newest', async () => ((await gap()) < 2 ? true : null))
   // scrolled back to read: a reply leaves them where they are
-  await thread.evaluate(s => (s.scrollTop = 0))
-  await page.waitForTimeout(100)
+  await scrollList(thread, 0)
   reply('one more')
   await until('one more', () => thread.locator('.wp-thread-message', { hasText: 'one more' }).count())
-  await page.waitForTimeout(200)
+  await still()
   assert.equal(await thread.evaluate(s => s.scrollTop), 0, 'reading back: not moved')
   assert.deepEqual(errors, [])
 })
@@ -504,6 +503,6 @@ test("a form's prose takes a comment; its text box doesn't", { timeout: 60000 },
     box.focus()
     box.select()
   })
-  await page.waitForTimeout(300)
+  await still()
   assert.ok(await page.$eval('.wp-comment-start', b => (b as HTMLElement).hidden), 'no Comment button for a text box')
 })

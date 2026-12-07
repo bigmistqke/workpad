@@ -219,6 +219,58 @@ export async function until<T>(what: string, check: () => T | Promise<T>, timeou
 }
 
 /**
+ * How long a test watches for something that must not happen (the page scrolling, a toast showing,
+ * a push coming) before it says it didn't: a few frames and a round trip to the server. Such a wait
+ * can't wait for its condition, as there is nothing to see; whatever a test can see happen it waits
+ * for with until() or Playwright's waits instead.
+ */
+export const STILL = 300
+
+/**
+ * Watch for `ms` for something that must not happen (see STILL). Longer than STILL only where what
+ * must not happen has its own timing (a channel's round, a toast's delay): the caller says which.
+ */
+export const still = (ms = STILL): Promise<void> => new Promise(r => setTimeout(r, ms))
+
+/**
+ * Wait until `read` gives the same value (as JSON) four times in a row, 50 ms apart: what moves
+ * (a scroll, a layout settling) has stopped. Returns that value; throws after `timeout` ms.
+ */
+export async function steady<T>(what: string, read: () => T | Promise<T>, timeout = 5000): Promise<T> {
+  const end = Date.now() + timeout
+  let last = JSON.stringify(await read())
+  for (let same = 1; same < 4; ) {
+    if (Date.now() > end) throw new Error(`timed out waiting to settle: ${what}`)
+    await new Promise(r => setTimeout(r, 50))
+    const now = JSON.stringify(await read())
+    same = now === last ? same + 1 : 1
+    last = now
+  }
+  return JSON.parse(last ?? 'null') as T
+}
+
+/** Wait for `page` to draw two more frames: what a resize or a style change sets off has run. */
+export const frames = (page: Page): Promise<void> =>
+  page.evaluate(() => new Promise<void>(r => requestAnimationFrame(() => requestAnimationFrame(() => r()))))
+
+/**
+ * Set `el`'s scrollTop and wait for its scroll event and the frame after it: the page has handled
+ * the scroll (and kept where it is) by then. Where it is already (or as far as it goes), no event
+ * comes: it returns at once. `'end'`: to its end.
+ */
+export const scrollList = (el: Locator, top: number | 'end'): Promise<void> =>
+  el.evaluate(
+    (s, top) =>
+      new Promise<void>(resolve => {
+        const before = s.scrollTop
+        s.addEventListener('scroll', () => requestAnimationFrame(() => resolve()), { once: true })
+        s.scrollTop = top === 'end' ? s.scrollHeight : top
+        if (s.scrollTop === before) resolve()
+      }),
+    top,
+  )
+
+/**
  * Whether a window (an open form's, a chat's) is folded to its bar: its fold, the details its bar is
  * the summary of (src/client/page/window.ts), closed. A chat's window is that details itself.
  */

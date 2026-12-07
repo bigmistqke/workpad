@@ -6,7 +6,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page, WebSocketRoute } from 'playwright'
-import { browser, project, until } from './project.ts'
+import { browser, project, still, until } from './project.ts'
 
 const PAGE = (name: string, line = 'The first line.') => `# ${name}\n\n${line}\n\n::chat{name=talk}\n`
 // a question in a message: open until it is answered, read or not
@@ -157,7 +157,7 @@ test('tabs cut off catch up once back: their own page’s messages, and what wai
   await channelA.cut()
   await channelB.cut()
   say('a', QUESTION('Asked while both were away.'))
-  await tabA.waitForTimeout(500)
+  await still()
   assert.equal(await messages(tabA).count(), 0, 'not while cut off')
   assert.equal(await inbox(tabB), 0, 'not while cut off')
   await channelA.restore()

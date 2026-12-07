@@ -2,7 +2,7 @@
 // raw text (or raw HTML, an iframe sketch) while the server renders them again.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { browser, project, still, until } from './project.ts'
 
 const source = (text: string, extra = '') =>
   `# P\n\n${extra}\n\n:::form[Which one?]{name=pick}\n${text}\n\n- (  ) a\n- (  ) b\n:::\n\nElsewhere.\n`
@@ -52,15 +52,16 @@ test('a chat drawn again shows its messages rendered, never their raw text', { t
   // an edit of the text inside the form, one elsewhere, the form settled and replaced
   proj.page('p', source('The question, edited.'))
   await page.getByText('The question, edited.').waitFor()
-  await page.waitForTimeout(500)
+  await still()
   assert.equal(await same(), true, 'an edit in the form keeps the chat window')
   proj.page('p', source('The question, edited.', 'A line above.'))
   await page.getByText('A line above.').waitFor()
-  await page.waitForTimeout(500)
+  await still()
   assert.equal(await same(), true, 'an edit elsewhere keeps the chat window')
   proj.run(['settle', 'p', 'pick', '--replace-with', '-'], { input: '**Decided:** a.\n' })
   await page.getByText('Decided:').waitFor()
-  await page.waitForTimeout(800)
+  await until('its messages drawn', async () => ((await bubbles.count()) === 2 ? true : null))
+  await still()
   assert.equal(await bubbles.count(), 2, 'its messages are still drawn')
   assert.deepEqual(await raw(), [], 'no raw text drawn')
 })

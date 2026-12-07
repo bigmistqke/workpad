@@ -2,7 +2,7 @@
 // is added above it, and an element moved forgets its scroll (the message list jumped to its top).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { browser, project, scrollList, steady, still, until } from './project.ts'
 
 const filler = (n: number, w: string) => Array.from({ length: n }, (_, i) => `${w} ${i}.`).join('\n\n')
 const source = (above = '') => `# Inner\n\n${above}${filler(12, 'Above')}\n\n:::chat{name=talk}\n:::\n\n${filler(40, 'Below')}\n`
@@ -36,18 +36,17 @@ test('a page update leaves the chat list, in the page or in focus, where it was 
         y: scrollY,
       }
     })
-  const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
   const prepare = async (focus: boolean, where: 'middle' | 'bottom') => {
     proj.page('p', source())
     await page.goto(proj.url('p'))
     await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 60 || null)
-    await wait(800)
+    await steady('the chat drawn', state)
     if (focus) {
       await win.locator('[data-wp-chat-focus]').click()
-      await wait(400)
+      await steady('in focus', state)
     } else await page.evaluate(() => scrollBy(0, document.querySelector('.wp-chat-window[data-chat=talk]')!.getBoundingClientRect().top - 100))
-    await list.evaluate((l, where) => (l.scrollTop = where === 'middle' ? (l.scrollHeight - l.clientHeight) / 2 : l.scrollHeight), where)
-    await wait(400)
+    await scrollList(list, where === 'middle' ? await list.evaluate(l => (l.scrollHeight - l.clientHeight) / 2) : 'end')
+    await steady('scrolled', state)
   }
   for (const focus of [false, true]) {
     await prepare(focus, 'middle')
@@ -55,7 +54,7 @@ test('a page update leaves the chat list, in the page or in focus, where it was 
     assert.ok(before.top > 100, 'scrolled to the middle')
     proj.page('p', source('A paragraph added above the chat.\n\n'))
     await until('the page patched', async () => (await page.locator('text=A paragraph added above').count()) || null)
-    await wait(600)
+    await still(600) // past the patch's own settling
     const after = await state()
     const what = focus ? 'in focus' : 'in the page'
     assert.ok(Math.abs(after.top - before.top) <= 1, `${what}: the list stayed at ${before.top}, is at ${after.top}`)
@@ -70,7 +69,7 @@ test('a page update leaves the chat list, in the page or in focus, where it was 
     assert.ok((await state()).gap < 2)
     proj.page('p', source('A paragraph added above the chat.\n\n'))
     await until('the page patched', async () => (await page.locator('text=A paragraph added above').count()) || null)
-    await wait(600)
+    await still(600) // past the patch's own settling
     assert.ok((await state()).gap < 2, `${focus ? 'in focus' : 'in the page'}: a list at its bottom stays there`)
   }
 })

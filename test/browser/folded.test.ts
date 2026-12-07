@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { browser, project, until, type Project } from './project.ts'
+import { browser, project, still, until, type Project } from './project.ts'
 
 const SHOTS = process.env.WORKPAD_SHOTS
 
@@ -282,7 +282,7 @@ test("folded: a chat being written in doesn't fold when its form is decided; it 
   const wait = proj.spawn('listen', '--wait', '--page', 'w')
   await proj.handle('ask')
   await until('handled', () => page.locator('form[name=ask][data-wp-handled]').count().then(n => n === 1 || null))
-  await page.waitForTimeout(300)
+  await still()
   assert.ok(await box.isVisible(), 'the box is still there')
   assert.equal(await box.inputValue(), 'one more thing')
   assert.ok(await box.evaluate(b => document.activeElement === b), 'and still has the focus')

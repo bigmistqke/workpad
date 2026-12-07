@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, until } from './project.ts'
+import { browser, project, still, until } from './project.ts'
 
 // the chat far below the top, so a message in it is out of view (and stays unread) until gone to
 const PAGE = `# P\n\n${Array.from({ length: 80 }, (_, i) => `Paragraph ${i}.`).join('\n\n')}\n\n:::chat{name=talk}\n:::\n`
@@ -67,7 +67,7 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
       return pages.find(p => p.page === 'p')!.awaiting
     })
   const toast = page.locator('[data-pill=unread]')
-  await page.waitForTimeout(1500)
+  await still(1300) // past the unread toast's 1 s delay (src/client/page/waiting.ts)
   assert.ok(await toast.isHidden(), 'no toast for a message nothing shows')
   assert.equal(await awaiting(), 0, 'nor does the server count it')
 

@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Locator, Page } from 'playwright'
-import { browser, folded, project, until } from './project.ts'
+import { browser, folded, project, still, until } from './project.ts'
 
 const SHOTS = process.env.WORKPAD_SHOTS
 
@@ -114,7 +114,7 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   // kept unfolded across a reload
   await page.reload()
   await page.waitForSelector('form[name=logger][data-wp-decided]')
-  await page.waitForTimeout(300)
+  await still()
   assert.equal(await flag(form, 'data-wp-folded'), false, 'still unfolded after a reload')
   assert.ok(await form.locator('input[value=pino]').isChecked())
 

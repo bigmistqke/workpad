@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { browser, project, until } from './project.ts'
+import { browser, project, still, until } from './project.ts'
 
 const FORM = (name: string) => `:::form{name=${name}}\n:text[Why]{name=why}\n:::\n`
 
@@ -73,7 +73,7 @@ test(
     await page.fill('form[name=lasting] input[name=why]', 'a second answer')
     await page.click('form[name=lasting] button:visible')
     await until('the watch had the new one', () => watch.output().includes('a second answer') || null)
-    await new Promise(r => setTimeout(r, 400))
+    await still()
     const lines = watch
       .output()
       .trim()

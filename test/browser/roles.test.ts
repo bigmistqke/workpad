@@ -7,12 +7,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { project, until, type Project } from './project.ts'
+import { project, still, until, type Project } from './project.ts'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 const ROLES = `roles: { coordinator: { hears: '*' }, worker: { hears: ['jobs/{job}/', 'own'] } }`
 const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()], ${ROLES} }\n`
 const FORM = '# P\n\n:::form{name=q}\n:radio[Pears]{name=fruit} :radio[Apples]{name=fruit}\n:::\n'
+/** Longer than a push of the channel takes: what must not be pushed would have been by then. */
+const PUSH = 1500
+/** How often the channel looks again at what it follows (plugins/claude/channel.ts). */
+const ROUND = 5000
 
 /** A page written straight to disk, with a form on it: nobody made it with `workpad new`. */
 const page = (proj: Project, name: string) => proj.page(name, FORM)
@@ -120,7 +124,7 @@ test(
     await until('the worker for 43 has its one', () => (ids(w43).includes('p43') ? true : null), 15000)
     await until('the coordinator has all', () =>
       ['p42', 'p43', 'n42', 'r42', 'i1'].every(id => ids(lead).includes(id)) ? true : null, 15000)
-    await new Promise(r => setTimeout(r, 1500))
+    await still(PUSH)
     assert.deepEqual(ids(w42).sort(), ['n42', 'p42', 'r42'])
     assert.deepEqual(ids(w43), ['p43'])
 
@@ -164,7 +168,7 @@ test('a role changed: the answer waiting on a page the agent hears now comes onc
   const ch = await channel(proj, 'w')
   await pingpong(proj, ch, 'w', { WORKPAD_ROLE: 'worker', WORKPAD_SET: 'job=42' })
   answer(proj.dir, 'jobs/43/plan', 'waits')
-  await new Promise(r => setTimeout(r, 6000))
+  await still(ROUND + 1000)
   assert.ok(!pushed(ch).some(m => m.meta.id === 'waits'), 'not its job')
   // the agent takes job 43 on, by the flags: the answer that waited comes, once, as new
   const changed = proj.run(['agent', 'ping', '--role', 'worker', '--set', 'job=43'], { env: { CLAUDE_CODE_SESSION_ID: 'w' } })
@@ -173,7 +177,7 @@ test('a role changed: the answer waiting on a page the agent hears now comes onc
   assert.doesNotMatch(got.content, /received before/)
   // its old job's page is let go
   answer(proj.dir, 'jobs/42/plan', 'old-job')
-  await new Promise(r => setTimeout(r, 7000))
+  await still(ROUND + 2000)
   assert.equal(pushed(ch).filter(m => m.meta.id === 'waits').length, 1, 'once')
   assert.ok(!pushed(ch).some(m => m.meta.id === 'old-job'), 'a page it no longer hears')
   const listeners = (await (await fetch(proj.url('api/listeners?page=jobs/42/plan'))).json()) as unknown[]

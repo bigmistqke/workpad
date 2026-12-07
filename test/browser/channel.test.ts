@@ -6,12 +6,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { project, until, type Project } from './project.ts'
+import { project, still, until, type Project } from './project.ts'
 
 // `solo`: a role that hears only the agent's own pages, for what following page by page does
 const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()], roles: { solo: { hears: 'own' } } }\n`
 const SOLO = { WORKPAD_ROLE: 'solo' }
 const FORM = '# P\n\n:::form{name=q}\n:radio[Pears]{name=fruit} :radio[Apples]{name=fruit}\n:::\n'
+/** Longer than a push of the channel takes: what must not be pushed would have been by then. */
+const PUSH = 1500
+/** How often the channel looks again at what it follows (plugins/claude/channel.ts). */
+const ROUND = 5000
 
 /** A page made by `session`, so it is that session's. */
 function pageOf(proj: Project, session: string, name: string) {
@@ -83,7 +87,7 @@ test(
     assert.match(nobody.stdout, /nothing brings answers to this session/)
     assert.equal(proj.run(['agent', 'ping', 'nope']).status, 1, 'a code no ping has')
 
-    await new Promise(r => setTimeout(r, 1500))
+    await still(PUSH)
     assert.equal((await listeners(proj, 'mine')).length, 0, 'unconfirmed, it listens on nothing')
     await pingpong(proj, ch, 's1')
     await until('it listens on its page', async () => ((await listeners(proj, 'mine')).length === 1 ? true : null))
@@ -171,7 +175,7 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   assert.match(handed.stdout, /1 earlier message from other agents, received before, skipped \(on theirs\): `workpad listen --wait --page <page>`/)
   // the reader's answer comes; the past someone received doesn't
   await until('the waiting answer pushed', () => pushed(ch).find(m => m.meta.id === 'b0'))
-  await new Promise(r => setTimeout(r, 1500))
+  await still(PUSH)
   assert.ok(!pushed(ch).some(m => m.meta.id === old.id), 'the old message is skipped')
   const after = proj.run(['agent', 'ping'], { env }).stdout
   assert.match(after, /: 1 page now: theirs\./)
@@ -218,7 +222,7 @@ test('listen --unfollowed --channel: the channel brings the answers on pages no 
   // its own page is followed by its channel already: it isn't taken a second time
   answer(proj.dir, 'mine', 'a1')
   await until('its own answer pushed', () => pushed(ch).find(m => m.meta.id === 'a1'))
-  await new Promise(r => setTimeout(r, 1000))
+  await still(PUSH)
   assert.equal(pushed(ch).filter(m => m.meta.id === 'a1').length, 1, 'once')
   // the page doesn't become the session's: no subscriber added
   const status = (await (await fetch(proj.url('api/status?page=theirs'))).json()) as { subscribers: string[] }[]
@@ -233,7 +237,7 @@ test('listen --unfollowed --channel: the channel brings the answers on pages no 
   })
   answer(proj.dir, 'theirs', 'b1')
   await until('s2 got it', () => back.output() || null)
-  await new Promise(r => setTimeout(r, 1500))
+  await still(PUSH)
   assert.ok(!pushed(ch).some(m => m.meta.id === 'b1'), 'not brought to the channel')
   // it goes again: the page joins again
   await until('the channel takes theirs again', async () =>
@@ -267,12 +271,12 @@ test('ping --wait: ends when the pong is confirmed, or its timeout after the tur
   hook('session', {})
   const late = proj.spawnWith({ CLAUDE_CODE_SESSION_ID: 's1' }, 'agent', 'ping', '--wait', '--timeout', '2')
   t.after(() => late.kill())
-  await new Promise(r => setTimeout(r, 4000))
+  await still(4000) // well past its 2 s timeout
   assert.equal(late.exitCode, null, 'it waits while the turn runs')
   // a turn the Stop hook sends on with a reminder (an answer nobody received) hasn't ended
   answer(proj.dir, 'mine', 'a1')
   assert.match(hook('stop', {}).stdout, /additionalContext/)
-  await new Promise(r => setTimeout(r, 3000))
+  await still(3000) // past its 2 s timeout again
   assert.equal(late.exitCode, null, 'a turn sent on is still running')
   // the turn ends: no pong came in the 2 s after it, so it gives up
   const ended = Date.now()
@@ -371,7 +375,7 @@ test(
     assert.equal(named.session, 's1', 'the session it ran in, beside the name')
     const theirs = say(proj, 'mine', 'Done', { CLAUDE_CODE_SESSION_ID: 's2' })
     await until("the other agent's message pushed", () => pushed(ch).find(m => m.meta.id === theirs.id))
-    await new Promise(r => setTimeout(r, 1500))
+    await still(PUSH)
     const ids = pushed(ch).map(m => m.meta.id)
     assert.ok(!ids.includes(own.id), 'its own, by its session')
     assert.ok(!ids.includes(named.id), 'its own, by its WORKPAD_AGENT')
@@ -441,7 +445,7 @@ test(
     const now = say(proj, 'mine', 'Doing it', env)
     const theirs = say(proj, 'mine', 'Done', { CLAUDE_CODE_SESSION_ID: 's2' })
     await until("the other agent's message pushed", () => pushed(ch).find(m => m.meta.id === theirs.id), 10000)
-    await new Promise(r => setTimeout(r, 1500))
+    await still(PUSH)
     const ids = pushed(ch).map(m => m.meta.id)
     assert.ok(!ids.includes(now.id), 'what it writes as the new session')
     assert.ok(!ids.includes(before.id), 'what it wrote as the session before')
@@ -497,7 +501,7 @@ test(
     )
     answer(proj.dir, 'mine', 'a2')
     await until('a new answer pushed', () => pushed(ch).find(m => m.meta.id === 'a2'))
-    await new Promise(r => setTimeout(r, 1500))
+    await still(PUSH)
     const count = (id: string, of = ch) => pushed(of).filter(m => m.meta.id === id).length
     assert.equal(count('a1'), 1, 'the handled answer once')
     assert.equal(count(theirs.id), 1, "the other agent's message once")
@@ -510,7 +514,7 @@ test(
     // the reader's answer it was given and didn't handle does come again, saying so
     const a2 = await until('the unhandled answer again', () => pushed(again).find(m => m.meta.id === 'a2'))
     assert.match(a2.content, /received before, not handled yet/)
-    await new Promise(r => setTimeout(r, 1000))
+    await still(PUSH)
     assert.equal(count('a1', again), 0, 'the handled answer')
     assert.equal(count(theirs.id, again), 0, "the other agent's message it had")
   },
@@ -596,7 +600,7 @@ for (const via of ['show', 'check'])
       // written, not made with `workpad new`: nobody follows it, and the reader answers all the same
       proj.page('written', FORM)
       answer(proj.dir, 'written', 'w1')
-      await new Promise(r => setTimeout(r, 1500))
+      await still(PUSH)
       assert.ok(!pushed(ch).some(m => m.meta.id === 'w1'), 'not followed: not brought')
 
       const first = proj.run([via, 'written'], { env })
@@ -614,7 +618,7 @@ for (const via of ['show', 'check'])
         proj.events().filter(e => e.type === 'workpad:subscribe' && e.page === 'written' && e.by === 's1').length,
         1,
       )
-      await new Promise(r => setTimeout(r, 6000))
+      await still(ROUND + 1000)
       assert.equal(pushed(ch).filter(m => m.meta.id === 'w1').length, 1, 'once')
       assert.equal(
         proj.events().filter(e => e.type === 'workpad:received' && e.data.event === 'w1' && e.by === 's1').length,

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, until } from './project.ts'
+import { browser, project, still, until } from './project.ts'
 
 test(
   "chat as a page: a form in the agent's message is sent as <chat>/<name>; the reader's stays text",
@@ -124,7 +124,7 @@ test('a chat message is new only when the agent edits it: not the reader’s, no
   await until('the reader’s message in the log', () =>
     proj.events().some(e => e.type === 'chat:message' && e.data.text === 'mine') || null,
   )
-  await page.waitForTimeout(500)
+  await still()
   const marked = () =>
     page.evaluate(() =>
       [...document.querySelectorAll('[data-chat=talk] .wp-chat-bubble.wp-new')].map(b => b.textContent!.trim()),

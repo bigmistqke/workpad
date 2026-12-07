@@ -1,7 +1,7 @@
 // The toc plugin: the page's sections beside it, the one being read, a dot where something waits.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { browser, frames, project, still, until } from './project.ts'
 
 const CONFIG = `import toc from '@bigmistqke/workpad/toc'\nexport default { plugins: [toc({ always: true })] }\n`
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
@@ -121,11 +121,11 @@ test('toc: built in, a page opts in through its frontmatter', { timeout: 60000 }
   assert.ok(await shown())
   await page.goto(proj.url('plain'))
   await page.waitForSelector('h2')
-  await page.waitForTimeout(300)
+  await still()
   assert.ok(!(await shown()), 'none where it does not')
   await page.goto(proj.url('top'))
   await page.waitForSelector('h2')
-  await page.waitForTimeout(300)
+  await still()
   assert.ok(!(await shown()), "a top-level toc: is not the plugin's: its settings are under plugins:")
   await page.goto(proj.url('plain'))
   await page.waitForSelector('h2')
@@ -148,7 +148,7 @@ test(
     await page.setViewportSize({ width: 1400, height: 800 })
     await page.goto(proj.url('off'))
     await page.waitForSelector('h2')
-    await page.waitForTimeout(300)
+    await still()
     assert.ok((await page.locator('.wp-toc').isHidden()) && (await page.locator('.wp-toc-toggle').isHidden()))
     assert.deepEqual(errors, [])
   },
@@ -216,7 +216,7 @@ test('toc: docked, a figure wider than the text stays clear of it', { timeout: 6
   let docked = 0
   for (let width = 900; width <= 1500; width += 50) {
     await page.setViewportSize({ width, height: 800 })
-    await page.waitForTimeout(100)
+    await frames(page)
     if (await page.locator('.wp-toc').isHidden()) continue
     docked++
     const toc = await page.$eval('.wp-toc', e => e.getBoundingClientRect().right)
@@ -244,7 +244,7 @@ test('toc: docked, a grid keeps the columns it asks for in the room left', { tim
   let checked = 0
   for (let width = 1000; width <= 1500; width += 50) {
     await page.setViewportSize({ width, height: 800 })
-    await page.waitForTimeout(100)
+    await frames(page)
     if (await page.locator('.wp-toc').isHidden()) continue
     const { grid, columns } = await page.$eval('.wp-grid', g => ({
       grid: g.getBoundingClientRect().width,

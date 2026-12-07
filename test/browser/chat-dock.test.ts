@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Page } from 'playwright'
-import { browser, project, until, type Project } from './project.ts'
+import { browser, project, scrollList, steady, still, until, type Project } from './project.ts'
 
 const SHOTS = process.env.WORKPAD_SHOTS
 
@@ -143,7 +143,7 @@ test(
     assert.equal(await dockButton.getAttribute('aria-pressed'), 'false')
     await page.reload()
     await win.locator('.wp-chat-message').first().waitFor({ state: 'attached' })
-    await page.waitForTimeout(300)
+    await still()
     assert.equal(await docked(page), '')
     assert.deepEqual(errors, [])
   },
@@ -172,7 +172,7 @@ test('↖ in the docked window takes the chat back to the page and goes to it; i
   assert.equal(await size(`${DOCKED} .wp-dock-close`), 15, 'the ✕ as large as the focus icon')
   // read far down the page, then ↖: out of the dock, the chat in view below the header
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
-  await page.waitForTimeout(200)
+  await steady('the page scrolled down', () => page.evaluate(() => scrollY))
   await panel.locator('.wp-dock-goto').click()
   await until('undocked', async () => ((await docked(page)) === '' ? true : null))
   await until('in view', async () => {
@@ -363,11 +363,10 @@ test('the dock opens at the newest message and keeps to it, unless the reader sc
   await until('the new one', () => page.locator(`${DOCKED} .wp-chat-message`, { hasText: 'the newest one' }).count())
   await until('still at the newest', async () => ((await gap()) < 2 ? true : null))
   // scrolled back to read: a new message leaves them where they are
-  await scroller.evaluate(s => (s.scrollTop = 0))
-  await page.waitForTimeout(100)
+  await scrollList(scroller, 0)
   say(proj, 'q', 'pick', 'one more')
   await until('one more', () => page.locator(`${DOCKED} .wp-chat-message`, { hasText: 'one more' }).count())
-  await page.waitForTimeout(200)
+  await still()
   assert.equal(await scroller.evaluate(s => s.scrollTop), 0, 'reading back: not moved')
   assert.deepEqual(errors, [])
 })

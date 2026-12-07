@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { WebSocketRoute } from 'playwright'
-import { browser, project, until } from './project.ts'
+import { browser, project, still, until } from './project.ts'
 
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
 const PAGE = `# Reconnect\n\n${filler(80, 'Top')}\n\n## The far heading\n\n${filler(80, 'Below')}\n`
@@ -62,7 +62,7 @@ test('a scroll sent while the page was cut off happens once it is back', { timeo
   // nobody hears it now: the command says so, and the page has it when it is back
   const r = proj.run(['scroll', 'r', 'the far heading'])
   assert.match(r.stderr, /no tab of r is connected now/)
-  await new Promise(r => setTimeout(r, 300))
+  await still()
   assert.ok(await atTop(), 'not while cut off')
   await restore()
   await until('scrolled there', async () => !(await atTop()) || null)
@@ -71,7 +71,7 @@ test('a scroll sent while the page was cut off happens once it is back', { timeo
   await page.goto('about:blank')
   await page.goto(proj.url('r'))
   await page.waitForSelector('h2')
-  await new Promise(r => setTimeout(r, 500))
+  await still()
   assert.ok(await atTop(), 'a fresh page stays at the top')
 })
 

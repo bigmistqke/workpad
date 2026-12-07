@@ -2,7 +2,7 @@
 // on screen.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { browser, project, still, until } from './project.ts'
 
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
 const PAGE = (extra = '', beforeForm = '') =>
@@ -51,7 +51,7 @@ for (const [what, selector, where] of [
       const added = `A new paragraph above.\n\n${filler(5, 'New')}\n\n`
       proj.page('f', where === 'top' ? PAGE(added) : PAGE('', added))
       await page.waitForSelector('text=A new paragraph above.')
-      await page.waitForTimeout(600)
+      await still(600) // past the patch's own settling
       const after = (await page.evaluate(probe(selector), selector)) as Probe
       assert.deepEqual({ ...after, top: Math.abs(after.top - before.top) < 3 }, { ...before, top: true })
       assert.deepEqual(errors, [])
@@ -98,7 +98,7 @@ test('typing a comment reply while another reply arrives: focus, text and caret 
   await page.waitForSelector('.wp-thread-message[data-from=agent]')
   proj.page('f', PAGE('', `A new paragraph above.\n\n${filler(5, 'New')}\n\n`))
   await page.waitForSelector('text=A new paragraph above.')
-  await page.waitForTimeout(600)
+  await still(600) // past the patch's own settling
   const after = (await page.evaluate(probe(reply), reply)) as Probe
   assert.deepEqual(
     { focused: after.focused, value: after.value, caret: after.caret },
@@ -141,7 +141,7 @@ test(
       JSON.stringify({ chat: 'q', text: 'an answer\n\nover a few\n\nparagraphs' }),
     )
     await page.waitForSelector('form[name=q] .wp-chat-bubble[data-md]')
-    await page.waitForTimeout(400)
+    await still()
     const after = (await page.evaluate(probe(selector), selector)) as Probe
     assert.ok(after.focused && after.value === 'asking something')
     assert.ok(

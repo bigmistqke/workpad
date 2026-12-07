@@ -2,7 +2,7 @@
 // it fills most of the list; one only peeking in at the window's edge is not.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { browser, project, still, until } from './project.ts'
 
 const filler = Array.from({ length: 60 }, (_, i) => `Paragraph ${i}.`).join('\n\n')
 const PAGE = `# P\n\n${filler}\n\n:::chat{name=talk}\n:::\n\n${filler}\n`
@@ -31,7 +31,7 @@ test('a message taller than its chat list is read once it fills the list', { tim
     const list = document.querySelector('.wp-chat-window[data-chat=talk] .wp-chat-messages')!
     scrollBy(0, list.getBoundingClientRect().top - innerHeight + 40)
   })
-  await page.waitForTimeout(1200)
+  await still(1200) // past the time a message in view takes to count as read
   assert.equal(reads(), 0, 'peeking in: unread')
 
   // the list on screen: the message fills it, though far less than 60% of itself or of the window

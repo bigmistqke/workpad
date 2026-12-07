@@ -3,7 +3,7 @@
 // scrolls there. With COMMENT_SCROLL_SHOT set to a path, a (dark) screenshot is saved there.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { browser, project, steady, until } from './project.ts'
 
 const CONFIG = `import { defineConfig } from '@bigmistqke/workpad'
 import comments from '@bigmistqke/workpad/comments'
@@ -45,7 +45,7 @@ test('a thread scrolls its messages above a fixed reply box', { timeout: 90000 }
   await page.waitForSelector('.wp-comment-badge')
   await page.click('.wp-comment-badge')
   await page.waitForSelector('.wp-thread:not([hidden]) .wp-thread-messages')
-  await page.waitForTimeout(500)
+  await steady('the thread in place', () => page.evaluate(() => document.querySelector('.wp-thread-messages')!.scrollTop))
   const geometry = () =>
     page.evaluate(() => {
       const panel = document.querySelector<HTMLElement>('.wp-thread')!
@@ -78,8 +78,7 @@ test('a thread scrolls its messages above a fixed reply box', { timeout: 90000 }
   await until('the reply is in the thread', () =>
     page.evaluate(() => document.querySelector('.wp-thread-messages')!.textContent!.includes('my answer') || null),
   )
-  await page.waitForTimeout(300)
-  g = await geometry()
+  g = await until('scrolled to the newest', async () => ((await geometry()).atBottom ? geometry() : null))
   assert.ok(g.atBottom, 'a reply sent scrolls to the newest')
   assert.equal(g.panelScrolls, false)
   assert.deepEqual(errors, [])

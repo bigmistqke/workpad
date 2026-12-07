@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, until } from './project.ts'
+import { browser, project, still, until } from './project.ts'
 
 const chat = ':::chat{name=talk}\n:::'
 const page = (above: string, below: string) =>
@@ -100,7 +100,7 @@ test('no churn: a page update leaves the chats, a settled form and tabs unwritte
     const before = await tab.evaluate(() => (window as any).patched)
     proj.page('p', page(above, below))
     await until(`the ${what} edit patched`, async () => ((await tab.evaluate(() => (window as any).patched)) > before ? true : null))
-    await tab.waitForTimeout(800)
+    await still()
     const mutations: string[] = await tab.evaluate(() => (window as any).mutations)
     assert.deepEqual(mutations, [], `after the ${what} edit`)
   }

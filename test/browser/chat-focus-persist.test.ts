@@ -1,7 +1,7 @@
 // The chat in focus is kept in the browser's storage (wp-focus:<path>): a reload puts it back.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { browser, project, steady, still, until } from './project.ts'
 
 const say = (proj: Awaited<ReturnType<typeof project>>, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
@@ -38,7 +38,7 @@ test('a chat in focus is still in focus after a reload', { timeout: 120000 }, as
   await until('one in focus again', async () => (await inFocus('one')) || null)
   assert.equal(await inFocus('two'), false)
   assert.equal(await locked(), true)
-  await page.waitForTimeout(300)
+  await steady('one in place', () => win('one').evaluate(w => w.getBoundingClientRect().top))
   const nav = await page.evaluate(() => document.querySelector('.wp-nav')!.getBoundingClientRect().bottom)
   const top = await win('one').evaluate(w => w.getBoundingClientRect().top)
   assert.ok(Math.abs(top - nav) < 3, `window top ${top} at the header's bottom ${nav}`)
@@ -50,7 +50,7 @@ test('a chat in focus is still in focus after a reload', { timeout: 120000 }, as
   assert.equal(await inFocus('one'), false)
   await page.reload()
   await until('messages', async () => (await win('two').locator('.wp-chat-message').count()) === 20 || null)
-  await page.waitForTimeout(500)
+  await still()
   assert.equal(await inFocus('one'), false)
   assert.equal(await locked(), false)
 
@@ -61,6 +61,6 @@ test('a chat in focus is still in focus after a reload', { timeout: 120000 }, as
   assert.equal(await inFocus('one'), false)
   await page.reload()
   await until('two in focus', async () => (await inFocus('two')) || null)
-  await page.waitForTimeout(300)
+  await still()
   assert.equal(await inFocus('one'), false)
 })

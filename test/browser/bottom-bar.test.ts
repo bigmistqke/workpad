@@ -10,7 +10,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { browser, project, until, type Project } from './project.ts'
+import { browser, project, still, until, type Project } from './project.ts'
 
 const SHOTS = process.env.WORKPAD_SHOTS
 
@@ -328,7 +328,7 @@ test(
     await bar.locator('.wp-folded-chat-open').click()
     await win.locator('textarea').waitFor({ state: 'visible' })
     // it opens where its bar was: the page does not scroll it to the top
-    await page.waitForTimeout(300)
+    await still()
     assert.equal(await page.evaluate(() => scrollY), before, 'the page stays where it was')
     assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-folded')), 'still folded')
     assert.ok(await form.locator('input[type=radio]').first().isHidden(), 'its options still hidden')

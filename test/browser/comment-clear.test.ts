@@ -2,7 +2,7 @@
 // bottom: the bar, and the docked chat above it. Its reply box and buttons are never under them.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { browser, project, steady, until } from './project.ts'
 
 const CONFIG = `import { defineConfig } from '@bigmistqke/workpad'
 import comments from '@bigmistqke/workpad/comments'
@@ -43,7 +43,7 @@ test('a thread opened near the bottom scrolls clear of the bar and the dock', { 
     })
     await badge.click()
     await page.waitForSelector('.wp-thread:not([hidden])')
-    await page.waitForTimeout(400)
+    await steady('the thread in place', () => page.evaluate(() => document.querySelector('.wp-thread')!.getBoundingClientRect().top))
     const g = await page.evaluate(() => {
       const thread = document.querySelector('.wp-thread')!.getBoundingClientRect()
       const bar = document.getElementById('wp-bar')!.getBoundingClientRect()

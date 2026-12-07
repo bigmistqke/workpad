@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, until } from './project.ts'
+import { browser, project, steady, still, until } from './project.ts'
 
 test('a reload keeps the reader where they were, typing in a chat, over the link in the address', { timeout: 60000 }, async t => {
   const filler = (n: number) => Array.from({ length: n }, (_, i) => `Paragraph ${i + 1}, to scroll past.`).join('\n\n')
@@ -36,14 +36,14 @@ test('a reload keeps the reader where they were, typing in a chat, over the link
   await box.evaluate(el => el.scrollIntoView({ block: 'center' }))
   await box.click()
   await page.keyboard.type('a draft')
-  await page.waitForTimeout(300)
+  await steady('the box in place', () => box.evaluate(el => Math.round(el.getBoundingClientRect().top)))
   const before = await box.evaluate(el => Math.round(el.getBoundingClientRect().top))
   const formTop = await page.locator('form[name=pick]').evaluate(el => Math.round(el.getBoundingClientRect().top))
   assert.ok(before - formTop > 300, 'the box well below the form\'s top')
   await page.reload()
   await until('the chat drawn again', () => page.locator('form[name=pick] .wp-chat-message').count().then(n => n === 12 || null))
   // past the time a link's target is waited for (scroll.ts LATE)
-  await page.waitForTimeout(3500)
+  await still(3500) // past the time a link's target is waited for (scroll.ts LATE)
   const after = await box.evaluate(el => ({ top: Math.round(el.getBoundingClientRect().top), focused: el === document.activeElement, value: (el as HTMLTextAreaElement).value }))
   assert.ok(Math.abs(after.top - before) <= 4, `where it was (${after.top} vs ${before})`)
   assert.ok(after.focused, 'the box has the focus again')

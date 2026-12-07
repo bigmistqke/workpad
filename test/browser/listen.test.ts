@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { project, until } from './project.ts'
+import { project, still, until } from './project.ts'
 
 test('listen: a batch, again until handled', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: '# P\n\n:::form{name=q}\n:button[Go]\n:::\n' } })
@@ -118,7 +118,7 @@ test('listen: any number on a page, each hears every answer, and agents hear eac
     ['q', 'chat:message'],
   )
   await until('a has the answer', () => (lines(a.output()).length === 1 ? true : null))
-  await new Promise(r => setTimeout(r, 300))
+  await still()
   assert.deepEqual(
     lines(a.output()).map(e => e.id),
     ['r1'],

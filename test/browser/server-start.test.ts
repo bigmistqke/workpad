@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { project } from './project.ts'
+import { project, until } from './project.ts'
 
 test("show waits for a server that runs but doesn't answer, and starts none beside it", { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: '# P\n' } })
@@ -14,7 +14,15 @@ test("show waits for a server that runs but doesn't answer, and starts none besi
   // the project's server stops; in its place a process that runs and never answers
   const { pid, port } = JSON.parse(fs.readFileSync(file, 'utf8'))
   process.kill(pid)
-  await new Promise(r => setTimeout(r, 500))
+  // gone, and done with its files
+  await until('the server gone', () => {
+    try {
+      process.kill(pid, 0)
+      return null
+    } catch {
+      return true
+    }
+  })
   const busy = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'])
   t.after(async () => {
     busy.kill()
@@ -31,8 +39,7 @@ test("show waits for a server that runs but doesn't answer, and starts none besi
   assert.equal(startsAfter, startsBefore, 'no second server started')
 
   // that process gone: a server starts as ever
-  busy.kill()
-  await new Promise(r => setTimeout(r, 300))
+  await new Promise(r => (busy.kill(), busy.on('exit', r)))
   const started = proj.run(['show', 'p'])
   assert.equal(started.status, 0, started.stderr)
   assert.match(started.stdout, /^http:\/\/localhost:\d+\/p/)

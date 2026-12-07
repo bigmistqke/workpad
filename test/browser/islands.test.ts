@@ -1,7 +1,7 @@
 // Islands (a block's browser part, such as the chat under a form) across a live update of the page.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project } from './project.ts'
+import { browser, project, still, until } from './project.ts'
 
 const FORM = (name: string, label = 'Why') => `:::form{name=${name}}\n:text[${label}]{name=why}\n:::\n`
 
@@ -45,7 +45,8 @@ for (const [what, before, after] of cases) {
 
     proj.page('q', after)
     await page.waitForSelector('text=A new paragraph.')
-    await page.waitForTimeout(800)
+    await until('the notes drawn again', async () => (JSON.stringify(await notes()) === JSON.stringify(expected) ? true : null))
+    await still()
     assert.deepEqual(await notes(), expected, 'the notes are still there')
     const forms = (after.match(/:::form/g) ?? []).length
     assert.equal(await page.locator('form .wp-chat-input textarea').count(), forms, 'and every form has its box')

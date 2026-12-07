@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium, webkit, type Page } from 'playwright'
-import { SKIP_WEBKIT, project, until } from './project.ts'
+import { SKIP_WEBKIT, project, steady, until } from './project.ts'
 
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
 const list = (n: number) => Array.from({ length: n }, (_, i) => `- Item ${i}.`).join('\n')
@@ -18,15 +18,18 @@ const LONG = ['A reply that takes', '', 'a few paragraphs,', '', '```ts', 'const
 
 /** Scroll so the paragraph that says `text` is `y` from the top of the view. */
 async function scrollTo(page: Page, text: string, y: number) {
+  // the page has its scroll event before anything changes
   await page.evaluate(
-    ([text, y]) => {
-      const el = [...document.querySelectorAll('#wp-main p, #wp-main li')].find(p => p.textContent?.trim() === text)!
-      scrollBy(0, el.getBoundingClientRect().top - (y as number))
-    },
+    ([text, y]) =>
+      new Promise<void>(resolve => {
+        const el = [...document.querySelectorAll('#wp-main p, #wp-main li')].find(p => p.textContent?.trim() === text)!
+        const before = scrollY
+        addEventListener('scroll', () => requestAnimationFrame(() => resolve()), { once: true })
+        scrollBy(0, el.getBoundingClientRect().top - (y as number))
+        if (scrollY === before) resolve()
+      }),
     [text, y] as const,
   )
-  // the page has its scroll event before anything changes
-  await page.waitForTimeout(200)
 }
 
 /** It stayed at `y`: within a pixel, as scrolling goes by whole pixels and layout by fractions. */
@@ -206,13 +209,17 @@ for (const [name, engine] of [
       const top = (form: string) =>
         page.evaluate(f => document.querySelector(`form[name=${f}]`)!.getBoundingClientRect().top, form)
       // form a's end near the top of the view, b below it; the reader picks in b
-      await page.evaluate(() =>
-        scrollBy(0, document.querySelector('form[name=a]')!.getBoundingClientRect().bottom - 120),
+      await page.evaluate(
+        () =>
+          new Promise<void>(resolve => {
+            const before = scrollY
+            addEventListener('scroll', () => requestAnimationFrame(() => resolve()), { once: true })
+            scrollBy(0, document.querySelector('form[name=a]')!.getBoundingClientRect().bottom - 120)
+            if (scrollY === before) resolve()
+          }),
       )
-      await page.waitForTimeout(200)
       await page.getByText('Pears').click()
-      await page.waitForTimeout(200)
-      const before = Math.round(await top('b'))
+      const before = Math.round(await steady('b in place', () => top('b')))
 
       // the agent replies in a's chat: a grows, above the reader
       for (let i = 0; i < 3; i++)
