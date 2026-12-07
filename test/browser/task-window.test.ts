@@ -80,14 +80,15 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   // a link to the task list still names its toast, not the window
   assert.equal(await page.locator('[id="task:faster"]').count(), 0)
 
-  // a tick: live, its `:when` and "How it went", shown, not folded
+  // a tick: live, its `:when` and "How it went", a small table in its own fold
   proj.cli('task', 'tick', 'goldens', 'faster', 'Setup in-process', '--reflection', reflection)
   await until('the tick', () => docked.locator('.wp-task-reflection').count())
-  assert.equal(await docked.locator('details summary', { hasText: 'How it went' }).count(), 0, 'not folded')
+  assert.equal(await docked.locator('details.wp-task-went summary').textContent(), 'How it went')
   // the line logged while on that step, folded under it; the tick's own update is no line
-  assert.equal(await docked.locator('details.wp-task-log').count(), 1, 'one log')
-  assert.equal(await docked.locator('details.wp-task-log summary').textContent(), 'Log (1)')
-  assert.match((await docked.locator('details.wp-task-log').textContent()) ?? '', /starting/)
+  const log = docked.locator('details.wp-task-log:not(.wp-task-went)')
+  assert.equal(await log.count(), 1, 'one log')
+  assert.equal(await log.locator('summary').textContent(), 'Log (1)')
+  assert.match((await log.textContent()) ?? '', /starting/)
   assert.equal(await docked.locator('time.wp-tl-when').count(), 1, 'its :when')
   if (process.env.TASK_SHOTS) {
     fs.mkdirSync(process.env.TASK_SHOTS, { recursive: true })

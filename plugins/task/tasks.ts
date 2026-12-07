@@ -212,8 +212,10 @@ export function fold(
     const folded = !tick
       ? []
       : window
-        ? // in the window: shown, not folded, each part its own line, set as a small table (style.css)
+        ? // in the window: folded as its log is, each part its own line, set as a small table (style.css)
           [
+            '',
+            `${indent}<details class="wp-task-log wp-task-went"><summary>How it went</summary>`,
             '',
             `${indent}<div class="wp-task-reflection">`,
             // its label without the colon: the column says it is one
@@ -222,6 +224,8 @@ export function fold(
             ),
             '',
             `${indent}</div>`,
+            '',
+            `${indent}</details>`,
           ]
         : [
             '',
