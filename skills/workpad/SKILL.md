@@ -257,8 +257,9 @@ Work that takes more than a few minutes (a test run, a build) gets a
 task list, and every task list starts with its plan: `workpad task new
 <file> <id> --file -` takes a task list in a `:::timeline` (a heading
 above it is its title), and the task list counts its ticked steps. Log a line
-on it with `workpad task log <file> <id> "line"` and end it with `workpad task
-done <file> <id> "note"` or `task failed`; without a plan these exit 1 and
+on it with `workpad task log <file> <id> "line"` ticking its last step ends
+it as done (`workpad task done <file> <id> "note"` ends it sooner, `task
+failed` as failed); without a plan these exit 1 and
 write nothing. It shows as a toast on its page and on the overview, with
 nothing to put in the page; a click on the toast docks its steps in a
 window; a stale one nudges you (`workpad docs task`). Tick each step

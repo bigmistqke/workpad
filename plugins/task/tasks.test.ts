@@ -431,14 +431,14 @@ test('task tick: appends a tick, moves the task list, and prints the steps still
     )
     await assert.rejects(run(p, cmd, ['goldens', 'faster', 'Setup in-process'], { reflection }), /ticked already/)
 
-    // the last step: the task list runs on until `task done`
+    // the last step: the task list is done, completed
     for (const t of ['Baseline', 'Share the host', 'Share the server'])
       await run(p, cmd, ['goldens', 'faster', t], { reflection })
     const last = await run(p, cmd, ['goldens', 'faster', 'The slowest 15'], { reflection })
-    assert.equal(readEvents(p.file).at(-1)!.data!.state, 'running')
+    assert.equal(readEvents(p.file).at(-1)!.data!.state, 'done')
     assert.deepEqual(readEvents(p.file).at(-1)!.data!.plan, { title: 'Faster tests', step: null })
-    assert.match(last.out, /5 \/ 5 · ticked The slowest 15/)
-    assert.match(last.out, /Every step is ticked\. `workpad task done goldens faster "<note>"` ends it/)
+    assert.match(last.out, /5 \/ 5 · done · ticked The slowest 15/)
+    assert.match(last.out, /Every step is ticked: faster is done\./)
 
     // shown: the plan with its ticks folded in, on the command line and from the route
     const shown = await run(p, task().commands!.show!, ['goldens', 'faster'])

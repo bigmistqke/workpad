@@ -59,8 +59,8 @@ parts, each a line: **Happened:** what was done and its numbers, **Why
 different:** where it went otherwise than planned, and **Next:** what that
 changes. A step ticked already is refused. Then it moves the task list with
 the new count, and prints the
-steps still open, to re-plan by. Ticking the last step doesn't end the task
-list: `workpad task done <page> <id> "<note>"` does.
+steps still open, to re-plan by. Ticking the last step ends the task list
+as done: its card says ✓ and gets a ✕ to close it.
 
 ```sh
 workpad task tick goldens faster "Setup in-process" --reflection - <<'EOF'

@@ -65,6 +65,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents and plugins
 
+- **Ticking a task list's last step ends it as done.** Its card says ✓, all steps done, and has a
+  ✕ to close it; `workpad task done` is no longer needed after the last tick.
 - **A task list's line of what is going on is logged with `workpad task log`.** Breaking: it was
   `workpad task move`, which now exits 1, writes nothing and names `task log`. It does the same:
   it adds the line to the task list's log and resets its time.

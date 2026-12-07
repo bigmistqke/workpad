@@ -247,13 +247,10 @@ export default function task(options: TaskOptions = {}): Plugin {
             'cli',
             ctx.agent,
           )
-          move(ctx, page, id, parseMove([`ticked ${step.title}`]))
+          // its last step ticked, it is done: completed, its card closable
           const open = openLines(taskOf(read(ctx.eventsFile).events, page, id)!.text)
-          console.log(
-            open.length
-              ? `Still open:\n${open.join('\n')}`
-              : `Every step is ticked. \`workpad task done ${page} ${id} "<note>"\` ends it`,
-          )
+          move(ctx, page, id, { ...parseMove([`ticked ${step.title}`]), ...(open.length ? {} : { state: 'done' }) })
+          console.log(open.length ? `Still open:\n${open.join('\n')}` : `Every step is ticked: ${id} is done.`)
         },
       },
       show: {
