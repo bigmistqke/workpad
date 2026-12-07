@@ -4,6 +4,14 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ## Unreleased
 
+> [!WARNING]
+> **Stop your running workpad server before you update.** Every endpoint moved to
+> `/api/workpad/…`, including the one a `workpad` command uses to find a running server. A new
+> `workpad` can't see a server started by an older one: it says "not running", or starts a second
+> server next to it. Stop the old one first (or kill it after: its process id is in
+> `.workpad/server.json`; the shared server's is the `workpad serve` you started), then run any
+> `workpad` command as usual. Tabs left open reload on their own.
+
 ### New
 
 - **A tick's reflection needs **Why different:** only when the step went otherwise than planned.**
@@ -94,9 +102,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   channel. The shared server's own index, files, lists, stream and listens moved the same way. The
   old paths answer nothing; a script or plugin that calls `/api/<name>` itself must add `workpad/`.
   `@bigmistqke/workpad/api`, the command line and `workpad fetch '@workpad/…'` already use the new
-  paths. `/api/health` (and the shared server's `/api/shutdown`) stay where they are. A plugin may
-  now be named like one of the old endpoints (`forms`, `events`, `status`, …); only `workpad` and
-  `health` are taken. A tab left open from before the update reloads to work again.
+  paths. `/api/health` and the shared server's `/api/shutdown` moved too, to `/api/workpad/health` and `/api/workpad/shutdown`, with no fallback (see the warning above). A plugin may
+  now be named like one of the old endpoints (`forms`, `events`, `status`, …); only `workpad` and `health` are taken. A tab left open from before the update reloads to work again.
 - **`workpad url` and `workpad show` take `--dock task:<id>` or `--dock chat:<name>`,** which links to
   the page with that window docked.
 - **Ticking a task list's last step ends it as done.** Its card says ✓, all steps done, and has a
