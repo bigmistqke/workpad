@@ -455,20 +455,25 @@ function waitingPills(w: Waiting, url: string | null) {
     : ''
 }
 
-/** A page's running progress on its card: a small bar (or a dot, without a count), its id, count and note. */
-function progressLine(p: NonNullable<IndexPage['progress']>) {
+/**
+ * A page's running progress on its card: a small bar (or a dot, without a count), its id, count and
+ * note. A link to its marker on the page (#progress:<id>, plugins/progress), as the pills link to
+ * what waits.
+ */
+function progressLine(p: NonNullable<IndexPage['progress']>, url: string) {
   const count =
     p.n != null && p.total != null ? `${p.n.toLocaleString('en-US')} / ${p.total.toLocaleString('en-US')}` : ''
   const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : null
-  return html`<span
+  return html`<a
     class="wp-board-progress"
+    href="${url}#progress:${encodeURIComponent(p.id)}"
     ${p.stale ? html` data-stale` : ''}
     title="${p.id}: running${p.stale ? ', no update for a while' : ''}"
     >${
       width != null
         ? html`<span class="wp-board-progress-bar"><span style="width:${width}"></span></span>`
         : html`<span class="wp-board-progress-dot"></span>`
-    }<span class="wp-board-progress-text">${[p.id, count, p.note].filter(Boolean).join(' · ')}</span></span
+    }<span class="wp-board-progress-text">${[p.id, count, p.note].filter(Boolean).join(' · ')}</span></a
   >`
 }
 
@@ -486,7 +491,7 @@ function card(c: Card<BoardProject>, withProject: boolean) {
         withProject && html`<span class="wp-board-project">${c.project.label}</span>`
       }</span
     >
-    ${c.page.progress && progressLine(c.page.progress)}
+    ${c.page.progress && progressLine(c.page.progress, c.page.url)}
   </li>`
 }
 

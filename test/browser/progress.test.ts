@@ -210,12 +210,21 @@ test(
     await card.waitFor()
     assert.equal(await card.locator('.wp-board-progress-text').innerText(), 'probe · 287 / 1,413 · captures 3 and 4')
     assert.equal(await card.locator('.wp-board-progress-bar > span').getAttribute('style'), 'width:20.3%')
+    assert.match(
+      (await card.locator('a.wp-board-progress').getAttribute('href')) ?? '',
+      /\/goldens#progress:probe$/,
+      'the line links to its marker on the page',
+    )
     assert.equal(
       await tab.locator('.wp-board[data-board=state] .wp-board-quiet .wp-board-card', { hasText: 'Old notes' }).count(),
       1,
       'a page without work running, as old, is quiet',
     )
     await shot(tab, 'overview-card', '.wp-board[data-board=state] .wp-board-active')
+    // a click on the line goes to the marker, not to the page's top as the rest of the row does
+    await card.locator('.wp-board-progress-text').click()
+    await tab.waitForURL(/\/goldens#progress:probe$/)
+    await tab.goto(`${base}/`)
     // running for hours without a word: still active, however long ago the page changed; greyed
     const old = new Date(Date.now() - 5 * 3_600_000).toISOString()
     fs.writeFileSync(events, fs.readFileSync(events, 'utf8').replace(/"ts":"[^"]+"/, `"ts":"${old}"`))
