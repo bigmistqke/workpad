@@ -14,6 +14,7 @@ import type { Workpad } from './api.ts'
 export { html, raw, escape, Html } from './html.ts'
 export { windowFrame, type WindowOptions } from './pages/window.ts'
 export { sse, type Send } from './routes.ts'
+export { upgradeWebSocket, type WorkpadWebSocket, type WorkpadCloseEvent } from './upgrade.ts'
 export { anchorTaken, slugText } from './anchors.ts'
 export type { FilesConfig } from './files.ts'
 import type { FilesConfig } from './files.ts'
@@ -48,7 +49,9 @@ export interface Config {
    * `Response` (or a promise of one), like `fetch` turned around. Mounted at
    * `/api/routes/<name>`, with the project's token: the command line reaches one with `workpad
    * fetch '<name>…'`, a plugin's browser code with a request to that path. What follows the name, a sub-path or a query, is in the Request's URL. A body
-   * streams as it comes: `sse(async send => …)` makes a Response of server-sent events. A
+   * streams as it comes: `sse(async send => …)` makes a Response of server-sent events. A page
+   * that holds a connection open gets a WebSocket: `const { socket, response } =
+   * upgradeWebSocket(req)`, as Deno's, and the route returns `response`. A
    * `description` on the function (`Object.assign(req => …, { description })`) is what `workpad
    * help` says of it. A name is letters, digits, - and _.
    */

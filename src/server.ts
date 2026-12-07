@@ -68,6 +68,7 @@ import { client, probe, type Target, type Workpad } from './api.ts'
 import { projectServer } from './running.ts'
 import { createAuth, sameSite } from './auth.ts'
 import { accept, refuse } from './ws.ts'
+import { upgradeRoute } from './upgrade.ts'
 import { FROM_SOURCE, PACKAGE_DIR, VERSION } from './package.ts'
 import {
   SCROLL,
@@ -177,7 +178,7 @@ export type { BuildResult }
 export interface WorkpadServer {
   /** answer one request */
   handle(req: IncomingMessage, res: ServerResponse): Promise<void>
-  /** answer one upgrade request (the HTTP server's 'upgrade' event): the page's live channel */
+  /** answer one upgrade request (the HTTP server's 'upgrade' event): the page's live channel, or a config route's WebSocket */
   upgrade(req: IncomingMessage, conn: Duplex, head: Buffer): void
   /** what is open on each page (or on `page` and below), as /api/status gives it */
   status(page?: string | null): Promise<PageStatus[]>
@@ -1849,10 +1850,20 @@ export function createServer(
     }
   }
 
-  /** The live channel: /api/live, a WebSocket from a page of this server's (see ws.ts). */
-  function upgrade(req: IncomingMessage, conn: Duplex, _head: Buffer) {
+  /**
+   * An upgrade to a WebSocket: the live channel, /api/live, from a page of this server's (see
+   * ws.ts), or a config route's at /api/routes/<name> (see upgrade.ts).
+   */
+  function upgrade(req: IncomingMessage, conn: Duplex, head: Buffer) {
     const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')
-    if (decodeURIComponent(url.pathname) !== '/api/live') return refuse(conn, 404, 'Not Found')
+    const p = decodeURIComponent(url.pathname)
+    const named = routeOf(p)
+    if (named)
+      return void upgradeToRoute(named.name, req, conn, head).catch(err => {
+        console.error(err)
+        conn.destroy()
+      })
+    if (p !== '/api/live') return refuse(conn, 404, 'Not Found')
     // no CORS for a WebSocket: any site could open one to localhost, so the origin is checked here
     if (!sameSite(req, origins())) return refuse(conn, 403, 'Forbidden')
     const socket = accept(req, conn)
@@ -1870,6 +1881,21 @@ export function createServer(
       clients.delete(client)
       streams.delete(stop)
     })
+  }
+
+  /** A config route's WebSocket: checked as a route's request is, and as the live channel's origin is. */
+  async function upgradeToRoute(name: string, req: IncomingMessage, conn: Duplex, head: Buffer) {
+    // no CORS for a WebSocket: the origin is checked here (authorized checks it too, with the token)
+    if (!sameSite(req, origins())) return refuse(conn, 403, 'Forbidden')
+    const route = (await config()).routes.find(r => r.name === name)
+    if (!route) return refuse(conn, 404, 'Not Found')
+    if (!auth.authorized(req)) return refuse(conn, 403, 'Forbidden')
+    const socket = await upgradeRoute(route, req, conn, head, `http://${req.headers.host ?? 'localhost'}`)
+    if (!socket) return
+    // the server stopping closes it, as it does the live channel
+    const stop = () => socket.close(1001, 'the server stops')
+    streams.add(stop)
+    socket.onClose(() => streams.delete(stop))
   }
 
   return {

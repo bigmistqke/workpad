@@ -63,7 +63,7 @@ interface Served extends EntryProject {
 
 export interface Hub {
   handle(req: IncomingMessage, res: ServerResponse): Promise<void>
-  /** an upgrade request (the HTTP server's 'upgrade' event): a page's live channel */
+  /** an upgrade request (the HTTP server's 'upgrade' event): a page's live channel, or a config route's WebSocket */
   upgrade(req: IncomingMessage, conn: Duplex, head: Buffer): void
   /** the projects it serves now */
   projects(): EntryProject[]
@@ -383,7 +383,7 @@ export function createHub({
     return s ? s.server : root
   }
 
-  /** An upgrade (a page's live channel), routed as a request is. */
+  /** An upgrade (a page's live channel, a config route's WebSocket), routed to its project as a request is. */
   function upgrade(req: IncomingMessage, conn: Duplex, head: Buffer) {
     try {
       const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')

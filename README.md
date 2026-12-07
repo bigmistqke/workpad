@@ -515,7 +515,7 @@ optional:
 
 ```ts
 // .workpad/config.ts
-import { defineConfig, sse } from '@bigmistqke/workpad'
+import { defineConfig, sse, upgradeWebSocket } from '@bigmistqke/workpad'
 import terminal from '@bigmistqke/workpad/terminal'
 import code from '@bigmistqke/workpad/code'
 import { execSync } from 'node:child_process'
@@ -541,6 +541,13 @@ export default defineConfig({
         await new Promise(r => setTimeout(r, 1000))
       }
     }),
+    // a WebSocket, as Deno's: what a page holds open (new WebSocket(api.url('/api/routes/feed')))
+    feed(req) {
+      const { socket, response } = upgradeWebSocket(req)
+      socket.onopen = () => socket.send('hi')
+      socket.onmessage = e => socket.send(`echo ${e.data}`)
+      return response
+    },
   },
   roles: {                       // what an agent given a role hears (see Roles)
     coordinator: { hears: '*' },
@@ -561,6 +568,26 @@ one of server-sent events, each `send(value)` an event whose data is
 `value` as JSON, ending when the function returns or the reader goes
 (`signal` aborts). A name is letters, digits, `-` and `_`; a `description`
 on the function is what `workpad help` says of it.
+
+A page that holds a connection open asks for a WebSocket, not a stream:
+`upgradeWebSocket(req)`, from `@bigmistqke/workpad`, has the shape of
+Deno's `Deno.upgradeWebSocket`. It gives the `socket`, not yet open, and
+the `response` the route returns; once it does, the server answers the
+upgrade and the socket opens (what was sent before then goes first). The
+socket is the browser's WebSocket turned around: `send(text)`,
+`close(code?, reason?)`, `readyState`, `onopen`, `onmessage` (`e.data` is
+a string), `onclose` (`e.code`, `e.reason`), `onerror`, and
+`addEventListener` for each. Why not `sse()` for this: a browser keeps at
+most six HTTP/1.1 connections to an origin, every workpad tab shares one,
+and each open stream holds one of the six; WebSockets don't count. The
+upgrade is checked as a route's request is (the project's token, from
+the cookie or `x-workpad-token`) and its origin as the page's own
+channel's. Text only: `send` takes a string, and binary messages from the
+browser are dropped; a message is at most 1 MiB, a longer one closes the
+socket with 1009. A route that returns any other Response turns the
+upgrade down with it, and `upgradeWebSocket` on a request that isn't an
+upgrade (`fetch`, `workpad fetch`) throws, as in Deno. The sockets close
+when the server stops.
 
 The command line reaches a route with `workpad fetch`, with curl's flags;
 `@workpad/…` there is workpad's own API:

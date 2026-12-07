@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { project, until } from './project.ts'
+import { browser, project, until } from './project.ts'
 
 const CONFIG = `import { defineConfig, sse } from '@bigmistqke/workpad'
 export default defineConfig({
@@ -125,5 +125,51 @@ test(
     const proj = await project({ config: `export default { routes: { 'a b': () => new Response('x') } }\n` })
     t.after(() => proj.close())
     assert.match(proj.run(['help']).stderr, /route "a b" in .*config\.ts: name it with letters, digits, - and _/)
+  },
+)
+
+test(
+  "routes: a page opens a route's WebSocket (upgradeWebSocket) with the token's cookie, and talks both ways",
+  { timeout: 60000 },
+  async t => {
+    const proj = await project({
+      config: `import { upgradeWebSocket } from '@bigmistqke/workpad'
+export default { routes: { feed(req) {
+  const { socket, response } = upgradeWebSocket(req)
+  socket.send('before open')
+  socket.onopen = () => socket.send('hi')
+  socket.onmessage = e => socket.send('echo ' + e.data)
+  return response
+} } }
+`,
+      pages: { q: '# Q\n' },
+    })
+    t.after(() => proj.close())
+    const token = fs.readFileSync(path.join(proj.dir, '.workpad', 'token'), 'utf8').trim()
+    const { browser: b, page } = await browser()
+    t.after(() => b.close())
+    const talk = () =>
+      page.evaluate(
+        () =>
+          new Promise<string[]>(resolve => {
+            const ws = new WebSocket('/api/routes/feed')
+            const got: string[] = []
+            ws.onmessage = e => {
+              got.push(String(e.data))
+              if (got.length === 2) ws.send('ping')
+              if (got.length === 3) (ws.close(), resolve(got))
+            }
+            ws.onerror = () => resolve(['refused'])
+          }),
+      )
+    // without the token's cookie, the upgrade is refused
+    await page.goto(proj.url('q'))
+    assert.deepEqual(await talk(), ['refused'])
+    await page.goto(proj.url(`_/auth?token=${token}&to=/q`))
+    assert.deepEqual(await talk(), ['before open', 'hi', 'echo ping'])
+    // a plain request to it is the route's error: it answers WebSockets only
+    const plain = await fetch(proj.url('api/routes/feed'), { headers: { 'x-workpad-token': token } })
+    assert.equal(plain.status, 500)
+    assert.match((await plain.json()).error, /isn't a WebSocket upgrade/)
   },
 )

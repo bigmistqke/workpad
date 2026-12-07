@@ -297,6 +297,59 @@ test("a page at one of the config's origins opens its live channel; another site
   assert.equal(await opens('https://example.com'), false)
 })
 
+test("a project's route opens a WebSocket under the project's path, with its token", async t => {
+  const config = path.join(root, 'rg/develop/.workpad/config.ts')
+  fs.writeFileSync(
+    config,
+    `import { upgradeWebSocket } from '@bigmistqke/workpad'
+export default { routes: { echo(req) {
+  const { socket, response } = upgradeWebSocket(req)
+  socket.onmessage = e => socket.send(new URL(req.url).pathname + ' ' + e.data)
+  return response
+} } }
+`,
+  )
+  t.after(() => fs.rmSync(config))
+  // the project's token, made when it was first served
+  const token = fs.readFileSync(path.join(root, 'rg/develop/.workpad/token'), 'utf8').trim()
+  const open = (headers: Record<string, string>) => {
+    const ws = new WebSocket(`${base.replace(/^http/, 'ws')}/rg/develop/api/routes/echo/sub`, {
+      headers,
+    } as unknown as string[])
+    const said = new Promise<string>(r => (ws.onmessage = e => r(String(e.data))))
+    const opened = new Promise<boolean>(r => {
+      ws.onopen = () => r(true)
+      ws.onerror = () => r(false)
+    })
+    return { ws, said, opened }
+  }
+  // the config is read again once it changed: until then the project has no route echo. A plain
+  // request to it is an error of the route's: upgradeWebSocket wants an upgrade
+  const end = Date.now() + 5000
+  for (;;) {
+    const res = await fetch(`${base}/rg/develop/api/routes/echo`, { headers: { 'x-workpad-token': token } })
+    const said = (await res.json()) as { error: string }
+    if (res.status === 500) {
+      assert.match(said.error, /isn't a WebSocket upgrade/)
+      break
+    }
+    if (Date.now() > end) assert.fail(`the route never came: ${res.status} ${said.error}`)
+    await new Promise(r => setTimeout(r, 50))
+  }
+  const ok = open({ 'x-workpad-token': token })
+  assert.equal(await ok.opened, true)
+  ok.ws.send('hi')
+  // the Request's path is the project's own, the prefix taken off
+  assert.equal(await ok.said, '/api/routes/echo/sub hi')
+  ok.ws.close()
+  assert.equal(await open({}).opened, false, 'without the token')
+  assert.equal(
+    await open({ 'x-workpad-token': token, origin: 'https://example.com' }).opened,
+    false,
+    'from another site',
+  )
+})
+
 test("an entry's files: false: its projects serve none of their files, unless a project's config says otherwise", async t => {
   const plain = project('box/plain')
   fs.writeFileSync(path.join(plain, 'README.md'), '# Plain\n')

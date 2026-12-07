@@ -773,6 +773,21 @@ question) and can only poll.
   …)`), and `every` goes: a route that wants a pace writes its own loop.
 - **Routes only.** The config's `commands`, `live: true` and `every` went
   with no shim; a command of the project's own is a plugin's.
+- **A page that holds a connection gets a WebSocket: `upgradeWebSocket(req)`**,
+  with the shape of Deno's `Deno.upgradeWebSocket`, not `sse()`. A browser
+  keeps at most six HTTP/1.1 connections to an origin and every workpad
+  tab shares one, so each open stream takes one of six from every tab (why
+  the page's own channel, `/api/live`, is a WebSocket too); WebSockets
+  don't count. Deno's shape because it keeps a route `req => Response`:
+  the server notes the upgrade's Request, `upgradeWebSocket` gives a socket
+  not yet open and a Response that stands for the upgrade (Node can't make
+  a 101 Response), and the server does the handshake when the route
+  returns it, the way Hono's node-ws and crossws do. Another Response
+  turns the upgrade down as written; a plain request throws. The socket is
+  the browser's WebSocket turned around, an EventTarget with `on…`
+  handlers. Text only, up to 1 MiB a message: workpad speaks JSON.
+  Checked as a route's request is (the token), and its origin as
+  `/api/live`'s, since a WebSocket has no CORS.
 - **One URL.** The command line asks `workpad fetch 'commits?n=5'`, with
   curl's flags (`-X`, `-d`, `-H`), which are fetch's options by another
   name; `@workpad/…` is workpad's API there.
