@@ -1,6 +1,6 @@
 // A chat on the page scrolls only when the reader turns it on: until then it has no scrollbar and the
-// wheel scrolls the page over it, its newest message kept in view. Its focus button puts it in
-// focus, and again off (a press on the background of its messages does nothing); the choice stays through the page's
+// wheel scrolls the page over it, its newest message kept in view. Its maximize button maximizes
+// it, and again restores it (a press on the background of its messages does nothing); the choice stays through the page's
 // updates.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -10,7 +10,7 @@ const say = (proj: Awaited<ReturnType<typeof project>>, chat: string, text: stri
   proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
 test(
-  'a chat on the page scrolls only once in focus; only its button toggles it',
+  'a chat on the page scrolls only once maximized; only its button toggles it',
   { timeout: 90000 },
   async t => {
     const filler = 'Some text of the page.\n\n'.repeat(40)
@@ -27,7 +27,7 @@ test(
     await page.goto(proj.url('p'))
     const win = page.locator('.wp-chat-window[data-chat=talk]')
     const scroller = win.locator('.wp-chat-home .wp-chat-messages')
-    const button = win.locator('[data-wp-chat-focus]')
+    const button = win.locator('[data-wp-chat-maximize]')
     await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 30 || null)
     const overflow = () => scroller.evaluate(s => getComputedStyle(s).overflowY)
     const gap = () => scroller.evaluate(s => s.scrollHeight - s.scrollTop - s.clientHeight)
@@ -43,7 +43,7 @@ test(
 
     // off: no scrollbar, kept at the newest, the wheel goes to the page
     assert.equal(await button.getAttribute('aria-pressed'), 'false')
-    assert.equal(await button.getAttribute('aria-label'), 'Focus the chat')
+    assert.equal(await button.getAttribute('aria-label'), 'Maximize the chat')
     assert.equal(await overflow(), 'hidden')
     const box = (await scroller.boundingBox())!
     const wheel = async () => {
@@ -81,20 +81,20 @@ test(
     const area = (await scroller.boundingBox())!
     const cappedHeight = area.height
     await page.mouse.click(area.x + area.width - 4, area.y + area.height / 2)
-    assert.equal(await button.getAttribute('aria-pressed'), 'false', 'a press on the background: not in focus')
-    assert.equal(await win.getAttribute('data-wp-focus'), null)
+    assert.equal(await button.getAttribute('aria-pressed'), 'false', 'a press on the background: not maximized')
+    assert.equal(await win.getAttribute('data-wp-chat-maximized'), null)
     assert.equal(await win.getAttribute('data-wp-docked'), null)
     await page.keyboard.down('Shift')
     await page.mouse.click(area.x + area.width - 4, area.y + area.height / 2)
     await page.keyboard.up('Shift')
-    assert.equal(await win.getAttribute('data-wp-focus'), null, 'Shift + press: not in focus')
+    assert.equal(await win.getAttribute('data-wp-chat-maximized'), null, 'Shift + press: not maximized')
     assert.equal(await win.getAttribute('data-wp-docked'), null, 'Shift + press: not docked')
     // its button does
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'), 'true')
-    assert.equal(await button.getAttribute('aria-label'), 'Unfocus the chat')
+    assert.equal(await button.getAttribute('aria-label'), 'Restore the chat')
     assert.equal(await overflow(), 'auto')
-    assert.equal(await win.getAttribute('data-wp-focus'), '')
+    assert.equal(await win.getAttribute('data-wp-chat-maximized'), '')
     await steady('the page scrolled to the chat', () => page.evaluate(() => scrollY))
     const y1 = await page.evaluate(() => scrollY)
     const top0 = await scroller.evaluate(s => s.scrollTop)
@@ -114,16 +114,16 @@ test(
     assert.ok(place.boxBottom <= place.barTop, `its box above the bar ${JSON.stringify(place)}`)
     const grown = await scroller.evaluate(s => s.clientHeight)
     assert.ok(grown > cappedHeight, 'the list grew')
-    // in focus: the accent, white while the button is hovered, the accent again away
+    // maximized: the accent, white while the button is hovered, the accent again away
     await win.locator('textarea').hover() // inside the chat, off its background
     await steady('the colours settled', colour)
     const accent = await page.evaluate(
-      () => getComputedStyle(document.querySelector('.wp-chat-window[data-wp-focus] [data-wp-chat-focus]')!).color,
+      () => getComputedStyle(document.querySelector('.wp-chat-window[data-wp-chat-maximized] [data-wp-chat-maximize]')!).color,
     )
-    assert.notEqual(accent, text, 'accent in focus')
+    assert.notEqual(accent, text, 'accent maximized')
     await button.hover()
     await until('white over the button', async () => ((await colour()) === text ? true : null))
-    assert.equal(await colour(), text, 'hovering the button in focus: white')
+    assert.equal(await colour(), text, 'hovering the button maximized: white')
     await win.locator('textarea').hover()
     await until('the accent away', async () => ((await colour()) === accent ? true : null))
     assert.equal(await colour(), accent, 'away: the accent')
@@ -196,7 +196,7 @@ test(
     await button.click()
     assert.equal(await button.getAttribute('aria-pressed'), 'false')
     assert.equal(await overflow(), 'hidden')
-    assert.equal(await win.getAttribute('data-wp-focus'), null)
+    assert.equal(await win.getAttribute('data-wp-chat-maximized'), null)
     assert.equal(await scroller.evaluate(s => s.scrollTop), 300, 'where the reader left them')
     // the pill still shows, off too, and takes them to the newest
     await latest.waitFor({ state: 'visible' })
@@ -218,7 +218,7 @@ test(
   },
 )
 
-test('in focus, a chat keeps its height when the dock opens over it', { timeout: 60000 }, async t => {
+test('maximized, a chat keeps its height when the dock opens over it', { timeout: 60000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
   const proj = await project({ pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n:::chat{name=side}\n:::\n` } })
   const { browser: b, page, errors } = await browser()
@@ -234,8 +234,8 @@ test('in focus, a chat keeps its height when the dock opens over it', { timeout:
   await page.locator('[data-wp-docked]:popover-open').waitFor({ state: 'visible' })
   const win = page.locator('.wp-chat-window[data-chat=talk]')
   await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 20 || null)
-  await win.locator('[data-wp-chat-focus]').click()
-  await until('on', async () => ((await win.getAttribute('data-wp-focus')) === '' ? true : null))
+  await win.locator('[data-wp-chat-maximize]').click()
+  await until('on', async () => ((await win.getAttribute('data-wp-chat-maximized')) === '' ? true : null))
   const height = () => win.evaluate(w => Math.round(w.getBoundingClientRect().height))
   const docked = await height()
   // the docked chat put back: the same height, it opens over the chat
@@ -281,7 +281,7 @@ test('a chat folded and unfolded shows its messages where they were', { timeout:
   assert.deepEqual(errors, [])
 })
 
-test('in focus, the page around the chat puts it back: a click, a link and Esc', { timeout: 60000 }, async t => {
+test('maximized, the page around the chat puts it back: a click, a link and Esc', { timeout: 60000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
   const proj = await project({
     pages: {
@@ -297,40 +297,40 @@ test('in focus, the page around the chat puts it back: a click, a link and Esc',
   await page.setViewportSize({ width: 1000, height: 900 })
   await page.goto(proj.url('p'))
   const win = page.locator('.wp-chat-window[data-chat=talk]')
-  const button = win.locator('[data-wp-chat-focus]')
+  const button = win.locator('[data-wp-chat-maximize]')
   await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 20 || null)
   const text = await page.evaluate(() => getComputedStyle(document.body).color)
   const colour = () => button.evaluate(el => getComputedStyle(el).color)
-  const focused = async () => (await button.getAttribute('aria-pressed')) === 'true'
-  const focus = async () => {
+  const isMaximized = async () => (await button.getAttribute('aria-pressed')) === 'true'
+  const maximize = async () => {
     await button.click()
-    await until('in focus', async () => ((await focused()) ? true : null))
+    await until('maximized', async () => ((await isMaximized()) ? true : null))
   }
   const paragraph = () => page.locator('#wp-main > p', { hasText: 'Some text of the page.' }).first()
 
   // a click on page text
-  await focus()
+  await maximize()
   const accent = await colour()
   assert.notEqual(accent, text)
-  // the page's margin, beside the text: white over it; a click on it ends the focus
+  // the page's margin, beside the text: white over it; a click on it restores the chat
   const spot = { x: 20, y: 400 }
   await page.mouse.move(spot.x, spot.y)
   await until('white over the page', async () => ((await colour()) === text ? true : null))
   assert.equal(await colour(), text, 'over the page: white')
   await page.mouse.click(spot.x, spot.y)
-  await until('unfocused', async () => ((await focused()) ? null : true))
-  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wp-chat-focused')), false)
+  await until('restored', async () => ((await isMaximized()) ? null : true))
+  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wp-chat-maximized')), false)
   const y = await page.evaluate(() => scrollY)
   await page.mouse.wheel(0, 200)
   await until('the page scrolls again', async () => ((await page.evaluate(() => scrollY)) !== y ? true : null))
   assert.notEqual(await page.evaluate(() => scrollY), y, 'the page scrolls again')
 
   // Esc
-  await focus()
+  await maximize()
   await page.keyboard.press('Escape')
-  await until('unfocused by Esc', async () => ((await focused()) ? null : true))
+  await until('restored by Esc', async () => ((await isMaximized()) ? null : true))
 
-  // a link outside: it does its own thing, and the focus ends
+  // a link outside: it does its own thing, and the chat is restored
   await page.evaluate(() => {
     const a = document.createElement('a')
     a.href = '#elsewhere'
@@ -338,15 +338,15 @@ test('in focus, the page around the chat puts it back: a click, a link and Esc',
     a.style.cssText = 'position:fixed;left:10px;top:400px;z-index:5'
     document.body.append(a)
   })
-  await focus()
+  await maximize()
   await page.mouse.move(5, 5)
   await page.locator('body > a[href="#elsewhere"]').click()
-  await until('unfocused by a link', async () => ((await focused()) ? null : true))
+  await until('restored by a link', async () => ((await isMaximized()) ? null : true))
   assert.equal(await page.evaluate(() => location.hash), '#elsewhere', 'the link went where it goes')
   assert.deepEqual(errors, [])
 })
 
-test('in focus, pressing the bar unread pill takes the chat out of focus and goes to the unread message', { timeout: 90000 }, async t => {
+test('maximized, pressing the bar unread pill restores the chat and goes to the unread message', { timeout: 90000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
   const proj = await project({ pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}:::chat{name=other}\n:::\n\n${filler}` } })
   const { browser: b, page, errors } = await browser()
@@ -360,23 +360,23 @@ test('in focus, pressing the bar unread pill takes the chat out of focus and goe
   await page.goto(proj.url('p'))
   const win = page.locator('.wp-chat-window[data-chat=talk]')
   await until('its messages', async () => ((await win.locator('.wp-chat-message').count()) === 20 ? true : null))
-  await win.locator('[data-wp-chat-focus]').click()
-  await until('in focus', async () => ((await win.getAttribute('data-wp-focus')) === '' ? true : null))
+  await win.locator('[data-wp-chat-maximize]').click()
+  await until('maximized', async () => ((await win.getAttribute('data-wp-chat-maximized')) === '' ? true : null))
   say(proj, 'other', 'a new message, unread')
   const pill = page.locator('#wp-bar [data-pill=unread]')
   await pill.waitFor({ state: 'visible' })
   await pill.click()
-  await until('out of focus', async () => ((await win.getAttribute('data-wp-focus')) === null ? true : null))
+  await until('restored', async () => ((await win.getAttribute('data-wp-chat-maximized')) === null ? true : null))
   const other = page.locator('.wp-chat-window[data-chat=other]')
   await until('the other chat in view', async () => {
     const box = await other.boundingBox()
     return box && box.y < 900 && box.y + box.height > 0 ? true : null
   })
-  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wp-chat-focused')), false, 'the page free')
+  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wp-chat-maximized')), false, 'the page free')
   assert.deepEqual(errors, [])
 })
 
-test('in focus, `workpad scroll` to elsewhere on the page takes the chat out of focus', { timeout: 90000 }, async t => {
+test('maximized, `workpad scroll` to elsewhere on the page restores the chat', { timeout: 90000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
   const proj = await project({ pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}## Far below\n\nEnd.\n\n${filler}` } })
   const { browser: b, page, errors } = await browser()
@@ -389,10 +389,10 @@ test('in focus, `workpad scroll` to elsewhere on the page takes the chat out of 
   await page.goto(proj.url('p'))
   const win = page.locator('.wp-chat-window[data-chat=talk]')
   await until('its messages', async () => ((await win.locator('.wp-chat-message').count()) === 20 ? true : null))
-  await win.locator('[data-wp-chat-focus]').click()
-  await until('in focus', async () => ((await win.getAttribute('data-wp-focus')) === '' ? true : null))
+  await win.locator('[data-wp-chat-maximize]').click()
+  await until('maximized', async () => ((await win.getAttribute('data-wp-chat-maximized')) === '' ? true : null))
   await proj.cli('scroll', 'p', 'Far below')
-  await until('out of focus', async () => ((await win.getAttribute('data-wp-focus')) === null ? true : null))
+  await until('restored', async () => ((await win.getAttribute('data-wp-chat-maximized')) === null ? true : null))
   await until('the heading in view', async () => {
     const box = await page.locator('h2', { hasText: 'Far below' }).boundingBox()
     return box && box.y >= 0 && box.y < 300 ? true : null
@@ -400,7 +400,7 @@ test('in focus, `workpad scroll` to elsewhere on the page takes the chat out of 
   assert.deepEqual(errors, [])
 })
 
-test('in focus, a link to a place on the page takes the chat out of focus and goes there', { timeout: 90000 }, async t => {
+test('maximized, a link to a place on the page restores the chat and goes there', { timeout: 90000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
   const proj = await project({
     pages: { p: `# P\n\n${filler}:::chat{name=talk}\n:::\n\n${filler}\n\n## What the probe found\n\nEnd.\n\n${filler}` },
@@ -419,12 +419,12 @@ test('in focus, a link to a place on the page takes the chat out of focus and go
   await page.setViewportSize({ width: 1000, height: 900 })
   await page.goto(proj.url('p'))
   const win = page.locator('.wp-chat-window[data-chat=talk]')
-  const button = win.locator('[data-wp-chat-focus]')
+  const button = win.locator('[data-wp-chat-maximize]')
   await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 21 || null)
-  const focused = async () => (await button.getAttribute('aria-pressed')) === 'true'
-  const focus = async () => {
+  const isMaximized = async () => (await button.getAttribute('aria-pressed')) === 'true'
+  const maximize = async () => {
     await button.click()
-    await until('in focus', async () => ((await focused()) ? true : null))
+    await until('maximized', async () => ((await isMaximized()) ? true : null))
   }
   const placed = () =>
     page.evaluate(() => {
@@ -433,16 +433,16 @@ test('in focus, a link to a place on the page takes the chat out of focus and go
       return h.top >= nav - 1 && h.top < innerHeight / 2
     })
 
-  // a link to another page, or outside, does not take it out of focus (the click is held back here,
+  // a link to another page, or outside, does not restore it (the click is held back here,
   // after the chat has seen it, to look)
-  await focus()
+  await maximize()
   await page.evaluate(() => {
     const seen: [string | null, boolean][] = []
     ;(window as any).seen = seen
     document.addEventListener('click', e => {
       const a = (e.target as Element).closest('a')
       if (!a || !a.closest('.wp-chat-message') || !a.getAttribute('href')!.match(/other|example/)) return
-      seen.push([a.textContent, !!document.querySelector('.wp-chat-window[data-wp-focus]')])
+      seen.push([a.textContent, !!document.querySelector('.wp-chat-window[data-wp-chat-maximized]')])
       e.preventDefault()
     })
   })
@@ -452,20 +452,20 @@ test('in focus, a link to a place on the page takes the chat out of focus and go
     ['other', true],
     ['outside', true],
   ])
-  assert.equal(await focused(), true, 'still in focus')
+  assert.equal(await isMaximized(), true, 'still maximized')
 
-  // a link to a heading on the page, in a message: out of focus, the heading in view under the header
+  // a link to a heading on the page, in a message: restored, the heading in view under the header
   await win.locator('.wp-chat-message a', { hasText: 'the probe' }).click()
-  await until('unfocused', async () => ((await focused()) ? null : true))
-  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wp-chat-focused')), false)
+  await until('restored', async () => ((await isMaximized()) ? null : true))
+  assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-wp-chat-maximized')), false)
   await until('the heading in view', async () => ((await placed()) ? true : null))
   assert.equal(await page.evaluate(() => location.hash), '#what-the-probe-found')
 
   // again, by the page's whole URL, with the hash already the link's: no hashchange, still goes there
   await win.scrollIntoViewIfNeeded()
-  await focus()
+  await maximize()
   await win.locator('.wp-chat-message a', { hasText: 'again' }).click()
-  await until('unfocused again', async () => ((await focused()) ? null : true))
+  await until('restored again', async () => ((await isMaximized()) ? null : true))
   await until('the heading in view again', async () => ((await placed()) ? true : null))
   assert.deepEqual(errors, [])
 })
@@ -568,9 +568,9 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   assert.ok((await top()) < list0 - 100, 'the list scrolled up')
   assert.equal(await page.evaluate(() => scrollY), y1, 'the page did not')
   assert.equal(await scroller.evaluate(s => s.hasAttribute('data-wp-below')), true, 'the pill to the newest shows')
-  assert.equal(await win.evaluate(w => w.hasAttribute('data-wp-focus')), false, 'not in focus')
+  assert.equal(await win.evaluate(w => w.hasAttribute('data-wp-chat-maximized')), false, 'not maximized')
 
-  // put in focus, it shows the same messages: the one at the list's top still in view (it grows
+  // maximized, it shows the same messages: the one at the list's top still in view (it grows
   // below, as far as there are messages to show; more than that, the list's end comes up)
   const firstShown = () =>
     scroller.evaluate(s => {
@@ -584,11 +584,11 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
       return m.bottom > box.top && m.top < box.bottom
     }, id)
   const before = await firstShown()
-  await win.locator('[data-wp-chat-focus]').click()
-  await until('the same place in focus', async () => (before && (await shownAt(before)) ? true : null))
-  assert.ok(before && (await shownAt(before)), 'the same place in focus')
-  await win.locator('[data-wp-chat-focus]').click()
-  await until('out of focus', async () => ((await win.getAttribute('data-wp-focus')) === null ? true : null))
+  await win.locator('[data-wp-chat-maximize]').click()
+  await until('the same place maximized', async () => (before && (await shownAt(before)) ? true : null))
+  assert.ok(before && (await shownAt(before)), 'the same place maximized')
+  await win.locator('[data-wp-chat-maximize]').click()
+  await until('restored', async () => ((await win.getAttribute('data-wp-chat-maximized')) === null ? true : null))
   await steady('the page settled', () => page.evaluate(() => scrollY))
 
   // one gesture goes to one place: Alt let go mid-gesture (a trackpad's momentum goes on), the rest
@@ -644,7 +644,7 @@ test('a press on a chat background does nothing; no scroll hint without more mes
   await page.mouse.move(spot.x - 1, spot.y)
   await still()
   assert.equal(await win.evaluate(w => w.hasAttribute('data-wp-scroll-hint')), false, 'no hint without more messages')
-  const state = () => win.evaluate(w => [w.hasAttribute('data-wp-focus'), w.hasAttribute('data-wp-docked')])
+  const state = () => win.evaluate(w => [w.hasAttribute('data-wp-chat-maximized'), w.hasAttribute('data-wp-docked')])
   await page.mouse.click(spot.x, spot.y)
   await still()
   assert.deepEqual(await state(), [false, false], 'a press does nothing')

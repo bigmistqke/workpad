@@ -1,4 +1,4 @@
-// The chat in focus is kept in the browser's storage (wp-focus:<path>): a reload puts it back.
+// The maximized chat is kept in the browser's storage (wp-chat-maximized:<path>): a reload puts it back.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { browser, project, steady, still, until } from './project.ts'
@@ -6,7 +6,7 @@ import { browser, project, steady, still, until } from './project.ts'
 const say = (proj: Awaited<ReturnType<typeof project>>, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
 
-test('a chat in focus is still in focus after a reload', { timeout: 120000 }, async t => {
+test('a maximized chat is still maximized after a reload', { timeout: 120000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
   const proj = await project({
     pages: { p: `# P\n\n${filler}:::chat{name=one}\n:::\n\n${filler}:::chat{name=two}\n:::\n\n${filler}\n` },
@@ -26,17 +26,17 @@ test('a chat in focus is still in focus after a reload', { timeout: 120000 }, as
     await page.goto(proj.url('p'))
     await until('messages', async () => (await win('two').locator('.wp-chat-message').count()) === 20 || null)
   }
-  const inFocus = (name: string) => win(name).evaluate(w => w.hasAttribute('data-wp-focus'))
-  const locked = () => page.evaluate(() => document.documentElement.hasAttribute('data-wp-chat-focused'))
+  const isMaximized = (name: string) => win(name).evaluate(w => w.hasAttribute('data-wp-chat-maximized'))
+  const locked = () => page.evaluate(() => document.documentElement.hasAttribute('data-wp-chat-maximized'))
 
   await open()
   await win('one').scrollIntoViewIfNeeded()
-  await win('one').locator('[data-wp-chat-focus]').click()
-  assert.equal(await inFocus('one'), true)
+  await win('one').locator('[data-wp-chat-maximize]').click()
+  assert.equal(await isMaximized('one'), true)
 
   await page.reload()
-  await until('one in focus again', async () => (await inFocus('one')) || null)
-  assert.equal(await inFocus('two'), false)
+  await until('one maximized again', async () => (await isMaximized('one')) || null)
+  assert.equal(await isMaximized('two'), false)
   assert.equal(await locked(), true)
   await steady('one in place', () => win('one').evaluate(w => w.getBoundingClientRect().top))
   const nav = await page.evaluate(() => document.querySelector('.wp-nav')!.getBoundingClientRect().bottom)
@@ -47,20 +47,20 @@ test('a chat in focus is still in focus after a reload', { timeout: 120000 }, as
 
   // off: gone after a reload
   await page.keyboard.press('Escape')
-  assert.equal(await inFocus('one'), false)
+  assert.equal(await isMaximized('one'), false)
   await page.reload()
   await until('messages', async () => (await win('two').locator('.wp-chat-message').count()) === 20 || null)
   await still()
-  assert.equal(await inFocus('one'), false)
+  assert.equal(await isMaximized('one'), false)
   assert.equal(await locked(), false)
 
-  // two chats: B in focus after A was
+  // two chats: B maximized after A was
   await win('one').scrollIntoViewIfNeeded()
-  await win('one').locator('[data-wp-chat-focus]').click()
-  await win('two').locator('[data-wp-chat-focus]').click()
-  assert.equal(await inFocus('one'), false)
+  await win('one').locator('[data-wp-chat-maximize]').click()
+  await win('two').locator('[data-wp-chat-maximize]').click()
+  assert.equal(await isMaximized('one'), false)
   await page.reload()
-  await until('two in focus', async () => (await inFocus('two')) || null)
+  await until('two maximized', async () => (await isMaximized('two')) || null)
   await still()
-  assert.equal(await inFocus('one'), false)
+  assert.equal(await isMaximized('one'), false)
 })

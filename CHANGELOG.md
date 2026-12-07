@@ -24,6 +24,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### Changed
 
+- **A chat maximizes instead of going into focus.** The four-arrow button in a chat's bar is now
+  called Maximize the chat, and Restore the chat while the chat fills the view.
 - **A chat's size is its `height`.** `::chat{height=auto}` grows with its messages (it was
   `expand`), `::chat{height=stretch}` fills the view under the header with its box always in view
   (it was `fill`), and a length such as `height=24rem` or `height=60vh` is that box, as on windows,

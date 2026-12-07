@@ -100,7 +100,7 @@
   /* the most of a window's bar what stands at its right (where a form stands, its badges) may take:
      the title keeps the rest, and what doesn't fit there is cut short */
   --wp-bar-marks-share: 45%;
-  /* how tall a chat on the page shows its messages before it is put in focus: a glimpse, so focus,
+  /* how tall a chat on the page shows its messages before it is maximized: a glimpse, so maximizing,
      the whole view, is a real step up */
   --wp-chat-glimpse: min(45vh, 24rem);
   /* how far up from the window's bottom the bar reaches, with a gap: where what stands above it (☰'s
@@ -141,7 +141,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   /* room for the scrollbar always, so the page doesn't narrow and reflow as it comes and goes: a
-     page growing past the window, a chat put in focus (which hides it) */
+     page growing past the window, a maximized chat (which hides it) */
   scrollbar-gutter: stable;
 }
 body {
@@ -2584,7 +2584,7 @@ button.wp-count-pill:is(:hover, :focus-visible) {
 }
 /* in the dock: ↖ and ✕ (src/pages/dock.ts), not its ↘, its chevron or what fills the view from the
    page */
-.wp-window[data-wp-docked] > .wp-window-bar :is([data-wp-dock], .wp-window-fold, [data-wp-chat-focus]) {
+.wp-window[data-wp-docked] > .wp-window-bar :is([data-wp-dock], .wp-window-fold, [data-wp-chat-maximize]) {
   display: none;
 }
 .wp-dock-close > svg {
@@ -2884,9 +2884,9 @@ form.wp-window > .wp-fold,
 :root[data-wp-window-maximized] {
   overflow: hidden;
 }
-/* a maximized window or a chat in focus is the whole view: the bar (the waiting count, ☰) and its
+/* a maximized window or a maximized chat is the whole view: the bar (the waiting count, ☰) and its
    outline would only float over it, pointing at a page that's hidden behind it */
-:root:is([data-wp-window-maximized], [data-wp-chat-focused]) :is(#wp-bar, .wp-outline) {
+:root:is([data-wp-window-maximized], [data-wp-chat-maximized]) :is(#wp-bar, .wp-outline) {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {

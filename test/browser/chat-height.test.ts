@@ -1,9 +1,9 @@
 // A chat's `height`, with CSS's meanings. `auto` (`::chat{height=auto}`, and the page's own chat at
 // the end) grows with its messages: no glimpse box, no scroll of its own, the page scrolls it. It
-// has no focus button and no Alt hint, and Alt + wheel over it scrolls the page. The page isn't
+// has no maximize button and no Alt hint, and Alt + wheel over it scrolls the page. The page isn't
 // moved to it as it loads; its messages are read as the page brings them into view; a link to one
 // lands on it; its ↓ takes the page down to its end. A chat without a height still has its glimpse
-// and its focus button. `stretch` fills the view under the header and above the bar, its messages
+// and its maximize button. `stretch` fills the view under the header and above the bar, its messages
 // scrolling in it and its box in view; a length is that box.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -57,22 +57,22 @@ test('a chat of height=auto grows with its messages and the page scrolls it', { 
   await page.waitForTimeout(500)
   assert.equal(await page.evaluate(() => scrollY), 0, 'the page was not moved')
 
-  // grown, both the block and the page's own: no max height, no scroll of their own, no focus
+  // grown, both the block and the page's own: no max height, no scroll of their own, no maximize
   // button and no hint
   for (const win of [grown, pageChat]) {
     assert.equal(await win.getAttribute('data-wp-height'), 'auto')
     assert.deepEqual(await style(win), { maxHeight: 'none', overflowY: 'visible', scrolls: false })
-    assert.equal(await win.locator('[data-wp-chat-focus]').count(), 0, 'no focus button')
+    assert.equal(await win.locator('[data-wp-chat-maximize]').count(), 0, 'no maximize button')
     assert.equal(await win.locator('[data-wp-dock]').count(), 1, 'it still docks')
     assert.equal(await win.locator(':scope > .wp-window-bar > [data-wp-unfold]').count(), 1, 'it still folds')
   }
-  // a chat without a height: its glimpse, scrolled by focus only, and its focus button
+  // a chat without a height: its glimpse, scrolled only once maximized, and its maximize button
   assert.equal(await glimpse.getAttribute('data-wp-height'), null)
   const g = await style(glimpse)
   assert.notEqual(g.maxHeight, 'none')
   assert.equal(g.overflowY, 'hidden')
   assert.equal(g.scrolls, true)
-  assert.equal(await glimpse.locator('[data-wp-chat-focus]').count(), 1)
+  assert.equal(await glimpse.locator('[data-wp-chat-maximize]').count(), 1)
 
   // reading: the page chat's first message is not read until the page brings it into view, and its
   // last not until then either
@@ -169,7 +169,7 @@ test('height=stretch fills the view, its box in view; a length is that box', { t
   // its messages more than it holds: waited for, as the last ones may still be laying out
   await until('its list overflows', async () => (await style(full)).scrolls || null, 10000)
   assert.equal((await style(full)).overflowY, 'auto')
-  assert.equal(await full.locator('[data-wp-chat-focus]').count(), 0, 'nothing to focus')
+  assert.equal(await full.locator('[data-wp-chat-maximize]').count(), 0, 'nothing to maximize')
   const at = await list(full).evaluate(el => el.scrollTop)
   const over = (await list(full).boundingBox())!
   await page.mouse.move(over.x + over.width / 2, over.y + over.height / 2)
@@ -178,7 +178,7 @@ test('height=stretch fills the view, its box in view; a length is that box', { t
   await until('its list scrolled', async () => ((await list(full).evaluate(el => el.scrollTop)) < at ? true : null))
   assert.equal(await page.evaluate(() => scrollY), y0, 'the page stayed')
 
-  // a length: that box, its messages a glimpse in it, scrolled in focus, with the focus button
+  // a length: that box, its messages a glimpse in it, scrolled once maximized, with the maximize button
   for (const [win, px] of [
     [box, 300],
     [rem, 320],
@@ -189,7 +189,7 @@ test('height=stretch fills the view, its box in view; a length is that box', { t
     const s = await style(win)
     assert.equal(s.overflowY, 'hidden')
     assert.equal(s.scrolls, true)
-    assert.equal(await win.locator('[data-wp-chat-focus]').count(), 1)
+    assert.equal(await win.locator('[data-wp-chat-maximize]').count(), 1)
   }
   // folded, a box is its bar alone
   await box.locator(':scope > .wp-window-bar').click()

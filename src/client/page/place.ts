@@ -346,7 +346,7 @@ export function trackPlace(root: HTMLElement) {
   document.addEventListener('focusout', () => queueMicrotask(pick))
   // Only what the server changes is kept from moving the reader's place: a page update (the morph,
   // beforeUpdate), what the live channel brings (a chat's new message, a read), and what loads.
-  // What the reader does themselves (folds a window, opens a details, puts a chat in focus) changes
+  // What the reader does themselves (folds a window, opens a details, maximizes a chat) changes
   // what is below what they pressed, and moves the page as it naturally would.
   // From the server's change (`wp-server-change`, runtime.ts): before it is drawn, the place back
   // where it was, and for a few frames after, as what changed can lay out again later (a

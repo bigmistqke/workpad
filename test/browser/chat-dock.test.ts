@@ -94,11 +94,11 @@ test(
     assert.ok(await place.isVisible(), 'a slim bar in its place')
     assert.match(await place.innerText(), /in the dock/)
     assert.equal(await win.getAttribute('data-wp-docked'), '')
-    // its bar: ↖ and ✕, not its ↘, its chevron or its focus button
+    // its bar: ↖ and ✕, not its ↘, its chevron or its maximize button
     assert.ok(await panel.locator('.wp-dock-goto').isVisible())
     assert.ok(await panel.locator('.wp-dock-close').isVisible())
     assert.ok(await dockButton.isHidden())
-    assert.ok(await panel.locator('[data-wp-chat-focus]').isHidden())
+    assert.ok(await panel.locator('[data-wp-chat-maximize]').isHidden())
     // its scroll stays in it
     assert.equal(
       await panel.locator('.wp-chat-messages').evaluate(el => getComputedStyle(el).overscrollBehaviorY),
@@ -149,7 +149,7 @@ test(
   },
 )
 
-test('↖ in the docked window takes the chat back to the page and goes to it; its ✕ is the focus icon\'s size', { timeout: 60000 }, async t => {
+test('↖ in the docked window takes the chat back to the page and goes to it; its ✕ is the maximize icon\'s size', { timeout: 60000 }, async t => {
   const filler = Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1} of the page, to scroll past.`).join('\n\n')
   const proj = await project({
     pages: { q: `# Q\n\n:::form{name=pick}\nWhich logger?\n\n:radio[pino]{name=x}\n:radio[console]{name=x}\n:::\n\n${filler}\n` },
@@ -169,7 +169,7 @@ test('↖ in the docked window takes the chat back to the page and goes to it; i
   await panel.waitFor({ state: 'visible' })
   const size = (sel: string) =>
     page.locator(sel).first().evaluate(el => Math.round(el.querySelector('svg')!.getBoundingClientRect().width))
-  assert.equal(await size(`${DOCKED} .wp-dock-close`), 15, 'the ✕ as large as the focus icon')
+  assert.equal(await size(`${DOCKED} .wp-dock-close`), 15, 'the ✕ as large as the maximize icon')
   // read far down the page, then ↖: out of the dock, the chat in view below the header
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await steady('the page scrolled down', () => page.evaluate(() => scrollY))
@@ -216,7 +216,7 @@ test(
     const newer = page.locator('.wp-chat-window[data-chat=newer] > .wp-window-bar')
     await until('counted', async () => (await newer.locator('.wp-unread-badge').textContent()) === '2' || null)
     assert.equal(await docked(page), 'older', 'nothing docked by itself')
-    // its window's bar: the chevron that folds it, then the badge, the number alone, left of ↘ and its focus button
+    // its window's bar: the chevron that folds it, then the badge, the number alone, left of ↘ and its maximize button
     // (the buttons copied in, ↘, laid out as the bar's own)
     const laidOut = (bar: Element) =>
       [...bar.children].flatMap(c => (c.matches('.wp-window-buttons') ? [...c.children] : [c])).map(c => c.className)

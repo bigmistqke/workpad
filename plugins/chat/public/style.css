@@ -40,8 +40,8 @@
 .wp-chat-home > .wp-chat {
   padding: var(--space-xl);
 }
-/* Its messages, on the page, are capped and scroll only once the reader puts the chat in focus
-   (client.tsx: a press on their background or the focus button in the bar sets data-wp-focus on the
+/* Its messages, on the page, are capped and scroll only once the reader maximizes the chat
+   (client.tsx: a press on their background or the maximize button in the bar sets data-wp-chat-maximized on the
    window). Off, there is no
    scrollbar and the wheel scrolls the page, the newest message kept in view, and a fade at the top
    says there is more above. Not one in a message; docked, they scroll (below). */
@@ -49,7 +49,7 @@
   max-height: var(--wp-chat-glimpse);
   overflow-y: hidden;
   overflow-x: hidden;
-  /* room for the scrollbar it gets in focus, also out of it: else its messages narrow and reflow as
+  /* room for the scrollbar it gets maximized, also not maximized: else its messages narrow and reflow as
      it comes and goes, and taller lines scroll them away from what the reader was on */
   scrollbar-gutter: stable;
   /* the chat's padding moves into it, so a scrollbar sits at the window's edge, the bubbles as far in */
@@ -75,30 +75,30 @@
 .wp-chat-window[data-wp-height='auto'] .wp-chat-latest {
   bottom: var(--wp-above-bar);
 }
-/* `stretch`: the view under the page's header and above its bar, as a chat in focus is, without
+/* `stretch`: the view under the page's header and above its bar, as a maximized chat is, without
    holding the page still; its messages scroll in it, the box at its foot always in view. A length
-   (`box`): that height, its messages scrolling in it as a glimpse does, once in focus. Folded, the
+   (`box`): that height, its messages scrolling in it as a glimpse does, once maximized. Folded, the
    bar alone, as any chat */
 .wp-chat-window[data-wp-height='stretch']:not(.wp-chat-bubble *):not([data-wp-docked]) {
   --wp-chat-height: calc(100dvh - var(--wp-nav-height, 0px) - 62px - var(--wp-inset-bottom, 0px));
 }
-.wp-chat-window[open]:is([data-wp-height='stretch'], [data-wp-height='box']):not(.wp-chat-bubble *):not([data-wp-docked]):not([data-wp-focus]) {
+.wp-chat-window[open]:is([data-wp-height='stretch'], [data-wp-height='box']):not(.wp-chat-bubble *):not([data-wp-docked]):not([data-wp-chat-maximized]) {
   box-sizing: border-box;
   height: var(--wp-chat-height);
   display: flex;
   flex-direction: column;
 }
-.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not([data-wp-docked]):not([data-wp-focus]) > .wp-chat-home {
+.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not([data-wp-docked]):not([data-wp-chat-maximized]) > .wp-chat-home {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not([data-wp-docked]):not([data-wp-focus]) > .wp-chat-home > .wp-chat {
+.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not([data-wp-docked]):not([data-wp-chat-maximized]) > .wp-chat-home > .wp-chat {
   flex: 1 1 auto;
   min-height: 0;
 }
-.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not(.wp-chat-bubble *):not([data-wp-docked]):not([data-wp-focus]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not(.wp-chat-bubble *):not([data-wp-docked]):not([data-wp-chat-maximized]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
   flex: 1 1 auto;
   min-height: 0;
   max-height: none;
@@ -107,7 +107,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.wp-chat-window[data-wp-focus]:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+.wp-chat-window[data-wp-chat-maximized]:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
   overflow-y: auto;
   /* its end does not hand the wheel to the page */
   overscroll-behavior: contain;
@@ -171,40 +171,40 @@
 }
 /* on: the window from just under the page's header to the view's foot; the bar is hidden meanwhile
    (base.css), and the dock's panel opens over it and leaves it as it is */
-.wp-chat-window[data-wp-focus]:not(.wp-chat-bubble *) {
+.wp-chat-window[data-wp-chat-maximized]:not(.wp-chat-bubble *) {
   box-sizing: border-box;
   height: calc(100dvh - var(--wp-nav-height, 0px) - 16px - var(--wp-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
 }
-.wp-chat-window[data-wp-focus] > .wp-chat-home {
+.wp-chat-window[data-wp-chat-maximized] > .wp-chat-home {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.wp-chat-window[data-wp-focus] > .wp-chat-home > .wp-chat {
+.wp-chat-window[data-wp-chat-maximized] > .wp-chat-home > .wp-chat {
   flex: 1 1 auto;
   min-height: 0;
 }
-.wp-chat-window[data-wp-focus] > .wp-chat-home > .wp-chat > .wp-chat-messages {
+.wp-chat-window[data-wp-chat-maximized] > .wp-chat-home > .wp-chat > .wp-chat-messages {
   flex: 1 1 auto;
   min-height: 0;
   max-height: none;
 }
-/* while a chat is in focus (client.tsx marks the root) the page itself stays where it is */
-html[data-wp-chat-focused] {
+/* while a chat is maximized (client.tsx marks the root) the page itself stays where it is */
+html[data-wp-chat-maximized] {
   overflow: hidden;
   scrollbar-gutter: stable;
 }
-.wp-chat-window:not([data-wp-focus]):not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages[data-wp-more] {
+.wp-chat-window:not([data-wp-chat-maximized]):not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages[data-wp-more] {
   mask-image: linear-gradient(to bottom, transparent, #000 2.5rem);
 }
-/* the focus button: whitish while the pointer is on it, or on the page around the chat while in focus
-   (client.tsx sets data-wp-focus-hover), the accent while in focus and not hovered (hovering wins: a
+/* the maximize button: whitish while the pointer is on it, or on the page around the chat while maximized
+   (client.tsx sets data-wp-chat-maximize-hover), the accent while maximized and not hovered (hovering wins: a
    press there turns it off too) (its window's edge tints toward it); only its colour changes */
-.wp-chat-window[data-wp-focus-hover] > .wp-window-bar > .wp-window-button[data-wp-chat-focus],
-.wp-chat-window > .wp-window-bar > .wp-window-button[data-wp-chat-focus]:hover {
+.wp-chat-window[data-wp-chat-maximize-hover] > .wp-window-bar > .wp-window-button[data-wp-chat-maximize],
+.wp-chat-window > .wp-window-bar > .wp-window-button[data-wp-chat-maximize]:hover {
   color: var(--text);
 }
 /* the hint for Alt + wheel: in the bar's row, just before its buttons and spaced as they are (the
@@ -248,7 +248,7 @@ html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
   color: var(--text);
 }
 /* a colour change only, no background */
-.wp-window-button[data-wp-chat-focus] {
+.wp-window-button[data-wp-chat-maximize] {
   background: none;
 }
 /* "in the dock", on a finished question's bar for a chat that is (src/client/page/waiting.ts) */

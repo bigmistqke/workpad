@@ -98,24 +98,24 @@ chat is `#chat:<name>`, to a form's chat `#chat:<form name>` (or
 finished form's chat opens under it for it.
 
 A chat on the page shows its latest messages in a window of a limited
-height, kept at the newest, and it scrolls only when the reader puts it in
-focus: until then it has no scrollbar and the wheel scrolls the page, with a
-soft fade at the top while older messages are above. The focus button (four arrows) in the chat's
+height, kept at the newest, and it scrolls only when the reader maximizes
+it: until then it has no scrollbar and the wheel scrolls the page, with a
+soft fade at the top while older messages are above. The maximize button (four arrows) in the chat's
 bar, which the keyboard reaches, brings the whole chat into view under the
 header, lets it fill the view down to the bottom bar (and the docked chat),
-and holds the page still: the chat scrolls, the page doesn't. One chat is in
-focus at a time. While it is, the page around it is another way back, as a modal's
+and holds the page still: the chat scrolls, the page doesn't. One chat is
+maximized at a time. While it is, the page around it is another way back, as a modal's
 backdrop is: over it the button lights, and a click on it (a link or a button
-there still does its own thing) or Esc puts the chat back. The same button again puts it back, the messages
+there still does its own thing) or Esc restores the chat. The same button again restores it, the messages
 where the reader left them. While they are not at the newest message, a small
 ↓ over them goes there; it reads "↓ 2 new", in the accent, while messages
 below are unread, and a line labelled "new" marks where they begin until they
 are read. A message that comes in leaves a reader who has scrolled up where they
-are. It stays in focus across the page's updates and across visits: a reload
-or a return puts the chat back in focus (kept in the browser's storage, one
-name per page), at its newest message. A chat is put in focus or docked by its header's
+are. It stays maximized across the page's updates and across visits: a reload
+or a return maximizes the chat again (kept in the browser's storage, one
+name per page), at its newest message. A chat is maximized or docked by its header's
 buttons only; a press on its messages does nothing. With Alt (Option) held, the
-wheel over a chat scrolls its messages without putting it in focus (a small
+wheel over a chat scrolls its messages without maximizing it (a small
 hint in its header says so while the pointer is on them); without Alt the wheel
 scrolls the page. The docked chat scrolls as it always does.
 
@@ -127,11 +127,11 @@ iframe's and the tabs' `height` read:
 | none | the window of a limited height above, its glimpse |
 | `auto` | as tall as its messages; the page scrolls them |
 | `stretch` | the view under the page's header and above its bar; its messages scroll in it, its box always in view |
-| a length: `24rem`, `60vh`, `400` (px) | that box; its messages a glimpse in it, scrolled in focus |
+| a length: `24rem`, `60vh`, `400` (px) | that box; its messages a glimpse in it, scrolled once maximized |
 
 `::chat{height=auto}` lets a chat grow with its messages: no window of a
 limited height, they run on as long as they are, and the page's scroll is
-the chat's. With nothing to scroll inside it, it has no focus button and no
+the chat's. With nothing to scroll inside it, it has no maximize button and no
 Alt hint, and the wheel over it, Alt or not, scrolls the page. It opens
 where the page is, not moved to its newest message; its messages are read
 as the page brings them into view, and a `#message:<id>` link or a toast
@@ -145,9 +145,9 @@ itself. Nothing is below it, so a box of its own adds nothing. Written
 anywhere else it keeps its glimpse; a `height` it says wins either way.
 
 `::chat{height=stretch}` fills the view under the page's header and above
-its bar, as a chat in focus does, without holding the page still: its
+its bar, as a maximized chat does, without holding the page still: its
 messages scroll in it under the wheel and its box stays in view, so it has
-no focus button either. A page that is one conversation ends with
+no maximize button either. A page that is one conversation ends with
 `::chat{name=page height=stretch}`.
 
 `expand` and `fill` are gone: they are `height=auto` and `height=stretch`,

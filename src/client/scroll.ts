@@ -133,7 +133,7 @@ function toFound(found: HTMLElement | null): boolean {
  * The one way to go to a place on the page: a link, `workpad scroll`, the bar's pills, the outline,
  * the page's toasts and the plugins' (`api.jumpTo`). What hides `el` shows it (`reveal`, and a
  * <details> around it opens: a summary's own stays as it is); `wp-jump` is said from it, so what
- * keeps the page still can let go (a chat in focus locks it, and takes itself out of focus for a
+ * keeps the page still can let go (a maximized chat locks it, and restores itself for a
  * target outside it: plugins/chat/client.tsx); it is brought to the top of the view (a chat window
  * that fits: to its middle) and lit up a moment. Its start is what is read first: just below the
  * header and the titles of the open details around it, which stick. The browser scrolls it into
