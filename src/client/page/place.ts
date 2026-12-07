@@ -140,6 +140,10 @@ function pick() {
 
 /** Put the place back where it was on screen, if it moved; then it is where it is. */
 function keep() {
+  // a maximized chat holds the view, the page locked under it (plugins/chat): nothing on the page is
+  // put back, else the page would move under the chat (a docked chat gone back below it, its ✕ the
+  // place, moved the page by the dock's height)
+  if (document.documentElement.hasAttribute('data-wp-chat-maximized')) return pick()
   // the reader scrolled the page, or a box in it: the place now, not something to put back
   if (!place || place.scrolled !== scrollY || innerScroll(place.el) !== place.inner) return pick()
   if (!shown(place.el)) {
