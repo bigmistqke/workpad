@@ -687,8 +687,7 @@ answer that isn't 2xx goes to standard error, and it exits 1. `workpad
 docs <plugin>` lists its routes. A plugin's browser code asks one at
 `api.url('/api/<plugin>/…')`.
 
-A plugin can't be named `workpad`, whose routes are workpad's own API (`/api/workpad/…`), nor
-`health`.
+A plugin can't be named `workpad`, whose routes are workpad's own API (`/api/workpad/…`).
 
 ### Roles: who hears what
 

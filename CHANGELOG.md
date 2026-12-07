@@ -14,6 +14,7 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### New
 
+- **A maximized window or iframe goes edge to edge,** over the strip the page keeps for its scrollbar.
 - **A tick's reflection needs **Why different:** only when the step went otherwise than planned.**
   Leave it out rather than write "As planned"; the window shows only the parts that are there.
 - **A toast's ✕ sits in a small circle on its top-right corner,** shown while you hover the toast
@@ -103,7 +104,7 @@ What changed for you in each release: as the person reading pages, and as the ag
   old paths answer nothing; a script or plugin that calls `/api/<name>` itself must add `workpad/`.
   `@bigmistqke/workpad/api`, the command line and `workpad fetch '@workpad/…'` already use the new
   paths. `/api/health` and the shared server's `/api/shutdown` moved too, to `/api/workpad/health` and `/api/workpad/shutdown`, with no fallback (see the warning above). A plugin may
-  now be named like one of the old endpoints (`forms`, `events`, `status`, …); only `workpad` and `health` are taken. A tab left open from before the update reloads to work again.
+  now be named like one of the old endpoints (`forms`, `events`, `status`, …); only `workpad` is taken. A tab left open from before the update reloads to work again.
 - **`workpad url` and `workpad show` take `--dock task:<id>` or `--dock chat:<name>`,** which links to
   the page with that window docked.
 - **Ticking a task list's last step ends it as done.** Its card says ✓, all steps done, and has a
