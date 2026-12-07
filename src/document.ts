@@ -150,7 +150,7 @@ const CORNER_STYLE =
   '@media (prefers-reduced-motion:reduce){.wp-toast-bar[data-indeterminate] span{animation:none;left:0;width:100%;opacity:.5}}' +
   // a toast with a second line (ToastOptions.sub, a task list): a small card of two lines, its text
   // and time on the first, its lead (a count) and its words on the second, each cut with … on its own
-  '.wp-toast[data-sub]{display:inline-grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:1px;width:min(20rem,calc(100vw - 32px));box-sizing:border-box;padding:6px 14px 8px;border-radius:12px}' +
+  '.wp-toast[data-sub]{display:inline-grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:1px;max-width:min(20rem,calc(100vw - 32px));box-sizing:border-box;padding:6px 14px 8px;border-radius:12px}' +
   '.wp-toast[data-sub]:has(>.wp-toast-text>.wp-toast-icon){padding-left:14px}.wp-toast[data-sub] .wp-toast-icon{width:auto}' +
   '.wp-toast[data-sub] .wp-toast-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}' +
   '.wp-toast-sub{grid-column:1/-1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted,#696e76);font-weight:400}' +

@@ -80,6 +80,9 @@ test(
     assert.equal(await metaOf('probe'), 'just now')
     assert.deepEqual(await subOf('probe'), ['287/1,413', 'captures 3 and 4'])
     assert.equal(await card.evaluate(el => getComputedStyle(el).borderRadius), '12px', 'a card, not a pill')
+    // as wide as its lines need, up to 20rem: these short ones leave it narrower
+    const width = await card.evaluate(el => el.getBoundingClientRect().width)
+    assert.ok(width < 16 * 20 - 40, `as wide as its lines ${width}`)
     const filled = await card.locator('.wp-toast-bar span').evaluate(el => {
       const bar = el.parentElement!.getBoundingClientRect().width
       return Math.round((el.getBoundingClientRect().width / bar) * 100)
