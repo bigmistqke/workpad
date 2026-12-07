@@ -2,8 +2,7 @@
 // overrides a colour for both with one line in its stylesheet.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright'
-import { project } from './project.ts'
+import { chromiumForTest, project } from './project.ts'
 
 const CONFIG = `export default { style: new URL('./site.css', import.meta.url) }\n`
 
@@ -16,7 +15,7 @@ test(
       pages: { p: '# Themed\n' },
       files: { '.workpad/site.css': ':root { --accent: light-dark(#c2410c, #fb923c); }\n' },
     })
-    const b = await chromium.launch()
+    const b = await chromiumForTest()
     t.after(async () => {
       await b.close()
       await proj.close()

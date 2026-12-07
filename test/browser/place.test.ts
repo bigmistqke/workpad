@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium, webkit, type Page } from 'playwright'
-import { SKIP_WEBKIT, project, steady, until } from './project.ts'
+import { SKIP_WEBKIT, chromiumForTest, project, steady, until } from './project.ts'
 
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
 const list = (n: number) => Array.from({ length: n }, (_, i) => `- Item ${i}.`).join('\n')
@@ -67,7 +67,7 @@ for (const [name, engine] of [
           p: `# Place\n\n:::chat{name=talk}\n:::\n\n${filler(60, 'Para')}\n\n${list(40)}\n\n${filler(30, 'End')}\n`,
         },
       })
-      const b = await engine.launch()
+      const b = engine === chromium ? await chromiumForTest() : await engine.launch()
       t.after(async () => {
         await b.close()
         await proj.close()
@@ -187,7 +187,7 @@ for (const [name, engine] of [
           p: `# Forms\n\n${filler(20, 'Intro')}\n\n:::form{name=a}\n:radio[Yes]{name=x} :radio[No]{name=x}\n:::\n\nBetween.\n\n:::form{name=b}\n:radio[Pears]{name=fruit} :radio[Apples]{name=fruit}\n:::\n\n${filler(60, 'End')}\n`,
         },
       })
-      const b = await engine.launch()
+      const b = engine === chromium ? await chromiumForTest() : await engine.launch()
       t.after(async () => {
         await b.close()
         await proj.close()
@@ -262,7 +262,7 @@ for (const [name, engine] of [
     async t => {
       const source = (extra: string) => `# Middle\n\n${filler(30, 'Para')}\n\n${extra}${filler(30, 'More')}\n`
       const proj = await project({ pages: { p: source('') } })
-      const b = await engine.launch()
+      const b = engine === chromium ? await chromiumForTest() : await engine.launch()
       t.after(async () => {
         await b.close()
         await proj.close()
@@ -284,7 +284,7 @@ for (const [name, engine] of [
 test('Chromium: a chat box that keeps the focus, scrolled out of view, is not the place: the middle of the view is', { timeout: 60000 }, async t => {
   const source = (extra: string) => `# Focus\n\n:::chat{name=talk}\n:::\n\n${filler(30, 'Para')}\n\n${extra}${filler(30, 'More')}\n`
   const proj = await project({ pages: { p: source('') } })
-  const b = await chromium.launch()
+  const b = await chromiumForTest()
   t.after(async () => {
     await b.close()
     await proj.close()

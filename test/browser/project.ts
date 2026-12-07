@@ -6,7 +6,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { chromium, type Browser, type BrowserContextOptions, type Locator, type Page } from 'playwright'
+import { after } from 'node:test'
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Locator,
+  type Page,
+} from 'playwright'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 
@@ -173,7 +181,6 @@ export async function project({
   }
 }
 
-/** A browser page that records console errors. */
 /**
  * Skip the WebKit tests (node:test's `skip`, with why): `WORKPAD_SKIP_WEBKIT` set.
  *
@@ -189,12 +196,60 @@ export const SKIP_WEBKIT: string | false = process.env.WORKPAD_SKIP_WEBKIT
   ? 'WORKPAD_SKIP_WEBKIT is set: WebKit cannot run inside a sandbox'
   : false
 
+/**
+ * The Chromium a test file's tests share: launched by the first that asks, closed after the last.
+ * A launch takes a second or more under load, a context a few milliseconds; each test's own
+ * context (browser()) keeps its cookies, storage and tabs from the next test's.
+ */
+let shared: Promise<Browser> | undefined
+const sharedChromium = (): Promise<Browser> =>
+  (shared ??= chromium.launch().then(b => {
+    // crashed or closed: the next test launches another
+    b.on('disconnected', () => (shared = undefined))
+    return b
+  }))
+// under node --test only: anywhere else (a script that draws pages, say) the process's exit closes it
+if (process.env.NODE_TEST_CONTEXT)
+  after(async () => {
+    if (shared) await (await shared).close()
+  })
+
+/**
+ * A test's handle on the file's shared Chromium, used as a Browser of its own: the contexts and
+ * pages it opens (newContext, newPage) are the test's, and its close() closes them all, not the
+ * Chromium the next test goes on with.
+ */
+export async function chromiumForTest(): Promise<Browser> {
+  const b = await sharedChromium()
+  const own: BrowserContext[] = []
+  const opened = async (options?: BrowserContextOptions) => {
+    const c = await b.newContext(options)
+    own.push(c)
+    return c
+  }
+  return new Proxy(b, {
+    get(target, prop) {
+      if (prop === 'close') return () => Promise.all(own.map(c => c.close().catch(() => {}))).then(() => {})
+      if (prop === 'newContext') return opened
+      // as Browser.newPage: a page in a context of its own
+      if (prop === 'newPage') return async (options?: BrowserContextOptions) => (await opened(options)).newPage()
+      const value = Reflect.get(target, prop, target)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
+}
+
+/**
+ * A browser page that records console errors, in a context of its own in the file's shared
+ * Chromium; `browser` is the test's handle on it (chromiumForTest): its close() ends the test's
+ * contexts, and the Chromium stays for the next test.
+ */
 export async function browser(
   options?: BrowserContextOptions,
 ): Promise<{ browser: Browser; page: Page; errors: string[]; newPage(): Promise<Page> }> {
-  const b = await chromium.launch()
+  const handle = await chromiumForTest()
   // one context for all pages: they share cookies (the project's token), like windows of one browser
-  const context = await b.newContext(options)
+  const context = await handle.newContext(options)
   const errors: string[] = []
   const newPage = async () => {
     const page = await context.newPage()
@@ -204,7 +259,7 @@ export async function browser(
     page.on('pageerror', e => errors.push(String(e)))
     return page
   }
-  return { browser: b, page: await newPage(), errors, newPage }
+  return { browser: handle, page: await newPage(), errors, newPage }
 }
 
 /** Wait until `check` returns something truthy (polled), and return it; throw after `timeout` ms. */

@@ -7,8 +7,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { chromium, type Browser } from 'playwright'
-import { project, until } from './project.ts'
+import type { Browser } from 'playwright'
+import { chromiumForTest, project, until } from './project.ts'
 
 const PALETTE = ['red', 'orange', 'yellow', 'green', 'blue', 'violet', 'pink', 'grey']
 
@@ -88,7 +88,7 @@ test(
   { timeout: 60000 },
   async t => {
     const proj = await project({ config: CONFIG, pages: { p: PAGE } })
-    const b = await chromium.launch()
+    const b = await chromiumForTest()
     t.after(async () => {
       await b.close()
       await proj.close()
