@@ -23,6 +23,9 @@ the step's dot and `[ ]` leaves it open; the first `[ ]` is the current
 step, its dot ringed (`aria-current="step"`), and in the sub steps of the
 current step their first `[ ]` again. A plain `- ` item is an ordinary
 step. The body starts on the line after the title, or after a blank line.
+Each such step has an anchor, `#step:<its title's slug>` (its box and
+`:when` left out, a repeat numbered `-1`, `-2`): a link goes to it, and
+`workpad tick`, `add --after`, `move`, `set` and `remove` take it.
 
 ````markdown
 :::timeline

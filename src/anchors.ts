@@ -75,6 +75,9 @@ export function anchorsOf(html: string): Anchor[] {
         ? labelOf(html, labelledBy)!
         : kind === 'details'
         ? textOf(/<summary>([\s\S]*?)<\/summary>/.exec(after)?.[1] ?? name)
+        : kind === 'step'
+        ? // a timeline's step: its title, after the time it happened if it has one
+          textOf(/^\s*(?:<time\b[^>]*>[\s\S]*?<\/time>\s*)?<div\b[^>]*\sdata-wp-title[^>]*>([\s\S]*?)<\/div>/.exec(after)?.[1] ?? name)
         : name
     out.push({ id, kind, label })
   }

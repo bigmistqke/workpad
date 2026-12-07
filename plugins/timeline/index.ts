@@ -1,12 +1,14 @@
 // Timeline: steps in order down a line, a dot per step, each with room for full sentences: what was
 // done and what it showed. Its items are its steps (`:::item[Title]`), or the items of a markdown
-// list in it (a task list's `[x]` fills a step's dot); headings in a step are its own. A `:when[…]`
+// list in it (a task list's `[x]` fills a step's dot; each such step's anchor is `#step:<its title's
+// slug>`, which the block commands and `workpad tick` take); headings in a step are its own. A `:when[…]`
 // in a step's label is when it happened, and in any heading too. A timeline inside a step, or a list
 // inside a list's item, is that step's sub steps, drawn a level in (style.css). Rendered on the
 // server; no script.
 import fs from 'node:fs'
 import { definePlugin, html, raw, type DirectiveContext, type Item, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
+import { listSteps as stepItems, stepSlug } from '../../src/pages/markdown.ts'
 
 type Node = {
   type: string
@@ -110,7 +112,12 @@ const timelineOf = (caption: string | null, steps: unknown[]) => html`<div class
  * whether these lists show a current step: at the top, under the current step, and under a step
  * without a box when its own list does.
  */
-async function listSteps(ctx: DirectiveContext, lists: Node[], live: boolean): Promise<unknown[]> {
+async function listSteps(
+  ctx: DirectiveContext,
+  lists: Node[],
+  live: boolean,
+  ids: Map<Node, string | null>,
+): Promise<unknown[]> {
   const items = lists.flatMap(l => l.children ?? []).filter(n => n.type === 'listItem')
   const current = live ? items.findIndex(i => i.checked === false) : -1
   return Promise.all(
@@ -122,11 +129,12 @@ async function listSteps(ctx: DirectiveContext, lists: Node[], live: boolean): P
       // a list in it: its sub steps, a timeline of their own
       const nodes = await Promise.all(
         body.map(async n =>
-          n.type === 'list' ? { type: 'html', value: String(timelineOf(null, await listSteps(ctx, [n], sub))) } : n,
+          n.type === 'list' ? { type: 'html', value: String(timelineOf(null, await listSteps(ctx, [n], sub, ids))) } : n,
         ),
       )
       const content = nodes.length ? await ctx.toHtml(nodes) : ''
-      return html`<li class="wp-tl-step"${item.checked === true ? html` data-done` : ''}${
+      const id = ids.get(item)
+      return html`<li class="wp-tl-step"${id ? html` id="${id}"` : ''}${item.checked === true ? html` data-done` : ''}${
         i === current ? html` aria-current="step"` : ''
       }>
         ${split.when && html`<time class="wp-tl-when">${split.when}</time>`}
@@ -139,8 +147,13 @@ async function listSteps(ctx: DirectiveContext, lists: Node[], live: boolean): P
 
 async function render(ctx: DirectiveContext) {
   const lists = listsIn(ctx.children as Node[])
+  // each step's anchor, `#step:<its title's slug>`, given out in source order before anything renders,
+  // so a repeated title is numbered as `workpad set` and the other block commands number it (src/set.ts)
+  const ids = new Map<Node, string | null>(
+    lists ? stepItems(lists as never).map(item => [item as Node, ctx.anchor('step', stepSlug(item), { numbered: true })]) : [],
+  )
   const steps = lists
-    ? await listSteps(ctx, lists, true)
+    ? await listSteps(ctx, lists, true, ids)
     : await Promise.all((await ctx.items()).map(item => renderStep(ctx, item)))
   return timelineOf(ctx.label, steps)
 }

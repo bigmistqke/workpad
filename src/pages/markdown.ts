@@ -333,6 +333,51 @@ export function titleWords(nodes: MdNode[], resolve: (name: string) => unknown):
 }
 
 /**
+ * A timeline step's anchor name (`#step:<this>`): the slug of its list item's first line, its own
+ * words (titleWords: without a `:when`, a badge), the `[ ]` or `[x]` not being part of it. The line
+ * ends at the first line break of the item's first paragraph. '' for an item without one.
+ */
+export function stepSlug(item: MdNode): string {
+  const first = item.children?.[0]
+  if (first?.type !== 'paragraph') return ''
+  const line: MdNode[] = []
+  for (const n of first.children ?? []) {
+    if (n.type === 'break') break
+    if (n.type === 'text' && String(n.value ?? '').includes('\n')) {
+      line.push({ type: 'text', value: String(n.value).slice(0, String(n.value).indexOf('\n')) } as MdNode)
+      break
+    }
+    line.push(n)
+  }
+  return slugText(titleWords(line, () => true))
+}
+
+/**
+ * The list items of a `:::timeline` that are its steps, in source order, sub steps after their step:
+ * the items of its lists when it holds lists and nothing else (its label aside), and the items of a
+ * list in a step, to any depth. Its `:::item`s are another kind of step, not listed here.
+ */
+export function listSteps(content: MdNode[]): MdNode[] {
+  const shown = content.filter(
+    n =>
+      !n.data?.directiveLabel &&
+      !(n.type === 'text' && !String(n.value ?? '').trim()) &&
+      !(n.type === 'html' && /^\s*<!--[\s\S]*-->\s*$/.test(String(n.value ?? ''))),
+  )
+  if (!shown.length || !shown.every(n => n.type === 'list')) return []
+  const out: MdNode[] = []
+  const walk = (list: MdNode) => {
+    for (const item of list.children ?? []) {
+      if (item.type !== 'listItem') continue
+      out.push(item)
+      for (const child of item.children ?? []) if (child.type === 'list') walk(child)
+    }
+  }
+  shown.forEach(walk)
+  return out
+}
+
+/**
  * A title as text, where it is said rather than drawn (the tab, the overview, a menu, search, an
  * agent's status): a badge leaves it, it marks the title; any other inline directive keeps its
  * label (`:kbd[Enter]` says Enter), and one without a label or attributes is words as written

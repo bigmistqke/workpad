@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import timeline, { renderWhen, when } from './index.ts'
 import badge from '../badge/index.ts'
 import { renderMarkdown } from '../../src/pages/markdown.ts'
+import { anchorsOf } from '../../src/anchors.ts'
+import { blocksOf } from '../../src/set.ts'
 
 // the timeline's blocks and a badge, as the renderer resolves them
 const blocks = { ...timeline().blocks, ...badge().blocks } as Record<string, { html: (ctx: any) => unknown }>
@@ -24,7 +26,7 @@ const resolve = (name: string) =>
     : null
 const render = (source: string) => renderMarkdown(source, { page: 'p', file: '', resolve })
 const titles = (out: string) => [...out.matchAll(/<div class="wp-tl-title" data-wp-title>([\s\S]*?)<\/div>/g)].map(m => m[1])
-const steps = (out: string) => out.match(/<li class="wp-tl-step">/g)?.length ?? 0
+const steps = (out: string) => out.match(/<li class="wp-tl-step"[^>]*>/g)?.length ?? 0
 
 test('timeline: each :::item is a step, its label the title; one without a label is untitled', async () => {
   const { html, problems } = await render(':::timeline\n### Not an item\nText.\n:::\n')
@@ -60,7 +62,9 @@ test('timeline: a timeline in a step is its sub steps', async () => {
   assert.deepEqual(titles(html), ['Outer', 'Inner'])
 })
 
-const stepTags = (out: string) => [...out.matchAll(/<li class="wp-tl-step"[^>]*>/g)].map(m => m[0])
+// a step's tag without its anchor (tested on its own below)
+const stepTags = (out: string) =>
+  [...out.matchAll(/<li class="wp-tl-step"[^>]*>/g)].map(m => m[0].replace(/ id="[^"]*"/, ''))
 
 test("timeline: a list in it is its steps: an item's first line its title, the rest its body", async () => {
   const { html, problems } = await render(
@@ -141,4 +145,48 @@ test('timeline: a :when in any other heading renders as a time, written with col
     children: [{ type: 'text', value: '2026-11-24 19' }, { type: 'textDirective', name: '59' }],
   }
   assert.equal(String(renderWhen({ node, children: [] } as any)), '<time class="wp-when">2026-11-24 19:59</time>')
+})
+
+test("timeline: each list step's anchor is #step:<its title's slug>, numbered on a repeat as the block commands number it", async () => {
+  const source = `# Plan
+
+:::timeline
+- [x] Baseline :when[2026-12-07 18:40]
+
+  Time it.
+- [ ] Sleeps :badge[slow]
+  - [x] The form tests
+  - [ ] Sleeps
+- Sleeps
+:::
+
+::::timeline
+:::item[An item]
+Not a list step.
+:::
+::::
+`
+  const { html, problems } = await render(source)
+  assert.deepEqual(problems, [])
+  const ids = [...html.matchAll(/<li class="wp-tl-step" id="([^"]*)"/g)].map(m => m[1])
+  assert.deepEqual(ids, ['step:baseline', 'step:sleeps', 'step:the-form-tests', 'step:sleeps-1', 'step:sleeps-2'])
+  // the page's anchors, each labelled by its step's title; the same ids `workpad set` and the rest find
+  assert.deepEqual(
+    anchorsOf(html)
+      .filter(a => a.kind === 'step')
+      .map(a => `${a.id} ${a.label}`),
+    [
+      'step:baseline Baseline',
+      'step:sleeps Sleeps slow',
+      'step:the-form-tests The form tests',
+      'step:sleeps-1 Sleeps',
+      'step:sleeps-2 Sleeps',
+    ],
+  )
+  assert.deepEqual(
+    blocksOf(source)
+      .filter(b => b.kind === 'step')
+      .map(b => b.id),
+    ids,
+  )
 })

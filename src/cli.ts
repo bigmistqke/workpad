@@ -73,6 +73,8 @@ import {
   moveBlock,
   replaceInBlock,
   setBlock,
+  tickStep,
+  ticksLost,
   type Place,
 } from './set.ts'
 import { chatNames } from './pages/markdown.ts'
@@ -267,6 +269,8 @@ in a project lists the commands, \`workpad docs <plugin>\` its routes.`
               'keep-answers': { type: 'boolean' },
               'dry-run': { type: 'boolean' },
               json: { type: 'boolean' },
+              // tick: the box turned back
+              untick: { type: 'boolean' },
               // -C after the command, as before it
               C: { type: 'string', short: 'C' },
             },
@@ -541,12 +545,24 @@ Run \`workpad init\` in the folder that should become one.`)
      * of them. --drop-answers removes them as `workpad chat prune` and `prune` do (events.ts prune,
      * which rewrites the log so that nothing a server appends meanwhile is lost); --keep-answers leaves
      * them, and `workpad check` lists the chat as one the page no longer shows. A form or chat with
-     * nothing in the log goes without either. Returns what it says of them, for the command's line.
+     * nothing in the log goes without either. A ticked step (`[x]`) it takes off is refused the same
+     * way, work done, unless --drop-answers. Returns what it says of them, for the command's line.
      */
     function writePage(proj: Project, page: { id: string; file: string }, source: string, next: string, dry = false): string {
       if (opts['drop-answers'] && opts['keep-answers']) throw new Error('give --drop-answers or --keep-answers, not both')
       const events = read(proj.eventsFile).events.filter(e => e.page === page.id)
       const lost = answersLost(source, next, events)
+      // a ticked step is work done, as an answer is said: taking it off needs --drop-answers too
+      const ticks = ticksLost(source, next)
+      const ticked = ticks.length
+        ? `the ticked step${ticks.length === 1 ? '' : 's'} ${ticks.map(t => hashOf(t.id)).join(', ')}`
+        : ''
+      if (ticked && !opts['drop-answers']) {
+        if (dry) return `; refused as it stands: it takes ${ticked} off, so it needs --drop-answers`
+        throw new Error(
+          `this takes ${ticked} off ${page.id}: work done, kept on the page. Nothing was written. --drop-answers takes ${ticks.length === 1 ? 'it' : 'them'} off all the same; \`workpad tick --untick\` unticks one instead`,
+        )
+      }
       // a dry run writes and prunes nothing: it says what the log holds of what would go
       if (dry) {
         if (!lost.length) return ''
@@ -1751,6 +1767,23 @@ token
         const to = findBlock(source, place.anchor)
         const said = writePage(proj, page, source, moveBlock(source, name, place))
         console.log(`moved ${hashOf(block.id)} ${place.where} ${hashOf(to.id)} in ${relFile(page.file)}${said}`)
+        break
+      }
+      case 'tick': {
+        // a step's box ticked (`[x]`), or with --untick turned back (`[ ]`): the page's markdown and
+        // nothing else, no event. Never a form's choice, which is the reader's
+        const [target, name] = positionals
+        if (!target || !name || positionals.length > 2) throw new Error('usage: workpad tick <page|file> <anchor> [--untick]')
+        const page = existingPage(needProject(), target)
+        const source = fs.readFileSync(page.file, 'utf8')
+        const done = tickStep(source, name, !opts.untick)
+        const what = opts.untick ? 'unticked' : 'ticked'
+        if (!done.changed) {
+          console.log(`${hashOf(done.block.id)} is ${what} already in ${relFile(page.file)}; nothing was written`)
+          break
+        }
+        fs.writeFileSync(page.file, done.source)
+        console.log(`${what} ${hashOf(done.block.id)} in ${relFile(page.file)}`)
         break
       }
       case 'archive':

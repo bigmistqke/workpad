@@ -4,10 +4,11 @@
 // parsed (so a form shown as an example in a code fence is never touched), and each block it can
 // replace is found by the anchor a link would use: a heading's slug for its section (up to the next
 // heading of the same or a higher level), `<type>:<name>` for a named block (`form:logger`,
-// `chat:notes`, `details:why`, `item:parser`). Everything outside the block stays as it was, byte
+// `chat:notes`, `details:why`, `item:parser`), `step:<title slug>` for a step of a timeline written
+// as a list (`step:baseline`; `workpad tick` flips its box). Everything outside the block stays as it was, byte
 // for byte.
 import { toString } from 'mdast-util-to-string'
-import { pageAsks, parseMarkdown, slug, titleWords, type MdNode } from './pages/markdown.ts'
+import { listSteps, pageAsks, parseMarkdown, slug, stepSlug, titleWords, type MdNode } from './pages/markdown.ts'
 import { slugText, hashOf } from './anchors.ts'
 import { edit } from './migrate.ts'
 import { hasAttrs, isWord, matches, parseSelector, SELECTOR_FORMS, type Selector } from './selector.ts'
@@ -38,6 +39,12 @@ export interface SourceBlock {
   attrs: Record<string, string>
   from: number
   to: number
+  /** a step's box: true `[x]`, false `[ ]`, null without one */
+  checked?: boolean | null
+  /** a step: its title's slug, unnumbered (`baseline` for `step:baseline-1`) */
+  slug?: string
+  /** a step: whether its list has blank lines between its items, which a step put next to it keeps */
+  spread?: boolean
 }
 
 const start = (n: MdNode): number => n.position.start.offset
@@ -61,10 +68,44 @@ function blocksIn(tree: MdNode): SourceBlock[] {
   const out: SourceBlock[] = []
   const headings = new Map<string, number>()
   const taken = new Map<string, number>()
+  /** `<type>:<name>`, numbered on a repeat (`details:why-1`), as the page numbers it */
+  const numbered = (base: string) => {
+    let id = base
+    if (taken.has(base)) {
+      let n = taken.get(base)!
+      do id = `${base}-${++n}`
+      while (taken.has(id))
+      taken.set(base, n)
+    }
+    taken.set(id, 0)
+    return id
+  }
+  // the list items that are a timeline's steps, and whether the list each is in is spread
+  const steps = new Set<MdNode>()
+  const spread = new Map<MdNode, boolean>()
   const walk = (parent: MdNode) => {
     const kids = parent.children ?? []
+    if (parent.type === 'containerDirective' && parent.name === 'timeline') for (const s of listSteps(kids)) steps.add(s)
+    if (parent.type === 'list') for (const k of kids) spread.set(k, !!parent.spread)
     kids.forEach((node, i) => {
-      if (node.type === 'heading' && node.position) {
+      if (node.type === 'listItem' && steps.has(node) && node.position) {
+        const name = stepSlug(node)
+        if (name) {
+          const id = numbered(`step:${name}`)
+          out.push({
+            id,
+            kind: 'step',
+            container: false,
+            name: id.slice(5),
+            attrs: { name: id.slice(5) },
+            from: start(node),
+            to: end(node),
+            checked: node.checked ?? null,
+            slug: name,
+            spread: spread.get(node) ?? false,
+          })
+        }
+      } else if (node.type === 'heading' && node.position) {
         // the badges and `:when`s in it aren't its words (titleWords), so they're never its slug
         const id = slug(
           titleWords(node.children ?? [], () => true),
@@ -87,15 +128,7 @@ function blocksIn(tree: MdNode): SourceBlock[] {
           : ''
         const name = attrs.name || attrs.id || (NAMED_BY_TYPE.has(node.name) ? node.name : labelText)
         if (name) {
-          const base = `${node.name}:${name}`
-          let id = base
-          if (taken.has(base)) {
-            let n = taken.get(base)!
-            do id = `${base}-${++n}`
-            while (taken.has(id))
-            taken.set(base, n)
-          }
-          taken.set(id, 0)
+          const id = numbered(`${node.name}:${name}`)
           const written = Object.fromEntries(Object.entries(attrs).map(([k, v]) => [k, v ?? '']))
           out.push({
             id,
@@ -226,7 +259,42 @@ export function getBlock(source: string, name: string): string {
 /** `source` with the block `name` names replaced by `markdown` (its trailing blank lines left off). */
 export function setBlock(source: string, name: string, markdown: string): string {
   const block = findBlock(source, name)
-  return edit(source, [{ from: block.from, to: block.to, text: markdown.replace(/\s+$/, '') }])
+  return edit(source, [{ from: block.from, to: block.to, text: inPlace(source, block, markdown.replace(/\s+$/, '')) }])
+}
+
+/**
+ * What goes before a list item's marker on its line: its indent, a quote's `>`; null when something
+ * else is (an item on another item's line, `- - [ ] x`).
+ */
+function prefixOf(source: string, block: SourceBlock): string | null {
+  const prefix = source.slice(source.lastIndexOf('\n', block.from - 1) + 1, block.from)
+  return /^[ \t>]*$/.test(prefix) ? prefix : null
+}
+
+/**
+ * `text`, a list item written from column 0 (or from `from`, where it was), with its lines after the
+ * first written from `to`: a step put in a list at another depth, or in a quote, stays in it.
+ */
+function reindent(text: string, from: string, to: string): string {
+  return text
+    .split('\n')
+    .map((line, i) => {
+      if (i === 0) return line
+      const own = line.startsWith(from)
+        ? line.slice(from.length)
+        : line.startsWith(from.trimEnd())
+          ? line.slice(from.trimEnd().length)
+          : line
+      return own.trim() ? to + own : to.trimEnd()
+    })
+    .join('\n')
+}
+
+/** Markdown to put where `block` is, as written there: a step's lines after the first at its depth. */
+function inPlace(source: string, block: SourceBlock, text: string): string {
+  if (block.kind !== 'step') return text
+  const prefix = prefixOf(source, block)
+  return prefix ? reindent(text, '', prefix) : text
 }
 
 /** `source` with the text `old` in the block `name` names replaced by `text`: `old` must be in it exactly once. */
@@ -248,8 +316,8 @@ export function setBlocks(source: string, blocks: SourceBlock[], markdown: strin
   const text = markdown.replace(/\s+$/, '')
   const hit = outermost(blocks)
   return {
-    source: edit(source, hit.map(b => ({ from: b.from, to: b.to, text }))),
-    changes: hit.map(b => ({ block: b, before: source.slice(b.from, b.to), after: text })),
+    source: edit(source, hit.map(b => ({ from: b.from, to: b.to, text: inPlace(source, b, text) }))),
+    changes: hit.map(b => ({ block: b, before: source.slice(b.from, b.to), after: inPlace(source, b, text) })),
   }
 }
 
@@ -377,6 +445,8 @@ function checkStands(old: string, next: string, offset: number, markdown: string
 export function addBlock(source: string, markdown: string, place?: Place): string {
   const text = trimBlock(markdown)
   if (!text) throw new Error('nothing to add: the markdown is empty')
+  const step = stepPlace(source, place)
+  if (step) return insertStep(source, step, place!.where as 'after' | 'before', text, '')
   const taken = clashes(source, text)
   if (taken.length)
     throw new Error(
@@ -440,10 +510,162 @@ export function moveBlock(source: string, name: string, place: Place): string {
     )
   const text = source.slice(block.from, block.to)
   const { source: without } = removeBlock(source, name)
+  const step = stepPlace(without, place)
+  if (block.kind === 'step' && !step)
+    throw new Error(
+      `${hashOf(block.id)} is a step: it moves next to another step (--after or --before '#step:…'), where it stays a step`,
+    )
+  if (step) return insertStep(without, step, place.where as 'after' | 'before', text, prefixOf(source, block) ?? '')
   const offset = offsetOf(without, place)
   const next = insertAt(without, offset, text, place)
   checkStands(without, next, offset, text)
   return next
+}
+
+/** The step a block goes next to (`--after`/`--before '#step:…'`), or null for any other place. */
+function stepPlace(source: string, place: Place | undefined): SourceBlock | null {
+  if (!place || place.where === 'into') return null
+  const target = findBlock(source, place.anchor)
+  return target.kind === 'step' ? target : null
+}
+
+/** The list items `markdown` is, at any depth, when it is lists and nothing else; else null. */
+function listItemsIn(markdown: string): MdNode[] | null {
+  const shown = (parseMarkdown(markdown).children ?? []).filter(
+    n => !(n.type === 'html' && /^\s*<!--[\s\S]*-->\s*$/.test(String(n.value ?? ''))),
+  )
+  if (!shown.length || !shown.every(n => n.type === 'list')) return null
+  const out: MdNode[] = []
+  const walk = (list: MdNode) => {
+    for (const item of list.children ?? []) {
+      out.push(item)
+      for (const c of item.children ?? []) if (c.type === 'list') walk(c)
+    }
+  }
+  shown.forEach(walk)
+  return out
+}
+
+/**
+ * `source` with `text`, a step or more written as list items (`- [ ] Title`), put in its list next to
+ * `target`: on the line after it or before it, at its depth (its lines after the first moved from
+ * `from` to the target's indent), with a blank line between when its list has them. Every other step
+ * stays as written. Refused when `text` isn't list items, or brings a step title the page has.
+ */
+function insertStep(source: string, target: SourceBlock, where: 'after' | 'before', text: string, from: string): string {
+  const items = listItemsIn(text)
+  if (!items)
+    throw new Error(
+      `${hashOf(target.id)} is a step: what goes next to it is a step too, a list item (\`- [ ] <title>\`, its body indented under it). Nothing was written`,
+    )
+  const prefix = prefixOf(source, target)
+  if (prefix === null) throw new Error(`${hashOf(target.id)} shares its line with another item: put the step next to that one`)
+  const has = new Set(blocksOf(source).filter(b => b.kind === 'step').map(b => b.slug))
+  const taken = [...new Set(items.map(stepSlug).filter(s => s && has.has(s)))]
+  if (taken.length)
+    throw new Error(
+      `the page has ${taken.map(s => hashOf(`step:${s}`)).join(', ')} already: title ${taken.length === 1 ? 'it' : 'them'} otherwise, or change the one there with \`workpad set\`. Nothing was written`,
+    )
+  const lines = reindent(text, from, prefix)
+  // a blank line between the items when its list has them; in a quote, a line with its `>`
+  const gap = target.spread ? `\n${prefix.trimEnd()}\n` : '\n'
+  const lineStart = target.from - prefix.length
+  const next =
+    where === 'after'
+      ? source.slice(0, target.to) + gap + prefix + lines + source.slice(target.to)
+      : source.slice(0, lineStart) + prefix + lines + gap + source.slice(lineStart)
+  // every step there was is still there as written (one the new ones went into aside), and the new ones with them
+  const was = blocksOf(source).filter(b => b.kind === 'step')
+  const now = blocksOf(next).filter(b => b.kind === 'step')
+  const written = new Map(now.map(b => [b.id, next.slice(b.from, b.to)]))
+  const moved = was.find(b => !(b.from < target.from && target.to <= b.to) && written.get(b.id) !== source.slice(b.from, b.to))
+  if (moved || now.length !== was.length + items.filter(i => stepSlug(i)).length)
+    throw new Error(
+      `the steps don't stand as steps there${moved ? `: ${hashOf(moved.id)} would end elsewhere` : ''}. Write them as list items from the first column, their bodies indented under them. Nothing was written`,
+    )
+  return next
+}
+
+/**
+ * The ticked steps (`[x]`) of `before` that `after` doesn't have ticked: the work done a change would
+ * take off the page. By title, so a step moved, or numbered anew, isn't one.
+ */
+export function ticksLost(before: string, after: string): SourceBlock[] {
+  const left = new Map<string, number>()
+  for (const b of blocksOf(after)) if (b.kind === 'step' && b.checked) left.set(b.slug!, (left.get(b.slug!) ?? 0) + 1)
+  return blocksOf(before).filter(b => {
+    if (b.kind !== 'step' || !b.checked) return false
+    const n = left.get(b.slug!) ?? 0
+    if (n) left.set(b.slug!, n - 1)
+    return !n
+  })
+}
+
+/** A list item's marker and its box: `- [ ]`, `1. [x]`. */
+const BOX = /^(?:[-*+]|\d{1,9}[.)])[ \t]+\[([ xX])\]/
+
+/**
+ * `source` with the box of the step `name` names ticked (`[x]`), or with `checked` false unticked
+ * (`[ ]`); nothing else changes. `changed` false when it was so already. Refused for anything but a
+ * step with a box, and for anything in a form: its choices (a `- [ ]` item, a `:checkbox`, a
+ * `:radio`) are the reader's to tick.
+ */
+export function tickStep(
+  source: string,
+  name: string,
+  checked: boolean,
+): { source: string; block: SourceBlock; changed: boolean } {
+  const forms = blocksOf(source).filter(b => b.kind === 'form')
+  const reader = (form: SourceBlock, what: string) =>
+    new Error(
+      `${what} the form ${hashOf(form.id)}: a form's choices (a \`- [ ]\` or \`- ( )\` item, a :checkbox, a :radio) are the reader's to tick, never a command's. Nothing was written`,
+    )
+  let block: SourceBlock
+  try {
+    block = findBlock(source, name)
+  } catch (e) {
+    const id = normalize(name)
+    const form = choiceIn(source, forms, id)
+    if (form) throw reader(form, `${id} is a choice in`)
+    throw e
+  }
+  if (block.kind === 'form') throw reader(block, 'that is')
+  const around = forms.find(f => f.from <= block.from && block.to <= f.to)
+  if (around) throw reader(around, `${hashOf(block.id)} is in`)
+  if (block.kind !== 'step')
+    throw new Error(
+      `${hashOf(block.id)} is ${block.kind === 'heading' ? 'a heading' : `a ${block.kind}`}, not a step: tick takes a step of a timeline (#step:…, which \`workpad anchors\` lists)`,
+    )
+  const box = BOX.exec(source.slice(block.from, block.to))
+  if (!box) throw new Error(`${hashOf(block.id)} has no box to tick: write it \`- [ ] <title>\``)
+  if ((box[1] !== ' ') === checked) return { source, block, changed: false }
+  const at = block.from + box[0].length - 2
+  return { source: edit(source, [{ from: at, to: at + 1, text: checked ? 'x' : ' ' }]), block, changed: true }
+}
+
+/**
+ * The form a choice named `name` is in: a list item in it (`- [ ] Pino`, `- ( ) Pino`: `pino`), or a
+ * :checkbox or :radio by its name, value or label. Null when no form has one.
+ */
+function choiceIn(source: string, forms: SourceBlock[], name: string): SourceBlock | null {
+  const bare = name.replace(/^[a-z][\w-]*:/, '')
+  const inForm = (node: MdNode) => forms.find(f => f.from <= start(node) && end(node) <= f.to) ?? null
+  let found: SourceBlock | null = null
+  const visit = (node: MdNode) => {
+    if (found) return
+    if (node.position && node.type === 'listItem') {
+      // `( ) Pino` is `pino`, `(x) Pino` too
+      const words = stepSlug(node).replace(/^-+/, '').replace(/^x-+/, '')
+      if (words === bare || stepSlug(node) === bare) found = inForm(node)
+    }
+    if (node.position && node.type === 'textDirective' && (node.name === 'checkbox' || node.name === 'radio')) {
+      const attrs = (node.attributes ?? {}) as Record<string, string>
+      if (attrs.name === bare || attrs.value === bare || slugText(toString(node as never)) === bare) found = inForm(node)
+    }
+    node.children?.forEach(visit)
+  }
+  visit(parseMarkdown(source))
+  return found
 }
 
 /** What the log holds of a form or chat a change takes off the page: its answers and its chat's messages. */

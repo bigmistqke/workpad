@@ -18,6 +18,8 @@ import {
   removeBlock,
   replaceInBlock,
   setBlock,
+  tickStep,
+  ticksLost,
 } from './set.ts'
 import { appendEvent } from './events.ts'
 import type { WpEvent } from './define.ts'
@@ -409,6 +411,150 @@ test("workpad append --page: a page's path from the pages folder is that page; a
     // get and set read it the same way
     const got = p.run(['get', 'design/docking.md'])
     assert.equal(got.stdout, '# Docking\n')
+  } finally {
+    p.close()
+  }
+})
+
+const STEPS = `# Faster tests
+
+:::timeline
+- [x] Baseline :when[2026-12-07 18:40]
+
+  Time the whole suite.
+- [ ] Sleeps
+  - [x] The form tests
+  - [ ] The chat tests
+- [ ] The slowest 15
+:::
+
+:::form{name=logger}
+- [ ] Pino
+- ( ) Winston
+
+:checkbox[Also structured]{name=structured}
+:::
+`
+
+test("a timeline's steps are blocks: #step:<title slug>, without the box and the :when", () => {
+  assert.deepEqual(
+    blocksOf(STEPS)
+      .filter(b => b.kind === 'step')
+      .map(b => `${b.id} ${b.checked}`),
+    [
+      'step:baseline true',
+      'step:sleeps false',
+      'step:the-form-tests true',
+      'step:the-chat-tests false',
+      'step:the-slowest-15 false',
+    ],
+  )
+  assert.equal(getBlock(STEPS, '#step:sleeps'), '- [ ] Sleeps\n  - [x] The form tests\n  - [ ] The chat tests')
+  // a list outside a timeline, and a form's choices, are no steps
+  assert.ok(!blocksOf('- [ ] Pino\n').some(b => b.kind === 'step'))
+})
+
+test('steps changed one at a time: set, add, move and remove leave every other step byte for byte', () => {
+  // set: a sub step's lines after the first go in at its depth
+  const set = setBlock(STEPS, '#step:the-chat-tests', '- [ ] The chat tests\n\n  Fake timers.')
+  assert.equal(set, STEPS.replace('  - [ ] The chat tests\n', '  - [ ] The chat tests\n\n    Fake timers.\n'))
+  // add: next to a step, as a list item at its depth, no blank line in a tight list
+  const added = addBlock(STEPS, '- [ ] Server start\n\n  Once per file.\n', {
+    where: 'after',
+    anchor: '#step:the-form-tests',
+  })
+  assert.equal(
+    added,
+    STEPS.replace('  - [x] The form tests\n', '  - [x] The form tests\n  - [ ] Server start\n\n    Once per file.\n'),
+  )
+  const before = addBlock(STEPS, '- [ ] Warm up', { where: 'before', anchor: '#step:baseline' })
+  assert.equal(before, STEPS.replace('- [x] Baseline', '- [ ] Warm up\n- [x] Baseline'))
+  // a taken title, and markdown that isn't a step, are refused
+  assert.throws(() => addBlock(STEPS, '- [ ] Sleeps', { where: 'after', anchor: '#step:baseline' }), /#step:sleeps already/)
+  assert.throws(
+    () => addBlock(STEPS, 'A paragraph.', { where: 'after', anchor: '#step:baseline' }),
+    /a step too, a list item/,
+  )
+  // move: among the steps, its text as it was
+  const moved = moveBlock(STEPS, '#step:the-slowest-15', { where: 'before', anchor: '#step:sleeps' })
+  assert.equal(
+    moved,
+    STEPS.replace('- [ ] The slowest 15\n:::', ':::').replace('- [ ] Sleeps\n', '- [ ] The slowest 15\n- [ ] Sleeps\n'),
+  )
+  assert.throws(() => moveBlock(STEPS, '#step:sleeps', { where: 'after', anchor: '#faster-tests' }), /next to another step/)
+  // remove: the item and its line
+  assert.equal(removeBlock(STEPS, '#step:the-chat-tests').source, STEPS.replace('  - [ ] The chat tests\n', ''))
+})
+
+test('tick: a step ticked and unticked, its box and nothing else; a form choice never', () => {
+  const ticked = tickStep(STEPS, '#step:sleeps', true)
+  assert.equal(ticked.changed, true)
+  assert.equal(ticked.source, STEPS.replace('- [ ] Sleeps', '- [x] Sleeps'))
+  assert.equal(tickStep(ticked.source, 'step:sleeps', true).changed, false, 'ticked already')
+  const unticked = tickStep(ticked.source, '#step:sleeps', false)
+  assert.equal(unticked.source, STEPS, '--untick: as it was, byte for byte')
+  assert.equal(tickStep(STEPS, '#step:baseline', false).source, STEPS.replace('- [x] Baseline', '- [ ] Baseline'))
+  // a form, a choice in it, a :checkbox: the reader's
+  for (const name of ['#form:logger', 'logger', 'pino', 'winston', 'structured'])
+    assert.throws(
+      () => tickStep(STEPS, name, true),
+      /the form #form:logger: a form's choices .* are the reader's to tick/,
+      name,
+    )
+  assert.throws(() => tickStep(STEPS, '#faster-tests', true), /a heading, not a step/)
+  assert.throws(() => tickStep(':::timeline\n- Plain\n:::\n', '#step:plain', true), /no box to tick/)
+})
+
+test('the ticked steps a change takes off: by title, so one moved is not lost', () => {
+  assert.deepEqual(
+    ticksLost(STEPS, removeBlock(STEPS, '#step:baseline').source).map(b => b.id),
+    ['step:baseline'],
+  )
+  assert.deepEqual(ticksLost(STEPS, removeBlock(STEPS, '#step:the-chat-tests').source), [])
+  assert.deepEqual(
+    ticksLost(STEPS, moveBlock(STEPS, '#step:baseline', { where: 'after', anchor: '#step:the-slowest-15' })),
+    [],
+  )
+  // the whole timeline gone: every ticked step with it
+  assert.deepEqual(
+    ticksLost(STEPS, '').map(b => b.id),
+    ['step:baseline', 'step:the-form-tests'],
+  )
+})
+
+test('workpad tick and remove on steps: ticked, unticked, a form refused, a ticked step kept unless --drop-answers', () => {
+  const p = project()
+  try {
+    fs.writeFileSync(p.file, STEPS)
+    const tick = p.run(['tick', 'plan', '#step:sleeps'])
+    assert.equal(tick.status, 0, tick.stderr)
+    assert.match(tick.stdout, /ticked #step:sleeps in/)
+    assert.equal(fs.readFileSync(p.file, 'utf8'), STEPS.replace('- [ ] Sleeps', '- [x] Sleeps'))
+    const untick = p.run(['tick', 'plan', '#step:sleeps', '--untick'])
+    assert.equal(untick.status, 0, untick.stderr)
+    assert.match(untick.stdout, /unticked #step:sleeps in/)
+    assert.equal(fs.readFileSync(p.file, 'utf8'), STEPS)
+
+    const choice = p.run(['tick', 'plan', 'pino'])
+    assert.equal(choice.status, 1)
+    assert.match(choice.stderr, /pino is a choice in the form #form:logger: .*the reader's to tick/)
+    assert.equal(fs.readFileSync(p.file, 'utf8'), STEPS)
+
+    const refused = p.run(['remove', 'plan', '#step:baseline'])
+    assert.equal(refused.status, 1)
+    assert.match(refused.stderr, /takes the ticked step #step:baseline off plan[\s\S]*Nothing was written[\s\S]*--drop-answers/)
+    assert.equal(fs.readFileSync(p.file, 'utf8'), STEPS)
+    const dry = p.run(['remove', 'plan', '#step:baseline', '--dry-run'])
+    assert.match(dry.stdout, /refused as it stands: it takes the ticked step #step:baseline off/)
+    const open = p.run(['remove', 'plan', '#step:the-chat-tests'])
+    assert.equal(open.status, 0, open.stderr)
+    const dropped = p.run(['remove', 'plan', '#step:baseline', '--drop-answers'])
+    assert.equal(dropped.status, 0, dropped.stderr)
+    assert.ok(!fs.readFileSync(p.file, 'utf8').includes('Baseline'))
+
+    const help = p.run(['tick', '--help'])
+    assert.match(help.stdout, /tick <page\|file> <anchor> \[--untick\]/)
+    assert.match(p.run(['help']).stdout, /\btick\b.*a step of a timeline/)
   } finally {
     p.close()
   }

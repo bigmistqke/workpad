@@ -135,7 +135,7 @@ opencode()). Alone, it says your id and your name.
   anchors: {
     usage: '<page|file> [<selector>] [--json]',
     summary: 'what a page can be linked to: each #anchor, what it is and what it says',
-    details: `Headings by their slug (\`#open-questions\`), and \`#<type>:<name>\` for the rest: \`#form:logger\`, \`#chat:notes\`, \`#tab:intro\`, \`#details:why\`. A chat message is \`#message:<event id>\`, not listed. The page can be another project's: name its file.
+    details: `Headings by their slug (\`#open-questions\`), and \`#<type>:<name>\` for the rest: \`#form:logger\`, \`#chat:notes\`, \`#tab:intro\`, \`#details:why\`, a timeline's step \`#step:<its title's slug>\`. A chat message is \`#message:<event id>\`, not listed. The page can be another project's: name its file.
 
 With a selector, only the blocks that fit. --json prints an array, one object per block in page
 order: { anchor, type, name, label, attrs? }: anchor as \`set\`, \`get\` and \`remove\` take it, attrs
@@ -177,6 +177,7 @@ saying how many times it is). The block is found by parsing the page, as a link 
                        of the same or a higher level (a deeper one is inside it)
   #chat:notes          a :::chat{name=notes}; any block with a name: #<type>:<name>, or with a
                        label: #details:why-not-mdx, #item:parser
+  #step:baseline       a step of a timeline written as a list: the item, its body and sub steps
   logger               a bare name: the block whose anchor it is, or whose name it is (form:logger);
                        when it fits two (a heading and a form), name it by its anchor, with its #
 
@@ -250,6 +251,24 @@ ${ANSWERS}
 messages stay with them. A block can't move into or next to itself, nor a block inside it.
 
   workpad move plan '#form:logger' --after '#open-questions'`,
+  },
+  tick: {
+    usage: '<page|file> <anchor> [--untick]',
+    summary: "tick a step of a timeline by its anchor (- [ ] to - [x]); --untick turns it back. Never a form's choice",
+    details: `A timeline written as a list has a step per item, each with its anchor: \`#step:<its title's
+slug>\` (\`workpad anchors\` lists them). This changes its box and nothing else on the page, byte for
+byte, and appends no event. A step ticked already (or unticked, with --untick) is left as it is.
+
+Refused, exit 1, writing nothing: a form, or anything in one. A form's choices (a \`- [ ]\` or
+\`- ( )\` item, a :checkbox, a :radio) are the reader's to tick, never a command's. Also refused: a
+block that isn't a step, and a step without a box (\`- Title\`).
+
+The other block commands take steps too: \`add --after '#step:…'\` puts a step (a list item) next to
+one, \`move\` moves one among the steps, \`set\` and \`remove\` change and take one off. Taking a
+ticked step off is refused unless --drop-answers.
+
+  workpad tick plan '#step:baseline'
+  workpad tick plan '#step:baseline' --untick`,
   },
   migrate: {
     usage: '[<folder|file>…] [--write]',

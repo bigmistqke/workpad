@@ -65,6 +65,7 @@ export const BUILTIN_COMMANDS = new Set([
   'add',
   'remove',
   'move',
+  'tick',
   'docs',
   'events',
   'listen',
