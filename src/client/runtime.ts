@@ -81,7 +81,10 @@ let cursor = ''
 let loading: Promise<void> = Promise.resolve()
 function loadEvents(whole = false): Promise<void> {
   if (!live) return Promise.resolve()
-  const load = loading.then(() => fetchEvents(whole))
+  // a load the page's own leaving cancelled (see `leaving`) is no failure
+  const load = loading.then(() => fetchEvents(whole)).catch(err => {
+    if (!leaving) throw err
+  })
   loading = load.catch(() => {})
   return load
 }
