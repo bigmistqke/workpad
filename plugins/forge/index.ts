@@ -1,14 +1,14 @@
-// Links to a GitHub or GitLab repository's issues and pull/merge requests, as written in a page's
+// Links to a GitHub, GitLab or Forgejo repository's issues and pull/merge requests, as written in a page's
 // text: `#12` is issue 12, `!34` pull or merge request 34, and `owner/repo#12` or
 // `group/project!34` the same in another repository on the same host. Which repository is read
 // from the project's `origin` remote (https or ssh), so self-hosted GitLab works too; without one,
-// or one that is neither GitHub nor GitLab, it links nothing. `forge({ repo, host, kind })` in the
+// or one whose host's name says none of them, it links nothing (a self-hosted Forgejo's never does). `forge({ repo, host, kind })` in the
 // config says it instead. Links only: nothing is fetched.
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { definePlugin, type Plugin, type TextLink } from '@bigmistqke/workpad'
 
-export type ForgeKind = 'github' | 'gitlab'
+export type ForgeKind = 'github' | 'gitlab' | 'forgejo'
 export interface Forge {
   kind: ForgeKind
   host: string
@@ -25,9 +25,15 @@ export function parseRemote(url: string): { host: string; repo: string } | null 
   return null
 }
 
-/** GitHub or GitLab, by the host's name; null for any other. */
+/** GitHub, GitLab or Forgejo (codeberg.org runs it), by the host's name; null for any other. */
 export const kindOf = (host: string): ForgeKind | null =>
-  /(^|\.)github\./.test(host) ? 'github' : /(^|\.)gitlab\./.test(host) || /^gitlab/.test(host) ? 'gitlab' : null
+  /(^|\.)github\./.test(host)
+    ? 'github'
+    : /(^|\.)gitlab\./.test(host) || /^gitlab/.test(host)
+      ? 'gitlab'
+      : host === 'codeberg.org'
+        ? 'forgejo'
+        : null
 
 /** The links for one forge: issues (`#n`) and pull or merge requests (`!n`), here or in `owner/repo`. */
 export function forgeLinks({ kind, host, repo }: Forge): TextLink[] {
@@ -35,9 +41,10 @@ export function forgeLinks({ kind, host, repo }: Forge): TextLink[] {
   // after the start, a space or punctuation, so `C#1`, `a/b.md#12` and `x!3` stay text; an optional
   // repository in front (`owner/repo#12`); then the number, ending at a word's end
   const ref = (sign: string) => new RegExp(`(?<![\\w/.#!-])(?:([\\w.-]+(?:/[\\w.-]+)+))?${sign}(\\d+)(?![\\w-])`, 'g')
-  const issue = kind === 'github' ? 'issues' : '-/issues'
-  const change = kind === 'github' ? 'pull' : '-/merge_requests'
-  const what = kind === 'github' ? 'pull request' : 'merge request'
+  // Forgejo: issues and pull requests share their numbers, `#n` is either (Forgejo redirects) and `!n` a pull request
+  const issue = kind === 'gitlab' ? '-/issues' : 'issues'
+  const change = { github: 'pull', gitlab: '-/merge_requests', forgejo: 'pulls' }[kind]
+  const what = kind === 'gitlab' ? 'merge request' : 'pull request'
   return [
     { pattern: ref('#'), href: m => `${base(m[1])}/${issue}/${m[2]}`, title: m => `issue ${m[1] ?? repo}#${m[2]}` },
     { pattern: ref('!'), href: m => `${base(m[1])}/${change}/${m[2]}`, title: m => `${what} ${m[1] ?? repo}!${m[2]}` },
@@ -64,7 +71,7 @@ export function detect(dir: string): Forge | null {
 export interface ForgeOptions {
   /** the repository's path on its host: `owner/repo`, `group/subgroup/project` */
   repo?: string
-  /** github.com, gitlab.com, or a self-hosted GitLab's host */
+  /** github.com, gitlab.com, codeberg.org, or a self-hosted GitLab's or Forgejo's host */
   host?: string
   kind?: ForgeKind
 }

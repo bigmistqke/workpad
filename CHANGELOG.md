@@ -15,6 +15,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents
 
+- **Forgejo repositories link too:** `#12` and `!34` on a page link to a Forgejo repository's
+  issues and pull requests, as for GitHub and GitLab. Codeberg is known by its name; a self-hosted
+  Forgejo needs `forge({ kind: 'forgejo' })` in the config.
 - **A sketch inside a form no longer changes the form.** A `:button`, `:radio` or `:checkbox`
   line in an `:::iframe` sketch's HTML counted as the form's own: a button there took away its
   Send.
