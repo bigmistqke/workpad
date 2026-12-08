@@ -292,7 +292,8 @@ worktree:
 
 ```
 Track your work on the board as you go, not at the end:
-- when you start a step, and every ~5 minutes in a long one:
+- when you start a step, every ~5 minutes in a long one, and before any
+  command that will run long (a test suite), with an --eta that covers it:
   workpad -C <project> task log <file> <id> "<what you're doing>" --eta 20m
 - the moment a step is done, one tick per command, before the next step's log:
   workpad -C <project> task tick <file> <id> "<step title>" --reflection - <<'EOF'
