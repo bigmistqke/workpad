@@ -253,31 +253,54 @@ When a chat settled it, end your reply there with a link to the section
 you changed. The same holds for acting on an answer: when a step is done or
 a decision made, the page says so.
 
-Every process that runs on while you do other things gets a task list:
-an agent you started in the background, a test run, a build, a release,
-a wait on something outside. Start it when you start the process, on the
-page the work is about, so the reader sees at a glance everything that
-is running, where, and how far it is, without asking you. Every task
-list starts with its plan: `workpad task new
-<file> <id> --file -` takes a task list in a `:::timeline` (a heading
-above it is its title), and the task list counts its ticked steps. Log a line
-on it with `workpad task log <file> <id> "line"` ticking its last step ends
-it as done (`workpad task done <file> <id> "note"` ends it sooner, `task
-failed` as failed); without a plan these exit 1 and
-write nothing. It shows as a toast on its page and on the overview; a click on the
-toast docks its steps in a window, with the task list's chat under them; a stale one nudges you, and one past the ETA you gave it with
-`task log … --eta 30m` too (`workpad docs task`). Tick each step
-with `workpad task tick <file> <id> "<title>" --reflection -`: the
-reflection is required, a line each for **Happened:** and **Next:**,
-with **Why different:** between them only when the step didn't go as
-planned (leave it out rather than write "As planned"), and the steps it prints back are the ones to re-plan.
+### Task lists: everything that runs on
+
+Every process that runs on while you do other things gets a task list: an
+agent you started in the background, a test run, a build, a release, a
+wait on something outside. The reader sees at a glance everything that is
+running, where, and how far it is, without asking you. It shows as a card
+in the corner of its page and a line on the overview; a click on the card
+docks its steps in a window, with the task list's chat under them.
+
+1. **Plan it when you start the process**, on the page the work is about:
+   `workpad task new <file> <id> --file -` takes a `:::timeline` (a
+   heading above it is its title). Make each step a real phase, small
+   enough to finish within about ten minutes, and keep the last one,
+   "Reviewed and merged", for yourself when an agent does the rest.
+2. **Log it at once**: `workpad task log <file> <id> "started" --eta 30m`.
+   A planned task list shows nowhere until its first log or tick.
+3. **Move it as you go, never at the end.** A `task log` line when a step
+   starts and every few minutes in a long one; a tick the moment a step is
+   done: `workpad task tick <file> <id> "<title>" --reflection -`, a line
+   each for **Happened:** and **Next:**, with **Why different:** between
+   them only when the step didn't go as planned. Several steps ticked
+   together afterwards tell the reader nothing while it ran.
+4. **End it**: ticking the last step ends it as done; `task done <file> <id>
+   "note"` ends it sooner, `task failed` as failed. A stale one (no update
+   for 15 minutes) nudges you, and so does one past its ETA.
+
 `workpad task show <file> <id>` prints the list with its ticks; to
 re-plan, edit that and give it to `task new` again (a ticked step stays
-`[x]`). The one doing the
-work moves it, as a CI job posts its own status: when you hand work to
-another agent, tell it the exact `workpad task log` / `task tick` / `task
-done` commands (with `-C <your project>` from a worktree) to run at each
-step and at the end, rather than guessing how far it is from outside.
+`[x]`). Without a plan, log, tick, done and failed exit 1 and write
+nothing (`workpad docs task`).
+
+**The one doing the work moves it**, as a CI job posts its own status. When
+you hand work to another agent, plan and log its task list yourself, then
+put this in its brief, with `-C <your project>` when it works in a
+worktree:
+
+```
+Track your work on the board as you go, not at the end:
+- when you start a step, and every ~5 minutes in a long one:
+  workpad -C <project> task log <file> <id> "<what you're doing>" --eta 20m
+- the moment a step is done (never several at once afterwards):
+  workpad -C <project> task tick <file> <id> "<step title>" --reflection - <<'EOF'
+  **Happened:** …
+  **Next:** …
+  EOF
+- if it fails for good: workpad -C <project> task failed <file> <id> "<why>"
+Leave "Reviewed and merged" to me.
+```
 
 ### Write for a reader who comes back later
 
