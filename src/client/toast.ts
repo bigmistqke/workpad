@@ -44,6 +44,9 @@ function fit() {
   box.toggleAttribute('data-wp-under-dock', clash)
 }
 
+/** How long a timed toast stays once the cursor has left it. */
+const AFTER_HOVER = 1000
+
 export function createToast() {
   return function toast(
     text: string,
@@ -69,6 +72,21 @@ export function createToast() {
       clearTimeout(timer)
       el.remove()
     }
+    // a timed toast goes after `ms`, but not while the cursor is on it or its details are open; a
+    // second after the cursor leaves it, it goes
+    let hovered = false
+    const arm = (after = ms) => {
+      clearTimeout(timer)
+      if (ms && !hovered && !el.hasAttribute('data-open')) timer = setTimeout(close, after)
+    }
+    el.addEventListener('pointerenter', () => {
+      hovered = true
+      clearTimeout(timer)
+    })
+    el.addEventListener('pointerleave', () => {
+      hovered = false
+      arm(AFTER_HOVER)
+    })
     el.type = 'button'
     el.className = 'wp-toast'
     el.dataset.kind = kind
@@ -160,8 +178,7 @@ export function createToast() {
       more!.textContent = open ? '▾' : '▸'
       more!.title = open ? 'Less' : 'More'
       // being read: it stays; folded again, it goes as it would have
-      clearTimeout(timer)
-      if (!open && ms) timer = setTimeout(close, ms)
+      arm()
     }
     if (onDismiss) {
       const x = document.createElement('span')
@@ -182,7 +199,8 @@ export function createToast() {
       if (ms) close()
       onClick?.(e)
     })
-    if (ms && !details) timer = setTimeout(close, ms)
+    // a toast with details stays until it has been unfolded and folded again
+    if (!details) arm()
     place().append(el)
     return {
       close,

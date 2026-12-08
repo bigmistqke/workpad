@@ -86,6 +86,15 @@ test(
       waiting.evaluate(() => document.querySelector('h1')?.textContent === 'Later' || null),
     )
     assert.equal(await waiting.locator('.wp-toast[data-toast=created]').count(), 0)
+    // the cursor on the toast keeps it past its time; a second after the cursor leaves, it goes
+    const laterToast = page.locator('.wp-toast[data-toast=created]', { hasText: 'New page: Later' })
+    await laterToast.hover()
+    await page.waitForTimeout(8000)
+    assert.ok(await laterToast.isVisible(), 'held while the cursor is on it')
+    await page.mouse.move(0, 0)
+    await page.waitForTimeout(400)
+    assert.ok(await laterToast.isVisible(), 'still there just after the cursor left')
+    await laterToast.waitFor({ state: 'detached', timeout: 2000 })
     // the tab opened at a page not made yet loaded as a 404
     assert.deepEqual(errors.filter(e => !/status of 404/.test(e)), [])
   },
