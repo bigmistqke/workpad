@@ -1914,6 +1914,12 @@ input.wp-board-search::placeholder {
   font-size: var(--ui-tiny);
   color: var(--muted);
 }
+/* set off from the card's title and details above it by a line */
+.wp-board-cards > li > .wp-board-task {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
+}
 /* each line no wider than the card, so its title and step are cut with an ellipsis */
 .wp-board-task > * {
   max-width: 100%;
