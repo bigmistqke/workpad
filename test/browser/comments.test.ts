@@ -154,10 +154,11 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await page.waitForSelector('.wp-comment-badge')
   await still()
   assert.ok(await page.locator('[data-pill=unread]').isHidden(), 'no toast for replies read before')
+  // the pill went to the thread by its anchor, which stays in the address: the reload opens it again
+  assert.match(page.url(), /#comment:/)
+  await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
 
   // a double-click outside the open thread closes it
-  await page.click('.wp-comment-badge')
-  await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
   await page.dblclick('h1')
   await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'hidden' })
   await page.click('.wp-comment-badge')
