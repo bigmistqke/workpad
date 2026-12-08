@@ -8,6 +8,10 @@ conversation; the page holds overview, detail and decisions.
 
 ## Principles
 
+- **Simple over easy: consistency first.** When a new thing resembles one
+  that exists, it behaves like it, with no special case to make it read
+  nicer: a task list's chat is a chat named `task-<id>`, listed as any chat.
+
 - **Markdown, read as stored.** A page is stored as text and the core reads
   it as it is. The core renders it as markdown, with the blocks the
   project's plugins bring. It used to hand pages to renderers, of which
