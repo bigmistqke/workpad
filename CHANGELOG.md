@@ -8,15 +8,12 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 - **A window's bar stays in sight:** while you read through a tall window (a form, a chat, a task list,
   a sketch), its bar with its title and buttons sticks under the page's header, and leaves with the window.
-- **A task list in the page:** `::tasklist{id=…}` shows a task list where the page talks about it, live
-  as its steps are ticked. Its card in the corner shows only while the block is scrolled out of view,
-  and a click on the card goes back to it. It docks and maximizes as a chat does, and a `#task:<id>` link
-  goes to it. Docked, it opens with the step it's on in the middle of the dock.
-- **A task list has a chat:** under its steps, in the page, docked and maximized (never in the corner card), an
-  ordinary chat named `task-<id>` that everyone following the page gets. A click on the corner card docks the
-  task list instead of scrolling to it. Its progress line runs right under the window's bar.
-- **A task list's chat keeps one height:** unfolded it is a fixed height whose messages scroll inside it;
-  maximized it takes the whole page; it has no dock button. In a docked task list the steps scroll above it.
+- **A docked task list opens at the step it's on,** in the middle of the dock, and its progress line runs
+  right under the window's bar.
+- **A task list has a chat:** under its steps in its docked window (never in the corner card), an ordinary
+  chat named `task-<id>` that everyone following the page gets. It starts folded to its bar each time the
+  task list docks; unfolded it is a fixed height whose messages scroll inside it, maximized it takes the
+  whole page, and it has no dock button.
 - **The overview's cards read in lines:** when a page was updated and where it lives sit on two lines,
   no `·` between them; a running task list shows its bar and title on top, its count and current
   step under it.

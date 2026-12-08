@@ -85,8 +85,11 @@ const foldables = () => [...document.querySelectorAll<HTMLElement>(`.wp-body :is
 /** Its key in what is kept: `form:<name>` or `chat:<name>`. */
 const keyOf = (win: HTMLElement) =>
   win.matches('form') ? `form:${win.getAttribute('name') ?? ''}` : `chat:${win.dataset.chat ?? ''}`
-/** How it starts: a parked form folded, every other unfolded. */
-const startsFolded = (win: HTMLElement) => win.hasAttribute('data-wp-parked')
+/**
+ * How it starts: a parked form folded, and a chat in a place that says its chats start folded
+ * (`data-wp-start-folded`: a task list's docked window, plugins/task); every other unfolded.
+ */
+const startsFolded = (win: HTMLElement) => win.hasAttribute('data-wp-parked') || !!win.closest('[data-wp-start-folded]')
 const isFolded = (win: HTMLElement) => {
   if (!loaded) loadFolds()
   return !!(folds[keyOf(win)] ?? startsFolded(win))
@@ -219,6 +222,16 @@ export function trackWindows(api: Api) {
   document.addEventListener('wp-reveal', e => unfoldTo(e.target as Element))
   // a chat drawn (plugins/chat): its fold
   document.addEventListener('wp-chat-window', () => applyFolds())
+  // a window that starts afresh (a task list's chat as its window docks, plugins/task): the reader's
+  // fold of it (`detail`, its key: `chat:<name>`) is forgotten, so it is as it starts
+  document.addEventListener('wp-fold-reset', e => {
+    const key = (e as CustomEvent<string>).detail
+    if (!loaded) loadFolds()
+    if (!(key in folds)) return
+    delete folds[key]
+    storeFolds()
+    applyFolds()
+  })
   // a window docked or back (`data-wp-docked`, set by whatever docks windows: plugins/dock): it shows
   // whole while docked, its fold kept for when it is back
   new MutationObserver(applyFolds).observe(document.body, {

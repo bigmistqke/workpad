@@ -831,12 +831,12 @@ task list (`<page>#task:<id>`, the overview's line) opens the page and
 lights its toast up; the page stays at its top. `workpad migrate` takes
 old markers out.
 
-It came back as a block, `::tasklist{id=<id>}` (0.25.0), never a pill: a
-leaf that only says *where* the task list shows. The plan and its ticks stay
-events, so a tick never touches the page's text; the block draws them live
-with the docked window's own rendering. Its toast shows only while the
-block is out of view; a click on it docks the task list, as on a page without the block. A link goes to the block (`#tasklist:<id>`, and `#task:<id>` too). It docks and maximizes as a chat does (`?dock=task:<id>`, `?max=task:<id>`). A task list
-always has a page: `task new` without one says to make it.
+A block for it, `::tasklist{id=<id>}`, was built for 0.25.0 and taken out
+before release: a task list is the work's running state, not part of what
+the page says, and it shows in its card and its docked window only. A click
+on the card docks it (`?dock=task:<id>`), opened at the step it's on, with
+the task list's chat (`task-<id>`) under its steps, folded to its bar each
+time it docks.
 
 ### Routes (a plugin's `routes`)
 

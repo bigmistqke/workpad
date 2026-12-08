@@ -52,7 +52,10 @@ line opens the page with its window docked
 **Its chat.** Under its steps, the task list's window has the task list's
 chat: an ordinary chat of the page, named `task-<id>`, drawn as a band
 across the window as a form's chat is. It is counted and read as any chat,
-and `#chat:task-<id>` links to it. Unfolded it has a fixed height, the
+and `#chat:task-<id>` links to it. Each time the card docks the window,
+the chat starts folded to its bar, which shows its unread count; the
+reader unfolds it from the bar, and it stays as they leave it while the
+window is docked. Unfolded it has a fixed height, the
 glimpse a chat on the page shows (`--wp-chat-glimpse`), its messages
 scrolling in it; folded, it is its bar. Its maximize button makes it the
 whole page. It has no dock button of its own: it comes along when its task

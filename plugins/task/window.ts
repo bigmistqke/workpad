@@ -59,8 +59,11 @@ export function taskListWindow(api: Api, id: string) {
 
   // the task list's chat: under the steps, after the body (which is drawn anew), its title the task
   // list's; drawn again only when that changes. Unfolded it is the glimpse's height (base.css
-  // --wp-chat-glimpse), whatever it holds, its messages scrolling in it; folded, its bar (style.css)
+  // --wp-chat-glimpse), whatever it holds, its messages scrolling in it; folded, its bar (style.css).
+  // It starts folded to its bar, which counts its unread (src/client/page/window.ts keeps the
+  // reader's fold, until the card docks the window again: `toggle`)
   const chat = Object.assign(document.createElement('div'), { className: 'wp-task-chat' })
+  chat.setAttribute('data-wp-start-folded', '')
   win.append(chat)
   // its window drawn (plugins/chat says so): the steps have the room they keep, to centre in
   chat.addEventListener('wp-chat-window', () => requestAnimationFrame(() => centre()))
@@ -211,11 +214,17 @@ export function taskWindows(
     })
   }
 
-  /** A click on the toast: task list `id`'s window docked, or, already docked, undocked (which ends it). */
+  /**
+   * A click on the toast: task list `id`'s window docked, or, already docked, undocked (which ends it).
+   * Docked so, its chat starts folded again, whatever the reader did with it the last time.
+   */
   function toggle(id: string) {
     if (open?.id === id && open.win.hasAttribute('data-wp-docked'))
       open.win.dispatchEvent(new CommandEvent('command', { command: '--undock' }))
-    else show(id)
+    else {
+      document.dispatchEvent(new CustomEvent('wp-fold-reset', { detail: `chat:${chatOf(id)}` }))
+      show(id)
+    }
   }
 
   /** The card's progress line, directly under the bar of task list `id`'s window while it is open. */

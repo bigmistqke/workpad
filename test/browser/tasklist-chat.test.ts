@@ -94,23 +94,51 @@ const fit = (win: Locator) =>
   })
 const FLUSH = { left: 0, right: 0, below: 0, line: 0 }
 
-test("tasklist chat: the agent's message is unread until the docked window shows it, then read", { timeout: 60000 }, async t => {
+/** Unfold the chat from its bar, and wait until it is. */
+async function unfold(chat: Locator) {
+  await until('drawn folded or not', async () => ((await chat.locator(':scope > .wp-window-bar').count()) ? true : null))
+  if (!(await folded(chat))) return
+  await chat.locator(':scope > .wp-window-bar .wp-window-name').click()
+  await until('unfolded', async () => !(await folded(chat)) || null)
+}
+
+test("tasklist chat: docked, it starts folded to its bar, the unread count on it; unfolded, read and kept so until the next docking", { timeout: 60000 }, async t => {
   const { proj, page, errors } = await withTasklist(t)
   proj.cli('append', '--page', 'goldens', '--type', 'chat:message', '--data', JSON.stringify({ chat: CHAT, text: 'Will do.' }))
   const id = proj.events().find(e => e.type === 'chat:message' && e.data?.text === 'Will do.')!.id
   const read = () => proj.events().some(e => e.type === 'workpad:flag' && (e.data.ids as string[]).includes(id))
   await page.goto(proj.url('goldens'))
-  await page.locator('.wp-toasts [data-toast=task-faster]').waitFor()
-  await still()
-  assert.equal(read(), false, 'its window not docked: unread')
-  // docked by its card, the chat is in view: read
-  await page.locator('.wp-toasts [data-toast=task-faster]').click()
+  const card = page.locator('.wp-toasts [data-toast=task-faster]')
+  await card.waitFor()
+  await card.click()
   const docked = page.locator('[id="task-window:faster"][data-wp-docked]:popover-open')
   await docked.waitFor({ state: 'visible' })
   const chat = docked.locator(`.wp-chat-window[data-chat="${CHAT}"]`)
-  await until('its message', async () => (await chat.locator('.wp-chat-message').count()) === 1 || null)
+  await chat.waitFor()
+  // folded to its bar, which counts the message; not read
+  await until('its badge', async () => (await chat.locator('.wp-unread-badge').textContent().catch(() => null)) === '1' || null)
+  assert.equal(await folded(chat), true, 'docked, it starts folded')
+  await still()
+  assert.equal(read(), false, 'folded: unread')
+  await shot(page, 'tasklist-chat-docked-folded')
+
+  // unfolded from its bar: the message shows, read
+  await unfold(chat)
   await until('read', () => read() || null)
   await until('no badge', async () => (await chat.locator('.wp-unread-badge').count()) === 0 || null)
+  // the reader's unfold holds while it stays docked: a move of the task list leaves it
+  proj.cli('task', 'log', 'goldens', 'faster', 'still going')
+  await still()
+  assert.equal(await folded(chat), false, 'unfolded as the reader left it')
+
+  // docked again: folded again
+  await card.click()
+  await until('undocked', async () => ((await page.locator('[id="task-window:faster"]').count()) === 0 ? true : null))
+  await card.click()
+  await docked.waitFor({ state: 'visible' })
+  await chat.waitFor()
+  await still()
+  assert.equal(await folded(chat), true, 'docked again, folded again')
   assert.equal(await page.locator('.wp-chats-gone').count(), 0)
   assert.deepEqual(errors, [])
 })
@@ -133,6 +161,7 @@ test("tasklist chat: never in the corner card; the window the card docks has it 
     visible: true,
   })
   const chat = docked.locator(`.wp-chat-window[data-chat="${CHAT}"]`)
+  await unfold(chat)
   assert.equal(await chat.getAttribute('data-title'), 'Faster tests', "titled by the task list's title")
   assert.equal(await chat.getAttribute('data-wp-dockable'), '', 'dockable, as any chat')
   assert.equal(await page.locator(`[id="chat:${CHAT}"]`).count(), 1, `#chat:${CHAT} reaches it`)
@@ -248,6 +277,8 @@ async function withLongTasklist(t: { after: (fn: () => Promise<void>) => void })
   const win = page.locator('[id="task-window:faster"][data-wp-docked]:popover-open')
   await win.waitFor({ state: 'visible' })
   const chat = win.locator(`.wp-chat-window[data-chat="${CHAT}"]`)
+  await chat.waitFor()
+  await unfold(chat)
   await until('its messages', async () => (await chat.locator('.wp-chat-message').count()) === 12 || null)
   await still()
   const tall = await glimpse(page)

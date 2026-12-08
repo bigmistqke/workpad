@@ -265,9 +265,7 @@ on it with `workpad task log <file> <id> "line"` ticking its last step ends
 it as done (`workpad task done <file> <id> "note"` ends it sooner, `task
 failed` as failed); without a plan these exit 1 and
 write nothing. It shows as a toast on its page and on the overview; a click on the
-toast docks its steps in a window. To show it in the page where the work
-is talked about, put `::tasklist{id=<id>}` there: the block draws it live,
-and the toast shows only while the block is out of view (a click on it docks the task list); a stale one nudges you, and one past the ETA you gave it with
+toast docks its steps in a window, with the task list's chat under them; a stale one nudges you, and one past the ETA you gave it with
 `task log … --eta 30m` too (`workpad docs task`). Tick each step
 with `workpad task tick <file> <id> "<title>" --reflection -`: the
 reflection is required, a line each for **Happened:** and **Next:**,
