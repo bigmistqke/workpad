@@ -193,9 +193,18 @@ export const taskListsOn = (events: WpEvent[], page: string): TaskList[] => [
   ...taskListsOf(events.filter(e => e.page === page)).values(),
 ]
 
-/** The running ones of every page, the latest moved first. */
-export const running = (events: WpEvent[]): TaskList[] =>
-  [...taskListsOf(events).values()].filter(p => p.state === 'running').sort((a, b) => b.ts.localeCompare(a.ts))
+/** The running ones of every page, the latest moved first: by time, and moved in the same
+ * millisecond, by which moved later in the log. */
+export function running(events: WpEvent[]): TaskList[] {
+  const last = new Map<string, number>()
+  events.forEach((e, i) => {
+    if (e.type === UPDATE && typeof e.data?.id === 'string') last.set(keyOf(e.page, e.data.id), i)
+  })
+  const at = (p: TaskList) => last.get(keyOf(p.page, p.id)) ?? 0
+  return [...taskListsOf(events).values()]
+    .filter(p => p.state === 'running')
+    .sort((a, b) => b.ts.localeCompare(a.ts) || at(b) - at(a))
+}
 
 /** Is it stale at `now`: running, and without an update for `after`? */
 export function isStale(p: TaskList, now: number, after = STALE_AFTER): boolean {
