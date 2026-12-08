@@ -63,7 +63,9 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   await chevron.click()
   await until('unfolded', async () => !(await flag(form, 'data-wp-folded')) || null)
   assert.equal(await form.getAttribute('data-wp-decided'), 'answer')
-  assert.ok((await flag(form, 'data-wp-handled')) || (await flag(form, 'data-wp-received')), 'still decided')
+  // both flags in one read: the form goes from received to handled while it is unfolded, and two reads
+  // could land either side of that, seeing neither
+  assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-handled') || f.hasAttribute('data-wp-received')), 'still decided')
   assert.equal(await folded(form), false)
   assert.equal(await decision(form), '✓ decided', 'one word')
   assert.match(await tip(form), /^pino, by you, (just now|\d+s ago) \(/)
