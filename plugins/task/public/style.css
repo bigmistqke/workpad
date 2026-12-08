@@ -4,6 +4,17 @@
   display: none;
 }
 
+/* the ::tasklist block (block.ts): the task list's window in place on the page, its progress line
+   along its bottom edge as on the docked one; a quiet line while it has no plan yet */
+.wp-tasklist .wp-task-window {
+  position: relative;
+}
+.wp-tasklist-empty {
+  font-family: var(--sans);
+  font-size: 0.9em;
+  color: var(--muted);
+}
+
 /* the card of a task list whose window is docked: its border a hint of the accent colour (client.ts) */
 .wp-toast[data-task-docked] {
   border-color: color-mix(in srgb, var(--accent) 25%, var(--border));

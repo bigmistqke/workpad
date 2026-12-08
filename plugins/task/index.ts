@@ -14,7 +14,17 @@
 // is nudged the same way, with a `task:overdue` event.
 import fs from 'node:fs'
 import path from 'node:path'
-import { definePlugin, html, type Command, type CommandContext, type Plugin } from '@bigmistqke/workpad'
+import {
+  anchorTaken,
+  definePlugin,
+  html,
+  raw,
+  type Block,
+  type Command,
+  type CommandContext,
+  type DirectiveContext,
+  type Plugin,
+} from '@bigmistqke/workpad'
 import { appendEvent, handle, handledIds, read } from '@bigmistqke/workpad/log'
 import { builtinPublic } from '../../src/package.ts'
 import { route } from '../../src/routes.ts'
@@ -71,13 +81,69 @@ function pageExists(wp: string, dir: string, page: string) {
 const ID_RULE = (id: string) => `task list id ${JSON.stringify(id)}: letters, digits, - and _`
 
 /** The page and id a command names first, checked; and the rest of its words. */
-function target(ctx: CommandContext, usage: string, words = true): { page: string; id: string; rest: string[] } {
+function target(
+  ctx: CommandContext,
+  usage: string,
+  words = true,
+  noPage = (page: string, _id: string) => `no page ${page}`,
+): { page: string; id: string; rest: string[] } {
   const [name, id, ...rest] = ctx.positionals
   if (!name || !id || (words && !rest.length)) throw new Error(`usage: ${usage}`)
   if (!isTaskId(id)) throw new Error(ID_RULE(id))
   const page = ctx.page(name)
-  if (!pageExists(ctx.project.wp, ctx.project.dir, page)) throw new Error(`no page ${page}`)
+  if (!pageExists(ctx.project.wp, ctx.project.dir, page)) throw new Error(noPage(page, id))
   return { page, id, rest }
+}
+
+/** How a task list gets the page it needs: `workpad new`, then its block in it. */
+const MAKE_PAGE = (id: string) =>
+  `a task list needs a page to show on: make one with \`workpad new <topic>\`, put \`::tasklist{id=${id}}\` in it where the task list goes, then \`workpad task new <topic> ${id} --file -\``
+
+/** The island inside `::tasklist`, which draws the task list in the browser (block.ts). */
+export const VIEW_BLOCK = 'tasklist-view'
+
+const view: Block<{ id: string }> = {
+  attrs: ['task'],
+  props: ctx => ({ id: (ctx as DirectiveContext).attrs.task ?? '' }),
+  html: () => '',
+  client: 'block.js',
+  // what it shows changes with the log, not the page's text: no news of the page
+  quiet: true,
+}
+
+/**
+ * `::tasklist{id=…}`: where on the page task list `id` shows, drawn live as its docked window
+ * (block.ts). A leaf, on a line of its own: the plan and its ticks are events, never in the text.
+ * `#tasklist:<id>` goes to it (src/anchors.ts), and while it is in view its corner card stays away
+ * (client.ts).
+ */
+const tasklist: Block = {
+  menu: { group: 'show', summary: 'a task list, live in place: its steps as they are ticked' },
+  attrs: [],
+  async html(ctx) {
+    const c = ctx as DirectiveContext
+    const id = c.attrs.id ?? ''
+    if (c.kind === 'textDirective') {
+      c.problem('`:tasklist` is a block, on a line of its own: `::tasklist{id=<id>}`')
+      return ''
+    }
+    if (c.kind === 'containerDirective')
+      c.problem(
+        '`:::tasklist` holds nothing: its steps are events (`workpad task new`). Write it as a line, `::tasklist{id=<id>}`',
+      )
+    if (!id) {
+      c.problem('`::tasklist` needs the id of its task list: `::tasklist{id=<id>}`')
+      return ''
+    }
+    if (!isTaskId(id)) {
+      c.problem(`\`::tasklist\`: ${ID_RULE(id)}`)
+      return ''
+    }
+    const anchor = c.anchor('tasklist', id)
+    return html`<section class="wp-tasklist" data-task="${id}"${anchor ? html` id="${anchor}"` : ''}>
+      ${!anchor ? anchorTaken('tasklist', id) : ''}${raw(await c.markdown(`::${VIEW_BLOCK}{task=${id}}`))}
+    </section>`
+  },
 }
 
 /** `task done` and `task failed`: the task list ended, with a note. */
@@ -97,6 +163,7 @@ export default function task(options: TaskOptions = {}): Plugin {
     public: builtinPublic('task'),
     // its window has no ↖ (window.ts)
     style: 'style.css',
+    blocks: { tasklist, [VIEW_BLOCK]: view },
     events: {
       [UPDATE]: {
         description:
@@ -208,9 +275,19 @@ export default function task(options: TaskOptions = {}): Plugin {
           file: { type: 'string', value: 'file|-', description: 'the markdown: a file, or - for standard input' },
         },
         async run(ctx) {
+          // only an id: no task list without a page, for now
+          if (ctx.positionals.length === 1) {
+            const [id] = ctx.positionals as [string]
+            throw new Error(MAKE_PAGE(isTaskId(id) ? id : '<id>'))
+          }
           if (ctx.options.file === undefined || ctx.positionals.length !== 2)
             throw new Error('usage: workpad task new <page> <id> --file <file|->')
-          const { page, id } = target(ctx, 'workpad task new <page> <id> --file <file|->', false)
+          const { page, id } = target(
+            ctx,
+            'workpad task new <page> <id> --file <file|->',
+            false,
+            (page, id) => `no page ${page}; ${MAKE_PAGE(id)}`,
+          )
           const source = readInput(ctx.options.file as string, 'file')
           const before = planOf(read(ctx.eventsFile).events, page, id)
           const problems = [

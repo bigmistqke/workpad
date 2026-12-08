@@ -11,6 +11,9 @@
 // ✕, or another window docked), it is gone, and a click on the toast opens it again. Which one is
 // docked is in the page's address (`?dock=task:<id>`, the dock's), so a link or a reload with it
 // opens it, and the dock docks it.
+//
+// The `::tasklist{id=…}` block (block.ts) draws the same window in place on the page, with the same
+// code (`taskListWindow`): its bar, its progress line and its steps.
 import type { Api, ToastBar } from '../../src/define.ts'
 import { viewParam } from '../../src/client/url.ts'
 import { PLAN, TICK, UPDATE, type TaskList } from './state.ts'
@@ -18,6 +21,80 @@ import { taskOf, windowTextOf, withoutTitle } from './tasks.ts'
 
 /** The window's id; the address names it `task:<id>` (plugins/dock maps the one to the other). */
 export const windowIdOf = (id: string) => `task-window:${id}`
+
+/** How far, 0 to 1, or null without a count. */
+const fraction = (p: Pick<TaskList, 'n' | 'total'>) => (p.n != null && p.total ? p.n / p.total : null)
+
+/** A task list's progress line, its card's and its window's: full and green done, full and red failed, else how far. */
+export function barOf(p: Pick<TaskList, 'n' | 'total' | 'state'>): ToastBar {
+  if (p.state === 'done') return { value: 1, tone: 'good' }
+  if (p.state === 'failed') return { value: 1, tone: 'bad' }
+  return { value: fraction(p), tone: 'accent' }
+}
+
+/** The events a task list's window is drawn from: its plan, its ticks and its updates. */
+const drawnFrom = (api: Api, id: string) =>
+  api
+    .events()
+    .filter(e => e.page === api.page && e.data?.id === id && (e.type === PLAN || e.type === TICK || e.type === UPDATE))
+    .map(e => e.id)
+    .join(' ')
+
+/**
+ * Task list `id` drawn as a window: its title in the bar, its plan as it is read in the body (without
+ * the heading the title comes from), and its progress line along its bottom edge (`line`). `draw`
+ * draws it again when its events changed since; `empty` is what its body holds while it has no plan.
+ * The docked window and the block are each one.
+ */
+export function taskListWindow(api: Api, id: string, empty = '') {
+  const win = document.createElement('section')
+  win.className = 'wp-window wp-task-window'
+  win.innerHTML =
+    '<header class="wp-window-bar"><span class="wp-window-name"><span class="wp-window-title"></span></span>' +
+    '<span class="wp-window-buttons"></span></header><div class="wp-window-body"></div>'
+  // what it was drawn from: the task list's events, so another event changes nothing
+  let from: string | null = null
+  let ended = false
+
+  async function draw() {
+    const now = drawnFrom(api, id)
+    if (now === from) return
+    from = now
+    const steps = taskOf(api.events(), api.page, id)
+    win.querySelector('.wp-window-title')!.textContent = steps?.title || id
+    win.toggleAttribute('data-wp-empty', !steps)
+    const text = windowTextOf(api.events(), api.page, id)
+    const html = text ? await api.blocks(withoutTitle(text)) : empty
+    // drawn again meanwhile, or ended: that one is what shows
+    if (ended || from !== now) return
+    const content = win.querySelector<HTMLElement>('.wp-window-body')!
+    if (content.innerHTML !== html) content.innerHTML = html
+  }
+
+  /** The progress line along its bottom edge, as thin as the card's (`barOf`); none without one. */
+  function line(bar: ToastBar | undefined) {
+    let el = win.querySelector<HTMLElement>(':scope > .wp-toast-bar')
+    if (!bar) return void el?.remove()
+    if (!el) {
+      el = Object.assign(document.createElement('span'), { className: 'wp-toast-bar' })
+      el.append(document.createElement('span'))
+      win.append(el)
+    }
+    el.dataset.tone = bar.tone ?? 'accent'
+    el.toggleAttribute('data-indeterminate', bar.value == null)
+    el.style.setProperty('--wp-toast-bar', bar.value == null ? '' : `${Math.max(0, Math.min(1, bar.value)) * 100}%`)
+  }
+
+  return {
+    win,
+    draw,
+    line,
+    /** It is gone: a draw still under way leaves it as it is. */
+    end() {
+      ended = true
+    },
+  }
+}
 
 /** The window of a task list, opened and docked; at most one is open at a time, as the dock holds one. */
 export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string | null) => void = () => {}) {
@@ -38,40 +115,16 @@ export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string |
     return place
   }
 
-  interface Open {
+  interface Open extends ReturnType<typeof taskListWindow> {
     id: string
-    win: HTMLElement
-    // what it was drawn from: the task list's events, so another event changes nothing
-    from: string
     observer: MutationObserver
   }
   let open: Open | null = null
 
-  /** The events a task list's window is drawn from: its plan, its ticks and its updates. */
-  const drawnFrom = (id: string) =>
-    api
-      .events()
-      .filter(e => e.page === api.page && e.data?.id === id && (e.type === PLAN || e.type === TICK || e.type === UPDATE))
-      .map(e => e.id)
-      .join(' ')
-
-  /** What the window shows: the plan as it is read, without its title, which is in its bar. */
-  async function draw(o: Open) {
-    const from = drawnFrom(o.id)
-    o.from = from
-    const steps = taskOf(api.events(), api.page, o.id)
-    o.win.querySelector('.wp-window-title')!.textContent = steps?.title || o.id
-    const text = windowTextOf(api.events(), api.page, o.id)
-    const html = text ? await api.blocks(withoutTitle(text)) : ''
-    // drawn again meanwhile, or closed: that one is what shows
-    if (open !== o || o.from !== from) return
-    const content = o.win.querySelector<HTMLElement>('.wp-window-body')!
-    if (content.innerHTML !== html) content.innerHTML = html
-  }
-
   function close() {
     if (!open) return
     open.observer.disconnect()
+    open.end()
     open.win.remove()
     open = null
     onDocked(null)
@@ -81,13 +134,10 @@ export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string |
   function show(id: string) {
     if (open?.id !== id) {
       close()
-      const win = document.createElement('section')
-      win.className = 'wp-window wp-task-window'
+      const drawn = taskListWindow(api, id)
+      const win = drawn.win
       win.id = windowIdOf(id)
       win.setAttribute('data-wp-dockable', '')
-      win.innerHTML =
-        '<header class="wp-window-bar"><span class="wp-window-name"><span class="wp-window-title"></span></span>' +
-        '<span class="wp-window-buttons"></span></header><div class="wp-window-body"></div>'
       // once docked, the dock letting it go ends it
       let docked = false
       const observer = new MutationObserver(() => {
@@ -97,9 +147,9 @@ export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string |
         } else if (docked) close()
       })
       observer.observe(win, { attributes: true, attributeFilter: ['data-wp-docked'] })
-      open = { id, win, from: '', observer }
+      open = { ...drawn, id, observer }
       placeOf().append(win)
-      void draw(open)
+      void drawn.draw()
     }
     const win = open!.win
     // the dock docks the window the address names as it comes (a link, a reload); any other, it is told to
@@ -118,17 +168,7 @@ export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string |
 
   /** The card's progress line, along the bottom edge of task list `id`'s window while it is open. */
   function line(id: string, bar: ToastBar | undefined) {
-    if (open?.id !== id) return
-    let el = open.win.querySelector<HTMLElement>(':scope > .wp-toast-bar')
-    if (!bar) return void el?.remove()
-    if (!el) {
-      el = Object.assign(document.createElement('span'), { className: 'wp-toast-bar' })
-      el.append(document.createElement('span'))
-      open.win.append(el)
-    }
-    el.dataset.tone = bar.tone ?? 'accent'
-    el.toggleAttribute('data-indeterminate', bar.value == null)
-    el.style.setProperty('--wp-toast-bar', bar.value == null ? '' : `${Math.max(0, Math.min(1, bar.value)) * 100}%`)
+    if (open?.id === id) open.line(bar)
   }
 
   return {
@@ -142,7 +182,7 @@ export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string |
         if (id && list.some(t => t.id === id)) show(id)
         return
       }
-      if (drawnFrom(open.id) !== open.from) void draw(open)
+      void open.draw()
     },
   }
 }

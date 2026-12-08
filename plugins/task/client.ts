@@ -4,18 +4,20 @@
 // localStorage, by the update that ended it. Nothing of it is in the page's text: a link to a
 // task list (`?dock=task:<id>`, the overview's line) opens the page with its window docked. A click on
 // the toast opens the task list's window, docked (window.ts).
+//
+// A task list whose page shows it in place (`::tasklist{id=…}`, block.ts) has its card only while
+// that block is out of view: in view, the block says it all. A click on its card goes to the block,
+// as a link to it does (api.jumpTo), and puts the block's anchor in the address (`#tasklist:<id>`),
+// replaced: where the page takes the reader is always in its #.
 import type { PageHandle, PluginMount, Toast, ToastOptions } from '../../src/define.ts'
 import { STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, thousands, type TaskList } from './state.ts'
-import { taskWindows } from './window.ts'
+import { barOf, taskWindows } from './window.ts'
 
 /** A time of day, local, `10:42`. */
 const clock = (ms: number) => {
   const d = new Date(ms)
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
-
-/** How far, 0 to 1, or null without a count. */
-const fraction = (p: TaskList) => (p.n != null && p.total ? p.n / p.total : null)
 
 /**
  * What a task list's toast says, a card of two lines: its title (its plan's first heading, else its
@@ -37,7 +39,7 @@ function toastOf(
       icon: '✓',
       meta: since,
       sub: { lead, text: p.total != null ? `all ${p.total} steps done` : 'done', tone: 'good' },
-      bar: { value: 1, tone: 'good' },
+      bar: barOf(p),
     }
   if (p.state === 'failed')
     return {
@@ -45,7 +47,7 @@ function toastOf(
       icon: '✗',
       meta: since,
       sub: { lead, text: [p.plan?.step, p.note].filter(Boolean).join(': ') || 'failed', tone: 'bad' },
-      bar: { value: 1, tone: 'bad' },
+      bar: barOf(p),
     }
   const stale = isStale(p, now, staleAfter)
   // with an ETA, its time in the corner (past it, how far, that alone in orange); else the time since it moved
@@ -61,7 +63,7 @@ function toastOf(
         ? `no update ${span(now - Date.parse(p.ts))}`
         : since,
     sub: { lead, text: p.plan?.step ?? '', ...(over ? { tone: 'warn' as const } : {}) },
-    bar: { value: fraction(p), tone: 'accent' },
+    bar: barOf(p),
   }
 }
 
@@ -103,10 +105,59 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
     draw()
   })
 
-  // a click opens its window, docked, and again undocks it, running or ended: an ended one's card
+  // the block that shows a task list in place, the first of its id on the page (index.ts), or null
+  const blockOf = (id: string) => root.querySelector<HTMLElement>(`.wp-tasklist[data-task="${CSS.escape(id)}"]`)
+  // in view: any of it between the view's top and bottom (one hidden, in a tab not showing, isn't)
+  const inView = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect()
+    return el.getClientRects().length > 0 && r.bottom > 0 && r.top < innerHeight
+  }
+  // the cards hidden because their block is in view (a card drawn anew starts shown)
+  const hidden = new WeakSet<Toast>()
+  /** Each card hidden while its task list's block is in view, and shown again once it is out of it. */
+  function placeCards() {
+    for (const [id, toast] of toasts) {
+      const block = blockOf(id)
+      const hide = !!block && inView(block)
+      if (hide === hidden.has(toast)) continue
+      if (hide) {
+        toast.hide()
+        hidden.add(toast)
+      } else {
+        toast.show()
+        hidden.delete(toast)
+      }
+    }
+  }
+  // the blocks come into view and go out of it as the page scrolls, and come and go with its text
+  const watching = new Set<Element>()
+  const seeing = new IntersectionObserver(() => placeCards())
+  function watchBlocks() {
+    const now = new Set(root.querySelectorAll('.wp-tasklist[data-task]'))
+    for (const el of watching) if (!now.has(el)) seeing.unobserve(el)
+    for (const el of now) if (!watching.has(el)) seeing.observe(el)
+    watching.clear()
+    for (const el of now) watching.add(el)
+    placeCards()
+  }
+  let pending = 0
+  new MutationObserver(() => {
+    cancelAnimationFrame(pending)
+    pending = requestAnimationFrame(watchBlocks)
+  }).observe(root, { childList: true, subtree: true })
+
+  // a click goes to its block when the page has one, and puts the block's anchor in the address;
+  // else it opens its window, docked, and again undocks it, running or ended: an ended one's card
   // stays until its ✕
   function clicked(id: string) {
-    windows.toggle(id)
+    const block = blockOf(id)
+    if (!block) return windows.toggle(id)
+    api.jumpTo(block)
+    if (block.id) {
+      const url = new URL(location.href)
+      url.hash = block.id
+      history.replaceState(history.state, '', url)
+    }
   }
 
   // an ended one's ✕: the reader has seen it, and it goes
@@ -175,9 +226,11 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
         toasts.delete(id)
       }
     markDocked()
+    placeCards()
   }
 
   draw()
+  watchBlocks()
   windows.sync(taskListsOn(api.events(), api.page))
   // the page's events changed: drawn again only when its task lists did (the reader's flags, an
   // answer, a message leave the toasts as they are); the open window when its task list's did

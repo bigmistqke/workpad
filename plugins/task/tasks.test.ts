@@ -300,7 +300,8 @@ test('task new: checks the plan on its page, then appends it; a problem exits 1 
     )
     assert.equal(of(p, PLAN).length, 1)
     await assert.rejects(run(p, cmd, ['goldens', 'faster'], {}), /usage/)
-    await assert.rejects(run(p, cmd, ['faster'], { file: '-' }), /usage/)
+    // without a page: how to make one (block.test.ts)
+    await assert.rejects(run(p, cmd, ['faster'], { file: '-' }), /a task list needs a page to show on/)
     await assert.rejects(run(p, cmd, ['nowhere', 'faster'], { file: '-' }), /no page nowhere/)
   } finally {
     fine.close()

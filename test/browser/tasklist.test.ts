@@ -1,0 +1,169 @@
+// The `::tasklist{id=…}` block: a task list drawn in place on its page, as its docked window draws it
+// (its bar, its progress line, its steps), live as it is planned and ticked, with the page's file
+// left as it is. Its corner card shows only while the block is out of view; a click on the card goes
+// to the block and puts `#tasklist:<id>` in the address. A page without the block keeps its card,
+// and a click on it docks the window, as before. With TASK_SHOTS set to a folder, screenshots land there.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import type { Page } from 'playwright'
+import { browser, project, still, until } from './project.ts'
+
+const SHOTS = process.env.TASK_SHOTS
+const shot = async (page: Page, name: string) => {
+  if (!SHOTS) return
+  fs.mkdirSync(SHOTS, { recursive: true })
+  await page.screenshot({ path: path.join(SHOTS, `${name}.png`) })
+}
+
+const filler = Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1} of what the page says besides.`).join('\n\n')
+
+const PAGE = `# Goldens
+
+## The plan
+
+The goldens get faster, in four steps.
+
+::tasklist{id=faster}
+
+Then we cut the release.
+
+${filler}
+`
+
+const PLAN = `# Faster tests
+
+:::timeline
+- [ ] Baseline
+
+  Time the whole suite on main.
+- [ ] Setup in-process
+
+  Commands a test runs go to one host process per file.
+- [ ] Parallel files
+- [ ] Measure again
+:::
+`
+
+const REFLECTION = `**Happened:** done.
+**Why different:** it was not.
+**Next:** on.
+`
+
+test(
+  'tasklist: the block draws the task list in place, live; its card only while it is out of view, a click goes back to it',
+  { timeout: 90000 },
+  async t => {
+    const proj = await project({ pages: { goldens: PAGE } })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    const write = (name: string, text: string) => {
+      const file = path.join(proj.dir, name)
+      fs.writeFileSync(file, text)
+      return file
+    }
+    const plan = write('plan.md', PLAN)
+    const reflection = write('reflection.md', REFLECTION)
+    const pageFile = path.join(proj.dir, '.workpad', 'pages', 'goldens.md')
+    const text = fs.readFileSync(pageFile, 'utf8')
+
+    await page.setViewportSize({ width: 1000, height: 800 })
+    await page.goto(proj.url('goldens'))
+    const block = page.locator('section.wp-tasklist[data-task=faster]')
+    const win = block.locator('.wp-task-window')
+    const card = page.locator('.wp-toasts [data-toast=task-faster]')
+
+    // before its plan: a quiet line, in place
+    await block.locator('.wp-tasklist-empty').waitFor()
+    assert.equal(await block.getAttribute('id'), 'tasklist:faster')
+    assert.equal(await win.locator('.wp-window-title').textContent(), 'faster')
+
+    // planned: it fills in, live, named by the plan's heading, its steps under it
+    proj.cli('task', 'new', 'goldens', 'faster', '--file', plan)
+    await until('its steps', async () => (await win.innerText()).includes('Parallel files') || null)
+    assert.equal(await win.locator('.wp-window-title').textContent(), 'Faster tests')
+    assert.equal(await block.locator('.wp-tasklist-empty').count(), 0)
+    assert.equal(await win.locator('.wp-window-body').getByText('Faster tests').count(), 0, 'its title only in its bar')
+
+    // ticked: drawn again, live, with how it went and its progress line; the page's file untouched
+    proj.cli('task', 'tick', 'goldens', 'faster', 'Baseline', '--reflection', reflection)
+    proj.cli('task', 'tick', 'goldens', 'faster', 'Setup in-process', '--reflection', reflection)
+    proj.cli('task', 'log', 'goldens', 'faster', 'splitting the files')
+    await until('the ticks in the block', async () => (await win.locator('.wp-task-went').count()) === 2 || null)
+    const filled = () =>
+      win.locator(':scope > .wp-toast-bar span').evaluate(el => {
+        const bar = el.parentElement!.getBoundingClientRect().width
+        return Math.round((el.getBoundingClientRect().width / bar) * 100)
+      })
+    await until('half full', async () => (await filled()) === 50 || null)
+    assert.equal(fs.readFileSync(pageFile, 'utf8'), text, 'a tick never touches the page')
+
+    // the card: there in the log, but hidden while the block is in view
+    await card.waitFor({ state: 'attached' })
+    await still()
+    assert.equal(await card.isVisible(), false, 'no card while the block is in view')
+    await shot(page, 'tasklist-block')
+
+    // scrolled away: the card shows
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+    await until('the card shown', () => card.isVisible() || null)
+    assert.equal(await page.evaluate(() => location.hash), '')
+    await shot(page, 'tasklist-card')
+
+    // a click on it goes to the block and puts its anchor in the address; in view, the card goes
+    const steps = await page.evaluate(() => history.length)
+    await card.click()
+    await until('the block in view', async () =>
+      (await block.evaluate(el => {
+        const r = el.getBoundingClientRect()
+        return r.top >= 0 && r.top < innerHeight / 2
+      })) || null,
+    )
+    assert.equal(await page.evaluate(() => location.hash), '#tasklist:faster')
+    assert.equal(await page.evaluate(() => history.length), steps, 'replaced, no step for Back')
+    await until('the card hidden again', async () => !(await card.isVisible()) || null)
+    assert.equal(await page.locator('[id="task-window:faster"]').count(), 0, 'nothing docked')
+
+    // a re-plan is drawn too, the ticks carried over
+    write('plan.md', PLAN.replace('- [ ] Measure again', '- [ ] Measure again\n- [ ] Write it up').replace(/- \[ \] (Baseline|Setup in-process)/g, '- [x] $1'))
+    proj.cli('task', 'new', 'goldens', 'faster', '--file', plan)
+    await until('the new step', async () => (await win.innerText()).includes('Write it up') || null)
+    assert.equal(fs.readFileSync(pageFile, 'utf8'), text, 'a re-plan never touches the page')
+
+    // its anchor is listed and linked to
+    assert.match(proj.cli('anchors', 'goldens'), /#tasklist:faster/)
+    assert.match(proj.cli('url', 'goldens', 'tasklist:faster'), /\/goldens#tasklist:faster$/m)
+    // `workpad docs tasklist` documents it
+    assert.match(proj.cli('docs', 'tasklist'), /::tasklist\{id=/)
+    assert.deepEqual(errors, [])
+  },
+)
+
+test('tasklist: a page without the block keeps the card in view, and a click on it docks the window', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { goldens: `# Goldens\n\nNothing of it in the text.\n\n${filler}\n` } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  const plan = path.join(proj.dir, 'plan.md')
+  fs.writeFileSync(plan, PLAN)
+  proj.cli('task', 'new', 'goldens', 'faster', '--file', plan)
+  proj.cli('task', 'log', 'goldens', 'faster', 'starting')
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto(proj.url('goldens'))
+  const card = page.locator('.wp-toasts [data-toast=task-faster]')
+  await card.waitFor()
+  await still()
+  assert.ok(await card.isVisible(), 'the card at the top of the page')
+  assert.equal(await page.locator('.wp-tasklist').count(), 0)
+  await card.click()
+  await page.locator('[id="task-window:faster"][data-wp-docked]:popover-open').waitFor({ state: 'visible' })
+  assert.equal(await page.evaluate(() => location.search), '?dock=task:faster')
+  assert.equal(await page.evaluate(() => location.hash), '')
+  assert.deepEqual(errors, [])
+})
