@@ -23,7 +23,7 @@ function page(
     open: [],
     unread: 0,
     unreceived: 0,
-    first: { question: null, unread: null, any: null },
+    first: { question: null, unreceived: null, unread: null, any: null },
     ...waits,
   } satisfies IndexPage
 }
@@ -61,12 +61,12 @@ const projects = [develop, quiet, bare, job, alsoBare]
 test('by state: what waits for the reader, what changed lately, the rest; each newest first', () => {
   const columns = byState(projects, NOW)
   const names = (cards: { page: IndexPage; project: IndexProject }[]) => cards.map(c => `${c.project.label}/${c.page.page}`)
-  // an unanswered question, an unread message or an answer nobody received: waiting, however old
-  assert.deepEqual(names(columns.waiting), ['develop/awaiting-you', 'jobs › retry/retry-requests', 'jobs › retry/handed-in'])
-  assert.deepEqual(names(columns.active), ['develop/sessions', 'jobs › retry/retry-state'])
+  // an unanswered question or an unread message: waiting, however old; an answer nobody received waits for an agent: active
+  assert.deepEqual(names(columns.waiting), ['develop/awaiting-you', 'jobs › retry/retry-requests'])
+  assert.deepEqual(names(columns.active), ['develop/sessions', 'jobs › retry/retry-state', 'jobs › retry/handed-in'])
   assert.deepEqual(names(columns.quiet), ['jobs › tel-watch/tel-watch', 'develop/old'])
   assert.deepEqual(columns.waiting[0]!.waiting, { open: 2, unread: 4, unreceived: 0 })
-  assert.deepEqual(columns.waiting[2]!.waiting, { open: 0, unread: 0, unreceived: 1 })
+  assert.deepEqual(columns.active.find(c => c.page.page === 'handed-in')!.waiting, { open: 0, unread: 0, unreceived: 1 })
 })
 
 test('by state: active is changed within the threshold, quiet after it', () => {
@@ -97,7 +97,7 @@ test('by project: the projects with pages, newest first, with what waits on all 
   // in a column, what waits for the reader first, however old, then the newest
   assert.deepEqual(
     columns[1]!.cards.map(c => c.page.page),
-    ['retry-requests', 'handed-in', 'retry-state'],
+    ['retry-requests', 'retry-state', 'handed-in'],
   )
   assert.deepEqual(columns[0]!.waiting, { open: 2, unread: 4, unreceived: 0 })
   assert.deepEqual(columns[1]!.waiting, { open: 0, unread: 1, unreceived: 1 })

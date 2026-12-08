@@ -123,3 +123,37 @@ test('overview: one project has no By state | By project switch, and its columns
   assert.ok(await page.locator('[data-board=state]').isVisible())
   assert.deepEqual(errors, [])
 })
+
+test(
+  'overview: an answer no agent received has its own pill, linked to it, and its page is in Active, not Waiting for you',
+  { timeout: 60000 },
+  async t => {
+    const form = ':::form[Pick]{name=pick}\n- :radio[A]{name=x}\n:::\n'
+    const proj = await project({ pages: { asked: form, answered: form } })
+    // the reader answered the second page's form, and nobody listens: the answer waits for an agent
+    fs.appendFileSync(
+      path.join(proj.dir, '.workpad', 'events.ndjson'),
+      JSON.stringify({ id: 'u1', ts: new Date().toISOString(), page: 'answered', type: 'pick', action: 'Send', data: { x: 'A' } }) + '\n',
+    )
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    await page.goto(proj.url(''))
+    await page.waitForSelector('[data-board=state] .wp-board-column')
+    const card = (column: string, name: string) =>
+      page.locator(`[data-board=state] .wp-board-${column} li.wp-board-card`).filter({ hasText: name })
+    const pill = card('active', 'answered').locator('.wp-count-pill[data-kind=unreceived]')
+    await pill.waitFor()
+    assert.equal(await pill.getAttribute('title'), '1 message no agent received')
+    assert.equal((await pill.textContent())!.trim(), '1')
+    assert.equal(await pill.locator('svg').count(), 1, 'its icon')
+    assert.match((await pill.getAttribute('href'))!, /\/answered#form:pick$/)
+    assert.equal(await card('active', 'answered').locator('.wp-count-pill[data-kind=question]').count(), 0, 'not under the question pill')
+    assert.equal(await card('waiting', 'answered').count(), 0, 'not in Waiting for you')
+    // an open question still waits for the reader
+    assert.equal(await card('waiting', 'asked').locator('.wp-count-pill[data-kind=question]').count(), 1)
+    assert.deepEqual(errors, [])
+  },
+)

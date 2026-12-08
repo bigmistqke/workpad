@@ -8,7 +8,7 @@ import type { IndexPage, IndexProject } from '../define.ts'
 /** A page changed this recently, with nothing waiting on it, is active; older, quiet. */
 export const ACTIVE_FOR = 3 * 60 * 60 * 1000
 
-/** What waits for the reader on a page: open questions, unread messages, answers no agent received. */
+/** What waits for the reader on a page: open questions, unread messages (`unreceived`, answers no agent received, wait for an agent: not counted in `total`). */
 export interface Waiting {
   open: number
   unread: number
@@ -21,7 +21,8 @@ export const waitingOn = (p: IndexPage): Waiting => ({
   unreceived: p.unreceived,
 })
 
-export const total = (w: Waiting): number => w.open + w.unread + w.unreceived
+/** What waits for the reader: not the answers no agent received, which wait for an agent. */
+export const total = (w: Waiting): number => w.open + w.unread
 
 /**
  * How much a card needs the reader: something waiting on it first, then the newest update (its file,
@@ -55,9 +56,13 @@ export function byState<P extends IndexProject>(
   for (const project of projects)
     for (const page of project.pages) {
       const card = { page, project, waiting: waitingOn(page) }
-      // a page with work running on it is active, however long ago it last changed
+      // a page with work running on it, or an answer waiting for an agent, is active, however long ago it last changed
       const column =
-        total(card.waiting) > 0 ? 'waiting' : page.tasks?.length || now - page.updated <= activeFor ? 'active' : 'quiet'
+        total(card.waiting) > 0
+          ? 'waiting'
+          : page.tasks?.length || card.waiting.unreceived > 0 || now - page.updated <= activeFor
+            ? 'active'
+            : 'quiet'
       columns[column].push(card)
     }
   for (const cards of [columns.waiting, columns.active, columns.quiet]) cards.sort(byAttention)

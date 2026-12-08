@@ -696,11 +696,13 @@ export interface FolderSource extends StoredBase {
 
 /** A page, as the shared server's index gives it (/api/wp/index, the overview). */
 export interface FirstAnchors {
-  /** the first open question, else the first answer no agent received: `form:<name>` and the like */
+  /** the first open question: `form:<name>` */
   question: string | null
+  /** the first answer no agent received: its own anchor (`form:<name>`, `message:<id>` and the like) */
+  unreceived: string | null
   /** the first message unread, in the log order: its attention item's anchor (`message:<id>`, `comment:<thread id>`) */
   unread: string | null
-  /** `question`, else `unread` */
+  /** `question`, else `unread`, else `unreceived` */
   any: string | null
 }
 

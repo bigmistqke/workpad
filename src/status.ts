@@ -365,20 +365,21 @@ export const awaiting = (p: Pick<PageStatus, 'open' | 'passed' | 'unread'>): num
 /**
  * Where the first of what waits for the reader is on a page, as the anchor a link goes to
  * (`form:<name>`, `message:<id>`, `comment:<thread id>`): `question` for the overview's questions
- * pill (the first open question, else the first answer no agent received), `unread` for the unread
- * pill: the first unread message's own anchor in the attention list (its type's, EventSpec.anchor).
+ * pill (the first open question), `unreceived` for the pill of answers no agent received (the first
+ * one's own anchor), `unread` for the unread pill: the first unread message's own anchor in the attention list (its type's, EventSpec.anchor).
  * The open questions are in the page's order (its forms, then those asked in its chats' messages);
  * the messages are in the log's order, for the server doesn't know where the page draws them. `any`
- * is `question`, else `unread`: where the page as a whole sends the reader.
+ * is `question`, else `unread`, else `unreceived`: where the page as a whole sends the reader.
  */
 export function firstAnchors(
   p: Pick<PageStatus, 'open' | 'passed' | 'unread' | 'forAgent' | 'attention'>,
 ): FirstAnchors {
   const open = waitingOpen(p)[0]
-  const question = open ? `form:${open}` : (answersFor(p, 'unreceived')[0]?.anchor ?? null)
+  const question = open ? `form:${open}` : null
+  const unreceived = answersFor(p, 'unreceived')[0]?.anchor ?? null
   const first = p.unread[0]
   const unread = first ? (p.attention.find(i => i.id === first.id)?.anchor ?? `message:${first.id}`) : null
-  return { question, unread, any: question ?? unread }
+  return { question, unreceived, unread, any: question ?? unread ?? unreceived }
 }
 
 /**

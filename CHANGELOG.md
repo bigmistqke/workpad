@@ -6,6 +6,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **A message no agent received has its own pill** on the overview, a clock, linking to it; the ☑ pill counts
+  only your open questions, and a page where only such messages wait sits in Active, not "Waiting for you".
 - **A toast waits while you point at it:** a toast that goes by itself (a new page, a saved answer) stays
   while the cursor is on it, and goes a second after the cursor leaves.
 - **A window's bar stays in sight:** while you read through a tall window (a form, a chat, a task list,

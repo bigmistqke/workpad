@@ -13,7 +13,7 @@ import { promisify } from 'node:util'
 import { headingBadgeNodes, headingTitle, renderMarkdown, type Island, type MdNode } from './markdown.ts'
 import { versionsOf } from '../set.ts'
 import { html, raw, type Html } from '../html.ts'
-import { CHAT_ICON, INBOX_ICON, QUESTION_ICON, awaitingLabel } from '../icons.ts'
+import { CHAT_ICON, INBOX_ICON, LATE_ICON, QUESTION_ICON, awaitingLabel } from '../icons.ts'
 import type { BlockGroup, FirstAnchors, IndexPage, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
 import { isWorkpadFile } from './theme.ts'
@@ -433,37 +433,27 @@ type BoardProject = NonNullable<PagesPage['projects']>[number]
 
 /**
  * What waits on a page, as solid pills stacked at the top right of its row: one for its open
- * questions (with the answers no agent received, which wait on a form too) and one for the agent's
- * messages not read, each with its icon and count, each a link to the first of its kind on the page
+ * questions, one for the agent's messages not read and one for the answers no agent received (they
+ * wait for an agent, not the reader), each with its icon and count, each a link to the first of its kind on the page
  * (its anchor: IndexPage.first, `#form:<name>`, `#message:<id>`). In a column's bar, without links, they are the sum of
  * its rows', so quiet: no news of their own (fresh.ts).
  */
 function waitingPills(w: Waiting, url: string | null, first?: FirstAnchors) {
   const plural = (k: number, one: string, many: string) => (k === 1 ? `1 ${one}` : `${k} ${many}`)
-  const questions = w.open + w.unreceived
-  const pill = (kind: 'question' | 'unread', n: number, icon: string, title: string) =>
+  const pill = (kind: 'question' | 'unread' | 'unreceived', n: number, icon: string, title: string) =>
     url
-      ? html`<a class="wp-count-pill" href="${url}${hashOf(kind === 'question' ? first?.question : first?.unread)}" title="${title}" data-kind="${kind}"
+      ? html`<a class="wp-count-pill" href="${url}${hashOf(first?.[kind])}" title="${title}" data-kind="${kind}"
           >${raw(icon)}${String(n)}</a
         >`
       : html`<span class="wp-count-pill" title="${title}" data-kind="${kind}" data-wp-quiet
           >${raw(icon)}${String(n)}</span
         >`
   const pills = [
-    questions > 0 &&
-      pill(
-        'question',
-        questions,
-        QUESTION_ICON,
-        [
-          w.open > 0 && plural(w.open, 'question waiting for you', 'questions waiting for you'),
-          w.unreceived > 0 && plural(w.unreceived, 'answer no agent received', 'answers no agent received'),
-        ]
-          .filter(Boolean)
-          .join(', '),
-      ),
+    w.open > 0 && pill('question', w.open, QUESTION_ICON, plural(w.open, 'question waiting for you', 'questions waiting for you')),
     w.unread > 0 &&
       pill('unread', w.unread, CHAT_ICON, plural(w.unread, 'message you haven’t read', 'messages you haven’t read')),
+    w.unreceived > 0 &&
+      pill('unreceived', w.unreceived, LATE_ICON, plural(w.unreceived, 'message no agent received', 'messages no agent received')),
   ].filter(Boolean)
   return pills.length
     ? html`<span class="wp-board-pills"${url ? '' : html` data-wp-quiet`}>${pills}</span>`

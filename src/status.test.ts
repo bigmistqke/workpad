@@ -686,19 +686,34 @@ test('firstAnchors: the first open question in page order, else the first answer
   const unread = [event('m1', 'chat:message', 'cli'), event('m2', 'chat:message', 'cli')]
   assert.deepEqual(firstAnchors(page({ open: ['b', 'a'], unread })), {
     question: 'form:b',
+    unreceived: null,
     unread: 'message:m1',
     any: 'form:b',
   })
   // a question the reader passed over doesn't wait
   assert.equal(firstAnchors(page({ open: ['b', 'a'], passed: ['b'] })).question, 'form:a')
-  // none open: the answer no agent received; unread only: the message
-  assert.equal(firstAnchors(page({ forAgent: [waits(answer)] })).question, 'form:pick')
+  // none open: the question has none, the answer no agent received has its own anchor
+  assert.deepEqual(firstAnchors(page({ forAgent: [waits(answer)] })), {
+    question: null,
+    unreceived: 'form:pick',
+    unread: null,
+    any: 'form:pick',
+  })
+  // open questions and unreceived answers: each pill its own
+  assert.deepEqual(firstAnchors(page({ open: ['a'], forAgent: [waits(answer)] })), {
+    question: 'form:a',
+    unreceived: 'form:pick',
+    unread: null,
+    any: 'form:a',
+  })
+  // unread only: the message
   assert.deepEqual(firstAnchors(page({ unread: [unread[1]!] })), {
     question: null,
+    unreceived: null,
     unread: 'message:m2',
     any: 'message:m2',
   })
-  assert.deepEqual(firstAnchors(page({})), { question: null, unread: null, any: null })
+  assert.deepEqual(firstAnchors(page({})), { question: null, unreceived: null, unread: null, any: null })
 })
 
 test("firstAnchors: the first unread message's anchor is its own in the attention list, whatever its kind", () => {
@@ -708,6 +723,7 @@ test("firstAnchors: the first unread message's anchor is its own in the attentio
   // a comment's reply: its thread, where the page shows it
   assert.deepEqual(firstAnchors(page({ unread: [reply, msg], attention })), {
     question: null,
+    unreceived: null,
     unread: 'comment:c1',
     any: 'comment:c1',
   })
