@@ -97,6 +97,17 @@ turn-end check mentions it). Moving the task list, or ending it done or
 failed, answers it. So move it while the work runs, and end it when the
 work ends, failed too.
 
+**ETA:** `workpad task log <file> <id> "<note>" --eta 30m` (`90s`, `1h30m`)
+says when the whole task list will be done, counted from that line. It
+holds until another `--eta` replaces it or the list ends; a line that moves
+it is in the list's log as `ETA 10:42 → 11:10: <note>` (one that sets it
+first, `ETA 10:42: <note>`), so the note is the reason. While it runs, the
+toast's corner shows when it is due (`ETA 10:42`); once past it, how far
+over, in orange. The
+server then nudges the agent with `task:overdue` instead of `task:stale`:
+one nudge per task list at most every 15 minutes, overdue when it is past
+its ETA, else stale. `task tick` takes no `--eta`.
+
 The times are the plugin's options, in milliseconds, in the config:
 `task({ staleAfter, nudgeEvery, checkEvery })`, imported from
 `@bigmistqke/workpad/task`.

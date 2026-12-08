@@ -22,6 +22,11 @@ export const UPDATE = 'task:update'
 export const STALE = 'task:stale'
 /** A task list's plan: `{ id, text }`, the markdown of its steps. The latest of its page and id is the plan. */
 export const PLAN = 'task:plan'
+/**
+ * The server's nudge to the agent that last moved a task list gone past its ETA: `{ id, to, nudge,
+ * since, at }`, as `task:stale` has them.
+ */
+export const OVERDUE = 'task:overdue'
 /** A step of a task list ticked: `{ id, step, reflection }`, `step` the step's title as the plan has it. */
 export const TICK = 'task:tick'
 
@@ -44,6 +49,11 @@ export interface TaskList {
   total: number | null
   note: string
   state: TaskState
+  /**
+   * when it is due (its ETA), in ms since the epoch: set by the `--eta` of an update, counted from
+   * that update, and kept by the updates after it until a new one or the end of the run; null without
+   */
+  due: number | null
   /** from its plan, when it has one: its title (the first heading) and the step it is on, each or null */
   plan: { title: string | null; step: string | null } | null
   /** when it last moved: the latest update's time */
@@ -72,11 +82,32 @@ export function parseCount(s: string): { n: number; total: number } | null {
   return { n, total }
 }
 
+/** `20m`, `90s`, `1h30m`, `2h`; a bare number is minutes. Seconds, or null when it isn't one. */
+export function parseDuration(s: string): number | null {
+  const t = s.trim().toLowerCase()
+  if (/^\d+(\.\d+)?$/.test(t)) return Math.round(Number(t) * 60)
+  const re = /(\d+(?:\.\d+)?)\s*(h|hr|hours?|m|min|mins|minutes?|s|sec|secs|seconds?)/gy
+  let total = 0
+  let at = 0
+  let m: RegExpExecArray | null
+  while ((m = re.exec(t))) {
+    const unit = m[2]![0]
+    total += Number(m[1]) * (unit === 'h' ? 3600 : unit === 'm' ? 60 : 1)
+    at = re.lastIndex
+    while (t[at] === ' ') at++
+    re.lastIndex = at
+  }
+  return at === t.length && at > 0 ? Math.round(total) : null
+}
+
 /**
  * What `workpad task log <page> <id> …` says, after the page and id: how far (`287/1413`, optional)
- * and a note; the update's data, or why not. A count at its total is done.
+ * and a note, and the `--eta`; the update's data, or why not. A count at its total is done.
  */
-export function parseMove(args: string[]): { n: number | null; total: number | null; note: string; state: TaskState } {
+export function parseMove(
+  args: string[],
+  eta?: string | null,
+): { n: number | null; total: number | null; note: string; state: TaskState; eta: number | null } {
   const [first, ...rest] = args
   if (first === undefined) throw new Error('say how far: `<n>/<total> "<note>"` or `"<note>"`')
   if (first === 'done' || first === 'failed')
@@ -92,7 +123,12 @@ export function parseMove(args: string[]): { n: number | null; total: number | n
     words = rest
     if (n === total) state = 'done'
   }
-  return { n, total, note: words.join(' ').trim(), state }
+  let seconds: number | null = null
+  if (eta != null && eta !== '') {
+    seconds = parseDuration(eta)
+    if (seconds == null) throw new Error(`--eta ${eta}: a time such as 20m, 90s or 1h30m`)
+  }
+  return { n, total, note: words.join(' ').trim(), state, eta: state === 'running' ? seconds : null }
 }
 
 /** What `workpad task done|failed <page> <id> "<note>"` says: the update's data. */
@@ -101,6 +137,7 @@ export const ended = (state: 'done' | 'failed', args: string[]) => ({
   total: null,
   note: args.join(' ').trim(),
   state,
+  eta: null,
 })
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
@@ -133,6 +170,14 @@ export function taskListsOf(events: WpEvent[]): Map<string, TaskList> {
       total,
       note: typeof d.note === 'string' ? d.note : '',
       state,
+      due:
+        state !== 'running'
+          ? null
+          : num(d.eta) != null
+            ? Date.parse(e.ts) + num(d.eta)! * 1000
+            : fresh
+              ? null
+              : before.due,
       plan: plan && { title: str(plan.title), step: str(plan.step) },
       ts: e.ts,
       started,
@@ -156,6 +201,9 @@ export const running = (events: WpEvent[]): TaskList[] =>
 export function isStale(p: TaskList, now: number, after = STALE_AFTER): boolean {
   return p.state === 'running' && now - Date.parse(p.ts) >= after
 }
+
+/** Is it overdue at `now`: running, and past its ETA? */
+export const isOverdue = (p: TaskList, now: number): boolean => p.state === 'running' && p.due != null && p.due < now
 
 // ---- words ------------------------------------------------------------------------------------
 
@@ -195,7 +243,7 @@ export function line(p: TaskList, now: number): string {
 /** What the server appends for a stale task list, once due: an event's input. */
 export interface Nudge {
   page: string
-  type: typeof STALE
+  type: typeof STALE | typeof OVERDUE
   data: { id: string; to: string | null; nudge: string; since: string; at: string }
 }
 
@@ -205,9 +253,16 @@ export function nudgeText(p: TaskList, now: number): string {
   return `${p.id} has had no update for ${span(now - Date.parse(p.ts))}${how ? ` (${how})` : ''} → workpad task log ${p.page} ${p.id} …, or task done/failed`
 }
 
+/** The nudge for a task list past its ETA, in words: how far past, and what to run. */
+export function overdueText(p: TaskList, now: number): string {
+  const how = [countText(p), p.note].filter(Boolean).join(', ')
+  return `${p.id} is past its ETA by ${span(now - p.due!)}${how ? ` (${how})` : ''} → workpad task log ${p.page} ${p.id} "…" --eta <time> for a new ETA, or task done/failed`
+}
+
 /**
- * The nudges due at `now`: one for each stale task list that has had none since it last moved, or
- * whose latest is `every` old. The log is the only record, so a server that restarts keeps count.
+ * The nudges due at `now`: for each running task list at most one, past its ETA (`task:overdue`) or
+ * else gone quiet (`task:stale`), never both. A list is nudged when it has had none, or its latest, of either kind, is `every` old, whether it moved since or not: one clock for both. The log is the only
+ * record, so a server that restarts keeps count.
  */
 export function nudgesDue(
   events: WpEvent[],
@@ -216,18 +271,25 @@ export function nudgesDue(
 ): Nudge[] {
   const last = new Map<string, number>()
   for (const e of events)
-    if (e.type === STALE && e.by === NUDGER && typeof e.data?.id === 'string')
+    if ((e.type === STALE || e.type === OVERDUE) && e.by === NUDGER && typeof e.data?.id === 'string')
       last.set(keyOf(e.page, e.data.id), Date.parse(typeof e.data.at === 'string' ? e.data.at : e.ts))
   const out: Nudge[] = []
   for (const p of taskListsOf(events).values()) {
-    if (!isStale(p, now, staleAfter)) continue
+    const overdue = isOverdue(p, now)
+    if (!overdue && !isStale(p, now, staleAfter)) continue
     const before = last.get(keyOf(p.page, p.id))
-    // nudged since it last moved, and not long enough ago
-    if (before != null && before >= Date.parse(p.ts) && now - before < every) continue
+    // nudged, whenever it moved since, and not long enough ago: the clock counts from the last nudge sent
+    if (before != null && now - before < every) continue
     out.push({
       page: p.page,
-      type: STALE,
-      data: { id: p.id, to: p.by, nudge: nudgeText(p, now), since: p.ts, at: new Date(now).toISOString() },
+      type: overdue ? OVERDUE : STALE,
+      data: {
+        id: p.id,
+        to: p.by,
+        nudge: overdue ? overdueText(p, now) : nudgeText(p, now),
+        since: p.ts,
+        at: new Date(now).toISOString(),
+      },
     })
   }
   return out
@@ -235,5 +297,7 @@ export function nudgesDue(
 
 /** The nudges for `page` and `id` no agent marked handled: `workpad task log`, `done` or `failed` handles them. */
 export function openNudges(events: WpEvent[], page: string, id: string, handled: Set<string>): WpEvent[] {
-  return events.filter(e => e.type === STALE && e.page === page && e.data?.id === id && !handled.has(e.id))
+  return events.filter(
+    e => (e.type === STALE || e.type === OVERDUE) && e.page === page && e.data?.id === id && !handled.has(e.id),
+  )
 }

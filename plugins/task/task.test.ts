@@ -22,7 +22,10 @@ import {
   nudgesDue,
   ended,
   parseCount,
+  parseDuration,
   parseMove,
+  OVERDUE,
+  isOverdue,
   taskListsOf,
   running,
 } from './state.ts'
@@ -50,18 +53,30 @@ test('task: a count is n/total, separators allowed; anything else is none', () =
   assert.equal(parseCount('captures 3/4 done'), null)
 })
 
+test('task: a duration is h, m and s, a bare number minutes', () => {
+  assert.equal(parseDuration('20m'), 1200)
+  assert.equal(parseDuration('90s'), 90)
+  assert.equal(parseDuration('1h30m'), 5400)
+  assert.equal(parseDuration('2h'), 7200)
+  assert.equal(parseDuration('5'), 300)
+  assert.equal(parseDuration('soon'), null)
+  assert.equal(parseDuration('20m later'), null)
+})
+
 test('task: the arguments: a count and a note, done and failed their own; n = total is done', () => {
-  assert.deepEqual(parseMove(['287/1413', 'captures 3 and 4']), {
+  assert.deepEqual(parseMove(['287/1413', 'captures 3 and 4'], '20m'), {
     n: 287,
     total: 1413,
     note: 'captures 3 and 4',
     state: 'running',
+    eta: 1200,
   })
   assert.deepEqual(parseMove(['building the stack']), {
     n: null,
     total: null,
     note: 'building the stack',
     state: 'running',
+    eta: null,
   })
   assert.equal(parseMove(['1413/1413', 'all checked']).state, 'done')
   assert.deepEqual(ended('done', ['all 287 checked']), {
@@ -69,11 +84,13 @@ test('task: the arguments: a count and a note, done and failed their own; n = to
     total: null,
     note: 'all 287 checked',
     state: 'done',
+    eta: null,
   })
   assert.equal(ended('failed', ['Docker ran out of disk']).state, 'failed')
   // an end is its own command, not a move's word
   assert.throws(() => parseMove(['done', 'all 287 checked']), /workpad task done/)
   assert.throws(() => parseMove(['5/3', 'x']), /past its total/)
+  assert.throws(() => parseMove(['1/3', 'x'], 'soon'), /--eta soon/)
   assert.throws(() => parseMove([]), /say how far/)
 })
 
@@ -99,11 +116,11 @@ test('task: each is its latest update; one moved after it ended runs again', () 
   assert.equal(again.get(keyOf('goldens', 'probe'))!.started, at(20))
 })
 
-test('task: stale after 15 min without an update; never once ended; an old ETA is ignored', () => {
+test('task: stale after 15 min without an update, whatever its ETA; never once ended', () => {
   const p = taskListsOf([update(0, { id: 'p', n: 1, total: 10, note: 'x', state: 'running', eta: 300 })]).get(
     keyOf('goldens', 'p'),
   )!
-  assert.equal(isStale(p, T0 + 6 * MINUTE), false, 'past what was its ETA')
+  assert.equal(isStale(p, T0 + 6 * MINUTE), false, 'past its ETA is not stale')
   assert.match(line(p, T0 + 6 * MINUTE), /^p 1 \/ 10 · x · 6 min ago$/)
   const q = taskListsOf([update(0, { id: 'q', n: null, total: null, note: 'x', state: 'running' })]).get(
     keyOf('goldens', 'q'),
@@ -148,6 +165,100 @@ test('task: a stale task list is nudged once, then at most every 15 min while it
   assert.equal(nudgesDue(moved, T0 + 35 * MINUTE).length, 1)
   // the times are the caller's
   assert.equal(nudgesDue(events, T0 + 2 * MINUTE, { staleAfter: MINUTE }).length, 1)
+})
+
+test('task: the ETA holds from the update that set it, until a new one or the end of the run', () => {
+  const at0 = (ds: Record<string, unknown>[]) =>
+    taskListsOf(ds.map((d, i) => update(i, { id: 'p', note: '', state: 'running', ...d }))).get(keyOf('goldens', 'p'))!
+  const set = at0([{ eta: 300 }])
+  assert.equal(set.due, T0 + 5 * MINUTE)
+  // updates without one keep it, counted from the update that set it
+  const kept = at0([{ eta: 300 }, {}, { n: 3, total: 10 }])
+  assert.equal(kept.due, T0 + 5 * MINUTE)
+  // a new one replaces it, counted from its own update
+  assert.equal(at0([{ eta: 300 }, { eta: 600 }]).due, T0 + MINUTE + 10 * MINUTE)
+  // an end drops it, and a run after it starts with none
+  assert.equal(at0([{ eta: 300 }, { state: 'done' }]).due, null)
+  assert.equal(at0([{ eta: 300 }, { state: 'done' }, {}]).due, null)
+  assert.equal(at0([{}]).due, null)
+  // overdue: running and past it; never without one or once ended
+  assert.equal(isOverdue(set, T0 + 4 * MINUTE), false)
+  assert.equal(isOverdue(set, T0 + 6 * MINUTE), true)
+  assert.equal(isOverdue(at0([{}]), T0 + 60 * MINUTE), false)
+  assert.equal(isOverdue(at0([{ eta: 300 }, { state: 'done' }]), T0 + 60 * MINUTE), false)
+})
+
+test('task: one nudge per running list on one clock: overdue if past its ETA, else stale, never both', () => {
+  const events: WpEvent[] = [
+    update(0, { id: 'probe', n: 287, total: 1413, note: 'captures 3 and 4', state: 'running', eta: 300 }),
+  ]
+  assert.deepEqual(nudgesDue(events, T0 + 4 * MINUTE), [])
+  const due = nudgesDue(events, T0 + 6 * MINUTE)
+  assert.equal(due.length, 1)
+  assert.equal(due[0]!.type, OVERDUE)
+  assert.equal(due[0]!.data.to, 'agent-1')
+  assert.equal(
+    due[0]!.data.nudge,
+    'probe is past its ETA by 1 min (287 / 1,413, captures 3 and 4) → workpad task log goldens probe "…" --eta <time> for a new ETA, or task done/failed',
+  )
+  const nudged = [
+    ...events,
+    {
+      id: 'n1',
+      ts: at(6),
+      page: 'goldens',
+      type: OVERDUE,
+      action: null,
+      data: due[0]!.data,
+      from: 'cli' as const,
+      by: NUDGER,
+    },
+  ]
+  // also stale by 15 min, but the clock is one: nothing until 15 min after the nudge, and then one, overdue
+  assert.deepEqual(nudgesDue(nudged, T0 + 20 * MINUTE), [])
+  const again = nudgesDue(nudged, T0 + 21 * MINUTE)
+  assert.deepEqual(
+    again.map(n => n.type),
+    [OVERDUE],
+  )
+  assert.equal(nudgesDue(nudged, T0 + 8 * MINUTE, { every: MINUTE }).length, 1)
+  // a stale nudge counts on the same clock
+  const stale = nudgesDue([update(0, { id: 'q', state: 'running', note: '' })], T0 + 15 * MINUTE)
+  assert.deepEqual(
+    stale.map(n => n.type),
+    [STALE],
+  )
+  const staleThenLate = [
+    update(0, { id: 'q', state: 'running', note: '', eta: 1200 }),
+    {
+      id: 'n2',
+      ts: at(15),
+      page: 'goldens',
+      type: STALE,
+      action: null,
+      data: { id: 'q', at: at(15) },
+      from: 'cli' as const,
+      by: NUDGER,
+    },
+  ]
+  // past its ETA at 20 min, but nudged 5 min ago: not yet
+  assert.deepEqual(nudgesDue(staleThenLate, T0 + 21 * MINUTE), [])
+  assert.deepEqual(
+    nudgesDue(staleThenLate, T0 + 30 * MINUTE).map(n => n.type),
+    [OVERDUE],
+  )
+  // overdue, a plain line (no --eta) moves it but starts no new clock: the next nudge is 15 min after the last
+  const plain = [...nudged, update(7, { id: 'probe', n: 290, total: 1413, note: 'plain', state: 'running' })]
+  assert.deepEqual(nudgesDue(plain, T0 + 8 * MINUTE), [])
+  assert.deepEqual(nudgesDue(plain, T0 + 20 * MINUTE), [])
+  assert.deepEqual(
+    nudgesDue(plain, T0 + 21 * MINUTE).map(n => n.type),
+    [OVERDUE],
+  )
+  // moved with a new ETA: not overdue until that; the old nudge no longer counts
+  const moved = [...nudged, update(10, { id: 'probe', n: 300, total: 1413, note: '', state: 'running', eta: 600 })]
+  assert.deepEqual(nudgesDue(moved, T0 + 20 * MINUTE), [])
+  assert.equal(nudgesDue(moved, T0 + 21 * MINUTE).length, 1)
 })
 
 /** A log in a folder of its own, with a page `goldens`. */
@@ -219,6 +330,7 @@ test('task: the command appends an update, by the agent that runs it, and leaves
     total: 2,
     note: 'captures 3 and 4',
     state: 'running',
+    eta: null,
     plan: { title: 'Probe', step: 'Capture' },
   })
   assert.match(out, /^goldens: /)
@@ -303,6 +415,55 @@ test('task: a stale one nudges the agent that moved it once, handed out as an an
   assert.ok(handledIds(events).has(got[0]!.id))
 })
 
+test('task: one past its ETA nudges the agent that moved it, handed out as an answer; moving it handles the nudge', async () => {
+  const p = tempProject()
+  plan(p, 'probe')
+  const logged = await runCommand(p, ['goldens', 'probe', 'captures 3 and 4'], { eta: '5m' })
+  assert.match(logged.out, /^goldens: probe 0 \/ 2 · captures 3 and 4 · just now$/)
+  assert.equal(readEvents(p.file).at(-1)!.data!.eta, 300)
+  const moved = Date.parse(readEvents(p.file).at(-1)!.ts)
+  const got: WpEvent[] = []
+  const stop = new AbortController()
+  const handing = handOut(p.file, { page: 'goldens', exact: true }, e => got.push(e), {
+    agent: 'agent-1',
+    forAgent: type => type === STALE || type === OVERDUE,
+    interval: 20,
+    signal: stop.signal,
+  })
+  assert.equal(nudgeStale(p.file, moved + 4 * MINUTE).length, 0)
+  assert.equal(nudgeStale(p.file, moved + 6 * MINUTE).length, 1)
+  assert.equal(nudgeStale(p.file, moved + 7 * MINUTE).length, 0)
+  assert.equal(nudgeStale(p.file, moved + 14 * MINUTE).length, 0)
+  await new Promise(r => setTimeout(r, 150))
+  stop.abort()
+  await handing
+  assert.equal(got.length, 1)
+  assert.equal(got[0]!.type, OVERDUE)
+  assert.equal(got[0]!.by, NUDGER)
+  assert.match(answerLine(got[0]!), /^goldens: probe is past its ETA by 1 min/)
+  // moving it answers the nudge
+  await runCommand(p, ['goldens', 'probe', 'capture 5'], { eta: '20m' })
+  assert.ok(handledIds(readEvents(p.file)).has(got[0]!.id))
+  // it moved the ETA: the event records the old one, a time, and the new one's seconds
+  const moveEvent = readEvents(p.file)
+    .filter(e => e.type === UPDATE)
+    .at(-1)!
+  assert.equal(moveEvent.data!.eta, 1200)
+  assert.equal(moveEvent.data!.etaFrom, new Date(moved + 5 * 60_000).toISOString())
+  // a line without --eta keeps it: nothing set, nothing moved
+  await runCommand(p, ['goldens', 'probe', 'capture 6'])
+  const kept = readEvents(p.file)
+    .filter(e => e.type === UPDATE)
+    .at(-1)!
+  assert.equal(kept.data!.eta, null)
+  assert.equal('etaFrom' in kept.data!, false)
+  assert.equal(taskListsOf(readEvents(p.file)).get(keyOf('goldens', 'probe'))!.due, Date.parse(moveEvent.ts) + 1200_000)
+  // a bad ETA writes nothing
+  const before = readEvents(p.file).length
+  await assert.rejects(runCommand(p, ['goldens', 'probe', 'x'], { eta: 'soon' }), /--eta soon/)
+  assert.equal(readEvents(p.file).length, before)
+})
+
 test('task: a nudge appended to the log by hand still counts toward the 15 min', () => {
   const p = tempProject()
   appendEvent(p.file, { page: 'goldens', type: UPDATE, data: { id: 'x', state: 'running', note: '' } }, 'cli', 'a')
@@ -318,14 +479,6 @@ test('workpad progress: gone; it exits 1 and says the task command it is now, no
   const moved = run('goldens', 'probe', '287/1413', 'captures 3 and 4')
   assert.equal(moved.status, 1, moved.stdout)
   assert.match(moved.stderr, /workpad task log goldens probe 287\/1413 "captures 3 and 4"/)
-  // --eta is gone: an option it doesn't know
-  const eta = spawnSync(process.execPath, [CLI, 'task', 'log', 'goldens', 'probe', 'x', '--eta', '20m'], {
-    cwd: p.dir,
-    encoding: 'utf8',
-    env: { ...process.env },
-  })
-  assert.equal(eta.status, 1, eta.stdout)
-  assert.match(eta.stderr, /eta/)
   const failed = run('goldens', 'disk', 'failed', 'out of disk')
   assert.equal(failed.status, 1)
   assert.match(failed.stderr, /workpad task failed goldens disk "out of disk"/)

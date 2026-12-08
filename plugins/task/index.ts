@@ -10,7 +10,8 @@
 // the browser alike.
 //
 // The server watches the log for task lists gone stale (without an update for a while) and nudges the agent that last moved one: a `task:stale` event, handed out like an answer,
-// so a channel pushes it and a `listen --wait` returns with it.
+// so a channel pushes it and a `listen --wait` returns with it. A task list past its ETA (`--eta`)
+// is nudged the same way, with a `task:overdue` event.
 import fs from 'node:fs'
 import path from 'node:path'
 import { definePlugin, html, type Command, type CommandContext, type Plugin } from '@bigmistqke/workpad'
@@ -21,6 +22,7 @@ import {
   MINUTE,
   NUDGER,
   NUDGE_EVERY,
+  OVERDUE,
   STALE,
   STALE_AFTER,
   UPDATE,
@@ -50,7 +52,7 @@ export interface TaskOptions {
 // one watch per log: a config loaded again sets the plugin up again, and takes over the watch
 const watches = new Map<string, ReturnType<typeof setInterval>>()
 
-/** Append the nudges due at `now` to the log in `file`; returns them. */
+/** Append the nudges due at `now` (stale, and past the ETA) to the log in `file`; returns them. */
 export function nudgeStale(file: string, now: number, options: TaskOptions = {}) {
   const due = nudgesDue(read(file).events, now, {
     staleAfter: options.staleAfter ?? STALE_AFTER,
@@ -98,7 +100,7 @@ export default function task(options: TaskOptions = {}): Plugin {
     events: {
       [UPDATE]: {
         description:
-          'a task list moved (`workpad task log`, `done`, `failed`, `tick`): `{ id, n, total, note, state, plan }`, `n` and `total` null without a count, `state` running, done or failed, `plan` `{ title, step }` with a plan: its first heading and the first step not ticked',
+          'a task list moved (`workpad task log`, `done`, `failed`, `tick`): `{ id, n, total, note, eta, etaFrom, state, plan }`, `n` and `total` null without a count, `eta` seconds from it when this update set the ETA (null when it kept it), `etaFrom` when it moved an ETA: the old one, a time, `state` running, done or failed, `plan` `{ title, step }` with a plan: its first heading and the first step not ticked',
       },
       [PLAN]: {
         description:
@@ -107,6 +109,11 @@ export default function task(options: TaskOptions = {}): Plugin {
       [TICK]: {
         description:
           "a step of a task list ticked (`workpad task tick`): `{ id, step, reflection }`, `step` its title in the plan; its time and author are the event's",
+      },
+      [OVERDUE]: {
+        handOut: true,
+        description:
+          'the server nudges the agent that last moved a running task list past its ETA (one nudge per list, `task:overdue` or else `task:stale`, never both): `{ id, to, nudge, since, at }`, `to` that agent, `nudge` what to run. Moving the task list handles it',
       },
       [STALE]: {
         handOut: true,
@@ -156,15 +163,31 @@ export default function task(options: TaskOptions = {}): Plugin {
         description:
           'log a line on a task list on a page, named by an id of your choosing. It needs its plan (`task new`), and its count is the ticked steps (a count given is left out). Appends an event; the page is left as it is',
         args: '<page|file> <id> [<n>/<total>] "<note>"',
+        options: {
+          eta: {
+            type: 'string?',
+            value: 'time',
+            description:
+              'the time left: 20m, 90s, 1h30m. It holds, counted from this line, until a new --eta or the end of the task list; a line without it keeps it',
+          },
+        },
         run(ctx) {
-          const { page, id, rest } = target(ctx, 'workpad task log <page> <id> [<n>/<total>] "<note>"')
+          const { page, id, rest } = target(ctx, 'workpad task log <page> <id> [<n>/<total>] "<note>" [--eta 20m]')
           if (!planOf(read(ctx.eventsFile).events, page, id)) throw noPlan(page, id)
           // the count is its ticked steps: a count given is left out
           if (parseCount(rest[0]!)) {
             console.error(`workpad: ${id} has a plan: its count is the ticked steps, not ${rest[0]}`)
             rest.shift()
           }
-          move(ctx, page, id, parseMove(rest))
+          const data = parseMove(rest, (ctx.options.eta as string | undefined) ?? null)
+          // an ETA that moves an existing one records the old: the list's window shows the move
+          const was = taskListsOf(read(ctx.eventsFile).events).get(keyOf(page, id))
+          move(
+            ctx,
+            page,
+            id,
+            data.eta != null && was?.due != null ? { ...data, etaFrom: new Date(was.due).toISOString() } : data,
+          )
         },
       },
       // the old name: refused, nothing written
@@ -213,7 +236,7 @@ export default function task(options: TaskOptions = {}): Plugin {
             type: 'string?',
             value: 'file|-',
             description:
-              'the after-action reflection: **Happened:** and **Next:**, with **Why different:** between them when the step didn\'t go as planned; a file, or - for standard input',
+              "the after-action reflection: **Happened:** and **Next:**, with **Why different:** between them when the step didn't go as planned; a file, or - for standard input",
           },
         },
         run(ctx) {
@@ -249,7 +272,10 @@ export default function task(options: TaskOptions = {}): Plugin {
           )
           // its last step ticked, it is done: completed, its card closable
           const open = openLines(taskOf(read(ctx.eventsFile).events, page, id)!.text)
-          move(ctx, page, id, { ...parseMove([`ticked ${step.title}`]), ...(open.length ? {} : { state: 'done' }) })
+          move(ctx, page, id, {
+            ...parseMove([`ticked ${step.title}`]),
+            ...(open.length ? {} : { state: 'done' }),
+          })
           console.log(open.length ? `Still open:\n${open.join('\n')}` : `Every step is ticked: ${id} is done.`)
         },
       },

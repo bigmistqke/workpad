@@ -59,7 +59,10 @@ test(
     const subOf = (id: string) =>
       cardOf(id)
         .locator('.wp-toast-sub')
-        .evaluate(el => [el.querySelector('.wp-toast-lead')?.textContent ?? null, el.querySelector('.wp-toast-words')?.textContent ?? ''])
+        .evaluate(el => [
+          el.querySelector('.wp-toast-lead')?.textContent ?? null,
+          el.querySelector('.wp-toast-words')?.textContent ?? '',
+        ])
     await still()
     assert.equal(await page.locator('[data-toast^=task-]').count(), 0, 'no card before any update')
     assert.equal(await page.locator('.wp-progress').count(), 0, 'nothing of it in the text')
@@ -74,7 +77,15 @@ test(
     }
     const reflection = write('reflection.md', '**Happened:** done.\n**Why different:** it was not.\n**Next:** on.\n')
     const timeline = (...steps: string[]) => `:::timeline\n${steps.map(s => `- [ ] ${s}\n`).join('')}:::\n`
-    proj.cliWith(as, 'task', 'new', 'goldens', 'probe', '--file', write('probe.md', timeline('One', 'Captures 3 and 4', 'Five', 'Check', 'Report')))
+    proj.cliWith(
+      as,
+      'task',
+      'new',
+      'goldens',
+      'probe',
+      '--file',
+      write('probe.md', timeline('One', 'Captures 3 and 4', 'Five', 'Check', 'Report')),
+    )
     proj.cliWith(as, 'task', 'tick', 'goldens', 'probe', 'One', '--reflection', reflection)
     const said = proj.cliWith(as, 'task', 'log', 'goldens', 'probe', 'captures 3 and 4')
     assert.match(said, /goldens: probe 1 \/ 5 · captures 3 and 4 · just now/)
@@ -103,7 +114,10 @@ test(
     // the step it is on reads at the title's size; the count and the time are smaller
     const size = (sel: string) => card.locator(sel).evaluate(el => parseFloat(getComputedStyle(el).fontSize))
     const step = await size('.wp-toast-sub')
-    assert.ok(step > (await size('.wp-toast-lead')) && step > (await size('.wp-toast-meta')), 'the step larger than count and time')
+    assert.ok(
+      step > (await size('.wp-toast-lead')) && step > (await size('.wp-toast-meta')),
+      'the step larger than count and time',
+    )
     // the count at the right, under the time
     const right = (sel: string) => card.locator(sel).evaluate(el => Math.round(el.getBoundingClientRect().right))
     assert.equal(await right('.wp-toast-lead'), await right('.wp-toast-meta'), 'the count right-aligned under the time')
@@ -205,6 +219,74 @@ test(
     assert.equal(await metaOf('faster'), 'just now')
     assert.deepEqual(await subOf('faster'), ['1/3', 'Setup in-process'])
     await shot(page, 'corner-plan')
+    assert.deepEqual(errors, [])
+  },
+)
+
+test(
+  'task: a task list with an ETA says it in the corner, as a time, and past it in orange with how far',
+  { timeout: 90000 },
+  async t => {
+    const proj = await project({ config: CONFIG, pages: { goldens: PAGE } })
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    await page.goto(proj.url('goldens'))
+    const as = { WORKPAD_AGENT: 'agent-probe' }
+    const plan = path.join(proj.dir, 'eta.md')
+    fs.writeFileSync(plan, ':::timeline\n- [ ] One\n- [ ] Two\n:::\n')
+    proj.cliWith(as, 'task', 'new', 'goldens', 'eta', '--file', plan)
+    const card = page.locator('.wp-toasts [data-toast=task-eta]')
+    const meta = card.locator('.wp-toast-meta')
+    const colour = (sel: string, prop: 'color' | 'backgroundColor') =>
+      card.locator(sel).evaluate((el, p) => getComputedStyle(el)[p as 'color'], prop)
+    const clock = (ms: number) => {
+      const d = new Date(ms)
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+    }
+
+    // without an ETA: the time since it moved
+    proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'starting')
+    await card.waitFor()
+    assert.equal(await meta.innerText(), 'just now')
+
+    // with one: its time, local, as HH:MM, and not orange
+    const logged = Date.now()
+    proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'going', '--eta', '30m')
+    await until('the ETA in the corner', async () =>
+      [clock(logged + 30 * 60_000), clock(Date.now() + 30 * 60_000)]
+        .map(c => `ETA ${c}`)
+        .includes(await meta.innerText())
+        ? true
+        : null,
+    )
+    assert.equal(await card.locator('.wp-toast-bar').getAttribute('data-tone'), 'accent')
+    const calm = await colour('.wp-toast-meta', 'color')
+    assert.notEqual(calm, 'rgb(194, 101, 10)')
+    // a line without --eta keeps it
+    proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'still going')
+    await until('the line', async () => ((await card.innerText()).includes('ETA') ? true : null))
+    assert.match(await meta.innerText(), /^ETA \d\d:\d\d$/)
+
+    // past it: how far over, the corner and the bar orange
+    proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'late', '--eta', '1s')
+    await until(
+      'past its ETA',
+      async () => (/^ETA \d\d:\d\d · \d+ (s|min) over$/.test(await meta.innerText()) ? true : null),
+      20000,
+    )
+    assert.equal(await colour('.wp-toast-meta', 'color'), 'rgb(194, 101, 10)')
+    // only the ETA turns orange: the bar and the count keep their colours
+    assert.equal(await card.locator('.wp-toast-bar').getAttribute('data-tone'), 'accent')
+    assert.notEqual(await colour('.wp-toast-lead', 'color'), 'rgb(194, 101, 10)')
+    await shot(page, 'corner-overdue')
+
+    // a new ETA takes it back
+    proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'more time', '--eta', '30m')
+    await until('on time again', async () => (/^ETA \d\d:\d\d$/.test(await meta.innerText()) ? true : null))
+    assert.equal(await card.locator('.wp-toast-bar').getAttribute('data-tone'), 'accent')
     assert.deepEqual(errors, [])
   },
 )

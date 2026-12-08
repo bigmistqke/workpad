@@ -14,6 +14,7 @@ import {
   countOf,
   fold,
   fromTasksFile,
+  logOf,
   missingParts,
   replanProblems,
   stepsOf,
@@ -373,6 +374,7 @@ test('task log: its count is the ticked steps; without a plan it is refused', as
     total: 5,
     note: 'all of them',
     state: 'running',
+    eta: null,
     plan: { title: 'Faster tests', step: 'Baseline' },
   })
   await run(p, task().commands!.done!, ['goldens', 'faster', 'finished'])
@@ -382,6 +384,7 @@ test('task log: its count is the ticked steps; without a plan it is refused', as
     total: 5,
     note: 'finished',
     state: 'done',
+    eta: null,
     plan: { title: 'Faster tests', step: 'Baseline' },
   })
 })
@@ -423,6 +426,7 @@ test('task tick: appends a tick, moves the task list, and prints the steps still
       total: 5,
       note: 'ticked Setup in-process',
       state: 'running',
+      eta: null,
       plan: { title: 'Faster tests', step: 'Baseline' },
     })
     assert.match(out, /^goldens: faster 1 \/ 5 · ticked Setup in-process · /)
@@ -433,10 +437,13 @@ test('task tick: appends a tick, moves the task list, and prints the steps still
     await assert.rejects(run(p, cmd, ['goldens', 'faster', 'Setup in-process'], { reflection }), /ticked already/)
 
     // the last step: the task list is done, completed
+    // a tick is about its step: it takes no --eta
+    assert.equal(cmd.options?.eta, undefined)
     for (const t of ['Baseline', 'Share the host', 'Share the server'])
       await run(p, cmd, ['goldens', 'faster', t], { reflection })
     const last = await run(p, cmd, ['goldens', 'faster', 'The slowest 15'], { reflection })
     assert.equal(readEvents(p.file).at(-1)!.data!.state, 'done')
+    assert.equal(readEvents(p.file).at(-1)!.data!.eta, null)
     assert.deepEqual(readEvents(p.file).at(-1)!.data!.plan, { title: 'Faster tests', step: null })
     assert.match(last.out, /5 \/ 5 · done · ticked The slowest 15/)
     assert.match(last.out, /Every step is ticked: faster is done\./)
@@ -509,4 +516,32 @@ test('migrate: a tasks file becomes a plan and its ticks on the page its task li
     migrateTasksFiles(p.wp, p.file, false).map(t => t.id),
     ['lost'],
   )
+})
+
+test('tasks: a log line that sets the ETA has it, the old one too when it moved it', () => {
+  const at = (ts: string, data: Record<string, unknown>) =>
+    ({
+      id: ts,
+      ts,
+      page: 'p',
+      type: 'task:update',
+      from: 'cli',
+      data: { id: 'x', plan: { step: 'One' }, ...data },
+    }) as any
+  const lines = logOf(
+    [
+      at('2026-12-08T10:00:00.000Z', { note: 'start', eta: 600 }),
+      at('2026-12-08T10:05:00.000Z', { note: 'slower', eta: 1200, etaFrom: '2026-12-08T10:10:00.000Z' }),
+      at('2026-12-08T10:06:00.000Z', { note: 'plain', eta: null }),
+    ],
+    'p',
+    'x',
+    null,
+  ).get('one')!
+  assert.deepEqual(lines[0]!.eta, { to: Date.parse('2026-12-08T10:10:00.000Z') })
+  assert.deepEqual(lines[1]!.eta, {
+    from: Date.parse('2026-12-08T10:10:00.000Z'),
+    to: Date.parse('2026-12-08T10:25:00.000Z'),
+  })
+  assert.equal(lines[2]!.eta, undefined)
 })

@@ -149,7 +149,7 @@ const CORNER_STYLE =
   // on a coloured toast, in its own colour
   '.wp-toast:not([data-kind=quiet]) .wp-toast-meta{color:inherit;opacity:.8}' +
   '.wp-toast-bar{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}.wp-toast-bar::before{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:color-mix(in srgb,var(--muted,#696e76) 22%,transparent)}' +
-  '.wp-toast-bar span{position:absolute;inset:auto auto 0 0;height:2px;width:var(--wp-toast-bar,0%);border-radius:inherit;background:var(--accent,#1d5bbf)}.wp-toast-bar[data-tone=good] span{background:var(--ok,#1a7a49)}.wp-toast-bar[data-tone=bad] span{background:var(--bad,#c4352b)}' +
+  '.wp-toast-bar span{position:absolute;inset:auto auto 0 0;height:2px;width:var(--wp-toast-bar,0%);border-radius:inherit;background:var(--accent,#1d5bbf)}.wp-toast-bar[data-tone=good] span{background:var(--ok,#1a7a49)}.wp-toast-bar[data-tone=bad] span{background:var(--bad,#c4352b)}.wp-toast-bar[data-tone=warn] span{background:var(--warn-orange,#c2650a)}' +
   '@keyframes wp-toast-stripe{from{left:-30%}to{left:100%}}.wp-toast-bar[data-indeterminate] span{width:30%;animation:wp-toast-stripe 1.6s ease-in-out infinite}' +
   '@media (prefers-reduced-motion:reduce){.wp-toast-bar[data-indeterminate] span{animation:none;left:0;width:100%;opacity:.5}}' +
   // a toast with a second line (ToastOptions.sub, a task list): a small card of two lines, its text
@@ -162,7 +162,9 @@ const CORNER_STYLE =
   '.wp-toast-sub{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:baseline;min-width:0;color:var(--muted,#696e76);font-weight:400}.wp-toast-words{grid-column:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
   '.wp-toast-lead{grid-column:2;justify-self:end;font-size:.82em;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--accent,#1d5bbf) 70%,var(--muted,#696e76))}' +
   '.wp-toast[data-tone=good] :is(.wp-toast-lead,.wp-toast-icon){color:color-mix(in srgb,var(--ok,#1a7a49) 70%,var(--muted,#696e76))}' +
-  '.wp-toast[data-tone=bad] :is(.wp-toast-lead,.wp-toast-icon){color:color-mix(in srgb,var(--bad,#c4352b) 70%,var(--muted,#696e76))}'
+  '.wp-toast[data-tone=bad] :is(.wp-toast-lead,.wp-toast-icon){color:color-mix(in srgb,var(--bad,#c4352b) 70%,var(--muted,#696e76))}' +
+  // warn: orange, the lead, the icon and the time at the right (a task list past its ETA)
+  '.wp-toast[data-tone=warn] .wp-toast-meta{color:var(--warn-orange,#c2650a)}'
 
 /** How a page is put out: by the server (live) or by a build (a file with no server behind it). */
 export interface Output {

@@ -994,12 +994,12 @@ export interface ToastOptions {
   /**
    * a second line, for a quiet toast: it becomes a small card of two lines, each cut with … on its
    * own. `lead` comes first, small and in its tone (a count: `2/6`), then `text`, muted (the step
-   * it is on). `tone` colours the lead and the icon: the accent, `good` (done) or `bad` (failed)
+   * it is on). `tone` colours the lead and the icon: the accent, `good` (done), `bad` (failed) or `warn` (orange: past its ETA, which also colours the time at the right)
    */
   sub?: ToastSub
   /**
    * a thin bar under its line: how far (0 to 1; null: no count, a stripe that moves), in the
-   * accent, or `good` (green) or `bad` (red)
+   * accent, or `good` (green), `bad` (red) or `warn` (orange)
    */
   bar?: ToastBar
 }
@@ -1008,13 +1008,13 @@ export interface ToastOptions {
 export interface ToastSub {
   lead?: string
   text?: string
-  tone?: 'accent' | 'good' | 'bad'
+  tone?: 'accent' | 'good' | 'bad' | 'warn'
 }
 
 /** A toast's bar (ToastOptions.bar). */
 export interface ToastBar {
   value: number | null
-  tone?: 'accent' | 'good' | 'bad'
+  tone?: 'accent' | 'good' | 'bad' | 'warn'
 }
 
 /** A toast on the screen: change what it says (a count), hide it and show it again, or close it. */

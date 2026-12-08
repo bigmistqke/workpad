@@ -5,8 +5,14 @@
 // task list (`?dock=task:<id>`, the overview's line) opens the page with its window docked. A click on
 // the toast opens the task list's window, docked (window.ts).
 import type { PageHandle, PluginMount, Toast, ToastOptions } from '../../src/define.ts'
-import { STALE_AFTER, ago, isStale, span, taskListsOn, thousands, type TaskList } from './state.ts'
+import { STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, thousands, type TaskList } from './state.ts'
 import { taskWindows } from './window.ts'
+
+/** A time of day, local, `10:42`. */
+const clock = (ms: number) => {
+  const d = new Date(ms)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
 
 /** How far, 0 to 1, or null without a count. */
 const fraction = (p: TaskList) => (p.n != null && p.total ? p.n / p.total : null)
@@ -42,10 +48,19 @@ function toastOf(
       bar: { value: 1, tone: 'bad' },
     }
   const stale = isStale(p, now, staleAfter)
+  // with an ETA, its time in the corner (past it, how far, that alone in orange); else the time since it moved
+  const over = isOverdue(p, now)
+  const eta = p.due != null ? `ETA ${clock(p.due)}` : null
   return {
     text,
-    meta: stale ? `no update ${span(now - Date.parse(p.ts))}` : since,
-    sub: { lead, text: p.plan?.step ?? '' },
+    meta: eta
+      ? over
+        ? `${eta} · ${span(now - p.due!)} over`
+        : eta
+      : stale
+        ? `no update ${span(now - Date.parse(p.ts))}`
+        : since,
+    sub: { lead, text: p.plan?.step ?? '', ...(over ? { tone: 'warn' as const } : {}) },
     bar: { value: fraction(p), tone: 'accent' },
   }
 }

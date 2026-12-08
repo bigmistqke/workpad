@@ -262,7 +262,8 @@ it as done (`workpad task done <file> <id> "note"` ends it sooner, `task
 failed` as failed); without a plan these exit 1 and
 write nothing. It shows as a toast on its page and on the overview, with
 nothing to put in the page; a click on the toast docks its steps in a
-window; a stale one nudges you (`workpad docs task`). Tick each step
+window; a stale one nudges you, and one past the ETA you gave it with
+`task log … --eta 30m` too (`workpad docs task`). Tick each step
 with `workpad task tick <file> <id> "<title>" --reflection -`: the
 reflection is required, a line each for **Happened:** and **Next:**,
 with **Why different:** between them only when the step didn't go as

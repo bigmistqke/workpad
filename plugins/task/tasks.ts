@@ -224,7 +224,10 @@ export function fold(
             // its label without the colon: the column says it is one
             ...body.flatMap(l =>
               l.trim()
-                ? ['', `${indent}${l.trim().replace(/^\*\*([^*]+?)(?::\*\*|\*\*:)/, (_, label: string) => `**${label === 'Happened' ? 'What happened' : label}**`)}`]
+                ? [
+                    '',
+                    `${indent}${l.trim().replace(/^\*\*([^*]+?)(?::\*\*|\*\*:)/, (_, label: string) => `**${label === 'Happened' ? 'What happened' : label}**`)}`,
+                  ]
                 : [],
             ),
             '',
@@ -248,7 +251,12 @@ export function fold(
           '',
           `${indent}<div class="wp-task-loglines">`,
           '',
-          ...logged.flatMap(l => [`${indent}**${stamp(new Date(l.ts)).slice(11)}** ${l.note}`, '']),
+          ...logged.flatMap(l => [
+            `${indent}**${stamp(new Date(l.ts)).slice(11)}** ${
+              l.eta ? `ETA ${l.eta.from != null ? `${clock(l.eta.from)} → ` : ''}${clock(l.eta.to)}: ` : ''
+            }${l.note}`,
+            '',
+          ]),
           `${indent}</div>`,
           '',
           `${indent}</details>`,
@@ -260,10 +268,15 @@ export function fold(
   return lines.join('\n')
 }
 
+/** A time of day as the log's stamps say it, `10:42`. */
+const clock = (ms: number) => stamp(new Date(ms)).slice(11)
+
 /** A line the agent logged on a task list (`workpad task log`, `done`, `failed`): when, and what it said. */
 export interface LogLine {
   ts: string
   note: string
+  /** when the line set the ETA: the new one, and the old one when it moved it, ms since the epoch */
+  eta?: { from?: number; to: number }
 }
 
 /**
@@ -288,7 +301,11 @@ export function logOf(events: WpEvent[], page: string, id: string, last: string 
     const step = plan?.step ?? last
     if (!step) continue
     const key = titleKey(step)
-    logs.set(key, [...(logs.get(key) ?? []), { ts: e.ts, note }])
+    const secs = typeof e.data.eta === 'number' ? e.data.eta : null
+    const from = typeof e.data.etaFrom === 'string' ? Date.parse(e.data.etaFrom) : NaN
+    const to = secs != null ? Date.parse(e.ts) + secs * 1000 : null
+    const eta = to != null ? (Number.isFinite(from) ? { from, to } : { to }) : undefined
+    logs.set(key, [...(logs.get(key) ?? []), { ts: e.ts, note, ...(eta ? { eta } : {}) }])
   }
   return logs
 }

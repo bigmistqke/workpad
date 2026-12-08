@@ -6,6 +6,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **A task list's toast shows its ETA** as the time it's due ("ETA 10:42"), in orange once it's
+  past it.
 - **A maximized chat stays under the header when the page changes.** Since 0.23.0, something added
   to the page above it pushed it down.
 - **A ↘ pressed right after a page loads docks the chat,** once the dock has loaded; before, it
@@ -15,6 +17,10 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents
 
+- **A task list has an ETA again:** `workpad task log <page> <id> "<note>" --eta 30m`. It holds
+  until another `--eta` replaces it, and a move shows in the list's log with its note as the
+  reason. Past it, the server nudges you with `task:overdue`, at most one nudge per list every 15
+  minutes, overdue or stale. `task tick` takes no `--eta`.
 - **Forgejo repositories link too:** `#12` and `!34` on a page link to a Forgejo repository's
   issues and pull requests, as for GitHub and GitLab. Codeberg is known by its name; a self-hosted
   Forgejo needs `forge({ kind: 'forgejo' })` in the config.
