@@ -88,16 +88,51 @@ details.wp-task-log > summary {
 
 /* the task list's chat under its steps (window.ts): a band across the window, edge to edge, its top
    rule the line under the steps; the window's own frame is its bottom (the slim "in the dock" bar in
-   its place too, plugins/dock). Docked or maximized, the
-   steps scroll above it and it keeps its place under them */
+   its place too, plugins/dock). Unfolded it is the glimpse's height (window.ts gives it that as its
+   `height`), its messages scrolling in it under the wheel; folded, its bar. Docked or maximized, the
+   steps scroll above it and it keeps its whole height under them */
 .wp-task-chat .wp-window-band {
   margin: 0;
   border-bottom: 0;
 }
+.wp-task-chat .wp-chat-window:not([data-wp-docked], [data-wp-chat-maximized]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* they scroll under the wheel as they are: no hint for Alt + wheel */
+.wp-task-chat .wp-chat-window > .wp-window-bar::before,
+.wp-task-chat .wp-chat-window > .wp-window-bar::after {
+  display: none;
+}
+/* no dock button (↘) on it: it comes along with its task list's window */
+.wp-task-chat .wp-chat-window > .wp-window-bar [data-wp-dock] {
+  display: none;
+}
+/* maximized, the whole page under the header, as a maximized window, down to above the page's bar as
+   any maximized chat (src/client/page/lift.ts publishes --wp-bar-top): over the page, the block, or
+   the dock it is in (so not above the dock, as a chat maximized beside a docked one ends) */
+.wp-task-window > .wp-task-chat .wp-chat-window[data-wp-chat-maximized] {
+  position: fixed;
+  top: var(--wp-nav-height, 0px);
+  bottom: max(calc(16px + var(--wp-inset-bottom, 0px)), calc(var(--wp-bar-top, 0px) + 10px));
+  height: auto;
+  left: 0;
+  /* edge to edge, over the strip the page keeps for its scrollbar while a chat is maximized */
+  width: 100vw;
+  z-index: var(--layer-window);
+  margin: 0;
+  background: var(--bg);
+}
+/* its bar at its top, not stuck under the bars of the windows around it (base.css) */
+.wp-task-window > .wp-task-chat .wp-chat-window[data-wp-chat-maximized] > .wp-window-bar {
+  position: relative;
+  top: auto;
+}
 .wp-task-window:is([data-wp-docked], [data-wp-maximized]) > .wp-task-chat {
   flex: none;
 }
-.wp-task-window[data-wp-docked] > .wp-window-body {
+.wp-task-window:is([data-wp-docked], [data-wp-maximized]) > .wp-window-body {
   flex: 1 1 auto;
   min-height: 0;
+  overflow-y: auto;
 }

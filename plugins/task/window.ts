@@ -71,7 +71,9 @@ export function taskListWindow(api: Api, id: string, empty = '', inPlace = false
   let ended = false
 
   // the task list's chat, in every window of it (the block's, and the one the card docks): under the
-  // steps, after the body (which is drawn anew), its title the task list's; drawn again only when that changes
+  // steps, after the body (which is drawn anew), its title the task list's; drawn again only when that changes.
+  // Unfolded it is the glimpse's height (base.css --wp-chat-glimpse), whatever it holds, its messages
+  // scrolling in it; folded, its bar (style.css)
   const chat = Object.assign(document.createElement('div'), { className: 'wp-task-chat' })
   win.append(chat)
   // its window drawn (plugins/chat says so): the steps have the room they keep, to centre in
@@ -83,7 +85,7 @@ export function taskListWindow(api: Api, id: string, empty = '', inPlace = false
     const name = chatOf(id)
     const quote = (s: string) => s.replace(/[&"]/g, c => (c === '&' ? '&amp;' : '&quot;'))
     const html = await api.blocks(
-      `::chat-thread{chat="${name}" title="${quote(title)}" anchor="chat:${name}" band="true"}`,
+      `::chat-thread{chat="${name}" title="${quote(title)}" anchor="chat:${name}" band="true" height="var(--wp-chat-glimpse)"}`,
     )
     if (ended || chatTitle !== title) return
     chat.innerHTML = html
