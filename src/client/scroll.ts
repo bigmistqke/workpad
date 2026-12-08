@@ -89,9 +89,9 @@ export function scrollToAnchor(root: ParentNode, onLoad = false) {
     const el = document.getElementById(id)
     return el && ofPage(root, el) ? el : null
   }
-  if (toFound(find())) return
+  if (toFound(find(), find)) return
   const seen = new MutationObserver(() => {
-    if (toFound(find())) seen.disconnect()
+    if (toFound(find(), find)) seen.disconnect()
   })
   // the page's slots too, which are beside its content
   seen.observe(document.body, { childList: true, subtree: true })
@@ -129,10 +129,14 @@ export function reveal(target: HTMLElement): HTMLElement {
   return detail.to ?? target
 }
 
-/** A place found by a link or `workpad scroll`: gone to, once the page has laid out what showed it. */
-function toFound(found: HTMLElement | null): boolean {
+/**
+ * A place found by a link or `workpad scroll`: gone to, once the page has laid out what showed it.
+ * What a plugin draws can be drawn again before that (a comment's badge, with every redraw of the
+ * margin): the place is looked up again then, for the one found is gone from the page and tells nobody.
+ */
+function toFound(found: HTMLElement | null, again?: () => HTMLElement | null): boolean {
   if (!found) return false
-  requestAnimationFrame(() => jumpTo(found))
+  requestAnimationFrame(() => jumpTo(found.isConnected ? found : (again?.() ?? found)))
   return true
 }
 
