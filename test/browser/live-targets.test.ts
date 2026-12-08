@@ -129,23 +129,27 @@ test('an edit of page a’s markdown reaches a’s tab, not b’s', { timeout: 6
 
 test('tabs cut off catch up once back: their own page’s messages, and what waits elsewhere', { timeout: 60000 }, async t => {
   const { tabA, tabB, say, open } = await setup(t)
-  // each tab's live channel, cut and restored at will
+  // each tab's live channel, cut and restored at will. Closing a route's socket is not enough to cut a
+  // tab off: the browser reports the socket open before the route closes it, so the tab reconnects
+  // and catches up each time, as if it were back. The tab goes offline instead: no new connection
+  // (and no request) reaches the server until it is restored.
   const cuttable = async (page: Page) => {
-    let up = true
     let current: WebSocketRoute | null = null
+    const network = await page.context().newCDPSession(page)
+    const offline = (value: boolean) =>
+      network.send('Network.emulateNetworkConditions', { offline: value, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
     await page.routeWebSocket(/\/api\/wp\/live/, ws => {
-      if (!up) return void ws.close()
       current = ws
       ws.connectToServer()
     })
     return {
       async cut() {
-        up = false
+        await offline(true)
         await current?.close()
         await until('cut off', async () => !(await isLive(page)) || null)
       },
       async restore() {
-        up = true
+        await offline(false)
         await until('live again', async () => (await isLive(page)) || null, 15000)
       },
     }
