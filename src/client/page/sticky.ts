@@ -29,6 +29,10 @@ function scrollerOf(el: Element): HTMLElement | null {
 const barOf = (el: HTMLElement) =>
   el.matches('.wp-window') ? el.querySelector<HTMLElement>(BARS) : el.querySelector<HTMLElement>(':scope > summary')
 
+const write = (el: HTMLElement, name: string, value: string) => {
+  if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value)
+}
+
 function place(body: HTMLElement) {
   const nav = document.querySelector<HTMLElement>('.wp-nav')
   document.documentElement.style.setProperty('--wp-nav-height', `${nav ? nav.getBoundingClientRect().height : 0}px`)
@@ -49,9 +53,12 @@ function place(body: HTMLElement) {
       if (outer) top += outer.getBoundingClientRect().height
       depth++
     }
-    bar.style.setProperty('--wp-sticky-inset', `${top}px`)
+    // marked as placed here, so a page update keeps its style (main.ts, browserSet); written only
+    // when it changes, so an update that moves nothing writes nothing
+    if (!bar.hasAttribute('data-wp-sticky')) bar.setAttribute('data-wp-sticky', '')
+    write(bar, '--wp-sticky-inset', `${top}px`)
     // an inner bar that scrolls away goes under the ones around it, all under the header
-    bar.style.setProperty('--wp-sticky-z', String(Math.max(1, 4 - depth)))
+    write(bar, '--wp-sticky-z', String(Math.max(1, 4 - depth)))
   }
 }
 

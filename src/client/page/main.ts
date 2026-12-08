@@ -233,10 +233,12 @@ function sameField(from: Element, to: Element) {
  * An attribute of `el` that the browser set, not the server, kept when the new render lacks it:
  * a plugin's mark (`data-wp-*`; data-wp-mounted is the page's own, so a replaced island mounts
  * afresh), and `hidden="until-found"` on what a plugin hides until it is found (a tab not showing),
- * which would otherwise show until the plugin hides it again.
+ * which would otherwise show until the plugin hides it again; and the style of a bar that sticks
+ * (`data-wp-sticky`: page/sticky.ts measures where), which the server never writes.
  */
 const browserSet = (el: Element, name: string) =>
   (name.startsWith('data-wp-') && name !== 'data-wp-mounted') ||
+  (name === 'style' && el.hasAttribute('data-wp-sticky')) ||
   (name === 'hidden' && untilFound(el)) ||
   readerSet(el, name)
 

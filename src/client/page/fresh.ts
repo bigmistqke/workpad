@@ -47,12 +47,14 @@ const SERVER_MARKS = new Set([
  * added is left out, so a block in the page and the same block in a new render have one signature:
  * an island's content (it draws itself; its props are in its key), the page's own elements (a folded
  * form's card), its marks (data-wp-* the server doesn't write: a form's state), its classes for new
- * content, and whether a window is folded.
+ * content, whether a window is folded, and where a bar sticks.
  */
 export function signature(el: Element): string {
   const clone = el.cloneNode(true) as Element
   for (const q of clone.querySelectorAll('[data-wp-quiet], .wp-folded')) q.remove()
   for (const n of [clone, ...clone.querySelectorAll('*')]) {
+    // where a bar sticks (page/sticky.ts), measured by the browser
+    if (n.hasAttribute('data-wp-sticky')) n.removeAttribute('style')
     for (const { name } of [...n.attributes])
       if (name.startsWith('data-wp-') && !SERVER_MARKS.has(name)) n.removeAttribute(name)
     // a tab's state, which the browser sets as tabs switch (plugins/tabs): which shows, which takes the focus
