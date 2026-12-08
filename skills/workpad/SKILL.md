@@ -253,8 +253,12 @@ When a chat settled it, end your reply there with a link to the section
 you changed. The same holds for acting on an answer: when a step is done or
 a decision made, the page says so.
 
-Work that takes more than a few minutes (a test run, a build) gets a
-task list, and every task list starts with its plan: `workpad task new
+Every process that runs on while you do other things gets a task list:
+an agent you started in the background, a test run, a build, a release,
+a wait on something outside. Start it when you start the process, on the
+page the work is about, so the reader sees at a glance everything that
+is running, where, and how far it is, without asking you. Every task
+list starts with its plan: `workpad task new
 <file> <id> --file -` takes a task list in a `:::timeline` (a heading
 above it is its title), and the task list counts its ticked steps. Log a line
 on it with `workpad task log <file> <id> "line"` ticking its last step ends
