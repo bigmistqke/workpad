@@ -2,6 +2,13 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## Unreleased
+
+### For readers
+
+- **A maximized chat stays under the header when the page changes.** Since 0.23.0, something added
+  to the page above it pushed it down.
+
 ## 0.24.0
 
 > [!WARNING]

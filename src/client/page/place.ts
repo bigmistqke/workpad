@@ -134,16 +134,17 @@ function boxAround(el: Element) {
 }
 
 function pick() {
+  // a maximized chat holds the view, the page locked under it (plugins/chat): it is the place, not
+  // what is in view or last used, so a change above it, or a docked chat coming and going (its ✕
+  // was the place once, and the page moved by the dock's height), leaves it under the header
+  const maximized = document.querySelector('.wp-chat-window[data-wp-chat-maximized]')
+  if (maximized && main.contains(maximized) && shown(maximized)) return void (place = placeAt(maximized))
   const el = onNow() ?? (scrollY > 0 ? atLine(viewMiddle()) : null)
   place = el ? placeAt(el === document.activeElement || el === used ? el : boxAround(el)) : null
 }
 
 /** Put the place back where it was on screen, if it moved; then it is where it is. */
 function keep() {
-  // a maximized chat holds the view, the page locked under it (plugins/chat): nothing on the page is
-  // put back, else the page would move under the chat (a docked chat gone back below it, its ✕ the
-  // place, moved the page by the dock's height)
-  if (document.documentElement.hasAttribute('data-wp-chat-maximized')) return pick()
   // the reader scrolled the page, or a box in it: the place now, not something to put back
   if (!place || place.scrolled !== scrollY || innerScroll(place.el) !== place.inner) return pick()
   if (!shown(place.el)) {
