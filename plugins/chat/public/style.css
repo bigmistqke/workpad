@@ -272,8 +272,8 @@ html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
 [data-wp-docked] .wp-chat-docked-note {
   display: inline;
 }
-/* in a form, its name is the speech bubble alone, centred on it, not on its baseline */
-.wp-chat-window[data-form] > .wp-window-bar > .wp-window-name {
+/* in a form (or a task list's window), its name is the speech bubble alone, centred on it, not on its baseline */
+.wp-chat-window.wp-window-band > .wp-window-bar > .wp-window-name {
   align-items: center;
 }
 /* Docked (plugins/dock lifts the window to the bottom right, base.css): its messages take

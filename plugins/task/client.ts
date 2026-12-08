@@ -6,9 +6,9 @@
 // the toast opens the task list's window, docked (window.ts).
 //
 // A task list whose page shows it in place (`::tasklist{id=…}`, block.ts) has its card only while
-// that block is out of view: in view, the block says it all. A click on its card goes to the block,
-// as a link to it does (api.jumpTo), and puts the block's anchor in the address (`#tasklist:<id>`),
-// replaced: where the page takes the reader is always in its #.
+// that block is out of view: in view, the block says it all. A click on its card docks the block's
+// own window, as its ↘ does (`?dock=task:<id>`), and leaves the page where it is; a link to the block
+// (`#tasklist:<id>`) still goes to it.
 import type { PageHandle, PluginMount, Toast, ToastOptions } from '../../src/define.ts'
 import { STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, thousands, type TaskList } from './state.ts'
 import { barOf, taskWindows } from './window.ts'
@@ -150,19 +150,10 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
     pending = requestAnimationFrame(watchBlocks)
   }).observe(root, { childList: true, subtree: true })
 
-  // a click goes to its block when the page has one, and puts the block's anchor in the address;
-  // else it opens its window, docked, and again undocks it, running or ended: an ended one's card
-  // stays until its ✕
-  function clicked(id: string) {
-    const block = blockOf(id)
-    if (!block) return windows.toggle(id)
-    api.jumpTo(block)
-    if (block.id) {
-      const url = new URL(location.href)
-      url.hash = block.id
-      history.replaceState(history.state, '', url)
-    }
-  }
+  // a click docks its window, and again undocks it, running or ended: the block's own window when the
+  // page has one (as its ↘ does), else one opened for it; it never scrolls the page to the block. An
+  // ended one's card stays until its ✕
+  const clicked = (id: string) => windows.toggle(id)
 
   // an ended one's ✕: the reader has seen it, and it goes
   function dismissed(id: string) {

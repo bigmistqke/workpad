@@ -292,6 +292,9 @@ test('task new: checks the plan on its page, then appends it; a problem exits 1 
     assert.equal(plan!.by, 'agent-1')
     assert.deepEqual(plan!.data, { id: 'faster', text: PLAN_TEXT })
     assert.equal(fs.existsSync(path.join(p.wp, 'tasks')), false, 'no file')
+    // its chat's birth (state.ts chatOf): the task plugin's own, so never gone from the page; once
+    const born = () => of(p, 'chat:new').map(e => [e.page, e.data])
+    assert.deepEqual(born(), [['goldens', { chat: 'task-faster', source: 'task' }]])
 
     // the render's problems, and the plan's own
     await assert.rejects(
@@ -299,6 +302,9 @@ test('task new: checks the plan on its page, then appends it; a problem exits 1 
       /^Error: nothing appended; the plan of other:\n {2}two steps titled "a"[^\n]*\n {2}no block `:::nosuch`/,
     )
     assert.equal(of(p, PLAN).length, 1)
+    assert.equal(born().length, 1, 'no chat born for a plan refused')
+    await run(p, cmd, ['goldens', 'faster'], { file: file(p, 'in.md', PLAN_TEXT) }, fine.base)
+    assert.equal(born().length, 1, 'a re-plan: born once')
     await assert.rejects(run(p, cmd, ['goldens', 'faster'], {}), /usage/)
     // without a page: how to make one (block.test.ts)
     await assert.rejects(run(p, cmd, ['faster'], { file: '-' }), /a task list needs a page to show on/)

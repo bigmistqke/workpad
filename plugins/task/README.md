@@ -45,7 +45,7 @@ Done, it says ✓ and that every step is done; failed, ✗ and the step it
 stopped at with the note. Its bar is a thin line along the bottom. It is
 there while the work runs; an ended one, done or failed, gets a ✕ and
 stays until the reader clicks it. A click on the card docks its window,
-and again undocks it (on a page with its block, it goes to the block). `workpad status` lists the running ones, and the
+and again undocks it (on a page with its block, the block's own window). `workpad status` lists the running ones, and the
 shared server's overview shows each page's on its card: a click on that
 line opens the page with its window docked
 (`<page>?dock=task:<id>`).
@@ -67,9 +67,29 @@ so), and its anchor is `#tasklist:<id>`: `workpad anchors` lists it and
 ```
 
 While the block is in view there is no card for it; scrolled away, the
-card shows, and a click on it goes back to the block, `#tasklist:<id>` in
-the address. A task list whose page has no block keeps its card as above,
-and a click on it docks its window.
+card shows, and a click on it docks the block's window, as its ↘ does
+(`?dock=task:<id>`), and leaves the page where it is. A link to
+`#tasklist:<id>` goes to the block. A task list whose page has no block
+keeps its card as above, and a click on it docks its window.
+
+**Its chat.** Under its steps, the task list's window has the task list's
+chat: an ordinary chat of the page, named `task-<id>`, drawn as a band
+across the window as a form's chat is. It is counted, read and docked as
+any chat, and `#chat:task-<id>` links to it; docked or maximized, the
+window keeps it under its steps. The window the card docks on a page
+without the block has it too: docked is docked. The corner card never
+shows it. A message in it reaches
+everyone following the page, as any page chat does, and you answer in it as
+in any chat:
+
+```sh
+workpad append --page <file> --type chat:message --data '{"chat":"task-<id>"}' --text-file - <<'MSG'
+your answer
+MSG
+```
+
+`workpad task new` writes the chat's birth (`chat:new`, `source: "task"`),
+so it is never listed as a chat gone from the page.
 
 A click on the card opens the task list's window, docked at the bottom
 right: its title in the bar, and under it its steps as `task show` prints

@@ -17,10 +17,14 @@
 // window has: the dock's ↘ (it says it can be docked, `data-wp-dockable`, and is the window the
 // address names, `?dock=task:<id>`: the dock lifts this one, so docking from the block and from the
 // card are the same window) and the one that fills the view (page/window.ts, `?max=task:<id>`).
+// Under its steps it has the task list's chat (`task-<id>`, state.ts chatOf): an ordinary chat of the
+// page (plugins/chat), drawn as a band across the window as a form's chat is, so it docks, links
+// (`#chat:task-<id>`) and counts its unread as any chat; docked or maximized it comes along. The
+// window the card docks on a page without the block has it too: docked is docked. The card never does.
 import type { Api, ToastBar } from '../../src/define.ts'
 import { viewParam } from '../../src/client/url.ts'
 import { maximizeButton } from '../../src/icons.ts'
-import { PLAN, TICK, UPDATE, type TaskList } from './state.ts'
+import { PLAN, TICK, UPDATE, chatOf, type TaskList } from './state.ts'
 import { taskOf, windowTextOf, withoutTitle } from './tasks.ts'
 
 /** The window's id; the address names it `task:<id>` (plugins/dock maps the one to the other). */
@@ -66,12 +70,32 @@ export function taskListWindow(api: Api, id: string, empty = '', inPlace = false
   let from: string | null = null
   let ended = false
 
+  // the task list's chat, in every window of it (the block's, and the one the card docks): under the
+  // steps, after the body (which is drawn anew), its title the task list's; drawn again only when that changes
+  const chat = Object.assign(document.createElement('div'), { className: 'wp-task-chat' })
+  win.append(chat)
+  // its window drawn (plugins/chat says so): the steps have the room they keep, to centre in
+  chat.addEventListener('wp-chat-window', () => requestAnimationFrame(() => centre()))
+  let chatTitle: string | null = null
+  async function drawChat(title: string) {
+    if (title === chatTitle) return
+    chatTitle = title
+    const name = chatOf(id)
+    const quote = (s: string) => s.replace(/[&"]/g, c => (c === '&' ? '&amp;' : '&quot;'))
+    const html = await api.blocks(
+      `::chat-thread{chat="${name}" title="${quote(title)}" anchor="chat:${name}" band="true"}`,
+    )
+    if (ended || chatTitle !== title) return
+    chat.innerHTML = html
+  }
+
   async function draw() {
     const now = drawnFrom(api, id)
     if (now === from) return
     from = now
     const steps = taskOf(api.events(), api.page, id)
     win.querySelector('.wp-window-title')!.textContent = steps?.title || id
+    void drawChat(steps?.title || id)
     win.toggleAttribute('data-wp-empty', !steps)
     const text = windowTextOf(api.events(), api.page, id)
     const html = text ? await api.blocks(withoutTitle(text)) : empty
@@ -89,12 +113,13 @@ export function taskListWindow(api: Api, id: string, empty = '', inPlace = false
   /**
    * Docked, its own scroller (not the page) is scrolled so the current step, the first open one (the
    * ringed one), is in the middle of the dock; the description above scrolls away. Not in place on
-   * the page, not maximized; with no open step (all done, or none) it stays at the top.
+   * the page, not maximized; with no open step (all done, or none) it stays at the top. Only once
+   * its chat is drawn under the steps, which takes from the dock's height what the steps have.
    */
   function centre() {
     if (centred || !win.hasAttribute('data-wp-docked')) return
     const body = content()
-    if (!body.firstChild) return
+    if (!body.firstChild || !chat.querySelector('.wp-chat-window, .wp-error')) return
     centred = true
     if (win.hasAttribute('data-wp-maximized')) return
     const step = body.querySelector<HTMLElement>('[aria-current="step"]')

@@ -95,6 +95,8 @@ const chatTitle = (props: ChatProps) =>
 
 function Chat(props: ChatProps) {
   const wp = useWorkpad()
+  // a band across the window it is in, its title a speech bubble: in a form, or a task list's (ChatProps.band)
+  const banded = () => !!props.form || !!props.band
   // The chat's messages in order. A message can take the place of an earlier one (`replaces` its
   // id), to correct it. Under a form, a message can answer something the reader wrote in a submit
   // of the form (`replyTo` its id): that text shows as theirs, right before the answer.
@@ -361,7 +363,7 @@ function Chat(props: ChatProps) {
   // its title. Again when the page changes, which can change the question
   onSettled(() => {
     const label = () => {
-      if (!props.form || !win) return
+      if (!banded() || !win) return
       const form = win.closest('form')
       const own = !!form && props.chat === props.form && form.getAttribute('name') === props.form
       const text = (own && question(form!)) || chatTitle(props)
@@ -685,7 +687,7 @@ function Chat(props: ChatProps) {
   // its messages and box to the bar (src/client/page/window.ts keeps the reader's fold), and opens
   // it for Find-in-page and a #fragment into it. It says it can be docked (`data-wp-dockable`, as
   // `draggable` says an element can be dragged): whatever docks windows offers its button on it
-  const classes = props.form ? 'wp-window wp-window-band wp-chat-window' : 'wp-window wp-chat-window'
+  const classes = banded() ? 'wp-window wp-window-band wp-chat-window' : 'wp-window wp-chat-window'
   return (
     <details
       ref={el => (win = el)}
@@ -709,7 +711,7 @@ function Chat(props: ChatProps) {
         <span class="wp-window-name">
           {/* in a form, a speech bubble for its title: the form's bar names the question; its
             title is said to a screen reader and on hover, and in the dock */}
-          <Show when={props.form} fallback={<span class="wp-window-title">{chatTitle(props)}</span>}>
+          <Show when={banded()} fallback={<span class="wp-window-title">{chatTitle(props)}</span>}>
             <span
               class="wp-chat-icon"
               role="img"

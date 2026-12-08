@@ -72,6 +72,16 @@ export const keyOf = (page: string, id: string) => `${page}\n${id}`
 /** A task list's id, as given on the command line: letters, digits, `-` and `_`. */
 export const isTaskId = (id: string) => /^[A-Za-z0-9_-]+$/.test(id)
 
+/**
+ * The name of task list `id`'s chat, an ordinary page chat (plugins/chat) drawn under its steps:
+ * `task-<id>`. A chat's name can't have a colon (those name events), and an id is letters, digits, `-`
+ * and `_`, so this is always a chat's name. Its birth (`chat:new`) says `source: "task"`.
+ */
+export const chatOf = (id: string) => `task-${id}`
+
+/** The `source` of a task list's chat's birth: the task plugin draws it, not the page's markdown. */
+export const CHAT_SOURCE = 'task'
+
 /** `287/1413` (spaces and thousands separators allowed): the count and the total, or null. */
 export function parseCount(s: string): { n: number; total: number } | null {
   const m = /^\s*([\d,_]+)\s*\/\s*([\d,_]+)\s*$/.exec(s)

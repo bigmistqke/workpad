@@ -232,6 +232,10 @@ import { chatNew } from '@bigmistqke/workpad/log'
 chatNew(eventsFile, page, ['task-build'], 'task')
 ```
 
+A task list's chat (`task-<id>`, the task plugin's) is such a chat: drawn
+under the task list's steps, as a band across its window as a form's chat
+is.
+
 A chat from an older workpad has none until `workpad migrate --write` adds
 it (`source: "document"`, at its first message); until then it goes by its
 block alone, as above.

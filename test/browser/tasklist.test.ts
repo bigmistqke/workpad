@@ -1,8 +1,8 @@
 // The `::tasklist{id=…}` block: a task list drawn in place on its page, as its docked window draws it
 // (its bar, its progress line, its steps), live as it is planned and ticked, with the page's file
 // left as it is. Its corner card shows only while the block is out of view; a click on the card goes
-// to the block and puts `#tasklist:<id>` in the address. A page without the block keeps its card,
-// and a click on it docks the window, as before. With TASK_SHOTS set to a folder, screenshots land there.
+// docks the block's own window (`?dock=task:<id>`), the page left where it is. A page without the
+// block keeps its card, and a click on it docks the window, as before. With TASK_SHOTS set to a folder, screenshots land there.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -52,7 +52,7 @@ const REFLECTION = `**Happened:** done.
 `
 
 test(
-  'tasklist: the block draws the task list in place, live; its card only while it is out of view, a click goes back to it',
+  'tasklist: the block draws the task list in place, live; its card only while it is out of view, a click docks its window',
   { timeout: 90000 },
   async t => {
     const proj = await project({ pages: { goldens: PAGE } })
@@ -114,19 +114,34 @@ test(
     assert.equal(await page.evaluate(() => location.hash), '')
     await shot(page, 'tasklist-card')
 
-    // a click on it goes to the block and puts its anchor in the address; in view, the card goes
-    const steps = await page.evaluate(() => history.length)
+    // a click on it docks the block's own window, as its dock button does: ?dock= says so, and the page
+    // doesn't move: what is in view stays where it is (the block, above, gets shorter as its window
+    // lifts out, so scrollY follows it; a jump to the block would move it all)
+    const inView = () =>
+      page.evaluate(() => {
+        const p = [...document.querySelectorAll('#wp-main p')].find(el => el.getBoundingClientRect().top > 100)!
+        return { text: p.textContent, top: Math.round(p.getBoundingClientRect().top) }
+      })
+    const before = await inView()
     await card.click()
-    await until('the block in view', async () =>
-      (await block.evaluate(el => {
-        const r = el.getBoundingClientRect()
-        return r.top >= 0 && r.top < innerHeight / 2
-      })) || null,
+    const docked = page.locator('[id="task-window:faster"][data-wp-docked]:popover-open')
+    await docked.waitFor({ state: 'visible' })
+    assert.equal(await page.locator('[id="task-window:faster"]').count(), 1, "the block's window, no other")
+    assert.equal(await block.locator('[id="task-window:faster"]').count(), 1, 'docked from its place in the block')
+    await until('the address says so', async () => (await page.evaluate(() => location.search)) === '?dock=task:faster' || null)
+    await still()
+    const after = await page.evaluate(
+      ({ text }) => {
+        const p = [...document.querySelectorAll('#wp-main p')].find(el => el.textContent === text)!
+        return { text, top: Math.round(p.getBoundingClientRect().top) }
+      },
+      { text: before.text },
     )
-    assert.equal(await page.evaluate(() => location.hash), '#tasklist:faster')
-    assert.equal(await page.evaluate(() => history.length), steps, 'replaced, no step for Back')
-    await until('the card hidden again', async () => !(await card.isVisible()) || null)
-    assert.equal(await page.locator('[id="task-window:faster"][data-wp-docked]').count(), 0, 'nothing docked')
+    assert.ok(Math.abs(after.top - before.top) <= 2, `the page did not scroll (${JSON.stringify({ before, after })})`)
+    assert.equal(await page.evaluate(() => location.hash), '')
+    // its close button puts it back in the block
+    await docked.locator(':scope > .wp-window-bar .wp-dock-close').click()
+    await until('undocked', async () => (await win.getAttribute('data-wp-docked')) === null || null)
 
     // a re-plan is drawn too, the ticks carried over
     write('plan.md', PLAN.replace('- [ ] Measure again', '- [ ] Measure again\n- [ ] Write it up').replace(/- \[ \] (Baseline|Setup in-process)/g, '- [x] $1'))

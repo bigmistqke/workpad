@@ -10,6 +10,9 @@ What changed for you in each release: as the person reading pages, and as the ag
   as its steps are ticked. Its card in the corner shows only while the block is scrolled out of view,
   and a click on the card goes back to it. It docks and maximizes as a chat does, and a `#task:<id>` link
   goes to it. Docked, it opens with the step it's on in the middle of the dock.
+- **A task list has a chat:** under its steps, in the page, docked and maximized (never in the corner card), an
+  ordinary chat named `task-<id>` that everyone following the page gets. A click on the corner card docks the
+  task list instead of scrolling to it.
 - **The overview's cards read in lines:** when a page was updated and where it lives sit on two lines,
   no `·` between them; a running task list shows its bar and title on top, its count and current
   step under it.

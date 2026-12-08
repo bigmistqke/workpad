@@ -36,6 +36,11 @@ export interface ChatProps {
    * else a length, that box. Only on the page: docked, the dock's panel scrolls it as any other
    */
   height: string | null
+  /**
+   * Drawn as a band across the window it is in, its title a speech bubble, as a form's chat is
+   * (`form` is one too): a task list's chat, under its steps (plugins/task, `band="true"`)
+   */
+  band?: boolean
 }
 
 /**
@@ -54,6 +59,7 @@ const thread: Block<ChatProps> = {
     form: (ctx as DirectiveContext).attrs.form || null,
     choices: ((ctx as DirectiveContext).attrs.choices ?? '').split(' ').filter(Boolean),
     height: (ctx as DirectiveContext).attrs.height || null,
+    band: (ctx as DirectiveContext).attrs.band === 'true',
   }),
   html: () => '',
   client: 'client.js',

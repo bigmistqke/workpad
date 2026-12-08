@@ -28,7 +28,10 @@ import {
   isOverdue,
   taskListsOf,
   running,
+  chatOf,
+  isTaskId,
 } from './state.ts'
+import { isQuestionName } from '../../src/status.ts'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 const T0 = Date.parse('2026-12-01T12:00:00.000Z')
@@ -51,6 +54,12 @@ test('task: a count is n/total, separators allowed; anything else is none', () =
   assert.equal(parseCount('287'), null)
   assert.equal(parseCount('1/0'), null)
   assert.equal(parseCount('captures 3/4 done'), null)
+})
+
+test("task: a task list's chat is task-<id>, always a chat's name (no colon)", () => {
+  assert.equal(chatOf('faster'), 'task-faster')
+  for (const id of ['faster', 'a_b-1', 'X'])
+    assert.ok(isTaskId(id) && isQuestionName(chatOf(id)) && !chatOf(id).includes(':'), id)
 })
 
 test('task: a duration is h, m and s, a bare number minutes', () => {

@@ -25,7 +25,7 @@ import {
   type DirectiveContext,
   type Plugin,
 } from '@bigmistqke/workpad'
-import { appendEvent, handle, handledIds, read } from '@bigmistqke/workpad/log'
+import { appendEvent, chatNew, handle, handledIds, read } from '@bigmistqke/workpad/log'
 import { builtinPublic } from '../../src/package.ts'
 import { route } from '../../src/routes.ts'
 import {
@@ -36,6 +36,8 @@ import {
   STALE,
   STALE_AFTER,
   UPDATE,
+  CHAT_SOURCE,
+  chatOf,
   ended,
   isTaskId,
   keyOf,
@@ -300,6 +302,9 @@ export default function task(options: TaskOptions = {}): Plugin {
           if (problems.length)
             throw new Error(`nothing appended; the plan of ${id}:\n${problems.map(p => `  ${p}`).join('\n')}`)
           appendEvent(ctx.eventsFile, { page, type: PLAN, data: { id, text: source } }, 'cli', ctx.agent)
+          // its chat's birth, once (state.ts chatOf): drawn by the task list's window, not the page's
+          // markdown, so it is never gone from the page (plugins/chat)
+          chatNew(ctx.eventsFile, page, [chatOf(id)], CHAT_SOURCE, ctx.agent)
           const { n, total } = taskOf(read(ctx.eventsFile).events, page, id)!
           console.log(
             `${before ? 'replanned' : 'planned'} ${id} on ${page}: ${n} / ${total} ticked. \`workpad task log ${page} ${id} "<note>"\` shows it, counted from it; \`workpad task tick ${page} ${id} "<title>" --reflection -\` ticks a step`,

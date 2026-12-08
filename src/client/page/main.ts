@@ -557,10 +557,13 @@ const mount: PluginMount = async (root: HTMLElement, handle: PageHandle, coreApi
 
   themeToggle(root)
   setInterval(tickTimes, 15000)
-  // islands rendered later (after async loading inside a component) still get mounted
+  // islands rendered later (after async loading inside a component) still get mounted; anywhere in
+  // the reading area, beside the content too (a plugin's window kept there, as a task list's docked
+  // one with its chat, plugins/task)
+  const area = main.closest<HTMLElement>('.wp-body') ?? main
   new MutationObserver(() => {
-    if (main.querySelector('[data-wp-island]:not([data-wp-mounted])')) mountIslands()
-  }).observe(main, { childList: true, subtree: true })
+    if (area.querySelector('[data-wp-island]:not([data-wp-mounted])')) mountIslands(area)
+  }).observe(area, { childList: true, subtree: true })
 
   handle.onChange(() => refresh())
   // the overview shows when pages were last answered
