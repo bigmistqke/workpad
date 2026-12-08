@@ -269,9 +269,10 @@ docks its steps in a window, with the task list's chat under them.
    "Reviewed and merged", for yourself when an agent does the rest.
 2. **Log it at once**: `workpad task log <file> <id> "started" --eta 30m`.
    A planned task list shows nowhere until its first log or tick.
-3. **Move it as you go, never at the end.** A `task log` line when a step
-   starts and every few minutes in a long one; a tick the moment a step is
-   done: `workpad task tick <file> <id> "<title>" --reflection -`, a line
+3. **Move it as you go, never at the end.** A `task log` line the moment
+   you start each step, and every few minutes in a long one; one tick per
+   command, the moment that step is done, before you start the next (never
+   two ticks in one command or one turn): `workpad task tick <file> <id> "<title>" --reflection -`, a line
    each for **Happened:** and **Next:**, with **Why different:** between
    them only when the step didn't go as planned. Several steps ticked
    together afterwards tell the reader nothing while it ran.
@@ -293,7 +294,7 @@ worktree:
 Track your work on the board as you go, not at the end:
 - when you start a step, and every ~5 minutes in a long one:
   workpad -C <project> task log <file> <id> "<what you're doing>" --eta 20m
-- the moment a step is done (never several at once afterwards):
+- the moment a step is done, one tick per command, before the next step's log:
   workpad -C <project> task tick <file> <id> "<step title>" --reflection - <<'EOF'
   **Happened:** …
   **Next:** …
