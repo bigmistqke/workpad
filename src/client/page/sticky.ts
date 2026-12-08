@@ -6,33 +6,52 @@
 // again when a details opens or closes, the window resizes, or the page updates. The header's height
 // is the page's too (--wp-nav-height). Closing a details by
 // its title while the title is stuck (its start is above the view) scrolls back to it, so the
-// reader lands at the title, not somewhere far below where the content was. A window's fold
-// (.wp-fold, its bar the summary: page/window.ts) is none of these: its bar sticks its own way, or not.
+// reader lands at the title, not somewhere far below where the content was. A window's bar (.wp-window-bar;
+// a fold's (.wp-fold, page/window.ts) is the summary, and no title of the page) sticks the same way, stacked
+// with the summaries and bars of what is around it, until its window is out of view.
 
 /** A details whose summary is a title of the page: not a window's fold. */
 const TITLED = 'details:not(.wp-fold)'
+/** A window that sticks its bar: not one docked (in the dock's popover) or maximized (its bar is at the top already). */
+const WINDOW = '.wp-window:not([data-wp-docked], [data-wp-maximized])'
+/** Where a window's bar is: its own, in its fold (a form's, a chat's), or in its decided card. */
+const BARS = ':scope > .wp-window-bar, :scope > .wp-fold > .wp-window-bar, :scope > .wp-folded > .wp-window-bar'
+
+/** What scrolls an element by itself, a window's body that does: else the page (null). */
+function scrollerOf(el: Element): HTMLElement | null {
+  for (let b = el.closest<HTMLElement>('.wp-window-body'); b; b = b.parentElement?.closest<HTMLElement>('.wp-window-body') ?? null) {
+    if (!/^(visible|clip)$/.test(getComputedStyle(b).overflowY)) return b
+  }
+  return null
+}
+
+/** The bar of what sticks (a details' summary, a window's bar). */
+const barOf = (el: HTMLElement) =>
+  el.matches('.wp-window') ? el.querySelector<HTMLElement>(BARS) : el.querySelector<HTMLElement>(':scope > summary')
 
 function place(body: HTMLElement) {
   const nav = document.querySelector<HTMLElement>('.wp-nav')
   document.documentElement.style.setProperty('--wp-nav-height', `${nav ? nav.getBoundingClientRect().height : 0}px`)
-  for (const summary of body.querySelectorAll<HTMLElement>(`${TITLED} > summary`)) {
-    // the summaries around it, within what scrolls it: the page, or a window's body (which sticks
-    // its summaries from its own top: base.css, --wp-sticky-base)
-    const scroller = summary.closest('.wp-window-body')
+  for (const owner of body.querySelectorAll<HTMLElement>(`${TITLED}, ${WINDOW}`)) {
+    const bar = barOf(owner)
+    if (!bar || (owner instanceof HTMLDetailsElement && !owner.open)) continue
+    // what sticks around it, within what scrolls it: the page, or a window's body (which sticks its
+    // bars and summaries from its own top: base.css, --wp-sticky-base)
+    const scroller = scrollerOf(owner)
     let top = 0,
       depth = 0
     for (
-      let d = summary.parentElement!.parentElement?.closest<HTMLDetailsElement>(TITLED);
+      let d = owner.parentElement?.closest<HTMLElement>(`${TITLED}[open], ${WINDOW}`);
       d && body.contains(d) && (!scroller || scroller.contains(d));
-      d = d.parentElement?.closest<HTMLDetailsElement>(TITLED)
+      d = d.parentElement?.closest<HTMLElement>(`${TITLED}[open], ${WINDOW}`)
     ) {
-      const outer = d.querySelector<HTMLElement>(':scope > summary')
-      if (outer && d.open) top += outer.getBoundingClientRect().height
+      const outer = barOf(d)
+      if (outer) top += outer.getBoundingClientRect().height
       depth++
     }
-    summary.style.setProperty('--wp-sticky-inset', `${top}px`)
-    // an inner summary that scrolls away goes under the ones around it, all under the header
-    summary.style.setProperty('--wp-sticky-z', String(Math.max(1, 4 - depth)))
+    bar.style.setProperty('--wp-sticky-inset', `${top}px`)
+    // an inner bar that scrolls away goes under the ones around it, all under the header
+    bar.style.setProperty('--wp-sticky-z', String(Math.max(1, 4 - depth)))
   }
 }
 
@@ -42,7 +61,7 @@ function keepTitle(e: MouseEvent) {
   const details = summary?.parentElement
   if (!summary || !(details instanceof HTMLDetailsElement) || !details.matches(TITLED) || !details.open) return
   // where it is held: its sticky top, from the top of what scrolls it (a window's body, or the page)
-  const scroller = summary.closest<HTMLElement>('.wp-window-body')
+  const scroller = scrollerOf(summary)
   const top = (parseFloat(getComputedStyle(summary).top) || 0) + (scroller ? scroller.getBoundingClientRect().top : 0)
   // stuck: the details starts above where its title is held
   if (details.getBoundingClientRect().top >= top - 1) return
