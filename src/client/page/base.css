@@ -1336,13 +1336,12 @@ form[data-wp-just-sent] .wp-folded-how {
   gap: var(--space-sm);
   min-width: 0;
 }
+/* the option picked, as the page writes it: body text, all of it, as the deciding message */
 .wp-folded-choice {
-  font: 600 calc(var(--text-size) * 1.1) / 1.4 var(--serif);
+  font: var(--text-size) / var(--line-height) var(--serif);
   color: var(--text);
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .wp-folded-choice[hidden],
 .wp-folded-message[hidden] {

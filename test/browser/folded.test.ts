@@ -80,8 +80,17 @@ test(
       await box.locator('.wp-folded-text').textContent(),
       'because it ships together with the font and density fix in the same build',
     )
-    const size = (sel: string) => box.locator(sel).evaluate(el => parseFloat(getComputedStyle(el).fontSize))
-    assert.ok((await size('.wp-folded-choice')) > (await size('.wp-folded-question')), 'the answer is the large part')
+    // the answer as the page writes it: body text, as the deciding message is, not bold
+    const style = (sel: string) =>
+      box.locator(sel).evaluate(el => {
+        const s = getComputedStyle(el)
+        return [s.fontSize, s.fontWeight, s.fontFamily]
+      })
+    const body = await page.locator('p').first().evaluate(el => {
+      const s = getComputedStyle(el)
+      return [s.fontSize, s.fontWeight, s.fontFamily]
+    })
+    assert.deepEqual(await style('.wp-folded-choice'), body, 'the answer is body text')
     // nothing else of the form: no options, no messages, the window hidden
     assert.ok(await form.locator('input[value="Yes, build it"]').isHidden())
     assert.ok(await form.locator('.wp-chat-window').isHidden(), 'no messages in the box')

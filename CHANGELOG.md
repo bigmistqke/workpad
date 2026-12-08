@@ -6,6 +6,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **A finished question shows the picked option as body text,** whole, as a deciding chat message shows, not as a
+  larger bold line.
 - **A message no agent received has its own pill** on the overview, a clock, linking to it; the ☑ pill counts
   only your open questions, and a page where only such messages wait sits in Active, not "Waiting for you".
 - **A toast waits while you point at it:** a toast that goes by itself (a new page, a saved answer) stays
