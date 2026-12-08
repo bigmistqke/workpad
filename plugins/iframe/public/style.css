@@ -36,3 +36,32 @@
   height: auto !important;
   resize: none;
 }
+/* a sketch among the tabs' items (or any other window's content): the window being maximized is the
+   tabs', so the sketch's own window and its frame take the height left under the bar, after
+   whatever else the item holds, which keeps its size */
+.wp-window[data-wp-maximized] > .wp-window-body:has(> .wp-tabs) {
+  display: flex;
+  flex-direction: column;
+}
+.wp-window[data-wp-maximized] > .wp-window-body > .wp-tabs {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.wp-window[data-wp-maximized] > .wp-window-body > .wp-tabs > .wp-tabs-item:has(> .wp-window > .wp-window-body > .wp-iframe-frame:only-child) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.wp-window[data-wp-maximized] .wp-tabs-item > .wp-window:has(> .wp-window-body > .wp-iframe-frame:only-child) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wp-window[data-wp-maximized] .wp-tabs-item > .wp-window > .wp-window-body:has(> .wp-iframe-frame:only-child) {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}

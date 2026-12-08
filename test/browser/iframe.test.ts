@@ -54,7 +54,9 @@ test(
     const box = async () => (await fig.boundingBox())!
     await fig.locator('[data-wp-maximize]').click()
     let r = await box()
-    assert.deepEqual([r.x, r.y, r.width, r.height], [0, 0, viewport.width, viewport.height], 'fills the window')
+    // under the page's header, as a maximized chat is
+    const nav = await page.evaluate(() => Math.round(parseFloat(document.documentElement.style.getPropertyValue('--wp-nav-height')) || 0))
+    assert.deepEqual([r.x, r.y, r.width, r.height], [0, nav, viewport.width, viewport.height - nav], 'fills the window')
     const frame = (await fig.locator('iframe').boundingBox())!
     assert.ok(frame.y + frame.height >= viewport.height - 1, 'the frame down to the bottom')
 
@@ -62,7 +64,7 @@ test(
     proj.page('f', PAGE('\nA new paragraph.\n'))
     await page.waitForSelector('text=A new paragraph.')
     r = await box()
-    assert.equal(r.height, viewport.height, 'still filling the window after an update')
+    assert.equal(r.height, viewport.height - nav, 'still filling the window after an update')
 
     await page.keyboard.press('Escape')
     r = await box()

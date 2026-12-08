@@ -66,7 +66,10 @@ test(
     const viewport = page.viewportSize()!
     await windows.nth(1).locator('[data-wp-maximize]').click()
     const r = (await windows.nth(1).boundingBox())!
-    assert.deepEqual([r.x, r.y, r.width, r.height], [0, 0, viewport.width, viewport.height])
+    // under the page's header, as a maximized chat is
+    const nav = await page.evaluate(() => Math.round(parseFloat(document.documentElement.style.getPropertyValue('--wp-nav-height')) || 0))
+    assert.ok(nav > 0, 'the page has a header')
+    assert.deepEqual([r.x, r.y, r.width, r.height], [0, nav, viewport.width, viewport.height - nav])
     await page.keyboard.press('Escape')
     assert.ok((await windows.nth(1).boundingBox())!.height < 300)
     assert.deepEqual(

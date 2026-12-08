@@ -2760,7 +2760,7 @@ form.wp-window > .wp-fold,
    margin is !important: the page indents its blocks with a rule more specific than any here */
 .wp-window[data-wp-maximized] {
   position: fixed;
-  inset: 0 0 var(--wp-inset-bottom, 0px) 0;
+  inset: var(--wp-nav-height, 0px) 0 var(--wp-inset-bottom, 0px) 0;
   z-index: var(--layer-window);
   margin: 0 !important;
   border-radius: 0;

@@ -41,7 +41,8 @@ test('iframe: a file beside the pages that changes loads again in its frame, wit
   const otherFrame = () => frames().find(f => f.url().endsWith('/other.html'))!
   await otherFrame().evaluate(() => ((window as any).__kept = true))
   await page.locator('div.wp-window:not(.wp-chat-window) [data-wp-maximize]').click()
-  const filling = async () => (await page.locator('div.wp-window:not(.wp-chat-window)').boundingBox())!.height === page.viewportSize()!.height
+  const filling = async () => Math.round((await page.locator('div.wp-window:not(.wp-chat-window)').boundingBox())!.height) ===
+    page.viewportSize()!.height - (await page.evaluate(() => Math.round(parseFloat(document.documentElement.style.getPropertyValue('--wp-nav-height')) || 0)))
   assert.ok(await filling(), 'the window fills the browser')
 
   // the agent rewrites the file, in a burst
