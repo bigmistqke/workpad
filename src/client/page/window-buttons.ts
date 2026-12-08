@@ -93,6 +93,18 @@ export function applyWindowButtons() {
 }
 
 export function trackWindowButtons(api: Api) {
+  // A `--dock` is marked on the window it is sent to (`data-wp-dock-asked`), for the dock plugin to
+  // take when it mounts: its browser module loads after the page, and a ↘ pressed before then would
+  // be lost. The dock, once mounted, takes the mark off as it takes the command (plugins/dock). The
+  // core cannot name the window as the dock does (its key), so it only marks it. Capture: a command
+  // does not bubble.
+  document.addEventListener(
+    'command',
+    e => {
+      if ((e as CommandEvent).command === '--dock') (e.target as Element | null)?.setAttribute?.('data-wp-dock-asked', '')
+    },
+    { capture: true },
+  )
   // one pass for what a batch of changes brought (a window drawn), not one for each node
   let queued = false
   const queue = () => {

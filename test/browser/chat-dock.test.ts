@@ -160,17 +160,7 @@ test('↖ in the docked window takes the chat back to the page and goes to it; i
   await page.goto(proj.url('q'))
   const win = page.locator('form[name=pick] .wp-chat-window')
   await until('its message', () => win.locator('.wp-chat-message').count())
-  // the ↘ is on the page (copied into the bar) before the dock plugin's script has mounted and taken
-  // its `--dock`: a press then goes nowhere. Press again until it docks, never once it has (it would undock)
-  await until(
-    'docked',
-    async () => {
-      if (await docked(page)) return true
-      await win.locator('[data-wp-dock]').click()
-      return null
-    },
-    20000,
-  )
+  await win.locator('[data-wp-dock]').click()
   const panel = page.locator(DOCKED)
   await panel.waitFor({ state: 'visible' })
   const size = (sel: string) =>
@@ -371,5 +361,36 @@ test('the dock opens at the newest message and keeps to it, unless the reader sc
   await until('one more', () => page.locator(`${DOCKED} .wp-chat-message`, { hasText: 'one more' }).count())
   await still()
   assert.equal(await scroller.evaluate(s => s.scrollTop), 0, 'reading back: not moved')
+  assert.deepEqual(errors, [])
+})
+
+test('a ↘ pressed before the dock plugin has mounted docks the chat once it has', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { q: '# Q\n\n:::chat{name=early}\n:::\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  say(proj, 'q', 'early', 'Docked before the dock was there.')
+  // the dock plugin's script held back until the ↘ has been pressed
+  let release!: () => void
+  const held = new Promise<void>(resolve => (release = resolve))
+  await page.route(/\/plugins\/dock\/public\/client\.js/, async route => {
+    await held
+    await route.continue()
+  })
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto(proj.url('q'), { waitUntil: 'commit' })
+  const win = page.locator('.wp-chat-window').first()
+  await until('its message', () => win.locator('.wp-chat-message').count())
+  await win.locator('[data-wp-dock]').click()
+  assert.equal(await docked(page), '', 'nothing to dock it yet')
+  release()
+  await page.locator(DOCKED).waitFor({ state: 'visible' })
+  assert.equal(await docked(page), 'early')
+  assert.ok(page.url().includes('dock=chat:early'), 'in the address')
+  // mounted: a press undocks, it does not dock twice
+  await page.locator(DOCKED).locator('.wp-dock-close').click()
+  assert.equal(await docked(page), '')
   assert.deepEqual(errors, [])
 })

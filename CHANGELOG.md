@@ -8,6 +8,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 - **A maximized chat stays under the header when the page changes.** Since 0.23.0, something added
   to the page above it pushed it down.
+- **A ↘ pressed right after a page loads docks the chat,** once the dock has loaded; before, it
+  did nothing.
 
 ## 0.24.0
 

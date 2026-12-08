@@ -59,6 +59,9 @@ let path = new Set<HTMLElement>()
 const DOCKABLE = '[data-wp-dockable]'
 const windows = () => [...main.querySelectorAll<HTMLElement>(DOCKABLE)]
 
+// what the page marks a window with that a `--dock` was sent to before this mounted (window-buttons.ts)
+const ASKED = 'data-wp-dock-asked'
+
 // the id the page gives a window that has none, for a button to name it (window-buttons.ts
 // `windowId`): not the window's own, and not the same after a reload
 const GIVEN_ID = /^wp-window-\d+$/
@@ -185,6 +188,13 @@ const mount: PluginMount = (root, page, core) => {
   main = root.closest<HTMLElement>('.wp-body') ?? root.querySelector<HTMLElement>('.wp-body') ?? root
   api = core
   current = stored()
+  // a ↘ pressed before this mounted: docked as it would have been, and in the address as `?dock=` is
+  const asked = windows().find(w => w.hasAttribute(ASKED))
+  for (const w of windows()) w.removeAttribute(ASKED)
+  if (asked) {
+    current = keyOf(asked)
+    store(current)
+  }
   place = document.createElement('div')
   place.innerHTML =
     '<button type="button" class="wp-window-bar wp-dock-place-bar" title="In the dock: bring it back">' +
@@ -227,6 +237,8 @@ const mount: PluginMount = (root, page, core) => {
     e => {
       const win = e.target as HTMLElement
       const { command } = e as CommandEvent
+      // asked of it, so no longer waiting for it (the page marks a `--dock`, for a dock not mounted yet)
+      win.removeAttribute?.(ASKED)
       if (!win.matches?.(DOCKABLE)) return
       const here = !!current && keyOf(win) === current
       if (command === '--dock') return here ? undock() : dock(keyOf(win))
