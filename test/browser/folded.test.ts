@@ -124,7 +124,7 @@ test(
     await shoot(page, 'form-done-answered', 'form[name=go]')
 
     // the agent writes: nothing opens, the bar and the bar's pill count it, with the same look
-    say(proj, 'f', 'go', 'building it now')
+    const agentMessage = say(proj, 'f', 'go', 'building it now')
     const barBadge = bar.locator('.wp-unread-badge')
     await until('counted', async () => ((await barBadge.isVisible()) && (await barBadge.textContent()) === '1') || null)
     const pill = page.locator('#wp-bar [data-pill=unread]')
@@ -153,6 +153,8 @@ test(
     assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-folded')), 'the form stays decided')
     assert.equal(await docked(page), '', 'nothing docked')
     await until('read there', async () => (await win.locator('.wp-unread-badge').count()) === 0 || null)
+    // reading it sets its seen flag, sent a moment after: in the log before the count below is taken
+    await until('its seen flag in the log', () => proj.events().find(e => e.type === 'workpad:flag' && e.data.ids.includes(agentMessage.id)))
     await shoot(page, 'form-done-chat-open')
     // its own bar folds it again
     await win.locator('.wp-window-bar').click({ position: { x: 20, y: 10 } })
