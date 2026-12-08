@@ -2348,7 +2348,7 @@ a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-t
   flex-direction: column;
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--surface);
+  background: var(--bg);
   color: var(--text);
   box-shadow: var(--shadow-pop);
   font: 0.8125rem / var(--ui-line-height) var(--sans);
