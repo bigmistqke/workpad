@@ -247,6 +247,9 @@ const browserSet = (el: Element, name: string) =>
  */
 const readerSet = (el: Element, name: string) => name === 'open' && el.matches('details.wp-fold')
 
+/** What the server writes on an island (markdown.ts) that makes an element one, and the page's own mark that it mounted. */
+const ISLAND_ATTRIBUTES = ['data-wp-island', 'data-wp-key', 'data-wp-quiet', 'data-wp-mounted']
+
 /** A top-level block with no id in it (a paragraph, a list, a code block): idiomorph pairs it by place. */
 const plain = (el: Element) => !el.id && !el.querySelector('[id]')
 
@@ -408,6 +411,10 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
             return false
           }
           disposeWithin(from)
+          // it is patched into something else (a grid, say) and stops being an island: what made it
+          // one goes, or browserSet would keep it (quiet and keyed, its forms gone, unjudged for
+          // news) on the element of the new render
+          for (const name of ISLAND_ATTRIBUTES) from.removeAttribute(name)
         }
         if (FIELD(from)) {
           if (from === document.activeElement) return false

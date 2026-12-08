@@ -10,6 +10,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   to the page above it pushed it down.
 - **A ↘ pressed right after a page loads docks the chat,** once the dock has loaded; before, it
   did nothing.
+- **A grid of forms no longer goes missing from an open page** when a change puts a form above it;
+  before, its forms were gone until the next change, and then came back without a new marker.
 
 ## 0.24.0
 

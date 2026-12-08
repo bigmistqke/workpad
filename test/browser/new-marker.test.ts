@@ -174,6 +174,18 @@ test('new marker: a new form card stays marked when a form put in above takes it
   assert.deepEqual(problems(await runPage(edits, undefined, 480)), [])
 })
 
+test('new marker: a form put into the grid above does not turn the forms grid into a quiet island', { timeout: 60000 }, async () => {
+  // the fuzz test's seed 820289, 480px: a form card first in the first grid renames the forms
+  // below, and the update patched the page's island (a chat's) into the forms' grid, which kept its
+  // island attributes: quiet, its forms gone and unjudged; a paragraph copied above brought them
+  // back, as news
+  const edits = [
+    { op: 'card-insert', a: 772, b: 558, text: 'bravo 5', kind: 'list' },
+    { op: 'block-dup', a: 997, b: 707, text: 'lima 11', kind: 'h' },
+  ]
+  assert.deepEqual(problems(await runPage(edits, undefined, 480)), [])
+})
+
 test('new marker: a marked copy of a card edited leaves its seen original unmarked', { timeout: 60000 }, async () => {
   // the fuzz test's seed 16, 480px: the grid of cards copied (its cards marked), then the copy's
   // "Card two" edited: the mark goes with the edit, and the original, seen, stays unmarked
