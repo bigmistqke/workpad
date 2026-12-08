@@ -14,7 +14,7 @@ What changed for you in each release: as the person reading pages, and as the ag
   goes to it. Docked, it opens with the step it's on in the middle of the dock.
 - **A task list has a chat:** under its steps, in the page, docked and maximized (never in the corner card), an
   ordinary chat named `task-<id>` that everyone following the page gets. A click on the corner card docks the
-  task list instead of scrolling to it.
+  task list instead of scrolling to it. Its progress line runs right under the window's bar.
 - **The overview's cards read in lines:** when a page was updated and where it lives sit on two lines,
   no `·` between them; a running task list shows its bar and title on top, its count and current
   step under it.

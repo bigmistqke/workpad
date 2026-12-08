@@ -42,7 +42,7 @@ On its page it is a small card in the corner's stack, like a toast, of two
 lines. The first has its title (its plan's first heading, else its id) and
 how long ago it moved; the second the count (`2/6`) and the step it is on.
 Done, it says ✓ and that every step is done; failed, ✗ and the step it
-stopped at with the note. Its bar is a thin line along the bottom. It is
+stopped at with the note. Its bar is a thin line right under its title bar. It is
 there while the work runs; an ended one, done or failed, gets a ✕ and
 stays until the reader clicks it. A click on the card docks its window,
 and again undocks it (on a page with its block, the block's own window). `workpad status` lists the running ones, and the
@@ -52,7 +52,7 @@ line opens the page with its window docked
 
 **The block.** `::tasklist{id=<id>}`, on a line of its own, shows the page's
 task list `id` in place: drawn as its window is (below), its title in the
-bar, its steps under it and its progress line along the bottom, and live as
+bar, its steps under it and its progress line right under the bar, and live as
 it is planned, ticked and moved. The text only says *where*: the plan and
 its ticks stay events, so a tick or a re-plan never touches the page's
 file. An id with no plan yet shows a quiet line until `workpad task new`

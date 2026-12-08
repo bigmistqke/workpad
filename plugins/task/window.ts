@@ -50,7 +50,7 @@ const drawnFrom = (api: Api, id: string) =>
 
 /**
  * Task list `id` drawn as a window: its title in the bar, its plan as it is read in the body (without
- * the heading the title comes from), and its progress line along its bottom edge (`line`). `draw`
+ * the heading the title comes from), and its progress line directly under its bar (`line`). `draw`
  * draws it again when its events changed since; `empty` is what its body holds while it has no plan.
  * The docked window and the block are each one; the block's (`inPlace`) is the one the address docks
  * and maximizes, with the buttons for both.
@@ -134,14 +134,14 @@ export function taskListWindow(api: Api, id: string, empty = '', inPlace = false
     else centred = false
   }).observe(win, { attributes: true, attributeFilter: ['data-wp-docked'] })
 
-  /** The progress line along its bottom edge, as thin as the card's (`barOf`); none without one. */
+  /** The progress line directly under its bar, as thin as the card's (`barOf`); none without one. */
   function line(bar: ToastBar | undefined) {
     let el = win.querySelector<HTMLElement>(':scope > .wp-toast-bar')
     if (!bar) return void el?.remove()
     if (!el) {
       el = Object.assign(document.createElement('span'), { className: 'wp-toast-bar' })
       el.append(document.createElement('span'))
-      win.append(el)
+      win.querySelector(':scope > .wp-window-bar')!.after(el)
     }
     el.dataset.tone = bar.tone ?? 'accent'
     el.toggleAttribute('data-indeterminate', bar.value == null)
@@ -242,7 +242,7 @@ export function taskWindows(
     else show(id)
   }
 
-  /** The card's progress line, along the bottom edge of task list `id`'s window while it is open. */
+  /** The card's progress line, directly under the bar of task list `id`'s window while it is open. */
   function line(id: string, bar: ToastBar | undefined) {
     if (open?.id === id) open.line(bar)
   }

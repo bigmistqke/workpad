@@ -67,6 +67,36 @@ const chatUnderSteps = (win: Locator) =>
     return { after, below: c.top >= b.bottom - 1, visible: c.height > 0 && c.top < innerHeight && c.bottom > 0 }
   })
 
+/**
+ * How the chat's band and the progress line sit in the window, in px: how far the band is from the
+ * window's inner edges (inside its border) left, right and below, and how far the line is under the
+ * bar. All 0: the band across the window and down to its edge, as a form's chat at a form's foot; the
+ * line directly under the bar.
+ */
+const fit = (win: Locator) =>
+  win.evaluate(el => {
+    const band = el.querySelector<HTMLElement>(':scope > .wp-task-chat .wp-chat-window')
+    const bar = el.querySelector(':scope > .wp-window-bar')
+    const line = el.querySelector(':scope > .wp-toast-bar')
+    if (!band || !bar || !line) return null
+    const w = el.getBoundingClientRect()
+    const style = getComputedStyle(el)
+    const inner = {
+      left: w.left + parseFloat(style.borderLeftWidth),
+      right: w.right - parseFloat(style.borderRightWidth),
+      bottom: w.bottom - parseFloat(style.borderBottomWidth),
+    }
+    const b = band.getBoundingClientRect()
+    const round = (n: number) => Math.round(n * 2) / 2 || 0
+    return {
+      left: round(b.left - inner.left),
+      right: round(inner.right - b.right),
+      below: round(inner.bottom - b.bottom),
+      line: round(line.getBoundingClientRect().top - bar.getBoundingClientRect().bottom),
+    }
+  })
+const FLUSH = { left: 0, right: 0, below: 0, line: 0 }
+
 test("tasklist chat: under the steps in the block, docked and maximized; a message sent docked is the page's chat:message", { timeout: 90000 }, async t => {
   const { proj, page, errors } = await withTasklist(t)
   await page.goto(proj.url('goldens'))
@@ -82,6 +112,8 @@ test("tasklist chat: under the steps in the block, docked and maximized; a messa
   assert.equal(await chat.getAttribute('data-wp-dockable'), '', 'dockable, as any chat')
   assert.equal(await page.locator(`[id="chat:${CHAT}"]`).count(), 1, `#chat:${CHAT} reaches it`)
   await shot(page, 'tasklist-chat-block')
+  // the band as a form's at its foot, the line under the bar
+  assert.deepEqual(await until('drawn', () => fit(win)), FLUSH, 'in the block')
 
   // docked: the chat comes along, under the steps
   await win.locator(':scope > .wp-window-bar [data-wp-dock]').click()
@@ -94,6 +126,7 @@ test("tasklist chat: under the steps in the block, docked and maximized; a messa
   })
   await still()
   await shot(page, 'tasklist-chat-docked')
+  assert.deepEqual(await fit(docked), FLUSH, 'docked')
 
   // a message sent there is a chat:message of the task list's chat, on the page
   const box = docked.locator('.wp-chat-input textarea')
@@ -120,6 +153,7 @@ test("tasklist chat: under the steps in the block, docked and maximized; a messa
     visible: true,
   })
   await shot(page, 'tasklist-chat-maximized')
+  assert.deepEqual(await fit(win), FLUSH, 'maximized')
   assert.equal(await page.locator('.wp-chats-gone').count(), 0, 'not listed as a chat gone from the page')
   assert.deepEqual(errors, [])
 })
@@ -164,6 +198,7 @@ test('tasklist chat: never in the corner card; the window the card docks without
   assert.equal(await chat.getAttribute('data-title'), 'Faster tests')
   await still()
   await shot(page, 'tasklist-chat-card-docked')
+  assert.deepEqual(await until('drawn', () => fit(docked)), FLUSH, "the card's window")
   assert.equal(await card.locator('.wp-chat-window, .wp-chat').count(), 0, 'still none in the card')
 
   // a message sent there is the page's chat:message of the task list's chat, shown in it

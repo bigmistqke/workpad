@@ -5,11 +5,8 @@
   display: none;
 }
 
-/* the ::tasklist block (block.ts): the task list's window in place on the page, its progress line
-   along its bottom edge as on the docked one; a quiet line while it has no plan yet */
-.wp-tasklist .wp-task-window:not([data-wp-maximized]) {
-  position: relative;
-}
+/* the ::tasklist block (block.ts): the task list's window in place on the page; a quiet line while
+   it has no plan yet */
 .wp-tasklist-empty {
   font-family: var(--sans);
   font-size: 0.9em;
@@ -21,10 +18,15 @@
   border-color: color-mix(in srgb, var(--accent) 25%, var(--border));
 }
 
-/* the card's progress line along the docked window's bottom edge, as thin as the card's (window.ts);
-   the window clips it to its rounded corners */
-.wp-task-window[data-wp-docked] {
-  overflow: hidden;
+/* the progress line (window.ts `line`), the card's: in every window of the task list (in the block,
+   docked, maximized) directly under its bar, across the window, as thin as the card's */
+.wp-task-window > .wp-toast-bar {
+  position: relative;
+  inset: auto;
+  display: block;
+  flex: none;
+  height: 2px;
+  border-radius: 0;
 }
 
 /* a ticked step's "How it went" in the window (tasks.ts windowTextOf): shown, smaller than the step,

@@ -70,13 +70,14 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   assert.ok(await docked.locator('.wp-dock-close').isVisible(), 'its ✕')
   assert.equal(await docked.locator('.wp-dock-goto').isVisible(), false, 'no ↖')
   assert.equal(await page.locator('.wp-dock-place').isVisible(), false, 'no place on the page')
-  // its card marked docked, and the card's progress line along the window's bottom edge
+  // its card marked docked, and the card's progress line directly under the window's bar
   await until('the card marked docked', async () => ((await card.getAttribute('data-task-docked')) === '' ? true : null))
   const edges = await docked.evaluate(w => {
     const line = w.querySelector(':scope > .wp-toast-bar')
-    return line && { line: line.getBoundingClientRect().bottom, win: w.getBoundingClientRect().bottom }
+    const bar = w.querySelector(':scope > .wp-window-bar')
+    return line && bar && { line: line.getBoundingClientRect().top, bar: bar.getBoundingClientRect().bottom }
   })
-  assert.ok(edges && Math.abs(edges.line - edges.win) < 2, `the line at the window's bottom (${JSON.stringify(edges)})`)
+  assert.ok(edges && Math.abs(edges.line - edges.bar) < 1, `the line under the window's bar (${JSON.stringify(edges)})`)
   // a link to the task list still names its toast, not the window
   assert.equal(await page.locator('[id="task:faster"]').count(), 0)
 
