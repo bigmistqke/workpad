@@ -126,7 +126,8 @@ const CORNER_STYLE =
   '.wp-toasts[data-wp-under-dock]{visibility:hidden;pointer-events:none}' +
   '.wp-toasts{position:fixed;left:16px;bottom:calc(16px + var(--wp-inset-bottom,0px));transition:bottom .2s ease;z-index:25;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100vw - 32px)}.wp-toasts:empty{display:none}@media(prefers-reduced-motion:reduce){.wp-toasts{transition:none}}' +
   '.wp-toast{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;-webkit-user-select:none;padding:5px 14px;border-radius:99px;font:600 .8rem/1.4 var(--sans,system-ui,sans-serif);background:var(--accent,#1d5bbf);color:var(--accent-text,#fff);border:1px solid transparent;box-shadow:0 2px 10px rgb(0 0 0/.18)}' +
-  '.wp-toast[hidden]{display:none}.wp-toast[data-kind=warn]{background:var(--warn,#6b4fc0)}.wp-toast[data-kind=alert]{background:var(--bad,#c4352b);color:#fff}' +
+  // hidden (Toast.hide), whatever its kind lays it out as (a card of two lines is a grid, below)
+  '.wp-toast[hidden]{display:none!important}.wp-toast[data-kind=warn]{background:var(--warn,#6b4fc0)}.wp-toast[data-kind=alert]{background:var(--bad,#c4352b);color:#fff}' +
   // a new page (runtime.ts `created`): as the bar's pills, its text in the accent on a mellow tint of it
   '.wp-toast[data-toast=created]{background:color-mix(in srgb,var(--accent,#1d5bbf) 20%,var(--surface,#fff));color:var(--accent,#1d5bbf)}' +
   // where an agent scrolled the page to, lit up a moment
