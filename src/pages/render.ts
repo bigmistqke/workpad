@@ -127,8 +127,8 @@ function pageList(pages: PagesPage['pages'], base: string) {
             >`
           }
           <span class="wp-meta"
-            ><code>${p.id}</code> · edited
-            ${time(p.mtime)}${p.lastEvent && html` · last submit ${time(Date.parse(p.lastEvent))}`}</span
+            ><code>${p.id}</code><span class="wp-meta-line">edited
+            ${time(p.mtime)}${p.lastEvent && html` · last submit ${time(Date.parse(p.lastEvent))}`}</span></span
           >
         </li>`,
     )}
@@ -352,7 +352,7 @@ function documentFolders(docs: Doc[], dir: string, base: string, urlFor: (abs: s
     const { title, mtime } = byFile.get(f)!
     return html`<li data-wp-row>
       <a href="${urlFor(abs) ?? `${base}/-/${f}`}">${title}</a>
-      <span class="wp-meta">${title !== name && html`<code>${name}</code> · `}edited ${time(mtime)}</span>
+      <span class="wp-meta">${title !== name && html`<code>${name}</code>`}<span class="wp-meta-line">edited ${time(mtime)}</span></span>
     </li>`
   }
   const folder = (name: string, f: Folder): Html => {
@@ -401,7 +401,7 @@ function documentsOf(
     return html`<li data-wp-row data-order="${i}" data-updated="${mtime}" data-title="${title.toLowerCase()}">
       <a class="wp-board-title" href="${ctx.urlFor(abs) ?? `${ctx.base ?? ''}/-/${f}`}">${title}</a>
       <span class="wp-board-meta"
-        >${where !== '.' && html`<code>${where === f ? f : `${where}/`}</code> · `}edited ${time(mtime)}</span
+        >${where !== '.' && html`<code>${where === f ? f : `${where}/`}</code>`}<span class="wp-board-when">edited ${time(mtime)}</span></span
       >
     </li>`
   })
@@ -467,8 +467,10 @@ function waitingPills(w: Waiting, url: string | null) {
 }
 
 /**
- * A page's running task list on its card: a small bar (or a dot, without a count), its id, count and
- * note. A link to the page with the task list's window docked there (`?dock=task:<id>`, plugins/dock and
+ * A page's running task list on its card, two lines: a small bar (or a dot, without a count) and
+ * the task list's title (its plan's first heading, else its id); under it the count and the step it
+ * is on (its latest note when it has no step), as the corner card says them (plugins/task/client.ts).
+ * A link to the page with the task list's window docked there (`?dock=task:<id>`, plugins/dock and
  * plugins/task), as the pills link to what waits.
  */
 function taskLine(p: NonNullable<IndexPage['tasks']>[number], url: string) {
@@ -480,11 +482,13 @@ function taskLine(p: NonNullable<IndexPage['tasks']>[number], url: string) {
     href="${url}?dock=task:${encodeURIComponent(p.id)}"
     ${p.stale ? html` data-stale` : ''}
     title="${p.id}: running${p.stale ? ', no update for a while' : ''}"
-    >${
-      width != null
-        ? html`<span class="wp-board-task-bar"><span style="width:${width}"></span></span>`
-        : html`<span class="wp-board-task-dot"></span>`
-    }<span class="wp-board-task-text">${[p.id, count, p.note].filter(Boolean).join(' · ')}</span></a
+    ><span class="wp-board-task-head"
+      >${
+        width != null
+          ? html`<span class="wp-board-task-bar"><span style="width:${width}"></span></span>`
+          : html`<span class="wp-board-task-dot"></span>`
+      }<span class="wp-board-task-title">${p.title || p.id}</span></span
+    ><span class="wp-board-task-text">${[count, p.step || p.note].filter(Boolean).join(' · ')}</span></a
   >`
 }
 

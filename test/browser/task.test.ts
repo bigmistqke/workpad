@@ -334,7 +334,14 @@ test(
       {
         page: 'goldens',
         type: 'task:update',
-        data: { id: 'probe', n: 287, total: 1413, note: 'captures 3 and 4', state: 'running' },
+        data: {
+          id: 'probe',
+          n: 287,
+          total: 1413,
+          note: 'captures 3 and 4',
+          state: 'running',
+          plan: { title: 'Probe the captures', step: 'Capture 3' },
+        },
       },
       'cli',
       'agent-probe',
@@ -345,9 +352,12 @@ test(
     const card = tab.locator('.wp-board[data-board=state] .wp-board-active .wp-board-card', { hasText: 'Goldens' })
     await card.waitFor()
     // every running task list has its line, the one moved last first, each across the whole row
+    // two lines each: the bar and the title (the plan's first heading, else the id); under it the
+    // count and the step it is on (else the note)
+    assert.deepEqual(await card.locator('.wp-board-task-title').allInnerTexts(), ['Probe the captures', 'build'])
     assert.deepEqual(await card.locator('.wp-board-task-text').allInnerTexts(), [
-      'probe · 287 / 1,413 · captures 3 and 4',
-      'build · building the stack',
+      '287 / 1,413 · Capture 3',
+      'building the stack',
     ])
     // across the whole row, so a pills column beside the title doesn't cut its note short
     assert.deepEqual(

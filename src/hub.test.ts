@@ -111,6 +111,11 @@ test("the overview at /: every project's pages as columns, by state and by proje
     assert.match(develop, /title="[^"]*rg\/develop"/)
     // its documents, folded, linked where the project serves them
     assert.match(develop, /<details class="wp-documents wp-folded-documents">[\s\S]*href="\/rg\/develop\/-\/README\.md"/)
+    // a document's path and when it was edited are two lines, with no divider between them
+    assert.match(develop, /<span class="wp-meta">(<code>[^<]*<\/code>)?<span class="wp-meta-line">edited /)
+    assert.doesNotMatch(develop, /<\/code> · /)
+    // a card's when and project likewise: two spans, no divider
+    assert.match(states[1]!, /<span class="wp-board-when">updated [\s\S]*?<\/span><span class="wp-board-project">/)
     // by folder: one holding only a folder is shown as one, with how many it holds
     assert.match(
       develop,

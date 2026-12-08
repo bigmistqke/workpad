@@ -28,7 +28,7 @@ export async function projectIndex(
   const now = Date.now()
   const runs = new Map<string, NonNullable<IndexPage['tasks']>>()
   for (const r of running(readEvents(eventsFile)))
-    runs.set(r.page, [...(runs.get(r.page) ?? []), { id: r.id, note: r.note, n: r.n, total: r.total, ts: r.ts, stale: isStale(r, now) }])
+    runs.set(r.page, [...(runs.get(r.page) ?? []), { id: r.id, title: r.plan?.title ?? null, step: r.plan?.step ?? null, note: r.note, n: r.n, total: r.total, ts: r.ts, stale: isStale(r, now) }])
   const pages = statuses
     .map((p): IndexPage => ({
       page: p.page,

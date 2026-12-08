@@ -713,6 +713,10 @@ export interface IndexPage {
 /** A running task list, as a card on the overview shows it. */
 export interface IndexTaskList {
   id: string
+  /** its plan's first heading, when it has one (the id stands in for it on the card) */
+  title?: string | null
+  /** the step it is on, from its plan: the first not ticked */
+  step?: string | null
   note: string
   /** how far, out of `total`; null without a count */
   n: number | null

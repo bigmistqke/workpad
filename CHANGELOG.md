@@ -6,6 +6,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **The overview's cards read in lines:** when a page was updated and where it lives sit on two lines,
+  no `·` between them; a running task list shows its bar and title on top, its count and current
+  step under it.
 - **Where a pill takes you is in the address bar:** a pill in the bar, or one on the overview, leaves
   the question's or message's anchor in the URL (`#form:…`, `#message:…`), ready to copy, with no step
   for Back.

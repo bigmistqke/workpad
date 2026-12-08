@@ -970,6 +970,10 @@ main:has(~ .wp-frame-gone:not([hidden])) {
 .wp-index .wp-meta {
   display: block;
 }
+/* a document's path and when it was edited, one under the other */
+.wp-meta > .wp-meta-line {
+  display: block;
+}
 .wp-error {
   color: var(--bad);
   background: color-mix(in srgb, var(--bad) var(--tint-faint), var(--bg));
@@ -1858,14 +1862,11 @@ input.wp-board-search::placeholder {
 }
 .wp-board-meta {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px var(--space-sm);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   font-size: var(--ui-tiny);
   color: var(--muted);
-}
-.wp-board-project::before {
-  content: '· ';
 }
 .wp-board-when {
   white-space: nowrap;
@@ -1906,8 +1907,9 @@ input.wp-board-search::placeholder {
    other metadata (the title and what waits on it lead) */
 .wp-board-task {
   display: flex;
-  align-items: center;
-  gap: var(--space-sm);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   min-width: 0;
   font-size: var(--ui-tiny);
   color: var(--muted);
@@ -1924,10 +1926,17 @@ a.wp-board-task {
   max-width: 100%;
   text-decoration: none;
 }
-a.wp-board-task:is(:hover, :focus-visible) .wp-board-task-text {
+a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-task-text) {
   color: var(--accent);
   text-decoration: underline;
 }
+.wp-board-task-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.wp-board-task-title,
 .wp-board-task-text {
   min-width: 0;
   overflow: hidden;
