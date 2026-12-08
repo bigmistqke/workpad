@@ -84,6 +84,7 @@ import {
   SCROLL,
   agentMessagesIn,
   awaiting,
+  firstAnchors,
   isAgentMessage,
   projectStatus,
   refusal,
@@ -799,6 +800,7 @@ export function createServer(
     const s = await snapshot(pages)
     pages.forEach((p, i) => {
       p.awaiting = awaiting(s.pages[i]!)
+      p.first = firstAnchors(s.pages[i]!).any
       p.lastEvent = s.lastAnswered(p.id)
     })
     return pages

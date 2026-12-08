@@ -13,11 +13,13 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **The overview's cards read in lines:** when a page was updated and where it lives sit on two lines,
   no `·` between them; a running task list shows its bar and title on top, its count and current
   step under it.
-- **Where a pill takes you is in the address bar:** a pill in the bar, or one on the overview, leaves
-  the question's or message's anchor in the URL (`#form:…`, `#message:…`), ready to copy, with no step
-  for Back.
-- **A question pill on the overview takes you to the page's first open question again,** its first field
-  focused: a page that also had an unread message stayed at its top.
+- **Where a pill takes you is in the address bar:** a pill in the bar leaves the question's or
+  message's anchor in the URL (`#form:…`, `#message:…`), ready to copy, with no step for Back. A pill on
+  the overview links that anchor itself, so the address is right from the click (no more
+  `#wp-questions` swapped after the page loads), and a page that also had an unread message no longer
+  stays at its top.
+- **Arriving somewhere no longer takes the focus:** a pill or a link lands on its place and lights it
+  up; you click into a question yourself.
 - **A question settled in its chat shows the deciding message as the chat draws it,** whole, after
   the ↳: bold, code, lists and diagrams, instead of one clipped line of bold raw text.
 - **A maximized window stays under the page's header,** and a sketch in tabs fills it: before, it

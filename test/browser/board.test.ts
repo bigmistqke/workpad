@@ -115,7 +115,7 @@ test(
     const badge = '.wp-board-waiting .wp-board-card .wp-count-pill[data-kind=question]'
     assert.equal(await tab.textContent(badge), '1')
     assert.equal(await tab.getAttribute(badge, 'title'), '1 question waiting for you')
-    assert.equal(await tab.getAttribute(badge, 'href'), '/box/jobs/asks/plan#wp-questions')
+    assert.equal(await tab.getAttribute(badge, 'href'), '/box/jobs/asks/plan#form:pick')
     assert.equal(await tab.locator('.wp-board-waiting .wp-board-card .wp-count-pill svg').count(), 1)
     // soft: the colour as its text over a tint of it; hovered, a link pill fills (the page's colour as its text)
     const look = () =>

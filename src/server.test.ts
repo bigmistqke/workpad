@@ -1081,7 +1081,7 @@ test("a project's own overview is a board of its pages, its rows without the pro
   assert.match(html, /<section class="wp-board-column wp-window wp-board-waiting wp-board-waits">[\s\S]*href="\/q"/)
   assert.match(
     html,
-    /<a class="wp-count-pill" href="\/q#wp-questions" title="1 question waiting for you" data-kind="question"\s*><svg[\s\S]*?<\/svg>1</,
+    /<a class="wp-count-pill" href="\/q#form:pick" title="1 question waiting for you" data-kind="question"\s*><svg[\s\S]*?<\/svg>1</,
   )
   assert.doesNotMatch(html, /wp-board-project/)
   // nothing under it: the board takes the window's height

@@ -100,7 +100,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
     assert.match(states[0]!, new RegExp(`${title('Waiting for you')}[\\s\\S]*1 page<`))
     assert.match(
       states[0]!,
-      /href="\/rg\/develop\/plan"[\s\S]*href="\/rg\/develop\/plan#wp-questions" title="1 question waiting for you" data-kind="question"\s*><svg[\s\S]*?<\/svg>1</,
+      /href="\/rg\/develop\/plan"[\s\S]*href="\/rg\/develop\/plan#form:pick" title="1 question waiting for you" data-kind="question"\s*><svg[\s\S]*?<\/svg>1</,
     )
     assert.match(states[1]!, new RegExp(`${title('Active')}[\\s\\S]*href="/rg/worktrees/cmux/notes"[\\s\\S]*worktrees › cmux`))
     assert.match(states[2]!, new RegExp(`${title('Quiet')}[\\s\\S]*Nothing here`))

@@ -14,7 +14,7 @@ import { headingBadgeNodes, headingTitle, renderMarkdown, type Island, type MdNo
 import { versionsOf } from '../set.ts'
 import { html, raw, type Html } from '../html.ts'
 import { CHAT_ICON, INBOX_ICON, QUESTION_ICON, awaitingLabel } from '../icons.ts'
-import type { BlockGroup, IndexPage, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
+import type { BlockGroup, FirstAnchors, IndexPage, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
 import { isWorkpadFile } from './theme.ts'
 import { ACTIVE_FOR, byProject, byState, total, withoutPages, type Card, type ProjectColumn, type Waiting } from './board.ts'
@@ -111,6 +111,10 @@ function crumbs(id: string, name: string, base: string, entry?: RenderContext['e
 const time = (ts: number) => html`<time data-ts="${ts}"></time>`
 /** A time said short ("4h", "12/1"), as the overview's rows say how old a page is (main.ts tickTimes). */
 
+/** A link's `#…` for an anchor (`#form:logger`), nothing without one; the colon stays as it is. */
+const hashOf = (anchor: string | null | undefined) =>
+  anchor ? `#${encodeURIComponent(anchor).replace(/%3A/gi, ':')}` : ''
+
 function pageList(pages: PagesPage['pages'], base: string) {
   return html`<ul class="wp-index">
     ${pages.map(
@@ -120,7 +124,7 @@ function pageList(pages: PagesPage['pages'], base: string) {
             p.awaiting > 0 &&
             html` <a
               class="wp-awaiting"
-              href="${base}/${p.id}#wp-waiting"
+              href="${base}/${p.id}${hashOf(p.first)}"
               title="${awaitingLabel(p.awaiting)}"
               aria-label="${awaitingLabel(p.awaiting)}"
               >${raw(INBOX_ICON)}${p.awaiting}</a
@@ -431,15 +435,15 @@ type BoardProject = NonNullable<PagesPage['projects']>[number]
  * What waits on a page, as solid pills stacked at the top right of its row: one for its open
  * questions (with the answers no agent received, which wait on a form too) and one for the agent's
  * messages not read, each with its icon and count, each a link to the first of its kind on the page
- * (waiting.ts: #wp-questions, #wp-unread). In a column's bar, without links, they are the sum of
+ * (its anchor: IndexPage.first, `#form:<name>`, `#message:<id>`). In a column's bar, without links, they are the sum of
  * its rows', so quiet: no news of their own (fresh.ts).
  */
-function waitingPills(w: Waiting, url: string | null) {
+function waitingPills(w: Waiting, url: string | null, first?: FirstAnchors) {
   const plural = (k: number, one: string, many: string) => (k === 1 ? `1 ${one}` : `${k} ${many}`)
   const questions = w.open + w.unreceived
   const pill = (kind: 'question' | 'unread', n: number, icon: string, title: string) =>
     url
-      ? html`<a class="wp-count-pill" href="${url}#wp-${kind === 'question' ? 'questions' : kind}" title="${title}" data-kind="${kind}"
+      ? html`<a class="wp-count-pill" href="${url}${hashOf(kind === 'question' ? first?.question : first?.unread)}" title="${title}" data-kind="${kind}"
           >${raw(icon)}${String(n)}</a
         >`
       : html`<span class="wp-count-pill" title="${title}" data-kind="${kind}" data-wp-quiet
@@ -515,7 +519,7 @@ function card(c: Card<BoardProject>, withProject: boolean) {
  * the pills for what waits on it, one under the other.
  */
 function marks(c: Card<BoardProject>) {
-  const pills = waitingPills(c.waiting, c.page.url)
+  const pills = waitingPills(c.waiting, c.page.url, c.page.first)
   return c.page.badges || pills
     ? html`<span class="wp-board-marks"
         >${c.page.badges && html`<span class="wp-board-badges">${raw(c.page.badges)}</span>`}${pills}</span

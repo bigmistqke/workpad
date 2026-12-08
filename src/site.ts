@@ -102,7 +102,7 @@ export function servedSite(
         if (ent.isDirectory()) walk(full)
         else if (ent.name.endsWith('.md')) {
           const id = path.relative(project.pagesDir, full).split(path.sep).join('/').replace(/\.md$/, '')
-          out.push({ id, file: full, mtime: fs.statSync(full).mtimeMs, lastEvent: null, awaiting: 0 })
+          out.push({ id, file: full, mtime: fs.statSync(full).mtimeMs, lastEvent: null, awaiting: 0, first: null })
         }
       }
     }

@@ -332,7 +332,7 @@ test(
       pills.reduce((n, [count]) => n + Number(count), 0),
       2,
     )
-    for (const [, hash] of pills) assert.match(hash!, /^#wp-(questions|unread)$/)
+    for (const [, hash] of pills) assert.match(hash!, /^#form:(first|second)$/)
 
     // the overview: the same inbox, after the page's title, and no word on who listens elsewhere
     const overview = await b.newPage()
@@ -344,22 +344,28 @@ test(
         as.map(a => [a.textContent, a.getAttribute('href')]),
       ),
       [
-        ['2', '/there#wp-questions'],
-        ['1', '/here#wp-questions'],
+        ['2', '/there#form:first'],
+        ['1', '/here#form:mine'],
       ],
     )
     assert.ok(!(await overview.textContent('.wp-board'))!.includes('agent waiting'))
     await overview.close()
 
     // its page has no menu for itself: what waits there is in its bar
+    assert.equal(
+      new URL((await page.getAttribute('.wp-elsewhere-list a', 'href'))!, page.url()).hash,
+      '#form:first',
+      'the link is the form’s own anchor',
+    )
     await page.click('.wp-elsewhere-list a')
     await page.waitForURL(u => u.pathname === '/there')
+    assert.equal(new URL(page.url()).hash, '#form:first', 'the address is it from the click on')
     const first = page.locator('form[name=first]')
     await until('scrolled to the first waiting form', async () => {
       const box = await first.boundingBox()
       return box && box.y > 0 && box.y < (page.viewportSize()?.height ?? 720) ? true : null
     })
-    assert.equal(new URL(page.url()).hash, '#form:first', "the link's #wp-waiting gives way to the form's anchor")
+    assert.equal(new URL(page.url()).hash, '#form:first', 'the address is still the form’s anchor')
     // here, the other page is the first one, with its question
     await menu.waitFor({ state: 'visible' })
     assert.equal(await page.textContent('.wp-elsewhere-toggle'), '1')

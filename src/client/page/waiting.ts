@@ -7,8 +7,9 @@
 // one to the next (shift-click: the one before) and saying where the reader is among them ("2/5");
 // the second has a ✕ that puts it away until another message comes. A message is found on the page by its
 // element (`data-wp-message`), or, when it isn't shown, by the element that holds it
-// (`data-wp-holds`: a comment's badge), which is sent `wp-reveal` to show it. Arriving by a link that
-// ends in `#wp-waiting` (the header's menu, the overview), the page goes to the first. Where an
+// (`data-wp-holds`: a comment's badge), which is sent `wp-reveal` to show it. The overview's pills and
+// the header's menu link the first one's own anchor (`#form:<name>`, `#message:<id>`), so arriving
+// is any link's (scroll.ts), and nothing takes the focus. Where an
 // answer went is said beside it (api.delivery: forms.ts, the chat, the comments); one no agent
 // received for long (late) is counted in a third pill, a clock in the warning colour ("not
 // received"), which goes to each: an element marked `data-wp-delivery="late"`.
@@ -23,7 +24,6 @@ import { badge } from './badge'
 import { applyFolds, decidedOpen, setDecidedOpen } from './window'
 import { sendCommand, windowId } from './window-buttons'
 import { ago } from './time'
-import { QUESTIONS_HASH, UNREAD_HASH, WAITING_HASH } from './elsewhere'
 import { question } from './question'
 
 let main: HTMLElement
@@ -610,16 +610,6 @@ function show(list: FormStatus[] = forms) {
     latePill.refresh()
     unreadPill.refresh()
   })
-  // arrived to answer: the first thing of the kind waiting, once the page knows (the log loads after
-  // the page: until then something else may count as waiting, an unread message whose chat isn't
-  // drawn, with no form to go to yet, so what was asked for is waited for, not given up)
-  const first = arriving ? targets(arriving)[0] : undefined
-  if (first) {
-    arriving = false
-    history.replaceState(history.state, '', location.pathname + location.search)
-    // the page's own hash gives way to the anchor of where it went
-    requestAnimationFrame(() => jumpToPill(first))
-  }
 }
 
 /**
@@ -650,30 +640,13 @@ function lateTargets(): HTMLElement[] {
   ].sort((a, b) => topOf(a) - topOf(b))
 }
 
-// arrived by a link to what waits (the header's menu, the overview's pills): which of it to go to
-const ARRIVING = { [WAITING_HASH]: 'all', [QUESTIONS_HASH]: 'questions', [UNREAD_HASH]: 'messages' } as const
-let arriving: 'all' | 'questions' | 'messages' | false = ARRIVING[location.hash as keyof typeof ARRIVING] ?? false
-// a page whose questions were answered meanwhile has none left to go to
-setTimeout(() => {
-  arriving = false
-}, 5000)
-
-/** The core's jumpTo (a form the reader folded unfolds on its reveal); a form that is open takes the focus. */
-export function jumpToWaiting(target: HTMLElement) {
-  jumpTo(target)
-  // an open question: the keyboard on its first field, to answer it. Never on a button: Space (to
-  // scroll on) or Enter would press it, and send an answer the reader never chose
-  if (target instanceof HTMLFormElement && target.hasAttribute('data-wp-open'))
-    target.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')?.focus({ preventScroll: true })
-}
-
 /**
- * A pill's or an arrival's jump (jumpToWaiting): where it went is the URL's anchor (its id:
+ * A pill's jump (the core's jumpTo: a form the reader folded unfolds on its reveal): where it went is the URL's anchor (its id:
  * `form:<name>`, `message:<id>`), as the heading numbers set it: replaced, no history entry, and
  * no hashchange, so the page doesn't scroll again. The outline's jump is not this one.
  */
 function jumpToPill(target: HTMLElement) {
-  jumpToWaiting(target)
+  jumpTo(target)
   const at = target.id ? target : target.closest<HTMLElement>('[id^="form:"], [id^="message:"]')
   if (at?.id) {
     const url = new URL(location.href)

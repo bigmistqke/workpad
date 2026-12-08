@@ -1,16 +1,16 @@
 // What waits for the reader on other pages: a menu in the page's header, there only while another
 // page has a question they haven't answered or a message from the agent they haven't read. It
-// lists those pages, each with how many; a click goes to the page, which goes to the first of them
-// (`#wp-waiting`, see waiting.ts). This page's own are in its corner, not here.
-import type { Api, PageHandle, PageStatus } from '../../define.ts'
+// lists those pages, each with how many; a click goes to the first of them on the page, by its own
+// anchor (`#form:<name>`, `#message:<id>`: the server's FirstAnchors). This page's own are in its
+// corner, not here.
+import type { Api, FirstAnchors, PageHandle, PageStatus } from '../../define.ts'
+import { firstAnchors } from '../../status.ts'
 import { CHAT_ICON, INBOX_ICON, QUESTION_ICON, awaitingLabel } from '../../icons.ts'
 import { base, url } from '../base.ts'
 
-/** A link to a page that scrolls it to its first waiting question. */
-export const WAITING_HASH = '#wp-waiting'
-/** The first open question on the page, or the first message not read (the overview's pills). */
-export const QUESTIONS_HASH = '#wp-questions'
-export const UNREAD_HASH = '#wp-unread'
+/** A link's `#…` for an anchor (`#form:logger`), nothing without one; the colon stays as it is. */
+const hashOf = (anchor: string | null | undefined) =>
+  anchor ? `#${encodeURIComponent(anchor).replace(/%3A/gi, ':')}` : ''
 
 const box = document.createElement('div')
 box.className = 'wp-elsewhere'
@@ -42,6 +42,8 @@ interface Waiting {
   /** its open questions, and the agent's messages not read */
   questions: number
   unread: number
+  /** where the first of each is (FirstAnchors) */
+  first: FirstAnchors
 }
 
 const pageHref = (page: string) => `${base}/${page.split('/').map(encodeURIComponent).join('/')}`
@@ -58,6 +60,7 @@ async function here(): Promise<Waiting[]> {
       badges: p.badges,
       questions: p.open.length,
       unread: p.unread.length,
+      first: firstAnchors(p),
     }))
     .filter(w => waiting(w) > 0)
 }
@@ -75,14 +78,14 @@ async function others(): Promise<{ label: string; pages: Waiting[] }[]> {
     const projects = (await res.json()) as {
       label: string
       base: string
-      pages: { title: string; badges: string; url: string; open: string[]; unread: number }[]
+      pages: { title: string; badges: string; url: string; open: string[]; unread: number; first: FirstAnchors }[]
     }[]
     return projects
       .filter(p => p.base !== base)
       .map(p => ({
         label: p.label,
         pages: p.pages
-          .map(x => ({ href: x.url, title: x.title, badges: x.badges, questions: x.open.length, unread: x.unread }))
+          .map(x => ({ href: x.url, title: x.title, badges: x.badges, questions: x.open.length, unread: x.unread, first: x.first }))
           .filter(w => waiting(w) > 0),
       }))
       .filter(g => g.pages.length)
@@ -110,7 +113,7 @@ async function load() {
     const li = document.createElement('li')
     li.className = 'wp-elsewhere-item'
     const a = document.createElement('a')
-    a.href = `${w.href}${WAITING_HASH}`
+    a.href = `${w.href}${hashOf(w.first.any)}`
     a.textContent = w.title
     li.append(a)
     // after the title, its badges as on the page (the server drew them, from the page's heading)
@@ -121,19 +124,19 @@ async function load() {
       li.append(badges)
     }
     // what waits on it, as on the overview's rows: a pill per kind, each to the first of its kind
-    const pill = (kind: 'question' | 'unread', n: number, icon: string, hash: string, title: string) => {
+    const pill = (kind: 'question' | 'unread', n: number, icon: string, anchor: string | null, title: string) => {
       if (!n) return
       const p = document.createElement('a')
       p.className = 'wp-count-pill'
       p.dataset.kind = kind
-      p.href = `${w.href}${hash}`
+      p.href = `${w.href}${hashOf(anchor)}`
       p.title = title
       p.innerHTML = `${icon}${n}`
       li.append(p)
     }
     const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
-    pill('question', w.questions, QUESTION_ICON, QUESTIONS_HASH, plural(w.questions, 'question waiting for you', 'questions waiting for you'))
-    pill('unread', w.unread, CHAT_ICON, UNREAD_HASH, plural(w.unread, 'message you haven’t read', 'messages you haven’t read'))
+    pill('question', w.questions, QUESTION_ICON, w.first.question, plural(w.questions, 'question waiting for you', 'questions waiting for you'))
+    pill('unread', w.unread, CHAT_ICON, w.first.unread, plural(w.unread, 'message you haven’t read', 'messages you haven’t read'))
     return li
   }
   const heading = (text: string) =>

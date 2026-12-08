@@ -13,8 +13,7 @@
 // page/window.ts), a finished question's chat (page/waiting.ts). What is in the top layer (an open
 // popover: the docked chat, plugins/dock) is drawn whatever hides its place: only what hides it
 // inside the popover is shown, and it is gone to where it is, the page left still. Something drawn
-// after the page (a chat's messages) is waited for a moment. The page's own hashes (`#wp-waiting`)
-// are left to theirs.
+// after the page (a chat's messages) is waited for a moment. Ids starting `wp-` are the page's own and left alone.
 
 import { untilFound } from './dom'
 

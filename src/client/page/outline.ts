@@ -27,7 +27,7 @@ import { BOX_ICON, CHAT_ICON, QUESTION_ICON } from '../../icons.ts'
 import { jumpTo } from '../scroll'
 import { bottomBar } from './bar'
 import { liftToasts } from './lift'
-import { chatsOf, jumpToWaiting, openInPlace } from './waiting'
+import { chatsOf, openInPlace } from './waiting'
 import { question } from './question'
 import { unfoldTo } from './window'
 import { windowId } from './window-buttons'
@@ -401,7 +401,7 @@ export function trackOutline(root: HTMLElement, core: Api) {
     // a question's chat count: its chat, open in place
     if (line.kind === 'form' && line.own && target.closest('.wp-outline-talk')) return goToChat(line.own.win)
     if (line.kind === 'heading') jumpTo(line.el)
-    else if (line.kind === 'form') jumpToWaiting(line.form)
+    else if (line.kind === 'form') jumpTo(line.form)
     else goToChat(line.win)
   })
   api.forms.on(() => draw())

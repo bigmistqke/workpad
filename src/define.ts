@@ -689,6 +689,15 @@ export interface FolderSource extends StoredBase {
 }
 
 /** A page, as the shared server's index gives it (/api/wp/index, the overview). */
+export interface FirstAnchors {
+  /** the first open question, else the first answer no agent received: `form:<name>` and the like */
+  question: string | null
+  /** the first message unread (`message:<id>`), in the log order */
+  unread: string | null
+  /** `question`, else `unread` */
+  any: string | null
+}
+
 export interface IndexPage {
   page: string
   /** its title as text (PageStatus.title) */
@@ -706,6 +715,8 @@ export interface IndexPage {
   unread: number
   /** the reader's answers no agent received */
   unreceived: number
+  /** where its first question and first unread message are, as the anchors the overview's pills link to */
+  first: FirstAnchors
   /** the task lists running on it (plugins/task), the one moved last first: a line each on the card */
   tasks?: IndexTaskList[]
 }
@@ -775,8 +786,8 @@ export interface IndexProject {
 /** The overview, or a folder of pages without an index.md. */
 export interface PagesSource extends StoredBase {
   kind: 'pages'
-  /** `awaiting`: how many things on the page wait for the reader: open questions, unread messages */
-  pages: { id: string; file: string; mtime: number; lastEvent: string | null; awaiting: number }[]
+  /** `awaiting`: how many things on the page wait for the reader: open questions, unread messages; `first`: the anchor of the first of them (FirstAnchors.any) */
+  pages: { id: string; file: string; mtime: number; lastEvent: string | null; awaiting: number; first: string | null }[]
   /**
    * The shared server's overview at `/` (see Entries in DESIGN.md): every project of its entries,
    * with its pages, laid out as columns (src/pages/board.ts); `note` is said under them (the

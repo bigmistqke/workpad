@@ -23,6 +23,7 @@ function page(
     open: [],
     unread: 0,
     unreceived: 0,
+    first: { question: null, unread: null, any: null },
     ...waits,
   } satisfies IndexPage
 }

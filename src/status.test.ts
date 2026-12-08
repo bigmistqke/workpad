@@ -22,6 +22,7 @@ import {
   answersFor,
   chatsToReply,
   unseenVersions,
+  firstAnchors,
 } from './status.ts'
 import type { AgentItem, FormState, Listener, PageStatus, WpEvent } from './define.ts'
 
@@ -663,4 +664,23 @@ test('a form in a chat message is passed over once the reader writes in that cha
   assert.deepEqual(after.attention.map(i => i.id), ['form:pick'])
   assert.equal(passedOver('talk/rename', 'm1', [ask, wrote('m2', 'talk')]), true)
   assert.equal(passedOver('pick', 'm1', [ask, wrote('m2', 'talk')]), false, 'a form of the page is never passed over')
+})
+
+test('firstAnchors: the first open question in page order, else the first answer no agent received; the first unread message in log order', () => {
+  const unread = [event('m1', 'chat:message', 'cli'), event('m2', 'chat:message', 'cli')]
+  assert.deepEqual(firstAnchors(page({ open: ['b', 'a'], unread })), {
+    question: 'form:b',
+    unread: 'message:m1',
+    any: 'form:b',
+  })
+  // a question the reader passed over doesn't wait
+  assert.equal(firstAnchors(page({ open: ['b', 'a'], passed: ['b'] })).question, 'form:a')
+  // none open: the answer no agent received; unread only: the message
+  assert.equal(firstAnchors(page({ forAgent: [waits(answer)] })).question, 'form:pick')
+  assert.deepEqual(firstAnchors(page({ unread: [unread[1]!] })), {
+    question: null,
+    unread: 'message:m2',
+    any: 'message:m2',
+  })
+  assert.deepEqual(firstAnchors(page({})), { question: null, unread: null, any: null })
 })

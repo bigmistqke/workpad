@@ -45,7 +45,7 @@
 // What waits for an agent is its mirror, one list per page too (`forAgentOf`): the reader's answers
 // handed to an agent and not handled (unreceived, or unhandled), and the chats whose latest message
 // is the reader's, a message told by the same test as the reader's side (`isMessage`).
-import type { ActionPlace, AgentAnswer, AgentItem, AttentionItem, Delivery, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
+import type { ActionPlace, AgentAnswer, AgentItem, AttentionItem, Delivery, FirstAnchors, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
 import { hearing, type Roles } from './roles.ts'
 import { CHAT_NEW } from './chat-new.ts'
 
@@ -361,6 +361,24 @@ export const waitingOpen = (p: Pick<PageStatus, 'open' | 'passed'>): string[] =>
 
 /** How many things on a page wait for the reader: its open questions and unread messages. */
 export const awaiting = (p: Pick<PageStatus, 'open' | 'passed' | 'unread'>): number => waitingOpen(p).length + p.unread.length
+
+/**
+ * Where the first of what waits for the reader is on a page, as the anchor a link goes to
+ * (`form:<name>`, `message:<id>`): `question` for the overview's questions pill (the
+ * first open question, else the first answer no agent received), `unread` for the unread pill. The
+ * open questions are in the page's order (its forms, then those asked in its chats' messages); the
+ * messages are in the log's order, for the server doesn't know where the page draws them. `any` is
+ * `question`, else `unread`: where the page as a whole sends the reader.
+ */
+export function firstAnchors(
+  p: Pick<PageStatus, 'open' | 'passed' | 'unread' | 'forAgent'>,
+): FirstAnchors {
+  const open = waitingOpen(p)[0]
+  const question = open ? `form:${open}` : (answersFor(p, 'unreceived')[0]?.anchor ?? null)
+  const first = p.unread[0]
+  const unread = first ? `message:${first.id}` : null
+  return { question, unread, any: question ?? unread }
+}
 
 /**
  * The type of the event that says the agent handled another (`workpad handled`): `{ event: <its id> }`.
