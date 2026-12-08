@@ -535,10 +535,10 @@ function Chat(props: ChatProps) {
     }
   })
   // how many of its messages the reader hasn't read: in its title bar, and its bubble's badge. What
-  // waits for the reader anchored at this chat, as the log has it, in its order
+  // waits for the reader that is a message of this chat, as the log has it, in its order
   const unreadHere = createMemo(() => {
-    const ids = new Set(wp.attention().flatMap(i => (i.anchor === `chat:${props.chat}` ? [i.id] : [])))
-    return ids.size ? wp.events().filter(e => ids.has(e.id)) : []
+    const ids = new Set(wp.attention().map(i => i.id))
+    return ids.size ? wp.events().filter(e => ids.has(e.id) && e.type === MESSAGE && e.data.chat === props.chat) : []
   })
   const fresh = createMemo(() => unreadHere().length)
   // the first of them: a line above it says where the new messages begin, until they are read
@@ -843,7 +843,8 @@ function Gone() {
       return
     }
     // its unread messages are gone with it: none waits for the reader any more
-    const unread = wp.attention().flatMap(i => (i.anchor === `chat:${name}` ? [i.id] : []))
+    const ids = new Set(wp.attention().map(i => i.id))
+    const unread = wp.events().flatMap(e => (ids.has(e.id) && e.type === MESSAGE && e.data.chat === name ? [e.id] : []))
     if (unread.length) clientApi.markRead(unread)
     setRemoved(was => new Set([...was, name]))
   }

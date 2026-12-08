@@ -210,6 +210,9 @@ export interface TextLink {
   title?(match: RegExpExecArray): string
 }
 
+/** Where a message for the reader shows (EventSpec.anchor): the id of its element, from its `data` and its event's `id`. */
+export type EventAnchor = (data: Record<string, unknown>, event: { id: string }) => string
+
 /** One of a plugin's event types. */
 export interface EventSpec {
   /** what it is, and its `data`: for `workpad docs` */
@@ -223,12 +226,15 @@ export interface EventSpec {
    */
   forReader?: boolean
   /**
-   * Where one of its messages for the reader shows on the page: the id of the element that holds it
-   * (`(d) => 'chat:' + d.chat`), its item's `anchor` in the page's attention list. The element is
-   * one that is there whether or not the message itself is drawn (a chat folded, a thread closed),
-   * so what is counted in a part of the page counts it. Without one, `message:<event id>`.
+   * Where one of its messages for the reader shows on the page: the exact id of the element that is
+   * it, or holds it, given its `data` and the event itself (its `id`): `(d, e) => 'message:' + e.id`
+   * for a chat's message, `(d) => 'comment:' + d.replyTo` for a reply, whose place is its thread's
+   * badge. Its item's `anchor` in the page's attention list, what a link to it names. The element is
+   * on the page whether or not the message shows (a chat folded, a thread closed), so what is counted
+   * in a part of the page counts it, and a link to it opens what hides it. Without one,
+   * `message:<event id>`.
    */
-  anchor?: (data: Record<string, unknown>) => string
+  anchor?: EventAnchor
   /**
    * the fields of its `data` it can't be without, each a non-empty string (`['chat', 'text']`):
    * `workpad append` and the API refuse one that lacks any, and one in the log that lacks any is
@@ -585,7 +591,7 @@ export interface PageStatus {
 export interface AttentionItem {
   id: string
   kind: 'answer' | 'read'
-  /** where it shows: the id of the element on the page that holds it (`form:logger`, `chat:notes`, a heading's slug) */
+  /** where it shows: the exact id of its element on the page (`form:logger`, `message:<id>`, `comment:<thread id>`, a heading's slug) */
   anchor: string
   /** since when it waits: a message's time, else when the page was last written */
   since: string
@@ -609,7 +615,7 @@ export interface AgentAnswer {
   state: 'unreceived' | 'unhandled'
   /** the event's type: a form's name, `chat:message`, `comments:new`… */
   type: string
-  /** where it shows: its type's anchor (a chat message's chat), else its form (`form:<name>`), else `message:<id>` */
+  /** where it shows: its type's anchor (a chat message's own, `message:<id>`), else its form (`form:<name>`), else `message:<id>` */
   anchor: string
   /** the event's time */
   since: string
@@ -692,7 +698,7 @@ export interface FolderSource extends StoredBase {
 export interface FirstAnchors {
   /** the first open question, else the first answer no agent received: `form:<name>` and the like */
   question: string | null
-  /** the first message unread (`message:<id>`), in the log order */
+  /** the first message unread, in the log order: its attention item's anchor (`message:<id>`, `comment:<thread id>`) */
   unread: string | null
   /** `question`, else `unread` */
   any: string | null

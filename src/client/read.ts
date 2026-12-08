@@ -11,6 +11,7 @@ import { FLAG, READER_SETTLE, flagged, fromReader, isQuestionName, isVersion, ty
 
 let getEvents: () => WpEvent[] = () => []
 let send: (ids: string[], flag: Flag) => void = () => {}
+let onDrawn: () => void = () => {}
 
 // the list as the server sent it, and the last of the page's events it was worked out from
 let list: AttentionItem[] = []
@@ -163,15 +164,42 @@ function observeMessages() {
   readVisible()
 }
 
-/** Where the page's events come from, and how a batch of flags is sent; before anything is asked. */
-export function connectReading(options: { events: () => WpEvent[]; send: (ids: string[], flag: Flag) => void }) {
+// the anchors of the list whose element is on the page, as last told (`drawn`)
+let drawnNow = ''
+/**
+ * An item's element drawn after the list came (an agent's chat message, drawn by its chat once the
+ * events are in; anchored at itself, `message:<id>`): what counts the items in a part of the page
+ * (attentionIn) counts again. Told only when which are drawn changed, so a count redrawn is no news.
+ */
+function anchorsDrawn() {
+  const now = attention()
+    .flatMap(i => (document.getElementById(i.anchor) ? [i.anchor] : []))
+    .join('\n')
+  if (now === drawnNow) return
+  drawnNow = now
+  onDrawn()
+}
+
+/**
+ * Where the page's events come from, how a batch of flags is sent, and what is told when more of
+ * the list's anchors are drawn (`drawn`); before anything is asked.
+ */
+export function connectReading(options: {
+  events: () => WpEvent[]
+  send: (ids: string[], flag: Flag) => void
+  drawn?: () => void
+}) {
   getEvents = options.events
   send = options.send
+  onDrawn = options.drawn ?? (() => {})
   cache = null
 }
 
 export function trackReading() {
-  new MutationObserver(observeMessages).observe(document.body, { childList: true, subtree: true })
+  new MutationObserver(() => {
+    observeMessages()
+    anchorsDrawn()
+  }).observe(document.body, { childList: true, subtree: true })
   document.addEventListener('visibilitychange', readVisible)
   observeMessages()
 }

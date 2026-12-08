@@ -45,7 +45,7 @@
 // What waits for an agent is its mirror, one list per page too (`forAgentOf`): the reader's answers
 // handed to an agent and not handled (unreceived, or unhandled), and the chats whose latest message
 // is the reader's, a message told by the same test as the reader's side (`isMessage`).
-import type { ActionPlace, AgentAnswer, AgentItem, AttentionItem, Delivery, FirstAnchors, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
+import type { ActionPlace, AgentAnswer, AgentItem, AttentionItem, Delivery, EventAnchor, FirstAnchors, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
 import { hearing, type Roles } from './roles.ts'
 import { CHAT_NEW } from './chat-new.ts'
 
@@ -364,19 +364,20 @@ export const awaiting = (p: Pick<PageStatus, 'open' | 'passed' | 'unread'>): num
 
 /**
  * Where the first of what waits for the reader is on a page, as the anchor a link goes to
- * (`form:<name>`, `message:<id>`): `question` for the overview's questions pill (the
- * first open question, else the first answer no agent received), `unread` for the unread pill. The
- * open questions are in the page's order (its forms, then those asked in its chats' messages); the
- * messages are in the log's order, for the server doesn't know where the page draws them. `any` is
- * `question`, else `unread`: where the page as a whole sends the reader.
+ * (`form:<name>`, `message:<id>`, `comment:<thread id>`): `question` for the overview's questions
+ * pill (the first open question, else the first answer no agent received), `unread` for the unread
+ * pill: the first unread message's own anchor in the attention list (its type's, EventSpec.anchor).
+ * The open questions are in the page's order (its forms, then those asked in its chats' messages);
+ * the messages are in the log's order, for the server doesn't know where the page draws them. `any`
+ * is `question`, else `unread`: where the page as a whole sends the reader.
  */
 export function firstAnchors(
-  p: Pick<PageStatus, 'open' | 'passed' | 'unread' | 'forAgent'>,
+  p: Pick<PageStatus, 'open' | 'passed' | 'unread' | 'forAgent' | 'attention'>,
 ): FirstAnchors {
   const open = waitingOpen(p)[0]
   const question = open ? `form:${open}` : (answersFor(p, 'unreceived')[0]?.anchor ?? null)
   const first = p.unread[0]
-  const unread = first ? `message:${first.id}` : null
+  const unread = first ? (p.attention.find(i => i.id === first.id)?.anchor ?? `message:${first.id}`) : null
   return { question, unread, any: question ?? unread }
 }
 
@@ -570,15 +571,15 @@ export interface StatusInput {
   /** the config's roles: what an agent given one hears (roles.ts) */
   roles?: Roles
   /** where a message of each type shows (EventSpec.anchor); without one, `message:<id>` */
-  anchors?: ReadonlyMap<string, (data: Record<string, unknown>) => string>
+  anchors?: ReadonlyMap<string, EventAnchor>
 }
 
 /** Where a message for the reader shows on the page (EventSpec.anchor): its type's say, else `message:<id>`. */
-export function messageAnchor(e: WpEvent, anchors?: ReadonlyMap<string, (data: Record<string, unknown>) => string>): string {
+export function messageAnchor(e: WpEvent, anchors?: ReadonlyMap<string, EventAnchor>): string {
   const of = anchors?.get(e.type)
   if (of)
     try {
-      const at = of(e.data ?? {})
+      const at = of(e.data ?? {}, { id: e.id })
       if (typeof at === 'string' && at) return at
     } catch {
       /* the default below */

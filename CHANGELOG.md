@@ -18,6 +18,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   the overview links that anchor itself, so the address is right from the click (no more
   `#wp-questions` swapped after the page loads), and a page that also had an unread message no longer
   stays at its top.
+- **The overview's unread pill goes to the unread thing itself:** a chat message at `#message:<id>`, a comment
+  at `#comment:<id>`, its thread opened; a link to a comment works now too.
 - **Arriving somewhere no longer takes the focus:** a pill or a link lands on its place and lights it
   up; you click into a question yourself.
 - **A question settled in its chat shows the deciding message as the chat draws it,** whole, after

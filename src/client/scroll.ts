@@ -6,7 +6,8 @@
 //
 // A link does the same with its hash: `<page>#<id>` opens the page at the element with that id
 // (src/anchors.ts: a heading by its slug, `#form:logger`, `#chat:notes`, `#tab:intro`,
-// `#details:…`, `#message:<id>`), and what hides it shows it (`reveal`). What a plugin hides is
+// `#details:…`, `#message:<id>`; in a slot beside the content, a comment's thread `#comment:<id>`),
+// and what hides it shows it (`reveal`). What a plugin hides is
 // hidden until found (`hidden="until-found"`) where it can be: the browser itself shows it for
 // Find-in-page and a #fragment, and `reveal` the same way, both telling its owner by `beforematch`.
 // The rest is told by `wp-reveal`: a closed details (a window folded to its bar is one:
@@ -19,10 +20,16 @@ import { untilFound } from './dom'
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
 
+/**
+ * Is `el` of the page: in its content (`root`), or in a slot the plugins draw into beside it (a
+ * comment's badge, in the margin over the page: plugins/comments), whose anchors a link names too.
+ */
+const ofPage = (root: ParentNode, el: HTMLElement) => root.contains(el) || !!el.closest('[data-wp-slot]')
+
 export function findTarget(root: ParentNode, where: string): HTMLElement | null {
   // an anchor, as a link would name it (`form:logger`)
   const exact = document.getElementById(where.trim())
-  if (exact && root.contains(exact)) return exact
+  if (exact && ofPage(root, exact)) return exact
   const want = norm(where)
   // not a window's bar, which is the summary of its fold (page/window.ts): no heading of the page
   const headings = [...root.querySelectorAll<HTMLElement>('h1, h2, h3, h4, h5, h6, summary:not(.wp-fold > *)')]
@@ -80,13 +87,14 @@ export function scrollToAnchor(root: ParentNode, onLoad = false) {
   if (!id.trim() || id.startsWith('wp-')) return
   const find = () => {
     const el = document.getElementById(id)
-    return el && root.contains(el) ? el : null
+    return el && ofPage(root, el) ? el : null
   }
   if (toFound(find())) return
   const seen = new MutationObserver(() => {
     if (toFound(find())) seen.disconnect()
   })
-  seen.observe(root as Node, { childList: true, subtree: true })
+  // the page's slots too, which are beside its content
+  seen.observe(document.body, { childList: true, subtree: true })
   setTimeout(() => seen.disconnect(), LATE)
 }
 

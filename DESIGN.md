@@ -66,7 +66,10 @@ conversation; the page holds overview, detail and decisions.
   opened bare shows nothing docked. `#` is only the place the browser
   scrolls to, and where the page takes the reader is always in it: a pill
   in the bar or on the overview puts the place's anchor there
-  (`#form:x`, `#message:id`), replaced, not a new history entry. The browser's storage keeps only what holds across pages (light
+  (`#form:x`, `#message:id`), replaced, not a new history entry. An
+  anchor is always an exact id, the thing's own: never a stand-in (a chat
+  for one of its messages, a made-up `#wp-…` swapped after load). What isn't
+  one exact thing would be a `?search=<query>`. The browser's storage keeps only what holds across pages (light
   or dark, ☰'s switch) and what is the reader's own on this machine (an
   unsent draft); what can be read from the log is read from the log.
 - **Clean cuts.** A rename or a changed format (an event type, a config

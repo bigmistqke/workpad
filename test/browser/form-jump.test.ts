@@ -160,3 +160,49 @@ test('the bar’s pills put the anchor of where they went in the URL, in no new 
   assert.equal(await page.evaluate(() => history.length), length, 'no new history entry')
   assert.deepEqual(errors, [])
 })
+
+test(
+  'the unread pill on the overview links a comment reply by its thread’s own anchor, and arriving opens the thread',
+  { timeout: 90000 },
+  async t => {
+    const filler = Array.from({ length: 40 }, (_, i) => `Filler ${i}.`).join('\n\n')
+    const proj = await project({
+      config: `import { defineConfig } from '@bigmistqke/workpad'
+import comments from '@bigmistqke/workpad/comments'
+export default defineConfig({ plugins: [comments()] })
+`,
+      pages: { p: `# P\n\n${filler}\n\nThe passage talked about sits here.\n\n${filler}\n` },
+    })
+    proj.cli(
+      'append',
+      '--page',
+      'p',
+      '--type',
+      'comments:new',
+      '--data',
+      JSON.stringify({ quote: 'passage talked about', before: 'The ', after: ' sits here.', block: 40, text: 'why?' }),
+    )
+    const comment = await until('the comment', () => proj.events().find(e => e.type === 'comments:new'))
+    proj.cli('append', '--page', 'p', '--type', 'comments:reply', '--data', JSON.stringify({ replyTo: comment.id, text: 'because' }))
+    const { browser: b, page, errors } = await browser()
+    t.after(async () => {
+      await b.close()
+      await proj.close()
+    })
+    await page.setViewportSize({ width: 1000, height: 700 })
+    await page.goto(proj.url(''))
+    const pill = page.locator('.wp-board .wp-count-pill[data-kind=unread]')
+    // the reply's place is its thread's badge: #comment:<thread id>, not #message:<reply id>
+    assert.equal(new URL((await pill.getAttribute('href'))!, proj.url('')).hash, `#comment:${comment.id}`)
+    await pill.click()
+    await page.waitForURL(u => u.pathname === '/p')
+    assert.equal(new URL(page.url()).hash, `#comment:${comment.id}`)
+    // arriving opens the thread, in view, the reply in it
+    const thread = page.locator('.wp-thread:not(.wp-comment-new)')
+    await thread.waitFor({ state: 'visible' })
+    assert.match((await thread.textContent())!, /because/)
+    const box = await thread.boundingBox()
+    assert.ok(box && box.y >= 0 && box.y + box.height <= 700, 'the thread is in view')
+    assert.deepEqual(errors, [])
+  },
+)

@@ -210,6 +210,8 @@ connectReading({
   send: (ids, which) => {
     append(FLAG, { ids, flag: which }).catch(err => console.error(`flagging ${which}:`, err))
   },
+  // an item's element drawn late (a chat's message): what counts the items in a part counts again
+  drawn: () => attention.notify(),
 })
 
 // a fetch the page itself cancels by going away (a reload, a navigation) fails with "Failed to

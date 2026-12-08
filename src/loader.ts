@@ -11,7 +11,7 @@ import { createPages, type Pages } from './pages/index.ts'
 import { CORE_API, pluginCommands } from './plugins.ts'
 import { inPublic, publicDirOf } from './public.ts'
 import { checkRoles, type Roles } from './roles.ts'
-import type { BuildConfig, Config, Plugin } from './define.ts'
+import type { BuildConfig, Config, EventAnchor, Plugin } from './define.ts'
 import type { Project } from './config.ts'
 
 /** A config as loaded: what went wrong is in `errors`. */
@@ -27,7 +27,7 @@ export interface LoadedConfig {
    */
   forReader: Map<string, string[]>
   /** where a message of each of those types shows on the page (EventSpec.anchor), for those that say */
-  anchors: Map<string, (data: Record<string, unknown>) => string>
+  anchors: Map<string, EventAnchor>
   /** the plugins' event types that require `data` fields (EventSpec.requires), with those fields */
   requires: Map<string, string[]>
   /** each plugin's public folder, by name: the one place its browser files are served from */

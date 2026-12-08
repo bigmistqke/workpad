@@ -24,7 +24,16 @@ import {
   unseenVersions,
   firstAnchors,
 } from './status.ts'
-import type { AgentItem, FormState, Listener, PageStatus, WpEvent } from './define.ts'
+import type { AgentItem, EventAnchor, FormState, Listener, PageStatus, WpEvent } from './define.ts'
+import chatPlugin from '../plugins/chat/index.ts'
+import commentsPlugin from '../plugins/comments/index.ts'
+
+/** Where the chat's and the comments' messages show, as those plugins declare it (EventSpec.anchor). */
+const declaredAnchors = new Map(
+  [chatPlugin(), commentsPlugin()].flatMap(p =>
+    Object.entries(p.events ?? {}).flatMap(([type, spec]) => (spec?.anchor ? [[type, spec.anchor] as [string, EventAnchor]] : [])),
+  ),
+)
 
 const event = (id: string, type: string, from?: 'cli'): WpEvent => ({
   id,
@@ -556,7 +565,8 @@ test('attentionOf: open questions asking for an answer, unread messages and chan
     data: { form: 'later' },
   }
   const events = [msg, reply, reopen, flag('f1', ['intro@aaaaaa', 'plan@bbbbbb'])]
-  const anchors = new Map([['chat:message', (d: Record<string, unknown>) => `chat:${d.chat}`]])
+  // the chat's message by its own id; a type without an anchor (here the reply) at message:<id>
+  const anchors = new Map([...declaredAnchors].filter(([type]) => type === 'chat:message'))
   const items = attentionOf(
     {
       open: ['pick', 'later'],
@@ -570,10 +580,16 @@ test('attentionOf: open questions asking for an answer, unread messages and chan
   assert.deepEqual(items, [
     { id: 'form:pick', kind: 'answer', anchor: 'form:pick', since: '2026-01-01T00:00:00.000Z' },
     { id: 'form:later', kind: 'answer', anchor: 'form:later', since: '2026-01-04T00:00:00.000Z' },
-    { id: 'm1', kind: 'read', anchor: 'chat:talk', since: msg.ts },
+    { id: 'm1', kind: 'read', anchor: 'message:m1', since: msg.ts },
     { id: 'm2', kind: 'read', anchor: 'message:m2', since: reply.ts },
     { id: 'plan@cccccc', kind: 'read', anchor: 'plan', since: '2026-01-01T00:00:00.000Z' },
   ])
+  // a type's anchor is given the event's own id; the reply's is its thread's badge
+  const declared = attentionOf({ open: [], unread: [msg, reply] }, events, declaredAnchors)
+  assert.deepEqual(
+    declared.map(i => i.anchor),
+    ['message:m1', 'comment:c1'],
+  )
 })
 
 test('projectStatus: each page has its attention list; flags from the agent count for nothing', () => {
@@ -623,13 +639,13 @@ test("forAgent: a form's answer lands as an answer, the reader's chat message as
       listeners: () => [],
       forAgent: type => !type.includes(':') || type === 'chat:message',
       forReader: new Map([['chat:message', ['chat', 'text']]]),
-      anchors: new Map([['chat:message', (d: Record<string, unknown>) => `chat:${d.chat}`]]),
+      anchors: declaredAnchors,
     }).pages[0]!.forAgent
   const answer = ev('a1', 'pick', '2026-12-07T10:00:00Z', { choice: 'b' })
   const message = ev('m1', 'chat:message', '2026-12-07T10:01:00Z', { chat: 'talk', text: 'why?' })
   assert.deepEqual(status([answer, message, received('a1')]), [
     { id: 'a1', kind: 'answer', state: 'unhandled', type: 'pick', anchor: 'form:pick', since: answer.ts },
-    { id: 'm1', kind: 'answer', state: 'unreceived', type: 'chat:message', anchor: 'chat:talk', since: message.ts },
+    { id: 'm1', kind: 'answer', state: 'unreceived', type: 'chat:message', anchor: 'message:m1', since: message.ts },
     { id: 'm1', kind: 'reply', anchor: 'chat:talk', since: message.ts },
   ])
   // the agent's reply in the chat handles the message and ends the wait for a reply; `handled` the answer
@@ -683,4 +699,18 @@ test('firstAnchors: the first open question in page order, else the first answer
     any: 'message:m2',
   })
   assert.deepEqual(firstAnchors(page({})), { question: null, unread: null, any: null })
+})
+
+test("firstAnchors: the first unread message's anchor is its own in the attention list, whatever its kind", () => {
+  const reply: WpEvent = { ...event('x1', 'comments:reply', 'cli'), data: { replyTo: 'c1', text: 'yes' } }
+  const msg: WpEvent = { ...event('m1', 'chat:message', 'cli'), data: { chat: 'talk', text: 'hi' } }
+  const attention = attentionOf({ open: [], unread: [reply, msg] }, [reply, msg], declaredAnchors)
+  // a comment's reply: its thread, where the page shows it
+  assert.deepEqual(firstAnchors(page({ unread: [reply, msg], attention })), {
+    question: null,
+    unread: 'comment:c1',
+    any: 'comment:c1',
+  })
+  // a chat's message: the message itself
+  assert.equal(firstAnchors(page({ unread: [msg], attention })).unread, 'message:m1')
 })
