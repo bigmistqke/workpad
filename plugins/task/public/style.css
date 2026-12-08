@@ -1,12 +1,13 @@
 /* A task list's window (window.ts): it exists only while docked, so the dock's ↖, which puts a
-   window back in its place on the page, isn't offered on it; ✕ closes it */
-.wp-task-window[data-wp-docked] .wp-dock-goto {
+   window back in its place on the page, isn't offered on it; ✕ closes it. The block's window
+   (block.ts) has its place on the page, so it keeps ↖ */
+.wp-task-windows .wp-task-window[data-wp-docked] .wp-dock-goto {
   display: none;
 }
 
 /* the ::tasklist block (block.ts): the task list's window in place on the page, its progress line
    along its bottom edge as on the docked one; a quiet line while it has no plan yet */
-.wp-tasklist .wp-task-window {
+.wp-tasklist .wp-task-window:not([data-wp-maximized]) {
   position: relative;
 }
 .wp-tasklist-empty {

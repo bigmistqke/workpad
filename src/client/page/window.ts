@@ -22,7 +22,7 @@
 // (`unfoldTo`).
 import type { Api } from '../../define.ts'
 import { setAttr } from '../dom'
-import { setView, viewList } from '../url'
+import { setView, viewList, viewParam } from '../url'
 
 // those that can fill it: the windows with the button (a chat's or a form's has none)
 const windows = () =>
@@ -31,8 +31,35 @@ const windows = () =>
   )
 let maximized: number | null = null
 
+// A window that names itself (`data-wp-max-key`, a task list's `task:<id>`) is kept in the page's
+// address as a chat is (`?max=task:<id>`, ../url.ts; a chat's is `chat:<name>`, plugins/chat): a reload
+// or a return maximizes it again, once it is drawn.
+let wanted: string | null | undefined
+const keyOfMax = (win: HTMLElement | undefined) => win?.getAttribute('data-wp-max-key') ?? null
+function storeMax() {
+  const key = maximized != null ? keyOfMax(windows()[maximized]) : null
+  if (key) setView({ max: key })
+  else if (!viewParam('max')?.startsWith('chat:')) setView({ max: null })
+}
+
 function apply() {
   const all = windows()
+  if (wanted === undefined) {
+    const max = viewParam('max')
+    wanted = max && !max.startsWith('chat:') ? max : null
+  }
+  if (wanted) {
+    const at = all.findIndex(w => keyOfMax(w) === wanted)
+    if (at >= 0) {
+      maximized = at
+      wanted = null
+    }
+  }
+  // docked, a window is restored (the dock is no place to fill the view from, as for a chat)
+  if (maximized != null && all[maximized]?.hasAttribute('data-wp-docked')) {
+    maximized = null
+    storeMax()
+  }
   if (maximized != null && !all[maximized]) maximized = null
   all.forEach((win, i) => {
     const on = i === maximized
@@ -217,6 +244,8 @@ export function trackWindows(api: Api) {
   document.addEventListener('wp-reveal', e => unfoldTo(e.target as Element))
   // a chat drawn (plugins/chat): its fold
   document.addEventListener('wp-chat-window', () => applyFolds())
+  // a window drawn that fills the view when asked (a task list's block, plugins/task): the address may name it
+  document.addEventListener('wp-window-drawn', () => apply())
   // a window docked or back (`data-wp-docked`, set by whatever docks windows: plugins/dock): it shows
   // whole while docked, its fold kept for when it is back
   new MutationObserver(applyFolds).observe(document.body, {
@@ -230,11 +259,25 @@ export function trackWindows(api: Api) {
     const i = windows().indexOf(win)
     maximized = maximized === i ? null : i
     apply()
+    storeMax()
+  })
+  // a chat maximized (plugins/chat) fills the view in its place: this one is restored
+  document.addEventListener('wp-chat-maximize', () => {
+    if (maximized == null) return
+    maximized = null
+    apply()
+  })
+  // a window docked is restored
+  new MutationObserver(apply).observe(document.body, {
+    attributes: true,
+    attributeFilter: ['data-wp-docked'],
+    subtree: true,
   })
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && maximized != null) {
       maximized = null
       apply()
+      storeMax()
     }
   })
   api.onRendered(apply)

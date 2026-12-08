@@ -6,6 +6,10 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **A task list in the page:** `::tasklist{id=…}` shows a task list where the page talks about it, live
+  as its steps are ticked. Its card in the corner shows only while the block is scrolled out of view,
+  and a click on the card goes back to it. It docks and maximizes as a chat does, and a `#task:<id>` link
+  goes to it.
 - **The overview's cards read in lines:** when a page was updated and where it lives sit on two lines,
   no `·` between them; a running task list shows its bar and title on top, its count and current
   step under it.

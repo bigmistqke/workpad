@@ -100,13 +100,17 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
       el?.toggleAttribute('data-task-docked', id === docked)
     }
   }
-  const windows = taskWindows(api, root, id => {
-    docked = id
-    draw()
-  })
-
   // the block that shows a task list in place, the first of its id on the page (index.ts), or null
   const blockOf = (id: string) => root.querySelector<HTMLElement>(`.wp-tasklist[data-task="${CSS.escape(id)}"]`)
+  const windows = taskWindows(
+    api,
+    root,
+    id => {
+      docked = id
+      draw()
+    },
+    blockOf,
+  )
   // in view: any of it between the view's top and bottom (one hidden, in a tab not showing, isn't)
   const inView = (el: HTMLElement) => {
     const r = el.getBoundingClientRect()

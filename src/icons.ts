@@ -52,3 +52,13 @@ export const DOCK_ICON =
 /** Fold: a chevron, › folded, turned down unfolded (base.css .wp-window-fold): an open form's or a chat's bar (page/window.ts). */
 export const FOLD_ICON =
   '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>'
+
+/** A window's "fill the browser window" button: four corner brackets, and the same turned in once it fills it (page/window.ts keeps which shows). */
+export const WINDOW_MAXIMIZE_ICON =
+  '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>'
+export const WINDOW_RESTORE_ICON =
+  '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/></svg>'
+
+/** The button that fills the browser window with its window (page/window.ts), as HTML: `key` names the window in the address (`?max=<key>`). */
+export const maximizeButton = () =>
+  `<button type="button" class="wp-window-button" data-wp-maximize title="Fill the window" aria-label="Fill the window"><span class="wp-window-max">${WINDOW_MAXIMIZE_ICON}</span><span class="wp-window-restore">${WINDOW_RESTORE_ICON}</span></button>`

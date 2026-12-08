@@ -13,9 +13,13 @@
 // opens it, and the dock docks it.
 //
 // The `::tasklist{id=…}` block (block.ts) draws the same window in place on the page, with the same
-// code (`taskListWindow`): its bar, its progress line and its steps.
+// code (`taskListWindow`): its bar, its progress line and its steps. There it has the buttons a chat's
+// window has: the dock's ↘ (it says it can be docked, `data-wp-dockable`, and is the window the
+// address names, `?dock=task:<id>`: the dock lifts this one, so docking from the block and from the
+// card are the same window) and the one that fills the view (page/window.ts, `?max=task:<id>`).
 import type { Api, ToastBar } from '../../src/define.ts'
 import { viewParam } from '../../src/client/url.ts'
+import { maximizeButton } from '../../src/icons.ts'
 import { PLAN, TICK, UPDATE, type TaskList } from './state.ts'
 import { taskOf, windowTextOf, withoutTitle } from './tasks.ts'
 
@@ -44,14 +48,20 @@ const drawnFrom = (api: Api, id: string) =>
  * Task list `id` drawn as a window: its title in the bar, its plan as it is read in the body (without
  * the heading the title comes from), and its progress line along its bottom edge (`line`). `draw`
  * draws it again when its events changed since; `empty` is what its body holds while it has no plan.
- * The docked window and the block are each one.
+ * The docked window and the block are each one; the block's (`inPlace`) is the one the address docks
+ * and maximizes, with the buttons for both.
  */
-export function taskListWindow(api: Api, id: string, empty = '') {
+export function taskListWindow(api: Api, id: string, empty = '', inPlace = false) {
   const win = document.createElement('section')
   win.className = 'wp-window wp-task-window'
   win.innerHTML =
     '<header class="wp-window-bar"><span class="wp-window-name"><span class="wp-window-title"></span></span>' +
-    '<span class="wp-window-buttons"></span></header><div class="wp-window-body"></div>'
+    `<span class="wp-window-buttons"></span>${inPlace ? maximizeButton() : ''}</header><div class="wp-window-body"></div>`
+  if (inPlace) {
+    win.id = windowIdOf(id)
+    win.setAttribute('data-wp-dockable', '')
+    win.setAttribute('data-wp-max-key', `task:${id}`)
+  }
   // what it was drawn from: the task list's events, so another event changes nothing
   let from: string | null = null
   let ended = false
@@ -97,7 +107,13 @@ export function taskListWindow(api: Api, id: string, empty = '') {
 }
 
 /** The window of a task list, opened and docked; at most one is open at a time, as the dock holds one. */
-export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string | null) => void = () => {}) {
+export function taskWindows(
+  api: Api,
+  root: HTMLElement,
+  onDocked: (id: string | null) => void = () => {},
+  // the page's block for a task list (block.ts): its window is the one that docks, so none is opened
+  blockOf: (id: string) => HTMLElement | null = () => null,
+) {
   const body = root.closest<HTMLElement>('.wp-body') ?? root.querySelector<HTMLElement>('.wp-body') ?? root
   // the task list the page's address docks (`?dock=task:<id>`, which the dock writes: plugins/dock)
   const linked = (): string | null => /^task:(.+)$/.exec(viewParam('dock') ?? '')?.[1] ?? null
@@ -132,6 +148,11 @@ export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string |
 
   /** Open task list `id`'s window and dock it. */
   function show(id: string) {
+    const inBlock = blockOf(id)?.querySelector<HTMLElement>('.wp-task-window')
+    if (inBlock) {
+      if (!inBlock.hasAttribute('data-wp-docked')) inBlock.dispatchEvent(new CommandEvent('command', { command: '--dock' }))
+      return
+    }
     if (open?.id !== id) {
       close()
       const drawn = taskListWindow(api, id)
@@ -161,6 +182,8 @@ export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string |
 
   /** A click on the toast: task list `id`'s window docked, or, already docked, undocked (which ends it). */
   function toggle(id: string) {
+    const inBlock = blockOf(id)?.querySelector<HTMLElement>('.wp-task-window')
+    if (inBlock) return void inBlock.dispatchEvent(new CommandEvent('command', { command: '--dock' }))
     if (open?.id === id && open.win.hasAttribute('data-wp-docked'))
       open.win.dispatchEvent(new CommandEvent('command', { command: '--undock' }))
     else show(id)
@@ -179,7 +202,8 @@ export function taskWindows(api: Api, root: HTMLElement, onDocked: (id: string |
     sync(list: TaskList[]) {
       if (!open) {
         const id = linked()
-        if (id && list.some(t => t.id === id)) show(id)
+        // the block's window is docked by the dock itself, as the address names it
+        if (id && !blockOf(id) && list.some(t => t.id === id)) show(id)
         return
       }
       void open.draw()

@@ -16,8 +16,10 @@ export interface TaskListProps {
 
 const mount: Mount<TaskListProps> = (el, { id }, api: ClientApi) => {
   const empty = `<p class="wp-tasklist-empty">No task list ${id.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)} yet: it shows here once <code>workpad task new</code> plans it.</p>`
-  const drawn = taskListWindow(api, id, empty)
+  const drawn = taskListWindow(api, id, empty, true)
   el.append(drawn.win)
+  // the page may name it (`?max=task:<id>`: src/client/page/window.ts)
+  drawn.win.dispatchEvent(new CustomEvent('wp-window-drawn', { bubbles: true }))
 
   /** Draw it from the page's events now: its steps, and its line from its latest update, else its plan's count. */
   function draw() {

@@ -126,7 +126,7 @@ test(
     assert.equal(await page.evaluate(() => location.hash), '#tasklist:faster')
     assert.equal(await page.evaluate(() => history.length), steps, 'replaced, no step for Back')
     await until('the card hidden again', async () => !(await card.isVisible()) || null)
-    assert.equal(await page.locator('[id="task-window:faster"]').count(), 0, 'nothing docked')
+    assert.equal(await page.locator('[id="task-window:faster"][data-wp-docked]').count(), 0, 'nothing docked')
 
     // a re-plan is drawn too, the ticks carried over
     write('plan.md', PLAN.replace('- [ ] Measure again', '- [ ] Measure again\n- [ ] Write it up').replace(/- \[ \] (Baseline|Setup in-process)/g, '- [x] $1'))
@@ -166,4 +166,121 @@ test('tasklist: a page without the block keeps the card in view, and a click on 
   assert.equal(await page.evaluate(() => location.search), '?dock=task:faster')
   assert.equal(await page.evaluate(() => location.hash), '')
   assert.deepEqual(errors, [])
+})
+
+/** A project with page `goldens` (its text), a task list `faster` planned and moving, and a browser on it. */
+async function withTasklist(t: { after: (fn: () => Promise<void>) => void }, text = PAGE) {
+  const proj = await project({ pages: { goldens: text } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  const plan = path.join(proj.dir, 'plan.md')
+  fs.writeFileSync(plan, PLAN)
+  proj.cli('task', 'new', 'goldens', 'faster', '--file', plan)
+  proj.cli('task', 'log', 'goldens', 'faster', 'starting')
+  await page.setViewportSize({ width: 1000, height: 800 })
+  return { proj, page, errors }
+}
+
+test('tasklist: the block has the dock and maximize buttons, as a chat window has', { timeout: 60000 }, async t => {
+  const { proj, page, errors } = await withTasklist(t)
+  await page.goto(proj.url('goldens'))
+  const win = page.locator('section.wp-tasklist[data-task=faster] .wp-task-window')
+  await win.locator('.wp-window-title').waitFor()
+  await win.locator(':scope > .wp-window-bar [data-wp-dock]').waitFor()
+  await win.locator(':scope > .wp-window-bar [data-wp-maximize]').waitFor()
+  assert.equal(await win.getAttribute('data-wp-dockable'), '')
+  await shot(page, 'tasklist-block-buttons')
+  assert.deepEqual(errors, [])
+})
+
+test('tasklist: docking from the block docks the task list, ?dock= says so, a reload restores it', { timeout: 90000 }, async t => {
+  const { proj, page, errors } = await withTasklist(t)
+  await page.goto(proj.url('goldens'))
+  const win = page.locator('[id="task-window:faster"]')
+  await win.locator('.wp-window-title').waitFor()
+  assert.equal(await page.locator('[id="task-window:faster"]').count(), 1, 'one window of it, the block\'s')
+  await win.locator(':scope > .wp-window-bar [data-wp-dock]').click()
+  await page.locator('[id="task-window:faster"][data-wp-docked]:popover-open').waitFor({ state: 'visible' })
+  await until('the address says so', async () => (await page.evaluate(() => location.search)) === '?dock=task:faster' || null)
+  await still()
+  await shot(page, 'tasklist-docked')
+
+  await page.reload()
+  await page.locator('[id="task-window:faster"][data-wp-docked]:popover-open').waitFor({ state: 'visible' })
+  assert.equal(await page.locator('[id="task-window:faster"]').count(), 1, 'still one window of it after a reload')
+  assert.equal(await page.evaluate(() => location.search), '?dock=task:faster')
+
+  // its ✕ puts it back, and the address is bare
+  await win.locator(':scope > .wp-window-bar .wp-dock-close').click()
+  await until('undocked', async () => (await win.getAttribute('data-wp-docked')) === null || null)
+  assert.equal(await page.evaluate(() => location.search), '')
+  assert.equal(await page.locator('section.wp-tasklist .wp-task-window').count(), 1, 'back in the block')
+  assert.deepEqual(errors, [])
+})
+
+test('tasklist: maximizing from the block fills the screen, ?max= says so, a reload restores it', { timeout: 90000 }, async t => {
+  const { proj, page, errors } = await withTasklist(t)
+  await page.goto(proj.url('goldens'))
+  const win = page.locator('section.wp-tasklist[data-task=faster] .wp-task-window')
+  await win.locator('.wp-window-title').waitFor()
+  const fills = () =>
+    win.evaluate(el => {
+      const r = el.getBoundingClientRect()
+      const nav = document.querySelector('.wp-nav')!.getBoundingClientRect().bottom
+      return { maximized: el.hasAttribute('data-wp-maximized'), left: r.left, width: r.width, top: r.top, nav, bottom: r.bottom, height: innerHeight, vw: innerWidth }
+    })
+  const expectFilled = async (when: string) => {
+    await until(`${when}: maximized`, async () => (await fills()).maximized || null)
+    await still()
+    const f = await fills()
+    assert.ok(f.left <= 1 && f.width >= f.vw - 20, `${when}: as wide as the view (${JSON.stringify(f)})`)
+    assert.ok(Math.abs(f.top - f.nav) < 3, `${when}: under the header (${JSON.stringify(f)})`)
+    assert.ok(f.bottom > f.height - 60, `${when}: down to the bottom of the view (${JSON.stringify(f)})`)
+  }
+  await win.locator(':scope > .wp-window-bar [data-wp-maximize]').click()
+  await expectFilled('clicked')
+  await until('the address says so', async () => (await page.evaluate(() => location.search)) === '?max=task:faster' || null)
+  await shot(page, 'tasklist-maximized')
+
+  await page.reload()
+  await win.locator('.wp-window-title').waitFor()
+  await expectFilled('reloaded')
+
+  // restored: Esc, and the address is bare
+  await page.keyboard.press('Escape')
+  await until('restored', async () => !(await fills()).maximized || null)
+  assert.equal(await page.evaluate(() => location.search), '')
+  await page.reload()
+  await win.locator('.wp-window-title').waitFor()
+  await still()
+  assert.equal((await fills()).maximized, false)
+  assert.deepEqual(errors, [])
+})
+
+test('tasklist: #task:<id> goes to the block where the page has one, and keeps its old way where it has none', { timeout: 90000 }, async t => {
+  const long = `# Goldens\n\n${filler}\n\n::tasklist{id=faster}\n\n${filler}\n`
+  const { proj, page, errors } = await withTasklist(t, long)
+  const block = page.locator('section.wp-tasklist[data-task=faster]')
+  await page.goto(`${proj.url('goldens')}#task:faster`)
+  await block.locator('.wp-window-title').waitFor()
+  await until('the block in view', async () =>
+    (await block.evaluate(el => {
+      const r = el.getBoundingClientRect()
+      return r.top >= 0 && r.top < innerHeight / 2
+    })) || null,
+  )
+  assert.equal(await page.evaluate(() => location.hash), '#task:faster')
+  await page.close()
+
+  // no block on the page: the page stays at its top, its card there
+  const { proj: bare, page: page2, errors: errors2 } = await withTasklist(t, `# Goldens\n\n${filler}\n`)
+  await page2.goto(`${bare.url('goldens')}#task:faster`)
+  await page2.locator('.wp-toasts [data-toast=task-faster]').waitFor()
+  await still()
+  assert.equal(await page2.evaluate(() => scrollY), 0)
+  assert.equal(await page2.locator('.wp-tasklist').count(), 0)
+  assert.deepEqual([...errors, ...errors2], [])
 })

@@ -114,7 +114,7 @@ const view: Block<{ id: string }> = {
 /**
  * `::tasklist{id=…}`: where on the page task list `id` shows, drawn live as its docked window
  * (block.ts). A leaf, on a line of its own: the plan and its ticks are events, never in the text.
- * `#tasklist:<id>` goes to it (src/anchors.ts), and while it is in view its corner card stays away
+ * `#tasklist:<id>` and `#task:<id>` go to it (src/anchors.ts), and while it is in view its corner card stays away
  * (client.ts).
  */
 const tasklist: Block = {
@@ -140,8 +140,10 @@ const tasklist: Block = {
       return ''
     }
     const anchor = c.anchor('tasklist', id)
+    // `#task:<id>`, the task list's own link (the overview's line), goes to the block too
+    const alias = anchor ? c.anchor('task', id) : null
     return html`<section class="wp-tasklist" data-task="${id}"${anchor ? html` id="${anchor}"` : ''}>
-      ${!anchor ? anchorTaken('tasklist', id) : ''}${raw(await c.markdown(`::${VIEW_BLOCK}{task=${id}}`))}
+      ${alias ? html`<span class="wp-tasklist-alias" id="${alias}"></span>` : ''}${!anchor ? anchorTaken('tasklist', id) : ''}${raw(await c.markdown(`::${VIEW_BLOCK}{task=${id}}`))}
     </section>`
   },
 }
