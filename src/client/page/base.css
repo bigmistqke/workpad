@@ -1927,7 +1927,7 @@ input.wp-board-search::placeholder {
 .wp-board-task[data-stale] {
   opacity: 0.55;
 }
-/* a link to the marker on the page: the row's quiet grey until hovered, then its text the link's;
+/* a link to the marker on the page: the row's quiet grey until hovered, then the text's own colour, no underline;
    positioned, so it lies above the title's link that covers the row (.wp-board-title::after), as a
    pill does */
 a.wp-board-task {
@@ -1937,8 +1937,7 @@ a.wp-board-task {
   text-decoration: none;
 }
 a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-task-text) {
-  color: var(--accent);
-  text-decoration: underline;
+  color: var(--text);
 }
 .wp-board-task-head {
   display: flex;
