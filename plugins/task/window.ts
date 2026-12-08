@@ -79,7 +79,35 @@ export function taskListWindow(api: Api, id: string, empty = '', inPlace = false
     if (ended || from !== now) return
     const content = win.querySelector<HTMLElement>('.wp-window-body')!
     if (content.innerHTML !== html) content.innerHTML = html
+    centre()
   }
+
+  // whether it has been scrolled to its current step since it was docked: once as it opens docked
+  // (from the card, the block's ↘, or the address), never on a tick; undocked, it is ready again
+  let centred = false
+  const content = () => win.querySelector<HTMLElement>('.wp-window-body')!
+  /**
+   * Docked, its own scroller (not the page) is scrolled so the current step, the first open one (the
+   * ringed one), is in the middle of the dock; the description above scrolls away. Not in place on
+   * the page, not maximized; with no open step (all done, or none) it stays at the top.
+   */
+  function centre() {
+    if (centred || !win.hasAttribute('data-wp-docked')) return
+    const body = content()
+    if (!body.firstChild) return
+    centred = true
+    if (win.hasAttribute('data-wp-maximized')) return
+    const step = body.querySelector<HTMLElement>('[aria-current="step"]')
+    if (!step) return
+    const box = body.getBoundingClientRect()
+    const at = step.getBoundingClientRect()
+    const middle = at.top - box.top + body.scrollTop + at.height / 2
+    body.scrollTo({ top: Math.max(0, middle - body.clientHeight / 2) })
+  }
+  new MutationObserver(() => {
+    if (win.hasAttribute('data-wp-docked')) centre()
+    else centred = false
+  }).observe(win, { attributes: true, attributeFilter: ['data-wp-docked'] })
 
   /** The progress line along its bottom edge, as thin as the card's (`barOf`); none without one. */
   function line(bar: ToastBar | undefined) {

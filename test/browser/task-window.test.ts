@@ -125,3 +125,94 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   assert.equal(await page.locator('.wp-toasts [data-task-docked]').count(), 0, 'no card marked docked')
   assert.deepEqual(errors, [])
 })
+
+// A long plan, step 6 current: docking opens the window scrolled so that step is in the middle of
+// the dock (its own scroller; the page stays where it is), by the toast, by the block's ↘ and by
+// `?dock=` on load; in place in the block it is not scrolled, and a tick never scrolls it again.
+async function longPlan(t: import('node:test').TestContext, withBlock: boolean) {
+  const filler = (n: number) => Array.from({ length: n }, (_, i) => `Paragraph ${i + 1} of what the page says.`).join('\n\n')
+  const steps = Array.from({ length: 10 }, (_, i) => `- [ ] Step number ${i + 1}\n\n  What step ${i + 1} is about.`).join('\n')
+  const plan = `# Long plan\n\n${filler(14)}\n\n:::timeline\n${steps}\n:::\n`
+  const block = withBlock ? '::tasklist{id=long}\n\n' : ''
+  const proj = await project({ pages: { goldens: `# Goldens\n\n${block}${filler(60)}\n` } })
+  const { browser: b, page, errors } = await browser()
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'task-centre-'))
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+  fs.writeFileSync(path.join(tmp, 'plan.md'), plan)
+  const reflection = path.join(tmp, 'reflection.md')
+  fs.writeFileSync(reflection, REFLECTION)
+  proj.cli('task', 'new', 'goldens', 'long', '--file', path.join(tmp, 'plan.md'))
+  proj.cli('task', 'log', 'goldens', 'long', 'going')
+  for (let i = 1; i <= 5; i++) proj.cli('task', 'tick', 'goldens', 'long', `Step number ${i}`, '--reflection', reflection)
+
+  const docked = page.locator('[id="task-window:long"][data-wp-docked]:popover-open')
+  const offset = () =>
+    docked.evaluate(w => {
+      const body = w.querySelector('.wp-window-body')!
+      const step = body.querySelector('[aria-current="step"]')!
+      const b = body.getBoundingClientRect()
+      const s = step.getBoundingClientRect()
+      return {
+        text: step.textContent ?? '',
+        off: s.top + s.height / 2 - (b.top + b.height / 2),
+        scrolled: body.scrollTop,
+        scrollable: body.scrollHeight > body.clientHeight,
+      }
+    })
+  const centred = async (how: string) => {
+    await docked.waitFor({ state: 'visible' })
+    await until('its steps', async () => ((await docked.locator('[aria-current="step"]').count()) ? true : null))
+    await until(`${how}: centred`, async () => (Math.abs((await offset()).off) < 40 ? true : null))
+    const o = await offset()
+    assert.ok(o.scrollable && o.scrolled > 0, `${how}: scrolled (${JSON.stringify(o)})`)
+    assert.match(o.text, /Step number 6/)
+  }
+  await page.setViewportSize({ width: 1000, height: 700 })
+  return { proj, page, errors, docked, offset, centred, reflection }
+}
+
+test('task window: it opens with the current step centred in the dock, and a tick does not scroll it', { timeout: 90000 }, async t => {
+  const { proj, page, errors, offset, centred, reflection } = await longPlan(t, false)
+  await page.goto(proj.url('goldens'))
+  const card = page.locator('.wp-toasts [data-toast=task-long]')
+  await card.waitFor()
+  await page.evaluate(() => window.scrollTo(0, 300))
+  const before = await page.evaluate(() => window.scrollY)
+  assert.equal(before, 300)
+  await card.click()
+  await centred('by the toast')
+  assert.equal(await page.evaluate(() => window.scrollY), before, 'the page did not scroll')
+
+  // a reload with its address: the same
+  await page.goto(proj.url('goldens') + '?dock=task:long')
+  await centred('by ?dock=')
+  if (process.env.TASK_SHOTS) await page.screenshot({ path: path.join(process.env.TASK_SHOTS, 'task-window-long.png') })
+
+  // a tick moves the current step; the dock stays where it is
+  const here = (await offset()).scrolled
+  proj.cli('task', 'tick', 'goldens', 'long', 'Step number 6', '--reflection', reflection)
+  await until('the tick drawn', async () => (/Step number 7/.test((await offset()).text) ? true : null))
+  assert.equal((await offset()).scrolled, here, 'a tick does not scroll')
+  assert.deepEqual(errors, [])
+})
+
+test("task window: the block in place is not scrolled; its ↘ docks it with the current step centred, and a tick does not scroll it", { timeout: 90000 }, async t => {
+  const { proj, page, errors, offset, centred, reflection } = await longPlan(t, true)
+  await page.goto(proj.url('goldens'))
+  const win = page.locator('section.wp-tasklist[data-task=long] .wp-task-window')
+  await win.locator('[aria-current="step"]').waitFor()
+  assert.equal(await win.locator('.wp-window-body').evaluate(b => b.scrollTop), 0, 'in place: not scrolled')
+  const before = await page.evaluate(() => window.scrollY)
+  await win.locator(':scope > .wp-window-bar [data-wp-dock]').click()
+  await centred("by the block's ↘")
+  assert.equal(await page.evaluate(() => window.scrollY), before, 'the page did not scroll')
+  const here = (await offset()).scrolled
+  proj.cli('task', 'tick', 'goldens', 'long', 'Step number 6', '--reflection', reflection)
+  await until('the tick drawn', async () => (/Step number 7/.test((await offset()).text) ? true : null))
+  assert.equal((await offset()).scrolled, here, 'a tick does not scroll')
+  assert.deepEqual(errors, [])
+})
