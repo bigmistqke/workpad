@@ -64,7 +64,9 @@ conversation; the page holds overview, detail and decisions.
   a window's fold, the overview's view and search: in the URL's `?`, so a
   link, a reload, Back and Forward all show what the URL says, and a page
   opened bare shows nothing docked. `#` is only the place the browser
-  scrolls to. The browser's storage keeps only what holds across pages (light
+  scrolls to, and where the page takes the reader is always in it: a pill
+  in the bar or on the overview puts the place's anchor there
+  (`#form:x`, `#message:id`), replaced, not a new history entry. The browser's storage keeps only what holds across pages (light
   or dark, ☰'s switch) and what is the reader's own on this machine (an
   unsent draft); what can be read from the log is read from the log.
 - **Clean cuts.** A rename or a changed format (an event type, a config

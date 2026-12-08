@@ -359,7 +359,7 @@ test(
       const box = await first.boundingBox()
       return box && box.y > 0 && box.y < (page.viewportSize()?.height ?? 720) ? true : null
     })
-    assert.equal(new URL(page.url()).hash, '', "the link's #wp-waiting is gone once used")
+    assert.equal(new URL(page.url()).hash, '#form:first', "the link's #wp-waiting gives way to the form's anchor")
     // here, the other page is the first one, with its question
     await menu.waitFor({ state: 'visible' })
     assert.equal(await page.textContent('.wp-elsewhere-toggle'), '1')

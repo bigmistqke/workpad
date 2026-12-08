@@ -617,7 +617,8 @@ function show(list: FormStatus[] = forms) {
   if (first) {
     arriving = false
     history.replaceState(history.state, '', location.pathname + location.search)
-    requestAnimationFrame(() => jumpToWaiting(first))
+    // the page's own hash gives way to the anchor of where it went
+    requestAnimationFrame(() => jumpToPill(first))
   }
 }
 
@@ -666,16 +667,31 @@ export function jumpToWaiting(target: HTMLElement) {
     target.querySelector<HTMLElement>('input:not([type=hidden]), textarea, select')?.focus({ preventScroll: true })
 }
 
+/**
+ * A pill's or an arrival's jump (jumpToWaiting): where it went is the URL's anchor (its id:
+ * `form:<name>`, `message:<id>`), as the heading numbers set it: replaced, no history entry, and
+ * no hashchange, so the page doesn't scroll again. The outline's jump is not this one.
+ */
+function jumpToPill(target: HTMLElement) {
+  jumpToWaiting(target)
+  const at = target.id ? target : target.closest<HTMLElement>('[id^="form:"], [id^="message:"]')
+  if (at?.id) {
+    const url = new URL(location.href)
+    url.hash = at.id
+    history.replaceState(history.state, '', url)
+  }
+}
+
 export function trackWaiting(root: HTMLElement, core: Api) {
   main = root
   api = core
-  questionsPill = cycle('open questions', waitingForms, jumpToWaiting, {
+  questionsPill = cycle('open questions', waitingForms, jumpToPill, {
     name: 'questions',
     kind: 'question',
     order: -2,
     icon: QUESTION_ICON,
   })
-  unreadPill = cycle('unread', () => targets('messages'), jumpToWaiting, {
+  unreadPill = cycle('unread', () => targets('messages'), jumpToPill, {
     name: 'unread',
     kind: 'unread',
     icon: CHAT_ICON,
@@ -686,7 +702,7 @@ export function trackWaiting(root: HTMLElement, core: Api) {
       unreadShown = false
     },
   })
-  latePill = cycle('not received', lateTargets, jumpToWaiting, {
+  latePill = cycle('not received', lateTargets, jumpToPill, {
     tone: 'warn',
     name: 'not-received',
     icon: LATE_ICON,

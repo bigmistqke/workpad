@@ -6,6 +6,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **Where a pill takes you is in the address bar:** a pill in the bar, or one on the overview, leaves
+  the question's or message's anchor in the URL (`#form:…`, `#message:…`), ready to copy, with no step
+  for Back.
 - **A question pill on the overview takes you to the page's first open question again,** its first field
   focused: a page that also had an unread message stayed at its top.
 - **A question settled in its chat shows the deciding message as the chat draws it,** whole, after
