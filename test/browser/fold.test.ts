@@ -173,6 +173,15 @@ test('a form folded and unfolded again keeps its bar where it was, not its chat 
   await until('open', () => form.getAttribute('data-wp-open').then(v => v != null || null))
   await until('its chat drawn', async () => ((await form.locator('.wp-chat-message').count()) === 6 ? true : null))
   const chevron = form.locator(':scope > .wp-fold > .wp-window-bar > [data-wp-unfold]')
+  // what the server brings after the chat is drawn (the messages' delivery, a read) changes the layout
+  // above the page's place, and the page, keeping its place, scrolls by as much: the bar is read, and
+  // the chevron pressed, once nothing more has come (under load it comes late, after the bar was read)
+  await page.evaluate(() => {
+    const w = window as unknown as { lastChange: number }
+    w.lastChange = performance.now()
+    document.addEventListener('wp-server-change', () => (w.lastChange = performance.now()))
+  })
+  await until('the server quiet', () => page.evaluate(() => performance.now() - (window as any).lastChange > 1500 || null), 20000)
   // the form's bar a little under the header, its chat in the middle of the view, the place the page
   // would keep if the chevron didn't count as used (place.ts)
   await page.evaluate(() => {
