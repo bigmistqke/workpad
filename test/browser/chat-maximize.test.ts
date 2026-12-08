@@ -454,6 +454,8 @@ test('maximized, `workpad scroll` to elsewhere on the page restores the chat', {
   await page.goto(proj.url('p'))
   const win = page.locator('.wp-chat-window[data-chat=talk]')
   await until('its messages', async () => ((await win.locator('.wp-chat-message').count()) === 20 ? true : null))
+  // the CLI reaches a tab only once its live channel is connected, which comes after the page has loaded
+  await until('the live channel', () => page.evaluate(() => 'wpLive' in document.documentElement.dataset || null))
   await win.locator('[data-wp-chat-maximize]').click()
   await until('maximized', async () => ((await win.getAttribute('data-wp-chat-maximized')) === '' ? true : null))
   await proj.cli('scroll', 'p', 'Far below')
