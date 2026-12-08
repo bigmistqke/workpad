@@ -87,9 +87,10 @@ details.wp-task-log > summary {
 }
 
 /* the task list's chat under its steps (window.ts): a band across the window, edge to edge, its top
-   rule the line under the steps; the window's own frame is its bottom. Docked or maximized, the
+   rule the line under the steps; the window's own frame is its bottom (the slim "in the dock" bar in
+   its place too, plugins/dock). Docked or maximized, the
    steps scroll above it and it keeps its place under them */
-.wp-task-chat .wp-chat-window.wp-window-band {
+.wp-task-chat .wp-window-band {
   margin: 0;
   border-bottom: 0;
 }
