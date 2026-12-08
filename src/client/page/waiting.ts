@@ -589,7 +589,6 @@ function show(list: FormStatus[] = forms) {
   applyFolds()
   // (the tab's title counts them too: the runtime, from the same list)
   const unread = unreadIds().length
-  const n = waitingForms().length + unread
   questionsPill.refresh()
   latePill.refresh()
   // the agent's messages: a pill while there are any. It comes a moment late: a message that
@@ -611,15 +610,14 @@ function show(list: FormStatus[] = forms) {
     latePill.refresh()
     unreadPill.refresh()
   })
-  // arrived to answer: the first thing waiting, once the page knows (the log loads after the page)
-  if (arriving && n) {
-    const kind = arriving
+  // arrived to answer: the first thing of the kind waiting, once the page knows (the log loads after
+  // the page: until then something else may count as waiting, an unread message whose chat isn't
+  // drawn, with no form to go to yet, so what was asked for is waited for, not given up)
+  const first = arriving ? targets(arriving)[0] : undefined
+  if (first) {
     arriving = false
     history.replaceState(history.state, '', location.pathname + location.search)
-    requestAnimationFrame(() => {
-      const first = targets(kind)[0] ?? targets()[0]
-      if (first) jumpToWaiting(first)
-    })
+    requestAnimationFrame(() => jumpToWaiting(first))
   }
 }
 
