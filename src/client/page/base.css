@@ -1914,6 +1914,10 @@ input.wp-board-search::placeholder {
   font-size: var(--ui-tiny);
   color: var(--muted);
 }
+/* each line no wider than the card, so its title and step are cut with an ellipsis */
+.wp-board-task > * {
+  max-width: 100%;
+}
 .wp-board-task[data-stale] {
   opacity: 0.55;
 }
