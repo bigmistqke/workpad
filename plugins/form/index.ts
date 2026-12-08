@@ -24,13 +24,17 @@ interface Node {
   children?: Node[]
 }
 
-/** The inputs written inside a form's markdown (forms inside it excluded: forms don't nest). */
+/** A sketch (`:::iframe`): HTML taken as written, so what looks like markdown in it is not the form's. */
+const verbatim = (node: Node) => node.type === 'containerDirective' && node.name === 'iframe'
+
+/** The inputs written inside a form's markdown (forms inside it, and sketches, excluded: forms don't nest). */
 function inputsOf(nodes: Node[]) {
   const found: { name: string; attrs: Record<string, string> }[] = []
   const walk = (node: Node) => {
     if ((node.type === 'textDirective' || node.type === 'leafDirective') && node.name)
       found.push({ name: node.name, attrs: node.attributes ?? {} })
     if (node.type === 'containerDirective' && node.name === 'form') return
+    if (verbatim(node)) return
     for (const child of node.children ?? []) walk(child)
   }
   nodes.forEach(walk)
@@ -45,6 +49,7 @@ function inputsOf(nodes: Node[]) {
 function markExplained(nodes: Node[]) {
   const walk = (node: Node & { value?: string; data?: { hProperties?: Record<string, unknown> } }) => {
     if (node.type === 'containerDirective' && node.name === 'form') return
+    if (verbatim(node)) return
     if (node.type === 'listItem') {
       const [first, ...rest] = node.children ?? []
       const lead = first?.type === 'paragraph' ? (first.children ?? []) : []
@@ -144,6 +149,7 @@ function nameChats(nodes: Node[], form: string, choices: string[]) {
   let own = false
   const walk = (node: Node) => {
     if (node.type === 'containerDirective' && node.name === 'form') return
+    if (verbatim(node)) return
     if ((node.type === 'containerDirective' || node.type === 'leafDirective') && node.name === 'chat') {
       const attrs = node.attributes ?? {}
       const written = attrs.name || attrs.id || ''

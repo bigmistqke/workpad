@@ -434,6 +434,8 @@ function describeForm(node: MdNode): FormDetail {
   const buttons: string[] = []
   const walk = (n: MdNode) => {
     if (n.type === 'containerDirective' && n.name === 'form' && n !== node) return
+    // a sketch's HTML is taken as written: what looks like inputs in it are not the form's
+    if (n.type === 'containerDirective' && n.name === 'iframe') return
     if (n.type === 'textDirective' || n.type === 'leafDirective') {
       const a = n.attributes ?? {}
       const text = toString(n as any).trim()

@@ -13,6 +13,12 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **A grid of forms no longer goes missing from an open page** when a change puts a form above it;
   before, its forms were gone until the next change, and then came back without a new marker.
 
+### For agents
+
+- **A sketch inside a form no longer changes the form.** A `:button`, `:radio` or `:checkbox`
+  line in an `:::iframe` sketch's HTML counted as the form's own: a button there took away its
+  Send.
+
 ## 0.24.0
 
 > [!WARNING]
