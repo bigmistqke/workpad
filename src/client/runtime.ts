@@ -209,13 +209,19 @@ connectReading({
   },
 })
 
+// a fetch the page itself cancels by going away (a reload, a navigation) fails with "Failed to
+// fetch": nothing to report, nobody is left to read it
+let leaving = false
+addEventListener('pagehide', () => (leaving = true))
+addEventListener('pageshow', () => (leaving = false))
+
 /** What waits for the reader, as the server works it out (/api/wp/attention; then the live channel's `attention`). */
 async function loadAttention() {
   if (!live || isDir) return
   try {
     setAttention(await (await fetch(url(`/api/wp/attention?page=${encodeURIComponent(page)}`))).json())
   } catch (err) {
-    console.error('attention:', err)
+    if (!leaving) console.error('attention:', err)
     return
   }
   attentionChanged()
@@ -226,7 +232,12 @@ const listenersValue = reactive(() => listeners)
 
 async function loadListeners() {
   if (!live) return
-  listeners = await (await fetch(url(`/api/wp/listeners?page=${encodeURIComponent(page)}`))).json()
+  try {
+    listeners = await (await fetch(url(`/api/wp/listeners?page=${encodeURIComponent(page)}`))).json()
+  } catch (err) {
+    if (leaving) return
+    throw err
+  }
   listenersValue.notify()
 }
 
