@@ -208,7 +208,7 @@ test('folded: a question settled in its chat is the same box: the settling line,
   const box = form.locator('.wp-folded')
   assert.equal(await box.locator('.wp-folded-question').textContent(), 'Which logger?')
   assert.equal(await box.locator('.wp-folded-how').textContent(), '', 'that it was in the chat goes without saying')
-  assert.equal(await box.locator('.wp-folded-choice').textContent(), 'Pino, for its speed; console + jq stays for scripts.')
+  assert.equal(await box.locator('.wp-folded-message').textContent(), 'Pino, for its speed; console + jq stays for scripts.')
   assert.ok(await form.locator('input[value=pino]').isHidden(), 'no greyed options')
   assert.ok(await form.locator('.wp-chat-window').isHidden(), 'no chat open below')
   assert.equal(await box.locator('.wp-folded-chat .wp-window-title').textContent(), '2 messages')
@@ -221,6 +221,7 @@ test('folded: a question settled in its chat is the same box: the settling line,
   await page.locator('form[name=cache] .wp-chat-settle').click()
   await page.waitForSelector('form[name=cache][data-wp-folded] .wp-folded')
   assert.equal(await page.textContent('form[name=cache] .wp-folded-choice'), 'settled in the chat')
+  assert.ok(await page.locator('form[name=cache] .wp-folded-message').isHidden())
   assert.equal(await reads(page.locator('form[name=cache] .wp-folded-chat')), '↘', 'the bubble alone: no title, no "0 messages"')
 
   // unfolded: the form again, its options and its chat window, no Reopen there (answering opens it)
@@ -343,5 +344,52 @@ test('folded: a settled form in a chat message unfolds on a click on its bar', {
   await form.locator('.wp-folded-question').click()
   await until('unfolded', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
   assert.ok(await form.locator('input[value="Plain links"]').isVisible())
+  assert.deepEqual(errors, [])
+})
+
+test('folded: the message that settled a form shows whole as markdown after the ↳, and follows an edit', { timeout: 60000 }, async t => {
+  const proj = await project({
+    pages: { s: '# S\n\n:::form{name=logger}\n**Which logger?**\n\n:radio[pino]{name=x} :radio[console]{name=x}\n:::\n' },
+  })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('s'))
+  await until('open', () => page.locator('form[data-wp-open]').count().then(n => n === 1 || null))
+  const long = Array.from({ length: 12 }, (_, i) => `- item ${i}`).join('\n')
+  const out = proj.run(
+    ['append', '--page', 's', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--settles', '--text-file', '-'],
+    { input: `Use **pino** with \`child()\` loggers:\n\n${long}\n` },
+  )
+  assert.equal(out.status, 0, out.stderr)
+  const box = page.locator('form[name=logger] .wp-folded')
+  const message = box.locator('.wp-folded-message')
+  await until('rendered', () => message.locator('strong').count().then(n => n === 1 || null))
+  assert.equal(await message.locator('strong').textContent(), 'pino')
+  assert.equal(await message.locator('code').textContent(), 'child()')
+  assert.equal(await message.locator('li').count(), 12)
+  assert.equal(await box.locator('.wp-folded-arrow').textContent(), '↳')
+  assert.ok(await box.locator('.wp-folded-choice').isHidden())
+  // no clamp: every line shows, and the box is as tall as its content
+  const clamp = await message.evaluate(el => ({
+    lines: getComputedStyle(el).webkitLineClamp,
+    overflow: getComputedStyle(el).overflow,
+    cut: el.scrollHeight > el.clientHeight,
+  }))
+  assert.deepEqual(clamp, { lines: 'none', overflow: 'visible', cut: false })
+  assert.ok(await message.locator('li').last().isVisible())
+  assert.equal(await box.locator('.wp-folded-more').count(), 0)
+  assert.equal(await box.locator('.wp-folded-how').textContent(), '')
+  assert.match(await box.locator('.wp-folded-chat .wp-window-title').textContent() ?? '', /1 message/)
+
+  // the agent edits it: the box shows the new text
+  const sent = proj.events().find(e => e.type === 'chat:message')!
+  proj.cli('edit', sent.id, '--data', JSON.stringify({ text: 'Actually *console*, with `jq`.' }))
+  await until('edited', () => message.locator('em').count().then(n => n === 1 || null))
+  assert.equal(await message.locator('em').textContent(), 'console')
+  assert.equal(await message.locator('li').count(), 0)
+  assert.equal(await message.locator('strong').count(), 0)
   assert.deepEqual(errors, [])
 })

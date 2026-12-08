@@ -182,10 +182,13 @@ test('decided: in the chat, the deciding message quoted with a way to it, nothin
   assert.match(await tip(form), /^decided in the chat, by clau, (just now|\d+s ago) \(/)
   // the message quoted as the answer, ↗ to it in the chat
   const quote = form.locator('.wp-form-decided-quote')
+  // as the chat draws it: markdown, not flattened
+  await quote.locator('.wp-form-decided-text strong').waitFor()
   assert.equal(
-    await quote.locator('.wp-form-decided-text').textContent(),
+    (await quote.locator('.wp-form-decided-text').textContent())?.trim(),
     'Neither for now: keep console until the service has a log sink.',
   )
+  assert.equal(await quote.locator('.wp-form-decided-text strong').textContent(), 'console')
   const message = proj.events().find(e => e.type === 'chat:message' && String(e.data.text).startsWith('Neither'))!
   assert.equal(await quote.locator('a').getAttribute('href'), `#message:${message.id}`)
   // no option picked, none marked, none stepped back

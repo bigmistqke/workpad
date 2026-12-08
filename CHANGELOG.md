@@ -6,6 +6,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **A question settled in its chat shows the deciding message as the chat draws it,** whole, after
+  the ↳: bold, code, lists and diagrams, instead of one clipped line of bold raw text.
 - **A maximized window stays under the page's header,** and a sketch in tabs fills it: before, it
   went over the header, and a sketch kept its own height with the page showing under it.
 - **A task list's toast shows its ETA** as the time it's due ("ETA 10:42"), in orange once it's

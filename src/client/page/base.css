@@ -1325,6 +1325,21 @@ form[data-wp-just-sent] .wp-folded-how {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.wp-folded-choice[hidden],
+.wp-folded-message[hidden] {
+  display: none;
+}
+/* the deciding message, as the chat shows it: body text, all of it */
+.wp-folded-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wp-folded-message > :first-child {
+  margin-top: 0;
+}
+.wp-folded-message > :last-child {
+  margin-bottom: 0;
+}
 .wp-folded-text {
   color: var(--muted);
   white-space: pre-line;
@@ -1500,7 +1515,14 @@ form[data-wp-decided='answer']:not([data-wp-folded])
   transition: opacity var(--speed);
 }
 .wp-form-decided-text {
-  white-space: pre-line;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wp-form-decided-text > :first-child {
+  margin-top: 0;
+}
+.wp-form-decided-text > :last-child {
+  margin-bottom: 0;
 }
 .wp-form-decided-link {
   text-decoration: none;

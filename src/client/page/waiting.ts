@@ -125,6 +125,28 @@ export const chatsOf = (form: HTMLFormElement) => [
   ...form.querySelectorAll<HTMLElement>(`.wp-chat-window[data-form="${CSS.escape(form.getAttribute('name') ?? '')}"]`),
 ]
 
+/**
+ * The message that settled a form, as the chat draws it (an agent's as a small page, a reader's as
+ * markdown: Api.message, Api.markdown), in place of the answer's line. Drawn again only when its
+ * text changed (`workpad edit`), so what its islands mounted stays.
+ */
+function showMessage(el: HTMLElement, event: WpEvent | undefined) {
+  setHidden(el, !event)
+  if (!event) return void delete el.dataset.key
+  const text = String(event.data.text ?? '')
+  const key = `${event.id}\0${text}`
+  if (el.dataset.key === key) return
+  el.dataset.key = key
+  const own = fromReader(event)
+  const now = own ? api.markdownNow(text) : api.messageNow(event)
+  const put = (html: string) => {
+    // a newer text asked for meanwhile wins
+    if (el.dataset.key === key && el.innerHTML !== html) el.innerHTML = html
+  }
+  if (now !== undefined) return put(now)
+  ;(own ? api.markdown(text) : api.message(event)).then(put, () => {})
+}
+
 function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefined, state: FormState) {
   let el = form.querySelector<HTMLElement>(':scope > .wp-folded')
   if (!el) {
@@ -140,7 +162,7 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
       '<span class="wp-window-state wp-folded-how"></span></div>' +
       // the answer, after a ↳, as a reply to it
       '<div class="wp-folded-answer"><span class="wp-folded-arrow" aria-hidden="true">↳</span><div class="wp-folded-what">' +
-      '<div class="wp-folded-choice"></div><ul class="wp-folded-choices"></ul><div class="wp-folded-text"></div></div></div>'
+      '<div class="wp-folded-choice"></div><div class="wp-folded-message" data-md hidden></div><ul class="wp-folded-choices"></ul><div class="wp-folded-text"></div></div></div>'
     form.prepend(el)
   }
   const chats = chatsOf(form)
@@ -152,18 +174,14 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
   let list: string[] = []
   let written: string[] = []
   let how: string
+  // the message that settled it, shown whole as markdown (not as `head`)
+  let deciding: WpEvent | undefined
   if (state === 'settled') {
     const events = api.events()
     const id = settleOf(name, events)?.data?.message
     const by = id ? events.find(e => e.id === id) : undefined
-    const line = by ? oneLine(String(by.data.text ?? '')) : ''
-    head = line
-      ? line.length > 280
-        ? `${line.slice(0, 280)}…`
-        : line
-      : chats.length
-        ? 'settled in the chat'
-        : 'answered elsewhere'
+    if (by && oneLine(String(by.data.text ?? ''))) deciding = by
+    head = deciding ? '' : chats.length ? 'settled in the chat' : 'answered elsewhere'
     // that it was decided in its chat goes without saying: the card's first line is the message
     how = ''
   } else {
@@ -176,6 +194,8 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
   }
   setText(el.querySelector('.wp-folded-how')!, how)
   setText(el.querySelector('.wp-folded-choice')!, head)
+  setHidden(el.querySelector<HTMLElement>('.wp-folded-choice')!, !head)
+  showMessage(el.querySelector<HTMLElement>('.wp-folded-message')!, deciding)
   const choices = el.querySelector<HTMLElement>('.wp-folded-choices')!
   // the lines in place: the list is rebuilt only when they differ
   if (choices.children.length !== list.length || list.some((c, i) => choices.children[i].textContent !== c))
@@ -460,10 +480,10 @@ function drawDecided(form: HTMLFormElement, d: Decision | null) {
       quote.className = 'wp-form-decided-quote'
       quote.setAttribute('data-wp-quiet', '')
       quote.innerHTML =
-        '<span class="wp-form-decided-text"></span> <a class="wp-form-decided-link" title="The message in the chat" aria-label="the message in the chat">↗</a>'
+        '<div class="wp-form-decided-text"></div><a class="wp-form-decided-link" title="The message in the chat" aria-label="the message in the chat">↗</a>'
       body.prepend(quote)
     }
-    setText(quote.querySelector('.wp-form-decided-text')!, d.message.text)
+    showMessage(quote.querySelector<HTMLElement>('.wp-form-decided-text')!, api.events().find(e => e.id === d.message!.id))
     setAttr(quote.querySelector('a')!, 'href', `#message:${d.message.id}`)
   }
 

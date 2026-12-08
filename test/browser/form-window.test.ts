@@ -248,7 +248,7 @@ test('form window: --settles from a chat written in a form settles that form', {
   assert.equal(out.status, 0, out.stderr)
   assert.match(out.stdout, /settled logger/)
   await page.waitForSelector('form[name=logger][data-wp-settled][data-wp-folded]')
-  assert.equal(await page.textContent('form[name=logger] .wp-folded-choice'), 'pino, then.')
+  await until('its message', async () => (await page.textContent('form[name=logger] .wp-folded-message')) === 'pino, then.' || null)
   assert.equal(await page.locator('form[name=logger] .wp-folded-chat').count(), 2)
   assert.deepEqual(errors, [])
 })
