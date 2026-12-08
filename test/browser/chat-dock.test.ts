@@ -160,7 +160,17 @@ test('↖ in the docked window takes the chat back to the page and goes to it; i
   await page.goto(proj.url('q'))
   const win = page.locator('form[name=pick] .wp-chat-window')
   await until('its message', () => win.locator('.wp-chat-message').count())
-  await win.locator('[data-wp-dock]').click()
+  // the ↘ is on the page (copied into the bar) before the dock plugin's script has mounted and taken
+  // its `--dock`: a press then goes nowhere. Press again until it docks, never once it has (it would undock)
+  await until(
+    'docked',
+    async () => {
+      if (await docked(page)) return true
+      await win.locator('[data-wp-dock]').click()
+      return null
+    },
+    20000,
+  )
   const panel = page.locator(DOCKED)
   await panel.waitFor({ state: 'visible' })
   const size = (sel: string) =>
