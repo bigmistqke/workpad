@@ -1,16 +1,7 @@
 /* A task list's window (window.ts): it exists only while docked, so the dock's ↖, which puts a
-   window back in its place on the page, isn't offered on it; ✕ closes it. The block's window
-   (block.ts) has its place on the page, so it keeps ↖ */
-.wp-task-windows .wp-task-window[data-wp-docked] .wp-dock-goto {
+   window back in its place on the page, isn't offered on it; ✕ closes it */
+.wp-task-window[data-wp-docked] .wp-dock-goto {
   display: none;
-}
-
-/* the ::tasklist block (block.ts): the task list's window in place on the page; a quiet line while
-   it has no plan yet */
-.wp-tasklist-empty {
-  font-family: var(--sans);
-  font-size: 0.9em;
-  color: var(--muted);
 }
 
 /* the card of a task list whose window is docked: its border a hint of the accent colour (client.ts) */
@@ -18,8 +9,8 @@
   border-color: color-mix(in srgb, var(--accent) 25%, var(--border));
 }
 
-/* the progress line (window.ts `line`), the card's: in every window of the task list (in the block,
-   docked, maximized) directly under its bar, across the window, as thin as the card's */
+/* the progress line (window.ts `line`), the card's: in the docked window directly under its bar,
+   across the window, as thin as the card's */
 .wp-task-window > .wp-toast-bar {
   position: relative;
   inset: auto;
@@ -87,11 +78,10 @@ details.wp-task-log > summary {
 }
 
 /* the task list's chat under its steps (window.ts): a band across the window, edge to edge, its top
-   rule the line under the steps; the window's own frame is its bottom (the slim "in the dock" bar in
-   its place too, plugins/dock). Unfolded it is the glimpse's height (window.ts gives it that as its
-   `height`), its messages scrolling in it under the wheel; folded, its bar. Docked or maximized, the
-   steps scroll above it and it keeps its whole height under them */
-.wp-task-chat .wp-window-band {
+   rule the line under the steps; the window's own frame is its bottom. Unfolded it is the glimpse's
+   height (window.ts gives it that as its `height`), its messages scrolling in it under the wheel;
+   folded, its bar. Docked, the steps scroll above it and it keeps its whole height under them */
+.wp-task-chat .wp-chat-window.wp-window-band {
   margin: 0;
   border-bottom: 0;
 }
@@ -109,8 +99,8 @@ details.wp-task-log > summary {
   display: none;
 }
 /* maximized, the whole page under the header, as a maximized window, down to above the page's bar as
-   any maximized chat (src/client/page/lift.ts publishes --wp-bar-top): over the page, the block, or
-   the dock it is in (so not above the dock, as a chat maximized beside a docked one ends) */
+   any maximized chat (src/client/page/lift.ts publishes --wp-bar-top): over the page and the dock it
+   is in (so not above the dock, as a chat maximized beside a docked one ends) */
 .wp-task-window > .wp-task-chat .wp-chat-window[data-wp-chat-maximized] {
   position: fixed;
   top: var(--wp-nav-height, 0px);
@@ -128,10 +118,10 @@ details.wp-task-log > summary {
   position: relative;
   top: auto;
 }
-.wp-task-window:is([data-wp-docked], [data-wp-maximized]) > .wp-task-chat {
+.wp-task-window[data-wp-docked] > .wp-task-chat {
   flex: none;
 }
-.wp-task-window:is([data-wp-docked], [data-wp-maximized]) > .wp-window-body {
+.wp-task-window[data-wp-docked] > .wp-window-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;

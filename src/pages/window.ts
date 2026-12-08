@@ -4,7 +4,6 @@
 // does that: src/client/page/window.ts; the same button, or Esc, puts it back). The iframe block
 // is one around a page, `:::window` one around any markdown; any block can draw one.
 import { html, raw, type Html } from '../html.ts'
-import { maximizeButton } from '../icons.ts'
 
 // the header's buttons, as icons
 const svg = (d: string) =>
@@ -14,6 +13,8 @@ const svg = (d: string) =>
 const OPEN = svg(
   '<path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/>',
 )
+const MAXIMIZE = svg('<path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/>')
+const RESTORE = svg('<path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5"/>')
 
 /**
  * A block's `height` as CSS reads it: a bare number in px, or a length in px, em, rem, vh, svh, dvh
@@ -65,7 +66,15 @@ export function windowFrame({
     ${raw(String(controls))}
     <span class="wp-window-buttons"></span>
     ${open && html`<a class="wp-window-button" href="${open}" target="_blank" rel="noopener" title="Open on its own" aria-label="Open on its own">${OPEN}</a>`}
-    ${raw(maximizeButton())}
+    <button
+      type="button"
+      class="wp-window-button"
+      data-wp-maximize
+      title="Fill the window"
+      aria-label="Fill the window"
+    >
+      <span class="wp-window-max">${MAXIMIZE}</span><span class="wp-window-restore">${RESTORE}</span>
+    </button>
   </div>`
   return html`<div class="wp-window${wide && raw(' wp-wide')}${className && raw(' ' + className)}">
     ${header}

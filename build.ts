@@ -8,9 +8,8 @@
 //                                  its base.css
 //   dist/plugins/<name>/…          each plugin, module for module, with its readme; in its public/,
 //                                  its browser files: its styles, and its browser code as one module
-//                                  (Solid included for a client.tsx), and a block's island as
-//                                  block.js when it has a block.ts beside its client.ts
-//   dist/plugins/terminal/        also the terminal's host, and its public/style.css with xterm's
+//                                  (Solid included for a client.tsx)
+//   dist/plugins/terminal/         also the terminal's host, and its public/style.css with xterm's
 //   dist/solid/index.js            ./solid, for plugins that bundle it themselves
 //
 // Node runs TypeScript of its own, but not inside node_modules, which is where an installed package
@@ -52,8 +51,6 @@ const pluginDirs = fs
 // browser code written as Solid components (a block's client), and as plain modules (a page module)
 const solidClients = pluginDirs.filter(name => fs.existsSync(at('plugins', name, 'client.tsx')))
 const plainClients = pluginDirs.filter(name => fs.existsSync(at('plugins', name, 'client.ts')))
-// a block's island written as a plain module, beside a plugin's page module (the task list's block)
-const blockClients = pluginDirs.filter(name => fs.existsSync(at('plugins', name, 'block.ts')))
 
 const builds: BuildOptions[] = [
   // the core in the browser
@@ -67,11 +64,6 @@ const builds: BuildOptions[] = [
     input: at('plugins', name, 'client.ts'),
     platform: 'browser',
     output: { file: path.join(DIST, 'plugins', name, 'public', 'client.js'), format: 'esm', minify: true },
-  })),
-  ...blockClients.map((name): BuildOptions => ({
-    input: at('plugins', name, 'block.ts'),
-    platform: 'browser',
-    output: { file: path.join(DIST, 'plugins', name, 'public', 'block.js'), format: 'esm', minify: true },
   })),
   // the page in the browser
   {

@@ -4,11 +4,6 @@
 // localStorage, by the update that ended it. Nothing of it is in the page's text: a link to a
 // task list (`?dock=task:<id>`, the overview's line) opens the page with its window docked. A click on
 // the toast opens the task list's window, docked (window.ts).
-//
-// A task list whose page shows it in place (`::tasklist{id=…}`, block.ts) has its card only while
-// that block is out of view: in view, the block says it all. A click on its card docks the block's
-// own window, as its ↘ does (`?dock=task:<id>`), and leaves the page where it is; a link to the block
-// (`#tasklist:<id>`) still goes to it.
 import type { PageHandle, PluginMount, Toast, ToastOptions } from '../../src/define.ts'
 import { STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, thousands, type TaskList } from './state.ts'
 import { barOf, taskWindows } from './window.ts'
@@ -100,60 +95,16 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
       el?.toggleAttribute('data-task-docked', id === docked)
     }
   }
-  // the block that shows a task list in place, the first of its id on the page (index.ts), or null
-  const blockOf = (id: string) => root.querySelector<HTMLElement>(`.wp-tasklist[data-task="${CSS.escape(id)}"]`)
-  const windows = taskWindows(
-    api,
-    root,
-    id => {
-      docked = id
-      draw()
-    },
-    blockOf,
-  )
-  // in view: any of it between the view's top and bottom (one hidden, in a tab not showing, isn't)
-  const inView = (el: HTMLElement) => {
-    const r = el.getBoundingClientRect()
-    return el.getClientRects().length > 0 && r.bottom > 0 && r.top < innerHeight
-  }
-  // the cards hidden because their block is in view (a card drawn anew starts shown)
-  const hidden = new WeakSet<Toast>()
-  /** Each card hidden while its task list's block is in view, and shown again once it is out of it. */
-  function placeCards() {
-    for (const [id, toast] of toasts) {
-      const block = blockOf(id)
-      const hide = !!block && inView(block)
-      if (hide === hidden.has(toast)) continue
-      if (hide) {
-        toast.hide()
-        hidden.add(toast)
-      } else {
-        toast.show()
-        hidden.delete(toast)
-      }
-    }
-  }
-  // the blocks come into view and go out of it as the page scrolls, and come and go with its text
-  const watching = new Set<Element>()
-  const seeing = new IntersectionObserver(() => placeCards())
-  function watchBlocks() {
-    const now = new Set(root.querySelectorAll('.wp-tasklist[data-task]'))
-    for (const el of watching) if (!now.has(el)) seeing.unobserve(el)
-    for (const el of now) if (!watching.has(el)) seeing.observe(el)
-    watching.clear()
-    for (const el of now) watching.add(el)
-    placeCards()
-  }
-  let pending = 0
-  new MutationObserver(() => {
-    cancelAnimationFrame(pending)
-    pending = requestAnimationFrame(watchBlocks)
-  }).observe(root, { childList: true, subtree: true })
+  const windows = taskWindows(api, root, id => {
+    docked = id
+    draw()
+  })
 
-  // a click docks its window, and again undocks it, running or ended: the block's own window when the
-  // page has one (as its ↘ does), else one opened for it; it never scrolls the page to the block. An
-  // ended one's card stays until its ✕
-  const clicked = (id: string) => windows.toggle(id)
+  // a click opens its window, docked, and again undocks it, running or ended: an ended one's card
+  // stays until its ✕
+  function clicked(id: string) {
+    windows.toggle(id)
+  }
 
   // an ended one's ✕: the reader has seen it, and it goes
   function dismissed(id: string) {
@@ -221,11 +172,9 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
         toasts.delete(id)
       }
     markDocked()
-    placeCards()
   }
 
   draw()
-  watchBlocks()
   windows.sync(taskListsOn(api.events(), api.page))
   // the page's events changed: drawn again only when its task lists did (the reader's flags, an
   // answer, a message leave the toasts as they are); the open window when its task list's did

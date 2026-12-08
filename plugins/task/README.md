@@ -3,12 +3,11 @@ work plans its steps with `workpad task new`, ticks each with `workpad task
 tick`, logs what it is doing with `workpad task log` and ends it with `workpad task
 done` or `task failed`. Each appends an event to the page's log and leaves
 the page as it is, so it never fights another writer, and a job can move a
-task list on a page that isn't its own. The id is a name of your choosing
-for the piece of work. Of the task list, the page's text says at most
-where it shows: `::tasklist{id=<id>}` (below).
+task list on a page that isn't its own. Nothing goes in the page's text:
+the id is a name of your choosing for the piece of work.
 
 A task list needs a page: `workpad task new` without one exits 1 and says
-how to make one, `workpad new <topic>`, then `::tasklist{id=<id>}` in it.
+how to make one, `workpad new <topic>`.
 
 Every task list has a plan. `task log`, `task done` and `task failed` on
 an id without one exit 1, write nothing, and point to `workpad task new
@@ -45,32 +44,10 @@ Done, it says ✓ and that every step is done; failed, ✗ and the step it
 stopped at with the note. Its bar is a thin line right under its title bar. It is
 there while the work runs; an ended one, done or failed, gets a ✕ and
 stays until the reader clicks it. A click on the card docks its window,
-and again undocks it (on a page with its block, the block's own window). `workpad status` lists the running ones, and the
+and again undocks it. `workpad status` lists the running ones, and the
 shared server's overview shows each page's on its card: a click on that
 line opens the page with its window docked
 (`<page>?dock=task:<id>`).
-
-**The block.** `::tasklist{id=<id>}`, on a line of its own, shows the page's
-task list `id` in place: drawn as its window is (below), its title in the
-bar, its steps under it and its progress line right under the bar, and live as
-it is planned, ticked and moved. The text only says *where*: the plan and
-its ticks stay events, so a tick or a re-plan never touches the page's
-file. An id with no plan yet shows a quiet line until `workpad task new`
-plans it. It is a block, never inline in a sentence (`workpad check` says
-so), and its anchor is `#tasklist:<id>`: `workpad anchors` lists it and
-`workpad url <page> tasklist:<id>` links to it.
-
-```md
-## The plan
-
-::tasklist{id=faster}
-```
-
-While the block is in view there is no card for it; scrolled away, the
-card shows, and a click on it docks the block's window, as its ↘ does
-(`?dock=task:<id>`), and leaves the page where it is. A link to
-`#tasklist:<id>` goes to the block. A task list whose page has no block
-keeps its card as above, and a click on it docks its window.
 
 **Its chat.** Under its steps, the task list's window has the task list's
 chat: an ordinary chat of the page, named `task-<id>`, drawn as a band
@@ -79,10 +56,8 @@ and `#chat:task-<id>` links to it. Unfolded it has a fixed height, the
 glimpse a chat on the page shows (`--wp-chat-glimpse`), its messages
 scrolling in it; folded, it is its bar. Its maximize button makes it the
 whole page. It has no dock button of its own: it comes along when its task
-list's window is docked. Docked or maximized, the window's steps scroll
-above it and it stays whole at the bottom. The window the card docks on a page
-without the block has it too: docked is docked. The corner card never
-shows it. A message in it reaches
+list's window is docked. Docked, the window's steps scroll above it and it
+stays whole at the bottom. The corner card never shows it. A message in it reaches
 everyone following the page, as any page chat does, and you answer in it as
 in any chat:
 
@@ -133,8 +108,9 @@ prints is the easy way: its times and reflections come from the ticks, so
 what it has of them is left as the ticks say.
 
 Ids are per page, letters, digits, `-` and `_`. Several on a page are one
-per piece of work. Put `::tasklist{id=<id>}` where the page talks about
-the work, so the reader sees it there.
+per piece of work. When the page talks about the work, say so in words
+("the import runs; its task list is in the corner"): the card is not part
+of the text.
 
 **Stale:** a running task list without an update for 15 minutes is
 stale: its card says how long it has had no update. The server
