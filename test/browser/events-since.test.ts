@@ -35,6 +35,12 @@ test('a tab fetches only new events and changed marks; an edit loads them whole'
   await page.goto(proj.url('q'))
   await page.waitForSelector('section[data-chat=talk] textarea')
   await until('loaded whole', () => loads.find(l => l.full))
+  // the page settles first: its own load once its live channel opens (whole too), and the seen flag
+  // it sets for what the reader sees as it opens, in the log and loaded back. Else either can come
+  // in the same load as the agent's message below
+  await until('loaded whole again, on its live channel', () => loads.filter(l => l.full).length >= 2 || null)
+  const seen = await until('its seen flag in the log', () => proj.events().find(e => e.type === 'workpad:flag'))
+  await until('its seen flag loaded', () => loads.find(l => l.events.some(e => e.id === seen.id)))
 
   // an agent's message: the next load asks from where the last ended, and gets just that
   const hello = proj.logged(
@@ -63,6 +69,8 @@ test('a tab fetches only new events and changed marks; an edit loads them whole'
   const line = page.locator('.wp-chat-message[data-from=you] .wp-chat-delivery')
   await until('sent', async () => (await line.textContent().catch(() => null))?.startsWith('no one follows') || null)
   const mine = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'is anyone there?')!
+  // loaded back before an agent receives it: else the load brings it with its mark already on it
+  await until('the message loaded', () => loads.find(l => l.events.some(e => e.id === mine.id)))
   const as = { WORKPAD_AGENT: 'helper-1', CLAUDE_CODE_SESSION_ID: '' }
   proj.cliWith(as, 'agent', 'name', 'Helper')
   const wait = proj.spawnWith(as, 'listen', '--wait', '--page', 'q')
