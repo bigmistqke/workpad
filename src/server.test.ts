@@ -610,6 +610,22 @@ test("a plugin's route hears what the server hears (ctx.onChange), and its tabs 
   assert.ok(changes.some(c => c.type === 'change' && c.page === 'q'), 'q changed')
 })
 
+test("a plugin's files go in .workpad/assets/<name>/, made once read, kept out of the repository", async () => {
+  const { base, dir } = await serve({
+    'config.ts': `export default { plugins: [{ name: 'probe', setup: () => ({ routes: {
+  'GET /assets': (req, ctx) => Response.json({ dir: ctx.assetsDir }),
+} }) }] }
+`,
+    token: 'secret\n',
+  })
+  const assets = path.join(dir, '.workpad', 'assets', 'probe')
+  assert.equal(fs.existsSync(assets), false, 'nothing made before it is read')
+  const res = await fetch(`${base}/api/probe/assets`, { headers: { 'x-workpad-token': 'secret' } })
+  assert.deepEqual(await res.json(), { dir: assets })
+  assert.ok(fs.statSync(assets).isDirectory())
+  assert.match(fs.readFileSync(path.join(assets, '.gitignore'), 'utf8'), /^\*$/m)
+})
+
 test("a plugin's public folder is served, TypeScript stripped; nothing beside it: not the token, the log, the config", async () => {
   // a plugin written inline in the config: its public folder is .workpad/public/
   const { base } = await serve({

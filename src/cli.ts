@@ -47,6 +47,7 @@ import {
 import { movePage, movedLine, type Followed } from './move.ts'
 import { checkRole, hearing, heardText, parseValues, ROLE, sameRole, type Roles } from './roles.ts'
 import { BUILTIN_COMMANDS, createConfigLoader, pluginDir } from './loader.ts'
+import { withAssetsDir } from './assets.ts'
 import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } from './plugins.ts'
 import { commandHelp, commandList } from './help.ts'
 import { bodyOf, fetchTarget, parseFetchArgs, printResponse } from './fetch.ts'
@@ -93,7 +94,7 @@ import { line as taskLine, running as runningTasks } from '../plugins/task/state
 import { migrateTasksFiles } from '../plugins/task/migrate.ts'
 import { keepLocalImages, withImagePaths } from '../plugins/chat/uploads.ts'
 import { readStdin } from './stdin.ts'
-import type { CheckedPage, Listener, PageStatus, WpEvent } from './define.ts'
+import type { CheckedPage, CommandContext, Listener, PageStatus, WpEvent } from './define.ts'
 
 /** The command line program (bin/workpad.ts) for this build: the server and its waits start it again. */
 const CLI = fileURLToPath(new URL(`../bin/workpad${path.extname(fileURLToPath(import.meta.url))}`, import.meta.url))
@@ -2502,7 +2503,7 @@ token
           const args = found.sub ? rest.slice(1) : rest
           const { options, positionals, rest: after } = parseCommandArgs(found.command, args, found.name)
           const me = await whoAmI(project)
-          await found.command.run({
+          const context: Omit<CommandContext, 'assetsDir'> = {
             options,
             positionals,
             rest: after,
@@ -2558,7 +2559,8 @@ token
             channel: (session, handlers) => holdChannel(() => ensureServer().catch(() => null), session, handlers),
             authLink: async to =>
               `${await ensureServer()}/_/auth?token=${encodeURIComponent(projectToken(project.wp))}&to=${encodeURIComponent(to)}`,
-          })
+          }
+          await found.command.run(withAssetsDir(context, project.wp, found.plugin))
           break
         }
         // asked for, the help goes to standard output; after a command it doesn't know, to standard error

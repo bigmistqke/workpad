@@ -63,6 +63,7 @@ import { checkRole, rolesOf, ROLE, sameRole } from './roles.ts'
 import type { FormDetail } from './pages/markdown.ts'
 import { html, raw } from './html.ts'
 import { createConfigLoader, pluginDir, toPath, type LoadedConfig } from './loader.ts'
+import { withAssetsDir } from './assets.ts'
 import {
   describeRoutes,
   dispatch,
@@ -296,15 +297,19 @@ export function createServer(
   /** Set up a plugin for a loaded config: its hooks, its routes mounted. `dataDir` makes its own folder. */
   async function setUp(e: Plugin, c: LoadedConfig, dataDir: () => string): Promise<SetUp> {
     try {
-      const context: PluginContext = {
-        project: { name: project.name, dir: project.dir, wp: project.wp },
-        dataDir: dataDir(),
-        authorized: auth.authorized,
-        config: c.config,
-        wp: self,
-        onChange: hear,
-        follow: followPage,
-      }
+      const context: PluginContext = withAssetsDir(
+        {
+          project: { name: project.name, dir: project.dir, wp: project.wp },
+          dataDir: dataDir(),
+          authorized: auth.authorized,
+          config: c.config,
+          wp: self,
+          onChange: hear,
+          follow: followPage,
+        },
+        project.wp,
+        e.name,
+      )
       const hooks = (await e.setup?.(context)) ?? {}
       // what it serves is in its public folder: its client, named in its hooks
       const dir = c.publicDirs.get(e.name)
@@ -476,7 +481,8 @@ export function createServer(
   /** What a plugin's route gets with its Request (RouteContext): what its setup got, and the token's check. */
   function routeContext(hooks: SetUp[], hit: MountedRoute, req: IncomingMessage): RouteContext {
     const { project, dataDir, config, wp, onChange, follow } = hooks.find(h => h.name === hit.plugin)!.context!
-    return { project, dataDir, config, wp, onChange, follow, authorized: auth.authorized(req) }
+    const context = { project, dataDir, config, wp, onChange, follow, authorized: auth.authorized(req) }
+    return withAssetsDir(context, project.wp, hit.plugin)
   }
 
   // ---- the server as a client of itself -------------------------------------------------------
@@ -1306,7 +1312,8 @@ export function createServer(
         else servedFileChanged(path.join(project.dir, f))
         return
       }
-      if (OWN_FILES.has(inner) || pluginDirs.has(inner.split('/')[0]!)) return
+      // what the core and the plugins keep, and the plugins' files (assets.ts)
+      if (OWN_FILES.has(inner) || inner.startsWith('assets/') || pluginDirs.has(inner.split('/')[0]!)) return
       // the config, or something it imports
       return onSourceChange(path.join(project.dir, f))
     }
@@ -1482,7 +1489,7 @@ export function createServer(
   async function onSourceChange(file: string) {
     if (within(file, project.pagesDir)) return
     if (path.dirname(file) === project.wp && OWN_FILES.has(path.basename(file))) return
-    if ([...pluginDirs].some(name => within(file, path.join(project.wp, name)))) return
+    if ([...pluginDirs, 'assets'].some(name => within(file, path.join(project.wp, name)))) return
     forgetMessages()
     if (file.endsWith('.css')) return tell({ type: 'style' })
     if (file.endsWith('.md')) return tell({ type: 'change' })

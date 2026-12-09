@@ -86,8 +86,9 @@ export const BUILTIN_COMMANDS = new Set([
   'fetch',
 ])
 // folders in .workpad/ that are the core's or meant for the project's own plugins (a plugin's own
-// folder holds its data, ignored by git), and the built-in commands
-const RESERVED = new Set(['pages', 'plugins', 'archive', ...BUILTIN_COMMANDS])
+// folder holds its data, ignored by git; `assets` the plugins' files, assets.ts), and the built-in
+// commands
+const RESERVED = new Set(['pages', 'plugins', 'archive', 'assets', ...BUILTIN_COMMANDS])
 
 /** A plugin's own folder, `.workpad/<name>/`, made with a .gitignore that ignores all of it. */
 export function pluginDir(wp: string, name: string): string {

@@ -255,6 +255,11 @@ export interface PluginContext {
   project: Project
   /** the plugin's own folder, `.workpad/<name>/` (made, and ignored in git) */
   dataDir: string
+  /**
+   * the folder for the files the plugin keeps (a picture, an attachment), `.workpad/assets/<name>/`:
+   * made the first time it is read, and ignored in git. Its state goes in `dataDir`.
+   */
+  readonly assetsDir: string
   /** the project's config as it is written (its `roles`, its `files`): read it, never change it */
   config: Config
   /**
@@ -381,6 +386,8 @@ export interface RouteContext {
   project: Project
   /** the plugin's own folder, `.workpad/<name>/` */
   dataDir: string
+  /** the folder for the files the plugin keeps, `.workpad/assets/<name>/` (PluginContext.assetsDir) */
+  readonly assetsDir: string
   /** the project's config as it is written: read it, never change it */
   config: Config
   /** the project's state as data, through its server (PluginContext.wp) */
@@ -432,6 +439,8 @@ export interface CommandContext {
   eventsFile: string
   /** the plugin's own folder, `.workpad/<name>/` */
   dataDir: string
+  /** the folder for the files the plugin keeps, `.workpad/assets/<name>/` (PluginContext.assetsDir) */
+  readonly assetsDir: string
   /** the project's token, for the requests the command sends (header `x-workpad-token`) */
   token: string
   /** the base URL of the project's server, started when it isn't running */
