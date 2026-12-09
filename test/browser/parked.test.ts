@@ -4,7 +4,7 @@
 // a form like any other.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, folded, project, until } from './project.ts'
+import { becomes, browser, folded, project, until } from './project.ts'
 
 const PAGE = `# Follow-ups
 
@@ -29,7 +29,7 @@ test('parked: folded to its bar with only "parked", unfolds, not counted as open
   await page.goto(proj.url('p'))
   const parked = page.locator('form[name=start-history]')
   await until('parked', () => page.locator('form[name=start-history][data-wp-parked]').count().then(n => n === 1 || null))
-  assert.equal(await parked.getAttribute('data-wp-open'), null, 'not open')
+  await becomes(() => parked.getAttribute('data-wp-open'), null, 'not open')
   // its state, the only word in its bar: "parked", in the muted colour
   const state = () =>
     parked.locator('.wp-form-state').evaluate(el => {
@@ -38,13 +38,13 @@ test('parked: folded to its bar with only "parked", unfolds, not counted as open
     })
   const s = await state()
   assert.equal(s.text, '"● parked"')
-  assert.equal(await parked.locator('.wp-form-bar').innerText().then(t => t.includes('unanswered')), false)
-  assert.equal(await parked.locator('.wp-badge').count(), 0, 'no badge in its title')
+  await becomes(() => parked.locator('.wp-form-bar').innerText().then(t => t.includes('unanswered')), false)
+  await becomes(() => parked.locator('.wp-badge').count(), 0, 'no badge in its title')
   // folded: the bar shows, the body and its button don't
-  assert.equal(await parked.locator('.wp-form-bar').isVisible(), true)
-  assert.equal(await parked.locator('.wp-form-body').isVisible(), false)
-  assert.equal(await parked.locator('button[name=action]').isVisible(), false)
-  assert.equal(await folded(parked), true)
+  await becomes(() => parked.locator('.wp-form-bar').isVisible(), true)
+  await becomes(() => parked.locator('.wp-form-body').isVisible(), false)
+  await becomes(() => parked.locator('button[name=action]').isVisible(), false)
+  await becomes(() => folded(parked), true)
 
   // only the other form counts: the tab title, status
   await until('one counted', async () => (await page.title()).startsWith('(!1) ') || null)
@@ -63,28 +63,28 @@ test('parked: folded to its bar with only "parked", unfolds, not counted as open
 
   // a click on its bar unfolds it: its body and button show, the chevron turned
   await parked.locator('.wp-window-title').click()
-  assert.equal(await parked.locator('.wp-form-body').isVisible(), true)
-  assert.equal(await parked.locator('button[name=action]').isVisible(), true)
-  assert.equal(await folded(parked), false)
-  assert.equal((await state()).text, '"● parked"', 'still parked, unfolded')
+  await becomes(() => parked.locator('.wp-form-body').isVisible(), true)
+  await becomes(() => parked.locator('button[name=action]').isVisible(), true)
+  await becomes(() => folded(parked), false)
+  await becomes(async () => (await state()).text, '"● parked"', 'still parked, unfolded')
   // unfolded against how it starts: in the page's address after a `-`
-  assert.equal(await page.evaluate(() => location.search), '?fold=-form:start-history')
+  await becomes(() => page.evaluate(() => location.search), '?fold=-form:start-history')
   // unfolded across an update of the page
   proj.page('p', PAGE.replace('Keep each version', 'Keep every version'))
   await page.waitForSelector('text=Keep every version')
-  assert.equal(await parked.locator('.wp-form-body').isVisible(), true, 'still unfolded after an update')
+  await becomes(() => parked.locator('.wp-form-body').isVisible(), true, 'still unfolded after an update')
   // the chevron folds it again, and unfolds it
   await parked.locator('[data-wp-unfold]').click()
-  assert.equal(await parked.locator('.wp-form-body').isVisible(), false)
+  await becomes(() => parked.locator('.wp-form-body').isVisible(), false)
   await parked.locator('[data-wp-unfold]').click()
-  assert.equal(await parked.locator('.wp-form-body').isVisible(), true)
+  await becomes(() => parked.locator('.wp-form-body').isVisible(), true)
 
   // pressed: an answer like any form's, no longer parked, its body shown
   await parked.locator('button[name=action]').click()
   await until('pending', () => parked.getAttribute('data-wp-pending').then(v => v != null || null))
-  assert.equal(await parked.getAttribute('data-wp-parked'), null)
-  assert.equal(await folded(parked), false, 'unfolded, as the reader left it')
-  assert.equal(await parked.locator('.wp-form-body').isVisible(), true)
+  await becomes(() => parked.getAttribute('data-wp-parked'), null)
+  await becomes(() => folded(parked), false, 'unfolded, as the reader left it')
+  await becomes(() => parked.locator('.wp-form-body').isVisible(), true)
   assert.ok(proj.events().some(e => e.type === 'start-history' && e.action === 'Start it'))
   assert.deepEqual(errors, [])
 })

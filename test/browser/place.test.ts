@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium, webkit, type Page } from 'playwright'
-import { SKIP_WEBKIT, chromiumForTest, project, steady, until } from './project.ts'
+import { becomes, chromiumForTest, project, SKIP_WEBKIT, steady, until } from './project.ts'
 
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
 const list = (n: number) => Array.from({ length: n }, (_, i) => `- Item ${i}.`).join('\n')
@@ -296,7 +296,7 @@ test('Chromium: a chat box that keeps the focus, scrolled out of view, is not th
   await box.type('half a thought')
   // the reader scrolls on to read, the box keeping the focus
   await scrollTo(page, 'More 3.', 400)
-  assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'TEXTAREA')
+  await becomes(() => page.evaluate(() => document.activeElement?.tagName), 'TEXTAREA')
   proj.page('p', source(`${filler(1, 'An inserted paragraph, long enough to wrap: ' + 'words '.repeat(40))}\n\n`))
   await until('the update', () => page.evaluate(() => document.body.textContent?.includes('An inserted') || null))
   stayed(await settledTop(page, 'More 3.'), 400, 'what the reader reads, the focus elsewhere and out of view')

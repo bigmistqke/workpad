@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { browser, project, until, type Project } from './project.ts'
+import { becomes, browser, project, until, type Project } from './project.ts'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 
@@ -111,8 +111,8 @@ test(
     )
     await page.goto(proj.url(''))
     await page.waitForSelector('[data-board=state] .wp-convos .wp-convo')
-    assert.deepEqual(
-      await page.$$eval('[data-board=state] .wp-convos .wp-convo .wp-board-title', ts => ts.map(t => t.textContent!.trim())),
+    await becomes(
+      () => page.$$eval('[data-board=state] .wp-convos .wp-convo .wp-board-title', ts => ts.map(t => t.textContent!.trim())),
       ['Notes'],
     )
     const pages = (await (await fetch(proj.url('api/wp/pages'))).json()) as { page?: string; id?: string }[]

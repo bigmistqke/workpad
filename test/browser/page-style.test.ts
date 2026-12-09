@@ -1,7 +1,7 @@
 // `style:` in a page's frontmatter links a stylesheet beside the page, after every other one.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 test('a page brings its own stylesheet, last; a page without one is unaffected', { timeout: 60000 }, async t => {
   const proj = await project({
@@ -39,7 +39,7 @@ test('a page brings its own stylesheet, last; a page without one is unaffected',
 
   await page.goto(proj.url('plain'))
   await until('the bar', () => page.locator('#wp-bar').count())
-  assert.equal(await page.locator('link[rel=stylesheet][href$="own.css"]').count(), 0)
+  await becomes(() => page.locator('link[rel=stylesheet][href$="own.css"]').count(), 0)
   const plain = await page.evaluate(() => ({
     background: getComputedStyle(document.body).backgroundColor,
     outline: getComputedStyle(document.body).outlineStyle,

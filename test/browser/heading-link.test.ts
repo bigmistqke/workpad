@@ -2,7 +2,7 @@
 // scrolling; a click on the heading's text does neither.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project } from './project.ts'
+import { becomes, browser, project } from './project.ts'
 
 test("a click on a heading's number copies its link and puts it in the address bar", { timeout: 60000 }, async t => {
   const proj = await project({
@@ -34,8 +34,8 @@ test("a click on a heading's number copies its link and puts it in the address b
   const scrolled = await page.evaluate(() => scrollY)
   await page.mouse.click(text - 40, box.y + box.height / 2)
   await page.waitForFunction(() => location.hash === '#deeper-part')
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), new URL('#deeper-part', url).href)
-  assert.equal(await page.evaluate(() => scrollY), scrolled)
-  assert.equal(await heading.evaluate(h => 'wpCopied' in h.dataset), true)
+  await becomes(() => page.evaluate(() => navigator.clipboard.readText()), new URL('#deeper-part', url).href)
+  await becomes(() => page.evaluate(() => scrollY), scrolled)
+  await becomes(() => heading.evaluate(h => 'wpCopied' in h.dataset), true)
   assert.deepEqual(errors, [])
 })

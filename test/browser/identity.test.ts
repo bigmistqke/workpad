@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
 
@@ -87,16 +87,16 @@ test('the list of who listens shows a name once the agent gives itself one, the 
   await until('the id, unnamed', async () => ((await row.textContent()) === 'abc-123' ? true : null))
   proj.run(['agent', 'name', 'reviewer'], { env: { CLAUDE_CODE_SESSION_ID: '', WORKPAD_AGENT: 'abc-123' } })
   await until('the name, as it is given', async () => ((await row.textContent()) === 'reviewer' ? true : null))
-  assert.equal(await row.getAttribute('title'), 'abc-123')
+  await becomes(() => row.getAttribute('title'), 'abc-123')
   // its button copies the id; with a mouse it shows on the row pointed at
   const copy = row.locator('.wp-listeners-copy')
   await row.hover()
-  assert.equal(await copy.isVisible(), true)
+  await becomes(() => copy.isVisible(), true)
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   // a click anywhere on the row copies it too
   await row.locator('.wp-listeners-who').click()
   await until('a check for a moment', () => copy.evaluate(b => b.hasAttribute('data-copied') || null))
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'abc-123')
+  await becomes(() => page.evaluate(() => navigator.clipboard.readText()), 'abc-123')
   assert.deepEqual(errors, [])
 })
 
@@ -123,7 +123,7 @@ test('an agent listening several ways is one row in the list of who listens; eac
   await page.click('.wp-live')
   const rows = () => page.locator('.wp-listeners li').allTextContents()
   await until('three rows', async () => ((await rows()).length === 3 ? true : null))
-  assert.deepEqual((await rows()).sort(), ['abc-123', 'unnamed', 'unnamed'])
-  assert.match((await page.getAttribute('.wp-live', 'title'))!, /3 listen on this page/)
+  await becomes(async () => (await rows()).sort(), ['abc-123', 'unnamed', 'unnamed'])
+  await becomes(async () => /3 listen on this page/.test((await page.getAttribute('.wp-live', 'title'))!), true)
   assert.deepEqual(errors, [])
 })

@@ -2,7 +2,7 @@
 // it comes back from the last answer.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const PAGE = `# Other\n\n:::form{name=where}\n- :radio[Here]{name=place}\n- :radio[There]{name=place}\n- :radio[Somewhere else]{name=place other placeholder="where?"}\n\n:checkbox[Red]{name=colors} :checkbox[Blue]{name=colors} :checkbox[Another]{name=colors other}\n:::\n`
 
@@ -21,7 +21,7 @@ test(
     await page.waitForSelector('form[name=where][data-wp-open]')
     const box = page.locator('[data-wp-other-text][placeholder="where?"]')
     await box.fill('on the moon')
-    assert.ok(await page.locator('input[name=place][data-wp-other]').isChecked(), 'typing picked it')
+    await becomes(() => page.locator('input[name=place][data-wp-other]').isChecked(), true, 'typing picked it')
     await page.check('input[name=colors][value=Red]')
     await page.locator('label:has-text("Another") [data-wp-other-text]').fill('green')
     await page.click('form[name=where] button')
@@ -34,8 +34,8 @@ test(
     await page.reload()
     await page.waitForSelector('form[name=where]')
     await until('in its box again', async () => (await box.inputValue()) === 'on the moon' || null)
-    assert.ok(await page.locator('input[name=place][data-wp-other]').isChecked())
-    assert.equal(await page.locator('label:has-text("Another") [data-wp-other-text]').inputValue(), 'green')
+    await becomes(() => page.locator('input[name=place][data-wp-other]').isChecked(), true)
+    await becomes(() => page.locator('label:has-text("Another") [data-wp-other-text]').inputValue(), 'green')
     // a listed option picked instead: the box's text is not sent
     await page.check('input[name=place][value=Here]')
     assert.deepEqual(errors, [])

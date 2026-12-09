@@ -4,7 +4,7 @@
 // item shows, and the page says what is wrong.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project } from './project.ts'
+import { becomes, browser, project } from './project.ts'
 
 const PAGE = `# Items
 
@@ -66,8 +66,12 @@ test('items: cards, a form or a details as a card, tabs from labels, steps; head
       ['details', 'Why'],
     ],
   )
-  assert.equal(await page.locator('.wp-card form, .wp-card details').count(), 0, 'no frame in a frame')
-  assert.equal(await page.locator('.wp-card h2', { hasText: 'A heading in a card' }).count(), 1, "a heading is the card's content")
+  await becomes(() => page.locator('.wp-card form, .wp-card details').count(), 0, 'no frame in a frame')
+  await becomes(
+    () => page.locator('.wp-card h2', { hasText: 'A heading in a card' }).count(),
+    1,
+    "a heading is the card's content",
+  )
   // the form is framed as a card, at the card's place: its border all round, no margin
   const framed = await page.$eval('.wp-grid > form', f => {
     const s = getComputedStyle(f)
@@ -90,20 +94,20 @@ test('items: cards, a form or a details as a card, tabs from labels, steps; head
     tabs.map(s => s.replace(/\s+/g, ' ').trim()),
     ['nextSwitch the reads', 'Pick'],
   )
-  assert.deepEqual(
-    await page.$$eval('.wp-tabs-item', panels => panels.map(p => p.id)),
+  await becomes(
+    () => page.$$eval('.wp-tabs-item', panels => panels.map(p => p.id)),
     ['tab:switch-the-reads', 'tab:pick'],
     "the anchor is the label's slug, without the badge that ends it",
   )
-  assert.equal(await page.locator('.wp-tabs-item h3', { hasText: 'Inside the tab' }).count(), 1)
-  assert.equal(await page.locator('.wp-tabs-item form [data-wp-label]').isVisible(), false)
+  await becomes(() => page.locator('.wp-tabs-item h3', { hasText: 'Inside the tab' }).count(), 1)
+  await becomes(() => page.locator('.wp-tabs-item form [data-wp-label]').isVisible(), false)
   // a link to a tab shows it
   await page.goto(proj.url('p') + '#tab:pick')
   await page.waitForFunction(() => getComputedStyle(document.getElementById('tab:pick')!).visibility === 'visible')
 
   // the timeline: the label is the title, its :when above it
-  assert.equal(await page.locator('.wp-tl-when').textContent(), '2026-11-21 10:43')
-  assert.equal((await page.locator('.wp-tl-title').textContent())!.trim(), 'Made a repro')
+  await becomes(page.locator('.wp-tl-when'), '2026-11-21 10:43')
+  await becomes(async () => (await page.locator('.wp-tl-title').textContent())!.trim(), 'Made a repro')
 
   // nothing wrong on this page; on the other, the old way is told
   const notices = async (p: string) =>
@@ -114,6 +118,10 @@ test('items: cards, a form or a details as a card, tabs from labels, steps; head
   assert.match(wrong[0], /`:::grid` takes its items as `:::item\[Title\]` containers/)
   await page.goto(proj.url('wrong'))
   await page.waitForSelector('.wp-card')
-  assert.equal(await page.locator('.wp-card h3', { hasText: 'Old' }).count(), 1, 'what is outside an item still shows, as a card')
+  await becomes(
+    () => page.locator('.wp-card h3', { hasText: 'Old' }).count(),
+    1,
+    'what is outside an item still shows, as a card',
+  )
   assert.deepEqual(errors, [])
 })

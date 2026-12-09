@@ -3,7 +3,7 @@
 // (no tabs) does the same.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project } from './project.ts'
+import { becomes, browser, project } from './project.ts'
 
 const PAGE = `# Maximize
 
@@ -63,17 +63,17 @@ test('maximized: a sketch in tabs fills the window under the bar, and is its set
   const fb = await frame.evaluate(f => f.getBoundingClientRect().bottom)
   assert.ok(fb <= text.bottom, 'the frame is above the text')
   await tabs.locator('[data-wp-maximize]').first().click()
-  assert.equal(await h(), 200, 'restored')
+  await becomes(h, 200, 'restored')
 
   const plain = page.locator('#wp-main > .wp-window > .wp-window-body > .wp-iframe-frame')
   const win = page.locator('#wp-main > .wp-window:has(> .wp-window-body > .wp-iframe-frame)')
-  assert.equal(await win.count(), 1, 'the plain sketch is in a window')
+  await becomes(() => win.count(), 1, 'the plain sketch is in a window')
   {
     await win.locator('[data-wp-maximize]').first().click()
     const pb = await plain.evaluate(f => Math.round(f.getBoundingClientRect().bottom))
     assert.ok(Math.abs(pb - vh) <= 1, `plain frame bottom ${pb} reaches ${vh}`)
     await win.locator('[data-wp-maximize]').first().click()
-    assert.equal(await plain.evaluate(f => Math.round(f.getBoundingClientRect().height)), 200)
+    await becomes(() => plain.evaluate(f => Math.round(f.getBoundingClientRect().height)), 200)
   }
   assert.deepEqual(errors, [])
 })

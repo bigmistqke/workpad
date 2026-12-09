@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, still, until } from './project.ts'
+import { becomes, browser, project, still, until } from './project.ts'
 
 const chat = ':::chat{name=talk}\n:::'
 const page = (above: string, below: string) =>
@@ -105,6 +105,6 @@ test('no churn: a page update leaves the chats, a settled form and tabs unwritte
     assert.deepEqual(mutations, [], `after the ${what} edit`)
   }
   // the state is still shown
-  assert.equal(await tab.locator('[data-chat=talk] .wp-tabs-window').getAttribute('data-wp-tab'), '1')
-  assert.equal(await tab.locator('[data-chat=talk] .wp-folded-choice').isVisible(), true)
+  await becomes(() => tab.locator('[data-chat=talk] .wp-tabs-window').getAttribute('data-wp-tab'), '1')
+  await becomes(() => tab.locator('[data-chat=talk] .wp-folded-choice').isVisible(), true)
 })

@@ -2,7 +2,7 @@
 // filling the browser window and back, across a page update.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const PAGE = (extra = '') => `# Frames
 
@@ -30,17 +30,21 @@ test(
     await page.goto(proj.url('f'))
     const fig = page.locator('div.wp-window:not(.wp-chat-window)').first()
     await fig.waitFor()
-    assert.equal(await fig.locator('.wp-window-title').textContent(), 'The demo')
-    assert.equal(await fig.locator('.wp-window-address').count(), 0, 'with a label, no address')
-    assert.equal(
-      await fig.locator('.wp-window-name').getAttribute('title'),
+    await becomes(fig.locator('.wp-window-title'), 'The demo')
+    await becomes(() => fig.locator('.wp-window-address').count(), 0, 'with a label, no address')
+    await becomes(
+      () => fig.locator('.wp-window-name').getAttribute('title'),
       '/demo.html',
       'the address on hover: where the server serves it',
     )
-    assert.equal(await page.locator('div.wp-window:not(.wp-chat-window)').count(), 2, 'without compose=window, no window')
-    assert.equal(await page.locator('#wp-main > .wp-iframe-frame').count(), 1, 'the frame alone')
-    assert.equal(
-      await page.locator('div.wp-window:not(.wp-chat-window)').nth(1).locator('.wp-window-name').textContent(),
+    await becomes(
+      () => page.locator('div.wp-window:not(.wp-chat-window)').count(),
+      2,
+      'without compose=window, no window',
+    )
+    await becomes(() => page.locator('#wp-main > .wp-iframe-frame').count(), 1, 'the frame alone')
+    await becomes(
+      page.locator('div.wp-window:not(.wp-chat-window)').nth(1).locator('.wp-window-name'),
       '/demo.html?unlabelled',
       'without a label, the address',
     )
@@ -71,7 +75,7 @@ test(
     assert.ok(r.height < 300, 'back in the page')
     await fig.locator('[data-wp-maximize]').click()
     await fig.locator('[data-wp-maximize]').click()
-    assert.ok((await box()).height < 300, 'the button puts it back too')
+    await becomes(async () => (await box()).height < 300, true, 'the button puts it back too')
     assert.deepEqual(errors, [])
   },
 )

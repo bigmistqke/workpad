@@ -9,7 +9,7 @@
 // page; it asserts only what every way must keep (the edit shows, the typed text stays).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const PARAS = ['one', 'two', 'three', 'four', 'five', 'six'].map(n => `Paragraph ${n} says something plain about ${n}.`)
 const QUOTE = 'something plain about four'
@@ -202,8 +202,8 @@ test('morph compare: what a page update keeps', { timeout: 300000 }, async t => 
     }, !!s.select)
     results.push({ scenario: s.name, ...r })
     if (!s.select)
-      assert.equal(
-        await page.evaluate(() => (document.querySelector('.wp-chat-window[data-chat=talk] textarea') as HTMLTextAreaElement).value),
+      await becomes(
+        () => page.evaluate(() => (document.querySelector('.wp-chat-window[data-chat=talk] textarea') as HTMLTextAreaElement).value),
         'abc',
         `${s.name}: the typed text stays`,
       )

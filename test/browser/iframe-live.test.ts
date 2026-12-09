@@ -43,7 +43,7 @@ test('iframe: a file beside the pages that changes loads again in its frame, wit
   await page.locator('div.wp-window:not(.wp-chat-window) [data-wp-maximize]').click()
   const filling = async () => Math.round((await page.locator('div.wp-window:not(.wp-chat-window)').boundingBox())!.height) ===
     page.viewportSize()!.height - (await page.evaluate(() => Math.round(parseFloat(document.documentElement.style.getPropertyValue('--wp-nav-height')) || 0)))
-  assert.ok(await filling(), 'the window fills the browser')
+  await becomes(filling, true, 'the window fills the browser')
 
   // the agent rewrites the file, in a burst
   for (const text of ['second', 'third']) fs.writeFileSync(path.join(pages, 'design/sketch.html'), SKETCH(text))
@@ -56,8 +56,8 @@ test('iframe: a file beside the pages that changes loads again in its frame, wit
   fs.writeFileSync(path.join(pages, 'design/sketch.css'), 'p { color: rgb(0, 0, 255) }')
   await becomes(color, 'rgb(0, 0, 255)', 'the frame shows the new stylesheet')
 
-  assert.equal(await page.evaluate(() => (window as any).__kept), true, 'the page did not reload')
-  assert.ok(await filling(), 'the window still fills the browser')
-  assert.equal(await otherFrame().evaluate(() => (window as any).__kept), true, 'the other frame did not reload')
+  await becomes(() => page.evaluate(() => (window as any).__kept), true, 'the page did not reload')
+  await becomes(filling, true, 'the window still fills the browser')
+  await becomes(() => otherFrame().evaluate(() => (window as any).__kept), true, 'the other frame did not reload')
   assert.deepEqual(errors, [])
 })

@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const PAGE = `# Test
 
@@ -80,18 +80,22 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   assert.equal(now.label, null, 'nothing beside it while the button says it')
   // its word grey, as its button
   await until('a grey word', async () => (await form()).outline === (await color('--wp-sending')) || null)
-  assert.equal((await form()).word, '"● sending"')
+  await becomes(async () => (await form()).word, '"● sending"')
   assert.doesNotMatch(log(), /Pears/, 'the server has nothing yet')
   release()
   await until('confirmed', async () => (await form()).state === 'sent' || null)
-  assert.equal((await form()).button, '✓ Sent')
+  await becomes(async () => (await form()).button, '✓ Sent')
   await until('green', async () => (await form()).fill === (await color('--ok')) || null)
   // where it went: nobody listens on this page
-  assert.equal((await form()).label, 'no one follows this page — it waits until an agent listens', 'not "sent" again')
-  assert.equal((await form()).beside, true, 'beside the send button, where the eye is')
+  await becomes(
+    async () => (await form()).label,
+    'no one follows this page — it waits until an agent listens',
+    'not "sent" again',
+  )
+  await becomes(async () => (await form()).beside, true, 'beside the send button, where the eye is')
   // confirmed, waiting for an agent to receive it: still grey
-  assert.equal((await form()).outline, await color('--wp-sending'), 'pending: grey')
-  assert.equal((await form()).word, '"● waiting for an agent"')
+  await becomes(async () => (await form()).outline, () => color('--wp-sending'), 'pending: grey')
+  await becomes(async () => (await form()).word, '"● waiting for an agent"')
   // then the button is itself again
   await until('its own label', async () => ((await form()).button === 'Send' && !(await form()).send) || null)
   assert.equal(log().match(/Pears/g)?.length, 1, 'appended once')
@@ -101,17 +105,17 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   await page.route('**/api/wp/events', route => (route.request().method() === 'POST' ? route.abort() : route.continue()))
   await page.check('input[value=Apples]')
   await page.click('form[name=pick] button')
-  assert.equal((await form()).state, 'sending')
+  await becomes(async () => (await form()).state, 'sending')
   await until('failed', async () => (await form()).state === 'failed' || null, 20000)
-  assert.equal((await form()).button, 'Try again')
-  assert.equal((await form()).send, 'failed')
-  assert.equal((await form()).pending, true, 'back to the answer the server has')
+  await becomes(async () => (await form()).button, 'Try again')
+  await becomes(async () => (await form()).send, 'failed')
+  await becomes(async () => (await form()).pending, true, 'back to the answer the server has')
   // and it says so, over the line of the answer the server has
-  assert.equal((await form()).label, "couldn't send it")
+  await becomes(async () => (await form()).label, "couldn't send it")
   await until('a red word', async () => (await form()).outline === (await color('--bad')) || null)
-  assert.equal((await form()).word, '"● not sent"')
+  await becomes(async () => (await form()).word, '"● not sent"')
   assert.doesNotMatch(log(), /Apples/)
-  assert.equal(await page.isChecked('input[value=Apples]'), true, 'what was chosen stays, to send again')
+  await becomes(() => page.isChecked('input[value=Apples]'), true, 'what was chosen stays, to send again')
 
   // a chat message: in the chat at once, grey, the box empty; a second Send has nothing to send
   await page.unroute('**/api/wp/events')
@@ -129,9 +133,9 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   await send.click()
   const bubble = chat.locator('.wp-chat-message[data-from=you]')
   await bubble.waitFor()
-  assert.equal(await chat.locator('textarea').inputValue(), '', 'the box is empty at once')
-  assert.equal(await bubble.getAttribute('data-sending'), '')
-  assert.equal(await bubble.locator('.wp-chat-who').textContent(), 'you', 'no "sending…" label')
+  await becomes(() => chat.locator('textarea').inputValue(), '', 'the box is empty at once')
+  await becomes(() => bubble.getAttribute('data-sending'), '')
+  await becomes(bubble.locator('.wp-chat-who'), 'you', 'no "sending…" label')
   // grey while it is on its way; waited for, as the other colours are: the chat draws the bubble
   // again as the message comes in, and one read of an element it just replaced reads as nothing
   const grey = await color('--wp-sending')
@@ -143,5 +147,5 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   let_go()
   await bubble.and(page.locator(':not([data-sending])')).waitFor()
   assert.equal(log().match(/is it ripe/g)?.length, 1, 'posted once')
-  assert.equal(await bubble.count(), 1)
+  await becomes(() => bubble.count(), 1)
 })

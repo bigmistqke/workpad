@@ -12,7 +12,7 @@ import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import type { Page } from 'playwright'
 import { createHub } from '../../src/hub.ts'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const SKETCH = (text: string, link = '<link rel="stylesheet" href="@workpad/theme.css">') => `# Sketch
 
@@ -68,29 +68,32 @@ test(
     await page.goto(proj.url('s'))
     const frame = page.frameLocator('[data-wp-sketch] iframe')
     await frame.locator('#text').waitFor()
-    assert.equal(
-      await page.locator('.wp-window:not(.wp-chat-window) .wp-window-title').textContent(),
+    await becomes(
+      page.locator('.wp-window:not(.wp-chat-window) .wp-window-title'),
       'Chat dock',
       'in a window, its label the title',
     )
-    assert.match(String(await page.locator('[data-wp-sketch] iframe').getAttribute('srcdoc')), /href="\/_\/theme\.css"/)
+    await becomes(
+      async () => /href="\/_\/theme\.css"/.test(String(await page.locator('[data-wp-sketch] iframe').getAttribute('srcdoc'))),
+      true,
+    )
 
     // the sandbox: no origin of the page's, so its document is out of reach
     await until('the sketch tried', async () => (await frame.locator('#reach').textContent()) || null)
-    assert.equal(await frame.locator('#reach').textContent(), 'blocked')
-    assert.equal(
-      await page.locator('[data-wp-sketch] iframe').getAttribute('sandbox'),
+    await becomes(frame.locator('#reach'), 'blocked')
+    await becomes(
+      () => page.locator('[data-wp-sketch] iframe').getAttribute('sandbox'),
       'allow-scripts allow-popups allow-forms',
     )
 
     // the browser's own parts: a popover opens from its button
     await frame.locator('#more').click()
-    assert.equal(await frame.locator('#menu').evaluate(m => m.matches(':popover-open')), true)
+    await becomes(() => frame.locator('#menu').evaluate(m => m.matches(':popover-open')), true)
 
     // the page's look, from the stylesheet it links
     await until('the theme loads', async () => (await inside(page)).bg === LIGHT || null)
-    assert.deepEqual(await inside(page), { bg: LIGHT, margin: '0px', border: 'rgb(227, 229, 233)' })
-    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), LIGHT)
+    await becomes(() => inside(page), { bg: LIGHT, margin: '0px', border: 'rgb(227, 229, 233)' })
+    await becomes(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor), LIGHT)
     const shots = process.env.WORKPAD_SHOTS
     if (shots) await page.locator('.wp-window:not(.wp-chat-window)').screenshot({ path: path.join(shots, 'sketch-light.png') })
 
@@ -110,7 +113,7 @@ test(
     await dark.goto(proj.url('s'))
     await dark.frameLocator('[data-wp-sketch] iframe').locator('#text').waitFor()
     await until('dark', async () => (await inside(dark)).bg === DARK || null)
-    assert.equal((await inside(dark)).border, 'rgb(43, 46, 52)')
+    await becomes(async () => (await inside(dark)).border, 'rgb(43, 46, 52)')
     if (shots) {
       await dark.frameLocator('[data-wp-sketch] iframe').locator('#more').click()
       await dark.locator('.wp-window:not(.wp-chat-window)').screenshot({ path: path.join(shots, 'sketch-dark.png') })
@@ -164,9 +167,12 @@ test(
     assert.notEqual(base, '', 'served below a base')
     await page.goto(origin + href)
     await page.frameLocator('[data-wp-sketch] iframe').locator('#text').waitFor()
-    assert.match(
-      String(await page.locator('[data-wp-sketch] iframe').getAttribute('srcdoc')),
-      new RegExp(`href="${base}/_/theme\\.css"`),
+    await becomes(
+      async () =>
+        new RegExp(`href="${base}/_/theme\\.css"`).test(
+          String(await page.locator('[data-wp-sketch] iframe').getAttribute('srcdoc')),
+        ),
+      true,
     )
     await until('the theme loads under the base', async () => (await inside(page)).bg === LIGHT || null)
     assert.deepEqual(errors, [])

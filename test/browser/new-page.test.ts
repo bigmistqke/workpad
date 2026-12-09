@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const BAD = '# Plan\n\nSee [the form](../other.md#form:nope).\n\n```mermaid\nflowchart LR\n  A -->\n```\n'
 const GOOD = '# Plan\n\nSee [the other](../other.md#other).\n'
@@ -67,7 +67,7 @@ test(
     assert.equal(made.status, 0, made.stderr)
     const toast = page.locator('.wp-toast[data-toast=created]')
     await toast.waitFor({ state: 'visible' })
-    assert.equal((await toast.textContent())?.trim(), 'New page: A fresh page')
+    await becomes(async () => (await toast.textContent())?.trim(), 'New page: A fresh page')
 
     await toast.click()
     await page.waitForURL(proj.url('fresh'))
@@ -85,15 +85,15 @@ test(
     await until('the page in its tab', () =>
       waiting.evaluate(() => document.querySelector('h1')?.textContent === 'Later' || null),
     )
-    assert.equal(await waiting.locator('.wp-toast[data-toast=created]').count(), 0)
+    await becomes(() => waiting.locator('.wp-toast[data-toast=created]').count(), 0)
     // the cursor on the toast keeps it past its time; a second after the cursor leaves, it goes
     const laterToast = page.locator('.wp-toast[data-toast=created]', { hasText: 'New page: Later' })
     await laterToast.hover()
     await page.waitForTimeout(8000)
-    assert.ok(await laterToast.isVisible(), 'held while the cursor is on it')
+    await becomes(() => laterToast.isVisible(), true, 'held while the cursor is on it')
     await page.mouse.move(0, 0)
     await page.waitForTimeout(400)
-    assert.ok(await laterToast.isVisible(), 'still there just after the cursor left')
+    await becomes(() => laterToast.isVisible(), true, 'still there just after the cursor left')
     await laterToast.waitFor({ state: 'detached', timeout: 2000 })
     // the tab opened at a page not made yet loaded as a 404
     assert.deepEqual(errors.filter(e => !/status of 404/.test(e)), [])

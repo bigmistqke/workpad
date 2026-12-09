@@ -6,7 +6,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const filler = (n: number) => 'A paragraph of the page, as you read it.\n\n'.repeat(n)
 
@@ -59,8 +59,8 @@ const show = (page: Page, which: string) =>
 test('numbered headings in the serif; questions and chats under them; three filters', { timeout: 60000 }, async t => {
   const { page, errors } = await setUp(t)
   await open(page)
-  assert.equal(await page.locator('#wp-outline .wp-outline-filter [aria-pressed=true]').textContent(), 'Needs you')
-  assert.deepEqual(await lines(page), [
+  await becomes(page.locator('#wp-outline .wp-outline-filter [aria-pressed=true]'), 'Needs you')
+  await becomes(() => lines(page), [
     '1 Plan',
     // its own chat on the question's line, not a line of its own
     '  form Which one? [1]',
@@ -70,7 +70,7 @@ test('numbered headings in the serif; questions and chats under them; three filt
 
   await show(page, 'all')
   const page_chat = 'chat Questions or remarks about this page'
-  assert.deepEqual(await lines(page), [
+  await becomes(() => lines(page), [
     '1 Plan',
     '  form Which one? [1]',
     '1.1 Details',
@@ -102,13 +102,13 @@ test('numbered headings in the serif; questions and chats under them; three filt
   assert.equal(look.chat, look.sans, 'a chat in the sans')
   assert.equal(new Set(look.left).size, 1, `every line's text starts at one edge (${look.left})`)
   // the full title on hover
-  assert.equal(
-    await page.locator('.wp-outline-line[data-level="2"] .wp-outline-title').first().getAttribute('title'),
+  await becomes(
+    () => page.locator('.wp-outline-line[data-level="2"] .wp-outline-title').first().getAttribute('title'),
     'Plan',
   )
 
   await show(page, 'talk')
-  assert.deepEqual(await lines(page), [
+  await becomes(() => lines(page), [
     '1 Plan',
     '  form Which one? [1]',
     '1.1 Details',
@@ -123,8 +123,8 @@ test('numbered headings in the serif; questions and chats under them; three filt
   await page.reload()
   await page.locator('form[name=pick] .wp-chat-message').first().waitFor()
   await open(page)
-  assert.equal(
-    await page.locator('#wp-outline .wp-outline-filter [aria-pressed=true]').textContent(),
+  await becomes(
+    page.locator('#wp-outline .wp-outline-filter [aria-pressed=true]'),
     'Questions & chats',
   )
   assert.deepEqual(errors, [])
@@ -135,14 +135,14 @@ test('a heading line lands on its heading; the lit section follows the scroll', 
   await open(page)
   await show(page, 'all')
   const here = () => page.locator('#wp-outline .wp-outline-line[data-here] .wp-outline-title').textContent()
-  assert.equal(
-    await page.locator('#wp-outline .wp-outline-line[data-here]').count(),
+  await becomes(
+    () => page.locator('#wp-outline .wp-outline-line[data-here]').count(),
     0,
     'above the first heading: none',
   )
 
   await page.locator('#wp-outline .wp-outline-line[data-level="3"]', { hasText: 'Sub' }).click()
-  assert.ok(await page.locator('#wp-outline').isHidden(), 'the panel closes')
+  await becomes(() => page.locator('#wp-outline').isHidden(), true, 'the panel closes')
   await until('at its heading', () =>
     page.evaluate(() => {
       const h = [...document.querySelectorAll('#wp-main > h3')].find(h => h.textContent === 'Sub')!
@@ -152,7 +152,7 @@ test('a heading line lands on its heading; the lit section follows the scroll', 
     }),
   )
   await open(page)
-  assert.equal(await here(), 'Sub', 'the section being read is lit')
+  await becomes(here, 'Sub', 'the section being read is lit')
   // a 2px bar against the panel's left edge
   const bar = await page.evaluate(() => {
     const line = document.querySelector('#wp-outline .wp-outline-line[data-here]')!
@@ -173,7 +173,7 @@ test('a heading line lands on its heading; the lit section follows the scroll', 
     scrollTo(0, scrollY + h.getBoundingClientRect().top - 100)
   })
   await until('lit at End', async () => (await here()) === 'End' || null)
-  assert.ok(await page.locator('#wp-outline').isVisible(), 'still open')
+  await becomes(() => page.locator('#wp-outline').isVisible(), true, 'still open')
   // and back up
   await page.evaluate(() => {
     const h = [...document.querySelectorAll('#wp-main > h2')].find(h => h.textContent === 'Plan')!

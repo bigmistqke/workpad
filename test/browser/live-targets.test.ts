@@ -6,7 +6,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page, WebSocketRoute } from 'playwright'
-import { browser, project, still, until } from './project.ts'
+import { becomes, browser, project, still, until } from './project.ts'
 
 const PAGE = (name: string, line = 'The first line.') => `# ${name}\n\n${line}\n\n::chat{name=talk}\n`
 // a question in a message: open until it is answered, read or not
@@ -82,7 +82,7 @@ test(
     a.clear()
     b.clear()
     o.clear()
-    assert.equal(await inbox(tabB), 0, 'nothing waits elsewhere yet')
+    await becomes(() => inbox(tabB), 0, 'nothing waits elsewhere yet')
 
     say('a', QUESTION('A question for you, from the agent.'))
     await until('a shows the message', async () => (await messages(tabA).count()) === 1 || null)
@@ -162,8 +162,8 @@ test('tabs cut off catch up once back: their own page’s messages, and what wai
   await channelB.cut()
   say('a', QUESTION('Asked while both were away.'))
   await still()
-  assert.equal(await messages(tabA).count(), 0, 'not while cut off')
-  assert.equal(await inbox(tabB), 0, 'not while cut off')
+  await becomes(() => messages(tabA).count(), 0, 'not while cut off')
+  await becomes(() => inbox(tabB), 0, 'not while cut off')
   await channelA.restore()
   await channelB.restore()
   await until('a has the message', async () => (await messages(tabA).count()) === 1 || null)

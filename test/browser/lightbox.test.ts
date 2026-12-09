@@ -2,7 +2,7 @@
 // the container's pictures and videos; outside one, a picture does nothing.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project } from './project.ts'
+import { becomes, browser, project } from './project.ts'
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -34,8 +34,8 @@ test(
     })
     await page.goto(proj.url('l'))
     await page.waitForSelector('[data-lightbox]')
-    assert.equal(
-      await page.locator('#wp-main > .wp-grid[data-lightbox], #wp-main > [data-lightbox] .wp-grid').count(),
+    await becomes(
+      () => page.locator('#wp-main > .wp-grid[data-lightbox], #wp-main > [data-lightbox] .wp-grid').count(),
       1,
       'the grid itself, marked',
     )
@@ -48,19 +48,19 @@ test(
         return [m.tagName, box.querySelector('.wp-lightbox-caption')!.textContent]
       })
     await page.locator('[data-lightbox] img').first().click()
-    assert.deepEqual(await shown(), ['IMG', 'The first'])
+    await becomes(shown, ['IMG', 'The first'])
     await page.keyboard.press('ArrowRight')
-    assert.deepEqual(await shown(), ['IMG', 'the second'], 'a plain markdown picture too')
+    await becomes(shown, ['IMG', 'the second'], 'a plain markdown picture too')
     await page.keyboard.press('ArrowRight')
-    assert.deepEqual(await shown(), ['VIDEO', 'A clip'], 'the video, in the stepping')
+    await becomes(shown, ['VIDEO', 'A clip'], 'the video, in the stepping')
     await page.keyboard.press('ArrowRight')
-    assert.deepEqual(await shown(), ['IMG', 'The first'], 'round again')
+    await becomes(shown, ['IMG', 'The first'], 'round again')
     await page.keyboard.press('Escape')
-    assert.equal(await shown(), null)
+    await becomes(shown, null)
 
     // outside a lightbox, a picture is a picture
     await page.locator('#wp-main > img').last().click()
-    assert.equal(await shown(), null)
+    await becomes(shown, null)
     assert.deepEqual(
       errors.filter(e => !/clip\.mp4|404/.test(e)),
       [],
@@ -90,7 +90,7 @@ test('lightbox: opened while a chat is docked, it is drawn above the dock', { ti
   assert.ok(hit, 'the lightbox over the docked chat')
   await page.keyboard.press('Escape')
   await page.locator('.wp-lightbox').waitFor({ state: 'detached' })
-  assert.equal(await docked.count(), 1, 'still docked')
+  await becomes(() => docked.count(), 1, 'still docked')
   assert.deepEqual(
     errors.filter(e => !/clip\.mp4|404/.test(e)),
     [],

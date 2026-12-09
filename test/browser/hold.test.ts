@@ -2,7 +2,7 @@
 // reason, and counts nowhere as waiting for the reader; released, it is open again.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const FORM = (name: string) => `:::form{name=${name}}\n:radio[Yes]{name=x} :radio[No]{name=x}\n:::\n`
 
@@ -36,9 +36,12 @@ test('hold: shown on the form with its reason, uncounted, out of status; release
   assert.equal(proj.cli('hold', 'p', 'merge', 'waits for !2145').trim(), 'held on p: merge (waits for !2145)')
   const held = page.locator('form[name=merge][data-wp-held]')
   await until('merge held', () => held.count().then(n => n === 1 || null))
-  assert.equal(await held.getAttribute('data-wp-held'), 'waits for !2145')
-  assert.equal((await page.locator('form[name=merge] .wp-form-held').textContent())?.trim(), '⏸ on hold: waits for !2145')
-  assert.equal(await page.locator('form[name=merge][data-wp-open]').count(), 0)
+  await becomes(() => held.getAttribute('data-wp-held'), 'waits for !2145')
+  await becomes(
+    async () => (await page.locator('form[name=merge] .wp-form-held').textContent())?.trim(),
+    '⏸ on hold: waits for !2145',
+  )
+  await becomes(() => page.locator('form[name=merge][data-wp-open]').count(), 0)
   await until('one counted', counted(1))
   // status says only the other is waiting for the reader
   const status = proj.cli('status', '--page', 'p')
@@ -52,7 +55,7 @@ test('hold: shown on the form with its reason, uncounted, out of status; release
   // released: open again, counted again, the reason gone
   assert.equal(proj.cli('release', 'p', 'merge').trim(), 'released on p: merge')
   await until('merge open again', () => page.locator('form[name=merge][data-wp-open]').count().then(n => n === 1 || null))
-  assert.equal(await page.locator('form[name=merge] .wp-form-held').count(), 0)
+  await becomes(() => page.locator('form[name=merge] .wp-form-held').count(), 0)
   await until('two counted', counted(2))
   assert.deepEqual(errors, [])
 })
