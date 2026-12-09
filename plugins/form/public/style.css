@@ -269,8 +269,15 @@ form.wp-form.wp-window > .wp-form-chat:last-child .wp-window-band {
   display: none;
 }
 
-/* buttons: the first one of a form is its primary one */
-.wp-form button[name='action'] + button[name='action'] {
+/* buttons: the first one of a form is its primary one. A row of them is apart by one gap across and
+   down, so a row they wrap onto starts at the left edge, as the first did */
+.wp-form-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+/* buttons inside a line of text: apart from the one before */
+.wp-form :not(.wp-form-buttons) > button[name='action'] + button[name='action'] {
   margin-left: var(--space-md);
 }
 .wp-form button.wp-primary {

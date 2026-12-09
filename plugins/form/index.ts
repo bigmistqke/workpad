@@ -63,6 +63,9 @@ function markExplained(nodes: Node[]) {
   nodes.forEach(walk)
 }
 
+/** A <p> holding buttons and nothing else (but the spaces between them), at its opening tag. */
+const BUTTONS_ONLY = /<p>(?=\s*(?:<button [^>]*name="action"[^>]*>(?:(?!<\/button>)[\s\S])*<\/button>\s*)+<\/p>)/g
+
 // a form's chevron: folds its window to its bar and unfolds it (src/client/page/window.ts). A span
 // acting as a button, not a <button>: the first button of a form is taken for its send button (Enter
 // in a field, a script's `form button`), and this one sends nothing
@@ -196,10 +199,10 @@ const form: Block = {
     // the bar's title: its label, else its first block when that is a title (takeTitle)
     const titleNodes = c.label ? null : takeTitle(c.children as Node[])
     // the first button is the form's primary one; the markup is the button block's own
-    const body = (await c.toHtml(c.children)).replace(
-      '<button name="action"',
-      '<button class="wp-primary" name="action"',
-    )
+    const body = (await c.toHtml(c.children))
+      .replace('<button name="action"', '<button class="wp-primary" name="action"')
+      // a paragraph of buttons alone is a row of them, laid out apart by one gap across and down
+      .replace(BUTTONS_ONLY, '<p class="wp-form-buttons">')
     // #form:<name> goes to it, #chat:<name> to its chat (src/anchors.ts)
     const id = c.anchor('form', name)
     // the form's own chat: talk about the question, named after the form (see ../chat), at its foot
