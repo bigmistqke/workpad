@@ -199,3 +199,40 @@ test('task window: it opens with the current step centred in the dock, and a tic
   await becomes(async () => (await offset()).scrolled, here, 'a tick does not scroll')
   assert.deepEqual(errors, [])
 })
+
+test("task window: a details the reader opened stays open, the same element, when the task list moves on", { timeout: 90000 }, async t => {
+  const proj = await project({ pages: { goldens: PAGE } })
+  const { browser: b, page, errors } = await browser()
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'task-window-'))
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+    fs.rmSync(tmp, { recursive: true, force: true })
+  })
+  const plan = path.join(tmp, 'plan.md')
+  fs.writeFileSync(plan, PLAN)
+  proj.cli('task', 'new', 'goldens', 'faster', '--file', plan)
+  proj.cli('task', 'log', 'goldens', 'faster', 'starting')
+  proj.cli('task', 'log', 'goldens', 'faster', 'commands in one process')
+
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await page.goto(proj.url('goldens'))
+  await page.locator('.wp-toasts [data-toast=task-faster]').click()
+  const docked = page.locator('[id="task-window:faster"][data-wp-docked]:popover-open')
+  const log = docked.locator('details.wp-task-log').first()
+  await log.waitFor()
+  // the reader opens the step's log, and it is marked to tell it from one drawn anew
+  await log.locator('summary').click()
+  await becomes(() => log.evaluate(d => (d as HTMLDetailsElement).open), true)
+  await log.evaluate(d => ((d as HTMLElement & { kept?: boolean }).kept = true))
+
+  // the task list moves on: another line in the log, the window drawn again
+  proj.cli('task', 'log', 'goldens', 'faster', 'the slowest tests next')
+  await becomes(() => docked.locator('details.wp-task-log').first().innerText().then(t => t.includes('the slowest tests next')), true, 'the new line shows')
+  await becomes(
+    () => docked.locator('details.wp-task-log').first().evaluate(d => ({ open: (d as HTMLDetailsElement).open, kept: (d as HTMLElement & { kept?: boolean }).kept === true })),
+    { open: true, kept: true },
+    'the opened log stays open, the same element',
+  )
+  assert.deepEqual(errors, [])
+})

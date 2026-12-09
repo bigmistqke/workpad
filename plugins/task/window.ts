@@ -16,6 +16,7 @@
 // page (plugins/chat), drawn as a band across the window as a form's chat is, so it links
 // (`#chat:task-<id>`) and counts its unread as any chat, and comes along with the docked window. The
 // card never has it.
+import { Idiomorph } from 'idiomorph'
 import type { Api, ToastBar } from '../../src/define.ts'
 import { viewParam } from '../../src/client/url.ts'
 import { PLAN, TICK, UPDATE, chatOf, type TaskList } from './state.ts'
@@ -41,6 +42,20 @@ const drawnFrom = (api: Api, id: string) =>
     .filter(e => e.page === api.page && e.data?.id === id && (e.type === PLAN || e.type === TICK || e.type === UPDATE))
     .map(e => e.id)
     .join(' ')
+
+/**
+ * The steps drawn again in place: what stays the same stays the same element, so a details the reader
+ * opened (a step's log, how it went) stays open, and its scroll stays; the new render never opens one.
+ */
+function patch(content: HTMLElement, html: string) {
+  Idiomorph.morph(content, html, {
+    morphStyle: 'innerHTML',
+    restoreFocus: false,
+    callbacks: {
+      beforeAttributeUpdated: (name, el, how) => !(name === 'open' && how === 'remove' && el instanceof HTMLDetailsElement),
+    },
+  })
+}
 
 /**
  * Task list `id` drawn as a window: its title in the bar, its plan as it is read in the body (without
@@ -92,7 +107,7 @@ export function taskListWindow(api: Api, id: string) {
     // drawn again meanwhile, or ended: that one is what shows
     if (ended || from !== now) return
     const content = win.querySelector<HTMLElement>('.wp-window-body')!
-    if (content.innerHTML !== html) content.innerHTML = html
+    if (content.innerHTML !== html) patch(content, html)
     centre()
   }
 
