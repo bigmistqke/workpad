@@ -17,6 +17,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   Decided callout, not between them.
 - **A docked task list keeps what you opened:** a step's log or reflection stays open as the task
   list moves on.
+- **Comments read like a chat:** each message in a thread is a bubble, yours in the accent and the
+  agent's in the tint, one under the other.
 
 ## 0.25.0
 
