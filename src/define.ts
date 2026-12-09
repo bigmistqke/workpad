@@ -147,6 +147,15 @@ export interface Plugin {
    */
   archive?(events: WpEvent[]): string | undefined | Promise<string | undefined>
   /**
+   * Events gone from the log for good, given all that went at once, in the order they came: by
+   * `workpad prune`, `workpad destroy`, and a page written without a block whose answers it drops
+   * (`--drop-answers`). Not by `workpad archive`, which keeps the page with what was said on it. For
+   * what the plugin keeps beside the log for those events only (the chat's pictures, in its
+   * `assetsDir`); an error is said, and the events are gone all the same. A plugin's own command that
+   * removes events (`workpad chat prune`) sees to its own.
+   */
+  removed?(events: WpEvent[], ctx: RemovedContext): void | Promise<void>
+  /**
    * Markdown at the end of a page, as if it were written there (the chat at the bottom of every
    * page): it renders with the page, and what is in it counts as the page's (its forms are
    * questions, its chats are on the page). Given the page as written; null adds nothing.
@@ -249,6 +258,13 @@ export interface Project {
   dir: string
   /** its .workpad folder */
   wp: string
+}
+
+/** What a plugin's `removed` gets with the events gone from the log. */
+export interface RemovedContext {
+  project: Project
+  /** the folder for the files the plugin keeps, `.workpad/assets/<name>/` (PluginContext.assetsDir) */
+  readonly assetsDir: string
 }
 
 export interface PluginContext {

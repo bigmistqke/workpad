@@ -28,7 +28,7 @@ import {
   matches,
   handledIds,
   handle,
-  prune,
+  pruneEvents,
   editEvent,
   handOut,
   SUBSCRIBE,
@@ -94,7 +94,7 @@ import { line as taskLine, running as runningTasks } from '../plugins/task/state
 import { migrateTasksFiles } from '../plugins/task/migrate.ts'
 import { keepLocalImages, withImagePaths } from '../plugins/chat/uploads.ts'
 import { readStdin } from './stdin.ts'
-import type { CheckedPage, CommandContext, Listener, PageStatus, WpEvent } from './define.ts'
+import type { CheckedPage, CommandContext, Listener, PageStatus, Plugin, WpEvent } from './define.ts'
 
 /** The command line program (bin/workpad.ts) for this build: the server and its waits start it again. */
 const CLI = fileURLToPath(new URL(`../bin/workpad${path.extname(fileURLToPath(import.meta.url))}`, import.meta.url))
@@ -551,7 +551,13 @@ Run \`workpad init\` in the folder that should become one.`)
      * nothing in the log goes without either. A ticked step (`[x]`) it takes off is refused the same
      * way, work done, unless --drop-answers. Returns what it says of them, for the command's line.
      */
-    function writePage(proj: Project, page: { id: string; file: string }, source: string, next: string, dry = false): string {
+    async function writePage(
+      proj: Project,
+      page: { id: string; file: string },
+      source: string,
+      next: string,
+      dry = false,
+    ): Promise<string> {
       if (opts['drop-answers'] && opts['keep-answers']) throw new Error('give --drop-answers or --keep-answers, not both')
       const events = read(proj.eventsFile).events.filter(e => e.page === page.id)
       const lost = answersLost(source, next, events)
@@ -580,7 +586,7 @@ Run \`workpad init\` in the folder that should become one.`)
       fs.writeFileSync(page.file, next)
       if (!lost.length) return ''
       if (opts['keep-answers']) return `; kept what the log holds of ${answeredText(lost)}`
-      const removed = prune(
+      const dropped = pruneEvents(
         proj.eventsFile,
         page.id,
         droppedWith(
@@ -588,6 +594,8 @@ Run \`workpad init\` in the folder that should become one.`)
           events,
         ),
       )
+      await tellRemoved(proj, dropped)
+      const removed = dropped.length
       return `; dropped ${removed} event${removed === 1 ? '' : 's'} of ${answeredText(lost)} from the log`
     }
 
@@ -968,6 +976,30 @@ token
     const projectConfig = (proj: Project) => {
       if (!loaded.has(proj.dir)) loaded.set(proj.dir, createConfigLoader(proj, { pages: false }).config())
       return loaded.get(proj.dir)!
+    }
+
+    /**
+     * Events gone from the log for good (prune, destroy, --drop-answers; not archive), told to each
+     * plugin that keeps something for them (Plugin.removed): one that fails is said, and the rest go on.
+     */
+    async function tellRemoved(proj: Project, events: WpEvent[]) {
+      if (!events.length) return
+      let plugins: Plugin[]
+      try {
+        plugins = (await projectConfig(proj)).plugins
+      } catch (err) {
+        console.error(`workpad: the config didn't load, so no plugin heard of the events removed: ${(err as Error).message}`)
+        return
+      }
+      for (const p of plugins) {
+        if (!p.removed) continue
+        const ctx = withAssetsDir({ project: { name: proj.name, dir: proj.dir, wp: proj.wp } }, proj.wp, p.name)
+        try {
+          await p.removed(events, ctx)
+        } catch (err) {
+          console.error(`workpad: plugin ${p.name}, on the events removed: ${(err as Error).message}`)
+        }
+      }
     }
 
     /**
@@ -1763,12 +1795,12 @@ token
           summary = `replaced ${changes.length} ${type ?? 'block'}${changes.length === 1 ? '' : 's'}`
         }
         if (opts['dry-run']) {
-          const said = writePage(proj, page, source, next, true)
+          const said = await writePage(proj, page, source, next, true)
           printDiffs(changes)
           console.log(`${summary.replace(/^changed/, 'would change').replace(/^replaced/, 'would replace')} in ${relFile(page.file)}${said}; nothing was written`)
           break
         }
-        const said = writePage(proj, page, source, next)
+        const said = await writePage(proj, page, source, next)
         console.log(`${summary} in ${relFile(page.file)}${said}`)
         break
       }
@@ -1806,12 +1838,12 @@ token
             ? `${hashOf(changes[0].block.id)} (${changes[0].block.kind === 'heading' ? 'its section' : changes[0].block.kind})`
             : `${changes.length} ${type ?? 'block'}s`
         if (opts['dry-run']) {
-          const said = writePage(proj, page, source, next, true)
+          const said = await writePage(proj, page, source, next, true)
           printDiffs(changes)
           console.log(`would remove ${what} from ${relFile(page.file)}${said}; nothing was written`)
           break
         }
-        const said = writePage(proj, page, source, next)
+        const said = await writePage(proj, page, source, next)
         console.log(`removed ${what} from ${relFile(page.file)}${said}`)
         break
       }
@@ -1829,7 +1861,7 @@ token
         const source = fs.readFileSync(page.file, 'utf8')
         const block = findBlock(source, name)
         const to = findBlock(source, place.anchor)
-        const said = writePage(proj, page, source, moveBlock(source, name, place))
+        const said = await writePage(proj, page, source, moveBlock(source, name, place))
         console.log(`moved ${hashOf(block.id)} ${place.where} ${hashOf(to.id)} in ${relFile(page.file)}${said}`)
         break
       }
@@ -1896,7 +1928,10 @@ token
           kept = `, kept with its answers in ${relFile(to)}`
         }
         if (exists) fs.rmSync(file)
-        const removed = prune(proj.eventsFile, id)
+        const gone = pruneEvents(proj.eventsFile, id)
+        // archived, the page keeps what its events named (the archive holds them)
+        if (cmd === 'destroy') await tellRemoved(proj, gone)
+        const removed = gone.length
         console.log(
           `${cmd === 'archive' ? 'archived' : 'destroyed'} ${id}: ${exists ? 'removed its file' : 'it had no file'}${kept}, and ${removed} event${removed === 1 ? '' : 's'} from the log`,
         )
@@ -1934,11 +1969,13 @@ token
         if (!target) throw new Error('usage: workpad prune <page|file> [--type <type>] [--id <event id>]')
         const proj = needProject()
         const id = pageNow(proj, target)
-        const removed = prune(
+        const gone = pruneEvents(
           proj.eventsFile,
           id,
           e => (!opts.type || e.type === opts.type) && (!opts.id || e.id === opts.id),
         )
+        await tellRemoved(proj, gone)
+        const removed = gone.length
         const which = [opts.type && `of type ${opts.type}`, opts.id && `with id ${opts.id}`].filter(Boolean).join(', ')
         console.log(
           `pruned ${removed} event${removed === 1 ? '' : 's'} of ${id}${which ? ` (${which})` : ''} from the log; the page stays`,

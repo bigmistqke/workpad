@@ -78,6 +78,8 @@ const builds: BuildOptions[] = [
       define: at('src/define.ts'),
       // `@bigmistqke/workpad/api`, the client library onto a server's state
       'src/api': at('src/api.ts'),
+      // `@bigmistqke/workpad/log`, the log on disk: all it exports, not only what the engine uses
+      'src/events': at('src/events.ts'),
       // the engine, and the plugins that ship with it; the terminal's host is started by its path
       'bin/workpad': at('bin/workpad.ts'),
       'plugins/index': at('plugins/index.ts'),

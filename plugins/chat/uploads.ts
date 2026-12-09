@@ -128,6 +128,34 @@ export function uploadedFile(wp: string, name: unknown): string | null {
 }
 
 /**
+ * Whether a kept picture goes with the message that names it: one named by a uuid belongs to that
+ * message alone. One kept before pictures had a uuid is named by its content, and may be named by
+ * messages in other chats too: never removed (an open question on the page design/chat-images).
+ */
+export function removable(name: string): boolean {
+  return UUID_NAME.test(name)
+}
+const UUID_NAME = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:png|jpg|gif|webp)$/
+
+/**
+ * Messages gone from the log for good (`workpad prune`, `destroy`, `workpad chat prune`): the
+ * pictures they name go with them, those `removable` says, from `dir()`, the chat's folder for its
+ * files. No other message is asked: a picture is its message's. Returns the names removed.
+ */
+export function removePictures(events: WpEvent[], dir: () => string): string[] {
+  const names = new Set<string>()
+  for (const e of events) {
+    const text = e.data?.text
+    if (e.type !== 'chat:message' || typeof text !== 'string') continue
+    for (const m of text.matchAll(UPLOAD_REF)) if (removable(m[1]!)) names.add(m[1]!)
+  }
+  if (!names.size) return []
+  const folder = dir()
+  for (const name of names) fs.rmSync(path.join(folder, name), { force: true })
+  return [...names]
+}
+
+/**
  * The body of an upload request, refused once it is larger than MAX_UPLOAD. What is beyond that is
  * read and dropped, so the browser hears why rather than a broken connection.
  */

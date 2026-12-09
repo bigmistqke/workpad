@@ -354,12 +354,25 @@ export function rewriteWith(
  *  that page, and of them only those `which` says (all by default). Returns how many. Its page as it is
  *  now: what it had before it moved, and its moves, go with it. */
 export function prune(file: string, page: string, which: (event: WpEvent) => boolean = () => true): number {
+  return pruneEvents(file, page, which).length
+}
+
+/** `prune`, giving the events it removed, each as on its page now, in the order they came. */
+export function pruneEvents(file: string, page: string, which: (event: WpEvent) => boolean = () => true): WpEvent[] {
   // each event's page now, by id (`read` follows the moves); one appended meanwhile is on its page now
   const now = new Map(read(file).events.map(e => [e.id, e]))
-  return rewrite(file, raw => {
-    const e = now.get(raw.id) ?? raw
-    return e.page === page && which(e) ? null : raw
-  }).removed
+  let removed: WpEvent[] = []
+  rewriteWith(file, () => {
+    // anew on each attempt: a log appended to meanwhile is read again
+    removed = []
+    return raw => {
+      const e = now.get(raw.id) ?? raw
+      if (e.page !== page || !which(e)) return raw
+      removed.push(e)
+      return null
+    }
+  })
+  return removed
 }
 
 /**

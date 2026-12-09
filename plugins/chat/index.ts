@@ -6,7 +6,7 @@
 // a form's chat is talk about the question, never a choice.
 import fs from 'node:fs'
 import path from 'node:path'
-import { prune, read as readEvents } from '@bigmistqke/workpad/log'
+import { prune, pruneEvents, read as readEvents } from '@bigmistqke/workpad/log'
 import { definePlugin, type Plugin, type WpEvent } from '@bigmistqke/workpad'
 import { failure, json } from '../../src/routes.ts'
 import { anchorTaken, cssLength, html, raw, type Block, type DirectiveContext } from '@bigmistqke/workpad'
@@ -14,7 +14,7 @@ import { builtinPublic } from '../../src/package.ts'
 import { isQuestionName } from '../../src/status.ts'
 import { chatNames } from '../../src/pages/markdown.ts'
 import { item, when } from '../../src/archive.ts'
-import { moveOldUploads, readUpload, storeUpload, uploadedFile, IMAGE_TYPES } from './uploads.ts'
+import { moveOldUploads, readUpload, removePictures, storeUpload, uploadedFile, IMAGE_TYPES } from './uploads.ts'
 import { chatsDrawn, chatsGone, goneProblem, GONE_BLOCK, THREAD_BLOCK } from './gone.ts'
 
 const style = 'style.css'
@@ -218,7 +218,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
             ({ body, req }) => {
               const site = req.headers.get('sec-fetch-site')
               if (site && site !== 'same-origin' && site !== 'none') throw failure('only the page itself removes a chat', 403)
-              return pruneChat(path.join(ctx.project.wp, 'events.ndjson'), String(body.page), String(body.chat))
+              return pruneChat(path.join(ctx.project.wp, 'events.ndjson'), String(body.page), String(body.chat), () => ctx.assetsDir)
             },
           ),
           'POST /upload': json(
@@ -302,7 +302,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
             }
           }
           for (const chat of chats) {
-            const { messages, answers } = pruneChat(ctx.eventsFile, page, chat)
+            const { messages, answers } = pruneChat(ctx.eventsFile, page, chat, () => ctx.assetsDir)
             console.log(
               `pruned ${messages} message${messages === 1 ? '' : 's'} of chat ${chat} on ${page}${answers ? `, and ${answers} answer${answers === 1 ? '' : 's'} to the forms in them` : ''}`,
             )
@@ -312,6 +312,8 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
     },
     docs: () => fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8'),
     archive: archiveChats,
+    // messages gone for good (`workpad prune`, `destroy`): their pictures go with them (uploads.ts)
+    removed: (events, ctx) => void removePictures(events, () => ctx.assetsDir),
     // a chat whose block is gone from the page (gone.ts): its talk is still in the log, listed after
     // the page, until it is back or pruned
     check: page =>
@@ -321,9 +323,14 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
   })
 }
 
-/** Remove one chat's messages on a page from the log, and the answers to the forms in them; how many of each. */
-function pruneChat(eventsFile: string, page: string, chat: string) {
-  const messages = prune(eventsFile, page, e => e.type === 'chat:message' && e.data?.chat === chat)
+/**
+ * Remove one chat's messages on a page from the log, the pictures they name (from `assets()`, the
+ * chat's folder for its files), and the answers to the forms in them; how many messages and answers.
+ */
+function pruneChat(eventsFile: string, page: string, chat: string, assets: () => string) {
+  const gone = pruneEvents(eventsFile, page, e => e.type === 'chat:message' && e.data?.chat === chat)
+  removePictures(gone, assets)
+  const messages = gone.length
   // the forms in the agent's messages there go with them: their answers (`<chat>/<name>`)
   const answers = prune(eventsFile, page, e => e.type.startsWith(`${chat}/`))
   return { messages, answers }
