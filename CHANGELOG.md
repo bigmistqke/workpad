@@ -36,6 +36,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   window under its bar, without a scrollbar.
 - **A maximized window in a grid fills the view:** a window in a two-column grid (or another block
   wider than the text) was maximized to the size of the grid.
+- **More text on a wide screen:** the text grows with the window past 1200 px, up to 900 px wide
+  instead of 680, and wide blocks and figures grow with it.
 - **Timelines show their periods again:** the text in a mermaid timeline's coloured boxes (and a
   gantt's and a git graph's labels) was drawn invisible.
 - **The pictures you drop in a chat go with it:** each paste or drop is kept as a file of its own in
