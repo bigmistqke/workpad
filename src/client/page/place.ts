@@ -151,14 +151,18 @@ function keep() {
   // the reader scrolled the page, or a box in it: the place now, not something to put back
   if (!place || place.scrolled !== scrollY || innerScroll(place.el) !== place.inner) return pick()
   if (!shown(place.el)) {
-    // gone from the page (drawn again): the nearest element around it that is still there, put
-    // back where it was, then a place afresh. Hidden (a details closed): nothing to keep
-    const held = place.el.isConnected ? null : place.around.find(a => shown(a.el))
+    // gone from the page (drawn again), or hidden: the nearest element around it that is shown, put
+    // back where it was. Gone, a place afresh. Hidden, it is still the place: hidden for a moment
+    // (a finished question unfolded while the page draws it again, then folded) it shows again
+    // where it was; a place picked meanwhile would be one in a layout that is about to change
+    const held = place.around.find(a => a.el.isConnected && shown(a.el))
     if (held) {
       const moved = held.el.getBoundingClientRect().top - held.top
       if (Math.abs(moved) >= 1) scrollBy(0, moved)
     }
-    return pick()
+    if (!place.el.isConnected) return pick()
+    place.scrolled = scrollY
+    return
   }
   const moved = place.el.getBoundingClientRect().top - place.top
   // moves of less than a pixel left be, but not forgotten: they would add up
@@ -246,7 +250,10 @@ export function beforeUpdate(from: Sigs, to: Sigs): () => void {
       }
       target = child
     }
-    place = { ...(whole ? placeAt(target, before.top) : placeAt(el, blockTop)), scrolled: before.scrolled }
+    // the way down may lead elsewhere in the new render: into a block the page draws more into once
+    // it is in (a finished question's box, put in front of what the server sent), it ends on a part
+    // that is not shown. The block is the place then: its top stays as it folds and unfolds
+    place = { ...(whole && shown(target) ? placeAt(target, before.top) : placeAt(el, blockTop)), scrolled: before.scrolled }
     keep()
   }
 }

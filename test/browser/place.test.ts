@@ -301,3 +301,40 @@ test('Chromium: a chat box that keeps the focus, scrolled out of view, is not th
   await until('the update', () => page.evaluate(() => document.body.textContent?.includes('An inserted') || null))
   stayed(await settledTop(page, 'More 3.'), 400, 'what the reader reads, the focus elsewhere and out of view')
 })
+
+test('Chromium: reading a finished question when the page updates, the view stays as the question is drawn again', { timeout: 60000 }, async t => {
+  // finished questions are folded to their box by the page, once the server's render is in: for a
+  // moment of each update they are unfolded, and the box the reader reads is hidden
+  const question = (n: number) =>
+    `:::form[Question ${n}?]{name=q${n}}\nWhat it asks, at some length.\n\n- :radio[Yes]{name=a}\n  What yes means.\n- :radio[No]{name=a}\n  What no means.\n:::\n`
+  const source = (top: string) =>
+    `# Finished\n\n${top}${filler(15, 'Para')}\n\n${[1, 2, 3, 4, 5, 6].map(question).join('\n')}\n${filler(20, 'End')}\n`
+  const proj = await project({ pages: { p: source('') } })
+  const b = await chromiumForTest()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  const page = await b.newPage({ viewport: { width: 1000, height: 800 } })
+  await page.goto(proj.url('p'))
+  for (const n of [1, 2, 3, 4, 5, 6]) proj.cli('settle', 'p', `q${n}`)
+  await until('all folded', () => page.evaluate(() => document.querySelectorAll('form[data-wp-folded]').length === 6 || null))
+  // the reader on the fourth question's answer, in its box
+  const answer = () =>
+    page.evaluate(() => {
+      const el = document.querySelector('form[name=q4] .wp-folded-answer')
+      return el && el.getClientRects().length ? Math.round(el.getBoundingClientRect().top) : null
+    })
+  await page.evaluate(
+    () =>
+      new Promise<void>(resolve => {
+        addEventListener('scroll', () => requestAnimationFrame(() => resolve()), { once: true })
+        scrollBy(0, document.querySelector('form[name=q4] .wp-folded-answer')!.getBoundingClientRect().top - 400)
+      }),
+  )
+  await becomes(answer, 400)
+  proj.page('p', source(`${filler(1, 'An inserted paragraph, long enough to wrap: ' + 'words '.repeat(40))}\n\n`))
+  await until('the update', () => page.evaluate(() => document.body.textContent?.includes('An inserted') || null))
+  await until('folded again', () => page.evaluate(() => document.querySelectorAll('form[data-wp-folded]').length === 6 || null))
+  stayed(await steady('the answer', answer), 400, 'the finished question read')
+})
