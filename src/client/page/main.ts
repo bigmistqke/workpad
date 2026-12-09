@@ -262,6 +262,84 @@ function blockOf(main: HTMLElement, id: string): Element | null {
   return at
 }
 
+/**
+ * Put `node` into `parent` before `before` without taking it out of the page where the browser can
+ * (moveBefore): an iframe in it doesn't load again, and what is scrolled or focused in it stays so.
+ * Elsewhere (Safari) it is taken out and put in.
+ */
+function moveInto(parent: Node, node: Node, before: Node | null) {
+  const p = parent as Node & { moveBefore?: (node: Node, child: Node | null) => void }
+  if (node.isConnected && parent.isConnected && p.moveBefore)
+    try {
+      return p.moveBefore(node, before)
+    } catch {
+      /* not movable here: inserted instead */
+    }
+  parent.insertBefore(node, before)
+}
+
+/** A part the browser drew into the content, parked: where it goes back. */
+interface DrawnPart {
+  node: Element
+  parent: Node
+  /** the server's node after it (an element or text), or null: last in its parent */
+  next: Node | null
+  /** the server's element after it, should `next` be text the patch replaced */
+  nextElement: Element | null
+}
+
+/**
+ * Before the patch, what the browser owns in the content moves aside into a hidden holder in the
+ * page, so the patch sees only what the server wrote: the server's render against the server's
+ * render. That is each part the browser drew into the content, marked `data-wp-drawn` where it is
+ * made. Moved, not taken out (moveInto): an iframe in it doesn't load again, what is scrolled or
+ * focused in it stays so. Each part notes where it goes back (putBack).
+ */
+function park(main: HTMLElement) {
+  const holder = document.createElement('div')
+  holder.hidden = true
+  // outside the content, as idiomorph keeps what it moves (its pantry)
+  document.documentElement.append(holder)
+  const drawn = (n: Node | null) => n instanceof Element && n.hasAttribute('data-wp-drawn')
+  // the outermost of each: what is in a drawn part goes along with it
+  const parts: DrawnPart[] = [...main.querySelectorAll('[data-wp-drawn]')]
+    .filter(el => !el.parentElement!.closest('[data-wp-drawn]'))
+    .map(node => {
+      let next = node.nextSibling
+      while (drawn(next)) next = next!.nextSibling
+      let nextElement = node.nextElementSibling
+      while (drawn(nextElement)) nextElement = nextElement!.nextElementSibling
+      return { node, parent: node.parentNode!, next, nextElement }
+    })
+  for (const { node } of parts) moveInto(holder, node, null)
+  return { holder, parts }
+}
+
+/**
+ * After the patch, each parked part back where it was: before the same server node, in the same
+ * parent, if both are still there (or last in that parent, if it was last). Else it is let go: its
+ * handler draws it again in api.rendered() if it still applies.
+ */
+function putBack(main: HTMLElement, { holder, parts }: ReturnType<typeof park>) {
+  for (const { node, parent, next, nextElement } of parts) {
+    if (!main.contains(parent)) continue
+    const before =
+      next == null
+        ? null
+        : next.parentNode === parent
+          ? next
+          : nextElement?.parentNode === parent
+            ? nextElement
+            : // its neighbour was text the patch replaced, with no element after it: still last
+              !nextElement && next.nodeType === Node.TEXT_NODE
+              ? null
+              : undefined
+    if (before !== undefined) moveInto(parent, node, before)
+  }
+  // what is let go goes with the holder
+  holder.remove()
+}
+
 /** Which of `values` (in order) are a longest increasing run: their positions. */
 function increasing(values: number[]): Set<number> {
   const tails: number[] = []
@@ -339,16 +417,7 @@ function lineUp(main: HTMLElement, next: HTMLElement, sigs: { from: string[]; to
   const kept = target.flatMap((t, i) => (t?.kept ? [i] : []))
   const inOrder = increasing(kept.map(i => index.get(target[i]!.el)!))
   const stays = new Set(kept.filter((_, k) => inOrder.has(k)))
-  const move = (el: Element, before: Element | null) => {
-    const m = main as HTMLElement & { moveBefore?: (node: Node, child: Node | null) => void }
-    if (el.isConnected && m.moveBefore)
-      try {
-        return m.moveBefore(el, before)
-      } catch {
-        /* not movable here: inserted instead */
-      }
-    main.insertBefore(el, before)
-  }
+  const move = (el: Element, before: Element | null) => moveInto(main, el, before)
   let before: Element | null = null
   for (let i = target.length - 1; i >= 0; i--) {
     const t = target[i]
@@ -359,9 +428,25 @@ function lineUp(main: HTMLElement, next: HTMLElement, sigs: { from: string[]; to
 }
 
 function morph(html: string, sigs: { from: string[]; to: string[] }) {
+  const focus = focusOf()
+  // An element the patch moves keeps its state where the browser can move it (moveBefore), but
+  // elsewhere (Safari) it is taken out of the page for a moment and forgets how far it was scrolled
+  // (a chat's message list, a code block): so what is scrolled is noted here and put back below,
+  // before anything is drawn. What is parked too.
+  const scrolled: { el: Element; top: number; left: number; bottom: boolean }[] = []
+  for (const el of main.querySelectorAll('*'))
+    if (el.scrollTop || el.scrollLeft)
+      scrolled.push({
+        el,
+        top: el.scrollTop,
+        left: el.scrollLeft,
+        // at its newest: stays there if what it holds grew meanwhile
+        bottom: el.scrollHeight - el.scrollTop - el.clientHeight < 2,
+      })
+  // what the browser owns in the content, out of the patch and back after it
+  const parked = park(main)
   const open = new Set<string>()
   for (const [el, key] of detailsKeys(main)) if (el.open) open.add(key)
-  const focus = focusOf()
   const next = main.cloneNode(false) as HTMLElement
   next.innerHTML = html
   // the white space between blocks is out of the patch, and put back after it: idiomorph would pair
@@ -376,20 +461,6 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
   keyBlocks(main, sigs.from)
   keyBlocks(next, sigs.to)
   for (const [el, key] of detailsKeys(next)) el.open = open.has(key)
-  // An element the patch moves keeps its state where the browser can move it (moveBefore), but
-  // elsewhere (Safari) it is taken out of the page for a moment and forgets how far it was scrolled
-  // (a chat's message list, a code block): so what is scrolled is noted here and put back below,
-  // before anything is drawn.
-  const scrolled: { el: Element; top: number; left: number; bottom: boolean }[] = []
-  for (const el of main.querySelectorAll('*'))
-    if (el.scrollTop || el.scrollLeft)
-      scrolled.push({
-        el,
-        top: el.scrollTop,
-        left: el.scrollLeft,
-        // at its newest: stays there if what it holds grew meanwhile
-        bottom: el.scrollHeight - el.scrollTop - el.clientHeight < 2,
-      })
   // which top-level blocks the patch took out and put back: told to whoever listens (below)
   const keyBefore = new Map([...main.children].map(el => [el, (el as HTMLElement).dataset.wpBlock ?? '']))
   const blocks = new MutationObserver(() => {})
@@ -445,6 +516,7 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
   })
   ;[...main.children].forEach((el, i) => gaps[i] != null && el.after(gaps[i]!))
   if (lead != null) main.prepend(lead)
+  putBack(main, parked)
   for (const [el, dispose] of disposers) {
     if (!el.isConnected) {
       dispose()
