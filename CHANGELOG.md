@@ -23,6 +23,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   the page stay put through a page update, rather than being removed and drawn again.
 - **A new question's chat comes with it:** an update that adds a form draws its chat in the same
   frame, so what's under it no longer jumps a moment later.
+- **A page opens whole:** its chats and answered questions are drawn before it shows, so it no
+  longer grows in steps as it loads, and opens sooner on pages with many chats.
 - **Timelines show their periods again:** the text in a mermaid timeline's coloured boxes (and a
   gantt's and a git graph's labels) was drawn invisible.
 
