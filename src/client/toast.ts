@@ -138,6 +138,8 @@ export function createToast() {
     }
     // a second line under it (a task list's count and step): the toast a card of two lines
     let subEl: HTMLElement | null = null
+    let wordsEl: HTMLElement | null = null
+    let leadEl: HTMLElement | null = null
     const setSub = (to: ToastSub | null | undefined) => {
       if (!to) {
         subEl?.remove()
@@ -146,12 +148,16 @@ export function createToast() {
         return
       }
       subEl ??= Object.assign(document.createElement('span'), { className: 'wp-toast-sub' })
-      const lead = to.lead
-        ? Object.assign(document.createElement('span'), { className: 'wp-toast-lead', textContent: to.lead })
-        : null
-      const words = Object.assign(document.createElement('span'), { className: 'wp-toast-words', textContent: to.text ?? '' })
-      // the words under the text, the lead (a count) under the time, at the right
-      subEl.replaceChildren(words, ...(lead ? [lead] : []))
+      // the words under the text, the lead (a count) under the time, at the right; kept across
+      // updates, only their text changing, so what holds them (a reader, a test) holds them still
+      wordsEl ??= Object.assign(document.createElement('span'), { className: 'wp-toast-words' })
+      if (wordsEl.textContent !== (to.text ?? '')) wordsEl.textContent = to.text ?? ''
+      if (!wordsEl.isConnected) subEl.prepend(wordsEl)
+      if (to.lead) {
+        leadEl ??= Object.assign(document.createElement('span'), { className: 'wp-toast-lead' })
+        if (leadEl.textContent !== to.lead) leadEl.textContent = to.lead
+        if (!leadEl.isConnected) subEl.append(leadEl)
+      } else leadEl?.remove()
       el.dataset.sub = ''
       el.dataset.tone = to.tone ?? 'accent'
       if (!subEl.isConnected) (metaEl ?? label).after(subEl)
