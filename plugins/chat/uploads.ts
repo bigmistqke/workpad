@@ -90,39 +90,9 @@ export function storeUpload(wp: string, bytes: Uint8Array, declared?: string | n
   return { file, path: to, url: uploadUrl(file) }
 }
 
-/**
- * The pictures kept before the chat had its folder in `.workpad/assets/`: those in
- * `.workpad/uploads/` move there under the names they have, so the messages naming them still show
- * them, and the old folder goes once nothing else is in it. Run when the server sets the chat up and
- * before a picture is looked up; once they moved, there is nothing to do.
- */
-export function moveOldUploads(wp: string): void {
-  const old = path.join(wp, 'uploads')
-  let names: string[]
-  try {
-    names = fs.readdirSync(old)
-  } catch {
-    return
-  }
-  const pictures = names.filter(name => NAME.test(name))
-  if (pictures.length) {
-    const dir = assetsDir(wp, 'chat')
-    for (const name of pictures) {
-      const from = path.join(old, name)
-      const to = path.join(dir, name)
-      // named by its content: one there already is the same picture
-      if (fs.existsSync(to)) fs.rmSync(from, { force: true })
-      else fs.renameSync(from, to)
-    }
-  }
-  // its .gitignore stays while anything else is in it
-  if (fs.readdirSync(old).every(name => name === '.gitignore')) fs.rmSync(old, { recursive: true, force: true })
-}
-
 /** A kept picture's path on disk by its name, or null: no such name, or not there. */
 export function uploadedFile(wp: string, name: unknown): string | null {
   if (typeof name !== 'string' || !NAME.test(name)) return null
-  moveOldUploads(wp)
   const file = path.join(uploadsDir(wp), name)
   return fs.existsSync(file) ? file : null
 }

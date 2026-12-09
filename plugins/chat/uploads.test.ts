@@ -14,7 +14,6 @@ import {
   MAX_UPLOAD,
   imagePaths,
   keepLocalImages,
-  moveOldUploads,
   sniff,
   storeUpload,
   uploadedFile,
@@ -70,32 +69,6 @@ test("a picture is kept under a uuid in the chat's assets: the same picture twic
   // only a name it gave: never a path out of the folder
   assert.equal(uploadedFile(wp, '../token'), null)
   assert.equal(uploadedFile(wp, '0000000000000000.png'), null)
-})
-
-test('the pictures kept in .workpad/uploads/ before move to the chat\'s assets under their names, and the folder goes', () => {
-  const wp = tmp('wp-uploads-')
-  const old = path.join(wp, 'uploads')
-  fs.mkdirSync(old)
-  fs.writeFileSync(path.join(old, '.gitignore'), '*\n')
-  fs.writeFileSync(path.join(old, '0123456789abcdef.png'), PNG)
-  fs.writeFileSync(path.join(old, 'fedcba9876543210.jpg'), JPEG)
-  // the first look-up moves them
-  assert.equal(uploadedFile(wp, '0123456789abcdef.png'), path.join(wp, 'assets', 'chat', '0123456789abcdef.png'))
-  assert.deepEqual(kept(wp).sort(), ['0123456789abcdef.png', 'fedcba9876543210.jpg'])
-  assert.deepEqual(fs.readFileSync(path.join(wp, 'assets', 'chat', 'fedcba9876543210.jpg')), JPEG)
-  assert.equal(fs.existsSync(old), false, 'the old folder gone')
-  // the agent is handed its path where it is now
-  assert.deepEqual(imagePaths('![](/api/chat/upload?file=fedcba9876543210.jpg)', wp), [
-    path.join(wp, 'assets', 'chat', 'fedcba9876543210.jpg'),
-  ])
-  // something else in the old folder: the pictures move, the folder stays with it
-  fs.mkdirSync(old)
-  fs.writeFileSync(path.join(old, '.gitignore'), '*\n')
-  fs.writeFileSync(path.join(old, 'aaaaaaaaaaaaaaaa.gif'), GIF)
-  fs.writeFileSync(path.join(old, 'notes.txt'), 'mine')
-  moveOldUploads(wp)
-  assert.deepEqual(fs.readdirSync(old).sort(), ['.gitignore', 'notes.txt'])
-  assert.ok(kept(wp).includes('aaaaaaaaaaaaaaaa.gif'))
 })
 
 test('a picture of another type, mislabelled, empty or too large is refused', () => {
@@ -162,8 +135,9 @@ test('the chat plugin keeps a picture without the project token, as a chat messa
   const dir = tmp('wp-upload-server-')
   fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
   fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'q.md'), '# Q\n')
-  fs.mkdirSync(path.join(dir, '.workpad', 'uploads'))
-  fs.writeFileSync(path.join(dir, '.workpad', 'uploads', '0123456789abcdef.png'), PNG)
+  // a picture named by its content, from before each had a uuid, kept in the chat's assets
+  fs.mkdirSync(path.join(dir, '.workpad', 'assets', 'chat'), { recursive: true })
+  fs.writeFileSync(path.join(dir, '.workpad', 'assets', 'chat', '0123456789abcdef.png'), PNG)
   const project = projectAt(dir)!
   const server = createServer(project)
   const http_ = http.createServer((req, res) => void server.handle(req, res))
@@ -196,9 +170,7 @@ test('the chat plugin keeps a picture without the project token, as a chat messa
   assert.equal(got.headers.get('content-type'), 'image/png')
   assert.deepEqual(Buffer.from(await got.arrayBuffer()), PNG)
   assert.equal((await fetch(`${base}/api/chat/upload?file=../token`)).status, 404)
-  // one kept in .workpad/uploads/ before: moved to the chat's assets, served as it was
   const old = await fetch(`${base}/api/chat/upload?file=0123456789abcdef.png`)
   assert.equal(old.status, 200)
   assert.deepEqual(Buffer.from(await old.arrayBuffer()), PNG)
-  assert.equal(fs.existsSync(path.join(dir, '.workpad', 'uploads')), false)
 })

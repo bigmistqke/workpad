@@ -58,10 +58,9 @@ A picture belongs to the message that names it, and goes with it: when
 messages leave the log for good (`workpad chat prune`, `workpad prune`,
 `workpad destroy`, a chat taken off its page with `--drop-answers`), the
 pictures they name are removed. `workpad archive` keeps them, as the archive
-keeps the messages. Pictures kept before, in `.workpad/uploads/` and named
-by their content, move to `.workpad/assets/chat/` under the same names when
-the server starts, and are never removed by a prune, since other chats may
-name them too.
+keeps the messages. Pictures named by their content, from before
+each had a uuid, are never removed by a prune, since other chats may name
+them too.
 
 You are handed such a message with the path of each picture on disk after
 its text, a line `images: /…/.workpad/assets/chat/3f9a….png`, so you can read

@@ -14,7 +14,7 @@ import { builtinPublic } from '../../src/package.ts'
 import { isQuestionName } from '../../src/status.ts'
 import { chatNames } from '../../src/pages/markdown.ts'
 import { item, when } from '../../src/archive.ts'
-import { moveOldUploads, readUpload, removePictures, storeUpload, uploadedFile, IMAGE_TYPES } from './uploads.ts'
+import { readUpload, removePictures, storeUpload, uploadedFile, IMAGE_TYPES } from './uploads.ts'
 import { chatsDrawn, chatsGone, goneProblem, GONE_BLOCK, THREAD_BLOCK } from './gone.ts'
 
 const style = 'style.css'
@@ -201,8 +201,6 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
     // as a chat message needs none: it runs nothing, only a picture is kept (its bytes checked), and
     // another site's page can't send one, since an image/* body asks a CORS preflight never answered
     setup: ctx => {
-      // the pictures kept in .workpad/uploads/ before, moved to the chat's assets once (uploads.ts)
-      moveOldUploads(ctx.project.wp)
       return {
         routes: {
           // the list of chats whose block is gone (gone.ts) removes one, as `workpad chat prune` does.
