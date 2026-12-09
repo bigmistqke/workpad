@@ -231,14 +231,13 @@ function sameField(from: Element, to: Element) {
 
 /**
  * An attribute of `el` that the browser set, not the server, kept when the new render lacks it:
- * a plugin's mark (`data-wp-*`, and data-wp-mounted, the page's own, while the island's key is
- * the same: else the patch takes the island's attributes off first), and `hidden="until-found"` on
- * what a plugin hides until it is found (a tab not showing), which would otherwise show until the
- * plugin hides it again; and the style of a bar that sticks (`data-wp-sticky`: page/sticky.ts
- * measures where), which the server never writes.
+ * a plugin's mark (`data-wp-*`; data-wp-mounted is the page's own, so a replaced island mounts
+ * afresh), and `hidden="until-found"` on what a plugin hides until it is found (a tab not showing),
+ * which would otherwise show until the plugin hides it again; and the style of a bar that sticks
+ * (`data-wp-sticky`: page/sticky.ts measures where), which the server never writes.
  */
 const browserSet = (el: Element, name: string) =>
-  name.startsWith('data-wp-') ||
+  (name.startsWith('data-wp-') && name !== 'data-wp-mounted') ||
   (name === 'style' && el.hasAttribute('data-wp-sticky')) ||
   (name === 'hidden' && untilFound(el)) ||
   readerSet(el, name)
@@ -289,31 +288,23 @@ interface DrawnPart {
   nextElement: Element | null
 }
 
-/** A mounted island's inside, parked: the server writes the host, what is mounted in it is the browser's. */
-interface IslandInside {
-  host: HTMLElement
-  /** its block and props (data-wp-key): the same, the inside goes back */
-  key: string
-  nodes: Node[]
-}
-
 /**
  * Before the patch, what the browser owns in the content moves aside into a hidden holder in the
  * page, so the patch sees only what the server wrote: the server's render against the server's
  * render. That is each part the browser drew into the content, marked `data-wp-drawn` where it is
- * made, and what each mounted island has in it. Moved, not taken out (moveInto): an iframe in it
- * doesn't load again, what is scrolled or focused in it stays so. Each part notes where it goes back
- * (putBack). In the new render, a host whose key is parked is emptied of what the server put in it
- * (an island's fallback), which its inside replaces.
+ * made. Moved, not taken out (moveInto): an iframe in it doesn't load again, what is scrolled in it
+ * stays so. Each part notes where it goes back (putBack). A mounted island is not parked: the patch
+ * skips it whole while its key is the same, and the parts drawn in it stay with it.
  */
-function park(main: HTMLElement, next: HTMLElement) {
+function park(main: HTMLElement) {
   const holder = document.createElement('div')
   holder.hidden = true
   // outside the content, as idiomorph keeps what it moves (its pantry)
   document.documentElement.append(holder)
   const MOUNTED = '[data-wp-island][data-wp-mounted]'
   const drawn = (n: Node | null) => n instanceof Element && n.hasAttribute('data-wp-drawn')
-  // the outermost of each: what is in a drawn part or in an island goes along with it
+  // the outermost of each: what is in a drawn part goes along with it, and what is in a mounted
+  // island stays with it
   const outermost = (el: Element) => !el.parentElement!.closest(`[data-wp-drawn], ${MOUNTED}`)
   const parts: DrawnPart[] = [...main.querySelectorAll('[data-wp-drawn]')].filter(outermost).map(node => {
     let next = node.nextSibling
@@ -322,34 +313,21 @@ function park(main: HTMLElement, next: HTMLElement) {
     while (drawn(nextElement)) nextElement = nextElement!.nextElementSibling
     return { node, parent: node.parentNode!, next, nextElement }
   })
-  const insides: IslandInside[] = [...main.querySelectorAll<HTMLElement>(MOUNTED)]
-    .filter(outermost)
-    .map(host => ({ host, key: host.dataset.wpKey ?? '', nodes: [...host.childNodes] }))
   // Chromium keeps the focus of what it moves, but then scrolls the page to it, wherever the reader
-  // reads: what has the focus in what is parked lets it go first, and has it back after the patch,
-  // where it is, its caret too (giveFocusBack)
+  // reads: a drawn part with the focus in it (a decided form's Change) lets it go first, and has it
+  // back after the patch, where it is (giveFocusBack)
   const active = document.activeElement
-  if (
-    active instanceof HTMLElement &&
-    [...parts.map(p => p.node), ...insides.flatMap(i => i.nodes)].some(n => n.contains(active))
-  )
-    active.blur()
+  if (active instanceof HTMLElement && parts.some(p => p.node.contains(active))) active.blur()
   for (const { node } of parts) moveInto(holder, node, null)
-  for (const { key, nodes } of insides) {
-    for (const n of nodes) moveInto(holder, n, null)
-    if (key) next.querySelector(`[data-wp-key="${CSS.escape(key)}"]`)?.replaceChildren()
-  }
-  return { holder, parts, insides }
+  return { holder, parts }
 }
 
 /**
  * After the patch, each parked part back where it was: before the same server node, in the same
  * parent, if both are still there (or last in that parent, if it was last). Else it is let go: its
- * handler draws it again in api.rendered() if it still applies. An island's inside goes back into
- * the same host while its key is the same; else it is disposed, and the host, if it is still an
- * island, mounted afresh (mountIslands).
+ * handler draws it again in api.rendered() if it still applies.
  */
-function putBack(main: HTMLElement, { holder, parts, insides }: ReturnType<typeof park>) {
+function putBack(main: HTMLElement, { holder, parts }: ReturnType<typeof park>) {
   for (const { node, parent, next, nextElement } of parts) {
     if (!main.contains(parent)) continue
     const before =
@@ -364,15 +342,6 @@ function putBack(main: HTMLElement, { holder, parts, insides }: ReturnType<typeo
               ? null
               : undefined
     if (before !== undefined) moveInto(parent, node, before)
-  }
-  for (const { host, key, nodes } of insides) {
-    if (main.contains(host) && (host.dataset.wpKey ?? '') === key && 'wpMounted' in host.dataset) {
-      for (const n of [...host.childNodes]) n.remove()
-      for (const n of nodes) moveInto(host, n, null)
-    } else {
-      disposeWithin(host)
-      for (const n of nodes) disposeWithin(n)
-    }
   }
   // what is let go goes with the holder
   holder.remove()
@@ -484,7 +453,7 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
   const next = main.cloneNode(false) as HTMLElement
   next.innerHTML = html
   // what the browser owns in the content, out of the patch and back after it
-  const parked = park(main, next)
+  const parked = park(main)
   const open = new Set<string>()
   for (const [el, key] of detailsKeys(main)) if (el.open) open.add(key)
   // the white space between blocks is out of the patch, and put back after it: idiomorph would pair
@@ -516,12 +485,17 @@ function morph(html: string, sigs: { from: string[]; to: string[] }) {
     callbacks: {
       beforeNodeMorphed(from, to) {
         if (!(from instanceof HTMLElement) || !(to instanceof HTMLElement)) return true
-        // an island patched into another (another key) or into something else (a grid, say): what
-        // made it one goes, or browserSet would keep it (mounted, quiet and keyed, its forms gone,
-        // unjudged for news) on the element of the new render; its inside was parked, and is
-        // disposed after the patch (putBack). The same key: its inside goes back in.
-        if (from.dataset.wpKey && from.dataset.wpKey !== to.dataset.wpKey)
+        if (from.dataset.wpKey) {
+          if (from.dataset.wpKey === to.dataset.wpKey && 'wpMounted' in from.dataset) {
+            setData(from, 'wpIsland', to.dataset.wpIsland ?? null) // ids are per render; the key is what's stable
+            return false
+          }
+          disposeWithin(from)
+          // it is patched into something else (a grid, say) and stops being an island: what made it
+          // one goes, or browserSet would keep it (quiet and keyed, its forms gone, unjudged for
+          // news) on the element of the new render
           for (const name of ISLAND_ATTRIBUTES) from.removeAttribute(name)
+        }
         if (FIELD(from)) {
           if (from === document.activeElement) return false
           // what the reader typed or picked goes over only to the same field: the same form, name and

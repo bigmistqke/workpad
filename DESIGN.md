@@ -1563,18 +1563,18 @@ interface above; in the browser, the page module (`src/client/page/`).
    and mounted islands whose props did not change all survive (islands
    carry a `data-wp-key` hashed from block + props), and so do the
    `data-wp-*` marks set in the browser (the core's form states). What the
-   browser owns in the content is out of the patch: before it, each part
+   browser owns in the content is out of the patch. A mounted island is
+   skipped whole while its key is the same, so what it holds is never
+   moved; one whose key changed is disposed and mounted afresh. Each part
    the page or a plugin drew into the content (marked `data-wp-drawn`
    where it is made: a finished question's box, a form's status line, the
-   dock's bar) and what each mounted island holds move into a hidden
-   holder in the page (`park` in `main.ts`, with `moveBefore` where the
-   browser has it), so the patch compares the server's render with the
-   server's render. After it, each part goes back before the same element
-   it was before, in the same parent, and an island's inside into the same
-   host while its key is the same; a part whose place is gone is let go,
-   for its handler to draw again after `api.onRendered`, and an island
-   whose key changed is disposed and mounted afresh. Nothing is drawn
-   twice, and the reader never sees the page without its parts. Idiomorph
+   dock's bar) moves into a hidden holder in the page before the patch
+   (`park` in `main.ts`, with `moveBefore` where the browser has it), so
+   the patch compares the server's render with the server's render. After
+   it, each part goes back before the same element it was before, in the
+   same parent; a part whose place is gone is let go, for its handler to
+   draw again after `api.onRendered`. Nothing is drawn twice, and the
+   reader never sees the page without its parts. Idiomorph
    pairs elements by the ids inside them (the anchors of headings, forms,
    chats, tabs), and moves a block with `moveBefore` where the browser has
    it (Chromium, Firefox), so a moved block is never taken out of the page:
