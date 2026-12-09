@@ -7,6 +7,8 @@ import path from 'node:path'
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { Writable } from 'node:stream'
+import { isDeepStrictEqual } from 'node:util'
+import assert from 'node:assert/strict'
 import { run } from '../../src/cli.ts'
 import { BUILTIN_COMMANDS } from '../../src/loader.ts'
 import { after } from 'node:test'
@@ -395,6 +397,39 @@ export async function until<T>(what: string, check: () => T | Promise<T>, timeou
     if (Date.now() > end) throw new Error(`timed out waiting for: ${what}`)
     await new Promise(r => setTimeout(r, 100))
   }
+}
+
+/**
+ * Assert that what the page shows becomes `expected`: read it again (polled) until it equals it
+ * (deeply), and fail after `timeout` ms with the last value read. The way a test checks the page
+ * after anything happened, as the page may still be changing: a render a round trip later, a frame
+ * loading again, an element swapped. `read` is a locator (its text) or a function reading the page;
+ * a read that throws (its element or frame gone for a moment) counts as not yet. `expected` may be
+ * a function too, read each time, for a value the page shows elsewhere (two edges that meet).
+ */
+export async function becomes<T>(
+  read: Locator | (() => T | Promise<T>),
+  expected: T | (() => T | Promise<T>),
+  message?: string,
+  timeout = 5000,
+): Promise<void> {
+  const get = typeof read === 'function' ? read : () => read.textContent() as Promise<T>
+  const want = typeof expected === 'function' ? (expected as () => T | Promise<T>) : () => expected
+  const end = Date.now() + timeout
+  let last: { value?: T; want?: T; error?: unknown } = {}
+  for (;;) {
+    try {
+      last = { value: await get(), want: await want() }
+      if (isDeepStrictEqual(last.value, last.want)) return
+    } catch (error) {
+      last = { error }
+    }
+    if (Date.now() > end) break
+    await new Promise(r => setTimeout(r, 100))
+  }
+  if ('error' in last) throw last.error
+  if (message) assert.deepStrictEqual(last.value, last.want, message)
+  else assert.deepStrictEqual(last.value, last.want)
 }
 
 /**

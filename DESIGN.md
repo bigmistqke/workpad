@@ -2121,6 +2121,19 @@ module in `dist/` sits at another depth than its source.
   with a comment saying which: the CLI runs on every Claude Code hook, so
   its start-up counts. Today that's the server in `bin/workpad.ts`, shiki,
   and node-pty. Measure before claiming a cost.
+- **Elements stay; their content changes.** Browser code that updates what
+  it drew changes the text and attributes of the elements it has, and makes
+  new ones only for what is new. Rebuilt on every update, an element held by
+  a screen reader's place, the focus, the page's place (`place.ts`) or a test
+  is a stale one, no longer in the page.
+- **A browser test reads the page with `becomes`.** After anything happened
+  (an action, a command, a message), the page may still be changing: a
+  render comes a round trip later, a frame loads again, an element is
+  swapped. So a test checks what the page shows with `becomes(read,
+  expected)` (`test/browser/project.ts`), which reads again until it
+  matches and fails with the last value read; a one-shot `assert` is for
+  values the test holds itself. `until` waits for a state to go on from,
+  `still` for something that must not happen.
 
 ## Files
 

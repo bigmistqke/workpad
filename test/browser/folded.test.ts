@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { browser, project, still, until, type Project } from './project.ts'
+import { becomes, browser, project, still, until, type Project } from './project.ts'
 
 const SHOTS = process.env.WORKPAD_SHOTS
 
@@ -220,8 +220,7 @@ test('folded: a question settled in its chat is the same box: the settling line,
   assert.equal(await box.locator('.wp-folded-question').textContent(), 'Which logger?')
   assert.equal(await box.locator('.wp-folded-how').textContent(), '', 'that it was in the chat goes without saying')
   // the message is rendered as markdown after the box shows (fetched when not yet cached)
-  const message = 'Pino, for its speed; console + jq stays for scripts.'
-  await until('the settling message', async () => (await box.locator('.wp-folded-message').textContent()) === message || null)
+  await becomes(box.locator('.wp-folded-message'), 'Pino, for its speed; console + jq stays for scripts.')
   assert.ok(await form.locator('input[value=pino]').isHidden(), 'no greyed options')
   assert.ok(await form.locator('.wp-chat-window').isHidden(), 'no chat open below')
   assert.equal(await box.locator('.wp-folded-chat .wp-window-title').textContent(), '2 messages')

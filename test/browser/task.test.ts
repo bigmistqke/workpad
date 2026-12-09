@@ -13,7 +13,7 @@ import type { AddressInfo } from 'node:net'
 import type { Page } from 'playwright'
 import { createHub } from '../../src/hub.ts'
 import { appendEvent } from '../../src/events.ts'
-import { browser, project, still, until } from './project.ts'
+import { becomes, browser, project, still, until } from './project.ts'
 
 const SHOTS = process.env.TASK_SHOTS
 const shot = async (page: Page, name: string, selector?: string) => {
@@ -120,7 +120,7 @@ test(
     )
     // the count at the right, under the time
     const right = (sel: string) => card.locator(sel).evaluate(el => Math.round(el.getBoundingClientRect().right))
-    assert.equal(await right('.wp-toast-lead'), await right('.wp-toast-meta'), 'the count right-aligned under the time')
+    await becomes(() => right('.wp-toast-lead'), () => right('.wp-toast-meta'), 'the count right-aligned under the time')
     const filled = await card.locator('.wp-toast-bar span').evaluate(el => {
       const bar = el.parentElement!.getBoundingClientRect().width
       return Math.round((el.getBoundingClientRect().width / bar) * 100)

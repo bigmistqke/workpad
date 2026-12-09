@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import fs from 'node:fs'
 import path from 'node:path'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const SKETCH = (text: string) =>
   `<!doctype html><link rel="stylesheet" href="sketch.css"><p id="text">${text}</p>`
@@ -51,10 +51,10 @@ test('iframe: a file beside the pages that changes loads again in its frame, wit
 
   // the stylesheet it links
   // the frame loads again in place: a read while it does finds no page, and is tried again
-  const color = () => design.locator('#text').evaluate(p => getComputedStyle(p).color).catch(() => null)
-  assert.equal(await color(), 'rgb(255, 0, 0)')
+  const color = () => design.locator('#text').evaluate(p => getComputedStyle(p).color)
+  await becomes(color, 'rgb(255, 0, 0)')
   fs.writeFileSync(path.join(pages, 'design/sketch.css'), 'p { color: rgb(0, 0, 255) }')
-  await until('the frame shows the new stylesheet', async () => (await color()) === 'rgb(0, 0, 255)' || null)
+  await becomes(color, 'rgb(0, 0, 255)', 'the frame shows the new stylesheet')
 
   assert.equal(await page.evaluate(() => (window as any).__kept), true, 'the page did not reload')
   assert.ok(await filling(), 'the window still fills the browser')
