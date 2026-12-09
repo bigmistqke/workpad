@@ -4,6 +4,11 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ## 0.26.0
 
+### Updating
+
+- Move the pictures sent in chats so far: `mv .workpad/uploads/* .workpad/assets/chat/` in each
+  project (`mkdir -p .workpad/assets/chat` first). Their messages show them again from there.
+
 ### For readers
 
 - **The page holds still when it changes while you read a finished question:** reading in a
@@ -33,7 +38,7 @@ What changed for you in each release: as the person reading pages, and as the ag
   gantt's and a git graph's labels) was drawn invisible.
 - **The pictures you drop in a chat go with it:** each paste or drop is kept as a file of its own in
   `.workpad/assets/chat/`, and pruning or destroying the chat's messages removes the pictures they
-  show; an archived page keeps them. Pictures from before move there by themselves and stay.
+  show; an archived page keeps them.
 - **Drop a picture anywhere on a chat:** its messages and bar take it too, and while you drag, the
   chat says so. The picture shows at once as a thumbnail above the box, with a spinner until it's
   uploaded and a × to take it out; the box keeps only your text, and the pictures go first in the
@@ -43,7 +48,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 - **A form is visual:** the skill and the form docs say a form holds one decision's whole problem
   space and shows it: the problem first (a screenshot, a diagram, a chart), then each option shown,
-  words only for what a picture can't show.
+  words only for what a picture can't show. A simple choice stays simple. The skill lists the ways
+  a page tells instead of shows, each with what it should be.
 - **A message is checked as a page is:** a chat message or a comment's reply sent with `workpad
   append`, or changed with `workpad edit`, is rendered first and refused with its problems (a
   diagram that doesn't parse, a link to a place the page doesn't have), nothing written, so the
