@@ -50,7 +50,8 @@ test('iframe: a file beside the pages that changes loads again in its frame, wit
   await until('the frame shows the new file', async () => (await design.locator('#text').textContent()) === 'third' || null)
 
   // the stylesheet it links
-  const color = () => design.locator('#text').evaluate(p => getComputedStyle(p).color)
+  // the frame loads again in place: a read while it does finds no page, and is tried again
+  const color = () => design.locator('#text').evaluate(p => getComputedStyle(p).color).catch(() => null)
   assert.equal(await color(), 'rgb(255, 0, 0)')
   fs.writeFileSync(path.join(pages, 'design/sketch.css'), 'p { color: rgb(0, 0, 255) }')
   await until('the frame shows the new stylesheet', async () => (await color()) === 'rgb(0, 0, 255)' || null)

@@ -219,7 +219,9 @@ test('folded: a question settled in its chat is the same box: the settling line,
   const box = form.locator('.wp-folded')
   assert.equal(await box.locator('.wp-folded-question').textContent(), 'Which logger?')
   assert.equal(await box.locator('.wp-folded-how').textContent(), '', 'that it was in the chat goes without saying')
-  assert.equal(await box.locator('.wp-folded-message').textContent(), 'Pino, for its speed; console + jq stays for scripts.')
+  // the message is rendered as markdown after the box shows (fetched when not yet cached)
+  const message = 'Pino, for its speed; console + jq stays for scripts.'
+  await until('the settling message', async () => (await box.locator('.wp-folded-message').textContent()) === message || null)
   assert.ok(await form.locator('input[value=pino]').isHidden(), 'no greyed options')
   assert.ok(await form.locator('.wp-chat-window').isHidden(), 'no chat open below')
   assert.equal(await box.locator('.wp-folded-chat .wp-window-title').textContent(), '2 messages')
