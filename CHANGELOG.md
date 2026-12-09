@@ -21,6 +21,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   agent's in the tint, one under the other.
 - **An update keeps what the browser drew:** a finished question's box, the presses and copies on
   the page stay put through a page update, rather than being removed and drawn again.
+- **A new question's chat comes with it:** an update that adds a form draws its chat in the same
+  frame, so what's under it no longer jumps a moment later.
 - **Timelines show their periods again:** the text in a mermaid timeline's coloured boxes (and a
   gantt's and a git graph's labels) was drawn invisible.
 
