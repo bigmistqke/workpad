@@ -306,8 +306,10 @@ Leave "Reviewed and merged" to me.
 
 ### Write for a reader who comes back later
 
-- Start with a TL;DR: two or three lines saying where things stand and what
-  you need from the reader, each need linked to its form.
+- Start with a summary: two or three lines right under the title saying
+  where things stand and what you need from the reader, each need linked to
+  its form. No "TL;DR:" or other label: the page shows it as the
+  introduction.
 - Keep a page short enough to read in one go. Past about 1,000 words,
   split it: a short page with the state and the questions, linking to pages
   for the depth.
@@ -396,10 +398,10 @@ working folder, or absolute): `workpad append` uploads it.
   counts nowhere; if the user answers it after all, it is open again.
 - A decision written on a page goes in a success callout titled Decided,
   so it reads as settled at a glance. The page's decisions sit at its top,
-  after the TL;DR and before the `---` that ends it:
+  after the summary and before the `---` that ends it:
 
   ```md
-  TL;DR Where things stand, and what's left to decide.
+  Where things stand, and what's left to decide.
 
   > [!SUCCESS] Decided
   > A form in a chat message counts until you write after it in that chat.
