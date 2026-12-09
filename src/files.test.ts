@@ -57,7 +57,7 @@ test("files: workpad's own state is never shown, its pages are", () => {
   for (const f of [fileFilter(), fileFilter({ include: ['**'] })]) {
     assert.equal(f.shows('.workpad/token'), false)
     assert.equal(f.shows('.workpad/events.ndjson'), false)
-    assert.equal(f.shows('.workpad/uploads/3f9a.png'), false)
+    assert.equal(f.shows('.workpad/assets/chat/3f9a.png'), false)
     assert.equal(f.shows('sub/.workpad/token'), false)
     assert.equal(f.shows('.workpad/pages/a.png'), true)
     assert.equal(f.mayHold('.workpad'), true)

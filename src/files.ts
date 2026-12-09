@@ -93,7 +93,7 @@ function reachesInto(g: string, rel: string): boolean {
 /** The filter for a project's `files` setting (anything but an object: everything but the always-excluded). */
 /**
  * Inside a `.workpad/` folder, at any depth: anything but its pages. That is workpad's own state:
- * the project's token, the log, plugins' data, uploads (served by the chat itself). Never shown or
+ * the project's token, the log, plugins' data and files (a chat's pictures, which it serves itself). Never shown or
  * served as a file, whatever the config says; the pages folder stays, for pictures beside a page.
  */
 export function ownState(rel: string): boolean {

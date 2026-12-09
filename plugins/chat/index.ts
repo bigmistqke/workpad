@@ -14,7 +14,7 @@ import { builtinPublic } from '../../src/package.ts'
 import { isQuestionName } from '../../src/status.ts'
 import { chatNames } from '../../src/pages/markdown.ts'
 import { item, when } from '../../src/archive.ts'
-import { readUpload, storeUpload, uploadedFile, IMAGE_TYPES } from './uploads.ts'
+import { moveOldUploads, readUpload, storeUpload, uploadedFile, IMAGE_TYPES } from './uploads.ts'
 import { chatsDrawn, chatsGone, goneProblem, GONE_BLOCK, THREAD_BLOCK } from './gone.ts'
 
 const style = 'style.css'
@@ -200,55 +200,59 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
     // served from there by its name, whatever the config's `files` shows of the project. No token,
     // as a chat message needs none: it runs nothing, only a picture is kept (its bytes checked), and
     // another site's page can't send one, since an image/* body asks a CORS preflight never answered
-    setup: ctx => ({
-      routes: {
-        // the list of chats whose block is gone (gone.ts) removes one, as `workpad chat prune` does.
-        // The reader's own act on the page, as sending a message is: no token, as a page's events
-        // need none, but never asked by another site's page
-        'POST /prune': json(
-          {
-            description:
-              "remove one chat's messages on a page from the log, and the answers to the forms in them, as `workpad chat prune` does: `{ page, chat }` → `{ messages, answers }`",
-            auth: false,
-            body: { page: 'string', chat: 'string' },
-          },
-          ({ body, req }) => {
-            const site = req.headers.get('sec-fetch-site')
-            if (site && site !== 'same-origin' && site !== 'none') throw failure('only the page itself removes a chat', 403)
-            return pruneChat(path.join(ctx.project.wp, 'events.ndjson'), String(body.page), String(body.chat))
-          },
-        ),
-        'POST /upload': json(
-          {
-            description:
-              'keep a picture for a chat message: the raw bytes, sent as image/png, image/jpeg, image/gif or image/webp, at most 20 MB → { file, path, url }; `url` under the project\'s server, for `![](…)`',
-            auth: false,
-            raw: true,
-          },
-          async ({ req }) => {
-            const type = (req.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
-            return storeUpload(ctx.project.wp, await readUpload(req), type)
-          },
-        ),
-        'GET /upload': json(
-          {
-            description: 'a picture kept for a chat message, by its name (`?file=<name>`)',
-            auth: false,
-            query: { file: 'string' },
-          },
-          ({ query }) => {
-            const file = uploadedFile(ctx.project.wp, query.file)
-            if (!file) throw failure(`no picture ${String(query.file)}`, 404)
-            const ext = file.slice(file.lastIndexOf('.') + 1)
-            const type = Object.keys(IMAGE_TYPES).find(t => IMAGE_TYPES[t] === ext)!
-            // a name is never given to another picture: the same name is the same picture, for good
-            return new Response(fs.readFileSync(file), {
-              headers: { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable' },
-            })
-          },
-        ),
-      },
-    }),
+    setup: ctx => {
+      // the pictures kept in .workpad/uploads/ before, moved to the chat's assets once (uploads.ts)
+      moveOldUploads(ctx.project.wp)
+      return {
+        routes: {
+          // the list of chats whose block is gone (gone.ts) removes one, as `workpad chat prune` does.
+          // The reader's own act on the page, as sending a message is: no token, as a page's events
+          // need none, but never asked by another site's page
+          'POST /prune': json(
+            {
+              description:
+                "remove one chat's messages on a page from the log, and the answers to the forms in them, as `workpad chat prune` does: `{ page, chat }` → `{ messages, answers }`",
+              auth: false,
+              body: { page: 'string', chat: 'string' },
+            },
+            ({ body, req }) => {
+              const site = req.headers.get('sec-fetch-site')
+              if (site && site !== 'same-origin' && site !== 'none') throw failure('only the page itself removes a chat', 403)
+              return pruneChat(path.join(ctx.project.wp, 'events.ndjson'), String(body.page), String(body.chat))
+            },
+          ),
+          'POST /upload': json(
+            {
+              description:
+                'keep a picture for a chat message: the raw bytes, sent as image/png, image/jpeg, image/gif or image/webp, at most 20 MB → { file, path, url }; `url` under the project\'s server, for `![](…)`',
+              auth: false,
+              raw: true,
+            },
+            async ({ req }) => {
+              const type = (req.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
+              return storeUpload(ctx.project.wp, await readUpload(req), type)
+            },
+          ),
+          'GET /upload': json(
+            {
+              description: 'a picture kept for a chat message, by its name (`?file=<name>`)',
+              auth: false,
+              query: { file: 'string' },
+            },
+            ({ query }) => {
+              const file = uploadedFile(ctx.project.wp, query.file)
+              if (!file) throw failure(`no picture ${String(query.file)}`, 404)
+              const ext = file.slice(file.lastIndexOf('.') + 1)
+              const type = Object.keys(IMAGE_TYPES).find(t => IMAGE_TYPES[t] === ext)!
+              // a name is never given to another picture: the same name is the same picture, for good
+              return new Response(fs.readFileSync(file), {
+                headers: { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable' },
+              })
+            },
+          ),
+        },
+      }
+    },
     blocks: {
       chat: { ...chat, menu: { group: 'ask', summary: 'a conversation, on the page or under a form' } },
       [THREAD_BLOCK]: thread,
