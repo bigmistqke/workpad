@@ -120,7 +120,7 @@
     "prepublishOnly": "npm run check && npm test",
     "release": "npm run check && npm test && npm run build && npm run test:browser && node scripts/release.ts",
     "start": "node bin/workpad.ts serve",
-    "check": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json && node scripts/lint-becomes.ts",
     "format": "prettier --write .",
     "test": "node --test --test-force-exit 'src/**/*.test.ts' 'plugins/**/*.test.ts'",
     "test:browser": "node --test --test-force-exit --test-concurrency=4 'test/browser/*.test.ts'",
