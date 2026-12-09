@@ -2,7 +2,7 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
-## Unreleased
+## 0.25.0
 
 ### For readers
 
@@ -44,6 +44,13 @@ What changed for you in each release: as the person reading pages, and as the ag
   did nothing.
 - **A grid of forms no longer goes missing from an open page** when a change puts a form above it;
   before, its forms were gone until the next change, and then came back without a new marker.
+- **A question's buttons that wrap line up:** a row of buttons too long for the form wraps to a
+  next line that starts at the left edge, as far below as the buttons are apart; before, the next
+  line started indented and close under the first.
+- **The page holds still at a stretched chat that is still loading:** brought into view while its
+  messages were being drawn, a `height=stretch` chat could make the page jump by a hundred pixels
+  or more as they came in.
+- **The outline (☰) has the page's own background,** not a raised surface.
 
 ### For agents
 
