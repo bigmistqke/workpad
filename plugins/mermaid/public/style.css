@@ -4,7 +4,9 @@
   margin: var(--gap-block) 0;
   overflow-x: auto;
   text-align: center;
-  --pele-bg: transparent;
+  /* not transparent: Pele draws no background of its own, and paints with this what stands on a
+     coloured shape (a timeline's periods, a gantt's and a git graph's labels) and some shapes' fill */
+  --pele-bg: var(--bg);
   --pele-fg: var(--text);
   --pele-muted: var(--muted);
   --pele-line: var(--muted);
