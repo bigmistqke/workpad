@@ -217,13 +217,24 @@ hides as much as one that is all prose. Content of one kind gets one form,
 the problems included: the names that don't fit go in the same table as
 those that do, with a column that marks them.
 
-**A question shows its choices inside its form.** What the reader needs
-to decide goes in the form, not above it or behind a link: a choice about
-how something looks or behaves gets **one sketch per option**, as `tabs`
-inside the form, each tab named like its option, clickable where the idea
-is interaction. The reader tries each answer, then picks it. A control in
-a sketch that only plays an event (the agent replying, a message arriving)
-says so in its label (`▶ try it: …`).
+**A form is visual.** A form is an enclosure: it holds one decision's
+whole problem space and shows it. Show, don't tell, inside the form,
+for every decision, not only one about an interface:
+
+- **The problem first**, above the options: a screenshot of what's wrong,
+  a diagram of how it works now, the numbers as a small chart.
+- **Then each option, shown**: a sketch per option (as `tabs` inside the
+  form, each tab named like its option, clickable where the idea is
+  interaction), a diagram per option, a before → after. The reader sees
+  each answer, tries it where it moves, then picks it.
+- **Words only for what a picture can't show**: the trade-off, the cost,
+  one line under each option.
+
+Nothing about the decision lives outside its form: not in a section above
+it, not behind a link. A form that is only a question and a list of
+labelled radios isn't done yet. A control in a sketch that only plays an
+event (the agent replying, a message arriving) says so in its label
+(`▶ try it: …`).
 
 When you rework a page into this shape, keep every fact; change only where
 it sits. In your summary in the terminal, and in a chat reply about
@@ -323,8 +334,9 @@ Leave "Reviewed and merged" to me.
 - Every question for the reader goes in a form, on the page or in your
   chat message, never only in the terminal or in prose: one form per
   decision, each with a distinct name (no colon: those are reserved for
-  event types). Explain the options inside the form, each option's meaning
-  right under it, not in a section above. When the user may want an answer
+  event types). Show the problem and each option inside the form (A form
+  is visual, above), with what a picture can't say right under each
+  option. When the user may want an answer
   you didn't list, add `:radio[Other]{name=… other}`.
 - A send is a choice, and only that. Questions and remarks about a form go
   in the chat under it: answer them there, and never read a chat message,

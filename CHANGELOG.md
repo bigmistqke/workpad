@@ -37,6 +37,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents
 
+- **A form is visual:** the skill and the form docs say a form holds one decision's whole problem
+  space and shows it: the problem first (a screenshot, a diagram, a chart), then each option shown,
+  words only for what a picture can't show.
 - **A message is checked as a page is:** a chat message or a comment's reply sent with `workpad
   append`, or changed with `workpad edit`, is rendered first and refused with its problems (a
   diagram that doesn't parse, a link to a place the page doesn't have), nothing written, so the

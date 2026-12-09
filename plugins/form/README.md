@@ -18,6 +18,44 @@ directives that can sit anywhere in it: in a paragraph, a list, a table
 cell, a heading, a grid card. So a question sits with everything that
 explains it.
 
+**A form is visual.** It is an enclosure: it holds one decision's whole
+problem space and shows it, rather than telling it. Above the options, the
+problem: a screenshot, a diagram of how it works now, the numbers as a
+chart. Then each option, shown: a sketch or a diagram per option, in
+`tabs` inside the form or one under each option. Words only for what a
+picture can't show. Nothing about the decision lives outside the form.
+
+````markdown
+:::::form[Where does a new message's chat go?]{name=placement}
+Now a chat opens at the end of the page, far from its question:
+
+```mermaid
+flowchart LR
+  Q[The question] -.-> P[(the rest of the page)] -.-> C[Its chat]
+```
+
+::::tabs{same-height}
+:::item[Under its question]
+```mermaid
+flowchart LR
+  Q[The question] --> C[Its chat] --> P[(the rest of the page)]
+```
+:::
+:::item[Docked beside the page]
+```mermaid
+flowchart LR
+  P[(The page)] --- D[Docked: its chat]
+```
+:::
+::::
+
+- :radio[Under its question]{name=where recommended}
+  Read together; the page grows under it.
+- :radio[Docked beside the page]{name=where}
+  Stays in view while scrolling; needs a wide window.
+:::::
+````
+
 | input | written as | sends |
 | --- | --- | --- |
 | one choice | `:radio[This week]{name=when}` per option | the picked label's text, or `null` |
