@@ -4,7 +4,7 @@
 // scrolls, never the page.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project } from './project.ts'
+import { becomes, browser, project } from './project.ts'
 
 const PAGE = (extra = '') => `# Tabs
 
@@ -65,10 +65,10 @@ test(
       win.evaluate(w => [...w.querySelectorAll('[role=tab]')].map(t => t.getAttribute('aria-selected')).indexOf('true'))
 
     // always tabs: a title, or an untitled item's number
-    assert.deepEqual(await labels(ab), ['A', 'B'])
-    assert.deepEqual(await labels(five), ['One', 'Two', 'Three', '4', 'Five'])
+    await becomes(() => labels(ab), ['A', 'B'])
+    await becomes(() => labels(five), ['One', 'Two', 'Three', '4', 'Five'])
     // ARIA's tabs: a tablist named by the label, each tab controlling its panel, which it labels
-    assert.equal(await ab.locator('[role=tablist]').getAttribute('aria-label'), 'A or B')
+    await becomes(() => ab.locator('[role=tablist]').getAttribute('aria-label'), 'A or B')
     const wiring = await five.evaluate(w =>
       [...w.querySelectorAll('[role=tab]')].map(t => {
         const panel = document.getElementById(t.getAttribute('aria-controls')!)
@@ -76,36 +76,36 @@ test(
       }),
     )
     assert.deepEqual(wiring, Array(5).fill(['tabpanel', true]))
-    assert.deepEqual(await showing(ab), ['Short.'])
-    assert.equal(await selected(ab), 0)
+    await becomes(() => showing(ab), ['Short.'])
+    await becomes(() => selected(ab), 0)
 
     // the pane is as tall as the item showing
     const pane = () => ab.locator('.wp-tabs').evaluate(e => e.getBoundingClientRect().height)
     const item = (i: number) => ab.locator('.wp-tabs-item').nth(i).evaluate(e => e.getBoundingClientRect().height)
     const short = await pane()
-    assert.equal(short, await item(0))
+    await becomes(() => item(0), short)
     await ab.locator('[role=tab]', { hasText: 'B' }).click()
-    assert.deepEqual(await showing(ab), ['Much longer.'])
-    assert.equal(await selected(ab), 1)
+    await becomes(() => showing(ab), ['Much longer.'])
+    await becomes(() => selected(ab), 1)
     const long = await pane()
-    assert.equal(long, await item(1))
+    await becomes(() => item(1), long)
     assert.ok(long > short, `taller with the longer item: ${short} → ${long}`)
 
     // the buttons, the edges, and the arrows once it has the focus
     await five.locator('[data-tabs=next]').click()
     await five.locator('[data-tabs=next]').click()
-    assert.equal(await selected(five), 2)
+    await becomes(() => selected(five), 2)
     await five.locator('.wp-tabs').click()
     for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight')
-    assert.deepEqual(await showing(five), ['5'], 'stops at the last')
-    assert.equal(await five.getAttribute('data-wp-last'), '')
+    await becomes(() => showing(five), ['5'], 'stops at the last')
+    await becomes(() => five.getAttribute('data-wp-last'), '')
     // on a tab, the arrows move the focus with it, and only the tab showing is in the tab order
     await five.locator('[role=tab]', { hasText: 'Five' }).focus()
     await page.keyboard.press('ArrowLeft')
-    assert.deepEqual(await showing(five), ['4'])
-    assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), '4')
-    assert.deepEqual(
-      await five.evaluate(w => [...w.querySelectorAll<HTMLElement>('[role=tab]')].map(t => t.tabIndex)),
+    await becomes(() => showing(five), ['4'])
+    await becomes(() => page.evaluate(() => document.activeElement?.textContent?.trim()), '4')
+    await becomes(
+      () => five.evaluate(w => [...w.querySelectorAll<HTMLElement>('[role=tab]')].map(t => t.tabIndex)),
       [-1, -1, -1, 0, -1],
     )
 
@@ -113,15 +113,15 @@ test(
     await five.locator('[role=tab]', { hasText: 'Five' }).click()
     proj.page('s', PAGE('\nA new paragraph.\n'))
     await page.waitForSelector('text=A new paragraph.')
-    assert.deepEqual(await showing(ab), ['Much longer.'])
-    assert.deepEqual(await showing(five), ['5'])
-    assert.equal(await page.locator('.wp-tabs-window.wp-new, .wp-new .wp-tabs-window').count(), 0)
+    await becomes(() => showing(ab), ['Much longer.'])
+    await becomes(() => showing(five), ['5'])
+    await becomes(() => page.locator('.wp-tabs-window.wp-new, .wp-new .wp-tabs-window').count(), 0)
 
     // an item added before it: the same item still shows (by its title), not the same place
     proj.page('s', PAGE('\nA new paragraph.\n').replace(':::item[One]\n1', ':::item[Zero]\n0\n:::\n:::item[One]\n1'))
     await page.waitForSelector('text=Zero', { state: 'attached' })
-    assert.equal(await selected(five), 5)
-    assert.deepEqual(await showing(five), ['5'])
+    await becomes(() => selected(five), 5)
+    await becomes(() => showing(five), ['5'])
     assert.deepEqual(errors, [])
   },
 )
@@ -154,7 +154,7 @@ test('tabs: a row too long for the header scrolls sideways, to the tab showing; 
     return t.left >= r.left - 1 && t.right <= r.right + 1
   })
   assert.ok(inRow, 'the tab showing is in view in its row')
-  assert.equal(await page.evaluate(() => scrollY), 0, 'the page did not scroll')
+  await becomes(() => page.evaluate(() => scrollY), 0, 'the page did not scroll')
   assert.deepEqual(errors, [])
 })
 
@@ -206,16 +206,16 @@ test('tabs: the pane follows the item showing, across a switch and an update', {
   // short to long and back: the pane grows and shrinks with the item
   const short = await pane()
   await tab('Long').click()
-  assert.ok((await pane()) > short * 5, 'the pane grew to the long item')
+  await becomes(async () => (await pane()) > short * 5, true, 'the pane grew to the long item')
   await tab('Short').click()
-  assert.equal(await pane(), short, 'and shrank back')
+  await becomes(pane, short, 'and shrank back')
 
   // the item showing grows with the page's update: the pane grows with it
   await tab('Long').click()
   const before = await pane()
   proj.page('p', SHORT_LONG({ more: '\n\nOne line more.\n\nAnd another.' }))
   await page.waitForSelector('text=And another.')
-  assert.ok((await pane()) > before, 'the pane grew with the item')
+  await becomes(async () => (await pane()) > before, true, 'the pane grew with the item')
   assert.deepEqual(errors, [])
 })
 
@@ -236,8 +236,8 @@ test('tabs{same-height}: the items laid over each other, as tall as the tallest;
   assert.equal(tall, longest, 'as tall as the long item, the short one showing')
   await page.evaluate(() => scrollTo({ top: 300, behavior: 'instant' }))
   await win.locator('[role=tab]', { hasText: 'Long' }).click()
-  assert.equal(await pane(), tall)
-  assert.equal(await page.evaluate(() => scrollY), 300, 'the page did not scroll')
+  await becomes(pane, tall)
+  await becomes(() => page.evaluate(() => scrollY), 300, 'the page did not scroll')
   // workpad check knows the attribute
   const checked = proj.run(['check', 'p'])
   assert.doesNotMatch(checked.stdout + checked.stderr, /same-height/)

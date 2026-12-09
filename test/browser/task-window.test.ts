@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const PAGE = `# Goldens
 
@@ -57,19 +57,19 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   await card.waitFor()
   const win = page.locator('[id="task-window:faster"]')
   const docked = page.locator('[id="task-window:faster"][data-wp-docked]:popover-open')
-  assert.equal(await win.count(), 0, 'no window before the click')
+  await becomes(() => win.count(), 0, 'no window before the click')
 
   // the click: the window, docked, named by the plan's heading, with its steps
   await card.click()
   await docked.waitFor({ state: 'visible' })
-  assert.equal(await win.locator('.wp-window-title').textContent(), 'Faster tests')
+  await becomes(win.locator('.wp-window-title'), 'Faster tests')
   await until('its steps', async () => (await docked.innerText()).includes('The slowest 15') || null)
-  assert.ok(await docked.getByText('Setup in-process').isVisible())
+  await becomes(() => docked.getByText('Setup in-process').isVisible(), true)
   // its title is in its bar, not again in its body
-  assert.equal(await docked.locator('.wp-window-body').getByText('Faster tests').count(), 0)
-  assert.ok(await docked.locator('.wp-dock-close').isVisible(), 'its ✕')
-  assert.equal(await docked.locator('.wp-dock-goto').isVisible(), false, 'no ↖')
-  assert.equal(await page.locator('.wp-dock-place').isVisible(), false, 'no place on the page')
+  await becomes(() => docked.locator('.wp-window-body').getByText('Faster tests').count(), 0)
+  await becomes(() => docked.locator('.wp-dock-close').isVisible(), true, 'its ✕')
+  await becomes(() => docked.locator('.wp-dock-goto').isVisible(), false, 'no ↖')
+  await becomes(() => page.locator('.wp-dock-place').isVisible(), false, 'no place on the page')
   // its card marked docked, and the card's progress line directly under the window's bar
   await until('the card marked docked', async () => ((await card.getAttribute('data-task-docked')) === '' ? true : null))
   const edges = await docked.evaluate(w => {
@@ -79,18 +79,18 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   })
   assert.ok(edges && Math.abs(edges.line - edges.bar) < 1, `the line under the window's bar (${JSON.stringify(edges)})`)
   // a link to the task list still names its toast, not the window
-  assert.equal(await page.locator('[id="task:faster"]').count(), 0)
+  await becomes(() => page.locator('[id="task:faster"]').count(), 0)
 
   // a tick: live, its `:when` and its "Debrief", a small table in its own fold
   proj.cli('task', 'tick', 'goldens', 'faster', 'Setup in-process', '--reflection', reflection)
   await until('the tick', () => docked.locator('.wp-task-reflection').count())
-  assert.equal(await docked.locator('details.wp-task-went summary').textContent(), 'Debrief')
+  await becomes(docked.locator('details.wp-task-went summary'), 'Debrief')
   // the line logged while on that step, folded under it; the tick's own update is no line
   const log = docked.locator('details.wp-task-log:not(.wp-task-went)')
-  assert.equal(await log.count(), 1, 'one log')
-  assert.equal(await log.locator('summary').textContent(), 'Log (1)')
-  assert.match((await log.textContent()) ?? '', /starting/)
-  assert.equal(await docked.locator('time.wp-tl-when').count(), 1, 'its :when')
+  await becomes(() => log.count(), 1, 'one log')
+  await becomes(log.locator('summary'), 'Log (1)')
+  await becomes(async () => /starting/.test((await log.textContent()) ?? ''), true)
+  await becomes(() => docked.locator('time.wp-tl-when').count(), 1, 'its :when')
   if (process.env.TASK_SHOTS) {
     fs.mkdirSync(process.env.TASK_SHOTS, { recursive: true })
     await page.screenshot({ path: path.join(process.env.TASK_SHOTS, 'task-window.png') })
@@ -106,7 +106,7 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   await until('closed', async () => ((await win.count()) === 0 ? true : null))
   await page.reload()
   await page.locator('.wp-toasts [data-toast=task-faster]').waitFor()
-  assert.equal(await win.count(), 0, 'not back after a reload once closed')
+  await becomes(() => win.count(), 0, 'not back after a reload once closed')
   await page.locator('.wp-toasts [data-toast=task-faster]').click()
   await docked.waitFor({ state: 'visible' })
 
@@ -114,7 +114,7 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   await page.locator('.wp-toasts [data-toast=task-other]').click()
   const other = page.locator('[id="task-window:other"][data-wp-docked]:popover-open')
   await other.waitFor({ state: 'visible' })
-  assert.equal(await other.locator('.wp-window-title').textContent(), 'Other work')
+  await becomes(other.locator('.wp-window-title'), 'Other work')
   await until('its step', async () => ((await other.locator('.wp-window-body').innerText()).includes('Only step') ? true : null))
   await until('the other one closed', async () => ((await win.count()) === 0 ? true : null))
 
@@ -123,7 +123,7 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   await until('undocked by its toast', async () =>
     (await page.locator('[id="task-window:other"]').count()) === 0 ? true : null,
   )
-  assert.equal(await page.locator('.wp-toasts [data-task-docked]').count(), 0, 'no card marked docked')
+  await becomes(() => page.locator('.wp-toasts [data-task-docked]').count(), 0, 'no card marked docked')
   assert.deepEqual(errors, [])
 })
 
@@ -185,7 +185,7 @@ test('task window: it opens with the current step centred in the dock, and a tic
   assert.equal(before, 300)
   await card.click()
   await centred('by the toast')
-  assert.equal(await page.evaluate(() => window.scrollY), before, 'the page did not scroll')
+  await becomes(() => page.evaluate(() => window.scrollY), before, 'the page did not scroll')
 
   // a reload with its address: the same
   await page.goto(proj.url('goldens') + '?dock=task:long')
@@ -196,6 +196,6 @@ test('task window: it opens with the current step centred in the dock, and a tic
   const here = (await offset()).scrolled
   proj.cli('task', 'tick', 'goldens', 'long', 'Step number 6', '--reflection', reflection)
   await until('the tick drawn', async () => (/Step number 7/.test((await offset()).text) ? true : null))
-  assert.equal((await offset()).scrolled, here, 'a tick does not scroll')
+  await becomes(async () => (await offset()).scrolled, here, 'a tick does not scroll')
   assert.deepEqual(errors, [])
 })

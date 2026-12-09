@@ -3,7 +3,7 @@
 // server filled it or not; it never makes or looks up the element.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 // a plugin of the project's own, its browser module in .workpad/public/
 const CONFIG = `export default { plugins: [{ name: 'probe', setup: () => ({
@@ -51,12 +51,12 @@ test(
     const at = order.indexOf('slot:probe')
     assert.ok(at > order.indexOf('wp-elsewhere') && at < order.indexOf('wp-theme'), order.join(', '))
     const bottom = page.locator('body > [data-wp-slot=bottom] > [data-plugin=probe]')
-    assert.equal(await bottom.getAttribute('data-got'), 'the server markup')
-    assert.equal(await page.locator('#drawer').textContent(), 'from the server')
+    await becomes(() => bottom.getAttribute('data-got'), 'the server markup')
+    await becomes(page.locator('#drawer'), 'from the server')
     // taken away: its unmount runs, its element goes
     await page.evaluate(() => (window as unknown as { takeAway(): void }).takeAway())
-    assert.equal(await page.evaluate(() => (window as unknown as { unmounted?: boolean }).unmounted), true)
-    assert.equal(await bottom.count(), 0)
+    await becomes(() => page.evaluate(() => (window as unknown as { unmounted?: boolean }).unmounted), true)
+    await becomes(() => bottom.count(), 0)
     assert.deepEqual(errors, [])
   },
 )

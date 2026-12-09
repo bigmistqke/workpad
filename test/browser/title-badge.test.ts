@@ -3,7 +3,7 @@
 // step's. The heading's id is its own words, the badge not among them.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project } from './project.ts'
+import { becomes, browser, project } from './project.ts'
 
 const LONG = 'A rather long title that cannot fit on one line in a narrow card at all, nor in a timeline step, nor in a heading of the page'
 
@@ -77,7 +77,10 @@ test('a badge ending a title: on its first line at the right, the title wrapping
   assert.ok(form.right, 'right of the title')
   assert.ok(form.wraps, "the form's long title wraps")
   // the heading's id: its own words, without the badge, so a link to it holds while the badge changes
-  assert.equal(await page.$eval('h2', h => h.id), 'a-rather-long-title-that-cannot-fit-on-one-line-in-a-narrow-card-at-all-nor-in-a-timeline-step-nor-in-a-heading-of-the-page')
+  await becomes(
+    () => page.$eval('h2', h => h.id),
+    'a-rather-long-title-that-cannot-fit-on-one-line-in-a-narrow-card-at-all-nor-in-a-timeline-step-nor-in-a-heading-of-the-page',
+  )
   assert.deepEqual(errors, [])
 })
 
@@ -102,7 +105,7 @@ test("a page title's badges: out of its text, after it on the overview's row and
   await page.goto(proj.url('lost'))
   await page.waitForSelector('h1 .wp-badge')
   // (the tab says first what waits on the page)
-  assert.match(await page.title(), /^(\(!?\d+\) )?workspace · rt\/3111860b$/)
+  await becomes(async () => /^(\(!?\d+\) )?workspace · rt\/3111860b$/.test(await page.title()), true)
   // in the order written (on the page the last one ending the title floats at its right, first in it)
   const written = ['lost', 'parked']
   const onPage = await page.$$eval('h1 .wp-badge', bs => bs.map(b => b.outerHTML))
@@ -115,9 +118,9 @@ test("a page title's badges: out of its text, after it on the overview's row and
   await page.goto(proj.url(''))
   const row = page.locator('.wp-board-card', { has: page.locator('a[href$="/lost"]') }).first()
   await row.waitFor()
-  assert.equal(await row.locator('.wp-board-title').textContent(), 'workspace · rt/3111860b')
+  await becomes(row.locator('.wp-board-title'), 'workspace · rt/3111860b')
   // the same badges as on the page, in the order written
-  assert.deepEqual(await row.locator('.wp-board-badges > .wp-badge').evaluateAll(bs => bs.map(b => b.outerHTML)), onPage)
+  await becomes(() => row.locator('.wp-board-badges > .wp-badge').evaluateAll(bs => bs.map(b => b.outerHTML)), onPage)
   // at the row's right, as a form's bar has them: the badges first, the pills (where any) under
   // them, right-aligned, the first on the title's first line; the title keeps the room beside them
   const layout = (href: string) =>
@@ -150,11 +153,14 @@ test("a page title's badges: out of its text, after it on the overview's row and
   await page.goto(proj.url('other'))
   await page.click('.wp-elsewhere-toggle')
   const item = page.locator('.wp-elsewhere-item', { has: page.locator('a[href*="/lost"]') })
-  assert.equal(await item.locator('a').first().textContent(), 'workspace · rt/3111860b')
-  assert.deepEqual(await item.locator('.wp-elsewhere-badges > .wp-badge').evaluateAll(bs => bs.map(b => b.outerHTML)), onPage)
+  await becomes(item.locator('a').first(), 'workspace · rt/3111860b')
+  await becomes(
+    () => item.locator('.wp-elsewhere-badges > .wp-badge').evaluateAll(bs => bs.map(b => b.outerHTML)),
+    onPage,
+  )
 
   await page.goto(proj.url('lost'))
   await page.waitForSelector('h1 .wp-badge')
-  assert.deepEqual((await colours('h1 .wp-badge')).toSorted(), onRow.toSorted())
+  await becomes(async () => (await colours('h1 .wp-badge')).toSorted(), onRow.toSorted())
   assert.deepEqual(errors, [])
 })

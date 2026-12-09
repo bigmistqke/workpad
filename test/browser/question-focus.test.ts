@@ -3,7 +3,7 @@
 // never chose.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, still, until } from './project.ts'
+import { becomes, browser, project, still, until } from './project.ts'
 
 test('the questions pill never puts the keyboard on a button: Space after it sends nothing', { timeout: 60000 }, async t => {
   const filler = 'Some text of the page.\n\n'.repeat(40)
@@ -24,8 +24,8 @@ test('the questions pill never puts the keyboard on a button: Space after it sen
     const box = await form.boundingBox()
     return box && box.y >= 0 && box.y < 800 ? true : null
   })
-  assert.equal(
-    await page.evaluate(() => !!document.activeElement?.closest('form[name=drop]') && document.activeElement instanceof HTMLButtonElement),
+  await becomes(
+    () => page.evaluate(() => !!document.activeElement?.closest('form[name=drop]') && document.activeElement instanceof HTMLButtonElement),
     false,
     'the button has no focus',
   )

@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import type { Page } from 'playwright'
-import { browser, project, steady, until } from './project.ts'
+import { becomes, browser, project, steady, until } from './project.ts'
 
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i + 1}.`).join('\n\n')
 const PAGE = `# Sticky bars
@@ -59,10 +59,10 @@ test("a window's bar sticks under the header while the window is in view, and go
   const form = 'form[name=tall]'
   const formBar = `${form} > .wp-fold > .wp-window-bar`
   await scrollPast(page, form, 400)
-  assert.ok((await top(page, form)) < nav - 100, 'the form starts above the view')
+  await becomes(async () => (await top(page, form)) < nav - 100, true, 'the form starts above the view')
   near(await top(page, formBar), nav, "the form's bar under the header")
   await scrollPast(page, 'text=Between 1.', 50)
-  assert.ok((await bottom(page, formBar)) < nav + 1, "the form's bar went up with its form")
+  await becomes(async () => (await bottom(page, formBar)) < nav + 1, true, "the form's bar went up with its form")
 
   // a window in an open details: under the details' summary
   const inner = 'details:not(.wp-fold) .wp-window > .wp-window-bar'
@@ -81,6 +81,10 @@ test("a window's bar sticks under the header while the window is in view, and go
     }
   }
   await scrollPast(page, 'text=After 1.', 0)
-  assert.ok((await bottom(page, inner)) < nav + summaryHeight + 1, "the window's bar went up with its window")
+  await becomes(
+    async () => (await bottom(page, inner)) < nav + summaryHeight + 1,
+    true,
+    "the window's bar went up with its window",
+  )
   assert.deepEqual(errors, [])
 })

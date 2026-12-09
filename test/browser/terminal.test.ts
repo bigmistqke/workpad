@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const CONFIG = `import { defineConfig } from '@bigmistqke/workpad'
 import terminal from '@bigmistqke/workpad/terminal'
@@ -52,8 +52,8 @@ test(
     await page.waitForSelector('#wp-terminal', { state: 'visible' })
     // no tab yet: nothing to start but "+", at the bar's right end, after the tabs
     await page.waitForSelector('#wp-terminal .wp-term-add')
-    assert.equal(await page.textContent('.wp-term-actions'), '')
-    assert.deepEqual(await page.$$eval('.wp-term-bar > *', els => els.map(e => e.className).slice(-2)), [
+    await becomes(() => page.textContent('.wp-term-actions'), '')
+    await becomes(() => page.$$eval('.wp-term-bar > *', els => els.map(e => e.className).slice(-2)), [
       'wp-term-tabs',
       'wp-term-add',
     ])
@@ -76,7 +76,7 @@ test(
     await page.waitForTimeout(500)
     await page.keyboard.type('echo SECOND-TAB\n')
     await shows('SECOND-TAB')
-    assert.ok(!(await text()).includes('PROG-RAN'), 'the second tab is its own terminal')
+    await becomes(async () => !(await text()).includes('PROG-RAN'), true, 'the second tab is its own terminal')
 
     await page.click('.wp-term-tab[data-id="1"] .wp-term-tab-name')
     await until('back on tab 1', async () => (await text()).includes('42') && !(await text()).includes('SECOND-TAB'))

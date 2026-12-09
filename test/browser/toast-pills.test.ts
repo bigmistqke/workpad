@@ -3,7 +3,7 @@
 // reader went to one, the number says where they are among them ("2/3").
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const filler = (n: number) => 'A paragraph between the questions.\n\n'.repeat(n)
 const chat = (name: string) => `:::chat{name=${name}}\n:::\n\n`
@@ -31,12 +31,12 @@ test(
     const pill = page.locator('#wp-bar [data-pill=unread]')
     await pill.waitFor({ state: 'visible' })
     // a speech bubble and the number, as the overview's rows say it; the kind in its name
-    assert.equal(await pill.locator('svg').count(), 2, 'its icon, and its ✕')
-    assert.equal((await pill.locator('.wp-bar-pill-count').textContent())!.trim(), '3', 'not at any yet')
-    assert.equal(await pill.getAttribute('aria-label'), 'unread: 3')
-    assert.equal(await pill.getAttribute('title'), 'unread: 3 · click: next · shift-click: previous')
-    assert.equal(await page.locator('#wp-bar [data-pill]:not([hidden])').count(), 1, 'one pill for the kind')
-    assert.equal(await page.locator('#wp-corner [data-pill]').count(), 0, 'none in the top corner')
+    await becomes(() => pill.locator('svg').count(), 2, 'its icon, and its ✕')
+    await becomes(async () => (await pill.locator('.wp-bar-pill-count').textContent())!.trim(), '3', 'not at any yet')
+    await becomes(() => pill.getAttribute('aria-label'), 'unread: 3')
+    await becomes(() => pill.getAttribute('title'), 'unread: 3 · click: next · shift-click: previous')
+    await becomes(() => page.locator('#wp-bar [data-pill]:not([hidden])').count(), 1, 'one pill for the kind')
+    await becomes(() => page.locator('#wp-corner [data-pill]').count(), 0, 'none in the top corner')
 
     // at the bottom right, before ☰
     const at = await page.evaluate(() => {
@@ -62,20 +62,20 @@ test(
     }
     await pill.click()
     await landed('one')
-    assert.equal(await meta(), '1/3')
-    assert.equal(await pill.getAttribute('aria-label'), 'unread: 3, at 1')
+    await becomes(meta, '1/3')
+    await becomes(() => pill.getAttribute('aria-label'), 'unread: 3, at 1')
     await pill.click()
     await landed('two')
-    assert.equal(await meta(), '2/3')
+    await becomes(meta, '2/3')
     await pill.click({ modifiers: ['Shift'] })
     await landed('one')
-    assert.equal(await meta(), '1/3', 'shift-click: the one before')
+    await becomes(meta, '1/3', 'shift-click: the one before')
     await pill.click({ modifiers: ['Shift'] })
     await landed('three')
-    assert.equal(await meta(), '3/3', 'round from the first to the last')
+    await becomes(meta, '3/3', 'round from the first to the last')
     await pill.click()
     await landed('one')
-    assert.equal(await meta(), '1/3', 'and from the last to the first')
+    await becomes(meta, '1/3', 'and from the last to the first')
 
     // scrolled away: it no longer says where the reader is
     await page.mouse.wheel(0, 1500)

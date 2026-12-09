@@ -10,7 +10,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { webkit } from 'playwright'
-import { SKIP_WEBKIT, project, until } from './project.ts'
+import { becomes, project, SKIP_WEBKIT, until } from './project.ts'
 
 const SCROLLBARS = `* { scrollbar-width: auto !important; scrollbar-color: auto !important; }
 ::-webkit-scrollbar { width: 12px; height: 12px; }
@@ -72,7 +72,7 @@ test(
       { bar: false, short: 0, over: false },
       { bar: true, short: 0, over: false },
     ]
-    assert.deepEqual(await blocks(), expected, 'as the page loads')
+    await becomes(blocks, expected, 'as the page loads')
     // a message arriving into a laid-out page: the case the bug shows in
     proj.cli('append', '--page', 'c', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: MESSAGE }))
     await until('the second message', () =>
@@ -81,7 +81,7 @@ test(
         .count()
         .then(n => n === 4 || null),
     )
-    assert.deepEqual((await blocks()).slice(2), expected, 'as a message arrives')
+    await becomes(async () => (await blocks()).slice(2), expected, 'as a message arrives')
     // wide enough for the long line: no scrollbar, nothing left under it
     await page.setViewportSize({ width: 1600, height: 900 })
     await until('no scrollbar once it fits', async () => (await blocks()).every(x => !x.bar && x.short === 0) || null)

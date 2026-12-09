@@ -1,7 +1,7 @@
 // The toc plugin: the page's sections beside it, the one being read, a dot where something waits.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, frames, project, still, until } from './project.ts'
+import { becomes, browser, frames, project, still, until } from './project.ts'
 
 const CONFIG = `import toc from '@bigmistqke/workpad/toc'\nexport default { plugins: [toc({ always: true })] }\n`
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
@@ -21,13 +21,13 @@ test(
     await page.goto(proj.url('p'))
     const entries = () => page.$$eval('.wp-toc a', as => as.map(a => a.textContent))
     await until('the contents', async () => (await entries()).length === 4 || null)
-    assert.deepEqual(await entries(), ['1Start', '2Middle', '2.1A part of it', '3The question'])
-    assert.ok(await page.locator('.wp-toc').isVisible(), 'beside the text on a wide window')
-    assert.ok(await page.locator('.wp-toc-toggle').isHidden())
+    await becomes(entries, ['1Start', '2Middle', '2.1A part of it', '3The question'])
+    await becomes(() => page.locator('.wp-toc').isVisible(), true, 'beside the text on a wide window')
+    await becomes(() => page.locator('.wp-toc-toggle').isHidden(), true)
     const current = () => page.$eval('.wp-toc a[aria-current]', a => a.textContent)
-    assert.equal(await current(), '1Start')
-    assert.deepEqual(
-      await page.$$eval('.wp-toc a[data-waiting]', as => as.map(a => a.textContent)),
+    await becomes(current, '1Start')
+    await becomes(
+      () => page.$$eval('.wp-toc a[data-waiting]', as => as.map(a => a.textContent)),
       ['3The question'],
       'a dot where a question waits',
     )
@@ -46,13 +46,13 @@ test(
         ((await page.locator('.wp-toc-toggle').isVisible()) && (await page.locator('.wp-toc').isHidden())) || null,
     )
     const expanded = () => page.getAttribute('.wp-toc-toggle', 'aria-expanded')
-    assert.equal(await expanded(), 'false')
+    await becomes(expanded, 'false')
     await page.click('.wp-toc-toggle')
-    assert.ok(await page.locator('.wp-toc').isVisible())
-    assert.equal(await expanded(), 'true', 'the button is active while the panel is open')
+    await becomes(() => page.locator('.wp-toc').isVisible(), true)
+    await becomes(expanded, 'true', 'the button is active while the panel is open')
     await page.click('.wp-toc a >> text=The question')
     await until('there, and closed', async () => (await page.locator('.wp-toc').isHidden()) || null)
-    assert.equal(await expanded(), 'false')
+    await becomes(expanded, 'false')
     assert.deepEqual(errors, [])
   },
 )
@@ -78,7 +78,7 @@ test('toc: sub headings down to ######, each nested under its section', { timeou
       }),
     )
   await until('the contents', async () => (await entries()).length === 8 || null)
-  assert.deepEqual(await entries(), [
+  await becomes(entries, [
     '1 1 A',
     '2 1.1 A1',
     '3 1.1.1 A1a',
@@ -89,8 +89,8 @@ test('toc: sub headings down to ######, each nested under its section', { timeou
     '2 2.0.1 B skipped a level',
   ])
   // the page numbers them too (the style gives the counters, not what they come to)
-  assert.equal(
-    await page.$eval('#wp-main > h6', h => getComputedStyle(h, '::before').content),
+  await becomes(
+    () => page.$eval('#wp-main > h6', h => getComputedStyle(h, '::before').content),
     'counter(h2) "." counter(h3) "." counter(h4) "." counter(h5) "." counter(h6)',
   )
   await page.click('.wp-toc a >> text=A1a-i-x')
@@ -118,15 +118,15 @@ test('toc: built in, a page opts in through its frontmatter', { timeout: 60000 }
 
   await page.goto(proj.url('asks'))
   await until('contents where the page asks', async () => (await page.locator('.wp-toc a').count()) === 2 || null)
-  assert.ok(await shown())
+  await becomes(shown, true)
   await page.goto(proj.url('plain'))
   await page.waitForSelector('h2')
   await still()
-  assert.ok(!(await shown()), 'none where it does not')
+  await becomes(shown, false, 'none where it does not')
   await page.goto(proj.url('top'))
   await page.waitForSelector('h2')
   await still()
-  assert.ok(!(await shown()), "a top-level toc: is not the plugin's: its settings are under plugins:")
+  await becomes(shown, false, "a top-level toc: is not the plugin's: its settings are under plugins:")
   await page.goto(proj.url('plain'))
   await page.waitForSelector('h2')
   // the frontmatter changes while the page is open: it comes
@@ -149,7 +149,10 @@ test(
     await page.goto(proj.url('off'))
     await page.waitForSelector('h2')
     await still()
-    assert.ok((await page.locator('.wp-toc').isHidden()) && (await page.locator('.wp-toc-toggle').isHidden()))
+    await becomes(
+      async () => (await page.locator('.wp-toc').isHidden()) && (await page.locator('.wp-toc-toggle').isHidden()),
+      true,
+    )
     assert.deepEqual(errors, [])
   },
 )
@@ -195,7 +198,7 @@ test(
     // frontmatter that isn't YAML: said on the page, and read as none
     await page.goto(proj.url('broken'))
     await page.waitForSelector('h1')
-    assert.match((await page.textContent('pre.wp-error'))!, /^frontmatter: /)
+    await becomes(async () => /^frontmatter: /.test((await page.textContent('pre.wp-error'))!), true)
     assert.deepEqual(errors, [])
   },
 )

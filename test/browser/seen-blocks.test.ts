@@ -3,7 +3,7 @@
 // visit, in any browser, and waits for them in the page's attention list until seen.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const PAGE = `# Plan\n\nIntro.\n\n## Steps\n\nFirst step.\n\nSecond step.\n`
 
@@ -28,8 +28,8 @@ test('a block changed between visits is new on the next, in another browser too,
   // the page's five, and what the plugins add at its end (its own chat)
   assert.ok(versions.length >= 5, versions.join(' '))
   await until('every block flagged seen', () => versions.every(v => flagged().includes(v)) || null)
-  assert.equal(await first.page.$('.wp-new'), null, 'a first visit marks nothing')
-  assert.equal(localStorageKeys(await first.page.evaluate(() => Object.keys(localStorage))), 0)
+  await becomes(() => first.page.$('.wp-new'), null, 'a first visit marks nothing')
+  await becomes(async () => localStorageKeys(await first.page.evaluate(() => Object.keys(localStorage))), 0)
   await first.page.close()
 
   // the agent edits a block while no tab is open: it waits for the reader, as the status says
@@ -51,7 +51,7 @@ test('a block changed between visits is new on the next, in another browser too,
     second.page.evaluate(() => document.querySelector('#wp-main .wp-new')?.textContent ?? null),
   )
   assert.equal(marked, 'Second step, changed.')
-  assert.equal(await second.page.$$eval('#wp-main .wp-new', els => els.length), 1, 'only the block that changed')
+  await becomes(() => second.page.$$eval('#wp-main .wp-new', els => els.length), 1, 'only the block that changed')
   await until('seen once in view', () => flagged().includes(waiting[0]!.id) || null)
   await until('no longer waiting', async () => {
     const res = await fetch(proj.url('api/wp/attention?page=p'))

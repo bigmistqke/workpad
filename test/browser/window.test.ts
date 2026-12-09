@@ -3,7 +3,7 @@
 // it, an image or a video is just itself.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project } from './project.ts'
+import { becomes, browser, project } from './project.ts'
 
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -53,14 +53,18 @@ test(
       { title: null, open: null, bar: true, media: null }, // a diagram: no label, nothing to open
       { title: 'Two cards', open: null, bar: true, media: null },
     ])
-    assert.equal((await page.locator('.wp-window .wp-mermaid, .wp-window svg').count()) > 0, true, 'the diagram inside')
-    assert.equal(await page.locator('.wp-window .wp-grid').count(), 1, 'the grid inside')
-    assert.equal(await page.locator('#wp-main > img[src="/shot.png"]').count(), 1, 'without window: the picture alone')
-    assert.match(
-      (await page.textContent('pre.wp-error'))!,
-      /image: src must be an http\(s\) URL or a path, not javascript:/,
+    await becomes(
+      async () => (await page.locator('.wp-window .wp-mermaid, .wp-window svg').count()) > 0,
+      true,
+      'the diagram inside',
     )
-    assert.ok(await page.$eval('video', v => v.loop && v.muted && v.controls))
+    await becomes(() => page.locator('.wp-window .wp-grid').count(), 1, 'the grid inside')
+    await becomes(() => page.locator('#wp-main > img[src="/shot.png"]').count(), 1, 'without window: the picture alone')
+    await becomes(
+      async () => /image: src must be an http\(s\) URL or a path, not javascript:/.test((await page.textContent('pre.wp-error'))!),
+      true,
+    )
+    await becomes(() => page.$eval('video', v => v.loop && v.muted && v.controls), true)
 
     // fill the window with the table, and back with Esc
     const viewport = page.viewportSize()!
@@ -71,7 +75,7 @@ test(
     assert.ok(nav > 0, 'the page has a header')
     assert.deepEqual([r.x, r.y, r.width, r.height], [0, nav, viewport.width, viewport.height - nav])
     await page.keyboard.press('Escape')
-    assert.ok((await windows.nth(1).boundingBox())!.height < 300)
+    await becomes(async () => (await windows.nth(1).boundingBox())!.height < 300, true)
     assert.deepEqual(
       errors.filter(e => !/clip\.mp4|404/.test(e)),
       [],

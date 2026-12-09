@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Locator, Page } from 'playwright'
-import { browser, folded, project, still, until } from './project.ts'
+import { becomes, browser, folded, project, still, until } from './project.ts'
 
 const SHOTS = process.env.TASK_SHOTS
 const shot = async (page: Page, name: string) => {
@@ -117,7 +117,7 @@ test("tasklist chat: docked, it starts folded to its bar, the unread count on it
   await chat.waitFor()
   // folded to its bar, which counts the message; not read
   await until('its badge', async () => (await chat.locator('.wp-unread-badge').textContent().catch(() => null)) === '1' || null)
-  assert.equal(await folded(chat), true, 'docked, it starts folded')
+  await becomes(() => folded(chat), true, 'docked, it starts folded')
   await still()
   assert.equal(read(), false, 'folded: unread')
   await shot(page, 'tasklist-chat-docked-folded')
@@ -129,7 +129,7 @@ test("tasklist chat: docked, it starts folded to its bar, the unread count on it
   // the reader's unfold holds while it stays docked: a move of the task list leaves it
   proj.cli('task', 'log', 'goldens', 'faster', 'still going')
   await still()
-  assert.equal(await folded(chat), false, 'unfolded as the reader left it')
+  await becomes(() => folded(chat), false, 'unfolded as the reader left it')
 
   // docked again: folded again
   await card.click()
@@ -138,8 +138,8 @@ test("tasklist chat: docked, it starts folded to its bar, the unread count on it
   await docked.waitFor({ state: 'visible' })
   await chat.waitFor()
   await still()
-  assert.equal(await folded(chat), true, 'docked again, folded again')
-  assert.equal(await page.locator('.wp-chats-gone').count(), 0)
+  await becomes(() => folded(chat), true, 'docked again, folded again')
+  await becomes(() => page.locator('.wp-chats-gone').count(), 0)
   assert.deepEqual(errors, [])
 })
 
@@ -149,26 +149,26 @@ test("tasklist chat: never in the corner card; the window the card docks has it 
   const card = page.locator('.wp-toasts [data-toast=task-faster]')
   await card.waitFor()
   await still()
-  assert.equal(await card.locator('.wp-chat-window, .wp-chat').count(), 0, 'no chat in the card')
+  await becomes(() => card.locator('.wp-chat-window, .wp-chat').count(), 0, 'no chat in the card')
   await shot(page, 'tasklist-chat-card')
   await card.click()
   const docked = page.locator('[id="task-window:faster"][data-wp-docked]:popover-open')
   await docked.waitFor({ state: 'visible' })
   // the chat under its steps, a chat like any, named after the task list
-  assert.deepEqual(await until("the chat under the card's window's steps", () => chatUnderSteps(docked)), {
+  await becomes(() => chatUnderSteps(docked), {
     after: true,
     below: true,
     visible: true,
   })
   const chat = docked.locator(`.wp-chat-window[data-chat="${CHAT}"]`)
   await unfold(chat)
-  assert.equal(await chat.getAttribute('data-title'), 'Faster tests', "titled by the task list's title")
-  assert.equal(await chat.getAttribute('data-wp-dockable'), '', 'dockable, as any chat')
-  assert.equal(await page.locator(`[id="chat:${CHAT}"]`).count(), 1, `#chat:${CHAT} reaches it`)
+  await becomes(() => chat.getAttribute('data-title'), 'Faster tests', "titled by the task list's title")
+  await becomes(() => chat.getAttribute('data-wp-dockable'), '', 'dockable, as any chat')
+  await becomes(() => page.locator(`[id="chat:${CHAT}"]`).count(), 1, `#chat:${CHAT} reaches it`)
   await still()
   await shot(page, 'tasklist-chat-card-docked')
-  assert.deepEqual(await until('drawn', () => fit(docked)), FLUSH, "the card's window")
-  assert.equal(await card.locator('.wp-chat-window, .wp-chat').count(), 0, 'still none in the card')
+  await becomes(() => fit(docked), FLUSH, "the card's window")
+  await becomes(() => card.locator('.wp-chat-window, .wp-chat').count(), 0, 'still none in the card')
 
   // a message sent there is the page's chat:message of the task list's chat, shown in it
   const box = chat.locator('.wp-chat-input textarea')
@@ -183,7 +183,7 @@ test("tasklist chat: never in the corner card; the window the card docks has it 
   const born = proj.events().filter(e => e.type === 'chat:new' && e.data?.chat === CHAT)
   assert.deepEqual(born.map(e => [e.page, e.data.source]), [['goldens', 'task']])
   await until('shown in the chat', async () => (await chat.locator('.wp-chat-message').count()) === 1 || null)
-  assert.equal(await page.locator('.wp-chats-gone').count(), 0, 'not listed as a chat gone from the page')
+  await becomes(() => page.locator('.wp-chats-gone').count(), 0, 'not listed as a chat gone from the page')
   assert.deepEqual(errors, [])
 })
 
@@ -299,7 +299,7 @@ test("tasklist chat size: unfolded, the glimpse's height, its messages scrolling
   await page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2)
   await page.mouse.wheel(0, 200)
   await until('its messages scrolled by the wheel', async () => (await list.evaluate(l => l.scrollTop)) > 0 || null)
-  assert.equal(await page.evaluate(() => scrollY), pageY, 'the page stays where it is')
+  await becomes(() => page.evaluate(() => scrollY), pageY, 'the page stays where it is')
   await page.mouse.move(5, 5)
   await still()
   await shot(page, 'tasklist-chat-size-unfolded')
@@ -313,10 +313,18 @@ test("tasklist chat size: unfolded, the glimpse's height, its messages scrolling
 
 test('tasklist chat size: no dock button on it; another chat keeps its', { timeout: 90000 }, async t => {
   const { page, errors, chat } = await withLongTasklist(t)
-  assert.equal(await chat.locator(':scope > .wp-window-bar [data-wp-dock]').isVisible(), false, 'no ↘ on the task list chat')
+  await becomes(
+    () => chat.locator(':scope > .wp-window-bar [data-wp-dock]').isVisible(),
+    false,
+    'no ↘ on the task list chat',
+  )
   const other = page.locator('.wp-chat-window[data-chat="other"]')
   await other.scrollIntoViewIfNeeded()
-  assert.equal(await other.locator(':scope > .wp-window-bar [data-wp-dock]').isVisible(), true, 'another chat keeps its ↘')
+  await becomes(
+    () => other.locator(':scope > .wp-window-bar [data-wp-dock]').isVisible(),
+    true,
+    'another chat keeps its ↘',
+  )
   assert.deepEqual(errors, [])
 })
 

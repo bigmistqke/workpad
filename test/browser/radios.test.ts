@@ -2,7 +2,7 @@
 // live update of the page.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const FORM = (name: string, a: string, b: string) =>
   `:::form{name=${name}}\n- :radio[${a}]{name=q2}\n- :radio[${b}]{name=q2}\n:::\n`
@@ -34,8 +34,9 @@ for (const update of [false, true]) {
       const hooks = await until('the second answer', () => proj.events().find(e => e.type === 'hooks'))
       assert.deepEqual(hooks.data, { q2: 'Yes' })
       assert.deepEqual(proj.events().find(e => e.type === 'state')!.data, { q2: 'Busy' })
-      assert.ok(
-        await page.locator('form[name=state] input[value=Busy]').isChecked(),
+      await becomes(
+        () => page.locator('form[name=state] input[value=Busy]').isChecked(),
+        true,
         'the first form still shows its own',
       )
       assert.deepEqual(errors, [])

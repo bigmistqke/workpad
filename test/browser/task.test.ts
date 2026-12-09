@@ -64,8 +64,8 @@ test(
           el.querySelector('.wp-toast-words')?.textContent ?? '',
         ])
     await still()
-    assert.equal(await page.locator('[data-toast^=task-]').count(), 0, 'no card before any update')
-    assert.equal(await page.locator('.wp-progress').count(), 0, 'nothing of it in the text')
+    await becomes(() => page.locator('[data-toast^=task-]').count(), 0, 'no card before any update')
+    await becomes(() => page.locator('.wp-progress').count(), 0, 'nothing of it in the text')
 
     // running: live, without a reload. Its id (its plan has no heading) and the time on the first
     // line, the count of ticked steps and the step it is on on the second
@@ -91,11 +91,11 @@ test(
     assert.match(said, /goldens: probe 1 \/ 5 · captures 3 and 4 · just now/)
     const card = cardOf('probe')
     await card.waitFor()
-    assert.equal(await card.getAttribute('data-kind'), 'quiet')
-    assert.equal(await textOf('probe'), 'probe')
-    assert.equal(await metaOf('probe'), 'just now')
-    assert.deepEqual(await subOf('probe'), ['1/5', 'Captures 3 and 4'])
-    assert.equal(await card.evaluate(el => getComputedStyle(el).borderRadius), '12px', 'a card, not a pill')
+    await becomes(() => card.getAttribute('data-kind'), 'quiet')
+    await becomes(() => textOf('probe'), 'probe')
+    await becomes(() => metaOf('probe'), 'just now')
+    await becomes(() => subOf('probe'), ['1/5', 'Captures 3 and 4'])
+    await becomes(() => card.evaluate(el => getComputedStyle(el).borderRadius), '12px', 'a card, not a pill')
     // as wide as its lines need, up to 20rem: these short ones leave it narrower
     const width = await card.evaluate(el => el.getBoundingClientRect().width)
     assert.ok(width < 16 * 20 - 40, `as wide as its lines ${width}`)
@@ -114,8 +114,9 @@ test(
     // the step it is on reads at the title's size; the count and the time are smaller
     const size = (sel: string) => card.locator(sel).evaluate(el => parseFloat(getComputedStyle(el).fontSize))
     const step = await size('.wp-toast-sub')
-    assert.ok(
-      step > (await size('.wp-toast-lead')) && step > (await size('.wp-toast-meta')),
+    await becomes(
+      async () => step > (await size('.wp-toast-lead')) && step > (await size('.wp-toast-meta')),
+      true,
       'the step larger than count and time',
     )
     // the count at the right, under the time
@@ -126,23 +127,23 @@ test(
       return Math.round((el.getBoundingClientRect().width / bar) * 100)
     })
     assert.equal(filled, 20, 'its bar a fifth full')
-    assert.equal(await page.locator('.wp-progress').count(), 0, 'still nothing in the text')
+    await becomes(() => page.locator('.wp-progress').count(), 0, 'still nothing in the text')
 
     // the card stays while it runs, wherever the page is scrolled; a click leaves it there
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
     await still()
-    assert.ok(await card.isVisible(), 'there at the page’s end')
+    await becomes(() => card.isVisible(), true, 'there at the page’s end')
     await shot(page, 'corner-running')
     await card.click()
     await still()
-    assert.ok(await card.isVisible(), 'a running one stays after the click')
+    await becomes(() => card.isVisible(), true, 'a running one stays after the click')
 
     // another: none of its steps ticked yet
     proj.cliWith(as, 'task', 'new', 'goldens', 'build', '--file', write('build.md', timeline('Stack', 'Images')))
     proj.cliWith(as, 'task', 'log', 'goldens', 'build', 'building the stack')
     await cardOf('build').waitFor()
-    assert.equal(await textOf('build'), 'build')
-    assert.deepEqual(await subOf('build'), ['0/2', 'Stack'])
+    await becomes(() => textOf('build'), 'build')
+    await becomes(() => subOf('build'), ['0/2', 'Stack'])
 
     // failed: stays until clicked, the step it stopped at with the note
     proj.cliWith(as, 'task', 'new', 'goldens', 'disk', '--file', write('disk.md', timeline('Copy', 'Verify')))
@@ -150,40 +151,40 @@ test(
     await until('the copy failed', async () =>
       (await cardOf('disk').count()) && (await textOf('disk')) === '✗ disk' ? true : null,
     )
-    assert.deepEqual(await subOf('disk'), ['0/2', 'Copy: Docker ran out of disk'])
-    assert.equal(await cardOf('disk').locator('.wp-toast-bar').getAttribute('data-tone'), 'bad')
+    await becomes(() => subOf('disk'), ['0/2', 'Copy: Docker ran out of disk'])
+    await becomes(() => cardOf('disk').locator('.wp-toast-bar').getAttribute('data-tone'), 'bad')
     await shot(page, 'corner-failed')
     // ended, it has a ✕; a click opens its window and the card stays; its ✕ takes it away
     await until('its ✕', () => cardOf('disk').locator('.wp-toast-dismiss').count())
-    assert.equal(await card.locator('.wp-toast-dismiss').count(), 0, 'a running card has no ✕')
+    await becomes(() => card.locator('.wp-toast-dismiss').count(), 0, 'a running card has no ✕')
     await cardOf('disk').click()
     await page.locator('[id="task-window:disk"][data-wp-docked]:popover-open').waitFor({ state: 'visible' })
-    assert.equal(await cardOf('disk').count(), 1, 'the card stays after a click')
+    await becomes(() => cardOf('disk').count(), 1, 'the card stays after a click')
     // docked, it is in the page's address, and a reload docks it again
-    assert.equal(await page.evaluate(() => location.search), '?dock=task:disk')
+    await becomes(() => page.evaluate(() => location.search), '?dock=task:disk')
     await page.reload()
     await page.locator('[id="task-window:disk"][data-wp-docked]:popover-open').waitFor({ state: 'visible' })
     await cardOf('disk').click()
     await page.locator('[id="task-window:disk"]').waitFor({ state: 'detached' })
-    assert.equal(await page.evaluate(() => location.search), '', 'undocked: out of the address')
+    await becomes(() => page.evaluate(() => location.search), '', 'undocked: out of the address')
     await cardOf('disk').locator('.wp-toast-dismiss').click()
     await until('the failed card dismissed', async () => (await cardOf('disk').count()) === 0)
 
     // done: the card says so and stays, with its ✕, until that is clicked
     proj.cliWith(as, 'task', 'done', 'goldens', 'probe', 'all 287 checked')
     await until('the done card', async () => (await textOf('probe')) === '✓ probe')
-    assert.deepEqual(await subOf('probe'), ['1/5', 'all 5 steps done'])
-    assert.equal(await card.locator('.wp-toast-bar').getAttribute('data-tone'), 'good')
-    assert.equal(await page.locator('#wp-bar [data-toast]').count(), 0, 'not in the bar')
+    await becomes(() => subOf('probe'), ['1/5', 'all 5 steps done'])
+    await becomes(() => card.locator('.wp-toast-bar').getAttribute('data-tone'), 'good')
+    await becomes(() => page.locator('#wp-bar [data-toast]').count(), 0, 'not in the bar')
     await new Promise(r => setTimeout(r, 6000))
-    assert.equal(await card.count(), 1, 'a done card stays past a few seconds')
+    await becomes(() => card.count(), 1, 'a done card stays past a few seconds')
     await card.locator('.wp-toast-dismiss').click()
     await until('the done card dismissed', async () => (await card.count()) === 0)
     await page.reload()
     await cardOf('build').waitFor()
     await still()
-    assert.equal(await card.count(), 0, 'once gone, it stays away')
-    assert.equal(await cardOf('disk').count(), 0, 'a failed one dismissed stays away')
+    await becomes(() => card.count(), 0, 'once gone, it stays away')
+    await becomes(() => cardOf('disk').count(), 0, 'a failed one dismissed stays away')
 
     // stale: the build has had no update for longer than the project's 4 s; its card says so, and
     // the agent that moved it is nudged once
@@ -203,8 +204,8 @@ test(
     // moving it (a tick moves it) answers the nudge, and its card moves on
     proj.cliWith(as, 'task', 'tick', 'goldens', 'build', 'Stack', '--reflection', reflection)
     await until('the build moving again', async () => (await subOf('build'))[0] === '1/2')
-    assert.deepEqual(await subOf('build'), ['1/2', 'Images'])
-    assert.doesNotMatch(await metaOf('build'), /no update/)
+    await becomes(() => subOf('build'), ['1/2', 'Images'])
+    await becomes(async () => !/no update/.test(await metaOf('build')), true)
 
     // with a plan: its title on the first line, the count and the step it is on under it
     const plan = path.join(proj.dir, 'plan.md')
@@ -215,9 +216,9 @@ test(
     proj.cliWith(as, 'task', 'new', 'goldens', 'faster', '--file', plan)
     proj.cliWith(as, 'task', 'tick', 'goldens', 'faster', 'Baseline', '--reflection', reflection)
     await cardOf('faster').waitFor()
-    assert.equal(await textOf('faster'), 'Faster tests')
-    assert.equal(await metaOf('faster'), 'just now')
-    assert.deepEqual(await subOf('faster'), ['1/3', 'Setup in-process'])
+    await becomes(() => textOf('faster'), 'Faster tests')
+    await becomes(() => metaOf('faster'), 'just now')
+    await becomes(() => subOf('faster'), ['1/3', 'Setup in-process'])
     await shot(page, 'corner-plan')
     assert.deepEqual(errors, [])
   },
@@ -250,7 +251,7 @@ test(
     // without an ETA: the time since it moved
     proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'starting')
     await card.waitFor()
-    assert.equal(await meta.innerText(), 'just now')
+    await becomes(() => meta.innerText(), 'just now')
 
     // with one: its time, local, as HH:MM, and not orange
     const logged = Date.now()
@@ -262,13 +263,13 @@ test(
         ? true
         : null,
     )
-    assert.equal(await card.locator('.wp-toast-bar').getAttribute('data-tone'), 'accent')
+    await becomes(() => card.locator('.wp-toast-bar').getAttribute('data-tone'), 'accent')
     const calm = await colour('.wp-toast-meta', 'color')
     assert.notEqual(calm, 'rgb(194, 101, 10)')
     // a line without --eta keeps it
     proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'still going')
     await until('the line', async () => ((await card.innerText()).includes('ETA') ? true : null))
-    assert.match(await meta.innerText(), /^ETA \d\d:\d\d$/)
+    await becomes(async () => /^ETA \d\d:\d\d$/.test(await meta.innerText()), true)
 
     // past it: how far over, the corner and the bar orange
     proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'late', '--eta', '1s')
@@ -277,16 +278,16 @@ test(
       async () => (/^ETA \d\d:\d\d · \d+ (s|min) over$/.test(await meta.innerText()) ? true : null),
       20000,
     )
-    assert.equal(await colour('.wp-toast-meta', 'color'), 'rgb(194, 101, 10)')
+    await becomes(() => colour('.wp-toast-meta', 'color'), 'rgb(194, 101, 10)')
     // only the ETA turns orange: the bar and the count keep their colours
-    assert.equal(await card.locator('.wp-toast-bar').getAttribute('data-tone'), 'accent')
-    assert.notEqual(await colour('.wp-toast-lead', 'color'), 'rgb(194, 101, 10)')
+    await becomes(() => card.locator('.wp-toast-bar').getAttribute('data-tone'), 'accent')
+    await becomes(async () => await colour('.wp-toast-lead', 'color') !== 'rgb(194, 101, 10)', true)
     await shot(page, 'corner-overdue')
 
     // a new ETA takes it back
     proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'more time', '--eta', '30m')
     await until('on time again', async () => (/^ETA \d\d:\d\d$/.test(await meta.innerText()) ? true : null))
-    assert.equal(await card.locator('.wp-toast-bar').getAttribute('data-tone'), 'accent')
+    await becomes(() => card.locator('.wp-toast-bar').getAttribute('data-tone'), 'accent')
     assert.deepEqual(errors, [])
   },
 )
@@ -354,27 +355,28 @@ test(
     // every running task list has its line, the one moved last first, each across the whole row
     // two lines each: the bar and the title (the plan's first heading, else the id); under it the
     // count and the step it is on (else the note)
-    assert.deepEqual(await card.locator('.wp-board-task-title').allInnerTexts(), ['Probe the captures', 'build'])
-    assert.deepEqual(await card.locator('.wp-board-task-text').allInnerTexts(), [
+    await becomes(() => card.locator('.wp-board-task-title').allInnerTexts(), ['Probe the captures', 'build'])
+    await becomes(() => card.locator('.wp-board-task-text').allInnerTexts(), [
       '287 / 1,413 · Capture 3',
       'building the stack',
     ])
     // across the whole row, so a pills column beside the title doesn't cut its note short
-    assert.deepEqual(
-      await card
-        .locator('.wp-board-task')
-        .first()
-        .evaluate(e => [getComputedStyle(e).gridColumnStart, getComputedStyle(e).gridColumnEnd]),
+    await becomes(
+      () =>
+        card
+          .locator('.wp-board-task')
+          .first()
+          .evaluate(e => [getComputedStyle(e).gridColumnStart, getComputedStyle(e).gridColumnEnd]),
       ['1', '-1'],
     )
-    assert.equal(await card.locator('.wp-board-task-bar > span').getAttribute('style'), 'width:20.3%')
-    assert.match(
-      (await card.locator('a.wp-board-task').first().getAttribute('href')) ?? '',
-      /\/goldens\?dock=task:probe$/,
+    await becomes(() => card.locator('.wp-board-task-bar > span').getAttribute('style'), 'width:20.3%')
+    await becomes(
+      async () => /\/goldens\?dock=task:probe$/.test((await card.locator('a.wp-board-task').first().getAttribute('href')) ?? ''),
+      true,
       'the line links to the task list on the page',
     )
-    assert.equal(
-      await tab.locator('.wp-board[data-board=state] .wp-board-quiet .wp-board-card', { hasText: 'Old notes' }).count(),
+    await becomes(
+      () => tab.locator('.wp-board[data-board=state] .wp-board-quiet .wp-board-card', { hasText: 'Old notes' }).count(),
       1,
       'a page without work running, as old, is quiet',
     )
@@ -390,7 +392,10 @@ test(
     await tab.reload()
     await card.waitFor()
     // (the first event in the log is the build's)
-    assert.notEqual(await card.locator('.wp-board-task', { hasText: 'build' }).getAttribute('data-stale'), null)
+    await becomes(
+      async () => await card.locator('.wp-board-task', { hasText: 'build' }).getAttribute('data-stale') !== null,
+      true,
+    )
     // done: no line, and it goes by its age again
     appendEvent(
       events,
@@ -410,7 +415,7 @@ test(
     )
     await tab.reload()
     await tab.locator('.wp-board-card', { hasText: 'Goldens' }).first().waitFor()
-    assert.equal(await tab.locator('.wp-board-task').count(), 0)
+    await becomes(() => tab.locator('.wp-board-task').count(), 0)
     assert.deepEqual(errors, [])
   },
 )

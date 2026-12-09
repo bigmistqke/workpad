@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const FORM = (name: string) => `:::form{name=${name}}\n:radio[Yes]{name=x} :radio[No]{name=x}\n:::\n`
 
@@ -41,7 +41,7 @@ test('settle: the open questions, or those named; dimmed, uncounted, out of stat
   // the rest: all that are open
   assert.equal(proj.run(['settle', 'p', '--all']).stdout.trim(), 'settled on p: two, three')
   await until('none counted', counted(0))
-  assert.equal(await page.locator('form[data-wp-settled]').count(), 3)
+  await becomes(() => page.locator('form[data-wp-settled]').count(), 3)
   assert.match(proj.cli('status', '--page', 'p'), /nothing open/)
   assert.equal(proj.run(['settle', 'p', '--all']).stdout.trim(), 'nothing to settle on p')
 
@@ -65,8 +65,12 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
   const composer = (form: string) => page.locator(`form[name=${form}] .wp-chat-input`)
   const button = (form: string, text: string) => composer(form).locator('button', { hasText: text })
   await until('Settle beside Ask', () => button('logger', 'Settle').count().then(n => n === 1 || null))
-  assert.equal(await button('logger', 'Ask').count(), 1)
-  assert.equal(await page.locator('.wp-chat-block .wp-chat-input button', { hasText: 'Settle' }).count(), 0, 'not in a chat of no form')
+  await becomes(() => button('logger', 'Ask').count(), 1)
+  await becomes(
+    () => page.locator('.wp-chat-block .wp-chat-input button', { hasText: 'Settle' }).count(),
+    0,
+    'not in a chat of no form',
+  )
 
   // with text: the message is theirs, and it settled the form
   await composer('logger').locator('textarea').fill('Pino, for its speed.')
@@ -76,10 +80,13 @@ test("the reader's Settle in a form's chat: by their message or none; handed to 
   assert.equal(message.data.text, 'Pino, for its speed.')
   assert.deepEqual(settle.data, { form: 'logger', message: message.id })
   await until('logger settled', () => page.locator('form[name=logger][data-wp-settled]').count().then(n => n === 1 || null))
-  assert.equal(await page.locator('form[name=logger] .wp-form-settled a').getAttribute('href'), `#message:${message.id}`)
+  await becomes(
+    () => page.locator('form[name=logger] .wp-form-settled a').getAttribute('href'),
+    `#message:${message.id}`,
+  )
   // settled: neither Settle nor Reopen in its chat (it opens again by unfolding it and answering)
   await until('no Settle', () => button('logger', 'Settle').count().then(n => n === 0 || null))
-  assert.equal(await button('logger', 'Reopen').count(), 0)
+  await becomes(() => button('logger', 'Reopen').count(), 0)
 
   // the agent is handed it like an answer
   const heard = proj.run(['listen', '--wait', '--page', 'p', '--timeout', '10'])
@@ -146,9 +153,9 @@ test('append --settles: the reply settles its form, which links to the message',
   await until('logger settled', () => page.locator('form[name=logger][data-wp-settled]').count().then(n => n === 1 || null))
   const link = page.locator('form[name=logger] .wp-form-settled a')
   await until('the link', () => link.count().then(n => n === 1 || null))
-  assert.equal(await link.getAttribute('href'), `#message:${id}`)
+  await becomes(() => link.getAttribute('href'), `#message:${id}`)
   await until('the message it links to', () => page.locator(`[id="message:${id}"]`).count().then(n => n === 1 || null))
-  assert.equal(await page.locator('form[name=storage] .wp-form-settled').count(), 0)
+  await becomes(() => page.locator('form[name=storage] .wp-form-settled').count(), 0)
   assert.deepEqual(errors, [])
 })
 

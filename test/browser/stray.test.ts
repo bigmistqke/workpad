@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { browser, project, still, until } from './project.ts'
+import { becomes, browser, project, still, until } from './project.ts'
 
 const pid = (dir: string) => JSON.parse(fs.readFileSync(path.join(dir, '.workpad', 'server.json'), 'utf8')).pid
 
@@ -50,10 +50,10 @@ test("a tab back on its port finds another project's server there: it says so, a
   )
   const toast = page.locator('[data-toast=stray]')
   await until('the notice', async () => (await toast.count()) > 0 || null, 15000)
-  assert.match((await toast.textContent())!, /moved or stopped/)
+  await becomes(async () => /moved or stopped/.test((await toast.textContent())!), true)
   // still a's page, the same one (not reloaded), and not live on b's server
   await still()
-  assert.equal(await page.locator('h1').textContent(), 'Plan of a')
-  assert.equal(await page.evaluate(() => (window as unknown as { marker?: boolean }).marker), true)
-  assert.equal(await live(), false)
+  await becomes(page.locator('h1'), 'Plan of a')
+  await becomes(() => page.evaluate(() => (window as unknown as { marker?: boolean }).marker), true)
+  await becomes(live, false)
 })

@@ -7,7 +7,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const TABS = `# Tabs
 
@@ -61,25 +61,25 @@ test('tabs: a #fragment into a tab not showing shows it, by the browser; a link 
   })
   await page.goto(proj.url('p'))
   await page.locator('.wp-tabs-window[data-wp-tab]').first().waitFor()
-  assert.deepEqual(await showing(page, 0), ['tab:a'])
-  assert.equal(await page.locator('[id="tab:b"]').getAttribute('hidden'), 'until-found')
+  await becomes(() => showing(page, 0), ['tab:a'])
+  await becomes(() => page.locator('[id="tab:b"]').getAttribute('hidden'), 'until-found')
   // same-height: still visibility: hidden, not hidden until found (it would take no room)
-  assert.equal(await page.locator('[id="tab:two"]').getAttribute('hidden'), null)
+  await becomes(() => page.locator('[id="tab:two"]').getAttribute('hidden'), null)
   // its text is in reach of the browser's search, which leaves out what is visibility: hidden
-  assert.equal(await page.evaluate(() => (window as any).find('Zebrafish', false, false, true)), true, 'findable')
-  assert.deepEqual(await showing(page, 0), ['tab:a'], 'found, not shown: only Find-in-page shows it')
+  await becomes(() => page.evaluate(() => (window as any).find('Zebrafish', false, false, true)), true, 'findable')
+  await becomes(() => showing(page, 0), ['tab:a'], 'found, not shown: only Find-in-page shows it')
 
   // a #fragment to a heading in B: the browser fires beforematch at the item, and B shows
   await listen(page)
   await page.evaluate(() => (location.hash = '#deep-in-b'))
   await until('B shows', async () => ((await showing(page, 0))[0] === 'tab:b' ? true : null))
-  assert.deepEqual((await heard(page))[0], ['tab:b', true], 'by the browser')
-  assert.equal(await page.locator('[id="tab:a"]').getAttribute('hidden'), 'until-found', 'A hidden until found now')
-  assert.equal(await page.locator('[role=tab][aria-selected=true]').first().textContent().then(s => s?.trim()), 'B')
+  await becomes(async () => (await heard(page))[0], ['tab:b', true], 'by the browser')
+  await becomes(() => page.locator('[id="tab:a"]').getAttribute('hidden'), 'until-found', 'A hidden until found now')
+  await becomes(() => page.locator('[role=tab][aria-selected=true]').first().textContent().then(s => s?.trim()), 'B')
 
   // back to A by its tab; the page's own link to B (a click, not the browser's scroll) shows it too
   await page.locator('[role=tab]', { hasText: 'A' }).click()
-  assert.deepEqual(await showing(page, 0), ['tab:a'])
+  await becomes(() => showing(page, 0), ['tab:a'])
   await page.evaluate(() => history.replaceState(null, '', location.pathname))
   await listen(page)
   await page.locator('a[href="#tab:b"]').click()
@@ -90,13 +90,13 @@ test('tabs: a #fragment into a tab not showing shows it, by the browser; a link 
   const tall = await pane()
   await page.locator('a[href="#tab:two"]').click()
   await until('Two shows', async () => ((await showing(page, 1))[0] === 'tab:two' ? true : null))
-  assert.equal(await pane(), tall)
+  await becomes(pane, tall)
 
   // the page updated: the item not showing stays hidden until found, and nothing is new
   proj.page('p', TABS + '\nA new paragraph.\n')
   await page.waitForSelector('text=A new paragraph.')
-  assert.deepEqual(await showing(page, 0), ['tab:b'])
-  assert.equal(await page.locator('[id="tab:a"]').getAttribute('hidden'), 'until-found')
-  assert.equal(await page.locator('.wp-tabs-window.wp-new, .wp-new .wp-tabs-window').count(), 0)
+  await becomes(() => showing(page, 0), ['tab:b'])
+  await becomes(() => page.locator('[id="tab:a"]').getAttribute('hidden'), 'until-found')
+  await becomes(() => page.locator('.wp-tabs-window.wp-new, .wp-new .wp-tabs-window').count(), 0)
   assert.deepEqual(errors, [])
 })

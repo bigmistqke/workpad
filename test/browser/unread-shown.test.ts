@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, still, until } from './project.ts'
+import { becomes, browser, project, still, until } from './project.ts'
 
 // the chat far below the top, so a message in it is out of view (and stays unread) until gone to
 const PAGE = `# P\n\n${Array.from({ length: 80 }, (_, i) => `Paragraph ${i}.`).join('\n\n')}\n\n:::chat{name=talk}\n:::\n`
@@ -68,7 +68,7 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
     })
   const toast = page.locator('[data-pill=unread]')
   await still(1300) // past the unread toast's 1 s delay (src/client/page/waiting.ts)
-  assert.ok(await toast.isHidden(), 'no toast for a message nothing shows')
+  await becomes(() => toast.isHidden(), true, 'no toast for a message nothing shows')
   assert.equal(await awaiting(), 0, 'nor does the server count it')
 
   // the API refuses one too
@@ -89,7 +89,7 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
     proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'hello' })),
   )
   await toast.waitFor({ state: 'visible' })
-  assert.equal(await toast.getAttribute('aria-label'), 'unread: 1')
+  await becomes(() => toast.getAttribute('aria-label'), 'unread: 1')
   assert.equal(await awaiting(), 1)
   await toast.click()
   const message = page.locator(`[data-wp-message="${sent.id}"]`)

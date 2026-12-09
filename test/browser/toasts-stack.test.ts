@@ -3,7 +3,7 @@
 // right or in the bar.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 // a plugin of the project's own, its browser module in .workpad/public/, handing toast() to the test
 const CONFIG = `export default { plugins: [{ name: 'probe', setup: () => ({ client: 'probe.js' }) }] }\n`
@@ -48,9 +48,9 @@ test(
     const run = stack.locator('[data-toast=run]')
     const fail = stack.locator('[data-toast=fail]')
     await fail.waitFor({ state: 'visible' })
-    assert.equal(await run.locator('.wp-toast-text').innerText(), 'probe · 3 / 9')
-    assert.equal(await fail.locator('.wp-toast-text').innerText(), 'Could not send it')
-    assert.equal(await fail.locator('.wp-toast-dismiss').count(), 1)
+    await becomes(() => run.locator('.wp-toast-text').innerText(), 'probe · 3 / 9')
+    await becomes(() => fail.locator('.wp-toast-text').innerText(), 'Could not send it')
+    await becomes(() => fail.locator('.wp-toast-dismiss').count(), 1)
     const red = await fail.evaluate(el => {
       const probe = document.createElement('i')
       probe.style.backgroundColor = 'var(--bad)'
@@ -79,20 +79,20 @@ test(
 
     // the failure's details unfold under its line
     const details = fail.locator('.wp-toast-details')
-    assert.equal(await details.isVisible(), false)
+    await becomes(() => details.isVisible(), false)
     await fail.locator('.wp-toast-more').click()
     await details.waitFor({ state: 'visible' })
-    assert.match((await details.textContent())!, /said no/)
+    await becomes(async () => /said no/.test((await details.textContent())!), true)
 
     // nothing in the top-right corner, nothing in the bar
-    assert.equal(await page.locator('#wp-corner .wp-toasts, #wp-corner .wp-toast').count(), 0, 'none in the corner')
-    assert.equal(await page.locator('#wp-bar .wp-toast, #wp-bar .wp-toasts').count(), 0, 'none in the bar')
+    await becomes(() => page.locator('#wp-corner .wp-toasts, #wp-corner .wp-toast').count(), 0, 'none in the corner')
+    await becomes(() => page.locator('#wp-bar .wp-toast, #wp-bar .wp-toasts').count(), 0, 'none in the bar')
 
     // ✕ closes it and runs onDismiss; the task list stays
     await fail.locator('.wp-toast-dismiss').click()
     await fail.waitFor({ state: 'detached' })
-    assert.equal(await page.evaluate(() => (window as unknown as { dismissed: number }).dismissed), 1)
-    assert.ok(await run.isVisible(), 'the task list stays')
+    await becomes(() => page.evaluate(() => (window as unknown as { dismissed: number }).dismissed), 1)
+    await becomes(() => run.isVisible(), true, 'the task list stays')
     assert.deepEqual(errors, [])
   },
 )
@@ -135,7 +135,7 @@ test(
       page.evaluate(() => document.querySelector('.wp-toasts')!.hasAttribute('data-wp-under-dock'))
     // wide enough: the stack stays at the bottom, beside the docked window
     await rests('at the bottom beside the dock', e => e.h - e.toast < 40, '[data-wp-docked]:popover-open')
-    assert.equal(await hidden(), false, 'shown beside the dock')
+    await becomes(hidden, false, 'shown beside the dock')
     // too narrow for both, and a stack that reaches up into the window: hidden while it is docked
     await page.setViewportSize({ width: 420, height: 700 })
     await page.evaluate(() => {
@@ -155,7 +155,7 @@ test(
     await page.locator('#wp-outline:popover-open').waitFor()
     // ☰'s panel at the right: the stack stays at the bottom left, shown beside it
     await rests('at the bottom beside ☰’s panel', e => e.panel !== null && e.h - e.toast < 40, '#wp-outline')
-    assert.equal(await hidden(), false, 'shown beside ☰’s panel')
+    await becomes(hidden, false, 'shown beside ☰’s panel')
     await page.keyboard.press('Escape')
     await rests('back at the bottom again', e => e.h - e.toast < 40, '#wp-outline')
     assert.deepEqual(errors, [])

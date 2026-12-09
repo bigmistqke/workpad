@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { WebSocketRoute } from 'playwright'
-import { browser, project, still, until } from './project.ts'
+import { becomes, browser, project, still, until } from './project.ts'
 
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
 const PAGE = `# Reconnect\n\n${filler(80, 'Top')}\n\n## The far heading\n\n${filler(80, 'Below')}\n`
@@ -57,13 +57,13 @@ async function setup(t: { after(fn: () => Promise<void>): void }) {
 test('a scroll sent while the page was cut off happens once it is back', { timeout: 60000 }, async t => {
   const { proj, page, cut, restore } = await setup(t)
   const atTop = () => page.evaluate(() => scrollY < 50)
-  assert.ok(await atTop())
+  await becomes(atTop, true)
   await cut()
   // nobody hears it now: the command says so, and the page has it when it is back
   const r = proj.run(['scroll', 'r', 'the far heading'])
   assert.match(r.stderr, /no tab of r is connected now/)
   await still()
-  assert.ok(await atTop(), 'not while cut off')
+  await becomes(atTop, true, 'not while cut off')
   await restore()
   await until('scrolled there', async () => !(await atTop()) || null)
   // a page loaded later does not jump to a scroll from before it
@@ -72,12 +72,12 @@ test('a scroll sent while the page was cut off happens once it is back', { timeo
   await page.goto(proj.url('r'))
   await page.waitForSelector('h2')
   await still()
-  assert.ok(await atTop(), 'a fresh page stays at the top')
+  await becomes(atTop, true, 'a fresh page stays at the top')
 })
 
 test('browser code that changed while the page was cut off reloads it once it is back', { timeout: 60000 }, async t => {
   const { proj, page, cut, restore } = await setup(t)
-  assert.equal(await page.evaluate(() => document.documentElement.dataset.probe), 'one')
+  await becomes(() => page.evaluate(() => document.documentElement.dataset.probe), 'one')
   await page.evaluate(() => ((window as unknown as { marker: boolean }).marker = true))
   await cut()
   fs.writeFileSync(path.join(proj.dir, '.workpad/public/probe.js'), CLIENT.replace("'one'", "'two'"))
@@ -88,7 +88,7 @@ test('browser code that changed while the page was cut off reloads it once it is
     async () => (await page.evaluate(() => document.documentElement.dataset.probe).catch(() => null)) === 'two' || null,
     15000,
   )
-  assert.equal(await page.evaluate(() => (window as unknown as { marker?: boolean }).marker), undefined)
+  await becomes(() => page.evaluate(() => (window as unknown as { marker?: boolean }).marker), undefined)
 })
 
 test(
@@ -98,12 +98,12 @@ test(
     const { proj, page, cut, restore } = await setup(t)
     await page.evaluate(() => ((window as unknown as { marker: boolean }).marker = true))
     const spacing = () => page.evaluate(() => getComputedStyle(document.querySelector('h1')!).letterSpacing)
-    assert.equal(await spacing(), '1px')
+    await becomes(spacing, '1px')
     await cut()
     fs.writeFileSync(path.join(proj.dir, '.workpad/public/probe.css'), STYLE.replace('1px', '3px'))
     await new Promise(r => setTimeout(r, 300))
     await restore()
     await until('the new style', async () => (await spacing()) === '3px' || null, 10000)
-    assert.equal(await page.evaluate(() => (window as unknown as { marker?: boolean }).marker), true, 'not reloaded')
+    await becomes(() => page.evaluate(() => (window as unknown as { marker?: boolean }).marker), true, 'not reloaded')
   },
 )
