@@ -366,7 +366,7 @@ function putBack(main: HTMLElement, { holder, parts, insides }: ReturnType<typeo
     if (before !== undefined) moveInto(parent, node, before)
   }
   for (const { host, key, nodes } of insides) {
-    if (main.contains(host) && host.dataset.wpKey === key && 'wpMounted' in host.dataset) {
+    if (main.contains(host) && (host.dataset.wpKey ?? '') === key && 'wpMounted' in host.dataset) {
       for (const n of [...host.childNodes]) n.remove()
       for (const n of nodes) moveInto(host, n, null)
     } else {
