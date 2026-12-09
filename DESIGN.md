@@ -54,6 +54,12 @@ conversation; the page holds overview, detail and decisions.
   ask for). A helper is sugar over the primitive (`sse()` writes the bytes
   anyone could), never a protocol of ours. Where nothing fits, say so
   before inventing.
+- **No backwards compatibility.** We are workpad's only users, so a change
+  never carries code for what was there before it: no fallback for an old
+  name, no move of old files at start, no second way to read an old
+  format. Our own projects (this one, the Mac mini's) are updated by hand
+  when the change lands, and the release's note to the mini says what to
+  do there.
 - **The log holds general information, never how it was shown.** An event
   is something that happened to the document (said, answered, decided) or
   something a person did with it (read, received, handled, follows), and
