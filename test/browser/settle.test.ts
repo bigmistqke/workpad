@@ -192,3 +192,29 @@ test('a form in a chat message counts until the reader writes in that chat after
   await until('settled', () => (proj.cli('status', '--page', 'p').includes('talk/ask') ? null : true))
   assert.deepEqual(errors, [])
 })
+
+test('settle --replace-with refuses a form the reader answered: it stays, its answer in its box', { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: `# P\n\n${FORM('logger')}\n${FORM('cache')}\nAfter.\n` } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  const file = path.join(proj.dir, '.workpad', 'pages', 'p.md')
+  // the reader answers logger in the page
+  await page.goto(proj.url('p'))
+  await page.waitForSelector('form[name=logger][data-wp-open]', { state: 'attached' })
+  await page.locator('form[name=logger] input[type=radio]').first().check()
+  await page.locator('form[name=logger] button.wp-primary').click()
+  await until('the answer logged', () => (proj.events().some(e => e.type === 'logger' && e.from !== 'cli') ? true : null))
+  const before = fs.readFileSync(file, 'utf8')
+  const r = proj.run(['settle', 'p', 'logger', '--replace-with', '-'], { input: '**Decided:** pino.\n' })
+  assert.equal(r.status, 1, r.stdout)
+  assert.match(r.stderr, /answered logger/)
+  assert.equal(fs.readFileSync(file, 'utf8'), before, 'the page as it was')
+  // one nobody answered is still replaced
+  const ok = proj.run(['settle', 'p', 'cache', '--replace-with', '-'], { input: '**Decided:** none.\n' })
+  assert.equal(ok.status, 0, ok.stderr)
+  assert.match(fs.readFileSync(file, 'utf8'), /\*\*Decided:\*\* none\./)
+  assert.deepEqual(errors, [])
+})

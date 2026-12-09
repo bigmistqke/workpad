@@ -25,6 +25,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   frame, so what's under it no longer jumps a moment later.
 - **A page opens whole:** its chats and answered questions are drawn before it shows, so it no
   longer grows in steps as it loads, and opens sooner on pages with many chats.
+- **Your answers stay on the page:** `workpad settle --replace-with` refuses a form you answered,
+  so an agent can't swap your answer and its chat for a summary.
 - **Timelines show their periods again:** the text in a mermaid timeline's coloured boxes (and a
   gantt's and a git graph's labels) was drawn invisible.
 

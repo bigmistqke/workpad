@@ -2080,6 +2080,14 @@ token
           if (opts.all || named.length !== 1)
             throw new Error('--replace-with replaces one form: name it, without --all')
           const name = named[0]!
+          // a form the reader answered stays: it folds into its box with their answer and its chat,
+          // which is how the page shows the decision; a callout in its place would take them off it
+          const answered = readEvents(proj.eventsFile).some(e => e.page === p.page && e.type === name && fromReader(e))
+          if (answered)
+            throw new Error(
+              `the reader answered ${name} on ${p.page}: it stays, folded into its box with their answer. ` +
+                `--replace-with is for a question nobody answered; change the text around the form instead`,
+            )
           const source = fs.readFileSync(p.file, 'utf8')
           let markdown = readInput(opts['replace-with'], '--replace-with')
           // the form's chat stays where the form was, when it has messages: a chat block of its name
