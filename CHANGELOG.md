@@ -2,7 +2,7 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
-## Unreleased
+## 0.26.0
 
 ### For readers
 
