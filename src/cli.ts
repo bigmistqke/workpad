@@ -752,21 +752,79 @@ Run \`workpad init\` in the folder that should become one.`)
           )
         ).flat()
       const config = new Set<string>()
+      // the errors blocks show in place of what they couldn't draw (a diagram that doesn't parse)
+      const blockErrors = (body: string) =>
+        [...body.matchAll(/<(\w+) class="wp-error"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => text(m[2]))
       const problemsOf = async (id: string, rendered: RenderedForCheck): Promise<string[]> => {
         const { html: body = '', notices = [], data = null } = rendered
         anchorsOfPage.set(id, Promise.resolve(anchorsOf(body).map(a => a.id)))
-        const errors = [...body.matchAll(/<(\w+) class="wp-error"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => text(m[2]))
         for (const n of notices) if (n.startsWith('config: ')) config.add(n)
         return [
           ...new Set([
             ...notices.filter(n => !n.startsWith('config: ')),
-            ...errors,
+            ...blockErrors(body),
             ...(await brokenLinks(id, body)),
             ...(await pluginProblems({ id, html: body, data, events: events.filter(e => e.page === id) })),
           ]),
         ]
       }
-      return { problemsOf, config }
+      /**
+       * What is wrong in a message an agent sends on page `id` (a chat message, a comment's reply),
+       * rendered as it will show there: what its render says (`notices`), the errors its blocks show in
+       * place, and its links to a place that isn't there. A link to `#…` goes to a place on the page the
+       * message is shown on, so it is looked for there, not in the message (the render's own notice
+       * for it, which looks in the message, is left out). Not what the plugins find from the log:
+       * that is a page's.
+       */
+      const messageProblems = async (id: string, body: string, notices: string[] = []): Promise<string[]> => {
+        const own: string[] = []
+        for (const m of body.matchAll(/<a\b[^>]*?\shref="(#[^"]*)"/g)) {
+          let anchor = text(m[1]).slice(1)
+          try {
+            anchor = decodeURIComponent(anchor)
+          } catch {
+            /* as written */
+          }
+          if (!anchor || anchor.startsWith('message:')) continue
+          const has = await anchorsFor(id)
+          if (has && !has.includes(anchor))
+            own.push(`a link to \`${hashOf(anchor)}\`, which ${id} doesn't have${nearest(anchor, has)}`)
+        }
+        return [
+          ...new Set([
+            ...notices.filter(n => !n.startsWith('config: ') && !n.startsWith('a link to `#')),
+            ...blockErrors(body),
+            ...own,
+            ...(await brokenLinks(id, body)),
+          ]),
+        ]
+      }
+      return { problemsOf, messageProblems, config }
+    }
+
+    /**
+     * A message an agent sends through the command line (`append`, `edit`), checked as a page is
+     * before `new` writes it: a chat message rendered with every block, as on its page (POST
+     * /api/wp/blocks), a comment's reply as the reader's messages are (POST /api/wp/markdown). With
+     * problems, they are printed under `label` and the command exits 1, having written nothing.
+     * Without a server running, one is started, as `new` does.
+     */
+    async function refuseBrokenMessage(proj: Project, page: string, type: string, text: string, label: string, nothing: string) {
+      const route = type === 'chat:message' ? 'blocks' : type === 'comments:reply' ? 'markdown' : null
+      if (!route || !text.trim()) return
+      const base = await ensureServer()
+      const res = await fetch(`${base}/api/wp/${route}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(route === 'blocks' ? { page, texts: [text] } : { texts: [text] }),
+      })
+      if (!res.ok) throw new Error(`the server could not render the message: ${(await res.text()) || res.statusText}`)
+      const out = (await res.json()) as { html?: string[]; problems?: string[][] }
+      const check = await checker(proj, base)
+      const problems = await check.messageProblems(page, out.html?.[0] ?? '', out.problems?.[0] ?? [])
+      if (!printProblems(label, problems)) return
+      console.error(`workpad: the message has problems; ${nothing}. Fix them and send it again`)
+      exit(1)
     }
 
     /** A page's problems as `workpad check` prints them, under its id: how many. */
@@ -1897,6 +1955,19 @@ token
         const proj = needProject()
         if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('the data must be a JSON object')
         await keepImages(proj, data as Record<string, unknown>)
+        // a chat message's or a comment reply's new text is checked as append checks it: refused
+        // with problems, the event left as it was
+        const before = readEvents(proj.eventsFile).find(e => e.id === eventId)
+        const text = (data as Record<string, unknown>).text
+        if (before && !fromReader(before) && typeof text === 'string' && text !== before.data.text)
+          await refuseBrokenMessage(
+            proj,
+            before.page,
+            before.type,
+            text,
+            `${before.page}: ${before.type === 'comments:reply' ? 'the reply' : 'the message'} ${eventId}`,
+            'it was left as it was',
+          )
         // its id, as append prints it: the agent just wrote what changed
         console.log(`edited ${editEvent(proj.eventsFile, eventId, data as Record<string, unknown>).id}`)
         break
@@ -2318,6 +2389,16 @@ token
             throw new Error(`no form ${unknown.join(', ')} on ${p.page}: ${open}. Nothing was appended.`)
           settles = { p, forms: named.length ? named : [own!] }
         }
+        // a chat message or a comment's reply is checked as a page is: one with problems is refused
+        if (typeof data.text === 'string')
+          await refuseBrokenMessage(
+            proj,
+            page,
+            opts.type,
+            data.text,
+            opts.type === 'comments:reply' ? `${page}: the reply to ${data.replyTo}` : `${page}: the message in ${data.chat}`,
+            'nothing was appended',
+          )
         const { me, session } = await whoAmIWithSession(proj)
         // its id alone, for `workpad edit` or a `replaces`: the agent just wrote the rest, and an agent
         // pays for every byte printed (a chat reply echoed back cost its length twice)

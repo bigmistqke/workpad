@@ -21,6 +21,12 @@ function project() {
   const run = (args: string[], input?: string) =>
     spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: 'utf8', env, input })
   const close = () => {
+    // a chat message is checked as it renders, by the project's server, which the first one starts
+    try {
+      process.kill(JSON.parse(fs.readFileSync(path.join(dir, '.workpad', 'server.json'), 'utf8')).pid)
+    } catch {
+      /* none started */
+    }
     fs.rmSync(dir, { recursive: true, force: true })
     fs.rmSync(home, { recursive: true, force: true })
   }
@@ -99,12 +105,14 @@ test('workpad append --settles: the reply settles its form, or the forms named; 
   try {
     const form = (name: string) => `:::form{name=${name}}\n:radio[Yes]{name=x} :radio[No]{name=x}\n:::\n`
     fs.writeFileSync(p.file, `# Plan\n\n${form('logger')}\n${form('storage')}\n${form('db')}`)
+    // what was said and settled: not the chats' births, which the server writes as it renders
     const log = () =>
       fs
         .readFileSync(path.join(p.dir, '.workpad', 'events.ndjson'), 'utf8')
         .trim()
         .split('\n')
         .map(l => JSON.parse(l))
+        .filter(e => e.type !== 'chat:new')
     const reply = (chat: string, ...rest: string[]) =>
       p.run(
         ['append', '--page', 'plan', '--type', 'chat:message', '--data', JSON.stringify({ chat }), '--text-file', '-', ...rest],
@@ -141,6 +149,76 @@ test('workpad append --settles: the reply settles its form, or the forms named; 
     assert.equal(unknown.status, 1)
     assert.match(unknown.stderr, /no form nope on plan: open on plan are cache\. Nothing was appended\./)
     assert.equal(log().length, before)
+  } finally {
+    p.close()
+  }
+})
+
+// a sequence message with a `;` in it, which mermaid can't parse: the reader would see its error
+const BROKEN = '```mermaid\nsequenceDiagram\n  A->>B: one; two\n```\n'
+const DRAWN = '```mermaid\nsequenceDiagram\n  A->>B: one, two\n```\n'
+
+test('workpad append: a chat message or a reply with problems is refused, printed, and nothing appended', () => {
+  const p = project()
+  try {
+    fs.writeFileSync(p.file, '# Plan\n\n## Steps\n\nFirst.\n')
+    const said = () =>
+      fs
+        .readFileSync(path.join(p.dir, '.workpad', 'events.ndjson'), 'utf8')
+        .trim()
+        .split('\n')
+        .filter(Boolean)
+        .map(l => JSON.parse(l))
+        .filter(e => e.type === 'chat:message' || e.type === 'comments:reply')
+    const send = (type: string, data: object, text: string) =>
+      p.run(['append', '--page', 'plan', '--type', type, '--data', JSON.stringify(data), '--text-file', '-'], text)
+
+    const broken = send('chat:message', { chat: 'page' }, `${BROKEN}\nSee [the steps](#steps) and [this](#nowhere).\n`)
+    assert.equal(broken.status, 1, broken.stdout + broken.stderr)
+    assert.match(broken.stdout, /^plan: the message in page\n {2}mermaid: Parse error/)
+    assert.match(broken.stdout, /\n {2}a link to `#nowhere`, which plan doesn't have/)
+    assert.doesNotMatch(broken.stdout, /`#steps`,/, 'a place the page has is no problem')
+    assert.match(broken.stderr, /the message has problems; nothing was appended/)
+    assert.equal(said().length, 0)
+
+    const good = send('chat:message', { chat: 'page' }, `${DRAWN}\nSee [the steps](#steps).\n`)
+    assert.equal(good.status, 0, good.stdout + good.stderr)
+    assert.match(good.stdout, /^appended [\w-]+\n$/)
+    assert.equal(said().length, 1)
+
+    // a comment's reply: rendered as the reader's messages are, its links looked for on the page
+    const reply = send('comments:reply', { replyTo: 'c1' }, 'Done, see [this](#nowhere).\n')
+    assert.equal(reply.status, 1, reply.stdout + reply.stderr)
+    assert.match(reply.stdout, /^plan: the reply to c1\n {2}a link to `#nowhere`, which plan doesn't have/)
+    assert.equal(said().length, 1)
+    const fixed = send('comments:reply', { replyTo: 'c1' }, 'Done, see [the steps](#steps).\n')
+    assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr)
+    assert.equal(said().length, 2)
+  } finally {
+    p.close()
+  }
+})
+
+test("workpad edit: a message's new text with problems is refused, the message left as it was", () => {
+  const p = project()
+  try {
+    fs.writeFileSync(p.file, '# Plan\n')
+    const sent = p.run(
+      ['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"page"}', '--text-file', '-'],
+      DRAWN,
+    )
+    assert.equal(sent.status, 0, sent.stdout + sent.stderr)
+    const id = p.logged(sent.stdout).id
+
+    const broken = p.run(['edit', id, '--text-file', '-'], BROKEN)
+    assert.equal(broken.status, 1, broken.stdout + broken.stderr)
+    assert.match(broken.stdout, new RegExp(`^plan: the message ${id}\\n {2}mermaid: Parse error`))
+    assert.match(broken.stderr, /the message has problems; it was left as it was/)
+    assert.equal(p.logged(`appended ${id}`).data.text, DRAWN.trimEnd())
+
+    const fixed = p.run(['edit', id, '--text-file', '-'], `${DRAWN}\nAnd more.\n`)
+    assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr)
+    assert.equal(p.logged(fixed.stdout).data.text, `${DRAWN}\nAnd more.`)
   } finally {
     p.close()
   }
