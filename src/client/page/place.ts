@@ -124,11 +124,14 @@ function onNow(): Element | null {
 /**
  * The box around `el` that holds more than it shows (a chat's messages): what moves inside it, as
  * messages come in or are read, is not the page's layout, so the box is the place, not what is in it.
+ * A box that scrolls is that box before it is full too: a stretched chat whose messages are still
+ * being drawn moves them inside itself, which no scroll of the page puts back.
  */
 function boxAround(el: Element) {
   for (let at = el.parentElement; at && at !== main; at = at.parentElement) {
-    if (at.scrollHeight <= at.clientHeight + 1) continue
-    if (getComputedStyle(at).overflowY !== 'visible') return at
+    const overflow = getComputedStyle(at).overflowY
+    if (overflow === 'auto' || overflow === 'scroll') return at
+    if (overflow !== 'visible' && at.scrollHeight > at.clientHeight + 1) return at
   }
   return el
 }

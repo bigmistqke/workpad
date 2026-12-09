@@ -176,7 +176,10 @@ test('height=stretch fills the view, its box in view; a length is that box', { t
   const y0 = await page.evaluate(() => scrollY)
   await page.mouse.wheel(0, -300)
   await until('its list scrolled', async () => ((await list(full).evaluate(el => el.scrollTop)) < at ? true : null))
-  assert.equal(await page.evaluate(() => scrollY), y0, 'the page stayed')
+  // the wheel went to the list, not the page (which it would move by 300): the page may still move
+  // by a pixel, as the place is kept while what is above it settles (place.ts)
+  const y1 = await page.evaluate(() => scrollY)
+  assert.ok(Math.abs(y1 - y0) <= 2, `the page stayed: ${y0} → ${y1}`)
 
   // a length: that box, its messages a glimpse in it, scrolled once maximized, with the maximize button
   for (const [win, px] of [
