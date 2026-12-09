@@ -9,6 +9,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **The page holds still when it changes while you read a finished question:** reading in a
   question's finished box, a page update (a paragraph added above, say) could make the view jump by
   hundreds of pixels on a page of finished questions.
+- **A new comment's box has room:** its quote, text box and buttons sit apart and away from its
+  edges, as in a thread.
 
 ## 0.25.0
 
