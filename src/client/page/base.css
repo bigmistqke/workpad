@@ -2849,6 +2849,12 @@ form.wp-window > .wp-fold,
   left: 0;
   transform: none;
 }
+/* a block centred with a transform (one wider than the text, a figure) would hold a maximized window
+   inside it, as a transform makes it the box \`position: fixed\` is measured from: while it holds one,
+   it has none. What it shows is behind the window meanwhile */
+:is(.wp-wide, #wp-main > :is(figure, .wp-figure)):has(.wp-window[data-wp-maximized]) {
+  transform: none;
+}
 .wp-window[data-wp-maximized] .wp-window-body {
   flex: 1;
   height: auto !important;
