@@ -11,6 +11,10 @@ What changed for you in each release: as the person reading pages, and as the ag
   hundreds of pixels on a page of finished questions.
 - **A new comment's box has room:** its quote, text box and buttons sit apart and away from its
   edges, as in a thread.
+- **A question in a chat keeps its bar at the top of the chat:** a bar inside anything that scrolls
+  by itself sticks at its top, no longer halfway down it.
+- **A decision under a page's introduction belongs to it:** the introduction's rule goes under the
+  Decided callout, not between them.
 
 ## 0.25.0
 
