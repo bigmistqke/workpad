@@ -92,9 +92,9 @@ test(
     )
     await tabB.waitForTimeout(500)
 
-    assert.ok(a.heard.includes('events'), `a hears its events: ${a.heard}`)
+    await becomes(() => a.heard.includes('events'), true, 'a hears its events')
     // (a status for the message, and one for a's tab reading it)
-    assert.ok(b.heard.includes('status'), `b hears that something changed elsewhere: ${b.heard}`)
+    await becomes(() => b.heard.includes('status'), true, 'b hears that something changed elsewhere')
     assert.deepEqual(
       b.heard.filter(k => k !== 'status' && k !== 'listeners'),
       [],
@@ -102,8 +102,8 @@ test(
     )
     assert.equal(b.count('/api/wp/render'), 0, 'b does not load its render again')
     assert.equal(b.count('/api/wp/events'), 0, 'b does not load its events again')
-    assert.ok(b.count('/api/wp/status') >= 1, 'b loads what waits elsewhere')
-    assert.ok(o.heard.includes('events'), `the overview hears every page's events: ${o.heard}`)
+    await becomes(() => b.count('/api/wp/status') >= 1, true, 'b loads what waits elsewhere')
+    await becomes(() => o.heard.includes('events'), true, "the overview hears every page's events")
     assert.deepEqual(errors, [])
   },
 )
@@ -120,8 +120,8 @@ test('an edit of page a’s markdown reaches a’s tab, not b’s', { timeout: 6
   proj.page('a', PAGE('A', 'The first line, edited.'))
   await tabA.getByText('The first line, edited.').waitFor()
   await tabB.waitForTimeout(800)
-  assert.ok(a.heard.includes('change'), `a hears its change: ${a.heard}`)
-  assert.ok(a.count('/api/wp/render') >= 1, 'a loads its render again')
+  await becomes(() => a.heard.includes('change'), true, 'a hears its change')
+  await becomes(() => a.count('/api/wp/render') >= 1, true, 'a loads its render again')
   assert.deepEqual(b.heard, [], 'b hears nothing of it')
   assert.equal(b.count('/api/wp/render'), 0, 'b does not load its render')
   assert.deepEqual(errors, [])

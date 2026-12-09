@@ -2132,7 +2132,9 @@ module in `dist/` sits at another depth than its source.
   swapped. So a test checks what the page shows with `becomes(read,
   expected)` (`test/browser/project.ts`), which reads again until it
   matches and fails with the last value read; a one-shot `assert` is for
-  values the test holds itself. `until` waits for a state to go on from,
+  values the test holds itself. What a listener of the test collects from
+  the page (its responses, its console) is the page's: it fills in as the
+  page goes, so it is read with `becomes` too. `until` waits for a state to go on from,
   `still` for something that must not happen.
 
 ## Files

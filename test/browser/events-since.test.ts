@@ -3,7 +3,7 @@
 // What rewrites the log (`workpad edit`) loads them whole again.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const PAGE = `# Talk
 
@@ -76,8 +76,10 @@ test('a tab fetches only new events and changed marks; an edit loads them whole'
   const wait = proj.spawnWith(as, 'listen', '--wait', '--page', 'q')
   await until('the wait got it', () => wait.output())
   await until('the chat says who received it', async () => (await line.textContent()) === 'received by Helper' || null)
-  assert.ok(
-    loads.some(l => !l.full && l.marks?.[mine.id]?.receivedBy === 'Helper'),
+  // the loads are noted as their bodies are read, which can come after the page showed what they brought
+  await becomes(
+    () => loads.some(l => !l.full && l.marks?.[mine.id]?.receivedBy === 'Helper'),
+    true,
     "the received mark came as the earlier event's mark",
   )
 
@@ -85,9 +87,6 @@ test('a tab fetches only new events and changed marks; an edit loads them whole'
   const before = loads.length
   proj.cli('edit', hello.id, '--data', JSON.stringify({ text: 'hello, edited' }))
   await page.waitForSelector('.wp-chat-bubble >> text=hello, edited')
-  assert.ok(
-    loads.slice(before).some(l => l.full),
-    'the edit loaded them whole',
-  )
+  await becomes(() => loads.slice(before).some(l => l.full), true, 'the edit loaded them whole')
   assert.deepEqual(errors, [])
 })
