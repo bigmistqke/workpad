@@ -18,7 +18,7 @@ import {
   trackReading,
 } from './read'
 import { FLAG, SCROLL, fromReader, isVersion } from '../status.ts'
-import { blocks, markdown, markdownNow, message, messageNow } from './markdown'
+import { blocks, markdown, markdownNow, message, messageNow, rendersDone } from './markdown'
 import { jumpTo, scrollToAnchor, scrollToTarget } from './scroll'
 import { reactive } from './reactive'
 import { url } from './base.ts'
@@ -669,4 +669,10 @@ plugin "${ext.name}" failed in the browser: ${(err as Error).message}</pre>`,
     }
   }),
 )
+// the page's content, hidden by the server (data-wp-loading, base.css) until it is whole: its chats
+// drawn, the answered questions in their boxes, what the plugins draw, and the messages the server
+// renders for them back. Shown then in one frame, where the reader is. Not longer than a moment,
+// however slow the server: base.css shows it after that by itself, should this never run.
+await Promise.race([rendersDone(), new Promise(r => setTimeout(r, 1500))])
+delete document.documentElement.dataset.wpLoading
 if (live) connect()

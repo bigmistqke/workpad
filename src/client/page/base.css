@@ -638,6 +638,18 @@ details:where(:not(.wp-fold))[open] > :last-child {
 /* an open details' summary stays at the top while its content is read, under the header and the
    summaries of the details around it (sticky.ts says how far down): in the reading area, the
    content and the lists after it, never in the header or what floats over the page */
+/* the page's content while the browser draws what it adds (runtime.ts): hidden, its room kept, the
+   header and the bar shown, then shown whole in one frame. Shown by itself after a moment should the
+   browser never get to it (its script failed) */
+[data-wp-loading] :is(.wp-body, #wp-main:not(.wp-body #wp-main)) {
+  visibility: hidden;
+  animation: wp-loaded 0s 3s forwards;
+}
+@keyframes wp-loaded {
+  to {
+    visibility: visible;
+  }
+}
 /* where the stack of what sticks starts on the page: under its header (sticky.ts stacks each level's
    bar on it, and starts it again in whatever scrolls by itself) */
 .wp-body {

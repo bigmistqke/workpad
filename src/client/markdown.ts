@@ -5,6 +5,29 @@
 import { url } from './base.ts'
 
 const cache = new Map<string, Promise<string>>()
+
+// renders asked of the server and not back yet: the page shows itself once there are none (rendersDone)
+let inFlight = 0
+const track = (got: Promise<string>) => {
+  inFlight++
+  const done = () => void inFlight--
+  got.then(done, done)
+}
+
+/**
+ * Once no render asked of the server is out: those back, and those their drawing asked for in turn
+ * (a message drawn, its chat's next one). Checked again a task later, so one asked meanwhile counts.
+ */
+export async function rendersDone(): Promise<void> {
+  for (;;) {
+    await new Promise(r => setTimeout(r, 0))
+    if (!inFlight) return
+    await new Promise<void>(r => {
+      const check = () => (inFlight ? setTimeout(check, 10) : r())
+      check()
+    })
+  }
+}
 // what has resolved, to draw again in the same frame (a chat drawn anew must not flash its raw text)
 const done = new Map<string, string>()
 const settled = (map: Map<string, string>, key: string, got: Promise<string>) =>
@@ -40,6 +63,7 @@ export function markdown(text: string): Promise<string> {
       queue.push({ text, resolve, reject })
     })
     cache.set(text, got)
+    track(got)
     settled(done, text, got)
   }
   return got
@@ -105,6 +129,7 @@ export function message(event: { id: string; data: Record<string, unknown> }): P
       pending.push({ id: event.id, resolve, reject, key })
     })
     messages.set(key, got)
+    track(got)
     settled(messagesDone, key, got)
   }
   return got
@@ -157,6 +182,7 @@ export function blocks(page: string, text: string): Promise<string> {
       asked.push({ text, resolve, reject })
     })
     rendered.set(text, got)
+    track(got)
   }
   return got
 }

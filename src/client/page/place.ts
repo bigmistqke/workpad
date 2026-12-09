@@ -323,7 +323,18 @@ function restore() {
     const give = () => {
       const el = box()
       if (!el) return false
-      el.focus({ preventScroll: true })
+      // the content hidden while it is drawn (runtime.ts, data-wp-loading) takes no focus: once shown
+      const focus = () => el.focus({ preventScroll: true })
+      const root = document.documentElement
+      if (!root.hasAttribute('data-wp-loading')) focus()
+      else {
+        const shown = new MutationObserver(() => {
+          if (root.hasAttribute('data-wp-loading')) return
+          shown.disconnect()
+          focus()
+        })
+        shown.observe(root, { attributes: true, attributeFilter: ['data-wp-loading'] })
+      }
       if (saved.boxTop != null) {
         scrollBy(0, el.getBoundingClientRect().top - saved.boxTop)
         place = placeAt(el, saved.boxTop)
@@ -370,9 +381,12 @@ export function trackPlace(root: HTMLElement) {
   const WHILE = 500
   let until = 0
   let frame = 0
+  // and all the while the page is drawn hidden on its first load (runtime.ts, data-wp-loading): its
+  // chats and boxes come in above the place brought back from before a reload
+  const following = () => performance.now() < until || document.documentElement.hasAttribute('data-wp-loading')
   const follow = () => {
     keep()
-    frame = performance.now() < until ? requestAnimationFrame(follow) : 0
+    frame = following() ? requestAnimationFrame(follow) : 0
   }
   const changed = () => {
     keep()
@@ -383,7 +397,7 @@ export function trackPlace(root: HTMLElement) {
   document.addEventListener('wp-server-change', changed)
   // within that while, the page's changes are kept as they come
   new MutationObserver(() => {
-    if (performance.now() < until) keep()
+    if (following()) keep()
   }).observe(document.documentElement, {
     childList: true,
     subtree: true,
@@ -397,4 +411,5 @@ export function trackPlace(root: HTMLElement) {
   document.fonts?.addEventListener('loadingdone', changed)
   pick()
   restore()
+  if (following()) frame = requestAnimationFrame(follow)
 }

@@ -42,3 +42,45 @@ test('an update that adds a form draws its chat in the same frame: no frame show
   }
   assert.deepEqual(errors, [])
 })
+
+test('a first load shows the content once whole: its chats drawn and its answered question in its box, nothing moving after', { timeout: 90000 }, async t => {
+  const proj = await project({ pages: { p: PAGE + `\n:::form[Which last?]{name=last}\n- :radio[E]{name=e}\n- :radio[F]{name=e}\n:::\n` } })
+  proj.cli('settle', 'p', 'first')
+  proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'last', text: 'A **message** to render.' }))
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  // every painted frame from the first: is the content shown, and how does it look
+  await page.addInitScript(() => {
+    const w = window as unknown as { frames_: { shown: boolean; empty: number; folded: number; h: number; md: boolean }[] }
+    w.frames_ = []
+    const tick = () => {
+      const main = document.getElementById('wp-main')
+      const hosts = [...document.querySelectorAll('form [data-wp-island]')]
+      w.frames_.push({
+        shown: !!main && getComputedStyle(main).visibility === 'visible',
+        empty: hosts.filter(h => !h.querySelector('.wp-chat-window')).length,
+        folded: document.querySelectorAll('form > .wp-folded').length,
+        h: main?.scrollHeight ?? 0,
+        md: !!document.querySelector('.wp-chat-bubble strong'),
+      })
+      if (w.frames_.length < 240) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+  await page.goto(proj.url('p'))
+  await becomes(() => page.evaluate(() => getComputedStyle(document.getElementById('wp-main')!).visibility), 'visible', 'shown')
+  await page.waitForTimeout(800)
+  const frames = await page.evaluate(() => (window as unknown as { frames_: { shown: boolean; empty: number; folded: number; h: number; md: boolean }[] }).frames_)
+  const shown = frames.filter(f => f.shown)
+  assert.ok(frames.length > shown.length, 'hidden at first')
+  assert.deepEqual(
+    { empty: shown[0]!.empty, folded: shown[0]!.folded, md: shown[0]!.md },
+    { empty: 0, folded: 1, md: true },
+    'whole when first shown',
+  )
+  assert.equal(new Set(shown.map(f => f.h)).size, 1, 'nothing moved after it showed')
+  assert.deepEqual(errors, [])
+})
