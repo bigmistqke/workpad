@@ -473,6 +473,70 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   resize: none;
   font: inherit;
 }
+/* The pictures going with the next message (client.tsx): a row of thumbnails right above the box,
+   wrapping when there are many. Each is the reader's own picture, cropped to fill it; a veil with a
+   spinner over it while it uploads, a mark in the bad colour when it can't go */
+.wp-chat-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  flex: none;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wp-chat-picture {
+  position: relative;
+  flex: none;
+  width: var(--wp-chat-thumb-width);
+  height: var(--wp-chat-thumb-height);
+  margin: 0;
+  overflow: hidden;
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) var(--tint-soft), var(--tint));
+}
+.wp-chat-picture > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wp-chat-picture-veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, black var(--tint-strong), transparent);
+  color: white;
+}
+.wp-chat-picture-spinner {
+  width: 1.2em;
+  height: 1.2em;
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, white var(--tint-strong), transparent);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: wp-chat-spin 0.8s linear infinite;
+}
+@keyframes wp-chat-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-chat-picture-spinner {
+    animation-duration: 2.4s;
+  }
+}
+/* can't go: its veil says so in the bad colour (the reason is its title) */
+.wp-chat-picture[data-state='failed'] {
+  border-color: var(--bad);
+}
+.wp-chat-picture[data-state='failed'] > .wp-chat-picture-veil {
+  background: color-mix(in srgb, var(--bad) var(--tint-strong), transparent);
+  font: var(--weight-strong) var(--ui-text)/1 var(--sans);
+}
 
 /* :::chat on its own: set off from the article like a form, hairlines above and below */
 .wp-chat-block {

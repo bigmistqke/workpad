@@ -103,6 +103,9 @@
   /* how tall a chat on the page shows its messages before it is maximized: a glimpse, so maximizing,
      the whole view, is a real step up */
   --wp-chat-glimpse: min(45vh, 24rem);
+  /* a picture going with a chat's next message: a thumbnail above its box */
+  --wp-chat-thumb-width: 64px;
+  --wp-chat-thumb-height: 48px;
   /* how far up from the window's bottom the bar reaches, with a gap: where what stands above it (☰'s
      panel, the dock) starts, and what a popover on the page keeps clear of */
   --wp-above-bar: calc(16px + var(--wp-inset-bottom, 0px) + 46px);
