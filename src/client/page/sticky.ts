@@ -56,8 +56,11 @@ function place(body: HTMLElement) {
       write(scroller, '--wp-sticky', `${-(parseFloat(getComputedStyle(scroller).paddingTop) || 0)}px`)
       write(scroller, '--wp-sticky-depth', '0')
     }
-    // the level: what holds the bar, and what is under it
-    const level = bar.parentElement!
+    // the level: what holds the bar, and what is under it. A holder with no box of its own (a
+    // form's fold, display: contents) isn't where the bar sticks: it sticks over the box around it,
+    // the whole form with its chat, so that is the level, and what is in it stacks under the bar
+    let level = bar.parentElement!
+    while (level !== owner && getComputedStyle(level).display === 'contents') level = level.parentElement!
     const at = stackOf(level.parentElement!)
     const depth = depthOf(level.parentElement!)
     mark(level)

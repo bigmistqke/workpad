@@ -18,6 +18,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   edges, as in a thread.
 - **A question in a chat keeps its bar at the top of the chat:** a bar inside anything that scrolls
   by itself sticks at its top, no longer halfway down it.
+- **A question's chat sticks under the question:** scrolling past a question, its chat's bar stuck
+  over the question's own bar instead of under it.
 - **A decision under a page's introduction belongs to it:** the introduction's rule goes under the
   Decided callout, not between them.
 - **A docked task list keeps what you opened:** a step's log or reflection stays open as the task

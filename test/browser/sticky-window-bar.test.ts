@@ -132,3 +132,30 @@ test("a question in a chat's message sticks its bar at the top of the chat's mes
   )
   assert.deepEqual(errors, [])
 })
+
+test("a question's chat sticks its bar under the question's bar, which stays over the whole question", { timeout: 90000 }, async t => {
+  const page_ = `# Chat under its question\n\n${filler(4, 'Above')}\n\n:::form[A question long enough to take two lines of the bar when the window is narrow, as on the page it came from]{name=q}\n:radio[one]{name=x} :radio[two]{name=x}\n:::\n\n${filler(40, 'Below')}\n`
+  const proj = await project({ pages: { p: page_ } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 0; i < 12; i++)
+    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: `Message ${i + 1}, long enough to take a line or two in the chat's messages.` }))
+  await page.setViewportSize({ width: 700, height: 700 })
+  await page.goto(proj.url('p'))
+  const chat = page.locator('.wp-chat-window[data-chat="q"]')
+  await chat.locator('.wp-chat-message').first().waitFor()
+  await steady('the page drawn', () => page.evaluate(() => document.body.scrollHeight))
+  // the chat's top under the header: the question's bar still stuck, the chat's under it
+  await chat.evaluate(c => window.scrollBy(0, c.getBoundingClientRect().top - 40))
+  const bars = () =>
+    page.evaluate(() => {
+      const form = document.querySelector('form[name=q]')!.querySelector(':scope > .wp-fold > .wp-window-bar')!.getBoundingClientRect()
+      const chat = document.querySelector('.wp-chat-window[data-chat="q"]')!.querySelector(':scope > .wp-fold > .wp-window-bar, :scope > .wp-window-bar')!.getBoundingClientRect()
+      return { under: chat.top >= form.bottom - 1 }
+    })
+  await becomes(bars, { under: true }, "the chat's bar under the question's")
+  assert.deepEqual(errors, [])
+})
