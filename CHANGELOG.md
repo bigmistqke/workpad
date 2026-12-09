@@ -19,6 +19,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   list moves on.
 - **Comments read like a chat:** each message in a thread is a bubble, yours in the accent and the
   agent's in the tint, one under the other.
+- **Timelines show their periods again:** the text in a mermaid timeline's coloured boxes (and a
+  gantt's and a git graph's labels) was drawn invisible.
 
 ## 0.25.0
 
