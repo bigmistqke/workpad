@@ -24,6 +24,7 @@ problem: a screenshot, a diagram of how it works now, the numbers as a
 chart. Then each option, shown: a sketch or a diagram per option, in
 `tabs` inside the form or one under each option. Words only for what a
 picture can't show. Nothing about the decision lives outside the form.
+A simple choice (a yes or no, a name) stays simple: it needs no picture.
 
 ````markdown
 :::::form[Where does a new message's chat go?]{name=placement}

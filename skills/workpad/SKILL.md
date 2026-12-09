@@ -219,7 +219,8 @@ those that do, with a column that marks them.
 
 **A form is visual.** A form is an enclosure: it holds one decision's
 whole problem space and shows it. Show, don't tell, inside the form,
-for every decision, not only one about an interface:
+for any decision that has something to show, not only one about an
+interface:
 
 - **The problem first**, above the options: a screenshot of what's wrong,
   a diagram of how it works now, the numbers as a small chart.
@@ -231,10 +232,21 @@ for every decision, not only one about an interface:
   one line under each option.
 
 Nothing about the decision lives outside its form: not in a section above
-it, not behind a link. A form that is only a question and a list of
-labelled radios isn't done yet. A control in a sketch that only plays an
+it, not behind a link. A simple choice stays simple: a yes or no, a name,
+"start it now" need no picture. A control in a sketch that only plays an
 event (the agent replying, a message arriving) says so in its label
 (`▶ try it: …`).
+
+What telling instead of showing looks like, and what it should be:
+
+| Told | Shown |
+|---|---|
+| An option that is a paragraph: "Frontend and browser only; can't-reject functions allow-listed (storage writers, error-ignoring native calls); the rest decided one by one, about 100–150" | A short label ("Frontend and browser, with an allow-list"), the numbers of all options as one chart above them, one line under it |
+| A question that carries its argument: "void-promises: scope (turning off ignoreVoid flags 204 sites in the frontend, not 13)" | The question alone ("How many promises does the lint rule make us look at?"); the 204 goes in the picture above the options |
+| States as bold-labelled lines: "**Moved:** …", "**Settled:** …", "**Running:** …" | A `timeline` or a table with a state column, or a task list for what runs |
+| Facts joined by `·`: "15 events · 4 users · Galaxy Tab A … · all Android 7.1.1 · 04:47–08:55" | A table, or badges for the few that matter |
+| A flow written with arrows in prose: "`!N` → `#(N+5452)`, GitLab URLs → `#N`" | A table of before and after, or a flowchart |
+| Numbers in a fragment: "~5.2% of page loads … 17,123 / 331,999, 2–9 Dec, exact" | A small chart, or a table with a line saying what to see in it |
 
 When you rework a page into this shape, keep every fact; change only where
 it sits. In your summary in the terminal, and in a chat reply about
