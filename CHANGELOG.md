@@ -15,6 +15,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   by itself sticks at its top, no longer halfway down it.
 - **A decision under a page's introduction belongs to it:** the introduction's rule goes under the
   Decided callout, not between them.
+- **A docked task list keeps what you opened:** a step's log or reflection stays open as the task
+  list moves on.
 
 ## 0.25.0
 
