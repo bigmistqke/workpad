@@ -577,3 +577,29 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
 /* A maximized chat fills the page above the bar: the toasts hide until it is restored or folded,
    so none covers its input */
 :root[data-wp-chat-maximized] .wp-toasts { display: none; }
+
+/* A drag with files over the chat (client.tsx marks data-wp-chat-drop on the window): the whole
+   window, bar to box, tinted with the accent and outlined dashed, saying where the picture goes.
+   Over the bar that sticks; it lets the drag through to what is under it. The window holds it
+   (positioned, at no weight: docked or maximized, it is placed already) */
+:where(.wp-chat-window) {
+  position: relative;
+}
+.wp-chat-drop {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--wp-sticky-z, 3) + 1);
+  place-items: center;
+  padding: var(--space-xl);
+  text-align: center;
+  background: color-mix(in srgb, var(--accent) var(--tint-soft), transparent);
+  border: 2px dashed var(--accent);
+  border-radius: inherit;
+  color: var(--accent);
+  font: var(--weight-strong) var(--ui-text)/var(--ui-line-height) var(--sans);
+  pointer-events: none;
+}
+.wp-chat-window[data-wp-chat-drop] > .wp-chat-drop {
+  display: grid;
+}

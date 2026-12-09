@@ -225,6 +225,45 @@ function Chat(props: ChatProps) {
   }
   /** The files a paste or a drop brings, if any. */
   const filesOf = (data: DataTransfer | null) => [...(data?.files ?? [])]
+  // A drag that carries files, over any of the chat (its bar, its messages, its box): the overlay
+  // says the chat takes it (`data-wp-chat-drop` on the window, style.css), until the drag leaves or
+  // drops. Each child entered and left fires its own pair, so the overlay counts them, not
+  // flickering as the pointer crosses the messages. Folded to its bar, the chat takes none. A chat
+  // inside a message takes its own drag, so the one around it doesn't count it
+  let depth = 0
+  const carriesFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
+  const takes = (e: DragEvent) => carriesFiles(e) && !!win?.open
+  const overlay = (on: boolean) => win!.toggleAttribute('data-wp-chat-drop', on)
+  const dragEnter = (e: DragEvent) => {
+    if (!takes(e)) return
+    e.preventDefault()
+    e.stopPropagation()
+    depth++
+    overlay(true)
+  }
+  const dragOver = (e: DragEvent) => {
+    if (!takes(e)) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+  }
+  const dragLeave = (e: DragEvent) => {
+    if (!carriesFiles(e)) return
+    e.stopPropagation()
+    if (--depth > 0) return
+    depth = 0
+    overlay(false)
+  }
+  const drop = (e: DragEvent) => {
+    depth = 0
+    overlay(false)
+    const files = filesOf(e.dataTransfer)
+    if (!files.length || !win?.open) return
+    e.preventDefault()
+    e.stopPropagation()
+    box.focus()
+    attach(box, files)
+  }
 
   /**
    * Send what is in the box, then `after` with the message's id (none when the box was empty).
@@ -642,21 +681,11 @@ function Chat(props: ChatProps) {
                 post(box)
               }
             }}
-            // a picture pasted or dropped: uploaded, and named in the text where the cursor is
+            // a picture pasted: uploaded, as one dropped anywhere on the chat (its window's drop)
             onPaste={(e: ClipboardEvent) => {
               const files = filesOf(e.clipboardData)
               if (!files.length) return
               e.preventDefault()
-              attach(box, files)
-            }}
-            onDragOver={(e: DragEvent) => {
-              if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
-            }}
-            onDrop={(e: DragEvent) => {
-              const files = filesOf(e.dataTransfer)
-              if (!files.length) return
-              e.preventDefault()
-              box.focus()
               attach(box, files)
             }}
             rows={1}
@@ -700,6 +729,11 @@ function Chat(props: ChatProps) {
       data-wp-height={props.height === 'auto' || props.height === 'stretch' ? props.height : props.height ? 'box' : undefined}
       style={props.height && !noMaximize() ? { '--wp-chat-height': props.height } : undefined}
       data-wp-dockable
+      // a picture dragged over any of it: dropped, it goes with the next message
+      onDragEnter={dragEnter}
+      onDragOver={dragOver}
+      onDragLeave={dragLeave}
+      onDrop={drop}
     >
       {/* data-wp-scroll-hint-text: what the bar hints at while the pointer is on the messages'
         background (style.css draws it as generated content, so it is no text of the bar) */}
@@ -741,6 +775,10 @@ function Chat(props: ChatProps) {
         </Show>
       </summary>
       <div class="wp-chat-home">{home}</div>
+      {/* over the whole window while a drag with files is over it (style.css) */}
+      <div class="wp-chat-drop" aria-hidden="true">
+        Drop to add the picture to your message
+      </div>
     </details>
   )
 }
