@@ -112,7 +112,7 @@ let dismissed: Set<string> | null = null
 // or a click on the bar, folds it again, an unsent change dropped. Which the reader unfolded is kept
 // with the page's other folds (page/window.ts), until a newer decision; going to it (☰, a pill, a
 // link: wp-reveal) unfolds it. What it shows (.wp-folded, the unfolded marks and lines) is the
-// page's, put back in the form after each update.
+// page's, kept in the form through each update (data-wp-drawn).
 
 /** What decided a finished form, so it stays unfolded until a newer one: its answer, or its settle. */
 function decidedBy(name: string, state: FormState, last: WpEvent | null | undefined): string | null {
@@ -152,6 +152,8 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
   if (!el) {
     el = document.createElement('div')
     el.className = 'wp-folded'
+    // the browser's, kept through a page update (page/main.ts)
+    el.setAttribute('data-wp-drawn', '')
     el.innerHTML =
       // the window's bar: the chevron that unfolds it (a span acting as a button, as the form's own:
       // plugins/form), ✓ (it is decided), the question, and how, when that says more
@@ -214,6 +216,7 @@ function card(form: HTMLFormElement, name: string, last: WpEvent | null | undefi
       bar = document.createElement('div')
       bar.className = 'wp-window-foot wp-folded-chat'
       bar.dataset.chat = chat
+      bar.setAttribute('data-wp-drawn', '')
       bar.innerHTML =
         '<button type="button" class="wp-folded-chat-open" title="Open it here">' +
         `<span class="wp-window-name"><span class="wp-folded-chat-icon" aria-hidden="true">${CHAT_ICON}</span>` +
@@ -450,6 +453,7 @@ function drawDecided(form: HTMLFormElement, d: Decision | null) {
       line = document.createElement('span')
       line.className = 'wp-window-state wp-form-decision'
       line.setAttribute('data-wp-quiet', '')
+      line.setAttribute('data-wp-drawn', '')
       line.innerHTML = '<span class="wp-form-decision-text"></span>'
       // where the form's state is said, under the title's badges
       const state = marks.querySelector(':scope > .wp-form-state')
@@ -479,6 +483,7 @@ function drawDecided(form: HTMLFormElement, d: Decision | null) {
       quote = document.createElement('blockquote')
       quote.className = 'wp-form-decided-quote'
       quote.setAttribute('data-wp-quiet', '')
+      quote.setAttribute('data-wp-drawn', '')
       quote.innerHTML =
         '<div class="wp-form-decided-text"></div><a class="wp-form-decided-link" title="The message in the chat" aria-label="the message in the chat">↗</a>'
       body.prepend(quote)
@@ -500,6 +505,7 @@ function drawDecided(form: HTMLFormElement, d: Decision | null) {
       actions = document.createElement('span')
       actions.className = 'wp-decided-actions'
       actions.setAttribute('data-wp-quiet', '')
+      actions.setAttribute('data-wp-drawn', '')
       actions.innerHTML =
         '<button type="submit" class="wp-primary wp-decided-change"></button><button type="button" class="wp-decided-keep"></button>'
     }

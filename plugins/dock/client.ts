@@ -196,6 +196,8 @@ const mount: PluginMount = (root, page, core) => {
     store(current)
   }
   place = document.createElement('div')
+  // the page's, kept through a page update (src/client/page/main.ts)
+  place.setAttribute('data-wp-drawn', '')
   place.innerHTML =
     '<button type="button" class="wp-window-bar wp-dock-place-bar" title="In the dock: bring it back">' +
     '<span class="wp-window-name"><span class="wp-dock-place-name"></span><span class="wp-dock-place-note">in the dock</span></span>' +

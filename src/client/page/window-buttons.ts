@@ -86,7 +86,11 @@ export function applyWindowButtons() {
       for (const el of copy.querySelectorAll('[commandfor]')) el.setAttribute('commandfor', id)
       // its elements only: the whitespace around them is the template's layout, not the bar's
       const els = [...copy.children]
-      for (const el of els) copyOf.set(el, template)
+      for (const el of els) {
+        copyOf.set(el, template)
+        // the browser's, kept through a page update (page/main.ts)
+        el.setAttribute('data-wp-drawn', '')
+      }
       area.append(...els)
     }
   }

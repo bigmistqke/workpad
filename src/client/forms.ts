@@ -402,6 +402,8 @@ function showPresses() {
     if (!line) {
       line = Object.assign(document.createElement('span'), { className: 'wp-form-status wp-action-status' })
       line.setAttribute('role', 'status')
+      // the browser's, kept through a page update (page/main.ts)
+      line.setAttribute('data-wp-drawn', '')
       after.after(line)
     }
     setText(line, d.text)
@@ -436,7 +438,11 @@ function showStatus(form: HTMLFormElement) {
   let el = form.querySelector<HTMLElement>('.wp-form-status:not(.wp-action-status)')
   const button = sendButtons(form).at(-1)
   if (!text || !button) return void el?.remove()
-  if (!el) el = Object.assign(document.createElement('span'), { className: 'wp-form-status' })
+  if (!el) {
+    el = Object.assign(document.createElement('span'), { className: 'wp-form-status' })
+    // the browser's, kept through a page update (page/main.ts)
+    el.setAttribute('data-wp-drawn', '')
+  }
   setAttr(el, 'role', 'status')
   if (el.previousElementSibling !== button) button.after(el)
   setText(el, text[0])
@@ -456,7 +462,7 @@ const ATTR: Record<FormState, string> = {
 
 /**
  * A held form says why at its top, under its bar: "⏸ on hold: waits for !2145". The line is the
- * page's, put back after each update; it goes once the form is released.
+ * page's, kept through each update (data-wp-drawn); it goes once the form is released.
  */
 function showHold(form: HTMLFormElement, reason: string | null) {
   // at the top of its body (a form of the form plugin is a window: plugins/form), else of the form
@@ -466,6 +472,7 @@ function showHold(form: HTMLFormElement, reason: string | null) {
   if (!el) {
     el = Object.assign(document.createElement('p'), { className: 'wp-form-held' })
     el.setAttribute('role', 'note')
+    el.setAttribute('data-wp-drawn', '')
     body.prepend(el)
   }
   setText(el, reason ? `⏸ on hold: ${reason}` : '⏸ on hold')
@@ -473,8 +480,8 @@ function showHold(form: HTMLFormElement, reason: string | null) {
 
 /**
  * A form a chat message settled (`workpad append --settles`) says so at its top, under its bar,
- * with a link to the message: "settled by a message in the chat". The line is the page's, put back
- * after each update; it goes once the form is open again.
+ * with a link to the message: "settled by a message in the chat". The line is the page's, kept
+ * through each update (data-wp-drawn); it goes once the form is open again.
  */
 function showSettled(form: HTMLFormElement, message: string | null) {
   // at the top of its body (a form of the form plugin is a window: plugins/form), else of the form
@@ -484,6 +491,7 @@ function showSettled(form: HTMLFormElement, message: string | null) {
   if (!el) {
     el = Object.assign(document.createElement('p'), { className: 'wp-form-settled' })
     el.setAttribute('role', 'note')
+    el.setAttribute('data-wp-drawn', '')
     body.prepend(el)
   }
   const href = `#message:${message}`

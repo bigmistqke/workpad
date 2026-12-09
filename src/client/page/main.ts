@@ -641,7 +641,7 @@ async function refresh() {
   blockSigs = nextSigs
   await mountIslands()
   tickTimes()
-  // plugins put back what they add to the content
+  // plugins change what they add to the content in place: an update kept it (data-wp-drawn)
   api.rendered()
 }
 
