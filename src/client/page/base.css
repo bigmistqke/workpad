@@ -458,6 +458,23 @@ input:is([type='checkbox'], [type='radio']):focus-visible {
   padding-bottom: 2.6em;
   border-bottom: var(--hairline) solid var(--border);
 }
+/* callouts right under it (what is decided) belong to the introduction: its rule moves under the
+   last of them, drawn by the `---` that ends the introduction there */
+#wp-main > h1 + p:has(+ .wp-alert) {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+#wp-main > h1 + p + .wp-alert + hr,
+#wp-main > h1 + p + .wp-alert + .wp-alert + hr,
+#wp-main > h1 + p + .wp-alert + .wp-alert + .wp-alert + hr {
+  margin: 2.6em 0 var(--gap-block);
+  border-bottom: var(--hairline) solid var(--border);
+}
+#wp-main > h1 + p + .wp-alert + hr::after,
+#wp-main > h1 + p + .wp-alert + .wp-alert + hr::after,
+#wp-main > h1 + p + .wp-alert + .wp-alert + .wp-alert + hr::after {
+  content: none;
+}
 /* pull quote. Its look comes from variables, so a place with text of its own size (a chat bubble, a
    comment thread) sets them instead of undoing the page's look */
 blockquote {
