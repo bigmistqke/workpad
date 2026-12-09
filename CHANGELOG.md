@@ -19,6 +19,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   list moves on.
 - **Comments read like a chat:** each message in a thread is a bubble, yours in the accent and the
   agent's in the tint, one under the other.
+- **An update keeps what the browser drew:** a finished question's box, the presses and copies on
+  the page stay put through a page update, rather than being removed and drawn again.
 - **Timelines show their periods again:** the text in a mermaid timeline's coloured boxes (and a
   gantt's and a git graph's labels) was drawn invisible.
 
