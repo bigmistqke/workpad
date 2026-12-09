@@ -208,10 +208,12 @@ export function pageDocument(
     ...(o.stamps && { stamps: o.stamps }),
     ...(o.project && { project: o.project }),
   }
-  // the page's head and html are HTML already; the handoff is JSON made safe for a script tag
+  // the page's head and html are HTML already; the handoff is JSON made safe for a script tag. The
+  // page's and the plugins' browser modules are named in the head to load alongside the runtime,
+  // not after it has started the page (runtime.ts imports the plugins' only then)
   return String(
     html`<!doctype html>
-      <html lang="en">
+      <html lang="en" ${rendered ? raw('data-wp-loading') : ''}>
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -220,6 +222,9 @@ export function pageDocument(
             ${raw(CORNER_STYLE)}
           </style>
           ${raw(String(out.head ?? ''))}${parts.head}
+          ${[...(handoff.client ? [handoff.client] : []), ...parts.clients.map(c => c.client)].map(
+            href => html`<link rel="modulepreload" href="${href}" />`,
+          )}
         </head>
         <body data-page="${page.id}" data-kind="${page.kind}">
           ${notices.map(n => html`<pre class="wp-error" role="alert">${n}</pre>`)}
