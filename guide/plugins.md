@@ -52,7 +52,8 @@ The method is `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, or `*` for any. The
 Request's URL is the whole one asked for, its sub-path and query in it
 (`new URL(req.url).searchParams.get('n')`), and so is a body (`await
 req.json()`). A route gets a second argument too, its context: the project,
-the plugin's folder, the config, the project's state (`wp`), whether the
+the plugin's folders (`dataDir` for its state, `assetsDir` for the files it
+keeps, `.workpad/assets/<plugin>/`), the config, the project's state (`wp`), whether the
 request carries the project's token (`authorized`), and two ways to keep up
 with the project:
 

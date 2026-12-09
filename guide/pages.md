@@ -118,7 +118,7 @@ Not started.
   and the agent's: code, lists, links, `#12`, rendered like a page, but raw
   HTML and blocks show as written.
 - **Pictures in a chat.** Paste or drop a screenshot into a chat's box: it
-  is uploaded to the project's `.workpad/uploads/` and put in your message
+  is uploaded to the project's `.workpad/assets/chat/` and put in your message
   as `![](…)`, where the cursor was; a click on it opens it large. The
   agent is handed the file's path with your message, so it can look at it,
   and shows you one by naming a file in its own message (`![](shot.png)`).

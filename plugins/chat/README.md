@@ -45,20 +45,30 @@ what they type as `:::…` or `:button` shows as written.
 
 A picture goes in a message as a markdown image. The reader pastes or drops
 one into the box (png, jpeg, gif or webp, up to 20 MB): it is uploaded,
-kept in the project's `.workpad/uploads/` under a name made from its
-content (the same picture twice is one file), and `![](…)` takes its place
+kept in the chat's folder for its files, `.workpad/assets/chat/`, under a
+name of its own (each paste or drop is its own file, the same picture twice
+two files), and `![](…)` takes its place
 in the text where the cursor was, a placeholder standing there while it
 uploads. One the chat doesn't take says so and leaves the text as it was.
 The message shows it as wide as its bubble at most, and a click opens it
 large. Uploading needs no token, as a chat message doesn't; the pictures are served by the chat plugin
 (`GET /api/chat/upload?file=<name>`), whatever the config's `files` shows.
 
+A picture belongs to the message that names it, and goes with it: when
+messages leave the log for good (`workpad chat prune`, `workpad prune`,
+`workpad destroy`, a chat taken off its page with `--drop-answers`), the
+pictures they name are removed. `workpad archive` keeps them, as the archive
+keeps the messages. Pictures kept before, in `.workpad/uploads/` and named
+by their content, move to `.workpad/assets/chat/` under the same names when
+the server starts, and are never removed by a prune, since other chats may
+name them too.
+
 You are handed such a message with the path of each picture on disk after
-its text, a line `images: /…/.workpad/uploads/3f9a….png`, so you can read
+its text, a line `images: /…/.workpad/assets/chat/3f9a….png`, so you can read
 it; the log keeps the text as written. To show a picture yourself, name
 the file in your message: `![](shot.png)` (from the folder you run the
 command in) or `![](/abs/path/shot.png)`. `workpad append` (and `workpad
-edit`) keeps it in `.workpad/uploads/` and puts its address in the text, so
+edit`) keeps it in `.workpad/assets/chat/` and puts its address in the text, so
 it shows wherever the page is read and stays when the file goes. A path
 that is no picture here stays as written.
 

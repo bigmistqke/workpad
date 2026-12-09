@@ -31,6 +31,9 @@ What changed for you in each release: as the person reading pages, and as the ag
   window under its bar, without a scrollbar.
 - **Timelines show their periods again:** the text in a mermaid timeline's coloured boxes (and a
   gantt's and a git graph's labels) was drawn invisible.
+- **The pictures you drop in a chat go with it:** each paste or drop is kept as a file of its own in
+  `.workpad/assets/chat/`, and pruning or destroying the chat's messages removes the pictures they
+  show; an archived page keeps them. Pictures from before move there by themselves and stay.
 
 ### For agents
 
@@ -38,6 +41,14 @@ What changed for you in each release: as the person reading pages, and as the ag
   append`, or changed with `workpad edit`, is rendered first and refused with its problems (a
   diagram that doesn't parse, a link to a place the page doesn't have), nothing written, so the
   reader never sees it broken. Fix it and send it again.
+- **A folder for each plugin's files:** a plugin's setup, routes and commands get `assetsDir`,
+  `.workpad/assets/<plugin>/`, made the first time it is read and ignored in git; its state stays in
+  `dataDir`. A chat's pictures are kept there now (`.workpad/assets/chat/`, the paths you are handed
+  say so), no longer in `.workpad/uploads/`.
+- **Plugins hear what leaves the log for good:** a plugin's `removed(events, ctx)` is called with the
+  events `workpad prune`, `workpad destroy` and `--drop-answers` remove, not with those `workpad
+  archive` keeps, so it can remove what it kept for them. `@bigmistqke/workpad/log` has
+  `pruneEvents`, a `prune` that gives the events it removed.
 
 ## 0.25.0
 

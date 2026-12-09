@@ -170,13 +170,22 @@ export default function mount(root, page, api) {
 - **`commands`**: `workpad <name>` and `workpad <name> <sub>`, with
   declared options that the core parses and checks. A command gets the
   project, its event log (`ctx.eventsFile`, for
-  `@bigmistqke/workpad/log`), its token and server, what is open on each
+  `@bigmistqke/workpad/log`), its folders (`dataDir`, `assetsDir`), its
+  token and server, what is open on each
   page (`ctx.status`), handing out (`ctx.handOut`, what `wait` does), and
   the project's state as data through its server (`ctx.wp`, the client of
   `@bigmistqke/workpad/api`: forms, chats, agents, a live stream, hold
   and release).
 - **`session()`**: the agent session a command runs in, for a plugin that
   knows how its agent says so.
+- **`removed(events, ctx)`**: events gone from the log for good, all that
+  went at once: by `workpad prune`, `workpad destroy`, and a page written
+  without a block whose answers `--drop-answers` drops. Not by `workpad
+  archive`, which keeps the page with what was said on it. For what the
+  plugin keeps beside the log for those events only: the chat removes the
+  pictures the removed messages name. `ctx` has the project and the
+  plugin's `assetsDir`. A command of the plugin's own that removes events
+  (`workpad chat prune`) sees to its own.
 - **`check(page)`**: what is wrong on a page for the plugin that a render
   can't see, since it doesn't read the log, one sentence each, saying how
   to settle it. `workpad check` asks it of every page it checks, with the
@@ -185,7 +194,10 @@ export default function mount(root, page, api) {
   problems. The chat plugin names the chats with messages whose block is
   gone from the page.
 - **`setup(ctx)`**, which runs once per loaded config on the server. Its
-  `ctx` has the project, the plugin's folder, `authorized(req)`, the
+  `ctx` has the project, the plugin's folder for its state (`dataDir`,
+  `.workpad/<name>/`) and for the files it keeps (`assetsDir`,
+  `.workpad/assets/<name>/`: a picture, an attachment; made the first time
+  it is read), both ignored in git, `authorized(req)`, the
   config as written (`config`), the project's state through its server
   (`wp`, as a command's), `onChange(fn)` (hear what the server hears: a
   page changed, the log grew, an agent listens, a stylesheet changed; it
