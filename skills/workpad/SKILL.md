@@ -307,9 +307,10 @@ Leave "Reviewed and merged" to me.
 ### Write for a reader who comes back later
 
 - Start with a summary: two or three lines right under the title saying
-  where things stand and what you need from the reader, each need linked to
-  its form. No "TL;DR:" or other label: the page shows it as the
-  introduction.
+  what the page is about and where things stand. No "TL;DR:" or other
+  label: the page shows it as the introduction. Leave out what you are
+  waiting for ("One question: …", a link to a form): it goes stale as soon
+  as it is answered, and the page's bar and ☰ already show what is open.
 - Keep a page short enough to read in one go. Past about 1,000 words,
   split it: a short page with the state and the questions, linking to pages
   for the depth.
