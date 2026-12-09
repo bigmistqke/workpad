@@ -185,3 +185,84 @@ test('a picture dragged over a chat: the overlay says it takes it, and a drop on
   await becomes(() => pictures().length, 1, 'uploaded')
   assert.deepEqual(errors, [])
 })
+
+test("a dropped picture's thumbnail shows before its upload is done; × takes one out, and a send waits for the rest", { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: '# P\n\n:::chat{name=talk}\n:::\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('p'))
+  await page.waitForSelector('[data-chat=talk] textarea')
+  const box = page.locator('[data-chat=talk] textarea')
+  // the uploads are held until the test lets each go
+  const held: (() => Promise<void>)[] = []
+  await page.route('**/api/chat/upload', route => {
+    if (route.request().method() !== 'POST') return route.continue()
+    held.push(() => route.continue())
+  })
+  const picture = (name: string) => [{ name, type: 'image/png', base64: PNG }]
+
+  // dropped on the messages: its thumbnail at once, drawn from the reader's own file, veiled
+  await give(page, 'drop', picture('a.png'), '[data-chat=talk] .wp-chat-messages')
+  await becomes(() => states(page), ['uploading'])
+  await becomes(
+    () =>
+      page.$eval('[data-chat=talk] .wp-chat-picture', li => ({
+        src: li.querySelector('img')?.getAttribute('src')?.slice(0, 5),
+        loaded: (li.querySelector('img') as HTMLImageElement | null)?.naturalWidth ?? 0,
+        veiled: !!li.querySelector('.wp-chat-picture-spinner'),
+      })),
+    { src: 'blob:', loaded: 1, veiled: true },
+  )
+  await give(page, 'drop', picture('b.png'))
+  await give(page, 'drop', picture('c.png'))
+  await becomes(() => states(page), ['uploading', 'uploading', 'uploading'])
+  await until('the three uploads held', () => held.length === 3 || null)
+
+  // × on the second while it uploads: it goes, and its upload's answer is ignored
+  await page.click('[data-chat=talk] .wp-chat-picture:nth-child(2) .wp-chat-picture-remove')
+  await becomes(() => page.$$eval('[data-chat=talk] .wp-chat-picture', els => els.map(el => el.getAttribute('title'))), [
+    'a.png',
+    'c.png',
+  ])
+  // sent while the others still upload: the send waits for them
+  await box.fill('look')
+  await box.press('Enter')
+  await still()
+  assert.equal(proj.events().filter(e => e.type === 'chat:message').length, 0, 'nothing sent while they upload')
+  for (const go of held) await go()
+  const sent = await until('the message in the log', () => proj.events().find(e => e.type === 'chat:message') ?? null)
+  const files = fs.readdirSync(path.join(proj.dir, '.workpad', 'assets', 'chat')).filter(f => f.endsWith('.png'))
+  assert.equal(files.length, 3, 'all three were uploaded')
+  const m = /^!\[\]\(\/api\/chat\/upload\?file=([0-9a-f-]{36}\.png)\)\n!\[\]\(\/api\/chat\/upload\?file=([0-9a-f-]{36}\.png)\)\nlook$/.exec(
+    sent.data.text,
+  )
+  assert.ok(m, `two pictures, then the text, in ${JSON.stringify(sent.data.text)}`)
+  await becomes(() => states(page), [], 'the thumbnails go with the message')
+  await becomes(() => box.inputValue(), '')
+
+  // a picture done but taken out before the send doesn't go
+  await page.unroute('**/api/chat/upload')
+  await give(page, 'drop', picture('d.png'))
+  await becomes(() => states(page), ['done'])
+  await page.click('[data-chat=talk] .wp-chat-picture-remove')
+  await becomes(() => states(page), [])
+  await box.fill('no picture')
+  await box.press('Enter')
+  const last = await until('the second message', () => proj.events().filter(e => e.type === 'chat:message')[1] ?? null)
+  assert.equal(last.data.text, 'no picture')
+
+  // an unsent picture stays with the draft: a reload draws it again, from the chat's copy
+  await give(page, 'drop', picture('e.png'))
+  await becomes(() => states(page), ['done'])
+  await page.reload()
+  await page.waitForSelector('[data-chat=talk] textarea')
+  await becomes(() => states(page), ['done'])
+  await becomes(
+    () => page.$eval('[data-chat=talk] .wp-chat-picture img', img => img.getAttribute('src')!.startsWith('/api/chat/upload?file=')),
+    true,
+  )
+  assert.deepEqual(errors, [])
+})

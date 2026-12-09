@@ -537,6 +537,29 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   background: color-mix(in srgb, var(--bad) var(--tint-strong), transparent);
   font: var(--weight-strong) var(--ui-text)/1 var(--sans);
 }
+/* its ×, a small dark round in its top right corner, over the veil too */
+.wp-chat-picture-remove {
+  position: absolute;
+  top: var(--space-2xs);
+  right: var(--space-2xs);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: calc(var(--space-xl) + var(--space-xs));
+  height: calc(var(--space-xl) + var(--space-xs));
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, black 60%, transparent);
+  color: white;
+  font: var(--ui-tiny)/1 var(--sans);
+  cursor: pointer;
+}
+.wp-chat-picture-remove:hover {
+  background: black;
+}
 
 /* :::chat on its own: set off from the article like a form, hairlines above and below */
 .wp-chat-block {

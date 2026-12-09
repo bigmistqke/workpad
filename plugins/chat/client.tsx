@@ -198,12 +198,33 @@ function Chat(props: ChatProps) {
   // or failed is marked so, the reason its title. The box holds only text: the message sent is its
   // pictures' `![](<address>)`, in the order they came, then the text (`post`).
   // The list itself is the truth the handlers read at once; the signal draws it (keyed by id, so a
-  // thumbnail is drawn once and only its state changes)
-  let pictures: Picture[] = []
+  // thumbnail is drawn once and only its state changes). The uploaded ones are kept with the draft:
+  // a reload draws them again from the chat's copy
+  const picturesKey = `wp-chat-draft-pictures:${location.pathname}|${props.chat}`
+  let uploads = 0
+  let pictures: Picture[] = (() => {
+    try {
+      const kept = JSON.parse(localStorage.getItem(picturesKey) ?? '[]') as unknown
+      return Array.isArray(kept)
+        ? kept
+            .filter((a): a is string => typeof a === 'string')
+            .map((address): Picture => ({ id: ++uploads, name: 'the picture', preview: address, state: 'done', address }))
+        : []
+    } catch {
+      return []
+    }
+  })()
   const [thumbs, setThumbs] = createSignal<Picture[]>(pictures)
   const show = (next: Picture[]) => {
     pictures = next
     setThumbs(next)
+    try {
+      const kept = next.flatMap(p => (p.address ? [p.address] : []))
+      if (kept.length) localStorage.setItem(picturesKey, JSON.stringify(kept))
+      else localStorage.removeItem(picturesKey)
+    } catch {
+      /* storage unavailable */
+    }
   }
   /** Change the picture `id`, if it is still there. */
   const change = (id: number, to: Partial<Picture>) => {
@@ -214,8 +235,15 @@ function Chat(props: ChatProps) {
     for (const p of gone) if (p.preview?.startsWith('blob:')) URL.revokeObjectURL(p.preview)
   }
   onSettled(() => () => letGo(pictures))
-  const uploading = new Set<Promise<void>>()
-  let uploads = 0
+  // the uploads under way, by picture: what a send waits for
+  const uploading = new Map<number, Promise<void>>()
+  /** Take a picture out (its ×): it doesn't go, and an upload of it still under way is ignored. */
+  const remove = (id: number) => {
+    letGo(pictures.filter(p => p.id === id))
+    uploading.delete(id)
+    show(pictures.filter(p => p.id !== id))
+    box.focus()
+  }
   const attach = (files: File[]) => {
     const added = files.map(
       (file): Picture => ({
@@ -240,8 +268,8 @@ function Chat(props: ChatProps) {
           change(id, { state: 'done', address: wp.url(out.url) })
         })
         .catch((err: Error) => change(id, { state: 'failed', error: err.message }))
-        .finally(() => uploading.delete(job))
-      uploading.add(job)
+        .finally(() => uploading.delete(id))
+      uploading.set(id, job)
     })
   }
   /** The files a paste or a drop brings, if any. */
@@ -294,7 +322,7 @@ function Chat(props: ChatProps) {
    */
   const post = async (box: HTMLTextAreaElement, after?: (message: string | undefined) => Promise<unknown>) => {
     // a picture still uploading goes with it, once it is there; one that failed is left out
-    if (uploading.size) await Promise.allSettled([...uploading])
+    if (uploading.size) await Promise.allSettled([...uploading.values()])
     const typed = box.value.trim()
     // its pictures first, in the order they came, then the text; one dropped meanwhile, still
     // uploading, waits for the next
@@ -724,6 +752,16 @@ function Chat(props: ChatProps) {
                       !
                     </span>
                   </Show>
+                  {/* takes it out: it doesn't go with the message */}
+                  <button
+                    type="button"
+                    class="wp-chat-picture-remove"
+                    title="Take it out"
+                    aria-label={`Take ${p().name} out`}
+                    onClick={() => remove(p().id)}
+                  >
+                    ×
+                  </button>
                 </li>
               )}
             </For>
