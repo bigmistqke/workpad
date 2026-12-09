@@ -34,6 +34,10 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **The pictures you drop in a chat go with it:** each paste or drop is kept as a file of its own in
   `.workpad/assets/chat/`, and pruning or destroying the chat's messages removes the pictures they
   show; an archived page keeps them. Pictures from before move there by themselves and stay.
+- **Drop a picture anywhere on a chat:** its messages and bar take it too, and while you drag, the
+  chat says so. The picture shows at once as a thumbnail above the box, with a spinner until it's
+  uploaded and a × to take it out; the box keeps only your text, and the pictures go first in the
+  message you send. One the chat can't take is marked on its thumbnail, no longer in a notice.
 
 ### For agents
 
