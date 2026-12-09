@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { browser, project, scrollList, still, until } from './project.ts'
+import { becomes, browser, project, scrollList, still, until } from './project.ts'
 
 const CONFIG = `import { defineConfig } from '@bigmistqke/workpad'
 import comments from '@bigmistqke/workpad/comments'
@@ -58,7 +58,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   assert.equal(comment.data.quote, 'some words')
   assert.equal(comment.data.text, 'why these\nwords?')
   await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
-  assert.equal(await page.$$eval('.wp-comment-badge', b => b.length), 1, 'one badge')
+  await becomes(() => page.$$eval('.wp-comment-badge', b => b.length), 1, 'one badge')
 
   // the agent replies from the command line
   proj.cli(
@@ -74,7 +74,11 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     page.$eval('.wp-comment-badge', b => b.hasAttribute('data-agent') && b.textContent === '2'),
   )
   await still(1300) // past the unread toast's 1 s delay (src/client/page/waiting.ts)
-  assert.ok(await page.locator('[data-pill=unread]').isHidden(), 'no toast: the reply shows in the open thread')
+  await becomes(
+    () => page.locator('[data-pill=unread]').isHidden(),
+    true,
+    'no toast: the reply shows in the open thread',
+  )
 
   // with the thread closed, the agent's replies are unread: counted in a toast that stays, and a dot
   // on the badge; a click opens the thread, and once the replies are in view there, they are read
@@ -93,8 +97,8 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   const toast = page.locator('[data-pill=unread]')
   const count = () => toast.getAttribute('aria-label')
   await toast.waitFor({ state: 'visible' })
-  assert.equal(await count(), 'unread: 1')
-  assert.ok(await page.$eval('.wp-comment-badge', b => b.hasAttribute('data-unread')), 'a dot on the badge')
+  await becomes(count, 'unread: 1')
+  await becomes(() => page.$eval('.wp-comment-badge', b => b.hasAttribute('data-unread')), true, 'a dot on the badge')
   proj.cli(
     'append',
     '--page',
@@ -106,13 +110,13 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   )
   await until('the count goes up', async () => (await count()) === 'unread: 2' || null)
   await page.clock.fastForward(7500)
-  assert.ok(await toast.isVisible(), 'it stays')
+  await becomes(() => toast.isVisible(), true, 'it stays')
   // its ✕ puts it away, the replies still unread; it comes back with the next one
   await toast.locator('.wp-bar-pill-dismiss').click()
   await toast.waitFor({ state: 'hidden' })
   await still(1300) // past the unread toast's 1 s delay
-  assert.ok(await toast.isHidden(), 'it stays away')
-  assert.ok(await page.$eval('.wp-comment-badge', b => b.hasAttribute('data-unread')), 'still unread')
+  await becomes(() => toast.isHidden(), true, 'it stays away')
+  await becomes(() => page.$eval('.wp-comment-badge', b => b.hasAttribute('data-unread')), true, 'still unread')
   proj.cli(
     'append',
     '--page',
@@ -123,15 +127,15 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     JSON.stringify({ replyTo: comment.id, text: 'last one' }),
   )
   await toast.waitFor({ state: 'visible' })
-  assert.equal(await count(), 'unread: 3')
+  await becomes(count, 'unread: 3')
   await toast.click()
   await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
   // a message is markdown, shown as such once the server rendered it
   await page.waitForSelector('.wp-thread .wp-thread-text[data-md] strong')
-  assert.match((await page.textContent('.wp-thread:not(.wp-comment-new)'))!, /one more/)
+  await becomes(async () => /one more/.test((await page.textContent('.wp-thread:not(.wp-comment-new)'))!), true)
   // a line too long to wrap scrolls in its code block; the thread keeps its width
-  assert.deepEqual(
-    await page.$eval('.wp-thread:not(.wp-comment-new)', t => {
+  await becomes(
+    () => page.$eval('.wp-thread:not(.wp-comment-new)', t => {
       const pre = t.querySelector('pre')!
       return [t.scrollWidth <= t.clientWidth, pre.getBoundingClientRect().right <= t.getBoundingClientRect().right]
     }),
@@ -148,12 +152,12 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
         // the replies, not the page's blocks seen (their versions: anchor@hash)
         .filter(id => !id.includes('@')).length === 4 || null,
   )
-  assert.ok(await page.$eval('.wp-comment-badge', b => !b.hasAttribute('data-unread')), 'no dot once read')
+  await becomes(() => page.$eval('.wp-comment-badge', b => !b.hasAttribute('data-unread')), true, 'no dot once read')
   // read stays read across a reload
   await page.reload()
   await page.waitForSelector('.wp-comment-badge')
   await still()
-  assert.ok(await page.locator('[data-pill=unread]').isHidden(), 'no toast for replies read before')
+  await becomes(() => page.locator('[data-pill=unread]').isHidden(), true, 'no toast for replies read before')
   // the pill went to the thread by its anchor, which stays in the address: the reload opens it again
   assert.match(page.url(), /#comment:/)
   await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
@@ -177,10 +181,14 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
         (CSS as any).highlights?.get('wp-comment')?.size === 1,
     ),
   )
-  assert.ok(await page.$eval('.wp-comment-badge', b => !b.hasAttribute('data-detached')), 'the badge is still attached')
+  await becomes(
+    () => page.$eval('.wp-comment-badge', b => !b.hasAttribute('data-detached')),
+    true,
+    'the badge is still attached',
+  )
 
   // forms work next to it
-  assert.ok(await page.$eval('form[name=pick]', f => f.hasAttribute('data-wp-open')))
+  await becomes(() => page.$eval('form[name=pick]', f => f.hasAttribute('data-wp-open')), true)
 
   // a reply goes on Enter too
   await page.fill('.wp-thread-reply textarea', 'thanks')
@@ -224,7 +232,7 @@ test('comments on lines of a diff: tinted lines, a drag over two, and where they
 
   await page.goto(proj.url('q'))
   await page.waitForSelector('pre .line[data-diff]')
-  assert.deepEqual(await page.$$eval('pre .line', ls => ls.map(l => (l as HTMLElement).dataset.diff)), [
+  await becomes(() => page.$$eval('pre .line', ls => ls.map(l => (l as HTMLElement).dataset.diff)), [
     'file',
     'hunk',
     'context',
@@ -234,8 +242,8 @@ test('comments on lines of a diff: tinted lines, a drag over two, and where they
     'context',
   ])
   // the headers read as the file's name and where the hunk starts
-  assert.deepEqual(
-    await page.$$eval('pre .line[data-diff=file], pre .line[data-diff=hunk]', ls => ls.map(l => l.textContent)),
+  await becomes(
+    () => page.$$eval('pre .line[data-diff=file], pre .line[data-diff=hunk]', ls => ls.map(l => l.textContent)),
     ['src/a.ts', ''],
   )
 
@@ -250,15 +258,15 @@ test('comments on lines of a diff: tinted lines, a drag over two, and where they
   const start = (await line('const b = 3').boundingBox())!
   await page.mouse.move(start.x + 40, start.y + start.height / 2)
   await page.mouse.move(from.x + 10, from.y + 10, { steps: 12 })
-  assert.ok(await plus.isVisible(), 'the "+" stays on the way to it')
+  await becomes(() => plus.isVisible(), true, 'the "+" stays on the way to it')
   // or diagonally, from further down the block across other lines: the "+" follows the pointer's
   // height and is there when the pointer arrives
   const below = (await line('export { a }').boundingBox())!
   await page.mouse.move(below.x + 30, below.y + below.height / 2)
   await page.mouse.move(from.x + 10, from.y + 10, { steps: 30 })
-  assert.ok(await plus.isVisible(), 'the "+" stays when the pointer comes diagonally')
-  assert.equal(
-    Math.round((await plus.boundingBox())!.y),
+  await becomes(() => plus.isVisible(), true, 'the "+" stays when the pointer comes diagonally')
+  await becomes(
+    async () => Math.round((await plus.boundingBox())!.y),
     Math.round(from.y),
     'the "+" is for the line at the pointer\'s height',
   )
@@ -285,7 +293,10 @@ test('comments on lines of a diff: tinted lines, a drag over two, and where they
     'its badge',
     async () => (await page.$$eval('.wp-comment-badge:not([data-detached])', b => b.length)) === 1,
   )
-  assert.match((await page.textContent('.wp-thread:not(.wp-comment-new)')) ?? '', /src\/a\.ts:2 – src\/a\.ts:3/)
+  await becomes(
+    async () => /src\/a\.ts:2 – src\/a\.ts:3/.test((await page.textContent('.wp-thread:not(.wp-comment-new)')) ?? ''),
+    true,
+  )
   assert.deepEqual(errors, [], 'no console errors')
 })
 
@@ -456,7 +467,7 @@ test('a long thread opens at its newest message and keeps to it, unless the read
   reply('one more')
   await until('one more', () => thread.locator('.wp-thread-message', { hasText: 'one more' }).count())
   await still()
-  assert.equal(await thread.evaluate(s => s.scrollTop), 0, 'reading back: not moved')
+  await becomes(() => thread.evaluate(s => s.scrollTop), 0, 'reading back: not moved')
   assert.deepEqual(errors, [])
 })
 
@@ -505,5 +516,9 @@ test("a form's prose takes a comment; its text box doesn't", { timeout: 60000 },
     box.select()
   })
   await still()
-  assert.ok(await page.$eval('.wp-comment-start', b => (b as HTMLElement).hidden), 'no Comment button for a text box')
+  await becomes(
+    () => page.$eval('.wp-comment-start', b => (b as HTMLElement).hidden),
+    true,
+    'no Comment button for a text box',
+  )
 })

@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 test(
   'arriving to answer brings a tall form’s start to the top of the view, under the header',
@@ -38,9 +38,9 @@ test(
     )
     assert.ok(Math.abs(top - (nav + 12)) <= 2, `its start at the top, under the header (${top} vs ${nav + 12})`)
     // nothing in it has the focus, and the address is the anchor it was linked by
-    assert.equal(await form.evaluate(f => f.contains(document.activeElement)), false)
+    await becomes(() => form.evaluate(f => f.contains(document.activeElement)), false)
     assert.equal(new URL(page.url()).hash, '#form:tall')
-    assert.equal(await form.evaluate(f => Math.round(f.getBoundingClientRect().top)), Math.round(top))
+    await becomes(() => form.evaluate(f => Math.round(f.getBoundingClientRect().top)), Math.round(top))
     assert.deepEqual(errors, [])
   },
 )
@@ -89,7 +89,7 @@ test(
     assert.ok(Math.abs(top - (nav + 12)) <= 2, `its start under the header (${top} vs ${nav + 12})`)
     // it lands and lights up; nothing in it takes the focus
     await page.waitForTimeout(300)
-    assert.equal(await form.evaluate(f => f.contains(document.activeElement)), false)
+    await becomes(() => form.evaluate(f => f.contains(document.activeElement)), false)
     assert.equal(new URL(page.url()).hash, '#form:first')
     assert.deepEqual(errors, [])
   },
@@ -108,14 +108,14 @@ test('arriving by a form’s anchor keeps the address, lands there, and adds no 
   await page.setViewportSize({ width: 1000, height: 700 })
   await page.goto(proj.url('p') + '#form:ask')
   const length = await page.evaluate(() => history.length)
-  assert.equal(await page.evaluate(() => location.hash), '#form:ask')
+  await becomes(() => page.evaluate(() => location.hash), '#form:ask')
   await until('at the form', () =>
     page.locator('form[name=ask]').evaluate(f => {
       const r = f.getBoundingClientRect()
       return (r.top < innerHeight && r.bottom > 0) || null
     }),
   )
-  assert.equal(await page.evaluate(() => history.length), length, 'no new history entry')
+  await becomes(() => page.evaluate(() => history.length), length, 'no new history entry')
   // a reload with it lands there again
   await page.evaluate(() => scrollTo(0, 0))
   await page.reload()
@@ -125,7 +125,7 @@ test('arriving by a form’s anchor keeps the address, lands there, and adds no 
       return (r.top < innerHeight && r.bottom > 0) || null
     }),
   )
-  assert.equal(await page.evaluate(() => location.hash), '#form:ask')
+  await becomes(() => page.evaluate(() => location.hash), '#form:ask')
   assert.deepEqual(errors, [])
 })
 
@@ -152,12 +152,16 @@ test('the bar’s pills put the anchor of where they went in the URL, in no new 
   const length = await page.evaluate(() => history.length)
   await questions.click()
   await until('the first form', () => page.evaluate(() => location.hash === '#form:first' || null))
-  assert.equal(await page.locator('form[name=first]').evaluate(f => f.contains(document.activeElement)), false, 'no focus in it')
+  await becomes(
+    () => page.locator('form[name=first]').evaluate(f => f.contains(document.activeElement)),
+    false,
+    'no focus in it',
+  )
   await questions.click()
   await until('the second form', () => page.evaluate(() => location.hash === '#form:second' || null))
   await unread.click()
   await until('the message', () => page.evaluate(() => /^#message:./.test(location.hash) || null))
-  assert.equal(await page.evaluate(() => history.length), length, 'no new history entry')
+  await becomes(() => page.evaluate(() => history.length), length, 'no new history entry')
   assert.deepEqual(errors, [])
 })
 
@@ -193,14 +197,14 @@ export default defineConfig({ plugins: [comments()] })
     await page.goto(proj.url(''))
     const pill = page.locator('.wp-board .wp-count-pill[data-kind=unread]')
     // the reply's place is its thread's badge: #comment:<thread id>, not #message:<reply id>
-    assert.equal(new URL((await pill.getAttribute('href'))!, proj.url('')).hash, `#comment:${comment.id}`)
+    await becomes(async () => new URL((await pill.getAttribute('href'))!, proj.url('')).hash, `#comment:${comment.id}`)
     await pill.click()
     await page.waitForURL(u => u.pathname === '/p')
     assert.equal(new URL(page.url()).hash, `#comment:${comment.id}`)
     // arriving opens the thread, in view, the reply in it
     const thread = page.locator('.wp-thread:not(.wp-comment-new)')
     await thread.waitFor({ state: 'visible' })
-    assert.match((await thread.textContent())!, /because/)
+    await becomes(async () => /because/.test((await thread.textContent())!), true)
     const box = await thread.boundingBox()
     assert.ok(box && box.y >= 0 && box.y + box.height <= 700, 'the thread is in view')
     assert.deepEqual(errors, [])

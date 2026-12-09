@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { browser, project, until, type Project } from './project.ts'
+import { becomes, browser, project, until, type Project } from './project.ts'
 
 const say = (proj: Project, page: string, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
@@ -55,13 +55,13 @@ test('a chat in a folded details docks: drawn in the dock, the details still fol
   await open(proj, page, 'p', 'inside')
   const result = await until('drawn', async () => ((await drawn(page)).ok ? true : null))
   assert.ok(result)
-  assert.equal(await page.locator('details:has(.wp-chat-window)').evaluate(d => (d as HTMLDetailsElement).open), false)
-  assert.ok(await page.getByText('Hidden text in the details.').isHidden(), 'the rest of it still hidden')
-  assert.ok(await page.locator('.wp-dock-place').isHidden(), 'its slim bar hidden with its place')
+  await becomes(() => page.locator('details:has(.wp-chat-window)').evaluate(d => (d as HTMLDetailsElement).open), false)
+  await becomes(() => page.getByText('Hidden text in the details.').isHidden(), true, 'the rest of it still hidden')
+  await becomes(() => page.locator('.wp-dock-place').isHidden(), true, 'its slim bar hidden with its place')
   // ✕: back in its folded place, hidden again
   await page.locator(`${DOCKED} .wp-dock-close`).click()
   await until('back', async () => (await page.locator('.wp-chat-window[data-chat=inside]').isHidden()) || null)
-  assert.equal(await page.locator('[data-wp-dock-path]').count(), 0, 'its way unmarked')
+  await becomes(() => page.locator('[data-wp-dock-path]').count(), 0, 'its way unmarked')
   assert.deepEqual(errors, [])
 })
 
@@ -83,14 +83,14 @@ for (const attr of ['', '{same-height}'])
       say(proj, 'p', 'tabbed', 'A message in the second tab.')
       await open(proj, page, 'p', 'tabbed')
       await until('drawn', async () => ((await drawn(page)).ok ? true : null))
-      assert.ok(await page.getByText('The first tab.').isVisible(), 'the first tab still showing')
-      assert.ok(await page.getByText("The second tab's text.").isHidden(), 'the second still hidden')
+      await becomes(() => page.getByText('The first tab.').isVisible(), true, 'the first tab still showing')
+      await becomes(() => page.getByText("The second tab's text.").isHidden(), true, 'the second still hidden')
       // a link to its message: in the dock, the tabs left as they are
       const id = await page.locator(`${DOCKED} .wp-chat-message`).first().getAttribute('data-wp-id')
       await page.evaluate(id => (location.hash = `#message:${id}`), id)
       await page.waitForTimeout(300)
-      assert.ok(await page.getByText('The first tab.').isVisible(), 'no tab switched')
-      assert.ok((await drawn(page)).ok)
+      await becomes(() => page.getByText('The first tab.').isVisible(), true, 'no tab switched')
+      await becomes(async () => (await drawn(page)).ok, true)
       assert.deepEqual(errors, [])
     },
   )
@@ -118,12 +118,18 @@ test("a finished question's chat docks: drawn while its form shows only its card
   await open(proj, page, 'q', 'pick')
   await page.locator('form[name=pick][data-wp-folded]').waitFor({ state: 'attached' })
   await until('drawn', async () => ((await drawn(page)).ok ? true : null))
-  assert.ok(await page.locator('form[name=pick] input[type=radio]').first().isHidden(), 'the question still folded')
-  assert.ok(await page.locator('form[name=pick] .wp-folded').isVisible(), 'its card shows')
-  assert.ok(
-    await page
-      .locator('form[name=pick] .wp-folded-chat [data-wp-docked], form[name=pick] .wp-folded-chat[data-wp-docked]')
-      .count(),
+  await becomes(
+    () => page.locator('form[name=pick] input[type=radio]').first().isHidden(),
+    true,
+    'the question still folded',
+  )
+  await becomes(() => page.locator('form[name=pick] .wp-folded').isVisible(), true, 'its card shows')
+  await becomes(
+    async () =>
+      (await page
+        .locator('form[name=pick] .wp-folded-chat [data-wp-docked], form[name=pick] .wp-folded-chat[data-wp-docked]')
+        .count()) > 0,
+    true,
   )
   assert.deepEqual(errors, [])
 })
@@ -139,8 +145,8 @@ test('a chat whose block is gone docks from its folded place after the page', { 
   await open(proj, page, 'q', 'old')
   await until('drawn', async () => ((await drawn(page)).ok ? true : null))
   const place = page.locator('[data-wp-frame="gone"]')
-  assert.equal(await place.evaluate(d => (d as HTMLDetailsElement).open), false, 'still folded')
-  assert.ok(await page.locator('.wp-chat-gone-remove').isHidden(), 'the rest of it still hidden')
+  await becomes(() => place.evaluate(d => (d as HTMLDetailsElement).open), false, 'still folded')
+  await becomes(() => page.locator('.wp-chat-gone-remove').isHidden(), true, 'the rest of it still hidden')
   assert.deepEqual(errors, [])
 })
 
@@ -164,20 +170,22 @@ test(
     proj.page('p', '# P\n\nA new paragraph above.\n\nFirst, changed.\n\n:::chat{name=talk}\n:::\n\nLast.\n')
     await until('patched', async () => (await page.getByText('A new paragraph above.').count()) || null)
     await page.waitForTimeout(300)
-    assert.equal(
-      await page.evaluate(() => (document.querySelector('[data-wp-docked]') as any)?.__mark),
+    await becomes(
+      () => page.evaluate(() => (document.querySelector('[data-wp-docked]') as any)?.__mark),
       'same',
       'the same element',
     )
-    assert.ok((await drawn(page)).ok, 'still in the dock')
-    assert.equal(await page.locator('.wp-dock-place').count(), 1, 'one slim bar')
-    assert.ok(
-      await page.locator('.wp-dock-place').evaluate(el => el.nextElementSibling?.matches('[data-wp-docked]')),
+    await becomes(async () => (await drawn(page)).ok, true, 'still in the dock')
+    await becomes(() => page.locator('.wp-dock-place').count(), 1, 'one slim bar')
+    await becomes(
+      () => page.locator('.wp-dock-place').evaluate(el => el.nextElementSibling?.matches('[data-wp-docked]')),
+      true,
       'right before the window',
     )
-    assert.equal(await page.locator(`${DOCKED} textarea`).inputValue(), 'a draft')
-    assert.ok(
-      await page.locator(`${DOCKED} textarea`).evaluate(el => el === document.activeElement),
+    await becomes(() => page.locator(`${DOCKED} textarea`).inputValue(), 'a draft')
+    await becomes(
+      () => page.locator(`${DOCKED} textarea`).evaluate(el => el === document.activeElement),
+      true,
       'still typing there',
     )
     // and taken off the page: nothing docked, until it is back
@@ -220,7 +228,7 @@ test('☰ opens above the docked window; its toasts stand above it', { timeout: 
   assert.ok(over.hit, '☰ drawn above the docked window')
   await page.keyboard.press('Escape')
   await outline.waitFor({ state: 'hidden' })
-  assert.ok((await drawn(page)).ok, 'Esc closed ☰, not the dock')
+  await becomes(async () => (await drawn(page)).ok, true, 'Esc closed ☰, not the dock')
   assert.deepEqual(errors, [])
 })
 
@@ -249,6 +257,6 @@ for (const height of ['auto', 'stretch', '300'])
     const y = await page.evaluate(() => scrollY)
     await list.evaluate(el => (el.scrollTop = 0))
     await page.waitForTimeout(100)
-    assert.equal(await page.evaluate(() => scrollY), y, 'the page not scrolled')
+    await becomes(() => page.evaluate(() => scrollY), y, 'the page not scrolled')
     assert.deepEqual(errors, [])
   })

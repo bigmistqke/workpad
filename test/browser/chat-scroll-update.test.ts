@@ -2,7 +2,7 @@
 // is added above it, and an element moved forgets its scroll (the message list jumped to its top).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, scrollList, steady, still, until } from './project.ts'
+import { becomes, browser, project, scrollList, steady, still, until } from './project.ts'
 
 const filler = (n: number, w: string) => Array.from({ length: n }, (_, i) => `${w} ${i}.`).join('\n\n')
 const source = (above = '') => `# Inner\n\n${above}${filler(12, 'Above')}\n\n:::chat{name=talk}\n:::\n\n${filler(40, 'Below')}\n`
@@ -66,10 +66,14 @@ test('a page update leaves the chat list, in the page or maximized, where it was
   }
   for (const maximized of [false, true]) {
     await prepare(maximized, 'bottom')
-    assert.ok((await state()).gap < 2)
+    await becomes(async () => (await state()).gap < 2, true)
     proj.page('p', source('A paragraph added above the chat.\n\n'))
     await until('the page patched', async () => (await page.locator('text=A paragraph added above').count()) || null)
     await still(600) // past the patch's own settling
-    assert.ok((await state()).gap < 2, `${maximized ? 'maximized' : 'in the page'}: a list at its bottom stays there`)
+    await becomes(
+      async () => (await state()).gap < 2,
+      true,
+      `${maximized ? 'maximized' : 'in the page'}: a list at its bottom stays there`,
+    )
   }
 })

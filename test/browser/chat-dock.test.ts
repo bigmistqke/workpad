@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Page } from 'playwright'
-import { browser, project, scrollList, steady, still, until, type Project } from './project.ts'
+import { becomes, browser, project, scrollList, steady, still, until, type Project } from './project.ts'
 
 const SHOTS = process.env.WORKPAD_SHOTS
 
@@ -52,10 +52,10 @@ test(
     await page.goto(proj.url('q'))
     const win = page.locator('form[name=pick] .wp-chat-window')
     await until('its message', () => win.locator('.wp-chat-message').count())
-    assert.equal(await win.getAttribute('data-title'), 'pick')
-    assert.equal(await docked(page), '', 'nothing docked')
+    await becomes(() => win.getAttribute('data-title'), 'pick')
+    await becomes(() => docked(page), '', 'nothing docked')
     const dockButton = win.locator('[data-wp-dock]')
-    assert.equal(await dockButton.getAttribute('aria-pressed'), 'false')
+    await becomes(() => dockButton.getAttribute('aria-pressed'), 'false')
     // an icon, nothing around it; the bar's last icon (the chevron, after it) where the messages below end
     const look = await dockButton.evaluate(el => {
       const s = getComputedStyle(el)
@@ -79,39 +79,43 @@ test(
     await dockButton.click()
     const panel = page.locator(DOCKED)
     await panel.waitFor({ state: 'visible' })
-    assert.equal(await docked(page), 'pick')
-    assert.ok(await win.evaluate((el, was) => el === was, before), 'the same element, no copy')
-    assert.equal(await page.locator('.wp-chat-message').count(), 1, 'its messages drawn once')
-    assert.equal(
-      await panel.locator('.wp-window-name').evaluate(el => getComputedStyle(el, '::before').content),
+    await becomes(() => docked(page), 'pick')
+    await becomes(() => win.evaluate((el, was) => el === was, before), true, 'the same element, no copy')
+    await becomes(() => page.locator('.wp-chat-message').count(), 1, 'its messages drawn once')
+    await becomes(
+      () => panel.locator('.wp-window-name').evaluate(el => getComputedStyle(el, '::before').content),
       '"Which logger?"',
     )
     const place = page.locator('form[name=pick] .wp-dock-place')
-    assert.ok(await place.isVisible(), 'a slim bar in its place')
-    assert.match(await place.innerText(), /in the dock/)
-    assert.equal(await win.getAttribute('data-wp-docked'), '')
+    await becomes(() => place.isVisible(), true, 'a slim bar in its place')
+    await becomes(async () => /in the dock/.test(await place.innerText()), true)
+    await becomes(() => win.getAttribute('data-wp-docked'), '')
     // its bar: ↖ and ✕, not its ↘, its chevron or its maximize button
-    assert.ok(await panel.locator('.wp-dock-goto').isVisible())
-    assert.ok(await panel.locator('.wp-dock-close').isVisible())
-    assert.ok(await dockButton.isHidden())
-    assert.ok(await panel.locator('[data-wp-chat-maximize]').isHidden())
+    await becomes(() => panel.locator('.wp-dock-goto').isVisible(), true)
+    await becomes(() => panel.locator('.wp-dock-close').isVisible(), true)
+    await becomes(() => dockButton.isHidden(), true)
+    await becomes(() => panel.locator('[data-wp-chat-maximize]').isHidden(), true)
     // its scroll stays in it
-    assert.equal(
-      await panel.locator('.wp-chat-messages').evaluate(el => getComputedStyle(el).overscrollBehaviorY),
+    await becomes(
+      () => panel.locator('.wp-chat-messages').evaluate(el => getComputedStyle(el).overscrollBehaviorY),
       'contain',
     )
     // typed and sent from the dock: the window's own box
     await panel.locator('textarea').fill('ok, jq')
     await panel.locator('textarea').press('End')
     await panel.locator('textarea').pressSequentially(' then')
-    assert.ok(await panel.locator('textarea').evaluate(el => el === document.activeElement), 'focus in the dock')
+    await becomes(
+      () => panel.locator('textarea').evaluate(el => el === document.activeElement),
+      true,
+      'focus in the dock',
+    )
     await panel.locator('textarea').press('Enter')
     await until(
       'sent from the dock',
       () => proj.events().find(e => e.data?.text === 'ok, jq then' && e.data.chat === 'pick') ?? null,
     )
     await until('shown', async () => (await win.locator('.wp-chat-message').count()) === 2 || null)
-    assert.equal(await win.locator('textarea').inputValue(), '', 'the box empty')
+    await becomes(() => win.locator('textarea').inputValue(), '', 'the box empty')
     await shoot(page, 'chat-dock-panel')
     // and settles its question from there
     await panel.locator('.wp-chat-settle').click()
@@ -123,24 +127,24 @@ test(
     // question's bar for the chat says so, and brings it back under it
     await page.reload()
     await panel.waitFor({ state: 'visible' })
-    assert.ok(await panel.locator('.wp-chat-message').first().isVisible(), 'drawn, its form folded')
+    await becomes(() => panel.locator('.wp-chat-message').first().isVisible(), true, 'drawn, its form folded')
     await until('lit', async () => (await dockButton.getAttribute('aria-pressed')) === 'true' || null)
     const chatBar = page.locator('form[name=pick][data-wp-folded] .wp-folded-chat')
     await until('in the dock', async () => (await chatBar.locator('.wp-chat-docked-note').isVisible()) || null)
-    assert.ok(await page.locator('.wp-dock-place').isHidden(), 'the card has its own bar for it')
+    await becomes(() => page.locator('.wp-dock-place').isHidden(), true, 'the card has its own bar for it')
     await chatBar.locator('.wp-folded-chat-open').click()
-    assert.equal(await docked(page), '')
+    await becomes(() => docked(page), '')
     await win.locator('textarea').waitFor({ state: 'visible' })
     // docked again, ✕: back, and so after a reload
     await win.locator('[data-wp-dock]').click()
     await panel.waitFor({ state: 'visible' })
     await panel.locator('.wp-dock-close').click()
-    assert.equal(await docked(page), '')
-    assert.equal(await dockButton.getAttribute('aria-pressed'), 'false')
+    await becomes(() => docked(page), '')
+    await becomes(() => dockButton.getAttribute('aria-pressed'), 'false')
     await page.reload()
     await win.locator('.wp-chat-message').first().waitFor({ state: 'attached' })
     await still()
-    assert.equal(await docked(page), '')
+    await becomes(() => docked(page), '')
     assert.deepEqual(errors, [])
   },
 )
@@ -165,7 +169,7 @@ test('↖ in the docked window takes the chat back to the page and goes to it; i
   await panel.waitFor({ state: 'visible' })
   const size = (sel: string) =>
     page.locator(sel).first().evaluate(el => Math.round(el.querySelector('svg')!.getBoundingClientRect().width))
-  assert.equal(await size(`${DOCKED} .wp-dock-close`), 15, 'the ✕ as large as the maximize icon')
+  await becomes(() => size(`${DOCKED} .wp-dock-close`), 15, 'the ✕ as large as the maximize icon')
   // read far down the page, then ↖: out of the dock, the chat in view below the header
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await steady('the page scrolled down', () => page.evaluate(() => scrollY))
@@ -195,7 +199,7 @@ test(
     await page.goto(`${proj.url('p')}?dock=chat:older`)
     const panel = page.locator(DOCKED)
     await panel.waitFor({ state: 'visible' })
-    assert.equal(await docked(page), 'older', 'the kept one')
+    await becomes(() => docked(page), 'older', 'the kept one')
     // at the bottom right of the window, above the bar
     const box = await page.evaluate(() => {
       const r = document.querySelector('[data-wp-docked]:popover-open')!.getBoundingClientRect()
@@ -210,35 +214,35 @@ test(
     say(proj, 'p', 'newer', 'and more')
     const newer = page.locator('.wp-chat-window[data-chat=newer] > .wp-window-bar')
     await until('counted', async () => (await newer.locator('.wp-unread-badge').textContent()) === '2' || null)
-    assert.equal(await docked(page), 'older', 'nothing docked by itself')
+    await becomes(() => docked(page), 'older', 'nothing docked by itself')
     // its window's bar: the chevron that folds it, then the badge, the number alone, left of ↘ and its maximize button
     // (the buttons copied in, ↘, laid out as the bar's own)
     const laidOut = (bar: Element) =>
       [...bar.children].flatMap(c => (c.matches('.wp-window-buttons') ? [...c.children] : [c])).map(c => c.className)
-    assert.deepEqual(await newer.evaluate(laidOut), [
+    await becomes(() => newer.evaluate(laidOut), [
       'wp-window-button wp-window-fold',
       'wp-window-name',
       'wp-unread-badge',
       'wp-window-button',
       'wp-window-button',
     ])
-    assert.equal((await newer.innerText()).replace(/\s+/g, ''), 'newer2', 'no count, no "new"')
+    await becomes(async () => (await newer.innerText()).replace(/\s+/g, ''), 'newer2', 'no count, no "new"')
 
     // docking the other: it takes the place of the first, which is back where it is
     await page.setViewportSize({ width: 1000, height: 700 })
     await newer.locator('[data-wp-dock]').click()
     await until('replaced', async () => (await docked(page)) === 'newer' || null)
-    assert.ok(await page.locator('.wp-chat-window[data-chat=older] .wp-chat-home').isVisible())
-    assert.equal(await page.locator('.wp-chat-window[data-wp-docked]').count(), 1)
+    await becomes(() => page.locator('.wp-chat-window[data-chat=older] .wp-chat-home').isVisible(), true)
+    await becomes(() => page.locator('.wp-chat-window[data-wp-docked]').count(), 1)
     // read in the dock, its badge goes
     await until('read', async () => (await newer.locator('.wp-unread-badge').count()) === 0 || null)
     // neither Esc nor a click outside puts it back: it stays while the reader reads on
     await page.keyboard.press('Escape')
     await page.mouse.click(200, 100)
-    assert.equal(await docked(page), 'newer')
+    await becomes(() => docked(page), 'newer')
     // the slim bar in its place does
     await page.locator('.wp-dock-place').click({ position: { x: 20, y: 10 } })
-    assert.equal(await docked(page), '')
+    await becomes(() => docked(page), '')
     assert.deepEqual(errors, [])
   },
 )
@@ -255,14 +259,14 @@ test('a chat window shows every message', { timeout: 60000 }, async t => {
   await page.goto(proj.url('p'))
   const win = page.locator('.wp-chat-window[data-chat=talk]')
   await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 12 || null)
-  assert.equal(await win.locator('.wp-chat-home .wp-chat-message:visible').count(), 12, 'all of them')
-  assert.equal(await page.locator('.wp-chat-earlier').count(), 0, 'no "n earlier"')
+  await becomes(() => win.locator('.wp-chat-home .wp-chat-message:visible').count(), 12, 'all of them')
+  await becomes(() => page.locator('.wp-chat-earlier').count(), 0, 'no "n earlier"')
   say(proj, 'p', 'talk', 'Message 12: one more.')
   await until(
     'thirteen',
     async () => (await win.locator('.wp-chat-home .wp-chat-message:visible').count()) === 13 || null,
   )
-  assert.equal(await docked(page), '', 'nothing docked')
+  await becomes(() => docked(page), '', 'nothing docked')
   assert.deepEqual(errors, [])
 })
 
@@ -305,7 +309,7 @@ test(
     await page.goto(`${proj.url('p')}?dock=chat:talk`)
     const pill = page.locator('#wp-bar [data-pill=unread]')
     await pill.waitFor({ state: 'visible' })
-    assert.equal(await pill.getAttribute('aria-label'), 'unread: 14')
+    await becomes(() => pill.getAttribute('aria-label'), 'unread: 14')
     const scroll0 = await page.evaluate(() => scrollY)
     await pill.click()
     // the first: in the dock, at it, lit, and the page where it was
@@ -318,7 +322,7 @@ test(
       }),
     )
     assert.ok(first.lit, 'lit up')
-    assert.equal(await page.evaluate(() => scrollY), scroll0, 'the page not scrolled')
+    await becomes(() => page.evaluate(() => scrollY), scroll0, 'the page not scrolled')
 
     // a link to a message of a chat not docked: where it is, nothing docked besides
     const sideMessage = say(proj, 'p', 'side', 'A message in the other chat.')
@@ -331,7 +335,7 @@ test(
         return (r.top >= 0 && r.bottom <= innerHeight) || null
       }, sideMessage.id),
     )
-    assert.equal(await docked(page), 'talk', 'still the one docked')
+    await becomes(() => docked(page), 'talk', 'still the one docked')
     assert.deepEqual(errors, [])
   },
 )
@@ -360,7 +364,7 @@ test('the dock opens at the newest message and keeps to it, unless the reader sc
   say(proj, 'q', 'pick', 'one more')
   await until('one more', () => page.locator(`${DOCKED} .wp-chat-message`, { hasText: 'one more' }).count())
   await still()
-  assert.equal(await scroller.evaluate(s => s.scrollTop), 0, 'reading back: not moved')
+  await becomes(() => scroller.evaluate(s => s.scrollTop), 0, 'reading back: not moved')
   assert.deepEqual(errors, [])
 })
 
@@ -384,13 +388,13 @@ test('a ↘ pressed before the dock plugin has mounted docks the chat once it ha
   const win = page.locator('.wp-chat-window').first()
   await until('its message', () => win.locator('.wp-chat-message').count())
   await win.locator('[data-wp-dock]').click()
-  assert.equal(await docked(page), '', 'nothing to dock it yet')
+  await becomes(() => docked(page), '', 'nothing to dock it yet')
   release()
   await page.locator(DOCKED).waitFor({ state: 'visible' })
-  assert.equal(await docked(page), 'early')
+  await becomes(() => docked(page), 'early')
   assert.ok(page.url().includes('dock=chat:early'), 'in the address')
   // mounted: a press undocks, it does not dock twice
   await page.locator(DOCKED).locator('.wp-dock-close').click()
-  assert.equal(await docked(page), '')
+  await becomes(() => docked(page), '')
   assert.deepEqual(errors, [])
 })

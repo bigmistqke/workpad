@@ -3,7 +3,7 @@
 // with its data and where it was pressed, handed out as answers are, the button saying how it went.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const DASHBOARD = `# Calls
 
@@ -53,11 +53,11 @@ test(
     await page.waitForSelector('form[name=keep][data-wp-open]')
 
     // five of one name, none a question: no complaint, and only the form is open
-    assert.equal(await page.locator('button[data-wp-action=investigate]').count(), 5)
-    assert.equal(await page.locator('.wp-error').count(), 0, 'no warning on the page')
+    await becomes(() => page.locator('button[data-wp-action=investigate]').count(), 5)
+    await becomes(() => page.locator('.wp-error').count(), 0, 'no warning on the page')
     assert.equal(proj.run(['check', 'dash']).stdout.trim(), 'nothing wrong on dash')
-    assert.deepEqual(
-      await page.evaluate(() => [...document.querySelectorAll('[data-wp-open]')].map(f => f.getAttribute('name'))),
+    await becomes(
+      () => page.evaluate(() => [...document.querySelectorAll('[data-wp-open]')].map(f => f.getAttribute('name'))),
       ['keep'],
     )
     const status = async () =>

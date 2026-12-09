@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { createHub } from '../../src/hub.ts'
-import { browser, until } from './project.ts'
+import { becomes, browser, until } from './project.ts'
 
 // a parked form beside the question: set aside, it waits for no one, so the page counts one open
 const QUESTION = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n\n:::form[Later]{name=later chat=false parked}\n:button[Start it]\n:::\n`
@@ -63,8 +63,8 @@ test(
     await tab.goto(`${base}/`)
 
     // no heading: the switch and the search start right under the page's top bar, which names it
-    assert.equal(await tab.locator('#wp-main h1').count(), 0)
-    assert.equal((await tab.textContent('.wp-nav'))?.includes('workpad'), true)
+    await becomes(() => tab.locator('#wp-main h1').count(), 0)
+    await becomes(async () => (await tab.textContent('.wp-nav'))?.includes('workpad'), true)
     const navBottom = await tab.locator('.wp-nav').evaluate(el => el.getBoundingClientRect().bottom)
     const barTop = await tab.locator('.wp-board-bar').evaluate(el => el.getBoundingClientRect().top)
     assert.ok(
@@ -109,14 +109,17 @@ test(
     assert.deepEqual(state[0]!.cards, ['Plan @ jobs › asks'])
     assert.ok(state[0]!.waits, 'the column of what waits is marked')
     // what the column holds, said on hover
-    assert.match((await tab.getAttribute('.wp-board-active > .wp-window-bar', 'title'))!, /changed in the last 3 hours/)
+    await becomes(
+      async () => /changed in the last 3 hours/.test((await tab.getAttribute('.wp-board-active > .wp-window-bar', 'title'))!),
+      true,
+    )
     // what waits on a page: a pill per kind at the top right, its icon and count, said in full on
     // hover, linked to the first of its kind on the page
     const badge = '.wp-board-waiting .wp-board-card .wp-count-pill[data-kind=question]'
-    assert.equal(await tab.textContent(badge), '1')
-    assert.equal(await tab.getAttribute(badge, 'title'), '1 question waiting for you')
-    assert.equal(await tab.getAttribute(badge, 'href'), '/box/jobs/asks/plan#form:pick')
-    assert.equal(await tab.locator('.wp-board-waiting .wp-board-card .wp-count-pill svg').count(), 1)
+    await becomes(() => tab.textContent(badge), '1')
+    await becomes(() => tab.getAttribute(badge, 'title'), '1 question waiting for you')
+    await becomes(() => tab.getAttribute(badge, 'href'), '/box/jobs/asks/plan#form:pick')
+    await becomes(() => tab.locator('.wp-board-waiting .wp-board-card .wp-count-pill svg').count(), 1)
     // soft: the colour as its text over a tint of it; hovered, a link pill fills (the page's colour as its text)
     const look = () =>
       tab.$eval(badge, el => {
@@ -130,10 +133,13 @@ test(
       return hovered.background === soft.color && hovered.color !== soft.color || null
     })
     // its age, short and muted; the rows ruled apart, no box of their own
-    assert.match((await tab.textContent('.wp-board-waiting .wp-board-when'))!, /^updated (1h|\d+m) ago$/)
-    assert.match(
-      (await tab.textContent('.wp-board-quiet .wp-board-card:last-child .wp-board-when'))!,
-      /^updated \d+h ago$/,
+    await becomes(
+      async () => /^updated (1h|\d+m) ago$/.test((await tab.textContent('.wp-board-waiting .wp-board-when'))!),
+      true,
+    )
+    await becomes(
+      async () => /^updated \d+h ago$/.test((await tab.textContent('.wp-board-quiet .wp-board-card:last-child .wp-board-when'))!),
+      true,
     )
     const rows = await tab.$$eval('.wp-board[data-board=state] .wp-board-quiet .wp-board-card', lis =>
       lis.map(li => {
@@ -164,19 +170,20 @@ test(
     assert.deepEqual(state[2]!.cards.slice(0, 2), ['Old report @ jobs › old', 'More 1 @ jobs › more-1'])
     assert.equal(state[2]!.cards.length, 7)
     // the projects without pages: one folded column, their names inside
-    assert.equal(await tab.isVisible('.wp-board[data-board=state] .wp-board-empty li'), false)
+    await becomes(() => tab.isVisible('.wp-board[data-board=state] .wp-board-empty li'), false)
     await tab.click('.wp-board[data-board=state] .wp-board-empty summary')
-    assert.deepEqual(
-      await tab.$$eval('.wp-board[data-board=state] .wp-board-empty li', lis => lis.map(l => l.textContent)),
+    await becomes(
+      () => tab.$$eval('.wp-board[data-board=state] .wp-board-empty li', lis => lis.map(l => l.textContent)),
       ['worktrees › docs-only', 'worktrees › empty-a', 'worktrees › empty-b'],
     )
 
     // the switch: a column per project, the one changed last first, what waits in its header
     await tab.click('button[data-wp-board=project]')
-    assert.equal(await tab.getAttribute('button[data-wp-board=project]', 'aria-pressed'), 'true')
+    await becomes(() => tab.getAttribute('button[data-wp-board=project]', 'aria-pressed'), 'true')
     assert.match(tab.url(), /\?columns=project$/)
-    assert.ok(
-      (await columns('state')).every(c => !c.visible),
+    await becomes(
+      async () => (await columns('state')).every(c => !c.visible),
+      true,
       'the columns by state are hidden',
     )
     let projects = await columns('project')
@@ -195,11 +202,11 @@ test(
     // the column of a project with only documents: its files aren't in the overview (a checkout can
     // hold thousands); opening the fold lists them, each a link to it
     const docsFold = '.wp-board[data-board=project] .wp-board-docs .wp-folded-documents'
-    assert.equal(await tab.$$eval(`${docsFold} .wp-index a`, as => as.length), 0, 'not listed while rendering')
+    await becomes(() => tab.$$eval(`${docsFold} .wp-index a`, as => as.length), 0, 'not listed while rendering')
     await tab.click(`${docsFold} summary`)
     await until('the files listed', () => tab.$(`${docsFold} .wp-index a`))
-    assert.deepEqual(await tab.$$eval(`${docsFold} .wp-index a`, as => as.map(a => a.textContent)), ['Docs only'])
-    assert.equal(await tab.textContent(`${docsFold} > summary .wp-meta`), '1')
+    await becomes(() => tab.$$eval(`${docsFold} .wp-index a`, as => as.map(a => a.textContent)), ['Docs only'])
+    await becomes(() => tab.textContent(`${docsFold} > summary .wp-meta`), '1')
     assert.deepEqual(projects[1]!.cards, ['Plan @ ', 'Asks notes @ '])
     assert.deepEqual(projects[1]!.counts, ['1'])
     assert.equal(projects[1]!.state, '2 pages')
@@ -224,30 +231,30 @@ test(
       projects.filter(c => c.visible).map(c => c.title),
       ['jobs › asks'],
     )
-    assert.deepEqual(
-      await tab.$$eval('.wp-board[data-board=project] .wp-board-card:not([hidden]) .wp-board-title', as =>
+    await becomes(
+      () => tab.$$eval('.wp-board[data-board=project] .wp-board-card:not([hidden]) .wp-board-title', as =>
         as.map(a => a.textContent),
       ),
       ['Plan'],
     )
     await tab.fill('.wp-board-search', 'empty-b')
-    assert.equal(
-      await tab.isVisible('.wp-board[data-board=project] .wp-board-empty li:not([hidden])'),
+    await becomes(
+      () => tab.isVisible('.wp-board[data-board=project] .wp-board-empty li:not([hidden])'),
       true,
       'the fold opened',
     )
     await tab.fill('.wp-board-search', 'nothing like this')
-    assert.equal(await tab.isVisible('.wp-board-nomatch'), true)
+    await becomes(() => tab.isVisible('.wp-board-nomatch'), true)
     await tab.press('.wp-board-search', 'Escape')
     assert.doesNotMatch(tab.url(), /[?&]q=/)
-    assert.equal(await tab.isVisible('.wp-board-nomatch'), false)
+    await becomes(() => tab.isVisible('.wp-board-nomatch'), false)
     projects = await columns('project')
     assert.ok(
       projects.every(c => c.visible),
       'all back',
     )
-    assert.equal(
-      await tab.isVisible('.wp-board[data-board=project] .wp-board-empty li'),
+    await becomes(
+      () => tab.isVisible('.wp-board[data-board=project] .wp-board-empty li'),
       false,
       'the fold closed again',
     )
@@ -272,18 +279,18 @@ test(
       projects.every(c => c.visible),
       'still by project after the update',
     )
-    assert.equal(await tab.getAttribute('button[data-wp-board=project]', 'aria-pressed'), 'true')
+    await becomes(() => tab.getAttribute('button[data-wp-board=project]', 'aria-pressed'), 'true')
     state = await columns('state')
     assert.deepEqual(state[1]!.cards[0], 'Fresh one @ jobs › old')
 
     // the view is the address's alone: the bare address shows the columns by state
     await tab.goto(`${base}/`)
-    assert.ok((await columns('state')).every(c => c.visible))
+    await becomes(async () => (await columns('state')).every(c => c.visible), true)
     await tab.goto(`${base}/?columns=project`)
-    assert.ok((await columns('project')).every(c => c.visible))
+    await becomes(async () => (await columns('project')).every(c => c.visible), true)
     await tab.click('button[data-wp-board=state]')
     assert.equal(new URL(tab.url()).search, '')
-    assert.ok((await columns('state')).every(c => c.visible))
+    await becomes(async () => (await columns('state')).every(c => c.visible), true)
     assert.deepEqual(errors, [])
   },
 )

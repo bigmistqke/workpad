@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Locator, Page } from 'playwright'
-import { browser, project, until, type Project } from './project.ts'
+import { becomes, browser, project, until, type Project } from './project.ts'
 
 const filler = Array.from({ length: 30 }, (_, i) => `Paragraph ${i} of the page.`).join('\n\n')
 const PAGE = `# P\n\n${filler}\n\n:::chat{name=talk height=auto}\n:::\n\n${filler}\n\n:::chat{name=glimpse}\n:::\n\n${filler}\n`
@@ -55,24 +55,24 @@ test('a chat of height=auto grows with its messages and the page scrolls it', { 
 
   // the page stays at its top: neither grown chat took it to its newest message
   await page.waitForTimeout(500)
-  assert.equal(await page.evaluate(() => scrollY), 0, 'the page was not moved')
+  await becomes(() => page.evaluate(() => scrollY), 0, 'the page was not moved')
 
   // grown, both the block and the page's own: no max height, no scroll of their own, no maximize
   // button and no hint
   for (const win of [grown, pageChat]) {
-    assert.equal(await win.getAttribute('data-wp-height'), 'auto')
-    assert.deepEqual(await style(win), { maxHeight: 'none', overflowY: 'visible', scrolls: false })
-    assert.equal(await win.locator('[data-wp-chat-maximize]').count(), 0, 'no maximize button')
-    assert.equal(await win.locator('[data-wp-dock]').count(), 1, 'it still docks')
-    assert.equal(await win.locator(':scope > .wp-window-bar > [data-wp-unfold]').count(), 1, 'it still folds')
+    await becomes(() => win.getAttribute('data-wp-height'), 'auto')
+    await becomes(() => style(win), { maxHeight: 'none', overflowY: 'visible', scrolls: false })
+    await becomes(() => win.locator('[data-wp-chat-maximize]').count(), 0, 'no maximize button')
+    await becomes(() => win.locator('[data-wp-dock]').count(), 1, 'it still docks')
+    await becomes(() => win.locator(':scope > .wp-window-bar > [data-wp-unfold]').count(), 1, 'it still folds')
   }
   // a chat without a height: its glimpse, scrolled only once maximized, and its maximize button
-  assert.equal(await glimpse.getAttribute('data-wp-height'), null)
+  await becomes(() => glimpse.getAttribute('data-wp-height'), null)
   const g = await style(glimpse)
   assert.notEqual(g.maxHeight, 'none')
   assert.equal(g.overflowY, 'hidden')
   assert.equal(g.scrolls, true)
-  assert.equal(await glimpse.locator('[data-wp-chat-maximize]').count(), 1)
+  await becomes(() => glimpse.locator('[data-wp-chat-maximize]').count(), 1)
 
   // reading: the page chat's first message is not read until the page brings it into view, and its
   // last not until then either
@@ -84,7 +84,7 @@ test('a chat of height=auto grows with its messages and the page scrolls it', { 
   }, own[0]!.id)
   await until('the first read', () => (readIds(proj).has(own[0]!.id) ? true : null))
   assert.equal(readIds(proj).has(own[24]!.id), false, 'the last, below the view: unread')
-  assert.equal(await inView(page, own[24]!.id), false)
+  await becomes(() => inView(page, own[24]!.id), false)
 
   // its ↓: the chat's end is below the view, so it shows, and takes the page down there
   const latest = pageChat.locator('.wp-chat-latest')
@@ -99,7 +99,7 @@ test('a chat of height=auto grows with its messages and the page scrolls it', { 
   const over = (await grown.locator('.wp-chat-message').nth(5).boundingBox())!
   await page.mouse.move(over.x + 20, over.y + 5)
   await page.waitForTimeout(100)
-  assert.equal(await grown.getAttribute('data-wp-scroll-hint'), null, 'no hint')
+  await becomes(() => grown.getAttribute('data-wp-scroll-hint'), null, 'no hint')
   const y0 = await page.evaluate(() => scrollY)
   await page.keyboard.down('Alt')
   await page.mouse.wheel(0, 200)
@@ -123,7 +123,7 @@ test('a chat of height=auto grows with its messages and the page scrolls it', { 
   await page.locator('[data-wp-docked]:popover-open').waitFor()
   const panel = page.locator('[data-wp-docked]:popover-open .wp-chat-messages')
   await until('all in the dock', async () => (await page.locator('[data-wp-docked]:popover-open .wp-chat-message').count()) === 25 || null)
-  assert.equal(await panel.evaluate(el => el.scrollHeight > el.clientHeight + 1), true, 'it scrolls in the dock')
+  await becomes(() => panel.evaluate(el => el.scrollHeight > el.clientHeight + 1), true, 'it scrolls in the dock')
   assert.deepEqual(errors, [])
 })
 
@@ -148,7 +148,7 @@ test('height=stretch fills the view, its box in view; a length is that box', { t
 
   // stretched: brought under the page's header, it reaches down to above the page's bar, its box
   // at its foot in the view, and its messages scroll in it under the plain wheel
-  assert.equal(await full.getAttribute('data-wp-height'), 'stretch')
+  await becomes(() => full.getAttribute('data-wp-height'), 'stretch')
   await page.evaluate(() => {
     const win = document.querySelector('.wp-chat-window[data-chat=full]')!
     const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wp-nav-height')) || 0
@@ -168,8 +168,8 @@ test('height=stretch fills the view, its box in view; a length is that box', { t
   assert.ok(geometry.input <= geometry.barTop, `its box in view: ${g}`)
   // its messages more than it holds: waited for, as the last ones may still be laying out
   await until('its list overflows', async () => (await style(full)).scrolls || null, 10000)
-  assert.equal((await style(full)).overflowY, 'auto')
-  assert.equal(await full.locator('[data-wp-chat-maximize]').count(), 0, 'nothing to maximize')
+  await becomes(async () => (await style(full)).overflowY, 'auto')
+  await becomes(() => full.locator('[data-wp-chat-maximize]').count(), 0, 'nothing to maximize')
   const at = await list(full).evaluate(el => el.scrollTop)
   const over = (await list(full).boundingBox())!
   await page.mouse.move(over.x + over.width / 2, over.y + over.height / 2)
@@ -186,13 +186,13 @@ test('height=stretch fills the view, its box in view; a length is that box', { t
     [box, 300],
     [rem, 320],
   ] as const) {
-    assert.equal(await win.getAttribute('data-wp-height'), 'box')
+    await becomes(() => win.getAttribute('data-wp-height'), 'box')
     const height = await win.evaluate(el => el.getBoundingClientRect().height)
     assert.ok(Math.abs(height - px) <= 1, `${px}px tall: ${height}`)
     const s = await style(win)
     assert.equal(s.overflowY, 'hidden')
     assert.equal(s.scrolls, true)
-    assert.equal(await win.locator('[data-wp-chat-maximize]').count(), 1)
+    await becomes(() => win.locator('[data-wp-chat-maximize]').count(), 1)
   }
   // folded, a box is its bar alone
   await box.locator(':scope > .wp-window-bar').click()
@@ -227,8 +227,8 @@ test("the page's own chat at its end grows; written elsewhere it keeps its glimp
     await page.goto(proj.url(p))
     const win = page.locator('.wp-chat-window[data-chat=page]')
     await until('its messages', async () => (await win.locator('.wp-chat-message').count()) === 25 || null)
-    assert.equal(await win.count(), 1, `${p}: one page chat`)
-    assert.equal(await win.getAttribute('data-wp-height'), height, p)
+    await becomes(() => win.count(), 1, `${p}: one page chat`)
+    await becomes(() => win.getAttribute('data-wp-height'), height, p)
     const s = await style(win)
     assert.equal(s.scrolls, height === null, `${p}: ${JSON.stringify(s)}`)
   }

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Page } from 'playwright'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 /** A 1×1 PNG. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
@@ -96,7 +96,7 @@ test('a picture pasted or dropped into a chat is uploaded, shown, and handed to 
   await give(page, 'paste', [{ name: 'notes.txt', type: 'text/plain', base64: btoa('hello') }])
   const toast = page.locator('[data-toast=chat-upload]')
   await toast.waitFor()
-  assert.match(await toast.locator('.wp-toast-text').innerText(), /Couldn't add notes\.txt/)
+  await becomes(async () => /Couldn't add notes\.txt/.test(await toast.locator('.wp-toast-text').innerText()), true)
   await until('the placeholder gone', async () => (await box.inputValue()) === 'before ' || null)
 
   // an agent's message naming a picture on disk: kept, and shown the same

@@ -1,7 +1,7 @@
 // Open details: their summaries stick below the header, and nested ones stack below their parents'.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, steady } from './project.ts'
+import { becomes, browser, project, steady } from './project.ts'
 
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
 const PAGE = `# Details\n\n::::details[Outer]{open}\n${filler(10, 'Outer text')}\n\n:::details[Inner]{open}\n${filler(80, 'Inner text')}\n:::\n\n${filler(40, 'More outer')}\n::::\n\n${filler(40, 'After')}\n`
@@ -23,29 +23,29 @@ test('an open details keeps its summary at the top, and a nested one stacks belo
   await page.locator('text=Inner text 40.').scrollIntoViewIfNeeded()
   await page.evaluate(() => scrollBy(0, 200))
   await steady('the page scrolled', () => page.evaluate(() => scrollY))
-  assert.ok(
-    Math.abs((await page.locator(outer).evaluate(el => el.closest('summary')!.getBoundingClientRect().top)) - nav) <
-      1.5,
+  await becomes(
+    async () => Math.abs((await page.locator(outer).evaluate(el => el.closest('summary')!.getBoundingClientRect().top)) - nav) <
+      1.5, true,
     'the outer one under the header',
   )
-  assert.ok(
-    Math.abs(
+  await becomes(
+    async () => Math.abs(
       (await page.locator(inner).evaluate(el => el.closest('summary')!.getBoundingClientRect().top)) -
         (nav + outerHeight),
-    ) < 1.5,
+    ) < 1.5, true,
     'the inner one under the outer',
   )
 
   // past the inner details, in the outer one: only the outer one sticks
   await page.locator('text=More outer 30.').scrollIntoViewIfNeeded()
   await steady('the page scrolled', () => page.evaluate(() => scrollY))
-  assert.ok(
-    Math.abs((await page.locator(outer).evaluate(el => el.closest('summary')!.getBoundingClientRect().top)) - nav) <
-      1.5,
+  await becomes(
+    async () => Math.abs((await page.locator(outer).evaluate(el => el.closest('summary')!.getBoundingClientRect().top)) - nav) <
+      1.5, true,
   )
-  assert.ok(
-    (await page.locator(inner).evaluate(el => el.closest('summary')!.getBoundingClientRect().bottom)) <
-      nav + outerHeight + 1,
+  await becomes(
+    async () => (await page.locator(inner).evaluate(el => el.closest('summary')!.getBoundingClientRect().bottom)) <
+      nav + outerHeight + 1, true,
     'the inner one went up with its details',
   )
 
@@ -54,7 +54,7 @@ test('an open details keeps its summary at the top, and a nested one stacks belo
   await page.locator(outer).click()
   await steady('the page scrolled back', () => page.evaluate(() => scrollY))
   const summaryTop = await page.locator(outer).evaluate(el => el.closest('summary')!.getBoundingClientRect().top)
-  assert.ok(await page.locator(outer).evaluate(el => !el.closest('details')!.open), 'closed')
+  await becomes(() => page.locator(outer).evaluate(el => !el.closest('details')!.open), true, 'closed')
   assert.ok(Math.abs(summaryTop - nav) < 1.5, `the title is where it was stuck (${summaryTop} vs ${nav})`)
   assert.deepEqual(errors, [])
 })

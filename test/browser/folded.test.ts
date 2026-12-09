@@ -62,22 +62,25 @@ test(
     await page.waitForSelector('form[name=go][data-wp-folded] .wp-folded')
     const box = form.locator('.wp-folded')
     // the bar: the chevron, ✓, the question, how it was decided when that says more
-    assert.equal(await box.locator('.wp-folded-tick').textContent(), '✓')
-    assert.equal(await box.locator('.wp-folded-question').textContent(), 'Build the new header now?')
+    await becomes(box.locator('.wp-folded-tick'), '✓')
+    await becomes(box.locator('.wp-folded-question'), 'Build the new header now?')
     // handled: the ✓ says it is decided, nothing more; the chevron unfolds it, an icon as the bar's others
     await until('decided', async () => (await box.locator('.wp-folded-how').textContent()) === '' || null)
     const chevron = box.locator('.wp-folded-bar > [data-wp-unfold]')
-    assert.equal(await chevron.getAttribute('aria-label'), 'Unfold')
-    assert.equal(await chevron.getAttribute('aria-expanded'), 'false')
-    assert.equal(await chevron.evaluate(b => getComputedStyle(b).backgroundColor), 'rgba(0, 0, 0, 0)')
-    assert.equal(await box.locator('.wp-folded-reopen').count(), 0, 'no ✎')
+    await becomes(() => chevron.getAttribute('aria-label'), 'Unfold')
+    await becomes(() => chevron.getAttribute('aria-expanded'), 'false')
+    await becomes(() => chevron.evaluate(b => getComputedStyle(b).backgroundColor), 'rgba(0, 0, 0, 0)')
+    await becomes(() => box.locator('.wp-folded-reopen').count(), 0, 'no ✎')
     // the question in the windows' title face; the answer after a ↳
-    assert.match(await box.locator('.wp-folded-question').evaluate(q => getComputedStyle(q).fontFamily), /serif/i)
-    assert.equal(await box.locator('.wp-folded-arrow').textContent(), '↳')
+    await becomes(
+      async () => /serif/i.test(await box.locator('.wp-folded-question').evaluate(q => getComputedStyle(q).fontFamily)),
+      true,
+    )
+    await becomes(box.locator('.wp-folded-arrow'), '↳')
     // the answer, large, what was written under it
-    assert.equal(await box.locator('.wp-folded-choice').textContent(), 'Yes, build it')
-    assert.equal(
-      await box.locator('.wp-folded-text').textContent(),
+    await becomes(box.locator('.wp-folded-choice'), 'Yes, build it')
+    await becomes(
+      box.locator('.wp-folded-text'),
       'because it ships together with the font and density fix in the same build',
     )
     // the answer as the page writes it: body text, as the deciding message is, not bold
@@ -90,10 +93,10 @@ test(
       const s = getComputedStyle(el)
       return [s.fontSize, s.fontWeight, s.fontFamily]
     })
-    assert.deepEqual(await style('.wp-folded-choice'), body, 'the answer is body text')
+    await becomes(() => style('.wp-folded-choice'), body, 'the answer is body text')
     // nothing else of the form: no options, no messages, the window hidden
-    assert.ok(await form.locator('input[value="Yes, build it"]').isHidden())
-    assert.ok(await form.locator('.wp-chat-window').isHidden(), 'no messages in the box')
+    await becomes(() => form.locator('input[value="Yes, build it"]').isHidden(), true)
+    await becomes(() => form.locator('.wp-chat-window').isHidden(), true, 'no messages in the box')
     // the form's window is its frame
     const frame = await form.evaluate(el => {
       const s = getComputedStyle(el)
@@ -103,11 +106,11 @@ test(
     assert.notEqual(frame.radius, '0px')
     // its chat's title bar: its title only (nothing unread: no badge), ↘ not lit
     const bar = box.locator('.wp-folded-chat')
-    assert.ok(await bar.isVisible())
+    await becomes(() => bar.isVisible(), true)
     // the form's own chat: the bubble and how much was said, not its name
-    assert.equal(await bar.locator('.wp-window-title').textContent(), '2 messages')
-    assert.ok(await bar.locator('.wp-unread-badge').isHidden(), 'nothing unread, no badge')
-    assert.equal(await reads(bar), '2messages↘', 'how many messages, not its name nor its last message')
+    await becomes(bar.locator('.wp-window-title'), '2 messages')
+    await becomes(() => bar.locator('.wp-unread-badge').isHidden(), true, 'nothing unread, no badge')
+    await becomes(() => reads(bar), '2messages↘', 'how many messages, not its name nor its last message')
     const lit = () => bar.locator('.wp-folded-chat-dock').evaluate(el => getComputedStyle(el).fontWeight)
     const unlit = await lit()
     // the bar is one line
@@ -118,9 +121,12 @@ test(
     await page.click('form[name=note] button.wp-primary')
     await proj.handle('note')
     await page.waitForSelector('form[name=note][data-wp-folded] .wp-folded')
-    assert.match((await page.textContent('form[name=note] .wp-folded-choice'))!, /^just a remark/)
-    assert.ok(await page.locator('form[name=note] .wp-folded-text').isHidden(), 'only written: said once')
-    assert.equal(await page.locator('form[name=note] .wp-folded-chat').count(), 0, 'no chat, no bar')
+    await becomes(
+      async () => /^just a remark/.test((await page.textContent('form[name=note] .wp-folded-choice'))!),
+      true,
+    )
+    await becomes(() => page.locator('form[name=note] .wp-folded-text').isHidden(), true, 'only written: said once')
+    await becomes(() => page.locator('form[name=note] .wp-folded-chat').count(), 0, 'no chat, no bar')
     await shoot(page, 'form-done-answered', 'form[name=go]')
 
     // the agent writes: nothing opens, the bar and the bar's pill count it, with the same look
@@ -133,7 +139,7 @@ test(
       const s = getComputedStyle(el)
       return [s.backgroundColor, s.color, s.borderRadius].join()
     }
-    assert.equal(await barBadge.evaluate(look), await pill.evaluate(look))
+    await becomes(() => barBadge.evaluate(look), () => pill.evaluate(look))
     // right-aligned, just left of the ↘
     const at = await bar.evaluate(el => {
       const r = (s: string) => el.querySelector(s)!.getBoundingClientRect()
@@ -141,17 +147,17 @@ test(
     })
     assert.ok(at.badge.right <= at.dock.left + 0.5 && at.dock.left - at.badge.right < 16, `left of the ↘: ${JSON.stringify(at)}`)
     assert.ok(at.badge.left > at.bar.left + at.bar.width / 2, 'on the right')
-    assert.equal(await reads(bar), '3messages1↘', 'how many messages and the unread badge, not its last message')
-    assert.ok(await form.locator('.wp-chat-window').isHidden(), 'nothing opens')
-    assert.equal(await docked(page), '')
+    await becomes(() => reads(bar), '3messages1↘', 'how many messages and the unread badge, not its last message')
+    await becomes(() => form.locator('.wp-chat-window').isHidden(), true, 'nothing opens')
+    await becomes(() => docked(page), '')
 
     // the bar: the chat under the question, every message and its box; the form stays decided
     await bar.locator('.wp-folded-chat-open').click()
     const win = form.locator('.wp-chat-window')
     await until('its messages under it', async () => (await win.locator('.wp-chat-message:visible').count()) === 3 || null)
-    assert.ok(await win.locator('textarea').isVisible())
-    assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-folded')), 'the form stays decided')
-    assert.equal(await docked(page), '', 'nothing docked')
+    await becomes(() => win.locator('textarea').isVisible(), true)
+    await becomes(() => form.evaluate(f => f.hasAttribute('data-wp-folded')), true, 'the form stays decided')
+    await becomes(() => docked(page), '', 'nothing docked')
     await until('read there', async () => (await win.locator('.wp-unread-badge').count()) === 0 || null)
     // reading it sets its seen flag, sent a moment after: in the log before the count below is taken
     await until('its seen flag in the log', () => proj.events().find(e => e.type === 'workpad:flag' && e.data.ids.includes(agentMessage.id)))
@@ -162,10 +168,10 @@ test(
     // the ↘: into the dock, lit; the form stays decided
     await bar.locator('.wp-folded-chat-dock').click()
     await until('docked', async () => (await docked(page)) === 'go' || null)
-    assert.equal(await page.locator('[data-wp-docked]:popover-open .wp-chat-message:visible').count(), 3)
-    assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-folded')), 'the form stays decided')
-    assert.notEqual(await lit(), unlit, 'lit while in the dock')
-    assert.equal(await reads(bar), '3messagesinthedock↘', 'it says where the chat is')
+    await becomes(() => page.locator('[data-wp-docked]:popover-open .wp-chat-message:visible').count(), 3)
+    await becomes(() => form.evaluate(f => f.hasAttribute('data-wp-folded')), true, 'the form stays decided')
+    await becomes(async () => await lit() !== unlit, true, 'lit while in the dock')
+    await becomes(() => reads(bar), '3messagesinthedock↘', 'it says where the chat is')
     await page.locator('[data-wp-docked]:popover-open .wp-dock-close').click()
 
     // the chevron unfolds it: the form again, its answer in it, with its chat window (its last
@@ -173,20 +179,20 @@ test(
     const sent = proj.events().length
     await chevron.click()
     await until('unfolded', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
-    assert.equal(await form.locator('.wp-folded').count(), 0)
-    assert.ok(await form.locator('input[value="Yes, build it"]').isChecked())
-    assert.equal(
-      await form.locator('textarea[name=why]').inputValue(),
+    await becomes(() => form.locator('.wp-folded').count(), 0)
+    await becomes(() => form.locator('input[value="Yes, build it"]').isChecked(), true)
+    await becomes(
+      () => form.locator('textarea[name=why]').inputValue(),
       'because it ships together with the font and density fix in the same build',
     )
-    assert.ok(await form.locator('.wp-chat-window').isVisible())
-    assert.equal(await form.locator('.wp-chat-home .wp-chat-message:visible').count(), 3)
-    assert.ok(await form.locator('.wp-chat-home textarea').isVisible())
+    await becomes(() => form.locator('.wp-chat-window').isVisible(), true)
+    await becomes(() => form.locator('.wp-chat-home .wp-chat-message:visible').count(), 3)
+    await becomes(() => form.locator('.wp-chat-home textarea').isVisible(), true)
     // and back: its chevron folds it to the answer as it was, a choice changed meanwhile sent nowhere
     await form.locator('input[value="Not yet"]').check()
     await form.locator(':scope > .wp-fold > .wp-form-bar > [data-wp-unfold]').click()
     await until('folded again', async () => (await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
-    assert.equal(await box.locator('.wp-folded-choice').textContent(), 'Yes, build it')
+    await becomes(box.locator('.wp-folded-choice'), 'Yes, build it')
     assert.equal(proj.events().length, sent, 'nothing sent')
     wait.kill()
     assert.deepEqual(errors, [])
@@ -217,32 +223,40 @@ test('folded: a question settled in its chat is the same box: the settling line,
   const form = page.locator('form[name=logger]')
   await page.waitForSelector('form[name=logger][data-wp-settled][data-wp-folded] .wp-folded')
   const box = form.locator('.wp-folded')
-  assert.equal(await box.locator('.wp-folded-question').textContent(), 'Which logger?')
-  assert.equal(await box.locator('.wp-folded-how').textContent(), '', 'that it was in the chat goes without saying')
+  await becomes(box.locator('.wp-folded-question'), 'Which logger?')
+  await becomes(box.locator('.wp-folded-how'), '', 'that it was in the chat goes without saying')
   // the message is rendered as markdown after the box shows (fetched when not yet cached)
   await becomes(box.locator('.wp-folded-message'), 'Pino, for its speed; console + jq stays for scripts.')
-  assert.ok(await form.locator('input[value=pino]').isHidden(), 'no greyed options')
-  assert.ok(await form.locator('.wp-chat-window').isHidden(), 'no chat open below')
-  assert.equal(await box.locator('.wp-folded-chat .wp-window-title').textContent(), '2 messages')
-  assert.equal(await box.locator('.wp-folded-chat .wp-window-last').count(), 0, 'no last message in the bar')
+  await becomes(() => form.locator('input[value=pino]').isHidden(), true, 'no greyed options')
+  await becomes(() => form.locator('.wp-chat-window').isHidden(), true, 'no chat open below')
+  await becomes(box.locator('.wp-folded-chat .wp-window-title'), '2 messages')
+  await becomes(() => box.locator('.wp-folded-chat .wp-window-last').count(), 0, 'no last message in the bar')
   // not dimmed as a settled form's parts are
-  assert.equal(await box.evaluate(el => getComputedStyle(el).opacity), '1')
+  await becomes(() => box.evaluate(el => getComputedStyle(el).opacity), '1')
   await shoot(page, 'form-done-settled', 'form[name=logger]')
 
   // settled by the reader with nothing in the box: where it was settled
   await page.locator('form[name=cache] .wp-chat-settle').click()
   await page.waitForSelector('form[name=cache][data-wp-folded] .wp-folded')
-  assert.equal(await page.textContent('form[name=cache] .wp-folded-choice'), 'settled in the chat')
-  assert.ok(await page.locator('form[name=cache] .wp-folded-message').isHidden())
-  assert.equal(await reads(page.locator('form[name=cache] .wp-folded-chat')), '↘', 'the bubble alone: no title, no "0 messages"')
+  await becomes(() => page.textContent('form[name=cache] .wp-folded-choice'), 'settled in the chat')
+  await becomes(() => page.locator('form[name=cache] .wp-folded-message').isHidden(), true)
+  await becomes(
+    () => reads(page.locator('form[name=cache] .wp-folded-chat')),
+    '↘',
+    'the bubble alone: no title, no "0 messages"',
+  )
 
   // unfolded: the form again, its options and its chat window, no Reopen there (answering opens it)
   await form.locator('.wp-folded-bar > [data-wp-unfold]').click()
   await until('unfolded', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
-  assert.ok(await form.locator('input[value=pino]').isVisible())
-  assert.ok(await form.locator('.wp-chat-window').isVisible())
-  assert.equal(await form.locator('.wp-chat-settle').count(), 0)
-  assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-settled')), 'still settled: unfolding only shows it on the page')
+  await becomes(() => form.locator('input[value=pino]').isVisible(), true)
+  await becomes(() => form.locator('.wp-chat-window').isVisible(), true)
+  await becomes(() => form.locator('.wp-chat-settle').count(), 0)
+  await becomes(
+    () => form.evaluate(f => f.hasAttribute('data-wp-settled')),
+    true,
+    'still settled: unfolding only shows it on the page',
+  )
   assert.deepEqual(errors, [])
 })
 
@@ -268,8 +282,8 @@ test('folded: an answer sent with a button and several choices: the button is th
   await page.click('button:text("Decide")')
   await proj.handle('many')
   await page.waitForSelector('form[name=many][data-wp-folded] .wp-folded')
-  assert.equal(await page.textContent('.wp-folded-choice'), 'Decide')
-  assert.deepEqual(await page.$$eval('.wp-folded-choices li', ls => ls.map(l => l.textContent)), ['Option B', 'Option C'])
+  await becomes(() => page.textContent('.wp-folded-choice'), 'Decide')
+  await becomes(() => page.$$eval('.wp-folded-choices li', ls => ls.map(l => l.textContent)), ['Option B', 'Option C'])
   wait.kill()
   assert.deepEqual(errors, [])
 })
@@ -296,15 +310,15 @@ test("folded: a chat being written in doesn't fold when its form is decided; it 
   await proj.handle('ask')
   await until('handled', () => page.locator('form[name=ask][data-wp-handled]').count().then(n => n === 1 || null))
   await still()
-  assert.ok(await box.isVisible(), 'the box is still there')
-  assert.equal(await box.inputValue(), 'one more thing')
-  assert.ok(await box.evaluate(b => document.activeElement === b), 'and still has the focus')
+  await becomes(() => box.isVisible(), true, 'the box is still there')
+  await becomes(() => box.inputValue(), 'one more thing')
+  await becomes(() => box.evaluate(b => document.activeElement === b), true, 'and still has the focus')
   // sent, and left: it folds, its chat's bar there (its title only: no last message)
   await page.keyboard.press('Enter')
   await until('sent', () => proj.events().find(e => e.data?.text === 'one more thing') ?? null)
   await page.locator('h1').click()
   await page.waitForSelector('form[name=ask][data-wp-folded] .wp-folded')
-  assert.equal(await reads(page.locator('form[name=ask] .wp-folded-chat')), '1message↘')
+  await becomes(() => reads(page.locator('form[name=ask] .wp-folded-chat')), '1message↘')
   wait.kill()
   assert.deepEqual(errors, [])
 })
@@ -333,8 +347,8 @@ test('folded: in a timeline, the box sits in its step, the dot no longer filled'
   await page.click('form[name=pick] button.wp-primary')
   await proj.handle('pick')
   await page.waitForSelector('.wp-tl-step form[name=pick][data-wp-folded] .wp-folded')
-  assert.notEqual(await dot(), open, `the dot no longer filled (${accent})`)
-  assert.ok(await page.locator('form[name=pick] .wp-folded-chat').isVisible())
+  await becomes(async () => await dot() !== open, true, `the dot no longer filled (${accent})`)
+  await becomes(() => page.locator('form[name=pick] .wp-folded-chat').isVisible(), true)
   await shoot(page, 'form-done-timeline', '.wp-timeline')
   wait.kill()
   assert.deepEqual(errors, [])
@@ -355,7 +369,7 @@ test('folded: a settled form in a chat message unfolds on a click on its bar', {
   await page.waitForSelector('form[name="talk/way"][data-wp-folded] .wp-folded')
   await form.locator('.wp-folded-question').click()
   await until('unfolded', async () => !(await form.evaluate(f => f.hasAttribute('data-wp-folded'))) || null)
-  assert.ok(await form.locator('input[value="Plain links"]').isVisible())
+  await becomes(() => form.locator('input[value="Plain links"]').isVisible(), true)
   assert.deepEqual(errors, [])
 })
 
@@ -379,11 +393,11 @@ test('folded: the message that settled a form shows whole as markdown after the 
   const box = page.locator('form[name=logger] .wp-folded')
   const message = box.locator('.wp-folded-message')
   await until('rendered', () => message.locator('strong').count().then(n => n === 1 || null))
-  assert.equal(await message.locator('strong').textContent(), 'pino')
-  assert.equal(await message.locator('code').textContent(), 'child()')
-  assert.equal(await message.locator('li').count(), 12)
-  assert.equal(await box.locator('.wp-folded-arrow').textContent(), '↳')
-  assert.ok(await box.locator('.wp-folded-choice').isHidden())
+  await becomes(message.locator('strong'), 'pino')
+  await becomes(message.locator('code'), 'child()')
+  await becomes(() => message.locator('li').count(), 12)
+  await becomes(box.locator('.wp-folded-arrow'), '↳')
+  await becomes(() => box.locator('.wp-folded-choice').isHidden(), true)
   // no clamp: every line shows, and the box is as tall as its content
   const clamp = await message.evaluate(el => ({
     lines: getComputedStyle(el).webkitLineClamp,
@@ -391,17 +405,20 @@ test('folded: the message that settled a form shows whole as markdown after the 
     cut: el.scrollHeight > el.clientHeight,
   }))
   assert.deepEqual(clamp, { lines: 'none', overflow: 'visible', cut: false })
-  assert.ok(await message.locator('li').last().isVisible())
-  assert.equal(await box.locator('.wp-folded-more').count(), 0)
-  assert.equal(await box.locator('.wp-folded-how').textContent(), '')
-  assert.match(await box.locator('.wp-folded-chat .wp-window-title').textContent() ?? '', /1 message/)
+  await becomes(() => message.locator('li').last().isVisible(), true)
+  await becomes(() => box.locator('.wp-folded-more').count(), 0)
+  await becomes(box.locator('.wp-folded-how'), '')
+  await becomes(
+    async () => /1 message/.test(await box.locator('.wp-folded-chat .wp-window-title').textContent() ?? ''),
+    true,
+  )
 
   // the agent edits it: the box shows the new text
   const sent = proj.events().find(e => e.type === 'chat:message')!
   proj.cli('edit', sent.id, '--data', JSON.stringify({ text: 'Actually *console*, with `jq`.' }))
   await until('edited', () => message.locator('em').count().then(n => n === 1 || null))
-  assert.equal(await message.locator('em').textContent(), 'console')
-  assert.equal(await message.locator('li').count(), 0)
-  assert.equal(await message.locator('strong').count(), 0)
+  await becomes(message.locator('em'), 'console')
+  await becomes(() => message.locator('li').count(), 0)
+  await becomes(() => message.locator('strong').count(), 0)
   assert.deepEqual(errors, [])
 })

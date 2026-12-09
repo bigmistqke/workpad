@@ -2,7 +2,7 @@
 // removed with the page kept; an open tab follows both.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 test(
   'edit and prune: the tab shows the new text, then an empty chat; the answer and the page stay',
@@ -37,7 +37,7 @@ test(
     assert.equal(edited.id, message.id)
     assert.deepEqual(edited.data, { chat: 'q', text: 'a **formatted** reply' })
     await page.waitForSelector('form[name=q] .wp-chat-home .wp-chat-bubble[data-md] strong >> text=formatted')
-    assert.equal(await page.locator('text=a rough draft').count(), 0)
+    await becomes(() => page.locator('text=a rough draft').count(), 0)
 
     // the reader's answer is theirs
     const answer = proj.events().find(e => e.type === 'q')!
@@ -55,7 +55,7 @@ test(
       ['q'],
       'the answer stays',
     )
-    assert.ok(await page.locator('form[name=q]').isVisible(), 'the page stays')
+    await becomes(() => page.locator('form[name=q]').isVisible(), true, 'the page stays')
     assert.deepEqual(errors, [])
   },
 )

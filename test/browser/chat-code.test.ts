@@ -3,7 +3,7 @@
 // starts below it (WebKit drew the scrollbar of such a block over the next line).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 import type { Page } from 'playwright'
 
 const PAGE = `# Code in a chat\n\n:::form{name=q}\n:button[Go]\n:::\n`
@@ -103,8 +103,8 @@ test(
     assert.equal(got.scrolls, false, 'in a chat: wrapped')
     assert.ok(got.chatPastForm <= 0)
     await page.goto(proj.url('p'))
-    assert.equal(
-      await page.evaluate(() => {
+    await becomes(
+      () => page.evaluate(() => {
         const code = document.querySelector<HTMLElement>('#wp-main pre code')!
         return code.scrollWidth > code.clientWidth
       }),

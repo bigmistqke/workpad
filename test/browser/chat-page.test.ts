@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, still, until } from './project.ts'
+import { becomes, browser, project, still, until } from './project.ts'
 
 test(
   "chat as a page: a form in the agent's message is sent as <chat>/<name>; the reader's stays text",
@@ -25,10 +25,10 @@ test(
     )
     const form = page.locator('[data-chat=talk] form[name="talk/way"]')
     await form.waitFor()
-    assert.equal(await form.getAttribute('id'), 'form:talk/way')
+    await becomes(() => form.getAttribute('id'), 'form:talk/way')
     // a question of the page: waiting for the reader, as one on the page would be
     await until('marked open', () => form.evaluate(f => f.hasAttribute('data-wp-open') || null))
-    assert.equal(await page.locator('[data-chat=talk] details[id="details:talk/why-ask"]').count(), 1)
+    await becomes(() => page.locator('[data-chat=talk] details[id="details:talk/why-ask"]').count(), 1)
 
     await form.locator('label', { hasText: 'Plain links' }).click()
     await form.locator('button').click()
@@ -50,7 +50,7 @@ test(
     await until('marked new', () =>
       page.evaluate(() => !!document.querySelector('[data-chat=talk] .wp-chat-bubble.wp-new') || null),
     )
-    assert.equal(await form.locator('input[value=plain]').isChecked(), true, 'its answer still in it')
+    await becomes(() => form.locator('input[value=plain]').isChecked(), true, 'its answer still in it')
 
     // the reader's message: plain markdown, a form written in it stays text
     await page.fill('[data-chat=talk] textarea', ':::form{name=mine}\n:button[Go]\n:::')
@@ -58,8 +58,8 @@ test(
     await until('the message shows', () =>
       page.evaluate(() => [...document.querySelectorAll('[data-chat=talk] .wp-chat-message')].length === 2 || null),
     )
-    assert.equal(
-      await page.locator('[data-chat=talk] form[name="mine"], [data-chat=talk] form[name="talk/mine"]').count(),
+    await becomes(
+      () => page.locator('[data-chat=talk] form[name="mine"], [data-chat=talk] form[name="talk/mine"]').count(),
       0,
     )
     // the chat taken off for good: its messages go, and the answers to the forms in them
@@ -129,11 +129,11 @@ test('a chat message is new only when the agent edits it: not the reader’s, no
     page.evaluate(() =>
       [...document.querySelectorAll('[data-chat=talk] .wp-chat-bubble.wp-new')].map(b => b.textContent!.trim()),
     )
-  assert.deepEqual(await marked(), [], 'neither is new')
+  await becomes(marked, [], 'neither is new')
   const agent = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'before')!
   proj.cli('edit', agent.id, '--data', JSON.stringify({ text: 'after' }))
   await until('the edit marked new', async () => ((await marked()).includes('after') ? true : null))
-  assert.deepEqual(await marked(), ['after'])
+  await becomes(marked, ['after'])
   assert.deepEqual(errors, [])
 })
 
@@ -164,7 +164,7 @@ test('a form in a message under a form closes once that form is decided: no long
   )
   proj.cli('handled', 'o1')
   await until('the inner form settled', () => inner.evaluate(f => f.hasAttribute('data-wp-settled') || null))
-  assert.equal(await inner.evaluate(f => f.hasAttribute('data-wp-open')), false, 'not counted as unanswered')
+  await becomes(() => inner.evaluate(f => f.hasAttribute('data-wp-open')), false, 'not counted as unanswered')
   assert.doesNotMatch(proj.cli('status', '--page', 'p'), /ask\/more/, 'the server agrees')
   assert.deepEqual(errors, [])
 })
@@ -198,7 +198,7 @@ test('what the reader types in a chat stays until sent: across a reload, a chang
   await page.waitForSelector('[data-chat=talk] .wp-chat-bubble[data-md]')
   await page.reload()
   await page.waitForSelector('[data-chat=talk] textarea')
-  assert.equal(await box.inputValue(), '', 'sent: no longer kept')
+  await becomes(() => box.inputValue(), '', 'sent: no longer kept')
   assert.deepEqual(errors, [])
 })
 
@@ -215,7 +215,7 @@ test('the chat box shows a scrollbar only once it is as tall as it may be', { ti
   const overflow = () => box.evaluate(el => getComputedStyle(el).overflowY)
   await until('measured', async () => (await overflow()) === 'hidden' || null)
   await box.fill(Array.from({ length: 4 }, (_, i) => `line ${i}`).join('\n'))
-  assert.equal(await overflow(), 'hidden', 'a few lines fit: no scrollbar')
+  await becomes(overflow, 'hidden', 'a few lines fit: no scrollbar')
   await box.fill(Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n'))
   await until('scrolls when full', async () => (await overflow()) === 'auto' || null)
   assert.deepEqual(errors, [])

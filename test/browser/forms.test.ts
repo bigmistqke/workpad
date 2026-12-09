@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const PAGE = `# Test
 
@@ -93,14 +93,18 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   // the header's dot: live, and whether an agent listens
   const dot = () => page.$eval('.wp-live', d => [d.hasAttribute('data-agent'), d.getAttribute('title') ?? ''] as const)
   await until('live, nobody listening', async () => (await dot())[1].startsWith('Live · nobody') || null)
-  assert.equal((await dot())[0], false)
+  await becomes(async () => (await dot())[0], false)
 
   const wait = proj.spawn('listen', '--wait', '--page', 'q')
   await until(
     'the wait listens',
     async () => (await (await fetch(proj.url('api/wp/listeners?page=q'))).json()).length === 1 || null,
   )
-  assert.ok((await state()).attrs.includes('data-wp-open'), 'a wait changes nothing for the reader')
+  await becomes(
+    async () => (await state()).attrs.includes('data-wp-open'),
+    true,
+    'a wait changes nothing for the reader',
+  )
   await until('the dot says an agent listens', async () => {
     const [agent, title] = await dot()
     return (agent && title === 'Live · one listens on this page') || null
@@ -108,7 +112,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   // a click on the dot lists who listens
   await page.click('.wp-live')
   await page.waitForSelector('.wp-listeners:popover-open')
-  assert.deepEqual(await page.$$eval('.wp-listeners li', lis => lis.map(li => li.textContent)), ['unnamed'])
+  await becomes(() => page.$$eval('.wp-listeners li', lis => lis.map(li => li.textContent)), ['unnamed'])
   await page.keyboard.press('Escape')
 
   // a draft survives a reload
@@ -189,7 +193,10 @@ test('event names: a form name with a colon is refused, and its chat is chat:mes
   await until('the thread shows it', () =>
     page.evaluate(() => (document.querySelector('form[name=pick] .wp-chat')?.textContent ?? '').includes('about pick')),
   )
-  assert.match((await page.textContent('.wp-error')) ?? '', /form name "comments:new" has a colon/)
+  await becomes(
+    async () => /form name "comments:new" has a colon/.test((await page.textContent('.wp-error')) ?? ''),
+    true,
+  )
   // the page asks only the one question
   assert.match(proj.cli('status', '--page', 'q'), /nobody listens for pick\n/)
   assert.deepEqual(errors, [], 'no console errors')
@@ -207,8 +214,11 @@ test(
     })
     await page.goto(proj.url('q'))
     await page.waitForSelector('[data-chat=notes] .wp-chat textarea')
-    assert.match((await page.textContent('[data-chat=notes]')) ?? '', /Anything that is not a decision/)
-    assert.equal(await page.getAttribute('[data-chat=notes] textarea', 'placeholder'), 'Write a message')
+    await becomes(
+      async () => /Anything that is not a decision/.test((await page.textContent('[data-chat=notes]')) ?? ''),
+      true,
+    )
+    await becomes(() => page.getAttribute('[data-chat=notes] textarea', 'placeholder'), 'Write a message')
 
     const wait = proj.spawn('listen', '--wait', '--page', 'q')
     await page.fill('[data-chat=notes] textarea', 'a thought')
@@ -244,7 +254,7 @@ test(
       JSON.stringify({ chat: 'notes', text: 'a **bold** answer with `code`' }),
     )
     await page.waitForSelector('[data-chat=notes] .wp-chat-bubble[data-md] strong')
-    assert.equal(await page.textContent('[data-chat=notes] .wp-chat-bubble[data-md] code'), 'code')
+    await becomes(() => page.textContent('[data-chat=notes] .wp-chat-bubble[data-md] code'), 'code')
 
     // the agent's message is for the reader: in view, it is read, in the log
     const noted = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'noted')!
@@ -313,16 +323,16 @@ test(
     await page.waitForSelector('form[name=mine][data-wp-open]')
     // the other page's questions wait for the reader, whether or not an agent listens
     await menu.waitFor({ state: 'visible' })
-    assert.equal(await page.textContent('.wp-elsewhere-toggle'), '2')
-    assert.equal(
-      await page.getAttribute('.wp-elsewhere-toggle', 'aria-label'),
+    await becomes(() => page.textContent('.wp-elsewhere-toggle'), '2')
+    await becomes(
+      () => page.getAttribute('.wp-elsewhere-toggle', 'aria-label'),
       'Awaiting you: 2 questions and messages on another page',
     )
-    assert.ok(await page.locator('.wp-elsewhere-list').isHidden(), 'closed until clicked')
+    await becomes(() => page.locator('.wp-elsewhere-list').isHidden(), true, 'closed until clicked')
     await page.click('.wp-elsewhere-toggle')
     // each page by its title, what waits on it as the overview's pills: a count per kind, each a link
     // to the first of its kind on that page
-    assert.deepEqual(await page.$$eval('.wp-elsewhere-item > a:not(.wp-count-pill)', as => as.map(a => a.textContent)), [
+    await becomes(() => page.$$eval('.wp-elsewhere-item > a:not(.wp-count-pill)', as => as.map(a => a.textContent)), [
       'Over there',
     ])
     const pills = await page.$$eval('.wp-elsewhere-item > .wp-count-pill', as =>
@@ -339,8 +349,8 @@ test(
     await overview.goto(proj.url(''))
     // every page with something for the reader, this one too: the overview is no page of its own
     // a board of its pages: both wait for the reader, the one with more first; a pill to its first question
-    assert.deepEqual(
-      await overview.$$eval('.wp-board[data-board=state] .wp-board-waiting .wp-board-card .wp-count-pill', as =>
+    await becomes(
+      () => overview.$$eval('.wp-board[data-board=state] .wp-board-waiting .wp-board-card .wp-count-pill', as =>
         as.map(a => [a.textContent, a.getAttribute('href')]),
       ),
       [
@@ -348,12 +358,12 @@ test(
         ['1', '/here#form:mine'],
       ],
     )
-    assert.ok(!(await overview.textContent('.wp-board'))!.includes('agent waiting'))
+    await becomes(async () => (await overview.textContent('.wp-board'))!.includes('agent waiting'), false)
     await overview.close()
 
     // its page has no menu for itself: what waits there is in its bar
-    assert.equal(
-      new URL((await page.getAttribute('.wp-elsewhere-list a', 'href'))!, page.url()).hash,
+    await becomes(
+      async () => new URL((await page.getAttribute('.wp-elsewhere-list a', 'href'))!, page.url()).hash,
       '#form:first',
       'the link is the form’s own anchor',
     )
@@ -368,7 +378,7 @@ test(
     assert.equal(new URL(page.url()).hash, '#form:first', 'the address is still the form’s anchor')
     // here, the other page is the first one, with its question
     await menu.waitFor({ state: 'visible' })
-    assert.equal(await page.textContent('.wp-elsewhere-toggle'), '1')
+    await becomes(() => page.textContent('.wp-elsewhere-toggle'), '1')
     assert.deepEqual(errors, [])
   },
 )
@@ -409,7 +419,7 @@ test(
     await page.click('form[name=ask] button')
     await until('the wait got it', () => wait.output())
     await until('received', async () => (await page.$('form[name=ask][data-wp-received]')) || null)
-    assert.notEqual(await line(), 'no one follows this page — it waits until an agent listens')
+    await becomes(async () => await line() !== 'no one follows this page — it waits until an agent listens', true)
     assert.deepEqual(errors, [])
   },
 )
@@ -455,8 +465,8 @@ Nothing to answer.
     )
   assert.deepEqual(await dots(), [true, false], 'the step with the question, filled; the other not')
   // the form in it says so too
-  assert.equal(
-    await page.$eval('form[name=ask] .wp-form-state', el => getComputedStyle(el, '::before').content),
+  await becomes(
+    () => page.$eval('form[name=ask] .wp-form-state', el => getComputedStyle(el, '::before').content),
     '"● unanswered"',
   )
   // answered: the dot is plain again

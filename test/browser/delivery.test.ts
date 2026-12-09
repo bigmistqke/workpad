@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const PAGE = `# Delivery
 
@@ -58,7 +58,7 @@ test(
     })
     assert.equal(nobody.text, 'no one follows this page — it waits until an agent listens')
     assert.equal(nobody.kind, null, 'quiet: muted, not a warning')
-    assert.equal(await page.locator('[data-toast=sent]').count(), 0, 'no toast besides')
+    await becomes(() => page.locator('[data-toast=sent]').count(), 0, 'no toast besides')
     await shoot(page, 'unfollowed-form', 'form[name=pick]')
 
     // the same in the chat, under the message
@@ -138,11 +138,11 @@ test(
     await page.click('form[name=pick] button')
     await until('sent', async () => (await status(page))?.state === 'unfollowed' || null)
     const toast = page.locator('[data-pill=not-received]')
-    assert.equal(await toast.isVisible(), false, 'nothing late yet')
+    await becomes(() => toast.isVisible(), false, 'nothing late yet')
 
     // nine minutes on: still just waiting
     await page.clock.fastForward('09:00')
-    assert.equal((await status(page))?.state, 'unfollowed')
+    await becomes(async () => (await status(page))?.state, 'unfollowed')
     // past ten: late, in the warning colour, and the bar counts it
     await page.clock.fastForward('01:30')
     const late = await until('late', async () => {
@@ -160,8 +160,8 @@ test(
     })
     assert.equal(colours[0], colours[1], 'in the warning colour')
     await toast.waitFor({ state: 'visible' })
-    assert.equal(await toast.getAttribute('aria-label'), 'not received: 1')
-    assert.equal(await toast.locator('svg').count(), 1, 'a clock, no word')
+    await becomes(() => toast.getAttribute('aria-label'), 'not received: 1')
+    await becomes(() => toast.locator('svg').count(), 1, 'a clock, no word')
     await shoot(page, 'late-form', 'form[name=pick]')
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/late-page.png` })
 
@@ -203,7 +203,7 @@ test('a send the server took but whose answer was lost is retried, and appended 
   assert.ok(tries >= 2, 'it was sent again')
   assert.equal(proj.events().filter(e => e.type === 'pick').length, 1, 'one answer in the log')
   // and the page shows it once
-  assert.equal(await page.evaluate(() => document.querySelectorAll('form[name=pick] .wp-form-status').length), 1)
+  await becomes(() => page.evaluate(() => document.querySelectorAll('form[name=pick] .wp-form-status').length), 1)
 })
 
 test(
@@ -232,15 +232,15 @@ test(
     await page.waitForSelector('form[name=pick][data-wp-open]')
     await page.check('input[value=Apples]')
     await page.click('form[name=pick] button')
-    assert.equal(await page.textContent('form[name=pick] button'), 'Sending…')
+    await becomes(() => page.textContent('form[name=pick] button'), 'Sending…')
     await until(
       'given up',
       async () => (await page.getAttribute('form[name=pick]', 'data-wp-state')) === 'failed' || null,
       20000,
     )
     assert.ok(tries > 1, 'tried more than once')
-    assert.equal(await page.textContent('form[name=pick] button'), 'Try again')
-    assert.equal((await status(page))?.text, "couldn't send it")
+    await becomes(() => page.textContent('form[name=pick] button'), 'Try again')
+    await becomes(async () => (await status(page))?.text, "couldn't send it")
     assert.equal(proj.events().filter(e => e.type === 'pick').length, 0)
     await shoot(page, 'failed-form', 'form[name=pick]')
 
@@ -249,14 +249,14 @@ test(
     await page.click('section[data-chat=talk] .wp-chat-input button')
     const toast = page.locator('[data-toast=chat-failed]')
     await toast.waitFor({ state: 'visible', timeout: 20000 })
-    assert.equal(await page.inputValue('section[data-chat=talk] textarea'), 'lost?')
+    await becomes(() => page.inputValue('section[data-chat=talk] textarea'), 'lost?')
     const details = toast.locator('.wp-toast-details')
-    assert.equal(await details.isVisible(), false)
+    await becomes(() => details.isVisible(), false)
     await toast.locator('.wp-toast-more').click()
-    assert.match((await details.textContent())!, /back in the box/)
+    await becomes(async () => /back in the box/.test((await details.textContent())!), true)
     // unfolded, it stays while it is read: past the 7 s it would have had
     await page.clock.fastForward(7500)
-    assert.equal(await toast.isVisible(), true, 'unfolded, it stays')
+    await becomes(() => toast.isVisible(), true, 'unfolded, it stays')
     await toast.locator('.wp-toast-text').click()
     await toast.waitFor({ state: 'detached' })
     assert.equal(proj.events().filter(e => e.type === 'chat:message').length, 0)

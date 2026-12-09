@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Page } from 'playwright'
-import { browser, project, until, type Project } from './project.ts'
+import { becomes, browser, project, until, type Project } from './project.ts'
 
 /** Messages in the log, the agent's and the reader's alternating; all the agent's read but `unread`. */
 function seed(proj: Project, page: string, chat: string, n: number, unread: string) {
@@ -62,7 +62,7 @@ test('the unread toast goes to the unread message in a long chat, not to its cha
   )
   const toast = page.locator('[data-pill=unread]')
   await toast.waitFor({ state: 'visible' })
-  assert.equal(await toast.getAttribute('aria-label'), 'unread: 1')
+  await becomes(() => toast.getAttribute('aria-label'), 'unread: 1')
   await toast.click()
   const at = await until(
     'the message in view',

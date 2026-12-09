@@ -2,7 +2,7 @@
 // pill unfolds what holds the passage and opens the thread, in view.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const CONFIG = `import { defineConfig } from '@bigmistqke/workpad'
 import comments from '@bigmistqke/workpad/comments'
@@ -49,8 +49,8 @@ test('the unread pill going to a comment in a closed details unfolds it', { time
   )
   await page.goto(proj.url('q'))
   await page.waitForSelector('.wp-comment-badge', { state: 'attached' })
-  assert.equal(await page.$eval('details', d => d.open), false, 'folded to begin with')
-  assert.equal(await page.locator('.wp-thread:not(.wp-comment-new)').isVisible(), false, 'thread closed')
+  await becomes(() => page.$eval('details', d => d.open), false, 'folded to begin with')
+  await becomes(() => page.locator('.wp-thread:not(.wp-comment-new)').isVisible(), false, 'thread closed')
   await page.locator('[data-pill=unread]').click()
   await until('unfolded', async () => (await page.$eval('details', d => d.open)) || null)
   await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })

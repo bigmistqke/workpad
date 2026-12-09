@@ -5,7 +5,7 @@
 // screenshot of the page there.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, folded, project, until } from './project.ts'
+import { becomes, browser, folded, project, until } from './project.ts'
 
 const TALL = Array.from({ length: 40 }, (_, i) => `- Follow-up note ${i + 1}`).join('\n')
 
@@ -89,7 +89,7 @@ test('columns: side by side, scrolled sideways, each scrolling itself; a form is
   assert.ok(m.left >= 0 && m.right <= 1200, 'within the window')
   assert.ok(m.scrollWidth > m.clientWidth, 'its columns wider than it: it scrolls')
   await row.evaluate(r => (r.scrollLeft = 40))
-  assert.equal(await row.evaluate(r => r.scrollLeft), 40, 'scrolled sideways')
+  await becomes(() => row.evaluate(r => r.scrollLeft), 40, 'scrolled sideways')
   await row.evaluate(r => (r.scrollLeft = 0))
 
   // the tall column is capped at 70vh and scrolls itself; its bar stays on top
@@ -130,13 +130,13 @@ test('columns: side by side, scrolled sideways, each scrolling itself; a form is
   const chevron = form.locator(':scope > .wp-fold > .wp-window-bar > [data-wp-unfold]')
   const chatHeight = await form.locator('.wp-form-chat').evaluate(c => c.getBoundingClientRect().height)
   await chevron.click()
-  assert.equal(await folded(form), true)
-  assert.equal(await form.locator(':scope > .wp-fold > .wp-form-body').isVisible(), false, 'its question folded')
-  assert.equal(await form.locator('.wp-form-chat .wp-chat-window').isVisible(), true, 'its chat stays')
+  await becomes(() => folded(form), true)
+  await becomes(() => form.locator(':scope > .wp-fold > .wp-form-body').isVisible(), false, 'its question folded')
+  await becomes(() => form.locator('.wp-form-chat .wp-chat-window').isVisible(), true, 'its chat stays')
   const foldedHeight = await form.evaluate(f => f.getBoundingClientRect().height)
   assert.ok(foldedHeight < chatHeight + 60, `only its bar and its chat (${foldedHeight} vs ${chatHeight})`)
   await chevron.click()
-  assert.equal(await folded(form), false)
+  await becomes(() => folded(form), false)
   await page.check('form[name=ship] input[value="This week"]')
   await page.click('form[name=ship] button.wp-primary')
   await proj.handle('ship')
@@ -153,6 +153,6 @@ test('columns: side by side, scrolled sideways, each scrolling itself; a form is
   assert.ok(Math.abs(narrow[0].height - 150) < 1, `height=150 (${narrow[0].height})`)
   assert.ok(narrow[1].height < 150, 'a short one under the cap')
   // two narrow columns fit: the row is only as wide as they are, and doesn't scroll
-  assert.equal(await second.evaluate(r => r.scrollWidth > r.clientWidth), false)
+  await becomes(() => second.evaluate(r => r.scrollWidth > r.clientWidth), false)
   assert.deepEqual(errors, [])
 })

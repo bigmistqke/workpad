@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { browser, project, until, type Project } from './project.ts'
+import { becomes, browser, project, until, type Project } from './project.ts'
 
 const SHOTS = process.env.WORKPAD_SHOTS
 
@@ -77,19 +77,26 @@ test('form window: its bar holds the title and the state; chats are bands across
   await page.waitForSelector('form[name=logger][data-wp-open]')
 
   // a window: framed all round, its bar on top with the title (taken out of the body) and the state
-  assert.ok(await form.evaluate(f => f.classList.contains('wp-window')))
+  await becomes(() => form.evaluate(f => f.classList.contains('wp-window')), true)
   const bar = form.locator(':scope > .wp-fold > .wp-form-bar')
-  assert.equal(await bar.locator('.wp-window-title').textContent(), 'Which logger?')
+  await becomes(bar.locator('.wp-window-title'), 'Which logger?')
   // only the first sentence: the rest stays at the top of the body, in bold as written
-  assert.equal((await form.locator('.wp-form-body > p').first().textContent())!.trim(), 'The one we keep for years.')
-  assert.equal(await form.locator('.wp-form-body > p strong', { hasText: 'Which logger' }).count(), 0, 'not said again')
+  await becomes(
+    async () => (await form.locator('.wp-form-body > p').first().textContent())!.trim(),
+    'The one we keep for years.',
+  )
+  await becomes(
+    () => form.locator('.wp-form-body > p strong', { hasText: 'Which logger' }).count(),
+    0,
+    'not said again',
+  )
   // every window's title in one face: the form's, a chat's, the image window's
   const faces = await page.evaluate(() =>
     [...document.querySelectorAll('.wp-window-title')].map(t => getComputedStyle(t).fontFamily),
   )
   assert.equal(new Set(faces).size, 1, `one face: ${[...new Set(faces)].join(' | ')}`)
   const state = () => bar.locator('.wp-form-state').evaluate(el => getComputedStyle(el, '::before').content)
-  assert.equal(await state(), '"● unanswered"')
+  await becomes(state, '"● unanswered"')
   const frame = await form.evaluate(el => getComputedStyle(el).borderLeftWidth)
   assert.notEqual(frame, '0px')
   // the bar is one line, the state after the title
@@ -104,18 +111,18 @@ test('form window: its bar holds the title and the state; chats are bands across
   assert.ok(Math.abs(word!.y + word!.height / 2 - (barBox.y + barBox.height / 2)) < 1.5, 'centred in the bar')
 
   // a heading as the title; a bold question leading a paragraph, the rest kept
-  assert.equal(await page.textContent('form[name=plain] .wp-form-bar .wp-window-title'), 'A heading as the title')
-  assert.equal(await page.locator('form[name=plain] .wp-form-body h3').count(), 0)
-  assert.equal(await page.textContent('form[name=lead] .wp-form-bar .wp-window-title'), 'Is this it?')
-  assert.equal(
-    (await page.textContent('form[name=lead] .wp-form-body > p'))!.trim(),
+  await becomes(() => page.textContent('form[name=plain] .wp-form-bar .wp-window-title'), 'A heading as the title')
+  await becomes(() => page.locator('form[name=plain] .wp-form-body h3').count(), 0)
+  await becomes(() => page.textContent('form[name=lead] .wp-form-bar .wp-window-title'), 'Is this it?')
+  await becomes(
+    async () => (await page.textContent('form[name=lead] .wp-form-body > p'))!.trim(),
     'The words after the question stay in the form.',
   )
 
   // its chats, in order, prose between: each a band across the form, edge to edge
   const chats = form.locator('.wp-chat-window')
-  assert.deepEqual(await chats.evaluateAll(cs => cs.map(c => (c as HTMLElement).dataset.chat)), ['logger/pick', 'logger'])
-  assert.deepEqual(await chats.evaluateAll(cs => cs.map(c => (c as HTMLElement).dataset.form)), ['logger', 'logger'])
+  await becomes(() => chats.evaluateAll(cs => cs.map(c => (c as HTMLElement).dataset.chat)), ['logger/pick', 'logger'])
+  await becomes(() => chats.evaluateAll(cs => cs.map(c => (c as HTMLElement).dataset.form)), ['logger', 'logger'])
   // the question's parts, then its own chat, after the fold that holds the question
   const order = await form.evaluate(f =>
     [...f.querySelector(':scope > .wp-fold > .wp-form-body')!.children, ...f.querySelectorAll(':scope > .wp-form-chat')].map(el =>
@@ -129,42 +136,45 @@ test('form window: its bar holds the title and the state; chats are bands across
     assert.ok(Math.abs(box.x + box.width - (outer.x + outer.width)) <= 1.5, 'and on the right')
   }
   const pick = chats.nth(0)
-  assert.ok(await pick.evaluate(c => c.classList.contains('wp-window-band')))
+  await becomes(() => pick.evaluate(c => c.classList.contains('wp-window-band')), true)
   // in a form: a speech bubble for its title (the form's bar names the question), no count
-  assert.equal(await pick.locator('.wp-window-bar .wp-window-title').count(), 0)
+  await becomes(() => pick.locator('.wp-window-bar .wp-window-title').count(), 0)
   const icon = pick.locator('.wp-window-bar .wp-chat-icon')
-  assert.equal(await icon.getAttribute('aria-label'), 'chat pick')
-  assert.equal(await icon.locator('svg').getAttribute('stroke'), 'currentColor')
-  assert.equal(await pick.getAttribute('data-title'), 'pick', 'the dock still names it')
-  assert.equal(await pick.locator('.wp-window-bar .wp-window-count').count(), 0)
+  await becomes(() => icon.getAttribute('aria-label'), 'chat pick')
+  await becomes(() => icon.locator('svg').getAttribute('stroke'), 'currentColor')
+  await becomes(() => pick.getAttribute('data-title'), 'pick', 'the dock still names it')
+  await becomes(() => pick.locator('.wp-window-bar .wp-window-count').count(), 0)
   // every message, and its box
   await until('drawn', async () => (await pick.locator('.wp-chat-home .wp-chat-message').count()) === 6 || null)
-  assert.equal(await pick.locator('.wp-chat-home .wp-chat-message:visible').count(), 6)
-  assert.ok(await pick.locator('.wp-chat-home textarea').isVisible())
+  await becomes(() => pick.locator('.wp-chat-home .wp-chat-message:visible').count(), 6)
+  await becomes(() => pick.locator('.wp-chat-home textarea').isVisible(), true)
   // the own chat, placed: Settle in its box, as in every chat of the form
-  assert.equal(await chats.nth(1).locator('.wp-window-bar .wp-chat-icon').getAttribute('aria-label'), 'chat logger')
+  await becomes(() => chats.nth(1).locator('.wp-window-bar .wp-chat-icon').getAttribute('aria-label'), 'chat logger')
   // the box and its buttons: one height
   const heights = await chats
     .nth(1)
     .locator('.wp-chat-input')
     .evaluate(row => [...row.querySelectorAll('textarea, button')].map(el => el.getBoundingClientRect().height))
   assert.equal(new Set(heights).size, 1, `one height: ${heights.join(' ')}`)
-  assert.ok(await pick.locator('.wp-chat-settle').isVisible(), 'a chat written in the form settles it too')
+  await becomes(() => pick.locator('.wp-chat-settle').isVisible(), true, 'a chat written in the form settles it too')
   await shoot(page, 'form-window-open', 'form[name=logger]')
 
   // the page's chat: its label is its title, no line of prose above it
   const pageChat = page.locator('.wp-chat-window[data-chat=page]')
-  assert.equal(await pageChat.locator('.wp-window-title').textContent(), 'Questions or remarks about this page')
-  assert.equal(await page.locator('.wp-chat-block > p').count(), 0)
+  await becomes(pageChat.locator('.wp-window-title'), 'Questions or remarks about this page')
+  await becomes(() => page.locator('.wp-chat-block > p').count(), 0)
   await shoot(page, 'page-chat', '.wp-chat-block')
 
   // a link to it: #chat:logger/pick
-  assert.equal(await page.locator('[id="chat:logger/pick"]').count(), 1)
+  await becomes(() => page.locator('[id="chat:logger/pick"]').count(), 1)
 
   // the image window: its bar, the same icons (no background)
   const img = page.locator('.wp-window:has(img)')
-  assert.equal(await img.locator('.wp-window-title').textContent(), 'The new onboarding')
-  assert.equal(await img.locator('[data-wp-maximize]').evaluate(b => getComputedStyle(b).backgroundColor), 'rgba(0, 0, 0, 0)')
+  await becomes(img.locator('.wp-window-title'), 'The new onboarding')
+  await becomes(
+    () => img.locator('[data-wp-maximize]').evaluate(b => getComputedStyle(b).backgroundColor),
+    'rgba(0, 0, 0, 0)',
+  )
   await shoot(page, 'window-image', '.wp-window:has(img)')
 
   // answering: "● waiting for an agent" in the bar
@@ -178,11 +188,11 @@ test('form window: its bar holds the title and the state; chats are bands across
   await proj.handle('logger')
   await page.waitForSelector('form[name=logger][data-wp-folded] .wp-folded')
   const box = form.locator('.wp-folded')
-  assert.equal(await box.locator('.wp-folded-question').textContent(), 'Which logger?')
-  assert.equal(await box.locator('.wp-folded-choice').textContent(), 'pino')
+  await becomes(box.locator('.wp-folded-question'), 'Which logger?')
+  await becomes(box.locator('.wp-folded-choice'), 'pino')
   const feet = box.locator('.wp-folded-chat')
-  assert.deepEqual(
-    await feet.evaluateAll(fs =>
+  await becomes(
+    () => feet.evaluateAll(fs =>
       fs.map(f => [
         f.querySelector('.wp-window-title')!.textContent,
         // what opens it (its title, an unread badge), then ↘
@@ -195,37 +205,37 @@ test('form window: its bar holds the title and the state; chats are bands across
       ['1 message', 'wp-folded-chat-open wp-window-button wp-folded-chat-dock', 'wp-window-name wp-unread-badge'],
     ],
   )
-  assert.ok(await form.locator('.wp-chat-window').first().isHidden(), 'no messages folded')
+  await becomes(() => form.locator('.wp-chat-window').first().isHidden(), true, 'no messages folded')
   await shoot(page, 'form-window-folded', 'form[name=logger]')
 
   // each bar opens its own chat under the question, the form still folded
   await feet.nth(0).locator('.wp-folded-chat-open').click()
   await until('pick open', async () => (await pick.locator('.wp-chat-home textarea').isVisible()) || null)
-  assert.ok(await form.evaluate(f => f.hasAttribute('data-wp-folded')), 'still folded')
-  assert.ok(await form.locator('.wp-chat-window[data-chat=logger]').isHidden(), 'the other stays in its bar')
-  assert.equal(await docked(page), '', 'nothing docked')
+  await becomes(() => form.evaluate(f => f.hasAttribute('data-wp-folded')), true, 'still folded')
+  await becomes(() => form.locator('.wp-chat-window[data-chat=logger]').isHidden(), true, 'the other stays in its bar')
+  await becomes(() => docked(page), '', 'nothing docked')
   // opened there, its maximize button maximizes it; it doesn't fold it back into its bar
   await pick.locator(':scope > .wp-window-bar [data-wp-chat-maximize]').click()
   await until('maximized', async () => ((await pick.getAttribute('data-wp-chat-maximized')) === '' || null))
-  assert.ok(await pick.locator('.wp-chat-home textarea').isVisible(), 'still open, maximized')
+  await becomes(() => pick.locator('.wp-chat-home textarea').isVisible(), true, 'still open, maximized')
   await pick.locator(':scope > .wp-window-bar [data-wp-chat-maximize]').click()
   await until('restored', async () => ((await pick.getAttribute('data-wp-chat-maximized')) === null || null))
-  assert.ok(await pick.locator('.wp-chat-home textarea').isVisible(), 'still open')
+  await becomes(() => pick.locator('.wp-chat-home textarea').isVisible(), true, 'still open')
   // each bar's ↘ docks its own chat, lit
   await feet.nth(1).locator('.wp-folded-chat-dock').click()
   await until('logger in the dock', async () => ((await docked(page)) === 'logger' || null))
   await until('lit', async () => (await feet.nth(1).evaluate(f => f.hasAttribute('data-wp-docked'))) || null)
-  assert.equal(await feet.nth(0).evaluate(f => f.hasAttribute('data-wp-docked')), false)
+  await becomes(() => feet.nth(0).evaluate(f => f.hasAttribute('data-wp-docked')), false)
   await pick.locator('[data-wp-dock]').click()
   await until('pick in the dock', async () => ((await docked(page)) === 'logger/pick' || null))
   // docked, it is its window: its bar, its title (a chat written in the form: its own), no count
   const panel = page.locator('[data-wp-docked]:popover-open')
-  assert.ok(await panel.evaluate(p => p.classList.contains('wp-window')))
-  assert.equal(
-    await panel.locator(':scope > .wp-window-bar > .wp-window-name').evaluate(el => getComputedStyle(el, '::before').content),
+  await becomes(() => panel.evaluate(p => p.classList.contains('wp-window')), true)
+  await becomes(
+    () => panel.locator(':scope > .wp-window-bar > .wp-window-name').evaluate(el => getComputedStyle(el, '::before').content),
     '"pick"',
   )
-  assert.equal(await panel.locator('.wp-window-bar .wp-window-count').count(), 0)
+  await becomes(() => panel.locator('.wp-window-bar .wp-window-count').count(), 0)
   await until('all six in the dock', async () => (await panel.locator('.wp-chat-message:visible').count()) === 6 || null)
   await shoot(page, 'dock-panel')
   wait.kill()
@@ -249,6 +259,6 @@ test('form window: --settles from a chat written in a form settles that form', {
   assert.match(out.stdout, /settled logger/)
   await page.waitForSelector('form[name=logger][data-wp-settled][data-wp-folded]')
   await until('its message', async () => (await page.textContent('form[name=logger] .wp-folded-message')) === 'pino, then.' || null)
-  assert.equal(await page.locator('form[name=logger] .wp-folded-chat').count(), 2)
+  await becomes(() => page.locator('form[name=logger] .wp-folded-chat').count(), 2)
   assert.deepEqual(errors, [])
 })

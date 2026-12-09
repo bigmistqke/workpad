@@ -1,7 +1,7 @@
 // The maximized chat is in the page's address (?max=chat:<name>): a reload puts it back.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, steady, still, until } from './project.ts'
+import { becomes, browser, project, steady, still, until } from './project.ts'
 
 const say = (proj: Awaited<ReturnType<typeof project>>, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
@@ -33,14 +33,14 @@ test('a maximized chat is still maximized after a reload', { timeout: 120000 }, 
   await open()
   await win('one').scrollIntoViewIfNeeded()
   await win('one').locator('[data-wp-chat-maximize]').click()
-  assert.equal(await isMaximized('one'), true)
+  await becomes(() => isMaximized('one'), true)
   await until('the address names it', async () => (await max()) === 'chat:one' || null)
-  assert.equal(await page.evaluate(() => localStorage.length), 0, 'nothing in storage')
+  await becomes(() => page.evaluate(() => localStorage.length), 0, 'nothing in storage')
 
   await page.reload()
   await until('one maximized again', async () => (await isMaximized('one')) || null)
-  assert.equal(await isMaximized('two'), false)
-  assert.equal(await locked(), true)
+  await becomes(() => isMaximized('two'), false)
+  await becomes(locked, true)
   await steady('one in place', () => win('one').evaluate(w => w.getBoundingClientRect().top))
   const nav = await page.evaluate(() => document.querySelector('.wp-nav')!.getBoundingClientRect().bottom)
   const top = await win('one').evaluate(w => w.getBoundingClientRect().top)
@@ -50,27 +50,27 @@ test('a maximized chat is still maximized after a reload', { timeout: 120000 }, 
 
   // off: gone after a reload
   await page.keyboard.press('Escape')
-  assert.equal(await isMaximized('one'), false)
-  assert.equal(await max(), null)
+  await becomes(() => isMaximized('one'), false)
+  await becomes(max, null)
   await page.reload()
   await until('messages', async () => (await win('two').locator('.wp-chat-message').count()) === 20 || null)
   await still()
-  assert.equal(await isMaximized('one'), false)
-  assert.equal(await locked(), false)
+  await becomes(() => isMaximized('one'), false)
+  await becomes(locked, false)
 
   // two chats: B maximized after A was
   await win('one').scrollIntoViewIfNeeded()
   await win('one').locator('[data-wp-chat-maximize]').click()
   await win('two').locator('[data-wp-chat-maximize]').click()
-  assert.equal(await isMaximized('one'), false)
-  assert.equal(await max(), 'chat:two')
+  await becomes(() => isMaximized('one'), false)
+  await becomes(max, 'chat:two')
   await page.reload()
   await until('two maximized', async () => (await isMaximized('two')) || null)
   await still()
-  assert.equal(await isMaximized('one'), false)
+  await becomes(() => isMaximized('one'), false)
 
   // a page opened at its address with ?max=chat:one has that chat maximized
   await page.goto(`${proj.url('p')}?max=chat:one`)
   await until('one maximized from the address', async () => (await isMaximized('one')) || null)
-  assert.equal(await isMaximized('two'), false)
+  await becomes(() => isMaximized('two'), false)
 })

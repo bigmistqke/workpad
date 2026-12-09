@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Page } from 'playwright'
-import { browser, project, until, type Project } from './project.ts'
+import { becomes, browser, project, until, type Project } from './project.ts'
 
 /** Events written into the project's log as they are, `minutesAgo` setting each one's time. */
 function seed(proj: Project, events: (Record<string, unknown> & { minutesAgo: number })[]) {
@@ -61,7 +61,7 @@ test(
 
     await page.goto(proj.url(''))
     await page.waitForSelector('[data-board=state] .wp-convos')
-    assert.deepEqual(await rows(page), [
+    await becomes(() => rows(page), [
       { page: 'Page A', chat: '', last: 'Done: one line per tool call.', unread: '1' },
       { page: 'Page B', chat: 'Which way do we go?', last: 'why left?', unread: '' },
     ])
@@ -70,7 +70,7 @@ test(
       els.map(e => e.querySelector('.wp-window-title')!.textContent!.trim()),
     )
     assert.deepEqual(columns.slice(0, 4), ['Waiting for you', 'Active', 'Quiet', 'Chats'])
-    assert.match((await page.textContent('.wp-convo .wp-convo-side time'))!, /just now|s ago/)
+    await becomes(async () => /just now|s ago/.test((await page.textContent('.wp-convo .wp-convo-side time'))!), true)
     // a long project label (the shared server's overview) in a narrow column: the label gives way, the
     // title keeps a few words' room and the pill stays inside the row
     await page.setViewportSize({ width: 700, height: 800 })
@@ -104,7 +104,7 @@ test('conversations: a click lands on the chat on its page, and once read the pi
   await page.setViewportSize({ width: 1100, height: 700 })
   await page.goto(proj.url(''))
   await page.waitForSelector('.wp-convo .wp-count-pill')
-  assert.equal(await page.getAttribute('.wp-convo .wp-board-title', 'href'), '/a#chat:page')
+  await becomes(() => page.getAttribute('.wp-convo .wp-board-title', 'href'), '/a#chat:page')
   // a click anywhere on the row goes there: on its last line, which the title's link covers
   await page.click('.wp-convo .wp-convo-last', { force: true })
   await page.waitForURL(/\/a#chat:page$/)
@@ -123,7 +123,7 @@ test('conversations: a click lands on the chat on its page, and once read the pi
   )
   await page.goto(proj.url(''))
   await page.waitForSelector('.wp-convo')
-  assert.equal(await page.$('.wp-convo .wp-count-pill'), null)
+  await becomes(() => page.$('.wp-convo .wp-count-pill'), null)
   assert.deepEqual(errors, [])
 })
 
@@ -137,8 +137,8 @@ test('conversations: a message that comes while the overview is open shows at on
   seed(proj, [{ page: 'a', type: 'chat:message', data: { chat: 'page', text: 'earlier on A' }, minutesAgo: 5 }])
   await page.goto(proj.url(''))
   await page.waitForSelector('.wp-convo')
-  assert.deepEqual(
-    (await rows(page)).map(r => r.page),
+  await becomes(
+    async () => (await rows(page)).map(r => r.page),
     ['Page A'],
   )
   say(proj, 'b', 'page', 'new on B')
@@ -146,8 +146,8 @@ test('conversations: a message that comes while the overview is open shows at on
     const r = await rows(page)
     return r[0]?.page === 'Page B' && r[0].last === 'new on B' && r[0].unread === '1' ? true : null
   })
-  assert.deepEqual(
-    (await rows(page)).map(r => r.page),
+  await becomes(
+    async () => (await rows(page)).map(r => r.page),
     ['Page B', 'Page A'],
   )
   say(proj, 'a', 'page', 'and A again')
@@ -177,11 +177,11 @@ test("conversations: every chat is listed, the column scrolling; an archived pag
   )
   await page.goto(proj.url(''))
   await page.waitForSelector('[data-board=state] .wp-convos')
-  assert.equal((await rows(page)).length, 10)
-  assert.equal(await page.locator('[data-board=state] .wp-convos details').count(), 0, 'nothing folded away')
+  await becomes(async () => (await rows(page)).length, 10)
+  await becomes(() => page.locator('[data-board=state] .wp-convos details').count(), 0, 'nothing folded away')
   proj.cli('archive', 'p0')
   await until('p0 gone', async () => ((await rows(page)).some(r => r.page === 'Page 0') ? null : true))
-  assert.equal((await rows(page)).length, 9)
+  await becomes(async () => (await rows(page)).length, 9)
   assert.deepEqual(errors, [])
 })
 
@@ -196,11 +196,11 @@ test("conversations: a folder's overview lists its own folder's chats", { timeou
   say(proj, 'top', 'page', 'outside it')
   await page.goto(proj.url('f/'))
   await page.waitForSelector('.wp-convos')
-  assert.deepEqual(
-    // a folder's list has no board: the chats are a window of their own above it
+  await becomes(
+    async () => // a folder's list has no board: the chats are a window of their own above it
     (await rows(page, '')).map(r => [r.page, r.last]),
     [['In f', 'in the folder']],
   )
-  assert.equal(await page.getAttribute('.wp-convo .wp-board-title', 'href'), '/f/x#chat:page')
+  await becomes(() => page.getAttribute('.wp-convo .wp-board-title', 'href'), '/f/x#chat:page')
   assert.deepEqual(errors, [])
 })
