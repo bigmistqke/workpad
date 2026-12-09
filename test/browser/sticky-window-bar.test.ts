@@ -88,3 +88,47 @@ test("a window's bar sticks under the header while the window is in view, and go
   )
   assert.deepEqual(errors, [])
 })
+
+test("a question in a chat's message sticks its bar at the top of the chat's messages, which scroll by themselves", { timeout: 90000 }, async t => {
+  const proj = await project({ pages: { c: `# Chat\n\n${filler(4, 'Above')}\n\n:::chat{name=talk height=400}\n:::\n\n${filler(30, 'After')}\n` } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.setViewportSize({ width: 1000, height: 800 })
+  // an agent's message holding a question longer than the chat shows
+  proj.cli(
+    'append',
+    '--page',
+    'c',
+    '--type',
+    'chat:message',
+    '--data',
+    JSON.stringify({
+      chat: 'talk',
+      text: `Before the question.\n\n:::form[A question with a long body to scroll through?]{name=long}\n${filler(30, 'Question line')}\n\n- :radio[Yes]{name=a}\n- :radio[No]{name=a}\n:::\n\nAfter the question.`,
+    }),
+  )
+  await page.goto(proj.url('c'))
+  const list = page.locator('.wp-chat-window[data-chat=talk] .wp-chat-messages')
+  const bar = list.locator('form[name="talk/long"] > .wp-fold > .wp-window-bar')
+  await bar.waitFor()
+  // the chat in view, its messages scrolled to the middle of the question: its start above the list's top
+  await page.locator('.wp-chat-window[data-chat=talk]').evaluate(el => el.scrollIntoView({ block: 'center' }))
+  await list.evaluate(el => {
+    const form = el.querySelector('form[name="talk/long"]')!
+    el.scrollTop += form.getBoundingClientRect().top - el.getBoundingClientRect().top + 300
+  })
+  await steady('the list scrolled', () => list.evaluate(el => el.scrollTop))
+  // its bar at the top of the messages, not as far down as the page's header and the chat's bar
+  await becomes(
+    async () => {
+      const [b, l] = await Promise.all([bar.boundingBox(), list.boundingBox()])
+      return Math.abs(b!.y - l!.y) < 1.5
+    },
+    true,
+    "the question's bar at the top of the chat's messages",
+  )
+  assert.deepEqual(errors, [])
+})
