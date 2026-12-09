@@ -7,8 +7,7 @@ page that shows at a glance what waits on whom.
 ````markdown
 # Release plan
 
-> [!NOTE] Status: one question open
-> The parser is done; the docs wait on the question below.
+The parser is rewritten and its tests pass; the docs are not started.
 
 ::::grid{cols=2}
 :::item[Parser :badge[done]]
