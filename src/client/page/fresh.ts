@@ -45,13 +45,14 @@ const SERVER_MARKS = new Set([
  * FNV-1a over the block's HTML as the server sent it, ignoring anything quiet: content inside
  * [data-wp-quiet] can appear, change or go without the block counting as changed. What the browser
  * added is left out, so a block in the page and the same block in a new render have one signature:
- * an island's content (it draws itself; its props are in its key), the page's own elements (a folded
- * form's card), its marks (data-wp-* the server doesn't write: a form's state), its classes for new
- * content, whether a window is folded, and where a bar sticks.
+ * an island's content (it draws itself; its props are in its key), the parts the browser draws into
+ * it (data-wp-drawn: a folded form's card, a form's status line), its marks (data-wp-* the server
+ * doesn't write: a form's state), its classes for new content, whether a window is folded, and where
+ * a bar sticks.
  */
 export function signature(el: Element): string {
   const clone = el.cloneNode(true) as Element
-  for (const q of clone.querySelectorAll('[data-wp-quiet], .wp-folded')) q.remove()
+  for (const q of clone.querySelectorAll('[data-wp-quiet], [data-wp-drawn], .wp-folded')) q.remove()
   for (const n of [clone, ...clone.querySelectorAll('*')]) {
     // where a bar sticks (page/sticky.ts), measured by the browser
     if (n.hasAttribute('data-wp-sticky')) n.removeAttribute('style')

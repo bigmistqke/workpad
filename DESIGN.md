@@ -514,7 +514,8 @@ finished page: whatever names a file asks the site for its address.
   `flag(ids)`, and three
   things the page's parts share:
   `rendered()` (the page module says it patched its content, and plugins
-  listening with `onRendered` put back what they add to it), `slot(name,
+  listening with `onRendered` change what they add to it, which the update
+  kept), `slot(name,
   mount)` (the caller's own element in one of the page's slots, see Slots)
   `jumpTo(el)` (go to a place on the page as a link does: reveal what hides
   it, scroll below the header, light it up; announced as `wp-jump`),
@@ -709,9 +710,11 @@ config, like what a config imports itself.
   dropping the ten lines that wire them in.
 - **In the browser.** `setup`'s `client` is a module the runtime imports
   after the page module has mounted, with the same `mount(root, page, api)`
-  arguments. A plugin that works on the page's content puts back what it
-  adds after `api.onRendered`; the page module keeps the `data-wp-*`
-  attributes a plugin set when it morphs. What it puts on the page outside
+  arguments. A plugin that works on the page's content marks what it adds
+  to it `data-wp-drawn`, on the outermost element of each part; an update
+  parks it and keeps it, and the plugin changes it in place after
+  `api.onRendered`. The page module keeps the `data-wp-*` attributes a
+  plugin set when it morphs. What it puts on the page outside
   the content goes in its slots (`api.slot`), floating buttons in the
   `corner` one, and counts in the title through `api.badge()`, so the page
   and plugins never need to know about each other.
@@ -1559,7 +1562,19 @@ interface above; in the browser, the page module (`src/client/page/`).
    block added above one keeps it open), the reader's place on the page,
    and mounted islands whose props did not change all survive (islands
    carry a `data-wp-key` hashed from block + props), and so do the
-   `data-wp-*` marks set in the browser (the core's form states). Idiomorph
+   `data-wp-*` marks set in the browser (the core's form states). What the
+   browser owns in the content is out of the patch: before it, each part
+   the page or a plugin drew into the content (marked `data-wp-drawn`
+   where it is made: a finished question's box, a form's status line, the
+   dock's bar) and what each mounted island holds move into a hidden
+   holder in the page (`park` in `main.ts`, with `moveBefore` where the
+   browser has it), so the patch compares the server's render with the
+   server's render. After it, each part goes back before the same element
+   it was before, in the same parent, and an island's inside into the same
+   host while its key is the same; a part whose place is gone is let go,
+   for its handler to draw again after `api.onRendered`, and an island
+   whose key changed is disposed and mounted afresh. Nothing is drawn
+   twice, and the reader never sees the page without its parts. Idiomorph
    pairs elements by the ids inside them (the anchors of headings, forms,
    chats, tabs), and moves a block with `moveBefore` where the browser has
    it (Chromium, Firefox), so a moved block is never taken out of the page:
