@@ -2858,8 +2858,13 @@ form.wp-window > .wp-fold,
   display: grid;
   place-items: center;
 }
+/* a picture or a video is at most the height the body has under the window's bar (its content box:
+   the body is the container its height is measured on), wherever in it it sits, in tabs too */
+.wp-window[data-wp-maximized] > .wp-window-body {
+  container-type: size;
+}
 .wp-window[data-wp-maximized] .wp-window-body :is(img, video) {
-  max-height: calc(100vh - 80px - var(--wp-inset-bottom, 0px));
+  max-height: 100cqh;
   width: auto;
 }
 :root[data-wp-window-maximized] {

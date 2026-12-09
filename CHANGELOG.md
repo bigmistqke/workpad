@@ -27,6 +27,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   longer grows in steps as it loads, and opens sooner on pages with many chats.
 - **Your answers stay on the page:** `workpad settle --replace-with` refuses a form you answered,
   so an agent can't swap your answer and its chat for a summary.
+- **A maximized picture fits:** a picture in a maximized window, in tabs too, is as tall as the
+  window under its bar, without a scrollbar.
 - **Timelines show their periods again:** the text in a mermaid timeline's coloured boxes (and a
   gantt's and a git graph's labels) was drawn invisible.
 
