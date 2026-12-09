@@ -196,7 +196,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
       return `${withChat ? `::chat[Questions or remarks about this page]{name=${PAGE_CHAT}}\n\n` : ''}::${GONE_BLOCK}`
     },
     public: builtinPublic('chat'),
-    // a picture pasted or dropped into a chat's box (uploads.ts): kept in .workpad/uploads/, and
+    // a picture pasted or dropped into a chat's box (uploads.ts): kept in .workpad/assets/chat/, and
     // served from there by its name, whatever the config's `files` shows of the project. No token,
     // as a chat message needs none: it runs nothing, only a picture is kept (its bytes checked), and
     // another site's page can't send one, since an image/* body asks a CORS preflight never answered
@@ -241,7 +241,7 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
             if (!file) throw failure(`no picture ${String(query.file)}`, 404)
             const ext = file.slice(file.lastIndexOf('.') + 1)
             const type = Object.keys(IMAGE_TYPES).find(t => IMAGE_TYPES[t] === ext)!
-            // named by its content: the same name is the same picture, for good
+            // a name is never given to another picture: the same name is the same picture, for good
             return new Response(fs.readFileSync(file), {
               headers: { 'content-type': type, 'cache-control': 'public, max-age=31536000, immutable' },
             })

@@ -53,10 +53,11 @@ test('a picture pasted or dropped into a chat is uploaded, shown, and handed to 
   await give(page, 'paste', [{ name: 'shot.png', type: 'image/png', base64: PNG }])
   const text = await until('the address in the box', async () => {
     const v = await box.inputValue()
-    return /^this gap: !\[\]\(\/api\/chat\/upload\?file=[0-9a-f]{16}\.png\)$/.test(v) ? v : null
+    return /^this gap: !\[\]\(\/api\/chat\/upload\?file=[0-9a-f-]{36}\.png\)$/.test(v) ? v : null
   })
   const file = /file=([^)]+)/.exec(text)![1]!
-  assert.ok(fs.existsSync(path.join(proj.dir, '.workpad', 'uploads', file)), 'kept in .workpad/uploads/')
+  const chatAssets = path.join(proj.dir, '.workpad', 'assets', 'chat')
+  assert.ok(fs.existsSync(path.join(chatAssets, file)), 'kept in .workpad/assets/chat/')
   await box.press('Enter')
   const sent = await until('the message in the log', () => proj.events().find(e => e.type === 'chat:message') ?? null)
   assert.equal(sent.data.text, text, "the log's text has the markdown image")
@@ -75,19 +76,23 @@ test('a picture pasted or dropped into a chat is uploaded, shown, and handed to 
   const listened = JSON.parse(proj.cli('listen', '--wait', '--page', 'p').trim().split('\n')[0]!)
   const images = /\n\nimages: (.+)$/.exec(listened.data.text)
   assert.ok(images, `an images line in ${JSON.stringify(listened.data.text)}`)
-  assert.ok(path.isAbsolute(images[1]!) && images[1]!.endsWith(`/.workpad/uploads/${file}`))
+  assert.ok(path.isAbsolute(images[1]!) && images[1]!.endsWith(`/.workpad/assets/chat/${file}`))
   assert.ok(fs.existsSync(images[1]!))
-  assert.match(proj.cli('thread', sent.id), new RegExp(`images: .*/\\.workpad/uploads/${file.replace('.', '\\.')}`))
+  assert.match(proj.cli('thread', sent.id), new RegExp(`images: .*/\\.workpad/assets/chat/${file.replace('.', '\\.')}`))
 
-  // drop, two at once: each takes its place, the same picture is the same file
+  // drop, two at once: each takes its place, each its own file though they are the same picture
   await give(page, 'drop', [
     { name: 'a.png', type: 'image/png', base64: PNG },
     { name: 'b.png', type: 'image/png', base64: PNG },
   ])
-  await until('both addresses in the box', async () => {
-    const v = await box.inputValue()
-    return v === `![](/api/chat/upload?file=${file})\n![](/api/chat/upload?file=${file})` || null
+  const dropped = await until('both addresses in the box', async () => {
+    const m = /^!\[\]\(\/api\/chat\/upload\?file=([0-9a-f-]{36}\.png)\)\n!\[\]\(\/api\/chat\/upload\?file=([0-9a-f-]{36}\.png)\)$/.exec(
+      await box.inputValue(),
+    )
+    return m ? [m[1]!, m[2]!] : null
   })
+  assert.equal(new Set([file, ...dropped]).size, 3, 'three names for the same picture three times')
+  for (const f of dropped) assert.ok(fs.existsSync(path.join(chatAssets, f)))
   await box.press('Enter')
   await until('the dropped pictures show', async () => (await shown(page)).length === 3 || null)
 
@@ -104,7 +109,8 @@ test('a picture pasted or dropped into a chat is uploaded, shown, and handed to 
   const reply = proj.logged(
     proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'here: ![](shot.png)' })),
   )
-  assert.equal(reply.data.text, `here: ![](/api/chat/upload?file=${file})`)
+  const named = /^here: !\[\]\(\/api\/chat\/upload\?file=([0-9a-f-]{36}\.png)\)$/.exec(reply.data.text)?.[1]
+  assert.ok(named && ![file, ...dropped].includes(named), `a picture of its own in ${reply.data.text}`)
   await until("the agent's picture shows", async () => (await shown(page)).length === 4 || null)
   assert.deepEqual(errors.filter(e => !/415|Unsupported Media Type/.test(e)), [])
 })

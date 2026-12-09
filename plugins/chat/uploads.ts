@@ -1,13 +1,15 @@
 // Images in a chat: a picture the reader pastes or drops into a chat's box, or one an agent names
-// in its message, is kept in the project's `.workpad/uploads/`, named by its content (the same
-// picture twice is one file), and the message names it as a markdown image: `![](<its URL>)`. The
-// chat plugin serves them at that URL (`GET /api/chat/upload?file=<name>`), whatever the config's
-// `files` shows of the project. An agent is handed the file's path on disk with the message
-// (`withImagePaths`), so it can read the picture.
+// in its message, is kept in the chat's folder for its files, `.workpad/assets/chat/` (the core's
+// `assetsDir`), under a name of its own, a uuid: each paste or drop is its own file, the same
+// picture twice two files, so a picture belongs to the one message that names it. The message
+// names it as a markdown image: `![](<its URL>)`. The chat plugin serves them at that URL (`GET
+// /api/chat/upload?file=<name>`), whatever the config's `files` shows of the project. An agent is
+// handed the file's path on disk with the message (`withImagePaths`), so it can read the picture.
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import type { WpEvent } from '../../src/define.ts'
+import { assetsDir, assetsPath } from '../../src/assets.ts'
 
 /** The pictures a chat takes, by content type: the extension each is kept under. */
 export const IMAGE_TYPES: Record<string, string> = {
@@ -40,17 +42,21 @@ export function sniff(bytes: Uint8Array): string | null {
   return null
 }
 
-/** The folder the pictures are kept in, in the project's `.workpad/`. */
-export const uploadsDir = (wp: string) => path.join(wp, 'uploads')
+/** The folder the pictures are kept in, the chat's in `.workpad/assets/` (the path; nothing made). */
+export const uploadsDir = (wp: string) => assetsPath(wp, 'chat')
 
-/** A kept picture's name: the start of its content's sha256, and its extension. */
-const NAME = /^[0-9a-f]{16}\.(?:png|jpg|gif|webp)$/
+/**
+ * A kept picture's name, and its extension: a uuid; or, kept before pictures had one, the start of
+ * its content's sha256.
+ */
+const NAME_SOURCE = '(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{16})\\.(?:png|jpg|gif|webp)'
+const NAME = new RegExp(`^${NAME_SOURCE}$`)
 
 /** The address of a kept picture under the project's server (a page puts its base before it). */
 export const uploadUrl = (name: string) => `/api/chat/upload?file=${name}`
 
 /** A kept picture named in a message, under any base: its name is the match's first group. */
-const UPLOAD_REF = /\/api\/chat\/upload\?file=([0-9a-f]{16}\.(?:png|jpg|gif|webp))/g
+const UPLOAD_REF = new RegExp(`/api/chat/upload\\?file=(${NAME_SOURCE})`, 'g')
 
 /** What `storeUpload` kept: the picture's name, its path on disk, and its address (`uploadUrl`). */
 export interface Upload {
@@ -61,8 +67,8 @@ export interface Upload {
 
 /**
  * Keep a picture: refused unless it is one of IMAGE_TYPES (by its bytes; `declared`, the type it
- * was sent as, must say the same), not empty and at most MAX_UPLOAD. Named by its content, so the
- * same picture again is the file there already.
+ * was sent as, must say the same), not empty and at most MAX_UPLOAD. Named by a new uuid, so the
+ * same picture again is another file.
  */
 export function storeUpload(wp: string, bytes: Uint8Array, declared?: string | null): Upload {
   const kinds = 'a png, jpeg, gif or webp picture'
@@ -74,20 +80,13 @@ export function storeUpload(wp: string, bytes: Uint8Array, declared?: string | n
   const type = sniff(bytes)
   if (!type) throw new UploadError(`a chat takes ${kinds}: these bytes are none`, 415)
   if (declared != null && declared !== type) throw new UploadError(`sent as ${declared}, but the bytes are ${type}`, 415)
-  const hash = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 16)
-  const file = `${hash}.${IMAGE_TYPES[type]}`
-  const dir = uploadsDir(wp)
-  const to = path.join(dir, file)
-  if (!fs.existsSync(to)) {
-    fs.mkdirSync(dir, { recursive: true })
-    // kept with the log, which git leaves out too: the messages naming them are in it
-    const ignore = path.join(dir, '.gitignore')
-    if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, '# pictures pasted into chats, kept with the log; not for git\n*\n')
-    // whole or not at all: a reader never gets half a picture
-    const tmp = `${to}.${process.pid}.${Date.now()}.tmp`
-    fs.writeFileSync(tmp, bytes)
-    fs.renameSync(tmp, to)
-  }
+  const file = `${crypto.randomUUID()}.${IMAGE_TYPES[type]}`
+  // made with a .gitignore: kept with the log, which git leaves out too, as the messages naming them are in it
+  const to = path.join(assetsDir(wp, 'chat'), file)
+  // whole or not at all: a reader never gets half a picture
+  const tmp = `${to}.${process.pid}.tmp`
+  fs.writeFileSync(tmp, bytes)
+  fs.renameSync(tmp, to)
   return { file, path: to, url: uploadUrl(file) }
 }
 
@@ -128,7 +127,7 @@ export function imagePaths(text: string, wp: string): string[] {
 
 /**
  * An event as an agent is handed it: a message that names kept pictures says where each is on
- * disk, in a line after its text (`images: /…/.workpad/uploads/3f9a….png, …`), so the agent can
+ * disk, in a line after its text (`images: /…/.workpad/assets/chat/3f9a….png, …`), so the agent can
  * read them. The log keeps the text as written.
  */
 export function withImagePaths(e: WpEvent, wp: string): WpEvent {

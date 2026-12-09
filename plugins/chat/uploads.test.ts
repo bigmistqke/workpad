@@ -1,5 +1,5 @@
-// Pictures kept for a chat (uploads.ts): which are taken, how large, named by their content; the
-// routes that keep and serve them; and the paths an agent is handed.
+// Pictures kept for a chat (uploads.ts): which are taken, how large, each under a uuid of its own;
+// the routes that keep and serve them; and the paths an agent is handed.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -45,16 +45,22 @@ test('the types a chat takes are known by their bytes', () => {
   assert.equal(sniff(Buffer.from('RIFF\0\0\0\0WAVE')), null)
 })
 
-test('a picture is kept under its content: the same picture twice is one file', () => {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.png$/
+const kept = (wp: string) => fs.readdirSync(path.join(wp, 'assets', 'chat')).filter(f => !f.startsWith('.'))
+
+test("a picture is kept under a uuid in the chat's assets: the same picture twice is two files", () => {
   const wp = tmp('wp-uploads-')
   const a = storeUpload(wp, PNG, 'image/png')
-  assert.match(a.file, /^[0-9a-f]{16}\.png$/)
-  assert.equal(a.path, path.join(wp, 'uploads', a.file))
+  assert.match(a.file, UUID)
+  assert.equal(a.path, path.join(wp, 'assets', 'chat', a.file))
   assert.equal(a.url, `/api/chat/upload?file=${a.file}`)
   assert.deepEqual(fs.readFileSync(a.path), PNG)
+  assert.match(fs.readFileSync(path.join(wp, 'assets', 'chat', '.gitignore'), 'utf8'), /^\*$/m)
   const again = storeUpload(wp, Buffer.from(PNG), 'image/png')
-  assert.deepEqual(again, a)
-  assert.deepEqual(fs.readdirSync(path.join(wp, 'uploads')).filter(f => !f.startsWith('.')), [a.file])
+  assert.match(again.file, UUID)
+  assert.notEqual(again.file, a.file)
+  assert.deepEqual(fs.readFileSync(again.path), PNG)
+  assert.deepEqual(kept(wp).sort(), [a.file, again.file].sort())
   // another picture, another name; each under its own extension
   assert.match(storeUpload(wp, JPEG, 'image/jpeg').file, /\.jpg$/)
   assert.match(storeUpload(wp, GIF).file, /\.gif$/)
@@ -76,7 +82,7 @@ test('a picture of another type, mislabelled, empty or too large is refused', ()
   refused(() => storeUpload(wp, Buffer.alloc(0), 'image/png'), 400, /empty/)
   const huge = Buffer.concat([PNG, Buffer.alloc(MAX_UPLOAD)])
   refused(() => storeUpload(wp, huge, 'image/png'), 413, /larger than 20 MB/)
-  assert.equal(fs.existsSync(path.join(wp, 'uploads')), false, 'nothing kept')
+  assert.equal(fs.existsSync(path.join(wp, 'assets', 'chat')), false, 'nothing kept')
 })
 
 test("an agent is handed a message's pictures with their paths on disk; the text stays as written", () => {
@@ -110,11 +116,12 @@ test("an agent's message keeps the pictures it names on disk, and leaves the res
     '![f](/api/chat/upload?file=0123456789abcdef.png)',
   ].join('\n')
   const out = keepLocalImages(text, { cwd, wp, base: '/rg/x' }).split('\n')
-  const a = storeUpload(wp, PNG).url
-  const b = storeUpload(wp, JPEG).url
+  const [a, b] = kept(wp).sort((x, y) => (x.endsWith('.png') ? -1 : y.endsWith('.png') ? 1 : 0))
+  assert.match(a!, UUID)
+  assert.deepEqual(fs.readFileSync(path.join(wp, 'assets', 'chat', b!)), JPEG)
   assert.deepEqual(out, [
-    `![a](/rg/x${a})`,
-    `![b](/rg/x${b} "the title")`,
+    `![a](/rg/x/api/chat/upload?file=${a})`,
+    `![b](/rg/x/api/chat/upload?file=${b} "the title")`,
     '![c](c.svg)',
     '![d](missing.png)',
     '![e](https://example.com/e.png)',
@@ -144,7 +151,7 @@ test('the chat plugin keeps a picture without the project token, as a chat messa
   const res = await upload(PNG, 'image/png')
   assert.equal(res.status, 200)
   const out = (await res.json()) as { file: string; path: string; url: string }
-  assert.equal(out.path, path.join(dir, '.workpad', 'uploads', out.file))
+  assert.equal(out.path, path.join(dir, '.workpad', 'assets', 'chat', out.file))
   assert.equal(out.url, `/api/chat/upload?file=${out.file}`)
 
   const refused = await upload(Buffer.from('<svg/>'), 'image/svg+xml')
