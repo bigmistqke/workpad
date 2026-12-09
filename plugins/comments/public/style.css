@@ -232,9 +232,42 @@
   font: var(--ui-small) var(--mono, monospace);
   color: var(--muted, #696e76);
 }
+/* each message a bubble, as in a chat (plugins/chat), the agent's in the tint and the reader's in
+   the accent; the thread is narrow, so each takes its whole width, one under the other, not set
+   to a side */
+.wp-thread-text {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-md) var(--space-xl);
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--radius-sm);
+  background: var(--tint);
+  border: var(--hairline) solid var(--border);
+}
+.wp-thread-message[data-from='agent'] > .wp-thread-text {
+  border-left: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+.wp-thread-message[data-from='you'] > .wp-thread-text {
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+.wp-thread-message[data-from='you'] > .wp-thread-text[data-md] a {
+  color: inherit;
+}
+/* code in the reader's message: a tint of the bubble's own text, not the page's code background */
+.wp-thread-message[data-from='you'] > .wp-thread-text[data-md] :is(code, pre) {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  color: inherit;
+}
+.wp-thread-message[data-from='you'] > .wp-thread-text[data-md] pre code {
+  background: none;
+}
 /* shown at once, grey until the server has it */
-.wp-thread-message[data-sending] .wp-thread-text {
-  color: var(--wp-sending, #9a9fa7);
+.wp-thread-message[data-from='you'][data-sending] > .wp-thread-text {
+  background: var(--wp-sending, #9a9fa7);
+  border-color: var(--wp-sending, #9a9fa7);
+  color: var(--bg);
 }
 
 /* comments on text no longer on the page, with nothing of where it was left: in the page's place
