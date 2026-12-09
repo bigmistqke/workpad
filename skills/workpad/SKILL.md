@@ -246,6 +246,11 @@ before you end it:
   other become one. A page whose shape is the order of the conversation
   (settled questions on top, the current idea at the bottom) tells the
   reader the wrong thing first.
+- **Leave a form that was answered where it is.** It folds into its box by
+  itself, with the answer and its chat under it: that box is how the page
+  shows the decision. Rework the text around it to the new state; never
+  remove the form or put a callout in its place, which takes the
+  reader's own answer and its chat off the page.
 - **Fold the path** into one `:::details[How we got here]` at the end: the
   options weighed and why each went, in a few lines, not the transcript.
 
@@ -388,6 +393,15 @@ working folder, or absolute): `workpad append` uploads it.
 
 ### Settling questions
 
+How a decision shows depends on where it was made:
+
+| Where it was decided | What you do | What the page shows |
+|---|---|---|
+| The reader answered the form | nothing to the form: reply in its chat, or `workpad handled <id>` | the form folded, their answer in its box |
+| In the form's chat | `--settles` on your reply | the form folded, your reply as its answer |
+| The question went moot, unanswered | `workpad settle` (`--replace-with` for a callout in its place) | the box, or the callout |
+| Without a form (the terminal, a comment) | a Decided callout | the callout, at the top |
+
 - A reply that decides a form settles it, or it stays "unanswered" for
   good: `--settles` on that `workpad append` (the form whose chat it is;
   `--settles a,b` names forms of the page). The form folds into a finished
@@ -395,11 +409,14 @@ working folder, or absolute): `workpad append` uploads it.
   decision first.
 - Moot without a reply: `workpad settle <file> <form>` (or `--all`); to put
   the decision in the form's place in one step, `--replace-with -` with
-  the decision on standard input, as a callout (below). A settled form
-  counts nowhere; if the user answers it after all, it is open again.
-- A decision written on a page goes in a success callout titled Decided,
-  so it reads as settled at a glance. The page's decisions sit at its top,
-  after the summary and before the `---` that ends it:
+  the decision on standard input, as a callout (below). Only for a form
+  nobody answered: `settle` saying a form "isn't open (handled)" means
+  the reader answered it, and it stays. A settled form counts nowhere; if
+  the user answers it after all, it is open again.
+- A decision made without a form (in the terminal, in a comment's thread)
+  goes in a success callout titled Decided, so it reads as settled at a
+  glance. These sit at the page's top, after the summary and before the
+  `---` that ends it:
 
   ```md
   Where things stand, and what's left to decide.
