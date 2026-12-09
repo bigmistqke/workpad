@@ -37,6 +37,20 @@ import { authorHue, authorName } from './authors'
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
 
+/** A picture pasted or dropped on a chat, going with the next message (a thumbnail above the box). */
+interface Picture {
+  id: number
+  /** its file's name, for its title */
+  name: string
+  /** what the thumbnail draws: the reader's own file (an object URL, let go with it), else its address; none for a file that is no picture */
+  preview?: string
+  state: 'uploading' | 'done' | 'failed'
+  /** where the chat keeps it, once uploaded: what the message names */
+  address?: string
+  /** why it can't go, when it failed or was refused */
+  error?: string
+}
+
 interface Message {
   id: string
   from: 'you' | 'agent'
@@ -178,29 +192,71 @@ function Chat(props: ChatProps) {
       /* storage unavailable */
     }
   }
-  // Pictures pasted or dropped into a box: each is kept for the chat (POST /api/chat/upload,
-  // uploads.ts) and named in the text as `![](<its address>)` where the cursor was. Meanwhile a
-  // placeholder stands there; one refused (not a picture a chat takes, too large) says so, and goes
-  const uploading = new Set<Promise<void>>()
+  // Pictures pasted or dropped on a chat: each shows at once as a thumbnail above the box, drawn
+  // from the reader's own file, and is kept for the chat (POST /api/chat/upload, uploads.ts). A veil
+  // with a spinner covers it until it is there; one refused (not a picture a chat takes, too large)
+  // or failed is marked so, the reason its title. The box holds only text: the message sent is its
+  // pictures' `![](<address>)`, in the order they came, then the text (`post`).
+  // The list itself is the truth the handlers read at once; the signal draws it (keyed by id, so a
+  // thumbnail is drawn once and only its state changes). The uploaded ones are kept with the draft:
+  // a reload draws them again from the chat's copy
+  const picturesKey = `wp-chat-draft-pictures:${location.pathname}|${props.chat}`
   let uploads = 0
-  /** Put `mark` in place of `old` in the box; not there: it was sent. */
-  const swap = (old: string, mark: string) => {
-    if (!box.value.includes(old)) return
-    const at = box.value.indexOf(old)
-    const { selectionStart: start, selectionEnd: end } = box
-    write(box, box.value.slice(0, at) + mark + box.value.slice(at + old.length))
-    // the cursor stays where it was in the text around it
-    const moved = (i: number) => (i >= at + old.length ? i + mark.length - old.length : Math.min(i, at + mark.length))
-    box.setSelectionRange(moved(start), moved(end))
+  let pictures: Picture[] = (() => {
+    try {
+      const kept = JSON.parse(localStorage.getItem(picturesKey) ?? '[]') as unknown
+      return Array.isArray(kept)
+        ? kept
+            .filter((a): a is string => typeof a === 'string')
+            .map((address): Picture => ({ id: ++uploads, name: 'the picture', preview: address, state: 'done', address }))
+        : []
+    } catch {
+      return []
+    }
+  })()
+  const [thumbs, setThumbs] = createSignal<Picture[]>(pictures)
+  const show = (next: Picture[]) => {
+    pictures = next
+    setThumbs(next)
+    try {
+      const kept = next.flatMap(p => (p.address ? [p.address] : []))
+      if (kept.length) localStorage.setItem(picturesKey, JSON.stringify(kept))
+      else localStorage.removeItem(picturesKey)
+    } catch {
+      /* storage unavailable */
+    }
   }
-  const attach = (box: HTMLTextAreaElement, files: File[]) => {
-    const marks = files.map(() => `![uploading ${++uploads}…]()`)
-    const { selectionStart: start, selectionEnd: end, value } = box
-    const text = marks.join('\n')
-    write(box, value.slice(0, start) + text + value.slice(end))
-    box.setSelectionRange(start + text.length, start + text.length)
+  /** Change the picture `id`, if it is still there. */
+  const change = (id: number, to: Partial<Picture>) => {
+    if (pictures.some(p => p.id === id)) show(pictures.map(p => (p.id === id ? { ...p, ...to } : p)))
+  }
+  /** The reader's own file drawn for a thumbnail is let go with it. */
+  const letGo = (gone: Picture[]) => {
+    for (const p of gone) if (p.preview?.startsWith('blob:')) URL.revokeObjectURL(p.preview)
+  }
+  onSettled(() => () => letGo(pictures))
+  // the uploads under way, by picture: what a send waits for
+  const uploading = new Map<number, Promise<void>>()
+  /** Take a picture out (its ×): it doesn't go, and an upload of it still under way is ignored. */
+  const remove = (id: number) => {
+    letGo(pictures.filter(p => p.id === id))
+    uploading.delete(id)
+    show(pictures.filter(p => p.id !== id))
+    box.focus()
+  }
+  const attach = (files: File[]) => {
+    const added = files.map(
+      (file): Picture => ({
+        id: ++uploads,
+        name: file.name || 'the picture',
+        // a file that is no picture has nothing to draw: the thumbnail's own background stands
+        preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined,
+        state: 'uploading',
+      }),
+    )
+    show([...pictures, ...added])
     files.forEach((file, i) => {
-      const mark = marks[i]!
+      const { id } = added[i]!
       const job = fetch(wp.url('/api/chat/upload'), {
         method: 'POST',
         headers: { 'content-type': file.type || 'application/octet-stream' },
@@ -209,22 +265,55 @@ function Chat(props: ChatProps) {
         .then(async res => {
           const out = (await res.json().catch(() => ({}))) as { url?: string; error?: string }
           if (!res.ok || !out.url) throw new Error(out.error ?? `the server answered ${res.status}`)
-          swap(mark, `![](${wp.url(out.url)})`)
+          change(id, { state: 'done', address: wp.url(out.url) })
         })
-        .catch((err: Error) => {
-          swap(mark, '')
-          wp.toast(`Couldn't add ${file.name || 'the picture'}`, {
-            kind: 'alert',
-            name: 'chat-upload',
-            details: err.message,
-          })
-        })
-        .finally(() => uploading.delete(job))
-      uploading.add(job)
+        .catch((err: Error) => change(id, { state: 'failed', error: err.message }))
+        .finally(() => uploading.delete(id))
+      uploading.set(id, job)
     })
   }
   /** The files a paste or a drop brings, if any. */
   const filesOf = (data: DataTransfer | null) => [...(data?.files ?? [])]
+  // A drag that carries files, over any of the chat (its bar, its messages, its box): the overlay
+  // says the chat takes it (`data-wp-chat-drop` on the window, style.css), until the drag leaves or
+  // drops. Each child entered and left fires its own pair, so the overlay counts them, not
+  // flickering as the pointer crosses the messages. Folded to its bar, the chat takes none. A chat
+  // inside a message takes its own drag, so the one around it doesn't count it
+  let depth = 0
+  const carriesFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files')
+  const unfolded = () => !(win instanceof HTMLDetailsElement) || win.open
+  const takes = (e: DragEvent) => carriesFiles(e) && unfolded()
+  const overlay = (on: boolean) => win!.toggleAttribute('data-wp-chat-drop', on)
+  const dragEnter = (e: DragEvent) => {
+    if (!takes(e)) return
+    e.preventDefault()
+    e.stopPropagation()
+    depth++
+    overlay(true)
+  }
+  const dragOver = (e: DragEvent) => {
+    if (!takes(e)) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy'
+  }
+  const dragLeave = (e: DragEvent) => {
+    if (!carriesFiles(e)) return
+    e.stopPropagation()
+    if (--depth > 0) return
+    depth = 0
+    overlay(false)
+  }
+  const drop = (e: DragEvent) => {
+    depth = 0
+    overlay(false)
+    const files = filesOf(e.dataTransfer)
+    if (!files.length || !unfolded()) return
+    e.preventDefault()
+    e.stopPropagation()
+    box.focus()
+    attach(files)
+  }
 
   /**
    * Send what is in the box, then `after` with the message's id (none when the box was empty).
@@ -232,12 +321,18 @@ function Chat(props: ChatProps) {
    * empty, so a second press has nothing to send again.
    */
   const post = async (box: HTMLTextAreaElement, after?: (message: string | undefined) => Promise<unknown>) => {
-    // a picture still uploading goes with it, once it is there
-    if (uploading.size) await Promise.allSettled([...uploading])
-    const text = box.value.trim()
+    // a picture still uploading goes with it, once it is there; one that failed is left out
+    if (uploading.size) await Promise.allSettled([...uploading.values()])
+    const typed = box.value.trim()
+    // its pictures first, in the order they came, then the text; one dropped meanwhile, still
+    // uploading, waits for the next
+    const sent = pictures.filter(p => p.state !== 'uploading')
+    const text = [...sent.flatMap(p => (p.address ? [`![](${p.address})`] : [])), ...(typed ? [typed] : [])].join('\n')
     if (!text && !after) return
     if (text) {
       write(box, '')
+      show(pictures.filter(p => !sent.includes(p)))
+      letGo(sent)
       // the reader's own message always shows: the messages go to the newest, where they were scrolled
       // up or not
       const toEnd = () => {
@@ -251,8 +346,10 @@ function Chat(props: ChatProps) {
       await after?.(message)
     } catch (err) {
       console.error(err)
-      // it never got there: back into the box, unless something else was written meanwhile
-      if (text && !box.value.trim()) write(box, text)
+      // it never got there: back into the box, unless something else was written meanwhile, and
+      // its pictures back above it, first (drawn from the server now)
+      if (text && !box.value.trim()) write(box, typed)
+      if (text) show([...sent.flatMap(p => (p.address ? [{ ...p, preview: p.address }] : [])), ...pictures])
       wp.toast(after ? "Couldn't settle the question" : "Couldn't send the message", {
         kind: 'alert',
         name: 'chat-failed',
@@ -632,6 +729,44 @@ function Chat(props: ChatProps) {
             {fresh() ? `↓ ${fresh()} new` : '↓'}
           </button>
         </div>
+        {/* the pictures that go with the next message, above the box: each at once, from the
+          reader's own file; veiled while it uploads, marked when it can't go (its reason its title) */}
+        <Show when={thumbs().length}>
+          <ul class="wp-chat-pictures" aria-label="Pictures for your message">
+            <For each={thumbs()} keyed={p => p.id}>
+              {p => (
+                <li
+                  class="wp-chat-picture"
+                  data-state={p().state}
+                  aria-busy={p().state === 'uploading' ? 'true' : undefined}
+                  title={p().state === 'failed' ? `Couldn't add ${p().name}: ${p().error}` : p().name}
+                >
+                  <Show when={p().preview}>{src => <img src={src()} alt={p().name} />}</Show>
+                  <Show when={p().state === 'uploading'}>
+                    <span class="wp-chat-picture-veil" aria-label="Uploading">
+                      <span class="wp-chat-picture-spinner" />
+                    </span>
+                  </Show>
+                  <Show when={p().state === 'failed'}>
+                    <span class="wp-chat-picture-veil" role="img" aria-label={`Couldn't add ${p().name}: ${p().error}`}>
+                      !
+                    </span>
+                  </Show>
+                  {/* takes it out: it doesn't go with the message */}
+                  <button
+                    type="button"
+                    class="wp-chat-picture-remove"
+                    title="Take it out"
+                    aria-label={`Take ${p().name} out`}
+                    onClick={() => remove(p().id)}
+                  >
+                    ×
+                  </button>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
         <div class="wp-chat-input">
           <textarea
             ref={[el => (box = el), autosize({ maxRows: 10 }), restore]}
@@ -642,22 +777,12 @@ function Chat(props: ChatProps) {
                 post(box)
               }
             }}
-            // a picture pasted or dropped: uploaded, and named in the text where the cursor is
+            // a picture pasted: uploaded, as one dropped anywhere on the chat (its window's drop)
             onPaste={(e: ClipboardEvent) => {
               const files = filesOf(e.clipboardData)
               if (!files.length) return
               e.preventDefault()
-              attach(box, files)
-            }}
-            onDragOver={(e: DragEvent) => {
-              if (e.dataTransfer?.types.includes('Files')) e.preventDefault()
-            }}
-            onDrop={(e: DragEvent) => {
-              const files = filesOf(e.dataTransfer)
-              if (!files.length) return
-              e.preventDefault()
-              box.focus()
-              attach(box, files)
+              attach(files)
             }}
             rows={1}
             placeholder={props.form ? 'Ask about this question' : 'Write a message'}
@@ -700,6 +825,11 @@ function Chat(props: ChatProps) {
       data-wp-height={props.height === 'auto' || props.height === 'stretch' ? props.height : props.height ? 'box' : undefined}
       style={props.height && !noMaximize() ? { '--wp-chat-height': props.height } : undefined}
       data-wp-dockable
+      // a picture dragged over any of it: dropped, it goes with the next message
+      onDragEnter={dragEnter}
+      onDragOver={dragOver}
+      onDragLeave={dragLeave}
+      onDrop={drop}
     >
       {/* data-wp-scroll-hint-text: what the bar hints at while the pointer is on the messages'
         background (style.css draws it as generated content, so it is no text of the bar) */}
@@ -741,6 +871,10 @@ function Chat(props: ChatProps) {
         </Show>
       </summary>
       <div class="wp-chat-home">{home}</div>
+      {/* over the whole window while a drag with files is over it (style.css) */}
+      <div class="wp-chat-drop" aria-hidden="true">
+        Drop to add the picture to your message
+      </div>
     </details>
   )
 }
