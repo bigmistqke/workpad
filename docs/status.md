@@ -16,4 +16,5 @@ the answers.
 The user can also select text on a page and comment on it, or comment on
 lines of a code block: those come to you as `comments:new` events, as
 answers do. `workpad docs comments` says how to reply (by editing the
-page, or in the thread with `workpad append`).
+page, or in the thread with `workpad append`). A reply, like a chat
+message, is checked as a page is, and refused with its problems.

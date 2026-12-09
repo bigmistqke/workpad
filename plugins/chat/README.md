@@ -74,7 +74,8 @@ that chat after it; then it leaves the bar, ☰ and the overview, but stays in
 answers it.
 
 To rework a message (an option more, a typo), edit it in place:
-`workpad edit <its id> --text-file -` with the new text on standard input. It updates in the reader's
+`workpad edit <its id> --text-file -` with the new text on standard input, checked as a new
+message is (with problems, the message is left as it was). It updates in the reader's
 tab, marked new until they've seen it, and a form in it that keeps its name
 keeps its answers.
 
@@ -174,6 +175,11 @@ workpad append --page <file> --type chat:message --data '{"chat":"<name>"}' --te
 your answer, in markdown
 EOF
 ```
+
+The message is checked as `workpad new` checks a page, rendered as the
+chat will show it: one with a problem (a diagram that doesn't parse, a link
+to a place the page doesn't have) is refused, its problems printed and
+nothing appended (exit 1). Fix it and send it again.
 
 Two more fields, both optional:
 

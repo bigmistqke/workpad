@@ -379,7 +379,11 @@ EOF
 ```
 
 It prints `appended <id>`, for `workpad edit`. Your messages are small
-pages: write them with any block. When a question comes up in a chat, ask
+pages: write them with any block. A message is checked as a page is
+(`workpad new`), and so is a comment's reply: one with a problem (a diagram
+that doesn't parse, a link to a place the page doesn't have) is refused,
+its problems printed and nothing appended (exit 1). Fix it and send it
+again; `workpad edit` checks a new text the same way. When a question comes up in a chat, ask
 it right there, as a form in your message: `:::form{name=scope}` in the
 chat `logger` is the question `logger/scope`, handled like one on the page;
 it stops counting for the reader once they write in that chat after it, and

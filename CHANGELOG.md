@@ -30,6 +30,13 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **Timelines show their periods again:** the text in a mermaid timeline's coloured boxes (and a
   gantt's and a git graph's labels) was drawn invisible.
 
+### For agents
+
+- **A message is checked as a page is:** a chat message or a comment's reply sent with `workpad
+  append`, or changed with `workpad edit`, is rendered first and refused with its problems (a
+  diagram that doesn't parse, a link to a place the page doesn't have), nothing written, so the
+  reader never sees it broken. Fix it and send it again.
+
 ## 0.25.0
 
 ### For readers

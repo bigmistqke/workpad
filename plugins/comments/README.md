@@ -19,7 +19,10 @@ id), and `comments:resolve` when the reader closed it. A thread stays on the
 page until the reader closes it. Answer every comment in its thread,
 whole, the reply's markdown on standard input:
 `workpad append --page <file> --type comments:reply --data '{"replyTo":"<comment id>"}' --text-file -`.
-The reply handles it; `workpad handled` refuses a comment.
+The reply handles it; `workpad handled` refuses a comment. The reply is
+checked as a page is: one with a problem (a link to a place the page
+doesn't have) is refused, its problems printed and nothing appended (exit
+1); fix it and send it again.
 
 - **It asks a question:** the answer (the explanation, the options, a
   diagram) goes in the reply, not on the page.

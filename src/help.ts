@@ -326,7 +326,9 @@ One chat's messages: workpad chat prune <page|file> <chat>.`,
     summary: "change an agent's own event in place (merged into its data)",
     details: `Keeps its id, so what refers to it still does. What the reader sent can't be edited.
 The data is taken as append takes it: --data, --file (JSON from a file, or - for standard input),
---text-file (markdown as its text). It prints \`edited <id>\`.`,
+--text-file (markdown as its text). It prints \`edited <id>\`. A chat message's or a comment
+reply's new text is checked as append checks it: with problems, they are printed and the event is
+left as it was (exit 1).`,
   },
   scroll: {
     usage: '<page|file> <where>',
@@ -402,7 +404,10 @@ confirmed channel takes these pages on (none becomes yours) and it exits.`,
 
 It prints the new event's id (\`appended <id>\`): what \`workpad edit\` and a message's "replaces"
 take; with --settles, then \`settled <forms>\`. The page must exist: --page names it as \`workpad get\`
-does (\`plan\`, \`design/docking.md\`, its file); one with no file appends nothing (exit 1).`,
+does (\`plan\`, \`design/docking.md\`, its file); one with no file appends nothing (exit 1).
+A chat message or a comment's reply is checked as \`workpad new\` checks a page, rendered as it will
+show: one with problems (a diagram that doesn't parse, a link to a place that isn't there) prints
+them and appends nothing (exit 1). Without a server running, one is started to render it.`,
   },
   handled: {
     usage: '<event id> [<event id>…]',
