@@ -42,36 +42,82 @@ const disposers = new Map<Element, () => void>()
 
 // ---- islands -----------------------------------------------------------------------------------
 
-async function mountOne(el: HTMLElement) {
+/** The islands' client modules, by address, once loaded (loadIslands). */
+const modules = new Map<string, { default: unknown }>()
+const addressOf = (island: Island) => new URL(island.client, document.baseURI).href
+
+/**
+ * The client modules of `table`'s islands loaded, before an update patches them in: mounted then
+ * without waiting for a module, an island is drawn in the same frame as the rest of the update, not
+ * one frame later with its box empty. One that fails to load is left to mountOne, which says so.
+ */
+async function loadIslands(table: Record<string, Island>) {
+  const addresses = new Set(Object.values(table).map(addressOf))
+  await Promise.all(
+    [...addresses]
+      .filter(a => !modules.has(a))
+      .map(a =>
+        import(a).then(
+          mod => void modules.set(a, mod),
+          () => {},
+        ),
+      ),
+  )
+}
+
+/**
+ * Mount one island: at once (no waiting) when its module is loaded and its mount returns no
+ * promise, so the update it comes with is drawn in one frame; else a promise for when it is.
+ */
+function mountOne(el: HTMLElement): void | Promise<void> {
   const island = islands[el.dataset.wpIsland!]
   el.dataset.wpMounted = ''
   if (!island) return
-  try {
-    const mod = await import(new URL(island.client, document.baseURI).href)
-    if (!el.isConnected) return
-    const mount: Mount = mod.default
-    if (typeof mount !== 'function')
-      throw new Error('the client module must export a mount(element, props, api) function as default')
-    el.replaceChildren()
-    const dispose = await mount(el, island.props, api)
-    if (typeof dispose === 'function') disposers.set(el, dispose)
-  } catch (err) {
+  const failed = (err: unknown) => {
     console.error(`island ${island.block}:`, err)
     el.insertAdjacentHTML(
       'afterbegin',
       String(html`<pre class="wp-error">block "${island.block}" failed to mount: ${(err as Error).message}</pre>`),
     )
   }
+  const start = (mod: { default: unknown }) => {
+    if (!el.isConnected) return
+    const mount = mod.default as Mount
+    if (typeof mount !== 'function')
+      throw new Error('the client module must export a mount(element, props, api) function as default')
+    el.replaceChildren()
+    const done = (dispose: unknown) => void (typeof dispose === 'function' && disposers.set(el, dispose as () => void))
+    const dispose = mount(el, island.props, api)
+    if (dispose instanceof Promise) return dispose.then(done)
+    done(dispose)
+  }
+  const address = addressOf(island)
+  const loaded = modules.get(address)
+  try {
+    const running = loaded
+      ? start(loaded)
+      : import(address).then(mod => {
+          modules.set(address, mod)
+          return start(mod)
+        })
+    if (running instanceof Promise) return running.catch(failed)
+  } catch (err) {
+    failed(err)
+  }
 }
 
-/** Mount islands outermost first; nested islands show up once their parent has rendered. */
-async function mountIslands(root: ParentNode = main): Promise<void> {
+/**
+ * Mount islands outermost first; nested islands show up once their parent has rendered. Without
+ * waiting while none has to (mountOne): the caller's frame is the one they are drawn in.
+ */
+function mountIslands(root: ParentNode = main): void | Promise<void> {
   for (;;) {
     const pending = [...root.querySelectorAll<HTMLElement>('[data-wp-island]:not([data-wp-mounted])')].filter(
       el => !el.parentElement?.closest('[data-wp-island]:not([data-wp-mounted])'),
     )
     if (!pending.length) return
-    await Promise.all(pending.map(mountOne))
+    const waiting = pending.map(mountOne).filter((r): r is Promise<void> => r instanceof Promise)
+    if (waiting.length) return Promise.all(waiting).then(() => mountIslands(root))
   }
 }
 
@@ -587,6 +633,9 @@ async function refresh() {
     throw err
   }
   const data = next.data as Data
+  // the islands' modules loaded while the page still shows what it showed: the update below,
+  // its new islands mounted, is drawn in one frame (loadIslands)
+  await loadIslands(data.islands)
   islands = data.islands
   for (const href of data.styles) {
     if (
@@ -613,7 +662,9 @@ async function refresh() {
   if (next.title) core.title(next.title)
   trackUpdate(main, blockSigs, nextSigs)
   blockSigs = nextSigs
-  await mountIslands()
+  // at once, their modules loaded above: awaited only for an island whose mount waits
+  const mounting = mountIslands()
+  if (mounting) await mounting
   tickTimes()
   // plugins change what they add to the content in place: an update kept it (data-wp-drawn)
   api.rendered()
