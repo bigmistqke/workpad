@@ -159,3 +159,49 @@ test("a question's chat sticks its bar under the question's bar, which stays ove
   await becomes(bars, { under: true }, "the chat's bar under the question's")
   assert.deepEqual(errors, [])
 })
+
+test('a window inside tabs, whose body scrolls by itself, draws its bar under the bars around it', { timeout: 90000 }, async t => {
+  const page_ = `# Nested bars
+
+::::::form[Which one?]{name=q}
+:::::tabs{same-height}
+::::item[One]
+:::iframe{height=300}
+<p>One</p>
+:::
+::::
+::::item[Two]
+:::iframe{height=300}
+<p>Two</p>
+:::
+::::
+:::::
+
+:radio[one]{name=x} :radio[two]{name=x}
+::::::
+`
+  const proj = await project({ pages: { p: page_ } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('p'))
+  await page.locator('.wp-tabs-window').waitFor()
+  const order = () =>
+    page.evaluate(() => {
+      const z = (bar: Element | null) => (bar ? parseInt(getComputedStyle(bar).zIndex) || 0 : null)
+      const form = document.querySelector('form[name=q]')!
+      const tabs = form.querySelector('.wp-tabs-window')!
+      const inner = tabs.querySelector('.wp-tabs-item .wp-window')
+      return {
+        form: z(form.querySelector(':scope > .wp-fold > .wp-window-bar')),
+        tabs: z(tabs.querySelector(':scope > .wp-window-bar')),
+        inner: z(inner?.querySelector(':scope > .wp-window-bar') ?? null),
+      }
+    })
+  const o = await steady('the bars placed', order)
+  assert.ok(o.inner !== null, 'a window inside the tabs')
+  assert.ok(o.form! > o.tabs! && o.tabs! > o.inner!, `each bar under the one around it: ${JSON.stringify(o)}`)
+  assert.deepEqual(errors, [])
+})

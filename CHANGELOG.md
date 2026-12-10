@@ -20,6 +20,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   by itself sticks at its top, no longer halfway down it.
 - **A question's chat sticks under the question:** scrolling past a question, its chat's bar stuck
   over the question's own bar instead of under it.
+- **Nested bars stay in order:** a window's bar inside tabs (or anything else that scrolls by
+  itself) no longer draws over the bars around it as the content scrolls under them.
 - **A decision under a page's introduction belongs to it:** the introduction's rule goes under the
   Decided callout, not between them.
 - **A docked task list keeps what you opened:** a step's log or reflection stays open as the task

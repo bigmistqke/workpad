@@ -54,7 +54,8 @@ function place(body: HTMLElement) {
     if (scroller) {
       mark(scroller)
       write(scroller, '--wp-sticky', `${-(parseFloat(getComputedStyle(scroller).paddingTop) || 0)}px`)
-      write(scroller, '--wp-sticky-depth', '0')
+      // its depth goes on from the bars around it, so its bars draw under theirs: content that
+      // scrolls under a stuck bar outside never covers it
     }
     // the level: what holds the bar, and what is under it. A holder with no box of its own (a
     // form's fold, display: contents) isn't where the bar sticks: it sticks over the box around it,
