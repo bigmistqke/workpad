@@ -2,15 +2,14 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
-## Unreleased
+## 0.27.0
 
 ### For readers
 
 - **A docked window has room on a wide screen:** from 1240 px wide, a docked chat (or any window)
   keeps its place above the bar at the bottom right, grows up to under the header and wider with
-  the window (up to 768 px), and the page
-  moves left to stay centred in the room beside it, so the window covers nothing. Undock and the
-  page moves back. On narrower screens the dock is as before.
+  the window (up to 768 px), and the page moves left to stay centred in the room beside it, so the
+  window covers nothing. Undock and the page moves back. On narrower screens the dock is as before.
 - **A chat no longer maximizes:** its maximize button is gone. A chat gets more room by docking
   it (the ↘ in its bar); on the page it stays a glimpse, scrolled in place with Alt (Option) and
   the wheel. Images, sketches, tabs and a question's window keep theirs.
@@ -20,6 +19,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   wider than the text) was maximized to the size of the grid.
 - **Nested bars stay in order:** a window's bar inside tabs (or anything else that scrolls by
   itself) no longer draws over the bars around it as the content scrolls under them.
+- **A question's chat docked has its whole frame:** it kept the look of a band across its
+  question, with square top corners and no bottom border; docked, it is framed all round.
 - **A docked chat doesn't fade at its top:** a question's bar stuck at the top of its messages
   reads whole, no longer faded out.
 
