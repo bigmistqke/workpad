@@ -57,7 +57,8 @@ for (const wide of [true, false])
         const edge = g.view.width - pane.right
         assert.ok(edge >= 16 && edge <= 32, `16px from the right edge, the page's scrollbar besides ${JSON.stringify([pane, g.view])}`)
         assert.ok(g.radius > 0, 'its rounded corners')
-        assert.ok(Math.abs(pane.width - 448) <= 1, `the dock's width ${pane.width}`)
+        // grown with the window: 448px and half of every pixel past 1240 (of the 1600)
+        assert.ok(Math.abs(pane.width - (448 + (1600 - 1240) / 2)) <= 1, `the dock grown with the window ${pane.width}`)
         assert.ok(g.text.right <= pane.left, `the text does not reach the pane ${JSON.stringify([g.text.right, pane.left])}`)
         // the page's text moved left by half the window and its gap: centred in the room left of it
         const shift = before.text.left - g.text.left

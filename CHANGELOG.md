@@ -7,7 +7,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 ### For readers
 
 - **A docked window has room on a wide screen:** from 1240 px wide, a docked chat (or any window)
-  keeps its place above the bar at the bottom right and grows up to under the header, and the page
+  keeps its place above the bar at the bottom right, grows up to under the header and wider with
+  the window (up to 768 px), and the page
   moves left to stay centred in the room beside it, so the window covers nothing. Undock and the
   page moves back. On narrower screens the dock is as before.
 - **A chat no longer maximizes:** its maximize button is gone. A chat gets more room by docking

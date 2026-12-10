@@ -30,12 +30,17 @@
    it (--wp-pane, base.css: the window and its gap to the edge). client.ts keeps the same query for
    what it publishes. */
 @media (min-width: 1240px) {
+  /* its width grows with the window, by half of every pixel past 1240, up to 48rem: the page beside
+     it keeps the room its text grows into (--measure, base.css) */
+  :root {
+    --wp-dock-width: clamp(28rem, 28rem + (100vw - 1240px) * 0.5, 48rem);
+  }
   :root:has(.wp-window[data-wp-docked]:popover-open) {
-    --wp-pane: calc(28rem + 16px);
+    --wp-pane: calc(var(--wp-dock-width) + 16px);
   }
   .wp-window[data-wp-docked]:popover-open {
     top: calc(var(--wp-nav-height, 0px) + 16px);
-    width: 28rem;
+    width: var(--wp-dock-width);
     max-height: none;
   }
 }
