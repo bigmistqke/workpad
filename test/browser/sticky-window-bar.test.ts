@@ -133,7 +133,7 @@ test("a question in a chat's message sticks its bar at the top of the chat's mes
   assert.deepEqual(errors, [])
 })
 
-test("a question's chat sticks its bar under the question's bar, which stays over the whole question", { timeout: 90000 }, async t => {
+test("a question's chat sticks its bar where the question's sticks, drawn over it: they are side by side, not one in the other", { timeout: 90000 }, async t => {
   const page_ = `# Chat under its question\n\n${filler(4, 'Above')}\n\n:::form[A question long enough to take two lines of the bar when the window is narrow, as on the page it came from]{name=q}\n:radio[one]{name=x} :radio[two]{name=x}\n:::\n\n${filler(40, 'Below')}\n`
   const proj = await project({ pages: { p: page_ } })
   const { browser: b, page, errors } = await browser()
@@ -154,9 +154,10 @@ test("a question's chat sticks its bar under the question's bar, which stays ove
     page.evaluate(() => {
       const form = document.querySelector('form[name=q]')!.querySelector(':scope > .wp-fold > .wp-window-bar')!.getBoundingClientRect()
       const chat = document.querySelector('.wp-chat-window[data-chat="q"]')!.querySelector(':scope > .wp-fold > .wp-window-bar, :scope > .wp-window-bar')!.getBoundingClientRect()
-      return { under: chat.top >= form.bottom - 1 }
+      const hit = document.elementFromPoint(chat.left + chat.width / 2, chat.top + chat.height / 2)
+      return { same: Math.round(chat.top - form.top), over: !!hit?.closest('.wp-chat-window') }
     })
-  await becomes(bars, { under: true }, "the chat's bar under the question's")
+  await becomes(bars, { same: 0, over: true }, "the chat's bar where the question's is, over it")
   assert.deepEqual(errors, [])
 })
 
@@ -228,5 +229,38 @@ test("a question folded into its card once answered sticks its bar right under t
       return Math.round(bar - nav)
     })
   await becomes(gap, 0, "the card's bar right under the header")
+  assert.deepEqual(errors, [])
+})
+
+test("an answered question's chat, opened from its card, sticks its bar right under the header once the card has gone by", { timeout: 90000 }, async t => {
+  const page_ = `# Folding\n\n${filler(4, 'Above')}\n\n:::form[Which one?]{name=q}\n:radio[one]{name=x} :radio[two]{name=x}\n:::\n\n${filler(40, 'Below')}\n`
+  const proj = await project({ pages: { p: page_ } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 0; i < 12; i++)
+    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: `Message ${i + 1}, long enough to take a line or two in the chat's messages.` }))
+  await page.goto(proj.url('p'))
+  await page.check('form[name=q] input[value="one"]')
+  await page.click('form[name=q] button.wp-primary')
+  await proj.handle('q')
+  await page.waitForSelector('form[name=q][data-wp-folded] .wp-folded')
+  // drawn anew with the question answered: it opens as a question, then folds into its card
+  await page.reload()
+  await page.waitForSelector('form[name=q][data-wp-folded] .wp-folded')
+  await page.locator('form[name=q] .wp-folded-chat-open').click()
+  const chat = page.locator('form[name=q] .wp-chat-window')
+  await chat.locator('.wp-chat-message').first().waitFor()
+  // the card above the view, the chat's bar stuck
+  await chat.evaluate(c => window.scrollBy(0, c.getBoundingClientRect().top + 150))
+  const gap = () =>
+    page.evaluate(() => {
+      const nav = document.querySelector('.wp-nav')!.getBoundingClientRect().bottom
+      const bar = document.querySelector('form[name=q] .wp-chat-window > .wp-window-bar')!.getBoundingClientRect().top
+      return Math.round(bar - nav)
+    })
+  await becomes(gap, 0, "the chat's bar right under the header")
   assert.deepEqual(errors, [])
 })
