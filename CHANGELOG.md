@@ -22,6 +22,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   over the question's own bar instead of under it.
 - **Nested bars stay in order:** a window's bar inside tabs (or anything else that scrolls by
   itself) no longer draws over the bars around it as the content scrolls under them.
+- **A docked chat doesn't fade at its top:** a question's bar stuck at the top of its messages
+  reads whole, no longer faded out.
 - **A decision under a page's introduction belongs to it:** the introduction's rule goes under the
   Decided callout, not between them.
 - **A docked task list keeps what you opened:** a step's log or reflection stays open as the task

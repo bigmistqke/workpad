@@ -260,3 +260,19 @@ for (const height of ['auto', 'stretch', '300'])
     await becomes(() => page.evaluate(() => scrollY), y, 'the page not scrolled')
     assert.deepEqual(errors, [])
   })
+
+test("a docked chat's messages have no fade at their top: what sticks there reads whole", { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: '# P\n\n::chat{name=long}\n' } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  for (let i = 0; i < 20; i++) say(proj, 'p', 'long', `Message ${i + 1}, long enough to fill a line of the docked chat.`)
+  await open(proj, page, 'p', 'long')
+  const messages = page.locator(`${DOCKED} .wp-chat-messages`)
+  // scrolled to the newest: there is more above
+  await becomes(() => messages.evaluate(m => m.hasAttribute('data-wp-more')), true, 'more above')
+  await becomes(() => messages.evaluate(m => getComputedStyle(m).maskImage), 'none', 'no fade')
+  assert.deepEqual(errors, [])
+})

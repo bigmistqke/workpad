@@ -195,7 +195,9 @@ html[data-wp-chat-maximized] {
   overflow: hidden;
   scrollbar-gutter: stable;
 }
-.wp-chat-window:not([data-wp-chat-maximized]):not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages[data-wp-more] {
+/* more above: the messages fade in at their top. Not maximized, nor docked, where bars stick at the top
+   of the messages and would fade with them */
+.wp-chat-window:not([data-wp-chat-maximized], [data-wp-docked]):not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages[data-wp-more] {
   mask-image: linear-gradient(to bottom, transparent, #000 2.5rem);
 }
 /* the maximize button: whitish while the pointer is on it, or on the page around the chat while maximized
