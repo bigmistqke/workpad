@@ -44,6 +44,14 @@ const depthOf = (el: Element) => parseFloat(getComputedStyle(el).getPropertyValu
 function place(body: HTMLElement) {
   const nav = document.querySelector<HTMLElement>('.wp-nav')
   document.documentElement.style.setProperty('--wp-nav-height', `${nav ? nav.getBoundingClientRect().height : 0}px`)
+  // what was placed before and is no longer a level (a question that folded into its card, a
+  // window that docked) loses its stack, or what is in it would stack under a bar that isn't there
+  // (marked as placed here, so a page update keeps its style: main.ts, browserSet)
+  const stale = new Set(body.querySelectorAll<HTMLElement>('[data-wp-sticky]'))
+  const mark = (el: HTMLElement) => {
+    stale.delete(el)
+    if (!el.hasAttribute('data-wp-sticky')) el.setAttribute('data-wp-sticky', '')
+  }
   // in document order: what is around a level is placed before it, so it reads the stack it is in
   for (const owner of body.querySelectorAll<HTMLElement>(`${TITLED}, ${WINDOW}`)) {
     const bar = barOf(owner)
@@ -71,12 +79,12 @@ function place(body: HTMLElement) {
     // an inner bar that scrolls away goes under the ones around it, all under the header
     write(level, '--wp-sticky-z', String(Math.max(1, 4 - depth)))
   }
+  for (const el of stale) {
+    for (const name of ['--wp-sticky-at', '--wp-sticky', '--wp-sticky-depth', '--wp-sticky-z']) el.style.removeProperty(name)
+    el.removeAttribute('data-wp-sticky')
+  }
 }
 
-/** Marked as placed here, so a page update keeps its style (main.ts, browserSet). */
-const mark = (el: HTMLElement) => {
-  if (!el.hasAttribute('data-wp-sticky')) el.setAttribute('data-wp-sticky', '')
-}
 
 /** A click on a stuck title: once its details has closed, the title where it was stuck. */
 function keepTitle(e: MouseEvent) {

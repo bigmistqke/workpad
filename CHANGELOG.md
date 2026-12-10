@@ -19,7 +19,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **A question in a chat keeps its bar at the top of the chat:** a bar inside anything that scrolls
   by itself sticks at its top, no longer halfway down it.
 - **A question's chat sticks under the question:** scrolling past a question, its chat's bar stuck
-  over the question's own bar instead of under it.
+  over the question's own bar instead of under it. And a question folded into its card once answered sticks its bar right under
+  the header, not a bar's height lower.
 - **Nested bars stay in order:** a window's bar inside tabs (or anything else that scrolls by
   itself) no longer draws over the bars around it as the content scrolls under them.
 - **A docked chat doesn't fade at its top:** a question's bar stuck at the top of its messages

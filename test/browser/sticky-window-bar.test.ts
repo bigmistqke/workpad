@@ -205,3 +205,28 @@ test('a window inside tabs, whose body scrolls by itself, draws its bar under th
   assert.ok(o.form! > o.tabs! && o.tabs! > o.inner!, `each bar under the one around it: ${JSON.stringify(o)}`)
   assert.deepEqual(errors, [])
 })
+
+test("a question folded into its card once answered sticks its bar right under the header, as the open question did", { timeout: 90000 }, async t => {
+  const page_ = `# Folding\n\n${filler(4, 'Above')}\n\n:::form[Which one?]{name=q}\n:radio[one]{name=x} :radio[two]{name=x}\n:::\n\n${filler(40, 'Below')}\n`
+  const proj = await project({ pages: { p: page_ } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('p'))
+  await page.check('form[name=q] input[value="one"]')
+  await page.click('form[name=q] button.wp-primary')
+  await proj.handle('q')
+  await page.waitForSelector('form[name=q][data-wp-folded] .wp-folded')
+  // the card's top a little above the header's bottom: its bar stuck
+  await page.locator('form[name=q]').evaluate(f => window.scrollBy(0, f.getBoundingClientRect().top - 30))
+  const gap = () =>
+    page.evaluate(() => {
+      const nav = document.querySelector('.wp-nav')!.getBoundingClientRect().bottom
+      const bar = document.querySelector('form[name=q] .wp-folded > .wp-window-bar')!.getBoundingClientRect().top
+      return Math.round(bar - nav)
+    })
+  await becomes(gap, 0, "the card's bar right under the header")
+  assert.deepEqual(errors, [])
+})
