@@ -45,7 +45,9 @@ Not started.
   same ↘ by its row in ☰) docks it, when you want to keep talking while you read elsewhere: the chat's
   window lifts out of the page to the bottom right, above the bar, where it
   stays while you scroll, and a slim bar in its place says "in the dock" (a
-  click on that brings it back). It is the same chat, not a copy: what you
+  click on that brings it back). On a wide screen (from 1240 px) it grows up
+  to under the header and wider with the screen, and the page moves left to
+  stay centred beside it, so it covers nothing. It is the same chat, not a copy: what you
   typed, where you were in it and a link to one of its messages are its
   own. One chat at a time: docking another puts the first back, and its ✕
   does too; its ↖ puts it back and takes you there. Esc and a click

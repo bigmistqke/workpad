@@ -115,7 +115,9 @@ used by every built-in plugin, which a project's stylesheet overrides:
 - shape: `--radius-sm`, `--radius`, `--radius-lg`, `--radius-pill`,
   `--hairline`, `--shadow-pop`; tints `--tint-faint`, `--tint-soft`,
   `--tint-strong`; `--speed`;
-- widths: `--measure`, `--wide`; layers: `--layer-aside`,
+- widths: `--measure` (the text's, growing from 680 to 900px with a window
+  past 1200px), `--wide`, `--wp-dock-width` (a docked window's on a wide
+  screen); layers: `--layer-aside`,
   `--layer-popover`, `--layer-window`, `--layer-top` (for a plugin's own
   floating things).
 
