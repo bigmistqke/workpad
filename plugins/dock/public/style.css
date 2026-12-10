@@ -24,6 +24,13 @@
   box-shadow: var(--shadow-pop);
   overflow: hidden;
 }
+/* its frame whatever its place draws it as: a chat drawn as a band across its question (base.css
+   .wp-window-band, the form's rules for its foot) has no top corners or bottom rule there, and the
+   dock is a window of its own */
+.wp-window[data-wp-docked]:popover-open {
+  border: var(--hairline) solid var(--border) !important;
+  border-radius: var(--radius-lg) !important;
+}
 /* A wide window (the text, the dock and their gaps fit side by side: from 1240px, where the page is
    764px with its indent and padding and the dock 448px): the docked window keeps its look and its
    place above the bar, and grows up to under the page's header; the page centres in the room left of

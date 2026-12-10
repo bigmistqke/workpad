@@ -76,3 +76,26 @@ for (const wide of [true, false])
       assert.deepEqual(errors, [])
     },
   )
+
+test("a question's chat docked has the dock's frame: rounded at every corner, ruled all round", { timeout: 60000 }, async t => {
+  const proj = await project({ pages: { p: `# Pane\n\n:::form[Which one?]{name=q}\n:radio[one]{name=x} :radio[two]{name=x}\n:::\n` } })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: 'hello' })))
+  await page.setViewportSize({ width: 1000, height: 700 })
+  await page.goto(`${proj.url('p')}?dock=chat:q`)
+  const win = page.locator('[data-wp-docked]:popover-open')
+  await win.waitFor()
+  const frame = () =>
+    win.evaluate(w => {
+      const cs = getComputedStyle(w)
+      const corners = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius]
+      const sides = [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth]
+      return { rounded: corners.every(c => parseFloat(c) > 0), ruled: sides.every(s => parseFloat(s) > 0) }
+    })
+  await becomes(frame, { rounded: true, ruled: true }, "the dock's frame")
+  assert.deepEqual(errors, [])
+})
