@@ -2267,8 +2267,8 @@ a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-t
 }
 #wp-bar {
   position: fixed;
-  /* left of a docked window that is a side pane (--wp-pane) */
-  right: calc(16px + var(--wp-pane, 0px));
+  /* under a docked window, on a wide window too */
+  right: 16px;
   bottom: calc(16px + var(--wp-inset-bottom, 0px));
   z-index: 30;
   align-items: center;

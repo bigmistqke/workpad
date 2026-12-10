@@ -1,6 +1,6 @@
-// On a wide window the docked window is a side pane (plugins/dock): the view's full height on the
-// right from under the page's header, and the page centres itself in the room left of it, so the pane
-// covers nothing. Undocked, the page is back. On a narrower window the dock floats as it always did.
+// On a wide window the docked window keeps its look (plugins/dock), above the bar at the bottom
+// right, and grows up to under the page's header; the page centres itself in the room left of it, so
+// the window covers nothing. Undocked, the page is back. On a narrower window the dock floats as it always did.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { becomes, browser, project } from './project.ts'
@@ -25,12 +25,13 @@ const geometry = () => {
     view: { width: document.documentElement.clientWidth, height: innerHeight },
     bar: box(document.querySelector('#wp-bar')),
     toastsLift: document.documentElement.style.getPropertyValue('--wp-dock-top'),
+    radius: parseFloat(getComputedStyle(document.querySelector('[data-wp-docked]:popover-open') ?? document.body).borderTopLeftRadius) || 0,
   }
 }
 
 for (const wide of [true, false])
   test(
-    wide ? 'wide: a docked chat is a full-height side pane, the page centred left of it' : 'narrow: the dock floats as before',
+    wide ? 'wide: a docked chat keeps its look and grows up to under the header, the page centred left of it' : 'narrow: the dock floats as before',
     { timeout: 60000 },
     async t => {
       const proj = await project({ pages: { p: PAGE } })
@@ -50,15 +51,17 @@ for (const wide of [true, false])
       const g = await page.evaluate(geometry)
       const pane = g.pane!
       if (wide) {
-        assert.ok(Math.abs(pane.top - g.nav) <= 1, `from under the header ${JSON.stringify([pane.top, g.nav])}`)
-        assert.ok(Math.abs(pane.bottom - g.view.height) <= 1, `to the bottom ${JSON.stringify([pane.bottom, g.view.height])}`)
-        assert.ok(g.view.width - pane.right >= 0 && g.view.width - pane.right <= 20, `at the right edge, left of the page's scrollbar ${JSON.stringify([pane, g.view])}`)
+        assert.ok(Math.abs(pane.top - (g.nav + 16)) <= 1, `up to under the header ${JSON.stringify([pane.top, g.nav])}`)
+        assert.ok(pane.bottom <= g.bar!.top, `above the bar ${JSON.stringify([pane.bottom, g.bar])}`)
+        assert.ok(Math.abs(g.bar!.right - pane.right) <= 1, 'the bar under it, at its right')
+        const edge = g.view.width - pane.right
+        assert.ok(edge >= 16 && edge <= 32, `16px from the right edge, the page's scrollbar besides ${JSON.stringify([pane, g.view])}`)
+        assert.ok(g.radius > 0, 'its rounded corners')
         assert.ok(Math.abs(pane.width - 448) <= 1, `the dock's width ${pane.width}`)
         assert.ok(g.text.right <= pane.left, `the text does not reach the pane ${JSON.stringify([g.text.right, pane.left])}`)
-        assert.ok(g.bar!.right <= pane.left, 'the bar is left of the pane')
-        // the page's text moved left by half the pane: centred in the room left of it
+        // the page's text moved left by half the window and its gap: centred in the room left of it
         const shift = before.text.left - g.text.left
-        assert.ok(Math.abs(shift - pane.width / 2) <= 2, `moved left by half the pane: ${shift}`)
+        assert.ok(Math.abs(shift - (pane.width + 16) / 2) <= 2, `moved left by half the window and its gap: ${shift}`)
         assert.equal(g.toastsLift, '', 'no height for the toasts to clear')
         // undocked: the page is back
         await page.locator('[data-wp-docked] .wp-dock-close').click()
