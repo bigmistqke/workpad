@@ -162,7 +162,9 @@ body {
 /* The column: headings sit on its left edge, everything else is indented by --indent, and section
    numbers hang in the margin left of the headings. */
 /* --wp-aside: the room a panel docked at the window's left edge takes (the table of contents sets
-   it); the page centres in the space right of it */
+   it); the page centres in the space right of it. --wp-pane: the room a docked window takes as a side
+   pane at the right edge (plugins/dock sets it on a wide window); the page centres in the space left
+   of it, between the two */
 /* --indent on the reading area: the content and what is listed after it (.wp-frame-gone) share it */
 .wp-body {
   --indent: 34px;
@@ -171,7 +173,7 @@ main {
   max-width: calc(var(--measure) + var(--indent) + 32px);
   margin: 0 auto;
   position: relative;
-  left: calc(var(--wp-aside, 0px) / 2);
+  left: calc((var(--wp-aside, 0px) - var(--wp-pane, 0px)) / 2);
   /* under the header, which takes its own room (sticky): a little air, not a band */
   padding: 48px var(--space-2xl) var(--page-end);
 }
@@ -689,7 +691,7 @@ details:where(:not(.wp-fold))[open] > :last-child {
   max-width: var(--measure);
   margin: var(--gap-section) auto var(--page-end);
   position: relative;
-  left: calc(var(--wp-aside, 0px) / 2 + var(--indent) / 2);
+  left: calc((var(--wp-aside, 0px) - var(--wp-pane, 0px)) / 2 + var(--indent) / 2);
 }
 .wp-frame-gone[hidden] {
   display: none;
@@ -711,7 +713,7 @@ main:has(~ .wp-frame-gone:not([hidden])) {
    natural size within that. Never into a panel docked beside the page (--wp-aside: the table of
    contents), as .wp-wide doesn't either. */
 #wp-main > :is(figure, .wp-figure, p:has(> img:only-child), p:has(> a:only-child > img:only-child)) {
-  width: min(var(--figure), 100vw - 32px - var(--wp-aside, 0px));
+  width: min(var(--figure), 100vw - 32px - var(--wp-aside, 0px) - var(--wp-pane, 0px));
   position: relative;
   left: 50%;
   transform: translateX(-50%);
@@ -732,7 +734,7 @@ main:has(~ .wp-frame-gone:not([hidden])) {
 /* positioned with left + transform, not margins, so a block's own margin rules can't undo it */
 /* only from the text column: in a container (see Containers) it keeps to it */
 .wp-wide {
-  width: var(--wp-wide-width, min(var(--wide), 100vw - 32px - var(--wp-aside, 0px)));
+  width: var(--wp-wide-width, min(var(--wide), 100vw - 32px - var(--wp-aside, 0px) - var(--wp-pane, 0px)));
   position: relative;
   left: var(--wp-wide-left, 50%);
   transform: var(--wp-wide-shift, translateX(-50%));
@@ -2265,7 +2267,8 @@ a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-t
 }
 #wp-bar {
   position: fixed;
-  right: 16px;
+  /* left of a docked window that is a side pane (--wp-pane) */
+  right: calc(16px + var(--wp-pane, 0px));
   bottom: calc(16px + var(--wp-inset-bottom, 0px));
   z-index: 30;
   align-items: center;

@@ -7,7 +7,7 @@
   /* columns for the room it has: in the article, as wide as a wide block is there (narrower beside
      a docked table of contents, --wp-aside), in a container its width (--wp-room, see base.css's
      containers); as many as asked for, the gaps between them taken off, while each is at least 200px */
-  --wp-grid-room: var(--wp-room, min(var(--wide), 100vw - 32px - var(--wp-aside, 0px)));
+  --wp-grid-room: var(--wp-room, min(var(--wide), 100vw - 32px - var(--wp-aside, 0px) - var(--wp-pane, 0px)));
   grid-template-columns: repeat(
     auto-fill,
     minmax(

@@ -50,6 +50,9 @@ let api: Api
 let current: string | null = null
 // says where the docked window's top is, for the toasts above it (lift.ts)
 let lift: (panel?: HTMLElement | null) => void = () => {}
+// a wide window: the docked window is a side pane, the view's full height (style.css, the same
+// query), so it reaches no height for the toasts to clear
+const sidePane = matchMedia('(min-width: 1240px)')
 // the slim bar in the docked window's place
 let place: HTMLElement
 // the docked window's ancestors, marked
@@ -163,7 +166,7 @@ function draw() {
   markPath(win)
   if (win) drawPlace(win)
   else place.remove()
-  lift(win)
+  lift(sidePane.matches ? null : win)
 }
 
 /** Into the dock, in the place of the one there (which goes back to its own). */
@@ -213,6 +216,7 @@ const mount: PluginMount = (root, page, core) => {
     true,
   )
   lift = liftToasts(null, '--wp-dock-top')
+  sidePane.addEventListener('change', draw)
   // a window drawn (a chat's, as its island mounts) or named anew (its aria-label), or a ↘ copied
   // into its bar (the page does that as windows come: window-buttons.ts), lit or not; once for a
   // batch of changes

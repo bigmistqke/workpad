@@ -117,7 +117,7 @@ const json = (s: unknown) => JSON.stringify(s).replace(/</g, '\\u003c')
 // made no box for it once something came in, so a page whose corner started empty never showed its
 // toasts there
 const CORNER_STYLE =
-  '#wp-corner{position:fixed;right:16px;top:calc(var(--wp-nav-height,0px) + 10px);z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:6px}' +
+  '#wp-corner{position:fixed;right:calc(16px + var(--wp-pane,0px));top:calc(var(--wp-nav-height,0px) + 10px);z-index:30;display:flex;flex-direction:column;align-items:flex-end;gap:6px}' +
   // the slots (SlotName) and each plugin's element in one: laid out as what is in them says, as if
   // that were where the slot is (a fixed drawer, a panel, a button in the header bar)
   '[data-wp-slot]:not(#wp-corner),[data-wp-slot]>[data-plugin]{display:contents}' +
