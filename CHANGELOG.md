@@ -2,6 +2,26 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## Unreleased
+
+### For readers
+
+- **A docked window is a side pane on a wide screen:** from 1240 px wide, docking a chat (or
+  any window) puts it on the right at the view's full height, and the page moves left to stay
+  centred in the room beside it, so the pane covers nothing. Undock and the page moves back. On
+  narrower screens the dock floats as before.
+- **A chat no longer maximizes:** its maximize button is gone. A chat gets more room by docking
+  it (the ↘ in its bar); on the page it stays a glimpse, scrolled in place with Alt (Option) and
+  the wheel. Images, sketches, tabs and a question's window keep theirs.
+- **More text on a wide screen:** the text grows with the window past 1200 px, up to 900 px wide
+  instead of 680, and wide blocks and figures grow with it.
+- **A maximized window in a grid fills the view:** a window in a two-column grid (or another block
+  wider than the text) was maximized to the size of the grid.
+- **Nested bars stay in order:** a window's bar inside tabs (or anything else that scrolls by
+  itself) no longer draws over the bars around it as the content scrolls under them.
+- **A docked chat doesn't fade at its top:** a question's bar stuck at the top of its messages
+  reads whole, no longer faded out.
+
 ## 0.26.0
 
 ### Updating
@@ -11,13 +31,6 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
-- **A docked window is a side pane on a wide screen:** from about 1200px wide, docking a chat (or
-  any window) puts it on the right at the view's full height, and the page moves left to stay
-  centred in the room beside it, so the pane covers nothing. Undock and the page moves back. On
-  narrower screens the dock floats as before.
-- **A chat no longer maximizes:** its maximize button is gone. A chat gets more room by docking
-  it (the ↘ in its bar); on the page it stays a glimpse, scrolled in place with Alt (Option) and
-  the wheel. Images, sketches, tabs and a question's window keep theirs.
 - **The page holds still when it changes while you read a finished question:** reading in a
   question's finished box, a page update (a paragraph added above, say) could make the view jump by
   hundreds of pixels on a page of finished questions.
@@ -25,10 +38,6 @@ What changed for you in each release: as the person reading pages, and as the ag
   edges, as in a thread.
 - **A question in a chat keeps its bar at the top of the chat:** a bar inside anything that scrolls
   by itself sticks at its top, no longer halfway down it.
-- **Nested bars stay in order:** a window's bar inside tabs (or anything else that scrolls by
-  itself) no longer draws over the bars around it as the content scrolls under them.
-- **A docked chat doesn't fade at its top:** a question's bar stuck at the top of its messages
-  reads whole, no longer faded out.
 - **A decision under a page's introduction belongs to it:** the introduction's rule goes under the
   Decided callout, not between them.
 - **A docked task list keeps what you opened:** a step's log or reflection stays open as the task
@@ -45,10 +54,6 @@ What changed for you in each release: as the person reading pages, and as the ag
   so an agent can't swap your answer and its chat for a summary.
 - **A maximized picture fits:** a picture in a maximized window, in tabs too, is as tall as the
   window under its bar, without a scrollbar.
-- **A maximized window in a grid fills the view:** a window in a two-column grid (or another block
-  wider than the text) was maximized to the size of the grid.
-- **More text on a wide screen:** the text grows with the window past 1200 px, up to 900 px wide
-  instead of 680, and wide blocks and figures grow with it.
 - **Timelines show their periods again:** the text in a mermaid timeline's coloured boxes (and a
   gantt's and a git graph's labels) was drawn invisible.
 - **The pictures you drop in a chat go with it:** each paste or drop is kept as a file of its own in
