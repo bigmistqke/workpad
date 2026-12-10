@@ -100,8 +100,8 @@
   /* the most of a window's bar what stands at its right (where a form stands, its badges) may take:
      the title keeps the rest, and what doesn't fit there is cut short */
   --wp-bar-marks-share: 45%;
-  /* how tall a chat on the page shows its messages before it is maximized: a glimpse, so maximizing,
-     the whole view, is a real step up */
+  /* how tall a chat on the page shows its messages: a glimpse, so docking, the whole view, is a real
+     step up */
   --wp-chat-glimpse: min(45vh, 24rem);
   /* a picture going with a chat's next message: a thumbnail above its box */
   --wp-chat-thumb-width: 64px;
@@ -146,7 +146,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   /* room for the scrollbar always, so the page doesn't narrow and reflow as it comes and goes: a
-     page growing past the window, a maximized chat (which hides it) */
+     page growing past the window */
   scrollbar-gutter: stable;
 }
 body {
@@ -2884,8 +2884,7 @@ form.wp-window > .wp-fold,
   scrollbar-gutter: auto;
 }
 /* a maximized window is the whole view: the bar (the waiting count, ☰) and its outline would only
-   float over it, pointing at a page that's hidden behind it. A maximized chat keeps the bar: it ends
-   above it (plugins/chat/public/style.css) */
+   float over it, pointing at a page that's hidden behind it */
 :root[data-wp-window-maximized] :is(#wp-bar, .wp-outline) {
   display: none;
 }

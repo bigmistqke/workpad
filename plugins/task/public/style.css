@@ -85,7 +85,7 @@ details.wp-task-log > summary {
   margin: 0;
   border-bottom: 0;
 }
-.wp-task-chat .wp-chat-window:not([data-wp-docked], [data-wp-chat-maximized]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+.wp-task-chat .wp-chat-window:not([data-wp-docked]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -97,26 +97,6 @@ details.wp-task-log > summary {
 /* no dock button (↘) on it: it comes along with its task list's window */
 .wp-task-chat .wp-chat-window > .wp-window-bar [data-wp-dock] {
   display: none;
-}
-/* maximized, the whole page under the header, as a maximized window, down to above the page's bar as
-   any maximized chat (src/client/page/lift.ts publishes --wp-bar-top): over the page and the dock it
-   is in (so not above the dock, as a chat maximized beside a docked one ends) */
-.wp-task-window > .wp-task-chat .wp-chat-window[data-wp-chat-maximized] {
-  position: fixed;
-  top: var(--wp-nav-height, 0px);
-  bottom: max(calc(16px + var(--wp-inset-bottom, 0px)), calc(var(--wp-bar-top, 0px) + 10px));
-  height: auto;
-  left: 0;
-  /* edge to edge, over the strip the page keeps for its scrollbar while a chat is maximized */
-  width: 100vw;
-  z-index: var(--layer-window);
-  margin: 0;
-  background: var(--bg);
-}
-/* its bar at its top, not stuck under the bars of the windows around it (base.css) */
-.wp-task-window > .wp-task-chat .wp-chat-window[data-wp-chat-maximized] > .wp-window-bar {
-  position: relative;
-  top: auto;
 }
 .wp-task-window[data-wp-docked] > .wp-task-chat {
   flex: none;

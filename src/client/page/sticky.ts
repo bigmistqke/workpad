@@ -13,7 +13,7 @@
 
 /** A details whose summary is a title of the page: not a window's fold. */
 const TITLED = 'details:not(.wp-fold)'
-/** A window that sticks its bar: not one docked (in the dock's popover) or maximized (its bar is at the top already). */
+/** A window that sticks its bar: not one docked (in the dock's popover) or a window maximized (its bar is at the top already). */
 const WINDOW = '.wp-window:not([data-wp-docked], [data-wp-maximized])'
 /** Where a window's bar is: its own, in its fold (a form's, a chat's), or in its decided card. */
 const BARS = ':scope > .wp-window-bar, :scope > .wp-fold > .wp-window-bar, :scope > .wp-folded > .wp-window-bar'

@@ -46,8 +46,6 @@ export function bottomBar(): Bar {
     pills.hidden = !any
   }
   sync()
-  // its top, for a maximized chat to end above it (plugins/chat/public/style.css)
-  liftToasts(el, '--wp-bar-top')()
   bar = { el, pills, menu, sync }
   return bar
 }

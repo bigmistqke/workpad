@@ -31,16 +31,14 @@
 .wp-chat-home > .wp-chat {
   padding: var(--space-xl);
 }
-/* Its messages, on the page, are capped and scroll only once the reader maximizes the chat
-   (client.tsx: a press on their background or the maximize button in the bar sets data-wp-chat-maximized on the
-   window). Off, there is no
-   scrollbar and the wheel scrolls the page, the newest message kept in view, and a fade at the top
-   says there is more above. Not one in a message; docked, they scroll (below). */
+/* Its messages, on the page, are capped (a glimpse): there is no scrollbar and the wheel scrolls the
+   page, the newest message kept in view, and a fade at the top says there is more above; Alt + wheel
+   scrolls them in place (client.tsx). Not one in a message; docked, they scroll (below). */
 .wp-chat-window:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
   max-height: var(--wp-chat-glimpse);
   overflow-y: hidden;
   overflow-x: hidden;
-  /* room for the scrollbar it gets maximized, also not maximized: else its messages narrow and reflow as
+  /* room for the scrollbar it gets when docked, also on the page: else its messages narrow and reflow as
      it comes and goes, and taller lines scroll them away from what the reader was on */
   scrollbar-gutter: stable;
   /* the chat's padding moves into it, so a scrollbar sits at the window's edge, the bubbles as far in */
@@ -66,41 +64,36 @@
 .wp-chat-window[data-wp-height='auto'] .wp-chat-latest {
   bottom: var(--wp-above-bar);
 }
-/* `stretch`: the view under the page's header and above its bar, as a maximized chat is, without
+/* `stretch`: the view under the page's header and above its bar, without
    holding the page still; its messages scroll in it, the box at its foot always in view. A length
-   (`box`): that height, its messages scrolling in it as a glimpse does, once maximized. Folded, the
+   (`box`): that height, its messages a glimpse in it. Folded, the
    bar alone, as any chat */
 .wp-chat-window[data-wp-height='stretch']:not(.wp-chat-bubble *):not([data-wp-docked]) {
   --wp-chat-height: calc(100dvh - var(--wp-nav-height, 0px) - 62px - var(--wp-inset-bottom, 0px));
 }
-.wp-chat-window[open]:is([data-wp-height='stretch'], [data-wp-height='box']):not(.wp-chat-bubble *):not([data-wp-docked]):not([data-wp-chat-maximized]) {
+.wp-chat-window[open]:is([data-wp-height='stretch'], [data-wp-height='box']):not(.wp-chat-bubble *):not([data-wp-docked]) {
   box-sizing: border-box;
   height: var(--wp-chat-height);
   display: flex;
   flex-direction: column;
 }
-.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not([data-wp-docked]):not([data-wp-chat-maximized]) > .wp-chat-home {
+.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not([data-wp-docked]) > .wp-chat-home {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not([data-wp-docked]):not([data-wp-chat-maximized]) > .wp-chat-home > .wp-chat {
+.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not([data-wp-docked]) > .wp-chat-home > .wp-chat {
   flex: 1 1 auto;
   min-height: 0;
 }
-.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not(.wp-chat-bubble *):not([data-wp-docked]):not([data-wp-chat-maximized]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+.wp-chat-window:is([data-wp-height='stretch'], [data-wp-height='box']):not(.wp-chat-bubble *):not([data-wp-docked]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
   flex: 1 1 auto;
   min-height: 0;
   max-height: none;
 }
 .wp-chat-window[data-wp-height='stretch']:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
   overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.wp-chat-window[data-wp-chat-maximized]:not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages {
-  overflow-y: auto;
-  /* its end does not hand the wheel to the page */
   overscroll-behavior: contain;
 }
 /* to the newest message: a small round pill at the bottom centre of the messages, over them (sticky,
@@ -160,52 +153,10 @@
 [data-wp-below] > .wp-chat-latest {
   display: grid;
 }
-/* on: the window from just under the page's header to 10px above the page's bar (--wp-bar-top) or,
-   while a chat is docked, above the dock (--wp-dock-top); both published by src/client/page/lift.ts
-   while shown. Neither covers it, and it follows them as they come, go and grow. */
-.wp-chat-window[data-wp-chat-maximized]:not(.wp-chat-bubble *) {
-  box-sizing: border-box;
-  height: calc(
-    100dvh - var(--wp-nav-height, 0px) -
-      max(
-        calc(16px + var(--wp-inset-bottom, 0px)),
-        calc(max(var(--wp-bar-top, 0px), var(--wp-dock-top, 0px)) + 10px)
-      )
-  );
-  display: flex;
-  flex-direction: column;
-}
-.wp-chat-window[data-wp-chat-maximized] > .wp-chat-home {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.wp-chat-window[data-wp-chat-maximized] > .wp-chat-home > .wp-chat {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.wp-chat-window[data-wp-chat-maximized] > .wp-chat-home > .wp-chat > .wp-chat-messages {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: none;
-}
-/* while a chat is maximized (client.tsx marks the root) the page itself stays where it is */
-html[data-wp-chat-maximized] {
-  overflow: hidden;
-  scrollbar-gutter: stable;
-}
-/* more above: the messages fade in at their top. Not maximized, nor docked, where bars stick at the top
+/* more above: the messages fade in at their top. Not docked, where bars stick at the top
    of the messages and would fade with them */
-.wp-chat-window:not([data-wp-chat-maximized], [data-wp-docked]):not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages[data-wp-more] {
+.wp-chat-window:not([data-wp-docked]):not(.wp-chat-bubble *) > .wp-chat-home > .wp-chat > .wp-chat-messages[data-wp-more] {
   mask-image: linear-gradient(to bottom, transparent, #000 2.5rem);
-}
-/* the maximize button: whitish while the pointer is on it, or on the page around the chat while maximized
-   (client.tsx sets data-wp-chat-maximize-hover), the accent while maximized and not hovered (hovering wins: a
-   press there turns it off too) (its window's edge tints toward it); only its colour changes */
-.wp-chat-window[data-wp-chat-maximize-hover] > .wp-window-bar > .wp-window-button[data-wp-chat-maximize],
-.wp-chat-window > .wp-window-bar > .wp-window-button[data-wp-chat-maximize]:hover {
-  color: var(--text);
 }
 /* the hint for Alt + wheel: in the bar's row, just before its buttons and spaced as they are (the
    bar's gap), its room kept while hidden so nothing shifts; shown while the pointer is on the chat
@@ -246,15 +197,6 @@ html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::before,
 html[data-wp-alt] .wp-chat-window[data-wp-scroll-hint] > .wp-window-bar::after {
   opacity: 1;
   color: var(--text);
-}
-/* a colour change only, no background */
-.wp-window-button[data-wp-chat-maximize] {
-  background: none;
-}
-/* docked: no maximize button; the dock is no place to fill the view from (the dock hides a
-   window's own, plugins/dock) */
-.wp-chat-window[data-wp-docked] > .wp-window-bar > [data-wp-chat-maximize] {
-  display: none;
 }
 /* "in the dock", on a finished question's bar for a chat that is (src/client/page/waiting.ts) */
 .wp-chat-docked-note {
@@ -663,14 +605,10 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   margin: 0;
 }
 
-/* A maximized chat fills the page above the bar: the toasts hide until it is restored or folded,
-   so none covers its input */
-:root[data-wp-chat-maximized] .wp-toasts { display: none; }
-
 /* A drag with files over the chat (client.tsx marks data-wp-chat-drop on the window): the whole
    window, bar to box, tinted with the accent and outlined dashed, saying where the picture goes.
    Over the bar that sticks; it lets the drag through to what is under it. The window holds it
-   (positioned, at no weight: docked or maximized, it is placed already) */
+   (positioned, at no weight: docked, it is placed already) */
 :where(.wp-chat-window) {
   position: relative;
 }

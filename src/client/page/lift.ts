@@ -3,8 +3,7 @@
 // custom property on :root (`--wp-dock-top`, `--wp-outline-top`), and the toasts' stylesheet lifts
 // their stack over the higher of the two. Closed, the property is gone and the stack is at the bottom.
 // A ResizeObserver keeps it right while the panel grows or shrinks (a message comes in, the window
-// resizes); the panel's bottom is fixed, so its top moves only when its size does. The bar publishes
-// its top the same way (`--wp-bar-top`), for a maximized chat to end above it.
+// resizes); the panel's bottom is fixed, so its top moves only when its size does.
 
 /**
  * Publish how far a panel's top edge is above the window's bottom, as `property`, while it is shown.
@@ -13,7 +12,7 @@
  */
 export function liftToasts(
   panel: HTMLElement | null,
-  property: '--wp-dock-top' | '--wp-outline-top' | '--wp-bar-top',
+  property: '--wp-dock-top' | '--wp-outline-top',
 ) {
   const root = document.documentElement
   const update = () => {

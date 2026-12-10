@@ -246,12 +246,6 @@ export function trackWindows(api: Api) {
     maximized = maximized === i ? null : i
     apply()
   })
-  // a chat maximized (plugins/chat) fills the view in its place: this one is restored
-  document.addEventListener('wp-chat-maximize', () => {
-    if (maximized == null) return
-    maximized = null
-    apply()
-  })
   // a window docked is restored
   new MutationObserver(apply).observe(document.body, {
     attributes: true,

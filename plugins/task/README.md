@@ -57,8 +57,7 @@ the chat starts folded to its bar, which shows its unread count; the
 reader unfolds it from the bar, and it stays as they leave it while the
 window is docked. Unfolded it has a fixed height, the
 glimpse a chat on the page shows (`--wp-chat-glimpse`), its messages
-scrolling in it; folded, it is its bar. Its maximize button makes it the
-whole page. It has no dock button of its own: it comes along when its task
+scrolling in it; folded, it is its bar. It has no dock button of its own: it comes along when its task
 list's window is docked. Docked, the window's steps scroll above it and it
 stays whole at the bottom. The corner card never shows it. A message in it reaches
 everyone following the page, as any page chat does, and you answer in it as

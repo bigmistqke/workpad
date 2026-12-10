@@ -15,7 +15,7 @@
 // question's bars name it the same. In a form its bar shows a speech bubble instead of the title (the
 // form's bar names the question), its title on hover and to a screen reader. Under the bar, every one
 // of its messages and the box to reply in. Docked (plugins/dock marks it `data-wp-docked`), it is the same
-// window, its messages scrolling in it, as when maximized (style.css); the dock leaves a slim bar of its
+// window, its messages scrolling in it (style.css); the dock leaves a slim bar of its
 // own in its place. Its chevron, last in the bar, folds it to its bar and unfolds it
 // (src/client/page/window.ts).
 import { createEffect, createMemo, createSignal, For, Loading, onSettled, Show } from 'solid-js'
@@ -27,10 +27,8 @@ import { chatsGone, THREAD_BLOCK } from './gone'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
-import { CHAT_ICON, MAXIMIZE_ICON, FOLD_ICON } from '../../src/icons.ts'
-import { setView, viewParam } from '../../src/client/url.ts'
+import { CHAT_ICON, FOLD_ICON } from '../../src/icons.ts'
 import { follow } from '../../src/client/follow.ts'
-import { scrollToAnchor } from '../../src/client/scroll.ts'
 import { question } from '../../src/client/page/question.ts'
 import { authorHue, authorName } from './authors'
 
@@ -88,20 +86,6 @@ function written(submit: WpEvent, choiceNames: string[]) {
     .map(([, v]) => String(v).trim())
     .join('\n\n')
 }
-
-/**
- * Which chats the reader turned scrolling on for, by name, for as long as this page is open: a page
- * update can draw a chat again, and it keeps to what they chose (the window's `data-wp-chat-maximized` too).
- * Across visits the maximized chat is in the page's address (`?max=chat:<name>`, see src/client/url.ts):
- * a reload or a return to the address maximizes it again. View state, not in the log.
- */
-const maximizedChats = new Map<string, boolean>()
-
-const storedMaximized = () => {
-  const max = viewParam('max')
-  return max?.startsWith('chat:') ? max.slice('chat:'.length) : null
-}
-const storeMaximized = (name: string | null) => setView({ max: name == null ? null : `chat:${name}` })
 
 /** A chat's title: its label, else its name; in a form, its name in the form (the form's own: the form's). */
 const chatTitle = (props: ChatProps) =>
@@ -369,90 +353,9 @@ function Chat(props: ChatProps) {
   // the list of its messages, in the window: what scrolls on the page (not the box under it)
   let list!: HTMLElement
   // its `height` (ChatProps.height): `auto` grows with its messages, the page scrolling them;
-  // `stretch` fills the view, its messages scrolling in it. Neither has anything to maximize
+  // `stretch` fills the view, its messages scrolling in it. Neither is a glimpse
   const grows = () => props.height === 'auto'
-  const noMaximize = () => props.height === 'auto' || props.height === 'stretch'
-  // whether the chat is maximized: it fills the view and scrolls (on the page; docked, it always does)
-  const [maximized, setMaximized] = createSignal(false)
-  const set = (on: boolean) => {
-    win!.toggleAttribute('data-wp-chat-maximized', on)
-    maximizedChats.set(props.chat, on)
-    // kept in the address; a chat going off because another turned on leaves the other's name
-    if (on) storeMaximized(props.chat)
-    else if (storedMaximized() === props.chat) storeMaximized(null)
-    setMaximized(on)
-    // while one is on the page itself does not scroll (style.css); only one is on at a time
-    document.documentElement.toggleAttribute('data-wp-chat-maximized', on)
-    away(on)
-  }
-  // Maximized, the page around the chat is a second way to put it back, as a modal's backdrop is: over
-  // it the button lights as when hovered, a click on it (its own thing still happens) and Esc end the
-  // maximized state. Not over the chat itself or the page's frame (header, bar, toasts), nor over a docked chat.
-  // Only while maximized.
-  const FRAME = '[data-wp-frame], .wp-nav, #wp-bar, .wp-toasts, [data-wp-docked]'
-  const outside = (e: Event) => e.target instanceof Element && !win!.contains(e.target) && !e.target.closest(FRAME)
-  const awayOver = (e: Event) => {
-    if (outside(e)) win!.setAttribute('data-wp-chat-maximize-hover', '')
-    else if (e.target instanceof Node && win!.contains(e.target) && !list.contains(e.target))
-      win!.removeAttribute('data-wp-chat-maximize-hover')
-  }
-  // a link to a place on this page (`#heading`, `#form:name`, or the page's own URL with a hash), here in
-  // the chat or in the page around it, restores the chat, so the page, not locked any more,
-  // can go there (the hashchange does that: src/client/runtime.ts)
-  const toHere = (e: Event) => {
-    const a = e instanceof MouseEvent && e.button === 0 && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)
-      ? (e.target as Element | null)?.closest?.('a[href]')
-      : null
-    if (!(a instanceof HTMLAnchorElement) || (a.target && a.target !== '_self') || a.hasAttribute('download')) return false
-    const to = new URL(a.href, location.href)
-    return to.hash.length > 1 && to.origin === location.origin && to.pathname === location.pathname && to.search === location.search
-  }
-  const awayClick = (e: Event) => {
-    if (outside(e)) set(false)
-    else if (toHere(e)) {
-      set(false)
-      // the same hash again is no change, so no hashchange: go there from here
-      const a = (e.target as Element).closest('a[href]') as HTMLAnchorElement
-      if (a.hash === location.hash) setTimeout(() => scrollToAnchor(document.getElementById('wp-root')!))
-    }
-  }
-  // going somewhere else on the page (the bar's or a toast's unread chat, ☰, a question's link):
-  // restored first, so the page can scroll there
-  const awayJump = (e: Event) => {
-    if (e.target instanceof Node && !win!.contains(e.target)) set(false)
-  }
-  const awayKey = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || e.defaultPrevented) return
-    // a dialog or popover open takes its own Esc
-    if (e.target instanceof Element && e.target.closest('dialog[open], [role=dialog], :popover-open')) return
-    set(false)
-  }
-  const away = (on: boolean) => {
-    const act = on ? 'addEventListener' : 'removeEventListener'
-    document[act]('pointerover', awayOver)
-    document[act]('click', awayClick, true)
-    document[act]('keydown', awayKey as EventListener)
-    document[act]('wp-jump', awayJump)
-    if (!on) win!.removeAttribute('data-wp-chat-maximize-hover')
-  }
-  // A chat is in one of three states, never two at once: minimized (folded to its bar, kept by
-  // src/client/page/window.ts), as it is, or maximized (here). Maximizing a minimized chat unfolds it
-  // first, so its messages show; minimizing a maximized one restores it (the observer in onSettled);
-  // restoring goes back to as it is.
-  const toggle = () => {
-    const on = !win!.hasAttribute('data-wp-chat-maximized')
-    // on: the whole chat comes into view first (its top just under the page's header), then the
-    // page is locked, and the window grows to the bottom of the view (style.css), its box in it
-    if (on) {
-      // minimized: unfolded first (window.ts keeps that as the reader's unfold)
-      if (win instanceof HTMLDetailsElement && !win.open) win.open = true
-      const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wp-nav-height')) || 0
-      scrollTo({ top: Math.max(0, scrollY + win!.getBoundingClientRect().top - nav), behavior: 'instant' })
-    }
-    set(on)
-    if (on) document.dispatchEvent(new CustomEvent('wp-chat-maximize', { detail: win }))
-    // off, it is back at the newest message
-  }
+  const noGlimpse = () => props.height === 'auto' || props.height === 'stretch'
   // docked (the dock marks the window, plugins/dock): its messages scroll in it
   const docked = () => win!.hasAttribute('data-wp-docked')
   // In a form its bar has no title, only a speech bubble: the window says what it is called (its
@@ -506,22 +409,17 @@ function Chat(props: ChatProps) {
     // details around its target), and its list, just scrolled to the target, stays there
     let shown = scroller.clientHeight > 0
     const unfolds = new MutationObserver(() => {
-      // minimized while maximized (its chevron, a press on its bar, a finished question's chat folded
-      // back under it: waiting.ts): restored, so no hidden chat keeps the page locked
-      if (win!.hasAttribute('data-wp-chat-maximized') && (folded() || foldedUnder())) set(false)
       const was = shown
       shown = scroller.clientHeight > 0
       if (!shown || was) return
       scroller.scrollTop = kept.end ? scroller.scrollHeight : kept.top
     })
     unfolds.observe(win!, { attributes: true, attributeFilter: ['open', 'data-wp-unfolded'] })
-    // Docked, and back: at the newest, as a chat opens; docked, restored (the dock is no place to
-    // fill the view from)
+    // Docked, and back: at the newest, as a chat opens
     let wasDocked = docked()
     const docks = new MutationObserver(() => {
       if (wasDocked === docked()) return
       wasDocked = docked()
-      if (wasDocked && win!.hasAttribute('data-wp-chat-maximized')) set(false)
       requestAnimationFrame(() => {
         scroller.scrollTop = scroller.scrollHeight
         marks()
@@ -531,21 +429,19 @@ function Chat(props: ChatProps) {
     if (wasDocked) requestAnimationFrame(() => (scroller.scrollTop = scroller.scrollHeight))
     // folded to its bar by the reader (its details closed: src/client/page/window.ts)
     const folded = () => win instanceof HTMLDetailsElement && !win.open
-    // a finished question's chat, not opened under it (page/waiting.ts marks the one opened)
-    const foldedUnder = () => !!win!.closest('form[data-wp-folded]') && !win!.hasAttribute('data-wp-unfolded')
     // the hint for Alt + wheel (style.css) shows while the pointer is over the chat window, where there is
     // something to scroll to and the list is not already scrolling by itself
     const hint = (on: boolean) =>
       win!.toggleAttribute(
         'data-wp-scroll-hint',
         on &&
-          !noMaximize() &&
+          !noGlimpse() &&
           !home.closest('.wp-chat-bubble') &&
-          !['data-wp-chat-maximized', 'data-wp-docked'].some(a => win!.hasAttribute(a)) &&
+          !docked() &&
           !folded() &&
           scroller.scrollHeight > scroller.clientHeight + 2,
       )
-    // Alt (Option) and the wheel over the chat scroll its messages without maximizing it: the
+    // Alt (Option) and the wheel over the chat scroll its messages in place: the
     // list is overflow-hidden, but its scrollTop can still be set. Plain, the wheel goes to the page.
     // (`remember` and `follow` listen to the list's scroll event, which this fires like any scroll.)
     // One gesture goes to one place: a wheel within GESTURE ms of the last is the same gesture, so a
@@ -565,8 +461,8 @@ function Chat(props: ChatProps) {
       if (delta) speed = delta
       if (!same) toChat = e.altKey
       // grown, the page scrolls it, and stretched, the list scrolls itself: the wheel needs no Alt
-      if (!toChat || noMaximize() || home.closest('.wp-chat-bubble')) return
-      if (['data-wp-chat-maximized', 'data-wp-docked'].some(a => win!.hasAttribute(a)) || folded()) return
+      if (!toChat || noGlimpse() || home.closest('.wp-chat-bubble')) return
+      if (docked() || folded()) return
       if (scroller.scrollHeight <= scroller.clientHeight) return
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? scroller.clientHeight : 1
       e.preventDefault()
@@ -577,52 +473,7 @@ function Chat(props: ChatProps) {
     const hintOff = () => hint(false)
     win!.addEventListener('pointerenter', hintOn)
     win!.addEventListener('pointerleave', hintOff)
-    // grown or stretched, there is no maximize to put back (one stored from before is forgotten)
-    if (noMaximize()) {
-      if (storedMaximized() === props.chat) storeMaximized(null)
-    } else if (maximizedChats.get(props.chat)) set(true)
-    else {
-      setMaximized(win!.hasAttribute('data-wp-chat-maximized'))
-      // a visit before left it maximized: maximize it again once its messages are drawn, as a press does
-      if (!maximizedChats.has(props.chat) && storedMaximized() === props.chat) {
-        let tries = 0
-        const restore = () => {
-          if (!win!.isConnected || maximizedChats.has(props.chat)) return
-          if (!list.querySelector('.wp-chat-message') && tries++ < 120) return void requestAnimationFrame(restore)
-          toggle()
-          list.scrollTop = list.scrollHeight
-          // the page is locked now, but the browser may still put back where it was scrolled to (and
-          // the page grow as it loads): the chat's place under the header is asserted for a while
-          const nav = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--wp-nav-height')) || 0
-          let frames = 0
-          const hold = () => {
-            if (!win!.hasAttribute('data-wp-chat-maximized')) return
-            const off = win!.getBoundingClientRect().top - nav()
-            if (Math.abs(off) > 1) scrollTo({ top: Math.max(0, scrollY + off), behavior: 'instant' })
-            if (frames++ < 40) requestAnimationFrame(hold)
-          }
-          requestAnimationFrame(hold)
-        }
-        requestAnimationFrame(restore)
-      }
-    }
-    // the chat that was maximized is not on the page any more: forget it
-    const gone = storedMaximized()
-    if (gone && !maximizedChats.has(gone))
-      setTimeout(() => {
-        if (storedMaximized() === gone && !maximizedChats.has(gone) && ![...document.querySelectorAll('.wp-chat-window')].some(w => w.getAttribute('data-chat') === gone)) storeMaximized(null)
-      }, 3000)
-    // another chat turned on: this one goes off
-    const other = (e: Event) => {
-      if ((e as CustomEvent).detail !== win && win!.hasAttribute('data-wp-chat-maximized')) {
-        set(false)
-      }
-    }
-    document.addEventListener('wp-chat-maximize', other)
     return () => {
-      document.removeEventListener('wp-chat-maximize', other)
-      if (win?.hasAttribute('data-wp-chat-maximized')) document.documentElement.removeAttribute('data-wp-chat-maximized')
-      away(false)
       win?.removeEventListener('pointerenter', hintOn)
       win?.removeEventListener('pointerleave', hintOff)
       removeEventListener('scroll', marks)
@@ -823,7 +674,7 @@ function Chat(props: ChatProps) {
       data-form={props.form ?? undefined}
       // its `height` (style.css): `auto`, `stretch`, or `box`, the length in --wp-chat-height
       data-wp-height={props.height === 'auto' || props.height === 'stretch' ? props.height : props.height ? 'box' : undefined}
-      style={props.height && !noMaximize() ? { '--wp-chat-height': props.height } : undefined}
+      style={props.height && !noGlimpse() ? { '--wp-chat-height': props.height } : undefined}
       data-wp-dockable
       // a picture dragged over any of it: dropped, it goes with the next message
       onDragEnter={dragEnter}
@@ -856,19 +707,6 @@ function Chat(props: ChatProps) {
         {/* the buttons other plugins offer on the window, which the page copies in (the dock's ↘,
           for a window that is `data-wp-dockable`: src/client/page/window-buttons.ts) */}
         <span class="wp-window-buttons" />
-        {/* maximizes the chat and restores it; a grown or stretched chat has nothing to maximize */}
-        <Show when={!noMaximize()}>
-          <button
-            type="button"
-            class="wp-window-button"
-            data-wp-chat-maximize
-            title={maximized() ? 'Restore the chat' : 'Maximize the chat'}
-            aria-label={maximized() ? 'Restore the chat' : 'Maximize the chat'}
-            aria-pressed={maximized() ? 'true' : 'false'}
-            onClick={toggle}
-            innerHTML={MAXIMIZE_ICON}
-          />
-        </Show>
       </summary>
       <div class="wp-chat-home">{home}</div>
       {/* over the whole window while a drag with files is over it (style.css) */}

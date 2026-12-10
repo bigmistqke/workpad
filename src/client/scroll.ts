@@ -143,9 +143,7 @@ function toFound(found: HTMLElement | null, again?: () => HTMLElement | null): b
 /**
  * The one way to go to a place on the page: a link, `workpad scroll`, the bar's pills, the outline,
  * the page's toasts and the plugins' (`api.jumpTo`). What hides `el` shows it (`reveal`, and a
- * <details> around it opens: a summary's own stays as it is); `wp-jump` is said from it, so what
- * keeps the page still can let go (a maximized chat locks it, and restores itself for a
- * target outside it: plugins/chat/client.tsx); it is brought to the top of the view (a chat window
+ * <details> around it opens: a summary's own stays as it is); it is brought to the top of the view (a chat window
  * that fits: to its middle) and lit up a moment. Its start is what is read first: just below the
  * header and the titles of the open details around it, which stick. The browser scrolls it into
  * view first (a box around it that scrolls, a code block's, included); the page is then set below
@@ -161,7 +159,6 @@ export function jumpTo(el: HTMLElement) {
     d = d.parentElement?.closest('details')
   )
     d.open = true
-  target.dispatchEvent(new CustomEvent('wp-jump', { bubbles: true }))
   // in an open popover: it is where it is, above the page; what scrolls in it (a docked chat's
   // messages) brings the target to its top, the page left still
   if (lifted) {

@@ -1184,7 +1184,7 @@ export interface Api {
   badge(key: string, text: string | null, order?: number): void
   /**
    * Go to a place on the page, as a link to it does: what hides it shows it (a closed details, a
-   * folded window, another tab), a maximized chat lets go, the page is set so it starts just below
+   * folded window, another tab), the page is set so it starts just below
    * the header, and it is lit up a moment. Plugins that take the reader somewhere use this, not
    * their own scrolling.
    */

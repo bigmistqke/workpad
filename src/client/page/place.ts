@@ -137,11 +137,6 @@ function boxAround(el: Element) {
 }
 
 function pick() {
-  // a maximized chat holds the view, the page locked under it (plugins/chat): it is the place, not
-  // what is in view or last used, so a change above it, or a docked chat coming and going (its ✕
-  // was the place once, and the page moved by the dock's height), leaves it under the header
-  const maximized = document.querySelector('.wp-chat-window[data-wp-chat-maximized]')
-  if (maximized && main.contains(maximized) && shown(maximized)) return void (place = placeAt(maximized))
   const el = onNow() ?? (scrollY > 0 ? atLine(viewMiddle()) : null)
   place = el ? placeAt(el === document.activeElement || el === used ? el : boxAround(el)) : null
 }
@@ -372,7 +367,7 @@ export function trackPlace(root: HTMLElement) {
   document.addEventListener('focusout', () => queueMicrotask(pick))
   // Only what the server changes is kept from moving the reader's place: a page update (the morph,
   // beforeUpdate), what the live channel brings (a chat's new message, a read), and what loads.
-  // What the reader does themselves (folds a window, opens a details, maximizes a chat) changes
+  // What the reader does themselves (folds a window, opens a details) changes
   // what is below what they pressed, and moves the page as it naturally would.
   // From the server's change (`wp-server-change`, runtime.ts): before it is drawn, the place back
   // where it was, and for a few frames after, as what changed can lay out again later (a

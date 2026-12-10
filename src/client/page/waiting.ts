@@ -699,8 +699,8 @@ export function trackWaiting(root: HTMLElement, core: Api) {
     const chat = target.closest<HTMLElement>('.wp-chat-window')
     const own = chat && form.contains(chat) ? chat : null
     if (own?.hasAttribute('data-wp-unfolded')) {
-      // its bar folds it back, but not its buttons that do something else (dock it, maximize it)
-      if (target.closest('.wp-window-bar') && !target.closest('[data-wp-dock], [data-wp-chat-maximize]')) foldChat(own)
+      // its bar folds it back, but not its buttons that do something else (dock it)
+      if (target.closest('.wp-window-bar') && !target.closest('[data-wp-dock]')) foldChat(own)
       return
     }
     if (own) return

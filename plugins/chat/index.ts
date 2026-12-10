@@ -31,7 +31,7 @@ export interface ChatProps {
   choices: string[]
   /**
    * How tall it is on the page, its `height` with CSS's meanings (chatHeight): null, the glimpse;
-   * `auto`, as tall as its messages, the page's scroll the chat's (nothing to maximize);
+   * `auto`, as tall as its messages, the page's scroll the chat's;
    * `stretch`, the view under the page's header and above its bar, its messages scrolling in it;
    * else a length, that box. Only on the page: docked, the dock's panel scrolls it as any other
    */

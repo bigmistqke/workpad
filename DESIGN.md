@@ -70,7 +70,7 @@ conversation; the page holds overview, detail and decisions.
   focus, a docked chat) stays with that tab: in its URL (see below), or as
   a message to the open tabs that isn't kept. `workpad scroll` is such a
   message.
-- **How a page is viewed is in its URL.** What's docked, a maximized chat,
+- **How a page is viewed is in its URL.** What's docked,
   a window's fold, the overview's view and search: in the URL's `?`, so a
   link, a reload, Back and Forward all show what the URL says, and a page
   opened bare shows nothing docked. `#` is only the place the browser
@@ -524,7 +524,7 @@ finished page: whatever names a file asks the site for its address.
   kept), `slot(name,
   mount)` (the caller's own element in one of the page's slots, see Slots)
   `jumpTo(el)` (go to a place on the page as a link does: reveal what hides
-  it, scroll below the header, light it up; announced as `wp-jump`),
+  it, scroll below the header, light it up),
   and `badge(key, text, order)` with
   `title(title)` (counts in the tab title, in front of the page's own
   title). Then the runtime starts the named forms and imports the plugins'
@@ -750,7 +750,7 @@ Chromium:
 | the chat box typed in before a reload gets the keyboard back | `autofocus` | to do: the chat case in place.ts |
 | ☰'s lines | headings and labelled regions (landmarks) | to do: the chat half of `outline.ts` |
 | tabs, lightbox | `role=tablist/tab/tabpanel`, `<dialog>` | to do |
-| a maximized chat or window | `<dialog>` (`showModal`) or `:fullscreen` | a partial fit |
+| a maximized window | `<dialog>` (`showModal`) or `:fullscreen` | a partial fit |
 | a question that waits | `required` → `form:invalid` | a partial fit: only answers given on the page |
 
 Not in WebKit: `moveBefore()` and `<dialog closedby>`. Besides the
@@ -1797,14 +1797,12 @@ interface above; in the browser, the page module (`src/client/page/`).
    comes in or grows keeps them there.
 
    On the page a chat shows a glimpse of its messages (`--wp-chat-glimpse`),
-   scrolled inside that box once the reader maximizes it or with Alt
-   and the wheel. Its size is one attribute, `height`, with CSS's
+   scrolled inside that box with Alt and the wheel (a chat gets more room
+   by docking). Its size is one attribute, `height`, with CSS's
    meanings, read as every block reads a `height` (`cssLength`,
    src/pages/window.ts): none is the glimpse; a length is that box, a
    glimpse in it; `stretch` is the view under the page's header and above
-   its bar, as maximizing draws a chat but with the page free, its messages
-   scrolling in it and its box in view (nothing to maximize, so no maximize
-   button); `auto` drops the box. There were two words for these, `expand`
+   its bar, its messages scrolling in it and its box in view; `auto` drops the box. There were two words for these, `expand`
    and `fill`; they went without an alias, and `workpad migrate` rewrites
    them, because a third word would have been a third way to say a height.
 
@@ -1815,8 +1813,8 @@ interface above; in the browser, the page module (`src/client/page/`).
    chat the plugin adds and one the page writes there. The core tells a
    block at the page's top level what follows it (`DirectiveContext.after`)
    for this; a `page` chat elsewhere keeps its glimpse, and a `height` it
-   says wins. A grown chat (`auto`) has nothing to maximize or scroll, so it
-   has no maximize button and no Alt hint, and the wheel is the page's.
+   says wins. A grown chat (`auto`) has nothing to scroll, so it
+   has no Alt hint, and the wheel is the page's.
    Nothing else changes for it: the list is no box that clips (`overflow:
    visible`), so `src/client/read.ts` reads its messages as the page
    scrolls them into view, a jump to a message is a jump in the page (one
