@@ -58,7 +58,7 @@ test(
     const box = async () => (await fig.boundingBox())!
     await fig.locator('[data-wp-maximize]').click()
     let r = await box()
-    // under the page's header, as a maximized chat is
+    // under the page's header
     const nav = await page.evaluate(() => Math.round(parseFloat(document.documentElement.style.getPropertyValue('--wp-nav-height')) || 0))
     assert.deepEqual([r.x, r.y, r.width, r.height], [0, nav, viewport.width, viewport.height - nav], 'fills the window')
     const frame = (await fig.locator('iframe').boundingBox())!

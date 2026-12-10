@@ -214,13 +214,6 @@ test('form window: its bar holds the title and the state; chats are bands across
   await becomes(() => form.evaluate(f => f.hasAttribute('data-wp-folded')), true, 'still folded')
   await becomes(() => form.locator('.wp-chat-window[data-chat=logger]').isHidden(), true, 'the other stays in its bar')
   await becomes(() => docked(page), '', 'nothing docked')
-  // opened there, its maximize button maximizes it; it doesn't fold it back into its bar
-  await pick.locator(':scope > .wp-window-bar [data-wp-chat-maximize]').click()
-  await until('maximized', async () => ((await pick.getAttribute('data-wp-chat-maximized')) === '' || null))
-  await becomes(() => pick.locator('.wp-chat-home textarea').isVisible(), true, 'still open, maximized')
-  await pick.locator(':scope > .wp-window-bar [data-wp-chat-maximize]').click()
-  await until('restored', async () => ((await pick.getAttribute('data-wp-chat-maximized')) === null || null))
-  await becomes(() => pick.locator('.wp-chat-home textarea').isVisible(), true, 'still open')
   // each bar's ↘ docks its own chat, lit
   await feet.nth(1).locator('.wp-folded-chat-dock').click()
   await until('logger in the dock', async () => ((await docked(page)) === 'logger' || null))

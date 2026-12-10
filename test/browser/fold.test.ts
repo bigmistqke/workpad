@@ -24,7 +24,7 @@ Storage: one log per project.
 
 ::chat{name=page}
 
-Not the last block, so the page's chat keeps its glimpse and its maximize button.
+Not the last block, so the page's chat keeps its glimpse.
 `
 
 const say = (proj: Project, chat: string, text: string) =>
@@ -137,10 +137,6 @@ test(
     await chatChevron.click()
     await becomes(() => folded(chat), false)
     await becomes(() => shown(page, '.wp-chat-window[data-chat=page] > .wp-chat-home'), true)
-    // a button in its bar does its own thing, and folds nothing
-    await chat.locator(':scope > .wp-window-bar [data-wp-chat-maximize]').click()
-    await becomes(() => folded(chat), false, 'the maximize button folds nothing')
-    await chat.locator(':scope > .wp-window-bar [data-wp-chat-maximize]').click()
 
     // the bar is a control the keyboard reaches: Enter folds and unfolds
     await form.locator(':scope > .wp-fold > .wp-form-bar').focus()
