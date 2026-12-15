@@ -276,3 +276,14 @@ export function windowOf(
     })),
   }
 }
+
+/**
+ * What an agent wrote in a reflection or a log line, as markdown with no HTML in it: `<` and `&`
+ * outside code spans become entities, so `<title>` or `<page>` shows as text instead of opening an
+ * element that swallows the rest of the window. Bold, code and links still work.
+ */
+export const noHtml = (text: string): string =>
+  text
+    .split(/(`+[^`]*`+)/)
+    .map((part, i) => (i % 2 ? part : part.replace(/&/g, '&amp;').replace(/</g, '&lt;')))
+    .join('')

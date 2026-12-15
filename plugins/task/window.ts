@@ -21,7 +21,7 @@ import { Idiomorph } from 'idiomorph'
 import type { Api, ToastBar } from '../../src/define.ts'
 import { viewParam } from '../../src/client/url.ts'
 import { PLAN, TICK, UPDATE, chatOf, type TaskList } from './state.ts'
-import { clock, stamp, windowOf, type WindowStep } from './tasks.ts'
+import { clock, noHtml, stamp, windowOf, type WindowStep } from './tasks.ts'
 
 /** The window's id; the address names it `task:<id>` (plugins/dock maps the one to the other). */
 export const windowIdOf = (id: string) => `task-window:${id}`
@@ -59,7 +59,7 @@ async function bodyOf(api: Api, step: WindowStep): Promise<string> {
       .split('\n')
       .filter(l => l.trim())
       .map(l =>
-        l.trim().replace(/^\*\*([^*]+?)(?::\*\*|\*\*:)/, (_, label: string) => `**${label === 'Happened' ? 'What happened' : label}**`),
+        noHtml(l.trim()).replace(/^\*\*([^*]+?)(?::\*\*|\*\*:)/, (_, label: string) => `**${label === 'Happened' ? 'What happened' : label}**`),
       )
       .join('\n\n')
     const html = text ? await api.blocks(text) : ''
@@ -73,7 +73,7 @@ async function bodyOf(api: Api, step: WindowStep): Promise<string> {
         l =>
           `**${stamp(new Date(l.ts)).slice(11)}** ${
             l.eta ? `ETA ${l.eta.from != null ? `${clock(l.eta.from)} → ` : ''}${clock(l.eta.to)}: ` : ''
-          }${l.note}`,
+          }${noHtml(l.note)}`,
       )
       .join('\n\n')
     parts.push(
@@ -124,8 +124,8 @@ export function taskListWindow(api: Api, id: string) {
   let ended = false
 
   // the task list's chat: under the steps, after the body (which is drawn anew), its title the task
-  // list's; drawn again only when that changes. Unfolded it is the glimpse's height (base.css
-  // --wp-chat-glimpse), whatever it holds, its messages scrolling in it; folded, its bar (style.css).
+  // list's; drawn again only when that changes. Unfolded it takes the whole window, the steps
+  // folded away to the bar, its messages scrolling in it; folded, its bar (style.css).
   // It starts folded to its bar, which counts its unread (src/client/page/window.ts keeps the
   // reader's fold, until the card docks the window again: `toggle`)
   const chat = Object.assign(document.createElement('div'), { className: 'wp-task-chat' })
@@ -139,9 +139,17 @@ export function taskListWindow(api: Api, id: string) {
     chatTitle = title
     const name = chatOf(id)
     const quote = (s: string) => s.replace(/[&"]/g, c => (c === '&' ? '&amp;' : '&quot;'))
-    const html = await api.blocks(
-      `::chat-thread{chat="${name}" title="${quote(title)}" anchor="chat:${name}" band="true" height="var(--wp-chat-glimpse)"}`,
-    )
+    let html: string
+    try {
+      html = await api.blocks(
+        `::chat-thread{chat="${name}" title="${quote(title)}" anchor="chat:${name}" band="true" height="100%"}`,
+      )
+    } catch {
+      // not drawn (the server restarting, say): the next draw tries again, or the window would stay
+      // without its chat until a reload, its title being the same
+      if (chatTitle === title) chatTitle = null
+      return
+    }
     if (ended || chatTitle !== title) return
     chat.innerHTML = html
   }

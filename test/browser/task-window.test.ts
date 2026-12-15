@@ -19,7 +19,7 @@ const PLAN = JSON.stringify({ title: 'Faster tests', steps: ['Setup in-process',
 
 const REFLECTION = `**Happened:** commands 28.2 s → 3.7 s on 3 files.
 **Why different:** the server start, 460 ms a test, is left.
-**Next:** the slowest 15.
+**Next:** the slowest 15, a card reading <title> · ended & done.
 `
 
 test('task window: the toast docks it, a tick updates it, it stays after a reload, ✕ or the toast again closes it', { timeout: 90000 }, async t => {
@@ -75,6 +75,9 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   proj.cli('task', 'tick', 'goldens', 'faster', 'Setup in-process', '--reflection', reflection)
   await until('the tick', () => docked.locator('.wp-task-reflection').count())
   await becomes(docked.locator('details.wp-task-went summary'), 'Debrief')
+  // HTML in a reflection is text: a <title> in it swallows no step after it
+  await becomes(() => docked.locator('.wp-tl-step').count(), 2, 'both steps')
+  await becomes(async () => /<title> · ended & done/.test((await docked.locator('.wp-task-reflection').textContent()) ?? ''), true)
   // the line logged while on that step, folded under it; the tick's own update is no line
   const log = docked.locator('details.wp-task-log:not(.wp-task-went)')
   await becomes(() => log.count(), 1, 'one log')

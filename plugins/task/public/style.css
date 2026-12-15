@@ -78,12 +78,17 @@ details.wp-task-log > summary {
 }
 
 /* the task list's chat under its steps (window.ts): a band across the window, edge to edge, its top
-   rule the line under the steps; the window's own frame is its bottom. Unfolded it is the glimpse's
-   height (window.ts gives it that as its `height`), its messages scrolling in it under the wheel;
-   folded, its bar. Docked, the steps scroll above it and it keeps its whole height under them */
+   rule the line under the steps; the window's own frame is its bottom. Unfolded it is
+   as tall as its place (window.ts gives it `height="100%"`), its messages scrolling in it under the wheel;
+   folded, its bar. Docked, the steps scroll above it; unfolded, it fills the window (below) */
 .wp-task-chat .wp-chat-window.wp-window-band {
   margin: 0;
   border-bottom: 0;
+}
+/* more specific than the chat's own box height (plugins/chat style.css), whichever loads last */
+.wp-task-chat .wp-chat-window[open][data-wp-height='box']:not(.wp-chat-bubble *):not([data-wp-docked]) {
+  height: auto;
+  max-height: var(--wp-chat-height);
 }
 .wp-task-chat .wp-chat-window:not([data-wp-docked]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
   overflow-y: auto;
@@ -98,11 +103,49 @@ details.wp-task-log > summary {
 .wp-task-chat .wp-chat-window > .wp-window-bar [data-wp-dock] {
   display: none;
 }
+/* Docked, its chat folded: the chat's bar whole at the bottom, the steps above it scrolling in what
+   is left. Unfolded, the chat takes the window (below) */
 .wp-task-window[data-wp-docked] > .wp-task-chat {
   flex: none;
+  display: flex;
+  flex-direction: column;
+}
+.wp-task-window[data-wp-docked] > .wp-task-chat > .wp-island,
+.wp-task-window[data-wp-docked] > .wp-task-chat > .wp-island > .wp-chat-window[open] {
+  display: flex;
+  flex-direction: column;
 }
 .wp-task-window[data-wp-docked] > .wp-window-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+/* Its chat unfolded, docked, the chat takes the whole window, as an accordion: the steps fold away to
+   the window's bar and its progress line, and the chat fills the height under them, at least 12rem
+   (the window scrolls when it is shorter). Folded again, the steps are back as they were. A narrow
+   window is as tall as the dock allows (its max-height caps the 100vh); a wide one, where the dock
+   sets its top and its bottom, is that tall already */
+.wp-task-window[data-wp-docked]:has(> .wp-task-chat details.wp-chat-window[open]) {
+  overflow-y: auto;
+  & > .wp-window-body {
+    display: none;
+  }
+  /* the chat's place, the island it is drawn in and the chat itself each fill what is under the
+     bar: no height or cap of their own (above) */
+  & > .wp-task-chat,
+  & > .wp-task-chat > .wp-island,
+  & > .wp-task-chat > .wp-island > .wp-chat-window[open] {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+  }
+  & > .wp-task-chat {
+    min-height: 12rem;
+  }
+}
+@media (max-width: 1239.98px) {
+  .wp-task-window[data-wp-docked]:popover-open:has(> .wp-task-chat details.wp-chat-window[open]) {
+    height: 100vh;
+  }
 }

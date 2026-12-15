@@ -182,24 +182,13 @@ test("tasklist chat: never in the corner card; the window the card docks has it 
   assert.deepEqual(errors, [])
 })
 
-// The task list's chat has a size of its own: unfolded, the glimpse's height (base.css
-// --wp-chat-glimpse) whatever it holds, its messages scrolling in it; folded, its bar. It has no dock
-// button (↘); another chat keeps its. In the docked task list, the steps scroll above it and it stays whole at the bottom.
+// The task list's chat has a size of its own: unfolded, it fills the docked window, the steps folded
+// away to the window's bar (an accordion), at least 12rem tall, its messages scrolling in it; folded,
+// its bar, the steps back. It has no dock button (↘); another chat keeps its.
 const LONG_PLAN = JSON.stringify({
   title: 'Faster tests',
   steps: Array.from({ length: 12 }, (_, i) => `Step ${i + 1} of the work`),
 })
-
-/** The glimpse's height in px, as the page resolves it. */
-const glimpse = (page: Page) =>
-  page.evaluate(() => {
-    const probe = document.createElement('div')
-    probe.style.height = 'var(--wp-chat-glimpse)'
-    document.body.append(probe)
-    const h = probe.getBoundingClientRect().height
-    probe.remove()
-    return h
-  })
 
 /** The chat's box in its task list's window: its height, its bar's, how far its bottom is inside the window's, whether the steps scroll. */
 const chatBox = (win: Locator) =>
@@ -214,10 +203,10 @@ const chatBox = (win: Locator) =>
       bar: bar.getBoundingClientRect().height,
       inside: w.bottom - c.bottom,
       stepsScroll: body.scrollHeight > body.clientHeight + 1,
+      steps: body.getBoundingClientRect().height,
     }
   })
 
-const near = (a: number, b: number) => Math.abs(a - b) <= 1
 
 /** A page with a task list (a long plan, half of it ticked) docked by its card, its chat with a dozen messages, and another chat on the page. */
 async function withLongTasklist(t: { after: (fn: () => Promise<void>) => void }) {
@@ -248,15 +237,13 @@ async function withLongTasklist(t: { after: (fn: () => Promise<void>) => void })
   await unfold(chat)
   await until('its messages', async () => (await chat.locator('.wp-chat-message').count()) === 12 || null)
   await still()
-  const tall = await glimpse(page)
-  assert.ok(tall > 100, `the glimpse resolves (${tall})`)
-  return { proj, page, errors, win, chat, tall }
+  return { proj, page, errors, win, chat }
 }
 
-test("tasklist chat size: unfolded, the glimpse's height, its messages scrolling in it; folded, its bar", { timeout: 90000 }, async t => {
-  const { page, errors, win, chat, tall } = await withLongTasklist(t)
+test("tasklist chat size: unfolded, it fills the window, its messages scrolling in it; folded, its bar", { timeout: 90000 }, async t => {
+  const { page, errors, win, chat } = await withLongTasklist(t)
   const docked = await chatBox(win)
-  assert.ok(near(docked.height, tall), `docked, the glimpse's height: ${docked.height} vs ${tall}`)
+  assert.ok(docked.height > 200, `docked, it fills the window: ${docked.height}`)
   // the wheel over its messages scrolls them, not the page
   const list = chat.locator('.wp-chat-messages')
   await list.evaluate(l => (l.scrollTop = 0))
@@ -295,13 +282,70 @@ test('tasklist chat size: no dock button on it; another chat keeps its', { timeo
   assert.deepEqual(errors, [])
 })
 
-test('tasklist chat size: in the docked task list the steps scroll above it, and it is whole at the bottom', { timeout: 90000 }, async t => {
-  const { page, errors, win, tall } = await withLongTasklist(t)
-  const d = await chatBox(win)
-  assert.ok(near(d.height, tall), `docked, the chat the glimpse's height: ${d.height} vs ${tall}`)
-  assert.ok(d.inside >= -1 && d.inside < 3, `docked, the chat whole at the window's bottom (${d.inside})`)
-  assert.ok(d.stepsScroll, 'docked, the steps scroll above it')
-  await shot(page, 'tasklist-chat-size-docked')
+/** The docked window's steps (their body) and chat: whether the steps show, and how far the chat's bottom is inside the window's, and its height. */
+const accordion = (win: Locator) =>
+  win.evaluate(el => {
+    const body = el.querySelector<HTMLElement>(':scope > .wp-window-body')!
+    const chat = el.querySelector<HTMLElement>(':scope > .wp-task-chat .wp-chat-window')!
+    const w = el.getBoundingClientRect()
+    const c = chat.getBoundingClientRect()
+    return {
+      steps: body.getBoundingClientRect().height,
+      stepsShown: getComputedStyle(body).display !== 'none',
+      inside: w.bottom - c.bottom,
+      height: c.height,
+      scrolls: el.scrollHeight > el.clientHeight + 1,
+      rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+    }
+  })
 
+test('tasklist chat size: in the docked task list, unfolded the chat takes the whole window and the steps fold away; folded, the steps are back', { timeout: 90000 }, async t => {
+  const { page, errors, win, chat } = await withLongTasklist(t)
+  const open = await accordion(win)
+  assert.equal(open.stepsShown, false, 'unfolded, the steps are folded away')
+  assert.equal(open.steps, 0, 'their body has no height')
+  assert.ok(open.inside >= -1 && open.inside < 3, `the chat's bottom at the window's (${open.inside})`)
+  await becomes(() => win.locator(':scope > .wp-window-bar').isVisible(), true, "the window's bar still shows what task it is")
+  await shot(page, 'tasklist-chat-size-docked')
+  await chat.locator(':scope > .wp-window-bar .wp-window-name').click()
+  await until('folded', async () => (await folded(chat)) || null)
+  const shut = await accordion(win)
+  assert.equal(shut.stepsShown, true, 'folded, the steps are back')
+  assert.ok(shut.steps > 100, `with their height (${shut.steps})`)
+  assert.ok(shut.inside >= -1 && shut.inside < 3, `the chat's bar at the window's bottom (${shut.inside})`)
   assert.deepEqual(errors, [])
+})
+
+test('tasklist chat size: in a short window the chat is at least 12rem tall, and the window scrolls', { timeout: 90000 }, async t => {
+  const { page, errors, win } = await withLongTasklist(t)
+  await page.setViewportSize({ width: 1000, height: 300 })
+  await still()
+  const short = await accordion(win)
+  assert.ok(short.height >= 12 * short.rem - 1, `at least 12rem: ${short.height} vs ${12 * short.rem}`)
+  assert.ok(short.scrolls, 'the window scrolls instead of squashing it')
+  assert.deepEqual(errors, [])
+})
+
+test('tasklist chat: a chat the server could not draw (restarting, say) is drawn with the next move of the task list', { timeout: 60000 }, async t => {
+  const { proj, page } = await withTasklist(t)
+  // the first request for the chat's block fails, as it does while the server restarts
+  let failed = 0
+  await page.route('**/api/wp/blocks', async route => {
+    if (!failed && (route.request().postData() ?? '').includes('chat-thread')) {
+      failed++
+      return route.abort()
+    }
+    return route.continue()
+  })
+  await page.goto(proj.url('goldens'))
+  const card = page.locator('.wp-toasts [data-toast=task-faster]')
+  await card.waitFor()
+  await card.click()
+  const docked = page.locator('[id="task-window:faster"][data-wp-docked]:popover-open')
+  await docked.waitFor({ state: 'visible' })
+  await until('the chat block failed once', () => failed || null)
+  const chat = docked.locator(`.wp-chat-window[data-chat="${CHAT}"]`)
+  // the task list moves on: its window draws again, its chat too
+  proj.cli('task', 'log', 'goldens', 'faster', 'still going')
+  await until('the chat drawn after all', async () => (await chat.count()) || null)
 })

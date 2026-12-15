@@ -13,6 +13,7 @@ import {
   PLAN,
   TICK,
   logOf,
+  noHtml,
   missingParts,
   openLines,
   planOf,
@@ -609,4 +610,10 @@ test('tasks: a log line that sets the ETA has it, the old one too when it moved 
     to: Date.parse('2026-12-08T10:25:00.000Z'),
   })
   assert.equal(lines[2]!.eta, undefined)
+})
+
+test('a reflection or a log line is markdown without HTML: < and & outside code are text', () => {
+  assert.equal(noHtml('✗ <title> · ended & done'), '✗ &lt;title> · ended &amp; done')
+  assert.equal(noHtml('run `task new <page> <id>` then **ok**'), 'run `task new <page> <id>` then **ok**')
+  assert.equal(noHtml('a <b> `<c>` <d>'), 'a &lt;b> `<c>` &lt;d>')
 })

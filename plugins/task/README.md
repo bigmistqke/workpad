@@ -79,9 +79,8 @@ across the window as a form's chat is. It is counted and read as any chat,
 and `#chat:task-<id>` links to it. Each time the card docks the window,
 the chat starts folded to its bar, which shows its unread count; the
 reader unfolds it from the bar, and it stays as they leave it while the
-window is docked. Unfolded it has a fixed height, the
-glimpse a chat on the page shows (`--wp-chat-glimpse`), its messages
-scrolling in it; folded, it is its bar. It has no dock button of its own: it comes along when its task
+window is docked. Unfolded it is as tall as its messages, up to
+70% of the view, past which they scroll in it; folded, it is its bar. It has no dock button of its own: it comes along when its task
 list's window is docked. Docked, the window's steps scroll above it and it
 stays whole at the bottom. The corner card never shows it. A message in it reaches
 everyone following the page, as any page chat does, and you answer in it as
