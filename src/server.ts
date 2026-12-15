@@ -113,6 +113,7 @@ import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
 import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pluginParts, type Render, type SetUp } from './document.ts'
 import { inside, isRepoId, labelsOf, pageOf, pageSource, servedSite, within } from './site.ts'
+import { watchGone } from './gone.ts'
 import type {
   AttentionItem,
   IndexChat,
@@ -238,6 +239,8 @@ export interface ServerOptions {
   onChange?: () => void
   /** the origins besides localhost its pages may be at (the machine config's `origins`), asked each time */
   origins?: () => readonly string[]
+  /** how long a page's file is gone before its events are archived, in ms (gone.ts; default goneGrace()) */
+  goneGrace?: number
 }
 
 export function createServer(
@@ -253,6 +256,7 @@ export function createServer(
     overview,
     onChange,
     origins = () => [],
+    goneGrace,
   }: ServerOptions = {},
 ): WorkpadServer {
   const projectName = () => name ?? project.name
@@ -1337,6 +1341,15 @@ export function createServer(
     }, 100)
   }
 
+  // A page whose file went another way than workpad's (rm, a checkout): its events archived once it
+  // has been gone a while, and back when its file is (gone.ts). Told of the pages folder's changes by
+  // fileChanged, this server's one watch over it. The log's change tells the tabs.
+  const gone = watchGone(project, {
+    grace: goneGrace,
+    plugins: async () => (await config()).plugins,
+    say: line => console.log(`workpad: ${projectName()}: ${line}`),
+  })
+
   /** A file in the project changed; `f` is its path relative to the project folder, with / separators. */
   function fileChanged(f: string) {
     if (!f.startsWith('.workpad/') && !FILTER.shows(f)) return
@@ -1346,13 +1359,21 @@ export function createServer(
         onChange?.()
         return logChanged()
       }
+      // the pages folder, a page in it or a folder of pages: made, changed or removed
+      if (inner === 'pages' || inner.startsWith('pages/')) gone.changed(inner.slice('pages/'.length))
       if (inner.startsWith('pages/')) {
         if (inner.endsWith('.md')) pageChanged(inner.slice('pages/'.length).replace(/\.md$/, ''))
         else servedFileChanged(path.join(project.dir, f))
         return
       }
-      // what the core and the plugins keep, and the plugins' files (assets.ts)
-      if (OWN_FILES.has(inner) || inner.startsWith('assets/') || pluginDirs.has(inner.split('/')[0]!)) return
+      // what the core and the plugins keep, and the plugins' files (assets.ts); what marks the pages gone (gone.ts)
+      if (
+        OWN_FILES.has(inner) ||
+        inner.startsWith('assets/') ||
+        inner.startsWith('archive/.gone') ||
+        pluginDirs.has(inner.split('/')[0]!)
+      )
+        return
       // the config, or something it imports
       return onSourceChange(path.join(project.dir, f))
     }
@@ -1835,6 +1856,7 @@ export function createServer(
     config,
     build: options => build({ project, config, hooks: pluginHooks, files: () => !!FILES }, options),
     close() {
+      gone.stop()
       for (const w of watchers) w.close()
       watchers.clear()
       for (const stop of [...streams]) stop()

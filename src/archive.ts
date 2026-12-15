@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Plugin, WpEvent } from './define.ts'
 import { isQuestionName } from './status.ts'
+import { pruneWithRaw, readEvents } from './events.ts'
 
 /** When it came, to the minute, in UTC: `2026-11-26 10:14`. */
 export const when = (e: WpEvent) => e.ts.slice(0, 16).replace('T', ' ')
@@ -42,10 +43,13 @@ function answers(events: WpEvent[]) {
   )
 }
 
-/** The archived page: its markdown, then what was answered on it. */
+/**
+ * The archived page: its markdown, then what was answered on it. `source` null: its file was gone
+ * and its text not known (a page removed by hand, gone.ts), so a heading stands in for it.
+ */
 export async function archived(options: {
   page: string
-  source: string
+  source: string | null
   events: WpEvent[]
   plugins: Plugin[]
   at?: Date
@@ -55,7 +59,9 @@ export async function archived(options: {
   for (const p of plugins) if (p.archive) parts.push((await p.archive(events))?.trim() ?? '')
   const said = parts.filter(Boolean)
   return [
-    source.trimEnd(),
+    source?.trim()
+      ? source.trimEnd()
+      : `# ${page}\n\nIts file was gone when it was archived: what was answered on it is kept, its text is not.`,
     '---',
     `# Archived`,
     `The page \`${page}\`, archived ${at.toISOString().slice(0, 16).replace('T', ' ')} (UTC), with what was answered on it.`,
@@ -72,4 +78,26 @@ export function archiveFile(wp: string, page: string, at = new Date()) {
   let file = `${base}.md`
   for (let n = 2; fs.existsSync(file); n++) file = `${base}-${n}.md`
   return file
+}
+
+/**
+ * Archive page `page` (`workpad archive`, and a page whose file went: gone.ts): written to
+ * `.workpad/archive/` with what was answered on it, then its events taken out of the log. The
+ * page's file is the caller's: this neither reads nor removes it. `source` null: its text isn't
+ * known. Returns the archive's file, and the events taken out, as on the page now and as written.
+ */
+export async function archivePage(options: {
+  wp: string
+  eventsFile: string
+  page: string
+  source: string | null
+  plugins: Plugin[]
+  at?: Date
+}): Promise<{ file: string; events: WpEvent[]; raw: WpEvent[] }> {
+  const { wp, eventsFile, page, source, plugins, at = new Date() } = options
+  const file = archiveFile(wp, page, at)
+  const events = readEvents(eventsFile).filter(e => e.page === page)
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  fs.writeFileSync(file, await archived({ page, source, events, plugins, at }))
+  return { file, ...pruneWithRaw(eventsFile, page) }
 }

@@ -278,7 +278,10 @@ in place. Without paths, this project's pages (.workpad/pages); a folder is sear
 Code fences and inline code are left as they are, and a page already in the current syntax doesn't
 change: running it again changes nothing. A dry run that finds pages to change exits 1 (for CI);
 otherwise it exits 0. Without paths it migrates the project's log too (.workpad/events.ndjson): events
-an older workpad wrote, in the shape this one reads, rewritten safely while a server appends.
+an older workpad wrote, in the shape this one reads, rewritten safely while a server appends; and
+pages whose file was removed by hand with their events left in the log, archived as \`workpad archive\`
+does (a running server does this itself, a minute after the file goes; their events come back if the
+file returns).
 
 ${MIGRATIONS.map(m => `  ${m.name.padEnd(20)} ${m.description}`).join('\n')}
 
@@ -300,7 +303,7 @@ Use it for pages, never git mv or mv: those move the file and leave its history 
     summary:
       'a page that did its job: it leaves the pages and its events the log, kept as markdown with what was answered on it',
     details:
-      "The file goes to .workpad/archive/<page>-<date>.md: the page, then each form's answers with when they came, its chats, its comments. It reads without a server, and moves with the project's folder.",
+      "The file goes to .workpad/archive/<page>-<date>.md: the page, then each form's answers with when they came, its chats, its comments. It reads without a server, and moves with the project's folder. A page whose file is removed another way (rm, a git checkout) is archived the same way by the server once its file has been gone a minute, and its answers come back into the log if its file returns by itself (a page made with workpad new under that name starts empty).",
   },
   destroy: {
     usage: '<page|file>',

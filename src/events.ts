@@ -359,20 +359,35 @@ export function prune(file: string, page: string, which: (event: WpEvent) => boo
 
 /** `prune`, giving the events it removed, each as on its page now, in the order they came. */
 export function pruneEvents(file: string, page: string, which: (event: WpEvent) => boolean = () => true): WpEvent[] {
+  return pruneWithRaw(file, page, which).events
+}
+
+/**
+ * `pruneEvents`, giving besides the events it removed as on their page now (`events`) the same ones
+ * as the log had them written (`raw`): what puts them back as they were (gone.ts).
+ */
+export function pruneWithRaw(
+  file: string,
+  page: string,
+  which: (event: WpEvent) => boolean = () => true,
+): { events: WpEvent[]; raw: WpEvent[] } {
   // each event's page now, by id (`read` follows the moves); one appended meanwhile is on its page now
   const now = new Map(read(file).events.map(e => [e.id, e]))
-  let removed: WpEvent[] = []
+  let events: WpEvent[] = []
+  let raws: WpEvent[] = []
   rewriteWith(file, () => {
     // anew on each attempt: a log appended to meanwhile is read again
-    removed = []
+    events = []
+    raws = []
     return raw => {
       const e = now.get(raw.id) ?? raw
       if (e.page !== page || !which(e)) return raw
-      removed.push(e)
+      events.push(e)
+      raws.push(raw)
       return null
     }
   })
-  return removed
+  return { events, raw: raws }
 }
 
 /**

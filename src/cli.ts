@@ -52,10 +52,11 @@ import { withAssetsDir } from './assets.ts'
 import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } from './plugins.ts'
 import { commandHelp, commandList } from './help.ts'
 import { bodyOf, fetchTarget, parseFetchArgs, printResponse } from './fetch.ts'
-import { archived, archiveFile } from './archive.ts'
+import { archivePage } from './archive.ts'
 import { thread } from './thread.ts'
 import { markdownFiles, migrate } from './migrate.ts'
 import { migrateLog } from './migrate-log.ts'
+import { keepArchived, migrateGone } from './gone.ts'
 import { OLD, machineSteps, oldProjectDir, projectSteps } from './rename.ts'
 import { unifiedDiff } from './diff.ts'
 import { anchorsOf, closest, dockQuery, hashOf, nearest, type Anchor } from './anchors.ts'
@@ -1321,6 +1322,10 @@ token
               exit(1)
             }
           }
+          // a page that went by hand and was archived under this name stays archived: the new page
+          // gets none of its answers (src/gone.ts). Before the file is there, so a server seeing it
+          // appear finds nothing to bring back
+          keepArchived(proj.wp, id)
           fs.mkdirSync(path.dirname(file), { recursive: true })
           try {
             fs.writeFileSync(file, content ?? '', { flag: 'wx' })
@@ -1692,12 +1697,22 @@ token
             : `a task:plan and ${t.ticks} task:tick${t.ticks === 1 ? '' : 's'} on ${t.page}, then the file removed`
           console.log(`${rel.startsWith('..') ? t.file : rel}\n  ${what}`)
         }
+        // and the pages whose file went by hand with their events left in the log: archived as the
+        // server does once they are gone a while, back if their file returns (src/gone.ts)
+        const gone = logFile
+          ? await migrateGone(project!, !!opts.write, async () => (await projectConfig(project!)).plugins)
+          : []
+        for (const g of gone)
+          console.log(
+            `${g.page}\n  its file is gone; ${g.events} event${g.events === 1 ? '' : 's'} ${g.file ? `archived in ${relFile(g.file)}` : 'to archive'}`,
+          )
         const tasksMoved = tasks.filter(t => !t.skipped).length
         const pages = (n: number) => `${n} page${n === 1 ? '' : 's'}`
         const folders = renames.filter(r => !r.what.startsWith(' ')).length
         const moved = folders ? `${folders} folder${folders === 1 ? '' : 's'}` : ''
         const tasksFiles = tasksMoved ? `${tasksMoved} tasks file${tasksMoved === 1 ? '' : 's'}` : ''
-        if (!changed && !moved && !logged.length && !tasksMoved) console.log(`nothing to migrate: ${pages(files.length)} in the current syntax`)
+        const gonePages = gone.length ? pages(gone.length) : ''
+        if (!changed && !moved && !logged.length && !tasksMoved && !gone.length) console.log(`nothing to migrate: ${pages(files.length)} in the current syntax`)
         else if (opts.write)
           console.log(
             [
@@ -1705,6 +1720,7 @@ token
               changed && `migrated ${pages(changed)}`,
               logged.length && 'migrated the log',
               tasksFiles && `moved ${tasksFiles} into the log`,
+              gonePages && `archived ${gonePages} whose file is gone`,
             ]
               .filter(Boolean)
               .join('; '),
@@ -1715,8 +1731,11 @@ token
             changed && `${pages(changed)} to migrate`,
             logged.length && 'the log to migrate',
             tasksFiles && `${tasksFiles} to move into the log`,
+            gonePages && `${gonePages} whose file is gone to archive`,
           ].filter(Boolean)
-          const how = moved ? 'does it' : `rewrites ${changed + (logged.length ? 1 : 0) + tasksMoved === 1 ? 'it' : 'them'}`
+          const how = moved
+            ? 'does it'
+            : `rewrites ${changed + (logged.length ? 1 : 0) + tasksMoved + gone.length === 1 ? 'it' : 'them'}`
           console.log(`${todo.join(' and ')}; workpad migrate --write ${how}`)
           exit(1)
         }
@@ -1928,19 +1947,25 @@ token
           }
         }
         let kept = ''
+        let removed: number
         if (cmd === 'archive') {
-          const to = archiveFile(proj.wp, id)
-          const source = exists ? fs.readFileSync(file, 'utf8') : ''
-          const plugins = (await projectConfig(proj)).plugins
-          fs.mkdirSync(path.dirname(to), { recursive: true })
-          fs.writeFileSync(to, await archived({ page: id, source, events, plugins }))
-          kept = `, kept with its answers in ${relFile(to)}`
+          const done = await archivePage({
+            wp: proj.wp,
+            eventsFile: proj.eventsFile,
+            page: id,
+            source: exists ? fs.readFileSync(file, 'utf8') : null,
+            plugins: (await projectConfig(proj)).plugins,
+          })
+          kept = `, kept with its answers in ${relFile(done.file)}`
+          if (exists) fs.rmSync(file)
+          // archived, the page keeps what its events named (the archive holds them)
+          removed = done.events.length
+        } else {
+          if (exists) fs.rmSync(file)
+          const gone = pruneEvents(proj.eventsFile, id)
+          await tellRemoved(proj, gone)
+          removed = gone.length
         }
-        if (exists) fs.rmSync(file)
-        const gone = pruneEvents(proj.eventsFile, id)
-        // archived, the page keeps what its events named (the archive holds them)
-        if (cmd === 'destroy') await tellRemoved(proj, gone)
-        const removed = gone.length
         console.log(
           `${cmd === 'archive' ? 'archived' : 'destroyed'} ${id}: ${exists ? 'removed its file' : 'it had no file'}${kept}, and ${removed} event${removed === 1 ? '' : 's'} from the log`,
         )

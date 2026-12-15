@@ -1094,6 +1094,20 @@ shorter, reads it again and goes on after the last event it passed on, so
 it hands nothing out twice. A tab on a page archived or destroyed reloads to the "Not
 found" page, which becomes the page again if it is written back.
 
+A page whose file goes another way (`rm`, a git checkout, an editor) is archived the same
+way by the server once its file has been gone a minute (`src/gone.ts`), so the log
+doesn't keep a page that isn't there for good, nor its name taken. The minute is for a
+branch switch, which takes files away for a moment. Such an archive is marked by a
+record beside the archives, `.workpad/archive/.gone/<page>.json`, with the page's events
+as written: when a file is there again under its id, they go back into the log in their
+place by time, and the archive and record go, so a long branch switch loses nothing. A
+deliberate `workpad archive` writes no record, and a file later under its id starts
+afresh; so does a page made with `workpad new` under it, which drops the record (keeping
+the archive) before it writes the file, so the server finds nothing to bring back. The
+server's one watch over the pages folder tells it of each change (no watch of its own:
+on Linux each is an inotify watch per folder). A server takes up the pages already gone when it starts; `workpad migrate
+--write`, for a board whose server isn't running.
+
 A move is no exception: it is an event. `workpad mv <from> <to>` moves the
 page's file (only that: a file beside it stays) and appends
 `workpad:moved` on `<to>` with `{ from }`. Rewriting every old event to

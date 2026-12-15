@@ -479,3 +479,36 @@ test('workpad migrate: a dry run lists what would change and exits 1; --write re
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('workpad migrate: pages gone with events left in the log are listed, and archived with --write', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-migrate-'))
+  try {
+    const wp = path.join(dir, '.workpad')
+    fs.mkdirSync(path.join(wp, 'pages'), { recursive: true })
+    fs.writeFileSync(path.join(wp, 'pages', 'kept.md'), '# Kept\n')
+    const ev = (id: string, page: string) =>
+      JSON.stringify({ id, ts: `2026-01-01T00:00:0${id.length}.000Z`, page, type: 'pick', action: 'Send', data: { x: 'A' } })
+    fs.writeFileSync(path.join(wp, 'events.ndjson'), [ev('a', 'design/gone'), ev('bb', 'kept'), ev('ccc', 'design/gone')].join('\n') + '\n')
+    const run = (...args: string[]) =>
+      spawnSync(process.execPath, [CLI, 'migrate', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env } })
+
+    const dry = run()
+    assert.equal(dry.status, 1, dry.stderr)
+    assert.match(dry.stdout, /design\/gone\n {2}its file is gone; 2 events to archive\n/)
+    assert.match(dry.stdout, /1 page whose file is gone to archive; workpad migrate --write rewrites it/)
+    assert.equal(fs.readFileSync(path.join(wp, 'events.ndjson'), 'utf8').split('\n').length, 4, 'a dry run writes nothing')
+
+    const write = run('--write')
+    assert.equal(write.status, 0, write.stderr)
+    assert.match(write.stdout, /design\/gone\n {2}its file is gone; 2 events archived in \.workpad\/archive\/design\/gone-.*\.md\n/)
+    assert.match(write.stdout, /archived 1 page whose file is gone/)
+    assert.equal(fs.readFileSync(path.join(wp, 'events.ndjson'), 'utf8'), ev('bb', 'kept') + '\n')
+    assert.ok(fs.existsSync(path.join(wp, 'archive', '.gone', 'design', 'gone.json')), 'marked as gone, to come back')
+
+    const again = run()
+    assert.equal(again.status, 0, again.stderr)
+    assert.match(again.stdout, /nothing to migrate/)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
