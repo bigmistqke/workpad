@@ -101,3 +101,47 @@ export function byProject<P extends IndexProject>(projects: readonly P[]): Proje
 export function withoutPages<P extends IndexProject>(projects: readonly P[]): P[] {
   return projects.filter(p => !p.pages.length).toSorted((a, b) => a.label.localeCompare(b.label))
 }
+
+/**
+ * A label's hue (0–359), from its name alone: the same word is the same colour on every card and
+ * every board, with no list of labels to keep. FNV-1a over its UTF-16 code units, folded to a hue.
+ */
+export function labelHue(label: string): number {
+  let h = 0x811c9dc5
+  for (let i = 0; i < label.length; i++) h = Math.imul(h ^ label.charCodeAt(i), 0x01000193)
+  return (h >>> 0) % 360
+}
+
+/** A column of the view by label: the pages with that label (`label` null: those with none). */
+export interface LabelColumn<P extends IndexProject = IndexProject> {
+  label: string | null
+  cards: Card<P>[]
+}
+
+/**
+ * Every project's pages by label: a column per label in use, a page with two labels in both, the
+ * pages without one in a column of their own at the end. The core gives a label no meaning: a
+ * column is a word, the one with most pages first (then by name), its cards as in the others.
+ */
+export function byLabel<P extends IndexProject>(projects: readonly P[]): LabelColumn<P>[] {
+  const columns = new Map<string, Card<P>[]>()
+  const none: Card<P>[] = []
+  for (const project of projects)
+    for (const page of project.pages) {
+      const card = { page, project, waiting: waitingOn(page) }
+      if (!page.labels.length) none.push(card)
+      for (const label of page.labels) {
+        const cards = columns.get(label)
+        if (cards) cards.push(card)
+        else columns.set(label, [card])
+      }
+    }
+  const labelled = [...columns]
+    .toSorted(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b))
+    .map(([label, cards]) => ({ label, cards: cards.sort(byAttention) }))
+  return none.length ? [...labelled, { label: null, cards: none.sort(byAttention) }] : labelled
+}
+
+/** The labels in use on the projects' pages, as the filter lists them: most pages first, then by name. */
+export const labelsInUse = (projects: readonly IndexProject[]): string[] =>
+  byLabel(projects).flatMap(c => (c.label == null ? [] : [c.label]))

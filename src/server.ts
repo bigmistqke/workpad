@@ -111,7 +111,7 @@ import { createRegistry, follows } from './listeners.ts'
 import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
 import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pluginParts, type Render, type SetUp } from './document.ts'
-import { inside, isRepoId, pageOf, pageSource, servedSite, within } from './site.ts'
+import { inside, isRepoId, labelsOf, pageOf, pageSource, servedSite, within } from './site.ts'
 import type {
   AttentionItem,
   IndexChat,
@@ -671,6 +671,7 @@ export function createServer(
       renderer: unknown
       title: string
       badges: Promise<string>
+      labels: string[]
       asks: string[]
       chats?: string[]
       details: FormDetail[]
@@ -685,6 +686,7 @@ export function createServer(
   ): {
     title: string
     badges: Promise<string>
+    labels: string[]
     asks: string[]
     chats?: string[]
     details: FormDetail[]
@@ -696,7 +698,7 @@ export function createServer(
     try {
       stat = fs.statSync(file)
     } catch {
-      return { title: path.basename(id), badges: Promise.resolve(''), asks: [], details: [] }
+      return { title: path.basename(id), badges: Promise.resolve(''), labels: [], asks: [], details: [] }
     }
     const kept = asked.get(id)
     if (
@@ -715,8 +717,12 @@ export function createServer(
     let details: FormDetail[] = []
     // its blocks' versions: what the reader can have seen of it (status.ts)
     let versions: string[] = []
+    // its labels, from its frontmatter (site.ts labelsOf): the overview's chips and columns
+    let labels: string[] = []
     try {
-      const said = renderer?.asks(pageSource(id, file))
+      const source = pageSource(id, file)
+      labels = labelsOf(source.frontmatter)
+      const said = renderer?.asks(source)
       if (said) ({ questions: asks, chats, forms: details, versions } = said)
     } catch (err) {
       console.error('questions:', err)
@@ -734,6 +740,7 @@ export function createServer(
         console.error('title badges:', err)
         return ''
       }),
+      labels,
       asks,
       chats,
       details,

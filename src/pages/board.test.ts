@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { IndexPage, IndexProject } from '../define.ts'
-import { ACTIVE_FOR, byProject, byState, withoutPages } from './board.ts'
+import { ACTIVE_FOR, byLabel, byProject, byState, labelHue, labelsInUse, withoutPages } from './board.ts'
 
 const NOW = Date.parse('2026-11-30T16:40:00Z')
 const MIN = 60_000
@@ -10,13 +10,14 @@ const MIN = 60_000
 function page(
   name: string,
   minutesAgo: number,
-  waits: Partial<Pick<IndexPage, 'open' | 'unread' | 'unreceived'>> = {},
+  waits: Partial<Pick<IndexPage, 'open' | 'unread' | 'unreceived' | 'labels'>> = {},
   updatedAgo = minutesAgo,
 ) {
   return {
     page: name,
     title: name,
     badges: '',
+    labels: [],
     url: `/x/${name}`,
     mtime: NOW - minutesAgo * MIN,
     updated: NOW - Math.min(minutesAgo, updatedAgo) * MIN,
@@ -127,4 +128,39 @@ test("a message or question on a page counts as its update, not only its file's 
     byProject([p])[0]!.cards.map(c => c.page.page),
     ['talked-on', 'edited'],
   )
+})
+
+test('by label: a column per label, most pages first; a page with two in both; those without one last', () => {
+  const a = project('a', [
+    page('chat-height', 10, { labels: ['design', 'chat'] }),
+    page('wide', 20, { labels: ['design'] }),
+    page('flex', 30, { labels: ['done'] }),
+    page('plain', 40),
+  ])
+  const b = project('b', [page('store', 5, { labels: ['chat'], unread: 1 }), page('layout', 50, { labels: ['design'] })])
+  const columns = byLabel([a, b])
+  assert.deepEqual(
+    columns.map(c => [c.label, c.cards.map(x => x.page.page)]),
+    [
+      ['design', ['chat-height', 'wide', 'layout']],
+      // what waits for the reader first, as in every column
+      ['chat', ['store', 'chat-height']],
+      ['done', ['flex']],
+      [null, ['plain']],
+    ],
+  )
+  assert.deepEqual(labelsInUse([a, b]), ['design', 'chat', 'done'])
+  // no page without a label: no column for them
+  assert.deepEqual(byLabel([b]).map(c => c.label), ['chat', 'design'])
+  assert.deepEqual(byLabel([]), [])
+})
+
+test("a label's hue comes from its name: the same word the same hue, words apart mostly apart", () => {
+  assert.equal(labelHue('design'), labelHue('design'))
+  for (const word of ['design', 'chat', 'done', '', 'désign', 'a long label with spaces']) {
+    const hue = labelHue(word)
+    assert.ok(Number.isInteger(hue) && hue >= 0 && hue < 360, `${word}: ${hue}`)
+  }
+  const hues = new Set(['design', 'chat', 'review', 'done', 'open', 'parked', 'layout', 'bug'].map(labelHue))
+  assert.ok(hues.size >= 7, `${hues.size} hues for 8 words`)
 })

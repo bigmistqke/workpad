@@ -187,6 +187,7 @@ const page = (over: Partial<PageStatus>): PageStatus => ({
   page: 'p',
   title: 'p',
   badges: '',
+  labels: [],
   file: '/x/p.md',
   subscribers: [],
   asks: [],

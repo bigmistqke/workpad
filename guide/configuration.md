@@ -173,6 +173,21 @@ style: session.css
 [data-wp-frame] { display: none }
 ```
 
+A page can carry labels: `labels: [design, chat]` in its frontmatter (or one
+word, `labels: design`). Any word is a label, with no list to keep: each
+shows as a chip on the page's card on the overview, coloured by its name, so
+the same word is the same colour everywhere. The overview filters by a label
+and has a column per label (see [Projects](projects.md)). Labels mean
+nothing to workpad itself: `done` or `open` are words like any other, and a
+page moves between columns when its labels change. They travel with the
+file, through `workpad mv` and git.
+
+```markdown
+---
+labels: [design, chat]
+---
+```
+
 The built-in plugins are alert, ansi, badge, chat, code, columns, comments, details, dock, draft,
 forge, form, grid, iframe, lightbox, mermaid, quiet, tabs, task, timeline, toc and window: every
 project has them, and `workpad docs` shows how to write each. A config's `plugins` add to

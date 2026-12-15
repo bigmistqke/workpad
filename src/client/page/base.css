@@ -1708,33 +1708,189 @@ form[data-wp-changing] .wp-form-decided-quote {
 #wp-main:has(> .wp-board) > p.wp-meta {
   margin: var(--space-sm) 0 0;
 }
-/* above the columns: the switch, and the search beside it */
+/* a column of the overview's board: its width, which its bar above follows too */
+#wp-main {
+  --wp-board-column: 280px;
+}
+/* one row above the board, with the columns' gap between its parts: as wide as three of the
+   board's columns where they fit, else as two, never wider than the page. The search takes what
+   Labels ▾ and the switch leave, so the row is as wide whatever the number of labels */
 .wp-board-bar {
+  /* a row's height: a line of the text's size, its padding and its frame */
+  --wp-filter-height: calc(var(--ui-small) * var(--ui-line-height) + 2 * var(--space-xs) + 2 * var(--hairline));
+  /* a chip: its line */
+  --wp-filter-chip: calc(var(--ui-tiny) * var(--ui-line-height));
+  --wp-filter-gap: calc((var(--wp-filter-height) - 2 * var(--hairline) - var(--wp-filter-chip)) / 2);
+  --wp-three: calc(3 * var(--wp-board-column) + 2 * var(--space-xl));
   display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  gap: var(--space-md) var(--space-xl);
+  align-items: center;
+  gap: var(--space-xl);
+  /* three columns' width where it fits; else two columns', or the page's (a step, not a squeeze:
+     the second term is far below the first as soon as three don't fit) */
+  width: max(
+    min(100%, 2 * var(--wp-board-column) + var(--space-xl)),
+    var(--wp-three) - max(0px, var(--wp-three) - 100%) * 1000
+  );
+  & > .wp-board-search-box {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  & > .wp-label-menu-button,
+  & > .wp-board-switch {
+    flex: none;
+  }
+}
+/* the search: a field framed as a pill, a magnifying glass at its left end, then the label that
+   filters as a token (board.ts), the text typed, and at its right end the key that brings the
+   cursor to it (board.ts), gone once something is typed */
+.wp-board-search-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  box-sizing: border-box;
+  height: var(--wp-filter-height);
+  padding: 0 var(--space-xl);
+  background: var(--surface);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-pill);
+  cursor: text;
+  & > svg,
+  & > .wp-board-search-key {
+    flex: none;
+    color: var(--muted);
+  }
+  &:focus-within {
+    border-color: var(--accent);
+  }
+  &:has(> input:not(:placeholder-shown)) > .wp-board-search-key {
+    display: none;
+  }
+}
+.wp-board-tokens {
+  display: contents;
+}
+.wp-board-search-key {
+  font: var(--ui-tiny) / 1 var(--sans);
+  padding: 2px 6px;
+  border: var(--hairline) solid var(--border);
+  border-radius: 4px;
 }
 input.wp-board-search {
   appearance: none;
   -webkit-appearance: none;
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
-  height: auto;
-  flex: 0 1 22rem;
-  min-width: 12rem;
-  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  width: auto;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  /* a step under the text, as code is */
+  font: calc(var(--text-size) * var(--code-scale)) / var(--ui-line-height) var(--sans);
+  color: var(--text);
+  background: none;
+  border: 0;
+  outline: none;
+}
+input.wp-board-search::placeholder {
+  color: var(--muted);
+}
+/* a label that filters, in the search: its chip (.wp-label), `label:` dimmer before its name, and
+   a × that takes it off */
+.wp-label.wp-board-token {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  padding-right: var(--space-2xs);
+  cursor: default;
+  & > .wp-board-token-key {
+    opacity: 0.7;
+  }
+  & > button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0 var(--space-2xs);
+    opacity: 0.7;
+    cursor: pointer;
+  }
+  & > button:hover,
+  & > button:focus-visible {
+    opacity: 1;
+  }
+}
+/* Labels ▾: framed as the search is, as high as it */
+.wp-label-menu-button {
+  box-sizing: border-box;
+  height: var(--wp-filter-height);
+  padding: 0 var(--space-xl);
+  font: calc(var(--text-size) * var(--code-scale)) / 1 var(--sans);
   color: var(--text);
   background: var(--surface);
   border: var(--hairline) solid var(--border);
   border-radius: var(--radius-pill);
-  padding: var(--space-xs) var(--space-xl);
+  cursor: pointer;
 }
-input.wp-board-search:focus {
-  outline: none;
+.wp-label-menu-button:hover,
+.wp-label-menu-button:has(+ .wp-label-menu:popover-open) {
   border-color: var(--accent);
 }
-input.wp-board-search::placeholder {
-  color: var(--muted);
+/* its menu: the browser's popover (Esc and a click outside close it), under the button (board.ts
+   places it), a label a line: its colour's dot, its name, a ✓ when it filters */
+.wp-label-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  /* its left edge at the button's right (board.ts), its right edge there */
+  translate: -100% 0;
+  box-sizing: border-box;
+  min-width: max-content;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--space-sm);
+  flex-direction: column;
+  gap: var(--space-2xs);
+  color: var(--text);
+  background: var(--surface);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+}
+.wp-label-menu:popover-open {
+  display: flex;
+}
+.wp-label-menu > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-xs) var(--space-sm);
+  font: var(--ui-small) / var(--ui-line-height) var(--sans);
+  color: var(--text);
+  text-align: start;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.wp-label-menu > button:hover,
+.wp-label-menu > button:focus-visible {
+  background: color-mix(in srgb, var(--text) var(--tint-faint), transparent);
+}
+.wp-label-menu > button[aria-pressed='true']::after {
+  content: '✓';
+  margin-left: auto;
+  padding-left: var(--space-xl);
+  color: var(--accent);
+}
+.wp-label-dot {
+  flex: none;
+  width: var(--space-md);
+  height: var(--space-md);
+  border-radius: 50%;
+  background: oklch(70% 0.13 var(--wp-label-hue));
 }
 /* what a search leaves out goes, whatever display its kind has */
 .wp-board [hidden] {
@@ -1746,23 +1902,30 @@ input.wp-board-search::placeholder {
 }
 .wp-board-switch {
   display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--wp-filter-height);
+  /* its choices fill it, up to its frame */
+  padding: 0;
+  gap: 0;
+  background: var(--surface);
   border: var(--hairline) solid var(--border);
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  font: var(--ui-small)/var(--ui-line-height) var(--sans);
+  border-radius: calc(var(--wp-filter-height) / 2);
 }
 .wp-board-switch button {
-  font: inherit;
+  font: 500 var(--ui-tiny) / var(--ui-line-height) var(--sans);
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
   color: var(--muted);
   background: none;
   border: 0;
-  /* square halves: the switch's own outline rounds the ends, a straight rule parts them */
-  border-radius: 0;
-  padding: var(--space-xs) var(--space-xl);
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-lg);
   cursor: pointer;
-}
-.wp-board-switch button + button {
-  border-left: var(--hairline) solid var(--border);
+  transition:
+    color 0.15s,
+    background-color 0.15s;
 }
 .wp-board-switch button:hover {
   color: var(--text);
@@ -1821,7 +1984,7 @@ input.wp-board-search::placeholder {
 }
 /* the overview's board: as tall as the window lets it be (above), its columns as tall as it */
 #wp-main > .wp-board {
-  --wp-column-width: 280px;
+  --wp-column-width: var(--wp-board-column);
   --wp-column-height: 100%;
   margin-top: var(--rhythm);
   overscroll-behavior: contain;
@@ -1831,8 +1994,11 @@ input.wp-board-search::placeholder {
   margin-right: var(--space-2xl);
 }
 :root:not([data-wp-board='project']) #wp-main > .wp-board[data-board='project'],
-/* (by project only where there is that view: one project has none, and its state view always shows) */
-:root[data-wp-board='project'] #wp-main:has(> .wp-board[data-board='project']) > .wp-board[data-board='state'] {
+:root:not([data-wp-board='label']) #wp-main > .wp-board[data-board='label'],
+/* (by project or by label only where there is that view: one project has none by project, a board
+   without labels none by label, and its state view shows instead) */
+:root[data-wp-board='project'] #wp-main:has(> .wp-board[data-board='project']) > .wp-board[data-board='state'],
+:root[data-wp-board='label'] #wp-main:has(> .wp-board[data-board='label']) > .wp-board[data-board='state'] {
   display: none;
 }
 /* a column (.wp-columns, above): its bar the column's title in the windows' title face, what waits
@@ -1915,6 +2081,30 @@ input.wp-board-search::placeholder {
 .wp-board-when {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+/* a page's labels on its card, chips in a row that wraps */
+.wp-board-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs) var(--space-xs);
+  /* a little apart from the line above them */
+  margin-top: var(--space-xs);
+}
+/* A label: a chip coloured by its name (--wp-label-hue, from the server: board.ts labelHue), a
+   light fill under dark text in the light theme, a dark fill under light text in the dark one, so
+   any hue reads at least 4.5:1 in both (test/browser/labels.test.ts measures it). */
+.wp-label {
+  --wp-label-hue: 0;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 var(--ui-tiny) / var(--ui-line-height) var(--sans);
+  color: light-dark(oklch(40% 0.11 var(--wp-label-hue)), oklch(88% 0.07 var(--wp-label-hue)));
+  background: light-dark(oklch(94% 0.04 var(--wp-label-hue)), oklch(31% 0.05 var(--wp-label-hue)));
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-sm);
 }
 /* what waits on the page, top right of its row: a solid pill per kind, one under the other, the
    whole height of the row's text beside them */

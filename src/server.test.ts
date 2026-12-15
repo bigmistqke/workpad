@@ -327,6 +327,18 @@ test("status: a page's questions are kept until its file changes, then read agai
   fs.rmSync(file)
 })
 
+test("status: a page's labels are its frontmatter's, read again when its file changes", async () => {
+  const file = path.join(dir, '.workpad', 'pages', 'labelled.md')
+  fs.writeFileSync(file, '---\nlabels: [design, chat]\n---\n# Labelled\n')
+  const labels = async () => (await server.status('labelled'))[0]!.labels
+  assert.deepEqual(await labels(), ['design', 'chat'])
+  fs.writeFileSync(file, '---\nlabels: done\n---\n# Labelled, done\n')
+  assert.deepEqual(await labels(), ['done'])
+  fs.writeFileSync(file, '# Labelled, none\n')
+  assert.deepEqual(await labels(), [])
+  fs.rmSync(file)
+})
+
 test("status: a page's questions, chats and forms come from one reading of it", async () => {
   // a plugin's `end` runs each time the page is made whole for reading: counted, per page
   const { server } = await serve({

@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { project as projectAt } from './config.ts'
-import { pageSource, parseFrontmatter, servedSite } from './site.ts'
+import { labelsOf, pageSource, parseFrontmatter, servedSite } from './site.ts'
 
 const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-site-')))
 after(() => fs.rmSync(dir, { recursive: true, force: true }))
@@ -88,4 +88,15 @@ test('frontmatter that is not fields says why, and is read as none', () => {
   assert.match(parseFrontmatter('---\nkey: [unclosed\n---\nx').error ?? '', /./)
   write('.workpad/pages/bare.md', 'No frontmatter.\n')
   assert.equal(pageSource('bare', path.join(dir, '.workpad/pages/bare.md')).body, 'No frontmatter.\n')
+})
+
+test("a page's labels: its frontmatter's list, or one word, each trimmed and once", () => {
+  const labels = (yaml: string) => labelsOf(parseFrontmatter(`---\n${yaml}\n---\n# X\n`).data)
+  assert.deepEqual(labels('labels: [design, chat]'), ['design', 'chat'])
+  assert.deepEqual(labels('labels:\n  - design\n  - " chat "\n  - design'), ['design', 'chat'])
+  assert.deepEqual(labels('labels: design'), ['design'])
+  assert.deepEqual(labels('labels: [2026, done]'), ['2026', 'done'])
+  assert.deepEqual(labels('labels: [{ a: 1 }, "", design]'), ['design'], 'what is not a word is left out')
+  assert.deepEqual(labels('style: x.css'), [])
+  assert.deepEqual(labels('labels:'), [])
 })

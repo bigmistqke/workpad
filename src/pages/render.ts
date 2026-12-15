@@ -13,11 +13,24 @@ import { promisify } from 'node:util'
 import { headingBadgeNodes, headingTitle, renderMarkdown, type Island, type MdNode } from './markdown.ts'
 import { versionsOf } from '../set.ts'
 import { html, raw, type Html } from '../html.ts'
-import { CHAT_ICON, INBOX_ICON, LATE_ICON, QUESTION_ICON, awaitingLabel } from '../icons.ts'
+import { CHAT_ICON, INBOX_ICON, LATE_ICON, QUESTION_ICON, SEARCH_ICON, awaitingLabel } from '../icons.ts'
 import type { BlockGroup, FirstAnchors, IndexPage, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
 import { isWorkpadFile } from './theme.ts'
-import { ACTIVE_FOR, byProject, byState, total, withoutPages, type Card, type ProjectColumn, type Waiting } from './board.ts'
+import {
+  ACTIVE_FOR,
+  byLabel,
+  byProject,
+  byState,
+  labelHue,
+  labelsInUse,
+  total,
+  withoutPages,
+  type Card,
+  type LabelColumn,
+  type ProjectColumn,
+  type Waiting,
+} from './board.ts'
 import { conversations } from './conversations.ts'
 
 type PagesPage = Extract<StoredPage, { kind: 'pages' }>
@@ -37,7 +50,7 @@ const BASE_CSS = new URL('../client/page/base.css', import.meta.url)
 // `html` template: the bundler writes `</script` in strings as `<\/script`, which in a tagged
 // template would change the raw text the tag gets, so it rewrites the template into a helper call
 const THEME_SCRIPT = raw(
-  `<script>try{const t=localStorage.getItem('wp-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;const b=new URLSearchParams(location.search).get('columns');if(b==='project')document.documentElement.dataset.wpBoard=b}catch{}</script>`,
+  `<script>try{const t=localStorage.getItem('wp-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;const b=new URLSearchParams(location.search).get('columns');if(b==='project'||b==='label')document.documentElement.dataset.wpBoard=b}catch{}</script>`,
 )
 
 /**
@@ -487,8 +500,16 @@ function taskLine(p: NonNullable<IndexPage['tasks']>[number], url: string) {
 }
 
 /**
+ * A label as a chip, coloured by its name (board.ts labelHue): the same word the same colour
+ * everywhere, with no list to keep. `data-wp-label` is what the overview's filter matches on.
+ */
+function labelChip(label: string) {
+  return html`<span class="wp-label" data-wp-label="${label}" style="--wp-label-hue:${String(labelHue(label))}">${label}</span>`
+}
+
+/**
  * A page on the board, a row in its column's window: its title, its heading's badges after it as the
- * page draws them, and under it in grey when it last changed ("updated 4h ago") and its project
+ * page draws them, and under it, in grey, when it last changed ("updated 4h ago"), its labels as chips, and its project
  * where projects mix; what waits on it at the top right, a pill for each kind (waitingPills). data-wp-row: the window clips what is beside it, so a mark of new goes on the row's own edge.
  */
 function card(c: Card<BoardProject>, withProject: boolean) {
@@ -496,7 +517,7 @@ function card(c: Card<BoardProject>, withProject: boolean) {
     <span class="wp-board-heading"><a class="wp-board-title" href="${c.page.url}">${c.page.title}</a></span>
     ${marks(c)}
     <span class="wp-board-meta"
-      ><span class="wp-board-when">updated ${time(c.page.updated)}</span>${
+      >${html`<span class="wp-board-when">updated ${time(c.page.updated)}</span>`}${c.page.labels.length > 0 && html`<span class="wp-board-labels">${c.page.labels.map(labelChip)}</span>`}${
         withProject && html`<span class="wp-board-project">${c.project.label}</span>`
       }</span
     >
@@ -556,10 +577,11 @@ function emptyColumn(projects: BoardProject[]) {
 
 /**
  * The overview as a board: the projects' pages as columns you scroll sideways, a column per state
- * (what waits for you, what changed lately, the rest) or a column per project; the reader switches
- * between them (board.ts in the page), both are here. Projects without pages are folded at the end
- * of either. The shared server's has every project; a project's own server's has that one, whose
- * cards don't repeat its name.
+ * (what waits for you, what changed lately, the rest), a column per project, or a column per label
+ * (the reader's own kanban: a label is a word, with no meaning to the core); the reader switches
+ * between them (board.ts in the page), all are here. Projects without pages are folded at the end
+ * of each. The shared server's has every project; a project's own server's has that one, whose
+ * cards don't repeat its name. With labels in use, a bar of them filters every view to one.
  */
 function board(projects: BoardProject[], now: number, chats: Html | string = '', documents: Html | string = '') {
   const states = byState(projects, now)
@@ -586,6 +608,14 @@ function board(projects: BoardProject[], now: number, chats: Html | string = '',
       ${cards(col.cards, false)} ${p.files && documentsOf(p.dir, p.base, () => null, true)}
     </section>`
   }
+  // a label's column: the pages with it, a page with two labels in both; the pages without one last
+  const labelColumn = (col: LabelColumn<BoardProject>) =>
+    html`<section class="wp-board-column wp-window wp-board-label">
+      ${columnBar(col.label ?? 'Without a label', pagesCount(col.cards.length), {
+        note: col.label == null ? 'Pages with no labels in their frontmatter' : `Pages labelled ${col.label}`,
+      })}
+      ${cards(col.cards, projects.length > 1)}
+    </section>`
   // a project with documents and no pages: its column holds its files, listed when the fold opens
   // (board.ts in the page asks /api/wp/files for them)
   const docsColumn = (p: BoardProject) =>
@@ -595,22 +625,38 @@ function board(projects: BoardProject[], now: number, chats: Html | string = '',
         <summary>Files <span class="wp-meta"></span></summary>
       </details>
     </section>`
-  // with one project, its own columns are the state's: no switch, and no view by project
+  // with one project, its own columns are the state's: no view by project; with no labels in use,
+  // no view by label and no filter; with neither, no switch
   const many = projects.length > 1
+  const labels = labelsInUse(projects)
+  // one row: the search, a label that filters shown in it as a token (board.ts draws it); Labels ▾,
+  // the browser's popover listing the labels in use, one pressed filters the board; the switch
   return html`<div class="wp-board-bar">
-      ${many &&
+      <div class="wp-board-search-box">
+        ${raw(SEARCH_ICON)}<span class="wp-board-tokens"></span><input
+          type="search"
+          class="wp-board-search"
+          placeholder="Search pages, projects, files"
+          aria-label="Search the overview"
+          aria-keyshortcuts="/"
+          autocomplete="off"
+          spellcheck="false"
+        /><kbd class="wp-board-search-key" aria-hidden="true">/</kbd>
+      </div>
+      ${labels.length > 0 &&
+      html`<button type="button" class="wp-label-menu-button" popovertarget="wp-label-menu">Labels ▾</button>
+        <div id="wp-label-menu" class="wp-label-menu" popover role="group" aria-label="Show only the pages with a label">
+          ${labels.map(
+            l =>
+              html`<button type="button" data-wp-filter="${l}" aria-pressed="false" style="--wp-label-hue:${String(labelHue(l))}"><span class="wp-label-dot"></span>${l}</button>`,
+          )}
+        </div>`}
+      ${(many || labels.length > 0) &&
       html`<div class="wp-board-switch" role="group" aria-label="Columns">
-        <button type="button" data-wp-board="state">By state</button
-        ><button type="button" data-wp-board="project">By project</button>
+        <button type="button" data-wp-board="state">State</button
+        >${many && html`<button type="button" data-wp-board="project">Project</button>`}${labels.length > 0 &&
+        html`<button type="button" data-wp-board="label">Label</button>`}
       </div>`}
-      <input
-        type="search"
-        class="wp-board-search"
-        placeholder="Search pages, projects, files  /"
-        aria-label="Search the overview"
-        autocomplete="off"
-        spellcheck="false"
-      />
     </div>
     <p class="wp-board-nomatch" hidden>Nothing here matches.</p>
     <div class="wp-board wp-columns" data-board="state" data-wp-items>
@@ -622,6 +668,10 @@ function board(projects: BoardProject[], now: number, chats: Html | string = '',
     ${many &&
     html`<div class="wp-board wp-columns" data-board="project" data-wp-items>
       ${byProject(projects).map(projectColumn)} ${chats} ${withDocs.map(docsColumn)} ${emptyColumn(bare)}
+    </div>`}
+    ${labels.length > 0 &&
+    html`<div class="wp-board wp-columns" data-board="label" data-wp-items>
+      ${byLabel(projects).map(labelColumn)} ${chats} ${documents} ${emptyColumn(empty)}
     </div>`}`
 }
 

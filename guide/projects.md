@@ -54,6 +54,15 @@ without the machine config.
   pages.
 - **One project, no switch.** A board of a single project has no *By state
   | By project*: its columns are the state view.
+- **Labels: a filter, and a column per label.** A page's `labels` in its
+  frontmatter (see [Configuration](configuration.md)) show as chips on its
+  card, each coloured by its name. With any label in use, the switch has *By
+  label*: a column per label, the one with most pages first, a page with two
+  labels in both, the pages without one in a column of their own at the end.
+  The labels in use sit beside the search; press one to see only its pages
+  in every view, again to see all. Both are in the address
+  (`?columns=label`, `?label=design`). A label is a word with no meaning to
+  workpad: a `done` column is yours, and changes nothing that waits.
 - **Every page's menu of what waits elsewhere** (the inbox in its header)
   lists the other projects of its entry too, under each project's name.
 - **Commands work as before,** in the project's folder: `show`, `url`,

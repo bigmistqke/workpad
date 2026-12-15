@@ -563,6 +563,8 @@ export interface PageStatus {
   title: string
   /** the badges of its first heading as HTML, as the page draws them (`.wp-badge`); empty without one */
   badges: string
+  /** its frontmatter's `labels` (`labels: [design, chat]`), words the writer chose: the core gives them no meaning */
+  labels: string[]
   /** the page's file */
   file: string
   /**
@@ -739,6 +741,8 @@ export interface IndexPage {
   title: string
   /** its title's badges as HTML, as the page draws them: the overview shows them after the title */
   badges: string
+  /** its labels (PageStatus.labels): a chip each on its card, and the overview's filter and columns by label */
+  labels: string[]
   url: string
   /** when its file last changed, in ms */
   mtime: number

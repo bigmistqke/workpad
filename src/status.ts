@@ -558,6 +558,8 @@ export interface StatusPage {
   title: string
   /** its title's badges as HTML, as the page draws them (PageStatus.badges); none without */
   badges?: string
+  /** its labels, from its frontmatter (PageStatus.labels); none without */
+  labels?: string[]
   asks: string[]
   /** its forms written `parked`: set aside, they wait for no one while unanswered */
   parked?: string[]
@@ -740,6 +742,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
         page: p.id,
         title: p.title,
         badges: p.badges ?? '',
+        labels: p.labels ?? [],
         file: p.file,
         subscribers: hears.of(p.id),
         asks: p.asks,

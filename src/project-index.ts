@@ -34,6 +34,7 @@ export async function projectIndex(
       page: p.page,
       title: p.title,
       badges: p.badges,
+      labels: p.labels,
       url: `${at.base}/${p.page.split('/').map(encodeURIComponent).join('/')}`,
       mtime: mtimeOf(p.file),
       updated: Math.max(mtimeOf(p.file), p.updated ? Date.parse(p.updated) : 0),
