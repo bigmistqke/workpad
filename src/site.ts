@@ -8,18 +8,13 @@ import { parse as parseYaml } from 'yaml'
 import type { Project } from './config.ts'
 import { fileFilter, type FileFilter } from './files.ts'
 import type { PageSource, PagesSource, StoredPage } from './define.ts'
+import { inside, isRepoId, within } from './paths.ts'
+
+export { inside, isRepoId, within }
 
 /** A page's frontmatter: YAML between `---` lines, at the very start. */
 export const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/
 
-/** Is `file` the folder `dir` or inside it? */
-export const within = (file: string, dir: string) => file === dir || file.startsWith(dir + path.sep)
-
-/** Resolve a path inside a base folder, refusing anything that escapes it. */
-export function inside(base: string, rel: string): string | null {
-  const p = path.resolve(base, '.' + path.posix.normalize('/' + rel))
-  return within(p, base) ? p : null
-}
 
 /** A page's frontmatter, parsed as YAML; empty, with the reason, when it isn't fields. */
 export function parseFrontmatter(source: string): { data: Record<string, unknown>; error: string | null } {
@@ -79,8 +74,6 @@ function isText(file: string): boolean {
   return !buf.subarray(0, n).includes(0)
 }
 
-/** A repository file's id: `-/` and its path in the project (`-` for the project's folder). */
-export const isRepoId = (id: string) => id === '-' || id.startsWith('-/')
 
 /** A project as the server serves it: its pages under its base, its files under `-/` when it serves them. */
 export interface ServedSite {

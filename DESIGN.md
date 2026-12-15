@@ -2188,12 +2188,20 @@ module in `dist/` sits at another depth than its source.
   `--code-scale`, …). A factor that's needed and missing gets a name there,
   not a literal (`0.87`, `5.5rem`), and two places that do the same thing
   share one variable.
+- **Load only what's needed.** A process loads the code of what it does,
+  not of everything workpad can do: a command its own module and what that
+  uses, the server and the markdown stack only for a command that serves
+  or renders, a plugin's server or client half only where it runs. The CLI
+  starts on every Claude Code hook and every agent's command, and tests
+  start it by the hundreds, so what it loads on the way is paid each
+  time. Where a light path would pull in a heavy module through a shared
+  one, split the shared one rather than load the heavy one. A test guards
+  the light paths (which modules `workpad --version` and a hook load).
 - **Static imports.** `import`, and `import type` for types, at the top;
   never an inline `import('node:http').IncomingMessage`. A dynamic
-  `import()` only where it saves start-up time or has to fail readably,
-  with a comment saying which: the CLI runs on every Claude Code hook, so
-  its start-up counts. Today that's the server in `bin/workpad.ts`, shiki,
-  and node-pty. Measure before claiming a cost.
+  `import()` only where it serves "load only what's needed" or has to
+  fail readably, with a comment saying which. Measure before claiming a
+  cost.
 - **Elements stay; their content changes.** Browser code that updates what
   it drew changes the text and attributes of the elements it has, and makes
   new ones only for what is new. Rebuilt on every update, an element held by

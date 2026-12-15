@@ -73,6 +73,12 @@ export const defineConfig = (config: Config): Config => config
 
 // ---- plugins --------------------------------------------------------------------------------
 
+/** What the core reads off a page's markdown for a plugin's end (Plugin.end). */
+export interface MarkdownReading {
+  /** the chats a page's markdown has: each `::chat`'s name, and each form's whose chat isn't turned off */
+  chatNames(source: string): string[]
+}
+
 /**
  * What extends workpad: syntax (blocks), behaviour on every page, and commands. `setup` runs
  * once per loaded config, on the server, and returns what the plugin adds to it. Everything is
@@ -158,9 +164,11 @@ export interface Plugin {
   /**
    * Markdown at the end of a page, as if it were written there (the chat at the bottom of every
    * page): it renders with the page, and what is in it counts as the page's (its forms are
-   * questions, its chats are on the page). Given the page as written; null adds nothing.
+   * questions, its chats are on the page). Given the page as written, and what the core reads off
+   * markdown (`read.chatNames(page.body)`), so a plugin asks it without loading the markdown stack
+   * itself; null adds nothing.
    */
-  end?(page: PageSource): string | null
+  end?(page: PageSource, read: MarkdownReading): string | null
   /**
    * What is wrong on a page for this plugin beyond what its blocks report as they render: what a
    * render can't see, since it doesn't read the log (talk left over in the log from a block taken

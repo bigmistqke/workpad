@@ -5,6 +5,7 @@
 // or one whose host's name says none of them, it links nothing (a self-hosted Forgejo's never does). `forge({ repo, host, kind })` in the
 // config says it instead. Links only: nothing is fetched.
 import fs from 'node:fs'
+import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { definePlugin, type Plugin, type TextLink } from '@bigmistqke/workpad'
 
@@ -51,9 +52,56 @@ export function forgeLinks({ kind, host, repo }: Forge): TextLink[] {
   ]
 }
 
-/** The project's forge, from its `origin` remote; null without one it knows. */
+/**
+ * The config file of the git repository `dir` is in (a linked worktree's or submodule's `.git` file
+ * followed, then its common folder), or null outside one: what `git remote` reads `origin` from.
+ */
+export function gitConfigFile(dir: string): string | null {
+  for (let at = path.resolve(dir); ; at = path.dirname(at)) {
+    const dot = path.join(at, '.git')
+    let gitDir: string | undefined
+    try {
+      if (fs.statSync(dot).isDirectory()) gitDir = dot
+      else {
+        const named = /^gitdir:\s*(.+)$/m.exec(fs.readFileSync(dot, 'utf8'))?.[1]?.trim()
+        if (named) gitDir = path.resolve(at, named)
+      }
+    } catch {
+      /* no .git here */
+    }
+    if (gitDir) {
+      try {
+        gitDir = path.resolve(gitDir, fs.readFileSync(path.join(gitDir, 'commondir'), 'utf8').trim())
+      } catch {
+        /* its own common folder */
+      }
+      return path.join(gitDir, 'config')
+    }
+    if (at === path.dirname(at)) return null
+  }
+}
+
+/** What detect() found for a folder, and the state of the git config it read it from. */
+const detected = new Map<string, { config: string; forge: Forge | null }>()
+
+/**
+ * The project's forge, from its `origin` remote; null without one it knows. Outside a repository,
+ * null without asking git; inside one, git is asked once, and again only when its config changed.
+ */
 export function detect(dir: string): Forge | null {
-  let url: string
+  // a repository named by the environment, as git finds it
+  const file = process.env.GIT_DIR ? path.resolve(dir, process.env.GIT_DIR, 'config') : gitConfigFile(dir)
+  if (!file) return null
+  let config: string
+  try {
+    const stat = fs.statSync(file)
+    config = `${file} ${stat.mtimeMs} ${stat.size}`
+  } catch {
+    config = `${file} none`
+  }
+  const known = detected.get(dir)
+  if (known?.config === config) return known.forge
+  let url: string | null
   try {
     url = execFileSync('git', ['remote', 'get-url', 'origin'], {
       cwd: dir,
@@ -61,11 +109,13 @@ export function detect(dir: string): Forge | null {
       stdio: ['ignore', 'pipe', 'ignore'],
     })
   } catch {
-    return null
+    url = null
   }
-  const remote = parseRemote(url)
+  const remote = url === null ? null : parseRemote(url)
   const kind = remote && kindOf(remote.host)
-  return remote && kind ? { kind, ...remote } : null
+  const forge = remote && kind ? { kind, ...remote } : null
+  detected.set(dir, { config, forge })
+  return forge
 }
 
 export interface ForgeOptions {

@@ -53,37 +53,28 @@ import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } 
 import { commandHelp, commandList } from './help.ts'
 import { bodyOf, fetchTarget, parseFetchArgs, printResponse } from './fetch.ts'
 import { archivePage } from './archive.ts'
-import { thread } from './thread.ts'
-import { markdownFiles, migrate } from './migrate.ts'
 import { migrateLog } from './migrate-log.ts'
-import { keepArchived, migrateGone } from './gone.ts'
 import { OLD, machineSteps, oldProjectDir, projectSteps } from './rename.ts'
 import { unifiedDiff } from './diff.ts'
 import { anchorsOf, closest, dockQuery, hashOf, nearest, type Anchor } from './anchors.ts'
-import {
-  addBlock,
-  answeredText,
-  answersLost,
-  droppedWith,
-  findBlock,
-  getBlocks,
-  blocksOf,
-  selectBlocks,
-  setBlocks,
-  replaceInBlocks,
-  removeBlocks,
-  type Change,
-  moveBlock,
-  replaceInBlock,
-  setBlock,
-  tickStep,
-  ticksLost,
-  type Place,
-} from './set.ts'
-import { chatNames } from './pages/markdown.ts'
+// What reads or rewrites a page's markdown (set.ts, thread.ts, migrate.ts, pages/markdown.ts,
+// plugins/task/migrate.ts) and gone.ts, which reads frontmatter, are imported by the commands that
+// use them, where they run: they load the markdown stack, about half of a command's start, which a
+// hook, a listen or an append never needs (DESIGN.md, Load only what's needed).
+import type { Change, Place } from './set.ts'
 import { projectToken } from './auth.ts'
 import { PACKAGE_DIR, packagePath } from './package.ts'
-import { alive, isShared, projectServer, recordedOrigin, recordedPid, sharedServer, stuck, stuckAt } from './running.ts'
+import {
+  alive,
+  isShared,
+  projectServer,
+  recordedOrigin,
+  recordedPid,
+  serverFileChanges,
+  sharedServer,
+  stuck,
+  stuckAt,
+} from './running.ts'
 import { machineDir, machineServerFile, matchesEntries, readMachineConfig, serverPaths, stateDir } from './entries.ts'
 import { compareVersions, VERSION } from './package.ts'
 import { answersFor, chatsToReply, formOfChat, refusal, replyTo, statusLines, toHandle, whose } from './status.ts'
@@ -93,7 +84,6 @@ import { everyPage, everyProject, holdChannel, listen } from './listen.ts'
 import { lastTurnEnd, turnStart } from './turns.ts'
 import { backlogText, talkedForms, talkedMark } from './agents.ts'
 import { line as taskLine, running as runningTasks } from '../plugins/task/state.ts'
-import { migrateTasksFiles } from '../plugins/task/migrate.ts'
 import { keepLocalImages, withImagePaths } from '../plugins/chat/uploads.ts'
 import { readStdin } from './stdin.ts'
 import type { CheckedPage, CommandContext, Listener, PageStatus, Plugin, WpEvent } from './define.ts'
@@ -285,7 +275,7 @@ in a project lists the commands, \`workpad docs <plugin>\` its routes.`
     // command that was only asked about (a wait would pick an answer up). A plugin's commands are
     // helped where they run (below).
     if (cmd && cmd !== 'help' && BUILTIN_COMMANDS.has(cmd) && (opts.help || (cmd === 'fetch' && asksHelp(rest)))) {
-      console.log(commandHelp(cmd))
+      console.log(await commandHelp(cmd))
       exit(0)
     }
 
@@ -423,6 +413,18 @@ Run \`workpad init\` in the folder that should become one.`)
         )
       }
       if (base) return base
+      // each wait below ends when the server records itself (server.json), not at the next of its
+      // 200 ms rounds
+      const changes = serverFileChanges(proj)
+      try {
+        return await startServer(proj, changes)
+      } finally {
+        changes.close()
+      }
+    }
+
+    /** Wait for this project's server, starting it if none is starting (ensureServer). */
+    async function startServer(proj: Project, changes: ReturnType<typeof serverFileChanges>): Promise<string> {
       // A server whose process is alive but doesn't answer yet is starting, or busy (just started, every
       // client reconnecting at once): it is waited for, never a second one started beside it. A second
       // would take another port and record it, and the first would leave for it: the port changes, and
@@ -430,7 +432,7 @@ Run \`workpad init\` in the folder that should become one.`)
       const recorded = recordedPid(proj)
       if (recorded && recorded !== process.pid && alive(recorded)) {
         for (let i = 0; i < 75; i++) {
-          await new Promise(r => setTimeout(r, 200))
+          await changes.next(200)
           const base = await running(proj)
           if (base) return base
           if (!alive(recorded)) break
@@ -486,7 +488,7 @@ Run \`workpad init\` in the folder that should become one.`)
         child.unref()
       }
       for (let i = 0; i < 75; i++) {
-        await new Promise(r => setTimeout(r, 200))
+        await changes.next(200)
         const base = await running(proj)
         if (base) return base
       }
@@ -560,6 +562,7 @@ Run \`workpad init\` in the folder that should become one.`)
       next: string,
       dry = false,
     ): Promise<string> {
+      const { answeredText, answersLost, droppedWith, ticksLost } = await import('./set.ts') // loaded here: see the imports
       if (opts['drop-answers'] && opts['keep-answers']) throw new Error('give --drop-answers or --keep-answers, not both')
       const events = read(proj.eventsFile).events.filter(e => e.page === page.id)
       const lost = answersLost(source, next, events)
@@ -1281,6 +1284,7 @@ token
         break
       }
       case 'new': {
+        const { keepArchived } = await import('./gone.ts') // loaded here: see the imports
         // a page of its own: the exclusive create fails when the file exists, so two agents asking at once
         // never get the same page; the second gets name-2
         const name = (positionals[0] ?? '')
@@ -1653,6 +1657,9 @@ token
         break
       }
       case 'migrate': {
+        const { migrateTasksFiles } = await import('../plugins/task/migrate.ts') // loaded here: see the imports
+        const { migrateGone } = await import('./gone.ts') // loaded here: see the imports
+        const { markdownFiles, migrate } = await import('./migrate.ts') // loaded here: see the imports
         // a project and machine still under the old name (whiteboard) moved to workpad's names, then
         // pages in an older syntax rewritten in the current one: a dry run unless --write
         const old = project ? null : oldProjectDir()
@@ -1742,6 +1749,7 @@ token
         break
       }
       case 'anchors': {
+        const { blocksOf, selectBlocks } = await import('./set.ts') // loaded here: see the imports
         // what a page can be linked to: `#<id>` and what it is; with a selector, the blocks that fit
         const [target, selector] = positionals
         if (!target || positionals.length > 2) throw new Error('usage: workpad anchors <page|file> [<selector>] [--json]')
@@ -1770,6 +1778,7 @@ token
         break
       }
       case 'get': {
+        const { getBlocks, selectBlocks } = await import('./set.ts') // loaded here: see the imports
         // a page's markdown, or one block of it by name (a form, a heading's section, a named block), or
         // every block a selector fits, as written: to read a part of a page without its file, before
         // `set` replaces it
@@ -1781,6 +1790,7 @@ token
         break
       }
       case 'set': {
+        const { blocksOf, selectBlocks, setBlocks, replaceInBlocks, replaceInBlock, setBlock } = await import('./set.ts') // loaded here: see the imports
         // a block of a page replaced by name (a form, a heading's section, a named block), with markdown
         // from a file or standard input, or one text in it replaced: found by parsing the page, never
         // by matching its text. A selector takes every block it fits: one write, all or nothing
@@ -1833,6 +1843,7 @@ token
         break
       }
       case 'add': {
+        const { addBlock, findBlock } = await import('./set.ts') // loaded here: see the imports
         // markdown put in a page as a block of its own: next to a block, at the end of a container, or
         // at the end of the page
         const [target] = positionals
@@ -1851,6 +1862,7 @@ token
         break
       }
       case 'remove': {
+        const { selectBlocks, removeBlocks } = await import('./set.ts') // loaded here: see the imports
         // blocks taken off a page (one by name, or every one a selector fits); what the log holds of
         // their forms and chats is said for, once, for the lot
         const [target, name] = positionals
@@ -1876,6 +1888,7 @@ token
         break
       }
       case 'move': {
+        const { findBlock, moveBlock } = await import('./set.ts') // loaded here: see the imports
         // a block to another place on its page, as written: its forms and chats keep their names, and
         // with them their answers
         const [target, name] = positionals
@@ -1894,6 +1907,7 @@ token
         break
       }
       case 'tick': {
+        const { tickStep } = await import('./set.ts') // loaded here: see the imports
         // a step's box ticked (`[x]`), or with --untick turned back (`[ ]`): the page's markdown and
         // nothing else, no event. Never a form's choice, which is the reader's
         const [target, name] = positionals
@@ -2182,6 +2196,7 @@ token
         break
       }
       case 'thread': {
+        const { thread } = await import('./thread.ts') // loaded here: see the imports
         // an answer with its question: the form as written, the answers to it, and its chat (src/thread.ts)
         const eventId = positionals[0]
         if (!eventId) throw new Error('usage: workpad thread <event id>')
@@ -2202,6 +2217,8 @@ token
         break
       }
       case 'settle': {
+        const { chatNames } = await import('./pages/markdown.ts') // loaded here: see the imports
+        const { setBlock } = await import('./set.ts') // loaded here: see the imports
         // questions a conclusion reached elsewhere answered (in a chat, the design moving on): settled,
         // they stop counting as unanswered (status, the page's counter, the turn-end check). The page's
         // forms named, or with --all every open (and held) one (asked for, so it's never run by
@@ -2547,7 +2564,7 @@ token
         // `workpad help <command> [sub]`: as `<command> [sub] --help`
         if (cmd === 'help' && rest[0]) {
           const [name, sub] = rest
-          if (BUILTIN_COMMANDS.has(name!)) console.log(commandHelp(name!))
+          if (BUILTIN_COMMANDS.has(name!)) console.log(await commandHelp(name!))
           else {
             const theirs = commands.filter(c => c.plugin === name)
             const one = theirs.find(c => c.sub === sub) ?? (sub ? undefined : theirs.find(c => !c.sub))

@@ -4,6 +4,7 @@
 // server, and a starting server to see whether one runs already.
 import fs from 'node:fs'
 import net from 'node:net'
+import path from 'node:path'
 import type { Project } from './config.ts'
 import { machineServerFile, matchesEntries, readMachineConfig } from './entries.ts'
 
@@ -42,6 +43,44 @@ export function recordedPid(project: Project): number | null {
     return Number(JSON.parse(fs.readFileSync(project.serverFile, 'utf8')).pid) || null
   } catch {
     return null
+  }
+}
+
+/**
+ * A wait for a project's server to start: next(ms) resolves when its server.json or server.lock
+ * changes (a starting server writes the one once it listens, then removes the other), or after `ms`,
+ * whichever comes first; a change since the last next() resolves it at once. Without a way to watch
+ * the folder, it waits the `ms`. close() when done.
+ */
+export function serverFileChanges(project: Project): { next(ms: number): Promise<void>; close(): void } {
+  const names = new Set([path.basename(project.serverFile), 'server.lock'])
+  let changed = false
+  let wake: (() => void) | null = null
+  let watcher: fs.FSWatcher | undefined
+  try {
+    watcher = fs.watch(project.wp, (_, name) => {
+      if (name && !names.has(String(name))) return
+      changed = true
+      wake?.()
+    })
+    watcher.on('error', () => {})
+  } catch {
+    /* polled alone */
+  }
+  return {
+    next(ms) {
+      return new Promise(resolve => {
+        const done = () => {
+          clearTimeout(timer)
+          wake = null
+          changed = false
+          resolve()
+        }
+        const timer = setTimeout(done, changed ? 0 : ms)
+        wake = done
+      })
+    },
+    close: () => watcher?.close(),
   }
 }
 

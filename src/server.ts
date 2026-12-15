@@ -64,6 +64,7 @@ import { checkRole, rolesOf, ROLE, sameRole } from './roles.ts'
 import type { FormDetail } from './pages/markdown.ts'
 import { html, raw } from './html.ts'
 import { createConfigLoader, pluginDir, toPath, type LoadedConfig } from './loader.ts'
+import { engineChanged } from './load.ts'
 import { withAssetsDir } from './assets.ts'
 import {
   describeRoutes,
@@ -1567,7 +1568,12 @@ export function createServer(
   // either reloads what it is made of, like a project's own files.
   const ENGINE_BUILD = path.join(ENGINE_DIR, 'dist')
   const ENGINE_WATCHED = !FROM_SOURCE ? [] : [ENGINE_BUILD, ...['plugins'].map(d => path.join(ENGINE_DIR, d))]
-  for (const dir of ENGINE_WATCHED) watch(dir, { recursive: true }, name => onSourceChange(path.join(dir, name)))
+  for (const dir of ENGINE_WATCHED)
+    watch(dir, { recursive: true }, name => {
+      // the plugins' code: loaded afresh with the config this reloads (importOwn loads it once otherwise)
+      if (dir !== ENGINE_BUILD) engineChanged()
+      onSourceChange(path.join(dir, name))
+    })
 
   // ---- http --------------------------------------------------------------------------------------
 

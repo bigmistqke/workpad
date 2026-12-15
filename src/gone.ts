@@ -16,7 +16,7 @@ import path from 'node:path'
 import type { Plugin, WpEvent } from './define.ts'
 import { archivePage } from './archive.ts'
 import { read, readEvents, rewriteWith } from './events.ts'
-import { inside, isRepoId } from './site.ts'
+import { inside, isRepoId } from './paths.ts'
 
 /** What of a project this needs: its .workpad folder, its pages and its log. */
 export interface GoneProject {

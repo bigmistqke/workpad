@@ -10,11 +10,13 @@
 import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
 import type { FormDetail, FormOption } from './pages/markdown.ts'
 import { chatForms, formDetails } from './pages/markdown.ts'
-import { CHAT_MESSAGE, awaiting, chatsToReply, fromReader, isQuestionName, namesOf, questionState, subscriptions } from './status.ts'
+import { awaiting, chatsToReply, namesOf, questionState, subscriptions } from './status.ts'
 import { matches } from './events.ts'
+import { kindOf, type EventKind } from './event-kind.ts'
 import { CHAT_NEW } from './chat-new.ts'
 
 export type { FormOption }
+export { kindOf, type EventKind }
 
 /** A project a server serves (GET /api/wp/projects). */
 export interface ProjectInfo {
@@ -130,12 +132,6 @@ export interface AgentInfo {
   lastSeen: string | null
 }
 
-/**
- * What an event is, for a stream that wants only some (`kind=answer,chat`): a reader's `answer` to a
- * question, a `chat` message (either side's), a `comment` (the comments plugin's), a `mark` the
- * core writes (`workpad:received`, `:handled`, `:hold`…), or `other` (a plugin's own).
- */
-export type EventKind = 'answer' | 'chat' | 'comment' | 'mark' | 'other'
 
 /**
  * An event of a project's log, as the API gives it: with its project and kind (GET
@@ -145,19 +141,6 @@ export interface LiveEvent extends WpEvent {
   project: string
   kind: EventKind
 }
-
-export const kindOf = (e: WpEvent): EventKind =>
-  e.type === CHAT_MESSAGE
-    ? 'chat'
-    : e.type.startsWith('comments:')
-      ? 'comment'
-      : e.type.startsWith('workpad:')
-        ? 'mark'
-        : isQuestionName(e.type)
-          ? fromReader(e)
-            ? 'answer'
-            : 'other'
-          : 'other'
 
 /**
  * Which events (GET /api/wp/events, /api/wp/stream): each a comma-separated list where it

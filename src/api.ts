@@ -34,7 +34,7 @@ import { machineServerFile } from './entries.ts'
 import { projectServer, recordedOrigin, sharedServer } from './running.ts'
 import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
 import type { Anchor } from './anchors.ts'
-import { kindOf } from './state.ts'
+import { kindOf } from './event-kind.ts'
 import type {
   AgentInfo,
   ChatInfo,

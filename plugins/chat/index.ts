@@ -12,7 +12,6 @@ import { failure, json } from '../../src/routes.ts'
 import { anchorTaken, cssLength, html, raw, type Block, type DirectiveContext } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
 import { isQuestionName } from '../../src/status.ts'
-import { chatNames } from '../../src/pages/markdown.ts'
 import { item, when } from '../../src/archive.ts'
 import { readUpload, removePictures, storeUpload, uploadedFile, IMAGE_TYPES } from './uploads.ts'
 import { chatsDrawn, chatsGone, goneProblem, GONE_BLOCK, THREAD_BLOCK } from './gone.ts'
@@ -173,13 +172,13 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
     // frontmatter) or has a chat of that name already. It grows with its messages, as every chat
     // without a `height` (heightOf). Then, on every page, the list of chats whose
     // block is gone from it (gone.ts): talk that stays in the log has a place to be read and removed
-    end(page) {
+    end(page, read) {
       const own = (page.frontmatter.plugins as Record<string, unknown> | undefined)?.chat
       const withChat =
         pageChat &&
         !page.id.startsWith('-/') &&
         own !== false &&
-        !(mayName(page.body, PAGE_CHAT) && chatNames(page.body).includes(PAGE_CHAT))
+        !(mayName(page.body, PAGE_CHAT) && read.chatNames(page.body).includes(PAGE_CHAT))
       return `${withChat ? `::chat[Questions or remarks about this page]{name=${PAGE_CHAT}}\n\n` : ''}::${GONE_BLOCK}`
     },
     public: builtinPublic('chat'),

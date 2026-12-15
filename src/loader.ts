@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
 import { fileURLToPath } from 'node:url'
 import { importFresh, importOwn } from './load.ts'
-import { createPages, type Pages } from './pages/index.ts'
+import type { Pages } from './pages/index.ts'
 import { CORE_API, pluginCommands } from './plugins.ts'
 import { inPublic, publicDirOf } from './public.ts'
 import { checkRoles, type Roles } from './roles.ts'
@@ -105,7 +105,10 @@ export function toPath(ref: unknown): string {
   return String(ref)
 }
 
-/** The built-in plugins, afresh with every load of the config, like what a config imports itself. */
+/**
+ * The built-in plugins, made anew for every load of the config; their code is loaded once per process,
+ * and again when it changes (importOwn).
+ */
 async function builtinPlugins(): Promise<Plugin[]> {
   const { builtins } = await importOwn('plugins')
   return builtins()
@@ -191,7 +194,11 @@ export function createConfigLoader(
       plugins.flatMap(p => (typeof p.compose === 'function' ? [[p.name, p.compose.bind(p)] as const] : [])),
     )
     const ends = plugins.flatMap(p => (p.end ? [p.end.bind(p)] : []))
-    const pages = withPages ? createPages({ blocks, style: config?.style, styles, links, composers, ends }) : null
+    // loaded only for pages: the markdown stack and the renderer, which the command line never needs
+    // (DESIGN.md, Load only what's needed)
+    const pages = withPages
+      ? (await import('./pages/index.ts')).createPages({ blocks, style: config?.style, styles, links, composers, ends })
+      : null
     const declared = (flag: 'handOut' | 'forReader') =>
       new Set(
         plugins.flatMap(p =>

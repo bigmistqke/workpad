@@ -37,8 +37,16 @@ import {
   parseCount,
   parseMove,
   taskListsOf,
+  PLAN,
+  TICK,
 } from './state.ts'
-import { PLAN, TICK, missingParts, openLines, planOf, replanProblems, stepsOf, taskOf, titleKey } from './tasks.ts'
+
+/**
+ * The plans' reading (tasks.ts), loaded by what reads a plan: it parses their markdown, and the
+ * markdown stack is about half of a command's start, which every other command (a Claude Code hook,
+ * a listen) would pay for this plugin's sake (DESIGN.md, Load only what's needed).
+ */
+const plans = () => import('./tasks.ts')
 
 export interface TaskOptions {
   /** a running task list without an update this long is stale, in ms (default 15 minutes) */
@@ -95,9 +103,9 @@ const MAKE_PAGE = (id: string) =>
 const end = (state: 'done' | 'failed'): Command => ({
   description: `end a task list as ${state}, with a note. Appends an event; the page is left as it is`,
   args: '<page|file> <id> ["<note>"]',
-  run(ctx) {
+  async run(ctx) {
     const { page, id, rest } = target(ctx, `workpad task ${state} <page> <id> "<note>"`, false)
-    move(ctx, page, id, ended(state, rest))
+    await move(ctx, page, id, ended(state, rest))
   },
 })
 
@@ -153,7 +161,8 @@ export default function task(options: TaskOptions = {}): Plugin {
               description:
                 'a task list as it is read, `/api/task/<page>/<id>`: its plan with its ticks folded in, as markdown',
             },
-            req => {
+            async req => {
+              const { taskOf } = await plans()
               const parts = new URL(req.url).pathname.split('/').slice(3).map(decodeURIComponent)
               const id = parts.pop() ?? ''
               const steps = parts.length ? taskOf(read(file).events, parts.join('/'), id) : null
@@ -182,7 +191,8 @@ export default function task(options: TaskOptions = {}): Plugin {
               'the time left: 20m, 90s, 1h30m. It holds, counted from this line, until a new --eta or the end of the task list; a line without it keeps it',
           },
         },
-        run(ctx) {
+        async run(ctx) {
+          const { planOf } = await plans()
           const { page, id, rest } = target(ctx, 'workpad task log <page> <id> [<n>/<total>] "<note>" [--eta 20m]')
           if (!planOf(read(ctx.eventsFile).events, page, id)) throw noPlan(page, id)
           // the count is its ticked steps: a count given is left out
@@ -193,7 +203,7 @@ export default function task(options: TaskOptions = {}): Plugin {
           const data = parseMove(rest, (ctx.options.eta as string | undefined) ?? null)
           // an ETA that moves an existing one records the old: the list's window shows the move
           const was = taskListsOf(read(ctx.eventsFile).events).get(keyOf(page, id))
-          move(
+          await move(
             ctx,
             page,
             id,
@@ -232,6 +242,7 @@ export default function task(options: TaskOptions = {}): Plugin {
             false,
             (page, id) => `no page ${page}; ${MAKE_PAGE(id)}`,
           )
+          const { planOf, replanProblems, taskOf } = await plans()
           const source = readInput(ctx.options.file as string, 'file')
           const before = planOf(read(ctx.eventsFile).events, page, id)
           const problems = [
@@ -263,7 +274,8 @@ export default function task(options: TaskOptions = {}): Plugin {
               "the after-action reflection: **Happened:** and **Next:**, with **Why different:** between them when the step didn't go as planned; a file, or - for standard input",
           },
         },
-        run(ctx) {
+        async run(ctx) {
+          const { missingParts, openLines, planOf, stepsOf, taskOf, titleKey } = await plans()
           const usage = 'workpad task tick <page> <id> <title> --reflection <file|->'
           const { page, id, rest } = target(ctx, usage)
           const title = rest.join(' ').trim()
@@ -296,7 +308,7 @@ export default function task(options: TaskOptions = {}): Plugin {
           )
           // its last step ticked, it is done: completed, its card closable
           const open = openLines(taskOf(read(ctx.eventsFile).events, page, id)!.text)
-          move(ctx, page, id, {
+          await move(ctx, page, id, {
             ...parseMove([`ticked ${step.title}`]),
             ...(open.length ? {} : { state: 'done' }),
           })
@@ -307,7 +319,8 @@ export default function task(options: TaskOptions = {}): Plugin {
         description:
           'print a task list as it is read: its latest plan, each ticked step `[x]` with its time and its reflection',
         args: '<page|file> <id>',
-        run(ctx) {
+        async run(ctx) {
+          const { taskOf } = await plans()
           const { page, id } = target(ctx, 'workpad task show <page> <id>', false)
           const steps = taskOf(read(ctx.eventsFile).events, page, id)
           if (!steps)
@@ -324,7 +337,8 @@ export default function task(options: TaskOptions = {}): Plugin {
  * Move task list `id` on `page`: append its update (counted from its plan when it has one), answer
  * the nudges about it, and print where it stands.
  */
-function move(ctx: CommandContext, page: string, id: string, data: Record<string, unknown>) {
+async function move(ctx: CommandContext, page: string, id: string, data: Record<string, unknown>) {
+  const { taskOf } = await plans()
   const before = read(ctx.eventsFile).events
   // every task list has a plan: its count is the ticked steps, and it says its title and the step it is on
   const steps = taskOf(before, page, id)
@@ -355,6 +369,7 @@ function readInput(from: string, option: string): string {
  * then what a render on its page says of it, from the project's server, as `workpad check` asks.
  */
 export async function tasksProblems(ctx: CommandContext, page: string, source: string): Promise<string[]> {
+  const { stepsOf } = await plans()
   const { problems } = stepsOf(source)
   const res = await fetch(`${await ctx.server()}/api/wp/blocks`, {
     method: 'POST',

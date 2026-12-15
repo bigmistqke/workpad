@@ -2,7 +2,6 @@
 // (which prints it and exits before the command does anything), and the overview `workpad help`
 // lists from the same entries, so the two never drift. A plugin's commands have theirs from what
 // they declare (src/plugins.ts, commandHelp).
-import { MIGRATIONS } from './migrate.ts'
 import { LOG_MIGRATIONS } from './migrate-log.ts'
 import { FETCH_USAGE } from './fetch.ts'
 
@@ -11,8 +10,11 @@ export interface CommandHelp {
   usage: string
   /** one line, for the overview */
   summary: string
-  /** its options and what to know beyond the summary, for its own help */
-  details?: string
+  /**
+   * its options and what to know beyond the summary, for its own help; made when asked for where it
+   * names what a heavy module holds (migrate's migrations, read off the markdown they rewrite)
+   */
+  details?: string | (() => Promise<string>)
 }
 
 const FILTERS = `  --page <page|file>   only that page and the pages below it
@@ -273,7 +275,11 @@ ticked step off is refused unless --drop-answers.
   migrate: {
     usage: '[<folder|file>…] [--write]',
     summary: "after updating workpad: rewrite pages written in an older syntax in the current one",
-    details: `Without --write, a dry run: each page that would change, and what would. --write rewrites them
+    // the migrations are loaded for this help alone: they import the markdown stack, which no other
+    // command's help needs (DESIGN.md, Load only what's needed)
+    details: async () => {
+      const { MIGRATIONS } = await import('./migrate.ts')
+      return `Without --write, a dry run: each page that would change, and what would. --write rewrites them
 in place. Without paths, this project's pages (.workpad/pages); a folder is searched for .md files.
 Code fences and inline code are left as they are, and a page already in the current syntax doesn't
 change: running it again changes nothing. A dry run that finds pages to change exits 1 (for CI);
@@ -286,7 +292,8 @@ file returns).
 ${MIGRATIONS.map(m => `  ${m.name.padEnd(20)} ${m.description}`).join('\n')}
 
 The log:
-${LOG_MIGRATIONS.map(m => `  ${m.name.padEnd(20)} ${m.description}`).join('\n')}`,
+${LOG_MIGRATIONS.map(m => `  ${m.name.padEnd(20)} ${m.description}`).join('\n')}`
+    },
   },
   mv: {
     usage: '<page|file> <new page>',
@@ -470,14 +477,15 @@ export const GLOBAL_HELP = `  -C <folder>          run as if started in that fol
                        does the same for scripts and spawned agents; -C wins over it`
 
 /** `workpad <name> --help`: its usage, what it does, its options, and what every command takes. */
-export function commandHelp(name: string): string {
+export async function commandHelp(name: string): Promise<string> {
   const h = COMMAND_HELP[name]
   if (!h) throw new Error(`no command ${name}`)
+  const details = typeof h.details === 'function' ? await h.details() : h.details
   return [
     `usage: workpad ${[name, h.usage].filter(Boolean).join(' ')}`,
     '',
     h.summary,
-    h.details ? `\n${h.details}` : '',
+    details ? `\n${details}` : '',
     `\nevery command:\n${GLOBAL_HELP}`,
   ]
     .join('\n')

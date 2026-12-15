@@ -5,13 +5,21 @@
 // Rendered on the server to plain HTML, so nothing runs on the page and a built site has it too.
 import fs from 'node:fs'
 import { definePlugin, html, raw, type FenceContext, type Plugin } from '@bigmistqke/workpad'
-import xtermHeadless from '@xterm/headless'
-import xtermSerialize from '@xterm/addon-serialize'
 import { builtinPublic } from '../../src/package.ts'
 
-// CommonJS packages: their exports are the default's
-const { Terminal } = xtermHeadless
-const { SerializeAddon } = xtermSerialize
+/**
+ * xterm's headless terminal and its serializer, loaded where an `ansi` fence renders: CommonJS
+ * packages, whose load (and the lexer that reads their exports) a command that loads the plugins
+ * for their commands would pay otherwise (DESIGN.md, Load only what's needed). Their exports are the
+ * default's.
+ */
+async function xterm() {
+  const [{ default: headless }, { default: serialize }] = await Promise.all([
+    import('@xterm/headless'),
+    import('@xterm/addon-serialize'),
+  ])
+  return { Terminal: headless.Terminal, SerializeAddon: serialize.SerializeAddon }
+}
 
 /** The widest a line is laid out before it wraps, as a terminal would. */
 const MAX_COLS = 240
@@ -40,6 +48,7 @@ export async function toHtml(text: string): Promise<string> {
   const input = unescape(text).replace(/\r?\n$/, '')
   const lines = input.split(/\r?\n/)
   const cols = Math.min(MAX_COLS, Math.max(20, ...lines.map(shown)))
+  const { Terminal, SerializeAddon } = await xterm()
   const term = new Terminal({
     cols,
     rows: Math.max(1, lines.length),

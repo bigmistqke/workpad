@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import chatPlugin, { chatHeight } from './index.ts'
-import { renderMarkdown } from '../../src/pages/markdown.ts'
+import { chatNames, renderMarkdown } from '../../src/pages/markdown.ts'
 
 const plugin = chatPlugin()
 const blocks = plugin.blocks as Record<string, any>
@@ -26,7 +26,7 @@ const resolve = (name: string) =>
 
 /** The page rendered as the server does, what the chat plugin adds at its end included: each chat's height, by name, and the problems. */
 async function heights(body: string) {
-  const end = plugin.end!({ id: 'p', body, frontmatter: {} } as any)
+  const end = plugin.end!({ id: 'p', body, frontmatter: {} } as any, { chatNames })
   const source = end ? `${body.trimEnd()}\n\n${end}\n` : body
   const { islands, problems } = await renderMarkdown(source, { page: 'p', file: '', resolve })
   const out: Record<string, string | null> = {}

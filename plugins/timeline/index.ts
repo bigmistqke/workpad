@@ -8,7 +8,6 @@
 import fs from 'node:fs'
 import { definePlugin, html, raw, type DirectiveContext, type Item, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
-import { listSteps as stepItems, stepSlug } from '../../src/pages/markdown.ts'
 
 type Node = {
   type: string
@@ -147,6 +146,9 @@ async function listSteps(
 
 async function render(ctx: DirectiveContext) {
   const lists = listsIn(ctx.children as Node[])
+  // loaded where a timeline renders, which loaded the markdown stack already: a command that loads
+  // the plugins for their commands and events doesn't (DESIGN.md, Load only what's needed)
+  const { listSteps: stepItems, stepSlug } = await import('../../src/pages/markdown.ts')
   // each step's anchor, `#step:<its title's slug>`, given out in source order before anything renders,
   // so a repeated title is numbered as `workpad set` and the other block commands number it (src/set.ts)
   const ids = new Map<Node, string | null>(

@@ -4,15 +4,30 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { importFresh, importOwn } from './load.ts'
+import { engineChanged, importFresh, importOwn } from './load.ts'
 import { createConfigLoader } from './loader.ts'
 import { project } from './config.ts'
 
-test('a part of the package loaded for a config comes afresh each time, so it reloads with it', async () => {
+test('a part of the package loaded for a config loads once, and afresh when the engine changed', async () => {
   const one = await importOwn('plugins')
   const two = await importOwn('plugins')
   assert.equal(typeof one.builtins, 'function')
-  assert.notEqual(one, two, 'two loads are two module instances')
+  assert.equal(one, two, 'two loads are one module instance')
+  engineChanged()
+  const three = await importOwn('plugins')
+  assert.notEqual(three, one, 'after a change to the engine, a new instance')
+  assert.equal(await importOwn('plugins'), three)
+})
+
+test("a config's import of a part of the package is the instance the core loads: loaded once, not with every load of the config", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-own-'))
+  const file = path.join(dir, 'config.ts')
+  fs.writeFileSync(file, "export * as plugins from '@bigmistqke/workpad/plugins'\nexport default {}\n")
+  const own = await importOwn('plugins')
+  const [a, b] = [await importFresh(file), await importFresh(file)]
+  assert.notEqual(a, b, 'the config itself loads afresh')
+  assert.equal(a.plugins.builtins, own.builtins)
+  assert.equal(b.plugins.builtins, own.builtins)
 })
 
 test('an unknown part is refused', () => {
