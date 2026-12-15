@@ -41,6 +41,26 @@ const scrollPast = async (page: Page, selector: string, by: number) => {
   await steady('the page scrolled', () => page.evaluate(() => scrollY))
 }
 
+/** The bars that paint what is behind their window around themselves (base.css: up the view, so
+ *  a bar stuck halfway down reads as a box of its own) with nothing between them and their window
+ *  that cuts that off: it would cover what is above them, a chat's messages, the page. */
+const uncut = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.wp-body .wp-window-bar')]
+      // the cover: a shadow spread as far as the view is tall
+      .filter(bar => Number(/ (\d+)px$/.exec(getComputedStyle(bar).boxShadow)?.[1] ?? 0) >= innerHeight)
+      .filter(bar => {
+        const window = bar.closest('.wp-window')!
+        for (let el = bar.parentElement; el; el = el.parentElement) {
+          const s = getComputedStyle(el)
+          if (s.clipPath !== 'none' || /clip|hidden|auto|scroll/.test(s.overflow)) return false
+          if (el === window) break
+        }
+        return true
+      })
+      .map(bar => bar.innerText.trim().slice(0, 40)),
+  )
+
 test("a window's bar sticks under the header while the window is in view, and goes with it", { timeout: 90000 }, async t => {
   const proj = await project({ pages: { s: PAGE } })
   const { browser: b, page, errors } = await browser()
@@ -133,7 +153,7 @@ test("a question in a chat's message sticks its bar at the top of the chat's mes
   assert.deepEqual(errors, [])
 })
 
-test("a question's chat sticks its bar where the question's sticks, drawn over it: they are side by side, not one in the other", { timeout: 90000 }, async t => {
+test("a question's chat, reaching the top, pushes the question's bar off and sticks its own bar where the question's was", { timeout: 90000 }, async t => {
   const page_ = `# Chat under its question\n\n${filler(4, 'Above')}\n\n:::form[A question long enough to take two lines of the bar when the window is narrow, as on the page it came from]{name=q}\n:radio[one]{name=x} :radio[two]{name=x}\n:::\n\n${filler(40, 'Below')}\n`
   const proj = await project({ pages: { p: page_ } })
   const { browser: b, page, errors } = await browser()
@@ -151,16 +171,22 @@ test("a question's chat sticks its bar where the question's sticks, drawn over i
   const chat = page.locator('.wp-chat-window[data-chat="q"]')
   await chat.locator('.wp-chat-message').first().waitFor()
   await steady('the page drawn', () => page.evaluate(() => document.body.scrollHeight))
-  // the chat's top under the header: the question's bar still stuck, the chat's under it
-  await chat.evaluate(c => window.scrollBy(0, c.getBoundingClientRect().top - 40))
+  // the chat's top under the header: the question's bar went with its question, above the chat's.
+  // Scrolled there on each look: what is drawn above it late (under load) moves it down
   const bars = () =>
-    page.evaluate(() => {
+    page.evaluate(async () => {
+      const top = document.querySelector('.wp-chat-window[data-chat="q"]')!.getBoundingClientRect().top
+      if (Math.abs(top - 40) > 0.5) {
+        window.scrollBy(0, top - 40)
+        await new Promise(requestAnimationFrame)
+      }
+      const nav = document.querySelector('.wp-nav')!.getBoundingClientRect().bottom
       const form = document.querySelector('form[name=q]')!.querySelector(':scope > .wp-fold > .wp-window-bar')!.getBoundingClientRect()
       const chat = document.querySelector('.wp-chat-window[data-chat="q"]')!.querySelector(':scope > .wp-fold > .wp-window-bar, :scope > .wp-window-bar')!.getBoundingClientRect()
       const hit = document.elementFromPoint(chat.left + chat.width / 2, chat.top + chat.height / 2)
-      return { same: Math.round(chat.top - form.top), over: !!hit?.closest('.wp-chat-window') }
+      return { stuck: Math.round(chat.top - nav), above: form.bottom <= chat.top + 1, own: !!hit?.closest('.wp-chat-window') }
     })
-  await becomes(bars, { same: 0, over: true }, "the chat's bar where the question's is, over it")
+  await becomes(bars, { stuck: 0, above: true, own: true }, "the chat's bar under the header, the question's above it")
   assert.deepEqual(errors, [])
 })
 
@@ -232,6 +258,8 @@ test("a question folded into its card once answered sticks its bar right under t
       return Math.round(bar - nav)
     })
   await becomes(gap, 0, "the card's bar right under the header")
+  // what its bar paints around itself is cut at the card, not laid over the page above it
+  assert.deepEqual(await uncut(page), [], 'every bar that paints around itself is cut to its window')
   assert.deepEqual(errors, [])
 })
 

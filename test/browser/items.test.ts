@@ -77,7 +77,8 @@ test('items: cards, a form or a details as a card, tabs from labels, steps; head
     const s = getComputedStyle(f)
     const card = getComputedStyle(document.querySelector('.wp-grid > .wp-card')!)
     return {
-      border: s.borderLeftWidth !== '0px' && s.borderTopStyle === 'solid',
+      // its border, or in the page an inset line, which what sticks in it may lie over
+      border: (s.borderLeftWidth !== '0px' && s.borderTopStyle === 'solid') || s.boxShadow.includes('inset'),
       radius: s.borderTopLeftRadius === card.borderTopLeftRadius,
       background: s.backgroundColor === card.backgroundColor,
       margin: s.marginTop,

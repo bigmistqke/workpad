@@ -1131,18 +1131,21 @@ button:hover {
   /* how far left of the element the bar is; an item in a list sets its own (fresh.ts), from this */
   --wp-new-base: 14px;
   --wp-new-at: var(--wp-new-base);
-  /* the colour of what is behind the gap between the bar and the element */
+  /* the colour of what is behind the gap between the bar and the element; an element's own shadow
+   (a window's frame line, base.css) in --wp-shadow, after the bar's */
   --wp-new-cover: var(--bg);
   box-shadow:
     calc(var(--wp-new-width) - var(--wp-new-at)) 0 0 var(--wp-new-cover),
-    calc(0px - var(--wp-new-at)) 0 0 var(--wp-new-tint);
+    calc(0px - var(--wp-new-at)) 0 0 var(--wp-new-tint),
+    var(--wp-shadow, inset 0 0 transparent);
   animation: wp-new-in 1.2s ease;
 }
 @keyframes wp-new-in {
   from {
     box-shadow:
       calc(var(--wp-new-width) - var(--wp-new-at)) 0 0 var(--wp-new-cover),
-      calc(0px - var(--wp-new-at)) 0 0 transparent;
+      calc(0px - var(--wp-new-at)) 0 0 transparent,
+      var(--wp-shadow, inset 0 0 transparent);
   }
 }
 /* a wide block's, and its items' (a list in a wide grid's card), lined up with it */
@@ -1153,7 +1156,8 @@ button:hover {
 .wp-new.wp-new-seen {
   box-shadow:
     calc(var(--wp-new-width) - var(--wp-new-at)) 0 0 var(--wp-new-cover),
-    calc(0px - var(--wp-new-at)) 0 0 transparent;
+    calc(0px - var(--wp-new-at)) 0 0 transparent,
+    var(--wp-shadow, inset 0 0 transparent);
   transition: box-shadow 1.2s ease 1s;
 }
 /* a card (a framed box: a grid's card, the overview's cards and columns; fresh.ts says which) has
@@ -2895,6 +2899,79 @@ button.wp-count-pill:is(:hover, :focus-visible) {
 }
 .wp-window-bar {
   border-bottom: var(--hairline) solid var(--border);
+}
+
+/* A window in the page draws its frame over its parts, and each part that sticks draws its own: a
+   bar stuck halfway down its window is then a box of its own, its corners rounded and framed,
+   instead of a straight band with the window's sides running on past it.
+     the window      no border: its frame an inset shadow, padded by its width at the sides and foot,
+                     so its parts sit where they did, inside the frame; only what sticks lies over
+                     it. Clipped round by its overflow; a form, which keeps what overflows its edges
+                     (a focus ring, a new block's mark), clips its question's box (its fold) instead
+     its bar         its own frame and rounded top corners, over the window's edges; around it, what
+                     lies behind the window (--wp-surround: the page, a window's body, a chat's
+                     bubble), cut to the window, so beside its corners and above it (under the
+                     header's glass) the window's sides don't show. At the window's top all of it
+                     falls on the window's own frame and corners
+     a band in it    (a question's chat) its bar framed at its sides and top, square
+   A question's bar and its question are one box (its fold), so its chat's bar, sticking, pushes
+   the question's bar off instead of sticking over it. Not a column, which scrolls itself under its
+   bar. */
+.wp-body .wp-window:not([data-wp-docked], [data-wp-maximized], .wp-window-band, .wp-columns > *) {
+  border: 0;
+  padding: 0 var(--hairline) var(--hairline);
+  /* the frame, in --wp-shadow, which a new-block mark keeps (.wp-new) */
+  --wp-shadow: inset 0 0 0 var(--hairline) var(--border);
+}
+/* the rest without weight of its own: a new-block mark's shadow (which keeps the frame) wins */
+:where(.wp-body .wp-window:not([data-wp-docked], [data-wp-maximized], .wp-window-band, .wp-columns > *)) {
+  box-shadow: var(--wp-shadow);
+
+  & > .wp-window-bar,
+  & > :is(.wp-fold, .wp-folded):not(.wp-window) > .wp-window-bar,
+  & :where(.wp-window-band:not([data-wp-docked], [data-wp-maximized])) > .wp-window-bar {
+    margin-inline: calc(-1 * var(--hairline));
+    border: var(--hairline) solid var(--border);
+  }
+  & > .wp-window-bar,
+  & > :is(.wp-fold, .wp-folded):not(.wp-window) > .wp-window-bar {
+    border-radius: var(--radius, 6px) var(--radius, 6px) 0 0;
+    box-shadow: 0 -100vh 0 100vh var(--wp-surround, var(--bg));
+  }
+  /* a window in a window: its bar sticks under the bar of the one it is in, its top line on that
+     bar's bottom line (drawn over it), not a second line just under it */
+  & :where(.wp-window:not(.wp-window-band, [data-wp-docked], [data-wp-maximized])) > .wp-window-bar,
+  & :where(.wp-window:not(.wp-window-band, [data-wp-docked], [data-wp-maximized])) > :is(.wp-fold, .wp-folded):not(.wp-window) > .wp-window-bar {
+    top: calc(var(--wp-sticky-at, var(--wp-sticky)) - var(--hairline));
+  }
+  & :where(.wp-window-band:not([data-wp-docked], [data-wp-maximized])) {
+    border-top-width: 0;
+    /* its top line on the rule above it (a folded question's bar), not a second one under it */
+    & > .wp-window-bar {
+      margin-top: calc(-1 * var(--hairline));
+    }
+  }
+}
+.wp-body form.wp-window:not([data-wp-docked], [data-wp-maximized], .wp-columns > *) {
+  & > .wp-fold {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+  }
+  /* what its bar lays around itself cut to the form's corners, whether its question is open (its
+     fold) or answered (its folded box): the form clips nothing, so a focus ring or a new block's
+     mark shows past its edges. Out to the window's edge, over its frame line, which is outside
+     them (the window's padding). Its chat after it: square below */
+  & > :is(.wp-fold, .wp-folded) {
+    clip-path: inset(0 calc(-1 * var(--hairline)) round var(--radius, 6px) var(--radius, 6px) 0 0);
+  }
+  &:not(:has(> .wp-form-chat)) > :is(.wp-fold, .wp-folded) {
+    clip-path: inset(0 calc(-1 * var(--hairline)) calc(-1 * var(--hairline)) round var(--radius, 6px));
+  }
+}
+/* what lies behind a window in a window's body: that window's own background */
+.wp-window-body {
+  --wp-surround: var(--bg);
 }
 /* at the foot: a button across the window, a rule above it */
 .wp-window-foot {

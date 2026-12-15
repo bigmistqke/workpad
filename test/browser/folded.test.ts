@@ -101,9 +101,9 @@ test(
     // the form's window is its frame
     const frame = await form.evaluate(el => {
       const s = getComputedStyle(el)
-      return { border: s.borderTopWidth, radius: s.borderTopLeftRadius }
+      return { border: s.borderTopWidth !== '0px' || s.boxShadow.includes('inset'), radius: s.borderTopLeftRadius }
     })
-    assert.notEqual(frame.border, '0px')
+    assert.ok(frame.border, 'framed: a border, or in the page an inset line')
     assert.notEqual(frame.radius, '0px')
     // its chat's title bar: its title only (nothing unread: no badge), ↘ not lit
     const bar = box.locator('.wp-folded-chat')

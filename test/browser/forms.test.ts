@@ -74,7 +74,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
     const title = bar.querySelector('.wp-window-title')?.getBoundingClientRect()
     const box = state.getBoundingClientRect()
     return {
-      frame: getComputedStyle(f).borderLeftStyle,
+      frame: getComputedStyle(f).boxShadow.includes('inset') ? 'solid' : getComputedStyle(f).borderLeftStyle,
       word: word.content,
       color: getComputedStyle(state).color === accent,
       after: !title || box.left >= title.right - 1,

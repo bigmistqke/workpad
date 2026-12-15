@@ -327,6 +327,7 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
 /* shown at once, grey until the server has it */
 .wp-chat-message[data-from='you'][data-sending] .wp-chat-bubble {
   background: var(--wp-sending, #9a9fa7);
+  --wp-surround: var(--wp-sending, #9a9fa7);
   border-color: var(--wp-sending, #9a9fa7);
   color: var(--bg);
   transition:
@@ -385,6 +386,8 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
   padding: var(--space-md) var(--space-xl);
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--radius-sm);
   background: var(--tint);
+  /* what lies behind a window in the message, for its bar when it sticks (base.css) */
+  --wp-surround: var(--tint);
   border: var(--hairline) solid var(--border);
 }
 /* a picture in a message: as wide as the bubble at most, as it is beside it */
@@ -450,6 +453,7 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
 .wp-chat-message[data-from='you'] .wp-chat-bubble {
   border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
   background: var(--accent);
+  --wp-surround: var(--accent);
   border-color: var(--accent);
   color: var(--accent-text);
 }

@@ -97,8 +97,12 @@ test('form window: its bar holds the title and the state; chats are bands across
   assert.equal(new Set(faces).size, 1, `one face: ${[...new Set(faces)].join(' | ')}`)
   const state = () => bar.locator('.wp-form-state').evaluate(el => getComputedStyle(el, '::before').content)
   await becomes(state, '"● unanswered"')
-  const frame = await form.evaluate(el => getComputedStyle(el).borderLeftWidth)
-  assert.notEqual(frame, '0px')
+  // framed: its border, or in the page an inset line (base.css: what sticks draws its own)
+  const frame = await form.evaluate(el => {
+    const s = getComputedStyle(el)
+    return s.borderLeftWidth !== '0px' || s.boxShadow.includes('inset')
+  })
+  assert.ok(frame, 'framed')
   // the bar is one line, the state after the title
   const [title, word] = await Promise.all([
     bar.locator('.wp-window-title').boundingBox(),

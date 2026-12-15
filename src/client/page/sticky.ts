@@ -58,7 +58,8 @@ function place(body: HTMLElement) {
       // scrolls under a stuck bar outside never covers it
     }
     // the level: what holds the bar, and what is under it. A question's bar is in its fold, so its
-    // chat (beside the fold) is not under it: the chat's bar sticks at the same place, over it
+    // chat (after the fold) is not under it: the chat's bar sticks at the same place, once the
+    // fold, ending, has taken the question's bar away (base.css)
     const level = bar.parentElement!
     const at = stackOf(level.parentElement!)
     const depth = depthOf(level.parentElement!)
