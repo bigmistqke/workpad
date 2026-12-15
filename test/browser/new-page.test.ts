@@ -79,8 +79,17 @@ test(
     const waiting = await newPage()
     await waiting.goto(proj.url('later'))
     await until('its live channel', () => waiting.evaluate(() => 'wpLive' in document.documentElement.dataset || null))
+    // the "Not found" page shown a while (past the moment a page flags what the reader saw) leaves
+    // nothing in the log: a name with events stays taken, and the page would be made as later-2
+    await waiting.waitForTimeout(1500)
+    assert.deepEqual(
+      proj.events().filter(e => e.page === 'later'),
+      [],
+      'nothing in the log for a page not made yet',
+    )
     const later = proj.run(['new', 'later', '--file', '-'], { input: '# Later\n' })
     assert.equal(later.status, 0, later.stderr)
+    assert.equal(later.stdout.trim(), proj.url('later'), 'made under the name its tab waits at')
     await page.locator('.wp-toast[data-toast=created]', { hasText: 'New page: Later' }).waitFor({ state: 'visible' })
     await until('the page in its tab', () =>
       waiting.evaluate(() => document.querySelector('h1')?.textContent === 'Later' || null),

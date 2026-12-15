@@ -881,7 +881,9 @@ export function createRender(
     const { project } = ctx
     switch (page.kind) {
       case 'page':
-        return markdown(page.body, page.id, page.file, ctx, true)
+        // the "Not found" page (no file) has no versions: the reader has seen nothing of the page it
+        // stands for, and a flag on that page's name would take the name from `workpad new`
+        return markdown(page.body, page.id, page.file, ctx, page.file !== '')
       case 'pages': {
         // the overview as a board: the shared server's of every project, a project's own of its pages;
         // under a list of pages (no board), its documents and where it is
