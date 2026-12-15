@@ -125,24 +125,23 @@ const CORNER_STYLE =
   // beside a docked window or ☰'s panel when they fit there, else hidden while it is open (toast.ts `fit`)
   '.wp-toasts[data-wp-under-dock]{visibility:hidden;pointer-events:none}' +
   '.wp-toasts{position:fixed;left:16px;bottom:calc(16px + var(--wp-inset-bottom,0px));transition:bottom .2s ease;z-index:25;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100vw - 32px)}.wp-toasts:empty{display:none}@media(prefers-reduced-motion:reduce){.wp-toasts{transition:none}}' +
-  '.wp-toast{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;-webkit-user-select:none;padding:5px 14px;border-radius:99px;font:600 .8rem/1.4 var(--sans,system-ui,sans-serif);background:var(--accent,#1d5bbf);color:var(--accent-text,#fff);border:1px solid transparent;box-shadow:0 2px 10px rgb(0 0 0/.18)}' +
+  '.wp-toast{position:relative;display:inline-flex;align-items:center;gap:8px;cursor:pointer;user-select:none;-webkit-user-select:none;padding:5px 14px;border-radius:8px;font:600 .8rem/1.4 var(--sans,system-ui,sans-serif);background:var(--accent,#1d5bbf);color:var(--accent-text,#fff);border:1px solid transparent;box-shadow:0 2px 10px rgb(0 0 0/.18)}' +
   // hidden (Toast.hide), whatever its kind lays it out as (a card of two lines is a grid, below)
+  // over the field the reader types in (toast.ts fade): stepped back to a quarter
+  '.wp-toast{transition:opacity .15s ease}.wp-toast[data-wp-faded]{opacity:.25}' +
   '.wp-toast[hidden]{display:none!important}.wp-toast[data-kind=warn]{background:var(--warn,#6b4fc0)}.wp-toast[data-kind=alert]{background:var(--bad,#c4352b);color:#fff}' +
-  // a new page (runtime.ts `created`): as the bar's pills, its text in the accent on a mellow tint of it
-  '.wp-toast[data-toast=created]{background:color-mix(in srgb,var(--accent,#1d5bbf) 20%,var(--surface,#fff));color:var(--accent,#1d5bbf)}' +
   // where an agent scrolled the page to, lit up a moment
   '@keyframes wp-flash{from{outline-color:var(--accent,#1d5bbf)}to{outline-color:transparent}}.wp-flash{outline:3px solid transparent;outline-offset:6px;border-radius:4px;animation:wp-flash 2s ease-out}' +
-  // its ✕ (an icon, src/icons.ts): a round button at the pill's right end, lit on hover
+  // its ✕ (an icon, src/icons.ts): a round button on the card's top right corner, lit on hover
   '.wp-toast-dismiss{position:absolute;top:-7px;right:-7px;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--surface,#fff);border:1px solid var(--border,#e3e5e9);color:var(--muted,#696e76);box-shadow:0 1px 4px rgb(0 0 0/.15);opacity:0;transform:scale(.7);transition:opacity .12s,transform .12s;z-index:1}.wp-toast:is(:hover,:focus-within) .wp-toast-dismiss{opacity:1;transform:none}.wp-toast-dismiss:hover{color:var(--text,#1b1c1e)}.wp-toast-dismiss>svg{display:block;width:10px;height:10px}@media (hover:none){.wp-toast-dismiss{opacity:1;transform:none}}' +
   // a toast's details (ToastOptions.details): a ▸ on its line, unfolding them under it
   '.wp-toast{max-width:min(24rem,calc(100vw - 32px));text-align:left}.wp-toast-more{margin:0 -4px 0 -2px;padding:0 4px;opacity:.75}.wp-toast-more:hover{opacity:1}' +
-  '.wp-toast[data-open]{flex-wrap:wrap;border-radius:12px}.wp-toast-details{flex-basis:100%;padding:2px 0 3px;font-weight:400;cursor:text}.wp-toast-details[hidden]{display:none}' +
-  // a quiet toast (kind quiet): a pill like the others, in the page's colours, on one line (a long
+  '.wp-toast[data-open]{flex-wrap:wrap}.wp-toast-details{flex-basis:100%;padding:2px 0 3px;font-weight:400;cursor:text}.wp-toast-details[hidden]{display:none}' +
+  // a quiet toast (kind quiet): a card like the others, in the page's colours, on one line (a long
   // text cut with …), its time after it, and its bar (if any) a thin line along its bottom edge
   '.wp-toast[data-kind=quiet]{position:relative;max-width:min(20rem,calc(100vw - 32px));padding:5px 14px 6px;background:var(--surface,#fff);color:var(--text,#1b1c1e);border:1px solid var(--border,#e3e5e9);box-shadow:0 2px 10px rgb(0 0 0/.12);font-weight:500}' +
-  // ends: a pill's text starts and ends one radius (half its height) from its edges, and its icon
-  // and ✕ are centred there, in a box of their own
-  '.wp-toast-icon{display:inline-block;width:1.2em;text-align:center}.wp-toast:has(>.wp-toast-text>.wp-toast-icon){padding-left:calc(14px - .6em)}' +
+  // its icon sits in the text's line, at the card's padding
+  '.wp-toast-icon{display:inline-block}' +
   // an icon drawn (an SVG, src/icons.ts) on the text's middle
   '.wp-toast-icon>svg{width:1.05em;height:1.05em;vertical-align:-.2em}' +
   '.wp-toast[data-kind=quiet] .wp-toast-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
@@ -153,15 +152,14 @@ const CORNER_STYLE =
   '.wp-toast-bar span{position:absolute;inset:auto auto 0 0;height:2px;width:var(--wp-toast-bar,0%);border-radius:inherit;background:var(--accent,#1d5bbf)}.wp-toast-bar[data-tone=good] span{background:var(--ok,#1a7a49)}.wp-toast-bar[data-tone=bad] span{background:var(--bad,#c4352b)}.wp-toast-bar[data-tone=warn] span{background:var(--warn-orange,#c2650a)}' +
   '@keyframes wp-toast-stripe{from{left:-30%}to{left:100%}}.wp-toast-bar[data-indeterminate] span{width:30%;animation:wp-toast-stripe 1.6s ease-in-out infinite}' +
   '@media (prefers-reduced-motion:reduce){.wp-toast-bar[data-indeterminate] span{animation:none;left:0;width:100%;opacity:.5}}' +
-  // a toast with a second line (ToastOptions.sub, a task list): a small card of two lines, its text
-  // and time on the first, its words and its lead (a count) on the second, the lead at the right
-  // under the time; the words (the step it's on) at the title's size, the time and the count
-  // smaller, and the words and the text each cut with … on their own
-  '.wp-toast[data-sub]{display:inline-grid;align-items:baseline;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:1px;max-width:min(20rem,calc(100vw - 32px));box-sizing:border-box;padding:6px 14px 8px;border-radius:12px}' +
-  '.wp-toast[data-sub]:has(>.wp-toast-text>.wp-toast-icon){padding-left:14px}.wp-toast[data-sub] .wp-toast-icon{width:auto}' +
-  '.wp-toast[data-sub] .wp-toast-meta{font-size:.82em;justify-self:end}.wp-toast[data-sub] .wp-toast-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}' +
-  '.wp-toast-sub{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:baseline;min-width:0;color:var(--muted,#696e76);font-weight:400}.wp-toast-words{grid-column:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-  '.wp-toast-lead{grid-column:2;justify-self:end;font-size:.82em;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--accent,#1d5bbf) 70%,var(--muted,#696e76))}' +
+  // a toast with a second line (ToastOptions.sub, a task list): a small card, its text and time on
+  // the first line, then its words (the step it's on) taking the room left of its lead (a count),
+  // in up to two lines before …, the lead at the right on their last line; as wide as its text
+  // needs, up to 16rem; the time and the count smaller
+  '.wp-toast[data-sub]{display:inline-grid;align-items:baseline;grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:1px;max-width:min(16rem,calc(100vw - 32px));box-sizing:border-box;padding:6px 14px 8px}' +
+    '.wp-toast[data-sub] .wp-toast-meta{font-size:.82em;justify-self:end}.wp-toast[data-sub] .wp-toast-text{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}' +
+  '.wp-toast-sub{grid-column:1/-1;display:flex;gap:8px;align-items:flex-end;min-width:0;color:var(--muted,#696e76);font-weight:400}.wp-toast-words{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}' +
+  '.wp-toast-lead{flex:none;margin-left:auto;font-size:.82em;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--accent,#1d5bbf) 70%,var(--muted,#696e76))}' +
   '.wp-toast[data-tone=good] :is(.wp-toast-lead,.wp-toast-icon){color:color-mix(in srgb,var(--ok,#1a7a49) 70%,var(--muted,#696e76))}' +
   '.wp-toast[data-tone=bad] :is(.wp-toast-lead,.wp-toast-icon){color:color-mix(in srgb,var(--bad,#c4352b) 70%,var(--muted,#696e76))}' +
   // warn: orange, the lead, the icon and the time at the right (a task list past its ETA)

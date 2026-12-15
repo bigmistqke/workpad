@@ -1035,7 +1035,7 @@ export interface ToastOptions {
   details?: string
   /**
    * a symbol before its text (`→`, `↑`, `✓`), or an icon's SVG markup (`<svg …>`, src/icons.ts):
-   * centred in the pill's round left end, where the text of a toast without one starts. Keep it out
+   * at the start of its line, before the text. Keep it out
    * of `text`.
    */
   icon?: string

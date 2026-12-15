@@ -95,7 +95,7 @@ test(
     await becomes(() => textOf('probe'), 'probe')
     await becomes(() => metaOf('probe'), 'just now')
     await becomes(() => subOf('probe'), ['1/5', 'Captures 3 and 4'])
-    await becomes(() => card.evaluate(el => getComputedStyle(el).borderRadius), '12px', 'a card, not a pill')
+    await becomes(() => card.evaluate(el => getComputedStyle(el).borderRadius), '8px', 'a card, not a pill')
     // as wide as its lines need, up to 20rem: these short ones leave it narrower
     const width = await card.evaluate(el => el.getBoundingClientRect().width)
     assert.ok(width < 16 * 20 - 40, `as wide as its lines ${width}`)

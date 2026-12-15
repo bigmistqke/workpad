@@ -27,7 +27,45 @@ function place() {
   new ResizeObserver(fit).observe(box)
   new MutationObserver(fit).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
   window.addEventListener('resize', fit)
+  // a toast over the field the reader types in steps back (fade): as the focus moves, the page
+  // scrolls, the view or the field (a box that grows as they type) changes size, or a toast comes
+  const field = new ResizeObserver(fade)
+  let watched: Element | null = null
+  const follow = () => {
+    const now = typing()
+    if (now !== watched) {
+      if (watched) field.unobserve(watched)
+      if (now) field.observe(now)
+      watched = now
+    }
+    fade()
+  }
+  document.addEventListener('focusin', follow)
+  document.addEventListener('focusout', () => setTimeout(follow))
+  window.addEventListener('scroll', fade, { passive: true, capture: true })
+  window.addEventListener('resize', fade)
+  new MutationObserver(fade).observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })
   return box
+}
+
+/** The field the reader types in, if the focus is in one. */
+function typing(): Element | null {
+  const el = document.activeElement
+  if (!el) return null
+  if (el instanceof HTMLTextAreaElement) return el
+  if (el instanceof HTMLInputElement && !['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'color', 'file', 'image'].includes(el.type)) return el
+  return (el as HTMLElement).isContentEditable ? el : null
+}
+
+/** Each toast that lies over the field the reader types in fades to a quarter (data-wp-faded, document.ts). */
+function fade() {
+  if (!box) return
+  const f = typing()?.getBoundingClientRect()
+  for (const toast of box.children) {
+    const t = toast.getBoundingClientRect()
+    const over = !!f && t.width > 0 && t.left < f.right && t.right > f.left && t.top < f.bottom && t.bottom > f.top
+    toast.toggleAttribute('data-wp-faded', over)
+  }
 }
 
 /** Hide the stack while it would overlap the docked window or ☰'s panel, show it while it fits beside them. */
@@ -94,7 +132,7 @@ export function createToast() {
     if (title) el.title = title
     if (called) el.ariaLabel = called
     el.style.order = String(order)
-    // the label: its icon (if any) in a box of its own, centred on the pill's round end, then a
+    // the label: its icon (if any) before the text, then a
     // space, so that the label still reads "→ unread (2)"
     const label = document.createElement('span')
     label.className = 'wp-toast-text'

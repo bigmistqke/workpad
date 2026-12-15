@@ -501,11 +501,13 @@ const onLive: Record<string, (data: unknown) => void> = {
   listeners: () => loadListeners(),
   // under a shared server: what waits in another project changed (the page's menu of it listens)
   elsewhere: () => document.dispatchEvent(new Event('wp-elsewhere')),
-  // a page was made (`workpad new`): said here, and a click opens it; its own tab isn't told
+  // a page was made (`workpad new`): said here, and a click opens it; its own tab isn't told. A
+  // quiet toast, as a task list's: the page's surface and its line, not the accent
   created: data => {
     const { page: made, title } = data as { page: string; title: string }
     api.toast(`New page: ${title}`, {
       name: 'created',
+      kind: 'quiet',
       onClick: () => location.assign(url(`/${made.split('/').map(encodeURIComponent).join('/')}`)),
     })
   },
