@@ -562,7 +562,13 @@ its link goes to the reader (`workpad docs agents`).
 
 A plugin for your agent program can bring the answers on your pages into
 your session as messages. Whether it does, only a round trip can tell.
-Once a session, before you first need answers, run in the background (so
+In Claude Code with the plugin's hooks (`workpad claude install`), the
+session's start sends the ping for you, and the end of the turn its
+`workpad: pong` came in confirms it: a line `workpad: confirmed this
+session's channel by its pong …` says so, and there is nothing to run.
+Running the `workpad agent ping <code>` the pong names does the same (after
+the hook, it says `confirmed already`). Otherwise, or when no pong came,
+once a session, before you first need answers, run in the background (so
 its end wakes you whatever happens):
 
 ```sh
@@ -583,8 +589,9 @@ workpad agent ping --wait
   or `--role`), what the config says it hears, such as a worker's job
   folder and its own pages; the confirm says what you hear (`workpad docs
   agents`). To take on another page, `workpad listen --channel --page
-  <file>`. It exits at once; what other agents already received is skipped
-  (it says how many; `workpad listen --wait --page <file>` catches up). No
+  <file>`. It exits at once; it brings the reader's answers, messages and
+  comments waiting there, not what other agents said there before (it says
+  how many; `workpad thread <id>` reads one). No
   pong confirmed within two minutes after your turn ended: the ping exits
   1 and wakes you: listen, below, and in Claude Code tell the user what
   `workpad claude doctor` says is wrong.

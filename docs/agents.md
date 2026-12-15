@@ -26,7 +26,10 @@ page once your channel is confirmed, from then on: what earlier sessions
 left waiting is not brought to you nor counted at your turn's end; the
 confirm lists it, by page, with `workpad listen --channel --page <page>`
 to take one up. The same goes for a role's `'*'`; a page or folder a role
-names is taken up, with what waits there. With a role (`workpad agent ping
+names is taken up, with what waits there for you: the reader's answers,
+messages and comments. What other agents said on a page before you took it
+up is not brought (`workpad thread <id>` reads one); what they say from then
+on comes as it comes. With a role (`workpad agent ping
 --role worker --set job=42`, or `WORKPAD_ROLE=worker WORKPAD_SET="job=42"`
 in your environment), you hear what the project's config says the role
 hears: `'*'` every page, a page id, a folder ending in `/`, `'own'` the

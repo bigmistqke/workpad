@@ -34,11 +34,17 @@ them:
    `claude --dangerously-load-development-channels server:workpad`. A
    session started before step 2 has no channel to load: start it again.
    At "New MCP server found", choose to use it; Esc disables it.
-4. In the session, the agent runs `workpad agent ping`, and confirms the
-   pong with `workpad agent ping <code>`.
+4. Nothing to run: the session's start pings the channel (the SessionStart
+   hook), the channel pushes a pong into the session, and the end of the
+   turn the pong came in confirms it (the Stop hook finds its code in the
+   session's conversation), saying so in a line. The agent can also run
+   `workpad agent ping` and confirm the pong with `workpad agent ping <code>`
+   itself, as in a session without the hooks.
 5. The channel then follows the session's pages: those it makes with
    `workpad new` or shows or checks by name, also later ones, and brings
-   what waited on them first. The channel belongs to the project of the
+   what waited on them first: your answers, messages and comments, not
+   what other agents said there before (what they say from then on comes
+   as it comes). The channel belongs to the project of the
    folder Claude Code started in: a session started in another folder (a
    worktree) gets nothing from this project's pages, and `workpad show`
    says so (`nothing of yours listens on it here`). `workpad claude doctor` says what
@@ -70,7 +76,12 @@ policy turns channels off), and then drops what it sends without a word.
 So the channel listens on nothing until the agent has run `workpad
 ping`: the channel pushes a pong into the session, with a code, and the
 agent confirms it with `workpad agent ping <code>`. Until then your pages say
-nobody listens.
+nobody listens. The hooks do both for it: the SessionStart hook pings (when
+`.mcp.json` or `~/.claude.json` has the `workpad` server; a channel that
+comes up within a minute after the hook ran is pinged then), and the Stop hook
+confirms the pong once its code is in the session's conversation (its
+transcript), never without it, and only a code of that session's own
+channel.
 
 Channels are a research preview of Claude Code: a session loads one only
 when started with
@@ -86,10 +97,10 @@ server, registering it once for your user covers them all:
 Problems (a hand-out that failed, say) are written to
 `.workpad/claude/channel.log`.
 
-It is two parts: the server in the project's `.mcp.json`, and a silent
+It is two parts: the server in the project's `.mcp.json`, and a
 SessionStart hook in its `.claude/settings.json` that tells it which
 session it serves (on a resume, Claude Code starts it with an id the
-conversation then leaves).
+conversation then leaves) and pings it, silently.
 
 ### When answers don't arrive
 

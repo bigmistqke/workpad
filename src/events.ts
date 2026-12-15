@@ -524,6 +524,13 @@ export interface HandOutOptions {
    */
   upTo?: string
   /**
+   * A channel's catch-up: of the backlog (what is there before it follows), no agent's message
+   * (agentsMessage): another agent's talk is news as it comes, not when a page is taken up or a
+   * channel confirmed later. The reader's answers, messages and comments still come; what comes
+   * after is handed out as without it.
+   */
+  catchUp?: boolean
+  /**
    * Only the reader's events, no agent's: a listen on the pages no one follows takes the answers
    * waiting there, not what the page's own agents said on them.
    */
@@ -571,6 +578,7 @@ export function handOut(
     upTo,
     readerOnly = false,
     notReceivedByOthers = false,
+    catchUp = false,
   } = options
   return new Promise(resolve => {
     let got = 0
@@ -624,6 +632,8 @@ export function handOut(
       if (skipping && !fromReader(e) && receivedAny.has(e.id)) continue
       // another agent's message this agent had already: not again
       if (!fromReader(e) && before.has(e.id)) continue
+      // a catch-up brings what waits for the agent, not other agents' talk from before
+      if (catchUp && agentsMessage(e)) continue
       if (wanted(e) && !handled.has(e.id) && !others.has(e.id) && !hand(e)) return finish()
     }
     // a batch: what there was, if anything; else it goes on for the first to come
@@ -644,6 +654,13 @@ export function handOut(
     )
   })
 }
+
+/**
+ * Is it an agent's message (or other event an agent wrote), not the reader's: what a channel's
+ * catch-up leaves out (HandOutOptions.catchUp). The server's nudges (a stale task list's) are
+ * written by no agent: they are not.
+ */
+export const agentsMessage = (e: WpEvent): boolean => !fromReader(e) && typeof e.data?.nudge !== 'string'
 
 /** The ids of the events `agent` received (null: an unnamed process, whose marks say no one). */
 export function receivedBy(events: WpEvent[], agent: string | null): Set<string> {

@@ -110,14 +110,16 @@ test('an answer on that page after the confirm reaches the new session', async (
   assert.deepEqual((await pushed(log)).map(e => e.id), [answer.id])
 })
 
-test('taking the page up hands out what waited there: listen --page, or the channel catching up', async () => {
+test('taking the page up hands out what waited there: listen --page, or the channel catching up without agents’ talk', async () => {
   const { log } = board()
   const { message, comment } = sessionALeft(log)
+  // A said something in x's chat before it left, which no one received
+  const talk = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'page', text: 'done, see above' } }, 'cli', 'A')
   const role = confirm(log)
   // `workpad listen --page x` hands out from the whole log, as any listen does
   const listened: string[] = []
   await handOut(log, { page: 'x', exact: true }, e => listened.push(e.id), { follow: false, mark: false, agent: 'B', forAgent: handedOut })
-  assert.deepEqual(listened, [message.id, comment.id])
+  assert.deepEqual(listened, [message.id, comment.id, talk.id])
   // the page is B's now (listen --channel --page x): the channel catches up with the past, once
   appendEvent(log, { page: 'x', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'B')
   const heard = hearing(readEvents(log))
@@ -129,8 +131,27 @@ test('taking the page up hands out what waited there: listen --page, or the chan
     forAgent: handedOut,
     upTo: role.id,
     skipReceivedBefore: heard.since('B', 'x') ?? undefined,
+    catchUp: true,
   })
+  // the reader's message and comment wait for B; A's talk from before is not news to bring
   assert.deepEqual(caught, [message.id, comment.id])
+  // what an agent says from then on comes as it comes
+  const stop = new AbortController()
+  const live: string[] = []
+  const following = handOut(log, { page: 'x', exact: true }, e => live.push(e.id), {
+    mark: false,
+    agent: 'B',
+    forAgent: handedOut,
+    skipReceivedBefore: heard.since('B', 'x') ?? undefined,
+    catchUp: true,
+    interval: 20,
+    signal: stop.signal,
+  })
+  const later = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'page', text: 'back again' } }, 'cli', 'A')
+  for (let i = 0; i < 100 && !live.includes(later.id); i++) await new Promise(r => setTimeout(r, 20))
+  stop.abort()
+  await following
+  assert.deepEqual(live, [message.id, comment.id, later.id])
 })
 
 test("the new session's turn-end check names only what it was handed, not what the earlier session left", async () => {

@@ -150,7 +150,7 @@ export async function channel(ctx: CommandContext) {
         // heard from then on, and the session's now: what was waiting before comes after all
         if (f.fresh && !fresh)
           void ctx
-            .handOut({ page, exact: true }, push, { agent: session, aliases: selves, skipReceivedBefore: since, upTo: f.fresh, signal: f.stop.signal })
+            .handOut({ page, exact: true }, push, { agent: session, aliases: selves, skipReceivedBefore: since, upTo: f.fresh, catchUp: true, signal: f.stop.signal })
             .catch(err => problem('handing out failed', { page, err: String(err) }))
         f.fresh = fresh
         continue
@@ -167,6 +167,7 @@ export async function channel(ctx: CommandContext) {
           agent: session,
           aliases: selves,
           ...(fresh ? { skipBefore: fresh } : { skipReceivedBefore: since }),
+          catchUp: true,
           signal,
         })
         .catch(err => problem('handing out failed', { page, err: String(err) }))

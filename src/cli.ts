@@ -38,7 +38,8 @@ import {
   type EventFilter,
   forAgent,
   fromReader,
-  receivedIds,
+  receivedBy,
+  agentsMessage,
   subscriptions,
   takesUnfollowed,
   UNSUBSCRIBE,
@@ -1477,6 +1478,15 @@ token
             body: JSON.stringify({ ...(code ? { code } : { session: me }), ...(role && { role, values }) }),
           })
           const body = (await res.json()) as { sent?: number; confirmed?: boolean; error?: string; agent?: string }
+          // a code no ping waits for any more, on a session whose channel is confirmed: the Stop hook
+          // confirmed it already, by the pong in the conversation (plugins/claude)
+          if (!res.ok && code && me) {
+            const channels = (await api('/api/wp/channels')) as { session: string; confirmed: boolean }[]
+            if (channels.some(c => c.session === me && c.confirmed)) {
+              console.log('confirmed already: answers on your pages come to you, as the pong did.')
+              break
+            }
+          }
           if (!res.ok)
             throw new Error(
               code
@@ -2625,28 +2635,31 @@ token
       const agent = await confirmedChannel(who)
       const pages = [...new Set(pagesGiven.map(p => pageNow(proj, p)))]
       // taken on through the channel: it brings what is new, and the reader's answers still waiting;
-      // what other agents said before that someone already received is skipped (Hearing.since)
+      // what other agents said before is not brought (a catch-up: HandOutOptions.catchUp)
       for (const page of pages.length ? pages : ['']) subscribe(proj, page, agent, { channel: true })
       const { events } = read(proj.eventsFile)
-      const heard = hearing(events, await rolesOf(proj))
       const { handedOut } = await projectConfig(proj)
       const isForAgent = forAgent(handedOut)
       const handled = handledIds(events)
-      const received = receivedIds(events)
-      const skipped = events.filter(e => {
-        if (fromReader(e) || !e.by || e.by === agent || e.session === agent || !isForAgent(e.type) || handled.has(e.id))
-          return false
-        if (!received.has(e.id)) return false
-        const since = heard.since(agent, e.page)
-        if (!since) return false
-        return events.findIndex(x => x.id === e.id) < events.findIndex(x => x.id === since)
-      })
+      const had = receivedBy(events, agent)
+      const on = (page: string) => !pages.length || pages.some(p => page === p || page.startsWith(`${p}/`))
+      const skipped = events.filter(
+        e =>
+          agentsMessage(e) &&
+          !!e.by &&
+          e.by !== agent &&
+          e.session !== agent &&
+          isForAgent(e.type) &&
+          !handled.has(e.id) &&
+          !had.has(e.id) &&
+          on(e.page),
+      )
       const where = pages.length ? pages.join(', ') : 'every page, also those made later'
       console.log(`the channel brings the answers on ${where}: your answers waiting there first, then each as it comes`)
       if (skipped.length) {
-        const on = [...new Set(skipped.map(e => e.page))]
+        const at = [...new Set(skipped.map(e => e.page))]
         console.log(
-          `${skipped.length} earlier message${skipped.length === 1 ? '' : 's'} from other agents, received before, skipped (on ${on.join(', ')}): \`workpad listen --wait --page <page>\` hands them to you`,
+          `${skipped.length} earlier message${skipped.length === 1 ? '' : 's'} from other agents not brought (on ${at.join(', ')}): \`workpad thread <id>\` or \`workpad events --page <page>\` reads them`,
         )
       }
     }

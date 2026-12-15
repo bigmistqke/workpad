@@ -7,7 +7,9 @@ With a confirmed channel and no role, you hear every page from the moment
 you confirm: nothing to listen for. What was waiting before that (other
 sessions' chats, old forms) isn't brought to you: the confirm lists it by
 page, and `workpad listen --channel --page <page>` takes a page up, with
-what waits there. With a role, you hear what it hears (`workpad docs
+what waits there for you: the reader's answers, messages and comments, not
+what other agents said there before (their new messages come as they
+come). With a role, you hear what it hears (`workpad docs
 agents`).
 A page you write is a page you follow: `workpad new` makes it yours, and so
 do `workpad show <file>` and `workpad check <file>`, also for a page you

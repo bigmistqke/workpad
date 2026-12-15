@@ -10,19 +10,23 @@
 // - two hooks in its .claude/settings.json, each running `workpad claude hook <mode>`, and each
 //   first recording the session for the channel, since a resume leaves it with another id
 //   (session.ts). Then:
-//   - session (a session starts): nothing more;
-//   - stop (a turn ends): when the session's pages have something left for the agent (a question
-//     nobody listens for, an answer it didn't handle, a chat waiting for its reply), its turn goes
-//     on once, told what to do; a turn a hook already continued ends, and the reader sees what is
-//     open.
+//   - session (a session starts): pings the session's channel, as `workpad agent ping` does, when
+//     the channel is set up and none confirmed yet;
+//   - stop (a turn ends): confirms that ping when its pong is in the session's conversation (its
+//     transcript), as `workpad agent ping <code>` does, saying so in a line; then, when the
+//     session's pages have something left for the agent (a question nobody listens for, an answer
+//     it didn't handle, a chat waiting for its reply), its turn goes on once, told what to do; a
+//     turn a hook already continued ends, and the reader sees what is open.
 //
 // Claude Code gives each conversation an id, in the environment of the commands it runs
 // (`CLAUDE_CODE_SESSION_ID`) and on the standard input of a hook (`session_id`). That id is who the
 // session is on the boards, unless `WORKPAD_AGENT` names it otherwise: `workpad new` subscribes
 // it to the page it makes.
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import type { CommandContext, Plugin } from '../../src/define.ts'
+import type { CommandContext, Listener, PageStatus, Plugin } from '../../src/define.ts'
+import { parseValues } from '../../src/roles.ts'
 import { identity, stopReminder, workpadCommand } from '../../src/agents.ts'
 import { read, receivedBy } from '../../src/events.ts'
 import { channel } from './channel.ts'
@@ -52,7 +56,7 @@ export default function claude(): Plugin {
     commands: {
       hook: {
         description:
-          "what Claude Code runs on an event: record the session for the channel; then session says nothing, and stop, when the session's pages have something left for the agent, continues the turn once",
+          "what Claude Code runs on an event: record the session for the channel; then session pings the channel (when set up and not confirmed), and stop confirms the pong it finds in the conversation, then, when the session's pages have something left for the agent, continues the turn once",
         args: '<session|stop>',
         async run(ctx) {
           const mode = ctx.positionals[0] as Mode
@@ -125,23 +129,131 @@ async function hook(ctx: CommandContext, mode: Mode) {
   const input = hookInput()
   // the channel's environment can hold an id the conversation left (a resume): tell it the current one
   if (input.session_id) recordSession(ctx.dataDir, input.session_id)
-  // `workpad agent ping --wait` counts from a turn's end (turns.ts): from here on they are recorded
-  if (mode === 'session')
-    return recordTurn(ctx.project.wp, identity(input.session_id ?? process.env.CLAUDE_CODE_SESSION_ID ?? null), false)
+  const agent = identity(input.session_id ?? process.env.CLAUDE_CODE_SESSION_ID ?? null)
+  if (mode === 'session') {
+    // `workpad agent ping --wait` counts from a turn's end (turns.ts): from here on they are recorded
+    recordTurn(ctx.project.wp, agent, false)
+    return pingAtStart(ctx, agent)
+  }
+  // the pong of the session's ping, in its conversation: confirmed here, as `workpad agent ping <code>` does
+  const text = transcriptOf(input.transcript_path)
+  const confirmed = await confirmFromTranscript(ctx, agent, text)
   // A turn ends with something on the session's pages left: its turn goes on once, with that as the
   // reason; Claude Code marks a turn a hook continued (stop_hook_active), and that one ends, with
   // what is open shown to the reader instead.
-  const agent = identity(input.session_id ?? process.env.CLAUDE_CODE_SESSION_ID ?? null)
-  const left = await stopReminder(ctx, agent, inFlight(ctx, agent, input.transcript_path))
+  const left = await stopReminder(ctx, agent, inFlight(ctx, agent, text))
   // the turn ends, unless the reminder below sends it on: then its next end is the one (turns.ts)
   if (!left || input.stop_hook_active) recordTurn(ctx.project.wp, agent, true)
-  if (!left) return
-  if (input.stop_hook_active) return void console.log(JSON.stringify({ systemMessage: left.shown }))
+  if (!left) return void (confirmed && console.log(JSON.stringify({ systemMessage: confirmed })))
+  if (input.stop_hook_active)
+    return void console.log(JSON.stringify({ systemMessage: [confirmed, left.shown].filter(Boolean).join('\n') }))
   // As context for the turn, not a block: the turn goes on all the same (with the same guard,
   // stop_hook_active), but Claude Code shows it as "Stop hook feedback", not as a hook error with
   // every Stop hook's command listed above it (other tools' hooks can be long scripts). The reason
   // alone: Claude Code shows it to the reader too, so a systemMessage beside it said it twice.
-  console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'Stop', additionalContext: left.reason } }))
+  console.log(
+    JSON.stringify({
+      ...(confirmed && { systemMessage: confirmed }),
+      hookSpecificOutput: { hookEventName: 'Stop', additionalContext: left.reason },
+    }),
+  )
+}
+
+/** The session's conversation as Claude Code keeps it (the hook's `transcript_path`), or null. */
+function transcriptOf(file: string | undefined): string | null {
+  if (!file) return null
+  try {
+    return fs.readFileSync(file, 'utf8')
+  } catch {
+    return null
+  }
+}
+
+/** The role the agent's environment gives it, for a ping (as `workpad agent ping` reads it). */
+const roleOf = () => {
+  const role = process.env.WORKPAD_ROLE || null
+  return role ? { role, values: parseValues([], process.env.WORKPAD_SET) } : {}
+}
+
+/**
+ * Is the channel set up for sessions here: a `workpad` server in the .mcp.json of the folder Claude
+ * Code runs in (CLAUDE_PROJECT_DIR, else the project's), or one registered for the user or that
+ * project in ~/.claude.json.
+ */
+export function channelConfigured(dir: string, home = os.homedir()): boolean {
+  const ours = (servers: unknown) => !!(servers as Record<string, unknown> | undefined)?.workpad
+  const json = (file: string) => {
+    try {
+      return JSON.parse(fs.readFileSync(file, 'utf8'))
+    } catch {
+      return null
+    }
+  }
+  const claude = process.env.CLAUDE_PROJECT_DIR || dir
+  if (ours(json(path.join(claude, '.mcp.json'))?.mcpServers)) return true
+  const user = json(path.join(home, '.claude.json'))
+  return ours(user?.mcpServers) || ours(user?.projects?.[claude]?.mcpServers)
+}
+
+/** How long after a session starts its channel is pinged once it comes, in seconds. */
+const PING_WITHIN = 60
+
+/**
+ * A session starts: ping its channel, as `workpad agent ping` does, unless one confirmed already
+ * (the server says so then, and pings nothing). Claude Code starts the channel beside this hook, so
+ * the server pings it once it comes (`within`). Its pong comes into the conversation; a Stop hook
+ * then finds it there and confirms it (confirmFromTranscript). Nothing is said.
+ */
+async function pingAtStart(ctx: CommandContext, agent: string | null) {
+  if (!agent || !channelConfigured(ctx.project.dir)) return
+  const base = await ctx.server()
+  const res = await fetch(`${base}/api/wp/ping`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ session: agent, within: PING_WITHIN, ...roleOf() }),
+  })
+  if (!res.ok) throw new Error(`the ping failed: ${((await res.json().catch(() => ({}))) as { error?: string }).error ?? res.statusText}`)
+}
+
+/** The codes of the pongs in a conversation, the latest last: the line a channel pushed (agents.ts, pong). */
+export const pongCodes = (text: string): string[] =>
+  [...text.matchAll(/workpad: pong\.[^"]*?Run `workpad agent ping ([0-9a-f]+)` to confirm/g)].map(m => m[1]!)
+
+/**
+ * Confirm the session's channel by the pong it pushed, when the conversation holds it: the proof that
+ * what the channel pushes reaches the session, so nothing is confirmed without it. As `workpad agent
+ * ping <code>` does; then, for a moment, until the channel listens on the session's pages, so the
+ * reminder after it doesn't say nobody does. The line that says so, or null: no pong in it, or the
+ * channel confirmed already.
+ */
+async function confirmFromTranscript(ctx: CommandContext, agent: string | null, text: string | null): Promise<string | null> {
+  if (!agent || !text) return null
+  const codes = pongCodes(text)
+  if (!codes.length) return null
+  const base = (await ctx.running())?.base
+  if (!base) return null
+  const get = async (route: string) => (await fetch(`${base}${route}`, { signal: AbortSignal.timeout(5000) })).json()
+  const channels = (await get('/api/wp/channels')) as { session: string; confirmed: boolean }[]
+  if (channels.some(c => c.session === agent && c.confirmed)) return null
+  for (const code of codes.reverse()) {
+    const res = await fetch(`${base}/api/wp/ping`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      // its own channel's only: a code in the conversation can be another session's (read from its output)
+      body: JSON.stringify({ code, session: agent, ...roleOf() }),
+    })
+    if (!res.ok) continue
+    // the channel takes its pages on once told: give it a moment, as the reminder reads who listens
+    const until = Date.now() + 3000
+    while (Date.now() < until) {
+      const mine = ((await ctx.status()) as PageStatus[]).filter(p => p.subscribers.includes(agent)).map(p => p.page)
+      const held = new Set(((await get('/api/wp/listeners')) as Listener[]).filter(l => l.agent === agent).map(l => l.page))
+      if (mine.every(p => held.has(p))) break
+      await new Promise(r => setTimeout(r, 200))
+    }
+    return `workpad: confirmed this session's channel by its pong in the conversation (${code}): answers on your pages come to you now`
+  }
+  return null
 }
 
 /**
@@ -150,14 +262,8 @@ async function hook(ctx: CommandContext, mode: Mode) {
  * apart by the transcript: an answer that reached the agent is in it, by its id (the channel's
  * message names it). Without a transcript, none: better a reminder too many than one missed.
  */
-function inFlight(ctx: CommandContext, agent: string | null, transcript: string | undefined): Set<string> {
-  if (!agent || !transcript) return new Set()
-  let text: string
-  try {
-    text = fs.readFileSync(transcript, 'utf8')
-  } catch {
-    return new Set()
-  }
+function inFlight(ctx: CommandContext, agent: string | null, text: string | null): Set<string> {
+  if (!agent || text === null) return new Set()
   const received = receivedBy(read(ctx.eventsFile).events, agent)
   return new Set([...received].filter(id => !text.includes(id)))
 }

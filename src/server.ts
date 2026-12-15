@@ -449,6 +449,16 @@ export function createServer(
     channel(id, session, confirmed, send) {
       const channel: Channel = { session, confirmed, send }
       channels.set(id, channel)
+      // a ping asked for before this session's channel came (the SessionStart hook's): sent now
+      const until = awaited.get(session)
+      if (until !== undefined) {
+        awaited.delete(session)
+        if (!confirmed && Date.now() <= until) {
+          const code = pingCode()
+          pings.set(code, id)
+          setTimeout(() => channel.send('ping', { code }))
+        }
+      }
       return () => {
         if (channels.get(id) === channel) channels.delete(id)
       }
@@ -1071,12 +1081,18 @@ export function createServer(
   /** the codes of pings sent and not confirmed yet: the channel each went to */
   const pings = new Map<string, string>()
   const pingCode = () => crypto.randomBytes(3).toString('hex')
+  /**
+   * The sessions pinged before their channel came (`within`: Claude Code starts the channel beside
+   * the SessionStart hook, which pings), each with until when: its channel is pinged once it comes.
+   */
+  const awaited = new Map<string, number>()
 
   /**
    * POST /api/wp/ping. { session }: ping its channels → { sent } or { confirmed } (one is
    * already); { code }: the agent got the pong → { confirmed }. With { role, values }: the agent's
    * role from now on (roles.ts), checked against the config's; a confirmed channel without one,
-   * none: every page.
+   * none: every page. { code, session }: only when the code's channel is that session's. With { within } (seconds), a session without a channel yet has it pinged
+   * once one comes within that time → { sent: 0, awaited: true }.
    */
   async function ping(body: Record<string, unknown>) {
     const given = typeof body.role === 'string' ? body.role : null
@@ -1099,6 +1115,9 @@ export function createServer(
       const id = pings.get(body.code)
       const channel = id ? channels.get(id) : undefined
       if (!channel) throw failure(`no ping with code ${body.code} waits`, 404)
+      // with the session that saw the code (the Stop hook, in its conversation): only its own channel's
+      if (typeof body.session === 'string' && channel.session !== body.session)
+        throw failure(`no ping with code ${body.code} waits for ${body.session}`, 404)
       for (const [code, to] of pings) if (to === id) pings.delete(code)
       channel.confirmed = true
       channel.send('confirmed', {})
@@ -1116,6 +1135,10 @@ export function createServer(
       const code = pingCode()
       pings.set(code, id)
       c.send('ping', { code })
+    }
+    if (!theirs.length && typeof body.within === 'number' && body.within > 0) {
+      awaited.set(body.session, Date.now() + body.within * 1000)
+      return { sent: 0, awaited: true, agent: body.session }
     }
     return { sent: theirs.length, agent: body.session }
   }

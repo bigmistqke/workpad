@@ -519,6 +519,8 @@ export interface CommandContext {
       skipBefore?: string
       /** an event id: only the backlog before it the agent hasn't received, nothing followed (catching up once a page is taken up) */
       upTo?: string
+      /** a channel's catch-up: of the backlog, the reader's events and no agent's message (agentsMessage) */
+      catchUp?: boolean
     },
   ): Promise<number>
   /**

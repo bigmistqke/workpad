@@ -161,22 +161,27 @@ test('listen --channel: refused without a confirmed channel; with one, every pag
   const before = proj.run(['agent', 'ping'], { env }).stdout
   assert.match(before, /You hear what your role solo hears: own: 0 pages now\./)
   assert.match(before, /Not yours, with questions waiting: theirs\. `workpad listen --channel --page <page>`/)
-  // the past on their page: another session's message, which a third one received; and the
-  // reader's answer, still waiting
+  // the past on their page: another session's message, which a third one received; one no one
+  // received; and the reader's answer, still waiting
   proj.run(['append', '--page', 'theirs', '--type', 'chat:message', '--data', '{"chat":"page","text":"old"}'], {
     env: { CLAUDE_CODE_SESSION_ID: 's2' },
   })
   proj.run(['listen', '--wait', '--page', 'theirs', '--timeout', '3'], { env: { CLAUDE_CODE_SESSION_ID: 's3' } })
+  proj.run(['append', '--page', 'theirs', '--type', 'chat:message', '--data', '{"chat":"page","text":"unread"}'], {
+    env: { CLAUDE_CODE_SESSION_ID: 's2' },
+  })
   const old = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'old')!
+  const unread = proj.events().find(e => e.type === 'chat:message' && e.data.text === 'unread')!
   answer(proj.dir, 'theirs', 'b0')
   const handed = proj.run(['listen', '--channel'], { env })
   assert.equal(handed.status, 0, handed.stderr)
   assert.match(handed.stdout, /every page, also those made later/)
-  assert.match(handed.stdout, /1 earlier message from other agents, received before, skipped \(on theirs\): `workpad listen --wait --page <page>`/)
-  // the reader's answer comes; the past someone received doesn't
+  assert.match(handed.stdout, /2 earlier messages from other agents not brought \(on theirs\): `workpad thread <id>` or `workpad events --page <page>` reads them/)
+  // the reader's answer comes; other agents' messages from before don't, received by someone or not
   await until('the waiting answer pushed', () => pushed(ch).find(m => m.meta.id === 'b0'))
   await still(PUSH)
-  assert.ok(!pushed(ch).some(m => m.meta.id === old.id), 'the old message is skipped')
+  assert.ok(!pushed(ch).some(m => m.meta.id === old.id), 'the old message is not brought')
+  assert.ok(!pushed(ch).some(m => m.meta.id === unread.id), 'nor the one no one received')
   const after = proj.run(['agent', 'ping'], { env }).stdout
   assert.match(after, /: 1 page now: theirs\./)
   assert.doesNotMatch(after, /Not yours/)
@@ -293,6 +298,68 @@ test('ping --wait: ends when the pong is confirmed, or its timeout after the tur
   assert.equal(proj.run(['agent', 'ping', code], { env: { CLAUDE_CODE_SESSION_ID: 's1' } }).status, 0)
   assert.equal(await exited(waiting), 0)
   assert.match(waiting.output(), /confirmed: answers on your pages come to you now/)
+})
+
+test('the SessionStart hook pings the channel; a Stop hook confirms the pong once the conversation holds it', { timeout: 60000 }, async t => {
+  const proj = await project({ config: CONFIG })
+  t.after(() => proj.close())
+  const env = { CLAUDE_CODE_SESSION_ID: 'auto', CLAUDE_PROJECT_DIR: proj.dir }
+  pageOf(proj, 'auto', 'mine')
+  const transcript = path.join(proj.dir, 'transcript.jsonl')
+  fs.writeFileSync(transcript, '{"type":"user","message":"hi"}\n')
+  const hook = (mode: string, input: object = {}) =>
+    proj.run(['claude', 'hook', mode], { env, input: JSON.stringify({ session_id: 'auto', transcript_path: transcript, ...input }) })
+  const confirmed = async () =>
+    ((await (await fetch(proj.url('api/wp/channels'))).json()) as { session: string; confirmed: boolean }[]).some(
+      c => c.session === 'auto' && c.confirmed,
+    )
+
+  // without the channel set up for the project, the session start pings nothing
+  const early = await channel(proj, 'auto')
+  t.after(() => early.child.kill())
+  assert.equal(hook('session').stdout, '')
+  await still(PUSH)
+  assert.equal(pushed(early).filter(m => m.meta.type === 'pong').length, 0)
+  early.child.kill()
+
+  // set up: the session starts before its channel comes, and the channel is pinged once it does
+  fs.writeFileSync(path.join(proj.dir, '.mcp.json'), JSON.stringify({ mcpServers: { workpad: { command: 'workpad', args: ['claude', 'channel'] } } }))
+  const started = hook('session')
+  assert.equal(started.stdout + started.stderr, '', 'it says nothing')
+  const ch = await channel(proj, 'auto')
+  t.after(() => ch.child.kill())
+  const pong = await until('the pong pushed', () => pushed(ch).find(m => m.meta.type === 'pong'), 10000)
+  const code = pong.content.match(/`workpad agent ping (\w+)`/)![1]!
+
+  // a turn ends before the pong is in the conversation: nothing is confirmed, and nobody listens yet
+  const before = JSON.parse(hook('stop').stdout)
+  assert.equal(before.systemMessage, undefined)
+  assert.match(before.hookSpecificOutput.additionalContext, /nobody listens for q/)
+  assert.equal(await confirmed(), false)
+
+  // the pong read into another session's conversation (it read this one's output, say): not that
+  // session's to confirm
+  const elsewhere = path.join(proj.dir, 'elsewhere.jsonl')
+  fs.writeFileSync(elsewhere, JSON.stringify({ type: 'user', message: { content: pong.content } }) + '\n')
+  const intruder = proj.run(['claude', 'hook', 'stop'], {
+    env: { ...env, WORKPAD_AGENT: 'intruder' },
+    input: JSON.stringify({ session_id: 'auto', transcript_path: elsewhere }),
+  })
+  assert.equal(intruder.status, 0, intruder.stderr)
+  assert.equal(intruder.stdout, '')
+  assert.equal(await confirmed(), false)
+
+  // the pong reached the conversation: the next turn end confirms it, says so, and the channel listens
+  fs.appendFileSync(transcript, JSON.stringify({ type: 'user', message: { content: `<channel source="workpad" type="pong">${pong.content}</channel>` } }) + '\n')
+  const after = JSON.parse(hook('stop').stdout)
+  assert.match(after.systemMessage, new RegExp(`^workpad: confirmed this session's channel by its pong in the conversation \\(${code}\\)`))
+  assert.equal(after.systemMessage.split('\n').length, 1)
+  assert.equal(after.hookSpecificOutput, undefined, 'its pages are heard now: nothing left to say')
+  assert.equal(await confirmed(), true)
+  // the agent confirming it by hand too is told it is already
+  assert.match(proj.run(['agent', 'ping', code], { env }).stdout, /^confirmed already/)
+  // the next turn end confirms nothing again
+  assert.equal(hook('stop').stdout, '')
 })
 
 test(
