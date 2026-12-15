@@ -1,0 +1,44 @@
+// `npm run release`: the checks and the build one after another, then the unit tests and the
+// browser tests side by side (each line of their output says which it is from), and, if all
+// passed, scripts/release.ts. All the output also goes to scratch/release/<time>.txt. A failure in
+// any step stops the release before scripts/release.ts runs, and the exit code is then non-zero.
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import readline from 'node:readline'
+
+const root = path.dirname(path.dirname(new URL(import.meta.url).pathname))
+const dir = path.join(root, 'scratch', 'release')
+fs.mkdirSync(dir, { recursive: true })
+const log = fs.createWriteStream(path.join(dir, `${new Date().toISOString().slice(0, 19).replaceAll(':', '')}.txt`))
+
+const say = (line: string) => {
+  console.log(line)
+  log.write(`${line}\n`)
+}
+
+/** An npm script, its output line by line (with a prefix), and whether it passed. */
+function npm(script: string, prefix = ''): Promise<boolean> {
+  const args = script === 'test' ? ['test'] : ['run', script]
+  const child = spawn('npm', args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] })
+  for (const stream of [child.stdout, child.stderr])
+    readline.createInterface({ input: stream }).on('line', line => say(`${prefix}${line}`))
+  return new Promise(resolve => {
+    child.on('error', err => (say(`${prefix}npm ${args.join(' ')}: ${err.message}`), resolve(false)))
+    child.on('close', code => resolve(code === 0))
+  })
+}
+
+async function main(): Promise<boolean> {
+  for (const script of ['check', 'build']) if (!(await npm(script))) return false
+  const [unit, browser] = await Promise.all([npm('test', '[unit] '), npm('test:browser', '[browser] ')])
+  if (!unit) say('the unit tests failed')
+  if (!browser) say('the browser tests failed')
+  if (!unit || !browser) return false
+  const release = spawn('node', ['scripts/release.ts'], { cwd: root, stdio: ['inherit', 'pipe', 'pipe'] })
+  for (const stream of [release.stdout, release.stderr]) readline.createInterface({ input: stream }).on('line', say)
+  return new Promise(resolve => release.on('close', code => resolve(code === 0)))
+}
+
+const ok = await main()
+log.end(() => process.exit(ok ? 0 : 1))
