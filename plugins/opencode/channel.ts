@@ -27,6 +27,7 @@ import { read, receive, receivedBy, takesUnfollowed } from '../../src/events.ts'
 import { answerLine, identity, pong, unfollowedLine } from '../../src/agents.ts'
 import { project as projectAt } from '../../src/config.ts'
 import { recordTurn } from '../../src/turns.ts'
+import { serially, timer } from '../../src/timers.ts'
 
 export async function channel(ctx: CommandContext) {
   const problem = (what: string, data?: unknown) => {
@@ -161,7 +162,9 @@ export async function channel(ctx: CommandContext) {
     }
   }
 
-  const round = () => follow().catch(err => problem('finding the sessions’ pages failed', String(err)))
+  // one round at a time: two at once would both take a page on that neither had yet, and say its
+  // answers twice. One asked for meanwhile runs after it
+  const round = serially(() => follow().catch(err => problem('finding the sessions’ pages failed', String(err))))
   const rl = readline.createInterface({ input: process.stdin })
   rl.on('line', line => {
     let msg: { follow?: unknown; received?: unknown; session?: unknown }
@@ -179,6 +182,6 @@ export async function channel(ctx: CommandContext) {
   // opencode ended
   rl.on('close', () => process.exit(0))
 
-  setInterval(() => void round(), 5000)
+  setInterval(() => void round(), timer('channelRound'))
   await new Promise(() => {})
 }

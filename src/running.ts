@@ -7,12 +7,13 @@ import net from 'node:net'
 import path from 'node:path'
 import type { Project } from './config.ts'
 import { machineServerFile, matchesEntries, readMachineConfig } from './entries.ts'
+import { timer } from './timers.ts'
 
 /**
- * How long a server may take to say it is there: a loaded machine (many agents, builds) can take
- * seconds, and a server taken for gone is one a command starts again or does without.
+ * How long a server may take to say it is there (timers.ts): a loaded machine (many agents, builds)
+ * can take seconds, and a server taken for gone is one a command starts again or does without.
  */
-const HEALTH_TIMEOUT = 5000
+const healthTimeout = () => timer('health')
 
 /** The port the last server of this project recorded, or null. */
 export function recordedPort(project: Project): number | null {
@@ -99,7 +100,7 @@ export async function runningServer(project: Project, { except }: { except?: num
   const base = recordedOrigin(project.serverFile)
   if (!base) return null
   try {
-    const res = await fetch(`${base}/api/wp/health`, { signal: AbortSignal.timeout(HEALTH_TIMEOUT) })
+    const res = await fetch(`${base}/api/wp/health`, { signal: AbortSignal.timeout(healthTimeout()) })
     const health = res.ok ? await res.json() : null
     return health?.dir === project.dir && health.pid !== except ? base : null
   } catch {
@@ -136,7 +137,7 @@ export async function sharedServer(
   if (!origin) return null
   try {
     const res = await fetch(`${origin}/api/wp/health${rescan ? '?rescan' : ''}`, {
-      signal: AbortSignal.timeout(HEALTH_TIMEOUT),
+      signal: AbortSignal.timeout(healthTimeout()),
     })
     const health = res.ok ? await res.json() : null
     if (!health?.hub || health.pid === except) return null

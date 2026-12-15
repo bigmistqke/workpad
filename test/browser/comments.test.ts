@@ -28,7 +28,7 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   })
 
   // the page's timers on a clock that runs as ever, but that the test can move on: the 7 s a toast
-  // lasts are skipped rather than waited out
+  // lasts, and the unread toast's 1 s delay, are skipped rather than waited out
   await page.clock.install()
   await page.goto(proj.url('q'))
   await page.waitForSelector('main p')
@@ -81,7 +81,9 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await until('the badge shows the agent replied', () =>
     page.$eval('.wp-comment-badge', b => b.hasAttribute('data-agent') && b.textContent === '2'),
   )
-  await still(1300) // past the unread toast's 1 s delay (src/client/page/waiting.ts)
+  // past the unread toast's 1 s delay (src/client/page/waiting.ts), on the page's clock
+  await page.clock.fastForward(1100)
+  await still()
   await becomes(
     () => page.locator('[data-pill=unread]').isHidden(),
     true,
@@ -122,7 +124,9 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   // its ✕ puts it away, the replies still unread; it comes back with the next one
   await toast.locator('.wp-bar-pill-dismiss').click()
   await toast.waitFor({ state: 'hidden' })
-  await still(1300) // past the unread toast's 1 s delay
+  // past the unread toast's 1 s delay
+  await page.clock.fastForward(1100)
+  await still()
   await becomes(() => toast.isHidden(), true, 'it stays away')
   await becomes(() => page.$eval('.wp-comment-badge', b => b.hasAttribute('data-unread')), true, 'still unread')
   proj.cli(

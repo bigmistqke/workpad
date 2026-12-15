@@ -15,6 +15,10 @@ const SHOTS = process.env.WORKPAD_SHOTS
 
 const say = (proj: Project, page: string, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+/** The agent's messages `texts` in `chat`, in one go (cliAll). */
+const sayAll = (proj: Project, page: string, chat: string, texts: string[]) =>
+  proj.loggedAll(proj.cliAll(texts.map(text => ['append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])))
+const numbered = (n: number, text: (i: number) => string) => Array.from({ length: n }, (_, i) => text(i))
 
 const shoot = async (page: Page, name: string) => {
   if (!SHOTS) return
@@ -252,7 +256,7 @@ test('a chat window shows every message', { timeout: 60000 }, async t => {
     await b.close()
     await proj.close()
   })
-  for (let i = 0; i < 12; i++) say(proj, 'p', 'talk', `Message ${i}: a line of talk from the agent.`)
+  sayAll(proj, 'p', 'talk', numbered(12, i => `Message ${i}: a line of talk from the agent.`))
   await page.setViewportSize({ width: 1000, height: 800 })
   await page.goto(proj.url('p'))
   const win = page.locator('.wp-chat-window[data-chat=talk]')
@@ -345,7 +349,7 @@ test('the dock opens at the newest message and keeps to it, unless the reader sc
     await b.close()
     await proj.close()
   })
-  for (let i = 1; i <= 24; i++) say(proj, 'q', 'pick', `message ${i}: ${'a line of text that takes room. '.repeat(3)}`)
+  sayAll(proj, 'q', 'pick', numbered(24, i => `message ${i + 1}: ${'a line of text that takes room. '.repeat(3)}`))
     await page.setViewportSize({ width: 1000, height: 800 })
   await page.goto(`${proj.url('q')}?dock=chat:pick`)
   const scroller = page.locator(`${DOCKED} .wp-chat-messages`)

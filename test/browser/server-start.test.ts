@@ -9,7 +9,8 @@ import { spawn } from 'node:child_process'
 import { project, until } from './project.ts'
 
 test("show waits for a server that runs but doesn't answer, and starts none beside it", { timeout: 60000 }, async t => {
-  const proj = await project({ pages: { p: '# P\n' } })
+  // its server a process of its own: the test ends it, and puts a stuck one in its place
+  const proj = await project({ pages: { p: '# P\n' }, ownServer: true })
   const file = path.join(proj.dir, '.workpad', 'server.json')
   // the project's server stops; in its place a process that runs and never answers
   const { pid, port } = JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -32,7 +33,8 @@ test("show waits for a server that runs but doesn't answer, and starts none besi
   const log = path.join(proj.dir, '.workpad', 'server.log')
   const startsBefore = (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '').split(' at http').length
 
-  const waited = proj.run(['show', 'p'])
+  // waited for 2 s here, not 15: what is checked is that it waits and then gives up, starting none
+  const waited = proj.run(['show', 'p'], { env: { WORKPAD_TIMERS: `${process.env.WORKPAD_TIMERS},serverAnswer=2000` } })
   assert.equal(waited.status, 1)
   assert.match(waited.stderr, new RegExp(`the server \\(pid ${busy.pid}\\) runs but doesn't answer`))
   const startsAfter = fs.readFileSync(log, 'utf8').split(' at http').length

@@ -28,6 +28,7 @@ import readline from 'node:readline'
 import type { CommandContext, Hearing, WpEvent } from '../../src/define.ts'
 import { ANSWERS_NOTE, answerLine, identity, pong, unfollowedLine } from '../../src/agents.ts'
 import { read, takesUnfollowed } from '../../src/events.ts'
+import { serially, timer } from '../../src/timers.ts'
 import { claudeProcess, recordedSession } from './session.ts'
 
 const INSTRUCTIONS = [
@@ -206,8 +207,10 @@ export async function channel(ctx: CommandContext) {
   // the session ended
   rl.on('close', () => process.exit(0))
 
-  const round = () => follow().catch(err => problem('finding the session’s pages failed', String(err)))
+  // one round at a time: two at once would both take a page on that neither had yet, and push its
+  // answers twice. One asked for meanwhile runs after it
+  const round = serially(() => follow().catch(err => problem('finding the session’s pages failed', String(err))))
   await round()
-  setInterval(() => void round(), 5000)
+  setInterval(() => void round(), timer('channelRound'))
   await new Promise(() => {})
 }

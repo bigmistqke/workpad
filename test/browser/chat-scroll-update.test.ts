@@ -14,8 +14,11 @@ test('a page update leaves the chat list, in the page, where it was scrolled', {
     await b.close()
     await proj.close()
   })
-  for (let i = 0; i < 60; i++)
-    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: `Message ${i}.\n\nSecond ${i}.` }))
+  proj.cliAll(
+    Array.from({ length: 60 }, (_, i) => [
+      'append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: `Message ${i}.\n\nSecond ${i}.` }),
+    ]),
+  )
   await page.setViewportSize({ width: 1000, height: 800 })
   const win = page.locator('.wp-chat-window[data-chat=talk]')
   const list = win.locator('.wp-chat-messages').first()

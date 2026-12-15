@@ -7,13 +7,14 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { becomes, browser, project, still, until } from './project.ts'
+import { START, becomes, browser, project, still, until } from './project.ts'
 
 const pid = (dir: string) => JSON.parse(fs.readFileSync(path.join(dir, '.workpad', 'server.json'), 'utf8')).pid
 
 test("a tab back on its port finds another project's server there: it says so, and doesn't show it", { timeout: 60000 }, async t => {
-  const a = await project({ pages: { plan: '# Plan of a\n' } })
-  const b = await project({ pages: { plan: '# Plan of b\n' } })
+  // their servers processes of their own: the test ends both, and starts b's again by itself
+  const a = await project({ pages: { plan: '# Plan of a\n' }, ownServer: true })
+  const b = await project({ pages: { plan: '# Plan of b\n' }, ownServer: true })
   const { browser: br, page } = await browser()
   t.after(async () => {
     await br.close()
@@ -46,7 +47,7 @@ test("a tab back on its port finds another project's server there: it says so, a
         return null
       }
     },
-    15000,
+    START,
   )
   const toast = page.locator('[data-toast=stray]')
   await until('the notice', async () => (await toast.count()) > 0 || null, 15000)

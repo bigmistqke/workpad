@@ -6,10 +6,11 @@
 // started again, mutations inside the chat windows, the plain paragraphs whose text was rewritten,
 // which blocks got the new-content mark, and whether a text selection and a comment's highlight in a
 // paragraph below survived. It prints them as JSON (`morph-compare`), to compare ways of patching the
-// page; it asserts only what every way must keep (the edit shows, the typed text stays).
+// page; it asserts only what every way must keep (the typed text stays). A benchmark, not a test: run
+// it with `npm run bench:morph`. (focus.test.ts covers typing in a chat box across an update.)
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { becomes, browser, project, until } from './project.ts'
+import { becomes, browser, project, steady, until } from '../browser/project.ts'
 
 const PARAS = ['one', 'two', 'three', 'four', 'five', 'six'].map(n => `Paragraph ${n} says something plain about ${n}.`)
 const QUOTE = 'something plain about four'
@@ -56,13 +57,14 @@ test('morph compare: what a page update keeps', { timeout: 300000 }, async t => 
     await b.close()
     await proj.close()
   })
-  const say = (text: string) =>
-    proj.cliWith({ WORKPAD_AGENT: 'agent-probe' }, 'append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text }))
+  const say = (text: string) => ['append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text })]
+  const messages: string[][] = []
   for (let i = 0; i < 30; i++) {
-    if (i === 10) say(':::iframe[Sketch]{height=120}\n<p>A sketch.</p>\n:::')
-    else if (i === 20) say(':::form[Done?]{name=done}\n- (  ) yes\n- (  ) no\n:::')
-    else say(`Message ${i}.\n\nSecond line ${i}.`)
+    if (i === 10) messages.push(say(':::iframe[Sketch]{height=120}\n<p>A sketch.</p>\n:::'))
+    else if (i === 20) messages.push(say(':::form[Done?]{name=done}\n- (  ) yes\n- (  ) no\n:::'))
+    else messages.push(say(`Message ${i}.\n\nSecond line ${i}.`))
   }
+  proj.cliAll(messages, { WORKPAD_AGENT: 'agent-probe' })
   let settled = true
   try {
     proj.cli('settle', 'p', 'talk/done')
@@ -86,7 +88,11 @@ test('morph compare: what a page update keeps', { timeout: 300000 }, async t => 
     const list = page.locator('.wp-chat-window[data-chat=talk] .wp-chat-messages').first()
     await until('the chat messages', async () => (await page.locator('.wp-chat-window[data-chat=talk] .wp-chat-message').count()) >= 30 || null, 15000)
     await until('the sketch', async () => (await page.locator('.wp-chat-window[data-chat=talk] iframe').count()) || null, 10000)
-    await page.waitForTimeout(1000)
+    // the load settled: the sketch loaded, the page done drawing, the chat's list at rest
+    const sketch = await (await page.locator('.wp-chat-window[data-chat=talk] iframe').elementHandle())!.contentFrame()
+    await sketch!.waitForLoadState('load')
+    await until('the page drawn', () => page.evaluate(() => !('wpLoading' in document.documentElement.dataset) || null))
+    await steady('the chat at rest', () => list.evaluate(l => [l.scrollTop, l.scrollHeight]))
     // a probe animation on each chat window: started again if taken out of the page
     await page.addStyleTag({
       content: `@keyframes wp-probe { from { outline-color: transparent } to { outline-color: transparent } }
@@ -99,7 +105,9 @@ test('morph compare: what a page update keeps', { timeout: 300000 }, async t => 
       await page.locator('.wp-chat-window[data-chat=talk] textarea').first().focus()
       await page.keyboard.type('abc')
     }
-    await page.waitForTimeout(500)
+    await steady('the box at rest', () =>
+      page.evaluate(() => [document.activeElement?.tagName, (document.activeElement as HTMLTextAreaElement | null)?.value]),
+    )
     await page.evaluate(
       ({ select, paras, quote }) => {
         const w = window as any
@@ -169,7 +177,14 @@ test('morph compare: what a page update keeps', { timeout: 300000 }, async t => 
     )
     proj.page('p', s.text)
     await until('the page patched', () => page.evaluate(() => (window as any).__m.patched > 0 || null), 10000)
-    await page.waitForTimeout(1500)
+    // what the patch set off (plugins drawing again, a reload) over: what is counted stops changing
+    await steady('what the patch set off', () =>
+      page.evaluate(() => {
+        const m = (window as any).__m
+        const list = document.querySelector('.wp-chat-window[data-chat=talk] .wp-chat-messages') as HTMLElement
+        return [m.patched, m.loads, m.animations, m.chatMutations, m.removed.size, m.reattached.size, m.rewritten.size, list.scrollTop]
+      }),
+    )
     const r = await page.evaluate(select => {
       const w = window as any
       const m = w.__m

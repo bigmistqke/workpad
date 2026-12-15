@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { becomes, browser, project, until } from './project.ts'
+import { START, becomes, browser, project, until } from './project.ts'
 
 const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
 
@@ -117,8 +117,10 @@ test('an agent listening several ways is one row in the list of who listens; eac
     await proj.close()
   })
   await page.goto(proj.url('p'))
-  await until('all four listen', async () =>
-    (await (await fetch(proj.url('api/wp/listeners?page=p'))).json()).length === 4 || null,
+  await until(
+    'all four listen',
+    async () => (await (await fetch(proj.url('api/wp/listeners?page=p'))).json()).length === 4 || null,
+    START,
   )
   await page.click('.wp-live')
   const rows = () => page.locator('.wp-listeners li').allTextContents()

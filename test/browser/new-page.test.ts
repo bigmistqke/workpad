@@ -60,6 +60,8 @@ test(
       await b.close()
       await proj.close()
     })
+    // the page's clock, to move it on past a toast's 7 s below
+    await page.clock.install()
     await page.goto(proj.url('home'))
     await until('the live channel', () => page.evaluate(() => 'wpLive' in document.documentElement.dataset || null))
 
@@ -98,7 +100,7 @@ test(
     // the cursor on the toast keeps it past its time; a second after the cursor leaves, it goes
     const laterToast = page.locator('.wp-toast[data-toast=created]', { hasText: 'New page: Later' })
     await laterToast.hover()
-    await page.waitForTimeout(8000)
+    await page.clock.fastForward(8000)
     await becomes(() => laterToast.isVisible(), true, 'held while the cursor is on it')
     await page.mouse.move(0, 0)
     await page.waitForTimeout(400)

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { chromium, webkit, type Page } from 'playwright'
-import { becomes, chromiumForTest, project, SKIP_WEBKIT, steady, until } from './project.ts'
+import { START, becomes, chromiumForTest, project, SKIP_WEBKIT, steady, until } from './project.ts'
 
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
 const list = (n: number) => Array.from({ length: n }, (_, i) => `- Item ${i}.`).join('\n')
@@ -244,7 +244,7 @@ for (const [name, engine] of [
         }) + '\n',
       )
       const watch = proj.spawn('listen', '--page', 'p')
-      await until('the answer received', () => watch.output().includes('"a1"') || null)
+      await until('the answer received', () => watch.output().includes('"a1"') || null, START)
       await proj.handle('a')
       await page.waitForSelector('form[name=a][data-wp-folded]')
       stayed(await settled(() => top('b')), before, 'the form answered, with a form above folding')

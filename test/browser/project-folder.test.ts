@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { browser, project, until } from './project.ts'
+import { START, browser, project, until } from './project.ts'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`
@@ -107,7 +107,7 @@ test(
     ch.stderr!.on('data', d => (err += d))
     const call = (msg: object) => ch.stdin!.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n')
     call({ id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {} } })
-    await until('initialized', () => out.includes('"id":1') || err)
+    await until('initialized', () => out.includes('"id":1') || err, START)
     assert.equal(err, '')
     call({ method: 'notifications/initialized' })
     const pingEnv = { ...env }

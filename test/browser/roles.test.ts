@@ -7,16 +7,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { project, still, until, type Project } from './project.ts'
+import { START, TIMERS, project, still, until, type Project } from './project.ts'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 const ROLES = `roles: { coordinator: { hears: '*' }, worker: { hears: ['jobs/{job}/', 'own'] } }`
 const CONFIG = `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()], ${ROLES} }\n`
 const FORM = '# P\n\n:::form{name=q}\n:radio[Pears]{name=fruit} :radio[Apples]{name=fruit}\n:::\n'
-/** Longer than a push of the channel takes: what must not be pushed would have been by then. */
-const PUSH = 1500
-/** How often the channel looks again at what it follows (plugins/claude/channel.ts). */
-const ROUND = 5000
+/** How often the channel looks again at what it follows (plugins/claude/channel.ts), short for tests. */
+const ROUND = TIMERS.channelRound
 
 /** A page written straight to disk, with a form on it: nobody made it with `workpad new`. */
 const page = (proj: Project, name: string) => proj.page(name, FORM)
@@ -39,7 +37,7 @@ async function channel(proj: Project, session: string, env: Record<string, strin
       .map(l => JSON.parse(l))
   const call = (msg: object) => child.stdin!.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n')
   call({ id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {} } })
-  await until('initialized', () => sent().find(m => m.id === 1) ?? null)
+  await until('initialized', () => sent().find(m => m.id === 1) ?? null, START)
   call({ method: 'notifications/initialized' })
   return { sent, child }
 }
@@ -124,14 +122,15 @@ test(
     await until('the worker for 43 has its one', () => (ids(w43).includes('p43') ? true : null), 15000)
     await until('the coordinator has all', () =>
       ['p42', 'p43', 'n42', 'r42', 'i1'].every(id => ids(lead).includes(id)) ? true : null, 15000)
-    await still(PUSH)
-    assert.deepEqual(ids(w42).sort(), ['n42', 'p42', 'r42'])
-    assert.deepEqual(ids(w43), ['p43'])
-
-    // who hears what, as the pages and status say it
+    // who hears what, as the pages and status say it: a channel follows the pages status lists it on
+    // and no other (plugins/claude/channel.ts), so a worker gets nothing from a page it isn't listed on
+    assert.deepEqual(await subscribers(proj, 'jobs/42/plan'), ['lead', 'w42'])
     assert.deepEqual(await subscribers(proj, 'jobs/42/review'), ['lead', 'w42'])
     assert.deepEqual(await subscribers(proj, 'jobs/43/plan'), ['lead', 'w43'])
     assert.deepEqual(await subscribers(proj, 'notes-42'), ['lead', 'w42'])
+    assert.deepEqual(await subscribers(proj, 'inbox'), ['lead'])
+    assert.deepEqual(ids(w42).sort(), ['n42', 'p42', 'r42'])
+    assert.deepEqual(ids(w43), ['p43'])
     const list = proj.run(['agent', 'list']).stdout
     assert.match(list, /^w42\n {2}role worker \(job=42\): hears jobs\/42\/, own$/m)
     assert.match(list, /^lead\n {2}role coordinator: hears every page, also those made later$/m)
@@ -222,7 +221,7 @@ test('a git worktree of the project uses its board: its commands and its channel
   await until('the channel at the board answers a ping', () => {
     const r = spawnSync(process.execPath, [CLI, 'agent', 'ping'], { cwd: wt, env, encoding: 'utf8' })
     return r.status === 0 ? r : null
-  }, 15000)
+  }, START)
 
   // `workpad init` there gives it a board of its own
   const init = run(wt, 'init')

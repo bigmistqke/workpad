@@ -38,7 +38,16 @@ changes only when you run `npm run build`. Without a global command,
 - `npm test`: the unit tests (`node:test`)
 - `npm run test:browser`: forms, comments and the terminal in a real browser
   (Playwright; `npx playwright install chromium` once). Each test runs a
-  throwaway project with its own server, from source
+  throwaway project with its own server, from source. The files are dealt to
+  lanes (`WORKPAD_TEST_CONCURRENCY`, else one per CPU up to 8, less the
+  CPUs other work keeps busy as the run starts, at least 2), each lane about as long by
+  the times earlier runs left in `scratch/test-times.json`, the slowest first;
+  a lane runs its files one after the other in one process
+  (`--test-isolation=none`), with one Chromium of its own
+  (`WORKPAD_TEST_ISOLATION=process`: a process per file;
+  `WORKPAD_CHROMIUM=shared`: one Chromium for every lane, slower). Each file's output is printed
+  whole when it finishes. Name files to run only
+  those; options (`--test-name-pattern=…`) go to each file's `node --test`
 - `npm run test:browser:changed`: only the browser tests for what changed
   against `main` (committed or not): a test file that changed, one named
   after a changed file or naming it; all of them when `test/browser/project.ts`

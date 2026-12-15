@@ -236,14 +236,15 @@ async function withLongTasklist(t: { after: (fn: () => Promise<void>) => void })
   })
   const plan = path.join(proj.dir, 'plan.md')
   fs.writeFileSync(plan, LONG_PLAN)
-  proj.cli('task', 'new', 'goldens', 'faster', '--file', plan)
+  const setup = [['task', 'new', 'goldens', 'faster', '--file', plan]]
   for (let i = 1; i <= 6; i++) {
     const reflection = path.join(proj.dir, `reflection-${i}.md`)
     fs.writeFileSync(reflection, `**Happened:** step ${i} went.\n**Next:** step ${i + 1}.\n`)
-    proj.cli('task', 'tick', 'goldens', 'faster', `Step ${i} of the work`, '--reflection', reflection)
+    setup.push(['task', 'tick', 'goldens', 'faster', `Step ${i} of the work`, '--reflection', reflection])
   }
   for (let i = 1; i <= 12; i++)
-    proj.cli('append', '--page', 'goldens', '--type', 'chat:message', '--data', JSON.stringify({ chat: CHAT, text: `Line ${i} from the agent, long enough to take a row of its own.` }))
+    setup.push(['append', '--page', 'goldens', '--type', 'chat:message', '--data', JSON.stringify({ chat: CHAT, text: `Line ${i} from the agent, long enough to take a row of its own.` })])
+  proj.cliAll(setup)
   await page.setViewportSize({ width: 1000, height: 800 })
   await page.goto(proj.url('goldens'))
   await page.locator('.wp-toasts [data-toast=task-faster]').click()

@@ -58,6 +58,8 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
       from: 'cli',
     }) + '\n',
   )
+  // the page's clock, to move it on past the unread toast's delay
+  await page.clock.install()
   await page.goto(proj.url('p'))
   await page.waitForSelector('[data-chat=talk] textarea', { state: 'attached' })
   const awaiting = () =>
@@ -66,7 +68,9 @@ test('a message the page cannot show is not unread; a whole one is, and the toas
       return pages.find(p => p.page === 'p')!.awaiting
     })
   const toast = page.locator('[data-pill=unread]')
-  await still(1300) // past the unread toast's 1 s delay (src/client/page/waiting.ts)
+  // past the unread toast's 1 s delay (src/client/page/waiting.ts)
+  await page.clock.fastForward(1100)
+  await still()
   await becomes(() => toast.isHidden(), true, 'no toast for a message nothing shows')
   assert.equal(await awaiting(), 0, 'nor does the server count it')
 

@@ -3,8 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { hostRun } from '../../test/host-run.ts'
 import type { CommandContext, WpEvent } from '../../src/define.ts'
 import { progressAsTask } from '../../src/cli.ts'
 import { appendEvent, handOut, handledIds, readEvents } from '../../src/events.ts'
@@ -33,7 +32,6 @@ import {
 } from './state.ts'
 import { isQuestionName } from '../../src/status.ts'
 
-const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 const T0 = Date.parse('2026-12-01T12:00:00.000Z')
 const at = (min: number) => new Date(T0 + min * MINUTE).toISOString()
 let seq = 0
@@ -370,11 +368,7 @@ test('task: moving, ending or failing a task list without a plan exits 1 and wri
     )
   assert.equal(fs.existsSync(p.file), false, 'nothing written')
   // from the command line: exit 1
-  const run = spawnSync(process.execPath, [CLI, 'task', 'log', 'goldens', 'probe', 'starting'], {
-    cwd: p.dir,
-    encoding: 'utf8',
-    env: { ...process.env, WORKPAD_AGENT: 'agent-1' },
-  })
+  const run = hostRun(['task', 'log', 'goldens', 'probe', 'starting'], p.dir, { ...process.env, WORKPAD_AGENT: 'agent-1' })
   assert.equal(run.status, 1, run.stderr)
   assert.match(run.stderr, /has no plan/)
   assert.equal(fs.existsSync(p.file), false, 'nothing written')
@@ -382,11 +376,7 @@ test('task: moving, ending or failing a task list without a plan exits 1 and wri
 
 test('task move: gone; it exits 1, writes nothing and says task log', () => {
   const p = tempProject()
-  const run = spawnSync(process.execPath, [CLI, 'task', 'move', 'goldens', 'probe', 'starting'], {
-    cwd: p.dir,
-    encoding: 'utf8',
-    env: { ...process.env, WORKPAD_AGENT: 'agent-1' },
-  })
+  const run = hostRun(['task', 'move', 'goldens', 'probe', 'starting'], p.dir, { ...process.env, WORKPAD_AGENT: 'agent-1' })
   assert.equal(run.status, 1, run.stdout)
   assert.match(run.stderr, /`task move` is now `task log`: `workpad task log <page> <id> "<line>"`/)
   assert.equal(fs.existsSync(p.file), false, 'nothing written')
@@ -484,7 +474,7 @@ test('task: a nudge appended to the log by hand still counts toward the 15 min',
 test('workpad progress: gone; it exits 1 and says the task command it is now, nothing appended', () => {
   const p = tempProject()
   const run = (...args: string[]) =>
-    spawnSync(process.execPath, [CLI, 'progress', ...args], { cwd: p.dir, encoding: 'utf8', env: { ...process.env } })
+    hostRun(['progress', ...args], p.dir, { ...process.env })
   const moved = run('goldens', 'probe', '287/1413', 'captures 3 and 4')
   assert.equal(moved.status, 1, moved.stdout)
   assert.match(moved.stderr, /workpad task log goldens probe 287\/1413 "captures 3 and 4"/)

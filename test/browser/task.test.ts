@@ -13,7 +13,7 @@ import type { AddressInfo } from 'node:net'
 import type { Page } from 'playwright'
 import { createHub } from '../../src/hub.ts'
 import { appendEvent } from '../../src/events.ts'
-import { becomes, browser, project, still, until } from './project.ts'
+import { becomes, browser, onTheClock, project, still, until } from './project.ts'
 
 const SHOTS = process.env.TASK_SHOTS
 const shot = async (page: Page, name: string, selector?: string) => {
@@ -234,6 +234,8 @@ test(
       await b.close()
       await proj.close()
     })
+    // the page's clock, to move it on to the card's next look at the time (every 10 s)
+    await page.clock.install()
     await page.goto(proj.url('goldens'))
     const as = { WORKPAD_AGENT: 'agent-probe' }
     const plan = path.join(proj.dir, 'eta.md')
@@ -273,10 +275,8 @@ test(
 
     // past it: how far over, the corner and the bar orange
     proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'late', '--eta', '1s')
-    await until(
-      'past its ETA',
-      async () => (/^ETA \d\d:\d\d · \d+ (s|min) over$/.test(await meta.innerText()) ? true : null),
-      20000,
+    await onTheClock(page, 'past its ETA', async () =>
+      /^ETA \d\d:\d\d · \d+ (s|min) over$/.test(await meta.innerText()) ? true : null,
     )
     await becomes(() => colour('.wp-toast-meta', 'color'), 'rgb(194, 101, 10)')
     // only the ETA turns orange: the bar and the count keep their colours

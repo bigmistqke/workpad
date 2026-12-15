@@ -85,7 +85,8 @@ import { lastTurnEnd, turnStart } from './turns.ts'
 import { backlogText, talkedForms, talkedMark } from './agents.ts'
 import { line as taskLine, running as runningTasks } from '../plugins/task/state.ts'
 import { keepLocalImages, withImagePaths } from '../plugins/chat/uploads.ts'
-import { readStdin } from './stdin.ts'
+import { giveStdin, readStdin } from './stdin.ts'
+import { timer } from './timers.ts'
 import type { CheckedPage, CommandContext, Listener, PageStatus, Plugin, WpEvent } from './define.ts'
 
 /** The command line program (bin/workpad.ts) for this build: the server and its waits start it again. */
@@ -129,9 +130,10 @@ class Exit {
 
 /**
  * Run `workpad <args>`: its exit code, once it finished. In-process (no `io.exit`) the process's
- * console, environment and folder are the command's while it runs, for the plugins it loads print
- * and read them too, and they are put back after: one command at a time, and only one that finishes
- * without a callback exiting for it later (a wait); those run as a process.
+ * console, environment, folder and standard input (readStdin(), when `io.stdin` is given) are the
+ * command's while it runs, for the plugins it loads print and read them too, and they are put back
+ * after: one command at a time, and only one that finishes without a callback exiting for it later
+ * (a wait); those run as a process.
  */
 export async function run(args: string[], io: Io): Promise<number> {
   // typed as never-returning by its declaration, so that what follows a call is unreachable to tsc
@@ -141,7 +143,9 @@ export async function run(args: string[], io: Io): Promise<number> {
   }
   let exitCode = 0
   const own = !io.exit
-  const before = own ? { console: globalThis.console, env: process.env, cwd: process.cwd() } : null
+  const before = own
+    ? { console: globalThis.console, env: process.env, cwd: process.cwd(), stdin: giveStdin(io.stdin) }
+    : null
   if (own) {
     globalThis.console = new Console(io.stdout, io.stderr)
     process.env = { ...io.env }
@@ -159,6 +163,7 @@ export async function run(args: string[], io: Io): Promise<number> {
       globalThis.console = before.console
       process.env = before.env
       process.chdir(before.cwd)
+      giveStdin(before.stdin)
     }
   }
   return exitCode
@@ -431,7 +436,9 @@ Run \`workpad init\` in the folder that should become one.`)
       // whatever was connected follows it around
       const recorded = recordedPid(proj)
       if (recorded && recorded !== process.pid && alive(recorded)) {
-        for (let i = 0; i < 75; i++) {
+        // a look every 200 ms, as many as fit in its wait (timers.ts): each waits for an answer too
+        const looks = Math.ceil(timer('serverAnswer') / 200)
+        for (let i = 0; i < looks; i++) {
           await changes.next(200)
           const base = await running(proj)
           if (base) return base
@@ -1552,8 +1559,9 @@ token
             const secs = `${Math.round(timeout / 1000)} s`
             /** the first turn end after the ping, once seen: the one a pong would have come at */
             let ended: number | null = null
+            const poll = timer('pingPoll')
             for (;;) {
-              await new Promise(r => setTimeout(r, 1000))
+              await new Promise(r => setTimeout(r, poll))
               const channels = (await api('/api/wp/channels')) as { session: string | null; confirmed: boolean }[]
               if (channels.some(c => c.session === me && c.confirmed)) {
                 console.log(`confirmed: answers on your pages come to you now.${await covers()}`)

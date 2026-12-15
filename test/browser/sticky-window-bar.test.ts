@@ -141,8 +141,11 @@ test("a question's chat sticks its bar where the question's sticks, drawn over i
     await b.close()
     await proj.close()
   })
-  for (let i = 0; i < 12; i++)
-    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: `Message ${i + 1}, long enough to take a line or two in the chat's messages.` }))
+  proj.cliAll(
+    Array.from({ length: 12 }, (_, i) => [
+      'append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: `Message ${i + 1}, long enough to take a line or two in the chat's messages.` }),
+    ]),
+  )
   await page.setViewportSize({ width: 700, height: 700 })
   await page.goto(proj.url('p'))
   const chat = page.locator('.wp-chat-window[data-chat="q"]')
@@ -240,8 +243,11 @@ test("an answered question's chat, opened from its card, sticks its bar right un
     await b.close()
     await proj.close()
   })
-  for (let i = 0; i < 12; i++)
-    proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: `Message ${i + 1}, long enough to take a line or two in the chat's messages.` }))
+  proj.cliAll(
+    Array.from({ length: 12 }, (_, i) => [
+      'append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'q', text: `Message ${i + 1}, long enough to take a line or two in the chat's messages.` }),
+    ]),
+  )
   await page.goto(proj.url('p'))
   await page.check('form[name=q] input[value="one"]')
   await page.click('form[name=q] button.wp-primary')

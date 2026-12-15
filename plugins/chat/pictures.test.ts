@@ -4,15 +4,13 @@
 // keeps them, and a picture kept under its content's name before is never removed.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { hostRun } from '../../test/host-run.ts'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { appendEvent } from '../../src/events.ts'
 import { removable, storeUpload, uploadUrl } from './uploads.ts'
 
-const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 
 /** A 1×1 PNG. */
 const PNG = Buffer.from(
@@ -53,7 +51,7 @@ function project() {
   delete env.CLAUDE_CODE_SESSION_ID
   delete env.OPENCODE_SESSION_ID
   const run = (args: string[], input?: string) => {
-    const out = spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: 'utf8', env, input })
+    const out = hostRun(args, dir, env, input)
     assert.equal(out.status, 0, `workpad ${args.join(' ')}: ${out.stderr}`)
     return out.stdout
   }
@@ -69,8 +67,9 @@ function project() {
     } catch {
       /* none started */
     }
-    fs.rmSync(dir, { recursive: true, force: true })
-    fs.rmSync(home, { recursive: true, force: true })
+    // the server may still write as it stops: retry while the folder fills again
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
   return { run, kept, close, pTalk, pOther, rTalk }
 }

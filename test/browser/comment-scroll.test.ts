@@ -32,9 +32,9 @@ test('a thread scrolls its messages above a fixed reply box', { timeout: 90000 }
   )
   const comment = await until('the comment', () => proj.events().find(e => e.type === 'comments:new'))
   // its thread's birth, as the reader's page writes it with the comment (plugins/comments)
-  proj.cli('append', '--page', 'q', '--type', 'chat:new', '--data', JSON.stringify({ chat: `comment-${comment.id}`, source: 'comments', about: comment.id }))
-  for (let i = 0; i < 14; i++)
-    proj.cli(
+  proj.cliAll([
+    ['append', '--page', 'q', '--type', 'chat:new', '--data', JSON.stringify({ chat: `comment-${comment.id}`, source: 'comments', about: comment.id })],
+    ...Array.from({ length: 14 }, (_, i) => [
       'append',
       '--page',
       'q',
@@ -42,7 +42,8 @@ test('a thread scrolls its messages above a fixed reply box', { timeout: 90000 }
       'chat:message',
       '--data',
       JSON.stringify({ chat: `comment-${comment.id}`, text: `reply number ${i} with a few words to take some room` }),
-    )
+    ]),
+  ])
   await page.goto(proj.url('q'))
   await page.waitForSelector('.wp-comment-badge')
   await page.click('.wp-comment-badge')

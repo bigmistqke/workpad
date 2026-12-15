@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, until } from './project.ts'
+import { START, browser, project, until } from './project.ts'
 
 const CONFIG = `import { defineConfig, definePlugin, route, sse } from '@bigmistqke/workpad'
 export default defineConfig({
@@ -74,7 +74,7 @@ test(
     await until(
       'the first events before the stream ends',
       () => (child.output().split('\n').length > 2 ? child.output() : null),
-      15000,
+      START,
     )
     assert.equal(child.exitCode, null, 'still streaming')
     child.kill()

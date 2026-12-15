@@ -9,9 +9,10 @@
 // The whole suite runs when test/browser/project.ts, which every test uses, or the build changed.
 // `--list` prints the choice and runs nothing; other arguments go to node --test (say,
 // --test-name-pattern).
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { runBrowserTests } from './browser-pool.ts'
 
 const root = path.dirname(path.dirname(new URL(import.meta.url).pathname))
 const git = (...args: string[]) =>
@@ -34,19 +35,17 @@ const tests = fs
   .readdirSync(dir)
   .filter(f => f.endsWith('.test.ts'))
   .sort()
-const flags = ['--test', '--test-force-exit', '--test-concurrency=4']
 const list = process.argv.includes('--list')
-const run = (files: string[]) => {
+// the slowest first, several at a time, as npm run test:browser
+const run = async (files: string[]) => {
   if (list) process.exit(0)
-  const args = process.argv.slice(2)
-  const r = spawnSync(process.execPath, [...flags, ...files, ...args], { cwd: root, stdio: 'inherit' })
-  process.exit(r.status ?? 1)
+  process.exit(await runBrowserTests(files, process.argv.slice(2)))
 }
 
 const everything = changed.filter(f => EVERYTHING.has(f))
 if (everything.length) {
   console.log(`test:browser:changed: the whole suite: ${everything.join(', ')} changed, which every browser test uses`)
-  run(tests.map(t => path.join('test', 'browser', t)))
+  await run(tests.map(t => path.join('test', 'browser', t)))
 }
 
 const why = new Map<string, string[]>()
@@ -82,4 +81,4 @@ if (!why.size) {
   process.exit(0)
 }
 for (const [test, reasons] of why) console.log(`  ${test}: ${reasons.join('; ')}`)
-run([...why.keys()].map(t => path.join('test', 'browser', t)))
+await run([...why.keys()].map(t => path.join('test', 'browser', t)))

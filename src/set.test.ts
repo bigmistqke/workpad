@@ -1,11 +1,10 @@
 // `workpad set`: a page's block replaced by its anchor, the rest of the page byte for byte as it was.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { hostRun } from '../test/host-run.ts'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import {
   addBlock,
   answeredText,
@@ -24,7 +23,6 @@ import {
 import { appendEvent } from './events.ts'
 import type { WpEvent } from './define.ts'
 
-const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 
 const PAGE = `# Plan
 
@@ -132,7 +130,7 @@ function project() {
   delete env.CLAUDE_CODE_SESSION_ID
   delete env.OPENCODE_SESSION_ID
   const run = (args: string[], input?: string) =>
-    spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: 'utf8', env, input })
+    hostRun(args, dir, env, input)
   const close = () => {
     fs.rmSync(dir, { recursive: true, force: true })
     fs.rmSync(home, { recursive: true, force: true })

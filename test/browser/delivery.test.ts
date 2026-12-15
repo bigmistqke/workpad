@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { becomes, browser, project, until } from './project.ts'
+import { START, becomes, browser, onTheClock, project, until } from './project.ts'
 
 const PAGE = `# Delivery
 
@@ -75,7 +75,7 @@ test(
     const as = { WORKPAD_AGENT: 'helper-1', CLAUDE_CODE_SESSION_ID: '' }
     proj.cliWith(as, 'agent', 'name', 'Helper')
     const wait = proj.spawnWith(as, 'listen', '--wait', '--page', 'q')
-    await until('the wait got them', () => wait.output())
+    await until('the wait got them', () => wait.output(), START)
     await until('the folded form says who received it', () =>
       page.evaluate(
         () => document.querySelector('.wp-folded-how')?.textContent === 'received by Helper' || null,
@@ -167,7 +167,7 @@ test(
 
     // an agent receives it after all: no longer late, no longer counted
     const wait = proj.spawn('listen', '--wait', '--page', 'q')
-    await until('the wait got it', () => wait.output())
+    await until('the wait got it', () => wait.output(), START)
     await until('received', async () => (await page.$('form[name=pick][data-wp-received]')) || null)
     await toast.waitFor({ state: 'hidden' })
     assert.deepEqual(errors, [])
@@ -191,14 +191,14 @@ test('a send the server took but whose answer was lost is retried, and appended 
     }
     return route.continue()
   })
+  // the page's clock, to move it on past the wait before the retry
+  await page.clock.install()
   await page.goto(proj.url('q'))
   await page.waitForSelector('form[name=pick][data-wp-open]')
   await page.check('input[value=Pears]')
   await page.click('form[name=pick] button')
-  await until(
-    'sent after a retry',
-    async () => (await page.getAttribute('form[name=pick]', 'data-wp-state')) === 'sent' || null,
-    15000,
+  await onTheClock(page, 'sent after a retry', async () =>
+    (await page.getAttribute('form[name=pick]', 'data-wp-state')) === 'sent' || null,
   )
   assert.ok(tries >= 2, 'it was sent again')
   assert.equal(proj.events().filter(e => e.type === 'pick').length, 1, 'one answer in the log')
@@ -225,18 +225,16 @@ test(
       tries++
       return route.fulfill({ status: 503, body: 'busy' })
     })
-    // the page's timers on a clock that runs as ever, but that the test can move on: the toast's
-    // 7 s below are skipped rather than waited out
+    // the page's timers on a clock that runs as ever, but that the test can move on: the retries'
+    // waits and the toast's 7 s below are skipped rather than waited out
     await page.clock.install()
     await page.goto(proj.url('q'))
     await page.waitForSelector('form[name=pick][data-wp-open]')
     await page.check('input[value=Apples]')
     await page.click('form[name=pick] button')
     await becomes(() => page.textContent('form[name=pick] button'), 'Sending…')
-    await until(
-      'given up',
-      async () => (await page.getAttribute('form[name=pick]', 'data-wp-state')) === 'failed' || null,
-      20000,
+    await onTheClock(page, 'given up', async () =>
+      (await page.getAttribute('form[name=pick]', 'data-wp-state')) === 'failed' || null,
     )
     assert.ok(tries > 1, 'tried more than once')
     await becomes(() => page.textContent('form[name=pick] button'), 'Try again')
@@ -248,7 +246,7 @@ test(
     await page.fill('section[data-chat=talk] textarea', 'lost?')
     await page.click('section[data-chat=talk] .wp-chat-input button')
     const toast = page.locator('[data-toast=chat-failed]')
-    await toast.waitFor({ state: 'visible', timeout: 20000 })
+    await onTheClock(page, 'the toast', () => toast.isVisible().then(v => v || null))
     await becomes(() => page.inputValue('section[data-chat=talk] textarea'), 'lost?')
     const details = toast.locator('.wp-toast-details')
     await becomes(() => details.isVisible(), false)

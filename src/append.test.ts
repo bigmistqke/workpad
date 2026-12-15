@@ -2,13 +2,11 @@
 // chat reply's markdown as its text, so none of it passes through the shell's quoting.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { hostRun } from '../test/host-run.ts'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
-const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 
 /** A project in a temporary folder, and the command line run in it. */
 function project() {
@@ -19,7 +17,7 @@ function project() {
   delete env.CLAUDE_CODE_SESSION_ID
   delete env.OPENCODE_SESSION_ID
   const run = (args: string[], input?: string) =>
-    spawnSync(process.execPath, [CLI, ...args], { cwd: dir, encoding: 'utf8', env, input })
+    hostRun(args, dir, env, input)
   const close = () => {
     // a chat message is checked as it renders, by the project's server, which the first one starts
     try {
@@ -27,8 +25,9 @@ function project() {
     } catch {
       /* none started */
     }
-    fs.rmSync(dir, { recursive: true, force: true })
-    fs.rmSync(home, { recursive: true, force: true })
+    // the server may still write as it stops: retry while the folder fills again
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
   /** The event a command named by its id (`appended <id>`), as the log has it. */
   const logged = (stdout: string) => {

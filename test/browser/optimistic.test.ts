@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { becomes, browser, project, until } from './project.ts'
+import { becomes, browser, onTheClock, project, until } from './project.ts'
 
 const PAGE = `# Test
 
@@ -65,6 +65,8 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
     await held
     return route.continue()
   })
+  // the page's clock, to move it on past the label's few seconds and the send's retries
+  await page.clock.install()
   await page.goto(proj.url('q'))
   await page.waitForSelector('form[name=pick][data-wp-open]')
   await page.check('input[value=Pears]')
@@ -97,7 +99,7 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   await becomes(async () => (await form()).outline, () => color('--wp-sending'), 'pending: grey')
   await becomes(async () => (await form()).word, '"● waiting for an agent"')
   // then the button is itself again
-  await until('its own label', async () => ((await form()).button === 'Send' && !(await form()).send) || null)
+  await onTheClock(page, 'its own label', async () => ((await form()).button === 'Send' && !(await form()).send) || null)
   assert.equal(log().match(/Pears/g)?.length, 1, 'appended once')
 
   // a server that never takes it: shown at once, then taken back
@@ -106,7 +108,7 @@ test('a slow send shows at once as sending, then sent; one that fails is taken b
   await page.check('input[value=Apples]')
   await page.click('form[name=pick] button')
   await becomes(async () => (await form()).state, 'sending')
-  await until('failed', async () => (await form()).state === 'failed' || null, 20000)
+  await onTheClock(page, 'failed', async () => (await form()).state === 'failed' || null)
   await becomes(async () => (await form()).button, 'Try again')
   await becomes(async () => (await form()).send, 'failed')
   await becomes(async () => (await form()).pending, true, 'back to the answer the server has')

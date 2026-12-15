@@ -8,6 +8,10 @@ import { becomes, browser, folded, project, scrollList, steady, still, until } f
 
 const say = (proj: Awaited<ReturnType<typeof project>>, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+/** The agent's messages `texts` in `chat`, in one go (cliAll). */
+const sayAll = (proj: Awaited<ReturnType<typeof project>>, chat: string, texts: string[]) =>
+  proj.loggedAll(proj.cliAll(texts.map(text => ['append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])))
+const numbered = (n: number, text: (i: number) => string) => Array.from({ length: n }, (_, i) => text(i))
 
 test(
   'a chat on the page is a glimpse: no scrollbar, the wheel goes to the page, a press does nothing',
@@ -22,7 +26,7 @@ test(
       await b.close()
       await proj.close()
     })
-    for (let i = 0; i < 30; i++) say(proj, 'talk', `Message ${i}: a line of talk from the agent.`)
+    sayAll(proj, 'talk', numbered(30, i => `Message ${i}: a line of talk from the agent.`))
     await page.setViewportSize({ width: 1000, height: 1000 })
     await page.goto(proj.url('p'))
     const win = page.locator('.wp-chat-window[data-chat=talk]')
@@ -103,7 +107,7 @@ test('a chat folded and unfolded shows its messages where they were', { timeout:
     await b.close()
     await proj.close()
   })
-  for (let i = 0; i < 30; i++) say(proj, 'talk', `Message ${i}: a line of talk from the agent.`)
+  sayAll(proj, 'talk', numbered(30, i => `Message ${i}: a line of talk from the agent.`))
   await page.setViewportSize({ width: 1000, height: 1000 })
   await page.goto(proj.url('p'))
   const win = page.locator('.wp-chat-window[data-chat=talk]')
@@ -173,7 +177,7 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
     await b.close()
     await proj.close()
   })
-  for (let i = 0; i < 30; i++) say(proj, 'talk', `Message ${i}: a line of talk from the agent.`)
+  sayAll(proj, 'talk', numbered(30, i => `Message ${i}: a line of talk from the agent.`))
   await page.setViewportSize({ width: 1000, height: 1000 })
   await page.goto(proj.url('p'))
   const win = page.locator('.wp-chat-window[data-chat=talk]')
@@ -222,6 +226,8 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   const box2 = (await scroller.boundingBox())!
   await page.mouse.move(box2.x + box2.width / 2, box2.y + 10)
   const y1 = await page.evaluate(() => scrollY)
+  // a new gesture, after a pause: within the plain wheel's, it would go on to the page
+  await page.waitForTimeout(160)
   await page.keyboard.down('Alt')
   await page.mouse.wheel(0, -200)
   await until('the list scrolled up', async () => ((await top()) < list0 - 100 ? true : null))
@@ -237,13 +243,30 @@ test('Alt + wheel over a capped chat scrolls its list; a plain wheel scrolls the
   const box3 = (await scroller.boundingBox())!
   await page.mouse.move(box3.x + box3.width / 2, box3.y + 10)
   const y2 = await page.evaluate(() => scrollY)
+  // The wheels of one gesture come 16 ms apart, each stamped with the time it came at: the page
+  // tells one gesture from the next by those (a wheel within 120 ms of the last is the same one).
+  // Sent one by one, each after the last's round trip, a loaded machine spaced them further apart
+  // than a trackpad does, and a pause in the momentum made a new gesture of the rest.
+  const cdp = await page.context().newCDPSession(page)
+  const [wx, wy] = [box3.x + box3.width / 2, box3.y + 10]
+  const at = Date.now()
+  const wheel = (deltaY: number, ms: number, alt = false) =>
+    cdp.send('Input.dispatchMouseEvent', {
+      type: 'mouseWheel',
+      x: wx,
+      y: wy,
+      deltaX: 0,
+      deltaY,
+      modifiers: alt ? 1 : 0,
+      timestamp: (at + ms) / 1000,
+    })
   await page.keyboard.down('Alt')
-  await page.mouse.wheel(0, -60)
+  await wheel(-60, 0, true)
   await page.keyboard.up('Alt')
   const mid = await top()
   const t0 = Date.now()
   // momentum, without Alt: it may start faster than the hand ended, then slows
-  for (const d of [-90, -50, -40, -30, -20]) await page.mouse.wheel(0, d)
+  for (const [i, d] of [-90, -50, -40, -30, -20].entries()) await wheel(d, 16 * (i + 1))
   await page.waitForTimeout(50)
   const end = await top()
   assert.ok(end < mid - 60, `the momentum after Alt scrolled the list ${JSON.stringify({ mid, end, ms: Date.now() - t0 })}`)
@@ -277,7 +300,7 @@ test('a press on a chat background does nothing; no scroll hint without more mes
     await b.close()
     await proj.close()
   })
-  for (let i = 0; i < 3; i++) say(proj, 'talk', `Message ${i}.`)
+  sayAll(proj, 'talk', numbered(3, i => `Message ${i}.`))
   await page.setViewportSize({ width: 1000, height: 900 })
   await page.goto(proj.url('p'))
   const win = page.locator('.wp-chat-window[data-chat=talk]')

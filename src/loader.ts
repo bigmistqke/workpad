@@ -13,6 +13,7 @@ import { inPublic, publicDirOf } from './public.ts'
 import { checkRoles, type Roles } from './roles.ts'
 import type { BuildConfig, Config, EventAnchor, Plugin } from './define.ts'
 import type { Project } from './config.ts'
+import { timer } from './timers.ts'
 
 /** A config as loaded: what went wrong is in `errors`. */
 export interface LoadedConfig {
@@ -149,12 +150,6 @@ function checkPlugin(e: Plugin, where: string | null) {
  * line, which only needs the plugins (their commands, the session, their events).
  */
 /**
- * How long a config that failed to load is kept before it is tried again: what failed may lie
- * outside its file (a package installed, a link made), and no change to the file would reload it.
- */
-const RETRY_FAILED_MS = 5000
-
-/**
  * `files`: which of its own files the project serves when its config doesn't say (a machine config's
  * entry can say it for all of its projects; see EntryConfig).
  */
@@ -248,7 +243,9 @@ export function createConfigLoader(
   }
 
   function config(): Promise<LoadedConfig> {
-    if (failedAt !== null && Date.now() - failedAt > RETRY_FAILED_MS) cached = null
+    // a failed config is tried again after a while: what failed may lie outside its file (a package
+    // installed, a link made), and no change to the file would reload it
+    if (failedAt !== null && Date.now() - failedAt > timer('configRetry')) cached = null
     cached ??= load().then(
       value => {
         failedAt = null

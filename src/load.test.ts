@@ -45,11 +45,14 @@ test('a config that failed for a reason outside its file is tried again, without
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-retry-'))
   fs.mkdirSync(path.join(dir, '.workpad'))
   fs.writeFileSync(path.join(dir, '.workpad', 'config.ts'), "import extra from './extra.ts'\nexport default { style: extra }\n")
+  // the retry wait (a few seconds in the product) set to 300 ms, as the browser tests set the waits
+  process.env.WORKPAD_TIMERS = 'configRetry=300'
   const loader = createConfigLoader(project(dir)!, { pages: false })
   assert.equal((await loader.config()).errors.length, 1, 'its import is missing')
   // the missing piece appears; the config file stays as it was
   fs.writeFileSync(path.join(dir, '.workpad', 'extra.ts'), "export default ''\n")
   assert.equal((await loader.config()).errors.length, 1, 'not tried again at once')
-  await new Promise(r => setTimeout(r, 5200))
-  assert.deepEqual((await loader.config()).errors, [], 'tried again a few seconds later, and it loads')
+  await new Promise(r => setTimeout(r, 350))
+  assert.deepEqual((await loader.config()).errors, [], 'tried again a while later, and it loads')
+  delete process.env.WORKPAD_TIMERS
 })

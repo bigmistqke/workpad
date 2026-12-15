@@ -3,6 +3,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import fs from 'node:fs'
+import net from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
 import { becomes, browser, project, until } from './project.ts'
 
 const CONFIG = `import { defineConfig } from '@bigmistqke/workpad'
@@ -19,9 +23,31 @@ const hasPty = (() => {
   }
 })()
 
+/**
+ * Why the terminal can't run here, if it can't: no node-pty, or no Unix socket to listen on. The
+ * terminal's host listens on one in the project's folder (plugins/terminal/server.ts, hostSocket),
+ * and a sandbox (Agent Safehouse, on macOS's sandbox-exec) refuses that bind (EPERM), so the host
+ * never starts. Tried once, where a test's project folder is (os.tmpdir()).
+ */
+const cannot: string | false = await (async () => {
+  if (!hasPty) return 'node-pty is not installed'
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-sock-'))
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const server = net.createServer().on('error', reject)
+      server.listen(path.join(dir, 's.sock'), () => server.close(() => resolve()))
+    })
+    return false
+  } catch (err) {
+    return `no Unix socket can be listened on here (${(err as NodeJS.ErrnoException).code}): a sandbox`
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})()
+
 test(
   'terminal: a program, the shell, tabs, reload, close, exit',
-  { timeout: 90000, skip: !hasPty && 'node-pty is not installed' },
+  { timeout: 90000, skip: cannot },
   async t => {
     const proj = await project({
       config: CONFIG,
@@ -121,7 +147,7 @@ test(
 
 test(
   'terminal: two windows of different widths, the one in use decides the size',
-  { timeout: 90000, skip: !hasPty && 'node-pty is not installed' },
+  { timeout: 90000, skip: cannot },
   async t => {
     const proj = await project({ config: CONFIG, pages: { q: '# Test\n' } })
     const { browser: b, page: narrow, errors, newPage } = await browser()
@@ -185,7 +211,7 @@ test(
 
 test(
   'terminal: a program in a tab opens a page where its drawer is',
-  { timeout: 60000, skip: !hasPty && 'node-pty is not installed' },
+  { timeout: 60000, skip: cannot },
   async t => {
     const proj = await project({ config: CONFIG, pages: { q: '# Q\n', other: '# Other page\n' } })
     const { browser: b, page, errors } = await browser()

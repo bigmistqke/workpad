@@ -12,6 +12,10 @@ import { becomes, browser, project, until, type Project } from './project.ts'
 
 const say = (proj: Project, page: string, chat: string, text: string) =>
   proj.logged(proj.cli('append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+/** The agent's messages `texts` in `chat`, in one go (cliAll). */
+const sayAll = (proj: Project, page: string, chat: string, texts: string[]) =>
+  proj.loggedAll(proj.cliAll(texts.map(text => ['append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])))
+const numbered = (n: number, text: (i: number) => string) => Array.from({ length: n }, (_, i) => text(i))
 
 const DOCKED = '.wp-chat-window[data-wp-docked]:popover-open'
 
@@ -198,7 +202,8 @@ test(
   },
 )
 
-test('☰ opens above the docked window; its toasts stand above it', { timeout: 60000 }, async t => {
+// ☰ opened takes the window out of the dock (dock-any.test.ts), so nothing is docked to draw above
+test('the toasts stand above the docked window', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: '# P\n\n## A section\n\n:::chat{name=talk}\n:::\n' } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
@@ -213,22 +218,6 @@ test('☰ opens above the docked window; its toasts stand above it', { timeout: 
     const v = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--wp-dock-top'))
     return parseFloat(v) >= 700 - top - 1 || null
   })
-  await page.locator('#wp-bar .wp-bar-menu').click()
-  const outline = page.locator('.wp-outline')
-  await outline.waitFor({ state: 'visible' })
-  const over = await page.evaluate(() => {
-    const o = document.querySelector('.wp-outline')!.getBoundingClientRect()
-    const d = document.querySelector('[data-wp-docked]')!.getBoundingClientRect()
-    const x = Math.max(o.left, d.left) + 10
-    const y = Math.max(o.top, d.top) + 10
-    const overlap = x < Math.min(o.right, d.right) && y < Math.min(o.bottom, d.bottom)
-    return { overlap, hit: !!document.elementFromPoint(x, y)?.closest('.wp-outline') }
-  })
-  assert.ok(over.overlap, 'they overlap')
-  assert.ok(over.hit, '☰ drawn above the docked window')
-  await page.keyboard.press('Escape')
-  await outline.waitFor({ state: 'hidden' })
-  await becomes(async () => (await drawn(page)).ok, true, 'Esc closed ☰, not the dock')
   assert.deepEqual(errors, [])
 })
 
@@ -241,7 +230,7 @@ for (const height of ['auto', 'stretch', '300'])
       await b.close()
       await proj.close()
     })
-    for (let i = 0; i < 30; i++) say(proj, 'p', 'talk', `Message ${i}: ${'some words of talk. '.repeat(4)}`)
+    sayAll(proj, 'p', 'talk', numbered(30, i => `Message ${i}: ${'some words of talk. '.repeat(4)}`))
     await open(proj, page, 'p', 'talk')
     await until('drawn', async () => ((await drawn(page)).ok ? true : null))
     const list = page.locator(`${DOCKED} .wp-chat-messages`)
@@ -268,7 +257,7 @@ test("a docked chat's messages have no fade at their top: what sticks there read
     await b.close()
     await proj.close()
   })
-  for (let i = 0; i < 20; i++) say(proj, 'p', 'long', `Message ${i + 1}, long enough to fill a line of the docked chat.`)
+  sayAll(proj, 'p', 'long', numbered(20, i => `Message ${i + 1}, long enough to fill a line of the docked chat.`))
   await open(proj, page, 'p', 'long')
   const messages = page.locator(`${DOCKED} .wp-chat-messages`)
   // scrolled to the newest: there is more above

@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { shimSource } from '../../plugins/opencode/shim.ts'
-import { project, until, type Project } from './project.ts'
+import { project, still, until, type Project } from './project.ts'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 const CONFIG = `import opencode from '@bigmistqke/workpad/opencode'\nexport default { plugins: [opencode()], roles: { solo: { hears: 'own' } } }\n`
@@ -55,7 +55,13 @@ test(
   { timeout: 60000 },
   async t => {
     const proj = await project({ config: CONFIG })
+    // the plugin runs in this process, which runs other test files after this one
+    const port = process.env.WORKPAD_PORT
     process.env.WORKPAD_PORT = new URL(proj.url('')).port
+    t.after(() => {
+      if (port === undefined) delete process.env.WORKPAD_PORT
+      else process.env.WORKPAD_PORT = port
+    })
     const oc = await loaded(proj)
     t.after(() => proj.close())
 
@@ -84,7 +90,11 @@ test(
     // while the session works, an answer waits; at its end, it comes in as one message
     answer(proj.dir, 'theirs', 'b1')
     answer(proj.dir, 'mine', 'a1')
-    await new Promise(r => setTimeout(r, 3000)) // the channel listens on the page once confirmed
+    // the channel listens on the page once confirmed; what it gets it would have said by now
+    await until('the channel listens on the page', async () =>
+      ((await (await fetch(proj.url('api/wp/listeners?page=mine'))).json()) as unknown[]).length ? true : null,
+    )
+    await still(1500)
     assert.equal(oc.prompts.length, 1, 'nothing while the session is busy')
     await oc.idle('s1')
     const brought = await until('the answer brought in', () => oc.prompts[1])

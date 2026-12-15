@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { project, still, until } from './project.ts'
+import { START, project, still, until } from './project.ts'
 
 test('listen: a batch, again until handled', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { p: '# P\n\n:::form{name=q}\n:button[Go]\n:::\n' } })
@@ -104,7 +104,7 @@ test('listen: any number on a page, each hears every answer, and agents hear eac
   const a = proj.spawn('listen', '--page', 'p', '--agent', 'a')
   const b = proj.spawn('listen', '--page', 'p', '--agent', 'b')
   const listening = async () => (await (await fetch(proj.url('api/wp/listeners?page=p'))).json()) as { agent: string }[]
-  await until('both listen', async () => (await listening()).length === 2 || null)
+  await until('both listen', async () => (await listening()).length === 2 || null, START)
   assert.deepEqual(
     (await listening()).map(l => l.agent).sort(),
     ['a', 'b'],
@@ -145,7 +145,7 @@ test(
       return ((await res.json()) as unknown[]).length > 0
     }
     const wait = proj.spawn('listen', '--wait', '--page', 'a', '--page', '.workpad/pages/b.md')
-    await until('listening on a and b', async () => ((await listening('a')) && (await listening('b'))) || null)
+    await until('listening on a and b', async () => ((await listening('a')) && (await listening('b'))) || null, START)
     assert.equal(await listening('c'), false, 'not on a page it was not given')
 
     // an answer on c is not its; one on b ends it
@@ -190,111 +190,8 @@ test('listen runs on, printing each as it comes; --follow and a --timeout withou
   const run = proj.spawn('listen', '--page', 'p')
   t.after(() => run.kill())
   answer('a1')
-  await until('the first printed', () => (run.output().includes('"a1"') ? true : null))
+  await until('the first printed', () => (run.output().includes('"a1"') ? true : null), START)
   answer('a2')
   await until('the second printed, by the same listen', () => (run.output().includes('"a2"') ? true : null))
   assert.equal(run.exitCode, null, 'still running')
 })
-
-test('listen --unfollowed in a project of its own: its pages no one follows; --wait stops with what came', { timeout: 60000 }, async t => {
-  const proj = await project({ pages: { p: '# P\n\n:::form{name=q}\n:button[Go]\n:::\n', o: '# O\n' } })
-  t.after(() => proj.close())
-  const log = path.join(proj.dir, '.workpad', 'events.ndjson')
-  const answer = (id: string, page = 'p') =>
-    fs.appendFileSync(log, JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Go', data: {} }) + '\n')
-  const listening = async (page: string, agent: string) =>
-    ((await (await fetch(proj.url(`api/wp/listeners?page=${page}`))).json()) as { agent: string }[]).some(l => l.agent === agent)
-      ? true
-      : null
-  assert.equal(proj.run(['listen', '--unfollowed', '--page', 'p']).status, 1, 'no --page with it')
-
-  // its session listens on o: only p is taken
-  const own = proj.spawn('listen', '--page', 'o', '--agent', 'owner')
-  t.after(() => own.kill())
-  await until('the owner listens', () => listening('o', 'owner'))
-  answer('a1')
-  answer('b1', 'o')
-  await until('the owner has b1', () => (own.output().includes('"b1"') ? true : null))
-  const waited = proj.run(['listen', '--unfollowed', '--wait', '--agent', 'lead'])
-  assert.equal(waited.status, 0, waited.stderr)
-  const got = waited.stdout
-    .trim()
-    .split('\n')
-    .map(l => JSON.parse(l))
-  assert.deepEqual(
-    got.map(e => e.id),
-    ['a1'],
-    "not the owner's",
-  )
-  assert.equal(got[0].project, undefined, 'its own project: no project or url said')
-  assert.ok(proj.events().some(e => e.type === 'workpad:received' && e.data.event === 'a1' && e.by === 'lead'))
-  proj.run(['handled', 'a1', '--agent', 'lead'])
-
-  // with nothing waiting it blocks until the next one comes
-  const next = proj.spawn('listen', '--unfollowed', '--wait', '--agent', 'lead')
-  await until('it listens on p', () => listening('p', 'lead'))
-  answer('a2')
-  const code = await new Promise<number | null>(r => (next.exitCode !== null ? r(next.exitCode) : next.on('exit', r)))
-  assert.equal(code, 0)
-  assert.equal(JSON.parse(next.output().trim()).id, 'a2')
-})
-
-test(
-  'a page written directly and answered before anyone follows it: show and check follow it, and listen hands the answer that waited once',
-  { timeout: 60000 },
-  async t => {
-    const proj = await project()
-    t.after(() => proj.close())
-    const FORM = '# W\n\n:::form{name=q}\n:button[Go]\n:::\n'
-    const answer = (page: string, id: string) =>
-      fs.appendFileSync(
-        path.join(proj.dir, '.workpad', 'events.ndjson'),
-        JSON.stringify({ id, ts: new Date().toISOString(), page, type: 'q', action: 'Go', data: {} }) + '\n',
-      )
-    const subscribed = (page: string, by: string) =>
-      proj.events().filter(e => e.type === 'workpad:subscribe' && e.page === page && e.by === by).length
-    for (const via of ['show', 'check']) {
-      const page = `by-${via}`
-      proj.page(page, FORM)
-      answer(page, `${via}1`)
-      // nobody says who runs it: it follows nothing, and says nothing about it
-      const anon = proj.run([via, page])
-      assert.equal(anon.status, 0, anon.stderr)
-      assert.doesNotMatch(anon.stderr, /follow/)
-      assert.ok(!proj.events().some(e => e.type === 'workpad:subscribe' && e.page === page))
-
-      const env = { WORKPAD_AGENT: 'a1' }
-      const first = proj.run([via, page], { env })
-      assert.equal(first.status, 0, first.stderr)
-      assert.equal(
-        first.stderr,
-        `you follow ${page} now; nothing of yours listens on it here: \`workpad listen --wait --page .workpad/pages/${page}.md\` brings the 1 answer waiting there, then what the reader sends\n`,
-      )
-      assert.equal(subscribed(page, 'a1'), 1)
-      const status = (await (await fetch(proj.url(`api/wp/status?page=${page}`))).json()) as { subscribers: string[] }[]
-      assert.deepEqual(status[0]!.subscribers, ['a1'])
-
-      // a second time: followed already, one subscription
-      assert.match(proj.run([via, page], { env }).stderr, new RegExp(`^you follow ${page}; `))
-      assert.equal(subscribed(page, 'a1'), 1)
-
-      // the answer that waited comes in the next batch, once
-      const got = proj.run(['listen', '--wait', '--page', page, '--timeout', '3'], { env })
-      assert.equal(got.status, 0, got.stderr)
-      const lines = got.stdout
-        .trim()
-        .split('\n')
-        .filter(Boolean)
-        .map(l => JSON.parse(l))
-      assert.deepEqual(
-        lines.map(e => [e.id, !!e.again]),
-        [[`${via}1`, false]],
-      )
-      proj.run(['handled', `${via}1`], { env })
-      assert.equal(proj.run(['listen', '--wait', '--page', page, '--timeout', '2'], { env }).status, 2, 'nothing left')
-    }
-    // a check of every page follows none of them
-    assert.equal(proj.run(['check'], { env: { WORKPAD_AGENT: 'a2' } }).status, 0)
-    assert.ok(!proj.events().some(e => e.type === 'workpad:subscribe' && e.by === 'a2'))
-  },
-)

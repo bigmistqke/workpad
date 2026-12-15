@@ -46,6 +46,71 @@ export async function start(project: Project): Promise<number> {
     console.log(`workpad: ${project.name} is already served by pid ${recorded}, which doesn't answer yet`)
     process.exit(0)
   }
+  // its own port taken: by a server of this project started at the same moment, which serves it
+  // then; else by something else, and this one moves
+  const serving = await serveProject(project, portCandidates(project), async taken => {
+    if (!(await servesProject(taken, project.dir))) return
+    console.log(`workpad: ${project.name} is already served at http://localhost:${taken}`)
+    process.exit(0)
+  })
+  if (serving) {
+    const { port } = serving
+    watchStalls()
+    // gone: the record keeps the port, without a process, so the next server knows its port even
+    // where the claims (ports.ts) can't be kept
+    process.on('exit', serving.unrecord)
+    // one server per project: should another have started at the same moment, whichever one
+    // server.json names last stays, and the others leave (their clients reconnect to it)
+    const yieldToOther = async () => {
+      if (await runningServer(project, { except: process.pid })) {
+        console.log('workpad: another server of this project took over')
+        process.exit(0)
+      }
+      holdPort(port, project.wp)
+    }
+    setTimeout(yieldToOther, 1500).unref()
+    setInterval(yieldToOther, 30000).unref()
+    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit(0))
+    console.log(`workpad: ${project.name} (${project.dir}) at ${serverUrl(null) ?? `http://localhost:${port}`}`)
+    return port
+  }
+  throw new Error(`no free port from ${DEFAULT_PORT} to ${DEFAULT_PORT + 50} that no other project has`)
+}
+
+/**
+ * The ports a project's server tries, in order: its own (see ports.ts), else the one it had last
+ * time unless another has it since, else `first` and the 50 after it.
+ */
+export function portCandidates(project: Project, first = DEFAULT_PORT): number[] {
+  return [
+    ...new Set(
+      [ownedPorts(project.wp)[0], recordedPort(project), first, ...Array.from({ length: 50 }, (_, i) => first + 1 + i)].filter(
+        (p): p is number => !!p,
+      ),
+    ),
+  ]
+}
+
+/** A project's server listening, as serveProject leaves it. */
+export interface Serving {
+  port: number
+  /** take this process out of server.json, keeping the port there for the next server */
+  unrecord(): void
+  /** stop serving: its watches and connections closed, its port let go, and unrecord() */
+  close(): Promise<void>
+}
+
+/**
+ * A project's server, listening on the first of `candidates` that is free and nobody else's
+ * (listenOwn), and recorded in its server.json, where the command line finds it; null when none
+ * is. What start() runs in a process of its own; a browser test file runs its tests' servers this
+ * way, many in one process (test/browser/server-host.ts).
+ */
+export async function serveProject(
+  project: Project,
+  candidates: number[],
+  ownTaken?: (port: number) => Promise<void>,
+): Promise<Serving | null> {
   fs.mkdirSync(project.pagesDir, { recursive: true })
   const machine = readMachineConfig()
   const host = listenHost(machine)
@@ -58,65 +123,38 @@ export async function start(project: Project): Promise<number> {
     void wp.handle(req, res)
   })
   server.on('upgrade', (req, conn, head) => wp.upgrade(req, conn, head))
-  // its own port (see ports.ts), else the one it had last time unless another has it since, else the
-  // first free one that is nobody's
   const owner = project.wp
-  const candidates = [
-    ...new Set(
-      [
-        ownedPorts(owner)[0],
-        recordedPort(project),
-        DEFAULT_PORT,
-        ...Array.from({ length: 50 }, (_, i) => DEFAULT_PORT + 1 + i),
-      ].filter((p): p is number => !!p),
-    ),
-  ]
-  // its own port taken: by a server of this project started at the same moment, which serves it
-  // then; else by something else, and this one moves
-  const port = await listenOwn(server, candidates, host, owner, async taken => {
-    if (!(await servesProject(taken, project.dir))) return
-    console.log(`workpad: ${project.name} is already served at http://localhost:${taken}`)
-    process.exit(0)
-  })
-  if (port) {
-    fs.writeFileSync(
-      project.serverFile,
-      JSON.stringify({ port, pid: process.pid, ...(url && { url }) }, null, 2) + '\n',
-    )
-    // listening: from now on its stalls, slow requests and socket errors go to its log
-    watchServer(server)
-    watchStalls()
-    // the command that started this server waits for it; others can now find it
-    try {
-      fs.unlinkSync(path.join(project.wp, 'server.lock'))
-    } catch {}
-    // gone: the record keeps the port, without a process, so the next server knows its port even
-    // where the claims (ports.ts) can't be kept
-    const cleanup = () => {
-      try {
-        const record = JSON.parse(fs.readFileSync(project.serverFile, 'utf8'))
-        if (record.pid !== process.pid) return
-        delete record.pid
-        fs.writeFileSync(project.serverFile, JSON.stringify(record, null, 2) + '\n')
-      } catch {}
-    }
-    process.on('exit', cleanup)
-    // one server per project: should another have started at the same moment, whichever one
-    // server.json names last stays, and the others leave (their clients reconnect to it)
-    const yieldToOther = async () => {
-      if (await runningServer(project, { except: process.pid })) {
-        console.log('workpad: another server of this project took over')
-        process.exit(0)
-      }
-      holdPort(port, owner)
-    }
-    setTimeout(yieldToOther, 1500).unref()
-    setInterval(yieldToOther, 30000).unref()
-    for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit(0))
-    console.log(`workpad: ${project.name} (${project.dir}) at ${url ?? `http://localhost:${port}`}`)
-    return port
+  const port = await listenOwn(server, candidates, host, owner, ownTaken)
+  if (!port) {
+    wp.close()
+    return null
   }
-  throw new Error(`no free port from ${DEFAULT_PORT} to ${DEFAULT_PORT + 50} that no other project has`)
+  fs.writeFileSync(project.serverFile, JSON.stringify({ port, pid: process.pid, ...(url && { url }) }, null, 2) + '\n')
+  // listening: from now on its slow requests and socket errors go to its log
+  watchServer(server)
+  // the command that started this server waits for it; others can now find it
+  try {
+    fs.unlinkSync(path.join(project.wp, 'server.lock'))
+  } catch {}
+  const unrecord = () => {
+    try {
+      const record = JSON.parse(fs.readFileSync(project.serverFile, 'utf8'))
+      if (record.pid !== process.pid) return
+      delete record.pid
+      fs.writeFileSync(project.serverFile, JSON.stringify(record, null, 2) + '\n')
+    } catch {}
+  }
+  return {
+    port,
+    unrecord,
+    async close() {
+      wp.close()
+      server.closeAllConnections()
+      await new Promise(r => server.close(r))
+      releasePort(port, owner)
+      unrecord()
+    },
+  }
 }
 
 /**

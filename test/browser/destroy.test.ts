@@ -4,7 +4,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { browser, project, still, until } from './project.ts'
+import { START, browser, project, still, until } from './project.ts'
 
 const FORM = (name: string) => `:::form{name=${name}}\n:text[Why]{name=why}\n:::\n`
 
@@ -30,6 +30,10 @@ test(
       await page.click(`form[name=${q}] button`)
       await page.waitForSelector(`form[name=${q}][data-wp-state=sent]`)
     }
+    // a process started: it may take START to read the log. Both answers handed out before the
+    // agent's reply below, which handles the one on temp: a watch that read the log after it would
+    // not hand that one out
+    await until('the watch had both answers', () => (watch.output().match(/\n/g) ?? []).length === 2 || null, START)
     proj.cli(
       'append',
       '--page',
@@ -39,7 +43,6 @@ test(
       '--data',
       JSON.stringify({ chat: 'quick', text: 'noted' }),
     )
-    await until('the watch had both answers', () => (watch.output().match(/\n/g) ?? []).length === 2 || null)
     // the open tab reads the agent's message (its form finished, its chat opened under it from the
     // form's chat bar): that, too, is an event of the page, before it closes
     await page.locator('form[name=quick][data-wp-folded] .wp-folded-chat-open').click()

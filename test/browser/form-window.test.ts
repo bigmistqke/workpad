@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { becomes, browser, project, until, type Project } from './project.ts'
+import { START, becomes, browser, project, until, type Project } from './project.ts'
 
 const SHOTS = process.env.WORKPAD_SHOTS
 
@@ -184,7 +184,7 @@ test('form window: its bar holds the title and the state; chats are bands across
 
   // an agent takes it: folded, its bar, the answer, a bar for each chat
   const wait = proj.spawn('listen', '--page', 'w')
-  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=w'))).json()).length === 1 || null)
+  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=w'))).json()).length === 1 || null, START)
   await proj.handle('logger')
   await page.waitForSelector('form[name=logger][data-wp-folded] .wp-folded')
   const box = form.locator('.wp-folded')

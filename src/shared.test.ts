@@ -9,6 +9,7 @@ import path from 'node:path'
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { VERSION } from './package.ts'
+import { hostRun } from '../test/host-run.ts'
 
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 const PAGE = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n`
@@ -64,13 +65,13 @@ async function machine(more: (port: number) => Record<string, unknown> = () => (
     dirs.push(dir)
     return dir
   }
-  const cli = (dir: string, ...args: string[]) =>
-    execFileSync(process.execPath, [CLI, ...args], {
-      cwd: dir,
-      env,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-    }).trim()
+  // in the command host (one process that loaded the command line once), as a process would run it:
+  // a command that fails throws, with what it printed to stderr
+  const cli = (dir: string, ...args: string[]) => {
+    const r = hostRun(args, dir, env)
+    if (r.status !== 0) throw new Error(`Command failed: workpad ${args.join(' ')}\n${r.stderr}`)
+    return r.stdout.trim()
+  }
   const run = (dir: string, ...args: string[]) => {
     const child = spawn(process.execPath, [CLI, ...args], { cwd: dir, env })
     let out = ''
@@ -110,7 +111,7 @@ test('a listen with no server waits for one, starts none, and gets the answer on
   const m = await machine()
   const a = m.make('jobs/a')
   const wait = m.run(a, 'listen', '--wait', '--page', 'plan')
-  await new Promise(r => setTimeout(r, 2500))
+  await new Promise(r => setTimeout(r, 600))
   assert.equal(wait.exitCode, null, 'still waiting')
   assert.equal(await health(m.port), null, 'no server started')
   assert.ok(!fs.existsSync(path.join(m.home, 'state', 'server.json')))
@@ -346,13 +347,15 @@ test('a listen that runs for long hears the events of a plugin added to the conf
     path.join(a, '.workpad', 'config.ts'),
     "import notes from './plugins/notes.ts'\nexport default { plugins: [notes] }\n",
   )
-  await new Promise(r => setTimeout(r, 3000))
-  await fetch(`http://127.0.0.1:${m.port}/rg/jobs/a/api/wp/events`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ page: 'plan', type: 'notes:new', data: { text: 'here' } }),
+  // the server takes the config's change up in its own time: the note is sent again until it is handed out
+  const line = await until('the note to be handed out', async () => {
+    await fetch(`http://127.0.0.1:${m.port}/rg/jobs/a/api/wp/events`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ page: 'plan', type: 'notes:new', data: { text: 'here' } }),
+    })
+    return listen.output().trim()
   })
-  const line = await until('the note to be handed out', () => listen.output().trim())
   assert.equal(JSON.parse(line.split('\n')[0]!).type, 'notes:new')
 })
 
@@ -383,7 +386,7 @@ test('listen --unfollowed takes the pages no session follows, in every project o
 
   // an answer waiting where nobody listens: a --wait hands it out at once, with where it is
   const waiting = await answer('b', 'B0')
-  const first = JSON.parse(m.cli(a, 'listen', '--unfollowed', '--wait', '--agent', 'lead'))
+  const first = JSON.parse(m.runSync(a, 'listen', '--unfollowed', '--wait', '--agent', 'lead').stdout) // a listen ends its process itself
   assert.equal(first.id, waiting.id)
   assert.equal(first.project, b)
   assert.equal(first.url, `http://localhost:${m.port}/rg/jobs/b/plan`)

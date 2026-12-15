@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { becomes, browser, project, still, until, type Project } from './project.ts'
+import { START, becomes, browser, project, still, until, type Project } from './project.ts'
 
 const SHOTS = process.env.WORKPAD_SHOTS
 
@@ -52,6 +52,7 @@ test(
     await until(
       'a watch listens',
       async () => (await (await fetch(proj.url('api/wp/listeners?page=f'))).json()).length === 1 || null,
+      START,
     )
 
     const form = page.locator('form[name=go]')
@@ -276,6 +277,7 @@ test('folded: an answer sent with a button and several choices: the button is th
   await until(
     'a wait listens',
     async () => (await (await fetch(proj.url('api/wp/listeners?page=m'))).json()).length === 1 || null,
+    START,
   )
   await page.check('input[value="Option B"]')
   await page.check('input[value="Option C"]')

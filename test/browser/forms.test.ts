@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { becomes, browser, project, until } from './project.ts'
+import { START, becomes, browser, project, until } from './project.ts'
 
 const PAGE = `# Test
 
@@ -99,6 +99,7 @@ test('named forms: waiting, drafts, a submit, decided, live updates', { timeout:
   await until(
     'the wait listens',
     async () => (await (await fetch(proj.url('api/wp/listeners?page=q'))).json()).length === 1 || null,
+    START,
   )
   await becomes(
     async () => (await state()).attrs.includes('data-wp-open'),
@@ -223,7 +224,7 @@ test(
     const wait = proj.spawn('listen', '--wait', '--page', 'q')
     await page.fill('[data-chat=notes] textarea', 'a thought')
     await page.keyboard.press('Enter')
-    const got = JSON.parse(await until('the wait got the message', () => wait.output()))
+    const got = JSON.parse(await until('the wait got the message', () => wait.output(), START))
     assert.equal(got.type, 'chat:message')
     assert.deepEqual(got.data, { chat: 'notes', text: 'a thought' })
 
@@ -407,7 +408,7 @@ test(
 
     // a listen first hands out the answer nobody received yet; the next one waits for a new one
     const first = proj.spawn('listen', '--wait', '--page', 'q', '--type', 'ask')
-    const old = JSON.parse(await until('the first wait got the old answer', () => first.output()))
+    const old = JSON.parse(await until('the first wait got the old answer', () => first.output(), START))
     assert.equal(old.data.why, 'nobody hears this')
     // acted on, and the first wait gone: the next one asks for a new answer
     proj.cli('handled', old.id)
@@ -417,7 +418,7 @@ test(
     await page.waitForSelector('form[name=ask][data-wp-open]')
     await page.fill('input[name=why]', 'heard')
     await page.click('form[name=ask] button')
-    await until('the wait got it', () => wait.output())
+    await until('the wait got it', () => wait.output(), START)
     await until('received', async () => (await page.$('form[name=ask][data-wp-received]')) || null)
     await becomes(async () => await line() !== 'no one follows this page — it waits until an agent listens', true)
     assert.deepEqual(errors, [])

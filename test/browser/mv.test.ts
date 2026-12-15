@@ -9,7 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { becomes, browser, project, until, type Project } from './project.ts'
+import { START, becomes, browser, project, until, type Project } from './project.ts'
 
 const CLI = fileURLToPath(new URL('../../bin/workpad.ts', import.meta.url))
 
@@ -53,7 +53,7 @@ test(
     said(proj, 'scratch/notes')
     // an agent listens on the old id, from before the move
     const listen = proj.spawnWith({ WORKPAD_AGENT: 'lead' }, 'listen', '--page', 'scratch/notes')
-    await until('the listen had the backlog', () => listen.output().includes('because it ships') || null)
+    await until('the listen had the backlog', () => listen.output().includes('because it ships') || null, START)
     // the tab open on the page as it moves
     await page.goto(proj.url('scratch/notes') + '#chat:talk')
     await page.waitForSelector('[data-chat=talk] .wp-chat-message')

@@ -3,7 +3,7 @@
 // What rewrites the log (`workpad edit`) loads them whole again.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { becomes, browser, project, until } from './project.ts'
+import { START, becomes, browser, project, until } from './project.ts'
 
 const PAGE = `# Talk
 
@@ -74,7 +74,7 @@ test('a tab fetches only new events and changed marks; an edit loads them whole'
   const as = { WORKPAD_AGENT: 'helper-1', CLAUDE_CODE_SESSION_ID: '' }
   proj.cliWith(as, 'agent', 'name', 'Helper')
   const wait = proj.spawnWith(as, 'listen', '--wait', '--page', 'q')
-  await until('the wait got it', () => wait.output())
+  await until('the wait got it', () => wait.output(), START)
   await until('the chat says who received it', async () => (await line.textContent()) === 'received by Helper' || null)
   // the loads are noted as their bodies are read, which can come after the page showed what they brought
   await becomes(

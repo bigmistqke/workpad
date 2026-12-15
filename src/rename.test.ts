@@ -1,14 +1,12 @@
 // A project from before the rename (whiteboard) moved to workpad's names by `workpad migrate`.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { hostRun } from '../test/host-run.ts'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { renameCode, renameEvent } from './rename.ts'
 
-const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 
 test('the code of a config: the package, ctx.wb, wb- classes and the env', () => {
   assert.equal(
@@ -45,11 +43,7 @@ test('workpad migrate: a dry run says what moves; --write moves it, and the proj
     fs.writeFileSync(path.join(old, 'plugins', 'mine', 'index.ts'), `export const run = (ctx) => ctx.wb.forms()\n`)
     fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules\n.whiteboard/\n')
     const run = (...args: string[]) =>
-      spawnSync(process.execPath, [CLI, 'migrate', ...args], {
-        cwd: dir,
-        encoding: 'utf8',
-        env: { ...process.env, WORKPAD_HOME: home },
-      })
+      hostRun(['migrate', ...args], dir, { ...process.env, WORKPAD_HOME: home })
 
     const dry = run()
     assert.equal(dry.status, 1, dry.stderr)

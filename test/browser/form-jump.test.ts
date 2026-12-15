@@ -30,13 +30,16 @@ test(
       form.evaluate(f => f.getBoundingClientRect().height > innerHeight || null),
     )
     const nav = await page.$eval('.wp-nav', el => el.getBoundingClientRect().height)
-    const top = await until('scrolled to it', () =>
-      form.evaluate(f => {
-        const r = f.getBoundingClientRect()
-        return r.top < innerHeight && r.bottom > 0 ? r.top : null
+    // read until it settles there: the scroll may still be on its way when the form first shows
+    let last = NaN
+    const top = await until(`its start at the top, under the header (${nav + 12})`, () =>
+      form.evaluate(f => f.getBoundingClientRect().top).then(y => {
+        last = y
+        return Math.abs(y - (nav + 12)) <= 2 ? y : null
       }),
-    )
-    assert.ok(Math.abs(top - (nav + 12)) <= 2, `its start at the top, under the header (${top} vs ${nav + 12})`)
+    ).catch(err => {
+      throw new Error(`${err.message}; last at ${last}`)
+    })
     // nothing in it has the focus, and the address is the anchor it was linked by
     await becomes(() => form.evaluate(f => f.contains(document.activeElement)), false)
     assert.equal(new URL(page.url()).hash, '#form:tall')

@@ -10,7 +10,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { becomes, browser, project, still, until, type Project } from './project.ts'
+import { START, becomes, browser, project, still, until, type Project } from './project.ts'
 
 const SHOTS = process.env.WORKPAD_SHOTS
 
@@ -142,9 +142,11 @@ test(
     // one settled with nothing unread
     const wait = proj.spawn('listen', '--page', 'w')
     t.after(() => void wait.kill())
+    // a process started: it may take START to listen
     await until(
       'a watch listens',
       async () => (await (await fetch(proj.url('api/wp/listeners?page=w'))).json()).length === 1 || null,
+      START,
     )
     await answer(proj, page, 'serif')
 
@@ -319,9 +321,11 @@ test(
     await page.locator('form[name=serif] .wp-chat-message').first().waitFor()
     const wait = proj.spawn('listen', '--page', 'w')
     t.after(() => void wait.kill())
+    // a process started: it may take START to listen
     await until(
       'a watch listens',
       async () => (await (await fetch(proj.url('api/wp/listeners?page=w'))).json()).length === 1 || null,
+      START,
     )
     await answer(proj, page, 'serif')
     const form = page.locator('form[name=serif]')

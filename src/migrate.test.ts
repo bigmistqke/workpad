@@ -3,12 +3,10 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { hostRun } from '../test/host-run.ts'
 import { MIGRATIONS, migrate, type Migration } from './migrate.ts'
 import { parseMarkdown, type MdNode } from './pages/markdown.ts'
 
-const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 const only = (name: string): Migration[] => MIGRATIONS.filter(m => m.name === name)
 
 /** `before` migrated (by `migrations`) is `after`, and `after` migrated again is itself. */
@@ -458,7 +456,7 @@ test('workpad migrate: a dry run lists what would change and exits 1; --write re
     fs.writeFileSync(path.join(pages, 'task', 'old.md'), old)
     fs.writeFileSync(path.join(pages, 'new.md'), current)
     const run = (...args: string[]) =>
-      spawnSync(process.execPath, [CLI, 'migrate', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env } })
+      hostRun(['migrate', ...args], dir, { ...process.env })
 
     const dry = run()
     assert.equal(dry.status, 1, dry.stderr)
@@ -490,7 +488,7 @@ test('workpad migrate: pages gone with events left in the log are listed, and ar
       JSON.stringify({ id, ts: `2026-01-01T00:00:0${id.length}.000Z`, page, type: 'pick', action: 'Send', data: { x: 'A' } })
     fs.writeFileSync(path.join(wp, 'events.ndjson'), [ev('a', 'design/gone'), ev('bb', 'kept'), ev('ccc', 'design/gone')].join('\n') + '\n')
     const run = (...args: string[]) =>
-      spawnSync(process.execPath, [CLI, 'migrate', ...args], { cwd: dir, encoding: 'utf8', env: { ...process.env } })
+      hostRun(['migrate', ...args], dir, { ...process.env })
 
     const dry = run()
     assert.equal(dry.status, 1, dry.stderr)

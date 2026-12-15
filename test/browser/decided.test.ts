@@ -8,7 +8,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Locator, Page } from 'playwright'
-import { becomes, browser, folded, project, still, until } from './project.ts'
+import { START, becomes, browser, folded, project, still, until } from './project.ts'
 
 const SHOTS = process.env.WORKPAD_SHOTS
 
@@ -45,7 +45,7 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   await page.setViewportSize({ width: 900, height: 800 })
   await page.goto(proj.url('d'))
   const wait = proj.spawn('listen', '--page', 'd')
-  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=d'))).json()).length === 1 || null)
+  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=d'))).json()).length === 1 || null, START)
   const form = page.locator('form[name=logger]')
   await page.check('input[value=pino]')
   await page.click('form[name=logger] button.wp-primary')
@@ -242,7 +242,7 @@ test('decided: checkboxes and an other option, every picked answer marked and th
   })
   await page.goto(proj.url('k'))
   const wait = proj.spawn('listen', '--page', 'k')
-  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=k'))).json()).length === 1 || null)
+  await until('a watch listens', async () => (await (await fetch(proj.url('api/wp/listeners?page=k'))).json()).length === 1 || null, START)
   const form = page.locator('form[name=tools]')
   await page.check('input[value=eslint]')
   await page.check('input[value=biome]')

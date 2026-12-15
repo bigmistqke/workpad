@@ -14,8 +14,11 @@ import { becomes, browser, project, until, type Project } from './project.ts'
 const filler = Array.from({ length: 30 }, (_, i) => `Paragraph ${i} of the page.`).join('\n\n')
 const PAGE = `# P\n\n${filler}\n\n:::chat{name=talk height=auto}\n:::\n\n${filler}\n\n:::chat{name=glimpse}\n:::\n\n${filler}\n`
 
-const say = (proj: Project, chat: string, text: string) =>
-  proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat, text })))
+/** The agent's messages, each [chat, text], in one go (cliAll), on `page`. */
+const sayAll = (proj: Project, messages: [chat: string, text: string][], page = 'p') =>
+  proj.loggedAll(
+    proj.cliAll(messages.map(([chat, text]) => ['append', '--page', page, '--type', 'chat:message', '--data', JSON.stringify({ chat, text })])),
+  )
 
 const list = (win: Locator) => win.locator(':scope > .wp-chat-home > .wp-chat > .wp-chat-messages')
 const style = (win: Locator) =>
@@ -39,13 +42,18 @@ test('a chat of height=auto grows with its messages and the page scrolls it', { 
     await b.close()
     await proj.close()
   })
-  const talk: Record<string, any>[] = []
-  const own: Record<string, any>[] = []
-  for (let i = 0; i < 25; i++) {
-    talk.push(say(proj, 'talk', `Talk ${i}: a line from the agent.`))
-    own.push(say(proj, 'page', `Page ${i}: a line from the agent.`))
-    say(proj, 'glimpse', `Glimpse ${i}: a line from the agent.`)
-  }
+  const sent = sayAll(
+    proj,
+    Array.from({ length: 25 }, (_, i) =>
+      [
+        ['talk', `Talk ${i}: a line from the agent.`],
+        ['page', `Page ${i}: a line from the agent.`],
+        ['glimpse', `Glimpse ${i}: a line from the agent.`],
+      ] as [string, string][],
+    ).flat(),
+  )
+  const talk = sent.filter((_, i) => i % 3 === 0)
+  const own = sent.filter((_, i) => i % 3 === 1)
   await page.setViewportSize({ width: 1000, height: 900 })
   await page.goto(proj.url('p'))
   const grown = page.locator('.wp-chat-window[data-chat=talk]')
@@ -136,8 +144,12 @@ test('height=stretch fills the view, its box in view; a length is that box', { t
     await b.close()
     await proj.close()
   })
-  for (let i = 0; i < 25; i++)
-    for (const chat of ['full', 'box', 'rem']) say(proj, chat, `${chat} ${i}: a line from the agent.`)
+  sayAll(
+    proj,
+    Array.from({ length: 25 }, (_, i) =>
+      ['full', 'box', 'rem'].map(chat => [chat, `${chat} ${i}: a line from the agent.`] as [string, string]),
+    ).flat(),
+  )
   await page.setViewportSize({ width: 1000, height: 900 })
   await page.goto(proj.url('p'))
   const full = page.locator('.wp-chat-window[data-chat=full]')
@@ -213,10 +225,11 @@ test("the page's own chat grows, at its end and written anywhere else", { timeou
     await proj.close()
   })
   for (const p of ['end', 'middle'])
-    for (let i = 0; i < 25; i++)
-      proj.logged(
-        proj.cli('append', '--page', p, '--type', 'chat:message', '--data', JSON.stringify({ chat: 'page', text: `Line ${i}.` })),
-      )
+    sayAll(
+      proj,
+      Array.from({ length: 25 }, (_, i) => ['page', `Line ${i}.`] as [string, string]),
+      p,
+    )
   await page.setViewportSize({ width: 1000, height: 900 })
   for (const [p, height] of [
     ['end', 'auto'],
