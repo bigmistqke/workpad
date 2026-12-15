@@ -303,8 +303,10 @@ in the corner of its page and a line on the overview; a click on the card
 docks its steps in a window, with the task list's chat under them.
 
 1. **Plan it when you start the process**, on the page the work is about:
-   `workpad task new <file> <id> --file -` takes a `:::timeline` (a
-   heading above it is its title). Make each step a real phase, small
+   `workpad task new <file> <id> --file -` takes the steps as JSON,
+   `{"title": "<one line>", "description": "<text, optional>", "steps":
+   ["<title>", …]}`: the title is what the card shows, a step is a line of
+   text with no status, a tick is what does it; markdown is refused. Make each step a real phase, small
    enough to finish within about ten minutes, and keep the last one,
    "Reviewed and merged", for yourself when an agent does the rest.
 2. **Log it at once**: `workpad task log <file> <id> "started" --eta 30m`.
@@ -321,8 +323,8 @@ docks its steps in a window, with the task list's chat under them.
    for 15 minutes) nudges you, and so does one past its ETA.
 
 `workpad task show <file> <id>` prints the list with its ticks; to
-re-plan, edit that and give it to `task new` again (a ticked step stays
-`[x]`). Without a plan, log, tick, done and failed exit 1 and write
+re-plan, give `task new` the whole new list as JSON (a ticked step must
+stay in it, and stays ticked). Without a plan, log, tick, done and failed exit 1 and write
 nothing (`workpad docs task`).
 
 **The one doing the work moves it**, as a CI job posts its own status. When

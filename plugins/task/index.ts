@@ -4,7 +4,7 @@
 // edits the page (and refuses a task list without a plan); the id is only a name for the work. Its
 // steps are in the log too (tasks.ts): `task new` appends
 // a plan, `task tick` a tick of one of its steps and moves the task list, `task show` prints the plan
-// with its ticks folded in, and `GET /api/task/<page>/<id>` serves that markdown. It shows where
+// with its ticks, and `GET /api/task/<page>/<id>` serves that text. It shows where
 // events show: a quiet toast on its page (client.ts), `workpad status`, the overview's line. See
 // README.md; where each one stands is read from the log by state.ts, here, on the command line and in
 // the browser alike.
@@ -41,11 +41,7 @@ import {
   TICK,
 } from './state.ts'
 
-/**
- * The plans' reading (tasks.ts), loaded by what reads a plan: it parses their markdown, and the
- * markdown stack is about half of a command's start, which every other command (a Claude Code hook,
- * a listen) would pay for this plugin's sake (DESIGN.md, Load only what's needed).
- */
+/** The plans' reading (tasks.ts), loaded by what reads a plan: no command but this plugin's needs it. */
 const plans = () => import('./tasks.ts')
 
 export interface TaskOptions {
@@ -123,7 +119,7 @@ export default function task(options: TaskOptions = {}): Plugin {
       },
       [PLAN]: {
         description:
-          "a task list's steps planned (`workpad task new`): `{ id, text }`, the markdown of a `:::timeline` holding a task list. The latest of its page and id is its plan",
+          "a task list's steps planned (`workpad task new`): `{ id, title, description?, steps }`, `steps` an array of titles; or, for a plan stored by an older workpad, `{ id, text }`, the markdown of a `:::timeline` holding a task list. The latest of its page and id is its plan",
       },
       [TICK]: {
         description:
@@ -159,15 +155,15 @@ export default function task(options: TaskOptions = {}): Plugin {
           'GET /*': route(
             {
               description:
-                'a task list as it is read, `/api/task/<page>/<id>`: its plan with its ticks folded in, as markdown',
+                'a task list as it is read, `/api/task/<page>/<id>`: its title, description and steps, each ticked one with its time and reflection, as text',
             },
             async req => {
-              const { taskOf } = await plans()
+              const { taskOf, textOf } = await plans()
               const parts = new URL(req.url).pathname.split('/').slice(3).map(decodeURIComponent)
               const id = parts.pop() ?? ''
               const steps = parts.length ? taskOf(read(file).events, parts.join('/'), id) : null
               if (!steps) return new Response(`no task list ${id} with a plan on ${parts.join('/')}\n`, { status: 404 })
-              return new Response(steps.text, { headers: { 'content-type': 'text/markdown; charset=utf-8' } })
+              return new Response(textOf(steps), { headers: { 'content-type': 'text/plain; charset=utf-8' } })
             },
           ),
         },
@@ -223,10 +219,14 @@ export default function task(options: TaskOptions = {}): Plugin {
       failed: end('failed'),
       new: {
         description:
-          "plan a task list's steps on a page: a `:::timeline` holding a task list, a heading and a description above it if you like. Appends a `task:plan` event; checked as `workpad check` checks a page, and against the steps ticked so far, and nothing is appended on a problem",
+          "plan a task list's steps on a page: JSON, `{ title, description?, steps }`: `title` one line, `description` text, `steps` an array of titles, each one line; a step's state comes from `task tick`, not the plan. Markdown is refused. Appends a `task:plan` event; checked against the steps ticked so far, and nothing is appended on a problem",
         args: '<page|file> <id>',
         options: {
-          file: { type: 'string', value: 'file|-', description: 'the markdown: a file, or - for standard input' },
+          file: {
+            type: 'string',
+            value: 'file|-',
+            description: 'the steps as JSON: a file, or - for standard input',
+          },
         },
         async run(ctx) {
           // only an id: no task list without a page, for now
@@ -242,20 +242,39 @@ export default function task(options: TaskOptions = {}): Plugin {
             false,
             (page, id) => `no page ${page}; ${MAKE_PAGE(id)}`,
           )
-          const { planOf, replanProblems, taskOf } = await plans()
-          const source = readInput(ctx.options.file as string, 'file')
+          const { planOf, replanProblems, stepsFromJson, taskOf } = await plans()
+          const input = readInput(ctx.options.file as string, 'file')
+          // the plan as JSON; markdown is refused
+          const json = stepsFromJson(input)
+          if (!json)
+            throw new Error(
+              'nothing appended; the plan is JSON, `{ "title": "<one line>", "steps": ["<title>", …] }`, not markdown',
+            )
           const before = planOf(read(ctx.eventsFile).events, page, id)
-          const problems = [
-            ...(await tasksProblems(ctx, page, source)),
-            ...replanProblems(source, before?.ticks ?? new Map()),
-          ]
+          // the steps already ticked stay ticked: a re-plan is only checked for dropping one
+          const problems = json.problems.length ? json.problems : replanProblems(json.plan, before?.ticks ?? new Map())
           // thrown, so the command exits 1 (an exit code a plugin's command sets is not kept)
           if (problems.length)
             throw new Error(`nothing appended; the plan of ${id}:\n${problems.map(p => `  ${p}`).join('\n')}`)
-          appendEvent(ctx.eventsFile, { page, type: PLAN, data: { id, text: source } }, 'cli', ctx.agent)
+          appendEvent(
+            ctx.eventsFile,
+            { page, type: PLAN, data: { id, ...json.plan } },
+            'cli',
+            ctx.agent,
+          )
           // its chat's birth, once (state.ts chatOf): drawn by the task list's window, not the page's
           // markdown, so it is never gone from the page (plugins/chat)
           chatNew(ctx.eventsFile, page, [chatOf(id)], CHAT_SOURCE, ctx.agent)
+          // a task list shows as its updates say (state.ts): its first one comes with its plan, so its
+          // card is on the page from the moment it is planned, not from its first log
+          const events = read(ctx.eventsFile).events
+          if (!taskListsOf(events).has(keyOf(page, id)))
+            appendEvent(
+              ctx.eventsFile,
+              { page, type: UPDATE, data: { id, ...planned(taskOf(events, page, id)!) } },
+              'cli',
+              ctx.agent,
+            )
           const { n, total } = taskOf(read(ctx.eventsFile).events, page, id)!
           console.log(
             `${before ? 'replanned' : 'planned'} ${id} on ${page}: ${n} / ${total} ticked. \`workpad task log ${page} ${id} "<note>"\` shows it, counted from it; \`workpad task tick ${page} ${id} "<title>" --reflection -\` ticks a step`,
@@ -275,7 +294,7 @@ export default function task(options: TaskOptions = {}): Plugin {
           },
         },
         async run(ctx) {
-          const { missingParts, openLines, planOf, stepsOf, taskOf, titleKey } = await plans()
+          const { missingParts, openLines, planOf, taskOf, titleKey } = await plans()
           const usage = 'workpad task tick <page> <id> <title> --reflection <file|->'
           const { page, id, rest } = target(ctx, usage)
           const title = rest.join(' ').trim()
@@ -293,23 +312,21 @@ export default function task(options: TaskOptions = {}): Plugin {
             throw new Error(
               `the reflection lacks ${missing.map(m => `**${m}:**`).join(', ')}: it has **Happened:** and **Next:**, each a line, and **Why different:** when the step didn't go as planned. Nothing was ticked`,
             )
-          const { steps } = stepsOf(plan.text)
-          const step = steps.find(s => titleKey(s.title) === titleKey(title))
+          const { steps } = plan.plan
+          const step = steps.find(s => titleKey(s) === titleKey(title))
           if (!step)
-            throw new Error(
-              `no step titled "${title}". The steps:\n${steps.map(s => `  ${'  '.repeat(s.depth)}${s.title}`).join('\n')}`,
-            )
-          if (plan.ticks.has(titleKey(step.title))) throw new Error(`"${step.title}" is ticked already`)
+            throw new Error(`no step titled "${title}". The steps:\n${steps.map(s => `  ${s}`).join('\n')}`)
+          if (plan.ticks.has(titleKey(step))) throw new Error(`"${step}" is ticked already`)
           appendEvent(
             ctx.eventsFile,
-            { page, type: TICK, data: { id, step: step.title, reflection: reflection.trim() } },
+            { page, type: TICK, data: { id, step, reflection: reflection.trim() } },
             'cli',
             ctx.agent,
           )
           // its last step ticked, it is done: completed, its card closable
-          const open = openLines(taskOf(read(ctx.eventsFile).events, page, id)!.text)
+          const open = openLines(taskOf(read(ctx.eventsFile).events, page, id)!)
           await move(ctx, page, id, {
-            ...parseMove([`ticked ${step.title}`]),
+            ...parseMove([`ticked ${step}`]),
             ...(open.length ? {} : { state: 'done' }),
           })
           console.log(open.length ? `Still open:\n${open.join('\n')}` : `Every step is ticked: ${id} is done.`)
@@ -317,15 +334,15 @@ export default function task(options: TaskOptions = {}): Plugin {
       },
       show: {
         description:
-          'print a task list as it is read: its latest plan, each ticked step `[x]` with its time and its reflection',
+          'print a task list as it is read: its title and description, each ticked step `[x]` with its time and its reflection, the others `[ ]`',
         args: '<page|file> <id>',
         async run(ctx) {
-          const { taskOf } = await plans()
+          const { taskOf, textOf } = await plans()
           const { page, id } = target(ctx, 'workpad task show <page> <id>', false)
           const steps = taskOf(read(ctx.eventsFile).events, page, id)
           if (!steps)
             throw new Error(`${id} on ${page} has no plan: \`workpad task new ${page} ${id} --file -\` plans its steps`)
-          console.log(steps.text.replace(/\n$/, ''))
+          console.log(textOf(steps))
         },
       },
     },
@@ -351,6 +368,16 @@ async function move(ctx: CommandContext, page: string, id: string, data: Record<
   console.log(`${page}: ${line(p, Date.parse(event.ts))}`)
 }
 
+/** The first update of a task list, appended with its plan: nothing done yet, on its first step; no note, so it is no line in its log (tasks.ts logOf). */
+const planned = (steps: { n: number; total: number; title: string | null; step: string | null }) => ({
+  n: steps.n,
+  total: steps.total,
+  note: '',
+  state: 'running',
+  eta: null,
+  plan: { title: steps.title, step: steps.step },
+})
+
 /** A task list moved, ended or ticked without a plan: refused, nothing written. */
 const noPlan = (page: string, id: string) =>
   new Error(
@@ -362,21 +389,4 @@ function readInput(from: string, option: string): string {
   if (from === '-') return fs.readFileSync(0, 'utf8')
   if (!fs.existsSync(from)) throw new Error(`--${option} ${from}: no such file`)
   return fs.readFileSync(from, 'utf8')
-}
-
-/**
- * What is wrong in a plan: its shape (a `:::timeline` holding a task list, each step titled once),
- * then what a render on its page says of it, from the project's server, as `workpad check` asks.
- */
-export async function tasksProblems(ctx: CommandContext, page: string, source: string): Promise<string[]> {
-  const { stepsOf } = await plans()
-  const { problems } = stepsOf(source)
-  const res = await fetch(`${await ctx.server()}/api/wp/blocks`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-workpad-token': ctx.token },
-    body: JSON.stringify({ page, texts: [source] }),
-  })
-  const out = (await res.json().catch(() => ({}))) as { problems?: string[][]; error?: string }
-  if (!res.ok) throw new Error(`the server couldn't check it: ${out.error ?? res.statusText}`)
-  return [...new Set([...problems, ...(out.problems?.[0] ?? [])])]
 }

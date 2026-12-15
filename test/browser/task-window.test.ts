@@ -15,17 +15,7 @@ const PAGE = `# Goldens
 What the page says.
 `
 
-const PLAN = `# Faster tests
-
-:::timeline
-- [ ] Setup in-process
-
-  Commands a test runs go to one host process per file.
-- [ ] The slowest 15
-
-  Look at the tests over 15 s.
-:::
-`
+const PLAN = JSON.stringify({ title: 'Faster tests', steps: ['Setup in-process', 'The slowest 15'] })
 
 const REFLECTION = `**Happened:** commands 28.2 s → 3.7 s on 3 files.
 **Why different:** the server start, 460 ms a test, is left.
@@ -41,14 +31,14 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
     await proj.close()
     fs.rmSync(tmp, { recursive: true, force: true })
   })
-  const plan = path.join(tmp, 'plan.md')
+  const plan = path.join(tmp, 'plan.json')
   const reflection = path.join(tmp, 'reflection.md')
   fs.writeFileSync(plan, PLAN)
   fs.writeFileSync(reflection, REFLECTION)
   proj.cli('task', 'new', 'goldens', 'faster', '--file', plan)
   proj.cli('task', 'log', 'goldens', 'faster', 'starting')
-  fs.writeFileSync(path.join(tmp, 'other.md'), '# Other work\n\n:::timeline\n- [ ] Only step\n:::\n')
-  proj.cli('task', 'new', 'goldens', 'other', '--file', path.join(tmp, 'other.md'))
+  fs.writeFileSync(path.join(tmp, 'other.json'), JSON.stringify({ title: 'Other work', steps: ['Only step'] }))
+  proj.cli('task', 'new', 'goldens', 'other', '--file', path.join(tmp, 'other.json'))
   proj.cli('task', 'log', 'goldens', 'other', 'going')
 
   await page.setViewportSize({ width: 1000, height: 800 })
@@ -132,8 +122,8 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
 // a tick never scrolls it again.
 async function longPlan(t: import('node:test').TestContext) {
   const filler = (n: number) => Array.from({ length: n }, (_, i) => `Paragraph ${i + 1} of what the page says.`).join('\n\n')
-  const steps = Array.from({ length: 10 }, (_, i) => `- [ ] Step number ${i + 1}\n\n  What step ${i + 1} is about.`).join('\n')
-  const plan = `# Long plan\n\n${filler(14)}\n\n:::timeline\n${steps}\n:::\n`
+  const steps = Array.from({ length: 10 }, (_, i) => `Step number ${i + 1}`)
+  const plan = JSON.stringify({ title: 'Long plan', description: filler(14), steps })
   const proj = await project({ pages: { goldens: `# Goldens\n\n${filler(60)}\n` } })
   const { browser: b, page, errors } = await browser()
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'task-centre-'))
@@ -142,10 +132,10 @@ async function longPlan(t: import('node:test').TestContext) {
     await proj.close()
     fs.rmSync(tmp, { recursive: true, force: true })
   })
-  fs.writeFileSync(path.join(tmp, 'plan.md'), plan)
+  fs.writeFileSync(path.join(tmp, 'plan.json'), plan)
   const reflection = path.join(tmp, 'reflection.md')
   fs.writeFileSync(reflection, REFLECTION)
-  proj.cli('task', 'new', 'goldens', 'long', '--file', path.join(tmp, 'plan.md'))
+  proj.cli('task', 'new', 'goldens', 'long', '--file', path.join(tmp, 'plan.json'))
   proj.cli('task', 'log', 'goldens', 'long', 'going')
   for (let i = 1; i <= 5; i++) proj.cli('task', 'tick', 'goldens', 'long', `Step number ${i}`, '--reflection', reflection)
 
@@ -209,7 +199,7 @@ test("task window: a details the reader opened stays open, the same element, whe
     await proj.close()
     fs.rmSync(tmp, { recursive: true, force: true })
   })
-  const plan = path.join(tmp, 'plan.md')
+  const plan = path.join(tmp, 'plan.json')
   fs.writeFileSync(plan, PLAN)
   proj.cli('task', 'new', 'goldens', 'faster', '--file', plan)
   proj.cli('task', 'log', 'goldens', 'faster', 'starting')

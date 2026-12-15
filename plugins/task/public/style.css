@@ -20,7 +20,7 @@
   border-radius: 0;
 }
 
-/* a ticked step's "How it went" in the window (tasks.ts windowTextOf): shown, smaller than the step,
+/* a ticked step's "How it went" in the window (window.ts bodyOf): shown, smaller than the step,
    as a small table: each part's label muted in a column, its words beside it */
 .wp-task-reflection,
 .wp-task-loglines {

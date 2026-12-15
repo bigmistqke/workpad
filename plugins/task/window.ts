@@ -1,8 +1,9 @@
 // A task list's window (client.ts opens it when its toast is clicked): the task list as it is read,
-// docked. Its plan with its ticks folded in, read from the page's events as everywhere else (tasks.ts
-// `taskOf`), rendered as the page renders markdown (`api.blocks`): the timeline, the `:when` stamps,
-// the "How it went" details. Its bar names it by the task list's title (the plan's first heading,
-// else its id), so its body starts after that heading; the dock's buttons go in its bar.
+// docked. Its plan with its ticks, read from the page's events as everywhere else (tasks.ts
+// `windowOf`), drawn from that data as the page draws a timeline: the description, then a step each
+// with its time when ticked, its debrief and its log. What the agent wrote as prose (the description,
+// a reflection, a log line) is rendered as the page renders text (`api.blocks`). Its bar names it by
+// the task list's title (else its id), so its body starts at the description; the dock's buttons go in its bar.
 //
 // It says it can be docked (`data-wp-dockable`) and is docked as it opens (the command `--dock`,
 // plugins/dock), so it is the dock's window with nothing of its own drawn around it. It has no place
@@ -20,7 +21,7 @@ import { Idiomorph } from 'idiomorph'
 import type { Api, ToastBar } from '../../src/define.ts'
 import { viewParam } from '../../src/client/url.ts'
 import { PLAN, TICK, UPDATE, chatOf, type TaskList } from './state.ts'
-import { taskOf, windowTextOf, withoutTitle } from './tasks.ts'
+import { clock, stamp, windowOf, type WindowStep } from './tasks.ts'
 
 /** The window's id; the address names it `task:<id>` (plugins/dock maps the one to the other). */
 export const windowIdOf = (id: string) => `task-window:${id}`
@@ -43,6 +44,57 @@ const drawnFrom = (api: Api, id: string) =>
     .map(e => e.id)
     .join(' ')
 
+const escape = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+
+/**
+ * A step's body: its debrief, each part of its reflection its own line set as a small table, and
+ * what was logged on it, a line each with its time, each folded (style.css). Empty for a step with neither.
+ */
+async function bodyOf(api: Api, step: WindowStep): Promise<string> {
+  const { tick, log } = step
+  const parts: string[] = []
+  if (tick) {
+    // its label without the colon: the column says it is one
+    const text = tick.reflection
+      .split('\n')
+      .filter(l => l.trim())
+      .map(l =>
+        l.trim().replace(/^\*\*([^*]+?)(?::\*\*|\*\*:)/, (_, label: string) => `**${label === 'Happened' ? 'What happened' : label}**`),
+      )
+      .join('\n\n')
+    const html = text ? await api.blocks(text) : ''
+    parts.push(
+      `<details class="wp-task-log wp-task-went"><summary>Debrief</summary><div class="wp-task-reflection">${html}</div></details>`,
+    )
+  }
+  if (log.length) {
+    const text = log
+      .map(
+        l =>
+          `**${stamp(new Date(l.ts)).slice(11)}** ${
+            l.eta ? `ETA ${l.eta.from != null ? `${clock(l.eta.from)} → ` : ''}${clock(l.eta.to)}: ` : ''
+          }${l.note}`,
+      )
+      .join('\n\n')
+    parts.push(
+      `<details class="wp-task-log"><summary>Log (${log.length})</summary><div class="wp-task-loglines">${await api.blocks(text)}</div></details>`,
+    )
+  }
+  return parts.join('')
+}
+
+/** A step as a timeline draws it: its time when ticked, its title, its body; the first open one is the current. */
+async function stepHtml(api: Api, step: WindowStep): Promise<string> {
+  const body = await bodyOf(api, step)
+  return (
+    `<li class="wp-tl-step"${step.tick ? ' data-done' : ''}${step.current ? ' aria-current="step"' : ''}>` +
+    (step.tick ? `<time class="wp-tl-when">${stamp(new Date(step.tick.ts))}</time>` : '') +
+    `<div class="wp-tl-title" data-wp-title>${escape(step.title)}</div>` +
+    (body ? `<div class="wp-tl-body">${body}</div>` : '') +
+    '</li>'
+  )
+}
+
 /**
  * The steps drawn again in place: what stays the same stays the same element, so a details the reader
  * opened (a step's log, how it went) stays open, and its scroll stays; the new render never opens one.
@@ -58,8 +110,7 @@ function patch(content: HTMLElement, html: string) {
 }
 
 /**
- * Task list `id` drawn as a window: its title in the bar, its plan as it is read in the body (without
- * the heading the title comes from), and its progress line directly under its bar (`line`). `draw`
+ * Task list `id` drawn as a window: its title in the bar, its description and steps in the body, and its progress line directly under its bar (`line`). `draw`
  * draws it again when its events changed since.
  */
 export function taskListWindow(api: Api, id: string) {
@@ -99,11 +150,15 @@ export function taskListWindow(api: Api, id: string) {
     const now = drawnFrom(api, id)
     if (now === from) return
     from = now
-    const steps = taskOf(api.events(), api.page, id)
-    win.querySelector('.wp-window-title')!.textContent = steps?.title || id
-    void drawChat(steps?.title || id)
-    const text = windowTextOf(api.events(), api.page, id)
-    const html = text ? await api.blocks(withoutTitle(text)) : ''
+    const list = windowOf(api.events(), api.page, id)
+    win.querySelector('.wp-window-title')!.textContent = list?.title || id
+    void drawChat(list?.title || id)
+    const html = list
+      ? (list.description ? await api.blocks(list.description) : '') +
+        (list.steps.length
+          ? `<div class="wp-timeline"><ol class="wp-tl-steps">${(await Promise.all(list.steps.map(s => stepHtml(api, s)))).join('')}</ol></div>`
+          : '')
+      : ''
     // drawn again meanwhile, or ended: that one is what shows
     if (ended || from !== now) return
     const content = win.querySelector<HTMLElement>('.wp-window-body')!

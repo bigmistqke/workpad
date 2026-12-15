@@ -67,7 +67,7 @@ test(
     await becomes(() => page.locator('[data-toast^=task-]').count(), 0, 'no card before any update')
     await becomes(() => page.locator('.wp-progress').count(), 0, 'nothing of it in the text')
 
-    // running: live, without a reload. Its id (its plan has no heading) and the time on the first
+    // running: live, without a reload. Its id (the plan title is the id) and the time on the first
     // line, the count of ticked steps and the step it is on on the second
     const as = { WORKPAD_AGENT: 'agent-probe' }
     const write = (name: string, text: string) => {
@@ -76,7 +76,7 @@ test(
       return file
     }
     const reflection = write('reflection.md', '**Happened:** done.\n**Why different:** it was not.\n**Next:** on.\n')
-    const timeline = (...steps: string[]) => `:::timeline\n${steps.map(s => `- [ ] ${s}\n`).join('')}:::\n`
+    const timeline = (id: string, ...steps: string[]) => JSON.stringify({ title: id, steps })
     proj.cliWith(
       as,
       'task',
@@ -84,7 +84,7 @@ test(
       'goldens',
       'probe',
       '--file',
-      write('probe.md', timeline('One', 'Captures 3 and 4', 'Five', 'Check', 'Report')),
+      write('probe.json', timeline('probe', 'One', 'Captures 3 and 4', 'Five', 'Check', 'Report')),
     )
     proj.cliWith(as, 'task', 'tick', 'goldens', 'probe', 'One', '--reflection', reflection)
     const said = proj.cliWith(as, 'task', 'log', 'goldens', 'probe', 'captures 3 and 4')
@@ -139,14 +139,14 @@ test(
     await becomes(() => card.isVisible(), true, 'a running one stays after the click')
 
     // another: none of its steps ticked yet
-    proj.cliWith(as, 'task', 'new', 'goldens', 'build', '--file', write('build.md', timeline('Stack', 'Images')))
+    proj.cliWith(as, 'task', 'new', 'goldens', 'build', '--file', write('build.json', timeline('build', 'Stack', 'Images')))
     proj.cliWith(as, 'task', 'log', 'goldens', 'build', 'building the stack')
     await cardOf('build').waitFor()
     await becomes(() => textOf('build'), 'build')
     await becomes(() => subOf('build'), ['0/2', 'Stack'])
 
     // failed: stays until clicked, the step it stopped at with the note
-    proj.cliWith(as, 'task', 'new', 'goldens', 'disk', '--file', write('disk.md', timeline('Copy', 'Verify')))
+    proj.cliWith(as, 'task', 'new', 'goldens', 'disk', '--file', write('disk.json', timeline('disk', 'Copy', 'Verify')))
     proj.cliWith(as, 'task', 'failed', 'goldens', 'disk', 'Docker ran out of disk')
     await until('the copy failed', async () =>
       (await cardOf('disk').count()) && (await textOf('disk')) === '✗ disk' ? true : null,
@@ -208,10 +208,10 @@ test(
     await becomes(async () => !/no update/.test(await metaOf('build')), true)
 
     // with a plan: its title on the first line, the count and the step it is on under it
-    const plan = path.join(proj.dir, 'plan.md')
+    const plan = path.join(proj.dir, 'plan.json')
     fs.writeFileSync(
       plan,
-      '# Faster tests\n\n:::timeline\n- [ ] Baseline\n- [ ] Setup in-process\n- [ ] The slowest 15\n:::\n',
+      JSON.stringify({ title: 'Faster tests', steps: ['Baseline', 'Setup in-process', 'The slowest 15'] }),
     )
     proj.cliWith(as, 'task', 'new', 'goldens', 'faster', '--file', plan)
     proj.cliWith(as, 'task', 'tick', 'goldens', 'faster', 'Baseline', '--reflection', reflection)
@@ -238,8 +238,8 @@ test(
     await page.clock.install()
     await page.goto(proj.url('goldens'))
     const as = { WORKPAD_AGENT: 'agent-probe' }
-    const plan = path.join(proj.dir, 'eta.md')
-    fs.writeFileSync(plan, ':::timeline\n- [ ] One\n- [ ] Two\n:::\n')
+    const plan = path.join(proj.dir, 'eta.json')
+    fs.writeFileSync(plan, JSON.stringify({ title: 'eta', steps: ['One', 'Two'] }))
     proj.cliWith(as, 'task', 'new', 'goldens', 'eta', '--file', plan)
     const card = page.locator('.wp-toasts [data-toast=task-eta]')
     const meta = card.locator('.wp-toast-meta')

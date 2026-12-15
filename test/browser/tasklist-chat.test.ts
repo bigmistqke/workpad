@@ -25,15 +25,10 @@ Nothing of it in the text.
 ${filler}
 `
 
-const PLAN = `# Faster tests
-
-:::timeline
-- [ ] Baseline
-- [ ] Setup in-process
-- [ ] Parallel files
-- [ ] Measure again
-:::
-`
+const PLAN = JSON.stringify({
+  title: 'Faster tests',
+  steps: ['Baseline', 'Setup in-process', 'Parallel files', 'Measure again'],
+})
 
 const CHAT = 'task-faster'
 
@@ -44,7 +39,7 @@ async function withTasklist(t: { after: (fn: () => Promise<void>) => void }, tex
     await b.close()
     await proj.close()
   })
-  const plan = path.join(proj.dir, 'plan.md')
+  const plan = path.join(proj.dir, 'plan.json')
   fs.writeFileSync(plan, PLAN)
   proj.cli('task', 'new', 'goldens', 'faster', '--file', plan)
   proj.cli('task', 'log', 'goldens', 'faster', 'starting')
@@ -190,12 +185,10 @@ test("tasklist chat: never in the corner card; the window the card docks has it 
 // The task list's chat has a size of its own: unfolded, the glimpse's height (base.css
 // --wp-chat-glimpse) whatever it holds, its messages scrolling in it; folded, its bar. It has no dock
 // button (↘); another chat keeps its. In the docked task list, the steps scroll above it and it stays whole at the bottom.
-const LONG_PLAN = `# Faster tests
-
-:::timeline
-${Array.from({ length: 12 }, (_, i) => `- [ ] Step ${i + 1} of the work`).join('\n')}
-:::
-`
+const LONG_PLAN = JSON.stringify({
+  title: 'Faster tests',
+  steps: Array.from({ length: 12 }, (_, i) => `Step ${i + 1} of the work`),
+})
 
 /** The glimpse's height in px, as the page resolves it. */
 const glimpse = (page: Page) =>
@@ -234,7 +227,7 @@ async function withLongTasklist(t: { after: (fn: () => Promise<void>) => void })
     await b.close()
     await proj.close()
   })
-  const plan = path.join(proj.dir, 'plan.md')
+  const plan = path.join(proj.dir, 'plan.json')
   fs.writeFileSync(plan, LONG_PLAN)
   const setup = [['task', 'new', 'goldens', 'faster', '--file', plan]]
   for (let i = 1; i <= 6; i++) {

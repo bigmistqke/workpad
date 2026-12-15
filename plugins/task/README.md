@@ -13,16 +13,44 @@ Every task list has a plan. `task log`, `task done` and `task failed` on
 an id without one exit 1, write nothing, and point to `workpad task new
 <page> <id> --file -`.
 
-**Steps.** A plan is a task list in a `:::timeline` (the timeline takes a
-list as its steps), with a heading and a description above it if you like.
+**Steps.** A plan is JSON, `{ title, description, steps }`: `title` is a
+line, what the card shows in place of the id; `description` is text shown
+under it, and may be left out; `steps` is an array of titles, each a plain
+line of text. A step has no status: it is done by its `task tick`, and the
+current step is the first one not yet ticked.
 `workpad task new <page> <id> --file -` appends it to the log as a
-`task:plan` event, checked first as `workpad check` checks a page on that
-page: on a problem it exits 1 and appends nothing. The task list's count is
-the ticked steps out of all of them, sub steps included; a count given to
-`workpad task log` is left out.
+`task:plan` event `{ id, title, description, steps }`, kept as data. A field
+but those three (a step's `status` as an object too), a step that is not a
+line of text, no title, no steps or markdown instead of JSON exits 1 and
+appends nothing. The first plan of a task list comes with its first update
+(0 ticked, no note), so its card is on the page from the moment it is
+planned, before its first `task log`. Ticking, `task show`, the window and the count work on
+that data directly. The task list's count is the ticked steps out of
+all of them; a count given to `workpad task log` is left out.
 
 ```sh
 workpad task new goldens faster --file - <<'EOF'
+{
+  "title": "Faster tests",
+  "description": "Make the browser suite faster.",
+  "steps": ["Setup in-process", "The slowest 15"]
+}
+EOF
+workpad task log goldens faster "building the stack"
+workpad task done goldens faster "all of it faster"
+workpad task failed goldens faster "Docker ran out of disk"
+```
+
+**A plan in markdown** is no longer taken by `task new`, but the task lists
+planned that way keep reading, rendering and ticking: a task list in a
+`:::timeline`, with a heading and a description above it, stored as a
+`task:plan` event `{ id, text }`. It is turned into the data above where it
+is read from the log: the heading is its title, the text before the timeline
+its description, the items of the timeline its steps (a sub step becomes a
+step of its own, after its parent; a step's own text, a box and what follows
+the timeline are left out). As one was written:
+
+```md
 # Faster tests
 
 :::timeline
@@ -31,14 +59,10 @@ workpad task new goldens faster --file - <<'EOF'
   Commands a test runs go to one host process per file.
 - [ ] The slowest 15
 :::
-EOF
-workpad task log goldens faster "building the stack"
-workpad task done goldens faster "all of it faster"
-workpad task failed goldens faster "Docker ran out of disk"
 ```
 
 On its page it is a small card in the corner's stack, like a toast, of two
-lines. The first has its title (its plan's first heading, else its id) and
+lines. The first has its title (its plan's title, else its id) and
 how long ago it moved; the second the count (`2/6`) and the step it is on.
 Done, it says ✓ and that every step is done; failed, ✗ and the step it
 stopped at with the note. Its bar is a thin line right under its title bar. It is
@@ -73,9 +97,9 @@ MSG
 so it is never listed as a chat gone from the page.
 
 A click on the card opens the task list's window, docked at the bottom
-right: its title in the bar, and under it its steps as `task show` prints
-them (without the heading the title comes from), rendered as the page
-renders a timeline. It follows the task list live, and stays docked across
+right: its title in the bar, and under it the description and the steps,
+drawn as the page draws a timeline: a ticked step with its time, its
+debrief and what was logged on it. It follows the task list live, and stays docked across
 reloads until its ✕ closes it; the card opens it again.
 
 `workpad task tick <page> <id> "<title>" --reflection -` ticks a step, found
@@ -96,18 +120,14 @@ workpad task tick goldens faster "Setup in-process" --reflection - <<'EOF'
 EOF
 ```
 
-`workpad task show <page> <id>` prints the task list as it is read: the
-latest plan with its ticks folded in, each ticked step `[x]` with
-`:when[<date time>]` at the end of its line and its reflection under its
-description in a `<details><summary>How it went</summary>`. `GET
-/api/task/<page>/<id>` serves the same markdown.
+`workpad task show <page> <id>` prints the task list as it is read, as
+plain text: its title and description, then each step, a ticked one `[x]`
+with its time and its reflection indented under it, an open one `[ ]`. `GET
+/api/task/<page>/<id>` serves the same text.
 
 **Re-planning** is `workpad task new` again, with the whole new plan. It
 replaces the plan, and the ticks carry over by title. It is refused when it
-drops a ticked step or leaves one `[ ]`: a ticked step stays, as `[x]`. A
-step `[x]` that no tick ticked is refused too. Editing what `task show`
-prints is the easy way: its times and reflections come from the ticks, so
-what it has of them is left as the ticks say.
+drops a ticked step: a ticked step stays in the plan, and stays ticked.
 
 Ids are per page, letters, digits, `-` and `_`. Several on a page are one
 per piece of work. When the page talks about the work, say so in words

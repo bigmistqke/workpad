@@ -7,7 +7,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { readEvents } from '../../src/events.ts'
 import { taskListsOf } from './state.ts'
-import { PLAN, TICK, fromTasksFile, planOf } from './tasks.ts'
+import { fromTasksFile } from './legacy.ts'
+import { PLAN, TICK, planOf } from './tasks.ts'
 
 export interface TasksFileMigration {
   /** the tasks file */
@@ -54,7 +55,7 @@ export function migrateTasksFiles(wp: string, eventsFile: string, write: boolean
       // the plan when the file was made, before its ticks
       const made = [stat.birthtime, stat.mtime, ...ticks.map(t => new Date(t.ts))].reduce((a, b) => (b < a ? b : a))
       const lines = [
-        line(made.toISOString(), page, PLAN, { id, text: plan }),
+        line(made.toISOString(), page, PLAN, { id, ...plan }),
         ...ticks.map(t => line(t.ts, page, TICK, { id, step: t.step, reflection: t.reflection })),
       ]
       fs.appendFileSync(eventsFile, lines.join(''))

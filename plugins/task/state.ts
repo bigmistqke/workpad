@@ -11,7 +11,7 @@ import type { WpEvent } from '../../src/define.ts'
 
 /**
  * The event `workpad task log`, `done`, `failed` and `tick` append: `{ id, n, total, note, state,
- * plan }`, `plan` `{ title, step }` when the task list has a plan (tasks.ts): its first heading and
+ * plan }`, `plan` `{ title, step }` when the task list has a plan (tasks.ts): its title and
  * the step it is on, the first not ticked.
  */
 export const UPDATE = 'task:update'
@@ -20,7 +20,7 @@ export const UPDATE = 'task:update'
  * `at` when it was due (the clock the server goes by, which a test sets).
  */
 export const STALE = 'task:stale'
-/** A task list's plan: `{ id, text }`, the markdown of its steps. The latest of its page and id is the plan. */
+/** A task list's plan: `{ id, title, description, steps }` (older: `{ id, text }`, markdown). The latest of its page and id is the plan. */
 export const PLAN = 'task:plan'
 /**
  * The server's nudge to the agent that last moved a task list gone past its ETA: `{ id, to, nudge,
@@ -54,7 +54,7 @@ export interface TaskList {
    * that update, and kept by the updates after it until a new one or the end of the run; null without
    */
   due: number | null
-  /** from its plan, when it has one: its title (the first heading) and the step it is on, each or null */
+  /** from its plan, when it has one: its title and the step it is on, each or null */
   plan: { title: string | null; step: string | null } | null
   /** when it last moved: the latest update's time */
   ts: string
