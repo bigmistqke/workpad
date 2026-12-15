@@ -759,7 +759,8 @@ name shows itself: `aria-live` put somewhere only so a plugin finds it
 would make screen readers announce it.
 
 Our own names, where HTML has none: `data-wp-dockable` (a block states it
-can be docked) and `data-wp-window-button for` (a plugin's button for other
+can be docked), `data-wp-fills` (a block takes its part of a box's room:
+see [Boxes and their room](#boxes-and-their-room)) and `data-wp-window-button for` (a plugin's button for other
 plugins' windows), documented for plugin authors in `guide/plugins.md` and
 `plugins/README.md`. A name no plugin reads is inert, as an unknown
 attribute is. What happened in a block (unread, counts, threads) is never
@@ -946,7 +947,7 @@ goes in the page: `:::iframe[label]` around it shows it in a frame, as its
 - **Sandboxed**, without the page's origin: scripts,
   popovers and forms work; the page, its cookies and its API are out of
   reach.
-- **The sketch links the page's look itself; nothing is put in it.**
+- **The sketch links the page's look itself; nothing of the page is put in it.**
   `<link rel="stylesheet" href="@workpad/theme.css">`: base.css's `:root`
   variables, each a light-dark() pair, and the page's background, colour
   and font on html and body (`@workpad/base.css`: the whole base
@@ -962,6 +963,14 @@ goes in the page: `:::iframe[label]` around it shows it in a frame, as its
   of the page in, so the page's theme button doesn't reach a sketch.
   Following it would take a script rewriting every sketch (and reloading
   it) on each toggle; not worth it for a sketch.
+- **As tall as it draws, said by the sketch.** Without a `height` the frame
+  takes the sketch's height. The page can't look into it (no origin), so a
+  sketch without one ends with a script (`HEIGHT_SCRIPT`) that posts its
+  document's height as it changes, and again when the page asks (it may
+  load first); the page measures a frame of its own origin itself, with the
+  same function (`measure.ts`). The one thing put in a sketch, and only
+  where it is needed: a sketch with a `height` gets none. The height goes on
+  the iframe, marked `data-wp-measured`, so a page update keeps it.
 
 ### Comments (`plugins/comments/`)
 
@@ -2027,6 +2036,29 @@ Block files are watched like any served file: a changed client reloads
 the open pages (drafts keep what was typed), a changed style reloads in
 place, anything else (server functions, docs) loads the config afresh
 and re-renders.
+
+## Boxes and their room
+
+Sizes compose as flex does (decided on the `flex-layout` page, from the
+mini's pads). A block without a `height` is as tall as its content: a
+frame as tall as what it shows, a picture at most the view's height
+(`max-height: 100vh`). A `height` on a box, a window or tabs, makes it a
+box that shares its room: its body (`data-wp-shares`, window.ts) is a flex
+column, text keeps its size, and what takes the room shares what is left
+in equal parts (`flex: 1`): a picture or a video (shrunk at its
+proportions, `max-width` transferring to its height, and never grown past
+its size, `max-height: max-content`; not `object-fit`, which would leave
+its box, not the picture, rounded), and a block that says it does,
+`data-wp-fills` (a frame, a diagram, a chat's block). A maximized window's
+body is such a box too. Room passes down: a window or tabs in a box that
+holds something that takes room takes its part and is a box for what is in
+it (base.css spells the chain out three levels deep, as CSS can't recurse).
+Inside a box the box decides: a block's own `height` gives way, and
+`workpad migrate` drops it; it drops a frame's in tabs without a height
+too, where a frame is as tall as what it shows. A block that takes the room is, there, a flex
+column and a size container named `wp-fill`, so its plugin styles its
+inside with `@container wp-fill (…)` without knowing the box: the name is
+the shared contract, as `data-wp-fills` is.
 
 ## Spacing and type
 

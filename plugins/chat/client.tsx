@@ -356,8 +356,10 @@ function Chat(props: ChatProps) {
   // the list of its messages, in the window: what scrolls on the page (not the box under it)
   let list!: HTMLElement
   // its `height` (ChatProps.height): `auto` grows with its messages, the page scrolling them;
-  // `stretch` fills the view, its messages scrolling in it. Neither is a glimpse
-  const grows = () => props.height === 'auto'
+  // `stretch` fills the view, its messages scrolling in it. Neither is a glimpse. In a box that
+  // shares its room (base.css) the box decides: its messages scroll in its part (style.css), so
+  // it grows only where they don't scroll
+  const grows = () => props.height === 'auto' && getComputedStyle(list).overflowY === 'visible'
   const noGlimpse = () => props.height === 'auto' || props.height === 'stretch'
   // docked (the dock marks the window, plugins/dock): its messages scroll in it
   const docked = () => win!.hasAttribute('data-wp-docked')

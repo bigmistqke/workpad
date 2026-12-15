@@ -97,12 +97,55 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* In a box that shares its room (base.css: the chat's block is a wp-fill container there, a flex
+   column), the box decides, whatever its `height`: what is written above the chat at its size, the
+   chat taking the rest, its messages scrolling in it and the box at its foot, as with `stretch`
+   (client.tsx reads the scroll, so it doesn't follow the page's). Docked, the dock's */
+@container wp-fill (height > 0) {
+  .wp-chat-block > * {
+    flex: none;
+  }
+  .wp-chat-block > .wp-island:has(> .wp-chat-window[open]:not([data-wp-docked])) {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .wp-chat-block > .wp-island > .wp-chat-window[open]:not([data-wp-docked]) {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .wp-chat-window[data-wp-height]:not(.wp-chat-bubble *):not([data-wp-docked]) > .wp-chat-home {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .wp-chat-window[data-wp-height]:not(.wp-chat-bubble *):not([data-wp-docked]) > .wp-chat-home > .wp-chat {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  .wp-chat-window[data-wp-height]:not(.wp-chat-bubble *):not([data-wp-docked]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
 /* to the newest message: a small round pill at the bottom centre of the messages, over them (sticky,
    and no room of its own), only while they are not at their end (client.tsx marks data-wp-below) */
 .wp-chat-latest {
   display: none;
   position: sticky;
   bottom: var(--space-md);
+  /* over everything in the chat, the sticky bars of the windows in its messages too (at most
+     --wp-sticky-z 3, sticky.ts); under what floats over the page (the dock, ☰'s panel) */
+  z-index: var(--layer-popover);
   align-self: center;
   flex: none;
   box-sizing: border-box;

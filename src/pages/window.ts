@@ -37,7 +37,7 @@ export interface WindowOptions {
   open?: string | null
   /** wider than the text column */
   wide?: boolean
-  /** a height for its body (a CSS length); what's taller scrolls */
+  /** a height for its body (a CSS length): a box that shares it with what it holds (base.css), text at its size and pictures, frames, diagrams and chats taking the rest */
   height?: string
   /** a class for the window itself, for a block's styles and browser code to find it by */
   className?: string
@@ -78,6 +78,6 @@ export function windowFrame({
   </div>`
   return html`<div class="wp-window${wide && raw(' wp-wide')}${className && raw(' ' + className)}">
     ${header}
-    <div class="wp-window-body" ${height ? html` style="height: ${height}"` : ''}>${raw(String(body))}</div>
+    <div class="wp-window-body" ${height ? html` data-wp-shares style="height: ${height}"` : ''}>${raw(String(body))}</div>
   </div>`
 }

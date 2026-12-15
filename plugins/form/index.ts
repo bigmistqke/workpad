@@ -232,8 +232,10 @@ const form: Block = {
     // chevron, or a click on its bar, folds and unfolds it, the reader's choice kept in the page's address
     // (src/client/page/window.ts)
     const parked = 'parked' in c.attrs
+    // `wide`: past the text column, as a wide window or tabs, so the sketches in it have the room
+    const wide = 'wide' in c.attrs
     return html`${!id ? anchorTaken('form', name) : ''}
-      <form name="${name}" class="wp-form wp-window" ${id ? html` id="${id}"` : ''}${parked ? raw(' data-parked') : ''}>
+      <form name="${name}" class="wp-form wp-window${wide ? raw(' wp-wide') : ''}" ${id ? html` id="${id}"` : ''}${parked ? raw(' data-parked') : ''}>
         <details class="wp-fold" open>
           <summary class="wp-window-bar wp-form-bar">
             <span class="wp-window-button wp-window-fold" data-wp-unfold aria-hidden="true" title="Fold">${FOLD}</span

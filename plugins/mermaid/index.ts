@@ -18,8 +18,8 @@ export async function render(ctx: FenceContext) {
   const idPrefix = `wpm-${crypto.createHash('sha1').update(ctx.text).digest('hex').slice(0, 8)}-`
   try {
     const { svg } = pele.render(ctx.text, { idPrefix, fontFamily: FONT, responsive: true })
-    // the SVG is Pele's markup
-    return html`<figure class="wp-diagram wp-figure">${raw(svg)}</figure>`
+    // the SVG is Pele's markup; in a box that shares its room, the diagram takes its part (base.css)
+    return html`<figure class="wp-diagram wp-figure" data-wp-fills>${raw(svg)}</figure>`
   } catch (err) {
     if (!(err instanceof pele.PeleError)) throw err
     const where = err.line ? ` (line ${err.line}${err.column ? `, column ${err.column}` : ''})` : ''

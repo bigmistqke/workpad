@@ -136,6 +136,10 @@ iframe's and the tabs' `height` read:
 | `stretch` | the view under the page's header and above its bar; its messages scroll in it, its box always in view |
 | a length: `24rem`, `60vh`, `400` (px) | that box; its messages a glimpse in it |
 
+In a box that shares its room (tabs or a window with a `height`, a window
+filling the browser), the box decides, whatever the chat's own `height`: it
+takes its part, its messages scrolling in it and its box at its foot.
+
 Grown (no `height`, or `auto`), a chat has nothing to scroll inside it: no
 Alt hint, and the wheel over it, Alt or not, scrolls the page. It opens
 where the page is, not moved to its newest message; its messages are read

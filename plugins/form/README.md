@@ -196,6 +196,11 @@ and **Keep**); their tooltips name the answers. The chevron, or a click on the b
 Which you unfolded is kept like the other folds; going to it (☰, a link)
 unfolds it. Its chats sit at its foot, as on an open question.
 
+**Wide: room for its sketches.** A form written `wide`
+(`:::form[…]{name=x wide}`) runs past the text column, as wide tabs or a
+wide window do, and what is inside it fills that width: a sketch of a
+layout, tabs of versions side by side.
+
 **Parked: an idea set aside.** A form written `parked` waits for no one
 until it is answered: a card on a page of follow-ups whose button starts
 the work. It shows folded to its bar, its title and "● parked" (muted, no

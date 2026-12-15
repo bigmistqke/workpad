@@ -1,7 +1,7 @@
 // Columns: a row of windows side by side, a column per item, as a kanban board's: the row scrolls
-// sideways when wider than the page, each column scrolls itself when taller than its cap, its bar
-// staying on top. The row and its columns are base.css's .wp-columns, which the overview's board is
-// too, so the two look the same. Rendered on the server; no script.
+// sideways when wider than the page; with a `height`, the row is that box and each column scrolls
+// itself when taller than it, its bar staying on top. The row and its columns are base.css's
+// .wp-columns, which the overview's board is too, so the two look the same. Rendered on the server; no script.
 import fs from 'node:fs'
 import { cssLength, definePlugin, html, raw, type DirectiveContext, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'
@@ -25,7 +25,9 @@ export async function render(ctx: DirectiveContext) {
   const items = await ctx.items()
   const width = length(ctx.attrs.width, WIDTH)
   const height = cssLength(ctx.attrs.height)
-  const style = [width && `--wp-column-width:${width}`, height && `--wp-column-height:${height}`].filter(Boolean).join(';')
+  // the row's height is its box, shared by its columns: each as tall as its cards, at most the row's,
+  // then scrolling its own list (style.css); without one the row is as tall as its tallest column
+  const style = [width && `--wp-column-width:${width}`, height && `height:${height}`].filter(Boolean).join(';')
   // an item's title and html are HTML already
   const columns = items.map(s =>
     s.block === 'form'

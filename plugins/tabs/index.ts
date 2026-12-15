@@ -78,6 +78,8 @@ export async function render(ctx: DirectiveContext) {
     label: ctx.label,
     className: 'wp-tabs-window',
     controls,
+    // wide only when it says so: a wide block in an item doesn't widen the tabs around it, the width
+    // is the parent's to give
     wide: 'wide' in ctx.attrs,
     height: cssLength(ctx.attrs.height),
     body,

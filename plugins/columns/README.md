@@ -19,8 +19,10 @@ Write it without an `:::item` around it. A `:::details` directly in it is
 in a column of its own.
 
 Attributes: `width`, each column's width (default `300`; a number is
-pixels, or a CSS length: `20rem`), and `height`, the cap a column scrolls
-past (default `70vh`; a number is pixels, or a CSS length: `500`, `60vh`).
+pixels, or a CSS length: `20rem`), and `height`, the row's height, as on
+every box: its columns share it, each as tall as its cards and at most the
+row, scrolling its own list past that (a number is pixels, or a CSS length:
+`500`, `60vh`). Without it the row is as tall as its tallest column.
 
 ```markdown
 ::::columns{width=280 height=60vh}

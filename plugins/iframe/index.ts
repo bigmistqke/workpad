@@ -6,14 +6,16 @@
 //
 // Or a sketch: `:::iframe[label]{height}` around HTML, taken as written (DirectiveContext.source),
 // shown as the frame's `srcdoc`, in a window unless it says otherwise. Sandboxed without the page's
-// origin, so it can't reach the page or its API. Nothing is put in it: for the page's look it links
+// origin, so it can't reach the page or its API. Nothing is put in it but, without a `height`, a
+// script at its end that says its height (HEIGHT_SCRIPT). For the page's look it links
 // `@workpad/theme.css` itself (or `@workpad/base.css`), which this block points at where this page
 // loads them from (BaseContext.workpadUrl: the server's `/_/theme.css` under its base, a build's
 // copy). Light or dark follows the system: a frame doesn't see the page's theme toggle.
 import fs from 'node:fs'
 import { builtinPublic } from '../../src/package.ts'
+import { contentHeight, HEIGHT_MESSAGE, MEASURE_MESSAGE } from './measure.ts'
 import { definePlugin, type Plugin } from '@bigmistqke/workpad'
-import { cssLength, html, type DirectiveContext } from '@bigmistqke/workpad'
+import { cssLength, html, raw, type DirectiveContext, type Html } from '@bigmistqke/workpad'
 
 /** what a sketch may do: scripts, popups and forms; never the page's origin (allow-same-origin) */
 export const SANDBOX = 'allow-scripts allow-popups allow-forms'
@@ -23,8 +25,25 @@ export const SKETCH_COMPOSE: string | null = 'window'
 /** http(s), protocol-relative, or a path on this server; never `javascript:` or `data:`. */
 export const safeSrc = (src: string) => /^(https?:)?\/\//i.test(src) || !/^[a-z][a-z0-9+.-]*:/i.test(src)
 
-/** A height as every block reads one (cssLength); else the default. */
-export const height = (value: string | undefined): string => cssLength(value) ?? '480px'
+/** The frame's own `height`: the one written, unless a window composed around it takes it. */
+const ownHeight = (ctx: DirectiveContext) => (ctx.attrs.compose ? undefined : cssLength(ctx.attrs.height))
+
+/** Without a height of its own, the frame is as tall as what it shows. */
+const fits = (ctx: DirectiveContext) => !ownHeight(ctx)
+
+/**
+ * The frame's size, as its style and its marks. A `height` written is a fixed frame, unless a window
+ * composed around it takes it (the outermost box: the frame fills that window). Without one the frame
+ * is as tall as what it shows (`data-wp-fit`: client.ts measures it, style.css reads the measure).
+ * `max-height` caps it either way, what is taller scrolling inside the frame. In a box that shares its
+ * room (base.css) the frame takes its part (`data-wp-fills`), and the box decides.
+ */
+export function frameSize(ctx: DirectiveContext): Html {
+  const height = ownHeight(ctx)
+  const max = cssLength(ctx.attrs['max-height'])
+  const style = [height && `height: ${height}`, max && `max-height: ${max}`].filter(Boolean).join('; ')
+  return html` data-wp-fills${height ? '' : raw(' data-wp-fit')}${style ? html` style="${style}"` : ''}`
+}
 
 // a start tag, its attributes one by one: a value quoted either way, or bare. Each attribute after
 // whitespace, so a run of letters has one reading (no backtracking through the ways to split it)
@@ -65,12 +84,27 @@ export function workpadRefs(
   })
 }
 
-/** The sketch's HTML as a document: a fragment gets a doctype (no quirks mode) and its charset; a whole document stays as written. */
-export function sketchDocument(source: string): string {
-  return /^\s*(<!--[\s\S]*?-->\s*)*<(!doctype|html)\b/i.test(source)
+/**
+ * What a sketch without a `height` ends with: a script that says its height to the page, as it
+ * changes and when the page asks (client.ts sets its frame to it: it may load before the page
+ * listens). The page can't look into a sketch (sandboxed, of no
+ * origin), so this is the one thing put in one; measured as the page measures one it can (measure.ts).
+ */
+export const HEIGHT_SCRIPT = `<script>(()=>{const measure=${contentHeight.toString()};const say=()=>parent.postMessage({type:${JSON.stringify(HEIGHT_MESSAGE)},height:measure(document)},'*');const ro=new ResizeObserver(say);ro.observe(document.documentElement);if(document.body)ro.observe(document.body);addEventListener('load',say);addEventListener('message',e=>{if(e.data===${JSON.stringify(MEASURE_MESSAGE)})say()})})()</script>`
+
+/**
+ * The sketch's HTML as a document: a fragment gets a doctype (no quirks mode) and its charset; a whole
+ * document stays as written. One that fits its frame (`fit`) ends with HEIGHT_SCRIPT.
+ */
+export function sketchDocument(source: string, fit = false): string {
+  const doc = /^\s*(<!--[\s\S]*?-->\s*)*<(!doctype|html)\b/i.test(source)
     ? source
     : `<!doctype html><meta charset="utf-8">\n${source}`
+  return fit ? `${doc}\n${HEIGHT_SCRIPT}` : doc
 }
+
+/** `wide` on the frame itself, when no window around it reads it (`compose=window` does). */
+const frameWide = (ctx: DirectiveContext) => ('wide' in ctx.attrs && !ctx.attrs.compose ? raw(' wp-wide') : '')
 
 /** `::iframe{src}`: the page at an address. */
 function page(ctx: DirectiveContext) {
@@ -82,7 +116,7 @@ iframe: needs a src, like ::iframe{src="http://localhost:5173"}, or HTML in :::i
     return html`<pre class="wp-error">iframe: src must be an http(s) URL or a path, not ${src.split(':')[0]}:</pre>`
   const title = ctx.labelText ?? ctx.attrs.title ?? src
   // the frame, which the reader can drag taller
-  return html`<div class="wp-iframe-frame" style="height: ${height(ctx.attrs.height)}">
+  return html`<div class="wp-iframe-frame${frameWide(ctx)}"${frameSize(ctx)}>
     <iframe src="${ctx.fileUrl(src)}" title="${title}" loading="lazy" referrerpolicy="no-referrer"></iframe>
   </div>`
 }
@@ -96,9 +130,9 @@ function sketch(ctx: DirectiveContext) {
     ctx.problem(
       `\`@workpad/${name}\` in \`:::iframe\`: workpad has no such file, only \`@workpad/theme.css\` and \`@workpad/base.css\``,
     )
-  return html`<div class="wp-iframe-frame" data-wp-sketch style="height: ${height(ctx.attrs.height)}">
+  return html`<div class="wp-iframe-frame${frameWide(ctx)}" data-wp-sketch${frameSize(ctx)}>
     <iframe
-      srcdoc="${sketchDocument(workpadRefs(ctx.source ?? '', ctx.workpadUrl, missing))}"
+      srcdoc="${sketchDocument(workpadRefs(ctx.source ?? '', ctx.workpadUrl, missing), fits(ctx))}"
       sandbox="${SANDBOX}"
       title="${title}"
     ></iframe>
@@ -122,7 +156,7 @@ export default function iframe(): Plugin {
     blocks: {
       iframe: {
         menu: { group: 'show', summary: 'another page, live: the running app; or a sketch in HTML' },
-        attrs: ['src', 'height', 'title', 'wide'],
+        attrs: ['src', 'height', 'max-height', 'title', 'wide'],
         html: ctx => render(ctx as DirectiveContext),
         open: ctx => open(ctx as DirectiveContext),
         style: 'style.css',

@@ -407,6 +407,86 @@ const chatHeight: Migration = {
   },
 }
 
+// ---- heights in a box that shares ----------------------------------------------------------------
+
+/** The boxes that share their `height` with what they hold, and pass it on to a box in them. */
+const BOXES = new Set(['tabs', 'window'])
+/** What takes a part of a box's room, whose own `height` the box overrules. */
+const SIZED = new Set(['iframe', 'chat', 'tabs', 'window'])
+
+/**
+ * A box with a `height` (tabs, a window) shares it with what it holds, and decides their heights:
+ * a frame's, a chat's or a box's own `height` inside it does nothing. Each such `height` goes:
+ * those in the box itself, in its tabs' items and in the boxes in it, as far down as room passes.
+ */
+const heightsInBoxes: Migration = {
+  name: 'heights in a box',
+  description: "a frame's, a chat's or a box's height inside tabs or a window with a height goes: the box decides",
+  apply(source) {
+    const sized = (n: MdNode) =>
+      (n.type === 'containerDirective' || n.type === 'leafDirective') && SIZED.has(n.name ?? '')
+    const dropped = new Set<MdNode>()
+    // what a box holds, as room passes: its children, a tab's item's, a box's in it
+    const inside = (box: MdNode) => {
+      for (const kid of parts(box).kids) {
+        if (kid.type === 'containerDirective' && kid.name === 'item' && box.name === 'tabs') inside(kid)
+        else if (sized(kid)) {
+          if ('height' in (kid.attributes ?? {})) dropped.add(kid)
+          if (kid.type === 'containerDirective' && BOXES.has(kid.name ?? '')) inside(kid)
+        }
+      }
+    }
+    const boxes = nodes(
+      parseMarkdown(source),
+      n => n.type === 'containerDirective' && BOXES.has(n.name ?? '') && 'height' in (n.attributes ?? {}),
+    )
+    for (const box of boxes) inside(box)
+    return withoutHeight(source, dropped)
+  },
+}
+
+/** `source` with the `height` of each of `blocks` gone from the attributes on its first line. */
+function withoutHeight(source: string, blocks: Iterable<MdNode>): { source: string; changes: number } {
+  const edits = [...blocks].flatMap(n => {
+    const from = start(n)
+    const to = lineEnd(source, from)
+    const line = source.slice(from, to)
+    const next = line.replace(/\{([^}]*)\}(\s*)$/, (_, attrs: string, space: string) => {
+      const kept = attrs.replace(/(^|\s)height(=("[^"]*"|'[^']*'|[^\s}]*))?(?=\s|$)/g, '').trim()
+      return kept ? `{${kept}}${space}` : space
+    })
+    return next === line ? [] : [{ from, to, text: next }]
+  })
+  return { source: edit(source, edits), changes: edits.length }
+}
+
+/**
+ * A frame in tabs without a `height` is as tall as what it shows: its own `height` there cut it off
+ * (the frames on the mini's pads all wrote one, 560 or 640px, for sketches taller than that). Each
+ * frame's `height` in such tabs goes: one in the tabs or directly in an item. Tabs with a height
+ * are a box, whose heights the migration before takes.
+ */
+const frameHeightsInTabs: Migration = {
+  name: 'frame heights in tabs',
+  description: "a frame's height inside tabs without a height goes: it is as tall as what it shows",
+  apply(source) {
+    const frame = (n: MdNode) =>
+      (n.type === 'containerDirective' || n.type === 'leafDirective') &&
+      n.name === 'iframe' &&
+      'height' in (n.attributes ?? {})
+    const tabs = nodes(
+      parseMarkdown(source),
+      n => n.type === 'containerDirective' && n.name === 'tabs' && !('height' in (n.attributes ?? {})),
+    )
+    const dropped = tabs.flatMap(t =>
+      parts(t).kids.flatMap(kid =>
+        kid.type === 'containerDirective' && kid.name === 'item' ? parts(kid).kids.filter(frame) : frame(kid) ? [kid] : [],
+      ),
+    )
+    return withoutHeight(source, dropped)
+  },
+}
+
 /**
  * The migrations, in the order they run: each release's renames at the end. steps → tabs comes
  * before items (tabs take items), and callouts are quotes before items count colons.
@@ -419,6 +499,8 @@ export const MIGRATIONS: Migration[] = [
   ansiWindow,
   progressMarkers,
   chatHeight,
+  heightsInBoxes,
+  frameHeightsInTabs,
 ]
 
 /** A page's markdown in the current syntax, and what changed it: each migration that did, with how often. */

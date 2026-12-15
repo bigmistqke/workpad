@@ -339,9 +339,11 @@ li > :is(ul, ol) {
 strong {
   font-weight: 650;
 }
+/* a picture is at most the view's height, wherever it is; in a box that shares, its part of it */
 img,
 video {
   max-width: 100%;
+  max-height: 100vh;
   height: auto;
   border-radius: var(--radius-sm);
 }
@@ -2860,17 +2862,11 @@ form.wp-window > .wp-fold,
 :is(.wp-wide, #wp-main > :is(figure, .wp-figure)):has(.wp-window[data-wp-maximized]) {
   transform: none;
 }
-.wp-window[data-wp-maximized] .wp-window-body {
+.wp-window[data-wp-maximized] > .wp-window-body {
   flex: 1;
   height: auto !important;
   resize: none;
   min-height: 0;
-}
-/* what fills it, as large as fits */
-.wp-window[data-wp-maximized]
-  .wp-window-body:has(> p:only-child > :is(img, video):only-child, > :is(img, video):only-child) {
-  display: grid;
-  place-items: center;
 }
 /* a picture or a video is at most the height the body has under the window's bar (its content box:
    the body is the container its height is measured on), wherever in it it sits, in tabs too */
@@ -2880,6 +2876,89 @@ form.wp-window > .wp-fold,
 .wp-window[data-wp-maximized] .wp-window-body :is(img, video) {
   max-height: 100cqh;
   width: auto;
+}
+/* A box shares its room, as a flex column: a window's body with a `height` (window.ts marks it
+   data-wp-shares) and a maximized window's. Text keeps its size; what takes the room shares what
+   the text leaves, each an equal part (flex: 1): a picture or a video, and a block that says it
+   takes the room (data-wp-fills: a sketch's frame, a diagram, a chat). A picture is shrunk to its
+   part at its proportions, never grown past its own size. Room passes down, box to box: a
+   window or tabs in a box, holding something that takes the room, takes a part, and is a box for
+   what is in it (three levels down). In a box, the box decides: a height of the block's own gives
+   way. What is taller than the box anyway (text alone) scrolls in it, as before.
+   A block that takes the room is a flex column there, and a size container named wp-fill, so its
+   plugin lays out its inside by `@container wp-fill (…)`, which matches only there. Folded (a
+   closed details, or one drawn in the browser in an island in it), it is its bar, at its size. */
+:is(.wp-window-body[data-wp-shares], .wp-window[data-wp-maximized] > .wp-window-body),
+:is(.wp-window-body[data-wp-shares], .wp-window[data-wp-maximized] > .wp-window-body)
+  > :is(.wp-tabs, .wp-window)
+  > :is(.wp-tabs-item, .wp-window-body),
+:is(.wp-window-body[data-wp-shares], .wp-window[data-wp-maximized] > .wp-window-body)
+  > :is(.wp-tabs, .wp-window)
+  > :is(.wp-tabs-item, .wp-window-body)
+  > :is(.wp-tabs, .wp-window)
+  > :is(.wp-tabs-item, .wp-window-body),
+:is(.wp-window-body[data-wp-shares], .wp-window[data-wp-maximized] > .wp-window-body)
+  > :is(.wp-tabs, .wp-window)
+  > :is(.wp-tabs-item, .wp-window-body)
+  > :is(.wp-tabs, .wp-window)
+  > :is(.wp-tabs-item, .wp-window-body)
+  > :is(.wp-tabs, .wp-window)
+  > :is(.wp-tabs-item, .wp-window-body) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  & > * {
+    flex: none;
+  }
+  & > :is(
+      img,
+      video,
+      p:has(> :is(img, video):only-child),
+      [data-wp-fills],
+      :is(.wp-window, .wp-tabs):has(:is(img, video, [data-wp-fills]))
+    ):not(details:not([open]), :has(> .wp-island > details:not([open]))) {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  & > p:has(> :is(img, video):only-child) {
+    display: flex;
+    flex-direction: column;
+  }
+  /* a picture is its part, at its own proportions, rounded as anywhere: its height the part, its
+     width from that, both at most what fits (max-width transfers to its height) and never past its
+     own size (max-content: a picture's own height); what it leaves of its part is around it */
+  & > :is(img, video),
+  & > p > :is(img, video) {
+    flex: 1 1 0;
+    min-height: 0;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: max-content;
+    margin: auto;
+  }
+  & > [data-wp-fills]:not(details:not([open]), :has(> .wp-island > details:not([open]))) {
+    display: flex;
+    flex-direction: column;
+    container: wp-fill / size;
+    height: auto !important;
+    max-height: none !important;
+    resize: none;
+  }
+  & > .wp-window {
+    display: flex;
+    flex-direction: column;
+  }
+  & > .wp-window > .wp-window-body {
+    flex: 1 1 0;
+    height: auto !important;
+  }
+  & > .wp-tabs {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  & > .wp-tabs > .wp-tabs-item {
+    overflow: auto;
+  }
 }
 :root[data-wp-window-maximized] {
   overflow: hidden;

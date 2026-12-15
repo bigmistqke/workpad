@@ -1,7 +1,7 @@
 // The columns block: a window per item, side by side at the block's width; the row runs out of the
-// text to the page's width and scrolls sideways when wider; a column taller than its cap scrolls
-// itself, its bar staying on top; a form in it is the column itself, and folds and answers as
-// anywhere. `width=` and `height=` set the width and the cap. With WORKPAD_COLUMNS_SHOT set, a
+// text to the page's width and scrolls sideways when wider; without a `height` it is as tall as
+// its cards; with one, that is the row's box, and a column taller scrolls itself, its bar staying on
+// top; a form in it is the column itself, and folds and answers as anywhere. `width=` sets the width. With WORKPAD_COLUMNS_SHOT set, a
 // screenshot of the page there.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -92,28 +92,19 @@ test('columns: side by side, scrolled sideways, each scrolling itself; a form is
   await becomes(() => row.evaluate(r => r.scrollLeft), 40, 'scrolled sideways')
   await row.evaluate(r => (r.scrollLeft = 0))
 
-  // the tall column is capped at 70vh and scrolls itself; its bar stays on top
+  // without a height, the row is as tall as its cards: the tall column whole, nothing to scroll
   const tall = row.locator(':scope > :nth-child(2)')
-  const capped = await tall.evaluate(c => ({ height: c.getBoundingClientRect().height, scroll: c.scrollHeight, client: c.clientHeight }))
-  assert.ok(Math.abs(capped.height - 900 * 0.7) < 2, `capped at 70vh (${capped.height})`)
-  assert.ok(capped.scroll > capped.client, 'taller than its cap: it scrolls')
-  const stuck = await tall.evaluate(c => {
-    c.scrollTop = 300
-    const bar = c.querySelector(':scope > .wp-window-bar')!.getBoundingClientRect()
-    return { scrolled: c.scrollTop, barTop: bar.top - c.getBoundingClientRect().top }
-  })
-  assert.equal(stuck.scrolled, 300)
-  assert.ok(Math.abs(stuck.barTop) < 2, `its bar stays on top (${stuck.barTop})`)
+  const whole = await tall.evaluate(c => ({ height: c.getBoundingClientRect().height, scroll: c.scrollHeight, client: c.clientHeight }))
+  assert.ok(whole.height > 900, `as tall as its cards (${whole.height})`)
+  assert.ok(whole.scroll <= whole.client + 1, 'nothing scrolls in it')
   // the short one is only as tall as its content
   const short = await row.locator(':scope > :first-child').evaluate(c => c.getBoundingClientRect().height)
   assert.ok(short < 150, `the short column keeps its own height (${short})`)
 
   if (process.env.WORKPAD_COLUMNS_SHOT) {
-    await tall.evaluate(c => (c.scrollTop = 120))
     await page.evaluate(() => scrollTo(0, 0))
     await page.waitForTimeout(200)
     await page.screenshot({ path: process.env.WORKPAD_COLUMNS_SHOT })
-    await tall.evaluate(c => (c.scrollTop = 0))
   }
 
   // the form's chat: a band at its foot, its bar at the band's top, not pushed down over its box
@@ -150,8 +141,20 @@ test('columns: side by side, scrolled sideways, each scrolling itself; a form is
     [...r.children].map(c => ({ width: c.getBoundingClientRect().width, height: c.getBoundingClientRect().height })),
   )
   assert.ok(Math.abs(narrow[0].width - 200) < 1 && Math.abs(narrow[1].width - 200) < 1, `width=200 (${narrow[0].width})`)
-  assert.ok(Math.abs(narrow[0].height - 150) < 1, `height=150 (${narrow[0].height})`)
-  assert.ok(narrow[1].height < 150, 'a short one under the cap')
+  // height=150 is the row's: the tall column as tall as the row's room (less the scrollbar's under it)
+  const room = await second.evaluate(r => r.clientHeight - parseFloat(getComputedStyle(r).paddingBottom))
+  await becomes(() => second.evaluate(r => Math.round(r.getBoundingClientRect().height)), 150, 'the row 150px')
+  assert.ok(Math.abs(narrow[0].height - room) < 1, `the tall column the row's room (${narrow[0].height}, ${room})`)
+  assert.ok(narrow[1].height < room, 'a short one as tall as its cards')
+  // the tall one scrolls itself; its bar stays on top
+  const capped = second.locator(':scope > :first-child')
+  const stuck = await capped.evaluate(c => {
+    c.scrollTop = 300
+    const bar = c.querySelector(':scope > .wp-window-bar')!.getBoundingClientRect()
+    return { scrolled: c.scrollTop, barTop: bar.top - c.getBoundingClientRect().top }
+  })
+  assert.equal(stuck.scrolled, 300)
+  assert.ok(Math.abs(stuck.barTop) < 2, `its bar stays on top (${stuck.barTop})`)
   // two narrow columns fit: the row is only as wide as they are, and doesn't scroll
   await becomes(() => second.evaluate(r => r.scrollWidth > r.clientWidth), false)
   assert.deepEqual(errors, [])

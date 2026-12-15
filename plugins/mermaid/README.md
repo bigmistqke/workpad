@@ -13,6 +13,10 @@ flowchart LR
 ```
 ````
 
+As tall as it is drawn, at most the text's width. In a box that shares its
+room (tabs or a window with a `height`, a window filling the browser) it
+fills its part: it is vectors, sharp at any size.
+
 ```mermaid
 flowchart LR
   agent[agent writes .md] --> page[page in browser]

@@ -848,7 +848,7 @@ test('a message is markdown, rendered like a page, diagrams too, without raw HTM
   assert.doesNotMatch(html[0], /<button/)
   assert.match(html[1], /<pre class="shiki/, 'a fence goes to the code block')
   assert.ok(styles.length >= 1, "with the code block's stylesheet")
-  assert.match(html[2], /<figure class="wp-diagram[^"]*"><svg/, 'a diagram, as a forge draws one in a comment')
+  assert.match(html[2], /<figure class="wp-diagram[^"]*"[^>]*><svg/, 'a diagram, as a forge draws one in a comment')
 })
 
 test("an agent's chat message is a small page: every block, its forms named in its chat; the reader's is not", async () => {

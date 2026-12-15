@@ -21,3 +21,14 @@
   max-width: 100%;
   height: auto;
 }
+/* in a box that shares its room (base.css: the figure is its wp-fill container), the diagram fills
+   its part: drawn as vectors, it is sharp at any size, kept to its proportions (the SVG's own
+   preserveAspectRatio) */
+@container wp-fill (height > 0) {
+  .wp-diagram > svg {
+    display: block;
+    width: 100%;
+    /* over Pele's own style="max-width:100%;height:auto" */
+    height: 100% !important;
+  }
+}

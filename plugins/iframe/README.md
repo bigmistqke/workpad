@@ -6,8 +6,17 @@ that fills the browser window with it (the same button, or Esc, puts it
 back).
 
 Attributes: `src` (required: an http(s) URL, or a path such as `demo.html`
-for `.workpad/pages/demo.html`), `height` (a number of pixels or a CSS
-length, default 480), `compose=window`, `wide` (wider than the text column).
+for `.workpad/pages/demo.html`), `height`, `max-height`, `compose=window`,
+`wide` (wider than the text column).
+
+**How tall:** without a `height`, the frame is as tall as the page in it,
+again as that changes; a page of another origin can't be measured, and
+stays 480px. `max-height=100vh` (any length: a number is pixels) caps it,
+what is taller scrolling inside the frame. A `height` makes it a fixed
+frame. With `compose=window` the `height` is the window's, and the frame
+fills it. In a box that shares its room (tabs or a window with a `height`,
+a window filling the browser), the box decides: the frame takes its part
+of it, whatever its own `height`.
 
 ```markdown
 ::iframe[The app as it runs now]{src="http://localhost:5173" height=600 compose=window wide}
@@ -27,7 +36,7 @@ HTML in a `:::iframe` container, and it shows in a frame, with no file of
 its own.
 
 ```markdown
-:::iframe[Chat dock]{height=320}
+:::iframe[Chat dock]
 <link rel="stylesheet" href="@workpad/theme.css">
 <style>
   .dock { position: fixed; inset: auto 16px 16px auto; width: 280px;
@@ -76,5 +85,9 @@ A sketch is in a window without saying `compose=window`: its label the
 window's title, with a button that fills the browser window with it.
 `compose=""` shows it without one.
 
-Attributes: the label (`[Chat dock]`), `height`, `compose`, `wide`; `src`
-is for `::iframe` on one line.
+Attributes: the label (`[Chat dock]`), `height`, `max-height`, `compose`,
+`wide`; `src` is for `::iframe` on one line. Sized as a page's frame is
+(above): without a `height` it is as tall as the sketch, which says its
+height to the page by a script put at its end (the one thing put in it).
+Leave `height` out unless the sketch is meant to scroll inside; in tabs
+without a `height`, `workpad migrate` takes a frame's away.

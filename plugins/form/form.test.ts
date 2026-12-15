@@ -48,3 +48,9 @@ test("form: what a form asks leaves out the buttons and options written in a ske
   assert.deepEqual(detail!.buttons, [])
   assert.deepEqual(detail!.options.map(o => o.label), ['A'])
 })
+
+test('form: `wide` makes the form wide, past the text column, for the sketches in it', async () => {
+  const form = async (attrs: string) => /<form [^>]*>/.exec((await render(`:::form[Pick?]{name=q chat=false${attrs}}\n- :radio[A]{name=go}\n:::\n`)).html)![0]
+  assert.match(await form(' wide'), /class="wp-form wp-window wp-wide"/)
+  assert.match(await form(''), /class="wp-form wp-window"/)
+})

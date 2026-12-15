@@ -125,9 +125,10 @@ const chat: Block = {
           ${raw(await chatThread(c, name, { form, choices, anchor }, title, height))}
         </div>`
     }
-    // #chat:<name> goes to it (src/anchors.ts)
+    // #chat:<name> goes to it (src/anchors.ts); in a box that shares its room, it takes its part
+    // (base.css, and style.css for its inside)
     const id = c.anchor('chat', name)
-    return html`<section class="wp-chat-block" data-chat="${name}" ${id ? html` id="${id}"` : ''}>
+    return html`<section class="wp-chat-block" data-chat="${name}" data-wp-fills${id ? html` id="${id}"` : ''}>
       ${!id ? anchorTaken('chat', name) : ''}${raw(body)}${raw(await chatThread(c, name, undefined, title, height))}
     </section>`
   },

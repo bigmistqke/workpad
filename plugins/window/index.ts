@@ -71,9 +71,16 @@ export default function windows(): Plugin {
   return definePlugin({
     name: 'window',
     // any block that says `compose=window` goes in one: its `title` or label the window's title,
-    // its ↗ what the block shows on its own
+    // its ↗ what the block shows on its own, its `height` the window's: the outermost box takes it,
+    // and shares it with the block (a frame, a picture, a diagram fills it)
     compose: ({ children, label, open, attrs }) =>
-      windowFrame({ label: attrs.title ? html`${attrs.title}` : label, open, wide: 'wide' in attrs, body: children }),
+      windowFrame({
+        label: attrs.title ? html`${attrs.title}` : label,
+        open,
+        wide: 'wide' in attrs,
+        height: cssLength(attrs.height),
+        body: children,
+      }),
     blocks: {
       window: { attrs: ['wide', 'height', 'title'], html: render, menu: { group: 'arrange', summary: 'in a frame, full-screen on a click; or compose=window around any block' } },
       image: { html: media('image'), open: mediaOpen, menu: { group: 'show', summary: 'a picture, a screenshot' } },

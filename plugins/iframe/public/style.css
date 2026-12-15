@@ -21,47 +21,30 @@
   height: 100%;
   border: 0;
 }
-/* in a window (`::iframe{src window}`): the frame is its body, edge to edge; filling the browser
-   window, as tall as it is */
+/* in a window (`::iframe{src compose=window}`): the frame is its body, edge to edge. In a box that
+   shares its room (a window with a `height`, one maximized, tabs: base.css) it takes its part */
 .wp-window-body:has(> .wp-iframe-frame:only-child) {
   padding: 0;
   overflow: hidden;
 }
-.wp-window[data-wp-maximized] .wp-window-body:has(> .wp-iframe-frame:only-child) {
-  display: flex;
-  flex-direction: column;
+/* without a `height`: as tall as what it shows. client.ts measures it and sets it on the frame's
+   iframe (data-wp-measured); 480px until then, and for a page of another origin, which can't be
+   measured. A `max-height` on the frame holds the iframe too, what is taller scrolling inside it.
+   Dragged taller, the frame's height wins (the drag writes it on the frame) */
+.wp-iframe-frame[data-wp-fit] {
+  height: auto;
 }
-.wp-window[data-wp-maximized] .wp-iframe-frame {
-  flex: 1;
-  height: auto !important;
-  resize: none;
+.wp-iframe-frame[data-wp-fit] > iframe {
+  height: 480px;
+  max-height: inherit;
 }
-/* a sketch among the tabs' items (or any other window's content): the window being maximized is the
-   tabs', so the sketch's own window and its frame take the height left under the bar, after
-   whatever else the item holds, which keeps its size */
-.wp-window[data-wp-maximized] > .wp-window-body:has(> .wp-tabs) {
-  display: flex;
-  flex-direction: column;
+.wp-iframe-frame[data-wp-fit]:is([style^='height'], [style*=' height']) > iframe {
+  height: 100% !important;
 }
-.wp-window[data-wp-maximized] > .wp-window-body > .wp-tabs {
-  flex: 1;
-  min-height: 0;
-  grid-template-rows: minmax(0, 1fr);
-}
-.wp-window[data-wp-maximized] > .wp-window-body > .wp-tabs > .wp-tabs-item:has(> .wp-window > .wp-window-body > .wp-iframe-frame:only-child) {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.wp-window[data-wp-maximized] .wp-tabs-item > .wp-window:has(> .wp-window-body > .wp-iframe-frame:only-child) {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.wp-window[data-wp-maximized] .wp-tabs-item > .wp-window > .wp-window-body:has(> .wp-iframe-frame:only-child) {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
+/* in a box that shares its room (base.css, the frame its wp-fill container): the box decides */
+@container wp-fill (height > 0) {
+  .wp-iframe-frame > iframe {
+    height: 100% !important;
+    max-height: none;
+  }
 }

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import iframe, { height, safeSrc, sketchDocument, workpadRefs } from './index.ts'
+import iframe, { HEIGHT_SCRIPT, safeSrc, sketchDocument, workpadRefs } from './index.ts'
 import { rootRule, themeCss } from '../../src/pages/theme.ts'
 import { renderMarkdown } from '../../src/pages/markdown.ts'
 
@@ -24,14 +24,21 @@ test('iframe: a src is a web URL or a path, never a script', () => {
     assert.ok(!safeSrc(bad), bad)
 })
 
-test('iframe: a height in pixels or a CSS length, else the default', () => {
-  assert.equal(height('600'), '600px')
-  assert.equal(height('70vh'), '70vh')
-  assert.equal(height('20rem'), '20rem')
-  assert.equal(height(undefined), '480px')
-  assert.equal(height('100%; background: red'), '480px')
-  assert.equal(height(' 12lvh '), '12lvh')
-  assert.equal(height('auto'), '480px')
+test("iframe: a height written is the frame's; without one it fits what it shows; max-height caps it", async () => {
+  const frame = async (source: string) => /<div class="wp-iframe-frame[^>]*>/.exec((await render(source)).html)![0]
+  assert.match(await frame('::iframe{src="a.html" height=600}\n'), /data-wp-fills style="height: 600px"/)
+  assert.match(await frame('::iframe{src="a.html" height=70vh}\n'), /style="height: 70vh"/)
+  for (const none of ['', ' height=auto', ' height="100%; background: red"'])
+    assert.match(await frame(`::iframe{src="a.html"${none}}\n`), /data-wp-fills data-wp-fit>/, none)
+  assert.match(await frame('::iframe{src="a.html" max-height=100vh}\n'), /data-wp-fit style="max-height: 100vh"/)
+  assert.match(await frame('::iframe{src="a.html" height=300 max-height=50vh}\n'), /style="height: 300px; max-height: 50vh"/)
+  // composed: the window around it takes the height, the frame fills it
+  assert.match(await frame('::iframe{src="a.html" height=300 compose=window}\n'), /data-wp-fills data-wp-fit>/)
+  // a sketch is composed in a window unless it says compose=""; one that fits says its height
+  assert.match(await frame(':::iframe{height=300}\n<p>x</p>\n:::\n'), /data-wp-fit>/)
+  assert.match(await frame(':::iframe{height=300 compose=""}\n<p>x</p>\n:::\n'), /style="height: 300px"/)
+  assert.ok(srcdoc((await render(':::iframe\n<p>x</p>\n:::\n')).html).endsWith(`\n${HEIGHT_SCRIPT}`))
+  assert.doesNotMatch(srcdoc((await render(':::iframe{height=300 compose=""}\n<p>x</p>\n:::\n')).html), /<script>/)
 })
 
 // ---- a sketch: `:::iframe` around HTML ----
@@ -78,15 +85,15 @@ test('iframe: a sketch is the HTML in the container as written, escaped into src
   assert.match(html, /sandbox="allow-scripts allow-popups allow-forms"/)
   assert.doesNotMatch(html, /allow-same-origin/)
   assert.match(html, /title="Chat dock"/)
-  assert.match(html, /style="height: 300px"/)
   assert.match(html, /data-wp-sketch/)
 })
 
 test('iframe: a fragment gets a doctype and its charset, and nothing else; a whole document stays as written', async () => {
-  const doc = srcdoc((await render(':::iframe\n<button popovertarget="m">Menu</button>\n:::\n')).html)
+  // (with a height of its own: one without ends with the script that says its height)
+  const doc = srcdoc((await render(':::iframe{height=300 compose=""}\n<button popovertarget="m">Menu</button>\n:::\n')).html)
   assert.equal(doc, '<!doctype html><meta charset="utf-8">\n<button popovertarget="m">Menu</button>')
   const whole = '<!-- a sketch -->\n<!DOCTYPE html>\n<html lang="en"><head></head><body>x</body></html>'
-  assert.equal(srcdoc((await render(`:::iframe\n${whole}\n:::\n`)).html), whole)
+  assert.equal(srcdoc((await render(`:::iframe{height=300 compose=""}\n${whole}\n:::\n`)).html), whole)
   assert.equal(sketchDocument('<html><body>y</body></html>'), '<html><body>y</body></html>')
 })
 
@@ -166,7 +173,7 @@ test("iframe: theme.css is base.css's variables, light and dark, and the page on
 
 test("iframe: a sketch in a list item loses the item's indent; a line of colons in it needs more colons outside", async () => {
   const doc = srcdoc((await render('- a\n\n  :::iframe\n  <p>one</p>\n\n  <p>two</p>\n  :::\n')).html)
-  assert.ok(doc.endsWith('\n<p>one</p>\n\n<p>two</p>'), doc)
+  assert.ok(doc.includes('\n<p>one</p>\n\n<p>two</p>\n'), doc)
   const four = srcdoc((await render('::::iframe\n<pre>\n:::\n</pre>\n::::\n')).html)
   assert.ok(four.includes('<pre>\n:::\n</pre>'), 'a ::: line inside a ::::iframe is its content')
 })
@@ -205,4 +212,10 @@ test("iframe: the theme rule is base.css's :root, on one line, without comments"
     ),
     ':root {--a: 1;--b: 2;}',
   )
+})
+
+test('iframe: `wide` makes the frame wider than the text column; in a window, the window reads it', async () => {
+  const bare = await render('::iframe[A]{src="a.html" wide}\n')
+  assert.match(bare.html, /class="wp-iframe-frame wp-wide"/)
+  assert.doesNotMatch((await render('::iframe[A]{src="a.html"}\n')).html, /wp-wide/)
 })

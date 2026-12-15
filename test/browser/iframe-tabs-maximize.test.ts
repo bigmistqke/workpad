@@ -3,6 +3,8 @@
 // (no tabs) does the same.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 import { becomes, browser, project } from './project.ts'
 
 const PAGE = `# Maximize
@@ -75,5 +77,35 @@ test('maximized: a sketch in tabs fills the window under the bar, and is its set
     await win.locator('[data-wp-maximize]').first().click()
     await becomes(() => plain.evaluate(f => Math.round(f.getBoundingClientRect().height)), 200)
   }
+  assert.deepEqual(errors, [])
+})
+
+test('maximized: a page set in tabs, one per item and nothing else there, fills the window under the bar', { timeout: 60000 }, async t => {
+  const proj = await project({
+    pages: {
+      m: `# Maximize\n\n::::tabs{same-height}\n\n:::item[A]\n::iframe[A]{src="a.html" height=300 wide}\n:::\n\n:::item[B]\n::iframe[B]{src="a.html" height=300 wide}\n:::\n\n::::\n`,
+    },
+  })
+  fs.writeFileSync(path.join(proj.dir, '.workpad/pages/a.html'), '<!doctype html><p>A page</p>')
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  await page.goto(proj.url('m'))
+  const tabs = page.locator('.wp-tabs-window')
+  await tabs.waitFor()
+  const frame = tabs.locator('.wp-tabs-item:first-child .wp-iframe-frame')
+  await becomes(() => frame.evaluate(f => Math.round(f.getBoundingClientRect().height)), 300, 'its set height')
+  await tabs.locator('[data-wp-maximize]').first().click()
+  await page.locator('.wp-tabs-window[data-wp-maximized]').waitFor()
+  // down to the bottom of its item, which the maximized tabs stretch to the window's (less the
+  // tabs' padding)
+  const vh = page.viewportSize()!.height
+  const gap = () =>
+    frame.evaluate(f => Math.round(f.closest('.wp-tabs-item')!.getBoundingClientRect().bottom - f.getBoundingClientRect().bottom))
+  await becomes(gap, 0, 'down to the bottom of its item')
+  const itemBottom = await frame.evaluate(f => f.closest('.wp-tabs-item')!.getBoundingClientRect().bottom)
+  assert.ok(vh - itemBottom <= 24, `its item down to the bottom of the view: ${itemBottom} of ${vh}`)
   assert.deepEqual(errors, [])
 })

@@ -165,7 +165,7 @@ attribute (`compose`, `cols`): put the attribute on the block it changes.
 :::
 ::::
 
-::::columns{width=300 height=70vh}  columns that scroll, kanban-style: a column per :::item (or :::form)
+::::columns{width=300 height=70vh}  columns side by side, kanban-style: a column per :::item (or :::form); height: the row's, each column scrolls
 :::item[Parser :badge[done]]
 …
 :::
@@ -182,6 +182,14 @@ Items and their labels: `workpad docs grid`; badge colours and presets:
 `workpad docs badge`. Plain markdown, GFM tables, `<details>` and a raw
 `<form name="…">` work without any block, and an unknown `:::name` block
 still renders its content, so a typo never breaks the page.
+
+**Heights, flex-style.** Leave `height` out almost always: a block without
+one is as tall as its content (a sketch as tall as what it draws, a picture
+at most the screen's height). A `height` on tabs or a window makes a box
+that shares its room: text keeps its size, pictures, diagrams, sketches and
+chats take the rest, and the box decides their heights. On a sketch,
+`max-height=100vh` keeps it to the screen, scrolling inside past that; a
+sketch's own `height` is a fixed frame, for one meant to scroll inside.
 
 ### Show, don't tell
 

@@ -285,6 +285,50 @@ test("a chat's expand is height=auto and its fill height=stretch; a height it sa
   assert.equal(migrate('::chat{name=a expand}\n\n::chat{name=b fill}\n', m).applied[0]!.changes, 2)
 })
 
+test("a frame's, a chat's or a box's height inside a box with a height goes: the box decides", () => {
+  const m = only('heights in a box')
+  // in tabs with a height: an item's frame, a chat, a window and what is in it
+  migrates(
+    '::::tabs{height=340}\n:::item[A]\n::iframe{src="a.html" height=640 wide}\n:::\n:::item[B]\n::chat{name=b height=20rem}\n:::\n::::\n',
+    '::::tabs{height=340}\n:::item[A]\n::iframe{src="a.html" wide}\n:::\n:::item[B]\n::chat{name=b}\n:::\n::::\n',
+    m,
+  )
+  migrates(
+    '::::window[W]{height=500}\n:::iframe[S]{height=300}\n<p>x</p>\n:::\n::::\n',
+    '::::window[W]{height=500}\n:::iframe[S]\n<p>x</p>\n:::\n::::\n',
+    m,
+  )
+  // room passes down: a box in the box gives up its own, and so does what is in it
+  migrates(
+    ':::::window{height=600}\n::::tabs{height=300}\n:::item[A]\n::iframe{src="a.html" height=200}\n:::\n::::\n:::::\n',
+    ':::::window{height=600}\n::::tabs\n:::item[A]\n::iframe{src="a.html"}\n:::\n::::\n:::::\n',
+    m,
+  )
+  // a box without a height decides nothing; a frame in a details in the box is not in its room; code stays
+  const as =
+    '::::tabs\n:::item[A]\n::iframe{src="a.html" height=560}\n:::\n::::\n\n::::window{height=300}\n:::details[More]\n::iframe{src="b.html" height=200}\n:::\n::::\n\n```md\n::::tabs{height=1}\n::iframe{height=2}\n::::\n```\n'
+  assert.equal(migrate(as, m).source, as)
+})
+
+test("a frame's height in tabs without a height goes: it is as tall as what it shows", () => {
+  const m = only('frame heights in tabs')
+  // in an item, a page's frame and a sketch; the rest of their attributes stay
+  migrates(
+    '::::::tabs\n::::item[A]\n::iframe[Cell label, A]{src="label-a.html" height=560 wide}\n::::\n::::item[B]\n:::iframe[S]{height=300 compose=""}\n<p>x</p>\n:::\n::::\n::::::\n',
+    '::::::tabs\n::::item[A]\n::iframe[Cell label, A]{src="label-a.html" wide}\n::::\n::::item[B]\n:::iframe[S]{compose=""}\n<p>x</p>\n:::\n::::\n::::::\n',
+    m,
+  )
+  migrates(
+    '::::tabs{same-height}\n:::item\n::iframe{src="a.html" height=640}\n:::\n::::\n',
+    '::::tabs{same-height}\n:::item\n::iframe{src="a.html"}\n:::\n::::\n',
+    m,
+  )
+  // a frame outside tabs, one in a details in an item, tabs with a height (a box: the migration before), and code stay
+  const as =
+    '::iframe{src="a.html" height=560}\n\n::::tabs\n:::item[A]\n::details[More]\n:::\n::::\n\n::::tabs{height=340}\n:::item[A]\n::iframe{src="a.html" height=600}\n:::\n::::\n\n```md\n::::tabs\n::iframe{height=2}\n::::\n```\n'
+  assert.equal(migrate(as, m).source, as)
+})
+
 test('a progress marker alone on its line goes with its line', () => {
   const only = MIGRATIONS.filter(m => m.name === 'progress markers')
   // between two paragraphs: the line, and one of the blank lines around it

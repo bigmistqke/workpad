@@ -5,8 +5,18 @@
 // loaded since (its resource timing), and reloads where it is; one it can't, its `src` and the
 // files in that one's folder and below, and it is pointed at its `src` again. A frame of another
 // origin (a deployed site, a dev server on another port) is left be, and so is a sketch (srcdoc),
-// which its page's own update renders again. Nothing is put in the frame.
+// which its page's own update renders again.
+//
+// A frame without a `height` (data-wp-fit, index.ts) is as tall as what it shows: a page the page
+// can look into it measures itself, as it changes (a ResizeObserver in the frame's document); a
+// sketch, which it can't, says its own height (the script index.ts puts at its end posts it). The
+// height goes on the iframe, marked data-wp-measured so a page update keeps it (page/main.ts). A
+// page of another origin says nothing and stays as it is. A document as tall as its frame (one whose
+// `html` is `height: 100%`) measures what the frame has, so it keeps the height it started with; one
+// whose height grows with its frame's (`height: 120vh`) would grow without end, so a frame stops
+// following one that grows on every measure.
 import type { PluginMount } from '../../src/define'
+import { contentHeight, HEIGHT_MESSAGE, MEASURE_MESSAGE } from './measure'
 
 /** A same-origin address's path, or null for one elsewhere. */
 function pathOf(address: string): string | null {
@@ -48,7 +58,59 @@ function reload(frame: HTMLIFrameElement) {
   frame.setAttribute('src', frame.getAttribute('src')!)
 }
 
+/** Growths in a row after which a frame stops following its page: one whose height follows its frame's. */
+const RUNAWAY = 12
+const grown = new WeakMap<HTMLIFrameElement, number>()
+
+/** The frame as tall as `height`, when it is one that fits what it shows. */
+function fit(frame: HTMLIFrameElement, height: number) {
+  if (!frame.parentElement?.hasAttribute('data-wp-fit') || !(height > 0)) return
+  const was = parseFloat(frame.style.height) || 0
+  const h = Math.ceil(height)
+  if (Math.abs(h - was) < 1) return
+  const n = h > was ? (grown.get(frame) ?? 0) + 1 : 0
+  grown.set(frame, n)
+  if (n > RUNAWAY) return
+  if (!frame.hasAttribute('data-wp-measured')) frame.setAttribute('data-wp-measured', '')
+  frame.style.height = `${h}px`
+}
+
+/** A page the frame can look into: measured as it changes, from its own document. */
+function watch(frame: HTMLIFrameElement) {
+  const win = readable(frame)
+  if (!win || !frame.parentElement?.hasAttribute('data-wp-fit')) return
+  const doc = win.document
+  const measure = () => fit(frame, contentHeight(doc))
+  const ro = new (win as Window & typeof globalThis).ResizeObserver(measure)
+  ro.observe(doc.documentElement)
+  if (doc.body) ro.observe(doc.body)
+  measure()
+}
+
 const mount: PluginMount = () => {
+  // a sketch says its height (index.ts); the frame it came from is the one whose window sent it
+  addEventListener('message', e => {
+    const data = e.data as { type?: unknown; height?: unknown } | null
+    if (!data || data.type !== HEIGHT_MESSAGE || typeof data.height !== 'number') return
+    for (const frame of document.querySelectorAll<HTMLIFrameElement>('.wp-iframe-frame[data-wp-fit] > iframe'))
+      if (frame.contentWindow === e.source) fit(frame, data.height)
+  })
+  // a sketch that loaded before this listened is asked again; a page of this origin is watched
+  const measure = (frame: HTMLIFrameElement) => {
+    if (!frame.parentElement?.hasAttribute('data-wp-fit')) return
+    if (frame.hasAttribute('srcdoc')) frame.contentWindow?.postMessage(MEASURE_MESSAGE, '*')
+    else watch(frame)
+  }
+  // each time one loads (load doesn't bubble: caught on the way down)
+  document.addEventListener(
+    'load',
+    e => {
+      const frame = e.target as Element
+      if (frame instanceof HTMLIFrameElement && frame.matches('.wp-iframe-frame > iframe')) measure(frame)
+    },
+    true,
+  )
+  for (const frame of document.querySelectorAll<HTMLIFrameElement>('.wp-iframe-frame > iframe')) measure(frame)
   document.addEventListener('wp-files', e => {
     const changed = new Set<string>()
     for (const url of (e as CustomEvent<string[]>).detail ?? []) {
