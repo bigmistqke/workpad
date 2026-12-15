@@ -14,23 +14,31 @@ On lines that say where they are from, `data.at` says it too: in a
 (a removed line), or `"src/a.ts:12 – src/a.ts:15"` for several. Any block
 can say where its parts are from with a `data-wp-at` attribute.
 
-Replies to a thread come as `comments:reply` (`data.replyTo` is the comment's
-id), and `comments:resolve` when the reader closed it. A thread stays on the
-page until the reader closes it. Answer every comment in its thread,
-whole, the reply's markdown on standard input:
-`workpad append --page <file> --type comments:reply --data '{"replyTo":"<comment id>"}' --text-file -`.
-The reply handles it; `workpad handled` refuses a comment. The reply is
-checked as a page is: one with a problem (a link to a place the page
-doesn't have) is refused, its problems printed and nothing appended (exit
-1); fix it and send it again.
+A comment's thread is a chat of its own, named `comment-<comment id>`:
+the reader's replies come as `chat:message` with `data.chat` that name,
+and `comments:resolve` (`data.replyTo` the comment's id) when the reader
+closed it. A thread stays on the page until the reader closes it. Answer
+every comment in its thread, whole, as you answer in any chat, the reply's
+markdown on standard input:
+`workpad append --page <file> --type chat:message --data '{"chat":"comment-<comment id>"}' --text-file -`.
+The reply handles the comment (the thread's chat was born about it:
+`chat:new` with `about`, the chat plugin's docs); `workpad handled` refuses
+a comment. The reply is checked as any chat message is: one with a problem
+(a link to a place the page doesn't have) is refused, its problems printed
+and nothing appended (exit 1); fix it and send it again.
 
 - **It asks a question:** the answer (the explanation, the options, a
   diagram) goes in the reply, not on the page.
 - **It asks for a change, or the talk settled one:** edit the page, and end
   the reply with a link to the section you changed.
 
+Your replies are chat messages, so they are small pages, as in any chat:
+any block, a diagram, a form. A form in your reply is named in the
+thread's chat, `comment-<id>/<form>`, waits for the reader, is listed by
+`workpad status`, and is settled with `--settles comment-<id>/<form>` on a
+later reply, as a form in a chat message is (the chat plugin's docs). The
+reader's own comment and replies are plain markdown, as their chat messages
+are: what they type as `:::…` or `:button` shows as written.
+
 Your replies show as the agent's, and your own `listen` skips what you
-append, so you don't hear your own replies. Comments and replies are
-markdown: code in backticks or fences, lists, links, `#12`, a
-```mermaid diagram; raw HTML and directives (`:::…`, `:button`) show as
-written.
+append, so you don't hear your own replies.

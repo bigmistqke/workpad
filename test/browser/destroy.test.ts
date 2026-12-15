@@ -117,7 +117,8 @@ test('archive: the page leaves, kept as markdown with its answers, chats and com
     data: { chat: 'quick', text: 'Because of\nthe release.', replaces: 'c2' },
   })
   log({ id: 'k1', type: 'comments:new', data: { quote: 'Done', text: 'Is it?' } })
-  log({ id: 'k2', type: 'comments:reply', from: 'cli', data: { replyTo: 'k1', text: 'Yes.' } })
+  log({ id: 'k0', type: 'chat:new', data: { chat: 'comment-k1', source: 'comments', about: 'k1' } })
+  log({ id: 'k2', type: 'chat:message', from: 'cli', data: { chat: 'comment-k1', text: 'Yes.' } })
   log({ id: 'k3', type: 'comments:resolve', data: { replyTo: 'k1' } })
 
   const out = proj.cli('archive', 'done')
@@ -135,7 +136,9 @@ test('archive: the page leaves, kept as markdown with its answers, chats and com
   for (const part of [
     '## Answers\n\n### quick\n\n- 2026-11-26 10:14: why: because it ships',
     '## Chats\n\n### quick\n\n- you, 2026-11-26 10:14\n\n  Why now?\n- agent, 2026-11-26 10:14\n\n  Because of\n  the release.',
-    '## Comments\n\n### On “Done” (closed)\n\n- you, 2026-11-26 10:14\n\n  Is it?\n- agent, 2026-11-26 10:14\n\n  Yes.',
+    // a comment's thread is its chat, opening with the comment
+    '### comment-k1\n\n- you, 2026-11-26 10:14\n\n  Is it?\n- agent, 2026-11-26 10:14\n\n  Yes.',
+    '## Comments\n\n### On “Done” (closed)\n\nIts thread is the chat `comment-k1`, under Chats.',
   ])
     assert.ok(md.includes(part), `${part}\n\nnot in:\n\n${md}`)
   assert.ok(!md.includes('First draft'), 'a corrected message in its correction')

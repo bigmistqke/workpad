@@ -814,19 +814,18 @@ Run \`workpad init\` in the folder that should become one.`)
 
     /**
      * A message an agent sends through the command line (`append`, `edit`), checked as a page is
-     * before `new` writes it: a chat message rendered with every block, as on its page (POST
-     * /api/wp/blocks), a comment's reply as the reader's messages are (POST /api/wp/markdown). With
-     * problems, they are printed under `label` and the command exits 1, having written nothing.
-     * Without a server running, one is started, as `new` does.
+     * before `new` writes it: a chat message (a reply in a comment's thread is one) rendered with
+     * every block, as on its page (POST /api/wp/blocks). With problems, they are printed under
+     * `label` and the command exits 1, having written nothing. Without a server running, one is
+     * started, as `new` does.
      */
     async function refuseBrokenMessage(proj: Project, page: string, type: string, text: string, label: string, nothing: string) {
-      const route = type === 'chat:message' ? 'blocks' : type === 'comments:reply' ? 'markdown' : null
-      if (!route || !text.trim()) return
+      if (type !== 'chat:message' || !text.trim()) return
       const base = await ensureServer()
-      const res = await fetch(`${base}/api/wp/${route}`, {
+      const res = await fetch(`${base}/api/wp/blocks`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(route === 'blocks' ? { page, texts: [text] } : { texts: [text] }),
+        body: JSON.stringify({ page, texts: [text] }),
       })
       if (!res.ok) throw new Error(`the server could not render the message: ${(await res.text()) || res.statusText}`)
       const out = (await res.json()) as { html?: string[]; problems?: string[][] }
@@ -2003,7 +2002,7 @@ token
         const proj = needProject()
         if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('the data must be a JSON object')
         await keepImages(proj, data as Record<string, unknown>)
-        // a chat message's or a comment reply's new text is checked as append checks it: refused
+        // a chat message's new text is checked as append checks it: refused
         // with problems, the event left as it was
         const before = readEvents(proj.eventsFile).find(e => e.id === eventId)
         const text = (data as Record<string, unknown>).text
@@ -2013,7 +2012,7 @@ token
             before.page,
             before.type,
             text,
-            `${before.page}: ${before.type === 'comments:reply' ? 'the reply' : 'the message'} ${eventId}`,
+            `${before.page}: the message ${eventId}`,
             'it was left as it was',
           )
         // its id, as append prints it: the agent just wrote what changed
@@ -2437,14 +2436,14 @@ token
             throw new Error(`no form ${unknown.join(', ')} on ${p.page}: ${open}. Nothing was appended.`)
           settles = { p, forms: named.length ? named : [own!] }
         }
-        // a chat message or a comment's reply is checked as a page is: one with problems is refused
+        // a chat message is checked as a page is: one with problems is refused
         if (typeof data.text === 'string')
           await refuseBrokenMessage(
             proj,
             page,
             opts.type,
             data.text,
-            opts.type === 'comments:reply' ? `${page}: the reply to ${data.replyTo}` : `${page}: the message in ${data.chat}`,
+            `${page}: the message in ${data.chat}`,
             'nothing was appended',
           )
         const { me, session } = await whoAmIWithSession(proj)

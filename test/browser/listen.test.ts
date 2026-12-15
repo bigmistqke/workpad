@@ -68,22 +68,26 @@ test('listen: a batch, again until handled', { timeout: 60000 }, async t => {
   assert.doesNotMatch(third.stderr, /waiting for your reply/)
   proj.cli('handled', 'a2')
 
-  // a comment, and the reader's reply in its thread, the same: a reply in the thread handles both
+  // a comment, and the reader's reply in its thread (its chat, born about it), the same: a reply in
+  // the thread handles both
   answer('m1', { quote: 'P', text: 'why?' }, 'comments:new')
-  answer('m2', { replyTo: 'm1', text: 'well?' }, 'comments:reply')
+  answer('b1', { chat: 'comment-m1', source: 'comments', about: 'm1' }, 'chat:new')
+  answer('m2', { chat: 'comment-m1', text: 'well?' }, 'chat:message')
   const comments = proj.run(['listen', '--wait', '--page', 'p'])
   assert.deepEqual(lines(comments.stdout).map(e => e.id), ['m1', 'm2'])
-  assert.match(comments.stderr, /waiting for your reply on p in the thread of the comments m1, m2/)
+  assert.match(comments.stderr, /waiting for your reply on p in the thread of the comment m1/)
+  assert.match(comments.stderr, /waiting for your reply on p: the chat comment-m1/)
   assert.doesNotMatch(comments.stderr, /workpad handled/)
-  for (const id of ['m1', 'm2']) {
-    const r = proj.run(['handled', id])
+  const reply = `workpad append --page p --type chat:message --data '{"chat":"comment-m1"}' --text-file -`
+  for (const [id, what] of [
+    ['m1', 'a comment wants a reply in its thread'],
+    ['m2', 'a chat message wants a reply in its chat'],
+  ]) {
+    const r = proj.run(['handled', id!])
     assert.equal(r.status, 1)
-    assert.equal(
-      r.stderr,
-      `workpad: a comment wants a reply in its thread: workpad append --page p --type comments:reply --data '{"replyTo":"m1"}' --text-file -\n`,
-    )
+    assert.equal(r.stderr, `workpad: ${what}: ${reply}\n`)
   }
-  proj.cli('append', '--page', 'p', '--type', 'comments:reply', '--data', JSON.stringify({ replyTo: 'm1', text: 'because' }))
+  proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'comment-m1', text: 'because' }))
   assert.equal(proj.run(['listen', '--wait', '--page', 'p', '--timeout', '2']).status, 2, 'nothing left')
 
 })

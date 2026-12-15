@@ -1,13 +1,19 @@
 // Comments on a page's text, on every page. The reader selects a passage
 // of the page's content (its <main>, else all of it), a "Comment" button appears next to it,
-// and what they write goes into the page's log; the agent replies there too (`workpad append`),
+// and what they write goes into the page's log; the agent replies in its thread (`workpad append`),
 // or edits the page. Threads stay until the reader closes them. In a code block, the reader can
 // also comment on whole lines: a "+" beside the line, pressed, or dragged over several.
 //
-// Everything is an event on the page, its type named after the plugin:
+// A thread is a chat: `comment-<the comment's id>`, drawn by the chat's own block in the thread's
+// popover (`::chat-thread`, through api.blocks, as a task list's window draws its chat), so its
+// messages are a chat's: the agent's small pages, forms and all, named in the chat
+// (`comment-<id>/<form>`). This plugin adds only what a chat has not: the passage, found again and
+// highlighted, its badge in the margin, and the popover. Its events, named after the plugin:
 //   comments:new      { quote, before, after, block, at?, text }   the event's id is the thread's id
-//   comments:reply    { replyTo, text }                       from the reader, or from the command line
 //   comments:resolve  { replyTo }                             the reader closed the thread
+// and the chat's: its birth, `chat:new { chat, source: "comments", about: <the comment's id> }`
+// (the chat opens with the comment's text, and a reply in it handles the comment), and its
+// messages, `chat:message { chat, text }`, from the reader or from the command line.
 //
 // A block can say where its parts are from with `data-wp-at` (a diff's lines: `src/a.ts:12`); a
 // comment records those of the passage as `at` (the first, and the last when it differs), so the
@@ -17,17 +23,22 @@
 // on the page, and highlighted with the CSS Highlight API: the page's own markup is never touched,
 // so updates and new-content marks don't see comments at all.
 import type { Api, PluginMount, PageHandle, WpEvent } from '../../src/define'
-import { html, raw } from '../../src/html.ts'
-import { follows } from '../../src/runs.ts'
+import { html } from '../../src/html.ts'
 import { reveal } from '../../src/client/scroll'
 
 const NEW = 'comments:new',
-  REPLY = 'comments:reply',
-  RESOLVE = 'comments:resolve'
+  RESOLVE = 'comments:resolve',
+  // the chat's own (plugins/chat): a message, and a chat's birth (src/chat-new.ts)
+  MESSAGE = 'chat:message',
+  BIRTH = 'chat:new'
+
+/** A thread's chat: `comment-<its id>` (a chat's name has no colon, as a task list's `task-<id>`). */
+const chatOf = (id: string) => `comment-${id}`
 
 interface Thread {
   id: string
   comment: WpEvent
+  /** the messages in its chat, in order */
   replies: WpEvent[]
   range: Range | null
   /** its passage gone: the data it was found by, to place its badge where the passage was */
@@ -52,24 +63,13 @@ startButton.className = 'wp-comment-start'
 startButton.textContent = 'Comment'
 startButton.hidden = true
 
+// The open thread, above the page by its badge: a part for each open thread, drawn once and kept
+// (its chat mounted, so a form or a message in it is on the page while the thread is closed: the
+// page's pills and links go to it, and the thread opens for them, `wp-reveal`), only the open one shown
 const popover = document.createElement('div')
 popover.className = 'wp-thread'
 popover.hidden = true
-// a thread reads as a chat does: opened at its newest message, and kept there while the reader is
-// at the bottom as replies come in (or a message's text is rendered and grows); scrolled back to
-// read, the reader is left where they are
-let atBottom = true
-// the messages scroll on their own, above the reply box and its buttons; this element stays in the
-// panel (a removed one forgets where it was scrolled), only what is in it is redrawn
-const messages = document.createElement('div')
-messages.className = 'wp-thread-messages'
-popover.append(messages)
-messages.addEventListener('scroll', () => {
-  atBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 40
-})
-new MutationObserver(() => {
-  if (atBottom && !popover.hidden) messages.scrollTop = messages.scrollHeight
-}).observe(popover, { childList: true, subtree: true, characterData: true })
+const parts = new Map<string, HTMLElement>()
 
 // Comments on text no longer on the page, with nothing of where it was left to place them by: listed
 // after the page's content, each with its quote, its badge beside it. A section of its own, with its
@@ -201,12 +201,14 @@ function collect(): Thread[] {
   const events = api.events()
   const resolved = new Set(events.filter(e => e.type === RESOLVE).map(e => String(e.data.replyTo)))
   const index = textIndex()
+  // a message another took the place of (`replaces`, plugins/chat) shows no more
+  const replaced = new Set(events.flatMap(e => (e.type === MESSAGE && e.data.replaces ? [String(e.data.replaces)] : [])))
   return events
     .filter(e => e.type === NEW && !resolved.has(e.id))
     .map(comment => ({
       id: comment.id,
       comment,
-      replies: events.filter(e => e.type === REPLY && e.data.replyTo === comment.id),
+      replies: events.filter(e => e.type === MESSAGE && e.data.chat === chatOf(comment.id) && !replaced.has(e.id)),
       range: locate(index, comment.data),
       index,
     }))
@@ -251,8 +253,6 @@ function draw() {
       badge.toggleAttribute('data-unread', unread)
       badge.title = unread ? 'the agent replied: unread' : lastFromAgent(t) ? 'the agent replied' : 'comment'
       badge.textContent = String(1 + t.replies.length)
-      // the reader's comment or reply no agent received for long: the page counts it and goes here
-      if (late(t)) badge.dataset.wpDelivery = 'late'
       const rect = t.range?.getClientRects()[0]
       // a passage that is gone from the page: its badge stays where the passage was (at the top, if
       // nothing of there is left), still open until closed
@@ -306,120 +306,66 @@ function listGone(list: Thread[]) {
 }
 
 /** Called after the page re-rendered, and whenever the log changed. */
-/**
- * Change the thread around a reply being typed, and keep that box where it is on screen: a new
- * message above it, or one shown as markdown, would push it down.
- */
-function holdTyping(change: () => void) {
-  const box = popover.querySelector('textarea')
-  const typing = !!box && document.activeElement === box
-  const top = typing ? box!.getBoundingClientRect().top : 0
-  change()
-  const now = popover.querySelector('textarea')
-  if (!typing || !now || document.activeElement !== now) return
-  const moved = now.getBoundingClientRect().top - top
-  if (Math.abs(moved) >= 1) scrollBy(0, moved)
-}
-
 function refreshComments() {
   if (!root) return
   main = root.querySelector('main') ?? root
-  holdTyping(() => {
-    threads = collect()
-    if (openThread && !threads.some(t => t.id === openThread)) closePopover()
-    else if (openThread) renderPopover()
-    draw()
-  })
+  threads = collect()
+  if (openThread && !threads.some(t => t.id === openThread)) closePopover()
+  drawParts()
+  draw()
 }
 
 // ---- the thread popover ------------------------------------------------------------------------
 
-// messages as markdown, rendered by the server, by their text
-const rendered = new Map<string, string>()
+/** A thread's chat as the chat block draws it: a band across the popover, as a task list's under its steps. */
+const chatBlock = (t: Thread) => {
+  const quote = (s: string) => s.replace(/[&"\n]/g, c => (c === '&' ? '&amp;' : c === '"' ? '&quot;' : ' '))
+  const said = String(t.comment.data.quote ?? t.comment.data.at ?? '').trim()
+  const title = said.length > 60 ? `${said.slice(0, 60)}…` : said || 'Comment'
+  return `::chat-thread{chat="${chatOf(t.id)}" title="${quote(title)}" anchor="chat:${chatOf(t.id)}" band="true"}`
+}
 
-/** Does a thread hold a message of the reader's no agent received for long (api.delivery)? */
-const late = (t: Thread) => [t.comment, ...t.replies].some(e => api.delivery().get(e.id)?.state === 'late')
-
-function renderPopover() {
-  const t = threads.find(x => x.id === openThread)
-  if (!t) return
-  const who = (e: WpEvent) => (e.from === 'cli' ? 'agent' : 'you')
-  // Where the reader's messages went, said quietly under the one it is about: their latest, while
-  // the agent hasn't replied after it (a reply says it all), and any no agent received for long
-  const all = [t.comment, ...t.replies]
-  const lastAgent = all.findLastIndex(e => e.from === 'cli')
-  const lastOwn = all.findLastIndex(e => e.from !== 'cli' && !e.sending)
-  const deliveryOf = (e: WpEvent) => {
-    const i = all.indexOf(e)
-    const d = e.from !== 'cli' && !e.sending ? api.delivery().get(e.id) : undefined
-    return d && (d.state === 'late' || (i === lastOwn && i > lastAgent)) ? d : undefined
-  }
-  // the quote and every message are text from the reader or the agent: `html` escapes them
-  // a message is markdown: as rendered, once the server has (api.markdown), as plain text till then
-  // a run of one author's messages (src/runs.ts): only its first says who wrote it; one being sent counts as now
-  const now = Date.now()
-  const run = (e: WpEvent) => ({ from: who(e), at: e.sending ? undefined : Date.parse(e.ts) || undefined })
-  const message = (e: WpEvent, i: number) => {
-    const text = String(e.data.text ?? '')
-    const md = rendered.get(text)
-    const d = deliveryOf(e)
-    // shown at once, not yet confirmed by the server
-    return html`<div
-      class="wp-thread-message"
-      data-from="${who(e)}"
-      data-wp-message="${e.id}"
-      ${e.sending ? raw(' data-sending') : ''}
-      ${i > 0 && follows(run(all[i - 1]), run(e), now) ? raw(' data-follows') : ''}
-    >
-      <span class="wp-thread-who">${who(e)}</span>
-      <div class="wp-thread-text" ${md != null ? raw(' data-md') : ''}>${md != null ? raw(md) : text}</div>
-      ${d && html`<span class="wp-thread-delivery" role="status" data-wp-delivery="${d.state}">${d.text}</span>`}
-    </div>`
-  }
-  // the reply being typed: its text, and its focus and caret, which a redraw would take
-  const box = popover.querySelector('textarea')
-  const draft = box?.value ?? ''
-  const typing = !!box && document.activeElement === box
-  const caret = box ? ([box.selectionStart, box.selectionEnd] as const) : null
-  messages.innerHTML = String(
-    html` <blockquote class="wp-thread-quote">${t.comment.data.quote ?? ''}</blockquote>
-      ${t.comment.data.at && html`<p class="wp-thread-at">${t.comment.data.at}</p>`}
-      ${!t.range && html`<p class="wp-thread-detached">This passage is no longer on the page.</p>`} ${all.map(message)}`,
-  )
-  popover.querySelector('form')?.remove()
-  popover.insertAdjacentHTML(
-    'beforeend',
-    String(html`<form class="wp-thread-reply">
-      <textarea rows="2" placeholder="Reply (Shift+Enter for a new line)"></textarea>
-      <div class="wp-thread-actions">
-        <button type="submit" class="wp-comment-button wp-comment-primary">Reply</button
-        ><button type="button" class="wp-comment-button" data-close>Close thread</button>
-      </div>
-    </form>`),
-  )
-  const again = popover.querySelector('textarea')!
-  again.value = draft
-  if (typing) {
-    again.focus({ preventScroll: true })
-    if (caret) again.setSelectionRange(caret[0], caret[1])
-  }
-  // the messages not rendered yet: their text only, put in place as each arrives (the rest of the
-  // thread, the reply being typed among it, stays as it is)
-  for (const e of [t.comment, ...t.replies]) {
-    const text = String(e.data.text ?? '')
-    if (rendered.has(text)) continue
-    api.markdown(text).then(
-      md => {
-        rendered.set(text, md)
-        const el = popover.querySelector<HTMLElement>(`[data-wp-message="${CSS.escape(e.id)}"] .wp-thread-text`)
-        if (el && !el.hasAttribute('data-md'))
-          holdTyping(() => {
-            el.innerHTML = md
-            el.setAttribute('data-md', '')
-          })
-      },
-      err => console.error('comments:', err),
-    )
+/**
+ * Each open thread's part in the popover: the passage it is on, its chat and the button that closes
+ * it. Made once per thread and kept (its chat keeps what the reader typed, and where it was
+ * scrolled); a closed thread's goes. Only the passage's note changes after.
+ */
+function drawParts() {
+  const open = new Set(threads.map(t => t.id))
+  for (const [id, part] of parts)
+    if (!open.has(id)) {
+      part.remove()
+      parts.delete(id)
+    }
+  for (const t of threads) {
+    let part = parts.get(t.id)
+    if (!part) {
+      part = document.createElement('section')
+      part.className = 'wp-thread-part'
+      part.dataset.thread = t.id
+      part.hidden = t.id !== openThread
+      part.innerHTML = String(
+        html`<div class="wp-thread-head">
+            <blockquote class="wp-thread-quote">${t.comment.data.quote ?? ''}</blockquote>
+            ${t.comment.data.at && html`<p class="wp-thread-at">${t.comment.data.at}</p>`}
+            <p class="wp-thread-detached" hidden>This passage is no longer on the page.</p>
+          </div>
+          <div class="wp-thread-chat"></div>
+          <div class="wp-thread-actions">
+            <button type="button" class="wp-comment-button" data-close>Close thread</button>
+          </div>`,
+      )
+      parts.set(t.id, part)
+      popover.append(part)
+      const chat = part.querySelector<HTMLElement>('.wp-thread-chat')!
+      api.blocks(chatBlock(t)).then(
+        drawn => {
+          if (parts.get(t.id) === part) chat.innerHTML = drawn
+        },
+        err => console.error('comments:', err),
+      )
+    }
+    part.querySelector<HTMLElement>('.wp-thread-detached')!.hidden = !!t.range
   }
 }
 
@@ -440,12 +386,10 @@ function placePopover() {
 function openPopover(id: string) {
   openThread = id
   popover.hidden = false
-  popover.querySelector('textarea')?.replaceWith(document.createElement('textarea'))
-  renderPopover()
+  for (const [thread, part] of parts) part.hidden = thread !== id
   draw()
-  atBottom = true
-  messages.scrollTop = messages.scrollHeight
-  popover.querySelector('textarea')?.focus({ preventScroll: true })
+  // the cursor in its chat's box, to reply at once
+  parts.get(id)?.querySelector<HTMLElement>('textarea')?.focus({ preventScroll: true })
   // the thread and its reply box in view, not under the bar or the dock (its scroll-margin, style.css)
   popover.scrollIntoView({ block: 'nearest' })
 }
@@ -665,15 +609,14 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
   startButton.addEventListener('mousedown', e => e.preventDefault())
   startButton.addEventListener('click', startComment)
 
-  // as in a chat: Enter sends the comment or reply, Shift+Enter starts a new line; not while an
-  // input method is composing
-  for (const form of [composer, popover] as HTMLElement[])
-    form.addEventListener('keydown', e => {
-      const box = e.target as HTMLElement
-      if (box.tagName !== 'TEXTAREA' || e.key !== 'Enter' || e.shiftKey || e.isComposing) return
-      e.preventDefault()
-      box.closest('form')?.requestSubmit()
-    })
+  // as in a chat: Enter sends the comment, Shift+Enter starts a new line; not while an input method
+  // is composing (a reply is the thread's chat's, which does the same)
+  composer.addEventListener('keydown', e => {
+    const box = e.target as HTMLElement
+    if (box.tagName !== 'TEXTAREA' || e.key !== 'Enter' || e.shiftKey || e.isComposing) return
+    e.preventDefault()
+    composer.requestSubmit()
+  })
   composer.addEventListener('submit', async e => {
     e.preventDefault()
     const text = composer.querySelector('textarea')!.value.trim()
@@ -682,6 +625,11 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
     const where = pending
     const sent = api.append(NEW, { ...where, text })
     const shown = api.events().findLast(e => e.type === NEW && e.sending && e.data.text === text)
+    // its thread's birth: a chat about the comment (it opens with its text, and a reply in it handles it)
+    if (shown)
+      api
+        .append(BIRTH, { chat: chatOf(shown.id), source: 'comments', about: shown.id })
+        .catch(err => console.error('comments:', err))
     composer.querySelector('textarea')!.value = ''
     composer.hidden = true
     pending = null
@@ -717,36 +665,11 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-thread]')?.dataset.thread
     if (id) openThread === id ? closePopover() : openPopover(id)
   })
-  popover.addEventListener('submit', async e => {
-    e.preventDefault()
-    const box = popover.querySelector('textarea')!
-    const text = box.value.trim()
-    if (!text || !openThread) return
-    // optimistic: the reply is in the thread at once, marked sending, and the box is free
-    const thread = openThread
-    box.value = ''
-    // the reader's own reply is read at the bottom, wherever they had scrolled to
-    atBottom = true
-    const sent = api.append(REPLY, { replyTo: thread, text })
-    refreshComments()
-    try {
-      await sent
-    } catch (err) {
-      console.error('comments:', err)
-      const again = popover.querySelector('textarea')
-      if (openThread === thread && again && !again.value.trim()) again.value = text
-      api.toast("Couldn't send the reply", {
-        kind: 'alert',
-        name: 'comment-failed',
-        details: "It's back in the box: send it again.",
-      })
-    }
-  })
   popover.addEventListener('click', async e => {
     if (!(e.target as HTMLElement).closest('[data-close]') || !openThread) return
     const id = openThread
     closePopover()
-    // closed, the thread's replies ask nothing of the reader any more
+    // closed, the thread's messages ask nothing of the reader any more
     api.markRead(threads.find(t => t.id === id)?.replies.map(r => r.id) ?? [])
     // optimistic: the thread leaves the page at once; should that not get through, it comes back
     const sent = api.append(RESOLVE, { replyTo: id })
@@ -756,23 +679,29 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
       api.toast("Couldn't close the thread", { kind: 'alert', name: 'comment-failed', details: "It's open again." })
     })
   })
-  // the page goes to an unread reply here: open its thread
-  layer.addEventListener('wp-reveal', e => {
+  // The page goes to a thread: to its badge (an unread message no thread drew yet), or to something
+  // in its chat while the thread is closed (an unread message, a question, a link to the chat). What
+  // folds its passage (a closed details, a folded window, another tab) unfolds: the badge and the
+  // thread are over the page, not in the passage, so the passage is told too. Then the thread opens
+  const opening = (e: Event) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-thread]')?.dataset.thread
-    if (!id) return
-    // what folds its passage (a closed details, a folded window, another tab) unfolds: the badge
-    // is in the margin layer, not in the passage, so the passage is told too
+    if (!id) return null
     const range = threads.find(t => t.id === id)?.range
     const at = range?.commonAncestorContainer
     const passage = (at instanceof Element ? at : at?.parentElement) as HTMLElement | null | undefined
-    if (passage && !layer.contains(passage)) {
+    if (passage && !layer.contains(passage) && !popover.contains(passage)) {
       reveal(passage)
       for (let d = passage.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true
     }
     if (openThread !== id) openPopover(id)
     else draw()
+    return id
+  }
+  popover.addEventListener('wp-reveal', opening)
+  layer.addEventListener('wp-reveal', e => {
+    const id = opening(e)
     // the badges were drawn again: the page goes to the new one
-    const badge = layer.querySelector<HTMLElement>(`[data-thread="${CSS.escape(id)}"]`)
+    const badge = id && layer.querySelector<HTMLElement>(`[data-thread="${CSS.escape(id)}"]`)
     if (badge) (e as CustomEvent<{ to?: HTMLElement }>).detail.to = badge
   })
   // a double-click outside the open thread closes it (a single click selects, to comment)

@@ -51,7 +51,7 @@ import { CHAT_NEW } from './chat-new.ts'
 
 /**
  * Can this be a question's name, the type of its answers? Not with a colon: types with one belong
- * to workpad (`workpad:handled`) or a plugin (`comments:reply`, `chat:message`),
+ * to workpad (`workpad:handled`) or a plugin (`comments:new`, `chat:message`),
  * named after its owner, so a form's answers never mix with their events.
  */
 export const isQuestionName = (name: string): boolean => !!name && !name.includes(':')
@@ -532,8 +532,13 @@ export function handledIds(events: WpEvent[]): Set<string> {
       continue
     }
     if (e.type.startsWith('workpad:')) continue
-    // a chat's birth is the server's note, not an agent's reply: it handles nothing
-    if (e.type === CHAT_NEW) continue
+    // a chat's birth is the server's note, not an agent's reply: it handles nothing. One born about
+    // an event of the reader's (`about`: a comment, whose thread is the chat) files that event under
+    // the chat, so a reply in the chat handles it
+    if (e.type === CHAT_NEW) {
+      if (typeof d.about === 'string' && typeof d.chat === 'string') file(`chat:${d.chat}`, d.about)
+      continue
+    }
     if (fromReader(e)) {
       file(`id:${e.id}`, e.id)
       if (d.replyTo) file(`id:${d.replyTo}`, e.id)
@@ -818,13 +823,14 @@ export function replyTo(e: WpEvent): string | null {
     `workpad append --page ${e.page} --type ${type} --data '${JSON.stringify(data)}' --text-file -`
   if (e.type === CHAT_MESSAGE && typeof d.chat === 'string')
     return `a chat message wants a reply in its chat: ${append(CHAT_MESSAGE, { chat: d.chat })}`
-  if (e.type === 'comments:new' || (e.type === 'comments:reply' && typeof d.replyTo === 'string'))
-    return `a comment wants a reply in its thread: ${append('comments:reply', { replyTo: e.type === 'comments:new' ? e.id : d.replyTo })}`
+  // a comment's thread is a chat of its own, `comment-<its id>` (plugins/comments)
+  if (e.type === 'comments:new')
+    return `a comment wants a reply in its thread: ${append(CHAT_MESSAGE, { chat: `comment-${e.id}` })}`
   return null
 }
 
 /** The types of the reader's messages that want a reply where they were asked (replyTo), not `workpad handled`. */
-const REPLIED_IN_PLACE = new Set([CHAT_MESSAGE, 'comments:new', 'comments:reply'])
+const REPLIED_IN_PLACE = new Set([CHAT_MESSAGE, 'comments:new'])
 
 /**
  * A page's answers handed out and not handled, split by how they are handled: the answers (a reply,

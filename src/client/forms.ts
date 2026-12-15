@@ -30,7 +30,7 @@ import type { ActionPlace, Api, FormState, FormStatus } from '../define'
 import { STATES, settleNested, settleOf, isQuestionName, questionState } from '../status.ts'
 import { reactive } from './reactive'
 import { storageKey } from './base.ts'
-import { setAttr, setData, setText } from './dom'
+import { ofPage, setAttr, setData, setText } from './dom'
 
 type Data = Record<string, unknown>
 
@@ -41,7 +41,8 @@ let page = ''
 /** The forms the core looks after: named (a name without a colon: see isQuestionName), without an action. */
 const managed = (form: HTMLFormElement) =>
   isQuestionName(form.getAttribute('name') ?? '') && !form.hasAttribute('action')
-const forms = () => [...root.querySelectorAll('form')].filter(managed)
+// in the page's content, or in a slot a plugin draws into (a comment's thread: its chat's forms)
+const forms = () => [...document.querySelectorAll('form')].filter(f => managed(f) && ofPage(root, f))
 const keepsOwnFields = (form: HTMLFormElement) => !!form.closest('[data-wp-self]')
 
 // ---- reading and writing a form ----------------------------------------------------------------
@@ -121,7 +122,7 @@ const draftKey = (form: HTMLFormElement) => storageKey(`wp-draft:${page}:${form.
 
 function saveDraft(e: Event) {
   const form = (e.target as Element | null)?.closest?.('form')
-  if (!form || !managed(form) || !root.contains(form) || keepsOwnFields(form)) return
+  if (!form || !managed(form) || !ofPage(root, form) || keepsOwnFields(form)) return
   try {
     localStorage.setItem(draftKey(form), JSON.stringify(readForm(form)))
   } catch {
@@ -235,11 +236,11 @@ function sendState(button: HTMLButtonElement | null, state: Send | null) {
 // the form had before, the draft kept.
 async function onSubmit(e: SubmitEvent) {
   const form = e.target as HTMLFormElement
-  if (form.hasAttribute('data-wp-action') && root.contains(form)) {
+  if (form.hasAttribute('data-wp-action') && ofPage(root, form)) {
     e.preventDefault()
     return void press(form, e.submitter as HTMLButtonElement | null, readForm(form))
   }
-  if (!managed(form) || !root.contains(form)) return
+  if (!managed(form) || !ofPage(root, form)) return
   e.preventDefault()
   const button = e.submitter as HTMLButtonElement | null
   // its label as it is, not as it says how a send goes
@@ -337,7 +338,7 @@ function writtenData(el: Element): Data {
 function actionKey(el: Element): string {
   const name = el.getAttribute('data-wp-action') ?? ''
   if (el instanceof HTMLFormElement) {
-    const same = [...root.querySelectorAll(`form[data-wp-action="${CSS.escape(name)}"]`)]
+    const same = [...document.querySelectorAll(`form[data-wp-action="${CSS.escape(name)}"]`)].filter(f => ofPage(root, f))
     return `form\n${name}\n${same.indexOf(el)}`
   }
   return `button\n${name}\n${el.getAttribute('data-wp-data') ?? ''}\n${el.getAttribute('value') ?? ''}`
@@ -374,7 +375,7 @@ async function press(source: HTMLElement, button: HTMLButtonElement | null, inpu
 
 function onActionClick(e: MouseEvent) {
   const button = (e.target as Element | null)?.closest?.('button[data-wp-action]') as HTMLButtonElement | null
-  if (!button || !root.contains(button)) return
+  if (!button || !ofPage(root, button)) return
   e.preventDefault()
   void press(button, button)
 }
@@ -383,7 +384,7 @@ function onActionClick(e: MouseEvent) {
 function showPresses() {
   const delivery = api.delivery()
   const now = Date.now()
-  for (const el of root.querySelectorAll<HTMLElement>('[data-wp-action]')) {
+  for (const el of [...document.querySelectorAll<HTMLElement>('[data-wp-action]')].filter(a => ofPage(root, a))) {
     const key = actionKey(el)
     const last = presses.get(key)
     const d = last ? delivery.get(last.id) : undefined
@@ -627,7 +628,7 @@ export function trackForms(el: HTMLElement, pageId: string, core: Api) {
     }
     restoreDrafts()
     mark()
-  }).observe(root, { childList: true, subtree: true })
+  }).observe(document.body, { childList: true, subtree: true })
 }
 
 /** For the api: every named form and where it stands, as it changes. */

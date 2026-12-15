@@ -10,7 +10,7 @@ A form with a `name` and no `action` attribute is recorded when submitted:
 `data` holds the fields. The log is an event stream: a plugin can append
 events of other types too, through `api.append(type, data)`. Those types
 are named after their plugin, `<plugin>:<what>` (`chat:message`,
-`comments:reply`, workpad's own `workpad:handled`), so a form's name
+`comments:new`, workpad's own `workpad:handled`), so a form's name
 can't contain a colon and its answers never mix with them. Appending is
 optimistic: the event is in `api.events()` at once, with `sending: true`
 until the server has it, so show it then as on its way, not as done: in

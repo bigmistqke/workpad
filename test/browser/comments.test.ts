@@ -59,6 +59,14 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   assert.equal(comment.data.text, 'why these\nwords?')
   await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
   await becomes(() => page.$$eval('.wp-comment-badge', b => b.length), 1, 'one badge')
+  // its thread is a chat born about it, which opens with the comment, as the reader's message
+  await until('the thread\'s chat is born', () =>
+    proj.events().find(e => e.type === 'chat:new' && e.data.chat === `comment-${comment.id}` && e.data.about === comment.id),
+  )
+  await becomes(
+    () => page.$$eval('.wp-thread:not([hidden]) .wp-chat-message[data-from=you] .wp-chat-bubble', m => m.map(x => x.textContent!.trim())),
+    ['why these\nwords?'],
+  )
 
   // the agent replies from the command line
   proj.cli(
@@ -66,9 +74,9 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     '--page',
     'q',
     '--type',
-    'comments:reply',
+    'chat:message',
     '--data',
-    JSON.stringify({ replyTo: comment.id, text: 'because' }),
+    JSON.stringify({ chat: `comment-${comment.id}`, text: 'because' }),
   )
   await until('the badge shows the agent replied', () =>
     page.$eval('.wp-comment-badge', b => b.hasAttribute('data-agent') && b.textContent === '2'),
@@ -90,9 +98,9 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     '--page',
     'q',
     '--type',
-    'comments:reply',
+    'chat:message',
     '--data',
-    JSON.stringify({ replyTo: comment.id, text: 'and also\nthis' }),
+    JSON.stringify({ chat: `comment-${comment.id}`, text: 'and also\nthis' }),
   )
   const toast = page.locator('[data-pill=unread]')
   const count = () => toast.getAttribute('aria-label')
@@ -104,9 +112,9 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     '--page',
     'q',
     '--type',
-    'comments:reply',
+    'chat:message',
     '--data',
-    JSON.stringify({ replyTo: comment.id, text: 'one **more**\n\n```sh\ncd /a/path/that/goes/on/' + 'and-on-'.repeat(30) + '\n```' }),
+    JSON.stringify({ chat: `comment-${comment.id}`, text: 'one **more**\n\n```sh\ncd /a/path/that/goes/on/' + 'and-on-'.repeat(30) + '\n```' }),
   )
   await until('the count goes up', async () => (await count()) === 'unread: 2' || null)
   await page.clock.fastForward(7500)
@@ -122,16 +130,16 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     '--page',
     'q',
     '--type',
-    'comments:reply',
+    'chat:message',
     '--data',
-    JSON.stringify({ replyTo: comment.id, text: 'last one' }),
+    JSON.stringify({ chat: `comment-${comment.id}`, text: 'last one' }),
   )
   await toast.waitFor({ state: 'visible' })
   await becomes(count, 'unread: 3')
   await toast.click()
   await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
   // a message is markdown, shown as such once the server rendered it
-  await page.waitForSelector('.wp-thread .wp-thread-text[data-md] strong')
+  await page.waitForSelector('.wp-thread .wp-chat-bubble strong')
   await becomes(async () => /one more/.test((await page.textContent('.wp-thread:not(.wp-comment-new)'))!), true)
   // a line too long to wrap scrolls in its code block; the thread keeps its width
   await becomes(
@@ -158,8 +166,9 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await page.waitForSelector('.wp-comment-badge')
   await still()
   await becomes(() => page.locator('[data-pill=unread]').isHidden(), true, 'no toast for replies read before')
-  // the pill went to the thread by its anchor, which stays in the address: the reload opens it again
-  assert.match(page.url(), /#comment:/)
+  // the pill went to the message by its anchor, in the thread's chat, which stays in the address:
+  // the reload opens the thread again
+  assert.match(page.url(), /#message:/)
   await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'visible' })
 
   // a double-click outside the open thread closes it
@@ -191,11 +200,13 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
   await becomes(() => page.$eval('form[name=pick]', f => f.hasAttribute('data-wp-open')), true)
 
   // a reply goes on Enter too
-  await page.fill('.wp-thread-reply textarea', 'thanks')
-  await page.press('.wp-thread-reply textarea', 'Enter')
+  await page.fill('.wp-thread .wp-chat-input textarea', 'thanks')
+  await page.press('.wp-thread .wp-chat-input textarea', 'Enter')
   await until(
-    'the reply is in the log',
-    () => proj.events().some(e => e.type === 'comments:reply' && e.from !== 'cli' && e.data.text === 'thanks') || null,
+    'the reply is in the log, a message in the thread\'s chat',
+    () =>
+      proj.events().some(e => e.type === 'chat:message' && e.from !== 'cli' && e.data.chat === `comment-${comment.id}` && e.data.text === 'thanks') ||
+      null,
   )
 
   await page.click('.wp-thread [data-close]')
@@ -204,6 +215,50 @@ test('comments: comment, reply, a live edit, close', { timeout: 60000 }, async t
     async () => (await page.$$eval('.wp-comment-badge', b => b.length)) === 0,
   )
 
+  assert.deepEqual(errors, [], 'no console errors')
+})
+
+test("comments: a form in the agent's reply is a form of the thread's chat, answered there", { timeout: 60000 }, async t => {
+  const line = (e: Record<string, unknown>) => JSON.stringify({ action: null, ...e }) + '\n'
+  const proj = await project({
+    config: CONFIG,
+    pages: { q: PAGE },
+    // the reader's comment and its thread's birth, as the page writes them
+    files: {
+      '.workpad/events.ndjson':
+      line({ id: 'c1', ts: '2026-01-01T00:00:00.000Z', page: 'q', type: 'comments:new', data: { quote: 'some words', before: 'Intro paragraph with ', after: ' to select here.', block: 1, text: 'which fruit?' } }) +
+      line({ id: 'b1', ts: '2026-01-01T00:00:00.000Z', page: 'q', type: 'chat:new', data: { chat: 'comment-c1', source: 'comments', about: 'c1' } }),
+    },
+  })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  // the agent asks in the thread, as a form in its reply
+  proj.cli(
+    'append',
+    '--page',
+    'q',
+    '--type',
+    'chat:message',
+    '--data',
+    JSON.stringify({ chat: 'comment-c1', text: 'Which one?\n\n:::form{name=kind}\n- :radio[Pears]{name=fruit}\n- :radio[Plums]{name=fruit}\n:::\n' }),
+  )
+  await page.goto(proj.url('q'))
+  await page.waitForSelector('.wp-comment-badge')
+  await page.click('.wp-comment-badge')
+  // a form, not its markdown as text: named in the thread's chat
+  const form = page.locator('.wp-thread:not([hidden]) form[name="comment-c1/kind"]')
+  await form.waitFor({ state: 'visible' })
+  await becomes(() => page.locator('.wp-thread:not([hidden])').textContent().then(t => t!.includes(':::form')), false)
+  // a question of the page, waiting for the reader as one in any chat
+  await until('marked open', () => form.evaluate(f => f.hasAttribute('data-wp-open') || null))
+  await form.locator('label', { hasText: 'Plums' }).click()
+  await form.locator('button').click()
+  const answer = await until('the answer is in the log', () => proj.events().find(e => e.type === 'comment-c1/kind'))
+  assert.equal(answer.data.fruit, 'Plums')
+  await becomes(() => form.evaluate(f => !f.hasAttribute('data-wp-open')), true, 'answered: no longer open')
   assert.deepEqual(errors, [], 'no console errors')
 })
 
@@ -446,11 +501,13 @@ test('a long thread opens at its newest message and keeps to it, unless the read
   await page.press('.wp-comment-new textarea', 'Enter')
   const comment = await until('the comment is in the log', () => proj.events().find(e => e.type === 'comments:new'))
   const reply = (text: string) =>
-    proj.cli('append', '--page', 'q', '--type', 'comments:reply', '--data', JSON.stringify({ replyTo: comment.id, text }))
+    proj.cli('append', '--page', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: `comment-${comment.id}`, text }))
   for (let i = 1; i <= 16; i++) reply(`reply ${i}: ${'a sentence that takes some room. '.repeat(3)}`)
   const thread = page.locator('.wp-thread:not(.wp-comment-new)')
-  await until('the replies are in', () => thread.locator('.wp-thread-message').count().then(n => n >= 17 || null))
-  const gap = () => thread.evaluate(s => s.scrollHeight - s.scrollTop - s.clientHeight)
+  // its messages are its chat's, which scroll in the thread
+  const list = thread.locator('.wp-thread-part:not([hidden]) .wp-chat-messages')
+  await until('the replies are in', () => thread.locator('.wp-chat-message').count().then(n => n >= 17 || null))
+  const gap = () => list.evaluate(s => s.scrollHeight - s.scrollTop - s.clientHeight)
   // opened anew (closed, then its badge): at the newest, not in the middle
   await page.keyboard.press('Escape')
   await page.mouse.dblclick(5, 400)
@@ -460,14 +517,14 @@ test('a long thread opens at its newest message and keeps to it, unless the read
   await until('opened at the newest', async () => ((await gap()) < 2 ? true : null))
   // a reply comes in while the reader is at the bottom: they stay there
   reply('the newest one')
-  await until('the new one', () => thread.locator('.wp-thread-message', { hasText: 'the newest one' }).count())
+  await until('the new one', () => thread.locator('.wp-chat-message', { hasText: 'the newest one' }).count())
   await until('still at the newest', async () => ((await gap()) < 2 ? true : null))
   // scrolled back to read: a reply leaves them where they are
-  await scrollList(thread, 0)
+  await scrollList(list, 0)
   reply('one more')
-  await until('one more', () => thread.locator('.wp-thread-message', { hasText: 'one more' }).count())
+  await until('one more', () => thread.locator('.wp-chat-message', { hasText: 'one more' }).count())
   await still()
-  await becomes(() => thread.evaluate(s => s.scrollTop), 0, 'reading back: not moved')
+  await becomes(() => list.evaluate(s => s.scrollTop), 0, 'reading back: not moved')
   assert.deepEqual(errors, [])
 })
 

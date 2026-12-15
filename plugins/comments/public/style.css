@@ -69,25 +69,43 @@
   border: var(--hairline) solid var(--border, #e3e5e9);
   border-radius: var(--radius);
   box-shadow: var(--shadow-pop);
-  /* the messages scroll in their own box and the reply box stays below it: the bubble itself
-     does not scroll, so the messages' scrollbar sits at its edge */
-  display: flex;
-  flex-direction: column;
   font-size: var(--ui-text);
-  max-height: min(32rem, 70vh);
   overflow: hidden;
 }
-.wp-thread-messages {
-  flex: 1 1 auto;
-  min-height: 0;
+/* one thread's part (client.ts): the passage, its chat, the button that closes it; only the open one shows */
+.wp-thread-part[hidden] {
+  display: none;
+}
+.wp-thread-head {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-xl) var(--space-xl) var(--space-md);
+}
+/* its chat (plugins/chat), a band across the thread as a task list's is across its window: its
+   messages scroll in it under the wheel, at most a glimpse's height, its box at its foot */
+.wp-thread-chat .wp-chat-window.wp-window-band {
+  margin: 0;
+}
+.wp-thread .wp-chat-window[data-wp-height]:not([data-wp-docked]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+  max-height: var(--wp-chat-glimpse);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--space-xl);
-  display: grid;
-  align-content: start;
-  /* one column as wide as the thread: a line that can't wrap scrolls in its own block, not the thread */
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-lg);
+  /* as a chat's own box: the chat's padding moved into it, so its scrollbar sits at the thread's edge */
+  scrollbar-gutter: stable;
+  margin-inline: calc(-1 * var(--space-xl));
+  padding-inline: var(--space-xl);
+}
+/* they scroll under the wheel as they are: no hint for Alt + wheel */
+.wp-thread-chat .wp-chat-window > .wp-window-bar::before,
+.wp-thread-chat .wp-chat-window > .wp-window-bar::after {
+  display: none;
+}
+/* no dock button (↘) on it: it is the thread's, which comes and goes with its badge */
+.wp-thread-chat .wp-chat-window > .wp-window-bar [data-wp-dock] {
+  display: none;
+}
+.wp-thread-part > .wp-thread-actions {
+  padding: var(--space-md) var(--space-xl) var(--space-xl);
 }
 .wp-thread-quote {
   margin: 0;
@@ -105,84 +123,16 @@
   color: var(--muted, #696e76);
   font-size: var(--ui-small);
 }
-.wp-thread-message {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2xs);
-}
-.wp-thread-who {
-  font-size: var(--ui-tiny);
-  font-weight: var(--weight-strong);
-  letter-spacing: var(--caps-spacing);
-  text-transform: uppercase;
-  color: var(--muted, #696e76);
-}
-.wp-thread-message[data-from='agent'] .wp-thread-who {
-  color: var(--accent, #1d5bbf);
-}
-/* where the reader's message went (api.delivery), quietly under it; not received for long: the warning colour */
-.wp-thread-delivery {
-  font-size: var(--ui-tiny);
-  color: var(--muted, #696e76);
-}
-.wp-thread-delivery[data-wp-delivery='late'] {
-  color: var(--warn, #6b4fc0);
-  font-weight: var(--weight-strong);
-}
-.wp-thread-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: var(--ui-line-height);
-}
-/* rendered from markdown: its paragraphs and code carry the spacing */
-.wp-thread-text[data-md] {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.wp-thread-text[data-md] > :first-child {
-  margin-top: 0;
-}
-.wp-thread-text[data-md] > :last-child {
-  margin-bottom: 0;
-}
-.wp-thread-text[data-md] :is(p, ul, ol, pre, blockquote) {
-  margin: 0 0 0.5em;
-}
-/* a quote in a message: its own size and face (base.css's variables) */
-.wp-thread-text[data-md] {
-  --quote-size: 1em;
-  --quote-style: normal;
-  --quote-indent: 0.75em;
-  --quote-rule-color: color-mix(in srgb, currentColor 35%, transparent);
-  --quote-color: inherit;
-}
-.wp-thread-text[data-md] pre {
-  font-size: var(--ui-small);
-  padding: var(--space-md) var(--space-lg);
-  border-radius: var(--radius-sm);
-  overflow-x: auto;
-  max-width: 100%;
-}
-.wp-thread textarea {
+.wp-comment-new textarea {
   width: 100%;
   resize: vertical;
   font: inherit;
-}
-.wp-thread-reply {
-  display: grid;
-  gap: var(--space-md);
-  margin: 0;
-  flex: none;
-  padding: var(--space-md) var(--space-xl) var(--space-xl);
-  border-top: var(--hairline) solid var(--border, #e3e5e9);
-  background: var(--bg, Canvas);
 }
 .wp-thread-actions {
   display: flex;
   gap: var(--space-md);
 }
-/* a new comment: its quote, its box and its buttons inside the thread's frame, apart as a thread's
-   reply box is, and as far from the edges */
+/* a new comment: its quote, its box and its buttons inside the thread's frame, as far from the edges */
 .wp-comment-new {
   padding: var(--space-xl);
   gap: var(--space-md);
@@ -232,43 +182,6 @@
   font: var(--ui-small) var(--mono, monospace);
   color: var(--muted, #696e76);
 }
-/* each message a bubble, as in a chat (plugins/chat), the agent's in the tint and the reader's in
-   the accent; the thread is narrow, so each takes its whole width, one under the other, not set
-   to a side */
-.wp-thread-text {
-  box-sizing: border-box;
-  min-width: 0;
-  padding: var(--space-md) var(--space-xl);
-  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-lg) var(--radius-sm);
-  background: var(--tint);
-  border: var(--hairline) solid var(--border);
-}
-.wp-thread-message[data-from='agent'] > .wp-thread-text {
-  border-left: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border));
-}
-.wp-thread-message[data-from='you'] > .wp-thread-text {
-  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-text);
-}
-.wp-thread-message[data-from='you'] > .wp-thread-text[data-md] a {
-  color: inherit;
-}
-/* code in the reader's message: a tint of the bubble's own text, not the page's code background */
-.wp-thread-message[data-from='you'] > .wp-thread-text[data-md] :is(code, pre) {
-  background: color-mix(in srgb, currentColor 14%, transparent);
-  color: inherit;
-}
-.wp-thread-message[data-from='you'] > .wp-thread-text[data-md] pre code {
-  background: none;
-}
-/* shown at once, grey until the server has it */
-.wp-thread-message[data-from='you'][data-sending] > .wp-thread-text {
-  background: var(--wp-sending, #9a9fa7);
-  border-color: var(--wp-sending, #9a9fa7);
-  color: var(--bg);
-}
 
 /* comments on text no longer on the page, with nothing of where it was left: in the page's place
    for what is no longer on it (data-wp-frame="gone"), after the chats there: a heading, a line
@@ -288,19 +201,4 @@
 .wp-orphan-comments .wp-thread-quote {
   cursor: pointer;
   margin: 0 0 var(--space-md);
-}
-
-/* the same author again, soon after the one before (src/runs.ts): close under it, who wrote it
-   kept for a screen reader but not shown */
-.wp-thread-message[data-follows] {
-  position: relative;
-  margin-top: calc(var(--space-xs) - var(--space-lg));
-}
-.wp-thread-message[data-follows] > .wp-thread-who {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

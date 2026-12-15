@@ -43,3 +43,10 @@ export function setData(el: HTMLElement, key: string, value: string | null) {
     if (key in el.dataset) delete el.dataset[key]
   } else if (el.dataset[key] !== value) el.dataset[key] = value
 }
+
+/**
+ * Is `el` of the page: in its content (`root`), or in a slot the plugins draw into beside it (a
+ * comment's badge in the margin, its thread's chat over the page: plugins/comments), whose anchors a
+ * link names and whose forms are the page's questions too.
+ */
+export const ofPage = (root: ParentNode, el: Element) => root.contains(el) || !!el.closest('[data-wp-slot]')

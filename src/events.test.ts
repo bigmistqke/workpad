@@ -126,21 +126,23 @@ test('hands out the backlog, and marks it taken; again, marked so, until it is h
   assert.deepEqual(await seen(), [`${b.id} again`], 'acknowledged: no longer')
 })
 
-test('handled: acknowledged, or the agent replied after it, in its chat (for a form in a message, the one it is in), its thread or to it', () => {
+test('handled: acknowledged, or the agent replied after it, in its chat (for a form in a message, the one it is in; for a comment, the chat born about it) or to it', () => {
   const log = tempLog()
   const at = (data: Record<string, unknown>, type = 'chat:message', from?: 'cli') =>
     appendEvent(log, { page: 'p', type, data }, from)
   const form = at({ choice: 'A' }, 'pick')
   const question = at({ chat: 'talk', text: '?' })
   const comment = at({ text: 'odd' }, 'comments:new')
-  const inThread = at({ replyTo: comment.id, text: 'and' }, 'comments:reply')
+  // the comment's thread: a chat born about it (written by the reader's page)
+  at({ chat: `comment-${comment.id}`, source: 'comments', about: comment.id }, 'chat:new')
+  const inThread = at({ chat: `comment-${comment.id}`, text: 'and' })
   const other = at({ chat: 'elsewhere', text: '?' })
   // a form in a message in the chat `talk`: that chat is its chat
   const inMessage = at({ x: 'Sure' }, 'talk/more')
   // after them: in the form's chat, in the same chat, in the thread
   at({ chat: 'pick', text: 'on it' }, 'chat:message', 'cli')
   at({ chat: 'talk', text: 'yes' }, 'chat:message', 'cli')
-  at({ replyTo: comment.id, text: 'fixed' }, 'comments:reply', 'cli')
+  at({ chat: `comment-${comment.id}`, text: 'fixed' }, 'chat:message', 'cli')
   const done = handledIds(readEvents(log))
   assert.deepEqual(
     [form, question, comment, inThread, other, inMessage].map(e => done.has(e.id)),
@@ -228,7 +230,7 @@ test('a reply settles what it answers: no listen hands it out again', async () =
   const ids = async () => (await backlog(log, {}, { agent: 'a', forAgent: chat })).map(e => e.id)
   assert.deepEqual(await ids(), [inChat.id, comment.id, form.id])
   reply('chat:message', { chat: 'c', text: 'going' }) // in its chat, naming nothing
-  reply('comments:reply', { replyTo: comment.id, text: 'fixed' }) // to it, by id
+  reply('chat:message', { chat: 'notes', replyTo: comment.id, text: 'fixed' }) // to it, by id
   reply('chat:message', { chat: 'other', replyTo: form.id, text: 'on it' }) // by id, from another chat
   assert.deepEqual(await ids(), [], 'all three handled')
   const forB = await backlog(log, {}, { agent: 'b', forAgent: chat })

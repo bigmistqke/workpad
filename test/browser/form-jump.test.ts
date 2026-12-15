@@ -166,7 +166,7 @@ test('the bar’s pills put the anchor of where they went in the URL, in no new 
 })
 
 test(
-  'the unread pill on the overview links a comment reply by its thread’s own anchor, and arriving opens the thread',
+  'the unread pill on the overview links a reply in a comment’s thread by its own anchor, and arriving opens the thread',
   { timeout: 90000 },
   async t => {
     const filler = Array.from({ length: 40 }, (_, i) => `Filler ${i}.`).join('\n\n')
@@ -187,7 +187,11 @@ export default defineConfig({ plugins: [comments()] })
       JSON.stringify({ quote: 'passage talked about', before: 'The ', after: ' sits here.', block: 40, text: 'why?' }),
     )
     const comment = await until('the comment', () => proj.events().find(e => e.type === 'comments:new'))
-    proj.cli('append', '--page', 'p', '--type', 'comments:reply', '--data', JSON.stringify({ replyTo: comment.id, text: 'because' }))
+    // its thread's birth, as the reader's page writes it with the comment (plugins/comments)
+    proj.cli('append', '--page', 'p', '--type', 'chat:new', '--data', JSON.stringify({ chat: `comment-${comment.id}`, source: 'comments', about: comment.id }))
+    const reply = proj.logged(
+      proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: `comment-${comment.id}`, text: 'because' })),
+    )
     const { browser: b, page, errors } = await browser()
     t.after(async () => {
       await b.close()
@@ -195,12 +199,13 @@ export default defineConfig({ plugins: [comments()] })
     })
     await page.setViewportSize({ width: 1000, height: 700 })
     await page.goto(proj.url(''))
-    const pill = page.locator('.wp-board .wp-count-pill[data-kind=unread]')
-    // the reply's place is its thread's badge: #comment:<thread id>, not #message:<reply id>
-    await becomes(async () => new URL((await pill.getAttribute('href'))!, proj.url('')).hash, `#comment:${comment.id}`)
+    // the page's pill (the thread's chat has its own, in the board's chats)
+    const pill = page.locator('.wp-board .wp-count-pill[data-kind=unread][href^="/p#message:"]')
+    // the reply's place is its own, in the thread's chat: #message:<reply id>
+    await becomes(async () => new URL((await pill.getAttribute('href'))!, proj.url('')).hash, `#message:${reply.id}`)
     await pill.click()
     await page.waitForURL(u => u.pathname === '/p')
-    assert.equal(new URL(page.url()).hash, `#comment:${comment.id}`)
+    assert.equal(new URL(page.url()).hash, `#message:${reply.id}`)
     // arriving opens the thread, in view, the reply in it
     const thread = page.locator('.wp-thread:not(.wp-comment-new)')
     await thread.waitFor({ state: 'visible' })

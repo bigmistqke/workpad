@@ -37,6 +37,8 @@ import { authorHue, authorName } from './authors'
 
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
+/** A chat's birth (src/chat-new.ts): `{ chat, source, about? }`. */
+const BIRTH = 'chat:new'
 
 /** A picture pasted or dropped on a chat, going with the next message (a thumbnail above the box). */
 interface Picture {
@@ -111,6 +113,18 @@ function Chat(props: ChatProps) {
         .map(String),
     )
     const out: Message[] = []
+    // A chat born about an event of the reader's (`chat:new` with `about`: a comment, whose thread
+    // the chat is) opens with that event's text, as the reader's message
+    const about = events.find(e => e.type === BIRTH && e.data.chat === props.chat && typeof e.data.about === 'string')
+    const opening = about && events.find(e => e.id === about.data.about && e.from !== 'cli')
+    if (opening && typeof opening.data.text === 'string')
+      out.push({
+        id: opening.id,
+        from: 'you',
+        text: opening.data.text,
+        sending: !!opening.sending,
+        at: opening.sending ? undefined : new Date(opening.ts),
+      })
     for (const e of own) {
       if (replaced.has(e.id)) continue
       const to =

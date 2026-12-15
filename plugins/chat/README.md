@@ -243,6 +243,14 @@ A task list's chat (`task-<id>`, the task plugin's) is such a chat: drawn
 under the task list's steps, as a band across its window as a form's chat
 is.
 
+A chat can be born about an event of the reader's: `about`, that event's
+id. It opens with that event's text, as the reader's message, and a reply
+in the chat handles that event. A comment's thread (`comment-<id>`, the
+comments plugin's) is such a chat, born about the comment, and drawn in
+the thread's popover. The forms in the agent's messages of a chat a plugin
+opened are questions of the page as those in a chat on it are: waiting for
+the reader, in `workpad status`, settled with `--settles`.
+
 A chat from an older workpad has none until `workpad migrate --write` adds
 it (`source: "document"`, at its first message); until then it goes by its
 block alone, as above.

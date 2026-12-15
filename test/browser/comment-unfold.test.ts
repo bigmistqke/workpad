@@ -38,14 +38,16 @@ test('the unread pill going to a comment in a closed details unfolds it', { time
     JSON.stringify({ quote: 'folded passage', before: 'The ', after: ' sits here.', block: 0, text: 'why?' }),
   )
   const comment = await until('the comment', () => proj.events().find(e => e.type === 'comments:new'))
+  // its thread's birth, as the reader's page writes it with the comment (plugins/comments)
+  proj.cli('append', '--page', 'q', '--type', 'chat:new', '--data', JSON.stringify({ chat: `comment-${comment.id}`, source: 'comments', about: comment.id }))
   proj.cli(
     'append',
     '--page',
     'q',
     '--type',
-    'comments:reply',
+    'chat:message',
     '--data',
-    JSON.stringify({ replyTo: comment.id, text: 'because' }),
+    JSON.stringify({ chat: `comment-${comment.id}`, text: 'because' }),
   )
   await page.goto(proj.url('q'))
   await page.waitForSelector('.wp-comment-badge', { state: 'attached' })

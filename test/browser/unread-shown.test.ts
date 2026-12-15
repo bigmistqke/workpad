@@ -21,7 +21,6 @@ test('append refuses a chat message or a comment without its text, and nothing i
     ['chat:message', undefined, /chat and text are missing/],
     ['chat:message', '{"chat":"talk","text":"  "}', /; text is missing/],
     ['chat:message', '{"text":"hi"}', /; chat is missing/],
-    ['comments:reply', '{"replyTo":"x"}', /; text is missing/],
     ['comments:new', '{"quote":"Paragraph 1"}', /; text is missing/],
   ] as const) {
     const r = append(type, data)

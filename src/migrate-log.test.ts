@@ -105,3 +105,36 @@ test('migrateLog: progress:update and progress:stale become task:update and task
   assert.deepEqual(migrateLog(file, true), [], 'run again: nothing to do')
   fs.rmSync(dir, { recursive: true, force: true })
 })
+
+test("migrateLog: a comment's thread becomes a chat: its birth after it, its replies messages in it, once", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-migrate-log-'))
+  const file = path.join(dir, 'events.ndjson')
+  const lines = [
+    { id: 'c1', ts: '2026-01-01T00:00:00.000Z', page: 'p', type: 'comments:new', action: null, data: { quote: 'q', text: 'why?' } },
+    { id: 'r1', ts: '2026-01-02T00:00:00.000Z', page: 'p', type: 'comments:reply', action: null, data: { replyTo: 'c1', text: 'because' }, from: 'cli', by: 'a' },
+    { id: 'r2', ts: '2026-01-03T00:00:00.000Z', page: 'p', type: 'comments:reply', action: null, data: { replyTo: 'c1', text: 'ok' } },
+    { id: 'x1', ts: '2026-01-04T00:00:00.000Z', page: 'p', type: 'comments:resolve', action: null, data: { replyTo: 'c1' } },
+  ]
+  fs.writeFileSync(file, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
+  assert.deepEqual(
+    migrateLog(file, false).map(m => [m.migration.name, m.changes]),
+    [['comment threads → chats', 3]],
+  )
+  migrateLog(file, true)
+  const events = readEvents(file)
+  assert.deepEqual(
+    events.map(e => [e.id === 'c1' || e.id.startsWith('r') || e.id === 'x1' ? e.id : 'born', e.type, e.data]),
+    [
+      ['c1', 'comments:new', { quote: 'q', text: 'why?' }],
+      ['born', 'chat:new', { chat: 'comment-c1', source: 'comments', about: 'c1' }],
+      ['r1', 'chat:message', { chat: 'comment-c1', text: 'because' }],
+      ['r2', 'chat:message', { chat: 'comment-c1', text: 'ok' }],
+      ['x1', 'comments:resolve', { replyTo: 'c1' }],
+    ],
+  )
+  // who wrote each stays: the agent's reply is still the agent's
+  assert.equal(events[2]!.from, 'cli')
+  assert.equal(events[2]!.by, 'a')
+  assert.deepEqual(migrateLog(file, true), [], 'run again: nothing to do')
+  fs.rmSync(dir, { recursive: true, force: true })
+})

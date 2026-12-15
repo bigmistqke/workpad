@@ -154,11 +154,39 @@ test('workpad append --settles: the reply settles its form, or the forms named; 
   }
 })
 
+test("a form in an agent's reply in a comment's thread: a question of the page in `workpad status`, settled by a reply with --settles", () => {
+  const p = project()
+  try {
+    fs.writeFileSync(p.file, '# Plan\n\nUse pino for the logs.\n')
+    // the reader's comment and its thread's birth, as the page writes them (plugins/comments)
+    const line = (e: Record<string, unknown>) => JSON.stringify({ action: null, ...e }) + '\n'
+    fs.writeFileSync(
+      path.join(p.dir, '.workpad', 'events.ndjson'),
+      line({ id: 'c1', ts: '2026-01-01T00:00:00Z', page: 'plan', type: 'comments:new', data: { quote: 'pino', text: 'why pino?' } }) +
+        line({ id: 'b1', ts: '2026-01-01T00:00:00Z', page: 'plan', type: 'chat:new', data: { chat: 'comment-c1', source: 'comments', about: 'c1' } }),
+    )
+    const say = (text: string, ...rest: string[]) =>
+      p.run(['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"comment-c1"}', '--text-file', '-', ...rest], text)
+    const asked = say(':::form{name=logger}\n:radio[Pino]{name=x} :radio[Winston]{name=x}\n:::\n')
+    assert.equal(asked.status, 0, asked.stdout + asked.stderr)
+
+    const status = p.run(['status', 'plan'])
+    assert.equal(status.status, 0, status.stderr)
+    assert.match(status.stdout, /comment-c1\/logger/, status.stdout)
+
+    const settled = say('Pino it is.\n', '--settles', 'comment-c1/logger')
+    assert.equal(settled.status, 0, settled.stdout + settled.stderr)
+    assert.match(settled.stdout, /\nsettled comment-c1\/logger\n$/)
+  } finally {
+    p.close()
+  }
+})
+
 // a sequence message with a `;` in it, which mermaid can't parse: the reader would see its error
 const BROKEN = '```mermaid\nsequenceDiagram\n  A->>B: one; two\n```\n'
 const DRAWN = '```mermaid\nsequenceDiagram\n  A->>B: one, two\n```\n'
 
-test('workpad append: a chat message or a reply with problems is refused, printed, and nothing appended', () => {
+test('workpad append: a chat message with problems is refused, printed, and nothing appended, in a comment\'s thread too', () => {
   const p = project()
   try {
     fs.writeFileSync(p.file, '# Plan\n\n## Steps\n\nFirst.\n')
@@ -169,7 +197,7 @@ test('workpad append: a chat message or a reply with problems is refused, printe
         .split('\n')
         .filter(Boolean)
         .map(l => JSON.parse(l))
-        .filter(e => e.type === 'chat:message' || e.type === 'comments:reply')
+        .filter(e => e.type === 'chat:message')
     const send = (type: string, data: object, text: string) =>
       p.run(['append', '--page', 'plan', '--type', type, '--data', JSON.stringify(data), '--text-file', '-'], text)
 
@@ -186,12 +214,12 @@ test('workpad append: a chat message or a reply with problems is refused, printe
     assert.match(good.stdout, /^appended [\w-]+\n$/)
     assert.equal(said().length, 1)
 
-    // a comment's reply: rendered as the reader's messages are, its links looked for on the page
-    const reply = send('comments:reply', { replyTo: 'c1' }, 'Done, see [this](#nowhere).\n')
+    // a reply in a comment's thread: a message in its chat, checked as any
+    const reply = send('chat:message', { chat: 'comment-c1' }, 'Done, see [this](#nowhere).\n')
     assert.equal(reply.status, 1, reply.stdout + reply.stderr)
-    assert.match(reply.stdout, /^plan: the reply to c1\n {2}a link to `#nowhere`, which plan doesn't have/)
+    assert.match(reply.stdout, /^plan: the message in comment-c1\n {2}a link to `#nowhere`, which plan doesn't have/)
     assert.equal(said().length, 1)
-    const fixed = send('comments:reply', { replyTo: 'c1' }, 'Done, see [the steps](#steps).\n')
+    const fixed = send('chat:message', { chat: 'comment-c1' }, 'Done, see [the steps](#steps).\n')
     assert.equal(fixed.status, 0, fixed.stdout + fixed.stderr)
     assert.equal(said().length, 2)
   } finally {

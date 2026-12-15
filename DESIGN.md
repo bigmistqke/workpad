@@ -977,8 +977,16 @@ goes in the page: `:::iframe[label]` around it shows it in a frame, as its
 A plugin too, so any page can be commented on. Selecting text in the
 page's content (its `<main>`, else all of it) shows a "Comment" button; a
 comment is an event (`comments:new`, with the quote and the text around
-it), and so are replies (`comments:reply`) and closing a thread
-(`comments:resolve`). Passages are found again by quote and context after
+it), and so is closing a thread (`comments:resolve`). A thread is a chat,
+`comment-<id>`, born about the comment (`chat:new` with `about`): the
+popover draws the chat's own block (`::chat-thread`, through
+`api.blocks`, as a task list's window draws its chat), so its messages,
+the agent's forms in them, settling and `workpad status` are the chat's,
+with nothing of them copied here; the plugin keeps the passage, its
+badge and the popover. It had its own message list and reply events
+(`comments:reply`), rendered as plain markdown: a form in a reply showed
+as written, and every change to chats had a second place to go.
+Passages are found again by quote and context after
 edits, and highlighted with the CSS Highlight API, so the page's markup
 never changes for them. A badge in the margin opens each open thread; it
 is filled when the agent spoke last, and has a dot while a reply in it is
@@ -1126,13 +1134,13 @@ own events, and the page and plugins can tell the two sides apart.
 Event types share one namespace, so a colon is reserved: a form's name
 has none, and every other type is named after its owner, `<owner>:<what>`.
 That is workpad itself (`workpad:subscribe`, `workpad:handled`) or a
-plugin (`chat:message`, `comments:new`, `comments:reply`,
+plugin (`chat:message`, `comments:new`,
 `comments:resolve`), so a form's answers never mix with their events.
 A form whose name has a colon is not a question: the form block shows
 an error in its place, and the core leaves it alone.
 
 Which agent events are messages for the reader is stated the same way:
-`forReader: true` (of the built-ins, `comments:reply` and `chat:message`),
+`forReader: true` (of the built-ins, `chat:message`),
 with where one shows on the page, `anchor: (data) => id` (see What waits
 for the reader). One from the agent waits for the reader until read. The
 page marks the element showing a message with `data-wp-message="<event
@@ -1243,7 +1251,7 @@ those it declares `handOut: true` do (`forAgent` in `src/events.ts`): a
 does, `workpad status` counts them, and so the channels deliver them. The
 others stay in the log, for `workpad events` or a `listen --type` that
 asks for them by name. Of the built-ins,
-`chat:message`, `comments:new` and `comments:reply` are handed out;
+`chat:message` and `comments:new` are handed out;
 `comments:resolve` is not: the reader closing a thread asks nothing of the
 agent.
 

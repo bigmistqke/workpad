@@ -411,7 +411,7 @@ EOF
 
 It prints `appended <id>`, for `workpad edit`. Your messages are small
 pages: write them with any block. A message is checked as a page is
-(`workpad new`), and so is a comment's reply: one with a problem (a diagram
+(`workpad new`), a reply in a comment's thread too: one with a problem (a diagram
 that doesn't parse, a link to a place the page doesn't have) is refused,
 its problems printed and nothing appended (exit 1). Fix it and send it
 again; `workpad edit` checks a new text the same way. When a question comes up in a chat, ask
@@ -509,8 +509,11 @@ chat: the explanation, the options, a diagram go in your reply, not on the
 page. When the talk settled something, rework the page too (The page is
 the Now) and end the reply with a link to the section you changed. A
 question for the reader that comes up there goes in your reply as a form.
-Comments on selected text or code lines come as `comments:new`; `workpad
-docs comments` says how to reply.
+Comments on selected text or code lines come as `comments:new`. A
+comment's thread is a chat, `comment-<comment id>`: reply there as in any
+chat (`--data '{"chat":"comment-<id>"}'`), with any block, a form too
+(`comment-<id>/<form>`, settled with `--settles` as any). `workpad docs
+comments` says more.
 
 **Handle every answer you're given,** however it reached you, once you
 acted on it:

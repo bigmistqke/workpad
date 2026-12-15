@@ -91,11 +91,11 @@ test('typing a comment reply while another reply arrives: focus, text and caret 
     '--page',
     'f',
     '--type',
-    'comments:reply',
+    'chat:message',
     '--data',
-    JSON.stringify({ replyTo: comment.id, text: 'the agent says' }),
+    JSON.stringify({ chat: `comment-${comment.id}`, text: 'the agent says' }),
   )
-  await page.waitForSelector('.wp-thread-message[data-from=agent]')
+  await page.waitForSelector('.wp-thread .wp-chat-message[data-from=agent]')
   proj.page('f', PAGE('', `A new paragraph above.\n\n${filler(5, 'New')}\n\n`))
   await page.waitForSelector('text=A new paragraph above.')
   await still(600) // past the patch's own settling

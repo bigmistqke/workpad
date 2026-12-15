@@ -1116,7 +1116,7 @@ test("a project's own overview is a board of its pages, its rows without the pro
   assert.doesNotMatch(html, /how to write pages/)
 })
 
-test("the overview's unread pill links the first unread message's own anchor: a chat's message, a comment's thread", async () => {
+test("the overview's unread pill links the first unread message's own anchor: a chat's message, one in a comment's thread", async () => {
   const line = (e: Record<string, unknown>) => JSON.stringify({ action: null, ...e }) + '\n'
   const { base } = await serve({
     'pages/r.md': '# R\n\n:::chat{name=talk}\n:::\n',
@@ -1124,14 +1124,15 @@ test("the overview's unread pill links the first unread message's own anchor: a 
     'events.ndjson':
       line({ id: 'm1', ts: '2026-01-01T00:00:00Z', page: 'r', type: 'chat:message', data: { chat: 'talk', text: 'hi' }, from: 'cli' }) +
       line({ id: 'c1', ts: '2026-01-01T00:00:01Z', page: 's', type: 'comments:new', data: { quote: 'passage', text: 'why?' } }) +
-      line({ id: 'x1', ts: '2026-01-01T00:00:02Z', page: 's', type: 'comments:reply', data: { replyTo: 'c1', text: 'because' }, from: 'cli' }),
+      line({ id: 'b1', ts: '2026-01-01T00:00:01Z', page: 's', type: 'chat:new', data: { chat: 'comment-c1', source: 'comments', about: 'c1' } }) +
+      line({ id: 'x1', ts: '2026-01-01T00:00:02Z', page: 's', type: 'chat:message', data: { chat: 'comment-c1', text: 'because' }, from: 'cli' }),
   })
   // the page draws its chat once, so the chat is on it (chat:new)
   await fetch(`${base}/r`)
   const html = await (await fetch(`${base}/`)).text()
-  // the chat's message itself, and the reply's thread (its badge in the text): each its own id
+  // the chat's message itself, and the reply in the thread's chat, itself too (the thread draws it): each its own id
   assert.match(html, /<a class="wp-count-pill" href="\/r#message:m1" title="1 message you haven’t read" data-kind="unread"/)
-  assert.match(html, /<a class="wp-count-pill" href="\/s#comment:c1" title="1 message you haven’t read" data-kind="unread"/)
+  assert.match(html, /<a class="wp-count-pill" href="\/s#message:x1" title="1 message you haven’t read" data-kind="unread"/)
 })
 
 test('a project without pages keeps the plain overview', async () => {

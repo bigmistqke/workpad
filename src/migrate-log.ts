@@ -83,8 +83,44 @@ const chatNew: LogMigration = {
   },
 }
 
+/**
+ * A comment's thread is a chat of its own, `comment-<the comment's id>` (plugins/comments): its
+ * birth, `chat:new { chat, source: comments, about: <the comment's id> }`, right after the comment
+ * and with its time, and each `comments:reply { replyTo, text }` a `chat:message { chat, text }` in
+ * it, the rest of its data kept.
+ */
+const commentThreads: LogMigration = {
+  name: 'comment threads → chats',
+  description:
+    'a comment gets its thread\'s chat:new (comment-<id>, source: comments, about: its id), and comments:reply { replyTo } is chat:message { chat: comment-<replyTo> }',
+  plan(events) {
+    const born = new Set(
+      events.flatMap(e => (e.type === CHAT_NEW && typeof e.data?.chat === 'string' ? [`${e.page}\0${e.data.chat}`] : [])),
+    )
+    return e => {
+      if (e.type === 'comments:reply' && typeof e.data?.replyTo === 'string') {
+        const { replyTo, ...rest } = e.data
+        return { ...e, type: CHAT_MESSAGE, data: { chat: `comment-${replyTo}`, ...rest } }
+      }
+      if (e.type !== 'comments:new' || born.has(`${e.page}\0comment-${e.id}`)) return e
+      return [
+        e,
+        {
+          id: `${(Date.parse(e.ts) || Date.now()).toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+          ts: e.ts,
+          page: e.page,
+          type: CHAT_NEW,
+          action: null,
+          data: { chat: `comment-${e.id}`, source: 'comments', about: e.id },
+          from: e.from,
+        },
+      ]
+    }
+  },
+}
+
 /** The log's migrations, in the order they run: each release's at the end. */
-export const LOG_MIGRATIONS: LogMigration[] = [readToFlag, progressToTask, chatNew]
+export const LOG_MIGRATIONS: LogMigration[] = [readToFlag, progressToTask, chatNew, commentThreads]
 
 /** The log's events after `migrations`, each event's in a list in its place; with how many each changed. */
 function migrated(events: WpEvent[], migrations: LogMigration[]) {

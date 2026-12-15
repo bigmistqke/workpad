@@ -237,8 +237,8 @@ export interface EventSpec {
   /**
    * Where one of its messages for the reader shows on the page: the exact id of the element that is
    * it, or holds it, given its `data` and the event itself (its `id`): `(d, e) => 'message:' + e.id`
-   * for a chat's message, `(d) => 'comment:' + d.replyTo` for a reply, whose place is its thread's
-   * badge. Its item's `anchor` in the page's attention list, what a link to it names. The element is
+   * for a chat's message (a comment thread's too, its chat drawn in the thread while it is closed).
+   * Its item's `anchor` in the page's attention list, what a link to it names. The element is
    * on the page whether or not the message shows (a chat folded, a thread closed), so what is counted
    * in a part of the page counts it, and a link to it opens what hides it. Without one,
    * `message:<event id>`.

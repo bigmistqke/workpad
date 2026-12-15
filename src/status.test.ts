@@ -34,6 +34,8 @@ const declaredAnchors = new Map(
     Object.entries(p.events ?? {}).flatMap(([type, spec]) => (spec?.anchor ? [[type, spec.anchor] as [string, EventAnchor]] : [])),
   ),
 )
+/** And a type whose message shows in what holds it (a made-up plugin's): `note:<data.on>`. */
+const withNotes = new Map([...declaredAnchors, ['notes:reply', (d => `note:${d.on}`) as EventAnchor]])
 
 const event = (id: string, type: string, from?: 'cli'): WpEvent => ({
   id,
@@ -231,14 +233,15 @@ test("replyTo: the reader's chat message or comment wants a reply where it was a
   const said = (id: string, type: string, data: Record<string, unknown>, from?: 'cli') => ({ ...event(id, type, from), data })
   const message = said('c1', 'chat:message', { chat: 'talk', text: 'why?' })
   const comment = said('m1', 'comments:new', { text: 'why?' })
-  const inThread = said('m2', 'comments:reply', { replyTo: 'm1', text: 'well?' })
+  // a reply in the thread is a message in its chat, `comment-<id>`
+  const inThread = said('m2', 'chat:message', { chat: 'comment-m1', text: 'well?' })
   assert.equal(
     replyTo(message),
     `a chat message wants a reply in its chat: workpad append --page p --type chat:message --data '{"chat":"talk"}' --text-file -`,
   )
-  const thread = `a comment wants a reply in its thread: workpad append --page p --type comments:reply --data '{"replyTo":"m1"}' --text-file -`
-  assert.equal(replyTo(comment), thread)
-  assert.equal(replyTo(inThread), thread)
+  const thread = `workpad append --page p --type chat:message --data '{"chat":"comment-m1"}' --text-file -`
+  assert.equal(replyTo(comment), `a comment wants a reply in its thread: ${thread}`)
+  assert.equal(replyTo(inThread), `a chat message wants a reply in its chat: ${thread}`)
   // a form's answer, an agent's message, a thread closed: `handled` takes them
   assert.equal(replyTo(answer), null)
   assert.equal(replyTo(said('c2', 'chat:message', { chat: 'talk', text: 'hi' }, 'cli')), null)
@@ -572,9 +575,9 @@ test('attentionOf: open questions asking for an answer, unread messages and chan
     id: 'm2',
     ts: '2026-01-03T00:00:00.000Z',
     page: 'p',
-    type: 'comments:reply',
+    type: 'notes:reply',
     action: null,
-    data: { replyTo: 'c1', text: 'yes' },
+    data: { on: 'n1', text: 'yes' },
     from: 'cli',
   }
   const reopen: WpEvent = {
@@ -605,11 +608,11 @@ test('attentionOf: open questions asking for an answer, unread messages and chan
     { id: 'm2', kind: 'read', anchor: 'message:m2', since: reply.ts },
     { id: 'plan@cccccc', kind: 'read', anchor: 'plan', since: '2026-01-01T00:00:00.000Z' },
   ])
-  // a type's anchor is given the event's own id; the reply's is its thread's badge
-  const declared = attentionOf({ open: [], unread: [msg, reply] }, events, declaredAnchors)
+  // a type's anchor is given the event's own id and its data; the reply's is what holds it
+  const declared = attentionOf({ open: [], unread: [msg, reply] }, events, withNotes)
   assert.deepEqual(
     declared.map(i => i.anchor),
-    ['message:m1', 'comment:c1'],
+    ['message:m1', 'note:n1'],
   )
 })
 
@@ -738,15 +741,15 @@ test('firstAnchors: the first open question in page order, else the first answer
 })
 
 test("firstAnchors: the first unread message's anchor is its own in the attention list, whatever its kind", () => {
-  const reply: WpEvent = { ...event('x1', 'comments:reply', 'cli'), data: { replyTo: 'c1', text: 'yes' } }
+  const reply: WpEvent = { ...event('x1', 'notes:reply', 'cli'), data: { on: 'n1', text: 'yes' } }
   const msg: WpEvent = { ...event('m1', 'chat:message', 'cli'), data: { chat: 'talk', text: 'hi' } }
-  const attention = attentionOf({ open: [], unread: [reply, msg] }, [reply, msg], declaredAnchors)
-  // a comment's reply: its thread, where the page shows it
+  const attention = attentionOf({ open: [], unread: [reply, msg] }, [reply, msg], withNotes)
+  // a reply its type anchors on what holds it: there, where the page shows it
   assert.deepEqual(firstAnchors(page({ unread: [reply, msg], attention })), {
     question: null,
     unreceived: null,
-    unread: 'comment:c1',
-    any: 'comment:c1',
+    unread: 'note:n1',
+    any: 'note:n1',
   })
   // a chat's message: the message itself
   assert.equal(firstAnchors(page({ unread: [msg], attention })).unread, 'message:m1')

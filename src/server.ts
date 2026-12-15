@@ -39,6 +39,7 @@ import {
   subscriptions,
   SUBSCRIBE,
   chatNew,
+  CHAT_NEW,
   DOCUMENT,
 } from './events.ts'
 import {
@@ -756,7 +757,14 @@ export function createServer(
     const { pages: renderer, handedOut, forReader, anchors, roles } = await config()
     // each page's messages, the log gone through once instead of once for every chat of every page
     const messages = new Map<string, WpEvent[]>()
+    // and the chats a plugin opened on it (a task list's, a comment's thread: chat-new.ts), drawn by
+    // the plugin rather than the page's markdown: theirs are the page's chats as much
+    const opened = new Map<string, Set<string>>()
     for (const e of events) {
+      if (e.type === CHAT_NEW && typeof e.data?.chat === 'string' && e.data.source !== DOCUMENT) {
+        opened.set(e.page, (opened.get(e.page) ?? new Set()).add(e.data.chat))
+        continue
+      }
       if (!isAgentMessage(e)) continue
       const own = messages.get(e.page)
       if (own) own.push(e)
@@ -767,8 +775,9 @@ export function createServer(
         const { badges, ...said } = questionsOf(renderer, p.id, p.file)
         const page = { id: p.id, file: p.file, ...said, badges: await badges }
         // the forms in the agent's messages in the page's chats are its questions too
+        const chats = [...new Set([...(page.chats ?? []), ...(opened.get(p.id) ?? [])])]
         const askedIn = new Map(
-          (page.chats ?? []).flatMap(chat => chatForms(messages.get(p.id) ?? [], p.id, chat).map(f => [f.name, f.message.id] as const)),
+          chats.flatMap(chat => chatForms(messages.get(p.id) ?? [], p.id, chat).map(f => [f.name, f.message.id] as const)),
         )
         const parked = page.details.filter(d => d.parked).map(d => d.name)
         return { ...page, asks: [...new Set([...page.asks, ...askedIn.keys()])], parked, askedIn }

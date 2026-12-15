@@ -1,7 +1,9 @@
 // A chat's birth in the log: `chat:new { chat, source }`, one per chat on a page. `source` says what
 // draws the chat: `document` for one the page's markdown draws (the server writes it when it first
 // renders the page with the chat, server.ts), else the name of the plugin that opened it (its window,
-// say). Only a document chat can be gone from its page: the page no longer draws its block
+// say). It may say what the chat is about: `about`, the id of an event of the reader's (a comment,
+// plugins/comments), whose text opens the chat and which a reply in it handles (status.ts). Only a
+// document chat can be gone from its page: the page no longer draws its block
 // (plugins/chat/gone.ts). A chat from before the event has none, and goes by its block alone.
 // No file system here: the page's own code reads it too.
 import type { WpEvent } from './define.ts'

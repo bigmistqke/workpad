@@ -212,27 +212,29 @@ test('comments: a thread groups one author in a row the same way', { timeout: 60
         text: 'first',
       },
     },
-    { ...base, id: 'r1', min: 29, type: 'comments:reply', data: { replyTo: 'c1', text: 'second, soon after' } },
-    { ...base, id: 'r2', min: 28, type: 'comments:reply', from: 'cli', data: { replyTo: 'c1', text: 'agent' } },
-    { ...base, id: 'r3', min: 10, type: 'comments:reply', from: 'cli', data: { replyTo: 'c1', text: 'agent, later' } },
+    // its thread: a chat born about it, which opens with it
+    { ...base, id: 'b1', min: 30, type: 'chat:new', data: { chat: 'comment-c1', source: 'comments', about: 'c1' } },
+    { ...base, id: 'r1', min: 29, type: 'chat:message', data: { chat: 'comment-c1', text: 'second, soon after' } },
+    { ...base, id: 'r2', min: 28, type: 'chat:message', from: 'cli', data: { chat: 'comment-c1', text: 'agent' } },
+    { ...base, id: 'r3', min: 10, type: 'chat:message', from: 'cli', data: { chat: 'comment-c1', text: 'agent, later' } },
   ])
   await page.goto(proj.url('q'))
   await page.waitForSelector('.wp-comment-badge')
   await page.click('.wp-comment-badge')
   await until('the thread', () =>
     page
-      .locator('.wp-thread-message')
+      .locator('.wp-thread .wp-chat-message')
       .count()
       .then(n => n === 4 || null),
   )
-  const got = await heads(page, '.wp-thread-message', '.wp-thread-who')
+  const got = await heads(page, '.wp-thread .wp-chat-message', '.wp-chat-head')
   assert.deepEqual(
-    got.map(h => [h.shown, h.follows, h.text]),
+    got.map(h => [h.shown, h.follows]),
     [
-      [true, false, 'you'],
-      [false, true, 'you'],
-      [true, false, 'agent'],
-      [true, false, 'agent'],
+      [true, false],
+      [false, true],
+      [true, false],
+      [true, false],
     ],
   )
   assert.deepEqual(errors, [])

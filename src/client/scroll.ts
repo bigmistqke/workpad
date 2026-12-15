@@ -16,15 +16,10 @@
 // inside the popover is shown, and it is gone to where it is, the page left still. Something drawn
 // after the page (a chat's messages) is waited for a moment. Ids starting `wp-` are the page's own and left alone.
 
-import { untilFound } from './dom'
+import { ofPage, untilFound } from './dom'
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
 
-/**
- * Is `el` of the page: in its content (`root`), or in a slot the plugins draw into beside it (a
- * comment's badge, in the margin over the page: plugins/comments), whose anchors a link names too.
- */
-const ofPage = (root: ParentNode, el: HTMLElement) => root.contains(el) || !!el.closest('[data-wp-slot]')
 
 export function findTarget(root: ParentNode, where: string): HTMLElement | null {
   // an anchor, as a link would name it (`form:logger`)

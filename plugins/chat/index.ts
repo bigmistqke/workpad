@@ -321,7 +321,10 @@ function pruneChat(eventsFile: string, page: string, chat: string, assets: () =>
   return { messages, answers }
 }
 
-/** An archived page's chats: each one's messages as the page showed them, a correction in its place. */
+/**
+ * An archived page's chats: each one's messages as the page showed them, a correction in its place;
+ * one born about an event of the reader's (`about`: a comment) opening with that event's text, as it does on the page.
+ */
 function archiveChats(events: WpEvent[]) {
   const messages = events.filter(e => e.type === 'chat:message')
   const replaced = new Set(
@@ -331,8 +334,13 @@ function archiveChats(events: WpEvent[]) {
       .map(String),
   )
   const byChat = new Map<string, WpEvent[]>()
-  for (const e of messages) {
-    if (replaced.has(e.id)) continue
+  for (const e of events) {
+    if (e.type === 'chat:new' && typeof e.data.about === 'string' && typeof e.data.chat === 'string') {
+      const opening = events.find(o => o.id === e.data.about && o.from !== 'cli' && typeof o.data.text === 'string')
+      if (opening && !byChat.has(e.data.chat)) byChat.set(e.data.chat, [opening])
+      continue
+    }
+    if (e.type !== 'chat:message' || replaced.has(e.id)) continue
     const chat = String(e.data.chat ?? '')
     byChat.set(chat, [...(byChat.get(chat) ?? []), e])
   }
