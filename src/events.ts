@@ -546,6 +546,13 @@ export interface HandOutOptions {
    */
   catchUp?: boolean
   /**
+   * Where the catch-up's backlog ends: the last event in the log when the page was taken up (null:
+   * it had none). What came after it is news, an agent's message too, though it was written before
+   * the hand-out read the log (the channel listens on the page first, and the agent writing to it
+   * may answer that at once). Without it, the backlog is all the hand-out finds when it starts.
+   */
+  catchUpTo?: string | null
+  /**
    * Only the reader's events, no agent's: a listen on the pages no one follows takes the answers
    * waiting there, not what the page's own agents said on them.
    */
@@ -594,6 +601,7 @@ export function handOut(
     readerOnly = false,
     notReceivedByOthers = false,
     catchUp = false,
+    catchUpTo,
   } = options
   return new Promise(resolve => {
     let got = 0
@@ -638,7 +646,11 @@ export function handOut(
     const receivedAny = skipping ? receivedIds(events) : new Set<string>()
     // the past before the agent came to hear the page (skipBefore), or the past alone (upTo)
     let past = !!skipBefore
+    // the catch-up's backlog, up to and with catchUpTo when given
+    let catching = catchUp && catchUpTo !== null
     for (const e of events) {
+      const inCatchUp = catching
+      if (catching && catchUpTo !== undefined && e.id === catchUpTo) catching = false
       if (upTo && e.id === upTo) return finish()
       if (upTo && before.has(e.id)) continue
       if (past && e.id === skipBefore) past = false
@@ -648,7 +660,7 @@ export function handOut(
       // another agent's message this agent had already: not again
       if (!fromReader(e) && before.has(e.id)) continue
       // a catch-up brings what waits for the agent, not other agents' talk from before
-      if (catchUp && agentsMessage(e)) continue
+      if (inCatchUp && agentsMessage(e)) continue
       if (wanted(e) && !handled.has(e.id) && !others.has(e.id) && !hand(e)) return finish()
     }
     // a batch: what there was, if anything; else it goes on for the first to come

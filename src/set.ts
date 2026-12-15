@@ -8,7 +8,7 @@
 // as a list (`step:baseline`; `workpad tick` flips its box). Everything outside the block stays as it was, byte
 // for byte.
 import { toString } from 'mdast-util-to-string'
-import { listSteps, pageAsks, parseMarkdown, slug, stepSlug, titleWords, type MdNode } from './pages/markdown.ts'
+import { htmlTakesVersion, listSteps, pageAsks, parseMarkdown, slug, stepSlug, titleWords, type MdNode } from './pages/markdown.ts'
 import { slugText, hashOf } from './anchors.ts'
 import { edit } from './migrate.ts'
 import { hasAttrs, isWord, matches, parseSelector, SELECTOR_FORMS, type Selector } from './selector.ts'
@@ -150,7 +150,7 @@ function blocksIn(tree: MdNode): SourceBlock[] {
 
 /**
  * The version of each top-level block of a page's source, in order (null for what shows nothing: a
- * definition, a comment): `<anchor>@<hash>`, its anchor what names it (a heading's slug, a named
+ * definition, a comment, the closing tags of an element opened in a block before): `<anchor>@<hash>`, its anchor what names it (a heading's slug, a named
  * block's `<type>:<name>`, as blocksOf names them), else the heading of the section it is in ('' before
  * any), and a short hash of its markdown as written. A block changed is a new version; one only moved
  * is not. What the reader has seen of a page is its versions they flagged `seen` (status.ts), and the
@@ -163,7 +163,8 @@ export function versionsOf(source: string): (string | null)[] {
   return (tree.children ?? []).map(node => {
     if (!node.position || node.type === 'definition') return null
     const text = source.slice(start(node), end(node))
-    if (node.type === 'html' && /^\s*<!--[\s\S]*-->\s*$/.test(text)) return null
+    // HTML that starts with no element (a comment, the end of one opened before) shows nothing to mark
+    if (node.type === 'html' && !htmlTakesVersion(text)) return null
     const own = named.get(start(node))
     if (node.type === 'heading' && own) section = own
     return `${own ?? section}@${shortHash(text)}`

@@ -701,6 +701,13 @@ function markVersions(nodes: MdNode[], versions: (string | null)[]) {
 /** The first opening tag of some HTML, in two: up to its last attribute, and its end (`>`, `/>`). */
 const FIRST_TAG = /^(\s*<[a-zA-Z][\w-]*(?:\s+[^\s"'>\/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*)(\s*\/?>)/
 
+/**
+ * Can an HTML block take its version (markVersions)? Only one that starts with an opening tag: a
+ * comment, or the end of an element opened in an earlier block (`</div></section>` after the
+ * markdown in it), has no element of its own to carry it.
+ */
+export const htmlTakesVersion = (html: string): boolean => FIRST_TAG.test(html)
+
 const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 export interface Island {

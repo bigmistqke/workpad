@@ -63,7 +63,7 @@ import { movePage } from './move.ts'
 import { checkRole, rolesOf, ROLE, sameRole } from './roles.ts'
 import type { FormDetail } from './pages/markdown.ts'
 import { html, raw } from './html.ts'
-import { createConfigLoader, pluginDir, toPath, type LoadedConfig } from './loader.ts'
+import { createConfigLoader, fileSignature, pluginDir, toPath, type LoadedConfig } from './loader.ts'
 import { engineChanged } from './load.ts'
 import { withAssetsDir } from './assets.ts'
 import {
@@ -163,6 +163,36 @@ const APPENDED_KEPT = 1000
 const OWN_FILES = new Set(['events.ndjson', 'server.json', 'server.log', 'server.lock', 'token'])
 
 export type { BuildResult }
+
+/**
+ * A watch added drops what the others hadn't told yet: on macOS a process's watches share one stream
+ * of the system's file events, and adding one starts that stream afresh, so a change made a moment
+ * before (a config written just as a page opens) is never told. Each server in this process (one, or
+ * the shared server's many) registers here how to catch up: after any watch is added, each looks at
+ * what its watches cover against what it last knew, and acts on a difference as if a watch had told
+ * it. Twice, as the stream is started afresh a moment after the watch is asked for.
+ */
+const catchUps = new Set<() => void>()
+let catchUpTimers: ReturnType<typeof setTimeout>[] = []
+const CATCH_UP_AFTER = [150, 600]
+
+/** fs.watch, and every server of this process catching up shortly after (see catchUps). */
+function addWatch(
+  dir: string,
+  options: fs.WatchOptions,
+  fn: (event: fs.WatchEventType, name: string | Buffer | null) => void,
+): fs.FSWatcher {
+  const w = fs.watch(dir, options, fn)
+  for (const t of catchUpTimers) clearTimeout(t)
+  catchUpTimers = CATCH_UP_AFTER.map(ms => {
+    const t = setTimeout(() => {
+      for (const catchUp of catchUps) catchUp()
+    }, ms)
+    t.unref()
+    return t
+  })
+  return w
+}
 
 /** A project's server: its request handler, and what it knows. */
 export interface WorkpadServer {
@@ -268,7 +298,7 @@ export function createServer(
   const streams = new Set<() => void>()
   const watch = (dir: string, options: fs.WatchOptions, fn: (name: string) => void) => {
     try {
-      const w = fs.watch(dir, options, (_evt, name) => {
+      const w = addWatch(dir, options, (_evt, name) => {
         if (name) fn(String(name))
       })
       // an error later (the folder gone, the system out of watches) ends this watch, not the server
@@ -1353,6 +1383,8 @@ export function createServer(
 
   /** A file in the project changed; `f` is its path relative to the project folder, with / separators. */
   function fileChanged(f: string) {
+    const abs = path.join(project.dir, f)
+    if (pagesSeen.has(abs)) pagesSeen.set(abs, fileSignature(abs))
     if (!f.startsWith('.workpad/') && !FILTER.shows(f)) return
     if (f.startsWith('.workpad/')) {
       const inner = f.slice('.workpad/'.length)
@@ -1424,7 +1456,7 @@ export function createServer(
     }
     const add = (key: string, dir: string, recursive: boolean, prefix: string) => {
       try {
-        const w = fs.watch(dir, { recursive }, (evt, filename) => {
+        const w = addWatch(dir, { recursive }, (evt, filename) => {
           if (!filename) return
           const name = filename.toString().replace(/\\/g, '/')
           fileChanged(prefix + name)
@@ -1502,9 +1534,40 @@ export function createServer(
   function watchPage(id: string) {
     const target = inside(project.pagesDir, id)
     if (!target) return
+    // as it is now: the server reads it next
+    if (!pagesSeen.has(`${target}.md`)) pagesSeen.set(`${target}.md`, fileSignature(`${target}.md`))
     watchPageFolder(target === project.pagesDir ? target : path.dirname(target))
     if (target !== project.pagesDir && isFolder(target)) watchPageFolder(target)
   }
+  // What a watch added may have dropped (see catchUps): the config's files, as the loader read them;
+  // each served page's file and each watched page folder's pages, as the server last knew them
+  const pagesSeen = new Map<string, string>()
+  const foldersSeen = new Map<string, Set<string>>()
+  const mdIn = (folder: string) => {
+    try {
+      return new Set(fs.readdirSync(folder).filter(n => n.endsWith('.md')))
+    } catch {
+      return new Set<string>()
+    }
+  }
+  const relPath = (file: string) => path.relative(project.dir, file).split(path.sep).join('/')
+  function catchUp() {
+    for (const [file, read] of loader.sources())
+      if (fileSignature(file) !== read) {
+        // the config reloads once, whatever else it imports changed
+        void onSourceChange(file)
+        break
+      }
+    for (const [file, seen] of pagesSeen) if (fileSignature(file) !== seen) fileChanged(relPath(file))
+    for (const [folder, seen] of foldersSeen) {
+      const now = mdIn(folder)
+      foldersSeen.set(folder, now)
+      for (const name of new Set([...seen, ...now]))
+        if (seen.has(name) !== now.has(name)) fileChanged(relPath(path.join(folder, name)))
+    }
+  }
+  catchUps.add(catchUp)
+
   function watchPageFolder(folder: string, made = false) {
     let at = folder
     while (at !== project.pagesDir && within(at, project.pagesDir) && !isFolder(at)) at = path.dirname(at)
@@ -1517,7 +1580,7 @@ export function createServer(
     const rel = (name: string) => path.relative(project.dir, path.join(at, name)).split(path.sep).join('/')
     let w: fs.FSWatcher
     try {
-      w = fs.watch(at, {}, (_evt, name) => {
+      w = addWatch(at, {}, (_evt, name) => {
         if (name) fileChanged(rel(String(name)))
         // gone: watched again once a page in it is served
         if (!isFolder(at)) return drop()
@@ -1534,11 +1597,15 @@ export function createServer(
     const drop = () => {
       w.close()
       watchers.delete(w)
-      if (pageFolders.get(at) === w) pageFolders.delete(at)
+      if (pageFolders.get(at) === w) {
+        pageFolders.delete(at)
+        foldersSeen.delete(at)
+      }
     }
     w.on('error', drop)
     pageFolders.set(at, w)
     watchers.add(w)
+    foldersSeen.set(at, mdIn(at))
     // made a moment ago: what was written in it before its watch began
     if (made)
       for (const name of fs.readdirSync(at)) if (name.endsWith('.md')) fileChanged(rel(name))
@@ -1862,6 +1929,7 @@ export function createServer(
     config,
     build: options => build({ project, config, hooks: pluginHooks, files: () => !!FILES }, options),
     close() {
+      catchUps.delete(catchUp)
       gone.stop()
       for (const w of watchers) w.close()
       watchers.clear()

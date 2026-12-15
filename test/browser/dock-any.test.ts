@@ -70,6 +70,17 @@ test('a window that is not a chat docks, counted and kept by its own id', { time
   await becomes(() => place.evaluate(el => el.nextElementSibling?.id === 'notes'), true, 'where the window is')
   await becomes(async () => /Notes[\s\S]*in the dock/.test(await place.innerText()), true)
   await until('the open question counted', async () => (await place.locator('.wp-unread-badge').textContent()) === '1' || null)
+  // and only it, once the page flagged what the reader saw of it: the form, inside the page's own
+  // HTML, seen with the section it is in; its closing tags no block to see
+  const flagged = await until('the page flagged its blocks seen', () => proj.events().find(e => e.type === 'workpad:flag'))
+  const since = async () => {
+    const all = proj.events().map(e => e.id)
+    const now = (await (await fetch(proj.url('api/wp/attention?page=any'))).json()) as { items: { id: string }[]; upTo: string }
+    return all.indexOf(now.upTo) >= all.indexOf(flagged.id) ? now : null
+  }
+  const after = await until('the server read the flag', since)
+  assert.deepEqual(after.items.map(i => i.id), ['form:pick'], 'nothing else waits')
+  await becomes(() => place.locator('.wp-unread-badge').textContent(), '1')
   await becomes(
     async () => /^Notes, 1 waiting, in the dock/.test((await place.locator('.wp-dock-place-bar').getAttribute('aria-label'))!),
     true,

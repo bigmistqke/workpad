@@ -114,6 +114,16 @@ async function builtinPlugins(): Promise<Plugin[]> {
   return builtins()
 }
 
+/** A file's modification time and size, to see that it changed; '' when it isn't there. */
+export function fileSignature(file: string): string {
+  try {
+    const st = fs.statSync(file)
+    return `${st.mtimeMs}:${st.size}`
+  } catch {
+    return ''
+  }
+}
+
 /** Check a plugin, as the config gives it. */
 function checkPlugin(e: Plugin, where: string | null) {
   if (typeof e !== 'object' || !NAME.test(e?.name ?? ''))
@@ -154,11 +164,21 @@ export function createConfigLoader(
 ) {
   let cached: Promise<LoadedConfig> | null = null
   let failedAt: number | null = null
+  let loaded = new Map<string, string>()
 
   async function load(): Promise<Omit<LoadedConfig, 'errors'>> {
     // no config file: the defaults, the same as an empty config
     const configFile = proj.configFile
-    const mod = configFile ? await importFresh(configFile) : { default: {} }
+    // what this load is made of, as it was when it was read (see sources())
+    const read = new Map<string, string>()
+    loaded = read
+    if (configFile) read.set(configFile, fileSignature(configFile))
+    const imported = new Set<string>()
+    const mod = configFile
+      ? await importFresh(configFile, imported).finally(() => {
+          for (const f of imported) if (!read.has(f)) read.set(f, fileSignature(f))
+        })
+      : { default: {} }
     // a config can also be a function that returns one
     const exported: Config | (() => Config | Promise<Config>) = mod.default
     const config: Config = typeof exported === 'function' ? await exported() : exported
@@ -258,6 +278,11 @@ export function createConfigLoader(
 
   return {
     config,
+    /**
+     * The files the last load read: the config file and the local files it imports, each with its
+     * signature (fileSignature) as it was read; for a server to see they changed since.
+     */
+    sources: (): ReadonlyMap<string, string> => loaded,
     invalidate: () => {
       cached = null
       failedAt = null

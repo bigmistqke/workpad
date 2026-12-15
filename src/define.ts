@@ -529,6 +529,8 @@ export interface CommandContext {
       upTo?: string
       /** a channel's catch-up: of the backlog, the reader's events and no agent's message (agentsMessage) */
       catchUp?: boolean
+      /** an event id: the catch-up's backlog ends with it, the log's last when the page was taken up (null: none) */
+      catchUpTo?: string | null
     },
   ): Promise<number>
   /**

@@ -58,3 +58,19 @@ test('renderMarkdown marks the first element of each top-level block with its ve
   const plain = await renderMarkdown(page, { page: 'p', file: '', resolve: n => (n === 'form' ? form : null) })
   assert.doesNotMatch(String(plain.html), /data-wp-version/)
 })
+
+test('versionsOf: HTML that opens no element of its own (the end of one opened before) has no version', async () => {
+  const source = `# W\n\n<section id="notes">\n<div class="body">\n\n:::form{name=pick}\nWhich?\n:::\n\n</div>\n</section>\n\nAfter.\n`
+  const versions = versionsOf(source)
+  const [title, open, form, close, after] = versions
+  assert.match(title!, /^w@/)
+  assert.match(open!, /^w@/)
+  assert.match(form!, /^form:pick@/)
+  assert.equal(close, null, 'the closing tags: nothing to carry a version')
+  assert.match(after!, /^w@/)
+  // every version there is is on the page, for the reader to see it
+  const pick = { name: 'form', html: () => '<form name="pick">x</form>' } as any
+  const { html } = await renderMarkdown(source, { page: 'p', file: '', resolve: n => (n === 'form' ? pick : null), versions })
+  const marked = [...String(html).matchAll(/data-wp-version="([^"]+)"/g)].map(m => m[1])
+  assert.deepEqual(marked, versions.filter(Boolean))
+})

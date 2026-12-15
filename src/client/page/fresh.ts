@@ -100,6 +100,12 @@ function remember(main: HTMLElement) {
     if (!version) continue
     const pending = unseen.has(el) || [...unseen].some(u => el.contains(u))
     versions.set(version, (versions.get(version) ?? false) || pending)
+    // a block inside an element the page's HTML opened (a form in a <section>) is top-level in the
+    // source, with a version of its own, but not here: it goes with the block it is in
+    for (const inner of el.querySelectorAll<HTMLElement>('[data-wp-version]')) {
+      const v = inner.dataset.wpVersion!
+      versions.set(v, (versions.get(v) ?? false) || pending)
+    }
   }
   const seen = [...versions].flatMap(([v, pending]) => (pending ? [] : [v]))
   if (seen.length) core.flag(seen)
@@ -389,6 +395,10 @@ export function trackInitial(main: HTMLElement, api: Api) {
   for (const el of main.children) {
     const version = (el as HTMLElement).dataset.wpVersion
     if (version && changed.has(version)) markNew(el)
+    // a block inside an element the page's HTML opened (see remember)
+    else
+      for (const inner of el.querySelectorAll<HTMLElement>('[data-wp-version]'))
+        if (changed.has(inner.dataset.wpVersion!)) markNew(inner)
   }
   remember(main)
   update()

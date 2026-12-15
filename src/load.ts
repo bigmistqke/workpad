@@ -15,7 +15,7 @@
 import fs from 'node:fs'
 import { registerHooks, type ModuleFormat } from 'node:module'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { FROM_SOURCE, PACKAGE_DIR } from './package.ts'
 
 const ENGINE_DIR = PACKAGE_DIR
@@ -78,6 +78,7 @@ export function installHooks() {
       if (!v) return resolved
       const url = new URL(resolved.url)
       url.searchParams.set('wp-v', v)
+      importing.get(v)?.add(fileURLToPath(url))
       // A .workpad folder has no package.json of its own to say these are ES modules, so Node goes
       // by the nearest one above it: in a repository whose package.json is CommonJS (no "type"), it
       // would load the config as CommonJS and fail on its imports. What is in .workpad/ is always
@@ -139,8 +140,20 @@ export function importOwn(part: string): Promise<any> {
   return loaded
 }
 
-/** Import `file` and everything local it imports afresh. */
-export function importFresh(file: string): Promise<any> {
+/** The local files each import of importFresh that asks for them has met so far, by its version. */
+const importing = new Map<string, Set<string>>()
+
+/**
+ * Import `file` and everything local it imports afresh. `files`: filled with the local files it
+ * imports (not `file` itself), also when the import fails halfway.
+ */
+export async function importFresh(file: string, files?: Set<string>): Promise<any> {
   installHooks()
-  return import(`${pathToFileURL(file).href}?wp-v=${++version}`)
+  const v = String(++version)
+  if (files) importing.set(v, files)
+  try {
+    return await import(`${pathToFileURL(file).href}?wp-v=${v}`)
+  } finally {
+    importing.delete(v)
+  }
 }

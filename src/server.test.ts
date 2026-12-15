@@ -1151,3 +1151,22 @@ test('a project without pages keeps the plain overview', async () => {
   assert.match(html, /No pages yet/)
   assert.doesNotMatch(html, /class="wp-board[ "]/)
 })
+
+test('a change made just as the server adds a watch is not lost', async () => {
+  // The config changes and a new page is written, and the page opens at once, so the server adds a
+  // watch for its folder before it heard of either: on macOS adding a watch can drop what the
+  // watches had not told yet. Several servers, to meet it
+  for (let round = 0; round < 20; round++) {
+    const { base, dir, server } = await serve({ 'config.ts': 'export default {}\n' })
+    const notices = async (page: string) =>
+      ((await (await fetch(`${base}/api/wp/render?page=${page}`)).json()) as { notices: string[] }).notices
+    // started as `workpad serve` starts it: its config loaded, so the project's files are watched
+    await server.config()
+    fs.writeFileSync(path.join(dir, '.workpad', 'config.ts'), "export default { roles: { w: { hears: 'jobs/*' } } }\n")
+    fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'p.md'), '# P\n')
+    await notices('p')
+    await until(`server ${round}: the config changed`, async () =>
+      (await notices('notes/a')).some(n => n.includes("'*' stands alone")),
+    )
+  }
+})

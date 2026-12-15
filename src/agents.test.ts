@@ -154,6 +154,31 @@ test('taking the page up hands out what waited there: listen --page, or the chan
   assert.deepEqual(live, [message.id, comment.id, later.id])
 })
 
+test('a catch-up ends where the page was taken up: an agent’s message written after, before the hand-out read the log, comes', async () => {
+  const { log } = board()
+  const { message, comment } = sessionALeft(log)
+  const before = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'page', text: 'done, see above' } }, 'cli', 'A')
+  confirm(log)
+  appendEvent(log, { page: 'x', type: SUBSCRIBE, data: { channel: true } }, 'cli', 'B')
+  // B takes x up here; A answers before B's hand-out has read the log
+  const takenAt = readEvents(log).at(-1)!.id
+  const after = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'page', text: 'and one more' } }, 'cli', 'A')
+  const heard = hearing(readEvents(log))
+  const caught: string[] = []
+  await handOut(log, { page: 'x', exact: true }, e => caught.push(e.id), {
+    follow: false,
+    mark: false,
+    agent: 'B',
+    forAgent: handedOut,
+    skipReceivedBefore: heard.since('B', 'x') ?? undefined,
+    catchUp: true,
+    catchUpTo: takenAt,
+  })
+  // A's talk from before is not brought; what A said once B listened is
+  assert.ok(!caught.includes(before.id), 'the talk from before')
+  assert.deepEqual(caught, [message.id, comment.id, after.id])
+})
+
 test("the new session's turn-end check names only what it was handed, not what the earlier session left", async () => {
   const { log, ctx } = board()
   sessionALeft(log)

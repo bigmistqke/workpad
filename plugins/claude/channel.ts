@@ -159,6 +159,9 @@ export async function channel(ctx: CommandContext) {
       all.addEventListener('abort', () => stop.abort(), { once: true })
       const { signal } = stop
       followed.set(page, { stop, fresh })
+      // what is in the log as it takes the page up is the backlog; what comes once it listens is news,
+      // though it may come before the hand-out below reads the log
+      const takenAt = read(ctx.eventsFile).events.at(-1)?.id ?? null
       await ctx.listen(page, { agent: session, signal })
       // a page taken on through the channel: what is new, not the past someone already received;
       // one heard only through '*': what comes after the session came to hear it
@@ -168,6 +171,7 @@ export async function channel(ctx: CommandContext) {
           aliases: selves,
           ...(fresh ? { skipBefore: fresh } : { skipReceivedBefore: since }),
           catchUp: true,
+          catchUpTo: takenAt,
           signal,
         })
         .catch(err => problem('handing out failed', { page, err: String(err) }))
