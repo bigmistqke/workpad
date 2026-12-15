@@ -2,6 +2,133 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## 0.28.0
+
+### For readers
+
+- **A task list's window shows every step whatever its notes say:** a reflection or a log line with
+  something like `<title>` in it shows as text, instead of hiding every step after it.
+- **A task list shows as soon as it's planned:** its card is in the corner from the moment the
+  agent plans it, at 0 of its steps, instead of only from its first log line.
+- **A docked task list's chat takes the whole window:** unfolded, the steps fold away to the
+  window's bar and the chat fills the rest, at least 12rem tall; folded, the steps are back.
+- **A task list's chat comes back after a server restart:** a docked task list whose chat could not
+  be drawn while the server restarted draws it with its next step or log line, instead of staying
+  without one until you reloaded.
+- **Every chat grows with its messages:** a chat on a page is as tall as its conversation, not a
+  small box that cut it off in the middle; only a chat with a written `height` keeps a box. While its
+  end is below the view, a ↓ at the bottom takes you there and puts the cursor in its box, moving up
+  out of the way of the bar, a docked window or a toast. At its end, a new message takes the page
+  down with it, its box staying where it is; scrolled up to read back, the page stays. A chat's
+  unread count sits right beside its ↘, without a gap between them.
+- **A follow-up question stays open:** a question the agent asks in a form's chat after that form
+  was decided is no longer closed as "answered elsewhere" before you saw it.
+- **A task list's card is narrower and shows more of its step:** the step under the title takes two
+  lines before it's cut, its count sits at the right on the last of them, and the card is only as wide
+  as its text needs, up to 16rem (it was always 20rem).
+- **Labels on the overview:** a page with `labels: [design, chat]` in its frontmatter shows them
+  as chips on its card, each word always the same colour, in light and dark. Pick a label from
+  **Labels ▾** beside the search to see only its pages: it shows in the search as `label:chat`, with
+  a × to take it off, and typing `label:chat` does the same. Switch to *Label* for a column per
+  label: your own kanban, where a page with two labels is in both and the unlabelled ones have a
+  column of their own. Both stay in the address, so a link or a reload keeps them. The search, the
+  menu and the switch are one row as wide as three of the board's columns (two when three don't
+  fit), the search taking what the others leave, a magnifying glass at its start and its `/` key at
+  its end.
+- **A comment's thread is a chat:** the agent's reply in a thread shows as a chat message does,
+  every block in it, so a question it asks is a form you answer right there, not `:::form` as
+  text. The thread has the chat's box, its times, its unread line and Settle.
+- **Toasts are small cards, not pills:** a new page, a warning, an alert and the quiet ones now share the
+  task list toast's shape, a rectangle with small rounded corners, so everything floating over the
+  page looks like one family. A new page's toast is now a card like a task list's, on the page's
+  surface with a thin line around it, instead of tinted in the accent; the others keep their colours.
+  A toast that lies over the field you're typing in fades to a quarter, so you see what you type.
+- **A form you're reading that settles stays where you read:** it folds to its box right where
+  your eyes were, not far above the view where its top used to be. A form settling anywhere else
+  doesn't move the page.
+- **A stuck window header keeps its rounded corners:** a window's title bar that sticks under the
+  page's header while you scroll through the window is now a framed box with rounded top corners,
+  not a straight band with the window's side lines running past it. In a question with a chat, the
+  chat's bar pushes the question's bar away as it reaches the top, instead of sliding over it.
+- **A page in tabs fills a maximized window:** an `::iframe` alone in a tab's item (a page set side
+  by side with others, say) stayed 150px tall when its tabs were maximized; it now fills the window
+  under the bar.
+- **Nothing cut off in a box with a height:** tabs and windows with a `height` now share it with
+  what they hold: the words keep their size, and pictures, diagrams, sketches and chats take the
+  rest, a tall screenshot shrunk to fit instead of showing a 340px slice of it. A small picture is
+  never blown up past its own size; a diagram grows to fill.
+- **A maximized window shows the sketch and the words after it:** a frame with text after it no
+  longer shrinks to 150px; it takes what the text leaves.
+- **A picture is at most the screen's height,** anywhere on a page.
+- **A sketch is as tall as what it draws,** not 480px with the rest cut off.
+- **A tab waiting for a page loads it when it's made:** a tab left open on a page that didn't exist
+  yet sometimes stayed "Not found", because the page was made under another name (`later-2`).
+- **A page removed by hand is archived, and comes back if it returns:** a page whose file goes
+  some other way than `workpad archive` (`rm`, a git checkout, an editor) is archived once it has
+  been gone a minute, with what was answered on it, as `workpad archive` does; its answers and
+  chats leave the log and its name is free again. If its file comes back by itself (a long branch
+  switch), so do its answers; a page made with `workpad new` under that name starts empty. A running server takes up the pages already gone this way by itself; for a
+  board whose server isn't running, `workpad migrate --write` archives them.
+- **An edit made just as a page opens shows:** a change to the config or a page written at the
+  moment a page was opened (or a new folder of pages watched) could be missed, and didn't show
+  until the next change. It shows now.
+- **A question in a window of the page's own HTML counts once:** a form written inside a
+  `<section>` the page opens (a window of its own, docked or not) was never marked as seen, and the
+  end of that section counted as a change you hadn't seen: its dock bar and the tab's title said 2
+  waiting for one open question. Both now count only the question.
+- **Less work for the server when it loads a board:** to link `#12` to the repository's issues it
+  ran git four times each time it loaded the config, also outside any repository. It now looks for
+  the repository itself, and asks git once, and again only when the repository's config changed.
+
+### For agents
+
+- **`workpad task new` takes the plan as JSON:** `{ "title": …, "description": …, "steps": [ … ] }`,
+  each step one line of text; markdown is refused. The title is what the task list's card shows, and
+  the plan is kept as data. Plans already in a log keep working. `workpad task show` prints plain
+  text.
+- **A folder above projects shows the overview for that folder:** on a shared server, opening
+  `/rg/jobs/` (a path with projects under it that is no project itself) goes to the overview with
+  only those projects, shown as an `in:rg/jobs` token in the search beside any `label:` one. Its ×,
+  or Backspace in the empty search, shows everything again; typing `in:<folder>` narrows it too.
+- **A shared server with many projects does far less at rest:** instead of listing every project
+  folder every 1.5 s, it watches the folders the entries' patterns run through and finds a new
+  project the moment one appears (a check every 30 s is only a backup, for a mount that passes no
+  file changes on); on Linux it watches a project's `.workpad` only where it reads (the pages, the log,
+  the config), not its archive or assets. On a board of 124 projects at rest: 551 file system calls
+  a minute instead of 9,402, and 707 watches instead of 3,488.
+- **Commands start faster:** a command that doesn't render or serve (a Claude Code hook, `listen`,
+  `agent ping`, `append`, `new`, `status`, `--version`) no longer loads the markdown stack: about 95
+  modules instead of 480, and about a third of the CPU it took to start (a hook: 380 ms → 130 ms).
+  The commands that read a page's markdown (`get`, `set`, `migrate`…) load it when they run.
+- **`wide` on a form:** `:::form[…]{name=x wide}` runs past the text column as wide tabs do, so
+  the sketches in it get the room. A page frame (`::iframe{src}`) reads `wide` too.
+- **Reply in a comment's thread as in a chat:** a thread is the chat `comment-<comment id>`;
+  `workpad append --type chat:message --data '{"chat":"comment-<id>"}'`. A form in your reply is
+  `comment-<id>/<form>`, listed by `workpad status` and settled with `--settles`. `comments:reply`
+  is gone: `workpad migrate --write` turns old replies into messages of the thread's chat.
+- **The channel confirms itself in Claude Code:** the session's start pings it, and the end of the
+  turn its pong came in confirms it, by the pong's code in the session's conversation, with a line
+  that says so. No `workpad agent ping` to run; running it after the hook says `confirmed already`.
+- **Taking a page up brings only what waits for you:** `workpad listen --channel --page <page>`, and
+  a role's pages at the confirm, bring the reader's answers, messages and comments waiting there,
+  no longer other agents' old messages as if they were new. It says how many it left out;
+  `workpad thread <id>` reads one. What other agents say from then on comes as before.
+- **Leave `height` out:** a block is as tall as its content. On tabs or a window, `height` makes a
+  box whose room is shared (above); inside one, a frame's, chat's or box's own `height` does nothing,
+  and `workpad migrate` drops it. It drops a frame's `height` in tabs without one too, so a sketch
+  cut at 560px there shows whole: run `workpad migrate --write` on the mini's pages.
+- **`max-height` on an iframe** (`max-height=100vh`, any length) keeps a sketch or a page to that
+  height, scrolling inside past it. A written `height` stays a fixed frame.
+- **`compose=window` hands the `height` to the window**, and the block fills it.
+- **`columns{height}` is the row's height**, its columns scrolling inside it; without one the row is as
+  tall as its tallest column (the 70vh cap is gone).
+- **`workpad show` starts a server faster:** it notices the server the moment it is ready, rather
+  than at its next check a fifth of a second later, and a running server reloading its config no
+  longer loads the built-in plugins' code again.
+- **The channel brings another agent's message written as it takes a page up:** a message
+  written on the page right after the channel started listening there, before it had read the
+  log, counted as old talk and never came.
+
 ## 0.27.0
 
 ### For readers
