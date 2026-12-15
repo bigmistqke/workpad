@@ -126,14 +126,25 @@ export function holdOf(name: string, events: WpEvent[]): Hold | null {
 
 /**
  * The questions of a page with the nested ones settled: a form in a message in the chat under a form
- * (`<form>/<name>`) that is still open once that form is decided (handled) asks nothing any more.
+ * (`<form>/<name>`) that is still open once that form is decided (handled) asks nothing any more,
+ * when it was asked before the answer that decided it: the decision made it moot. One asked after
+ * (a follow-up to the decision) stays open. `asked` is the id of the message it is in, `last` a
+ * question's latest answer; the log (`events`) says which came first. Not known which: settled.
  * The server and the page both go by it, so they never disagree.
  */
-export function settleNested<T extends { name: string; state: FormState }>(questions: T[]): T[] {
-  const handled = new Set(questions.filter(q => q.state === 'handled').map(q => q.name))
+export function settleNested<T extends { name: string; state: FormState; last?: WpEvent; asked?: string | null }>(
+  questions: T[],
+  events: WpEvent[] = [],
+): T[] {
+  const decided = new Map(questions.filter(q => q.state === 'handled').map(q => [q.name, q.last?.id]))
+  const at = (id: string | null | undefined) => (id ? events.findIndex(e => e.id === id) : -1)
   return questions.map(q => {
     const outer = q.name.includes('/') ? q.name.slice(0, q.name.indexOf('/')) : null
-    return outer && q.state === 'open' && handled.has(outer) ? { ...q, state: 'settled' as const } : q
+    if (!outer || q.state !== 'open' || !decided.has(outer)) return q
+    const asked = at(q.asked)
+    const answer = at(decided.get(outer))
+    const after = asked >= 0 && answer >= 0 && asked > answer
+    return after ? q : { ...q, state: 'settled' as const }
   })
 }
 
@@ -713,7 +724,10 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
       // where each question stands, as the page shows it
       const parked = new Set(p.parked)
       const states = p.asks.map(name => ({ name, ...questionState(name, own, listening, marks, parked.has(name)) }))
-      const questions = settleNested(states.map(({ name, state }) => ({ name, state })))
+      const questions = settleNested(
+        states.map(({ name, state, last }) => ({ name, state, last, asked: p.askedIn?.get(name) ?? null })),
+        own,
+      ).map(({ name, state }) => ({ name, state }))
       const open = questions.filter(q => q.state === 'open').map(q => q.name)
       const held = states.flatMap(q => (q.state === 'held' && q.hold ? [{ name: q.name, ...q.hold }] : []))
       const unread = unreadMessages(own, forReader)

@@ -30,8 +30,8 @@ export interface ChatProps {
   form: string | null
   choices: string[]
   /**
-   * How tall it is on the page, its `height` with CSS's meanings (chatHeight): null, the glimpse;
-   * `auto`, as tall as its messages, the page's scroll the chat's;
+   * How tall it is on the page, its `height` with CSS's meanings (chatHeight): `auto` (also when it
+   * says none), as tall as its messages, the page's scroll the chat's;
    * `stretch`, the view under the page's header and above its bar, its messages scrolling in it;
    * else a length, that box. Only on the page: docked, the dock's panel scrolls it as any other
    */
@@ -58,7 +58,8 @@ const thread: Block<ChatProps> = {
     title: (ctx as DirectiveContext).attrs.title || null,
     form: (ctx as DirectiveContext).attrs.form || null,
     choices: ((ctx as DirectiveContext).attrs.choices ?? '').split(' ').filter(Boolean),
-    height: (ctx as DirectiveContext).attrs.height || null,
+    // none written: `auto`, as every chat on the page (heightOf)
+    height: (ctx as DirectiveContext).attrs.height || 'auto',
     band: (ctx as DirectiveContext).attrs.band === 'true',
   }),
   html: () => '',
@@ -116,7 +117,7 @@ const chat: Block = {
     // its label is its title, in its window's bar; without one, its name is
     const title = c.labelText?.trim() || null
     const form = c.attrs['wp-form']
-    const height = heightOf(c, name, !!form)
+    const height = heightOf(c)
     if (form) {
       const choices = (c.attrs['wp-choices'] ?? '').split(' ').filter(Boolean)
       const anchor = c.anchor('chat', name)
@@ -135,34 +136,19 @@ const chat: Block = {
 /** The chat at the bottom of every page (see `end`): for what is about none of its questions. */
 export const PAGE_CHAT = 'page'
 
-/** What draws nothing after a block: an HTML comment, a link's definition, the list of gone chats. */
-const drawsNothing = (node: unknown) => {
-  const n = node as { type: string; name?: string; value?: string }
-  return (
-    n.type === 'definition' ||
-    (n.type === 'html' && /^\s*(<!--[\s\S]*?-->\s*)*$/.test(n.value ?? '')) ||
-    (n.type === 'leafDirective' && n.name === GONE_BLOCK)
-  )
-}
-
 /**
- * How tall the chat is (ChatProps.height): its own `height` when it says one. Else the page's own
- * chat, `page`, is `auto` when it is the page's last block, nothing it draws after it: below it is
- * only the page's end, so a box of its own adds nothing and the page scrolls it. That is the one the
- * chat plugin adds at every page's end (`end`) and one a page writes there itself. Anywhere else, the
- * glimpse.
+ * How tall the chat is (ChatProps.height): its own `height` when it says one, else nothing, which
+ * the chat reads as `auto`: as tall as its messages, wherever it is, the page scrolling them.
  */
-function heightOf(c: DirectiveContext, name: string, inForm: boolean): string | null {
+function heightOf(c: DirectiveContext): string | null {
   const written = c.attrs.height
-  if (written !== undefined) {
-    const height = chatHeight(written)
-    if (height) return height
-    c.problem(
-      `\`::chat\` reads \`height=${written}\` as nothing: it takes \`auto\`, \`stretch\`, or a length (\`24rem\`, \`60vh\`, \`400\` for px)`,
-    )
-    return null
-  }
-  return !inForm && name === PAGE_CHAT && c.after?.every(drawsNothing) ? 'auto' : null
+  if (written === undefined) return null
+  const height = chatHeight(written)
+  if (height) return height
+  c.problem(
+    `\`::chat\` reads \`height=${written}\` as nothing: it takes \`auto\`, \`stretch\`, or a length (\`24rem\`, \`60vh\`, \`400\` for px)`,
+  )
+  return null
 }
 
 /**
@@ -183,8 +169,8 @@ export default function chatPlugin({ page: pageChat = true }: ChatOptions = {}):
     name: 'chat',
     // a chat at the bottom of every page, for questions that are about none of its forms: not on a
     // repository's own files, nor on a page that turns it off (`plugins: { chat: false }` in its
-    // frontmatter) or has a chat of that name already. Nothing is below it, so it grows with its
-    // messages and the page scrolls them (heightOf). Then, on every page, the list of chats whose
+    // frontmatter) or has a chat of that name already. It grows with its messages, as every chat
+    // without a `height` (heightOf). Then, on every page, the list of chats whose
     // block is gone from it (gone.ts): talk that stays in the log has a place to be read and removed
     end(page) {
       const own = (page.frontmatter.plugins as Record<string, unknown> | undefined)?.chat

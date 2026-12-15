@@ -338,3 +338,26 @@ test('Chromium: reading a finished question when the page updates, the view stay
   await until('folded again', () => page.evaluate(() => document.querySelectorAll('form[data-wp-folded]').length === 6 || null))
   stayed(await steady('the answer', answer), 400, 'the finished question read')
 })
+
+test('Chromium: reading inside a long form when it settles, the folded form takes the place where the reader read', { timeout: 60000 }, async t => {
+  // the form folds to its bar: what the reader read is gone, and the form's top was far above the view
+  const lines = Array.from({ length: 60 }, (_, i) => `Line ${i} of the question's long body.`).join('\n\n')
+  const source = `# Long\n\n${filler(5, 'Para')}\n\n:::form[A long question?]{name=q}\n${lines}\n\n- :radio[Yes]{name=a}\n- :radio[No]{name=a}\n:::\n\n${filler(60, 'End')}\n`
+  const proj = await project({ pages: { p: source } })
+  const b = await chromiumForTest()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  const page = await b.newPage({ viewport: { width: 1000, height: 800 } })
+  await page.goto(proj.url('p'))
+  await page.waitForSelector('form[name=q]')
+  await scrollTo(page, "Line 40 of the question's long body.", 400)
+  stayed(await settledTop(page, "Line 40 of the question's long body."), 400, 'scrolled to the line')
+  proj.cli('settle', 'p', 'q')
+  await until('folded', () => page.evaluate(() => document.querySelector('form[name=q][data-wp-folded]') || null))
+  const form = () => page.evaluate(() => Math.round(document.querySelector('form[name=q]')!.getBoundingClientRect().top))
+  // at the place: the line at the middle of the view, which the reader read, near Line 40
+  const top = await steady('the folded form', form)
+  assert.ok(top != null && top > 350 && top < 500, `the folded form, where the reader read: at ${top}`)
+})

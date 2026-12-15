@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { becomes, browser, project, scrollList, steady, still, until } from './project.ts'
 
 const filler = (n: number, w: string) => Array.from({ length: n }, (_, i) => `${w} ${i}.`).join('\n\n')
-const source = (above = '') => `# Inner\n\n${above}${filler(12, 'Above')}\n\n:::chat{name=talk}\n:::\n\n${filler(40, 'Below')}\n`
+const source = (above = '') => `# Inner\n\n${above}${filler(12, 'Above')}\n\n:::chat{name=talk height=24rem}\n:::\n\n${filler(40, 'Below')}\n`
 
 test('a page update leaves the chat list, in the page, where it was scrolled', { timeout: 120000 }, async t => {
   const proj = await project({ pages: { p: source() } })

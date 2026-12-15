@@ -116,43 +116,38 @@ chat is `#chat:<name>`, to a form's chat `#chat:<form name>` (or
 `#chat:<form>/<name>`), and to one message `#message:<its event id>`; a
 finished form's chat opens under it for it.
 
-A chat on the page shows its latest messages in a window of a limited
-height, kept at the newest: a glimpse. It has no scrollbar and the wheel
-scrolls the page, with a soft fade at the top while older messages are
-above. With Alt (Option) held, the wheel over a chat scrolls its messages in
-place (a small hint in its header says so while the pointer is on them);
-without Alt the wheel scrolls the page. A chat gets more room by docking it
-(the ↘ in its bar), where it scrolls as it always does. While the messages
-are not at the newest message, a small
-↓ over them goes there; it reads "↓ 2 new", in the accent, while messages
-below are unread, and a line labelled "new" marks where they begin until they
-are read. A message that comes in leaves a reader who has scrolled up where they
-are.
+A chat on the page is as tall as its messages: there is no box of its own,
+and the page's scroll is the chat's. A chat gets a box only when it says a
+`height`, and room of its own by docking it (the ↘ in its bar), where it
+scrolls as it always does. While the chat's end is below the view (docked:
+while its messages are not at the newest), a small ↓ shows; it reads "↓ 2
+new", in the accent, while messages below are unread, and a line labelled
+"new" marks where they begin until they are read. Pressing it takes the page
+down to the chat's end, its box just above the page's bar, and puts the
+cursor in the box. A message that comes in leaves a reader who has scrolled
+up where they are.
 
 A chat's size is its `height`, with CSS's meanings, as the window's, the
 iframe's and the tabs' `height` read:
 
 | `height` | the chat |
 |---|---|
-| none | the window of a limited height above, its glimpse |
-| `auto` | as tall as its messages; the page scrolls them |
+| none, or `auto` | as tall as its messages; the page scrolls them |
 | `stretch` | the view under the page's header and above its bar; its messages scroll in it, its box always in view |
 | a length: `24rem`, `60vh`, `400` (px) | that box; its messages a glimpse in it |
 
-`::chat{height=auto}` lets a chat grow with its messages: no window of a
-limited height, they run on as long as they are, and the page's scroll is
-the chat's. With nothing to scroll inside it, it has no
+Grown (no `height`, or `auto`), a chat has nothing to scroll inside it: no
 Alt hint, and the wheel over it, Alt or not, scrolls the page. It opens
 where the page is, not moved to its newest message; its messages are read
 as the page brings them into view, and a `#message:<id>` link or a toast
-goes to the message in the page. The ↓ shows while the chat's end is below
-the view and takes the page down to it ("↓ 2 new" while what is below is
-unread). It still folds to its bar, docks, and in the dock scrolls in it
-as any chat. The chat named `page` is `height=auto` when it is the
-page's last block (after it only blank lines, comments, or what draws
-nothing): the one added at every page's end, and one a page writes there
-itself. Nothing is below it, so a box of its own adds nothing. Written
-anywhere else it keeps its glimpse; a `height` it says wins either way.
+goes to the message in the page. It still folds to its bar, docks, and in
+the dock scrolls in it as any chat.
+
+In a box (a length), its messages are a glimpse, kept at the newest: no
+scrollbar, and the wheel scrolls the page, with a soft fade at the top
+while older messages are above. With Alt (Option) held, the wheel over
+them scrolls them in place (a small hint in its header says so while the
+pointer is on them).
 
 `::chat{height=stretch}` fills the view under the page's header and above
 its bar, without holding the page still: its

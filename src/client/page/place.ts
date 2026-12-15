@@ -141,6 +141,9 @@ function pick() {
   place = el ? placeAt(el === document.activeElement || el === used ? el : boxAround(el)) : null
 }
 
+/** Folded: what it held is hidden, its bar shows (a closed fold, a finished question folded to its box). */
+const folded = (el: Element) => (el instanceof HTMLDetailsElement && !el.open) || el.matches('form[data-wp-folded]')
+
 /** Put the place back where it was on screen, if it moved; then it is where it is. */
 function keep() {
   // the reader scrolled the page, or a box in it: the place now, not something to put back
@@ -152,7 +155,10 @@ function keep() {
     // where it was; a place picked meanwhile would be one in a layout that is about to change
     const held = place.around.find(a => a.el.isConnected && shown(a.el))
     if (held) {
-      const moved = held.el.getBoundingClientRect().top - held.top
+      // folded away (a form the reader read in folds or settles): the fold takes the place's spot,
+      // where they were reading, rather than its own top, which for a long form was far above the view
+      const top = folded(held.el) ? Math.max(viewTop(), place.top) : held.top
+      const moved = held.el.getBoundingClientRect().top - top
       if (Math.abs(moved) >= 1) scrollBy(0, moved)
     }
     if (!place.el.isConnected) return pick()

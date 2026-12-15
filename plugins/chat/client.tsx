@@ -30,6 +30,9 @@ import { follows } from '../../src/runs.ts'
 import { CHAT_ICON, FOLD_ICON } from '../../src/icons.ts'
 import { follow } from '../../src/client/follow.ts'
 import { question } from '../../src/client/page/question.ts'
+
+/** How long the first unread message waits before the "new" line is drawn above it (ms). */
+const LINE_WAIT = 1500
 import { authorHue, authorName } from './authors'
 
 /** A message in a chat: the chat block's own event type. */
@@ -372,6 +375,14 @@ function Chat(props: ChatProps) {
     label()
     return clientApi.onRendered(label)
   })
+  /** Grown: where the page is scrolled to with the chat's end in view, its box just above the
+   *  page's bar. */
+  const pageAtEnd = () => {
+    const end = list.parentElement!.getBoundingClientRect().bottom
+    const bar = document.querySelector<HTMLElement>('#wp-bar')?.getBoundingClientRect()
+    const clear = bar && bar.height ? innerHeight - bar.top + 8 : 0
+    return scrollY + end - innerHeight + clear
+  }
   onSettled(() => {
     win!.dispatchEvent(new CustomEvent('wp-chat-window', { bubbles: true }))
     // its messages scroll: it opens at the newest, and keeps to it. On the page they scroll only
@@ -389,12 +400,95 @@ function Chat(props: ChatProps) {
           ? scroller.getBoundingClientRect().bottom - innerHeight > 40
           : scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 40,
       )
+      if (grows() && !docked()) lift()
+    }
+    // Grown, its pill sticks to the view's bottom: lifted above the page's bar, a docked window or a
+    // toast, only where one of them is under it. Where neither is, it sits at the view's bottom
+    // (--wp-chat-latest-bottom, style.css)
+    const lift = () => {
+      const pill = scroller.querySelector<HTMLElement>('.wp-chat-latest')
+      if (!pill || !scroller.hasAttribute('data-wp-below')) return
+      const box = scroller.getBoundingClientRect()
+      const half = (pill.offsetWidth || 40) / 2
+      const left = box.left + box.width / 2 - half
+      const right = left + 2 * half
+      let clear = 0
+      for (const el of document.querySelectorAll<HTMLElement>('#wp-bar, [data-wp-docked], .wp-toast')) {
+        const r = el.getBoundingClientRect()
+        if (!r.width || !r.height || r.right <= left || r.left >= right) continue
+        clear = Math.max(clear, innerHeight - r.top)
+      }
+      pill.style.setProperty('--wp-chat-latest-bottom', clear ? `${Math.ceil(clear) + 8}px` : '')
     }
     const stop = follow(scroller, marks)
+    // Grown, the page keeps to its newest as a list does (follow): while the chat's end is in view, a
+    // message that comes in keeps the chat's end (its box) where it was on the screen, the page going
+    // down by what it takes, before it is drawn: no jump down and back. What the message draws after
+    // it (its blocks, the reader's own once the server has it) for a moment after it came is kept
+    // the same way; the chat drawing itself as the page opens is not a message coming in, and moves
+    // nothing. By where the end is, not by how much the chat grew: the browser's own scroll anchoring
+    // (something of the page in view below the chat) may have kept it there already. Scrolled up to
+    // read back, the page stays. Known from the page's own scrolling only, so what comes in can't
+    // make it look scrolled up
+    const endInView = () => scroller.getBoundingClientRect().bottom - innerHeight <= 40
+    const endAt = () => scroller.parentElement!.getBoundingClientRect().bottom
+    const count = () => scroller.querySelectorAll(':scope > .wp-chat-message').length
+    let atEnd = endInView()
+    let end = endAt()
+    let seen = count()
+    let pinUntil = 0
+    let owed = 0
+    // where its own scroll put the page: the scroll event of that comes a moment after it, by when
+    // the chat may have grown on, which must not be taken as where its end was. Any other scroll is
+    // the reader's (or the browser's anchoring), and ends the keeping
+    let mine = NaN
+    const onPage = () => {
+      if (Math.abs(scrollY - mine) < 1) return
+      mine = NaN
+      pinUntil = 0
+      atEnd = endInView()
+      end = endAt()
+    }
+    const keepPage = () => {
+      if (!grows() || docked() || scroller.clientHeight === 0) return
+      const n = count()
+      if (n > seen) pinUntil = performance.now() + 1000
+      seen = n
+      const now = endAt()
+      if (atEnd && performance.now() < pinUntil && Math.abs(now - end + owed) >= 1) {
+        // the page scrolls by whole pixels: what that rounds off is carried to the next
+        const want = now - end + owed
+        const from = scrollY
+        scrollBy({ top: want, behavior: 'instant' })
+        owed = want - (scrollY - from)
+        mine = scrollY
+      }
+      end = endAt()
+    }
+    // the chat's size, and the page's (what is above it moving it, not a message): after layout, so
+    // what the browser's anchoring did is known
+    const grownSize = new ResizeObserver(keepPage)
+    // a message added: only counted here, before layout; the size observer, after it, moves the page
+    const grown = new MutationObserver(() => {
+      const n = count()
+      if (n > seen && grows() && !docked()) pinUntil = performance.now() + 1000
+      seen = n
+    })
+    // grown, again as what its pill keeps clear of comes, goes or grows: a toast, the bar's pills
+    const sizes = new ResizeObserver(marks)
+    const watch = () => document.querySelectorAll('#wp-bar, .wp-toasts').forEach(el => sizes.observe(el))
+    const added = new MutationObserver(watch)
     if (grows()) {
+      addEventListener('scroll', onPage, { passive: true })
+      addEventListener('resize', onPage)
+      grown.observe(scroller, { childList: true, subtree: true, characterData: true })
+      grownSize.observe(scroller.parentElement!)
+      grownSize.observe(document.body)
       addEventListener('scroll', marks, { passive: true })
       addEventListener('resize', marks)
       marks()
+      watch()
+      added.observe(document.getElementById('wp-root') ?? document.body, { childList: true })
     }
     scroller.scrollTop = scroller.scrollHeight
     // Folded, its messages are not drawn and lose where they were scrolled to: what is shown is kept,
@@ -478,6 +572,12 @@ function Chat(props: ChatProps) {
       win?.removeEventListener('pointerleave', hintOff)
       removeEventListener('scroll', marks)
       removeEventListener('resize', marks)
+      removeEventListener('scroll', onPage)
+      removeEventListener('resize', onPage)
+      grown.disconnect()
+      grownSize.disconnect()
+      sizes.disconnect()
+      added.disconnect()
       stop()
       unfolds.disconnect()
       docks.disconnect()
@@ -493,6 +593,26 @@ function Chat(props: ChatProps) {
   const fresh = createMemo(() => unreadHere().length)
   // the first of them: a line above it says where the new messages begin, until they are read
   const firstUnread = createMemo(() => unreadHere()[0]?.id)
+  // drawn once the first of them has waited a moment: one that comes in while the reader is looking
+  // is read at once, and its line would only flash. What waited before the page opened has it at once
+  const [line, setLine] = createSignal<string | undefined>(undefined)
+  let opened = false
+  createEffect(
+    () => firstUnread(),
+    id => {
+      const now = !opened
+      opened = true
+      if (!id || now) return void setLine(id)
+      setLine(undefined)
+      const wait = setTimeout(() => {
+        // what a message the server brought draws later, as the server's change: the reader's place
+        // is kept while the line comes in above it (src/client/page/place.ts)
+        document.dispatchEvent(new Event('wp-server-change'))
+        setLine(id)
+      }, LINE_WAIT)
+      return () => clearTimeout(wait)
+    },
+  )
 
   /** The messages and the box, in the window. */
   const view = () => {
@@ -517,7 +637,7 @@ function Chat(props: ChatProps) {
                     </div>
                   )}
                 </Show>
-                <Show when={m().id === firstUnread()}>
+                <Show when={m().id === line()}>
                   <div class="wp-chat-since" role="separator">
                     <span>new</span>
                   </div>
@@ -560,7 +680,7 @@ function Chat(props: ChatProps) {
           </For>
           {/* to the newest message, shown while the list is not at its end (style.css); it moves the
             list in code, which works whether it scrolls for the reader or not; a grown chat's
-            moves the page, its end below the view's (docked, its list) */}
+            moves the page, its end below the view's (docked, its list). It puts the cursor in the box */}
           <button
             type="button"
             class="wp-chat-latest"
@@ -569,12 +689,10 @@ function Chat(props: ChatProps) {
             data-unread={fresh() ? '' : undefined}
             onClick={() => {
               const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+              // and the cursor in its box, to answer at once; the scroll below is what moves the view
+              box.focus({ preventScroll: true })
               if (!grows() || docked()) return list.scrollTo({ top: list.scrollHeight, behavior })
-              // grown: the page goes down to the chat's end, its box just above the page's bar
-              const end = list.parentElement!.getBoundingClientRect().bottom
-              const bar = document.querySelector<HTMLElement>('#wp-bar')?.getBoundingClientRect()
-              const clear = bar && bar.height ? innerHeight - bar.top + 8 : 0
-              scrollTo({ top: scrollY + end - innerHeight + clear, behavior })
+              scrollTo({ top: pageAtEnd(), behavior })
             }}
           >
             {fresh() ? `↓ ${fresh()} new` : '↓'}

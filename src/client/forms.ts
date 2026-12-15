@@ -553,11 +553,13 @@ function mark() {
   const listening = api.listeners()
   const found = forms().map(form => {
     const name = form.getAttribute('name')!
-    return { form, name, ...questionState(name, api.events(), listening, api.marks, form.hasAttribute('data-parked')) }
+    // the agent's message it is asked in, when it is in one (settleNested)
+    const asked = form.closest<HTMLElement>('[data-wp-message]')?.dataset.wpMessage ?? null
+    return { form, name, asked, ...questionState(name, api.events(), listening, api.marks, form.hasAttribute('data-parked')) }
   })
   // a form in a message under a decided form asks nothing any more (settleNested, as the server says)
   const holds = new Map(found.map(f => [f.form, f.hold]))
-  current = settleNested(found).map(({ form, name, state, last }) => {
+  current = settleNested(found, api.events()).map(({ form, name, state, last }) => {
     for (const st of STATES) form.toggleAttribute(ATTR[st], st === state)
     const hold = state === 'held' ? (holds.get(form) ?? null) : null
     // held: the attribute says why

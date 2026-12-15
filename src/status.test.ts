@@ -407,6 +407,26 @@ test('settleNested: a form in a message under a decided form asks nothing any mo
   )
 })
 
+test('settleNested: a follow-up asked after the decision stays open; one asked before settles', () => {
+  const answer = event('a1', 'ask')
+  const before = event('m1', 'chat:message', 'cli')
+  const after = event('m2', 'chat:message', 'cli')
+  const log = [before, answer, after]
+  const states = settleNested(
+    [
+      { name: 'ask', state: 'handled' as FormState, last: answer },
+      { name: 'ask/early', state: 'open' as FormState, asked: 'm1' },
+      { name: 'ask/late', state: 'open' as FormState, asked: 'm2' },
+    ],
+    log,
+  ).map(q => [q.name, q.state])
+  assert.deepEqual(states, [
+    ['ask', 'handled'],
+    ['ask/early', 'settled'],
+    ['ask/late', 'open'],
+  ])
+})
+
 test('projectStatus: a subscription covers the pages below it, and one on every page (`\'\'`) covers all', () => {
   const sub = (id: string, page: string, by: string): WpEvent => ({
     id,

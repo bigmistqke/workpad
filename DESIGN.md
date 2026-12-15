@@ -1796,25 +1796,25 @@ interface above; in the browser, the page module (`src/client/page/`).
    on the page and in the dock: while the reader is at the bottom, what
    comes in or grows keeps them there.
 
-   On the page a chat shows a glimpse of its messages (`--wp-chat-glimpse`),
-   scrolled inside that box with Alt and the wheel (a chat gets more room
-   by docking). Its size is one attribute, `height`, with CSS's
-   meanings, read as every block reads a `height` (`cssLength`,
-   src/pages/window.ts): none is the glimpse; a length is that box, a
-   glimpse in it; `stretch` is the view under the page's header and above
-   its bar, its messages scrolling in it and its box in view; `auto` drops the box. There were two words for these, `expand`
+   On the page a chat is as tall as its messages, and the page scrolls
+   them (a chat gets room of its own by docking). Its size is one
+   attribute, `height`, with CSS's meanings, read as every block reads a
+   `height` (`cssLength`, src/pages/window.ts): none, or `auto`, drops the
+   box; a length is that box, its messages a glimpse in it (`--wp-chat-glimpse`
+   is the task window's), scrolled with Alt and the wheel; `stretch` is the
+   view under the page's header and above its bar, its messages scrolling
+   in it and its box in view. There were two words for these, `expand`
    and `fill`; they went without an alias, and `workpad migrate` rewrites
    them, because a third word would have been a third way to say a height.
 
-   For some chats the box adds nothing: the page's own chat at the end has
-   nothing below it. So the chat named `page` is `auto` when it is the
-   page's last block, only what draws nothing after it (blank lines, a
-   comment, a link's definition, the list of gone chats): one rule for the
-   chat the plugin adds and one the page writes there. The core tells a
-   block at the page's top level what follows it (`DirectiveContext.after`)
-   for this; a `page` chat elsewhere keeps its glimpse, and a `height` it
-   says wins. A grown chat (`auto`) has nothing to scroll, so it
-   has no Alt hint, and the wheel is the page's.
+   None used to be a glimpse, a box of a fixed height, and only the page's
+   own chat at its end grew. The reader found the box cut off chats in the
+   middle of a page, and a box whose message input sticks to the view's
+   bottom (tried before this) covered and was covered by the dock, the
+   toasts and the bar. So every chat grows, its input stays at the end of
+   its messages, and while that end is below the view its ↓ takes the page
+   there and puts the cursor in the box. A grown chat has nothing to
+   scroll, so it has no Alt hint, and the wheel is the page's.
    Nothing else changes for it: the list is no box that clips (`overflow:
    visible`), so `src/client/read.ts` reads its messages as the page
    scrolls them into view, a jump to a message is a jump in the page (one
