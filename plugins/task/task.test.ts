@@ -374,14 +374,6 @@ test('task: moving, ending or failing a task list without a plan exits 1 and wri
   assert.equal(fs.existsSync(p.file), false, 'nothing written')
 })
 
-test('task move: gone; it exits 1, writes nothing and says task log', () => {
-  const p = tempProject()
-  const run = hostRun(['task', 'move', 'goldens', 'probe', 'starting'], p.dir, { ...process.env, WORKPAD_AGENT: 'agent-1' })
-  assert.equal(run.status, 1, run.stdout)
-  assert.match(run.stderr, /`task move` is now `task log`: `workpad task log <page> <id> "<line>"`/)
-  assert.equal(fs.existsSync(p.file), false, 'nothing written')
-})
-
 test('task: a stale one nudges the agent that moved it once, handed out as an answer; moving it handles the nudge', async () => {
   const p = tempProject()
   plan(p, 'probe')

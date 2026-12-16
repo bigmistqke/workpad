@@ -207,14 +207,6 @@ export default function task(options: TaskOptions = {}): Plugin {
           )
         },
       },
-      // the old name: refused, nothing written
-      move: {
-        description: 'gone: it is `task log` now',
-        args: '<page|file> <id> [<n>/<total>] "<note>"',
-        run() {
-          throw new Error('`task move` is now `task log`: `workpad task log <page> <id> "<line>"`')
-        },
-      },
       done: end('done'),
       failed: end('failed'),
       new: {
