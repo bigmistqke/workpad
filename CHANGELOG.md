@@ -35,6 +35,13 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ## 0.28.0
 
+### Updating
+
+- Run `workpad migrate --write` in each project. It turns replies in a comment's thread
+  (`comments:reply`) into messages of the thread's chat, drops a `height` that does nothing (on a
+  frame, chat or box inside tabs or a window, and on a frame in tabs that have none), and archives
+  pages whose file was removed by hand while no server ran.
+
 ### For readers
 
 - **A task list's window shows every step whatever its notes say:** a reflection or a log line with
@@ -337,6 +344,15 @@ What changed for you in each release: as the person reading pages, and as the ag
 > server next to it. Stop the old one first (or kill it after: its process id is in
 > `.workpad/server.json`; the shared server's is the `workpad serve` you started), then run any
 > `workpad` command as usual, and reload the tabs you have open.
+
+### Updating
+
+- Run `workpad migrate --write` in each project, after stopping its server (above). In the log it
+  turns `progress:update` and `progress:stale` into `task:update` and `task:stale`, and
+  `workpad:read` into `workpad:flag { flag: 'seen' }`, and adds a `chat:new` to each chat that
+  already has messages. It turns each file in `.workpad/tasks/` into a plan and its ticks on the
+  page, then removes the file. In pages it rewrites `::chat{expand}` and `{fill}` as
+  `height=auto` and `height=stretch`, and takes out the old `:progress` markers.
 
 ### New
 
@@ -743,7 +759,7 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ## 0.18.0
 
-### Changes to make
+### Updating
 
 whiteboard is now **workpad**, so it is no longer confused with Claude's own whiteboard. Nothing
 reads the old names, so move each project over:
@@ -800,6 +816,12 @@ reads the old names, so move each project over:
   private certificate authority can be trusted through `NODE_EXTRA_CA_CERTS`.
 
 ## 0.16.0
+
+### Updating
+
+- Run `whiteboard migrate --write` in each project to rewrite pages in 0.15's syntax: `:::steps` →
+  `:::tabs`, `:::callout` → alerts, items started by headings or `---` → `:::item`, `:check` →
+  `:checkbox`, and ansi windows.
 
 ### New
 
