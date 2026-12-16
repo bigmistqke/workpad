@@ -31,7 +31,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { findProjectDir, project as projectAt, resolveProject } from './config.ts'
 import { machineServerFile } from './entries.ts'
-import { projectServer, recordedOrigin, sharedServer } from './running.ts'
+import { nameFound, projectServer, recordedOrigin, sharedServer } from './running.ts'
 import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
 import type { Anchor } from './anchors.ts'
 import { kindOf } from './event-kind.ts'
@@ -212,6 +212,8 @@ async function locate(options: ConnectOptions): Promise<Target> {
 export async function probe(url: string): Promise<Target> {
   const clean = url.replace(/\/+$/, '')
   let health: { hub?: boolean; base?: string }
+  if (!(await nameFound(clean)))
+    throw new Error(`no workpad server answers at ${clean}: its name has no address, or no answer to its lookup`)
   try {
     const res = await fetch(`${clean}/api/wp/health`, { signal: AbortSignal.timeout(5000) })
     health = (await res.json()) as typeof health

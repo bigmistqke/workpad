@@ -6,14 +6,16 @@
 import http from 'node:http'
 import https from 'node:https'
 import type { Followed, Snapshot, Unfollowed } from './listeners.ts'
+import { lookup } from './lookup.ts'
 
 /**
  * A held GET to the server, over http or https as its address says: a server reached at an https
  * URL (a container behind a proxy, see serverUrl) is held the same way, its certificate checked as
- * Node checks any (a private CA: NODE_EXTRA_CA_CERTS).
+ * Node checks any (a private CA: NODE_EXTRA_CA_CERTS). The server's name as the process looked it
+ * up (lookup.ts).
  */
 const get = (url: string, onResponse: (res: http.IncomingMessage) => void): http.ClientRequest =>
-  (url.startsWith('https:') ? https : http).get(url, onResponse)
+  (url.startsWith('https:') ? https : http).get(url, { lookup }, onResponse)
 
 export interface ListenOptions {
   /** the server's base URL; null (or a throw) while none runs, tried again */

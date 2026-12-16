@@ -7,6 +7,7 @@ import net from 'node:net'
 import path from 'node:path'
 import type { Project } from './config.ts'
 import { machineServerFile, matchesEntries, readMachineConfig } from './entries.ts'
+import { lookup, serverName } from './lookup.ts'
 import { timer } from './timers.ts'
 
 /**
@@ -14,6 +15,25 @@ import { timer } from './timers.ts'
  * can take seconds, and a server taken for gone is one a command starts again or does without.
  */
 const healthTimeout = () => timer('health')
+
+/**
+ * Is the name of the server at `origin` looked up (lookup.ts)? Waited for before its health check,
+ * as long as the lookup timer: an mDNS name can take seconds, which is not the server being slow to
+ * answer. False when the name has no address, or its lookup goes on longer.
+ */
+export async function nameFound(origin: string): Promise<boolean> {
+  let wait: NodeJS.Timeout | undefined
+  try {
+    return await Promise.race([
+      serverName(new URL(origin).hostname).then(() => true),
+      new Promise<boolean>(resolve => (wait = setTimeout(() => resolve(false), timer('lookup')))),
+    ])
+  } catch {
+    return false
+  } finally {
+    clearTimeout(wait)
+  }
+}
 
 /** The port the last server of this project recorded, or null. */
 export function recordedPort(project: Project): number | null {
@@ -98,7 +118,7 @@ export function alive(pid: number): boolean {
 /** The base URL of this project's running server, or null. `except`: a process to not count (the asking server itself). */
 export async function runningServer(project: Project, { except }: { except?: number } = {}): Promise<string | null> {
   const base = recordedOrigin(project.serverFile)
-  if (!base) return null
+  if (!base || !(await nameFound(base))) return null
   try {
     const res = await fetch(`${base}/api/wp/health`, { signal: AbortSignal.timeout(healthTimeout()) })
     const health = res.ok ? await res.json() : null
@@ -134,7 +154,7 @@ export async function sharedServer(
   { rescan = false, except }: { rescan?: boolean; except?: number } = {},
 ): Promise<SharedServer | null> {
   const origin = recordedOrigin(file)
-  if (!origin) return null
+  if (!origin || !(await nameFound(origin))) return null
   try {
     const res = await fetch(`${origin}/api/wp/health${rescan ? '?rescan' : ''}`, {
       signal: AbortSignal.timeout(healthTimeout()),
@@ -153,12 +173,13 @@ export async function sharedServer(
  * loop blocked, or out of file descriptors), which is not the same as one that isn't running, and is
  * said otherwise. Localhost is asked at 127.0.0.1, where the servers listen by default.
  */
-export function accepts(origin: string, timeout = 1000): Promise<boolean> {
+export async function accepts(origin: string, timeout = 1000): Promise<boolean> {
   const url = new URL(origin)
   const host = url.hostname === 'localhost' ? '127.0.0.1' : url.hostname.replace(/^\[|\]$/g, '')
   const port = Number(url.port) || (url.protocol === 'https:' ? 443 : 80)
+  if (!(await nameFound(origin))) return false
   return new Promise(resolve => {
-    const socket = net.connect({ port, host })
+    const socket = net.connect({ port, host, lookup })
     const done = (ok: boolean) => {
       socket.destroy()
       resolve(ok)

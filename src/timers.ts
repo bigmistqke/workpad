@@ -18,6 +18,11 @@ export const TIMERS = {
   serverAnswer: 15_000,
   /** how long a server may take to answer its health check before it is taken for not there */
   health: 5000,
+  /**
+   * how long a command waits for a server's name to be looked up, before its health check: an mDNS
+   * name (`workpad.local`) can take seconds, and is looked up once per process (lookup.ts)
+   */
+  lookup: 20_000,
   /** how long a config that failed to load is kept before it is tried again (what failed may lie outside its file) */
   configRetry: 5000,
 } as const
