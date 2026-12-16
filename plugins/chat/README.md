@@ -182,13 +182,21 @@ chat will show it: one with a problem (a diagram that doesn't parse, a link
 to a place the page doesn't have) is refused, its problems printed and
 nothing appended (exit 1). Fix it and send it again.
 
-Two more fields, both optional:
+Three more fields, all optional:
 
 - `replaces`: the id of an earlier message of yours. Yours takes its place,
   to correct it; the log itself only grows.
 - `replyTo` (in a form's chat): the id of a submit of the form whose written
   text you answer (a remark typed into one of its text fields). That text
   shows as the reader's message, right before yours.
+- `quiet: true` (`workpad append --quiet`): the message is status, not
+  prose, such as a tool call you ran, a progress line or a notice that you
+  couldn't answer. Quiet as the `quiet` block is: it shows in its chat as
+  any message and stays in the log, but it is no news to the reader (never
+  unread, so no badge, toast or count, and an edit doesn't mark it new) and
+  no prompt for an agent (no listen or channel hands it out). Nor is it a
+  reply: the reader's message before it still waits for one, in `workpad
+  status` and at the end of your turn. A quiet message can't `--settles`.
 
 When a reply in a form's chat decides the question, settle the form with it:
 `--settles` on the `workpad append` settles the form whose chat the message is

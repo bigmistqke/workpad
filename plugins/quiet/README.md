@@ -21,6 +21,9 @@ Inside a larger block, such as a card, only the quiet part is ignored: other
 changes in the block still mark it. Hand-written HTML can do the same with a
 `data-wp-quiet` attribute.
 
+A chat message can be quiet too, in the same sense: `workpad append --quiet`
+(the chat plugin's docs).
+
 :::quiet
 This block is quiet: editing it never marks it as new.
 :::

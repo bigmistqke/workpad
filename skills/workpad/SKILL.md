@@ -418,7 +418,9 @@ Your reply, in **markdown**: `code`, "quotes" and $ are safe here.
 EOF
 ```
 
-It prints `appended <id>`, for `workpad edit`. Your messages are small
+It prints `appended <id>`, for `workpad edit`. A line that is status, not
+prose (a tool call, a progress line), goes with `--quiet`: it shows in the
+chat but is never unread, never marked new, and is no reply. Your messages are small
 pages: write them with any block. A message is checked as a page is
 (`workpad new`), a reply in a comment's thread too: one with a problem (a diagram
 that doesn't parse, a link to a place the page doesn't have) is refused,

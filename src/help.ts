@@ -404,7 +404,7 @@ follower goes, as do new pages. What it hands out counts as received by you. Wit
 confirmed channel takes these pages on (none becomes yours) and it exits.`,
   },
   append: {
-    usage: '--page <p> --type <t> [--data <json> | --file <file|->] [--text-file <file|->] [--settles [<form>,…]]',
+    usage: '--page <p> --type <t> [--data <json> | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]',
     summary: "add an event to a page's log, as the agent (a reply, a chat message)",
     details: `  --data <json>          its data, as JSON on the command line: for short data without markdown
   --file <file|->        its data, as JSON from a file, or - for standard input
@@ -413,6 +413,10 @@ confirmed channel takes these pages on (none becomes yours) and it exits.`,
   --settles [<form>,…]   a chat reply that decides questions settles them: alone, the form whose
                          chat it is in; with names, those forms of the page. Each links to the
                          message. A name the page lacks appends nothing (exit 1)
+  --quiet                a chat message that is status, not prose (a tool call, a progress line):
+                         it shows in its chat, but is never unread or marked new, no listen or
+                         channel hands it out, and it is no reply ("quiet": true in its data).
+                         Not with --settles: a reply that decides a question is news
 
   workpad append --page plan --type chat:message --data '{"chat":"page"}' --text-file - <<'EOF'
   It's **done**: see [the logger question](#form:logger).

@@ -48,6 +48,12 @@ What changed for you in each release: as the person reading pages, and as the ag
   confirm with, and from the confirm on it brings that board's answers (by the role given, from that
   board's config). The turn-end check follows it there. `workpad agent ping` in the session's own
   folder brings it back.
+- **Quiet chat messages:** `workpad append --type chat:message --quiet` (or `"quiet": true` in its
+  data) marks a message as status rather than prose: a tool call, a progress line, a notice that you
+  couldn't answer. It shows in its chat and stays in the log, but it is never unread (no badge, toast
+  or count on the overview), an edit doesn't mark it new, and no listen, channel or turn-end check
+  hands it out or treats it as a reply: the reader's message before it still waits for your answer.
+  `workpad thread` lists it with `(quiet)`. A quiet message can't `--settles`.
 
 ## 0.28.0
 
