@@ -581,7 +581,7 @@ export function createServer(
   /** The loaded config. Also applies its `files` setting to what is served and watched. */
   async function config(): Promise<LoadedConfig> {
     const c = await loader.config()
-    setFiles(filesOption ?? c.files, c.fileFilter)
+    setFiles(filesOption ?? c.files, c.fileFilter, sourceFolders())
     publicDirs = [...c.publicDirs.values()]
     return c
   }
@@ -1429,17 +1429,27 @@ export function createServer(
   // per folder would rebuild it at every one added: the project folder is watched without
   // recursing, each folder in it that can hold something shown recursively, and what is left out
   // deeper down (a package's own node_modules) is passed over (fileChanged), cheaply.
+  // In .workpad/, by folder, only what the server reads: .workpad/ itself (the config, the log), the
+  // pages folder and every folder below it, and the folders that hold the config's own files (a
+  // local plugin's). Not its archive, its assets nor the plugins' own folders: on Linux, Node's
+  // recursive watch is a watch on every folder and every file below (internal/fs/recursive_watch),
+  // so .workpad/ whole was some 30 watches a project, most on files nothing reads.
   let FILES: boolean | null = null
   // which of the project's files are shown (the config's `files`, src/files.ts)
   let FILTER: FileFilter = fileFilter()
   // a watcher per folder watched, by its path in the project folder ('' the project folder itself)
   let projectWatchers = new Map<string, fs.FSWatcher>()
+  // the folders in .workpad/ that hold the config's own files, and those above them (sourceFolders)
+  let SOURCES: string[] = []
   // counts each setFiles: a walk still finding folders for an earlier one stops
   let watchRound = 0
-  function setFiles(files: boolean, filter: FileFilter = fileFilter()) {
-    if (files === FILES && filter.key === FILTER.key) return
+  function setFiles(files: boolean, filter: FileFilter = fileFilter(), sources: string[] = []) {
+    // the config's folders matter only when .workpad/ is watched by folder
+    const sameSources = !watchByFolder || sources.join('\n') === SOURCES.join('\n')
+    if (files === FILES && filter.key === FILTER.key && sameSources) return
     FILES = files
     FILTER = filter
+    SOURCES = sources
     const round = ++watchRound
     for (const w of projectWatchers.values()) {
       w.close()
@@ -1485,16 +1495,18 @@ export function createServer(
         return false
       }
     }
+    // a folder in .workpad/ the server reads: the pages folder and those below it, the config's own
+    const read = (rel: string) => rel === '.workpad/pages' || rel.startsWith('.workpad/pages/') || SOURCES.includes(rel)
     // a folder in the project folder (`src`, `src/lib` by folder): watched, if it can hold something shown
     const watchFolder = (rel: string) => {
       if (round !== watchRound || projectWatchers.has(rel)) return
-      if (rel !== '.workpad' && !FILTER.mayHold(rel)) return
+      if (rel.startsWith('.workpad/') ? !read(rel) : rel !== '.workpad' && !FILTER.mayHold(rel)) return
       const top = !rel.includes('/')
       if (!top && !watchByFolder) return
       const dir = path.join(project.dir, rel)
       if (!isDir(dir)) return
-      // .workpad recursively, everywhere: it is small, and its pages' folders come and go
-      if (rel === '.workpad' || !watchByFolder) return add(rel, dir, true, rel + '/')
+      // recursively, .workpad/ whole too: one FSEvents stream, cheap however deep
+      if (!watchByFolder) return add(rel, dir, true, rel + '/')
       add(rel, dir, false, rel + '/')
       void walk(rel)
     }
@@ -1508,14 +1520,36 @@ export function createServer(
       }
       for (const ent of ents) if (ent.isDirectory()) watchFolder(rel ? `${rel}/${ent.name}` : ent.name)
     }
-    if (!files) return add('.workpad', project.wp, true, '.workpad/')
+    if (!files) return watchFolder('.workpad')
     add('', project.dir, false, '')
     // the folders in the project folder at once, as it starts; deeper ones as they are found
     for (const ent of fs.readdirSync(project.dir, { withFileTypes: true })) if (ent.isDirectory()) watchFolder(ent.name)
   }
 
+  /**
+   * The folders in .workpad/ that hold a file the config was loaded from (a local plugin's), and the
+   * folders between them and .workpad/, as paths in the project folder (`.workpad/my-plugin`). What
+   * the config imports is named by its real path, which may not be the one the project has.
+   */
+  function sourceFolders(): string[] {
+    const out = new Set<string>()
+    let real = project.wp
+    try {
+      real = fs.realpathSync(project.wp)
+    } catch {}
+    for (const file of loader.sources().keys()) {
+      const wp = [project.wp, real].find(d => within(file, d))
+      if (!wp) continue
+      for (let dir = path.dirname(file); dir !== wp && within(dir, wp); dir = path.dirname(dir)) {
+        const rel = ['.workpad', ...path.relative(wp, dir).split(path.sep)].join('/')
+        if (rel !== '.workpad/pages' && !rel.startsWith('.workpad/pages/')) out.add(rel)
+      }
+    }
+    return [...out].toSorted()
+  }
+
   // A served page's folder is watched on its own too, once the page is served (opened, or followed
-  // over its live channel), besides the watch over .workpad/ as a whole: on some file systems (a
+  // over its live channel), besides setFiles' watch of the pages folder: on some file systems (a
   // container's mount, as OrbStack's) that watch hears nothing of a folder made and written into at
   // once, so a page there would never go live. A folder not there yet is watched through the nearest
   // one above it in the pages folder, and itself once it is made, its pages then told they changed

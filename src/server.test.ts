@@ -417,6 +417,44 @@ test('watched folder by folder (as on Linux): a file at any depth, in a folder m
   dep.stop()
 })
 
+test('.workpad/ watched folder by folder (as on Linux), only what the server reads: pages at any depth, the log, a local plugin of the config', async () => {
+  const { base, dir, server } = await serve(
+    {
+      'config.ts': "import mine from './local/plugin.ts'\nexport default { files: false, plugins: [mine] }\n",
+      'local/plugin.ts': "export default { name: 'mine' }\n",
+      'archive/old-2026-12-01.md': '# Old\n',
+    },
+    { watchByFolder: true },
+  )
+  await server.config()
+  await new Promise(r => setTimeout(r, 300))
+  // a page folder made after the start, two deep, and a page written in it
+  fs.mkdirSync(path.join(dir, '.workpad', 'pages', 'notes', 'deep'))
+  await new Promise(r => setTimeout(r, 300))
+  const deep = live(`${base}/api/wp/live?page=notes/deep/a`)
+  const q = live(`${base}/api/wp/live?page=q`)
+  await Promise.all([deep.opened, q.opened])
+  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'notes', 'deep', 'a.md'), '# A\n')
+  await until('the page made in a folder made later', () => deep.seen.includes('change'))
+  // the log
+  fs.appendFileSync(
+    path.join(dir, '.workpad', 'events.ndjson'),
+    JSON.stringify({ id: 'e1', ts: Date.now(), page: 'q', type: 'comment', data: {} }) + '\n',
+  )
+  await until('the log', () => q.seen.includes('events'))
+  // a file the config imports from a folder of .workpad/ of its own: the config loads again
+  // (once the catch-up of the watches added for the open pages is over: see catchUps in server.ts)
+  await new Promise(r => setTimeout(r, 800))
+  q.seen.length = 0
+  fs.writeFileSync(
+    path.join(dir, '.workpad', 'local', 'plugin.ts'),
+    "export default { name: 'mine', style: 'x.css' }\n",
+  )
+  await until('the config again', () => q.seen.includes('change'))
+  deep.stop()
+  q.stop()
+})
+
 test("the config's files: include and exclude say which of the project's files are listed and served", async () => {
   const { base, dir } = await serve({
     'config.ts': "export default { files: { include: ['docs/**', '*.md'], exclude: ['docs/private'] } }\n",
