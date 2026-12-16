@@ -15,6 +15,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 - **A docked task list's window has one thin line under its title:** its progress line, instead of a
   thick grey band of three lines when its chat is open.
+- **A label on an overview card filters by it:** a click shows only the pages with that label, as
+  picking it in Labels ▾ does, instead of opening the card's page.
 - **A conversation picked on the overview opens at its newest messages:** a link to a chat taller
   than the window shows its end, with the box to write in, instead of somewhere in the middle of it.
 - **A shared server reached by a `.local` name is looked up once, not every few seconds:** each
