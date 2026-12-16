@@ -280,6 +280,8 @@ in a project lists the commands, \`workpad docs <plugin>\` its routes.`
               'text-file': { type: 'string' },
               'replace-with': { type: 'string' },
               settles: { type: 'string' },
+              // append: a chat message that is status, not prose (status.ts isQuiet)
+              quiet: { type: 'boolean' },
               // where add and move put a block, and what set --replace replaces
               after: { type: 'string' },
               before: { type: 'string' },
@@ -2508,12 +2510,23 @@ token
         const proj = needProject()
         if (!pageOpt || !opts.type)
           throw new Error(
-            "usage: workpad append --page <page|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->] [--settles [<form>,…]]",
+            "usage: workpad append --page <page|file> --type <type> [--data '<json>' | --file <file|->] [--text-file <file|->] [--settles [<form>,…]] [--quiet]",
           )
         // a page that exists: events for one nobody shows are lost to everyone (a page's path read as a
         // file of the repository once wrote to `-/design/docking.md`)
         const page = existingPage(proj, pageOpt).id
         const data = (eventData() ?? {}) as Record<string, unknown>
+        // --quiet: a chat message that is status, not prose (a tool call, a progress line): no news
+        // to the reader and no prompt for an agent (status.ts isQuiet). One that settles a question is
+        // prose by definition
+        if (opts.quiet) {
+          if (opts.type !== 'chat:message') throw new Error('--quiet goes with a chat message (--type chat:message)')
+          data.quiet = true
+        }
+        if (opts.type === 'chat:message' && data.quiet === true && opts.settles !== undefined)
+          throw new Error(
+            'a quiet message settles nothing: --settles is for a reply that decided the question, which is news to the reader. Send it without --quiet. Nothing was appended.',
+          )
         if (opts.type === 'chat:message') await keepImages(proj, data)
         // an event without the data its type requires shows nowhere (a chat message with no text):
         // most often its JSON was lost to the shell's quoting

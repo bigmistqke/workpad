@@ -250,3 +250,47 @@ test("workpad edit: a message's new text with problems is refused, the message l
     p.close()
   }
 })
+
+test('workpad append --quiet: a chat message flagged quiet, kept through an edit; not with --settles, nor on another type', () => {
+  const p = project()
+  try {
+    fs.writeFileSync(p.file, '# Plan\n\n:::form{name=logger}\n:radio[Yes]{name=x} :radio[No]{name=x}\n:::\n')
+    const events = () =>
+      fs
+        .readFileSync(path.join(p.dir, '.workpad', 'events.ndjson'), 'utf8')
+        .trim()
+        .split('\n')
+        .map(l => JSON.parse(l))
+        .filter(e => e.type !== 'chat:new')
+    const quiet = p.run(
+      ['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"page"}', '--quiet', '--text-file', '-'],
+      'Read src/a.ts\n',
+    )
+    assert.equal(quiet.status, 0, quiet.stderr)
+    const appended = p.logged(quiet.stdout)
+    assert.deepEqual(appended.data, { chat: 'page', text: 'Read src/a.ts', quiet: true })
+    const edited = p.run(['edit', appended.id, '--text-file', '-'], 'Read src/a.ts and src/b.ts\n')
+    assert.equal(edited.status, 0, edited.stderr)
+    assert.deepEqual(p.logged(edited.stdout).data, { chat: 'page', text: 'Read src/a.ts and src/b.ts', quiet: true })
+
+    const before = events().length
+    const settles = p.run(
+      ['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"logger"}', '--quiet', '--settles', '--text-file', '-'],
+      'Pino it is.\n',
+    )
+    assert.equal(settles.status, 1)
+    assert.match(settles.stderr, /--quiet.*--settles|--settles.*quiet/)
+    // the flag written in the data is the same flag
+    const inData = p.run(
+      ['append', '--page', 'plan', '--type', 'chat:message', '--data', '{"chat":"logger","quiet":true}', '--settles', '--text-file', '-'],
+      'Pino it is.\n',
+    )
+    assert.equal(inData.status, 1)
+    const other = p.run(['append', '--page', 'plan', '--type', 'comments:new', '--data', '{"text":"x","quote":"Plan"}', '--quiet'])
+    assert.equal(other.status, 1)
+    assert.match(other.stderr, /--quiet goes with a chat message/)
+    assert.equal(events().length, before, 'nothing appended')
+  } finally {
+    p.close()
+  }
+})
