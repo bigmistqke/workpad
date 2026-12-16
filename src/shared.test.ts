@@ -10,6 +10,7 @@ import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_pr
 import { fileURLToPath } from 'node:url'
 import { VERSION } from './package.ts'
 import { hostRun } from '../test/host-run.ts'
+import { stopChildren, stopProcess } from '../test/servers.ts'
 
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 const PAGE = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n`
@@ -80,17 +81,18 @@ async function machine(more: (port: number) => Record<string, unknown> = () => (
     return Object.assign(child, { output: () => out })
   }
   after(async () => {
-    for (const c of children) c.kill()
+    await stopChildren(children)
+    const pids: number[] = []
     // the servers the commands started: the shared one, and a project's own
     for (const file of [
       path.join(home, 'state', 'server.json'),
       ...dirs.map(d => path.join(d, '.workpad', 'server.json')),
     ]) {
       try {
-        process.kill(JSON.parse(fs.readFileSync(file, 'utf8')).pid, 'SIGTERM')
+        pids.push(JSON.parse(fs.readFileSync(file, 'utf8')).pid)
       } catch {}
     }
-    await new Promise(r => setTimeout(r, 200))
+    await Promise.all(pids.filter(Boolean).map(pid => stopProcess(pid)))
     fs.rmSync(root, { recursive: true, force: true })
   })
   const runSync = (dir: string, ...args: string[]) => {

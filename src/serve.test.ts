@@ -10,6 +10,7 @@ import path from 'node:path'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { alive } from './running.ts'
+import { stopChildren } from '../test/servers.ts'
 
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 
@@ -53,8 +54,7 @@ async function machine() {
   delete env.WORKPAD_URL
   const children: ChildProcess[] = []
   after(async () => {
-    for (const c of children) c.kill('SIGTERM')
-    await new Promise(r => setTimeout(r, 200))
+    await stopChildren(children)
     fs.rmSync(root, { recursive: true, force: true })
   })
   const make = (name: string) => {

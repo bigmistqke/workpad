@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { hostBatch, hostRun, hostServers, hostServes } from '../host-run.ts'
+import { serverPid, stopChildren, stopProcess } from '../servers.ts'
 import { fileURLToPath } from 'node:url'
 import { Writable } from 'node:stream'
 import { isDeepStrictEqual } from 'node:util'
@@ -543,7 +544,9 @@ async function makeProject({
   }
   async function close() {
     unwatch()
-    for (const c of children) c.kill()
+    // each waited for: a server among them (a `workpad serve` of the test's) still writing to the
+    // folder could make it again after it is removed
+    await stopChildren(children)
     // the terminal's host, if a test started one
     if (fs.existsSync(path.join(dir, '.workpad', 'terminal')))
       try {
@@ -551,15 +554,14 @@ async function makeProject({
       } catch {
         /* gone already */
       }
-    try {
-      const { pid } = JSON.parse(fs.readFileSync(path.join(dir, '.workpad', 'server.json'), 'utf8'))
-      // the host's: only this project's server stops, the host goes on serving the others
-      const h = host && (await host)
-      if (h && pid === h.pid) await h.ask({ op: 'close', dir })
-      else process.kill(pid)
-    } catch {
-      /* gone already */
-    }
+    const pid = serverPid(dir)
+    // the host's: only this project's server stops, the host goes on serving the others
+    const h = host && (await host)
+    if (h && pid === h.pid)
+      await h.ask({ op: 'close', dir }).catch(() => {
+        /* the host ended: its servers with it */
+      })
+    else if (pid) await stopProcess(pid)
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     fs.rmSync(state, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }

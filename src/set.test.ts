@@ -2,6 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { hostRun } from '../test/host-run.ts'
+import { stopServer } from '../test/servers.ts'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -131,14 +132,16 @@ function project() {
   delete env.OPENCODE_SESSION_ID
   const run = (args: string[], input?: string) =>
     hostRun(args, dir, env, input)
-  const close = () => {
+  // a command may have started its server (a chat message is checked on one)
+  const close = async () => {
+    await stopServer(dir)
     fs.rmSync(dir, { recursive: true, force: true })
     fs.rmSync(home, { recursive: true, force: true })
   }
   return { dir, run, close, file: path.join(dir, '.workpad', 'pages', 'plan.md') }
 }
 
-test('workpad set: a form, a section and a chat replaced from a file or stdin; a missing name exits 1', () => {
+test('workpad set: a form, a section and a chat replaced from a file or stdin; a missing name exits 1', async () => {
   const p = project()
   try {
     fs.writeFileSync(p.file, PAGE)
@@ -177,7 +180,7 @@ test('workpad set: a form, a section and a chat replaced from a file or stdin; a
     assert.equal(usage.status, 1)
     assert.match(usage.stderr, /usage: workpad set/)
   } finally {
-    p.close()
+    await p.close()
   }
 })
 
@@ -325,7 +328,7 @@ test('the answers a change loses: forms and chats gone by name, with what the lo
   assert.equal(dropped(ev('workpad:settle', { forms: ['pick', 'other'] }, 'cli')), false)
 })
 
-test('workpad add, remove, move and set --replace on a page; answers are explicit', () => {
+test('workpad add, remove, move and set --replace on a page; answers are explicit', async () => {
   const p = project()
   const log = path.join(p.dir, '.workpad', 'events.ndjson')
   try {
@@ -388,11 +391,11 @@ test('workpad add, remove, move and set --replace on a page; answers are explici
     const quiet = p.run(['remove', 'plan', 'form:quiet'])
     assert.equal(quiet.status, 0, quiet.stderr)
   } finally {
-    p.close()
+    await p.close()
   }
 })
 
-test("workpad append --page: a page's path from the pages folder is that page; a page with no file is refused", () => {
+test("workpad append --page: a page's path from the pages folder is that page; a page with no file is refused", async () => {
   const p = project()
   try {
     fs.mkdirSync(path.join(p.dir, '.workpad', 'pages', 'design'))
@@ -410,7 +413,7 @@ test("workpad append --page: a page's path from the pages folder is that page; a
     const got = p.run(['get', 'design/docking.md'])
     assert.equal(got.stdout, '# Docking\n')
   } finally {
-    p.close()
+    await p.close()
   }
 })
 
@@ -520,7 +523,7 @@ test('the ticked steps a change takes off: by title, so one moved is not lost', 
   )
 })
 
-test('workpad tick and remove on steps: ticked, unticked, a form refused, a ticked step kept unless --drop-answers', () => {
+test('workpad tick and remove on steps: ticked, unticked, a form refused, a ticked step kept unless --drop-answers', async () => {
   const p = project()
   try {
     fs.writeFileSync(p.file, STEPS)
@@ -554,6 +557,6 @@ test('workpad tick and remove on steps: ticked, unticked, a form refused, a tick
     assert.match(help.stdout, /tick <page\|file> <anchor> \[--untick\]/)
     assert.match(p.run(['help']).stdout, /\btick\b.*a step of a timeline/)
   } finally {
-    p.close()
+    await p.close()
   }
 })
