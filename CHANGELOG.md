@@ -30,6 +30,11 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents and plugins
 
+- **`-C <host>:<path>` works on another machine's board over ssh:** `workpad -C mini:~/rg/develop
+  append …` (or `WORKPAD_PROJECT=mini:~/rg/develop`) runs the command with that machine's own
+  workpad, found as a login shell there finds it, and passes standard input, output and the exit
+  code through. A file named with `--file` or `--text-file` is sent as standard input. Images in a
+  message aren't sent yet, and `show` and `url` print the remote's own addresses.
 - **A task list with an ETA isn't stale before it:** a list waiting hours on someone, logged with
   `task log … "waiting for X's review" --eta 4h`, is no longer reminded every 15 minutes until
   then. Past its ETA it is overdue, as before.
