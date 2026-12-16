@@ -141,6 +141,8 @@ for (const [name, engine] of [
         ),
       )
       await scrollTo(page, 'Message two.', 200)
+      // where it is now: WebKit scrolls by whole pixels, so the paragraph is near 200, not on it
+      const reading = await settledTop(page, 'Message two.')
       proj.cli(
         'append',
         '--page',
@@ -155,7 +157,7 @@ for (const [name, engine] of [
           () => document.querySelectorAll('[data-chat=talk] .wp-chat-bubble[data-md] pre').length === 4 || null,
         ),
       )
-      stayed(await settledTop(page, 'Message two.'), 200, 'a message in a chat above the one being read')
+      stayed(await settledTop(page, 'Message two.'), reading!, 'a message in a chat above the one being read')
 
       // the block being read changes below where it is read: items at the end of the list
       await scrollTo(page, 'Item 10.', 300)
