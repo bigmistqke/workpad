@@ -10,14 +10,18 @@
 }
 
 /* the progress line (window.ts `line`), the card's: in the docked window directly under its bar,
-   across the window, as thin as the card's */
+   across the window, as thin as a border, which it stands for (below) */
 .wp-task-window > .wp-toast-bar {
   position: relative;
   inset: auto;
   display: block;
   flex: none;
-  height: 2px;
+  height: 1px;
   border-radius: 0;
+}
+/* it is the rule under the window's bar: the bar has no bottom border of its own over it */
+.wp-task-window:has(> .wp-toast-bar) > .wp-window-bar {
+  border-bottom: 0;
 }
 
 /* a ticked step's "How it went" in the window (window.ts bodyOf): shown, smaller than the step,
@@ -142,6 +146,10 @@ details.wp-task-log > summary {
   }
   & > .wp-task-chat {
     min-height: 12rem;
+  }
+  /* its bar right under the progress line, which is the rule between them: no top border of its own */
+  & > .wp-task-chat .wp-chat-window.wp-window-band {
+    border-top: 0;
   }
 }
 @media (max-width: 1239.98px) {
