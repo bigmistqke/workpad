@@ -9,6 +9,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { alive } from './running.ts'
 
 const CLI = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
 
@@ -109,4 +110,43 @@ test("a project keeps its port across restarts; another starting while it is sto
   sa = await m.serve(a)
   assert.equal(sb.port, bPort)
   assert.equal(sa.port, m.first)
+})
+
+/** Resolves when the process `pid` has ended; fails the test after `ms`. */
+const ended = (what: string, pid: number, ms = 5000) => until(what, () => !alive(pid), ms)
+
+test('a server leaves when its folder is removed (a temporary project, a worktree cleaned up)', async () => {
+  const m = await machine()
+  const a = m.make('a')
+  const sa = await m.serve(a)
+  const { pid } = record(a)
+  assert.ok(sa.port && alive(pid))
+  fs.rmSync(a, { recursive: true, force: true })
+  await ended('the server of the removed folder to leave', pid)
+})
+
+test('the servers a test starts leave when its process is killed, before its cleanup ran', async () => {
+  const m = await machine()
+  const a = m.make('a')
+  // a test's process: it loads test/servers.ts and starts its project's server as a test's command
+  // does (`workpad show` starts it in the background, a process of its own), then waits to be killed
+  const script = `
+    await import(${JSON.stringify(new URL('../test/servers.ts', import.meta.url).href)})
+    const { spawnSync } = await import('node:child_process')
+    const r = spawnSync(process.execPath, [${JSON.stringify(CLI)}, 'show', '/'], { encoding: 'utf8' })
+    if (r.status !== 0) throw new Error(r.stderr)
+    console.log('started')
+    setInterval(() => {}, 1000)
+  `
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script], { cwd: a, env: m.env })
+  let out = ''
+  child.stdout!.on('data', d => (out += d))
+  child.stderr!.on('data', d => (out += d))
+  await until('the test process to start its server', () => out.includes('started') || child.exitCode !== null)
+  assert.equal(child.exitCode, null, out)
+  const { pid } = record(a)
+  assert.ok(alive(pid), 'its server runs')
+  child.kill('SIGKILL')
+  await ended('its server to leave', pid)
+  assert.ok(fs.existsSync(a), 'its folder is still there: no cleanup ran')
 })

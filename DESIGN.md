@@ -2240,3 +2240,8 @@ module in `dist/` sits at another depth than its source.
 - `$WORKPAD_URL` (else, for the shared server, the machine config's `url`):
   where a server is reached when not at `http://localhost:<port>`, recorded
   in its `server.json` (as `url`, beside `port`) for the command line.
+- `$WORKPAD_STOP_WITH=<pid>`: a server started with it leaves when that
+  process ends. The tests set it to their own process
+  (`test/servers.ts`), so a run killed before its cleanup leaves no server
+  behind. A server also leaves when its folder is gone (a project's, or the
+  shared server's state folder).

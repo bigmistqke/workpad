@@ -12,6 +12,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+// a server a command starts (a chat message is checked on one) ends with this process
+import './servers.ts'
 
 export type Ran = { stdout: string; stderr: string; status: number }
 

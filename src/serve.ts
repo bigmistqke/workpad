@@ -70,11 +70,35 @@ export async function start(project: Project): Promise<number> {
     }
     setTimeout(yieldToOther, 1500).unref()
     setInterval(yieldToOther, 30000).unref()
+    leaveWhenGone(project.dir)
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit(0))
     console.log(`workpad: ${project.name} (${project.dir}) at ${serverUrl(null) ?? `http://localhost:${port}`}`)
     return port
   }
   throw new Error(`no free port from ${DEFAULT_PORT} to ${DEFAULT_PORT + 50} that no other project has`)
+}
+
+/**
+ * Leave when there is nothing left to serve: `folder` is gone (a project removed, a worktree cleaned
+ * up, a test's temporary folder), or the process $WORKPAD_STOP_WITH names ended. A server runs in the
+ * background, apart from the command that started it, so nothing else ends it: the tests set
+ * $WORKPAD_STOP_WITH to their own process (test/servers.ts), and a test run that was killed takes its
+ * servers with it. A look every second. The folder is known by its inode: one made again at the same
+ * path (a write that recreates it) is another folder.
+ */
+function leaveWhenGone(folder: string) {
+  const ino = fs.statSync(folder).ino
+  const owner = Number(process.env.WORKPAD_STOP_WITH) || null
+  setInterval(() => {
+    if (fs.statSync(folder, { throwIfNoEntry: false })?.ino !== ino) {
+      console.log(`workpad: ${folder} is gone; stopping`)
+      process.exit(0)
+    }
+    if (owner && !alive(owner)) {
+      console.log(`workpad: process ${owner} ($WORKPAD_STOP_WITH) ended; stopping`)
+      process.exit(0)
+    }
+  }, 1000).unref()
 }
 
 /**
@@ -265,6 +289,7 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
     }
     setTimeout(yieldToOther, 1500).unref()
     setInterval(yieldToOther, 30000).unref()
+    leaveWhenGone(state)
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, () => process.exit(0))
     const origin = url ?? `http://localhost:${port}`
     console.log(`workpad ${VERSION}: the shared server at ${origin}`)
