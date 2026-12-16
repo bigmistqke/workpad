@@ -20,7 +20,7 @@ export const UPDATE = 'task:update'
  * `at` when it was due (the clock the server goes by, which a test sets).
  */
 export const STALE = 'task:stale'
-/** A task list's plan: `{ id, title, description, steps }` (older: `{ id, text }`, markdown). The latest of its page and id is the plan. */
+/** A task list's plan: `{ id, title, description, steps }`. The latest of its page and id is the plan. */
 export const PLAN = 'task:plan'
 /**
  * The server's nudge to the agent that last moved a task list gone past its ETA: `{ id, to, nudge,

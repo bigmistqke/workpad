@@ -119,7 +119,7 @@ export default function task(options: TaskOptions = {}): Plugin {
       },
       [PLAN]: {
         description:
-          "a task list's steps planned (`workpad task new`): `{ id, title, description?, steps }`, `steps` an array of titles; or, for a plan stored by an older workpad, `{ id, text }`, the markdown of a `:::timeline` holding a task list. The latest of its page and id is its plan",
+          "a task list's steps planned (`workpad task new`): `{ id, title, description?, steps }`, `steps` an array of titles. The latest of its page and id is its plan",
       },
       [TICK]: {
         description:

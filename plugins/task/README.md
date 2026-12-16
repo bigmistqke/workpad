@@ -41,26 +41,6 @@ workpad task done goldens faster "all of it faster"
 workpad task failed goldens faster "Docker ran out of disk"
 ```
 
-**A plan in markdown** is no longer taken by `task new`, but the task lists
-planned that way keep reading, rendering and ticking: a task list in a
-`:::timeline`, with a heading and a description above it, stored as a
-`task:plan` event `{ id, text }`. It is turned into the data above where it
-is read from the log: the heading is its title, the text before the timeline
-its description, the items of the timeline its steps (a sub step becomes a
-step of its own, after its parent; a step's own text, a box and what follows
-the timeline are left out). As one was written:
-
-```md
-# Faster tests
-
-:::timeline
-- [ ] Setup in-process
-
-  Commands a test runs go to one host process per file.
-- [ ] The slowest 15
-:::
-```
-
 On its page it is a small card in the corner's stack, like a toast, of two
 lines. The first has its title (its plan's title, else its id) and
 how long ago it moved; the second the count (`2/6`) and the step it is on.
@@ -165,5 +145,11 @@ Steps were once a file, `.workpad/tasks/<id>.md`, edited by `task new
 <id>` and `task tick <id>`: `workpad migrate` lists each, and `--write`
 turns it into a `task:plan` on the page its task list last moved on and a
 `task:tick` for each ticked step, at its `:when` with its reflection, then
-removes it. A task list moved without a plan, before every task list had
+removes it. A plan was once markdown, a task list in a `:::timeline` with
+a heading and a description above it, stored as a `task:plan` event `{ id,
+text }`: `workpad migrate --write` turns it into the data above, the heading
+its title, the text before the timeline its description, the items of the
+timeline its steps (a sub step becomes a step of its own, after its parent;
+a step's own text, a box and what follows the timeline are left out). A
+task list moved without a plan, before every task list had
 one, stays in the log as it was.

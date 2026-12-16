@@ -1,13 +1,10 @@
 // A task list's steps, in the log: its plan is a `task:plan` event on its page, `{ id, title,
-// description, steps }`, the steps as data (PlanData); an older workpad stored `{ id, text }`, the
-// markdown of a plan, which is turned into that data where the plan is read from the log (planOf,
-// with legacy.ts) and nowhere else. Each step ticked is a `task:tick` event `{ id, step, reflection }`,
-// whose time and author are the event's own. The list as it is read is the latest plan with the ticks
+// description, steps }`, the steps as data (PlanData). Each step ticked is a `task:tick` event
+// `{ id, step, reflection }`, whose time and author are the event's own. The list as it is read is the latest plan with the ticks
 // laid over it (taskOf): a step is ticked when a tick has its title, and its count is the ticked
 // steps out of all of them. `workpad task new` appends a plan, `workpad task tick` a tick (index.ts);
 // the window draws the list from windowOf (window.ts).
 import type { WpEvent } from '../../src/define.ts'
-import { planFromMarkdown } from './legacy.ts'
 
 // the event types, in state.ts
 import { PLAN, TICK, UPDATE } from './state.ts'
@@ -71,21 +68,15 @@ export function stepsFromJson(source: string): { plan: PlanData; problems: strin
   return { plan, problems }
 }
 
-/**
- * The plan a `task:plan` event holds, as data: its own when it has `steps`, else (an older workpad)
- * its markdown `text` turned into data (legacy.ts). Null when it is neither. This is where the old
- * shape ends: everything after works on a PlanData.
- */
+/** The plan a `task:plan` event holds, as data; null without `steps`. */
 function planOfEvent(data: Record<string, unknown>): PlanData | null {
-  if (Array.isArray(data.steps)) {
-    const description = typeof data.description === 'string' && data.description.trim() ? data.description.trim() : null
-    return {
-      title: typeof data.title === 'string' ? data.title : '',
-      ...(description ? { description } : {}),
-      steps: data.steps.filter((s): s is string => typeof s === 'string'),
-    }
+  if (!Array.isArray(data.steps)) return null
+  const description = typeof data.description === 'string' && data.description.trim() ? data.description.trim() : null
+  return {
+    title: typeof data.title === 'string' ? data.title : '',
+    ...(description ? { description } : {}),
+    steps: data.steps.filter((s): s is string => typeof s === 'string'),
   }
-  return typeof data.text === 'string' ? planFromMarkdown(data.text) : null
 }
 
 /** The parts a reflection must have, each a line that starts with its name and a colon. */

@@ -1,7 +1,8 @@
-// Plans an older workpad stored: a `task:plan` event `{ id, text }`, the markdown of a plan (a heading,
-// a description, a `:::timeline` holding a task list), and a tasks file (`.workpad/tasks/<id>.md`),
-// the same with its ticks written in. They are read line by line, without the markdown parser, into
-// the data a plan is now (tasks.ts `PlanData`); this is the only place that knows the markdown.
+// Plans an older workpad stored, for `workpad migrate`: a `task:plan` event `{ id, text }`, the
+// markdown of a plan (a heading, a description, a `:::timeline` holding a task list; src/migrate-log.ts),
+// and a tasks file (`.workpad/tasks/<id>.md`, migrate.ts), the same with its ticks written in. They are
+// read line by line, without the markdown parser, into the data a plan is now (tasks.ts `PlanData`);
+// this is the only place that knows the markdown.
 //
 // What the data has no place for is left out: a step's own text under its title, a sub step's
 // level (its steps come after their step, as steps of their own), what follows the timeline, and the

@@ -11,6 +11,8 @@ import { parseLines, rewriteWith } from './events.ts'
 import { CHAT_MESSAGE, FLAG } from './status.ts'
 import { CHAT_NEW, DOCUMENT } from './chat-new.ts'
 import { followMoves } from './moves.ts'
+import { PLAN } from '../plugins/task/state.ts'
+import { planFromMarkdown } from '../plugins/task/legacy.ts'
 
 export interface LogMigration {
   /** a short name, for the summary: `read → flag` */
@@ -119,8 +121,23 @@ const commentThreads: LogMigration = {
   },
 }
 
+/**
+ * A task list's plan stored as markdown (0.23 to 0.27), `task:plan { id, text }`, is the plan as data,
+ * `{ id, title, description?, steps }` (plugins/task/tasks.ts), turned into it by plugins/task/legacy.ts;
+ * the rest of its data kept.
+ */
+const planAsData: LogMigration = {
+  name: 'task:plan → data',
+  description: 'task:plan { id, text }, a plan in markdown, is { id, title, description?, steps }',
+  plan: () => e => {
+    if (e.type !== PLAN || typeof e.data?.text !== 'string' || Array.isArray(e.data.steps)) return e
+    const { text, ...rest } = e.data
+    return { ...e, data: { ...rest, ...planFromMarkdown(text) } }
+  },
+}
+
 /** The log's migrations, in the order they run: each release's at the end. */
-export const LOG_MIGRATIONS: LogMigration[] = [readToFlag, progressToTask, chatNew, commentThreads]
+export const LOG_MIGRATIONS: LogMigration[] = [readToFlag, progressToTask, chatNew, commentThreads, planAsData]
 
 /** The log's events after `migrations`, each event's in a list in its place; with how many each changed. */
 function migrated(events: WpEvent[], migrations: LogMigration[]) {

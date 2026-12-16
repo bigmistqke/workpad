@@ -7,7 +7,7 @@ import type { Command, CommandContext, PluginContext, RouteContext, WpEvent } fr
 import { appendEvent, readEvents } from '../../src/events.ts'
 import task from './index.ts'
 import { migrateTasksFiles } from './migrate.ts'
-import { fromTasksFile } from './legacy.ts'
+import { fromTasksFile, planFromMarkdown } from './legacy.ts'
 import { UPDATE } from './state.ts'
 import {
   PLAN,
@@ -54,6 +54,9 @@ const at = () => '2026-12-07 18:40'
 
 const PLAN_STEPS = ['Baseline', 'Setup in-process', 'Share the host', 'Share the server', 'The slowest 15']
 
+/** PLAN_TEXT's plan as data, as a `task:plan` holds it. */
+const PLAN_DATA = { title: 'Faster tests', description: 'Make the browser suite faster.', steps: PLAN_STEPS }
+
 /** A `task:plan` event of task list `x` on page `p`. */
 const ev = (n: number, data: Record<string, unknown>) =>
   ({
@@ -70,13 +73,9 @@ const ev = (n: number, data: Record<string, unknown>) =>
 const tickEvent = (n: number, step: string) =>
   ({ ...ev(n, { step, reflection: REFLECTION }), type: TICK }) as WpEvent
 
-test('tasks: a plan in markdown, stored by an older workpad, is read as data: its sub steps flattened', () => {
-  const read = (text: string) => planOf([ev(1, { text })], 'p', 'x')!.plan
-  assert.deepEqual(read(PLAN_TEXT), {
-    title: 'Faster tests',
-    description: 'Make the browser suite faster.',
-    steps: ['Baseline', 'Setup in-process', 'Share the host', 'Share the server', 'The slowest 15'],
-  })
+test('tasks: a plan in markdown, stored by an older workpad, is migrated as data: its sub steps flattened', () => {
+  const read = planFromMarkdown
+  assert.deepEqual(read(PLAN_TEXT), PLAN_DATA)
   // no heading: no title, what is before the timeline its description; a plain item is a step too
   assert.deepEqual(read('Intro\n\n:::timeline\n- Plain\n- [x] Box :when[2026-12-07 18:40]\n:::\n\nAfter.\n'), {
     title: '',
@@ -91,12 +90,14 @@ test('tasks: a plan in markdown, stored by an older workpad, is read as data: it
       .steps,
     ['A', 'B'],
   )
-  assert.equal(taskOf([ev(1, { text: PLAN_TEXT })], 'p', 'x')!.title, 'Faster tests')
-  assert.equal(taskOf([ev(1, { text: ':::timeline\n- a\n:::\n' })], 'p', 'x')!.title, null)
+  assert.equal(taskOf([ev(1, PLAN_DATA)], 'p', 'x')!.title, 'Faster tests')
+  assert.equal(taskOf([ev(1, { title: '', steps: ['a'] })], 'p', 'x')!.title, null)
+  // a plan in markdown is read only once migrated
+  assert.equal(planOf([ev(1, { text: PLAN_TEXT })], 'p', 'x'), null)
 })
 
 test('tasks: the steps with their ticks; the count is the ticked out of all, the current step the first open', () => {
-  const task = taskOf([ev(1, { text: PLAN_TEXT }), tickEvent(2, 'Baseline')], 'p', 'x')!
+  const task = taskOf([ev(1, PLAN_DATA), tickEvent(2, 'Baseline')], 'p', 'x')!
   assert.deepEqual(
     task.steps.map(s => [s.title, !!s.tick]),
     [
@@ -116,7 +117,7 @@ test('tasks: the steps with their ticks; the count is the ticked out of all, the
   ])
   assert.equal(task.steps[0]!.tick!.reflection, REFLECTION)
   const all = taskOf(
-    [ev(1, { text: PLAN_TEXT }), ...PLAN_STEPS.map((s, i) => tickEvent(2 + i, s))],
+    [ev(1, PLAN_DATA), ...PLAN_STEPS.map((s, i) => tickEvent(2 + i, s))],
     'p',
     'x',
   )!
@@ -191,11 +192,11 @@ test('tasks: a plan as JSON is {title, description?, steps: string[]}', () => {
   assert.match(problem('{"title":"T","steps":["a"],"status":"pending"}'), /field "status"/)
   assert.match(problem('{"title":"T","steps":["a","A"]}'), /two steps titled "A"/)
 
-  // the latest plan is the plan, as data or as markdown
+  // the latest plan is the plan
   const asData = ev(1, { title: 'T', steps: ['a'] })
   assert.deepEqual(planOf([asData], 'p', 'x')!.plan, { title: 'T', steps: ['a'] })
-  assert.deepEqual(planOf([asData, ev(2, { text: PLAN_TEXT })], 'p', 'x')!.plan.steps.length, 5)
-  assert.equal(taskOf([ev(2, { text: PLAN_TEXT }), asData], 'p', 'x')!.total, 1)
+  assert.deepEqual(planOf([asData, ev(2, PLAN_DATA)], 'p', 'x')!.plan.steps.length, 5)
+  assert.equal(taskOf([ev(2, PLAN_DATA), asData], 'p', 'x')!.total, 1)
 })
 
 test('tasks: a tasks file of an older workpad is a plan and a tick for each ticked step', () => {
@@ -282,9 +283,9 @@ const file = (p: { dir: string }, name: string, text: string) => {
   return f
 }
 
-/** A plan in markdown as an older workpad stored it, `{ id, text }`: `task new` no longer takes one. */
-const seed = (p: { file: string }, text = PLAN_TEXT) =>
-  appendEvent(p.file, { page: 'goldens', type: PLAN, data: { id: 'faster', text } }, 'cli', 'agent-1')
+/** PLAN_DATA planned as task list `faster` on goldens, as `task new` appends it. */
+const seed = (p: { file: string }) =>
+  appendEvent(p.file, { page: 'goldens', type: PLAN, data: { id: 'faster', ...PLAN_DATA } }, 'cli', 'agent-1')
 
 const of = (p: { file: string }, type: string) => readEvents(p.file).filter((e: WpEvent) => e.type === type)
 
@@ -375,7 +376,6 @@ test('task new: steps as JSON go in the plan as data; ticked, shown and re-plann
 test('task new again: a new plan, its ticks carried over by title; refused when it drops one', async () => {
   const p = tempProject()
   {
-    // a plan in markdown, stored by an older workpad
     seed(p)
     await run(p, task().commands!.tick!, ['goldens', 'faster', 'Baseline'], { reflection: file(p, 'r.md', REFLECTION) })
     const plan = (name: string, steps: string[]) => ({ file: file(p, name, JSON.stringify({ title: 'T', steps })) })
@@ -415,7 +415,7 @@ test('task log: its count is the ticked steps; without a plan it is refused', as
       page: 'goldens',
       type: PLAN,
       action: null,
-      data: { id: 'faster', text: PLAN_TEXT },
+      data: { id: 'faster', ...PLAN_DATA },
       from: 'cli',
     }) + '\n',
   )

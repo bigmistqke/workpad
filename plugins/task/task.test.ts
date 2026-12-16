@@ -314,7 +314,7 @@ async function runCommand(
 const plan = (p: ReturnType<typeof tempProject>, id: string, title = 'Probe') =>
   appendEvent(
     p.file,
-    { page: 'goldens', type: PLAN, data: { id, text: `# ${title}\n\n:::timeline\n- [ ] Capture\n- [ ] Check\n:::\n` } },
+    { page: 'goldens', type: PLAN, data: { id, title, steps: ['Capture', 'Check'] } },
     'cli',
     'agent-1',
   )

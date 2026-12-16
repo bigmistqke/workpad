@@ -138,3 +138,54 @@ test("migrateLog: a comment's thread becomes a chat: its birth after it, its rep
   assert.deepEqual(migrateLog(file, true), [], 'run again: nothing to do')
   fs.rmSync(dir, { recursive: true, force: true })
 })
+
+test('migrateLog: a plan in markdown, task:plan { id, text }, becomes the plan as data, once', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-migrate-log-'))
+  const file = path.join(dir, 'events.ndjson')
+  const text = `# Faster tests
+
+Make the browser suite faster.
+
+:::timeline
+- [ ] Baseline
+
+  Time the whole suite on main.
+- [ ] Setup in-process
+  - [ ] Share the host
+- [ ] The slowest 15
+:::
+`
+  const plan = (id: string, data: Record<string, unknown>) => ({
+    id,
+    ts: '2026-01-01T00:00:00.000Z',
+    page: 'p',
+    type: 'task:plan',
+    action: null,
+    data,
+    from: 'cli',
+    by: 'agent-1',
+  })
+  const lines = [
+    plan('m', { id: 'faster', text }),
+    plan('d', { id: 'other', title: 'T', steps: ['a'] }), // already data
+  ]
+  fs.writeFileSync(file, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
+  assert.deepEqual(
+    migrateLog(file, false).map(m => [m.migration.name, m.changes]),
+    [['task:plan → data', 1]],
+  )
+  migrateLog(file, true)
+  const events = readEvents(file)
+  assert.deepEqual(events[0], {
+    ...lines[0],
+    data: {
+      id: 'faster',
+      title: 'Faster tests',
+      description: 'Make the browser suite faster.',
+      steps: ['Baseline', 'Setup in-process', 'Share the host', 'The slowest 15'],
+    },
+  })
+  assert.deepEqual(events[1], lines[1])
+  assert.deepEqual(migrateLog(file, true), [], 'run again: nothing to do')
+  fs.rmSync(dir, { recursive: true, force: true })
+})
