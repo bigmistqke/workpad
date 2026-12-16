@@ -429,3 +429,42 @@ test('listen --unfollowed takes the pages no session follows, in every project o
   await until("c's answer", () => coordinator.output().includes(onC.id))
   assert.ok(receivedBy(c, onC.id))
 })
+
+test("a session's channel moves between two projects of the shared server with `workpad -C <folder> agent ping`", async () => {
+  const m = await machine()
+  const a = m.make('jobs/a')
+  const b = m.make('jobs/b')
+  for (const dir of [a, b])
+    fs.writeFileSync(
+      path.join(dir, '.workpad', 'config.ts'),
+      `import claude from '@bigmistqke/workpad/claude'\nexport default { plugins: [claude()] }\n`,
+    )
+  await serve(m)
+  m.env.CLAUDE_CODE_SESSION_ID = 's1'
+  const ch = m.run(a, 'claude', 'channel')
+  const call = (msg: object) => ch.stdin!.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n')
+  call({ id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {} } })
+  call({ method: 'notifications/initialized' })
+  const pongs = () =>
+    ch
+      .output()
+      .split('\n')
+      .filter(Boolean)
+      .map(l => JSON.parse(l))
+      .filter(msg => msg.params?.meta?.type === 'pong')
+      .map(msg => msg.params.content as string)
+  const channels = async (rel: string) =>
+    (await (await fetch(`http://127.0.0.1:${m.port}/rg/${rel}/api/wp/channels`)).json()) as { session: string; confirmed: boolean }[]
+
+  await until('the channel answers a ping', () => m.runSync(a, 'agent', 'ping').status === 0)
+  const code = (await until('the pong', () => pongs()[0])).match(/`workpad agent ping (\w+)`/)![1]!
+  assert.match(m.runSync(a, 'agent', 'ping', code).stdout, /^confirmed/)
+
+  const moved = m.runSync(a, '-C', b, 'agent', 'ping')
+  assert.equal(moved.status, 0, moved.stdout + moved.stderr)
+  const there = (await until('the pong from b', () => pongs()[1], 20000)).match(/`workpad -C (\S+) agent ping (\w+)`/)!
+  assert.equal(there[1], b)
+  assert.match(m.runSync(a, '-C', b, 'agent', 'ping', there[2]!).stdout, /^confirmed/)
+  assert.deepEqual(await channels('jobs/b'), [{ session: 's1', confirmed: true }])
+  assert.deepEqual(await channels('jobs/a'), [], 'a no longer has it')
+})

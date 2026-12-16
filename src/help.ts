@@ -89,7 +89,13 @@ opencode()). Alone, it says your id and your name.
                        the pong is confirmed (exit 0), or --timeout seconds (120) after the
                        session's turn ended without one (exit 1): then listen. A pong comes only
                        once the turn ends, so it waits while the turn runs, 30 minutes at most;
-                       where its plugin records no turn ends, it counts from the ping.
+                       where its plugin records no turn ends, it counts from the ping. With -C
+                       <folder>, in a session whose channel serves another board (Claude Code's:
+                       the board of the folder it started in): the channel lets go of that board
+                       and moves to the folder's, and its pong names the -C to confirm with. From
+                       the confirm on it hears that board's pages (by --role, from that board's
+                       config), and the turn-end check reads them; \`workpad agent ping\` in its
+                       own folder brings it back.
   --role <role>        with ping: your role from now on, one the config's roles name: what you hear
                        (whose answers your channel brings). Also WORKPAD_ROLE. Without one, a
                        confirmed channel hears every page from the confirm on: what earlier

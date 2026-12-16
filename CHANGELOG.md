@@ -35,6 +35,12 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **A plugin's browser code must build its URLs with `api.url`:** a request for `/api/<name>/…`
   without the project's path no longer finds its project from the page that asked, and goes to
   the overview.
+- **A session's channel can move to another board:** `workpad -C <folder> agent ping [--role <role>]`
+  in a running Claude Code session moves its channel to that folder's board, say a worktree that is
+  a project of its own. The channel lets go of the board it served, its pong names the folder to
+  confirm with, and from the confirm on it brings that board's answers (by the role given, from that
+  board's config). The turn-end check follows it there. `workpad agent ping` in the session's own
+  folder brings it back.
 
 ## 0.28.0
 

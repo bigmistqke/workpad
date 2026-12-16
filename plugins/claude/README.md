@@ -47,7 +47,8 @@ them:
    as it comes). The channel belongs to the project of the
    folder Claude Code started in: a session started in another folder (a
    worktree) gets nothing from this project's pages, and `workpad show`
-   says so (`nothing of yours listens on it here`). `workpad claude doctor` says what
+   says so (`nothing of yours listens on it here`), until the session moves
+   its channel here (below). `workpad claude doctor` says what
    is missing when answers don't arrive.
 
 ## The channel
@@ -102,6 +103,35 @@ SessionStart hook in its `.claude/settings.json` that tells it which
 session it serves (on a resume, Claude Code starts it with an id the
 conversation then leaves) and pings it, silently.
 
+### Moving the channel to another board
+
+A session hears the board of the folder it started in. To hear another
+board instead, say the one of a worktree that is a project of its own, the
+agent runs, in the running session:
+
+```sh
+workpad -C .claude/worktrees/acp agent ping [--role <role>]
+```
+
+The channel lets go of the board it served (its pages are no longer
+listened on, a ping there no longer finds it) and moves to that folder's
+board. Its pong comes into the session as always, naming the folder to
+confirm with (`workpad -C <folder> agent ping <code>`), and the Stop hook
+confirms it as it does any pong. From the confirm on, the channel hears that
+board's pages: what the role given hears there, by that board's config, or
+without one every page. `workpad agent ping` in the session's own folder
+brings it back, confirmed the same way. It works for a folder with a server
+of its own as for one of a shared server's projects. The other folder's
+config must have `claude()` among its plugins (it names the session there),
+or the agent says who it is with `WORKPAD_AGENT`.
+
+The channel and the ping meet in a file of the machine (beside the port
+claims, in the temp folder): each channel registers the folder whose board
+it serves, and a ping on a board where the session has no channel, while
+one of its serves another, leaves it a request to move. The channel then
+runs `workpad -C <folder> claude channel` itself and passes on what that
+pushes.
+
 ### When answers don't arrive
 
 ```sh
@@ -143,4 +173,7 @@ received and then forgot. On a page the session hears only from its
 confirm on (no role: every page), it counts what came after the confirm or
 was handed to it, not what earlier sessions left there. An answer the channel sent that hasn't reached
 the conversation yet (Claude Code holds a channel's message until the turn
-ends) doesn't count: it comes as a turn of its own.
+ends) doesn't count: it comes as a turn of its own. While the channel
+serves another board (`workpad -C <folder> agent ping`), the hooks run as
+that folder's: the turn-end check reads the pages the channel brings, and
+confirms its pong there.

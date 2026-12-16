@@ -18,6 +18,13 @@
 // the page becomes the session's (it listened on it, showed it), that comes too. A page it no
 // longer hears (its role changed) is let go.
 //
+// It serves the board of the folder it was started in, until `workpad -C <folder> agent ping` asks
+// it to serve that folder's (src/channel-moves.ts: it registers which board it serves, and takes a
+// move request there, every round). Then it lets go of its line and its pages here, and runs the
+// channel of that folder as a relay (`workpad -C <folder> claude channel`), passing on what it
+// pushes, its pong naming the -C to confirm with; `workpad agent ping` in its own folder brings it
+// back. The hooks follow it there (index.ts).
+//
 // The session is the one the hooks last recorded for this claude process (session.ts), else
 // `CLAUDE_CODE_SESSION_ID`, read again every round: a resume switches it after start. Problems (a
 // page another wait holds, a hand-out that failed) go to `.workpad/claude/channel.log`;
