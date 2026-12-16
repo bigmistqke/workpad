@@ -2,6 +2,37 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## 0.28.1
+
+### Updating
+
+- Run `workpad migrate --write` in each project. It turns a task list's plan stored as markdown
+  (written by 0.23 to 0.27) into its title and steps, and renames the old `workpad:taken` and
+  `workpad:picked` marks to `workpad:received` and `workpad:handled`. Neither is read any more as
+  it was written: a plan left as markdown shows no steps.
+
+### For readers
+
+- **A docked task list's window has one thin line under its title:** its progress line, instead of a
+  thick grey band of three lines when its chat is open.
+- **A conversation picked on the overview opens at its newest messages:** a link to a chat taller
+  than the window shows its end, with the box to write in, instead of somewhere in the middle of it.
+- **A shared server reached by a `.local` name is looked up once, not every few seconds:** each
+  `workpad` process (an agent's channel above all) keeps the server's address and looks its name up
+  again only when a connection to it fails. A channel that looked the name up about 40 times a
+  minute now does it once, which leaves the machine's mDNS responder (and a container's network
+  helper, such as OrbStack's) alone.
+- **A slow name lookup is no longer "the shared server is not running":** the command waits for
+  the lookup (up to 20 s), and past that says the name is slow to look up, while "not running" is
+  kept for a server that doesn't answer.
+
+### For agents and plugins
+
+- **`workpad task move` is gone;** it only said it is now `workpad task log`.
+- **A plugin's browser code must build its URLs with `api.url`:** a request for `/api/<name>/…`
+  without the project's path no longer finds its project from the page that asked, and goes to
+  the overview.
+
 ## 0.28.0
 
 ### For readers
