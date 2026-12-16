@@ -80,3 +80,15 @@ test('new marker: items of a list only reordered or removed mark nothing', { tim
   ]
   assert.deepEqual(problems(await runPage(edits, start)), [])
 })
+
+test('new marker: a paragraph changed and not seen keeps its mark when a heading moves past it', { timeout: 60000 }, async () => {
+  // fuzz seed 775485, 480px wide: the move morphs the paragraph's content into an element that
+  // showed it already, in a block the update counts as unchanged
+  const edits = [
+    { op: 'insert-block', a: 763, b: 742, text: 'alpha 7', kind: 'p' },
+    { op: 'insert-block', a: 310, b: 175, text: 'lima 9', kind: 'grid' },
+    { op: 'edit-text', a: 404, b: 428, text: 'echo 19', kind: 'h' },
+    { op: 'move-block', a: 600, b: 300, text: 'delta 20', kind: 'h' },
+  ]
+  assert.deepEqual(problems(await runPage(edits, undefined, 480)), [])
+})

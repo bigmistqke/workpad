@@ -61,6 +61,9 @@ What changed for you in each release: as the person reading pages, and as the ag
   longer shrinks to 150px; it takes what the text leaves.
 - **A picture is at most the screen's height,** anywhere on a page.
 - **A sketch is as tall as what it draws,** not 480px with the rest cut off.
+- **A change you haven't seen keeps its new mark when something moves past it:** a paragraph an
+  agent changed could lose its bar when a heading or another block moved past it in the same page,
+  though you never saw the change.
 - **A tab waiting for a page loads it when it's made:** a tab left open on a page that didn't exist
   yet sometimes stayed "Not found", because the page was made under another name (`later-2`).
 - **A page removed by hand is archived, and comes back if it returns:** a page whose file goes

@@ -617,9 +617,13 @@ export function trackUpdate(main: HTMLElement, previous: string[], next: string[
         // less those marked unseen already (one seen, its mark fading, is a seen copy)
         els.length - (seenShowing.get(k) ?? 0) - els.filter(el => [...unseen].some(u => u.contains(el))).length,
       )
-      for (const el of els) {
+      // those in a block that changed first, where content moved to goes; then those in a block
+      // that didn't: content the update moved into an element that showed it already (a paragraph
+      // a heading's move took the place of) is in no block that changed, and is unseen all the same
+      const inChanged = (el: Element) => changed.some(b => b.contains(el))
+      for (const el of [...els.filter(inChanged), ...els.filter(el => !inChanged(el))]) {
         if (room <= 0) break
-        if (el.closest('.wp-new') || !changed.some(b => b.contains(el))) continue
+        if (el.closest('.wp-new')) continue
         markNew(el)
         room--
       }
