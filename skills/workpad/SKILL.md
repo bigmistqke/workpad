@@ -20,7 +20,10 @@ command takes and does (the project's plugins' commands too) and runs
 nothing; `workpad help` lists them all. This skill holds what every page
 needs; the rest is in `workpad docs <topic>`, named where you'd need it.
 Another project's board, without `cd`: `workpad -C <its folder> <command>`
-(or `WORKPAD_PROJECT=<its folder>` in your environment).
+(or `WORKPAD_PROJECT=<its folder>` in your environment). Another machine's
+board: `workpad -C <host>:<path> <command>` (`-C mini:~/rg/develop`) runs it
+there over ssh; a `--file` of yours goes along as standard input, images in
+a message's markdown don't.
 
 ## Writing a page
 

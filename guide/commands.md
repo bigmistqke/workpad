@@ -11,6 +11,13 @@ read from that folder too. `-C` goes before the command, or after it for
 the built-in ones. `WORKPAD_PROJECT=<folder>` in the environment does the
 same, for scripts and spawned agents; `-C` wins over it. A folder that
 isn't there, or isn't in a project, is an error that names it.
+`-C <host>:<path>` (scp's form, `-C mini:~/rg/develop`, `host` as one types
+it after `ssh`) runs the command on that machine's board, by its own
+workpad over `ssh <host>` in a login shell; its output, standard input and
+exit code come back. A file of this machine named with `--file`,
+`--text-file`, `--replace-with`, `--reflection` or fetch's `-d @file` goes
+to it as standard input (one at a time); images a message's markdown names
+are not sent. `show` and `url` print the remote's URLs.
 `workpad <command> --help` (or `workpad help <command>`) says what a
 command takes and does, its options included, and runs nothing; a plugin's
 commands answer it too.

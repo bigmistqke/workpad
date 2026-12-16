@@ -57,7 +57,11 @@ folder of its own (`workpad init` there makes one). So write pages where
 An agent started elsewhere that should work on this board gets
 `WORKPAD_PROJECT=<the project's folder>` in its environment: its commands,
 hooks and channel then use that board. One command does the same with
-`workpad -C <folder> <command>`, which wins over the variable.
+`workpad -C <folder> <command>`, which wins over the variable. Either can
+name another machine's board as `<host>:<path>` (`mini:~/rg/develop`): the
+command runs there over ssh, by that machine's workpad, with a local file
+named by `--file` or `--text-file` sent as its standard input (images in a
+message's markdown aren't sent).
 
 ## Pages someone else writes
 

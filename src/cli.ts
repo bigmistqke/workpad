@@ -189,7 +189,10 @@ Every command works on the project of the current folder: the nearest folder upw
 .workpad/ folder (in a git worktree, its main checkout's, unless it has pages of its own).
 \`workpad -C <folder> <command>\` runs as if started in that folder, as \`git -C\` does: another
 project's board, without cd. \`WORKPAD_PROJECT=<folder>\` does the same for scripts and spawned
-agents; -C wins over it. A project needs no config: .workpad/config.ts only says what differs from
+agents; -C wins over it. \`-C <host>:<path>\` (as scp names a folder: \`-C mini:~/rg/develop\`) runs the
+command on that machine's board, by its own workpad over ssh; a file named with --file or
+--text-file goes to it as standard input, and \`show\` and \`url\` print its URLs.
+A project needs no config: .workpad/config.ts only says what differs from
 the defaults (markdown with the built-in plugins). Each project runs its own server; its port is in .workpad/server.json.
 A project the machine config's entries include (${machineDir()}/config.json) is served by the one shared
 server instead, under its path (/<entry>/<folder>), with an index of every entry at /. It is started
