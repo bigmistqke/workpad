@@ -80,17 +80,31 @@ export function scrollToAnchor(root: ParentNode, onLoad = false) {
     return
   }
   if (!id.trim() || id.startsWith('wp-')) return
-  const find = () => {
+  const anchor = () => {
     const el = document.getElementById(id)
     return el && ofPage(root, el) ? el : null
   }
+  // a chat (`chat:<name>`: a page's block, a form's island) once its window is drawn in it: gone to
+  // before, it is an empty box
+  const find = () => {
+    const el = anchor()
+    return el && id.startsWith('chat:') && !el.closest('.wp-chat-window') && !el.querySelector('.wp-chat-window') ? null : el
+  }
   if (toFound(find(), find)) return
+  let gone = false
   const seen = new MutationObserver(() => {
-    if (toFound(find(), find)) seen.disconnect()
+    if (toFound(find(), find)) {
+      gone = true
+      seen.disconnect()
+    }
   })
   // the page's slots too, which are beside its content
   seen.observe(document.body, { childList: true, subtree: true })
-  setTimeout(() => seen.disconnect(), LATE)
+  setTimeout(() => {
+    seen.disconnect()
+    // a chat whose window didn't come: its block all the same
+    if (!gone) toFound(anchor())
+  }, LATE)
 }
 
 export function scrollToTarget(root: ParentNode, where: string): boolean {
@@ -175,21 +189,69 @@ export function jumpTo(el: HTMLElement) {
   // starts in view
   const atTop = scrollY + target.getBoundingClientRect().top - offset
   // a chat window (or a message in one): its middle in the view's, so the page around it, the
-  // context it talks about, shows too; a tall one goes no further than its target's start
-  const win = target.closest<HTMLElement>('.wp-chat-window')
+  // context it talks about, shows too. A link to a chat (`#chat:notes`) names the block around its
+  // window (a page's chat block, a form's chat island)
+  const win =
+    target.closest<HTMLElement>('.wp-chat-window') ??
+    (target.id.startsWith('chat:') ? target.querySelector<HTMLElement>('.wp-chat-window') : null)
   let top = atTop
   if (win) {
+    const bar = win.querySelector<HTMLElement>(':scope > .wp-window-bar')
+    const whole = !win.contains(target) || target === win || !!bar?.contains(target)
     const room = innerHeight - offset - (document.querySelector<HTMLElement>('#wp-bar')?.getBoundingClientRect().height ?? 0)
     const box = win.getBoundingClientRect()
     if (box.height <= room) top = Math.min(atTop, scrollY + box.top - offset - (room - box.height) / 2)
-    // one taller than the view (a chat of height=auto, the page scrolling its messages): the target's
-    // start at the top, below the chat's bar, which sticks there too
-    else if (target !== win && !win.querySelector(':scope > .wp-window-bar')?.contains(target))
-      top = atTop - (win.querySelector<HTMLElement>(':scope > .wp-window-bar')?.getBoundingClientRect().height ?? 0)
+    // one taller than the view (a chat of height=auto, the page scrolling its messages): a message in
+    // it, its start at the top, below the chat's bar, which sticks there too
+    else if (!whole) top = atTop - (bar?.getBoundingClientRect().height ?? 0)
+    // the chat itself: its end, the newest messages and the box to write in, at the view's bottom,
+    // above the bar
+    else top = scrollY + endOff(win)
+    // and its end kept in view while its messages are still being drawn
+    if (whole) keepEnd(target)
   }
   scrollTo({ top: Math.max(0, top), behavior: 'instant' })
   flash(target)
 }
+
+/** How far below the view's bottom (above the bar) a chat's end is. */
+function endOff(win: HTMLElement) {
+  const bar = document.querySelector<HTMLElement>('#wp-bar')?.getBoundingClientRect()
+  const clear = bar && bar.height ? innerHeight - bar.top + 8 : 0
+  return win.getBoundingClientRect().bottom - innerHeight + clear
+}
+
+/**
+ * A chat gone to whole keeps its end at the view's bottom while it is drawn (its messages come
+ * after its window, which may be drawn again): the page keeps the reader's place by what is in the
+ * middle of the view (page/place.ts), which here is an older message, and the end would go down
+ * with every message drawn above it. For as long as a link waits for what it names, or until the
+ * reader scrolls or types.
+ */
+function keepEnd(block: HTMLElement) {
+  const id = block.id
+  const win = () =>
+    (document.getElementById(id) ?? block).querySelector<HTMLElement>('.wp-chat-window') ??
+    block.closest<HTMLElement>('.wp-chat-window')
+  const align = () => {
+    const w = win()
+    if (!w) return
+    const off = endOff(w)
+    // below the view: up to its bottom; a chat still smaller than the view stays where it was put
+    if (off >= 1) scrollBy({ top: off, behavior: 'instant' })
+  }
+  const seen = new ResizeObserver(align)
+  seen.observe(document.body)
+  const stop = () => {
+    seen.disconnect()
+    for (const type of READER) removeEventListener(type, stop, true)
+  }
+  for (const type of READER) addEventListener(type, stop, { capture: true, passive: true })
+  setTimeout(stop, LATE)
+}
+
+/** What the reader does to move on: the end of a chat gone to is theirs to leave from then on. */
+const READER = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const
 
 /** Lit up a moment, so the eye finds it. */
 function flash(target: HTMLElement) {

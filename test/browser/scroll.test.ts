@@ -1,7 +1,7 @@
 // `workpad scroll`: an agent shows the reader a place on a page they have open.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 
 const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
 const PAGE = `# Scroll\n\n${filler(60, 'Top')}\n\n## The far heading\n\n${filler(60, 'Middle')}\n\n:::details[Closed details]\n${filler(20, 'Inside')}\n\nThe hidden sentence.\n:::\n\n${filler(40, 'Lower')}\n\n:::form{name=far-question}\n:text[Why]{name=why}\n:::\n\n${filler(20, 'End')}\n`
@@ -140,3 +140,44 @@ test(
     assert.deepEqual(errors, [])
   },
 )
+
+test('a link to a chat taller than the view opens it at its end: the newest messages and the box to write in', { timeout: 90000 }, async t => {
+  const proj = await project({
+    pages: {
+      s: `# Long chats\n\n${filler(30, 'Top')}\n\n:::chat{name=long height=auto}\n:::\n\n${filler(30, 'Between')}\n\n:::form{name=asked}\n:button[Yes]\n:::\n\n${filler(30, 'End')}\n`,
+    },
+  })
+  const { browser: b, page, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    await proj.close()
+  })
+  // many messages each, so either chat is much taller than the view once they are drawn
+  for (const chat of ['long', 'asked'])
+    for (let i = 0; i < 30; i++)
+      proj.cli('append', '--page', 's', '--type', 'chat:message', '--data', JSON.stringify({ chat, text: `${chat} message ${i}.\n\n${filler(3, 'Line')}` }))
+  const boxInView = (chat: string) =>
+    page.evaluate(c => {
+      const el = document.getElementById(`chat:${c}`)
+      const box = (el?.closest('.wp-chat-window') ?? el?.querySelector('.wp-chat-window'))?.querySelector('textarea')
+      const r = box?.getBoundingClientRect()
+      return r && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight ? Math.round(r.top) : null
+    }, chat)
+  for (const chat of ['long', 'asked']) {
+    await page.goto(`${proj.url('s')}#chat:${chat}`)
+    await until(`the box of ${chat} in view`, () => boxInView(chat))
+    // and still once every message is drawn, the chat taller than the view
+    await becomes(
+      () =>
+        page.evaluate(c => {
+          const el = document.getElementById(`chat:${c}`)!
+          const win = (el.closest('.wp-chat-window') ?? el.querySelector('.wp-chat-window'))!
+          return win.querySelectorAll('.wp-chat-message').length === 30 && win.getBoundingClientRect().height > innerHeight
+        }, chat),
+      true,
+      `${chat} drawn whole, taller than the view`,
+    )
+    await becomes(async () => (await boxInView(chat)) !== null, true, `the box of ${chat} stays in view`)
+  }
+  assert.deepEqual(errors, [])
+})
