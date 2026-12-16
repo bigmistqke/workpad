@@ -331,7 +331,7 @@ export function refusal(
 /**
  * The agent's messages on a page the reader hasn't read: events from the agent of a type in
  * `messages` (the types for the reader, each with the `data` fields it requires), not flagged
- * `seen` by the reader, not replaced by a later one (`replaces`), with the data their
+ * `seen` by the reader, not replaced by a later one (`replaces`), not quiet (isQuiet), with the data their
  * type requires (one without it shows nowhere on the page, so it waits for nobody). Where on the
  * page a message is drawn is not asked: one whose place on the page is gone is still unread, and the
  * plugin it is of shows it elsewhere.
@@ -340,7 +340,9 @@ export function unreadMessages(events: WpEvent[], messages: ReadonlyMap<string, 
   const read = flagged(events, 'seen')
   const replaced = new Set<string>()
   for (const e of events) if (e.data?.replaces) replaced.add(String(e.data.replaces))
-  return events.filter(e => !fromReader(e) && isMessage(e, messages) && !read.has(e.id) && !replaced.has(e.id))
+  return events.filter(
+    e => !fromReader(e) && isMessage(e, messages) && !isQuiet(e) && !read.has(e.id) && !replaced.has(e.id),
+  )
 }
 
 /**
@@ -550,6 +552,8 @@ export function handledIds(events: WpEvent[]): Set<string> {
       else file(`chat:${e.type.includes('/') ? e.type.slice(0, e.type.lastIndexOf('/')) : e.type}`, e.id)
       continue
     }
+    // a quiet message (a tool call, a status line) answers nothing
+    if (isQuiet(e)) continue
     if (d.replyTo) take(`id:${d.replyTo}`)
     if (typeof d.chat === 'string') take(`chat:${d.chat}`)
   }
@@ -663,7 +667,7 @@ export function forAgentOf(
   }: Pick<StatusInput, 'forAgent' | 'forReader' | 'anchors'> & { received: ReadonlySet<string>; handled: ReadonlySet<string> },
 ): AgentItem[] {
   const answers: AgentItem[] = events
-    .filter(e => fromReader(e) && forAgent(e.type) && !handled.has(e.id))
+    .filter(e => fromReader(e) && forAgent(e.type) && !isQuiet(e) && !handled.has(e.id))
     .map(e => ({
       id: e.id,
       kind: 'answer' as const,
@@ -675,7 +679,9 @@ export function forAgentOf(
   // a chat is what messages share a `chat` name; a form's answer is no message, though a field of
   // the form named `chat` puts a `chat` in its data
   const lastIn = new Map<string, WpEvent>()
-  for (const e of events) if (typeof e.data?.chat === 'string' && isMessage(e, forReader)) lastIn.set(e.data.chat, e)
+  // a quiet message (isQuiet) is no reply: the reader's before it still waits
+  for (const e of events)
+    if (typeof e.data?.chat === 'string' && isMessage(e, forReader) && !isQuiet(e)) lastIn.set(e.data.chat, e)
   const replies: AgentItem[] = [...lastIn]
     .filter(([, e]) => fromReader(e))
     .map(([chat, e]) => ({ id: e.id, kind: 'reply' as const, anchor: `chat:${chat}`, since: e.ts }))
@@ -810,6 +816,14 @@ export const whose = (p: PageStatus, me: string | null, names: Map<string, strin
 
 /** The type of a chat message: `{ chat, text }` (the chat plugin's; the core shows the agent's as small pages). */
 export const CHAT_MESSAGE = 'chat:message'
+
+/**
+ * Is this a quiet chat message (`quiet: true` in its data, `workpad append --quiet`): status, not
+ * prose, such as an agent's tool call or a progress line. It shows in its chat, but is no news to
+ * the reader (never unread, never marked new) and no prompt or reply for an agent (handed to none,
+ * handles nothing, leaves its chat waiting for a reply), as the quiet plugin's content is.
+ */
+export const isQuiet = (e: WpEvent): boolean => e.type === CHAT_MESSAGE && e.data?.quiet === true
 
 /**
  * How to reply to the reader's message, or null when it is no message (a form's answer, an agent's

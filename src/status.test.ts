@@ -17,6 +17,7 @@ import {
   replyTo,
   statusLines,
   unreadMessages,
+  isQuiet,
   subscriptions,
   attentionOf,
   answersFor,
@@ -753,4 +754,36 @@ test("firstAnchors: the first unread message's anchor is its own in the attentio
   })
   // a chat's message: the message itself
   assert.equal(firstAnchors(page({ unread: [msg], attention })).unread, 'message:m1')
+})
+
+test('a quiet chat message (a status line, a tool call) is no news and no reply: not unread, handles nothing, leaves its chat waiting', () => {
+  const ev = (id: string, type: string, ts: string, data: Record<string, unknown>, from?: string): WpEvent =>
+    ({ id, ts, page: 'p', type, action: null, data, ...(from ? { from } : {}) }) as WpEvent
+  const forReader = new Map([['chat:message', ['chat', 'text']]])
+  const status = (events: WpEvent[]) =>
+    projectStatus({
+      pages: [{ id: 'p', file: '/p/p.md', title: 'P', asks: ['pick'] }],
+      events,
+      listeners: () => [],
+      forAgent: type => !type.includes(':') || type === 'chat:message',
+      forReader,
+      anchors: declaredAnchors,
+    }).pages[0]!
+  const asked = ev('m1', 'chat:message', '2026-12-07T10:00:00Z', { chat: 'talk', text: 'why?' })
+  const tool = ev('m2', 'chat:message', '2026-12-07T10:01:00Z', { chat: 'talk', text: 'Read src/a.ts', quiet: true }, 'cli')
+  assert.equal(isQuiet(tool), true)
+  assert.equal(isQuiet(asked), false)
+  assert.deepEqual(unreadMessages([tool], forReader), [], 'never unread')
+  assert.equal(handledIds([asked, tool]).has('m1'), false, 'it answers nothing')
+  const p = status([asked, tool])
+  assert.deepEqual(p.unread, [])
+  assert.deepEqual(chatsToReply(p), ['talk'], 'the chat still waits for a reply')
+  assert.deepEqual(answersFor(p).map(a => a.id), ['m1'])
+  // the reply that follows ends the wait, and is unread as any
+  const reply = ev('m3', 'chat:message', '2026-12-07T10:02:00Z', { chat: 'talk', text: 'because' }, 'cli')
+  const after = status([asked, tool, reply])
+  assert.deepEqual(after.forAgent, [])
+  assert.deepEqual(after.unread.map(e => e.id), ['m3'])
+  // a form's answer with a field named quiet is no quiet message
+  assert.equal(isQuiet(ev('a1', 'pick', '2026-12-07T10:00:00Z', { quiet: true })), false)
 })

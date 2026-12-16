@@ -19,6 +19,7 @@ import {
   UNSUBSCRIBE,
   fromReader,
   handledIds,
+  isQuiet,
   namesOf,
   receivedIds,
   subscriptions,
@@ -598,10 +599,11 @@ export function handOut(
     const me = (id: string | undefined) => !!id && (id === agent || aliases.has(id))
     const own = (e: WpEvent) => me(e.by) || me(e.session)
     const fromOthers = (e: WpEvent) => fromReader(e) || (!readerOnly && !!e.by && !own(e))
-    // of those, the ones for an agent, unless the filter names a type
+    // of those, the ones for an agent, unless the filter names a type; never a quiet chat message
+    // (status.ts isQuiet: a tool call, a status line), which is no prompt, whatever is asked for
     // the pages it is on: a page that moves while it follows is followed on to its new id (moves.ts)
     let on = filter
-    const wanted = (e: WpEvent) => fromOthers(e) && matches(e, on) && (!!on.type || isForAgent(e.type))
+    const wanted = (e: WpEvent) => fromOthers(e) && !isQuiet(e) && matches(e, on) && (!!on.type || isForAgent(e.type))
     // what this identity received before, by id: handed out again, it says so
     let before = new Set<string>()
     // false once enough were handed out

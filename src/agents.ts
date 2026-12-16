@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import type { AgentAnswer, AgentItem, CommandContext, Hearing, PageStatus, WpEvent } from './define.ts'
-import { CHAT_MESSAGE, answersFor, chatsToReply, formOfChat, isAction, pressText, statusLines, toHandle } from './status.ts'
+import { CHAT_MESSAGE, answersFor, chatsToReply, formOfChat, isAction, isQuiet, pressText, statusLines, toHandle } from './status.ts'
 import { read, receivedBy } from './events.ts'
 import { turnStart } from './turns.ts'
 import { isStale, line, running, span } from '../plugins/task/state.ts'
@@ -33,7 +33,7 @@ const PING =
 
 /**
  * The open forms of `page` whose chats talked (its own, or one written in it: formOfChat): a chat
- * message in one (either side's) that `counts` (since the agent's last turn end, within a listen). Its reply may have decided the question,
+ * message in one (either side's, not a quiet one: isQuiet) that `counts` (since the agent's last turn end, within a listen). Its reply may have decided the question,
  * and `--settles` would have closed it; the turn-end reminders mark them (talkedMark).
  */
 export const talkedForms = (events: WpEvent[], page: string, open: string[], counts: (e: WpEvent) => boolean): string[] =>
@@ -42,6 +42,7 @@ export const talkedForms = (events: WpEvent[], page: string, open: string[], cou
       e =>
         e.page === page &&
         e.type === CHAT_MESSAGE &&
+        !isQuiet(e) &&
         typeof e.data?.chat === 'string' &&
         formOfChat(e.data.chat, [name]) === name &&
         counts(e),

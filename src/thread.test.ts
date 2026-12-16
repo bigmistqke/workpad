@@ -70,3 +70,14 @@ test("thread: a form in the agent's chat message, as written there, with its cha
   assert.match(out, /value=b\}   ← chosen/)
   assert.match(out, /chat talk:\n  agent/)
 })
+
+test('thread: a quiet message in the chat says so in its header', () => {
+  const events = [
+    ev('m1', 'chat:message', { chat: 'logger', text: 'which one?' }, undefined, '2026-11-26T14:20:00Z'),
+    ev('m2', 'chat:message', { chat: 'logger', text: 'Read package.json', quiet: true }, 'cli', '2026-11-26T14:21:00Z'),
+    ev('m3', 'chat:message', { chat: 'logger', text: 'the node one' }, 'cli', '2026-11-26T14:22:00Z'),
+  ]
+  const out = thread('m1', events, PAGE)
+  assert.match(out, /agent 2026-11-26 14:21 \(quiet\):\n    Read package\.json/)
+  assert.match(out, /agent 2026-11-26 14:22:\n    the node one/)
+})

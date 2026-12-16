@@ -68,6 +68,8 @@ interface Message {
   sending?: boolean
   /** the agent's message as it is in the log: it shows as a small page (Api.message) */
   event?: WpEvent
+  /** status, not prose (`quiet: true`, src/status.ts isQuiet): no answer to the reader's message */
+  quiet?: boolean
   /** the reader's message: where it went, said under it (see `messages`) */
   delivery?: Delivery
   /** when the server logged it (the event's `ts`); none while it is still being sent */
@@ -140,13 +142,15 @@ function Chat(props: ChatProps) {
         text: String(e.data.text ?? ''),
         sending: !!e.sending,
         event: agent ? e : undefined,
+        ...(e.data.quiet === true && { quiet: true }),
         at: e.sending ? undefined : new Date(e.ts),
       })
     }
     // Where the reader's messages went, said quietly under the one it is about: their latest, while
     // the agent hasn't answered after it (an answer says it all), and any no agent received for long
     const delivery = wp.delivery()
-    const lastAgent = out.findLastIndex(m => m.from === 'agent')
+    // (a quiet message of the agent's, a tool call or a status line, is no answer)
+    const lastAgent = out.findLastIndex(m => m.from === 'agent' && !m.quiet)
     const lastOwn = out.findLastIndex(m => m.from === 'you' && !m.sending)
     // where a new day starts, from the message before it: a divider there names the day
     const starts = dayStarts(out.map(m => m.at ?? null))
@@ -879,13 +883,15 @@ function Bubble(props: { text: string; event?: WpEvent }) {
   // the agent edited it (`workpad edit`: the same message, new text): the page marks it new until
   // the reader has seen it, as a changed block on the page. Compared with the text it showed, not
   // `defer`: the effect runs again as what it reads settles after mount, with the same text, and
-  // that is no edit (it marked every message new, the reader's own too)
+  // that is no edit (it marked every message new, the reader's own too). A quiet message (a tool
+  // call, a status line: src/status.ts isQuiet) is no news: edited, it isn't marked
   let el: HTMLElement | undefined
   let shown: string | undefined
   createEffect(
     () => props.text,
     text => {
-      if (shown !== undefined && text !== shown) el?.dispatchEvent(new CustomEvent('wp-changed', { bubbles: true }))
+      if (shown !== undefined && text !== shown && props.event?.data.quiet !== true)
+        el?.dispatchEvent(new CustomEvent('wp-changed', { bubbles: true }))
       shown = text
     },
   )

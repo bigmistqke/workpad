@@ -10,7 +10,7 @@ import type { CommandContext, WpEvent } from './define.ts'
 import { appendEvent, forAgent, handOut, readEvents, receive, SUBSCRIBE } from './events.ts'
 import { hearing, ROLE } from './roles.ts'
 import { projectStatus } from './status.ts'
-import { backlogText, stopReminder } from './agents.ts'
+import { backlogText, stopReminder, talkedForms } from './agents.ts'
 
 const folders: string[] = []
 after(() => {
@@ -192,4 +192,23 @@ test("the new session's turn-end check names only what it was handed, not what t
   const forB = await stopReminder(ctx, 'B')
   assert.match(forB!.reason, /On your workpad page x: 1 answer no agent received/)
   assert.doesNotMatch(forB!.reason, /comment/, 'the old comment is not B’s')
+})
+
+test('a quiet message of the agent’s is no reply: the turn-end check still asks for one in its chat', async () => {
+  const { log, ctx } = board()
+  appendEvent(log, { page: 'x', type: SUBSCRIBE, data: { own: true } }, 'cli', 'A')
+  const message = appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'talk', text: 'why?' } })
+  receive(log, message, 'A')
+  appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'talk', text: 'Read src/a.ts', quiet: true } }, 'cli', 'A')
+  const left = await stopReminder(ctx, 'A')
+  assert.match(left!.reason, /reply in the chat talk/)
+  appendEvent(log, { page: 'x', type: 'chat:message', data: { chat: 'talk', text: 'because' } }, 'cli', 'A')
+  assert.doesNotMatch((await stopReminder(ctx, 'A'))?.reason ?? '', /chat talk/, 'a reply ends it')
+})
+
+test('a quiet message in a form’s chat is no talk about it: the reminder doesn’t mark the form', () => {
+  const quiet = { id: 'q', ts: '2026-12-07T10:00:00Z', page: 'x', type: 'chat:message', action: null, data: { chat: 'pick', text: 'Read a.ts', quiet: true }, from: 'cli' } as WpEvent
+  const said = { ...quiet, id: 's', data: { chat: 'pick', text: 'Pino it is' } } as WpEvent
+  assert.deepEqual(talkedForms([quiet], 'x', ['pick'], () => true), [])
+  assert.deepEqual(talkedForms([quiet, said], 'x', ['pick'], () => true), ['pick'])
 })

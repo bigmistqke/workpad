@@ -387,3 +387,25 @@ test('Hearing.since: a subscription through the channel, on the page, above it o
   assert.equal(hearing(readEvents(log)).since('a', 'design/x'), null, 'made or listened on by name: all of it')
   assert.equal(hearing(readEvents(log)).since('b', 'design'), null, 'another agent')
 })
+
+test('a quiet chat message is handed to no agent, not even to a listen that asks for chat messages by name', async () => {
+  const log = tempLog()
+  const chat = forAgent(new Set(['chat:message']))
+  const say = (text: string, quiet?: boolean, from?: 'cli') =>
+    appendEvent(log, { page: 'p', type: 'chat:message', data: { chat: 'c', text, ...(quiet ? { quiet } : {}) } }, from, from && 'worker')
+  say('Read src/a.ts', true, 'cli')
+  const theirs = say('done', false, 'cli')
+  say('a status line of the reader’s side', true)
+  const asked = say('why?')
+  const ids = async (filter = {}) => (await backlog(log, filter, { agent: 'lead', forAgent: chat, mark: false })).map(e => e.id)
+  assert.deepEqual(await ids(), [theirs.id, asked.id])
+  assert.deepEqual(await ids({ type: 'chat:message' }), [theirs.id, asked.id])
+  // following: one that comes later is passed over too
+  const got: string[] = []
+  const done = handOut(log, {}, e => got.push(e.id), { agent: 'lead', forAgent: chat, mark: false, count: 3, ...FAST })
+  await sleep(20)
+  say('Edited src/a.ts', true, 'cli')
+  const next = say('and now?')
+  assert.equal(await done, 3)
+  assert.deepEqual(got, [theirs.id, asked.id, next.id])
+})

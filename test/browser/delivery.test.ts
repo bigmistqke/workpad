@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { START, becomes, browser, onTheClock, project, until } from './project.ts'
+import { START, becomes, browser, onTheClock, project, still, until } from './project.ts'
 
 const PAGE = `# Delivery
 
@@ -104,6 +104,13 @@ test(
     })
     assert.equal(marked.status, 200)
     await until('the chat says handled', async () => (await chatLine.textContent()) === 'handled' || null)
+    // a quiet message of the agent's (a tool call, a status line) is no answer: the line stays
+    const tool = proj.logged(
+      proj.cli('append', '--page', 'q', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'talk', text: 'Read q.md' }), '--quiet'),
+    )
+    await page.waitForSelector(`[data-wp-message="${tool.id}"]`, { state: 'attached' })
+    await still()
+    await becomes(() => chatLine.textContent(), 'handled', 'the line stays after a quiet message')
     // and once the agent answers in the chat, the answer says it all: no line
     proj.cli(
       'append',

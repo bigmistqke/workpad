@@ -4,7 +4,7 @@
 // under its heading (its options, the chosen ones marked), the answers given to it, and its chat, in
 // order. For an action's press: where it was pressed and the action as written there. Read from the page's markdown and the log, so it needs no server.
 import type { WpEvent } from './define.ts'
-import { fromReader, isAction, isQuestionName, placeText } from './status.ts'
+import { fromReader, isAction, isQuestionName, isQuiet, placeText } from './status.ts'
 import { actionSource, chatForms, formSource } from './pages/markdown.ts'
 
 const who = (e: WpEvent) => (fromReader(e) ? 'reader' : 'agent')
@@ -105,7 +105,7 @@ export function thread(id: string, events: WpEvent[], source: string): string {
     out.push('', answers.length > 1 ? 'answers:' : 'answer:')
     for (const a of answers) out.push(`  ${when(a)}${a.id === id ? ' (this one)' : ''}: ${said(a)}`)
   }
-  // the chat, a correction in place of what it replaced
+  // the chat, a correction in place of what it replaced, a quiet message (a tool call, a status line) said so
   const messages = events.filter(e => e.type === 'chat:message' && e.data?.chat === chat)
   const replaced = new Set(
     messages
@@ -117,7 +117,10 @@ export function thread(id: string, events: WpEvent[], source: string): string {
   if (shown.length) {
     out.push('', `chat ${chat}:`)
     for (const m of shown)
-      out.push(`  ${who(m)} ${when(m)}${m.id === id ? ' (this one)' : ''}:`, indent(indent(String(m.data?.text ?? ''))))
+      out.push(
+        `  ${who(m)} ${when(m)}${isQuiet(m) ? ' (quiet)' : ''}${m.id === id ? ' (this one)' : ''}:`,
+        indent(indent(String(m.data?.text ?? ''))),
+      )
   }
   return out.join('\n')
 }
