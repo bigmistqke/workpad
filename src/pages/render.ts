@@ -367,7 +367,7 @@ function documentFolders(docs: Doc[], dir: string, base: string, urlFor: (abs: s
     const abs = path.join(dir, f)
     const name = path.posix.basename(f)
     const { title, mtime } = byFile.get(f)!
-    return html`<li data-wp-row>
+    return html`<li data-wp-row data-wp-base="${base}">
       <a href="${urlFor(abs) ?? `${base}/-/${f}`}">${title}</a>
       <span class="wp-meta">${title !== name && html`<code>${name}</code>`}<span class="wp-meta-line">edited ${time(mtime)}</span></span>
     </li>`
@@ -415,7 +415,7 @@ function documentsOf(
     // a file without a heading goes by its name, and the line under it says the folder it is in
     const name = path.posix.basename(f)
     const where = title === name ? path.posix.dirname(f) : f
-    return html`<li data-wp-row data-order="${i}" data-updated="${mtime}" data-title="${title.toLowerCase()}">
+    return html`<li data-wp-row data-wp-base="${ctx.base ?? ''}" data-order="${i}" data-updated="${mtime}" data-title="${title.toLowerCase()}">
       <a class="wp-board-title" href="${ctx.urlFor(abs) ?? `${ctx.base ?? ''}/-/${f}`}">${title}</a>
       <span class="wp-board-meta"
         >${where !== '.' && html`<code>${where === f ? f : `${where}/`}</code>`}<span class="wp-board-when">edited ${time(mtime)}</span></span
@@ -513,7 +513,7 @@ function labelChip(label: string) {
  * where projects mix; what waits on it at the top right, a pill for each kind (waitingPills). data-wp-row: the window clips what is beside it, so a mark of new goes on the row's own edge.
  */
 function card(c: Card<BoardProject>, withProject: boolean) {
-  return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}" data-wp-row>
+  return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}" data-wp-row data-wp-base="${c.project.base}">
     <span class="wp-board-heading"><a class="wp-board-title" href="${c.page.url}">${c.page.title}</a></span>
     ${marks(c)}
     <span class="wp-board-meta"
@@ -570,7 +570,7 @@ function emptyColumn(projects: BoardProject[]) {
       <span class="wp-window-state" data-wp-quiet>${projects.length === 1 ? '1 project' : `${projects.length} projects`}</span>
     </summary>
     <ul class="wp-board-cards">
-      ${projects.map(p => html`<li data-wp-row><a href="${p.base}/" title="${p.error ?? p.dir}">${p.label}</a></li>`)}
+      ${projects.map(p => html`<li data-wp-row data-wp-base="${p.base}"><a href="${p.base}/" title="${p.error ?? p.dir}">${p.label}</a></li>`)}
     </ul>
   </details>`
 }
@@ -619,7 +619,7 @@ function board(projects: BoardProject[], now: number, chats: Html | string = '',
   // a project with documents and no pages: its column holds its files, listed when the fold opens
   // (board.ts in the page asks /api/wp/files for them)
   const docsColumn = (p: BoardProject) =>
-    html`<section class="wp-board-column wp-window wp-board-docs">
+    html`<section class="wp-board-column wp-window wp-board-docs" data-wp-base="${p.base}">
       ${columnBar(html`<a href="${p.base}/">${p.label}</a>`, 'no pages', { note: p.dir.replace(os.homedir(), '~') })}
       <details class="wp-documents wp-folded-documents" data-wp-files="${p.base}">
         <summary>Files <span class="wp-meta"></span></summary>
@@ -894,7 +894,7 @@ export function createRender(
         if (page.projects) {
           // no heading: the page's top bar names it, and the board starts right under that bar
           const chats = page.projects.flatMap(p =>
-            p.chats.map(c => ({ ...c, project: page.projects!.length > 1 ? p.label : undefined })),
+            p.chats.map(c => ({ ...c, base: p.base, project: page.projects!.length > 1 ? p.label : undefined })),
           )
           // the chats are a column of the board, beside the pages, in either view
           // the project's documents are a column of the state view, after its pages (the project

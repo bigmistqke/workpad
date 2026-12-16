@@ -1826,6 +1826,12 @@ input.wp-board-search::placeholder {
     opacity: 1;
   }
 }
+/* the path's token is no label: no hue of its own, plain as the search's frame */
+.wp-board-token[data-wp-token='in'] {
+  color: var(--text);
+  background: var(--surface);
+  border: var(--hairline) solid var(--border);
+}
 /* Labels ▾: framed as the search is, as high as it */
 .wp-label-menu-button {
   box-sizing: border-box;

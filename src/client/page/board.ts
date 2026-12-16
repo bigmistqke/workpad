@@ -27,13 +27,17 @@ export function applyBoard(view: View = (document.documentElement.dataset.wpBoar
 // label pressed in Labels ▾ narrows them to the pages with that label (nothing else has one); it
 // shows in the search as a token, `label:` and its name, its × taking it off. Typed in the search,
 // `label:<name>` and a space or Enter is the same as pressing it; Backspace in the empty field takes
-// it off.
+// it off. Likewise `in:<path>`, the address's `?in=`: only what is in the projects at that path
+// or under it (by whole folders: `rg/jobs` has `/rg/jobs/x`, not `/rg/jobsx`), as the server sends
+// a reader there from a path that holds projects (src/hub.ts); any path is taken, in use or not.
 // Columns left empty go; folds with a match open while it lasts. The query is the address's `?q=`,
 // the label its `?label=`, and they live here, not in what a live update writes again, so they are
 // applied again after each.
 
 let query = new URLSearchParams(location.search).get('q') ?? ''
 let label = new URLSearchParams(location.search).get('label') ?? ''
+const slashless = (path: string) => path.replace(/^\/+|\/+$/g, '')
+let within = slashless(new URLSearchParams(location.search).get('in') ?? '')
 
 const ITEMS =
   '.wp-board-card, .wp-folded-documents .wp-index li, .wp-board-empty li, .wp-convos .wp-convo, .wp-documents > .wp-board-cards > li'
@@ -47,7 +51,12 @@ export function applySearch() {
   const hit = (text: string) => words.every(w => text.includes(w))
   const labelled = (item: Element) =>
     !label || [...item.querySelectorAll<HTMLElement>('[data-wp-label]')].some(c => c.dataset.wpLabel === label)
-  const narrowed = words.length > 0 || label !== ''
+  // a row (or a column) is in a project at `within`'s path or under it; the base it was drawn with says which
+  const inside = (el: HTMLElement) => {
+    const base = el.dataset.wpBase
+    return !within || (base != null && (base === `/${within}` || base.startsWith(`/${within}/`)))
+  }
+  const narrowed = words.length > 0 || label !== '' || within !== ''
   for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-wp-filter]'))
     b.setAttribute('aria-pressed', String(b.dataset.wpFilter === label))
   drawToken()
@@ -63,7 +72,7 @@ export function applySearch() {
       const whole = words.length > 0 && hit(head)
       let shown = 0
       for (const item of col.querySelectorAll<HTMLElement>(ITEMS)) {
-        const show = labelled(item) && (!words.length || whole || hit(`${item.textContent ?? ''} ${head}`.toLowerCase()))
+        const show = inside(item) && labelled(item) && (!words.length || whole || hit(`${item.textContent ?? ''} ${head}`.toLowerCase()))
         item.hidden = !show
         if (show) shown++
       }
@@ -81,7 +90,9 @@ export function applySearch() {
           delete d.dataset.wpSearchOpened
         }
       }
-      col.hidden = narrowed && shown === 0 && (label !== '' || !whole)
+      // a project's files column, its files not listed yet, stays while it is in
+      const unlisted = col.dataset.wpBase != null && inside(col) && label === '' && !words.length
+      col.hidden = narrowed && shown === 0 && (label !== '' || !whole) && !unlisted
       if (!col.hidden) columns++
     }
     board.dataset.wpMatches = String(columns)
@@ -92,26 +103,35 @@ export function applySearch() {
 }
 
 /**
- * The label that filters as a token in the search, or none: drawn by the browser (data-wp-drawn),
- * so a live update keeps it; coloured as the label's chip, its hue the one the server gave Labels ▾.
+ * What filters, as tokens in the search: the label, and the path (`in:`). Drawn by the browser
+ * (data-wp-drawn), so a live update keeps them; the label coloured as its chip, its hue the one the
+ * server gave Labels ▾.
  */
 function drawToken() {
   const box = document.querySelector<HTMLElement>('.wp-board-tokens')
   if (!box) return
-  let token = box.querySelector<HTMLElement>('.wp-board-token')
-  if (!label) return token?.remove()
-  if (!token) {
-    token = document.createElement('span')
-    token.className = 'wp-label wp-board-token'
-    token.setAttribute('data-wp-drawn', '')
-    token.innerHTML = '<span class="wp-board-token-key">label:</span><span></span><button type="button" data-wp-unfilter>×</button>'
-    box.append(token)
+  const draw = (kind: 'label' | 'in', value: string, unfilter: string) => {
+    let token = box.querySelector<HTMLElement>(`.wp-board-token[data-wp-token="${kind}"]`)
+    if (!value) return token?.remove()
+    if (!token) {
+      token = document.createElement('span')
+      token.className = 'wp-label wp-board-token'
+      token.dataset.wpToken = kind
+      token.setAttribute('data-wp-drawn', '')
+      token.innerHTML = `<span class="wp-board-token-key">${kind}:</span><span></span><button type="button" data-wp-unfilter${kind === 'in' ? '="in"' : ''}>×</button>`
+      box.append(token)
+    }
+    token.children[1]!.textContent = value
+    token.querySelector('button')!.setAttribute('aria-label', unfilter)
+    return token
   }
-  token.children[1]!.textContent = label
-  token.querySelector('button')!.setAttribute('aria-label', `Show all pages, not only those labelled ${label}`)
-  const hue = labelButton(label)?.style.getPropertyValue('--wp-label-hue')
-  if (hue) token.style.setProperty('--wp-label-hue', hue)
-  else token.style.removeProperty('--wp-label-hue')
+  const labelToken = draw('label', label, `Show all pages, not only those labelled ${label}`)
+  if (labelToken) {
+    const hue = labelButton(label)?.style.getPropertyValue('--wp-label-hue')
+    if (hue) labelToken.style.setProperty('--wp-label-hue', hue)
+    else labelToken.style.removeProperty('--wp-label-hue')
+  }
+  draw('in', within, `Show all projects, not only those in ${within}`)
 }
 
 /** Labels ▾'s menu under its button, their right edges lined up. */
@@ -130,6 +150,13 @@ const labelButton = (l: string) =>
 function setLabel(l: string) {
   label = l
   setView({ label: l || null })
+  applySearch()
+}
+
+/** Show only what is in the projects at `path` or under it (all with ''), said in the address's `?in=`. */
+function setIn(path: string) {
+  within = slashless(path)
+  setView({ in: within || null })
   applySearch()
 }
 
@@ -160,17 +187,23 @@ function trackSearch() {
     } else if ((e.key === 'Enter' || e.key === ' ') && e.target === input) {
       // `label:<name>` just typed, of a label in use: its token, the words around it kept
       const at = input.selectionStart ?? input.value.length
-      const typed = /(^|\s)label:(\S+)$/.exec(input.value.slice(0, at))
-      if (!typed || !labelButton(typed[2]!)) return
+      const head = input.value.slice(0, at)
+      const typedIn = /(^|\s)in:(\S+)$/.exec(head)
+      const typed = typedIn ?? /(^|\s)label:(\S+)$/.exec(head)
+      if (!typed || (!typedIn && !labelButton(typed[2]!))) return
       e.preventDefault()
       const from = typed.index + typed[1]!.length
       input.value = input.value.slice(0, from) + input.value.slice(at)
       input.setSelectionRange(from, from)
       query = input.value
       setView({ q: query || null })
-      setLabel(typed[2]!)
-    } else if (e.key === 'Backspace' && e.target === input && input.value === '' && label) {
-      setLabel('')
+      if (typedIn) setIn(typed[2]!)
+      else setLabel(typed[2]!)
+    } else if (e.key === 'Backspace' && e.target === input && input.value === '' && (label || within)) {
+      // the last token drawn goes first
+      const last = document.querySelector('.wp-board-tokens')?.lastElementChild as HTMLElement | null
+      if (last?.dataset.wpToken === 'in') setIn('')
+      else setLabel('')
     }
   })
   // a click in the search's frame (not on its token's ×): the cursor to the field
@@ -186,7 +219,8 @@ export function trackBoard() {
   document.addEventListener('click', e => {
     const chip = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wp-filter]')
     if (chip) setLabel(chip.dataset.wpFilter === label ? '' : chip.dataset.wpFilter!)
-    if ((e.target as Element).closest?.('button[data-wp-unfilter]')) setLabel('')
+    const unfilter = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wp-unfilter]')
+    if (unfilter) unfilter.dataset.wpUnfilter === 'in' ? setIn('') : setLabel('')
   })
   // Labels ▾'s menu opens under its button
   document.addEventListener(

@@ -9,12 +9,12 @@ import type { IndexChat } from '../define.ts'
 
 
 /** A chat, and the project it is in where projects mix (the shared server's overview). */
-type Row = IndexChat & { project?: string }
+type Row = IndexChat & { project?: string; base?: string }
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`)
 
 function row(c: Row) {
-  return html`<li class="wp-convo" data-wp-row data-page="${c.page}" data-chat="${c.chat}">
+  return html`<li class="wp-convo" data-wp-row data-wp-base="${c.base ?? ''}" data-page="${c.page}" data-chat="${c.chat}">
     <a class="wp-board-title wp-convo-where" href="${c.url}">${c.title}</a>
     <span class="wp-convo-side"
       >${c.project && html`<span class="wp-board-project">${c.project}</span>`}<time data-ts="${c.ts}"></time>${c.unread >
