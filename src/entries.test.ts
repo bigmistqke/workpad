@@ -13,7 +13,10 @@ import {
   matchesEntries,
   readMachineConfig,
   serverUrl,
+  sshRemote,
+  type IncludeEntry,
   type MachineConfig,
+  type SshEntry,
 } from './entries.ts'
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-entries-')))
@@ -195,6 +198,41 @@ test('the machine config is checked', () => {
   assert.throws(() => readMachineConfig(dir), /list of globs/)
 })
 
+test('an ssh entry: checked, one kind per entry, and left out of discovery', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-machine-'))
+  after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const write = (config: unknown) => fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(config))
+  write({ port: 4777, entries: { mini: { ssh: 'mini', port: 4779 }, rg: { ssh: 'mini:~/rg/develop', port: 4780 } } })
+  const read = readMachineConfig(dir)!
+  assert.deepEqual(read.entries, { mini: { ssh: 'mini', port: 4779 }, rg: { ssh: 'mini:~/rg/develop', port: 4780 } })
+  assert.deepEqual(sshRemote(read.entries.mini as SshEntry), { host: 'mini', path: null })
+  assert.deepEqual(sshRemote(read.entries.rg as SshEntry), { host: 'mini', path: '~/rg/develop' })
+  write({ entries: { mini: { ssh: 'mini', include: ['~/x'], port: 4779 } } })
+  assert.throws(() => readMachineConfig(dir), /entries\.mini has include and ssh: an entry has one of include, ssh or url/)
+  write({ entries: { mini: { url: 'https://ci.example' } } })
+  assert.throws(() => readMachineConfig(dir), /entries\.mini\.url: an entry reached over HTTP isn't served yet/)
+  write({ entries: { mini: { ssh: 'mini' } } })
+  assert.throws(() => readMachineConfig(dir), /entries\.mini\.port must be a port number/)
+  write({ port: 4800, entries: { mini: { ssh: 'mini', port: 4800 } } })
+  assert.throws(() => readMachineConfig(dir), /entries\.mini\.port 4800 is the shared server's own/)
+  write({ entries: { a: { ssh: 'mini', port: 4779 }, b: { ssh: 'other', port: 4779 } } })
+  assert.throws(() => readMachineConfig(dir), /entries\.b\.port 4779 is entries\.a's too/)
+  write({ entries: { mini: { ssh: '-oProxyCommand=x', port: 4779 } } })
+  assert.throws(() => readMachineConfig(dir), /entries\.mini\.ssh must be a machine/)
+  write({ entries: { mini: { ssh: 'mini', port: 4779, files: false } } })
+  assert.throws(() => readMachineConfig(dir), /an ssh entry has ssh and port only, not files/)
+
+  folder('rg/develop')
+  const mixed: MachineConfig = { entries: { rg: { include: ['~/rg/develop'] }, mini: { ssh: 'mini', port: 4779 } } }
+  assert.deepEqual(
+    discover(mixed, { home }).map(p => p.base),
+    ['/rg/develop'],
+  )
+  assert.equal(matchesEntries(mixed, path.join(home, 'rg/develop'), { home }), 'rg')
+  assert.deepEqual(entryFolders(mixed, { home }), [path.join(home, 'rg/develop')])
+  assert.ok(![...entryWatches(mixed, { home }).values()].some(names => names.has('mini')))
+})
+
 test("an entry's files: checked, and carried to each of its projects; left out, it isn't there", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-machine-'))
   after(() => fs.rmSync(dir, { recursive: true, force: true }))
@@ -205,7 +243,7 @@ test("an entry's files: checked, and carried to each of its projects; left out, 
   write('no')
   assert.throws(() => readMachineConfig(dir), /entries\.rg\.files must be true, false or/)
   write({ exclude: ['**/dist'] })
-  assert.deepEqual(readMachineConfig(dir)!.entries.rg!.files, { exclude: ['**/dist'] })
+  assert.deepEqual((readMachineConfig(dir)!.entries.rg as IncludeEntry).files, { exclude: ['**/dist'] })
   write({ include: 'docs' })
   assert.throws(() => readMachineConfig(dir), /entries\.rg\.files\.include must be a list of globs/)
   const some = discover({ entries: { rg: { include: ['~/rg/develop'], files: { exclude: ['dist'] } } } }, { home })

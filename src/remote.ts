@@ -20,13 +20,22 @@ export interface Remote {
  * so that a local folder with a colon in its name still works. On Windows a drive (`C:\`) is local.
  */
 export function remoteAddress(given: string, cwd: string): Remote | null {
+  const remote = parseRemote(given)
+  if (!remote || isDir(path.resolve(cwd, given))) return null
+  return remote
+}
+
+/**
+ * `host:path` as written, whatever is on this disk: the host before the first colon, without a
+ * slash, the folder after it; null for anything else. On Windows a drive (`C:\`) is no host.
+ */
+export function parseRemote(given: string): Remote | null {
   const colon = given.indexOf(':')
   if (colon <= 0) return null
   const host = given.slice(0, colon)
   // a host never starts with -: ssh would take it as an option
   if (host.includes('/') || host.startsWith('-')) return null
   if (process.platform === 'win32' && /^[a-z]$/i.test(host)) return null
-  if (isDir(path.resolve(cwd, given))) return null
   return { host, path: given.slice(colon + 1) }
 }
 
@@ -46,7 +55,7 @@ const quote = (word: string) => (/^[\w./:@%+=,-]+$/.test(word) ? word : `'${word
  * to expand into its home folder (`mini:~/rg/develop`); no folder at all is the home folder, as
  * `host:` is for scp.
  */
-function folderWord(folder: string): string {
+export function folderWord(folder: string): string {
   if (!folder) return '.'
   const home = /^(~[\w.-]*)(\/.*)?$/.exec(folder)
   if (home) return home[1]! + (home[2] ? quote(home[2]) : '')
