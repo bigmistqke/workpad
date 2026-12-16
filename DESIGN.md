@@ -224,11 +224,16 @@ config only says what the server serves, and so what boxes it may be given
   still writes `/api/…` itself reaches its project anyway: a request for
   `/api/` or `/_/` outside every project goes to the project of the page in
   its `Referer`.
-- **Projects come and go.** Globs could match folders anywhere below their
-  wildcards, and watching all of them would cost more than looking: the
-  server runs discovery again every 1.5 s (a few folder listings), and at
-  once when a command asks for a project it doesn't have (`/api/wp/health?rescan`,
-  for a worktree made a moment ago). A project that goes has its server closed.
+- **Projects come and go.** The server runs discovery again when a folder
+  whose listing can add or remove a project changes: it watches, without
+  recursing, the folders an include's wildcards walk through and the
+  folders it matches (for `.workpad/`), and the machine config
+  (`entryWatches` in `src/entries.ts`). Looking every 1.5 s instead, with
+  180 folders followed on a container's mount, kept the mount busy at
+  rest. It also looks every 30 s, for a mount whose watches hear nothing
+  and for folders below a `**`, and at once when a command asks for a
+  project it doesn't have (`/api/wp/health?rescan`, for a worktree made a
+  moment ago). A project that goes has its server closed.
 - **The overview at `/`** is where the reader starts: every project's pages,
   as columns side by side that scroll sideways, the page as wide as the
   window, laid out like a kanban board (but nothing is dragged). It is a

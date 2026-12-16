@@ -7,6 +7,7 @@ import path from 'node:path'
 import {
   discover,
   entryFolders,
+  entryWatches,
   followEntries,
   listenHost,
   matchesEntries,
@@ -101,6 +102,82 @@ test('a folder appearing, or going, is seen on the next look', async () => {
   f.rescan()
   assert.equal(seen.length, n)
   f.stop()
+})
+
+test('the folders watched for projects: those the wildcards walk through, and those they match', () => {
+  folder('repos/a/worktrees/one')
+  folder('repos/a/worktrees/two', false)
+  folder('repos/b')
+  const watched = entryWatches(
+    { entries: { r: { include: ['~/repos/*/worktrees/*', '~/missing/jobs/*', '~/deep/**'] } } },
+    { home },
+  )
+  const at = (rel: string) => [...(watched.get(rel ? path.join(home, rel) : home) ?? [])].toSorted()
+  // the home folder for the includes' first folders (`missing` through it, as it is not there)
+  assert.deepEqual(at(''), ['deep', 'missing', 'repos'])
+  assert.deepEqual(at('repos'), ['*'])
+  assert.deepEqual(at('repos/a'), ['worktrees'])
+  assert.deepEqual(at('repos/b'), ['worktrees'])
+  assert.deepEqual(at('repos/a/worktrees'), ['*'])
+  // a matched folder: for its .workpad/ coming or going, a project or not
+  assert.deepEqual(at('repos/a/worktrees/one'), ['.workpad'])
+  assert.deepEqual(at('repos/a/worktrees/two'), ['.workpad'])
+  assert.equal(watched.has(path.join(home, 'repos/b/worktrees')), false)
+  // excluded folders are not followed
+  const config2 = { entries: { r: { include: ['~/rg/worksite/archive/*'], exclude: ['~/rg/worksite/archive/**'] } } }
+  assert.equal(entryWatches(config2, { home }).has(path.join(home, 'rg/worksite/archive/old')), false)
+})
+
+test('a folder appearing where an include looks is seen without being told', async () => {
+  const seen: string[][] = []
+  const f = followEntries(
+    () => config,
+    projects => seen.push(projects.map(p => p.base)),
+    { home, interval: 60_000 },
+  )
+  const until = async (what: string, check: () => boolean) => {
+    for (let i = 0; i < 200 && !check(); i++) await new Promise(r => setTimeout(r, 25))
+    assert.ok(check(), what)
+  }
+  const has = (base: string) => !!seen.at(-1)?.includes(base)
+  try {
+    // a new job folder, a project at once
+    const job = folder('rg/worksite/jobs/watched-job')
+    await until('the new job', () => has('/rg/jobs/watched-job'))
+    // a worktree first without .workpad/, then with it
+    const wt = folder('rg/develop/.claude/worktrees/later', false)
+    await new Promise(r => setTimeout(r, 300))
+    assert.ok(!has('/rg/worktrees/later'))
+    fs.mkdirSync(path.join(wt, '.workpad'))
+    await until('the worktree once it has a .workpad/', () => has('/rg/worktrees/later'))
+    fs.rmSync(job, { recursive: true })
+    await until('the job gone', () => !has('/rg/jobs/watched-job'))
+    fs.rmSync(wt, { recursive: true })
+    await until('the worktree gone', () => !has('/rg/worktrees/later'))
+  } finally {
+    f.stop()
+  }
+})
+
+test('a change to the machine config is seen without being told', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-machine-'))
+  after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const file = path.join(dir, 'config.json')
+  fs.writeFileSync(file, JSON.stringify({ entries: { rg: { include: ['~/rg/develop'] } } }))
+  const seen: string[][] = []
+  const f = followEntries(
+    () => readMachineConfig(dir),
+    projects => seen.push(projects.map(p => p.base)),
+    { home, interval: 60_000, files: [file] },
+  )
+  try {
+    assert.deepEqual(seen.at(-1), ['/rg/develop'])
+    fs.writeFileSync(file, JSON.stringify({ entries: { rg: { include: ['~/rg/worksite/jobs/*'] } } }))
+    for (let i = 0; i < 200 && seen.at(-1)?.[0] === '/rg/develop'; i++) await new Promise(r => setTimeout(r, 25))
+    assert.ok(seen.at(-1)!.includes('/rg/jobs/2026-11-19-solid-port'))
+  } finally {
+    f.stop()
+  }
 })
 
 test('the machine config is checked', () => {

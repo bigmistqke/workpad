@@ -32,7 +32,14 @@ import path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { project as projectAt, type Project } from './config.ts'
-import { followEntries, machineDir, readMachineConfig, stateDir, type EntryProject } from './entries.ts'
+import {
+  followEntries,
+  machineConfigFile,
+  machineDir,
+  readMachineConfig,
+  stateDir,
+  type EntryProject,
+} from './entries.ts'
 import { compareVersions, VERSION } from './package.ts'
 import { API_LISTS, createServer, type ApiList, type WorkpadServer } from './server.ts'
 import type { LiveEvent } from './state.ts'
@@ -47,7 +54,7 @@ export interface HubOptions {
   state?: string
   /** what `~` means in the globs (tests) */
   home?: string
-  /** how often to look for projects coming and going, in ms */
+  /** how often to look for projects coming and going besides on a change (see followEntries), in ms */
   interval?: number
   /** a newer workpad asked this one to make way (POST /api/wp/shutdown) */
   onShutdown?: () => void
@@ -239,7 +246,7 @@ export function createHub({
       return config
     },
     sync,
-    { interval, home },
+    { interval, home, files: [machineConfigFile(dir)] },
   )
 
   /** The project a path is under: the longest base that is the path or a folder above it. */

@@ -298,27 +298,153 @@ export function matchesEntries(config: MachineConfig, dir: string, { home = os.h
   return null
 }
 
+const isDir = (dir: string) => {
+  try {
+    return fs.statSync(dir).isDirectory()
+  } catch {
+    return false
+  }
+}
+
 /**
- * Follow the entries' projects: `onChange` gets the projects each time the set changes. Watching
- * globs over the disk in general would mean watching every folder they could match, so it looks
- * again every `interval` ms (cheap: a few folder listings), and at once when told (`rescan`).
+ * The folders whose listing can add or remove a project of the machine config's entries, each with
+ * the names in it that matter (globs, as the include has them there). For `~/rg/<x>/worktrees/<y>`,
+ * <x> and <y> each a `*`: the home folder (`rg`), `~/rg` (`*`), each `~/rg/<x>` (`worktrees`), each
+ * `~/rg/<x>/worktrees` (`*`);
+ * and each folder the include matches (`.workpad`: a folder becomes a project, or stops being one).
+ * The first folder an include names that is not there is followed through the nearest one above it
+ * that is. Folders below a `**` are not followed: any folder could match it (followEntries' slow look
+ * finds those). Excluded folders are left out. `home`: what `~` means (for tests).
+ */
+export function entryWatches(config: MachineConfig, { home = os.homedir() }: { home?: string } = {}) {
+  const out = new Map<string, Set<string>>()
+  const add = (dir: string, name: string) => {
+    if (!out.has(dir)) out.set(dir, new Set())
+    out.get(dir)!.add(name)
+  }
+  for (const { include, exclude = [] } of Object.values(config.entries)) {
+    const excludes = exclude.map(g => expandHome(g, home))
+    for (const glob of include.map(g => expandHome(g, home))) {
+      const parts = glob.split('/')
+      const first = parts.findIndex(isGlobPart)
+      // the include's plain start: watched from the folder above it, or the nearest one there
+      const literal = (first < 0 ? parts : parts.slice(0, first)).join('/') || '/'
+      let at = literal
+      while (!isDir(path.posix.dirname(at)) && path.posix.dirname(at) !== at) at = path.posix.dirname(at)
+      if (at !== '/') add(path.posix.dirname(at), path.posix.basename(at))
+      if (!isDir(literal)) continue
+      // the folders at each level the wildcards walk through, down to the ones the include matches
+      let level = [literal]
+      for (let i = first < 0 ? parts.length : first; i < parts.length && level.length; i++) {
+        const part = parts[i]!
+        const next: string[] = []
+        for (const dir of level) {
+          if (excluded(dir, excludes)) continue
+          add(dir, part)
+          if (part === '**') continue
+          if (!isGlobPart(part)) {
+            if (isDir(path.posix.join(dir, part))) next.push(path.posix.join(dir, part))
+            continue
+          }
+          let names: fs.Dirent[]
+          try {
+            names = fs.readdirSync(dir, { withFileTypes: true })
+          } catch {
+            continue
+          }
+          for (const ent of names) {
+            const child = path.posix.join(dir, ent.name)
+            if (path.posix.matchesGlob(ent.name, part) && (ent.isDirectory() || (ent.isSymbolicLink() && isDir(child))))
+              next.push(child)
+          }
+        }
+        level = next
+      }
+      for (const dir of level) if (!excluded(dir, excludes)) add(dir, '.workpad')
+    }
+  }
+  return out
+}
+
+/**
+ * Follow the entries' projects: `onChange` gets the projects each time the set changes. It looks
+ * again when a folder whose listing can add or remove one changes (entryWatches: a watch per folder,
+ * not recursive), or one of `files` (the machine config), a moment after, once for several; and at
+ * once when told (`rescan`). And every `interval` ms anyway, for a file system whose watches hear
+ * nothing (some containers' mounts) and for what the watches don't follow (below a `**`).
  */
 export function followEntries(
   read: () => MachineConfig | null,
   onChange: (projects: EntryProject[]) => void,
-  { interval = 1500, home }: { interval?: number; home?: string } = {},
+  { interval = 30_000, home, files = [] }: { interval?: number; home?: string; files?: string[] } = {},
 ) {
   let last = ''
   let current: EntryProject[] = []
+  let stopped = false
+  // a watcher per folder followed, and the names in it that matter (see entryWatches)
+  const watchers = new Map<string, { watcher: fs.FSWatcher; names: Set<string> }>()
+  let soon: ReturnType<typeof setTimeout> | undefined
+  const later = () => {
+    if (soon || stopped) return
+    soon = setTimeout(() => {
+      soon = undefined
+      rescan()
+    }, 100)
+    soon.unref()
+  }
+  const unwatch = (dir: string) => {
+    watchers.get(dir)?.watcher.close()
+    watchers.delete(dir)
+  }
+  /** Watch these folders (and only these), each for changes to the names given. */
+  const follow = (wanted: Map<string, Set<string>>) => {
+    for (const dir of [...watchers.keys()]) if (!wanted.has(dir)) unwatch(dir)
+    for (const [dir, names] of wanted) {
+      const had = watchers.get(dir)
+      if (had) {
+        had.names = names
+        continue
+      }
+      try {
+        const entry = { names, watcher: null as unknown as fs.FSWatcher }
+        entry.watcher = fs.watch(dir, { persistent: false }, (_evt, name) => {
+          const n = name?.toString()
+          if (!n || [...entry.names].some(g => g === '**' || g === n || path.posix.matchesGlob(n, g))) later()
+        })
+        // a folder that goes: looked at again, which drops its watch
+        entry.watcher.on('error', () => {
+          unwatch(dir)
+          later()
+        })
+        watchers.set(dir, entry)
+      } catch {
+        /* gone meanwhile: the next look drops it */
+      }
+    }
+  }
+  const watchFiles = () => {
+    const wanted = new Map<string, Set<string>>()
+    for (const file of files) {
+      const dir = path.dirname(path.resolve(file))
+      if (!wanted.has(dir)) wanted.set(dir, new Set())
+      wanted.get(dir)!.add(path.basename(file))
+    }
+    return wanted
+  }
   const rescan = () => {
+    if (stopped) return current
     let projects: EntryProject[] = []
+    let config: MachineConfig | null
     try {
-      const config = read()
+      config = read()
       projects = config ? discover(config, { home }) : []
     } catch (err) {
       console.error(`workpad: entries: ${(err as Error).message}`)
       return current
     }
+    const wanted = config ? entryWatches(config, { home }) : new Map<string, Set<string>>()
+    for (const [dir, names] of watchFiles()) wanted.set(dir, new Set([...(wanted.get(dir) ?? []), ...names]))
+    follow(wanted)
     const key = JSON.stringify(projects)
     if (key !== last) {
       last = key
@@ -330,7 +456,16 @@ export function followEntries(
   rescan()
   const timer = setInterval(rescan, interval)
   timer.unref()
-  return { rescan, projects: () => current, stop: () => clearInterval(timer) }
+  return {
+    rescan,
+    projects: () => current,
+    stop: () => {
+      stopped = true
+      clearInterval(timer)
+      clearTimeout(soon)
+      for (const dir of [...watchers.keys()]) unwatch(dir)
+    },
+  }
 }
 
 /**
