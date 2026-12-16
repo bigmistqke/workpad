@@ -78,6 +78,31 @@ test('each project is served under its path, its URLs starting with it', async (
   assert.equal(bare.headers.get('location'), '/rg/develop/')
 })
 
+test('a path above projects, and no project itself, goes to the overview narrowed to it', async () => {
+  const at = (p: string) => fetch(`${base}${p}`, { redirect: 'manual' })
+  for (const p of ['/rg/', '/rg']) {
+    const res = await at(p)
+    assert.equal(res.status, 302, p)
+    assert.equal(res.headers.get('location'), '/?in=rg', p)
+  }
+  // the other query parameters stay
+  const labelled = await at('/rg/worktrees/?label=todo')
+  assert.equal(labelled.status, 302)
+  assert.equal(labelled.headers.get('location'), '/?in=rg/worktrees&label=todo')
+  // a project's own path is its own: its base without the slash goes to its folder, as before
+  const project = await at('/rg/develop')
+  assert.equal(project.headers.get('location'), '/rg/develop/')
+  assert.equal((await at('/rg/develop/')).status, 200)
+  // a path with no project under it, a part of a name, the API is the overview's as before (a path it has no page for answers 404)
+  assert.equal((await at('/zzz/')).status, 404, '/zzz/')
+  assert.equal((await at('/r/')).status, 404, '/r/')
+  assert.equal((await at('/rg/dev')).status, 404, '/rg/dev')
+  assert.equal((await at('/api/wp/health')).status, 200)
+  assert.equal((await at('/')).status, 200)
+  // only a page is sent on: not a write to it
+  assert.notEqual((await fetch(`${base}/rg/`, { method: 'POST', redirect: 'manual' })).status, 302)
+})
+
 test("the overview at /: every project's pages as columns, by state and by project, projects without pages folded", async () => {
   const empty = project('rg/develop/.claude/worktrees/bare', {})
   hub.rescan()

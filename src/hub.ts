@@ -364,6 +364,21 @@ export function createHub({
         res.writeHead(302, { location: `${s.base}/${url.search}` })
         return void res.end()
       }
+      // a path above projects, with no project of its own (/rg/jobs/): the overview, narrowed to
+      // what is under it (board.ts reads `?in=`)
+      const above = p.replace(/^\/+|\/+$/g, '')
+      if (
+        !s &&
+        above &&
+        req.method === 'GET' &&
+        !/^\/(api|_)(\/|$)/.test(p) &&
+        [...served.values()].some(x => x.base.startsWith(`/${above}/`))
+      ) {
+        const query = new URLSearchParams({ in: above })
+        for (const [k, v] of url.searchParams) if (k !== 'in') query.append(k, v)
+        res.writeHead(302, { location: `/?${query.toString().replace(/%2F/gi, '/')}` })
+        return void res.end()
+      }
       return route(req, p, url).handle(req, res)
     } catch (err) {
       console.error(err)
