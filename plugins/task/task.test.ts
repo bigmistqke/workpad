@@ -123,7 +123,17 @@ test('task: each is its latest update; one moved after it ended runs again', () 
   assert.equal(again.get(keyOf('goldens', 'probe'))!.started, at(20))
 })
 
-test('task: stale after 15 min without an update, whatever its ETA; never once ended', () => {
+test('task: an ETA holds it from going stale until then; past it, it is overdue', () => {
+  const wait = taskListsOf([update(0, { id: 'w', n: null, total: null, note: 'waiting for a review', state: 'running', eta: 4 * 3600 })]).get(
+    keyOf('goldens', 'w'),
+  )!
+  assert.equal(isStale(wait, T0 + 15 * MINUTE), false, 'before its ETA')
+  assert.equal(isStale(wait, T0 + 239 * MINUTE), false)
+  assert.deepEqual(nudgesDue([update(0, { id: 'w', n: null, total: null, note: 'x', state: 'running', eta: 4 * 3600 })], T0 + 60 * MINUTE), [])
+  assert.equal(isOverdue(wait, T0 + 241 * MINUTE), true)
+})
+
+test('task: stale after 15 min without an update; never once ended', () => {
   const p = taskListsOf([update(0, { id: 'p', n: 1, total: 10, note: 'x', state: 'running', eta: 300 })]).get(
     keyOf('goldens', 'p'),
   )!

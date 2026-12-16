@@ -216,9 +216,10 @@ export function running(events: WpEvent[]): TaskList[] {
     .sort((a, b) => b.ts.localeCompare(a.ts) || at(b) - at(a))
 }
 
-/** Is it stale at `now`: running, and without an update for `after`? */
+/** Is it stale at `now`: running, without an update for `after`, and not before its ETA (an agent
+ * waiting hours on someone says so with `--eta`)? */
 export function isStale(p: TaskList, now: number, after = STALE_AFTER): boolean {
-  return p.state === 'running' && now - Date.parse(p.ts) >= after
+  return p.state === 'running' && now - Date.parse(p.ts) >= after && !(p.due != null && now < p.due)
 }
 
 /** Is it overdue at `now`: running, and past its ETA? */

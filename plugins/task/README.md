@@ -131,7 +131,10 @@ toast's corner shows when it is due (`ETA 10:42`); once past it, how far
 over, in orange. The
 server then nudges the agent with `task:overdue` instead of `task:stale`:
 one nudge per task list at most every 15 minutes, overdue when it is past
-its ETA, else stale. `task tick` takes no `--eta`.
+its ETA, else stale. Before its ETA a task list is never stale: a list
+waiting hours on someone (a review, a colleague) says so with
+`task log … "waiting for X's review" --eta 4h` and stays quiet until then.
+`task tick` takes no `--eta`.
 
 The times are the plugin's options, in milliseconds, in the config:
 `task({ staleAfter, nudgeEvery, checkEvery })`, imported from
