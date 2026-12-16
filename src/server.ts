@@ -1565,6 +1565,8 @@ export function createServer(
       for (const name of new Set([...seen, ...now]))
         if (seen.has(name) !== now.has(name)) fileChanged(relPath(path.join(folder, name)))
     }
+    // a page with events whose file went before the watch was there: looked for, as a change would
+    gone.changed('.workpad/pages')
   }
   catchUps.add(catchUp)
 
