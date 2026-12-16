@@ -392,12 +392,25 @@ export function followEntries(
     }, 100)
     soon.unref()
   }
+  // a watch added can drop what the others hadn't told yet (on macOS a process's watches share one
+  // stream of the system's file events, started afresh: see catchUps in server.ts), and hears nothing
+  // of what changed just before it began: looked at again a moment after, twice
+  let catchUps: ReturnType<typeof setTimeout>[] = []
+  const catchUp = () => {
+    for (const t of catchUps) clearTimeout(t)
+    catchUps = [150, 600].map(ms => {
+      const t = setTimeout(rescan, ms)
+      t.unref()
+      return t
+    })
+  }
   const unwatch = (dir: string) => {
     watchers.get(dir)?.watcher.close()
     watchers.delete(dir)
   }
   /** Watch these folders (and only these), each for changes to the names given. */
   const follow = (wanted: Map<string, Set<string>>) => {
+    let added = false
     for (const dir of [...watchers.keys()]) if (!wanted.has(dir)) unwatch(dir)
     for (const [dir, names] of wanted) {
       const had = watchers.get(dir)
@@ -417,10 +430,12 @@ export function followEntries(
           later()
         })
         watchers.set(dir, entry)
+        added = true
       } catch {
         /* gone meanwhile: the next look drops it */
       }
     }
+    if (added) catchUp()
   }
   const watchFiles = () => {
     const wanted = new Map<string, Set<string>>()
@@ -463,6 +478,7 @@ export function followEntries(
       stopped = true
       clearInterval(timer)
       clearTimeout(soon)
+      for (const t of catchUps) clearTimeout(t)
       for (const dir of [...watchers.keys()]) unwatch(dir)
     },
   }
