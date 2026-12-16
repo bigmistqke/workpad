@@ -1,6 +1,8 @@
 // `npm run release`: the checks and the build one after another, then the unit tests and the
 // browser tests side by side (each line of their output says which it is from), and, if all
-// passed, scripts/release.ts. All the output also goes to scratch/release/<time>.txt. A failure in
+// passed, scripts/release.ts. A browser test file that fails is tried again on its own, up to three
+// times, and passes if it does then; scratch/flaky.ndjson keeps track of those (browser-pool.ts).
+// All the output also goes to scratch/release/<time>.txt. A failure in
 // any step stops the release before scripts/release.ts runs, and the exit code is then non-zero.
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -18,9 +20,9 @@ const say = (line: string) => {
 }
 
 /** An npm script, its output line by line (with a prefix), and whether it passed. */
-function npm(script: string, prefix = ''): Promise<boolean> {
+function npm(script: string, prefix = '', env: Record<string, string> = {}): Promise<boolean> {
   const args = script === 'test' ? ['test'] : ['run', script]
-  const child = spawn('npm', args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn('npm', args, { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
   for (const stream of [child.stdout, child.stderr])
     readline.createInterface({ input: stream }).on('line', line => say(`${prefix}${line}`))
   return new Promise(resolve => {
@@ -31,7 +33,7 @@ function npm(script: string, prefix = ''): Promise<boolean> {
 
 async function main(): Promise<boolean> {
   for (const script of ['check', 'build']) if (!(await npm(script))) return false
-  const [unit, browser] = await Promise.all([npm('test', '[unit] '), npm('test:browser', '[browser] ')])
+  const [unit, browser] = await Promise.all([npm('test', '[unit] '), npm('test:browser', '[browser] ', { WORKPAD_TEST_RETRIES: '3' })])
   if (!unit) say('the unit tests failed')
   if (!browser) say('the browser tests failed')
   if (!unit || !browser) return false

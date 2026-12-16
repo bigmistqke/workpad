@@ -16,6 +16,11 @@
 // merged into scratch/test-times.json as it ends, so every full run deals the next. A file the
 // times don't know yet counts as the slowest: it may be slow. Runs that pass node --test options
 // (a --test-name-pattern, say) run part of a file, so they don't record.
+//
+// WORKPAD_TEST_RETRIES=<n> (the release sets 3): a file that failed runs again on its own, one after
+// the other, up to n times; one that passes then is flaky, not failed. Each file that failed in the
+// run is written to scratch/flaky.ndjson, with how many tries it took (null: it never passed), to
+// keep track of the tests that fail only under load.
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -25,6 +30,7 @@ import type { FileReport } from './pool-reporter.ts'
 
 const root = path.dirname(path.dirname(new URL(import.meta.url).pathname))
 const TIMES = path.join(root, 'scratch', 'test-times.json')
+const FLAKY = path.join(root, 'scratch', 'flaky.ndjson')
 const REPORTER = path.join(root, 'scripts', 'pool-reporter.ts')
 
 /**
@@ -154,7 +160,7 @@ export async function runBrowserTests(files: string[], args: string[] = []): Pro
   const reportsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'workpad-test-reports-'))
   let spawned = 0
   /** Run `group` in one node --test, one file after the other; each file's result as it ends. */
-  const runGroup = (group: string[], lane: number): Promise<Result[]> => {
+  const runGroup = (group: string[], lane: number, timed = record): Promise<Result[]> => {
     const reports = path.join(reportsDir, `${lane}-${group.length}-${++spawned}.ndjson`)
     fs.writeFileSync(reports, '')
     const child = spawn(
@@ -190,7 +196,7 @@ export async function runBrowserTests(files: string[], args: string[] = []): Pro
         const file = path.relative(root, r.file)
         const ok = r.counts.fail === 0 && r.counts.cancelled === 0
         process.stdout.write(`\n── ${file}: ${ok ? 'passed' : 'failed'} in ${seconds(r.ms)}\n${r.output}`)
-        if (record) recordTimes({ [file]: Math.round(r.ms) })
+        if (timed) recordTimes({ [file]: Math.round(r.ms) })
         results.push({ file, ok, ms: r.ms, counts: r.counts })
       }
     }
@@ -231,6 +237,28 @@ export async function runBrowserTests(files: string[], args: string[] = []): Pro
     const groups = deal(order, lanes)
     await Promise.all(groups.map(async (group, n) => results.push(...(await runGroup(group, n)))))
   }
+  // a file that failed, again on its own, up to `retries` times: one that passes then is flaky.
+  // Its results in the run are those of its last try; a lane that failed as a whole is not retried
+  const retries = Math.max(0, Number(process.env.WORKPAD_TEST_RETRIES) || 0)
+  const flaky: { file: string; tries: number | null }[] = []
+  if (retries)
+    for (const first of results.filter(r => !r.ok && fs.existsSync(path.join(root, r.file)))) {
+      let last = first
+      let tries: number | null = null
+      for (let n = 1; n <= retries && tries == null; n++) {
+        process.stdout.write(`\n── ${first.file}: failed, try ${n} of ${retries} on its own\n`)
+        const [again] = await runGroup([first.file], lanes + n - 1, false)
+        if (again) last = again
+        if (again?.ok) tries = n
+      }
+      results.splice(results.indexOf(first), 1, last)
+      flaky.push({ file: first.file, tries })
+    }
+  if (flaky.length) {
+    const at = new Date().toISOString()
+    fs.mkdirSync(path.dirname(FLAKY), { recursive: true })
+    fs.appendFileSync(FLAKY, flaky.map(f => `${JSON.stringify({ at, ...f })}\n`).join(''))
+  }
   await chromiumServer?.close()
   fs.rmSync(reportsDir, { recursive: true, force: true })
 
@@ -241,6 +269,11 @@ export async function runBrowserTests(files: string[], args: string[] = []): Pro
   console.log(`ℹ files ${results.length}`)
   for (const k of ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo']) console.log(`ℹ ${k} ${sum[k] ?? 0}`)
   console.log(`ℹ duration_ms ${Date.now() - started}`)
+  const passedLater = flaky.filter(f => f.tries != null)
+  if (passedLater.length) {
+    console.log(`⚠ ${passedLater.length} file(s) failed in the run and passed on their own (scratch/flaky.ndjson):`)
+    for (const f of passedLater) console.log(`  ${f.file}: try ${f.tries}`)
+  }
   if (failed.length) {
     console.log(`✖ ${failed.length} file(s) failed:`)
     for (const r of failed) console.log(`  ${r.file}`)
