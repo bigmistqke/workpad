@@ -89,6 +89,7 @@ import { line as taskLine, running as runningTasks } from '../plugins/task/state
 import { keepLocalImages, withImagePaths } from '../plugins/chat/uploads.ts'
 import { giveStdin, readStdin } from './stdin.ts'
 import { timer } from './timers.ts'
+import { remoteAddress, runRemote, type Remote } from './remote.ts'
 import type { CheckedPage, CommandContext, Listener, PageStatus, Plugin, WpEvent } from './define.ts'
 
 /** The command line program (bin/workpad.ts) for this build: the server and its waits start it again. */
@@ -210,6 +211,16 @@ in a project lists the commands, \`workpad docs <plugin>\` its routes.`
       leadingC = argv[0].slice(2)
       argv = argv.slice(1)
     }
+    /**
+     * Run the command on another machine's board (`-C mini:~/rg/develop`, src/remote.ts), by its
+     * own workpad with the rest of the arguments, and exit as it did: nothing is looked up here.
+     */
+    const runThere = async (remote: Remote, rest: string[]): Promise<never> =>
+      exit(await runRemote(remote, rest, { stdout: io.stdout, stderr: io.stderr, stdin: io.stdin }))
+    // a -C before the command hands off before anything else, --version and --help too: the
+    // remote's answer them
+    const leadingRemote = leadingC === undefined ? null : remoteAddress(leadingC, process.cwd())
+    if (leadingRemote) await runThere(leadingRemote, argv)
     const [first, ...rest] = argv
     // `workpad --version` (or -v): which workpad runs, and nothing else (a linked checkout and an
     // installed one look alike otherwise)
@@ -220,10 +231,12 @@ in a project lists the commands, \`workpad docs <plugin>\` its routes.`
     // `workpad --help` and `-h`, where a command goes, ask for the help as `workpad help` does
     const cmd = first === '--help' || first === '-h' ? 'help' : first
     // a plugin's command parses its own arguments, and fetch takes curl's
-    const { values: opts, positionals } =
+    const parsed =
       cmd && (!BUILTIN_COMMANDS.has(cmd) || cmd === 'fetch')
-        ? { values: {}, positionals: [] }
+        ? { values: {}, positionals: [], tokens: [] }
         : parseArgs({
+            // where each option is (a -C after the command, below)
+            tokens: true,
             // `append --settles` without names takes none: the form whose chat the message is in
             args:
               cmd === 'append'
@@ -277,6 +290,18 @@ in a project lists the commands, \`workpad docs <plugin>\` its routes.`
               C: { type: 'string', short: 'C' },
             },
           })
+    const { values: opts, positionals } = parsed
+
+    // -C after the command, or WORKPAD_PROJECT without a -C, naming another machine's folder: the
+    // command runs there, without that -C (the remote is given its folder as a leading one)
+    const trailingC = (opts as { C?: string }).C
+    const given = leadingC === undefined ? (trailingC ?? (process.env.WORKPAD_PROJECT || undefined)) : undefined
+    const remote = given === undefined ? null : remoteAddress(given, process.cwd())
+    if (remote) {
+      const c = parsed.tokens.findLast(t => t.kind === 'option' && t.name === 'C')
+      const skip = c?.kind === 'option' ? (c.inlineValue ? 1 : 2) : 0
+      await runThere(remote, c ? [first!, ...rest.slice(0, c.index), ...rest.slice(c.index + skip)] : argv)
+    }
 
     // `workpad <command> --help` (or -h): that command's help, and nothing else: never run a
     // command that was only asked about (a wait would pick an answer up). A plugin's commands are
@@ -290,7 +315,6 @@ in a project lists the commands, \`workpad docs <plugin>\` its routes.`
     // runs there, as `git -C` does: every lookup of the project (its pages, its server, the files
     // named on the command line) starts from it, and what it starts runs there too. The variable is
     // read once: what this command starts finds the folder as its own current one.
-    const trailingC = (opts as { C?: string }).C
     if (leadingC !== undefined && trailingC !== undefined) fail(new Error('-C is given twice'))
     const start = resolveProject({ flag: leadingC ?? trailingC })
     process.chdir(start.folder)
