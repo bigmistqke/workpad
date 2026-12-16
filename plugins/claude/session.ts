@@ -8,6 +8,22 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+/**
+ * The command line of the workpad this runs, for a command of it on another board (`-C <dir>`):
+ * the channel and the hooks, when the channel serves another board than the session's folder's
+ * (src/channel-moves.ts).
+ */
+export const workpadAt = (dir: string, ...args: string[]): [string, string[]] => [
+  process.execPath,
+  [
+    fileURLToPath(new URL(`../../bin/workpad${path.extname(fileURLToPath(import.meta.url))}`, import.meta.url)),
+    '-C',
+    dir,
+    ...args,
+  ],
+]
 
 /**
  * The pid of the claude process this one runs under: the nearest ancestor named `claude`, or null

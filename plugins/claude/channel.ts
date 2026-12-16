@@ -25,11 +25,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
+import { spawn, type ChildProcess } from 'node:child_process'
 import type { CommandContext, Hearing, WpEvent } from '../../src/define.ts'
 import { ANSWERS_NOTE, answerLine, identity, pong, unfollowedLine } from '../../src/agents.ts'
 import { read, takesUnfollowed } from '../../src/events.ts'
 import { serially, timer } from '../../src/timers.ts'
-import { claudeProcess, recordedSession } from './session.ts'
+import { registerChannel, takeMove } from '../../src/channel-moves.ts'
+import { claudeProcess, recordedSession, workpadAt } from './session.ts'
 
 const INSTRUCTIONS = [
   'Messages from workpad arrive as <channel source="workpad">: a pong for `workpad agent ping`, which says how to confirm it, and once confirmed the reader\'s answers on your workpad pages (a form, a chat message, a comment), received already.',
@@ -48,13 +50,15 @@ export async function channel(ctx: CommandContext) {
 
   const claude = claudeProcess()
   const started = process.env.CLAUDE_CODE_SESSION_ID || null
+  /** the conversation's id as Claude Code gives it, before identity() */
+  let raw: string | null = null
   let session: string | null = null
   // every id the process's conversation went by: the sessions before a resume or a clear, and the
   // session beside WORKPAD_AGENT. What any of them wrote is the agent's own, never pushed to it
   const selves = new Set<string>()
   /** The conversation now, and a line in the log when it changed after start (a resume). */
   const current = () => {
-    const raw = recordedSession(ctx.dataDir, claude) ?? started
+    raw = recordedSession(ctx.dataDir, claude) ?? started
     const now = identity(raw)
     for (const id of [raw, now]) if (id) selves.add(id)
     if (now !== session) {
@@ -76,7 +80,7 @@ export async function channel(ctx: CommandContext) {
 
   // the line to the server, for `workpad agent ping`; the pages are followed once the agent confirmed
   let confirmed = false
-  let line: { move(session: string): void } | null = null
+  let line: { move(session: string): void; close(): void } | null = null
   const hold = (session: string | null) => {
     if (!session) return
     if (line) return line.move(session)
@@ -118,8 +122,84 @@ export async function channel(ctx: CommandContext) {
       )
       .catch(err => problem('taking the unfollowed pages failed', String(err)))
   }
+  // The board it serves: its own folder's, until `workpad -C <folder> agent ping` asks it to serve
+  // another (src/channel-moves.ts). There it runs as a channel of that folder (`workpad -C <folder>
+  // claude channel`, a relay), what it pushes passed on; here it lets go of its line and its pages,
+  // so this board's answers no longer come, until it is asked back. A relay's moves are its parent's.
+  const home = ctx.project.dir
+  const isRelay = !!process.env.WORKPAD_CHANNEL_RELAY
+  let serving = home
+  let relay: { dir: string; child: ChildProcess } | null = null
+  /** what it registered last: the session and the folder it serves */
+  let registered: { session: string; dir: string } | null = null
+  const startRelay = (dir: string) => {
+    const [cmd, args] = workpadAt(dir, 'claude', 'channel')
+    const child = spawn(cmd, args, {
+      env: { ...process.env, CLAUDE_CODE_SESSION_ID: raw ?? '', WORKPAD_CHANNEL_RELAY: '1' },
+      stdio: ['pipe', 'pipe', 'inherit'],
+    })
+    const at = `-C ${/\s/.test(dir) ? `'${dir}'` : dir}`
+    readline.createInterface({ input: child.stdout! }).on('line', text => {
+      let msg: { method?: string; params?: { content: string; meta: Record<string, string> } }
+      try {
+        msg = JSON.parse(text)
+      } catch {
+        return
+      }
+      if (msg.method !== 'notifications/claude/channel' || !msg.params) return
+      const { content, meta } = msg.params
+      // its pong is confirmed on its board: the command says where
+      notify(meta.type === 'pong' ? content.replace(/`workpad agent ping (\w+)`/, `\`workpad ${at} agent ping $1\``) : content, meta)
+    })
+    child.on('error', err => problem('the channel on another board failed', { dir, err: String(err) }))
+    child.on('exit', code => {
+      if (relay?.child !== child) return
+      problem('the channel on another board ended', { dir, code })
+      relay = null
+    })
+    const call = (msg: object) => child.stdin!.write(JSON.stringify({ jsonrpc: '2.0', ...msg }) + '\n')
+    call({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {} } })
+    call({ method: 'notifications/initialized' })
+    child.stdin!.on('error', () => {})
+    relay = { dir, child }
+  }
+  const moveTo = (dir: string) => {
+    if (serving === home) {
+      // let go of this board: its line, so a ping here no longer finds it, and its pages
+      line?.close()
+      line = null
+      confirmed = false
+      followedFor?.stop.abort()
+      followedFor = null
+      followed.clear()
+      unfollowed?.stop.abort()
+      unfollowed = null
+    }
+    relay?.child.kill()
+    relay = null
+    serving = dir
+  }
+  process.on('exit', () => {
+    relay?.child.kill()
+    if (registered) registerChannel(registered.session, null)
+  })
+
   const follow = async () => {
     const session = current()
+    if (!isRelay && session) {
+      const to = takeMove(session)
+      if (to && to !== serving) moveTo(to)
+      if (registered?.session !== session || registered.dir !== serving) {
+        if (registered && registered.session !== session) registerChannel(registered.session, null)
+        registerChannel(session, serving)
+        registered = { session, dir: serving }
+      }
+    }
+    if (serving !== home) {
+      // (again, when the one it ran ended)
+      if (!relay) startRelay(serving)
+      return
+    }
     hold(session)
     if (!confirmed || !session) return
     takeUnfollowed(session)

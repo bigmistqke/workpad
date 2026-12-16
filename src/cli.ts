@@ -84,6 +84,7 @@ import { client, probe } from './api.ts'
 import { everyPage, everyProject, holdChannel, listen } from './listen.ts'
 import { lastTurnEnd, turnStart } from './turns.ts'
 import { backlogText, talkedForms, talkedMark } from './agents.ts'
+import { channelOf, requestMove } from './channel-moves.ts'
 import { line as taskLine, running as runningTasks } from '../plugins/task/state.ts'
 import { keepLocalImages, withImagePaths } from '../plugins/chat/uploads.ts'
 import { giveStdin, readStdin } from './stdin.ts'
@@ -367,6 +368,15 @@ Run \`workpad init\` in the folder that should become one.`)
 
     /** The longest `workpad agent ping --wait` waits, turn or no turn: a background process never lingers. */
     const MAX_WAIT = 30 * 60_000
+
+    /** How long a channel asked to move to a board has to come there, in seconds (the server pings it then). */
+    const MOVE_WITHIN = 60
+
+    /** What `workpad agent ping` says it did: pinged the session's channel, which moves here from `from`. */
+    const pingedText = (from: string | null) =>
+      from
+        ? `pinged this session’s channel, which moves to this board from the one of ${from}: that board's answers no longer come to you`
+        : 'pinged this session’s channel'
 
     /** The running server of this project: the URL it is served at, or null (see projectServer). */
     const running = (proj: Project): Promise<string | null> => projectServer(proj)
@@ -1494,12 +1504,25 @@ token
           } else checkRole(new Map(), null, values)
           const base = await ensureServer()
           const pinged = Date.now()
-          const res = await fetch(`${base}/api/wp/ping`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ ...(code ? { code } : { session: me }), ...(role && { role, values }) }),
-          })
-          const body = (await res.json()) as { sent?: number; confirmed?: boolean; error?: string; agent?: string }
+          const ask = (extra: object = {}) =>
+            fetch(`${base}/api/wp/ping`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ ...(code ? { code } : { session: me }), ...(role && { role, values }), ...extra }),
+            })
+          let res = await ask()
+          let body = (await res.json()) as { sent?: number; awaited?: boolean; confirmed?: boolean; error?: string; agent?: string }
+          // No channel of this session's here, and one serving another board (`workpad -C <folder>
+          // agent ping`, or back home): it is asked to move here (src/channel-moves.ts), and pinged once
+          // its line comes, as the session start's ping is
+          const away = !code && res.ok && !body.sent && !body.confirmed ? channelOf(me!) : null
+          const moving = away && away.dir !== proj.dir ? away.dir : null
+          if (away) {
+            // one on its way here already (a ping before this one moved it) is waited for too
+            if (moving) requestMove(me!, proj.dir)
+            res = await ask({ within: MOVE_WITHIN })
+            body = await res.json()
+          }
           // a code no ping waits for any more, on a session whose channel is confirmed: the Stop hook
           // confirmed it already, by the pong in the conversation (plugins/claude)
           if (!res.ok && code && me) {
@@ -1551,7 +1574,7 @@ token
           if (code) console.log(`confirmed: answers on your pages come to you now, as the pong did.${await covers()}`)
           else if (body.confirmed)
             console.log(`answers on your pages come to you already, through this session’s channel.${await covers()}`)
-          else if (body.sent && opts.wait) {
+          else if ((body.sent || body.awaited) && opts.wait) {
             // run in the background: it ends, and so wakes the agent, when the pong it pushed is confirmed,
             // or when none came in time: then nothing brings answers here, and the agent listens instead.
             // The pong can't come before the session's turn ends, and the agent works on meanwhile: so
@@ -1559,7 +1582,7 @@ token
             // (turns.ts). A session whose turn ends aren't recorded counts from the ping. Either way it
             // gives up after MAX_WAIT, so it never lingers.
             console.log(
-              'pinged this session’s channel: a pong comes to you as a message; confirm it with the command it names',
+              `${pingedText(moving)}: a pong comes to you as a message; confirm it with the command it names`,
             )
             const timeout = opts.timeout ? Number(opts.timeout) * 1000 : 120_000
             const giveUp = pinged + MAX_WAIT
@@ -1591,9 +1614,9 @@ token
                 exit(1)
               }
             }
-          } else if (body.sent)
+          } else if (body.sent || body.awaited)
             console.log(
-              'pinged this session’s channel: a pong comes to you as a message, the way answers will, with the command that confirms it. It may only come once your turn has ended, so start no listen yet. Run `workpad agent ping --wait` in the background instead, and it ends when you confirmed the pong or when none came: then listen',
+              `${pingedText(moving)}: a pong comes to you as a message, the way answers will, with the command that confirms it. It may only come once your turn has ended, so start no listen yet. Run \`workpad agent ping --wait\` in the background instead, and it ends when you confirmed the pong or when none came: then listen`,
             )
           else {
             console.log(

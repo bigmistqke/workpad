@@ -31,7 +31,9 @@ import { identity, stopReminder, workpadCommand } from '../../src/agents.ts'
 import { read, receivedBy } from '../../src/events.ts'
 import { channel } from './channel.ts'
 import { doctor } from './doctor.ts'
-import { recordSession } from './session.ts'
+import { recordSession, workpadAt } from './session.ts'
+import { channelOf } from '../../src/channel-moves.ts'
+import { spawn } from 'node:child_process'
 import { recordTurn } from '../../src/turns.ts'
 import { readStdin, stdinIsTerminal } from '../../src/stdin.ts'
 
@@ -130,6 +132,24 @@ async function hook(ctx: CommandContext, mode: Mode) {
   // the channel's environment can hold an id the conversation left (a resume): tell it the current one
   if (input.session_id) recordSession(ctx.dataDir, input.session_id)
   const agent = identity(input.session_id ?? process.env.CLAUDE_CODE_SESSION_ID ?? null)
+  // The session's channel serves another board (`workpad -C <folder> agent ping`): the hook runs
+  // there, as that folder's, so the turn-end check reads the pages the channel brings and confirms
+  // its pong there, and the channel there learns the session from it
+  const away = agent ? channelOf(agent) : null
+  if (away && away.dir !== ctx.project.dir) {
+    // (not waited for in a blocking way: the board's server may run in this process, in tests)
+    const [cmd, args] = workpadAt(away.dir, 'claude', 'hook', mode)
+    const child = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'] })
+    let out = ''
+    let err = ''
+    child.stdout.on('data', d => (out += d))
+    child.stderr.on('data', d => (err += d))
+    child.stdin.end(JSON.stringify(input))
+    await new Promise(done => child.on('close', done))
+    if (err) console.error(err.trimEnd())
+    if (out) console.log(out.trimEnd())
+    return
+  }
   if (mode === 'session') {
     // `workpad agent ping --wait` counts from a turn's end (turns.ts): from here on they are recorded
     recordTurn(ctx.project.wp, agent, false)
@@ -217,7 +237,7 @@ async function pingAtStart(ctx: CommandContext, agent: string | null) {
 
 /** The codes of the pongs in a conversation, the latest last: the line a channel pushed (agents.ts, pong). */
 export const pongCodes = (text: string): string[] =>
-  [...text.matchAll(/workpad: pong\.[^"]*?Run `workpad agent ping ([0-9a-f]+)` to confirm/g)].map(m => m[1]!)
+  [...text.matchAll(/workpad: pong\.[^"]*?Run `workpad (?:-C (?:'[^']*'|\S+) )?agent ping ([0-9a-f]+)` to confirm/g)].map(m => m[1]!)
 
 /**
  * Confirm the session's channel by the pong it pushed, when the conversation holds it: the proof that

@@ -155,24 +155,27 @@ export interface ChannelHandlers {
  * Hold an agent channel's line at the server (/api/wp/channel) for as long as the process runs, and
  * again after the server restarts, then saying it was confirmed: the server forgets that. `move`:
  * the session it serves changed (a resume); it was confirmed for the process, not the session, so
- * that stays.
+ * that stays. `close`: let go of the line for good (the channel moved to another board).
  */
 export function holdChannel(
   at: () => Promise<string | null>,
   first: string,
   { onPing, onConfirmed }: ChannelHandlers,
-): { move(session: string): void } {
+): { move(session: string): void; close(): void } {
   const id = Math.random().toString(36).slice(2) + Date.now().toString(36)
   let session = first
   let confirmed = false
   let current: http.ClientRequest | null = null
+  let closed = false
   const connect = async () => {
+    if (closed) return
     let base: string | null = null
     try {
       base = await at()
     } catch {
       /* none runs */
     }
+    if (closed) return
     if (!base) return void setTimeout(connect, 2000).unref()
     let again = false
     const retry = (ms: number) => {
@@ -210,6 +213,10 @@ export function holdChannel(
       if (next === session) return
       session = next
       // its close connects again, with the new session
+      current?.destroy()
+    },
+    close() {
+      closed = true
       current?.destroy()
     },
   }

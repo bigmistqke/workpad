@@ -558,9 +558,13 @@ export interface CommandContext {
    * pong (`pong()` of src/agents.ts says it); the agent confirms with `workpad agent ping <code>`, and
    * `onConfirmed` is called. Until then a channel listens on nothing (`listen`), so the pages say
    * nobody listens and a wait can take them; once confirmed, its messages count as delivered.
-   * `move`: the session changed (a resume).
+   * `move`: the session changed (a resume); `close`: let go of the line for good (the channel moved
+   * to another board, `workpad -C <folder> agent ping`).
    */
-  channel(session: string, handlers: { onPing(code: string): void; onConfirmed(): void }): { move(session: string): void }
+  channel(
+    session: string,
+    handlers: { onPing(code: string): void; onConfirmed(): void },
+  ): { move(session: string): void; close(): void }
 }
 
 /** What is open on one page. */
