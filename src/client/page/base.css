@@ -1800,6 +1800,12 @@ input.wp-board-search {
 input.wp-board-search::placeholder {
   color: var(--muted);
 }
+/* a label on a card filters by it when clicked (board.ts): positioned, so it lies above the title's
+   link that covers the card (.wp-board-title::after), as a task's link does */
+.wp-board-labels > .wp-label {
+  position: relative;
+  cursor: pointer;
+}
 /* a label that filters, in the search: its chip (.wp-label), `label:` dimmer before its name, and
    a × that takes it off */
 .wp-label.wp-board-token {

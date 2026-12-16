@@ -123,6 +123,14 @@ test(
     await becomes(() => new URL(tab.url()).search, '')
     await becomes(async () => (await stateCards()).length, 4)
 
+    // a label on a card: only its pages, and the card's page not opened
+    await tab.locator('.wp-board[data-board=state] .wp-board-card', { hasText: 'The chat’s height' }).locator('.wp-label[data-wp-label=chat]').click()
+    await becomes(() => tab.locator('.wp-board-token').allTextContents(), ['label:chat×'])
+    await becomes(() => new URL(tab.url()).search, '?label=chat')
+    await becomes(stateCards, ['The chat’s height'])
+    await tab.click('button[data-wp-unfilter]')
+    await becomes(async () => (await stateCards()).length, 4)
+
     // a link or a reload shows what the address says
     await tab.goto(proj.url('?columns=label&label=done'))
     await becomes(labelColumns, [['done', ['Flex layout']]])

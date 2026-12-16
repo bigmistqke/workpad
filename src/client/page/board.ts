@@ -222,6 +222,13 @@ export function trackBoard() {
     const unfilter = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wp-unfilter]')
     if (unfilter) unfilter.dataset.wpUnfilter === 'in' ? setIn('') : setLabel('')
   })
+  // a label on a card: only the pages with it, instead of opening the card's page
+  document.addEventListener('click', e => {
+    const chip = (e.target as Element).closest?.<HTMLElement>('.wp-board-labels [data-wp-label]')
+    if (!chip || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    setLabel(chip.dataset.wpLabel!)
+  })
   // Labels ▾'s menu opens under its button
   document.addEventListener(
     'beforetoggle',
