@@ -8,7 +8,7 @@ import fs from 'node:fs'
 import crypto from 'node:crypto'
 import type { WpEvent } from './define.ts'
 import { parseLines, rewriteWith } from './events.ts'
-import { CHAT_MESSAGE, FLAG } from './status.ts'
+import { CHAT_MESSAGE, FLAG, HANDLED, RECEIVED } from './status.ts'
 import { CHAT_NEW, DOCUMENT } from './chat-new.ts'
 import { followMoves } from './moves.ts'
 import { PLAN } from '../plugins/task/state.ts'
@@ -136,8 +136,23 @@ const planAsData: LogMigration = {
   },
 }
 
+/** `workpad:taken` and `workpad:picked` (0.10 and older) are `workpad:received` and `workpad:handled`. */
+const RENAMED: Record<string, string> = { 'workpad:taken': RECEIVED, 'workpad:picked': HANDLED }
+const takenToReceived: LogMigration = {
+  name: 'taken → received',
+  description: 'workpad:taken and workpad:picked are workpad:received and workpad:handled',
+  plan: () => e => (RENAMED[e.type] ? { ...e, type: RENAMED[e.type]! } : e),
+}
+
 /** The log's migrations, in the order they run: each release's at the end. */
-export const LOG_MIGRATIONS: LogMigration[] = [readToFlag, progressToTask, chatNew, commentThreads, planAsData]
+export const LOG_MIGRATIONS: LogMigration[] = [
+  readToFlag,
+  progressToTask,
+  chatNew,
+  commentThreads,
+  planAsData,
+  takenToReceived,
+]
 
 /** The log's events after `migrations`, each event's in a list in its place; with how many each changed. */
 function migrated(events: WpEvent[], migrations: LogMigration[]) {

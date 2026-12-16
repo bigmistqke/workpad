@@ -403,8 +403,8 @@ one for everyone; received is per listener, so each identity is handed what
 it hasn't had, and what it had before comes again, marked `again`. The log is
 the only record. The marks were once called taken and picked
 (`workpad:taken`, `workpad:picked`); "acknowledge" read as received
-while it meant handled, so they were renamed, and a log with the old names is
-converted once, the first time it is read (`read` in `src/events.ts`). A listen
+while it meant handled, so they were renamed, and `workpad migrate --write`
+converts a log with the old names (`src/migrate-log.ts`). A listen
 on a page returns every matching event not handled, also those from before it
 started, at once, or with none, the first to come; then it says what is left
 on the page: answers to handle, chats whose last message is the reader's,

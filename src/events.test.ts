@@ -316,24 +316,6 @@ test("prune with a filter: one type of a page's events, or one event; the rest s
   )
 })
 
-test('an old log: its taken and picked marks become received and handled, once, the rest as it was', () => {
-  const log = tempLog()
-  const lines = [
-    { id: 'a', ts: '2026-01-01T00:00:00.000Z', page: 'p', type: 'q', action: 'Go', data: {} },
-    { id: 'b', ts: '2026-01-01T00:00:01.000Z', page: 'p', type: 'workpad:taken', action: null, data: { event: 'a' }, from: 'cli' },
-    { id: 'c', ts: '2026-01-01T00:00:02.000Z', page: 'p', type: 'workpad:picked', action: null, data: { event: 'a' }, from: 'cli' },
-  ]
-  fs.writeFileSync(log, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
-  const events = readEvents(log)
-  assert.deepEqual(
-    events.map(e => e.type),
-    ['q', 'workpad:received', 'workpad:handled'],
-  )
-  assert.ok(receivedIds(events).has('a') && handledIds(events).has('a'))
-  assert.deepEqual(events[1], { ...lines[1], type: 'workpad:received' }, 'only the type changes')
-  assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /workpad:(taken|picked)/, 'written back')
-})
-
 test('a channel catching up skips the past someone received, never the reader’s; what it never had comes', async () => {
   const log = tempLog()
   const chat = forAgent(new Set(['chat:message']))

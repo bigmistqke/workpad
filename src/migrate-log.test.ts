@@ -189,3 +189,26 @@ Make the browser suite faster.
   assert.deepEqual(migrateLog(file, true), [], 'run again: nothing to do')
   fs.rmSync(dir, { recursive: true, force: true })
 })
+
+test('migrateLog: the taken and picked marks become received and handled, the rest as it was, once', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-migrate-log-'))
+  const file = path.join(dir, 'events.ndjson')
+  const lines = [
+    { id: 'a', ts: '2026-01-01T00:00:00.000Z', page: 'p', type: 'q', action: 'Go', data: {} },
+    { id: 'b', ts: '2026-01-01T00:00:01.000Z', page: 'p', type: 'workpad:taken', action: null, data: { event: 'a' }, from: 'cli', by: 'x' },
+    { id: 'c', ts: '2026-01-01T00:00:02.000Z', page: 'p', type: 'workpad:picked', action: null, data: { event: 'a' }, from: 'cli' },
+  ]
+  fs.writeFileSync(file, lines.map(l => JSON.stringify(l)).join('\n') + '\n')
+  assert.equal(readEvents(file)[1]!.type, 'workpad:taken', 'reading the log changes nothing')
+  assert.deepEqual(
+    migrateLog(file, false).map(m => [m.migration.name, m.changes]),
+    [['taken → received', 2]],
+  )
+  migrateLog(file, true)
+  const events = readEvents(file)
+  assert.deepEqual(events[0], lines[0])
+  assert.deepEqual(events[1], { ...lines[1], type: 'workpad:received' }, 'only the type changes')
+  assert.deepEqual(events[2], { ...lines[2], type: 'workpad:handled' })
+  assert.deepEqual(migrateLog(file, true), [], 'run again: nothing to do')
+  fs.rmSync(dir, { recursive: true, force: true })
+})

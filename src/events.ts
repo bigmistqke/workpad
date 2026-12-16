@@ -153,15 +153,6 @@ export function readEvents(file: string): WpEvent[] {
   return read(file).events
 }
 
-// A log from before the marks were named received and handled (0.10 and older) is converted once,
-// the first time anything reads it: each old mark gets its new type, and nothing else changes.
-const RENAMED: Record<string, string> = { 'workpad:taken': RECEIVED, 'workpad:picked': HANDLED }
-const OLD_MARKS = Object.keys(RENAMED).map(type => Buffer.from(`"type":"${type}"`))
-
-function convert(file: string) {
-  rewrite(file, e => (RENAMED[e.type] ? { ...e, type: RENAMED[e.type] } : e))
-}
-
 /**
  * The events in the log, and the byte offset they end at: after its last whole line. A line still
  * being written is left out, and following from `end` gets it whole, so reading and then following
@@ -173,14 +164,6 @@ export function read(file: string): { events: WpEvent[]; end: number; text: stri
     buf = fs.readFileSync(file)
   } catch {
     return { events: [], end: 0, text: '' }
-  }
-  if (OLD_MARKS.some(m => buf.includes(m))) {
-    convert(file)
-    try {
-      buf = fs.readFileSync(file)
-    } catch {
-      return { events: [], end: 0, text: '' }
-    }
   }
   const end = buf.lastIndexOf(0x0a) + 1
   const text = buf.subarray(0, end).toString('utf8')
