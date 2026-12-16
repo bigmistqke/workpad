@@ -314,12 +314,12 @@ test('a listen over an entry is told its projects, held on each, and follows the
   await until('released', async () => (await leads('/rg/develop')) === 0)
 })
 
-test("a plugin's browser module that writes /api/… itself reaches its project, by the page that asked", async () => {
+test("a request for /api/… outside every project is the overview's, whichever page asked", async () => {
+  // the overview has no pages; the project's has one
   const res = await fetch(`${base}/api/wp/status`, { headers: { referer: `${base}/rg/develop/plan` } })
   assert.equal(res.status, 200)
-  assert.equal(((await res.json()) as unknown[]).length, 1)
-  // without a project's page asking, it is the overview's own (which has no pages)
-  assert.deepEqual(await (await fetch(`${base}/api/wp/status`)).json(), [])
+  assert.deepEqual(await res.json(), [])
+  assert.equal(((await (await fetch(`${base}/rg/develop/api/wp/status`)).json()) as unknown[]).length, 1)
 })
 
 test("a page at one of the config's origins opens its live channel; another site does not", async () => {

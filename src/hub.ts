@@ -390,19 +390,14 @@ export function createHub({
    * Whose request this is: a project's (`req.url` made the path within it), or else the overview's.
    */
   function route(req: IncomingMessage, p: string, url: URL): WorkpadServer {
-    let s = owner(p)
+    const s = owner(p)
     if (s) {
       // the path less the project's part, encoded again for the project's server to decode
       req.url = p.slice(s.base.length).split('/').map(encodeURIComponent).join('/') + url.search
       return s.server
     }
-    // A plugin's browser module that writes `/api/<name>/…` itself, from before api.url: the page
-    // that asked is in the Referer, and the request is that project's.
-    const from = req.headers.referer ? new URL(req.headers.referer).pathname : null
-    s = /^\/(api|_)\//.test(p) && from ? owner(decodeURIComponent(from)) : null
-    req.url = s ? (req.url ?? '/').replace(/^\/+/, '/') : req.url
     // anything else outside the projects is the overview's: /, its page, its files and live channel
-    return s ? s.server : root
+    return root
   }
 
   /** An upgrade (a page's live channel, a plugin route's WebSocket), routed to its project as a request is. */

@@ -220,10 +220,8 @@ config only says what the server serves, and so what boxes it may be given
   Every URL a project's server makes starts with its `base`: links, assets,
   redirects, the token's cookie path; the page's handoff says it, and the
   browser's requests, links and localStorage keys use it (`src/client/base.ts`).
-  A plugin's browser module asks through `api.url('/api/<name>/…')`. One that
-  still writes `/api/…` itself reaches its project anyway: a request for
-  `/api/` or `/_/` outside every project goes to the project of the page in
-  its `Referer`.
+  A plugin's browser module asks through `api.url('/api/<name>/…')`; a
+  request for `/api/…` outside every project is the overview's.
 - **Projects come and go.** The server runs discovery again when a folder
   whose listing can add or remove a project changes: it watches, without
   recursing, the folders an include's wildcards walk through and the
