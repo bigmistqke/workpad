@@ -28,6 +28,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents and plugins
 
+- **A task list with an ETA isn't stale before it:** a list waiting hours on someone, logged with
+  `task log … "waiting for X's review" --eta 4h`, is no longer reminded every 15 minutes until
+  then. Past its ETA it is overdue, as before.
 - **`workpad task move` is gone;** it only said it is now `workpad task log`.
 - **A plugin's browser code must build its URLs with `api.url`:** a request for `/api/<name>/…`
   without the project's path no longer finds its project from the page that asked, and goes to
