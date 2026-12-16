@@ -69,6 +69,62 @@ export function sshArgs(remote: Remote, args: string[]): string[] {
   return ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', remote.host, `exec "$SHELL" -lc ${quote(command)}`]
 }
 
+/** The options that read a file, `-` for standard input: the core's, and the task list's. */
+const FILE_OPTIONS = ['--file', '--text-file', '--replace-with', '--reflection']
+/** fetch's options for a body, a file when `@file` (`@-` for standard input), as curl's. */
+const BODY_OPTIONS = ['-d', '--data', '--data-binary']
+
+/**
+ * The arguments with the one file of this machine they name, which the remote can't read, as
+ * standard input instead (`--file plan.md` as `--file -`), and that file's content; `input`
+ * undefined when they name none. A second file, or one with standard input already taken (`--file
+ * - --text-file reply.md`), is an error: there is one standard input to send them on.
+ */
+export function filesThroughStdin(args: string[], cwd: string): { args: string[]; input?: Buffer } {
+  const fetch = args[0] === 'fetch'
+  // each place an argument names a file: its index, the option, whether the value is joined to it
+  // (`--file=x`, `-d@x`), and the file (`-` for standard input)
+  const named: { at: number; option: string; joined: string | null; file: string }[] = []
+  for (let i = 1; i < args.length; i++) {
+    const a = args[i]!
+    if (a === '--') break
+    const [option, joined] =
+      a.startsWith('--') && a.includes('=')
+        ? [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]
+        : fetch && /^-d./.test(a)
+          ? ['-d', a.slice(2)]
+          : [a, null]
+    const body = fetch && BODY_OPTIONS.includes(option)
+    if (!body && !FILE_OPTIONS.includes(option)) continue
+    const value = joined ?? args[i + 1]
+    if (value === undefined) continue
+    if (joined === null) i++
+    // a body that isn't `@file` is the body itself
+    if (body && !value.startsWith('@')) continue
+    named.push({ at: joined === null ? i - 1 : i, option, joined, file: body ? value.slice(1) : value })
+  }
+  const files = named.filter(n => n.file !== '-')
+  if (!files.length) return { args }
+  const said = (n: (typeof named)[number]) => `${n.option} ${n.file}`
+  if (files.length > 1)
+    throw new Error(
+      `${files.map(said).join(' and ')}: only one file of this machine can go to the remote, as its standard input`,
+    )
+  const stdin = named.find(n => n.file === '-')
+  if (stdin)
+    throw new Error(
+      `${said(files[0]!)}: the file goes to the remote as its standard input, which ${stdin.option} - takes already`,
+    )
+  const { at, option, joined, file } = files[0]!
+  const from = path.resolve(cwd, file)
+  if (!fs.existsSync(from)) throw new Error(`${option} ${file}: no such file`)
+  const dash = BODY_OPTIONS.includes(option) && fetch ? '@-' : '-'
+  const changed = [...args]
+  if (joined === null) changed[at + 1] = dash
+  else changed[at] = option === '-d' ? `-d${dash}` : `${option}=${dash}`
+  return { args: changed, input: fs.readFileSync(from) }
+}
+
 /** Where the remote's command reads and prints: the command's own (Io in src/cli.ts). */
 export interface RemoteIo {
   stdout: NodeJS.WritableStream

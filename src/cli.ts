@@ -89,7 +89,7 @@ import { line as taskLine, running as runningTasks } from '../plugins/task/state
 import { keepLocalImages, withImagePaths } from '../plugins/chat/uploads.ts'
 import { giveStdin, readStdin } from './stdin.ts'
 import { timer } from './timers.ts'
-import { remoteAddress, runRemote, type Remote } from './remote.ts'
+import { filesThroughStdin, remoteAddress, runRemote, type Remote } from './remote.ts'
 import type { CheckedPage, CommandContext, Listener, PageStatus, Plugin, WpEvent } from './define.ts'
 
 /** The command line program (bin/workpad.ts) for this build: the server and its waits start it again. */
@@ -215,8 +215,10 @@ in a project lists the commands, \`workpad docs <plugin>\` its routes.`
      * Run the command on another machine's board (`-C mini:~/rg/develop`, src/remote.ts), by its
      * own workpad with the rest of the arguments, and exit as it did: nothing is looked up here.
      */
-    const runThere = async (remote: Remote, rest: string[]): Promise<never> =>
-      exit(await runRemote(remote, rest, { stdout: io.stdout, stderr: io.stderr, stdin: io.stdin }))
+    const runThere = async (remote: Remote, rest: string[]): Promise<never> => {
+      const sent = filesThroughStdin(rest, process.cwd())
+      return exit(await runRemote(remote, sent.args, { stdout: io.stdout, stderr: io.stderr, stdin: sent.input ?? io.stdin }))
+    }
     // a -C before the command hands off before anything else, --version and --help too: the
     // remote's answer them
     const leadingRemote = leadingC === undefined ? null : remoteAddress(leadingC, process.cwd())
