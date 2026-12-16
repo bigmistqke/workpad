@@ -31,7 +31,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { findProjectDir, project as projectAt, resolveProject } from './config.ts'
 import { machineServerFile } from './entries.ts'
-import { nameFound, projectServer, recordedOrigin, sharedServer } from './running.ts'
+import { nameFound, projectServer, recordedOrigin, sharedServer, slowLookup } from './running.ts'
 import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
 import type { Anchor } from './anchors.ts'
 import { kindOf } from './event-kind.ts'
@@ -201,6 +201,9 @@ async function locate(options: ConnectOptions): Promise<Target> {
     return probe(url)
   }
   const shared = await sharedServer(machineServerFile())
+  const at = recordedOrigin(machineServerFile())
+  const slow = !shared && at && slowLookup(at, 'the shared server')
+  if (slow) throw new Error(slow)
   if (!shared)
     throw new Error(
       `the shared server is not running${recordedOrigin(machineServerFile()) ? '' : ' (it has no record in the machine folder)'}: give a project's folder or a server's url`,
@@ -213,7 +216,7 @@ export async function probe(url: string): Promise<Target> {
   const clean = url.replace(/\/+$/, '')
   let health: { hub?: boolean; base?: string }
   if (!(await nameFound(clean)))
-    throw new Error(`no workpad server answers at ${clean}: its name has no address, or no answer to its lookup`)
+    throw new Error(slowLookup(clean) ?? `no workpad server answers at ${clean}: its name has no address`)
   try {
     const res = await fetch(`${clean}/api/wp/health`, { signal: AbortSignal.timeout(5000) })
     health = (await res.json()) as typeof health

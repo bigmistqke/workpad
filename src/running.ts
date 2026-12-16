@@ -7,7 +7,7 @@ import net from 'node:net'
 import path from 'node:path'
 import type { Project } from './config.ts'
 import { machineServerFile, matchesEntries, readMachineConfig } from './entries.ts'
-import { lookup, serverName } from './lookup.ts'
+import { lookup, lookupOf, serverName } from './lookup.ts'
 import { timer } from './timers.ts'
 
 /**
@@ -19,7 +19,7 @@ const healthTimeout = () => timer('health')
 /**
  * Is the name of the server at `origin` looked up (lookup.ts)? Waited for before its health check,
  * as long as the lookup timer: an mDNS name can take seconds, which is not the server being slow to
- * answer. False when the name has no address, or its lookup goes on longer.
+ * answer. False when the name has no address, or its lookup goes on longer (slowLookup says so).
  */
 export async function nameFound(origin: string): Promise<boolean> {
   let wait: NodeJS.Timeout | undefined
@@ -33,6 +33,19 @@ export async function nameFound(origin: string): Promise<boolean> {
   } finally {
     clearTimeout(wait)
   }
+}
+
+/**
+ * What to say about `who` (the server, the shared server) at `origin` when its health check got no
+ * answer because its name is still being looked up; null when it isn't. Such a server may well run:
+ * it is not said to be not running.
+ */
+export function slowLookup(origin: string, who = 'the server'): string | null {
+  const { hostname } = new URL(origin)
+  const looking = lookupOf(hostname)
+  if (!looking || looking.took !== null) return null
+  const s = (ms: number) => `${(ms / 1000).toFixed(1)}s`
+  return `${who} at ${origin} didn't answer within ${s(timer('lookup'))}: looking up its name ${hostname} has taken ${s(Date.now() - looking.started)} and goes on. The machine's name lookup (mDNS) is slow; try again`
 }
 
 /** The port the last server of this project recorded, or null. */

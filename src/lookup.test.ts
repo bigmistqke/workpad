@@ -1,5 +1,5 @@
-// A server's name, looked up once per process (lookup.ts), and waited for before a server's health
-// check (running.ts). dns.lookup is stood in for: names under .test go to 127.0.0.1, after a delay
+// A server's name, looked up once per process (lookup.ts), and what a command says when that lookup
+// is slow (running.ts). dns.lookup is stood in for: names under .test go to 127.0.0.1, after a delay
 // a test sets, and each lookup is counted.
 import { after, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -8,16 +8,18 @@ import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
-import { lookupOf, serverName } from './lookup.ts'
-import { sharedServer } from './running.ts'
+import { forget, lookupOf, serverName } from './lookup.ts'
+import { sharedServer, slowLookup } from './running.ts'
 
 let looked: string[] = []
 let delay = 0
+let missing = new Set<string>()
 const real = dns.lookup
 dns.lookup = ((host: string, options: dns.LookupOptions, callback: (...args: unknown[]) => void) => {
   if (!host.endsWith('.test')) return real(host, options, callback as never)
   looked.push(host)
   setTimeout(() => {
+    if (missing.has(host)) return callback(Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), { code: 'ENOTFOUND' }))
     if (options.all) callback(null, [{ address: '127.0.0.1', family: 4 }])
     else callback(null, '127.0.0.1', 4)
   }, delay)
@@ -28,6 +30,7 @@ after(() => {
 beforeEach(() => {
   looked = []
   delay = 0
+  missing = new Set()
   delete process.env.WORKPAD_TIMERS
 })
 
@@ -94,4 +97,30 @@ test('a lookup slower than the health check is waited for: the server answers', 
   delay = 600
   const shared = await sharedServer(record(`http://slowish.test:${s.port}`))
   assert.equal(shared?.version, '1.0.0')
+})
+
+test('a lookup longer than its wait is said as such, not as a server not running', async () => {
+  const s = await server()
+  after(() => s.close())
+  process.env.WORKPAD_TIMERS = 'lookup=100'
+  delay = 1000
+  const origin = `http://slow.test:${s.port}`
+  assert.equal(await sharedServer(record(origin)), null)
+  assert.match(
+    slowLookup(origin, 'the shared server') ?? '',
+    new RegExp(`^the shared server at ${origin} didn't answer within 0\\.1s: looking up its name slow\\.test has taken 0\\.\\ds and goes on`),
+  )
+  // once it is looked up, it answers, and nothing more is said
+  await serverName('slow.test')
+  assert.equal(slowLookup(origin), null)
+  assert.ok(await sharedServer(record(origin)))
+  assert.deepEqual(looked, ['slow.test'])
+  forget('slow.test')
+})
+
+test('a name with no address is a server not running, without more to say', async () => {
+  missing.add('gone.test')
+  const origin = 'http://gone.test:4777'
+  assert.equal(await sharedServer(record(origin)), null)
+  assert.equal(slowLookup(origin), null)
 })

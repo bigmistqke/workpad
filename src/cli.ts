@@ -72,6 +72,7 @@ import {
   recordedPid,
   serverFileChanges,
   sharedServer,
+  slowLookup,
   stuck,
   stuckAt,
 } from './running.ts'
@@ -410,6 +411,8 @@ Run \`workpad init\` in the folder that should become one.`)
           return `${server.origin}${mine.base}`
         }
         const at = recordedOrigin(machineServerFile())
+        const slow = !server && at && slowLookup(at, 'the shared server')
+        if (slow) throw new Error(slow)
         if (!server && at && (await stuckAt(at))) throw new Error(stuck(at, 'its login service log'))
         throw new Error(
           server
@@ -510,9 +513,10 @@ Run \`workpad init\` in the folder that should become one.`)
       if (isShared(proj)) {
         const at = recordedOrigin(machineServerFile())
         throw new Error(
-          at
+          (at && slowLookup(at, 'the shared server')) ||
+          (at
             ? `the shared server recorded at ${at} did not answer, or does not serve ${proj.dir}`
-            : "the shared server is not running. It is started outside the agents' sandboxes: as a login service, or with `workpad serve` in a terminal, outside any project",
+            : "the shared server is not running. It is started outside the agents' sandboxes: as a login service, or with `workpad serve` in a terminal, outside any project"),
         )
       }
       throw new Error('no server runs for this project; `workpad show <page>` starts it')
@@ -895,6 +899,9 @@ Run \`workpad init\` in the folder that should become one.`)
       const shared = isShared(proj)
       const at = recordedOrigin(shared ? machineServerFile() : proj.serverFile)
       if (!at) return null
+      // its name still being looked up: not answered in this process either, as for a busy one
+      const slow = slowLookup(at, shared ? 'the shared server' : 'the server')
+      if (slow) throw new Error(slow)
       const deadline = Date.now() + BUSY_WAIT
       while (await stuckAt(at))
         if (Date.now() > deadline) throw new Error(stuck(at, shared ? 'its login service log' : proj.logFile))
@@ -2615,6 +2622,8 @@ token
                 // not running, or running and stuck: the second is said, not taken for the first
                 const shared = isShared(project)
                 const at = recordedOrigin(shared ? machineServerFile() : project.serverFile)
+                const slow = at && slowLookup(at, shared ? 'the shared server' : 'the server')
+                if (slow) throw new Error(slow)
                 if (at && (await stuckAt(at)))
                   throw new Error(stuck(at, shared ? 'its login service log' : project.logFile))
                 return null
