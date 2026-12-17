@@ -2,6 +2,7 @@
 // HTTP server on a free port.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
 import { execFileSync } from 'node:child_process'
@@ -357,18 +358,18 @@ test("status: a page's questions, chats and forms come from one reading of it", 
   assert.equal(ends(), 1, 'asked again, unchanged: not read again')
 })
 
-test("files a block or the page's HTML names beside the page get the server's address for them", async () => {
+test("files a block or the page's markdown names beside the page get the server's address for them", async () => {
   const pics = path.join(dir, '.workpad', 'pages', 'pics')
   fs.mkdirSync(pics, { recursive: true })
   fs.writeFileSync(path.join(pics, 'shot.png'), 'png')
   fs.writeFileSync(path.join(pics, 'raw.png'), 'png')
   fs.writeFileSync(
     path.join(pics, 'p.md'),
-    '# Pics\n\n::image[A shot]{src="shot.png"}\n\n<img src="raw.png" alt="raw">\n\n::image{src="https://example.com/x.png"}\n\n::image{src="missing.png"}\n',
+    '# Pics\n\n::image[A shot]{src="shot.png"}\n\n![raw](raw.png)\n\n::image{src="https://example.com/x.png"}\n\n::image{src="missing.png"}\n',
   )
   const html = (await (await fetch(`${base}/api/wp/render?page=pics/p`)).json()).html as string
   assert.match(html, /<img src="\/pics\/shot.png"/, "a block's file, from the page's folder")
-  assert.match(html, /<img src="\/pics\/raw.png" alt="raw"/, "the page's own HTML")
+  assert.match(html, /<img src="\/pics\/raw.png" alt="raw"/, "the page's own markdown image")
   assert.match(html, /<img src="https:\/\/example.com\/x.png"/, 'a URL as written')
   assert.match(html, /<img src="missing.png"/, "a file that isn't there as written")
   assert.equal((await fetch(`${base}/pics/shot.png`)).status, 200, 'served at that address')
@@ -1323,4 +1324,31 @@ test('an event on a page id with `..` is refused (400), and the log keeps nothin
   assert.match((await res.json()).error, /\.\./)
   const log = path.join(dir, '.workpad', 'events.ndjson')
   assert.ok(!fs.existsSync(log) || !fs.readFileSync(log, 'utf8').includes('outside'))
+})
+
+test("a sketch's document is served at its own address, sandboxed by its own policy, with no token", async () => {
+  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'sketched.md'), '# Sketched\n\n:::iframe\n<script>document.title = "x"</script>\n:::\n')
+  const html = (await (await fetch(`${base}/api/wp/render?page=sketched`)).json()).html as string
+  const src = /<iframe src="(\/_\/sandbox\/[0-9a-f]+\.html)" sandbox="allow-scripts allow-popups allow-forms"/.exec(html)?.[1]
+  assert.ok(src, html)
+  const res = await fetch(`${base}${src}`)
+  assert.equal(res.status, 200)
+  assert.equal(res.headers.get('content-security-policy'), 'sandbox allow-scripts allow-popups allow-forms')
+  assert.match(res.headers.get('content-type')!, /^text\/html/)
+  assert.match(await res.text(), /^<!doctype html><base href="\/"><meta charset="utf-8">\n<script>document.title = "x"<\/script>/)
+  assert.equal((await fetch(`${base}/_/sandbox/${'0'.repeat(32)}.html`)).status, 404, 'one not kept')
+})
+
+test('a page, a missing one and the overview are sent with a policy: scripts only from the server, its theme script by hash', async () => {
+  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'policed.md'), '# Policed\n\nText.\n')
+  for (const at of ['/policed', '/nothing-here', '/']) {
+    const res = await fetch(`${base}${at}`)
+    const policy = res.headers.get('content-security-policy') ?? ''
+    assert.match(policy, /^script-src 'self' 'sha256-[A-Za-z0-9+/]+=*'/, at)
+    assert.match(policy, /object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'$/, at)
+    const body = await res.text()
+    // every inline script that runs is one the policy names
+    for (const m of body.matchAll(/<script>([\s\S]*?)<\/script>/g))
+      assert.ok(policy.includes(crypto.createHash('sha256').update(m[1]!).digest('base64')), `${at}: ${m[1]!.slice(0, 40)}`)
+  }
 })

@@ -206,8 +206,13 @@ test(
 test('toc: docked, a figure wider than the text stays clear of it', { timeout: 60000 }, async t => {
   // long titles: the panel at its widest, so a figure centred on the page would run under it
   const long = (n: number) => `## A section with a rather long title, number ${n}\n\n${filler(5, 'Text')}`
-  const figure = `<figure><div style="width: 3000px; height: 40px"></div></figure>`
-  const proj = await project({ config: CONFIG, pages: { p: `# Figures\n\n${long(1)}\n\n${figure}\n\n${long(2)}\n` } })
+  // an image alone in its paragraph is a figure (base.css), wider than the text
+  const wide = '<svg xmlns="http://www.w3.org/2000/svg" width="3000" height="40"><rect width="3000" height="40"/></svg>'
+  const proj = await project({
+    config: CONFIG,
+    pages: { p: `# Figures\n\n${long(1)}\n\n![A wide figure](wide.svg)\n\n${long(2)}\n` },
+    files: { '.workpad/pages/wide.svg': wide },
+  })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()
@@ -223,7 +228,7 @@ test('toc: docked, a figure wider than the text stays clear of it', { timeout: 6
     if (await page.locator('.wp-toc').isHidden()) continue
     docked++
     const toc = await page.$eval('.wp-toc', e => e.getBoundingClientRect().right)
-    const fig = await page.$eval('figure', e => e.getBoundingClientRect().left)
+    const fig = await page.$eval('p:has(> img:only-child)', e => e.getBoundingClientRect().left)
     assert.ok(fig >= toc, `at ${width}px the figure starts at ${fig}, under the panel (to ${toc})`)
   }
   assert.ok(docked > 0, 'docked at some width')

@@ -16,6 +16,7 @@ import { anchorsOf, nearest, slugText } from '../anchors.ts'
 import { agentMessagesIn, isQuestionName } from '../status.ts'
 import type { ResolvedBlock } from './blocks.ts'
 import { isWorkpadFile } from './theme.ts'
+import { serveSandboxed } from './sandbox.ts'
 import type { Plugin, TextLink, WpEvent } from '../define.ts'
 
 export { parseMarkdown, titleText, type MdNode }
@@ -25,13 +26,67 @@ type LinkFor = (absolutePath: string) => string | null
 
 
 
-/** A message's raw HTML, as text: it shows as written, and runs nothing. */
+/** Where a node stands among blocks, not inside a line: raw HTML there is a paragraph of its own. */
+const FLOW = new Set(['root', 'blockquote', 'listItem', 'containerDirective', 'footnoteDefinition'])
+
+/**
+ * Raw HTML written in the markdown, as the text it is: it shows as written and runs nothing, on a
+ * page as in a message. All projects share one origin, so a page's script would reach every
+ * project. Run on the tree as parsed, before the blocks put their own HTML in (`htmlNode`), which
+ * stays HTML. Each text made so holds the tags it was (`data.rawTags`, `<!--` for a comment), for
+ * the page's problems once it shows (rawTagsIn): not in a block that shows its content otherwise
+ * (a sketch, which takes it as written).
+ */
 function asText(node: MdNode) {
-  if (node.type === 'html') {
-    node.type = 'text'
-    return
+  node.children = node.children?.map(child => {
+    if (child.type !== 'html') return (asText(child), child)
+    const value = String(child.value ?? '')
+    const rawTags = [...value.matchAll(/<([a-zA-Z][\w-]*)/g)].map(m => `<${m[1]!.toLowerCase()}>`)
+    if (/^\s*<!--/.test(value)) rawTags.unshift('<!--')
+    const text = { type: 'text', value, position: child.position, data: { rawTags } }
+    return FLOW.has(node.type) ? { type: 'paragraph', children: [text], position: child.position } : text
+  })
+}
+
+/** The tags of raw HTML in nodes about to show (asText): each once, in order. */
+function rawTagsIn(nodes: MdNode[], found = new Set<string>()): Set<string> {
+  for (const node of nodes) {
+    for (const tag of node.data?.rawTags ?? []) found.add(tag)
+    if (node.children) rawTagsIn(node.children, found)
   }
-  node.children?.forEach(asText)
+  return found
+}
+
+/** What to write instead of a tag of raw HTML: a block, or the markdown for it. */
+const INSTEAD: Record<string, string> = {}
+const instead = (tags: string, what: string) => tags.split(' ').forEach(tag => (INSTEAD[`<${tag}>`] = what))
+instead('details summary', '`:::details[…]`')
+instead('a', 'a markdown link, `[text](address)`')
+instead('img picture', 'a markdown image, `![alt](file.png)`, or `::image{src=…}`')
+instead('video', '`::video{src=…}`')
+instead('iframe', '`::iframe{src=…}` for a page, or HTML in a `:::iframe` sketch')
+instead('script style link canvas svg', 'a sketch: HTML in a `:::iframe`, which runs it in a frame of its own')
+instead('form input select option textarea button label fieldset', '`:::form` and its fields (`workpad docs form`)')
+instead('table thead tbody tr th td', 'a markdown table')
+instead('b strong', '`**bold**`')
+instead('i em', '`*emphasis*`')
+instead('del s strike', '`~~struck~~`')
+instead('code', 'backticks')
+instead('pre', 'a code fence')
+instead('br', 'a line ending in `\\`')
+instead('hr', '`---`')
+instead('h1 h2 h3 h4 h5 h6', 'a `#` heading')
+instead('ul ol li', 'a markdown list')
+instead('blockquote', 'a quote, `>`')
+instead('p', 'a blank line between paragraphs')
+
+/** Raw HTML on a page, by its tag, for whoever wrote it (`workpad check`): it shows as text; what to write instead. */
+function rawHtmlProblem(tag: string): string {
+  const where = `\`${tag}\` is raw HTML and shows as text`
+  if (tag === '<!--') return `${where}: a comment shows on the page; leave it out`
+  const use = INSTEAD[tag]
+  if (use) return `${where}: write ${use} instead`
+  return `${where}: workpad has no block for it. A \`<\` meant as text is written \`\\<\`; else say it in words`
 }
 
 /**
@@ -98,6 +153,35 @@ const PHRASING = new Set([
 ])
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i
+
+/**
+ * May a link or an image go to `url`? An http(s) or mailto URL, or an address on this server (a
+ * path, an anchor): never `javascript:`, `data:` or another scheme. Read as the browser reads it,
+ * which drops the spaces and control characters around and inside a scheme.
+ */
+export const safeUrl = (url: string): boolean => {
+  const read = url.replace(/[\u0000-\u0020\u007f]/g, '')
+  return !SCHEME.test(read) || /^(https?|mailto):/i.test(read)
+}
+
+/**
+ * Links and images to anything but safeUrl, as their text: a link its words, an image its alt, a
+ * reference whose definition goes elsewhere as written (its definition left out).
+ */
+function safeLinks(node: MdNode) {
+  if (!node.children) return
+  node.children = node.children.flatMap(child => {
+    if (child.type === 'definition' && !safeUrl(String(child.url ?? ''))) return []
+    if (child.type === 'link' && !safeUrl(String(child.url ?? ''))) {
+      safeLinks(child)
+      return child.children ?? []
+    }
+    if (child.type === 'image' && !safeUrl(String(child.url ?? '')))
+      return child.alt ? [{ type: 'text', value: child.alt, position: child.position }] : []
+    safeLinks(child)
+    return [child]
+  })
+}
 
 /**
  * Point relative links and images at what they name on disk: each is resolved from the markdown
@@ -189,17 +273,11 @@ function addressOf(ref: string, file: string, linkFor?: LinkFor): string {
   return url ? url + rest : ref
 }
 
-/** Raw HTML's references to files beside the page (`<img src>`, `<video poster>`, `<a href>`). */
-const HTML_REFS = /(\b(?:src|href|poster)=")([^"]*)(")/g
-
 function rewriteLinks(tree: MdNode, file: string, linkFor?: LinkFor) {
   if (!linkFor || !file) return
   const walk = (node: MdNode) => {
     if ((node.type === 'link' || node.type === 'image' || node.type === 'definition') && node.url)
       node.url = addressOf(node.url as string, file, linkFor)
-    // raw HTML the page writes itself, as the markdown it is in: before it is a string
-    if (node.type === 'html' && typeof node.value === 'string')
-      node.value = node.value.replace(HTML_REFS, (_, open, ref, close) => open + addressOf(ref, file, linkFor) + close)
     node.children?.forEach(walk)
   }
   walk(tree)
@@ -357,9 +435,8 @@ export function headingBadgeNodes(heading: string): MdNode[] {
 }
 
 /**
- * The forms a page asks the reader to answer, by name: `:::form{name=…}` containers and
- * hand-written <form name="…"> without an action. Parsed, so a form shown as an example inside a
- * code block doesn't count.
+ * The forms a page asks the reader to answer, by name: its `:::form{name=…}` containers. Parsed,
+ * so a form shown as an example inside a code block doesn't count.
  */
 export function formNames(source: string) {
   return formNamesIn(parseMarkdown(String(source ?? '')))
@@ -372,12 +449,6 @@ function formNamesIn(tree: MdNode) {
     if (node.type === 'containerDirective' && node.name === 'form') {
       const attrs = node.attributes ?? {}
       names.push(attrs.name || attrs.id || 'form')
-    } else if (node.type === 'html') {
-      for (const m of (node.value ?? '').matchAll(/<form\b([^>]*)>/gi)) {
-        if (/\baction\s*=/i.test(m[1])) continue
-        const name = /\bname\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(m[1])
-        if (name) names.push(name[2] ?? name[3] ?? name[4])
-      }
     }
     for (const child of node.children ?? []) walk(child)
   }
@@ -675,12 +746,14 @@ export interface RenderOptions {
   linkFor?: LinkFor
   /** BaseContext.workpadUrl: the address of `@workpad/<name>`; without it, `/_/<name>` for a file workpad has */
   workpadUrl?: (name: string) => string | null
+  /** BaseContext.sandboxUrl; without it, the server's (src/pages/sandbox.ts), under no base */
+  sandboxUrl?: (doc: string) => string
   /** the plugins' text links (`#12` → an issue), applied to plain text */
   textLinks?: TextLink[]
   /**
-   * a message (a comment, a chat message), not a page: raw HTML shows as text, and directives as
-   * written (no buttons or forms in a message); code fences (a diagram's too) and text links work as
-   * on a page
+   * a message (a comment, a chat message), not a page: directives show as written (no buttons or
+   * forms in a message); code fences (a diagram's too) and text links work as on a page. Raw HTML is
+   * text everywhere (asText)
    */
   message?: boolean
   /** the plugins that compose themselves around blocks (Plugin.compose), by name: a block names them in `compose` */
@@ -703,7 +776,7 @@ export interface RenderOptions {
 /**
  * Mark each top-level block's first element with its version (`data-wp-version`), `versions` in the
  * order of `nodes`: on a node that becomes an element as it is, as a property; on one that is HTML
- * already (a block's, raw HTML), last in its first tag. HTML that starts with no tag (a comment) is left
+ * already (a block's), last in its first tag. HTML that starts with no tag (a block's closing tags) is left
  * unmarked: the page counts an element without a version with the block before it.
  */
 function markVersions(nodes: MdNode[], versions: (string | null)[]) {
@@ -743,7 +816,7 @@ export interface Island {
  */
 export async function renderMarkdown(
   source: string | MdNode,
-  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat, prefix, workpadUrl, versions }: RenderOptions,
+  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat, prefix, workpadUrl, sandboxUrl, versions }: RenderOptions,
 ) {
   let nextId = 0
   const islands: Record<string, Island> = {}
@@ -757,6 +830,8 @@ export async function renderMarkdown(
   const used = new Map<string, ResolvedBlock>()
 
   const stringify = (nodes: MdNode[], inline = nodes.length > 0 && nodes.every(n => PHRASING.has(n.type))): string => {
+    // raw HTML that shows, as text: what the page's writer should write instead
+    for (const tag of rawTagsIn(nodes)) problem(rawHtmlProblem(tag))
     // inline content (a label, say) is one line: as children of the root, each node would be a block
     // of its own, separated by newlines, which show as spaces
     if (inline) {
@@ -944,11 +1019,13 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   }
   const parse = (src: string) => {
     const tree = parseMarkdown(String(src ?? ''))
-    if (message) asText(tree)
-    else if (!chat) anchorHeadings(tree)
+    safeLinks(tree)
+    if (!message && !chat) anchorHeadings(tree)
     if (!message) endTitles(tree)
     rewriteLinks(tree, file, linkFor)
     linkText(tree, textLinks, message ? () => null : resolve)
+    // last: the text links pass raw HTML by, and leave the tags each text holds (rawTags) as they are
+    asText(tree)
     return tree
   }
   const markdown = async (src: string) => toHtml(parse(src).children ?? [])
@@ -988,6 +1065,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     inline,
     fileUrl,
     workpadUrl: (name: string) => (workpadUrl ? workpadUrl(name) : isWorkpadFile(name) ? `/_/${name}` : null),
+    sandboxUrl: (doc: string) => (sandboxUrl ? sandboxUrl(doc) : serveSandboxed(doc, page)),
     anchor,
     chat: inChat,
     problem,
@@ -1139,7 +1217,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     }
   }
 
-  const tree = typeof source === 'string' ? parse(source) : source
+  const tree = typeof source === 'string' ? parse(source) : (asText(source), safeLinks(source), source)
   const h1 = tree.children?.find(n => n.type === 'heading' && n.depth === 1)
   const title = h1 ? titleText(h1.children ?? []) || null : null
   if (!message && !chat) survey(tree, false)

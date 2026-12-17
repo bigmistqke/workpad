@@ -197,7 +197,7 @@ that asks for it in its frontmatter (`plugins: { toc: true }`), or on every page
 they run code or are about one agent.
 
 Named forms need nothing in the config: the core sends a submit of any
-`<form name>` as an event, on any page.
+`<form name>` a block draws as an event, on any page.
 
 Set `files: false` for a project whose folder is not a repository, such as
 your home folder. Then only `.workpad/` is served and watched.

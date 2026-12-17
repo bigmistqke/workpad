@@ -61,24 +61,26 @@ test('an open details keeps its summary at the top, and a nested one stacks belo
 
 // A window's body scrolls by itself (docked, maximized, or tall): an open summary in it sticks at
 // the body's top, not a header's height below it (--wp-sticky-base)
+// `::::notes` … `::::`: its content in a window whose body scrolls by itself, as a plugin draws one
+const CONFIG = `const window = body => '<section class="wp-window" id="notes">' +
+  '<header class="wp-window-bar"><span class="wp-window-name"><span class="wp-window-title">Notes</span></span><span class="wp-window-buttons"></span></header>' +
+  '<div class="wp-window-body" style="max-height:300px">' + body + '</div></section>'
+export default { plugins: [{ name: 'notes', blocks: { notes: { html: async ctx => window(await ctx.toHtml(ctx.children)) } } }] }
+`
+
 const WINDOWED = `# Windowed
 
-<section class="wp-window" id="notes">
-<header class="wp-window-bar"><span class="wp-window-name"><span class="wp-window-title">Notes</span></span><span class="wp-window-buttons"></span></header>
-<div class="wp-window-body" style="max-height:300px">
-
+::::notes
 :::details[How it went]{open}
 ${filler(60, 'Went')}
 :::
-
-</div>
-</section>
+::::
 
 ${filler(40, 'After')}
 `
 
 test('in a window that scrolls by itself, an open summary sticks at its body’s top', { timeout: 60000 }, async t => {
-  const proj = await project({ pages: { w: WINDOWED } })
+  const proj = await project({ config: CONFIG, pages: { w: WINDOWED } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
     await b.close()

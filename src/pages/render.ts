@@ -17,6 +17,7 @@ import { CHAT_ICON, INBOX_ICON, LATE_ICON, QUESTION_ICON, SEARCH_ICON, awaitingL
 import type { BlockGroup, FirstAnchors, IndexPage, Plugin, RemoteState, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
 import { isWorkpadFile } from './theme.ts'
+import { serveSandboxed } from './sandbox.ts'
 import {
   ACTIVE_FOR,
   byLabel,
@@ -814,8 +815,8 @@ function textLinksOf(links: ((ctx: { dir: string }) => TextLink[])[]) {
 }
 
 /**
- * A message (a comment, a chat message) as HTML: markdown as on a page, but its raw HTML as text and
- * its directives as written. Code fences go to the code block, so `styles` are what it needs linked.
+ * A message (a comment, a chat message) as HTML: markdown as on a page (its raw HTML as text, as
+ * there), but its directives as written. Code fences go to the code block, so `styles` are what it needs linked.
  */
 /**
  * An agent's chat message as a small page (Pages.agentMessage): every block, as on the page, in the
@@ -845,6 +846,7 @@ export function createAgentMessageRender(
       alert: alert?.name ?? null,
       linkFor: ctx.urlFor,
       workpadUrl: workpadUrlOf(ctx),
+      sandboxUrl: sandboxUrlOf(ctx, where.page),
       textLinks: textLinks(ctx.project.dir),
       composers,
       chat: { name: where.chat, first: where.first, prefix: where.prefix },
@@ -873,6 +875,7 @@ export function createBlocksRender(
       alert: alert?.name ?? null,
       linkFor: ctx.urlFor,
       workpadUrl: workpadUrlOf(ctx),
+      sandboxUrl: sandboxUrlOf(ctx, where.page),
       textLinks: textLinks(ctx.project.dir),
       composers,
       prefix: where.prefix,
@@ -930,6 +933,10 @@ export function createMessageRender(
   }
 }
 
+/** Where a block's document for a frame is (BaseContext.sandboxUrl): the server's, kept under its base, or the build's file. */
+const sandboxUrlOf = (ctx: RenderContext, page: string) => (doc: string) =>
+  ctx.sandboxUrl ? ctx.sandboxUrl(doc, page) : serveSandboxed(doc, page, ctx.base ?? '')
+
 /** Where a page loads `@workpad/<name>` from (BaseContext.workpadUrl): the server's `/_/<name>` under its base, or the build's copy. */
 const workpadUrlOf =
   (ctx: RenderContext) =>
@@ -982,6 +989,7 @@ export function createRender(
       alert: alert?.name ?? null,
       linkFor: ctx.urlFor,
       workpadUrl: workpadUrlOf(ctx),
+      sandboxUrl: sandboxUrlOf(ctx, page),
       textLinks: textLinks(ctx.project.dir),
       // a build leaves out a skipped plugin's composing too: the block as it is
       composers: skip
@@ -1087,6 +1095,7 @@ export function createRender(
           code,
           linkFor: ctx.urlFor,
           workpadUrl: workpadUrlOf(ctx),
+      sandboxUrl: sandboxUrlOf(ctx, page.id),
         })
         const view = html`<h1 class="wp-code-title wp-wide">${page.id.slice(2)}</h1>
           <div class="wp-code wp-wide">${raw(out.html)}</div>`
@@ -1190,7 +1199,7 @@ export function createDocs(blocks: () => ResolvedBlocks) {
     }).filter(Boolean)
     return `# Pages
 
-A page is markdown: GFM tables, \`<details>\`, raw HTML and a hand-written \`<form name="…">\` work as they are. Blocks: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). What the reader answers comes back as events: through your session's channel once \`workpad agent ping\` confirmed it (once a session), else with \`workpad listen\`. A block nobody brings renders its content, so a typo never breaks a page.
+A page is markdown, with GFM tables. Raw HTML shows as the text it is: write a block instead (\`:::details\`, \`:::form\`, \`::image\`), and HTML meant to run as a \`:::iframe\` sketch; \`workpad check\` names what to write. Links go to http(s), mailto or this server's addresses. Blocks: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). What the reader answers comes back as events: through your session's channel once \`workpad agent ping\` confirmed it (once a session), else with \`workpad listen\`. A block nobody brings renders its content, so a typo never breaks a page.
 
 \`\`\`\`text
 ${groups.join('\n\n')}

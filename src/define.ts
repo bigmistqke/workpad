@@ -911,6 +911,11 @@ export interface RenderContext {
    * serves them; a build writes them beside its pages and says where.
    */
   workpadUrl?(name: string): string
+  /**
+   * The address of a document of page `page`'s (BaseContext.sandboxUrl). Without it, the server's
+   * `<base>/_/sandbox/<hash>.html` (src/pages/sandbox.ts); a build writes it beside its pages.
+   */
+  sandboxUrl?(doc: string, page: string): string
   /** under a shared server: the entry the project is in, and how the project is known in it (`worktrees › cmux`) */
   entry?: { name: string; label?: string }
 }
@@ -1442,6 +1447,14 @@ interface BaseContext {
    * name workpad has no file of.
    */
   workpadUrl(name: string): string | null
+  /**
+   * The address of an HTML document of the block's own (a sketch), for a frame: served with a
+   * sandbox of its own (scripts, popups and forms, never an origin), so it reaches nothing of the
+   * page, its cookies or the project's token, nor of another project, also when opened on its own.
+   * Its relative addresses resolve from the page's folder, as in the page. Inline script runs in
+   * it, which the page's own policy runs nowhere (src/pages/sandbox.ts).
+   */
+  sandboxUrl(doc: string): string
   /**
    * This block's id, for links to it: `<type>:<name>` (`form:logger`, `tab:intro`), so `#form:logger`
    * goes to it. A heading's id is its slug, which never holds a colon, so the two never meet; ids

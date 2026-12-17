@@ -1,5 +1,5 @@
 // A chat drawn again by a page update shows its messages rendered at once: never a bubble with their
-// raw text (or raw HTML, an iframe sketch) while the server renders them again.
+// raw text (or a sketch's HTML) while the server renders them again.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { becomes, browser, project, still, until } from './project.ts'
@@ -16,7 +16,7 @@ test('a chat drawn again shows its messages rendered, never their raw text', { t
   })
   const say = (text: string) =>
     proj.logged(proj.cli('append', '--page', 'p', '--type', 'chat:message', '--data', JSON.stringify({ chat: 'pick', text })))
-  say('A **bold** claim.\n\n<iframe srcdoc="<p>sketch</p>"></iframe>')
+  say('A **bold** claim.\n\n:::iframe\n<p>sketch</p>\n:::')
   say('Second `code` message.')
   await page.goto(proj.url('p'))
   const bubbles = page.locator('.wp-chat-window[data-chat=pick] .wp-chat-bubble[data-md]')
@@ -29,7 +29,7 @@ test('a chat drawn again shows its messages rendered, never their raw text', { t
       for (const el of document.querySelectorAll('.wp-chat-window .wp-chat-bubble:not([data-md])'))
         seen.push(el.textContent || '(empty)')
       for (const el of document.querySelectorAll('.wp-chat-window .wp-chat-bubble[data-md]'))
-        if (/\*\*bold\*\*|<iframe/.test(el.textContent ?? '')) seen.push(el.textContent!)
+        if (/\*\*bold\*\*|:::iframe|<p>sketch/.test(el.textContent ?? '')) seen.push(el.textContent!)
     }
     // a node added and gone again within one task is still in the records
     new MutationObserver(records => {

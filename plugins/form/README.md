@@ -264,5 +264,5 @@ something (Investigate, Retry, Redeploy), maybe once per item of a list, is an
 `action` (see the action plugin): never open, pressable again, and its data
 says which item it is about.
 
-A hand-written `<form name="…">` (no `action` attribute) is recorded the same
-way; this block only saves typing.
+A hand-written `<form>` shows as text, as all raw HTML in a page does:
+write this block.

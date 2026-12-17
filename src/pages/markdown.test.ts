@@ -317,3 +317,124 @@ test("a block reports what is wrong with it as written: among the page's problem
   assert.deepEqual(page.problems, ['`:probe` has no colour `purple`'], 'said once')
   assert.match(page.html, /<span>probe<\/span>/, 'the block still renders')
 })
+
+test("raw HTML shows as the text it is, on a page, in an agent's message and in a reader's: workpad's own blocks still render", async () => {
+  const details = {
+    name: 'details',
+    html: async (ctx: any) => `<details><summary>${ctx.label}</summary>${await ctx.toHtml(ctx.children)}</details>`,
+  } as any
+  const resolve = (name: string) => (name === 'details' ? details : null)
+  const src = [
+    '<script>alert(1)</script>',
+    '',
+    'An image <img src=x onerror="alert(2)"> inline, a <b>bold</b> word.',
+    '',
+    '<details><summary>Raw</summary>',
+    '',
+    'Inside.',
+    '',
+    '</details>',
+    '',
+    '<!-- a note --><script>alert(3)</script>',
+    '',
+    ':::details[Folded]',
+    'Content.',
+    ':::',
+    '',
+  ].join('\n')
+  for (const [where, opts] of [
+    ['a page', { page: 'p', file: '', resolve }],
+    ["an agent's message", { page: 'p', file: '', resolve, chat: { name: 'c', first: 1, prefix: 'm-' } }],
+    ["a reader's message", { page: '', file: '', resolve, message: true }],
+  ] as const) {
+    const { html } = await renderMarkdown(src, opts as any)
+    assert.doesNotMatch(html, /<script|<img|<b>|<!--|<details><summary>Raw/, `${where}: no raw tag gets through`)
+    assert.match(html, /&#x3C;script>alert\(1\)&#x3C;\/script>/, `${where}: a script shows as written`)
+    assert.match(html, /&#x3C;img src=x onerror="alert\(2\)">/, `${where}: an image's handler shows as written`)
+    assert.match(html, /a &#x3C;b>bold&#x3C;\/b> word/, `${where}: inline tags show where they were written`)
+    if (where !== "a reader's message")
+      assert.match(html, /<details><summary>Folded<\/summary><p>Content.<\/p>\s*<\/details>/, `${where}: a block renders`)
+  }
+})
+
+test('raw HTML on a page is a problem, naming the block or the markdown to write instead, or saying there is none', async () => {
+  const { problems } = await renderMarkdown(
+    [
+      '<details><summary>More</summary>',
+      '',
+      'Body.',
+      '',
+      '</details>',
+      '',
+      'Press <kbd>Enter</kbd>, see <a href="x">x</a> and <img src="y.png">.',
+      '',
+      'The <id> in a path.',
+      '',
+      '<!-- a note -->',
+      '',
+      '<script>alert(1)</script>',
+      '',
+      '`<code>` and a fence are fine:',
+      '',
+      '```html',
+      '<div>example</div>',
+      '```',
+      '',
+    ].join('\n'),
+    { page: 'p', file: '', resolve: () => null },
+  )
+  const about = (tag: string) => problems.filter(p => p.startsWith(`\`${tag}\``))
+  assert.equal(about('<details>').length, 1, 'one problem per tag, its closing tag none of its own')
+  assert.match(about('<details>')[0]!, /raw HTML and shows as text: write `:::details\[…\]` instead/)
+  assert.match(about('<summary>')[0]!, /`:::details\[…\]`/)
+  assert.match(about('<a>')[0]!, /`\[text\]\(address\)`/)
+  assert.match(about('<img>')[0]!, /`::image\{src=…\}`/)
+  assert.match(about('<kbd>')[0]!, /no block for it/)
+  assert.match(about('<id>')[0]!, /no block for it.*`\\<`/)
+  assert.match(about('<!--')[0]!, /comment/)
+  assert.match(about('<script>')[0]!, /`:::iframe`/)
+  assert.ok(!problems.some(p => /<code>|<div>/.test(p)), 'nothing in code')
+  // a message has none: nobody there can fix it
+  const message = await renderMarkdown('<kbd>x</kbd>', { page: '', file: '', resolve: () => null, message: true })
+  assert.deepEqual(message.problems, [])
+})
+
+test('links and images go only to http(s), mailto and addresses on this server: any other shows as its text', async () => {
+  const src = [
+    '[web](https://example.com) [mail](mailto:a@b.c) [here](#top) [page](other.md) [root](/x) [up](../y)',
+    '',
+    '[js](javascript:alert(1)) [tab](java\tscript:alert(2)) [data](data:text/html,<b>x</b>) <javascript:alert(3)> [ref][r]',
+    '',
+    '![shot](shot.png) ![remote](https://example.com/a.png) ![bad](javascript:alert(4)) ![inline](data:image/svg+xml,<svg/>)',
+    '',
+    '[r]: vbscript:alert(5)',
+    '',
+  ].join('\n')
+  for (const opts of [
+    { page: 'p', file: '', resolve: () => null },
+    { page: '', file: '', resolve: () => null, message: true },
+  ]) {
+    const { html } = await renderMarkdown(src, opts)
+    for (const href of ['https://example.com', 'mailto:a@b.c', '#top', 'other.md', '/x', '../y'])
+      assert.ok(html.includes(`href="${href}"`), `${href} is a link`)
+    assert.doesNotMatch(html, /href="[^"]*(script|data):/i, 'no link to script or data')
+    assert.doesNotMatch(html, /src="[^"]*(script|data):/i, 'no image from script or data')
+    assert.match(html, /<img src="shot.png" alt="shot">/)
+    assert.match(html, /<img src="https:\/\/example.com\/a.png" alt="remote">/)
+    assert.match(html, /\bjs\b.*\btab\b.*\bdata\b.*javascript:alert\(3\).*\[ref\]\[r\]/s, 'each shows its text')
+    assert.match(html, /\bbad\b.*\binline\b/, "an image shows its alt")
+  }
+})
+
+test("raw HTML is named as a problem with the plugins' text links on, and is no text link", async () => {
+  const links = [{ pattern: /#(\d+)/, href: (m: RegExpExecArray) => `https://x/issues/${m[1]}` }]
+  const { html, problems } = await renderMarkdown('See #12 and <kbd title="#13">x</kbd>.\n', {
+    page: 'p',
+    file: '',
+    resolve: () => null,
+    textLinks: links as any,
+  })
+  assert.match(html, /<a href="https:\/\/x\/issues\/12">#12<\/a>/)
+  assert.doesNotMatch(html, /issues\/13/)
+  assert.equal(problems.filter(p => p.startsWith('`<kbd>`')).length, 1)
+})

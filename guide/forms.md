@@ -19,8 +19,8 @@ for a message. A send that heard nothing back is tried again, without being
 appended twice; only when none gets through does the event leave the
 events again and the promise `api.append` returned reject. The built-in
 `form` plugin writes forms as markdown with inputs inline
-(`:::form{name=ship}` … `:radio[this week]{name=when}` … `:::`); a
-hand-written `<form name="…">` works without it.
+(`:::form{name=ship}` … `:radio[this week]{name=when}` … `:::`). A
+hand-written `<form>` in a page shows as text: raw HTML runs nowhere.
 
 A plugin says which of its events are for an agent (`handOut: true`): chat
 messages and comments are, so a `listen` on the page hands them out like

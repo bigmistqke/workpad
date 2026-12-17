@@ -117,8 +117,10 @@ Not started.
   in it opens at the first thing. The overview marks the same pages with
   the inbox.
 - **Messages are markdown.** Comments, replies and chat messages, yours
-  and the agent's: code, lists, links, `#12`, rendered like a page, but raw
-  HTML and blocks show as written.
+  and the agent's: code, lists, links, `#12`, rendered like a page, but
+  blocks show as written. Raw HTML shows as written in a message as on a
+  page, and a link goes only to http(s), mailto or the server's own
+  addresses.
 - **Pictures in a chat.** Paste or drop a screenshot into a chat's box: it
   is uploaded to the project's `.workpad/assets/chat/` and put in your message
   as `![](…)`, where the cursor was; a click on it opens it large. The

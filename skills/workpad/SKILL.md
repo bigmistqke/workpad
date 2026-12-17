@@ -186,9 +186,14 @@ attribute (`compose`, `cols`): put the attribute on the block it changes.
 ````
 
 Items and their labels: `workpad docs grid`; badge colours and presets:
-`workpad docs badge`. Plain markdown, GFM tables, `<details>` and a raw
-`<form name="…">` work without any block, and an unknown `:::name` block
-still renders its content, so a typo never breaks the page.
+`workpad docs badge`. Plain markdown and GFM tables work without any
+block, and an unknown `:::name` block still renders its content, so a typo
+never breaks the page. Raw HTML does not run: it shows as the text it is,
+on a page and in a message. Write the block instead (`:::details[…]` for
+`<details>`, `:::form` for a form, `::image{src}` or `![](…)` for
+`<img>`), and HTML meant to run as a `:::iframe` sketch; `workpad check`
+names each raw tag and what to write. A `<` meant as text is `\<`. Links
+and images go to http(s), mailto or the server's own addresses only.
 
 **Heights, flex-style.** Leave `height` out almost always: a block without
 one is as tall as its content (a sketch as tall as what it draws, a picture

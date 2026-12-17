@@ -15,7 +15,7 @@ type W = { toast(text: string, options?: object): unknown }
 test('a toast over the field the reader types in fades to a quarter; beside it, or unfocused, it stays whole', { timeout: 60000 }, async t => {
   const proj = await project({
     config: CONFIG,
-    pages: { p: `# P\n\n${filler}\n\n<form name="f"><textarea name="t" style="width:100%"></textarea></form>\n\n${filler}\n` },
+    pages: { p: `# P\n\n${filler}\n\n:::form{name=f}\n:textarea[Notes]{name=t}\n:::\n\n${filler}\n` },
     files: { '.workpad/public/probe.js': CLIENT },
   })
   const { browser: b, page, errors } = await browser()
