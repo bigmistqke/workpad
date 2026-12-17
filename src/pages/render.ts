@@ -1194,7 +1194,7 @@ export function createDocs(blocks: () => ResolvedBlocks) {
     }).filter(Boolean)
     return `# Pages
 
-A page is markdown: GFM tables, \`<details>\`, raw HTML and a hand-written \`<form name="…">\` work as they are. Blocks: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). What the reader answers comes back as events: through your session's channel once \`workpad agent ping\` confirmed it (once a session), else with \`workpad listen\`. A block nobody brings renders its content, so a typo never breaks a page.
+A page is markdown, with GFM tables. Raw HTML shows as the text it is: write a block instead (\`:::details\`, \`:::form\`, \`::image\`), and HTML meant to run as a \`:::iframe\` sketch; \`workpad check\` names what to write. Links go to http(s), mailto or this server's addresses. Blocks: \`:::name\` around content, \`::name\` on a line, \`:name\` inside a line, and code fences (\`\`\`\` \`\`\`name \`\`\`\`). What the reader answers comes back as events: through your session's channel once \`workpad agent ping\` confirmed it (once a session), else with \`workpad listen\`. A block nobody brings renders its content, so a typo never breaks a page.
 
 \`\`\`\`text
 ${groups.join('\n\n')}

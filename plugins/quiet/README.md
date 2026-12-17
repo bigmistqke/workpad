@@ -18,7 +18,7 @@ The build is green :quiet[(as of 12:04)].
 ```
 
 Inside a larger block, such as a card, only the quiet part is ignored: other
-changes in the block still mark it. Hand-written HTML can do the same with a
+changes in the block still mark it. A plugin's block can do the same with a
 `data-wp-quiet` attribute.
 
 A chat message can be quiet too, in the same sense: `workpad append --quiet`

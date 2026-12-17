@@ -2,6 +2,40 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## Unreleased
+
+### Updating
+
+- Raw HTML in a page no longer renders: it shows as the text it is. Run `workpad check` in each
+  project: it names every raw tag on every page and what to write instead (`:::details[…]` for
+  `<details>`, `:::form` for a hand-written `<form>`, a markdown image or `::image{src}` for
+  `<img>`, a `:::iframe` sketch for `<script>` and `<style>`), or says workpad has no block for it
+  (`<kbd>`): then say it in words, or write a `<` meant as text as `\<`. HTML comments show too.
+  A hand-written `<form name>` is no longer one of the page's questions.
+
+### Security
+
+- **Raw HTML runs nowhere:** a page, an agent's chat message and a reader's message show the HTML
+  written in their markdown as text, so a `<script>`, an `onerror=` handler, a `<form>` posting
+  elsewhere or a `<style>` can no longer run on the page. All projects share the server's origin,
+  so a script on one page could reach every project's pages and API. Workpad's own blocks render
+  as before.
+- **Links only where they should go:** a link or an image in a page or a message goes to http(s),
+  mailto or the server's own addresses (a path, an anchor). One to `javascript:`, `data:` or any
+  other scheme shows as its text.
+- **Sketches load from an address of their own:** a `:::iframe` sketch is served at
+  `/_/sandbox/<hash>.html`, sandboxed by its own policy (scripts, popups and forms, no origin), so
+  it can't reach the page, its cookies, the project's token or another project, also when its
+  address is opened on its own. Its scripts run, inline ones too; it still links
+  `@workpad/theme.css`, follows light and dark, and is as tall as what it draws. Its relative
+  addresses resolve from the page's folder, as before.
+- **A Content-Security-Policy on pages:** pages and the overview are sent with
+  `script-src 'self'`, so only scripts the server serves run: none written into a page, no
+  `javascript:` address. Workpad's own inline scripts (the theme set before the first paint, the
+  terminal drawer's state) are allowed by their hash. Also `object-src 'none'`,
+  `base-uri 'none'`, `form-action 'self'` and `frame-ancestors 'self'`: a page is framed only by
+  a page of the same server.
+
 ## 0.28.2
 
 ### For readers
