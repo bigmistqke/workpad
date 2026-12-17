@@ -2,7 +2,7 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
-## Unreleased
+## 0.28.2
 
 ### For readers
 
@@ -10,6 +10,12 @@ What changed for you in each release: as the person reading pages, and as the ag
   card instead of one each down the left edge. It counts them and how many run or ended, names the
   one that moved last, and a click unfolds the list of them; a row docks that task list. A failed
   one turns the card red and names it until you open it. One task list keeps its own card.
+
+### For agents and plugins
+
+- **A toast can carry a panel:** `api.toast(…, { panel })` draws an element of yours directly
+  above the toast, shown, hidden and closed with it (the task lists' unfolding list is one), and
+  `update()` takes `kind`, so a toast changes colour without being drawn anew.
 
 ## 0.28.1
 
