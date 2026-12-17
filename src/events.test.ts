@@ -410,3 +410,15 @@ test('a quiet chat message is handed to no agent, not even to a listen that asks
   assert.equal(await done, 3)
   assert.deepEqual(got, [theirs.id, asked.id, next.id])
 })
+
+test('appendEvent refuses a page id with `..`, as a request that is wrong (400)', () => {
+  const file = tempLog()
+  for (const page of ['../x', 'a/../../x', '..', 'a\\..\\x'])
+    assert.throws(
+      () => appendEvent(file, { page, type: 'pick' }),
+      (err: Error & { status?: number }) => err.status === 400 && /\.\./.test(err.message),
+    )
+  assert.equal(readEvents(file).length, 0)
+  // a name with dots in it is a name
+  assert.equal(appendEvent(file, { page: 'a..b/c.d', type: 'pick' }).page, 'a..b/c.d')
+})

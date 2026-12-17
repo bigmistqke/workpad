@@ -64,3 +64,26 @@ test("files: workpad's own state is never shown, its pages are", () => {
     assert.equal(f.mayHold('.workpad/claude'), false)
   }
 })
+
+test('files: credentials are never shown, at any depth, whatever the config includes', () => {
+  const secrets = [
+    '.env',
+    '.env.local',
+    'apps/web/.env.production',
+    '.npmrc',
+    '.pypirc',
+    '.netrc',
+    'certs/server.pem',
+    'certs/server.key',
+    'id_rsa',
+    'keys/id_rsa.pub',
+    '.ssh/id_ed25519',
+    '.git/config',
+  ]
+  for (const f of [fileFilter(true), fileFilter({ include: ['**'] }), fileFilter({ include: ['.env', 'certs/**', '**/.npmrc'] })])
+    for (const rel of secrets) assert.equal(f.shows(rel), false, rel)
+  // names that only look alike are files like any
+  const f = fileFilter(true)
+  for (const rel of ['env.ts', '.envrc.example', 'src/keyboard.ts', 'docs/.environment.md', 'pem.md'])
+    assert.equal(f.shows(rel), true, rel)
+})

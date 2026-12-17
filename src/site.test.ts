@@ -100,3 +100,55 @@ test("a page's labels: its frontmatter's list, or one word, each trimmed and onc
   assert.deepEqual(labels('style: x.css'), [])
   assert.deepEqual(labels('labels:'), [])
 })
+
+test('a symlink is followed to where it points: nothing outside the project, nor workpad’s own state, is served or listed', () => {
+  const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-site-outside-')))
+  after(() => fs.rmSync(outside, { recursive: true, force: true }))
+  fs.writeFileSync(path.join(outside, 'secret.txt'), 'outside\n')
+  fs.writeFileSync(path.join(outside, 'secret.md'), '# Outside\n')
+  write('.workpad/token', 'the-token\n')
+  const link = (rel: string, to: string) => fs.symlinkSync(to, path.join(dir, rel))
+  link('linked-token', path.join(dir, '.workpad/token'))
+  link('linked-out.txt', path.join(outside, 'secret.txt'))
+  link('linked-dir', outside)
+  write('.workpad/archive/old-2026-01-01.md', '# Archived\n')
+  link('.workpad/pages/leak.md', path.join(dir, '.workpad/archive/old-2026-01-01.md'))
+  link('.workpad/pages/out.txt', path.join(outside, 'secret.txt'))
+  link('.workpad/pages/token.txt', path.join(dir, '.workpad/token'))
+  link('docs/readme-link.md', path.join(dir, 'README.md'))
+  try {
+    assert.equal(site.page('-/linked-token'), null, 'the token, through a link in the project')
+    assert.equal(site.page('-/linked-out.txt'), null, 'a file outside, through a link')
+    assert.equal(site.page('-/linked-dir'), null, 'a folder outside, through a link')
+    assert.equal(site.page('-/linked-dir/secret.txt'), null, 'a file in a folder outside')
+    assert.equal(site.page('leak'), null, 'a page that links into workpad’s own state')
+    assert.equal(site.page('out.txt'), null, 'a file beside the pages that links outside the project')
+    assert.equal(site.page('token.txt'), null, 'a file beside the pages that links to the token')
+    const root = site.page('-')
+    assert.ok(root && 'kind' in root && root.kind === 'folder')
+    for (const name of ['linked-token', 'linked-out.txt', 'linked-dir'])
+      assert.ok(!root.entries.some(e => e.name === name), `${name} is not listed`)
+    // a link that stays inside, to what is shown, is followed
+    const kept = site.page('-/docs/readme-link.md')
+    assert.ok(kept && 'kind' in kept && kept.kind === 'page')
+  } finally {
+    for (const rel of ['linked-token', 'linked-out.txt', 'linked-dir', '.workpad/pages/leak.md', '.workpad/pages/out.txt', '.workpad/pages/token.txt', 'docs/readme-link.md'])
+      fs.unlinkSync(path.join(dir, rel))
+  }
+})
+
+test('credentials in the project are neither served under -/ nor listed', () => {
+  write('.env', 'SECRET=1\n')
+  write('deploy/id_ed25519', 'key\n')
+  try {
+    assert.equal(site.page('-/.env'), null)
+    assert.equal(site.page('-/deploy/id_ed25519'), null)
+    const root = site.page('-')
+    assert.ok(root && 'kind' in root && root.kind === 'folder')
+    assert.ok(!root.entries.some(e => e.name === '.env'), '.env is not listed')
+    assert.equal(site.urlOf(path.join(dir, '.env')), null, 'nor linked to')
+  } finally {
+    fs.rmSync(path.join(dir, '.env'))
+    fs.rmSync(path.join(dir, 'deploy'), { recursive: true })
+  }
+})

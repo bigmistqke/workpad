@@ -2,7 +2,9 @@
 // at `-/<path>`, links to, and watches for changes. The config's `files` says it: `false` none,
 // `true` (the default) all, or `{ include, exclude }`: globs relative to the project folder.
 // node_modules and .git are always left out, at any depth: a repository's tools keep them, and an
-// install or a checkout changes thousands of files there that nothing shows. `exclude` leaves out
+// install or a checkout changes thousands of files there that nothing shows. So are credentials
+// (CREDENTIALS: `.env`, private keys and the like), whatever the config includes: the pages are
+// open to whoever reaches the server, and a secret has no business on one. `exclude` leaves out
 // more; with `include`, only what it names is shown. A glob naming a folder takes in what is in it.
 import path from 'node:path'
 
@@ -10,12 +12,18 @@ import path from 'node:path'
 export interface FilesConfig {
   /** globs of what to show, relative to the project folder (`docs/**`, `*.md`); without it, all */
   include?: string[]
-  /** globs of what to leave out as well, on top of node_modules and .git (`dist`, `**\/*.log`) */
+  /** globs of what to leave out as well, on top of node_modules, .git and credentials (`dist`, `**\/*.log`) */
   exclude?: string[]
 }
 
 /** Left out always: what a repository keeps for its tools. */
 export const ALWAYS_EXCLUDED = ['**/node_modules', '**/.git']
+
+/**
+ * Left out always, as a file's or folder's name at any depth: what holds credentials. Environment
+ * files, package registries' and machines' logins, private keys and certificates.
+ */
+export const CREDENTIALS = ['.env', '.env.*', '.npmrc', '.pypirc', '.netrc', '*.pem', '*.key', 'id_rsa*', 'id_ed25519*']
 
 export interface FileFilter {
   /** the setting it was made from, to tell whether a new one changes anything */
@@ -66,6 +74,9 @@ const SEGMENTS = new Map<string, boolean>()
 
 // the always-excluded by folder name: checked first, it settles most of a burst cheaply
 const ALWAYS_NAMES = new Set(ALWAYS_EXCLUDED.map(g => g.slice('**/'.length)))
+
+/** Is `name` (one file's or folder's) a credential's (CREDENTIALS)? */
+const credential = (name: string) => CREDENTIALS.some(g => glob(name, g))
 
 /** The path and each folder above it: `a/b/c` → `a/b/c`, `a/b`, `a`. */
 function* upward(rel: string) {
@@ -121,7 +132,7 @@ export function fileFilter(files?: boolean | FilesConfig): FileFilter {
   const includes = memo(p => !!include?.some(g => glob(p, g)))
   // left out: workpad's own state, or it, or a folder it is in, matches an exclude
   const excluded = (rel: string) =>
-    ownState(rel) || rel.split('/').some(s => ALWAYS_NAMES.has(s)) || [...upward(rel)].some(excludes)
+    ownState(rel) || rel.split('/').some(s => ALWAYS_NAMES.has(s) || credential(s)) || [...upward(rel)].some(excludes)
   // taken in: it, or a folder it is in, matches an include
   const included = (rel: string) => !include || [...upward(rel)].some(includes)
   return {

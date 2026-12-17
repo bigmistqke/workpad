@@ -8,6 +8,7 @@ import path from 'node:path'
 import type { Plugin, WpEvent } from './define.ts'
 import { isQuestionName } from './status.ts'
 import { pruneWithRaw, readEvents } from './events.ts'
+import { climbs, within } from './paths.ts'
 
 /** When it came, to the minute, in UTC: `2026-11-26 10:14`. */
 export const when = (e: WpEvent) => e.ts.slice(0, 16).replace('T', ' ')
@@ -72,9 +73,15 @@ export async function archived(options: {
     .concat('\n')
 }
 
-/** Where an archived page goes: `.workpad/archive/<page>-<date>.md`, `-2` and on for another that day. */
+/**
+ * Where an archived page goes: `.workpad/archive/<page>-<date>.md`, `-2` and on for another that
+ * day. Never outside that folder: a page id with `..` (refused where pages are named, but a log can
+ * be written by hand) is an error, not a file elsewhere.
+ */
 export function archiveFile(wp: string, page: string, at = new Date()) {
-  const base = path.join(wp, 'archive', `${page}-${at.toISOString().slice(0, 10)}`)
+  const dir = path.join(wp, 'archive')
+  const base = path.join(dir, `${page}-${at.toISOString().slice(0, 10)}`)
+  if (climbs(page) || !within(base, dir)) throw new Error(`${JSON.stringify(page)} is no page id: it would be archived outside ${dir}`)
   let file = `${base}.md`
   for (let n = 2; fs.existsSync(file); n++) file = `${base}-${n}.md`
   return file

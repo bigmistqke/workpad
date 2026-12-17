@@ -1208,3 +1208,15 @@ test('a change made just as the server adds a watch is not lost', async () => {
     )
   }
 })
+
+test('an event on a page id with `..` is refused (400), and the log keeps nothing of it', async () => {
+  const { base, dir } = await serve({})
+  const res = await fetch(`${base}/api/wp/events`, {
+    method: 'POST',
+    body: JSON.stringify({ page: '../../outside', type: 'note', data: { n: 1 } }),
+  })
+  assert.equal(res.status, 400)
+  assert.match((await res.json()).error, /\.\./)
+  const log = path.join(dir, '.workpad', 'events.ndjson')
+  assert.ok(!fs.existsSync(log) || !fs.readFileSync(log, 'utf8').includes('outside'))
+})

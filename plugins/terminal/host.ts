@@ -423,11 +423,16 @@ try {
   process.exit(0)
 }
 
+// only its owner may talk to it: the socket runs code. Made so as it is bound, by the umask then:
+// made first and changed after, it stood open to anyone between the two (in /tmp, see hostSocket).
+// The umask is the host's own again once it listens, or failed to (the error then as uncaught as before)
+const umask = process.umask(0o177)
+server.once('error', err => {
+  process.umask(umask)
+  throw err
+})
 server.listen(socket, () => {
-  // only its owner may talk to it: the socket runs code
-  try {
-    fs.chmodSync(socket, 0o600)
-  } catch {}
+  process.umask(umask)
   log(`listening on ${socket}`)
   checkIdle()
 })

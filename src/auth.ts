@@ -77,6 +77,17 @@ export function createAuth(wp: string, base = '', origins: () => readonly string
     req.headers['sec-fetch-dest'] === 'document' &&
     !(req.url ?? '').startsWith('/api/')
 
+  /**
+   * Did this request come over https? Directly (TLS on its socket), or through what serves it at
+   * https: a proxy saying so, or its host one of the https origins the machine config names
+   * (`https://workpad.local`). Then the cookie is Secure, never sent over plain http; over http on
+   * localhost it is not, as a browser would not keep a Secure cookie that came over http.
+   */
+  const overHttps = (req: IncomingMessage) =>
+    !!(req.socket as { encrypted?: boolean } | undefined)?.encrypted ||
+    String(req.headers['x-forwarded-proto'] ?? '').split(',')[0]!.trim() === 'https' ||
+    (!!req.headers.host && origins().includes(`https://${req.headers.host}`))
+
   /** The /_/auth route; false for any other path. */
   function handle(req: IncomingMessage, res: ServerResponse, p: string, q: Record<string, unknown>): boolean {
     if (p !== '/_/auth') return false
@@ -87,8 +98,8 @@ export function createAuth(wp: string, base = '', origins: () => readonly string
     }
     const to = typeof q.to === 'string' && q.to.startsWith('/') && !q.to.startsWith('//') ? q.to : '/'
     res.writeHead(302, {
-      // under a shared server, each project's token is sent only to its own path
-      'set-cookie': `${COOKIE}=${token}; Path=${base || '/'}; HttpOnly; SameSite=Lax; Max-Age=31536000`,
+      // under a shared server, each project's token is sent only to its own path; Secure over https
+      'set-cookie': `${COOKIE}=${token}; Path=${base || '/'}; HttpOnly; SameSite=Lax; Max-Age=31536000${overHttps(req) ? '; Secure' : ''}`,
       location: base + to,
     })
     res.end()
