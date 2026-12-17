@@ -1888,9 +1888,8 @@ input.wp-board-search::placeholder {
   background: var(--surface);
   border: var(--hairline) solid var(--border);
 }
-/* Labels ▾, Entries ▾ and the layout's select: framed as the search is, as high as it */
-.wp-filter-button,
-select.wp-board-view {
+/* Labels ▾, Entries ▾ and Group by ▾: framed as the search is, as high as it */
+.wp-filter-button {
   box-sizing: border-box;
   height: var(--wp-filter-height);
   padding: 0 var(--space-xl);
@@ -1901,10 +1900,26 @@ select.wp-board-view {
   border-radius: var(--radius-pill);
   cursor: pointer;
 }
+/* the columns' grouping: a pill like the filters' buttons, "Group by: State ▾", with the browser's
+   own select laid over the whole of it, unseen, so a click anywhere on it opens the choice */
+.wp-board-view-box {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  white-space: nowrap;
+}
+select.wp-board-view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
 .wp-filter-button:hover,
 .wp-filter-button:has(+ .wp-filter-menu:popover-open),
-select.wp-board-view:hover,
-select.wp-board-view:focus-visible {
+.wp-board-view-box:has(select:focus-visible) {
   border-color: var(--accent);
 }
 /* what is picked, in the accent's colour (board.ts writes it) */

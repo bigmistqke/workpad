@@ -121,7 +121,7 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   await becomes(said, 'Entries: all ▾')
 
   // the bar: the search, Labels ▾, Entries ▾ and the layout's select on one row, the same gap between each
-  const bar = await tab.$$eval('.wp-board-search-box, .wp-filter-button[data-wp-filter=labels], .wp-filter-button[data-wp-filter=entries], select.wp-board-view', els =>
+  const bar = await tab.$$eval('.wp-board-search-box, .wp-filter-button[data-wp-filter=labels], .wp-filter-button[data-wp-filter=entries], .wp-board-view-box', els =>
     els.map(el => el.getBoundingClientRect()).map(r => ({ top: Math.round(r.top), left: r.left, right: r.right })),
   )
   assert.equal(bar.length, 4)

@@ -72,8 +72,8 @@ as `http://localhost:4779/rg/develop/_/auth?…`.
 - **`/` is the board of every project,** as a project's own overview is the
   board of its pages, and it looks and updates the same: a column per state
   (*Waiting for you*, *Active*, *Quiet*), each page a card saying its project
-  and what waits on it, or, picked in the bar's *State | Project | Label*
-  select, a column per project, its
+  and what waits on it, or, picked in the bar's *Group by* (State, Project,
+  Label), a column per project, its
   documents folded under its pages. Projects without pages are folded at the
   end, under the server's version and the folders it is boxed to.
 - **Chats are a column of the board,** next to *Waiting for you*, in either
@@ -91,7 +91,7 @@ as `http://localhost:4779/rg/develop/_/auth?…`.
   no *Project* view: its columns are the state view.
 - **Labels: a filter, and a column per label.** A page's `labels` in its
   frontmatter (see [Configuration](configuration.md)) show as chips on its
-  card, each coloured by its name. With any label in use, the select has
+  card, each coloured by its name. With any label in use, *Group by* has
   *Label*: a column per label, the one with most pages first, a page with two
   labels in both, the pages without one in a column of their own at the end.
   *Labels ▾* beside the search is the same menu as *Entries ▾* (below): a

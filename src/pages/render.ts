@@ -765,10 +765,12 @@ function board(
       </div>
       ${labels.length > 0 && labelsMenu(byLabels)} ${entries.length > 1 && entriesMenu(entries, hues)}
       ${(many || labels.length > 0) &&
-      html`<select class="wp-board-view" aria-label="Columns">
-        <option value="state">State</option>${many && html`<option value="project">Project</option>`}${labels.length > 0 &&
-        html`<option value="label">Label</option>`}
-      </select>`}
+      html`<label class="wp-filter-button wp-board-view-box"
+        >Group by: <span class="wp-filter-said wp-board-view-said">State</span> ▾<select class="wp-board-view" aria-label="Group the columns by">
+          <option value="state">State</option>${many && html`<option value="project">Project</option>`}${labels.length > 0 &&
+          html`<option value="label">Label</option>`}
+        </select></label
+      >`}
     </div>
     <p class="wp-board-nomatch" hidden>Nothing here matches.</p>
     <div class="wp-board wp-columns" data-board="state" data-wp-items>

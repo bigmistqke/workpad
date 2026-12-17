@@ -32,7 +32,7 @@ test('search filter: the bar on one row; labels said on Labels ▾, not in the s
 
   // the search a column wide, Labels ▾ and the layout's select after it, on one row with one gap
   const boxes = () =>
-    tab.$$eval(`.wp-board-search-box, ${button}, select.wp-board-view`, els =>
+    tab.$$eval(`.wp-board-search-box, ${button}, .wp-board-view-box`, els =>
       els.map(el => {
         const r = el.getBoundingClientRect()
         return { top: Math.round(r.top), left: r.left, right: r.right }

@@ -21,6 +21,9 @@ export function applyBoard(view: View = (document.documentElement.dataset.wpBoar
   const select = document.querySelector<HTMLSelectElement>('select.wp-board-view')
   // a layout it doesn't offer (`?columns=project` on one project): left as it is, not blank
   if (select && select.value !== view && [...select.options].some(o => o.value === view)) select.value = view
+  // what it groups by, said on its pill (the select itself is laid over the pill, unseen)
+  const said = document.querySelector('.wp-board-view-said')
+  if (said && select) said.textContent = select.selectedOptions[0]?.textContent ?? ''
 }
 
 // ---- search and the filters --------------------------------------------------------------------
