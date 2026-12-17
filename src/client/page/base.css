@@ -1115,6 +1115,8 @@ button:hover {
   /* the fold chevron (icons.ts FOLD_ICON) as a mask: details and the overview's fold draw it in their own colour */
   --wp-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5'/%3E%3C/svg%3E");
   --wp-new-width: 2px;
+  /* another machine's card: its entry's colour on its left edge (.wp-board-card[data-wp-remote]) */
+  --wp-entry-edge: 3px;
   --wp-new-tint: color-mix(in srgb, var(--bad) 55%, transparent);
 }
 #wp-main > * {
@@ -1775,6 +1777,12 @@ form[data-wp-changing] .wp-form-decided-quote {
   [data-state='down'] > & {
     background: var(--bad);
   }
+}
+/* another machine's card (an ssh entry's): its entry's colour, the hue of a label of its name, as
+   a bar on its left edge, in --wp-shadow so a new mark (.wp-new-card) goes in front of it */
+.wp-board-card[data-wp-remote] {
+  --wp-shadow: inset var(--wp-entry-edge) 0 0 oklch(70% 0.13 var(--wp-entry-hue));
+  box-shadow: var(--wp-shadow);
 }
 .wp-board-card[data-wp-unreachable] {
   opacity: var(--wp-step-back);

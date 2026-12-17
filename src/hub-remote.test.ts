@@ -113,7 +113,7 @@ test("the other machine's projects are in the index, under the entry, their link
   const [p] = await until(index, x => x.length === 1)
   assert.equal(p!.entry, 'mini')
   assert.equal(p!.base, '/mini/rg/develop')
-  assert.equal(p!.label, 'mini › develop')
+  assert.equal(p!.label, 'mini: develop')
   assert.equal(p!.dir, 'mini:/Users/puck/rg/develop')
   assert.equal(p!.url, `http://localhost:${port}/rg/develop/`)
   assert.equal(p!.pages[0]!.url, `http://localhost:${port}/rg/develop/plan`)

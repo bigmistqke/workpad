@@ -30,6 +30,8 @@ export function applyBoard(view: View = (document.documentElement.dataset.wpBoar
 // it off. Likewise `in:<path>`, the address's `?in=`: only what is in the projects at that path
 // or under it (by whole folders: `rg/jobs` has `/rg/jobs/x`, not `/rg/jobsx`), as the server sends
 // a reader there from a path that holds projects (src/hub.ts); any path is taken, in use or not.
+// Another machine's path (an ssh entry's) has its entry and a colon before it, as ssh and `-C`
+// write a host's: `in:mini:rg/jobs`, so a local `mini/rg/jobs` is never taken for it.
 // Columns left empty go; folds with a match open while it lasts. The query is the address's `?q=`,
 // the label its `?label=`, and they live here, not in what a live update writes again, so they are
 // applied again after each.
@@ -51,10 +53,15 @@ export function applySearch() {
   const hit = (text: string) => words.every(w => text.includes(w))
   const labelled = (item: Element) =>
     !label || [...item.querySelectorAll<HTMLElement>('[data-wp-label]')].some(c => c.dataset.wpLabel === label)
-  // a row (or a column) is in a project at `within`'s path or under it; the base it was drawn with says which
+  // a row (or a column) is in a project at `within`'s path or under it; the base it was drawn with
+  // says which, and data-wp-remote whether it is another machine's, whose path has its host first
+  const host = /^([^/:]+):(.*)$/.exec(within)
+  const at = host ? `/${host[1]}${slashless(host[2]!) ? `/${slashless(host[2]!)}` : ''}` : `/${within}`
   const inside = (el: HTMLElement) => {
     const base = el.dataset.wpBase
-    return !within || (base != null && (base === `/${within}` || base.startsWith(`/${within}/`)))
+    return (
+      !within || (base != null && 'wpRemote' in el.dataset === (host != null) && (base === at || base.startsWith(`${at}/`)))
+    )
   }
   const narrowed = words.length > 0 || label !== '' || within !== ''
   for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-wp-filter]'))

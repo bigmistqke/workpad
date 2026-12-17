@@ -517,7 +517,7 @@ function labelChip(label: string) {
 function card(c: Card<BoardProject>, withProject: boolean) {
   // a page of a board that can't be reached now: as it last was, marked so (remoteStates says why)
   const away = c.project.unreachable
-  return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}" data-wp-row data-wp-base="${c.project.base}"${away ? html` data-wp-unreachable title="${`can't reach it now: ${away}`}"` : ''}>
+  return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}" data-wp-row data-wp-base="${c.project.base}"${remoteOf(c.project)}${away ? html` data-wp-unreachable title="${`can't reach it now: ${away}`}"` : ''}>
     <span class="wp-board-heading"><a class="wp-board-title" href="${c.page.url}">${c.page.title}</a></span>
     ${marks(c)}
     <span class="wp-board-meta"
@@ -528,6 +528,14 @@ function card(c: Card<BoardProject>, withProject: boolean) {
     ${(c.page.tasks ?? []).map(p => taskLine(p, c.page.url))}
   </li>`
 }
+
+/**
+ * A row of another machine's project (an ssh entry's: it has a `url` of its own) says so: the
+ * overview's `in:` tells it from a local path by that, and a card has its entry's colour on its
+ * edge, the hue of a label of the entry's name (labelHue).
+ */
+const remoteOf = (p: { url?: string; entry: string }) =>
+  p.url != null ? html` data-wp-remote style="--wp-entry-hue:${String(labelHue(p.entry))}"` : ''
 
 /**
  * A row's right column, as a form's bar has it: its title's badges first (what the page is), then
@@ -574,7 +582,7 @@ function emptyColumn(projects: BoardProject[]) {
       <span class="wp-window-state" data-wp-quiet>${projects.length === 1 ? '1 project' : `${projects.length} projects`}</span>
     </summary>
     <ul class="wp-board-cards">
-      ${projects.map(p => html`<li data-wp-row data-wp-base="${p.base}"><a href="${p.url ?? `${p.base}/`}" title="${p.error ?? p.dir}">${p.label}</a></li>`)}
+      ${projects.map(p => html`<li data-wp-row data-wp-base="${p.base}"${remoteOf(p)}><a href="${p.url ?? `${p.base}/`}" title="${p.error ?? p.dir}">${p.label}</a></li>`)}
     </ul>
   </details>`
 }
@@ -920,7 +928,12 @@ export function createRender(
         if (page.projects) {
           // no heading: the page's top bar names it, and the board starts right under that bar
           const chats = page.projects.flatMap(p =>
-            p.chats.map(c => ({ ...c, base: p.base, project: page.projects!.length > 1 ? p.label : undefined })),
+            p.chats.map(c => ({
+              ...c,
+              base: p.base,
+              remote: p.url != null ? p.entry : undefined,
+              project: page.projects!.length > 1 ? p.label : undefined,
+            })),
           )
           // the chats are a column of the board, beside the pages, in either view
           // the project's documents are a column of the state view, after its pages (the project

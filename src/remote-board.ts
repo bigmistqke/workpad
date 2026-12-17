@@ -16,14 +16,15 @@ export interface RemoteBoard {
 }
 
 /**
- * A remote's project as this overview lists it: under the entry's name (`/mini/rg/develop`, `mini ›
- * develop`), its folder as -C names it (`mini:/Users/…`), its links to the tunnel's port.
+ * A remote's project as this overview lists it: under the entry's name (`/mini/rg/develop`), known
+ * as the entry's name and a colon before its own name, as ssh writes a host (`mini: develop`),
+ * its folder as -C names it (`mini:/Users/…`), its links to the tunnel's port.
  */
 export function asRemote(p: IndexProject, name: string, host: string, url: string): IndexProject {
   return {
     ...p,
     entry: name,
-    label: `${name} › ${p.label}`,
+    label: `${name}: ${p.label}`,
     dir: `${host}:${p.dir}`,
     base: `/${name}${p.base}`,
     url: `${url}${p.base}/`,
