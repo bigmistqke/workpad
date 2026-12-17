@@ -35,6 +35,36 @@ watches only their `.workpad/`, and `"files": { "include": [...], "exclude":
 that sets `files` still has its way. Left out, a project serves its files, as
 without the machine config.
 
+An entry can be another machine's board instead, reached over ssh:
+
+```json
+"entries": {
+  "rg": { "include": ["~/rg/develop"] },
+  "mini": { "ssh": "mini", "port": 4779 }
+}
+```
+
+`ssh` is the machine as `ssh` takes it (a host of `~/.ssh/config`, or
+`user@host`), and its shared server is the board; `"mini:~/rg/develop"`, as
+`-C` names a folder, is one project's own server there. An entry has one of
+`include` and `ssh`. The shared server keeps an ssh tunnel open from
+`localhost:<port>` (this machine only) to that server, found by reading its
+`~/.local/state/workpad/server.json` (or the project's `.workpad/server.json`)
+over ssh, and starts it again when it drops or the machine wakes. That board's
+projects are on the overview under the entry's name (`in:mini`), and their
+links open its pages at `http://localhost:4779/…`, straight from its own
+server. The bar above the board says how it stands (connecting, up, can't
+reach, with ssh's error on hover); while it can't be reached, its pages stay
+as they last were, dimmed. ssh runs without prompts (BatchMode), so the
+machine needs a key ssh can use on its own, and a sandbox around the server
+must let it read `~/.ssh`.
+
+What needs that board's token (its terminal drawer, starting agents) needs a
+sign-in in this browser, once per project, as on that machine: its command
+line prints the link (`workpad -C mini:~/rg/develop terminal <page>`); open it
+with its address swapped for the tunnel's, `https://workpad.local/rg/develop/_/auth?…`
+as `http://localhost:4779/rg/develop/_/auth?…`.
+
 - **`/` is the board of every project,** as a project's own overview is the
   board of its pages, and it looks and updates the same: a column per state
   (*Waiting for you*, *Active*, *Quiet*), each page a card saying its project

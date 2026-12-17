@@ -291,6 +291,19 @@ config only says what the server serves, and so what boxes it may be given
   for its entry (`/api/wp/index?entry=`) as well as its own project, and lists
   them under each project's name, its own first; the crumbs name the project
   as the entry does, under the overview (`workpad / worktrees › cmux / review`).
+- **Another machine's board, over ssh.** An entry `{ "ssh": "mini", "port":
+  4779 }` (or `"mini:~/rg/develop"`, one project's own server) is told apart
+  from an include entry by its key, and the check refuses one with two. The
+  shared server keeps `localhost:<port>` forwarded to that board's server
+  (`src/tunnel.ts`: its record read over ssh, `ssh -N -L` restarted when it
+  ends or the machine wakes, its pid kept in the state folder) and lists that
+  board's `/api/wp/index` on its overview, read again on its `/api/wp/stream`
+  (`src/remote-board.ts`), under `/<entry>/…`. The browser opens those pages at
+  the tunnel's port, from that board's own server: nothing is proxied or
+  rewritten here, and that server takes pages from any `http://localhost`
+  origin already. A port of its own was chosen over a path of this server's,
+  which would have needed the remote to honour a prefix or this one to rewrite
+  what comes back.
 - **The command line is the same.** It finds its project as before; when the
   project is one of the entries (`matchesEntries`: the globs against its
   folder, no disk walk), the shared server is its server, at its path, and
