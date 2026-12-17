@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { detect, forgeLinks, gitConfigFile, kindOf, parseRemote } from './index.ts'
+import { detect, forgeLinks, gitConfigFile, kindOf, parseRemote, prefixedLinks } from './index.ts'
 import { renderMarkdown } from '../../src/pages/markdown.ts'
 
 test('forge: a remote URL gives its host and repository, https or ssh', () => {
@@ -50,6 +50,30 @@ test('forge: #n is an issue and !n a pull or merge request, here or in another r
   assert.match(fj, /<a href="https:\/\/git.example.org\/o\/r\/pulls\/34" title="pull request o\/r!34">!34<\/a>/)
   assert.match(fj, /href="https:\/\/git.example.org\/o\/r\/issues\/12"/)
   assert.match(fj, /href="https:\/\/git.example.org\/a\/b\/issues\/3"/)
+})
+
+test('forge: github:, gitlab: and codeberg: in front point to that forge, whichever forge the project is on', async () => {
+  const on = async (md: string, kind: keyof typeof hosts) =>
+    (
+      await renderMarkdown(md, {
+        page: 'p',
+        file: '',
+        resolve: () => null,
+        textLinks: [...prefixedLinks(), ...forgeLinks({ kind, host: hosts[kind], repo: 'o/r' })],
+      })
+    ).html
+  // a project on a self-hosted Forgejo linking out
+  const html = await on('see github:a/b#3, gitlab:g/sub/p!4 and codeberg:c/d#5; ours #6', 'forgejo')
+  assert.match(html, /<a href="https:\/\/github.com\/a\/b\/issues\/3" title="issue github:a\/b#3">github:a\/b#3<\/a>/)
+  assert.match(html, /<a href="https:\/\/gitlab.com\/g\/sub\/p\/-\/merge_requests\/4" title="merge request gitlab:g\/sub\/p!4">gitlab:g\/sub\/p!4<\/a>/)
+  assert.match(html, /<a href="https:\/\/codeberg.org\/c\/d\/issues\/5"[^>]*>codeberg:c\/d#5<\/a>/)
+  assert.match(html, /<a href="https:\/\/git.example.org\/o\/r\/issues\/6"/)
+  // the repository after the forge, never left out; not glued to a word
+  const plain = await on('github:#7 and xgithub:a/b#8 and `github:a/b#9`', 'github')
+  assert.doesNotMatch(plain, /issues\/[789]/)
+  // without a forge of its own, the prefixed ones still link
+  const alone = (await renderMarkdown('github:a/b#3', { page: 'p', file: '', resolve: () => null, textLinks: prefixedLinks() })).html
+  assert.match(alone, /href="https:\/\/github.com\/a\/b\/issues\/3"/)
 })
 
 test('forge: not in code, links or inline directives, nor glued to a word', async () => {

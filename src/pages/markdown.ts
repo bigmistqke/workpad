@@ -107,9 +107,29 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:/i
 // where text is not linked: it is code, a link already, or an inline directive (a button, a field)
 const NO_TEXT_LINKS = new Set(['link', 'linkReference', 'inlineCode', 'code', 'html', 'textDirective', 'definition'])
 
-/** Turn the plugins' text links (`#12`) into links, in plain text only. */
-function linkText(tree: MdNode, links: TextLink[]) {
+/**
+ * Turn the plugins' text links (`#12`) into links, in plain text only. An inline directive no block
+ * brings, without a label or attributes (the `:a` in `github:a/b#3`, the `:30` in `10:30`), is the
+ * text it was written as (directive() shows it so): it is put back as text first, joined to the
+ * text around it, so a link that runs through it is found.
+ */
+function linkText(tree: MdNode, links: TextLink[], resolve: (name: string) => unknown) {
   if (!links.length) return
+  const bare = (n: MdNode) =>
+    n.type === 'textDirective' && !n.children?.length && !Object.keys(n.attributes ?? {}).length && !resolve(n.name as string)
+  const joinText = (node: MdNode) => {
+    if (!node.children || NO_TEXT_LINKS.has(node.type)) return
+    const kids: MdNode[] = []
+    for (const child of node.children) {
+      const next = bare(child) ? { type: 'text', value: literalDirective(child, null) } : child
+      const last = kids[kids.length - 1]
+      if (next.type === 'text' && last?.type === 'text') last.value = `${last.value}${next.value}`
+      else kids.push(next.type === 'text' ? { ...next } : next)
+    }
+    node.children = kids
+    kids.forEach(joinText)
+  }
+  joinText(tree)
   const split = (text: string): MdNode[] => {
     let parts: MdNode[] = [{ type: 'text', value: text }]
     for (const link of links) {
@@ -928,7 +948,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     else if (!chat) anchorHeadings(tree)
     if (!message) endTitles(tree)
     rewriteLinks(tree, file, linkFor)
-    linkText(tree, textLinks)
+    linkText(tree, textLinks, message ? () => null : resolve)
     return tree
   }
   const markdown = async (src: string) => toHtml(parse(src).children ?? [])

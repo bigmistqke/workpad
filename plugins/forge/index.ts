@@ -1,6 +1,8 @@
 // Links to a GitHub, GitLab or Forgejo repository's issues and pull/merge requests, as written in a page's
 // text: `#12` is issue 12, `!34` pull or merge request 34, and `owner/repo#12` or
-// `group/project!34` the same in another repository on the same host. Which repository is read
+// `group/project!34` the same in another repository on the same host, and `github:owner/repo#12`,
+// `gitlab:group/project!34` or `codeberg:owner/repo#12` one on that forge, whichever forge the
+// project is on (or none). Which repository is read
 // from the project's `origin` remote (https or ssh), so self-hosted GitLab works too; without one,
 // or one whose host's name says none of them, it links nothing (a self-hosted Forgejo's never does). `forge({ repo, host, kind })` in the
 // config says it instead. Links only: nothing is fetched.
@@ -36,20 +38,51 @@ export const kindOf = (host: string): ForgeKind | null =>
         ? 'forgejo'
         : null
 
-/** The links for one forge: issues (`#n`) and pull or merge requests (`!n`), here or in `owner/repo`. */
-export function forgeLinks({ kind, host, repo }: Forge): TextLink[] {
-  const base = (path: string | undefined) => `https://${host}/${path ?? repo}`
-  // after the start, a space or punctuation, so `C#1`, `a/b.md#12` and `x!3` stay text; an optional
-  // repository in front (`owner/repo#12`); then the number, ending at a word's end
-  const ref = (sign: string) => new RegExp(`(?<![\\w/.#!-])(?:([\\w.-]+(?:/[\\w.-]+)+))?${sign}(\\d+)(?![\\w-])`, 'g')
+/** Where `#n` (an issue) or `!n` (a pull or merge request) of `repo` is on a forge. */
+function refUrl({ kind, host, repo }: Forge, sign: '#' | '!', n: string): string {
   // Forgejo: issues and pull requests share their numbers, `#n` is either (Forgejo redirects) and `!n` a pull request
   const issue = kind === 'gitlab' ? '-/issues' : 'issues'
   const change = { github: 'pull', gitlab: '-/merge_requests', forgejo: 'pulls' }[kind]
-  const what = kind === 'gitlab' ? 'merge request' : 'pull request'
-  return [
-    { pattern: ref('#'), href: m => `${base(m[1])}/${issue}/${m[2]}`, title: m => `issue ${m[1] ?? repo}#${m[2]}` },
-    { pattern: ref('!'), href: m => `${base(m[1])}/${change}/${m[2]}`, title: m => `${what} ${m[1] ?? repo}!${m[2]}` },
-  ]
+  return `https://${host}/${repo}/${sign === '#' ? issue : change}/${n}`
+}
+
+/** What a reference is, said on hover: an issue, or a pull or merge request. */
+const refWhat = (kind: ForgeKind, sign: '#' | '!') => (sign === '#' ? 'issue' : kind === 'gitlab' ? 'merge request' : 'pull request')
+
+/** The links for one forge: issues (`#n`) and pull or merge requests (`!n`), here or in `owner/repo`. */
+export function forgeLinks(forge: Forge): TextLink[] {
+  // after the start, a space or punctuation, so `C#1`, `a/b.md#12` and `x!3` stay text, and not
+  // after a colon (`github:a/b#3` is that forge's, prefixedLinks); an optional repository in front
+  // (`owner/repo#12`); then the number, ending at a word's end
+  const ref = (sign: string) => new RegExp(`(?<![\\w/.#!:-])(?:([\\w.-]+(?:/[\\w.-]+)+))?${sign}(\\d+)(?![\\w-])`, 'g')
+  return (['#', '!'] as const).map(sign => ({
+    pattern: ref(sign),
+    href: m => refUrl({ ...forge, repo: m[1] ?? forge.repo }, sign, m[2]!),
+    title: m => `${refWhat(forge.kind, sign)} ${m[1] ?? forge.repo}${sign}${m[2]}`,
+  }))
+}
+
+/** The forges a reference can name in front of its repository (`github:a/b#3`): their hosts and kinds. */
+const PREFIXES: Record<string, { host: string; kind: ForgeKind }> = {
+  github: { host: 'github.com', kind: 'github' },
+  gitlab: { host: 'gitlab.com', kind: 'gitlab' },
+  codeberg: { host: 'codeberg.org', kind: 'forgejo' },
+}
+
+/**
+ * The links for references to another forge, its name in front: `github:owner/repo#12`,
+ * `gitlab:group/project!34`, `codeberg:owner/repo#5`. The repository is always written, as there
+ * is none to fall back on there. Given before the project's own (forgeLinks), so `a/b#3` after
+ * `github:` is never taken for one of its own repositories.
+ */
+export function prefixedLinks(): TextLink[] {
+  const names = Object.keys(PREFIXES).join('|')
+  const ref = (sign: string) => new RegExp(`(?<![\\w/.#!:-])(${names}):([\\w.-]+(?:/[\\w.-]+)+)${sign}(\\d+)(?![\\w-])`, 'g')
+  return (['#', '!'] as const).map(sign => ({
+    pattern: ref(sign),
+    href: m => refUrl({ ...PREFIXES[m[1]!]!, repo: m[2]! }, sign, m[3]!),
+    title: m => `${refWhat(PREFIXES[m[1]!]!.kind, sign)} ${m[1]}:${m[2]}${sign}${m[3]}`,
+  }))
 }
 
 /**
@@ -134,7 +167,8 @@ export default function forge(options: ForgeOptions = {}): Plugin {
       const host = options.host ?? found?.host
       const repo = options.repo ?? found?.repo
       const kind = options.kind ?? (options.host ? kindOf(options.host) : null) ?? found?.kind
-      return host && repo && kind ? forgeLinks({ kind, host, repo }) : []
+      // another forge's, named in front, first; then the project's own, where it has one
+      return [...prefixedLinks(), ...(host && repo && kind ? forgeLinks({ kind, host, repo }) : [])]
     },
     docs: () => fs.readFileSync(new URL('./README.md', import.meta.url), 'utf8'),
   })
