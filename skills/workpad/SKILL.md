@@ -141,7 +141,8 @@ page, its unread messages counted.
 
 Files in the repository render too (`workpad show README.md`, unless the
 config sets `files: false`): link to existing documents and code with
-relative paths instead of copying them.
+relative paths instead of copying them. Credential files (`.env`, `*.pem`,
+`id_rsa`…) and what a symlink leads to outside the project never are.
 
 ### The syntax that is easy to get wrong
 
@@ -428,7 +429,8 @@ prose (a tool call, a progress line), goes with `--quiet`: it shows in the
 chat but is never unread, never marked new, and is no reply. Your messages are small
 pages: write them with any block. A message is checked as a page is
 (`workpad new`), a reply in a comment's thread too: one with a problem (a diagram
-that doesn't parse, a link to a place the page doesn't have) is refused,
+that doesn't parse, a link to a place the page doesn't have, raw HTML: a
+`<tag>` meant as text is written `\<tag>`) is refused,
 its problems printed and nothing appended (exit 1). Fix it and send it
 again; `workpad edit` checks a new text the same way. When a question comes up in a chat, ask
 it right there, as a form in your message: `:::form{name=scope}` in the

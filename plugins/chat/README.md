@@ -41,7 +41,11 @@ in English on a 24-hour clock, in the reader's own time zone.
 
 Your messages are small pages: write them as you write a page, with any
 block (a form, a details, tabs, a diagram). The reader's are plain markdown:
-what they type as `:::…` or `:button` shows as written.
+what they type as `:::…` or `:button` shows as written. Raw HTML in either
+shows as the text it is, and a link goes only to http(s), mailto or the
+server's own addresses. `workpad append` refuses a message of yours with
+raw HTML in it, naming the block to write instead; a `<` meant as text is
+written `\<`.
 
 A picture goes in a message as a markdown image. The reader pastes one into
 the box or drops it anywhere on the chat, its messages and bar too (png,
@@ -56,7 +60,8 @@ box holds only the text: the message sent is its pictures' `![](…)`, one a
 line in the order they were added, then the text; a send while one still
 uploads waits for it, and a message can be pictures alone. Unsent pictures
 stay with the draft through a reload. The message shows a picture as wide
-as its bubble at most, and a click opens it large. Uploading needs no token, as a chat message doesn't; the pictures are served by the chat plugin
+as its bubble at most, and a click opens it large. Uploading needs no token, as a chat message doesn't, but an upload sent
+from another site's page is refused; the pictures are served by the chat plugin
 (`GET /api/chat/upload?file=<name>`), whatever the config's `files` shows.
 
 A picture belongs to the message that names it, and goes with it: when

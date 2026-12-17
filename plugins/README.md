@@ -228,6 +228,16 @@ filled it or not, and what the mount returns runs when the element is taken
 away. A plugin never looks the element up, and its markup names no
 addresses: it names its files (`client`, `style`) and the core makes them.
 
+**Scripts come from files.** Pages are sent with a Content-Security-Policy
+whose `script-src` is the server itself: a `<script>` or an `onclick=` in
+the HTML a block renders doesn't run, so its browser code goes in its
+`client` module. An inline script in `head` or in a slot's markup does run
+(the core allows each by its hash), for what has to happen before the
+first paint, as the theme does. A form a block draws sends only to this
+server, `<object>` and `<embed>` load nothing, and `<base>` is ignored.
+Styles are not limited: `style=` works. Raw HTML in a page's markdown is
+text, so a block's HTML is the only HTML on the page besides the frame's.
+
 ```ts
 // server: the drawer, there on the first render
 setup: () => ({
@@ -283,8 +293,8 @@ in an element: to count what waits in a part of the page without knowing
 what it is), `flag(ids)` to set the reader's `seen` flag, `onRendered`
 (after a live update, to put back what it adds), the page's `frontmatter`
 on the page handle (YAML, as parsed) and the plugin's own `settings` in it
-(under `plugins:` by its name: `plugins: { toc: true }` is `true` for toc), `slot()` for its elements in the page's slots, `toast()` for a label stacked at
-the bottom left that says what is going on and goes there (one that hides after a
+(under `plugins:` by its name: `plugins: { toc: true }` is `true` for toc), `slot()` for its elements in the page's slots, `toast()` for a label stacked in
+the page's corner (top right, under the header) that says what is going on and goes there (one that hides after a
 few seconds, or one that stays with a count), `badge()` for counts in the
 tab title, `jumpTo(el)` to take the reader to a place on the page (as a link does), `blocks(markdown)` for workpad's own blocks inside what it draws
 itself (HTML the server renders as on the page, whose blocks mount once it is
@@ -311,7 +321,8 @@ the page's styles alone:
   `select` get the page's look (font, padding, border, focus ring, light
   and dark) from the base stylesheet. Use them bare: a block that sets their
   background, border or font looks home-made next to the forms around it.
-  The same goes for `kbd`, `code`, tables and lists in markdown it renders.
+  The same goes for the `kbd` and `code` it draws, and tables and lists in
+  markdown it renders.
 - **Colours and sizes are variables on `:root`:** `--text`, `--muted`,
   `--bg`, `--surface`, `--tint` (a subtle fill), `--border`, `--accent` (and
   `--accent-text` on it), `--ok`, `--warn`, `--bad`, `--wp-sending` (what

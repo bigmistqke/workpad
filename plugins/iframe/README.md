@@ -24,6 +24,9 @@ of it, whatever its own `height`.
 
 A file beside the pages is live: when it, or a file it loads from there
 (its `.css`, its `.js`), changes, the frame loads it again, in place.
+Such a file is served as it is, from the server's own address and without
+a sandbox: unlike a sketch (below), its scripts run as the server's own
+pages' would.
 
 A site that forbids being framed (most large ones do, with
 `X-Frame-Options` or `frame-ancestors`) shows as a blank or refused frame;

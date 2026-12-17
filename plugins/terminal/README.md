@@ -47,12 +47,13 @@ and opens it where that tab's drawer is; without it, where you were last.
 
 The terminal runs code, so it needs the project's token: `.workpad/token`,
 made on first use and gitignored. The link (`/_/auth`) sets it as a cookie
-that is only sent from the project's own pages, and requests from another
-origin are refused. Any plugin can ask the core whether a request has it.
+that is only sent from the project's own pages (`Secure` when the server is
+reached over https), and requests from another origin, another workpad
+server on this machine included, are refused. Any plugin can ask the core whether a request has it.
 
 It needs `node-pty`, an optional dependency; without it the drawer says what
-to install. The host listens on `.workpad/terminal/host.sock`, readable
-by its owner only, and leaves ten minutes after the last tab's program ended.
+to install. The host listens on `.workpad/terminal/host.sock`, which only
+its owner can connect to, from the moment it is made, and leaves ten minutes after the last tab's program ended.
 
 The token keeps other websites out, not agents: it is in the project, and so
 is the config the server runs. **workpad runs with the rights of whoever
