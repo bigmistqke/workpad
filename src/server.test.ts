@@ -629,6 +629,58 @@ test('the live channel: not from a page of another server on this machine', asyn
   assert.equal(await other.opened, false, 'a page at another port is another origin')
 })
 
+test('a request for a host name the server is not known by is refused: DNS rebinding', async () => {
+  const at = new URL(base)
+  const get = (host: string) =>
+    new Promise<number>((resolve, reject) =>
+      http
+        .get({ host: at.hostname, port: at.port, path: '/api/wp/health', headers: { host } }, res => {
+          res.resume()
+          resolve(res.statusCode ?? 0)
+        })
+        .on('error', reject),
+    )
+  assert.equal(await get(`localhost:${at.port}`), 200)
+  assert.equal(await get(`127.0.0.1:${at.port}`), 200)
+  assert.equal(await get(`[::1]:${at.port}`), 200)
+  assert.equal(await get(`evil.example.com:${at.port}`), 421)
+  const named = await serve({}, { origins: () => ['https://workpad.local'] })
+  const port = new URL(named.base).port
+  const getNamed = (host: string) =>
+    new Promise<number>((resolve, reject) =>
+      http
+        .get({ host: '127.0.0.1', port, path: '/api/wp/health', headers: { host } }, res => {
+          res.resume()
+          resolve(res.statusCode ?? 0)
+        })
+        .on('error', reject),
+    )
+  assert.equal(await getNamed('workpad.local'), 200, 'a name the config gives')
+  assert.equal(await getNamed('evil.example.com'), 421)
+  // the live channel too: its handshake, by hand (a WebSocket sends the Host of its URL)
+  const handshake = (host: string) =>
+    new Promise<number>((resolve, reject) =>
+      http
+        .get({
+          host: at.hostname,
+          port: at.port,
+          path: '/api/wp/live?page=q',
+          headers: { host, connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' },
+        })
+        .on('upgrade', (res, socket) => {
+          socket.destroy()
+          resolve(res.statusCode ?? 0)
+        })
+        .on('response', res => {
+          res.resume()
+          resolve(res.statusCode ?? 0)
+        })
+        .on('error', reject),
+    )
+  assert.equal(await handshake(`localhost:${at.port}`), 101)
+  assert.equal(await handshake(`evil.example.com:${at.port}`), 421)
+})
+
 test('the live channel is the core plugin\'s: /api/live and /api/watch are gone', async () => {
   const old = live(`${base}/api/live?page=q`)
   assert.equal(await old.opened, false)

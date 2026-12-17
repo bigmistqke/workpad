@@ -1,12 +1,12 @@
 // The project's token, and which pages may use it: those of this server, and those at the origins
-// the machine config names; which open writes it refuses.
+// the machine config names; which host names a server answers to; which open writes it refuses.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { IncomingMessage } from 'node:http'
-import { createAuth, crossSite, sameSite } from './auth.ts'
+import { createAuth, crossSite, ownHost, sameSite } from './auth.ts'
 
 const request = (headers: Record<string, string>, localAddress = '127.0.0.1') =>
   ({ method: 'GET', url: '/q', headers: { host: 'localhost:4777', ...headers }, socket: { localAddress } }) as unknown as IncomingMessage
@@ -32,6 +32,18 @@ test('cross site: an Origin not its own, or a browser saying the request comes f
   assert.equal(crossSite(request({ origin: 'https://example.com' })), true)
   assert.equal(crossSite(request({ 'sec-fetch-site': 'cross-site' })), true)
   assert.equal(crossSite(request({ 'sec-fetch-site': 'same-site' })), true, 'another port of localhost')
+})
+
+test('own host: localhost, the address it came in at, and the names of the origins given', () => {
+  assert.equal(ownHost(request({})), true)
+  assert.equal(ownHost(request({ host: '127.0.0.1:4777' })), true)
+  assert.equal(ownHost(request({ host: '[::1]:4777' })), true)
+  assert.equal(ownHost(request({ host: 'localhost' })), true)
+  assert.equal(ownHost(request({ host: 'evil.example.com:4777' })), false, 'a name pointed at 127.0.0.1')
+  assert.equal(ownHost(request({ host: '192.168.1.5:4777' }, '192.168.1.5')), true, 'on the network, at its address')
+  assert.equal(ownHost(request({ host: '192.168.1.6:4777' }, '192.168.1.5')), false)
+  assert.equal(ownHost(request({ host: 'workpad.local' })), false)
+  assert.equal(ownHost(request({ host: 'workpad.local' }), ['https://workpad.local']), true)
 })
 
 test('the token is good from a page at an origin the config names, asked each time', () => {

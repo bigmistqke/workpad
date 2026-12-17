@@ -79,7 +79,7 @@ import {
 import { client, probe, type Target, type Workpad } from './api.ts'
 import { failure } from './routes.ts'
 import { projectServer } from './running.ts'
-import { createAuth, sameSite } from './auth.ts'
+import { createAuth, ownHost, sameSite } from './auth.ts'
 import { refuse } from './ws.ts'
 import { upgradeRoute } from './upgrade.ts'
 import { FROM_SOURCE, PACKAGE_DIR, VERSION } from './package.ts'
@@ -1830,6 +1830,8 @@ export function createServer(
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    // only for the names it is known by: another site's name pointed at this machine is refused (auth.ts)
+    if (!ownHost(req, origins())) return send(res, 421, `not served as ${req.headers.host}`, 'text/plain')
     noteSelf(req)
     try {
       // a path like //x would otherwise read as a host
@@ -1923,6 +1925,7 @@ export function createServer(
    * token, unless it says auth: false) and, always, for its origin.
    */
   async function upgradeToRoute(url: URL, req: IncomingMessage, conn: Duplex, head: Buffer) {
+    if (!ownHost(req, origins())) return refuse(conn, 421, 'Misdirected Request')
     // no CORS for a WebSocket: any site could open one to localhost, so the origin is checked here
     if (!sameSite(req, origins())) return refuse(conn, 403, 'Forbidden')
     const hooks = await routeHooks()

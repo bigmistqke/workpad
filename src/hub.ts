@@ -42,12 +42,14 @@ import {
   machineConfigFile,
   machineDir,
   readMachineConfig,
+  serverUrl,
   stateDir,
   type EntryProject,
   type MachineConfig,
 } from './entries.ts'
 import { followRemote, type RemoteBoard } from './remote-board.ts'
 import { endLeftovers } from './tunnel.ts'
+import { ownHost } from './auth.ts'
 import { compareVersions, VERSION } from './package.ts'
 import { API_LISTS, createServer, type ApiList, type WorkpadServer } from './server.ts'
 import type { LiveEvent } from './state.ts'
@@ -123,7 +125,7 @@ export function createHub({
       touch()
     }
   }
-  // the machine config's origins, as last read: the projects' servers ask for them on each request
+  // the machine config's origins and its url, as last read: the projects' servers ask for them on each request
   let origins: readonly string[] = []
   const allowed = () => origins
   // the listens over a whole entry (`workpad listen` without a page in one of its projects): each
@@ -280,7 +282,9 @@ export function createHub({
   const entries = followEntries(
     () => {
       const config = readMachineConfig(dir)
-      origins = config?.origins ?? []
+      // where the config says the server is reached is one of them
+      const url = serverUrl(config)
+      origins = [...(config?.origins ?? []), ...(url ? [url] : [])]
       if (!closed) syncRemotes(config)
       return config
     },
@@ -338,6 +342,8 @@ export function createHub({
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    // only for the names it is known by, as a project's server (auth.ts): its own routes too
+    if (!ownHost(req, origins)) return send(res, 421, `not served as ${req.headers.host}`, 'text/plain')
     try {
       const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')
       const p = decodeURIComponent(url.pathname)

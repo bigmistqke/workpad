@@ -17,7 +17,8 @@
 //
 // What a page writes without the token (an answer, a chat message: POST /api/wp/events) is refused
 // when another site sends it (crossSite): any tab of the browser could, since a form or a no-cors
-// fetch needs no CORS.
+// fetch needs no CORS. And a server answers only the names it is known by (ownHost), so a site
+// whose name points at 127.0.0.1 doesn't become its origin.
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
@@ -60,6 +61,38 @@ export const crossSite = (req: IncomingMessage, origins: readonly string[] = [])
   if (!sameSite(req, origins)) return true
   const site = req.headers['sec-fetch-site']
   return !!site && site !== 'same-origin' && site !== 'none'
+}
+
+/** The names a server on this machine is always reached at. */
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/**
+ * Was the request sent to a name this server is known by: localhost, the address it came in at,
+ * or the host of one of `origins` (the machine config's, and where it says the server is reached)?
+ * A site whose name was made to point at 127.0.0.1 (DNS rebinding) sends its own name, and is
+ * refused: its pages would otherwise be this server's origin. A request without a Host (HTTP/1.0)
+ * is no browser's.
+ */
+export function ownHost(req: IncomingMessage, origins: readonly string[] = []): boolean {
+  const host = req.headers.host
+  if (!host) return true
+  let name: string
+  try {
+    name = new URL(`http://${host}`).hostname
+  } catch {
+    return false
+  }
+  if (LOOPBACK.has(name)) return true
+  // an address is never rebound: the one the request came in at (a server listening on the network)
+  const at = req.socket?.localAddress?.replace(/^::ffff:/, '')
+  if (at && (name === at || name === `[${at}]`)) return true
+  return origins.some(o => {
+    try {
+      return new URL(o).hostname === name
+    } catch {
+      return false
+    }
+  })
 }
 
 /**

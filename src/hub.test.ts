@@ -324,6 +324,24 @@ test("a request for /api/… outside every project is the overview's, whichever 
   assert.equal(((await (await fetch(`${base}/rg/develop/api/wp/status`)).json()) as unknown[]).length, 1)
 })
 
+test('only the names it is known by: localhost, and those of the config\'s origins', async () => {
+  const at = new URL(base)
+  const get = (host: string, p: string) =>
+    new Promise<number>((resolve, reject) =>
+      http
+        .get({ host: at.hostname, port: at.port, path: p, headers: { host } }, res => {
+          res.resume()
+          resolve(res.statusCode ?? 0)
+        })
+        .on('error', reject),
+    )
+  for (const p of ['/api/wp/index', '/rg/develop/plan', '/']) {
+    assert.equal(await get(`localhost:${at.port}`, p), 200, p)
+    assert.equal(await get('workpad.local', p), 200, `${p}, at a name the config gives`)
+    assert.equal(await get(`rebound.example.com:${at.port}`, p), 421, `${p}, at a name pointed at 127.0.0.1`)
+  }
+})
+
 test("a page at one of the config's origins opens its live channel; another site does not", async () => {
   const opens = (origin: string) =>
     new Promise<boolean>(resolve => {

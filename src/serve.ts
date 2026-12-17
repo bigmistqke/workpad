@@ -138,9 +138,9 @@ export async function serveProject(
   fs.mkdirSync(project.pagesDir, { recursive: true })
   const machine = readMachineConfig()
   const host = listenHost(machine)
-  const origins = machine?.origins ?? []
   // the machine config's url is the shared server's: a project's own takes $WORKPAD_URL alone
   const url = serverUrl(null)
+  const origins = [...(machine?.origins ?? []), ...(url ? [url] : [])]
   const wp = createServer(project, { origins: () => origins })
   await wp.config()
   const server = http.createServer((req, res) => {
