@@ -1744,6 +1744,41 @@ form[data-wp-changing] .wp-form-decided-quote {
     flex: none;
   }
 }
+/* how each ssh entry's board stands (render.ts remoteStates): its name and state after a dot, green
+   when up, red when it can't be reached, grey while connecting; its pages, when it can't be reached,
+   dimmed, as it last was */
+.wp-board-remotes {
+  flex: none;
+  display: inline-flex;
+  gap: var(--space-lg);
+  font: var(--ui-tiny) / var(--ui-line-height) var(--sans);
+}
+.wp-board-remote {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  &:hover {
+    color: var(--text);
+  }
+}
+.wp-board-remote-dot {
+  width: var(--space-sm);
+  height: var(--space-sm);
+  border-radius: 50%;
+  background: var(--muted);
+  [data-state='up'] > & {
+    background: var(--ok);
+  }
+  [data-state='down'] > & {
+    background: var(--bad);
+  }
+}
+.wp-board-card[data-wp-unreachable] {
+  opacity: var(--wp-step-back);
+}
 /* the search: a field framed as a pill, a magnifying glass at its left end, then the label that
    filters as a token (board.ts), the text typed, and at its right end the key that brings the
    cursor to it (board.ts), gone once something is typed */

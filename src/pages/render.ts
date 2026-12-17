@@ -14,7 +14,7 @@ import { headingBadgeNodes, headingTitle, renderMarkdown, type Island, type MdNo
 import { versionsOf } from '../set.ts'
 import { html, raw, type Html } from '../html.ts'
 import { CHAT_ICON, INBOX_ICON, LATE_ICON, QUESTION_ICON, SEARCH_ICON, awaitingLabel } from '../icons.ts'
-import type { BlockGroup, FirstAnchors, IndexPage, Plugin, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
+import type { BlockGroup, FirstAnchors, IndexPage, Plugin, RemoteState, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
 import { isWorkpadFile } from './theme.ts'
 import {
@@ -513,7 +513,9 @@ function labelChip(label: string) {
  * where projects mix; what waits on it at the top right, a pill for each kind (waitingPills). data-wp-row: the window clips what is beside it, so a mark of new goes on the row's own edge.
  */
 function card(c: Card<BoardProject>, withProject: boolean) {
-  return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}" data-wp-row data-wp-base="${c.project.base}">
+  // a page of a board that can't be reached now: as it last was, marked so (remoteStates says why)
+  const away = c.project.unreachable
+  return html`<li class="wp-board-card${total(c.waiting) > 0 ? ' wp-board-waits' : ''}" data-wp-row data-wp-base="${c.project.base}"${away ? html` data-wp-unreachable title="${`can't reach it now: ${away}`}"` : ''}>
     <span class="wp-board-heading"><a class="wp-board-title" href="${c.page.url}">${c.page.title}</a></span>
     ${marks(c)}
     <span class="wp-board-meta"
@@ -570,7 +572,7 @@ function emptyColumn(projects: BoardProject[]) {
       <span class="wp-window-state" data-wp-quiet>${projects.length === 1 ? '1 project' : `${projects.length} projects`}</span>
     </summary>
     <ul class="wp-board-cards">
-      ${projects.map(p => html`<li data-wp-row data-wp-base="${p.base}"><a href="${p.base}/" title="${p.error ?? p.dir}">${p.label}</a></li>`)}
+      ${projects.map(p => html`<li data-wp-row data-wp-base="${p.base}"><a href="${p.url ?? `${p.base}/`}" title="${p.error ?? p.dir}">${p.label}</a></li>`)}
     </ul>
   </details>`
 }
@@ -583,7 +585,30 @@ function emptyColumn(projects: BoardProject[]) {
  * of each. The shared server's has every project; a project's own server's has that one, whose
  * cards don't repeat its name. With labels in use, a bar of them filters every view to one.
  */
-function board(projects: BoardProject[], now: number, chats: Html | string = '', documents: Html | string = '') {
+/**
+ * How each ssh entry's board stands, in the bar above the board: its name, a link to its overview at
+ * the tunnel's port, and its state, with ssh's error on hover when it can't be reached. Its
+ * projects are on the board as any project's, under `/<entry>/…` (`in:mini`).
+ */
+function remoteStates(remotes: RemoteState[]) {
+  const said = { connecting: 'connecting', up: 'up', down: 'can’t reach' } as const
+  return html`<span class="wp-board-remotes">
+    ${remotes.map(
+      r =>
+        html`<a class="wp-board-remote" href="${r.url}/" data-state="${r.state}" title="${r.error ? `${r.name}: ${r.error}` : `${r.name} at ${r.url}`}"
+          ><span class="wp-board-remote-dot"></span>${r.name} · ${said[r.state]}</a
+        >`,
+    )}
+  </span>`
+}
+
+function board(
+  projects: BoardProject[],
+  now: number,
+  chats: Html | string = '',
+  documents: Html | string = '',
+  remotes: RemoteState[] = [],
+) {
   const states = byState(projects, now)
   // of the projects without pages, those with documents to read get a column of their own in the
   // per-project view (a worktree's README and docs), and only the truly empty fold at the end. Which
@@ -620,7 +645,7 @@ function board(projects: BoardProject[], now: number, chats: Html | string = '',
   // (board.ts in the page asks /api/wp/files for them)
   const docsColumn = (p: BoardProject) =>
     html`<section class="wp-board-column wp-window wp-board-docs" data-wp-base="${p.base}">
-      ${columnBar(html`<a href="${p.base}/">${p.label}</a>`, 'no pages', { note: p.dir.replace(os.homedir(), '~') })}
+      ${columnBar(html`<a href="${p.url ?? `${p.base}/`}">${p.label}</a>`, 'no pages', { note: p.dir.replace(os.homedir(), '~') })}
       <details class="wp-documents wp-folded-documents" data-wp-files="${p.base}">
         <summary>Files <span class="wp-meta"></span></summary>
       </details>
@@ -651,6 +676,7 @@ function board(projects: BoardProject[], now: number, chats: Html | string = '',
               html`<button type="button" data-wp-filter="${l}" aria-pressed="false" style="--wp-label-hue:${String(labelHue(l))}"><span class="wp-label-dot"></span>${l}</button>`,
           )}
         </div>`}
+      ${remotes.length > 0 && remoteStates(remotes)}
       ${(many || labels.length > 0) &&
       html`<div class="wp-board-switch" role="group" aria-label="Columns">
         <button type="button" data-wp-board="state">State</button
@@ -902,7 +928,7 @@ export function createRender(
           const docs = !page.note && project.files ? documentList(ctx) : ''
           // nothing under the board: it takes the window's height (the folder and the links that
           // stood there are a follow-up, for the header)
-          const view = html`${board(page.projects, Date.now(), conversations(chats), docs)}
+          const view = html`${board(page.projects, Date.now(), conversations(chats), docs, page.remotes)}
             ${page.note ? html`<p class="wp-meta">${page.note}</p>` : ''}`
           return { html: view, title: project.name, islands: {}, styles: [] }
         }

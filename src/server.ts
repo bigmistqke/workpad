@@ -265,7 +265,7 @@ export interface ServerOptions {
   /** watch the project's files folder by folder, not recursively (default: by platform, WATCH_BY_FOLDER) */
   watchByFolder?: boolean
   /** the overview at / lists these instead of the project's pages (the shared server's own project) */
-  overview?: () => Promise<Pick<PagesSource, 'projects' | 'note'>>
+  overview?: () => Promise<Pick<PagesSource, 'projects' | 'remotes' | 'note'>>
   /** a page of the project changed, or its log grew: the shared server's overview follows it */
   onChange?: () => void
   /** the origins besides localhost its pages may be at (the machine config's `origins`), asked each time */

@@ -834,6 +834,20 @@ export interface IndexProject {
   /** its chats with messages, the latest active first: the overview's conversations */
   chats: IndexChat[]
   error?: string
+  /** where its overview is, when not at its base here: another machine's board, at its tunnel's port (remote-board.ts) */
+  url?: string
+  /** why the board it is from (an ssh entry's) can't be reached now: what it shows is the last it gave */
+  unreachable?: string
+}
+
+/** How an ssh entry's board stands, as the overview says it: its tunnel's state, or why its index can't be read (remote-board.ts). */
+export interface RemoteState {
+  /** the entry's name */
+  name: string
+  /** where the browser reaches it: `http://localhost:<port>` */
+  url: string
+  state: 'connecting' | 'up' | 'down'
+  error?: string
 }
 
 /** The overview, or a folder of pages without an index.md. */
@@ -847,6 +861,8 @@ export interface PagesSource extends StoredBase {
    * server's version).
    */
   projects?: (IndexProject & { files: boolean })[]
+  /** how each ssh entry's board stands (remote-board.ts): its group's state on the overview */
+  remotes?: RemoteState[]
   note?: string
   /** a folder's own chats with messages, the latest active first: its overview's conversations */
   chats?: IndexChat[]

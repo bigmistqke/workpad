@@ -26,6 +26,10 @@
 // A project's server is made when the project is found and closed when it goes, so a project
 // appears and disappears without a restart. Each keeps its own state, config and log, as it would
 // on a port of its own: the shared server only routes.
+//
+// An ssh entry is another machine's board (remote-board.ts): its tunnel is kept open while the
+// config names it, its projects are on the overview and in /api/wp/index, and their pages are
+// served by that board's own server, at the tunnel's port, not through this one.
 import { filesFold } from './pages/render.ts'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -34,12 +38,16 @@ import type { Duplex } from 'node:stream'
 import { project as projectAt, type Project } from './config.ts'
 import {
   followEntries,
+  isSshEntry,
   machineConfigFile,
   machineDir,
   readMachineConfig,
   stateDir,
   type EntryProject,
+  type MachineConfig,
 } from './entries.ts'
+import { followRemote, type RemoteBoard } from './remote-board.ts'
+import { endLeftovers } from './tunnel.ts'
 import { compareVersions, VERSION } from './package.ts'
 import { API_LISTS, createServer, type ApiList, type WorkpadServer } from './server.ts'
 import type { LiveEvent } from './state.ts'
@@ -60,6 +68,8 @@ export interface HubOptions {
   onShutdown?: () => void
   /** the version this server says it is (tests); default the package's */
   version?: string
+  /** the environment the ssh entries' ssh runs in (tests put a stand-in on its PATH) */
+  env?: NodeJS.ProcessEnv
 }
 
 /** A project the shared server serves: where, and its own server. */
@@ -86,8 +96,33 @@ export function createHub({
   interval,
   onShutdown,
   version = VERSION,
+  env,
 }: HubOptions = {}): Hub {
   const served = new Map<string, Served>()
+  // the ssh entries' boards, by entry name, each with what it was made for (`ssh` and `port`)
+  const remotes = new Map<string, { key: string; board: RemoteBoard }>()
+  let closed = false
+  // a tunnel a killed server of this state folder left running
+  endLeftovers(state)
+  /** Follow the ssh entries the config names now: a tunnel each, made again when its entry changed. */
+  function syncRemotes(config: MachineConfig | null) {
+    const wanted = new Map(
+      Object.entries(config?.entries ?? {}).flatMap(([name, e]) => (isSshEntry(e) ? [[name, e] as const] : [])),
+    )
+    for (const [name, r] of remotes) {
+      const e = wanted.get(name)
+      if (e && JSON.stringify(e) === r.key) continue
+      r.board.close()
+      remotes.delete(name)
+      touch()
+    }
+    for (const [name, e] of wanted) {
+      if (remotes.has(name)) continue
+      remotes.set(name, { key: JSON.stringify(e), board: followRemote(name, e, { state, env, onChange: () => touch() }) })
+      console.log(`workpad: ${name} → ssh ${e.ssh}, at http://localhost:${e.port}`)
+      touch()
+    }
+  }
   // the machine config's origins, as last read: the projects' servers ask for them on each request
   let origins: readonly string[] = []
   const allowed = () => origins
@@ -205,9 +240,12 @@ export function createHub({
           files: await s.server.files().catch(() => false),
         })),
       )
+      // another machine's projects: their files are that machine's, not served here
+      for (const { board } of remotes.values()) projects.push(...board.projects().map(p => ({ ...p, files: false })))
       const boxed = (process.env.WORKPAD_SANDBOX ?? '').split(':').filter(Boolean)
       return {
         projects,
+        ...(remotes.size > 0 && { remotes: [...remotes.values()].map(r => r.board.state()) }),
         note: `workpad ${version} · ${boxed.length ? `boxed: ${boxed.join(', ')}` : 'not boxed'} · ${dir}/config.json`,
       }
     },
@@ -243,6 +281,7 @@ export function createHub({
     () => {
       const config = readMachineConfig(dir)
       origins = config?.origins ?? []
+      if (!closed) syncRemotes(config)
       return config
     },
     sync,
@@ -271,7 +310,10 @@ export function createHub({
       () => s.server.conversations(),
       s.project.eventsFile,
     )
-  const index = () => Promise.all([...served.values()].map(indexOf))
+  const index = async () => [
+    ...(await Promise.all([...served.values()].map(indexOf))),
+    ...[...remotes.values()].flatMap(r => r.board.projects()),
+  ]
 
   const send = (res: ServerResponse, status: number, body: string, type = 'text/html; charset=utf-8') => {
     res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' })
@@ -505,6 +547,10 @@ export function createHub({
       return list()
     },
     close() {
+      if (closed) return
+      closed = true
+      for (const { board } of remotes.values()) board.close()
+      remotes.clear()
       clearTimeout(touching)
       root.close()
       for (const c of closers) c()
