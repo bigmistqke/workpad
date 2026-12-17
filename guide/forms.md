@@ -1,6 +1,6 @@
 # Forms and answers
 
-A form with a `name` and no `action` attribute is recorded when submitted:
+A form with a name (`:::form{name=ship}`) is recorded when submitted:
 
 ```json
 {"id":"…","ts":"2026-…","page":"plan","type":"ship","action":"Decide","data":{"when":"this week"}}
@@ -20,7 +20,9 @@ appended twice; only when none gets through does the event leave the
 events again and the promise `api.append` returned reject. The built-in
 `form` plugin writes forms as markdown with inputs inline
 (`:::form{name=ship}` … `:radio[this week]{name=when}` … `:::`). A
-hand-written `<form>` in a page shows as text: raw HTML runs nowhere.
+hand-written `<form>` in a page shows as text, as all raw HTML does, and is
+no question; a plugin's block can draw a `<form name>` of its own, which is
+recorded the same way.
 
 A plugin says which of its events are for an agent (`handOut: true`): chat
 messages and comments are, so a `listen` on the page hands them out like

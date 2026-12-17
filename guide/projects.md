@@ -164,10 +164,13 @@ as `http://localhost:4779/rg/develop/_/auth?…`.
   - `"host": "0.0.0.0"` (or `$WORKPAD_HOST`): the address the servers
     listen on, the shared one and a project's own. By default `127.0.0.1`:
     this machine alone.
-  - `"origins": ["https://workpad.local"]`: where else a page may be
-    open, to follow its changes and use the project's token (the terminal).
-    By default only a page at `http://localhost` or `http://127.0.0.1` may;
-    one of any other site never can.
+  - `"origins": ["https://workpad.local"]`: the other addresses the
+    servers are reached at, the shared one and a project's own. A server
+    answers that name, and a page there may follow its changes and use the
+    project's token (the terminal). By default only the names below.
+    Reached over https (an `https://` origin, or a proxy that says so),
+    the token's cookie is `Secure`: the browser never sends it over plain
+    http.
   - `"url": "https://workpad.local"` (or `$WORKPAD_URL`): where the
     shared server is reached, when not at `http://localhost:<port>`: a
     scheme, a host and a port, no path. The server records it in its
@@ -179,6 +182,17 @@ as `http://localhost:4779/rg/develop/_/auth?…`.
     }` leaves out what nothing needs to show. A page's own folder is watched
     besides, once it is opened, so a page in a folder made and written into
     at once (which a container's mount may say nothing of) still goes live.
+- **Only the names it is known by.** A server, the shared one and a
+  project's own, answers only at `localhost`, `127.0.0.1`, `[::1]`, the
+  address it was reached at (its IP, when it listens on the network), and
+  the names in the machine config's `origins` and `url` (or
+  `$WORKPAD_URL`). Any other name gets a 421, so a site whose name was
+  pointed at your machine can't load its pages. If you reach a server by
+  another name (`mac.local`, a proxy's), add it to `origins`:
+  `"origins": ["http://mac.local:4777"]`. A page's live channel and the
+  token work only from the server's own pages: a page of another workpad
+  server on this machine (another port) can't use them, and a write without
+  the token from another site's page is refused.
 - **A project per checkout.** A folder is a project once it has a
   `.workpad/`: have whatever makes worktrees and job folders run
   `workpad init` in each, and every one appears on the index by itself, its

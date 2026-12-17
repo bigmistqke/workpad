@@ -71,7 +71,11 @@ commands: {
 The client is a thin layer on the server's endpoints, which any language
 can call. A project's are at its path (`/rg/develop/api/wp/…` under the
 shared server); the shared server answers the lists and the stream at its
-root for every project.
+root for every project. A server answers only at `localhost`,
+`127.0.0.1`, `[::1]`, its own address and the names in the machine
+config's `origins` and `url`: a script that reaches it by another name
+(`https://workpad.local`) gets a 421 until that name is in `origins` (see
+[Many projects, one server](projects.md#many-projects-one-server)).
 
 | endpoint | |
 | --- | --- |

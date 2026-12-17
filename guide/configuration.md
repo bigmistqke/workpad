@@ -212,8 +212,18 @@ export default defineConfig({
 })
 ```
 
-Without `include`, all files are shown but what `exclude` names.
-`node_modules` and `.git` are always left out, at any depth (in folders
-whose name starts with a dot too), and never watched. On Linux each folder
-that can hold something shown is watched on its own, so what is left out
-costs no watches; `WORKPAD_WATCH=folders` does the same elsewhere.
+Without `include`, all files are shown but what `exclude` names; the
+overview's list of documents keeps to them too. `node_modules`, `.git` and
+credential files (`.env`, `.env.*`, `.npmrc`, `.pypirc`, `.netrc`, `*.pem`,
+`*.key`, `id_rsa*`, `id_ed25519*`) are always left out, at any depth (in
+folders whose name starts with a dot too), whatever `include` says: never
+served, listed, linked to or watched. On Linux each folder that can hold
+something shown is watched on its own, so what is left out costs no
+watches; `WORKPAD_WATCH=folders` does the same elsewhere.
+
+Only what is inside the project is served. A symlink in it that leads
+outside the project, or to `.workpad/token`, serves nothing under `-/` and
+isn't listed. The pages come only from inside the project too: a pages
+folder (`.workpad/pages`, or a folder in it) that links to elsewhere holds
+no pages. Keep it in the project, or mount it there instead of linking it.
+A page name with `..` in it is refused.

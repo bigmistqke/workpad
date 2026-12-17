@@ -118,15 +118,14 @@ Not started.
   the inbox.
 - **Messages are markdown.** Comments, replies and chat messages, yours
   and the agent's: code, lists, links, `#12`, rendered like a page, but
-  blocks show as written. Raw HTML shows as written in a message as on a
-  page, and a link goes only to http(s), mailto or the server's own
-  addresses.
+  blocks show as written. Raw HTML shows as text there too (below).
 - **Pictures in a chat.** Paste or drop a screenshot into a chat's box: it
   is uploaded to the project's `.workpad/assets/chat/` and put in your message
   as `![](…)`, where the cursor was; a click on it opens it large. The
   agent is handed the file's path with your message, so it can look at it,
   and shows you one by naming a file in its own message (`![](shot.png)`).
-  It needs no token, as a message doesn't.
+  It needs no token, as a message doesn't, but is refused from another
+  site's page; it takes png, jpeg, gif or webp, up to 20 MB.
 - **Who said what.** Each agent in a chat shows as itself: its messages
   under the name it gave itself (`workpad agent name`), else the first four
   characters of its session, the whole id on hover; a new run where the
@@ -140,8 +139,19 @@ Not started.
   in view a moment. What you saw is kept in the log (`workpad:flag`), not
   the browser, so coming back, in any browser, shows what changed since,
   and the page's status counts it. `:::quiet` content never counts as new.
-- **Reading.** Updates keep your place: focus, typed values, open
-  `<details>` and scroll. A frame with breadcrumbs, the time of the last
+- **Reading.** Updates keep your place: focus, typed values, what you
+  unfolded and scroll. A frame with breadcrumbs, the time of the last
   update and a theme toggle. Numbered headings. An overview of the
   project's pages and markdown documents, and repository files rendered at
   `/-/`.
+- **No HTML runs on a page.** Raw HTML in a page or a message shows as the
+  text it is, so nothing written into a page can run a script there or
+  send a form elsewhere: all projects of a server share its origin. Write
+  the block instead (`:::details[…]` for `<details>`, `:::form` for a
+  form, `![](…)` or `::image{src}` for `<img>`); `workpad check` names each
+  raw tag and what to write. A `<` meant as text is `\<`. A link or an
+  image goes only to http(s), mailto or the server's own addresses. HTML
+  meant to run goes in a `:::iframe` sketch: it is served from an address
+  of its own (`/_/sandbox/…`), sandboxed, and reaches nothing of the page.
+  Pages are sent with a Content-Security-Policy that runs only the
+  server's own scripts.
