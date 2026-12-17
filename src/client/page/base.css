@@ -1781,7 +1781,8 @@ form[data-wp-changing] .wp-form-decided-quote {
 }
 /* its `mini:` a column, its path the next: a path too long for the card folds under itself, not
    under `mini:` */
-.wp-board-project:has(> .wp-board-host) {
+.wp-board-project:has(> .wp-board-host),
+.wp-board-head .wp-window-title:has(> .wp-board-host) {
   display: flex;
   gap: 0.3em;
   & > .wp-board-host {

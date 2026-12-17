@@ -213,6 +213,12 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   // the path a column beside `mini:`: where it folds, it folds under itself
   const [hostBox, pathBox] = await Promise.all([host.boundingBox(), card('Remote plan').locator('.wp-board-path').boundingBox()])
   assert.ok(pathBox!.x > hostBox!.x + hostBox!.width, `the path right of mini: ${JSON.stringify({ hostBox, pathBox })}`)
+  // by project, the column's bar only names it, its `mini:` in the same colour
+  await tab.selectOption('select.wp-board-view', 'project')
+  const head = tab.locator('.wp-board[data-board=project] .wp-board-head:has(.wp-board-host)')
+  await becomes(() => head.locator('.wp-board-host').evaluate(colour), await host.evaluate(colour))
+  await becomes(() => head.locator('.wp-count-pill, .wp-window-state').count(), 0)
+  await tab.selectOption('select.wp-board-view', 'state')
 
   // in: another machine's path has its host and a colon first; a local path is never it
   await tab.goto(`${base}/?in=mini:rg/develop`)

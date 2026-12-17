@@ -578,11 +578,10 @@ function cards(list: Card<BoardProject>[], withProject: boolean) {
  * waits in it as the badge (a project's), and how many pages where a form says where it stands.
  * `note` says on hover what the column holds.
  */
-function columnBar(title: Html | string, state: string, opts: { note?: string; badge?: Html | string } = {}) {
+function columnBar(title: Html | string, state: string | null, opts: { note?: string } = {}) {
   return html`<header class="wp-board-head wp-window-bar" ${opts.note ? html`title="${opts.note}"` : ''}>
     <span class="wp-window-name"><h2 class="wp-window-title">${title}</h2></span>
-    ${opts.badge ?? ''}
-    <span class="wp-window-state" data-wp-quiet>${state}</span>
+    ${state == null ? '' : html`<span class="wp-window-state" data-wp-quiet>${state}</span>`}
   </header>`
 }
 
@@ -719,11 +718,11 @@ function board(
     </section>`
   const projectColumn = (col: ProjectColumn<BoardProject>) => {
     const p = col.project
-    return html`<section class="wp-board-column wp-window${total(col.waiting) > 0 ? ' wp-board-waits' : ''}">
-      ${columnBar(p.label, pagesCount(col.cards.length), {
-        note: p.dir.replace(os.homedir(), '~'),
-        badge: waitingPills(col.waiting, null),
-      })}
+    // the bar only names the project (another machine's `mini:` in its entry's colour, as on a
+    // card): what waits shows on its cards, and how many there are in the column itself
+    const hue = p.url != null ? html` style="--wp-entry-hue:${String(p.entryHue ?? labelHue(p.entry))}"` : ''
+    return html`<section class="wp-board-column wp-window${total(col.waiting) > 0 ? ' wp-board-waits' : ''}"${hue}>
+      ${columnBar(projectName(p), null, { note: p.dir.replace(os.homedir(), '~') })}
       ${cards(col.cards, false)} ${p.files && documentsOf(p.dir, p.base, () => null, true)}
     </section>`
   }

@@ -37,6 +37,8 @@ What changed for you in each release: as the person reading pages, and as the ag
   `mini:` in its entry's colour, and a long path folds under itself, not under `mini:`. In the
   search, `in:mini:rg/jobs` narrows to a path there, and a folder called `mini` on this machine is
   never mistaken for it.
+- **A project's column on the overview only names it:** no pills and no page count in its bar,
+  which hold what its cards already show; another machine's `mini:` there in its entry's colour.
 - **A card's task list sits under a quieter line,** across the whole card, so a card with a task
   list no longer reads as two cards.
 - **A docked task list's window has one thin line under its title:** its progress line, instead of a

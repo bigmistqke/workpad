@@ -208,8 +208,9 @@ test(
     await becomes(() => tab.$$eval(`${docsFold} .wp-index a`, as => as.map(a => a.textContent)), ['Docs only'])
     await becomes(() => tab.textContent(`${docsFold} > summary .wp-meta`), '1')
     assert.deepEqual(projects[1]!.cards, ['Plan @ ', 'Asks notes @ '])
-    assert.deepEqual(projects[1]!.counts, ['1'])
-    assert.equal(projects[1]!.state, '2 pages')
+    // a project's bar only names it: no pills, no count of its pages
+    assert.deepEqual(projects[1]!.counts, [])
+    assert.equal(projects[1]!.state, undefined)
     assert.deepEqual(
       projects.map(c => c.waits),
       projects.map((_, i) => i === 1),
