@@ -53,8 +53,8 @@ An entry can be another machine's board instead, reached over ssh:
 over ssh, and starts it again when it drops or the machine wakes. That board's
 projects are on the overview under the entry's name, and their
 links open its pages at `http://localhost:4779/…`, straight from its own
-server. Their cards have the entry's colour on their left edge and say
-their project as `mini: develop`; in the search, a path on that machine
+server. Their cards say their project as `mini: develop`, the `mini:` in
+the entry's colour; in the search, a path on that machine
 has the entry and a colon first, as ssh and `-C` write a host's
 (`in:mini:rg/jobs`, `in:mini:` for all of it), so a local folder called
 `mini` is never taken for it. The bar above the board says how it stands (connecting, up, can't

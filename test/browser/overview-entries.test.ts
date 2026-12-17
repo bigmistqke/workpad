@@ -2,7 +2,7 @@
 // its count, "only", an ssh entry's state dot at the end), placed under its button by CSS anchor
 // positioning. Picking narrows every view, the chats too; the button says what is picked; the
 // choice is the address's `?entries=` and kept in the browser for the next visit, an address that
-// names entries winning. Another machine's card has its entry's colour on its edge and `mini:`
+// names entries winning. Another machine's card has `mini:`, in its entry's colour,
 // before its project, and `in:mini:<path>` narrows to that machine's path, never a local one. A
 // shared server in-process over a throwaway machine folder: two local entries and an ssh entry
 // through a stand-in ssh (test/ssh-stand-in.ts) to a stand-in for the other machine's server.
@@ -199,13 +199,17 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   await becomes(kept, null)
   await tab.keyboard.press('Escape')
 
-  // another machine's card: its entry's colour on its edge, `mini:` before its project; a local card plain
+  // another machine's card: `mini:` before its project, in its entry's colour; a local card plain
   const card = (title: string) => tab.locator('.wp-board[data-board=state] .wp-board-card', { hasText: title })
   await becomes(() => card('Remote plan').locator('.wp-board-project').textContent(), 'mini: develop')
   await becomes(() => card('Local mini').locator('.wp-board-project').textContent(), 'gh › mini')
-  const edge = (title: string) => card(title).evaluate(el => getComputedStyle(el).boxShadow)
-  assert.match(await edge('Remote plan'), /inset/)
-  assert.equal(await edge('Local mini'), 'none')
+  // no bar on the card's edge: only its `mini:` takes the entry's colour
+  assert.equal(await card('Remote plan').evaluate(el => getComputedStyle(el).boxShadow), 'none')
+  const host = card('Remote plan').locator('.wp-board-host')
+  assert.equal(await host.textContent(), 'mini:')
+  const colour = (el: Element) => getComputedStyle(el).color
+  assert.notEqual(await host.evaluate(colour), await card('Remote plan').locator('.wp-board-project').evaluate(colour))
+  assert.equal(await card('Local mini').locator('.wp-board-host').count(), 0)
 
   // in: another machine's path has its host and a colon first; a local path is never it
   await tab.goto(`${base}/?in=mini:rg/develop`)

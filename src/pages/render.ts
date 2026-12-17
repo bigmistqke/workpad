@@ -525,7 +525,7 @@ function card(c: Card<BoardProject>, withProject: boolean) {
     ${marks(c)}
     <span class="wp-board-meta"
       >${html`<span class="wp-board-when">updated ${time(c.page.updated)}</span>`}${c.page.labels.length > 0 && html`<span class="wp-board-labels">${c.page.labels.map(labelChip)}</span>`}${
-        withProject && html`<span class="wp-board-project">${c.project.label}</span>`
+        withProject && html`<span class="wp-board-project">${projectName(c.project)}</span>`
       }</span
     >
     ${(c.page.tasks ?? []).map(p => taskLine(p, c.page.url))}
@@ -534,11 +534,22 @@ function card(c: Card<BoardProject>, withProject: boolean) {
 
 /**
  * A row of another machine's project (an ssh entry's: it has a `url` of its own) says so: the
- * overview's `in:` tells it from a local path by that, and a card has its entry's colour on its
- * edge, its entry's hue among the board's (spreadHues: two entries never alike).
+ * overview's `in:` tells it from a local path by that, and its name's `mini:` is in its entry's hue
+ * among the board's (spreadHues: two entries never alike; projectName).
  */
 const remoteOf = (p: { url?: string; entry: string; entryHue?: number }) =>
   p.url != null ? html` data-wp-remote style="--wp-entry-hue:${String(p.entryHue ?? labelHue(p.entry))}"` : ''
+
+/**
+ * A project's name on a card: another machine's (`mini: develop`, remote-board.ts) with its `mini:`
+ * in its entry's colour, from the row's --wp-entry-hue (remoteOf); a local one as it is.
+ */
+function projectName(p: { url?: string; entry: string; label: string }) {
+  const host = `${p.entry}:`
+  return p.url != null && p.label.startsWith(host)
+    ? html`<span class="wp-board-host">${host}</span>${p.label.slice(host.length)}`
+    : p.label
+}
 
 /**
  * A row's right column, as a form's bar has it: its title's badges first (what the page is), then
