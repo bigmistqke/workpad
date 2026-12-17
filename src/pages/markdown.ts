@@ -32,17 +32,27 @@ const FLOW = new Set(['root', 'blockquote', 'listItem', 'containerDirective', 'f
  * Raw HTML written in the markdown, as the text it is: it shows as written and runs nothing, on a
  * page as in a message. All projects share one origin, so a page's script would reach every
  * project. Run on the tree as parsed, before the blocks put their own HTML in (`htmlNode`), which
- * stays HTML. Returns the tags it found (`<!--` for a comment), for the page's problems.
+ * stays HTML. Each text made so holds the tags it was (`data.rawTags`, `<!--` for a comment), for
+ * the page's problems once it shows (rawTagsIn): not in a block that shows its content otherwise
+ * (a sketch, which takes it as written).
  */
-function asText(node: MdNode, found = new Set<string>()): Set<string> {
+function asText(node: MdNode) {
   node.children = node.children?.map(child => {
-    if (child.type !== 'html') return (asText(child, found), child)
+    if (child.type !== 'html') return (asText(child), child)
     const value = String(child.value ?? '')
-    if (/^\s*<!--/.test(value)) found.add('<!--')
-    for (const m of value.matchAll(/<([a-zA-Z][\w-]*)/g)) found.add(`<${m[1]!.toLowerCase()}>`)
-    const text = { type: 'text', value, position: child.position }
+    const rawTags = [...value.matchAll(/<([a-zA-Z][\w-]*)/g)].map(m => `<${m[1]!.toLowerCase()}>`)
+    if (/^\s*<!--/.test(value)) rawTags.unshift('<!--')
+    const text = { type: 'text', value, position: child.position, data: { rawTags } }
     return FLOW.has(node.type) ? { type: 'paragraph', children: [text], position: child.position } : text
   })
+}
+
+/** The tags of raw HTML in nodes about to show (asText): each once, in order. */
+function rawTagsIn(nodes: MdNode[], found = new Set<string>()): Set<string> {
+  for (const node of nodes) {
+    for (const tag of node.data?.rawTags ?? []) found.add(tag)
+    if (node.children) rawTagsIn(node.children, found)
+  }
   return found
 }
 
@@ -817,6 +827,8 @@ export async function renderMarkdown(
   const used = new Map<string, ResolvedBlock>()
 
   const stringify = (nodes: MdNode[], inline = nodes.length > 0 && nodes.every(n => PHRASING.has(n.type))): string => {
+    // raw HTML that shows, as text: what the page's writer should write instead
+    for (const tag of rawTagsIn(nodes)) problem(rawHtmlProblem(tag))
     // inline content (a label, say) is one line: as children of the root, each node would be a block
     // of its own, separated by newlines, which show as spaces
     if (inline) {
@@ -1004,7 +1016,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   }
   const parse = (src: string) => {
     const tree = parseMarkdown(String(src ?? ''))
-    for (const tag of asText(tree)) problem(rawHtmlProblem(tag))
+    asText(tree)
     safeLinks(tree)
     if (!message && !chat) anchorHeadings(tree)
     if (!message) endTitles(tree)
