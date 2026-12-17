@@ -51,9 +51,13 @@ An entry can be another machine's board instead, reached over ssh:
 `localhost:<port>` (this machine only) to that server, found by reading its
 `~/.local/state/workpad/server.json` (or the project's `.workpad/server.json`)
 over ssh, and starts it again when it drops or the machine wakes. That board's
-projects are on the overview under the entry's name (`in:mini`), and their
+projects are on the overview under the entry's name, and their
 links open its pages at `http://localhost:4779/…`, straight from its own
-server. The bar above the board says how it stands (connecting, up, can't
+server. Their cards have the entry's colour on their left edge and say
+their project as `mini: develop`; in the search, a path on that machine
+has the entry and a colon first, as ssh and `-C` write a host's
+(`in:mini:rg/jobs`, `in:mini:` for all of it), so a local folder called
+`mini` is never taken for it. The bar above the board says how it stands (connecting, up, can't
 reach, with ssh's error on hover); while it can't be reached, its pages stay
 as they last were, dimmed. ssh runs without prompts (BatchMode), so the
 machine needs a key ssh can use on its own, and a sandbox around the server
@@ -93,6 +97,20 @@ as `http://localhost:4779/rg/develop/_/auth?…`.
   in every view, again to see all. Both are in the address
   (`?columns=label`, `?label=design`). A label is a word with no meaning to
   workpad: a `done` column is yours, and changes nothing that waits.
+- **Entries: pick whose projects you see.** With more than one entry (an
+  ssh entry counts), *Entries ▾* sits beside the labels: a row per entry,
+  its name as a chip in its colour, how many projects it has, *only* to
+  see that entry alone, and an ssh entry's state as a dot at the row's
+  end; *All* and *None* at the top. The button says what's picked
+  (`Entries: all`, `Entries: gh, mini`), and every view, the chats too,
+  shows only those entries' projects. The choice is in the address
+  (`?entries=gh,mini`) and remembered in the browser for your next visit;
+  an address that names entries wins over what was remembered.
+- **A path narrows the board.** `in:<path>` typed in the search (and
+  Enter), or `?in=` in the address, shows only the projects at that path
+  or under it, by whole folders: `in:rg/worksite` for this machine's,
+  `in:mini:rg/jobs` for an ssh entry's. Opening a path above projects
+  (`/rg/worksite/`) goes to the overview narrowed to it.
 - **Every page's menu of what waits elsewhere** (the inbox in its header)
   lists the other projects of its entry too, under each project's name.
 - **Commands work as before,** in the project's folder: `show`, `url`,
