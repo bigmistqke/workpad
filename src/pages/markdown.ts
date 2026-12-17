@@ -1019,12 +1019,13 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   }
   const parse = (src: string) => {
     const tree = parseMarkdown(String(src ?? ''))
-    asText(tree)
     safeLinks(tree)
     if (!message && !chat) anchorHeadings(tree)
     if (!message) endTitles(tree)
     rewriteLinks(tree, file, linkFor)
     linkText(tree, textLinks, message ? () => null : resolve)
+    // last: the text links pass raw HTML by, and leave the tags each text holds (rawTags) as they are
+    asText(tree)
     return tree
   }
   const markdown = async (src: string) => toHtml(parse(src).children ?? [])

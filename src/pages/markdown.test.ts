@@ -425,3 +425,16 @@ test('links and images go only to http(s), mailto and addresses on this server: 
     assert.match(html, /\bbad\b.*\binline\b/, "an image shows its alt")
   }
 })
+
+test("raw HTML is named as a problem with the plugins' text links on, and is no text link", async () => {
+  const links = [{ pattern: /#(\d+)/, href: (m: RegExpExecArray) => `https://x/issues/${m[1]}` }]
+  const { html, problems } = await renderMarkdown('See #12 and <kbd title="#13">x</kbd>.\n', {
+    page: 'p',
+    file: '',
+    resolve: () => null,
+    textLinks: links as any,
+  })
+  assert.match(html, /<a href="https:\/\/x\/issues\/12">#12<\/a>/)
+  assert.doesNotMatch(html, /issues\/13/)
+  assert.equal(problems.filter(p => p.startsWith('`<kbd>`')).length, 1)
+})
