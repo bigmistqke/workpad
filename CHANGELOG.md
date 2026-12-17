@@ -2,6 +2,24 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## Unreleased
+
+### Security
+
+- **Page names with `..` are refused:** an event or a command naming a page like `../x` is an
+  error (a 400 from the server), and an archived page is never written outside
+  `.workpad/archive/`, so a page name can no longer place a file elsewhere on the machine.
+- **Symlinks don't lead out:** a link in the project to `.workpad/token`, or to a file or folder
+  outside the project, serves nothing under `-/` and isn't listed; a file beside the pages is served
+  only when it really is in the pages folder.
+- **Credentials are never served:** `.env`, `.env.*`, `.npmrc`, `.pypirc`, `.netrc`, `*.pem`,
+  `*.key`, `id_rsa*` and `id_ed25519*` are left out at any depth like `.git`, whatever `files`
+  includes: not served, listed, linked to nor watched.
+- **The token's cookie is `Secure` over https:** behind https (a server at
+  `https://workpad.local`, or a proxy saying so), the browser no longer sends it over plain http.
+- **The terminal's socket is private from the start:** it is made owner-only as it is bound,
+  instead of changed to that just after, when another user could connect for a moment.
+
 ## 0.28.2
 
 ### For readers
