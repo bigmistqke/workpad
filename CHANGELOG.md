@@ -19,6 +19,22 @@ What changed for you in each release: as the person reading pages, and as the ag
   `https://workpad.local`, or a proxy saying so), the browser no longer sends it over plain http.
 - **The terminal's socket is private from the start:** it is made owner-only as it is bound,
   instead of changed to that just after, when another user could connect for a moment.
+- **Other sites can't write to your pages:** a website open in the same browser could append
+  answers and chat messages to a page, which your agents then acted on. A write without the
+  project's token is now refused when it comes from another site's page, from another workpad
+  server's page, or with a body that isn't JSON. Pages and the command line write as before.
+- **Only its own names:** a server answers only at localhost, 127.0.0.1, `[::1]`, the address it was
+  reached at, and the names of the machine config's `origins` and `url` (or `$WORKPAD_URL`). A site
+  whose name was pointed at your machine is refused. If you reach a server by another name, add it
+  to `origins`.
+- **The live channel and the token from this server only:** a page of another workpad server on
+  this machine (another port) can no longer open a page's live channel or use the token.
+- **The shared server stops only for you:** a newer workpad taking over sends the token in the
+  shared server's state folder; another process on the machine can no longer make it exit.
+- **No more holding huge requests:** a request body over the limit is refused as soon as it passes
+  it, not after all of it was read.
+- **The overview's file list keeps to `files`:** a project's files left out by its config's
+  `include` and `exclude` are no longer listed on the overview.
 
 ### For agents and plugins
 

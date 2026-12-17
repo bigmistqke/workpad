@@ -9,6 +9,7 @@ import { parseArgs, type ParseArgsOptionsConfig } from 'node:util'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Command, FieldType, Plugin, PluginRoute, RouteContext } from './define.ts'
 import { serveRoute } from './routes.ts'
+import { crossSite } from './auth.ts'
 
 /** A route as mounted: its method and full path, and the plugin it is from. */
 export interface MountedRoute {
@@ -153,10 +154,22 @@ export const needsToken = (route: PluginRoute) => route.auth !== false
 export const TOKEN_NEEDED =
   "this needs the project's token: open a link from the command line, or send x-workpad-token"
 
+/** The methods that change nothing. */
+const READS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+/** Has the request a body: a length above 0, or one sent in chunks. */
+const hasBody = (req: IncomingMessage) =>
+  Number(req.headers['content-length'] ?? 0) > 0 || req.headers['transfer-encoding'] !== undefined
+
+/** Is its body declared JSON? */
+const isJson = (req: IncomingMessage) =>
+  (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() === 'application/json'
+
 /**
  * Answer a request with the route it goes to: false when none does. The core checks the token
- * (unless the route says `auth: false`) before the route's code runs; `context` is what the route
- * gets with the Request.
+ * (unless the route says `auth: false`) before the route's code runs, and a write without it for
+ * where it comes from (`origins`: the other origins the server's pages may be at, see auth.ts);
+ * `context` is what the route gets with the Request.
  */
 export async function dispatch(
   table: MountedRoute[],
@@ -165,6 +178,7 @@ export async function dispatch(
   url: URL,
   authorized: (req: IncomingMessage) => boolean,
   context: (hit: MountedRoute) => RouteContext,
+  origins: readonly string[] = [],
 ): Promise<boolean> {
   const found = findRoute(table, url.pathname, req.method ?? 'GET')
   if (!found) return false
@@ -177,6 +191,19 @@ export async function dispatch(
   if (needsToken(hit.route) && !authorized(req)) {
     json(res, 403, { error: TOKEN_NEEDED })
     return true
+  }
+  // A write open without the token: not from another site's page (auth.ts), and its body declared
+  // JSON, which a page of another site can only send after CORS asks this server (which says no). A
+  // raw route checks the type it takes itself.
+  if (!needsToken(hit.route) && !READS.has(req.method ?? 'GET')) {
+    if (crossSite(req, origins)) {
+      json(res, 403, { error: 'refused: sent from a page of another site' })
+      return true
+    }
+    if (!hit.route.raw && hasBody(req) && !isJson(req)) {
+      json(res, 415, { error: 'send the body as application/json' })
+      return true
+    }
   }
   const ctx = context(hit)
   await serveRoute(

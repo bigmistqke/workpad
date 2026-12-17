@@ -9,7 +9,7 @@
 //   /api/wp/health        { hub: true, pid, version, overview, projects }; `?rescan` looks for projects first
 //   /api/wp/index every project's pages and what is open on them, as JSON (?entry=: one entry's),
 //                      for a page's menu of what waits elsewhere
-//   /api/wp/shutdown      POST { version }: a newer workpad takes over; an older one is refused
+//   /api/wp/shutdown      POST { version }, with the overview's token: a newer workpad takes over; an older one is refused
 //   /api/wp/projects, …/pages, …/forms, …/chats, …/subscriptions, …/agents
 //                      the API's lists (state.ts) across every project, each item with its
 //                      project's path (`project`): every open form of the machine in one ask
@@ -42,18 +42,28 @@ import {
   machineConfigFile,
   machineDir,
   readMachineConfig,
+  serverUrl,
   stateDir,
   type EntryProject,
   type MachineConfig,
 } from './entries.ts'
 import { followRemote, type RemoteBoard } from './remote-board.ts'
 import { endLeftovers } from './tunnel.ts'
+import { ownHost, projectToken } from './auth.ts'
+import crypto from 'node:crypto'
 import { compareVersions, VERSION } from './package.ts'
 import { API_LISTS, createServer, type ApiList, type WorkpadServer } from './server.ts'
 import type { LiveEvent } from './state.ts'
 import type { IndexProject, Listener } from './define.ts'
 import { holdStream, listenerOf } from './listeners.ts'
 import { projectIndex } from './project-index.ts'
+
+/**
+ * The file of the token that asks a shared server to make way (POST /api/wp/shutdown): its
+ * overview project's, in its state folder, readable by the user alone (auth.ts). The workpad that
+ * takes over runs as the same user, with the same state folder.
+ */
+export const shutdownTokenFile = (state: string) => path.join(state, 'overview', '.workpad', 'token')
 
 export interface HubOptions {
   /** the machine folder (its config.json), which the server only reads; default machineDir() */
@@ -123,7 +133,7 @@ export function createHub({
       touch()
     }
   }
-  // the machine config's origins, as last read: the projects' servers ask for them on each request
+  // the machine config's origins and its url, as last read: the projects' servers ask for them on each request
   let origins: readonly string[] = []
   const allowed = () => origins
   // the listens over a whole entry (`workpad listen` without a page in one of its projects): each
@@ -229,6 +239,7 @@ export function createHub({
   const overviewDir = path.join(state, 'overview')
   fs.mkdirSync(path.join(overviewDir, '.workpad', 'pages'), { recursive: true })
   const overview = projectAt(overviewDir)!
+  const shutdownToken = projectToken(overview.wp)
   const root = createServer(overview, {
     name: 'workpad',
     files: false,
@@ -280,7 +291,9 @@ export function createHub({
   const entries = followEntries(
     () => {
       const config = readMachineConfig(dir)
-      origins = config?.origins ?? []
+      // where the config says the server is reached is one of them
+      const url = serverUrl(config)
+      origins = [...(config?.origins ?? []), ...(url ? [url] : [])]
       if (!closed) syncRemotes(config)
       return config
     },
@@ -338,6 +351,8 @@ export function createHub({
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    // only for the names it is known by, as a project's server (auth.ts): its own routes too
+    if (!ownHost(req, origins)) return send(res, 421, `not served as ${req.headers.host}`, 'text/plain')
     try {
       const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')
       const p = decodeURIComponent(url.pathname)
@@ -365,6 +380,14 @@ export function createHub({
       if (p === '/api/wp/shutdown' && req.method === 'POST') {
         // only from the command line: a page of a project has an Origin
         if (req.headers.origin) return sendJson(res, 403, { error: 'not from a browser' })
+        // and from the user: any process of the machine could ask, and a server's exit loses what it held
+        const given = req.headers['x-workpad-token']
+        if (
+          typeof given !== 'string' ||
+          given.length !== shutdownToken.length ||
+          !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(shutdownToken))
+        )
+          return sendJson(res, 403, { error: `send the token in ${shutdownTokenFile(state)} as x-workpad-token` })
         let asker = ''
         try {
           asker = String(JSON.parse(await readBody(req)).version ?? '')
@@ -394,7 +417,8 @@ export function createHub({
         const s = [...served.values()].find(x => x.base === url.searchParams.get('base'))
         if (!s) return sendJson(res, 404, { error: 'no such project' })
         if (!(await s.server.files().catch(() => false))) return sendJson(res, 403, { error: 'its files are not served' })
-        return sendJson(res, 200, await filesFold(s.dir, s.base))
+        // only those the project serves: its config's include and exclude
+        return sendJson(res, 200, await filesFold(s.dir, s.base, await s.server.filter()))
       }
       if (p === '/favicon.ico') {
         res.writeHead(204)

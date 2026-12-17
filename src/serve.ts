@@ -27,7 +27,7 @@ import {
   serverUrl,
   stateDir,
 } from './entries.ts'
-import { createHub } from './hub.ts'
+import { createHub, shutdownTokenFile } from './hub.ts'
 import { claimPort, holdPort, ownedPorts, portsDir, releasePort } from './ports.ts'
 import { compareVersions, VERSION } from './package.ts'
 
@@ -138,9 +138,9 @@ export async function serveProject(
   fs.mkdirSync(project.pagesDir, { recursive: true })
   const machine = readMachineConfig()
   const host = listenHost(machine)
-  const origins = machine?.origins ?? []
   // the machine config's url is the shared server's: a project's own takes $WORKPAD_URL alone
   const url = serverUrl(null)
+  const origins = [...(machine?.origins ?? []), ...(url ? [url] : [])]
   const wp = createServer(project, { origins: () => origins })
   await wp.config()
   const server = http.createServer((req, res) => {
@@ -238,7 +238,7 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
       console.log(`workpad: the shared server ${other.version} runs at ${other.origin}`)
       process.exit(0)
     }
-    await takeOver(other)
+    await takeOver(other, state)
   }
   const config = readMachineConfig(dir)
   if (!config) throw new Error(`no machine config: ${machineConfigFile(dir)}`)
@@ -300,12 +300,17 @@ export async function startShared(dir = machineDir(), state = stateDir()): Promi
 }
 
 /** Ask an older shared server to make way, and wait until it has (else end its process). */
-async function takeOver(other: SharedServer) {
+async function takeOver(other: SharedServer, state: string) {
   console.log(`workpad ${VERSION}: taking over from the shared server ${other.version} at ${other.origin}`)
+  // the token that says this is the user's own workpad: none to read, and it is asked without one
+  let token = ''
+  try {
+    token = fs.readFileSync(shutdownTokenFile(state), 'utf8').trim()
+  } catch {}
   try {
     await fetch(`${other.origin}/api/wp/shutdown`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(token && { 'x-workpad-token': token }) },
       body: JSON.stringify({ version: VERSION }),
       signal: AbortSignal.timeout(2000),
     })

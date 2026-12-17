@@ -79,7 +79,7 @@ import {
 import { client, probe, type Target, type Workpad } from './api.ts'
 import { failure } from './routes.ts'
 import { projectServer } from './running.ts'
-import { createAuth, sameSite } from './auth.ts'
+import { createAuth, ownHost, sameSite } from './auth.ts'
 import { refuse } from './ws.ts'
 import { upgradeRoute } from './upgrade.ts'
 import { FROM_SOURCE, PACKAGE_DIR, VERSION } from './package.ts'
@@ -238,6 +238,8 @@ export interface WorkpadServer {
   listeners(): Listener[]
   /** whether it serves its files (its config read first) */
   files(): Promise<boolean>
+  /** which of its files it serves, by its config's include and exclude (its config read first) */
+  filter(): Promise<FileFilter>
   /** tell the open overviews (`/`) that what they list changed */
   touch(): void
   /** tell the open pages that what waits in another project of the shared server changed */
@@ -1830,6 +1832,8 @@ export function createServer(
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    // only for the names it is known by: another site's name pointed at this machine is refused (auth.ts)
+    if (!ownHost(req, origins())) return send(res, 421, `not served as ${req.headers.host}`, 'text/plain')
     noteSelf(req)
     try {
       // a path like //x would otherwise read as a host
@@ -1852,7 +1856,8 @@ export function createServer(
       if (auth.handle(req, res, p, q)) return
       if (p.startsWith('/api/')) {
         const hooks = await routeHooks()
-        if (await dispatch(routeTable(hooks), req, res, url, auth.authorized, hit => routeContext(hooks, hit, req))) return
+        if (await dispatch(routeTable(hooks), req, res, url, auth.authorized, hit => routeContext(hooks, hit, req), origins()))
+          return
         // under a plugin's name, but none of its routes
         const owner = hooks.find(h => p.startsWith(`/api/${h.name}/`) || p === `/api/${h.name}`)
         if (owner) return sendJson(res, 404, { error: `plugin ${owner.name} has no route ${req.method} ${p}` })
@@ -1922,6 +1927,7 @@ export function createServer(
    * token, unless it says auth: false) and, always, for its origin.
    */
   async function upgradeToRoute(url: URL, req: IncomingMessage, conn: Duplex, head: Buffer) {
+    if (!ownHost(req, origins())) return refuse(conn, 421, 'Misdirected Request')
     // no CORS for a WebSocket: any site could open one to localhost, so the origin is checked here
     if (!sameSite(req, origins())) return refuse(conn, 403, 'Forbidden')
     const hooks = await routeHooks()
@@ -1952,6 +1958,10 @@ export function createServer(
     async files() {
       await config()
       return !!FILES
+    },
+    async filter() {
+      await config()
+      return FILTER
     },
     touch: () => tell({ type: 'change', page: '' }),
     elsewhere: () => tell({ type: 'elsewhere' }),

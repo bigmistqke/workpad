@@ -401,6 +401,8 @@ export type PluginRoute = ((req: Request, ctx: RouteContext) => Response | Promi
   /** a JSON route's fields (`json`), for the docs */
   body?: Record<string, FieldType>
   query?: Record<string, FieldType>
+  /** takes a body that isn't JSON (an upload's bytes), and checks its type itself (`json`'s `raw`) */
+  raw?: boolean
 }
 
 /**

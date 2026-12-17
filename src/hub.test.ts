@@ -7,7 +7,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
-import { createHub } from './hub.ts'
+import { createHub, shutdownTokenFile } from './hub.ts'
 
 const PAGE = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n`
 
@@ -324,6 +324,24 @@ test("a request for /api/… outside every project is the overview's, whichever 
   assert.equal(((await (await fetch(`${base}/rg/develop/api/wp/status`)).json()) as unknown[]).length, 1)
 })
 
+test('only the names it is known by: localhost, and those of the config\'s origins', async () => {
+  const at = new URL(base)
+  const get = (host: string, p: string) =>
+    new Promise<number>((resolve, reject) =>
+      http
+        .get({ host: at.hostname, port: at.port, path: p, headers: { host } }, res => {
+          res.resume()
+          resolve(res.statusCode ?? 0)
+        })
+        .on('error', reject),
+    )
+  for (const p of ['/api/wp/index', '/rg/develop/plan', '/']) {
+    assert.equal(await get(`localhost:${at.port}`, p), 200, p)
+    assert.equal(await get('workpad.local', p), 200, `${p}, at a name the config gives`)
+    assert.equal(await get(`rebound.example.com:${at.port}`, p), 421, `${p}, at a name pointed at 127.0.0.1`)
+  }
+})
+
 test("a page at one of the config's origins opens its live channel; another site does not", async () => {
   const opens = (origin: string) =>
     new Promise<boolean>(resolve => {
@@ -416,13 +434,47 @@ test("an entry's files: false: its projects serve none of their files, unless a 
   assert.equal((await fetch(`${at}/box/box/own/-/README.md`)).status, 200, "the project's config wins")
 })
 
-test('only a newer workpad makes it exit; an older one, one as new, or a page cannot', async () => {
-  const ask = (version: string, headers: Record<string, string> = {}) =>
+test("the overview's list of a project's files keeps to its config's include and exclude", async t => {
+  const dir = project('fil/proj')
+  for (const f of ['README.md', 'docs/guide.md', 'secret/keys.md', 'notes/todo.md']) {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true })
+    fs.writeFileSync(path.join(dir, f), `# ${f}\n`)
+  }
+  fs.writeFileSync(
+    path.join(dir, '.workpad', 'config.ts'),
+    "export default { files: { include: ['docs', 'secret', 'README.md'], exclude: ['secret'] } }\n",
+  )
+  const machine = path.join(root, 'machine-fil')
+  fs.mkdirSync(machine)
+  fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ entries: { fil: { include: ['~/fil/*'] } } }))
+  const hub = createHub({ dir: machine, state: path.join(machine, 'state'), home: root, interval: 60_000 })
+  const server = http.createServer((req, res) => void hub.handle(req, res))
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+  t.after(() => {
+    hub.close()
+    server.closeAllConnections()
+    server.close()
+  })
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const { html } = (await (await fetch(`${at}/api/wp/files?base=/fil/fil/proj`)).json()) as { html: string }
+  assert.match(html, /docs\/guide\.md/)
+  assert.match(html, /README\.md/)
+  assert.doesNotMatch(html, /keys\.md/, 'excluded')
+  assert.doesNotMatch(html, /todo\.md/, 'not included')
+  // as the project serves them
+  assert.equal((await fetch(`${at}/fil/fil/proj/-/secret/keys.md`)).status, 404)
+})
+
+test('only a newer workpad of the user makes it exit; an older one, one as new, a page or another process cannot', async () => {
+  const token = fs.readFileSync(shutdownTokenFile(path.join(machine, 'state')), 'utf8').trim()
+  const ask = (version: string, headers: Record<string, string> = { 'x-workpad-token': token }) =>
     fetch(`${base}/api/wp/shutdown`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify({ version }),
     })
+  assert.equal((await ask('1.3.0', {})).status, 403, 'a process without the token')
+  assert.equal((await ask('1.3.0', { 'x-workpad-token': 'guess' })).status, 403)
   assert.equal((await ask('1.1.9')).status, 409)
   assert.equal((await ask('1.2.0')).status, 409)
   assert.equal((await ask('1.3.0', { origin: base })).status, 403)
