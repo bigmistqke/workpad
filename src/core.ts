@@ -32,7 +32,7 @@ import type {
   StoredPage,
   WpEvent,
 } from './define.ts'
-import { route, failure } from './routes.ts'
+import { bodyText, route, failure } from './routes.ts'
 import { live } from './live.ts'
 import { handledIds, matches, namesOf, parseLines, read as readLog } from './events.ts'
 import { after, matchesQuery, type EventQuery, type LiveEvent } from './state.ts'
@@ -178,8 +178,7 @@ function write(description: string, fn: (body: Record<string, unknown>, by: stri
 
 /** A request's body: a JSON object, or a failure that says what is wrong with it. */
 export async function bodyOf(req: Request): Promise<Record<string, unknown>> {
-  const text = await req.text()
-  if (text.length > 1e6) throw failure('body too large', 413)
+  const text = await bodyText(req)
   let body: unknown
   try {
     body = text ? JSON.parse(text) : {}

@@ -188,6 +188,30 @@ export interface JsonRoute {
 export const failure = (message: string, status: number) => Object.assign(new Error(message), { status })
 
 /**
+ * A request's body as text, read no further than `max` bytes: one larger is a failure (413) once
+ * it says so (Content-Length) or its bytes pass `max`, so a sender can't make the server hold more.
+ */
+export async function bodyText(req: Request, max = 1e6): Promise<string> {
+  const tooLarge = () => failure('body too large', 413)
+  if (Number(req.headers.get('content-length')) > max) throw tooLarge()
+  if (!req.body) return ''
+  const reader = req.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > max) {
+      void reader.cancel().catch(() => {})
+      throw tooLarge()
+    }
+    chunks.push(value)
+  }
+  return Buffer.concat(chunks).toString('utf8')
+}
+
+/**
  * A route that takes and answers JSON. Its query and its body (a JSON object, unless `raw`) are
  * checked against their fields before `fn` runs: a wrong one answers 400 with why. What `fn` returns
  * is sent as JSON (`{ ok: true }` for nothing), a Response as it is; an error it throws is sent as
@@ -204,8 +228,7 @@ export function json(spec: JsonRoute, fn: (request: JsonRequest) => unknown): Pl
       if (queryError) return Response.json({ error: queryError }, { status: 400 })
       let body: Record<string, unknown> = {}
       if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'DELETE' && !spec.raw) {
-        const text = await req.text()
-        if (text.length > 1e6) return Response.json({ error: 'body too large' }, { status: 413 })
+        const text = await bodyText(req)
         let input: unknown
         try {
           input = text ? JSON.parse(text) : {}

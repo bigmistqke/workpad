@@ -157,6 +157,14 @@ test('the chat plugin keeps a picture without the project token, as a chat messa
   assert.equal(out.path, path.join(dir, '.workpad', 'assets', 'chat', out.file))
   assert.equal(out.url, `/api/chat/upload?file=${out.file}`)
 
+  // from a page of another site: refused before it is read (the core, src/plugins.ts)
+  const theirs = await fetch(`${base}/api/chat/upload`, {
+    method: 'POST',
+    headers: { 'content-type': 'image/png', origin: 'https://example.com' },
+    body: new Uint8Array(PNG),
+  })
+  assert.equal(theirs.status, 403)
+
   const refused = await upload(Buffer.from('<svg/>'), 'image/svg+xml')
   assert.equal(refused.status, 415)
   assert.match(((await refused.json()) as { error: string }).error, /png, jpeg, gif or webp/)

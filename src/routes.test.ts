@@ -2,7 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { serveRoute, sse, type Handler } from './routes.ts'
+import { json, serveRoute, sse, type Handler } from './routes.ts'
+import { bodyOf as coreBodyOf } from './core.ts'
+import type { RouteContext } from './define.ts'
 import { reach } from './reach.ts'
 import { bodyOf, fetchTarget, parseFetchArgs, printResponse, sseEvents } from './fetch.ts'
 
@@ -194,4 +196,36 @@ test('serveRoute: a stream goes out as it comes, and the route hears the client 
   assert.deepEqual(seen, ['0', '1', '2'])
   stop.abort()
   await left
+})
+
+/** A request with a body of 16 MiB, and how many of its chunks of 64 KiB were taken from it. */
+function endless() {
+  const read = { chunks: 0 }
+  const body = new ReadableStream<Uint8Array>({
+    pull(c) {
+      if (read.chunks === 256) return c.close()
+      read.chunks++
+      c.enqueue(new Uint8Array(64 * 1024).fill(32))
+    },
+  })
+  const req = new Request('http://localhost/', { method: 'POST', body, duplex: 'half' } as RequestInit)
+  return { req, read }
+}
+
+test('a JSON body is read no further than its limit: past it, 413', { timeout: 5000 }, async () => {
+  const { req, read } = endless()
+  await assert.rejects(coreBodyOf(req), { status: 413 })
+  assert.ok(read.chunks < 20, `read ${read.chunks} chunks`)
+  const route = json({ auth: false }, () => ({ ran: true }))
+  const more = endless()
+  const res = await route(more.req, {} as RouteContext)
+  assert.equal(res.status, 413)
+  assert.ok(more.read.chunks < 20, `read ${more.read.chunks} chunks`)
+  // one that says it is larger is refused before any of it is read
+  const said = new Request('http://localhost/', {
+    method: 'POST',
+    body: '{}',
+    headers: { 'content-length': String(2e6) },
+  })
+  await assert.rejects(coreBodyOf(said), { status: 413 })
 })
