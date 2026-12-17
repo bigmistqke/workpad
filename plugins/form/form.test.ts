@@ -4,7 +4,7 @@ import form from './index.ts'
 import iframe from '../iframe/index.ts'
 import { formDetails, renderMarkdown } from '../../src/pages/markdown.ts'
 
-const blocks = {
+const blocks: Record<string, any> = {
   ...(form().blocks as Record<string, any>),
   ...(iframe().blocks as Record<string, any>),
   // a project's own block drawing its own submit buttons (the processor pad's card)
