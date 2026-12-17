@@ -33,6 +33,12 @@ a message's markdown don't.
    each block you will use. Do not rely on memory for block syntax; the set
    differs per project. If it says there is no project, ask the user before
    running `workpad init`: it adds a folder to their repository.
+   Then read the example page for your job (ask, compare, progress,
+   review, explain, discuss, act): `examples/.workpad/pages/<job>.md` in
+   workpad's repository
+   (https://github.com/bigmistqke/workpad/tree/main/examples), a page an
+   agent wrote for real work, with a line before each block on why that
+   block.
 2. Write the page in one command: `workpad new <topic> --file -`, its
    markdown on standard input (subfolders are fine: `task/plan`):
 
