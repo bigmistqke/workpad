@@ -26,23 +26,16 @@ export function realPath(p: string): string | null {
 }
 
 /**
- * Resolve a path inside a base folder, refusing anything that escapes it by its text (`..`). Where
- * it really is, its links followed, is `inside.really`'s.
+ * Resolve a path inside a base folder, refusing anything that escapes it: by its text (`..`), or
+ * where it really is once links are followed, so a symlink inside that points outside (to the
+ * user's files, a parent folder) leads nowhere. `root`: a folder the base must really be in as well
+ * (the project's, for its pages folder: a pages folder linked in from elsewhere holds no page).
+ * Returns the path as asked for, not the link's target.
  */
-export function inside(base: string, rel: string): string | null {
+export function inside(base: string, rel: string, root = base): string | null {
   const p = path.resolve(base, '.' + path.posix.normalize('/' + rel))
-  return within(p, base) ? p : null
-}
-
-/**
- * `inside`, and inside where the folder really is once links are followed, so a symlink inside that
- * points outside (to the user's files, a parent folder) leads nowhere. Returns the path as asked
- * for, not the link's target. For what is served from a folder, not for what names a place (a
- * watch, a record) that a link may stand for on purpose.
- */
-inside.really = (base: string, rel: string): string | null => {
-  const p = inside(base, rel)
-  return p && reallyWithin(p, base) ? p : null
+  if (!within(p, base) || !reallyWithin(p, base)) return null
+  return root === base || reallyWithin(p, root) ? p : null
 }
 
 /** Is `file`, its links followed, the folder `dir` or inside it, its links followed? */

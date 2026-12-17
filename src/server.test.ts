@@ -546,38 +546,52 @@ test('every page ends with a chat, unless it says not to or has one of that name
   assert.deepEqual(plain!.asks, [])
 })
 
-test("a served page's folder is watched on its own: a change there that the watch over .workpad/ misses goes live", async () => {
-  // a folder linked in from outside the project: the watch over .workpad/ hears nothing in it, as
-  // on a mount that passes no events for a folder made and written into at once
+test('a page opened before its folder is made goes live once the folder is made and written into at once', async () => {
+  // a real folder in the pages: on a mount that tells nothing of it (a container's), the watch of
+  // the served page's folder is what hears it; here the watch over .workpad/ may hear it too
+  const { base, dir } = await serve()
+  assert.equal((await fetch(`${base}/later/plan`)).status, 404)
+  const watch = live(`${base}/api/wp/live?page=later/plan`)
+  assert.equal(await watch.opened, true)
+  await new Promise(r => setTimeout(r, 100))
+  fs.mkdirSync(path.join(dir, '.workpad', 'pages', 'later'))
+  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'later', 'plan.md'), '# Later\n')
+  await until('the change', () => watch.seen.includes('change'))
+  watch.stop()
+  assert.equal((await fetch(`${base}/later/plan`)).status, 200)
+})
+
+test('a folder in the pages linked in from outside the project holds no page: not served, not watched', async () => {
   const { base, dir } = await serve()
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-outside-'))
   after(() => fs.rmSync(outside, { recursive: true, force: true }))
   fs.writeFileSync(path.join(outside, 'a.md'), '# A\n')
   fs.symlinkSync(outside, path.join(dir, '.workpad', 'pages', 'linked'))
-  assert.match(await (await fetch(`${base}/linked/a`)).text(), /<h1[^>]*>A<\/h1>/)
+  assert.equal((await fetch(`${base}/linked/a`)).status, 404)
+  assert.equal((await fetch(`${base}/linked/later/plan`)).status, 404, 'nor a page in a folder made there later')
   const watch = live(`${base}/api/wp/live?page=linked/a`)
   assert.equal(await watch.opened, true)
   await new Promise(r => setTimeout(r, 100))
   fs.writeFileSync(path.join(outside, 'a.md'), '# A, again\n')
-  await until('the change', () => watch.seen.includes('change'))
+  fs.mkdirSync(path.join(outside, 'later'))
+  fs.writeFileSync(path.join(outside, 'later', 'plan.md'), '# Later\n')
+  // nothing watches it: no change is told
+  await new Promise(r => setTimeout(r, 500))
+  assert.ok(!watch.seen.includes('change'))
   watch.stop()
+  assert.equal((await fetch(`${base}/linked/later/plan`)).status, 404)
 })
 
-test('a page opened before its folder is made goes live once the folder is made and written into at once', async () => {
-  // in a folder linked in from outside, as above: only the watch of the served page's folder hears it
+test('a pages folder that is itself a link to outside the project serves no page', async () => {
   const { base, dir } = await serve()
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-outside-'))
   after(() => fs.rmSync(outside, { recursive: true, force: true }))
-  fs.symlinkSync(outside, path.join(dir, '.workpad', 'pages', 'linked'))
-  assert.equal((await fetch(`${base}/linked/later/plan`)).status, 404)
-  const watch = live(`${base}/api/wp/live?page=linked/later/plan`)
-  assert.equal(await watch.opened, true)
-  await new Promise(r => setTimeout(r, 100))
-  fs.mkdirSync(path.join(outside, 'later'))
-  fs.writeFileSync(path.join(outside, 'later', 'plan.md'), '# Later\n')
-  await until('the change', () => watch.seen.includes('change'))
-  watch.stop()
-  assert.equal((await fetch(`${base}/linked/later/plan`)).status, 200)
+  const pages = path.join(dir, '.workpad', 'pages')
+  fs.cpSync(pages, outside, { recursive: true })
+  fs.rmSync(pages, { recursive: true })
+  fs.symlinkSync(outside, pages)
+  assert.equal((await fetch(`${base}/q`)).status, 404)
+  assert.equal((await fetch(`${base}/notes/a`)).status, 404)
 })
 
 test('close ends the live connections', async () => {

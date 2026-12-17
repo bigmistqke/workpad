@@ -418,7 +418,7 @@ export function createServer(
       const { pages } = await config()
       if (!pages) return { html: texts.map(() => ''), islands: {}, styles: [], problems: texts.map(() => []) }
       // the page's file, which relative files resolve from: never one outside the project
-      const file = id.startsWith('-/') ? inside(project.dir, id.slice(2)) : inside(project.pagesDir, `${id}.md`)
+      const file = id.startsWith('-/') ? inside(project.dir, id.slice(2)) : inside(project.pagesDir, `${id}.md`, project.dir)
       if (!file) throw failure(`no page ${id}`, 400)
       const out = await Promise.all(
         texts.map(text => {
@@ -1027,7 +1027,7 @@ export function createServer(
     if (typeof markdown !== 'string') throw failure('markdown: the page as text', 400)
     const name = typeof id === 'string' ? id.replace(/\.md$/, '').replace(/^\/+|\/+$/g, '') : ''
     const file = name && !name.split('/').some(part => !part || part === '.' || part === '..' || part === '-' || part === '_')
-      ? inside(project.pagesDir, `${name}.md`)
+      ? inside(project.pagesDir, `${name}.md`, project.dir)
       : null
     if (!file) throw failure('page: a page name like plan or task/plan', 400)
     const created = !fs.existsSync(file)
@@ -1566,9 +1566,12 @@ export function createServer(
       return false
     }
   }
-  /** Watch the folder of page `id` (and the folder `id` names, when it is one). */
+  /**
+   * Watch the folder of page `id` (and the folder `id` names, when it is one): only where it really
+   * is in the pages folder, in the project (a folder linked in from elsewhere holds no page).
+   */
   function watchPage(id: string) {
-    const target = inside(project.pagesDir, id)
+    const target = inside(project.pagesDir, id, project.dir)
     if (!target) return
     // as it is now: the server reads it next
     if (!pagesSeen.has(`${target}.md`)) pagesSeen.set(`${target}.md`, fileSignature(`${target}.md`))
