@@ -115,8 +115,11 @@ test('json: the fields checked before it runs, its value answered as JSON, a thr
   })
   t.after(s.close)
   const post = (p: string, body: string, headers: Record<string, string> = {}) =>
-    fetch(`${s.at}/api/t${p}`, { method: 'POST', body, headers })
+    fetch(`${s.at}/api/t${p}`, { method: 'POST', body, headers: { 'content-type': 'application/json', ...headers } })
   assert.deepEqual(await (await post('/add', '{"a":2,"b":3}')).json(), { sum: 5 })
+  // open without the token: a body not declared JSON is refused (another site's form could send it)
+  assert.equal((await post('/add', '{"a":2}', { 'content-type': 'text/plain' })).status, 415)
+  assert.equal((await post('/raw', 'x', { 'content-type': 'text/plain' })).status, 200, 'a raw route checks its own')
   const missing = await post('/add', '{}')
   assert.equal(missing.status, 400)
   assert.deepEqual(await missing.json(), { error: 'body: a is missing' })

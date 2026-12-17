@@ -1852,7 +1852,8 @@ export function createServer(
       if (auth.handle(req, res, p, q)) return
       if (p.startsWith('/api/')) {
         const hooks = await routeHooks()
-        if (await dispatch(routeTable(hooks), req, res, url, auth.authorized, hit => routeContext(hooks, hit, req))) return
+        if (await dispatch(routeTable(hooks), req, res, url, auth.authorized, hit => routeContext(hooks, hit, req), origins()))
+          return
         // under a plugin's name, but none of its routes
         const owner = hooks.find(h => p.startsWith(`/api/${h.name}/`) || p === `/api/${h.name}`)
         if (owner) return sendJson(res, 404, { error: `plugin ${owner.name} has no route ${req.method} ${p}` })

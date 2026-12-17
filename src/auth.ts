@@ -14,6 +14,10 @@
 // The cookie is Lax, not Strict, for that same case: a browser sends no Strict cookie on a
 // navigation from outside, and a reload of that tab doesn't either, so such a tab never had the
 // drawer until a link inside the page was followed.
+//
+// What a page writes without the token (an answer, a chat message: POST /api/wp/events) is refused
+// when another site sends it (crossSite): any tab of the browser could, since a form or a no-cors
+// fetch needs no CORS.
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
@@ -33,13 +37,29 @@ export function projectToken(wp: string): string {
 }
 
 /**
- * From a page of a workpad server on this machine, or from no page at all (the command line)?
- * `origins`: the others a page may be at, as the machine config names them (a server in a
- * container, reached at an address of its own: `https://workpad.local`).
+ * From a page of this server, or from no page at all (the command line)? A page's Origin is its
+ * own when it names the host the request was sent to (the Host header): a page of another server
+ * on this machine, at another port, is another origin, as the browser counts them. `origins`: the
+ * others a page may be at, as the machine config names them (a server in a container, reached at
+ * an address of its own: `https://workpad.local`).
  */
 export const sameSite = (req: IncomingMessage, origins: readonly string[] = []): boolean => {
   const origin = req.headers.origin
-  return !origin || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin) || origins.includes(origin)
+  if (!origin || origins.includes(origin)) return true
+  const host = req.headers.host?.toLowerCase()
+  return !!host && (origin === `http://${host}` || origin === `https://${host}`)
+}
+
+/**
+ * Sent by a page of another site, or of another origin of this machine? For a request that changes
+ * something without the token (an event the page appends): its Origin isn't this server's, or the
+ * browser says it comes from elsewhere (Sec-Fetch-Site). A browser sends Origin with every POST; the
+ * command line sends neither header.
+ */
+export const crossSite = (req: IncomingMessage, origins: readonly string[] = []): boolean => {
+  if (!sameSite(req, origins)) return true
+  const site = req.headers['sec-fetch-site']
+  return !!site && site !== 'same-origin' && site !== 'none'
 }
 
 /**

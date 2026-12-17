@@ -228,5 +228,6 @@ export function json(spec: JsonRoute, fn: (request: JsonRequest) => unknown): Pl
     auth: spec.auth,
     body: spec.body,
     query: spec.query,
+    raw: spec.raw,
   })
 }

@@ -113,6 +113,7 @@ test("the browser's id is kept, and the same send again is appended once", async
   const send = (id: string) =>
     fetch(`${base}/api/wp/events`, {
       method: 'POST',
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ id, page: 'retry', type: 'note', data: { n: 1 } }),
     }).then(r => r.json())
   const first = await send('m0abc12-0123456789ab')
@@ -138,6 +139,7 @@ test('a send retried after the server restarted is appended once: the server kno
   const again = await (
     await fetch(`${base}/api/wp/events`, {
       method: 'POST',
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ id: first.id, page: 'q', type: 'pick', data: { x: 'A' } }),
     })
   ).json()
@@ -212,6 +214,7 @@ test("a tab's events come whole, then only what came after and the earlier ones'
     (
       await fetch(`${base}/api/wp/events`, {
         method: 'POST',
+        headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ page: 'q', type: 'chat:message', data }),
       })
     ).json()
@@ -261,6 +264,7 @@ test('events go into the log and come back filtered, picked ones marked', async 
   const posted = await (
     await fetch(`${base}/api/wp/events`, {
       method: 'POST',
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ page: 'q', type: 'note', data: { a: 1 } }),
     })
   ).json()
@@ -592,6 +596,39 @@ test('the live channel: a WebSocket from a page of this machine, not from anothe
   assert.equal(await theirs.opened, false, 'refused: a WebSocket has no CORS to keep other sites out')
 })
 
+test("an open write from another site is refused: the page's own and the command line's go through", async () => {
+  const { base, dir } = await serve()
+  const post = (text: string, headers: Record<string, string>) =>
+    fetch(`${base}/api/wp/events`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ page: 'q', type: 'chat:message', data: { chat: 'talk', text } }),
+    })
+  const json = { 'content-type': 'application/json' }
+  // the command line: no Origin, no Sec-Fetch-Site
+  assert.equal((await post('cli', json)).status, 200)
+  // the page itself
+  assert.equal((await post('page', { ...json, origin: base, 'sec-fetch-site': 'same-origin' })).status, 200)
+  // what a form or a no-cors fetch of another site can send: no preflight for text/plain
+  assert.equal((await post('plain', { 'content-type': 'text/plain' })).status, 415)
+  assert.equal((await post('form', { 'content-type': 'application/x-www-form-urlencoded' })).status, 415)
+  assert.equal((await post('site', { ...json, origin: 'https://example.com' })).status, 403)
+  assert.equal((await post('port', { ...json, origin: 'http://localhost:1' })).status, 403, 'another server on this machine')
+  assert.equal((await post('cross', { ...json, 'sec-fetch-site': 'cross-site' })).status, 403)
+  assert.equal((await post('same-site', { ...json, 'sec-fetch-site': 'same-site' })).status, 403)
+  const said = fs
+    .readFileSync(path.join(dir, '.workpad', 'events.ndjson'), 'utf8')
+    .trim()
+    .split('\n')
+    .map(l => JSON.parse(l).data.text)
+  assert.deepEqual(said, ['cli', 'page'])
+})
+
+test('the live channel: not from a page of another server on this machine', async () => {
+  const other = live(`${base}/api/wp/live?page=q`, { origin: 'http://localhost:1' })
+  assert.equal(await other.opened, false, 'a page at another port is another origin')
+})
+
 test('the live channel is the core plugin\'s: /api/live and /api/watch are gone', async () => {
   const old = live(`${base}/api/live?page=q`)
   assert.equal(await old.opened, false)
@@ -616,7 +653,7 @@ test("the core's endpoints are the wp plugin's: the old /api/<name> and /api/wor
     }
   for (const prefix of ['', 'workpad/'])
     for (const path of posts) {
-      const res = await fetch(`${base}/api/${prefix}${path}`, { method: 'POST', body: '{}' })
+      const res = await fetch(`${base}/api/${prefix}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
       assert.equal(res.status, 404, `POST /api/${prefix}${path}`)
       await res.body?.cancel()
     }
@@ -1062,7 +1099,7 @@ test('two plugins bringing the same block is a config error, shown on the page',
 test("status counts the reader's events for an agent: answers and declared ones, not other plugin events", async () => {
   const { base, server } = await serve()
   const post = (type: string, data = {}) =>
-    fetch(`${base}/api/wp/events`, { method: 'POST', body: JSON.stringify({ page: 'q', type, data }) })
+    fetch(`${base}/api/wp/events`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ page: 'q', type, data }) })
   await post('votes:up')
   await post('chat:message', { chat: 'talk', text: 'hi' }) // the chat plugin declares it handOut
   await post('pick', { x: 'A' })
