@@ -208,8 +208,8 @@ test(
     await becomes(() => subOf('build'), ['1/2', 'Images'])
     await becomes(async () => !/no update/.test(await metaOf('build')), true)
 
-    // with a plan, beside the build: the two share one card (task-toasts.test.ts), whose row for it
-    // has the plan's title and its count
+    // with a plan, beside the build: a card each (three or more share one, task-toasts.test.ts),
+    // the plan's with its title and count
     const plan = path.join(proj.dir, 'plan.json')
     fs.writeFileSync(
       plan,
@@ -217,14 +217,11 @@ test(
     )
     proj.cliWith(as, 'task', 'new', 'goldens', 'faster', '--file', plan)
     proj.cliWith(as, 'task', 'tick', 'goldens', 'faster', 'Baseline', '--reflection', reflection)
-    const shared = page.locator('.wp-toasts [data-toast=tasks]')
-    await shared.waitFor()
-    await becomes(shared.locator('.wp-toast-text'), '2 task lists')
-    await becomes(() => cardOf('build').count(), 0, 'no card of its own beside it')
-    await shared.click()
-    const row = page.locator('.wp-task-rows [data-task=faster]')
-    await becomes(row.locator('.wp-task-row-title'), 'Faster tests')
-    await becomes(row.locator('.wp-task-row-count'), '1/3')
+    await cardOf('faster').waitFor()
+    await becomes(() => textOf('faster'), 'Faster tests')
+    await becomes(async () => (await subOf('faster'))[0], '1/3')
+    await becomes(() => cardOf('build').count(), 1, 'the build keeps its own card beside it')
+    await becomes(() => page.locator('.wp-toasts [data-toast=tasks]').count(), 0, 'no shared card for two')
     await shot(page, 'corner-plan')
     assert.deepEqual(errors, [])
     assert.deepEqual(errors, [])

@@ -50,7 +50,7 @@ there while the work runs; an ended one, done or failed, gets a ✕ and
 stays until the reader clicks it. A click on the card docks its window,
 and again undocks it.
 
-With two or more task lists on the page they share one card instead: it
+With three or more task lists on the page they share one card instead: it
 counts them (`8 task lists`, `6 running · 2 ended`), names the one that moved
 last and when, and has a bar of all their steps. A click unfolds the list of
 them above it, a row each with its title and its count or how it ended; a row

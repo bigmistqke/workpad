@@ -1,14 +1,17 @@
 // The page's side of task lists (index.ts): a quiet toast in the corner, drawn from the log, again as
 // updates come and every few seconds for its times. A task list is there while the work runs; an
 // ended one until the reader has seen it (its card's ✕, or opening it from the shared card's list),
-// which is kept per page in localStorage, by the update that ended it. One task list there has a card
-// of its own; two or more share one card, which unfolds to a list of them (a page can have many,
-// and a card each covered the page). Nothing of it is in the page's text: a link to a task list
+// which is kept per page in localStorage, by the update that ended it. Up to SHARED_FROM - 1 task
+// lists there have a card each; from SHARED_FROM on they share one card, which unfolds to a list of
+// them (a page can have many, and a card each covered the page). Nothing of it is in the page's text: a link to a task list
 // (`?dock=task:<id>`, the overview's line) opens the page with its window docked. A click on a card,
 // or a row of the list, opens the task list's window, docked (window.ts).
 import type { PageHandle, PluginMount, Toast, ToastBar, ToastOptions, ToastSub } from '../../src/define.ts'
 import { STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, thousands, type TaskList } from './state.ts'
 import { barOf, taskWindows } from './window.ts'
+
+/** From how many task lists on a page they share one card: fewer have a card each. */
+export const SHARED_FROM = 3
 
 /** A task list's name: its plan's title, else its id. */
 const titleOf = (p: TaskList) => p.plan?.title || p.id
@@ -266,16 +269,17 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
     const shown = list.filter(p => p.state === 'running' || !seen.has(p.event))
     current.clear()
     for (const p of shown) current.set(p.id, p)
-    // one has its own card; two or more share one
-    const own = shown.length === 1 ? shown[0]! : null
+    // a few have a card each; from SHARED_FROM on they share one
+    const own = shown.length < SHARED_FROM ? shown : []
+    const owned = new Set(own.map(p => p.id))
     for (const [id, toast] of toasts)
-      if (id !== own?.id) {
+      if (!owned.has(id)) {
         toast.close()
         toasts.delete(id)
         dismissable.delete(id)
       }
-    if (own) drawCard(own, now)
-    if (shown.length > 1) drawShared(shown, now)
+    for (const p of own) drawCard(p, now)
+    if (shown.length >= SHARED_FROM) drawShared(shown, now)
     else if (shared) {
       shared.toast.close()
       shared = null

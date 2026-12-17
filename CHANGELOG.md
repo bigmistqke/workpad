@@ -36,6 +36,11 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **The overview's file list keeps to `files`:** a project's files left out by its config's
   `include` and `exclude` are no longer listed on the overview.
 
+### For readers
+
+- **Two task lists keep a card each:** the shared card for a page's task lists starts at three, so
+  one or two running side by side each show their own step and progress.
+
 ### For agents and plugins
 
 - **A block that draws its own submit buttons gets no Send button besides:** inside a `:::form`, a

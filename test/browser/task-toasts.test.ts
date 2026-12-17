@@ -1,7 +1,7 @@
-// Task lists in the corner: one task list has its own card; two or more share one card that counts
+// Task lists in the corner: one or two have a card each; three or more share one card that counts
 // them and unfolds, on a click, the list of them above it. A row docks that task list's window and
 // folds the list back. A failed one turns the card to the alert colour and names it, until the
-// reader opened it; an ended one opened leaves, and with one left it has its own card again.
+// reader opened it; an ended one opened leaves, and with two left they have a card each again.
 // With TASK_SHOTS set to a folder, screenshots land there.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -22,7 +22,7 @@ const PAGE = `# Goldens
 What the page says.
 `
 
-test('task toasts: one card for two or more task lists, unfolding to rows that dock their window', { timeout: 90000 }, async t => {
+test('task toasts: one card for three or more task lists, unfolding to rows that dock their window', { timeout: 90000 }, async t => {
   const proj = await project({ pages: { goldens: PAGE } })
   const { browser: b, page, errors } = await browser()
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'task-toasts-'))
@@ -47,16 +47,23 @@ test('task toasts: one card for two or more task lists, unfolding to rows that d
   await own('alpha').waitFor()
   await becomes(() => page.locator('.wp-toasts [data-toast=tasks]').count(), 0, 'no shared card for one')
 
-  // three: one card, counting them, naming the one moved last
+  // two: a card each, still
   plan('beta', 'Beta work', ['Stack', 'Images', 'Push'])
   proj.cli('task', 'log', 'goldens', 'beta', 'building')
+  await own('beta').waitFor()
+  await becomes(() => own('alpha').count(), 1)
+  await becomes(() => page.locator('.wp-toasts [data-toast=tasks]').count(), 0, 'no shared card for two')
+
+  // four: one card, counting them, naming the one moved last
+  plan('delta', 'Delta work', ['Read', 'Write'])
+  proj.cli('task', 'log', 'goldens', 'delta', 'reading')
   plan('gamma', 'Gamma work', ['Copy', 'Verify'])
   proj.cli('task', 'log', 'goldens', 'gamma', 'copying')
   const card = page.locator('.wp-toasts [data-toast=tasks]')
   await card.waitFor()
   await becomes(() => page.locator('.wp-toasts [data-toast^=task-]').count(), 0, 'no card of its own each')
-  await becomes(card.locator('.wp-toast-text'), '3 task lists')
-  await becomes(card.locator('.wp-toast-meta'), '3 running')
+  await becomes(card.locator('.wp-toast-text'), '4 task lists')
+  await becomes(card.locator('.wp-toast-meta'), '4 running')
   await becomes(card.locator('.wp-toast-words'), 'newest: Gamma work · just now')
   await becomes(() => card.getAttribute('data-kind'), 'quiet')
   await becomes(() => card.locator('.wp-toast-bar').count(), 1, 'a progress bar')
@@ -72,6 +79,7 @@ test('task toasts: one card for two or more task lists, unfolding to rows that d
     [
       ['Alpha work', '0/2'],
       ['Beta work', '0/3'],
+      ['Delta work', '0/2'],
       ['Gamma work', '0/2'],
     ],
   )
@@ -102,7 +110,7 @@ test('task toasts: one card for two or more task lists, unfolding to rows that d
   proj.cli('task', 'failed', 'goldens', 'gamma', 'out of disk')
   await becomes(() => card.getAttribute('data-kind'), 'alert')
   await becomes(card.locator('.wp-toast-words'), 'Gamma work failed')
-  await becomes(card.locator('.wp-toast-meta'), '2 running · 1 ended')
+  await becomes(card.locator('.wp-toast-meta'), '3 running · 1 ended')
   // the page's own --bad, as a colour
   const bad = () =>
     card.evaluate(el => {
@@ -120,25 +128,26 @@ test('task toasts: one card for two or more task lists, unfolding to rows that d
   await row('gamma').click()
   await docked('gamma').waitFor({ state: 'visible' })
   await becomes(() => card.getAttribute('data-kind'), 'quiet')
-  await becomes(card.locator('.wp-toast-text'), '2 task lists')
+  await becomes(card.locator('.wp-toast-text'), '3 task lists')
   await becomes(() => row('gamma').count(), 0, 'the seen failed one left')
 
   // a done one leaves the colour as it is
   proj.cli('task', 'done', 'goldens', 'alpha', 'all done')
-  await becomes(card.locator('.wp-toast-meta'), '1 running · 1 ended')
+  await becomes(card.locator('.wp-toast-meta'), '2 running · 1 ended')
   await becomes(() => card.getAttribute('data-kind'), 'quiet')
   await becomes(row('alpha').locator('.wp-task-row-count'), 'done')
 
-  // opened, it leaves too: one task list left, its own card again
+  // opened, it leaves too: two task lists left, a card each again
   await card.click()
   await row('alpha').click()
   await docked('alpha').waitFor({ state: 'visible' })
   await own('beta').waitFor()
-  await becomes(() => card.count(), 0, 'no shared card for one')
+  await own('delta').waitFor()
+  await becomes(() => card.count(), 0, 'no shared card for two')
 
   // a reload: the seen ones stay away
   await page.reload()
   await own('beta').waitFor()
-  await becomes(() => page.locator('.wp-toasts [data-toast^=task]').count(), 1, 'only the running one')
+  await becomes(() => page.locator('.wp-toasts [data-toast^=task]').count(), 2, 'only the running ones')
   assert.deepEqual(errors, [])
 })
