@@ -7,7 +7,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
-import { createHub } from './hub.ts'
+import { createHub, shutdownTokenFile } from './hub.ts'
 
 const PAGE = `# Plan\n\n:::form{name=pick}\n:radio[A]{name=x} :radio[B]{name=x}\n:::\n`
 
@@ -434,13 +434,16 @@ test("an entry's files: false: its projects serve none of their files, unless a 
   assert.equal((await fetch(`${at}/box/box/own/-/README.md`)).status, 200, "the project's config wins")
 })
 
-test('only a newer workpad makes it exit; an older one, one as new, or a page cannot', async () => {
-  const ask = (version: string, headers: Record<string, string> = {}) =>
+test('only a newer workpad of the user makes it exit; an older one, one as new, a page or another process cannot', async () => {
+  const token = fs.readFileSync(shutdownTokenFile(path.join(machine, 'state')), 'utf8').trim()
+  const ask = (version: string, headers: Record<string, string> = { 'x-workpad-token': token }) =>
     fetch(`${base}/api/wp/shutdown`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify({ version }),
     })
+  assert.equal((await ask('1.3.0', {})).status, 403, 'a process without the token')
+  assert.equal((await ask('1.3.0', { 'x-workpad-token': 'guess' })).status, 403)
   assert.equal((await ask('1.1.9')).status, 409)
   assert.equal((await ask('1.2.0')).status, 409)
   assert.equal((await ask('1.3.0', { origin: base })).status, 403)
