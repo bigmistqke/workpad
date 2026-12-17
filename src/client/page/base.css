@@ -1728,22 +1728,27 @@ form[data-wp-changing] .wp-form-decided-quote {
   --wp-filter-chip: calc(var(--ui-tiny) * var(--ui-line-height));
   --wp-filter-gap: calc((var(--wp-filter-height) - 2 * var(--hairline) - var(--wp-filter-chip)) / 2);
   --wp-three: calc(3 * var(--wp-board-column) + 2 * var(--space-xl));
-  display: flex;
+  /* a track per column under it: the search over the first, Labels ▾ and Entries ▾ over the
+     second, the view's menu over the third; the first two a column wide where there is room, and
+     where there is less they give way down to the search's own room (16rem) and the menus' */
+  display: grid;
+  grid-template-columns: minmax(16rem, var(--wp-board-column)) minmax(max-content, var(--wp-board-column)) max-content;
   align-items: center;
   gap: var(--space-xl);
-  /* three columns' width where it fits; else two columns', or the page's (a step, not a squeeze:
-     the second term is far below the first as soon as three don't fit) */
-  width: max(
-    min(100%, 2 * var(--wp-board-column) + var(--space-xl)),
-    var(--wp-three) - max(0px, var(--wp-three) - 100%) * 1000
-  );
+  width: min(100%, var(--wp-three));
   & > .wp-board-search-box {
-    flex: 1 1 auto;
     min-width: 0;
   }
-  & > .wp-filter-button,
+  & > .wp-board-menus {
+    display: flex;
+    gap: var(--space-xl);
+    min-width: 0;
+    & > .wp-filter-button {
+      flex: none;
+    }
+  }
   & > .wp-board-switch {
-    flex: none;
+    justify-self: start;
   }
 }
 /* how each ssh entry's board stands (render.ts remoteStates): its name and state after a dot, green

@@ -751,8 +751,10 @@ function board(
           spellcheck="false"
         /><kbd class="wp-board-search-key" aria-hidden="true">/</kbd>
       </div>
+      <div class="wp-board-menus">
       ${labels.length > 0 && labelsMenu(byLabels)}
       ${entries.length > 1 && entriesMenu(entries, hues)}
+      </div>
       ${(many || labels.length > 0) &&
       html`<div class="wp-board-switch" role="group" aria-label="Columns">
         <button type="button" data-wp-board="state">State</button
