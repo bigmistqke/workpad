@@ -317,3 +317,42 @@ test("a block reports what is wrong with it as written: among the page's problem
   assert.deepEqual(page.problems, ['`:probe` has no colour `purple`'], 'said once')
   assert.match(page.html, /<span>probe<\/span>/, 'the block still renders')
 })
+
+test("raw HTML shows as the text it is, on a page, in an agent's message and in a reader's: workpad's own blocks still render", async () => {
+  const details = {
+    name: 'details',
+    html: async (ctx: any) => `<details><summary>${ctx.label}</summary>${await ctx.toHtml(ctx.children)}</details>`,
+  } as any
+  const resolve = (name: string) => (name === 'details' ? details : null)
+  const src = [
+    '<script>alert(1)</script>',
+    '',
+    'An image <img src=x onerror="alert(2)"> inline, a <b>bold</b> word.',
+    '',
+    '<details><summary>Raw</summary>',
+    '',
+    'Inside.',
+    '',
+    '</details>',
+    '',
+    '<!-- a note --><script>alert(3)</script>',
+    '',
+    ':::details[Folded]',
+    'Content.',
+    ':::',
+    '',
+  ].join('\n')
+  for (const [where, opts] of [
+    ['a page', { page: 'p', file: '', resolve }],
+    ["an agent's message", { page: 'p', file: '', resolve, chat: { name: 'c', first: 1, prefix: 'm-' } }],
+    ["a reader's message", { page: '', file: '', resolve, message: true }],
+  ] as const) {
+    const { html } = await renderMarkdown(src, opts as any)
+    assert.doesNotMatch(html, /<script|<img|<b>|<!--|<details><summary>Raw/, `${where}: no raw tag gets through`)
+    assert.match(html, /&#x3C;script>alert\(1\)&#x3C;\/script>/, `${where}: a script shows as written`)
+    assert.match(html, /&#x3C;img src=x onerror="alert\(2\)">/, `${where}: an image's handler shows as written`)
+    assert.match(html, /a &#x3C;b>bold&#x3C;\/b> word/, `${where}: inline tags show where they were written`)
+    if (where !== "a reader's message")
+      assert.match(html, /<details><summary>Folded<\/summary><p>Content.<\/p>\s*<\/details>/, `${where}: a block renders`)
+  }
+})

@@ -1702,7 +1702,7 @@ export function createServer(
       const { pages, plugins } = await docs()
       const source = [
         pages ?? '',
-        ...plugins.filter(p => p.docs).map(p => `<a id="plugin-${p.name}"></a>\n\n${p.docs}`),
+        ...plugins.filter(p => p.docs).map(p => `## Plugin: ${p.name}\n\n${p.docs}`),
       ].join('\n\n---\n\n')
       return {
         page: {

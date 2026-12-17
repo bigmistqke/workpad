@@ -34,7 +34,7 @@ function docsProject(config = '') {
       '',
       '::image[In a window]{src="shot.png"}',
       '',
-      '<img src="media/raw.png" alt="raw HTML">',
+      '![In markdown](media/raw.png)',
       '',
       '::video[A clip]{src="media/clip.mp4" poster="media/poster.png"}',
       '',
@@ -128,8 +128,8 @@ test('build: what is for writing is left out, what is for reading stays; the pag
   assert.doesNotMatch(guide, /wp-form|wp-chat|wp-draft|Not for the site/, 'form, chat and draft left out')
   assert.match(guide, /wp-tabs/, 'tabs stay')
   assert.match(guide, /<img src="shot.png"/)
-  // files a block or the page's own HTML names beside it: copied, at the same place
-  assert.match(guide, /<img src="media\/raw.png" alt="raw HTML"/)
+  // files a block or the page's markdown names beside it: copied, at the same place
+  assert.match(guide, /<img src="media\/raw.png" alt="In markdown"/)
   assert.match(guide, /src="media\/clip.mp4"/)
   assert.match(guide, /poster="media\/poster.png"/)
   assert.match(guide, /<iframe src="demo.html"/)

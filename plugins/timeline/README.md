@@ -17,7 +17,7 @@ step as it is, its own label its title.
 **A list as its steps.** A timeline that holds a markdown list takes the
 list's items as its steps, without `:::item`. An item's first line is the
 step's title, a `:when[…]` in it shown above the title as in a label; the
-rest of the item is the step's body, any markdown, a `<details>` too. A
+rest of the item is the step's body, any markdown, a `:::details` too. A
 list inside an item is that step's sub steps. In a task list, `[x]` fills
 the step's dot and `[ ]` leaves it open; the first `[ ]` is the current
 step, its dot ringed (`aria-current="step"`), and in the sub steps of the
@@ -28,23 +28,21 @@ Each such step has an anchor, `#step:<its title's slug>` (its box and
 `workpad tick`, `add --after`, `move`, `set` and `remove` take it.
 
 ````markdown
-:::timeline
+::::timeline
 - [x] Baseline :when[2026-12-07 18:40]
 
   Time the whole suite on main, on a quiet machine.
 
-  <details><summary>How it went</summary>
-
+  :::details[How it went]
   425 s, 284 tests.
-
-  </details>
+  :::
 - [ ] Sleeps
 
   Replace fixed sleeps with waits for what the test can see.
   - [x] The form tests
   - [ ] The chat tests
 - [ ] The slowest 15
-:::
+::::
 ````
 
 **Sub steps.** A timeline inside a step is that step's sub steps: drawn a level

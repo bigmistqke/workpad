@@ -809,8 +809,8 @@ function textLinksOf(links: ((ctx: { dir: string }) => TextLink[])[]) {
 }
 
 /**
- * A message (a comment, a chat message) as HTML: markdown as on a page, but its raw HTML as text and
- * its directives as written. Code fences go to the code block, so `styles` are what it needs linked.
+ * A message (a comment, a chat message) as HTML: markdown as on a page (its raw HTML as text, as
+ * there), but its directives as written. Code fences go to the code block, so `styles` are what it needs linked.
  */
 /**
  * An agent's chat message as a small page (Pages.agentMessage): every block, as on the page, in the

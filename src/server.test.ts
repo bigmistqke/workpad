@@ -353,18 +353,18 @@ test("status: a page's questions, chats and forms come from one reading of it", 
   assert.equal(ends(), 1, 'asked again, unchanged: not read again')
 })
 
-test("files a block or the page's HTML names beside the page get the server's address for them", async () => {
+test("files a block or the page's markdown names beside the page get the server's address for them", async () => {
   const pics = path.join(dir, '.workpad', 'pages', 'pics')
   fs.mkdirSync(pics, { recursive: true })
   fs.writeFileSync(path.join(pics, 'shot.png'), 'png')
   fs.writeFileSync(path.join(pics, 'raw.png'), 'png')
   fs.writeFileSync(
     path.join(pics, 'p.md'),
-    '# Pics\n\n::image[A shot]{src="shot.png"}\n\n<img src="raw.png" alt="raw">\n\n::image{src="https://example.com/x.png"}\n\n::image{src="missing.png"}\n',
+    '# Pics\n\n::image[A shot]{src="shot.png"}\n\n![raw](raw.png)\n\n::image{src="https://example.com/x.png"}\n\n::image{src="missing.png"}\n',
   )
   const html = (await (await fetch(`${base}/api/wp/render?page=pics/p`)).json()).html as string
   assert.match(html, /<img src="\/pics\/shot.png"/, "a block's file, from the page's folder")
-  assert.match(html, /<img src="\/pics\/raw.png" alt="raw"/, "the page's own HTML")
+  assert.match(html, /<img src="\/pics\/raw.png" alt="raw"/, "the page's own markdown image")
   assert.match(html, /<img src="https:\/\/example.com\/x.png"/, 'a URL as written')
   assert.match(html, /<img src="missing.png"/, "a file that isn't there as written")
   assert.equal((await fetch(`${base}/pics/shot.png`)).status, 200, 'served at that address')

@@ -25,13 +25,21 @@ type LinkFor = (absolutePath: string) => string | null
 
 
 
-/** A message's raw HTML, as text: it shows as written, and runs nothing. */
+/** Where a node stands among blocks, not inside a line: raw HTML there is a paragraph of its own. */
+const FLOW = new Set(['root', 'blockquote', 'listItem', 'containerDirective', 'footnoteDefinition'])
+
+/**
+ * Raw HTML written in the markdown, as the text it is: it shows as written and runs nothing, on a
+ * page as in a message. All projects share one origin, so a page's script would reach every
+ * project. Run on the tree as parsed, before the blocks put their own HTML in (`htmlNode`), which
+ * stays HTML.
+ */
 function asText(node: MdNode) {
-  if (node.type === 'html') {
-    node.type = 'text'
-    return
-  }
-  node.children?.forEach(asText)
+  node.children = node.children?.map(child => {
+    if (child.type !== 'html') return (asText(child), child)
+    const text = { type: 'text', value: child.value, position: child.position }
+    return FLOW.has(node.type) ? { type: 'paragraph', children: [text], position: child.position } : text
+  })
 }
 
 /**
@@ -189,17 +197,11 @@ function addressOf(ref: string, file: string, linkFor?: LinkFor): string {
   return url ? url + rest : ref
 }
 
-/** Raw HTML's references to files beside the page (`<img src>`, `<video poster>`, `<a href>`). */
-const HTML_REFS = /(\b(?:src|href|poster)=")([^"]*)(")/g
-
 function rewriteLinks(tree: MdNode, file: string, linkFor?: LinkFor) {
   if (!linkFor || !file) return
   const walk = (node: MdNode) => {
     if ((node.type === 'link' || node.type === 'image' || node.type === 'definition') && node.url)
       node.url = addressOf(node.url as string, file, linkFor)
-    // raw HTML the page writes itself, as the markdown it is in: before it is a string
-    if (node.type === 'html' && typeof node.value === 'string')
-      node.value = node.value.replace(HTML_REFS, (_, open, ref, close) => open + addressOf(ref, file, linkFor) + close)
     node.children?.forEach(walk)
   }
   walk(tree)
@@ -357,9 +359,8 @@ export function headingBadgeNodes(heading: string): MdNode[] {
 }
 
 /**
- * The forms a page asks the reader to answer, by name: `:::form{name=…}` containers and
- * hand-written <form name="…"> without an action. Parsed, so a form shown as an example inside a
- * code block doesn't count.
+ * The forms a page asks the reader to answer, by name: its `:::form{name=…}` containers. Parsed,
+ * so a form shown as an example inside a code block doesn't count.
  */
 export function formNames(source: string) {
   return formNamesIn(parseMarkdown(String(source ?? '')))
@@ -372,12 +373,6 @@ function formNamesIn(tree: MdNode) {
     if (node.type === 'containerDirective' && node.name === 'form') {
       const attrs = node.attributes ?? {}
       names.push(attrs.name || attrs.id || 'form')
-    } else if (node.type === 'html') {
-      for (const m of (node.value ?? '').matchAll(/<form\b([^>]*)>/gi)) {
-        if (/\baction\s*=/i.test(m[1])) continue
-        const name = /\bname\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(m[1])
-        if (name) names.push(name[2] ?? name[3] ?? name[4])
-      }
     }
     for (const child of node.children ?? []) walk(child)
   }
@@ -678,9 +673,9 @@ export interface RenderOptions {
   /** the plugins' text links (`#12` → an issue), applied to plain text */
   textLinks?: TextLink[]
   /**
-   * a message (a comment, a chat message), not a page: raw HTML shows as text, and directives as
-   * written (no buttons or forms in a message); code fences (a diagram's too) and text links work as
-   * on a page
+   * a message (a comment, a chat message), not a page: directives show as written (no buttons or
+   * forms in a message); code fences (a diagram's too) and text links work as on a page. Raw HTML is
+   * text everywhere (asText)
    */
   message?: boolean
   /** the plugins that compose themselves around blocks (Plugin.compose), by name: a block names them in `compose` */
@@ -703,7 +698,7 @@ export interface RenderOptions {
 /**
  * Mark each top-level block's first element with its version (`data-wp-version`), `versions` in the
  * order of `nodes`: on a node that becomes an element as it is, as a property; on one that is HTML
- * already (a block's, raw HTML), last in its first tag. HTML that starts with no tag (a comment) is left
+ * already (a block's), last in its first tag. HTML that starts with no tag (a block's closing tags) is left
  * unmarked: the page counts an element without a version with the block before it.
  */
 function markVersions(nodes: MdNode[], versions: (string | null)[]) {
@@ -944,8 +939,8 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   }
   const parse = (src: string) => {
     const tree = parseMarkdown(String(src ?? ''))
-    if (message) asText(tree)
-    else if (!chat) anchorHeadings(tree)
+    asText(tree)
+    if (!message && !chat) anchorHeadings(tree)
     if (!message) endTitles(tree)
     rewriteLinks(tree, file, linkFor)
     linkText(tree, textLinks, message ? () => null : resolve)
@@ -1139,7 +1134,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     }
   }
 
-  const tree = typeof source === 'string' ? parse(source) : source
+  const tree = typeof source === 'string' ? parse(source) : (asText(source), source)
   const h1 = tree.children?.find(n => n.type === 'heading' && n.depth === 1)
   const title = h1 ? titleText(h1.children ?? []) || null : null
   if (!message && !chat) survey(tree, false)

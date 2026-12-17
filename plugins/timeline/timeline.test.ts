@@ -2,12 +2,13 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import timeline, { renderWhen, when } from './index.ts'
 import badge from '../badge/index.ts'
+import details from '../details/index.ts'
 import { renderMarkdown } from '../../src/pages/markdown.ts'
 import { anchorsOf } from '../../src/anchors.ts'
 import { blocksOf } from '../../src/set.ts'
 
 // the timeline's blocks and a badge, as the renderer resolves them
-const blocks = { ...timeline().blocks, ...badge().blocks } as Record<string, { html: (ctx: any) => unknown }>
+const blocks = { ...timeline().blocks, ...badge().blocks, ...details().blocks } as Record<string, { html: (ctx: any) => unknown }>
 const resolve = (name: string) =>
   blocks[name]
     ? ({
@@ -110,14 +111,14 @@ test("timeline: a list in a list's item is its sub steps; a current one only und
   ])
 })
 
-test('timeline: a step body takes any markdown, a <details> too', async () => {
+test('timeline: a step body takes any markdown, a :::details too', async () => {
   const { html, problems } = await render(
-    ':::timeline\n- [x] Setup\n\n  What it does.\n\n  <details><summary>How it went</summary>\n\n  **Happened:** faster.\n\n  </details>\n- [ ] Next\n:::\n',
+    '::::timeline\n- [x] Setup\n\n  What it does.\n\n  :::details[How it went]\n  **Happened:** faster.\n  :::\n- [ ] Next\n::::\n',
   )
   assert.deepEqual(problems, [])
   assert.match(
     html,
-    /<div class="wp-tl-body"><p>What it does.<\/p>\n<details><summary>How it went<\/summary>\n<p><strong>Happened:<\/strong> faster.<\/p>\n<\/details><\/div>/,
+    /<div class="wp-tl-body"><p>What it does.<\/p>\n<details[^>]*>\s*<summary>How it went<\/summary>\s*<div class="wp-details-body"><p><strong>Happened:<\/strong> faster.<\/p><\/div>/,
   )
 })
 
