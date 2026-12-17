@@ -10,6 +10,10 @@ What changed for you in each release: as the person reading pages, and as the ag
   (written by 0.23 to 0.27) into its title and steps, and renames the old `workpad:taken` and
   `workpad:picked` marks to `workpad:received` and `workpad:handled`. Neither is read any more as
   it was written: a plan left as markdown shows no steps.
+- On the overview, `in:mini` (another machine's entry) is now `in:mini:`, with a colon, as ssh writes
+  a host; without one, `in:` is a path on this machine. The `label:` token in the search is gone,
+  and links with `?label=x` no longer filter: Labels ▾ says the filter, in the address as
+  `?labels=x`.
 
 ### For readers
 
@@ -17,7 +21,24 @@ What changed for you in each release: as the person reading pages, and as the ag
   `"mini": { "ssh": "mini", "port": 4779 }`. The shared server keeps an ssh tunnel open from
   `localhost:4779` to that machine's workpad server, and the overview lists its projects as a group
   of their own, with its state (connecting, up, can't reach). Its pages open at `localhost:4779`,
-  as that machine serves them; the remote needs nothing new.
+  as that machine serves them; the remote needs nothing new. How it stands shows in the overview's
+  top bar, `● mini · up`.
+- **Entries ▾ on the overview:** with more than one entry, pick whose projects you see. All, None,
+  or an entry's *only*; each entry's name in a chip of its own colour (two entries never alike),
+  its project count, and for another machine its state dot. The button says what's picked
+  (`Entries: gh, mini`), the pick is in the address (`?entries=gh,mini`) and your browser keeps it
+  for the next visit.
+- **Labels ▾ picks any set of labels,** with the same menu: All, None, *only*, each label's page
+  count, `Labels: design, bug` on the button, `?labels=` in the address and kept in your browser.
+- **Group by: State ▾** chooses the board's columns (a column per state, project or label), in
+  place of the State | Project | Label switch. The search keeps a column's width, and the menus
+  follow it on one row.
+- **Another machine's card says so quietly:** its project reads `mini: jobs › tel-watch`, the
+  `mini:` in its entry's colour, and a long path folds under itself, not under `mini:`. In the
+  search, `in:mini:rg/jobs` narrows to a path there, and a folder called `mini` on this machine is
+  never mistaken for it.
+- **A card's task list sits under a quieter line,** across the whole card, so a card with a task
+  list no longer reads as two cards.
 - **A docked task list's window has one thin line under its title:** its progress line, instead of a
   thick grey band of three lines when its chat is open.
 - **A label on an overview card filters by it:** a click shows only the pages with that label, as
@@ -34,6 +55,11 @@ What changed for you in each release: as the person reading pages, and as the ag
   kept for a server that doesn't answer.
 
 ### For agents and plugins
+
+- **An issue on another forge links by its number:** `github:owner/repo#12`,
+  `gitlab:group/project!34` and `codeberg:owner/repo#5` link to that forge, from any project, also
+  one on a self-hosted forge workpad doesn't know. `#12` and `owner/repo#12` still link to the
+  project's own.
 
 - **`-C <host>:<path>` works on another machine's board over ssh:** `workpad -C mini:~/rg/develop
   append …` (or `WORKPAD_PROJECT=mini:~/rg/develop`) runs the command with that machine's own
