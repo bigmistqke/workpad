@@ -417,7 +417,8 @@ export function createHub({
         const s = [...served.values()].find(x => x.base === url.searchParams.get('base'))
         if (!s) return sendJson(res, 404, { error: 'no such project' })
         if (!(await s.server.files().catch(() => false))) return sendJson(res, 403, { error: 'its files are not served' })
-        return sendJson(res, 200, await filesFold(s.dir, s.base))
+        // only those the project serves: its config's include and exclude
+        return sendJson(res, 200, await filesFold(s.dir, s.base, await s.server.filter()))
       }
       if (p === '/favicon.ico') {
         res.writeHead(204)

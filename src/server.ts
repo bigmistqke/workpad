@@ -238,6 +238,8 @@ export interface WorkpadServer {
   listeners(): Listener[]
   /** whether it serves its files (its config read first) */
   files(): Promise<boolean>
+  /** which of its files it serves, by its config's include and exclude (its config read first) */
+  filter(): Promise<FileFilter>
   /** tell the open overviews (`/`) that what they list changed */
   touch(): void
   /** tell the open pages that what waits in another project of the shared server changed */
@@ -1956,6 +1958,10 @@ export function createServer(
     async files() {
       await config()
       return !!FILES
+    },
+    async filter() {
+      await config()
+      return FILTER
     },
     touch: () => tell({ type: 'change', page: '' }),
     elsewhere: () => tell({ type: 'elsewhere' }),

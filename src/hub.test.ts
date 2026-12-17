@@ -434,6 +434,37 @@ test("an entry's files: false: its projects serve none of their files, unless a 
   assert.equal((await fetch(`${at}/box/box/own/-/README.md`)).status, 200, "the project's config wins")
 })
 
+test("the overview's list of a project's files keeps to its config's include and exclude", async t => {
+  const dir = project('fil/proj')
+  for (const f of ['README.md', 'docs/guide.md', 'secret/keys.md', 'notes/todo.md']) {
+    fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true })
+    fs.writeFileSync(path.join(dir, f), `# ${f}\n`)
+  }
+  fs.writeFileSync(
+    path.join(dir, '.workpad', 'config.ts'),
+    "export default { files: { include: ['docs', 'secret', 'README.md'], exclude: ['secret'] } }\n",
+  )
+  const machine = path.join(root, 'machine-fil')
+  fs.mkdirSync(machine)
+  fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ entries: { fil: { include: ['~/fil/*'] } } }))
+  const hub = createHub({ dir: machine, state: path.join(machine, 'state'), home: root, interval: 60_000 })
+  const server = http.createServer((req, res) => void hub.handle(req, res))
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+  t.after(() => {
+    hub.close()
+    server.closeAllConnections()
+    server.close()
+  })
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const { html } = (await (await fetch(`${at}/api/wp/files?base=/fil/fil/proj`)).json()) as { html: string }
+  assert.match(html, /docs\/guide\.md/)
+  assert.match(html, /README\.md/)
+  assert.doesNotMatch(html, /keys\.md/, 'excluded')
+  assert.doesNotMatch(html, /todo\.md/, 'not included')
+  // as the project serves them
+  assert.equal((await fetch(`${at}/fil/fil/proj/-/secret/keys.md`)).status, 404)
+})
+
 test('only a newer workpad of the user makes it exit; an older one, one as new, a page or another process cannot', async () => {
   const token = fs.readFileSync(shutdownTokenFile(path.join(machine, 'state')), 'utf8').trim()
   const ask = (version: string, headers: Record<string, string> = { 'x-workpad-token': token }) =>

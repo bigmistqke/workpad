@@ -261,8 +261,13 @@ const run = promisify(execFile)
  * The files fold of a project without pages, listed when the reader opens it (GET /api/wp/files on the
  * shared server): documentsIn's list, but off the event loop. A checkout holds thousands of
  * markdown files, and listing them on each render froze the shared server for many seconds.
+ * `filter`: which of its files the project serves (its config's include and exclude).
  */
-export async function filesFold(dir: string, base: string): Promise<{ count: number; html: string }> {
+export async function filesFold(
+  dir: string,
+  base: string,
+  filter: Pick<FileFilter, 'shows'> = fileFilter(),
+): Promise<{ count: number; html: string }> {
   let files: string[]
   try {
     const { stdout } = await run(
@@ -288,7 +293,7 @@ export async function filesFold(dir: string, base: string): Promise<{ count: num
     }
     await walk('')
   }
-  const shows = fileFilter().shows
+  const shows = filter.shows
   const depth = (f: string) => f.split('/').length
   files = [...new Set(files)].filter(f => shows(f)).toSorted((a, b) => depth(a) - depth(b) || a.localeCompare(b))
   // a title is in a file's first lines: read only those, a few files at a time
