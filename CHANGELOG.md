@@ -4,14 +4,21 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ## Unreleased
 
+### Updating
+
+- A pages folder (`.workpad/pages`, or a folder in it) linked in from outside the project no
+  longer works: its pages are not served nor watched. Move the folder into the project, or mount
+  it there instead of linking it.
+
 ### Security
 
 - **Page names with `..` are refused:** an event or a command naming a page like `../x` is an
   error (a 400 from the server), and an archived page is never written outside
   `.workpad/archive/`, so a page name can no longer place a file elsewhere on the machine.
 - **Symlinks don't lead out:** a link in the project to `.workpad/token`, or to a file or folder
-  outside the project, serves nothing under `-/` and isn't listed; a file beside the pages is served
-  only when it really is in the pages folder.
+  outside the project, serves nothing under `-/` and isn't listed. Pages come only from inside the
+  project: a pages folder, or a folder in it, that links to elsewhere serves, lists and watches
+  nothing, and a file beside the pages is served only when it really is in the pages folder.
 - **Credentials are never served:** `.env`, `.env.*`, `.npmrc`, `.pypirc`, `.netrc`, `*.pem`,
   `*.key`, `id_rsa*` and `id_ed25519*` are left out at any depth like `.git`, whatever `files`
   includes: not served, listed, linked to nor watched.
