@@ -152,3 +152,32 @@ test('credentials in the project are neither served under -/ nor listed', () => 
     fs.rmSync(path.join(dir, 'deploy'), { recursive: true })
   }
 })
+
+test('a pages folder linked in from outside the project, whole or a folder in it, holds no page', () => {
+  const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-site-pages-')))
+  after(() => fs.rmSync(outside, { recursive: true, force: true }))
+  fs.writeFileSync(path.join(outside, 'a.md'), '# Outside\n')
+  fs.writeFileSync(path.join(outside, 'secret.txt'), 'secret\n')
+  fs.symlinkSync(outside, path.join(dir, '.workpad/pages/linked'))
+  try {
+    assert.equal(site.page('linked/a'), null)
+    assert.equal(site.page('linked/secret.txt'), null)
+    const top = site.page('')
+    assert.ok(top && 'kind' in top && top.kind === 'pages')
+    assert.ok(!top.pages.some(p => p.id.startsWith('linked/')), 'not listed')
+  } finally {
+    fs.unlinkSync(path.join(dir, '.workpad/pages/linked'))
+  }
+  // the whole pages folder a link to elsewhere
+  const other = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-site-other-')))
+  after(() => fs.rmSync(other, { recursive: true, force: true }))
+  fs.mkdirSync(path.join(other, '.workpad/pages'), { recursive: true })
+  fs.writeFileSync(path.join(outside, 'plan.md'), '# Plan\n')
+  fs.rmSync(path.join(other, '.workpad/pages'), { recursive: true })
+  fs.symlinkSync(outside, path.join(other, '.workpad/pages'))
+  const linked = servedSite(projectAt(other)!, { base: '', files: () => true })
+  assert.equal(linked.page('plan'), null)
+  const none = linked.page('')
+  assert.ok(none && 'kind' in none && none.kind === 'pages')
+  assert.deepEqual(none.pages, [])
+})
