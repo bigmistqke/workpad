@@ -356,3 +356,45 @@ test("raw HTML shows as the text it is, on a page, in an agent's message and in 
       assert.match(html, /<details><summary>Folded<\/summary><p>Content.<\/p>\s*<\/details>/, `${where}: a block renders`)
   }
 })
+
+test('raw HTML on a page is a problem, naming the block or the markdown to write instead, or saying there is none', async () => {
+  const { problems } = await renderMarkdown(
+    [
+      '<details><summary>More</summary>',
+      '',
+      'Body.',
+      '',
+      '</details>',
+      '',
+      'Press <kbd>Enter</kbd>, see <a href="x">x</a> and <img src="y.png">.',
+      '',
+      'The <id> in a path.',
+      '',
+      '<!-- a note -->',
+      '',
+      '<script>alert(1)</script>',
+      '',
+      '`<code>` and a fence are fine:',
+      '',
+      '```html',
+      '<div>example</div>',
+      '```',
+      '',
+    ].join('\n'),
+    { page: 'p', file: '', resolve: () => null },
+  )
+  const about = (tag: string) => problems.filter(p => p.startsWith(`\`${tag}\``))
+  assert.equal(about('<details>').length, 1, 'one problem per tag, its closing tag none of its own')
+  assert.match(about('<details>')[0]!, /raw HTML and shows as text: write `:::details\[…\]` instead/)
+  assert.match(about('<summary>')[0]!, /`:::details\[…\]`/)
+  assert.match(about('<a>')[0]!, /`\[text\]\(address\)`/)
+  assert.match(about('<img>')[0]!, /`::image\{src=…\}`/)
+  assert.match(about('<kbd>')[0]!, /no block for it/)
+  assert.match(about('<id>')[0]!, /no block for it.*`\\<`/)
+  assert.match(about('<!--')[0]!, /comment/)
+  assert.match(about('<script>')[0]!, /`:::iframe`/)
+  assert.ok(!problems.some(p => /<code>|<div>/.test(p)), 'nothing in code')
+  // a message has none: nobody there can fix it
+  const message = await renderMarkdown('<kbd>x</kbd>', { page: '', file: '', resolve: () => null, message: true })
+  assert.deepEqual(message.problems, [])
+})

@@ -32,14 +32,50 @@ const FLOW = new Set(['root', 'blockquote', 'listItem', 'containerDirective', 'f
  * Raw HTML written in the markdown, as the text it is: it shows as written and runs nothing, on a
  * page as in a message. All projects share one origin, so a page's script would reach every
  * project. Run on the tree as parsed, before the blocks put their own HTML in (`htmlNode`), which
- * stays HTML.
+ * stays HTML. Returns the tags it found (`<!--` for a comment), for the page's problems.
  */
-function asText(node: MdNode) {
+function asText(node: MdNode, found = new Set<string>()): Set<string> {
   node.children = node.children?.map(child => {
-    if (child.type !== 'html') return (asText(child), child)
-    const text = { type: 'text', value: child.value, position: child.position }
+    if (child.type !== 'html') return (asText(child, found), child)
+    const value = String(child.value ?? '')
+    if (/^\s*<!--/.test(value)) found.add('<!--')
+    for (const m of value.matchAll(/<([a-zA-Z][\w-]*)/g)) found.add(`<${m[1]!.toLowerCase()}>`)
+    const text = { type: 'text', value, position: child.position }
     return FLOW.has(node.type) ? { type: 'paragraph', children: [text], position: child.position } : text
   })
+  return found
+}
+
+/** What to write instead of a tag of raw HTML: a block, or the markdown for it. */
+const INSTEAD: Record<string, string> = {}
+const instead = (tags: string, what: string) => tags.split(' ').forEach(tag => (INSTEAD[`<${tag}>`] = what))
+instead('details summary', '`:::details[…]`')
+instead('a', 'a markdown link, `[text](address)`')
+instead('img picture', 'a markdown image, `![alt](file.png)`, or `::image{src=…}`')
+instead('video', '`::video{src=…}`')
+instead('iframe', '`::iframe{src=…}` for a page, or HTML in a `:::iframe` sketch')
+instead('script style link canvas svg', 'a sketch: HTML in a `:::iframe`, which runs it in a frame of its own')
+instead('form input select option textarea button label fieldset', '`:::form` and its fields (`workpad docs form`)')
+instead('table thead tbody tr th td', 'a markdown table')
+instead('b strong', '`**bold**`')
+instead('i em', '`*emphasis*`')
+instead('del s strike', '`~~struck~~`')
+instead('code', 'backticks')
+instead('pre', 'a code fence')
+instead('br', 'a line ending in `\\`')
+instead('hr', '`---`')
+instead('h1 h2 h3 h4 h5 h6', 'a `#` heading')
+instead('ul ol li', 'a markdown list')
+instead('blockquote', 'a quote, `>`')
+instead('p', 'a blank line between paragraphs')
+
+/** Raw HTML on a page, by its tag, for whoever wrote it (`workpad check`): it shows as text; what to write instead. */
+function rawHtmlProblem(tag: string): string {
+  const where = `\`${tag}\` is raw HTML and shows as text`
+  if (tag === '<!--') return `${where}: a comment shows on the page; leave it out`
+  const use = INSTEAD[tag]
+  if (use) return `${where}: write ${use} instead`
+  return `${where}: workpad has no block for it. A \`<\` meant as text is written \`\\<\`; else say it in words`
 }
 
 /**
@@ -939,7 +975,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   }
   const parse = (src: string) => {
     const tree = parseMarkdown(String(src ?? ''))
-    asText(tree)
+    for (const tag of asText(tree)) problem(rawHtmlProblem(tag))
     if (!message && !chat) anchorHeadings(tree)
     if (!message) endTitles(tree)
     rewriteLinks(tree, file, linkFor)
