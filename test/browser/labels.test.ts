@@ -1,5 +1,5 @@
 // Labels on the overview: a page's frontmatter `labels` as chips on its card, coloured by their
-// names and readable in both themes; a column per label behind the switch (a page with two in both,
+// names and readable in both themes; a column per label behind the layout's select (a page with two in both,
 // those without one in their own column); the filter (Labels ▾ beside the search, the same menu as
 // Entries ▾: any set of labels, All, None, "only") narrowing every view to the pages with a label
 // picked, the button saying what is; the view and the labels in the address and kept in the
@@ -73,7 +73,7 @@ test(
     await becomes(async () => (await fill('The chat’s height', 'design')) !== (await fill('The chat’s height', 'chat')), true)
 
     // one project: no view by project, but one by label, since labels are in use
-    await becomes(() => tab.locator('.wp-board-switch button').allTextContents(), ['State', 'Label'])
+    await becomes(() => tab.locator('select.wp-board-view option').allTextContents(), ['State', 'Label'])
     // Labels ▾ lists the labels in use, most pages first, each with its count of pages; the button says all
     const rows = () => tab.locator('.wp-filter-menu[data-wp-filter=labels] .wp-filter-row .wp-label').allTextContents()
     const counts = () => tab.locator('.wp-filter-menu[data-wp-filter=labels] .wp-filter-count').allTextContents()
@@ -104,8 +104,8 @@ test(
           ]),
       )
     await becomes(labelColumns, [])
-    await tab.click('button[data-wp-board=label]')
-    await becomes(() => tab.getAttribute('button[data-wp-board=label]', 'aria-pressed'), 'true')
+    await tab.selectOption('select.wp-board-view', 'label')
+    await becomes(() => tab.inputValue('select.wp-board-view'), 'label')
     await becomes(() => new URL(tab.url()).search, '?columns=label')
     await becomes(labelColumns, [
       ['design', ['Pages on a wide screen', 'The chat’s height']],
@@ -152,7 +152,7 @@ test(
         cards.filter(c => (c as HTMLElement).offsetParent !== null).map(c => c.querySelector('.wp-board-title')!.textContent),
       )
     await tab.keyboard.press('Escape')
-    await tab.click('button[data-wp-board=state]')
+    await tab.selectOption('select.wp-board-view', 'state')
     await becomes(async () => (await stateCards()).toSorted(), ['Flex layout', 'The chat’s height'])
     // None: nothing; All: every page, those without a label too, the address bare, nothing kept
     await tab.click('.wp-filter-button[data-wp-filter=labels]')
@@ -221,7 +221,7 @@ test('labels: a board without any has no view by label and no Labels ▾', { tim
   })
   await tab.goto(proj.url(''))
   await becomes(() => tab.locator('.wp-board-card').count(), 2)
-  await becomes(() => tab.locator('.wp-board-switch').count(), 0)
+  await becomes(() => tab.locator('select.wp-board-view').count(), 0)
   await becomes(() => tab.locator('.wp-filter-button[data-wp-filter=labels], .wp-filter-menu[data-wp-filter=labels]').count(), 0)
   await becomes(() => tab.locator('.wp-board[data-board=label]').count(), 0)
 })

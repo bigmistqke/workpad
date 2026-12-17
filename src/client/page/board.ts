@@ -1,5 +1,5 @@
 // The shared server's overview as columns (src/pages/board.ts): every layout is on the page, a
-// column per state, a column per project and a column per label, and the reader's switch shows one.
+// column per state, a column per project and a column per label, and the reader's choice (a select) shows one.
 // The choice is the page's address (`?columns=project`, `?columns=label`), so a link keeps it; the
 // bare address shows the columns by state. It lives on <html>, outside what a live update writes
 // again, so an update never switches back.
@@ -14,12 +14,13 @@ function chosen(): View {
   return isView(asked) ? asked : 'state'
 }
 
-/** Show `view`, and say which on the switch (written again by a live update, so asked each time). */
+/** Show `view`, and say which in the select (written again by a live update, so asked each time). */
 export function applyBoard(view: View = (document.documentElement.dataset.wpBoard as View) ?? chosen()) {
   if (!document.querySelector('.wp-board')) return
   document.documentElement.dataset.wpBoard = view
-  for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-wp-board]'))
-    b.setAttribute('aria-pressed', String(b.dataset.wpBoard === view))
+  const select = document.querySelector<HTMLSelectElement>('select.wp-board-view')
+  // a layout it doesn't offer (`?columns=project` on one project): left as it is, not blank
+  if (select && select.value !== view && [...select.options].some(o => o.value === view)) select.value = view
 }
 
 // ---- search and the filters --------------------------------------------------------------------
@@ -276,9 +277,8 @@ export function trackBoard() {
   // what the address names, or was kept from the last visit, into the address, which says how the page is viewed
   for (const filter of ['labels', 'entries'] as const)
     if (picked[filter] != null && boxesOf(filter).length) setPicked(filter, picked[filter], false)
-  document.addEventListener('click', e => {
-    const button = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wp-board]')
-    const view = button?.dataset.wpBoard
+  document.addEventListener('change', e => {
+    const view = (e.target as Element).matches?.('select.wp-board-view') ? (e.target as HTMLSelectElement).value : null
     if (!isView(view)) return
     setView({ columns: view === 'state' ? null : view })
     applyBoard(view)

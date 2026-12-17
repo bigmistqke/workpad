@@ -733,12 +733,12 @@ function board(
       </details>
     </section>`
   // with one project, its own columns are the state's: no view by project; with no labels in use,
-  // no view by label and no filter; with neither, no switch
+  // no view by label and no filter; with neither, no choice of layout
   const many = projects.length > 1
   const byLabels = byLabel(projects)
   const labels = byLabels.flatMap(c => (c.label == null ? [] : [c.label]))
   // one row: the search, a path that narrows shown in it as a token (board.ts draws it); Labels ▾
-  // and Entries ▾, each a menu of what it picks; the switch
+  // and Entries ▾, each a menu of what it picks; the layout shown, the browser's select
   return html`<div class="wp-board-bar">
       <div class="wp-board-search-box">
         ${raw(SEARCH_ICON)}<span class="wp-board-tokens"></span><input
@@ -751,16 +751,12 @@ function board(
           spellcheck="false"
         /><kbd class="wp-board-search-key" aria-hidden="true">/</kbd>
       </div>
-      <div class="wp-board-menus">
-      ${labels.length > 0 && labelsMenu(byLabels)}
-      ${entries.length > 1 && entriesMenu(entries, hues)}
-      </div>
+      ${labels.length > 0 && labelsMenu(byLabels)} ${entries.length > 1 && entriesMenu(entries, hues)}
       ${(many || labels.length > 0) &&
-      html`<div class="wp-board-switch" role="group" aria-label="Columns">
-        <button type="button" data-wp-board="state">State</button
-        >${many && html`<button type="button" data-wp-board="project">Project</button>`}${labels.length > 0 &&
-        html`<button type="button" data-wp-board="label">Label</button>`}
-      </div>`}
+      html`<select class="wp-board-view" aria-label="Columns">
+        <option value="state">State</option>${many && html`<option value="project">Project</option>`}${labels.length > 0 &&
+        html`<option value="label">Label</option>`}
+      </select>`}
     </div>
     <p class="wp-board-nomatch" hidden>Nothing here matches.</p>
     <div class="wp-board wp-columns" data-board="state" data-wp-items>

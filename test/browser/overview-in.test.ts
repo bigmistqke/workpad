@@ -99,7 +99,7 @@ test('overview in: a path above projects goes to the overview narrowed to it, sh
   await tab.goto(`${base}/?in=${top}`)
   await becomes(shown, ['In x', 'In y'])
   // the by-project layout follows the path as well
-  await tab.click('button[data-wp-board=project]')
+  await tab.selectOption('select.wp-board-view', 'project')
   await becomes(
     () => tab.$$eval('.wp-board[data-board=project] .wp-board-card', cs => cs.filter(c => (c as HTMLElement).offsetParent !== null).length),
     2,

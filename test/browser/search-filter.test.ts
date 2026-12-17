@@ -1,5 +1,5 @@
-// The overview's bar: the search, Labels ▾ and the switch on one row as wide as the board allows,
-// whatever the number of labels. The labels picked are said on Labels ▾'s button, not as a token in
+// The overview's bar: the search a board's column wide, then Labels ▾ and the layout's select, on
+// one row with one gap between them, whatever the number of labels. The labels picked are said on Labels ▾'s button, not as a token in
 // the search: `label:<name>` typed is words of the query, as any. Labels ▾'s menu, open through the
 // live updates, stays under its button.
 import { test } from 'node:test'
@@ -30,10 +30,18 @@ test('search filter: the bar on one row; labels said on Labels ▾, not in the s
   const menu = '.wp-filter-menu[data-wp-filter=labels]'
   await becomes(async () => (await shown()).length, 3)
 
-  // the search, Labels ▾ and the switch on one row
-  const tops = () =>
-    tab.$$eval(`.wp-board-search-box, ${button}, .wp-board-switch`, els => els.map(el => Math.round(el.getBoundingClientRect().top)))
-  await becomes(async () => new Set(await tops()).size === 1 && (await tops()).length === 3, true, 'one row')
+  // the search a column wide, Labels ▾ and the layout's select after it, on one row with one gap
+  const boxes = () =>
+    tab.$$eval(`.wp-board-search-box, ${button}, select.wp-board-view`, els =>
+      els.map(el => {
+        const r = el.getBoundingClientRect()
+        return { top: Math.round(r.top), left: r.left, right: r.right }
+      }),
+    )
+  await becomes(async () => new Set((await boxes()).map(b => b.top)).size === 1 && (await boxes()).length === 3, true, 'one row')
+  const [search, labels, view] = await boxes()
+  assert.equal(Math.round(search!.right - search!.left), 280, 'the search a board column wide')
+  assert.equal(Math.round(labels!.left - search!.right), Math.round(view!.left - labels!.right), 'the same gap')
 
   // a label picked: the button says it, the search has no token
   await tab.click(button)

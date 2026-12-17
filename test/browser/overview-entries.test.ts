@@ -56,7 +56,8 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
     fs.mkdirSync(path.dirname(file), { recursive: true })
     fs.writeFileSync(file, text)
   }
-  page('box/notes', 'todo', '# Box todo\n')
+  // a label, so the bar has Labels ▾ as well: its three controls one gap apart
+  page('box/notes', 'todo', '---\nlabels: [todo]\n---\n# Box todo\n')
   // a local folder called `mini`, under the entry gh: `in:gh/gh/mini` is it, `in:mini:…` never is
   page('gh/mini', 'local', '# Local mini\n')
 
@@ -119,6 +120,15 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   await becomes(chats, ['hello from mini'])
   await becomes(said, 'Entries: all ▾')
 
+  // the bar: the search, Labels ▾, Entries ▾ and the layout's select on one row, the same gap between each
+  const bar = await tab.$$eval('.wp-board-search-box, .wp-filter-button[data-wp-filter=labels], .wp-filter-button[data-wp-filter=entries], select.wp-board-view', els =>
+    els.map(el => el.getBoundingClientRect()).map(r => ({ top: Math.round(r.top), left: r.left, right: r.right })),
+  )
+  assert.equal(bar.length, 4)
+  assert.equal(new Set(bar.map(r => r.top)).size, 1, `one row: ${JSON.stringify(bar)}`)
+  const gaps = bar.slice(1).map((r, i) => Math.round(r.left - bar[i]!.right))
+  assert.equal(new Set(gaps).size, 1, `one gap: ${gaps}`)
+
   // the menu: a row an entry, the ssh entry's dot at the end, a local entry's empty slot as wide
   await tab.click('.wp-filter-button[data-wp-filter=entries]')
   await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row .wp-label').allTextContents(), ['box', 'gh', 'mini'])
@@ -143,9 +153,9 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   assert.equal(await kept(), '["box","gh"]')
   // the view by project as well
   await tab.keyboard.press('Escape')
-  await tab.click('button[data-wp-board=project]')
+  await tab.selectOption('select.wp-board-view', 'project')
   await becomes(() => visible('.wp-board[data-board=project] .wp-board-card .wp-board-title'), ['Box todo', 'Local mini'])
-  await tab.click('button[data-wp-board=state]')
+  await tab.selectOption('select.wp-board-view', 'state')
 
   // "only": that entry alone
   await tab.click('.wp-filter-button[data-wp-filter=entries]')

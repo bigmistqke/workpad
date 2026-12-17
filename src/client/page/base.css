@@ -1718,37 +1718,29 @@ form[data-wp-changing] .wp-form-decided-quote {
 #wp-main {
   --wp-board-column: 280px;
 }
-/* one row above the board, with the columns' gap between its parts: as wide as three of the
-   board's columns where they fit, else as two, never wider than the page. The search takes what
-   Labels ▾ and the switch leave, so the row is as wide whatever the number of labels */
+/* one row above the board, one gap between all its parts: the search a board's column wide,
+   shrinking down to its own room (16rem) where the page is narrower, then Labels ▾, Entries ▾ and
+   the layout's select one after another at their own widths, as they lay out */
 .wp-board-bar {
   /* a row's height: a line of the text's size, its padding and its frame */
   --wp-filter-height: calc(var(--ui-small) * var(--ui-line-height) + 2 * var(--space-xs) + 2 * var(--hairline));
   /* a chip: its line */
   --wp-filter-chip: calc(var(--ui-tiny) * var(--ui-line-height));
   --wp-filter-gap: calc((var(--wp-filter-height) - 2 * var(--hairline) - var(--wp-filter-chip)) / 2);
-  --wp-three: calc(3 * var(--wp-board-column) + 2 * var(--space-xl));
-  /* a track per column under it: the search over the first, Labels ▾ and Entries ▾ over the
-     second, the view's menu over the third; the first two a column wide where there is room, and
-     where there is less they give way down to the search's own room (16rem) and the menus' */
-  display: grid;
-  grid-template-columns: minmax(16rem, var(--wp-board-column)) minmax(max-content, var(--wp-board-column)) max-content;
+  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-xl);
-  width: min(100%, var(--wp-three));
+  & > * {
+    flex: none;
+  }
   & > .wp-board-search-box {
-    min-width: 0;
+    flex: 0 1 var(--wp-board-column);
+    min-width: 16rem;
   }
-  & > .wp-board-menus {
-    display: flex;
-    gap: var(--space-xl);
-    min-width: 0;
-    & > .wp-filter-button {
-      flex: none;
-    }
-  }
-  & > .wp-board-switch {
-    justify-self: start;
+  /* as high as the search, not as a button in a row with a field (the select) would be */
+  & > .wp-filter-button {
+    height: var(--wp-filter-height);
   }
 }
 /* how each ssh entry's board stands (render.ts remoteStates): its name and state after a dot, green
@@ -1886,8 +1878,9 @@ input.wp-board-search::placeholder {
   background: var(--surface);
   border: var(--hairline) solid var(--border);
 }
-/* Labels ▾ and Entries ▾: framed as the search is, as high as it */
-.wp-filter-button {
+/* Labels ▾, Entries ▾ and the layout's select: framed as the search is, as high as it */
+.wp-filter-button,
+select.wp-board-view {
   box-sizing: border-box;
   height: var(--wp-filter-height);
   padding: 0 var(--space-xl);
@@ -1899,7 +1892,9 @@ input.wp-board-search::placeholder {
   cursor: pointer;
 }
 .wp-filter-button:hover,
-.wp-filter-button:has(+ .wp-filter-menu:popover-open) {
+.wp-filter-button:has(+ .wp-filter-menu:popover-open),
+select.wp-board-view:hover,
+select.wp-board-view:focus-visible {
   border-color: var(--accent);
 }
 /* what is picked, in the accent's colour (board.ts writes it) */
@@ -2014,40 +2009,6 @@ input.wp-board-search::placeholder {
 .wp-board-nomatch {
   color: var(--muted);
   font: var(--ui-text)/var(--ui-line-height) var(--sans);
-}
-.wp-board-switch {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  height: var(--wp-filter-height);
-  /* its choices fill it, up to its frame */
-  padding: 0;
-  gap: 0;
-  background: var(--surface);
-  border: var(--hairline) solid var(--border);
-  border-radius: calc(var(--wp-filter-height) / 2);
-}
-.wp-board-switch button {
-  font: 500 var(--ui-tiny) / var(--ui-line-height) var(--sans);
-  height: 100%;
-  display: inline-flex;
-  align-items: center;
-  color: var(--muted);
-  background: none;
-  border: 0;
-  border-radius: var(--radius-pill);
-  padding: 0 var(--space-lg);
-  cursor: pointer;
-  transition:
-    color 0.15s,
-    background-color 0.15s;
-}
-.wp-board-switch button:hover {
-  color: var(--text);
-}
-.wp-board-switch button[aria-pressed='true'] {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) var(--tint-soft), transparent);
 }
 /* Columns: a row of windows side by side, each as wide as the others, the row scrolled sideways
    when wider than its room, each column scrolling itself when taller than its cap, its bar staying

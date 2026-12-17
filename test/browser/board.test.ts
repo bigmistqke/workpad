@@ -62,7 +62,7 @@ test(
     await tab.setViewportSize({ width: 1200, height: 800 })
     await tab.goto(`${base}/`)
 
-    // no heading: the switch and the search start right under the page's top bar, which names it
+    // no heading: the layout's select and the search start right under the page's top bar, which names it
     await becomes(() => tab.locator('#wp-main h1').count(), 0)
     await becomes(async () => (await tab.textContent('.wp-nav'))?.includes('workpad'), true)
     const navBottom = await tab.locator('.wp-nav').evaluate(el => el.getBoundingClientRect().bottom)
@@ -177,9 +177,9 @@ test(
       ['worktrees › docs-only', 'worktrees › empty-a', 'worktrees › empty-b'],
     )
 
-    // the switch: a column per project, the one changed last first, what waits in its header
-    await tab.click('button[data-wp-board=project]')
-    await becomes(() => tab.getAttribute('button[data-wp-board=project]', 'aria-pressed'), 'true')
+    // the layout's select: a column per project, the one changed last first, what waits in its header
+    await tab.selectOption('select.wp-board-view', 'project')
+    await becomes(() => tab.inputValue('select.wp-board-view'), 'project')
     assert.match(tab.url(), /\?columns=project$/)
     await becomes(
       async () => (await columns('state')).every(c => !c.visible),
@@ -279,7 +279,7 @@ test(
       projects.every(c => c.visible),
       'still by project after the update',
     )
-    await becomes(() => tab.getAttribute('button[data-wp-board=project]', 'aria-pressed'), 'true')
+    await becomes(() => tab.inputValue('select.wp-board-view'), 'project')
     state = await columns('state')
     assert.deepEqual(state[1]!.cards[0], 'Fresh one @ jobs › old')
 
@@ -288,8 +288,8 @@ test(
     await becomes(async () => (await columns('state')).every(c => c.visible), true)
     await tab.goto(`${base}/?columns=project`)
     await becomes(async () => (await columns('project')).every(c => c.visible), true)
-    await tab.click('button[data-wp-board=state]')
-    assert.equal(new URL(tab.url()).search, '')
+    await tab.selectOption('select.wp-board-view', 'state')
+    await becomes(() => new URL(tab.url()).search, '')
     await becomes(async () => (await columns('state')).every(c => c.visible), true)
     assert.deepEqual(errors, [])
   },

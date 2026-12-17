@@ -72,7 +72,8 @@ as `http://localhost:4779/rg/develop/_/auth?…`.
 - **`/` is the board of every project,** as a project's own overview is the
   board of its pages, and it looks and updates the same: a column per state
   (*Waiting for you*, *Active*, *Quiet*), each page a card saying its project
-  and what waits on it, or, with the switch, a column per project, its
+  and what waits on it, or, picked in the bar's *State | Project | Label*
+  select, a column per project, its
   documents folded under its pages. Projects without pages are folded at the
   end, under the server's version and the folders it is boxed to.
 - **Chats are a column of the board,** next to *Waiting for you*, in either
@@ -86,12 +87,12 @@ as `http://localhost:4779/rg/develop/_/auth?…`.
   edited, sorted from the column's bar (by folder, last updated, by title;
   your choice is in the address, `?sort=`). By project, they are folded under the project's
   pages.
-- **One project, no switch.** A board of a single project has no *By state
-  | By project*: its columns are the state view.
+- **One project, no view by project.** A board of a single project has
+  no *Project* view: its columns are the state view.
 - **Labels: a filter, and a column per label.** A page's `labels` in its
   frontmatter (see [Configuration](configuration.md)) show as chips on its
-  card, each coloured by its name. With any label in use, the switch has *By
-  label*: a column per label, the one with most pages first, a page with two
+  card, each coloured by its name. With any label in use, the select has
+  *Label*: a column per label, the one with most pages first, a page with two
   labels in both, the pages without one in a column of their own at the end.
   *Labels ▾* beside the search is the same menu as *Entries ▾* (below): a
   row per label in use, its chip, how many pages have it, *only* to see
