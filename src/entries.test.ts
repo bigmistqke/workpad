@@ -12,6 +12,7 @@ import {
   listenHost,
   matchesEntries,
   readMachineConfig,
+  serverPaths,
   serverUrl,
   sshRemote,
   type IncludeEntry,
@@ -267,6 +268,14 @@ test("the entries' folders: each include up to its wildcard, none inside another
     entryFolders({ entries: { a: { include: ['~/x/*/y', '~/x/z'] }, b: { include: ['~/w'] } } }, { home }),
     [path.join(home, 'w'), path.join(home, 'x')],
   )
+})
+
+test('what the shared server reads: ~/.ssh too once an entry is an ssh one, for the tunnel', () => {
+  const env = { WORKPAD_HOME: path.join(home, 'machine'), WORKPAD_STATE: path.join(home, 'state') }
+  const local = serverPaths({ entries: { a: { include: ['~/w'] } } }, { home, packageDir: '/pkg', env })
+  assert.equal(local.read.includes(path.join(home, '.ssh')), false)
+  const remote = serverPaths({ entries: { a: { include: ['~/w'] }, mini: { ssh: 'mini', port: 4779 } } }, { home, packageDir: '/pkg', env })
+  assert.equal(remote.read.includes(path.join(home, '.ssh')), true)
 })
 
 test('a machine config that is there but cannot be read is an error, not no config', () => {

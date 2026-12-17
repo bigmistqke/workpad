@@ -563,11 +563,13 @@ export function entryFolders(config: MachineConfig, { home = os.homedir() }: { h
 /**
  * What the shared server needs of the disk, for whatever boxes it in (a sandbox wrapper, see
  * `workpad paths`): `write`, the entries' folders and its own state folder; `read`, the machine
- * config and workpad itself.
+ * config and workpad itself, and with an ssh entry `~/.ssh`, where the ssh it runs for the tunnel
+ * finds its config, its keys and the hosts it knows.
  */
 export function serverPaths(
   config: MachineConfig,
-  { home, packageDir, env = process.env }: { home?: string; packageDir: string; env?: NodeJS.ProcessEnv },
+  { home = os.homedir(), packageDir, env = process.env }: { home?: string; packageDir: string; env?: NodeJS.ProcessEnv },
 ): { write: string[]; read: string[] } {
-  return { write: [...entryFolders(config, { home }), stateDir(env)], read: [machineDir(env), packageDir] }
+  const ssh = Object.values(config.entries).some(isSshEntry) ? [path.join(home, '.ssh')] : []
+  return { write: [...entryFolders(config, { home }), stateDir(env)], read: [machineDir(env), packageDir, ...ssh] }
 }
