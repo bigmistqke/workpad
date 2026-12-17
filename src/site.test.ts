@@ -136,3 +136,19 @@ test('a symlink is followed to where it points: nothing outside the project, nor
       fs.unlinkSync(path.join(dir, rel))
   }
 })
+
+test('credentials in the project are neither served under -/ nor listed', () => {
+  write('.env', 'SECRET=1\n')
+  write('deploy/id_ed25519', 'key\n')
+  try {
+    assert.equal(site.page('-/.env'), null)
+    assert.equal(site.page('-/deploy/id_ed25519'), null)
+    const root = site.page('-')
+    assert.ok(root && 'kind' in root && root.kind === 'folder')
+    assert.ok(!root.entries.some(e => e.name === '.env'), '.env is not listed')
+    assert.equal(site.urlOf(path.join(dir, '.env')), null, 'nor linked to')
+  } finally {
+    fs.rmSync(path.join(dir, '.env'))
+    fs.rmSync(path.join(dir, 'deploy'), { recursive: true })
+  }
+})

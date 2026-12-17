@@ -31,7 +31,8 @@ export interface Config {
    * true). Set it to false for a project whose folder is not a repository, such as your home
    * folder: then only `.workpad/` is served and watched. Or say which: `{ include, exclude }`,
    * globs relative to the project folder (`{ include: ['docs/**', '*.md'], exclude: ['dist'] }`).
-   * node_modules and .git are always left out.
+   * node_modules, .git and credentials (`.env`, `.env.*`, `.npmrc`, `.pypirc`, `.netrc`, `*.pem`,
+   * `*.key`, `id_rsa*`, `id_ed25519*`) are always left out.
    */
   files?: boolean | FilesConfig
   /**
