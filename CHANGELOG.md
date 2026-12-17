@@ -13,6 +13,11 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- **Another machine's board on your overview, over ssh:** an entry of the machine config can be
+  `"mini": { "ssh": "mini", "port": 4779 }`. The shared server keeps an ssh tunnel open from
+  `localhost:4779` to that machine's workpad server, and the overview lists its projects as a group
+  of their own, with its state (connecting, up, can't reach). Its pages open at `localhost:4779`,
+  as that machine serves them; the remote needs nothing new.
 - **A docked task list's window has one thin line under its title:** its progress line, instead of a
   thick grey band of three lines when its chat is open.
 - **A label on an overview card filters by it:** a click shows only the pages with that label, as
