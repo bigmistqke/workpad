@@ -8,7 +8,7 @@ import { parse as parseYaml } from 'yaml'
 import type { Project } from './config.ts'
 import { fileFilter, type FileFilter } from './files.ts'
 import type { PageSource, PagesSource, StoredPage } from './define.ts'
-import { inside, isRepoId, within } from './paths.ts'
+import { inside, isRepoId, realPath, reallyWithin, within } from './paths.ts'
 
 export { inside, isRepoId, within }
 
@@ -105,6 +105,7 @@ export function servedSite(
       for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
         if (ent.name.startsWith('.') || ent.name === 'node_modules') continue
         const full = path.join(d, ent.name)
+        if (ent.isSymbolicLink() && workpadState(full)) continue
         if (ent.isDirectory()) walk(full)
         else if (ent.name.endsWith('.md')) {
           const id = path.relative(project.pagesDir, full).split(path.sep).join('/').replace(/\.md$/, '')
@@ -116,24 +117,43 @@ export function servedSite(
     return out.sort((a, b) => b.mtime - a.mtime)
   }
 
+  /**
+   * Is `file`, its links followed, in workpad's own state (`.workpad/` but its pages: the token, the
+   * log)? Never served, whatever links to it.
+   */
+  const workpadState = (file: string) => reallyWithin(file, project.wp) && !reallyWithin(file, project.pagesDir)
+
+  /**
+   * Is the project's file `file` (inside it: see `inside.really`) shown, as the config's `files` says
+   * (node_modules, .git and workpad's own state never: src/files.ts)? Asked of its path and of
+   * where it really is, so a link to the token, or to a file left out, shows nothing either.
+   */
+  function served(file: string, dir: boolean): boolean {
+    const real = realPath(file)
+    const root = realPath(project.dir)
+    if (!real || !root) return false
+    const rels = new Set([path.relative(project.dir, file), path.relative(root, real)].map(r => r.split(path.sep).join('/')))
+    return [...rels].every(rel => !rel || (dir ? filter().mayHold(rel) : filter().shows(rel)))
+  }
+
   function page(id: string): StoredPage | { raw: string } | null {
     if (!id) return { kind: 'pages', id: '', file: project.pagesDir, mtime: null, pages: pagesIn(project.pagesDir) }
     if (isRepoId(id)) {
-      const target = inside(project.dir, id.slice(2))
+      const target = inside.really(project.dir, id.slice(2))
       if (!target || !fs.existsSync(target)) return null
-      // what the config's `files` leaves out isn't there (node_modules, .git always: src/files.ts)
-      const rel = path.relative(project.dir, target).split(path.sep).join('/')
       const stat = fs.statSync(target)
-      if (rel && !(stat.isDirectory() ? filter().mayHold(rel) : filter().shows(rel))) return null
+      if (!served(target, stat.isDirectory())) return null
       if (stat.isDirectory()) {
         const entries = fs
           .readdirSync(target, { withFileTypes: true })
-          .filter(e => {
-            if (e.name === '.DS_Store') return false
-            const child = rel ? `${rel}/${e.name}` : e.name
-            return e.isDirectory() ? filter().mayHold(child) : filter().shows(child)
+          .flatMap(e => {
+            if (e.name === '.DS_Store') return []
+            const child = path.join(target, e.name)
+            // a link is listed as what it points to, when that is served
+            const dir = e.isSymbolicLink() ? !!fs.statSync(child, { throwIfNoEntry: false })?.isDirectory() : e.isDirectory()
+            if (e.isSymbolicLink() && !inside.really(project.dir, path.relative(project.dir, child))) return []
+            return served(child, dir) ? [{ name: e.name, dir }] : []
           })
-          .map(e => ({ name: e.name, dir: e.isDirectory() }))
           .sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name))
         return { kind: 'folder', id, file: target, mtime: stat.mtimeMs, entries }
       }
@@ -143,17 +163,23 @@ export function servedSite(
     }
     const target = inside(project.pagesDir, id)
     if (!target) return null
-    if (path.extname(id) && fs.existsSync(target) && fs.statSync(target).isFile()) return { raw: target }
+    // a file beside the pages (a picture) only where it really is in the pages folder: a link there
+    // to anything else (the token, a key) serves nothing
+    if (path.extname(id) && fs.existsSync(target) && fs.statSync(target).isFile())
+      return inside.really(project.pagesDir, id) ? { raw: target } : null
     const file = target + '.md'
+    // a page, or a folder's index, there and not linked to workpad's own state. A folder of pages
+    // linked in from elsewhere is still read
+    const there = (f: string) => fs.existsSync(f) && !workpadState(f)
     if (fs.existsSync(target) && fs.statSync(target).isDirectory()) {
       const index = path.join(target, 'index.md')
-      if (fs.existsSync(index)) return pageSource(id, index)
+      if (there(index)) return pageSource(id, index)
       // a folder next to the page of its name (its screenshots, say) leaves the page its address;
       // the files in it are still served at theirs
-      if (fs.existsSync(file)) return pageSource(id, file)
+      if (there(file)) return pageSource(id, file)
       return { kind: 'pages', id, file: target, mtime: null, pages: pagesIn(target) }
     }
-    return fs.existsSync(file) ? pageSource(id, file) : null
+    return there(file) ? pageSource(id, file) : null
   }
 
   function urlOf(abs: string): string | null {
