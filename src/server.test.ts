@@ -1302,6 +1302,7 @@ test('an event on a page id with `..` is refused (400), and the log keeps nothin
   const { base, dir } = await serve({})
   const res = await fetch(`${base}/api/wp/events`, {
     method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ page: '../../outside', type: 'note', data: { n: 1 } }),
   })
   assert.equal(res.status, 400)
