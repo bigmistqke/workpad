@@ -646,7 +646,16 @@ async function refresh() {
     )
       document.head.insertAdjacentHTML('beforeend', String(html`<link rel="stylesheet" href="${href}" />`))
   }
-  const content = new DOMParser().parseFromString(next.html, 'text/html').getElementById('wp-main')?.innerHTML ?? ''
+  const parsed = new DOMParser().parseFromString(next.html, 'text/html')
+  const content = parsed.getElementById('wp-main')?.innerHTML ?? ''
+  // the overview's ssh boards in the top bar, outside #wp-main: taken over from the update as they are
+  const remotes = document.querySelector('.wp-nav .wp-board-remotes')
+  const nextRemotes = parsed.querySelector('.wp-nav .wp-board-remotes')
+  if (nextRemotes) {
+    const fresh = document.importNode(nextRemotes, true)
+    if (remotes) remotes.replaceWith(fresh)
+    else document.querySelector('.wp-nav [data-wp-slot="header"]')?.before(fresh)
+  } else remotes?.remove()
   const nextSigs = signaturesOf(content)
   // the reader's place, found again if the update replaces it (what moves it later, as islands
   // mount and plugins redraw, place.ts puts back as it happens)

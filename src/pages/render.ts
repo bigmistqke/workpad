@@ -41,6 +41,8 @@ interface Content {
   islands: Record<string, Island>
   styles: string[]
   problems?: string[]
+  /** What the page adds to its top bar, after the crumbs: the overview's ssh boards and how each stands. */
+  nav?: Html
 }
 
 const BASE_CSS = new URL('../client/page/base.css', import.meta.url)
@@ -586,7 +588,7 @@ function emptyColumn(projects: BoardProject[]) {
  * cards don't repeat its name. With labels in use, a bar of them filters every view to one.
  */
 /**
- * How each ssh entry's board stands, in the bar above the board: its name, a link to its overview at
+ * How each ssh entry's board stands, in the overview's top bar: its name, a link to its overview at
  * the tunnel's port, and its state, with ssh's error on hover when it can't be reached. Its
  * projects are on the board as any project's, under `/<entry>/…` (`in:mini`).
  */
@@ -607,7 +609,6 @@ function board(
   now: number,
   chats: Html | string = '',
   documents: Html | string = '',
-  remotes: RemoteState[] = [],
 ) {
   const states = byState(projects, now)
   // of the projects without pages, those with documents to read get a column of their own in the
@@ -676,7 +677,6 @@ function board(
               html`<button type="button" data-wp-filter="${l}" aria-pressed="false" style="--wp-label-hue:${String(labelHue(l))}"><span class="wp-label-dot"></span>${l}</button>`,
           )}
         </div>`}
-      ${remotes.length > 0 && remoteStates(remotes)}
       ${(many || labels.length > 0) &&
       html`<div class="wp-board-switch" role="group" aria-label="Columns">
         <button type="button" data-wp-board="state">State</button
@@ -928,9 +928,17 @@ export function createRender(
           const docs = !page.note && project.files ? documentList(ctx) : ''
           // nothing under the board: it takes the window's height (the folder and the links that
           // stood there are a follow-up, for the header)
-          const view = html`${board(page.projects, Date.now(), conversations(chats), docs, page.remotes)}
+          const view = html`${board(page.projects, Date.now(), conversations(chats), docs)}
             ${page.note ? html`<p class="wp-meta">${page.note}</p>` : ''}`
-          return { html: view, title: project.name, islands: {}, styles: [] }
+          // how each ssh board stands: in the top bar, not the board's own bar (main.ts redraws it on an update)
+          const remotes = page.remotes ?? []
+          return {
+            html: view,
+            title: project.name,
+            islands: {},
+            styles: [],
+            nav: remotes.length > 0 ? remoteStates(remotes) : undefined,
+          }
         }
         const list = page.pages.length
           ? pageList(page.pages, ctx.base ?? '')
@@ -1028,7 +1036,7 @@ export function createRender(
           </nav>`
         : html`<nav class="wp-nav" data-wp-frame="header">
             <span>${crumbs(page.id, ctx.entry?.label || ctx.project.name, ctx.base ?? '', ctx.entry)}</span
-            >${page.mtime != null && html`<span class="wp-meta">updated <time id="wp-updated" data-ts="${page.mtime}"></time></span>`}<span
+            >${page.mtime != null && html`<span class="wp-meta">updated <time id="wp-updated" data-ts="${page.mtime}"></time></span>`}${out.nav ?? ''}<span
               data-wp-slot="header"
             ></span
             ><button
