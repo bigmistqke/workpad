@@ -3,7 +3,8 @@
 // The choice is the page's address (`?columns=project`, `?columns=label`), so a link keeps it; the
 // bare address shows the columns by state. It lives on <html>, outside what a live update writes
 // again, so an update never switches back.
-import { setView } from '../url.ts'
+import { setView, viewList, viewParam } from '../url.ts'
+import { storageKey } from '../base.ts'
 const VIEWS = ['state', 'project', 'label'] as const
 type View = (typeof VIEWS)[number]
 const isView = (v: string | null | undefined): v is View => VIEWS.includes(v as View)
@@ -31,7 +32,8 @@ export function applyBoard(view: View = (document.documentElement.dataset.wpBoar
 // or under it (by whole folders: `rg/jobs` has `/rg/jobs/x`, not `/rg/jobsx`), as the server sends
 // a reader there from a path that holds projects (src/hub.ts); any path is taken, in use or not.
 // Another machine's path (an ssh entry's) has its entry and a colon before it, as ssh and `-C`
-// write a host's: `in:mini:rg/jobs`, so a local `mini/rg/jobs` is never taken for it.
+// write a host's: `in:mini:rg/jobs`, so a local `mini/rg/jobs` is never taken for it. Entries ▾,
+// with more than one entry, narrows them to the projects of the entries picked (see below).
 // Columns left empty go; folds with a match open while it lasts. The query is the address's `?q=`,
 // the label its `?label=`, and they live here, not in what a live update writes again, so they are
 // applied again after each.
@@ -40,6 +42,25 @@ let query = new URLSearchParams(location.search).get('q') ?? ''
 let label = new URLSearchParams(location.search).get('label') ?? ''
 const slashless = (path: string) => path.replace(/^\/+|\/+$/g, '')
 let within = slashless(new URLSearchParams(location.search).get('in') ?? '')
+
+// The entries picked in Entries ▾, null for all of them: the address's `?entries=gh,mini`
+// (`?entries=` for none), and kept in this browser for the next visit, where an address that names
+// entries wins over it. Names no entry has any more are let be: they pick nothing.
+const ENTRIES_KEY = storageKey('wp-overview-entries')
+function keptEntries(): string[] | null {
+  if (viewParam('entries') != null) return viewList('entries')
+  try {
+    const kept = JSON.parse(localStorage.getItem(ENTRIES_KEY) ?? 'null') as unknown
+    return Array.isArray(kept) ? kept.filter(x => typeof x === 'string') : null
+  } catch {
+    return null
+  }
+}
+let picked = keptEntries()
+/** Entries ▾'s checkboxes, a box an entry; none with one entry, when nothing is filtered by entry. */
+const entryBoxes = () => [...document.querySelectorAll<HTMLInputElement>('.wp-entry-menu input[type=checkbox]')]
+/** The entry a row is of: the first folder of its base (`/mini/rg/jobs`: `mini`). */
+const entryOf = (el: HTMLElement) => (el.dataset.wpBase ?? '').split('/')[1] ?? ''
 
 const ITEMS =
   '.wp-board-card, .wp-folded-documents .wp-index li, .wp-board-empty li, .wp-convos .wp-convo, .wp-documents > .wp-board-cards > li'
@@ -63,7 +84,12 @@ export function applySearch() {
       !within || (base != null && 'wpRemote' in el.dataset === (host != null) && (base === at || base.startsWith(`${at}/`)))
     )
   }
-  const narrowed = words.length > 0 || label !== '' || within !== ''
+  // Entries ▾: only the rows of the entries picked, with the menu there
+  const boxes = entryBoxes()
+  const byEntry = boxes.length > 0 && picked != null
+  const ofPicked = (el: HTMLElement) => !byEntry || picked!.includes(entryOf(el))
+  drawEntries(boxes)
+  const narrowed = words.length > 0 || label !== '' || within !== '' || byEntry
   for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-wp-filter]'))
     b.setAttribute('aria-pressed', String(b.dataset.wpFilter === label))
   drawToken()
@@ -79,7 +105,7 @@ export function applySearch() {
       const whole = words.length > 0 && hit(head)
       let shown = 0
       for (const item of col.querySelectorAll<HTMLElement>(ITEMS)) {
-        const show = inside(item) && labelled(item) && (!words.length || whole || hit(`${item.textContent ?? ''} ${head}`.toLowerCase()))
+        const show = inside(item) && ofPicked(item) && labelled(item) && (!words.length || whole || hit(`${item.textContent ?? ''} ${head}`.toLowerCase()))
         item.hidden = !show
         if (show) shown++
       }
@@ -98,8 +124,8 @@ export function applySearch() {
         }
       }
       // a project's files column, its files not listed yet, stays while it is in
-      const unlisted = col.dataset.wpBase != null && inside(col) && label === '' && !words.length
-      col.hidden = narrowed && shown === 0 && (label !== '' || !whole) && !unlisted
+      const unlisted = col.dataset.wpBase != null && inside(col) && ofPicked(col) && label === '' && !words.length
+      col.hidden = narrowed && shown === 0 && (label !== '' || byEntry || !whole) && !unlisted
       if (!col.hidden) columns++
     }
     board.dataset.wpMatches = String(columns)
@@ -139,6 +165,33 @@ function drawToken() {
     else labelToken.style.removeProperty('--wp-label-hue')
   }
   draw('in', within, `Show all projects, not only those in ${within}`)
+}
+
+/** Entries ▾ as `picked` says: its boxes, and the button what is picked (all, none, or their names). */
+function drawEntries(boxes: HTMLInputElement[]) {
+  for (const b of boxes) b.checked = picked == null || picked.includes(b.value)
+  const said = document.querySelector('.wp-entry-said')
+  if (!said) return
+  const on = boxes.filter(b => b.checked).map(b => b.value)
+  said.textContent = on.length === boxes.length ? 'all' : on.length === 0 ? 'none' : on.join(', ')
+}
+
+/**
+ * Show the projects of the entries `names` (all of them with null), said in the address's
+ * `?entries=`; picked by the reader (`keep`), kept for the next visit too.
+ */
+function setEntries(names: string[] | null, keep = true) {
+  const all = entryBoxes().map(b => b.value)
+  picked = names == null || all.every(n => names.includes(n)) ? null : all.filter(n => names.includes(n))
+  setView({ entries: picked == null ? null : picked.length ? picked : '' })
+  if (keep)
+    try {
+      if (picked == null) localStorage.removeItem(ENTRIES_KEY)
+      else localStorage.setItem(ENTRIES_KEY, JSON.stringify(picked))
+    } catch {
+      /* storage unavailable */
+    }
+  applySearch()
 }
 
 /** Labels ▾'s menu under its button, their right edges lined up. */
@@ -236,6 +289,23 @@ export function trackBoard() {
     e.preventDefault()
     setLabel(chip.dataset.wpLabel!)
   })
+  // Entries ▾: a box ticked or not; All, None; an entry's "only", that entry alone
+  document.addEventListener('change', e => {
+    if ((e.target as Element).closest?.('.wp-entry-menu'))
+      setEntries(entryBoxes().filter(b => b.checked).map(b => b.value))
+  })
+  document.addEventListener('click', e => {
+    const which = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wp-entries]')?.dataset.wpEntries
+    if (which) setEntries(which === 'all' ? null : [])
+    const only = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wp-only]')
+    if (only) {
+      // not the row's checkbox as well
+      e.preventDefault()
+      setEntries([only.dataset.wpOnly!])
+    }
+  })
+  // what the address names, or was kept from the last visit, into the address, which says how the page is viewed
+  if (picked != null && entryBoxes().length) setEntries(picked, false)
   // Labels ▾'s menu opens under its button
   document.addEventListener(
     'beforetoggle',

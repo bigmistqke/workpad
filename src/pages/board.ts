@@ -3,7 +3,7 @@
 // a column per state (what waits for the reader, what changed lately, the rest), the pages of every
 // project mixed; or a column per project, its pages under it. Projects without pages go in neither:
 // they are folded apart, at the end.
-import type { IndexPage, IndexProject } from '../define.ts'
+import type { IndexPage, IndexProject, RemoteState } from '../define.ts'
 
 /** A page changed this recently, with nothing waiting on it, is active; older, quiet. */
 export const ACTIVE_FOR = 3 * 60 * 60 * 1000
@@ -145,3 +145,29 @@ export function byLabel<P extends IndexProject>(projects: readonly P[]): LabelCo
 /** The labels in use on the projects' pages, as the filter lists them: most pages first, then by name. */
 export const labelsInUse = (projects: readonly IndexProject[]): string[] =>
   byLabel(projects).flatMap(c => (c.label == null ? [] : [c.label]))
+
+/** An entry of the machine config on the overview, as Entries ▾ lists it: its projects, and how its board stands when it is another machine's (an ssh entry). */
+export interface BoardEntry {
+  name: string
+  projects: number
+  remote?: RemoteState
+}
+
+/**
+ * The entries the overview's projects are of, in the order they come, then the ssh entries with
+ * no project listed yet (connecting, or never reached): each with its count, an ssh entry's state.
+ */
+export function entriesOf(projects: readonly IndexProject[], remotes: readonly RemoteState[] = []): BoardEntry[] {
+  const entries = new Map<string, BoardEntry>()
+  for (const p of projects) {
+    const e = entries.get(p.entry)
+    if (e) e.projects++
+    else entries.set(p.entry, { name: p.entry, projects: 1 })
+  }
+  for (const r of remotes) {
+    const e = entries.get(r.name)
+    if (e) e.remote = r
+    else entries.set(r.name, { name: r.name, projects: 0, remote: r })
+  }
+  return [...entries.values()]
+}

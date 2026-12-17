@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { IndexPage, IndexProject } from '../define.ts'
-import { ACTIVE_FOR, byLabel, byProject, byState, labelHue, labelsInUse, withoutPages } from './board.ts'
+import { ACTIVE_FOR, byLabel, byProject, byState, entriesOf, labelHue, labelsInUse, withoutPages } from './board.ts'
 
 const NOW = Date.parse('2026-11-30T16:40:00Z')
 const MIN = 60_000
@@ -163,4 +163,16 @@ test("a label's hue comes from its name: the same word the same hue, words apart
   }
   const hues = new Set(['design', 'chat', 'review', 'done', 'open', 'parked', 'layout', 'bug'].map(labelHue))
   assert.ok(hues.size >= 7, `${hues.size} hues for 8 words`)
+})
+
+test("the overview's entries: in the order their projects come, each counted, an ssh entry's state with it, even before it lists a project", () => {
+  const of = (entry: string, label: string): IndexProject => ({ ...project(label, []), entry })
+  const up = { name: 'mini', url: 'http://localhost:4779', state: 'up' as const }
+  const connecting = { name: 'ci', url: 'http://localhost:4780', state: 'connecting' as const }
+  assert.deepEqual(entriesOf([of('gh', 'a'), of('mini', 'b'), of('gh', 'c')], [up, connecting]), [
+    { name: 'gh', projects: 2 },
+    { name: 'mini', projects: 1, remote: up },
+    { name: 'ci', projects: 0, remote: connecting },
+  ])
+  assert.deepEqual(entriesOf([of('gh', 'a')]), [{ name: 'gh', projects: 1 }])
 })

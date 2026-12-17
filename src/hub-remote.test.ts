@@ -11,6 +11,7 @@ import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import type { IndexProject } from './define.ts'
 import { createHub } from './hub.ts'
+import { labelHue } from './pages/board.ts'
 import { alive } from './running.ts'
 import { freePort, sshStandIn } from '../test/ssh-stand-in.ts'
 
@@ -131,6 +132,37 @@ test('the overview lists them, says the board is up, and links to its pages ther
   assert.ok(page.includes(`href="http://localhost:${port}/rg/develop/plan"`))
   assert.ok(page.includes(`data-wp-base="/mini/rg/develop"`))
   assert.ok(page.includes(`href="http://localhost:${port}/"`))
+})
+
+test("with a local entry as well: Entries ▾ lists both, the ssh one's state at its row's end; a remote card has its entry's edge and `mini:`", async () => {
+  fs.mkdirSync(path.join(root, 'box/notes/.workpad/pages'), { recursive: true })
+  fs.writeFileSync(path.join(root, 'box/notes/.workpad/pages/todo.md'), '# Todo\n')
+  config({ box: { include: ['~/box/*'] }, mini: { ssh: 'mini', port } })
+  hub.rescan()
+  try {
+    const page = await until(overview, html => html.includes('value="box"') && html.includes('href="/box/box/notes/todo"'))
+    const menu = /<div id="wp-entry-menu"[\s\S]*?<\/label\s*>\s*<\/div>/.exec(page)?.[0] ?? ''
+    assert.match(page, /<button type="button" class="wp-entry-menu-button" popovertarget="wp-entry-menu">Entries: <span class="wp-entry-said">all<\/span> ▾<\/button>/)
+    const rows = [...menu.matchAll(/<label class="wp-entry-row"([^>]*)>([\s\S]*?)<\/label/g)].map(m => [m[1]!.trim(), m[2]!])
+    assert.deepEqual(rows.map(([state, row]) => [state, /value="([^"]+)"/.exec(row!)![1], /class="wp-entry-count">([^<]*)/.exec(row!)![1]]), [
+      ['', 'box', '1 project'],
+      ['data-state="up"', 'mini', '1 project'],
+    ])
+    // the name a label's chip of its colour; a local entry an empty slot where an ssh one has its dot
+    assert.match(rows[1]![1]!, new RegExp(`<span class="wp-label" style="--wp-label-hue:${labelHue('mini')}">mini</span`))
+    assert.match(rows[0]![1]!, /wp-entry-nodot/)
+    assert.match(rows[1]![1]!, /wp-board-remote-dot/)
+    // a remote card: its entry's hue on it, its project `mini:` and its name; a local card as it was
+    const card = (base: string) => new RegExp(`<li class="wp-board-card[^"]*" data-wp-row data-wp-base="${base}"([^>]*)>([\\s\\S]*?)</li>`).exec(page)!
+    assert.match(card('/mini/rg/develop')[1]!, new RegExp(`^ data-wp-remote style="--wp-entry-hue:${labelHue('mini')}"`))
+    assert.match(card('/mini/rg/develop')[2]!, /<span class="wp-board-project">mini: develop<\/span>/)
+    assert.doesNotMatch(card('/box/box/notes')[1]!, /data-wp-remote/)
+    assert.match(card('/box/box/notes')[2]!, /<span class="wp-board-project">box › notes<\/span>/)
+  } finally {
+    config({ mini: { ssh: 'mini', port } })
+    hub.rescan()
+    await until(index, x => x.length === 1)
+  }
 })
 
 test('its index is read again when its stream tells of an event', async () => {

@@ -1742,6 +1742,7 @@ form[data-wp-changing] .wp-form-decided-quote {
     min-width: 0;
   }
   & > .wp-label-menu-button,
+  & > .wp-entry-menu-button,
   & > .wp-board-switch {
     flex: none;
   }
@@ -1881,8 +1882,9 @@ input.wp-board-search::placeholder {
   background: var(--surface);
   border: var(--hairline) solid var(--border);
 }
-/* Labels ▾: framed as the search is, as high as it */
-.wp-label-menu-button {
+/* Labels ▾ and Entries ▾: framed as the search is, as high as it */
+.wp-label-menu-button,
+.wp-entry-menu-button {
   box-sizing: border-box;
   height: var(--wp-filter-height);
   padding: 0 var(--space-xl);
@@ -1894,8 +1896,106 @@ input.wp-board-search::placeholder {
   cursor: pointer;
 }
 .wp-label-menu-button:hover,
-.wp-label-menu-button:has(+ .wp-label-menu:popover-open) {
+.wp-label-menu-button:has(+ .wp-label-menu:popover-open),
+.wp-entry-menu-button:hover,
+.wp-entry-menu-button:has(+ .wp-entry-menu:popover-open) {
   border-color: var(--accent);
+}
+/* what is picked, in the accent's colour (board.ts writes it) */
+.wp-entry-said {
+  color: var(--accent);
+}
+/* Entries ▾'s menu: the browser's popover, under its button by anchor positioning (no script
+   measures it), flipped above it or to its other side where there is no room. A header (All,
+   None), then a row an entry: its checkbox, its name as a label's chip, its count, "only" on hover
+   or focus, and at the end an ssh entry's state dot or an empty slot as wide, so the dots line up */
+.wp-entry-menu-button {
+  anchor-name: --wp-entries;
+}
+.wp-entry-menu {
+  position: fixed;
+  position-anchor: --wp-entries;
+  inset: auto;
+  top: anchor(bottom);
+  left: anchor(left);
+  margin: var(--space-xs) 0 0;
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  box-sizing: border-box;
+  min-width: anchor-size(width);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: var(--space-sm);
+  flex-direction: column;
+  gap: var(--space-2xs);
+  color: var(--text);
+  background: var(--surface);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-pop);
+}
+.wp-entry-menu:popover-open {
+  display: flex;
+}
+.wp-entry-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xl);
+  padding: var(--space-xs) var(--space-md) var(--space-sm);
+  margin-bottom: var(--space-xs);
+  border-bottom: var(--hairline) solid var(--border);
+  font: var(--ui-tiny) / var(--ui-line-height) var(--sans);
+  color: var(--muted);
+}
+.wp-entry-menu-all {
+  display: flex;
+  gap: var(--space-xl);
+}
+.wp-entry-menu-head button,
+.wp-entry-only {
+  padding: 0;
+  font: var(--ui-tiny) / var(--ui-line-height) var(--sans);
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.wp-entry-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  padding: var(--space-sm) var(--space-md);
+  font: var(--ui-small) / var(--ui-line-height) var(--sans);
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  & > input {
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  &:hover,
+  &:focus-within {
+    background: color-mix(in srgb, var(--text) var(--tint-faint), transparent);
+  }
+}
+.wp-entry-count {
+  font-size: var(--ui-tiny);
+  color: var(--muted);
+}
+.wp-entry-only {
+  margin-left: auto;
+  padding-left: var(--space-2xl);
+  visibility: hidden;
+  .wp-entry-row:hover > &,
+  .wp-entry-row:focus-within > & {
+    visibility: visible;
+  }
+}
+.wp-entry-row > .wp-board-remote-dot,
+.wp-entry-nodot {
+  flex: none;
+  width: var(--space-sm);
+  height: var(--space-sm);
 }
 /* its menu: the browser's popover (Esc and a click outside close it), under the button (board.ts
    places it), a label a line: its colour's dot, its name, a ✓ when it filters */

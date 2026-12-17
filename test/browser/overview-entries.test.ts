@@ -1,0 +1,219 @@
+// Entries ▾ on the overview, with more than one entry: a row an entry (its name as a label's chip,
+// its count, "only", an ssh entry's state dot at the end), placed under its button by CSS anchor
+// positioning. Picking narrows every view, the chats too; the button says what is picked; the
+// choice is the address's `?entries=` and kept in the browser for the next visit, an address that
+// names entries winning. Another machine's card has its entry's colour on its edge and `mini:`
+// before its project, and `in:mini:<path>` narrows to that machine's path, never a local one. A
+// shared server in-process over a throwaway machine folder: two local entries and an ssh entry
+// through a stand-in ssh (test/ssh-stand-in.ts) to a stand-in for the other machine's server.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import type { AddressInfo } from 'node:net'
+import { createHub } from '../../src/hub.ts'
+import type { IndexProject } from '../../src/define.ts'
+import { freePort, sshStandIn } from '../ssh-stand-in.ts'
+import { becomes, browser } from './project.ts'
+
+/** The other machine's project, as its server's index gives it: a page, and a chat on it. */
+const remoteProject = (): IndexProject => ({
+  entry: 'rg',
+  group: 'develop',
+  name: '',
+  label: 'develop',
+  dir: '/Users/puck/rg/develop',
+  base: '/rg/develop',
+  pages: [
+    {
+      page: 'plan',
+      title: 'Remote plan',
+      badges: '',
+      labels: [],
+      url: '/rg/develop/plan',
+      mtime: Date.now(),
+      updated: Date.now(),
+      open: [],
+      unread: 0,
+      unreceived: 0,
+      first: { question: null, unreceived: null, unread: null, any: null },
+      tasks: [],
+    },
+  ],
+  active: Date.now(),
+  chats: [
+    { page: 'plan', title: 'Remote plan', chat: 'page', label: '', url: '/rg/develop/plan#chat:page', last: 'hello from mini', ts: Date.now(), unread: 0, hears: [] },
+  ],
+})
+
+test('overview entries: Entries ▾ picks entries, in the address and kept; a remote card and in:host:path', { timeout: 90000 }, async t => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-entries-')))
+  const ssh = sshStandIn()
+  const page = (rel: string, name: string, text: string) => {
+    const file = path.join(root, rel, '.workpad', 'pages', `${name}.md`)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, text)
+  }
+  page('box/notes', 'todo', '# Box todo\n')
+  // a local folder called `mini`, under the entry gh: `in:gh/gh/mini` is it, `in:mini:…` never is
+  page('gh/mini', 'local', '# Local mini\n')
+
+  const streams = new Set<http.ServerResponse>()
+  const remote = http.createServer((req, res) => {
+    const p = new URL(req.url ?? '/', 'http://x').pathname
+    if (p === '/api/wp/stream') {
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      res.write(': streaming\n\n')
+      streams.add(res)
+      req.on('close', () => streams.delete(res))
+      return
+    }
+    const body = p === '/api/wp/health' ? { ok: true, hub: true } : p === '/api/wp/index' ? [remoteProject()] : null
+    res.writeHead(body ? 200 : 404, { 'content-type': 'application/json' })
+    res.end(JSON.stringify(body))
+  })
+  await new Promise<void>(r => remote.listen(0, '127.0.0.1', r))
+  ssh.record({ port: (remote.address() as AddressInfo).port, pid: 1, version: '0.28.0' })
+
+  const machine = path.join(root, 'machine')
+  fs.mkdirSync(machine)
+  const port = await freePort()
+  fs.writeFileSync(
+    path.join(machine, 'config.json'),
+    JSON.stringify({ entries: { box: { include: ['~/box/*'] }, gh: { include: ['~/gh/*'] }, mini: { ssh: 'mini', port } } }),
+  )
+  const hub = createHub({ dir: machine, state: path.join(machine, 'state'), home: root, interval: 60_000, env: { ...ssh.env, WORKPAD_TIMERS: 'tunnelRetry=50' } })
+  const server = http.createServer((req, res) => void hub.handle(req, res))
+  server.on('upgrade', (req, conn, head) => hub.upgrade(req, conn, head))
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  const { browser: b, page: tab, errors } = await browser()
+  t.after(async () => {
+    await b.close()
+    hub.close()
+    server.closeAllConnections()
+    server.close()
+    for (const s of streams) s.end()
+    remote.closeAllConnections()
+    remote.close()
+    ssh.remove()
+    fs.rmSync(root, { recursive: true, force: true })
+  })
+  await tab.setViewportSize({ width: 1600, height: 800 })
+
+  const visible = (selector: string) =>
+    tab.$$eval(selector, els => els.filter(e => (e as HTMLElement).offsetParent !== null).map(e => e.textContent!.trim()).sort())
+  const shown = () => visible('.wp-board[data-board=state] .wp-board-card .wp-board-title')
+  const chats = () => visible('.wp-board[data-board=state] .wp-convo .wp-convo-last')
+  const said = () => tab.locator('.wp-entry-menu-button').textContent()
+  const query = () => new URL(tab.url()).searchParams.get('entries')
+  const boxes = () => tab.$$eval('.wp-entry-menu input[type=checkbox]', bs => bs.map(x => `${(x as HTMLInputElement).value}:${(x as HTMLInputElement).checked}`))
+  const kept = () => tab.evaluate(() => localStorage.getItem('wp-overview-entries'))
+  const ALL = ['Box todo', 'Local mini', 'Remote plan']
+
+  // the board up, the other machine's project on it
+  await tab.goto(`${base}/`)
+  await becomes(shown, ALL, undefined, 15000)
+  await becomes(chats, ['hello from mini'])
+  await becomes(said, 'Entries: all ▾')
+
+  // the menu: a row an entry, the ssh entry's dot at the end, a local entry's empty slot as wide
+  await tab.click('.wp-entry-menu-button')
+  await becomes(() => tab.locator('.wp-entry-row .wp-label').allTextContents(), ['box', 'gh', 'mini'])
+  await becomes(() => tab.locator('.wp-entry-row .wp-entry-count').allTextContents(), ['1 project', '1 project', '1 project'])
+  await becomes(() => tab.locator('.wp-entry-row').nth(2).getAttribute('data-state'), 'up')
+  const ends = await tab.$$eval('.wp-entry-row > :last-child', els => els.map(e => Math.round(e.getBoundingClientRect().right)))
+  assert.equal(new Set(ends).size, 1, `the dots line up: ${ends}`)
+  // under its button, by anchor positioning
+  const [button, menu] = await Promise.all([
+    tab.locator('.wp-entry-menu-button').boundingBox(),
+    tab.locator('.wp-entry-menu').boundingBox(),
+  ])
+  assert.ok(menu!.y >= button!.y + button!.height && menu!.y < button!.y + button!.height + 12, `under the button: ${JSON.stringify({ button, menu })}`)
+  assert.ok(Math.abs(menu!.x - button!.x) < 1, `its left edge at the button's: ${JSON.stringify({ button, menu })}`)
+
+  // a box unticked: that entry's pages and chats go, the address and the button say what's left
+  await tab.locator('.wp-entry-row', { hasText: 'mini' }).locator('input').click()
+  await becomes(shown, ['Box todo', 'Local mini'])
+  await becomes(chats, [])
+  await becomes(said, 'Entries: box, gh ▾')
+  assert.equal(query(), 'box,gh')
+  assert.equal(await kept(), '["box","gh"]')
+  // the view by project as well
+  await tab.keyboard.press('Escape')
+  await tab.click('button[data-wp-board=project]')
+  await becomes(() => visible('.wp-board[data-board=project] .wp-board-card .wp-board-title'), ['Box todo', 'Local mini'])
+  await tab.click('button[data-wp-board=state]')
+
+  // "only": that entry alone
+  await tab.click('.wp-entry-menu-button')
+  await tab.locator('.wp-entry-row', { hasText: 'gh' }).hover()
+  await tab.locator('.wp-entry-row', { hasText: 'gh' }).locator('.wp-entry-only').click()
+  await becomes(shown, ['Local mini'])
+  await becomes(boxes, ['box:false', 'gh:true', 'mini:false'])
+  await becomes(said, 'Entries: gh ▾')
+  assert.equal(query(), 'gh')
+
+  // None: nothing, said so; All: everything, the address bare again
+  await tab.click('button[data-wp-entries=none]')
+  await becomes(shown, [])
+  await becomes(said, 'Entries: none ▾')
+  assert.equal(query(), '')
+  await becomes(() => tab.locator('.wp-board-nomatch').isVisible(), true)
+  await tab.click('button[data-wp-entries=all]')
+  await becomes(shown, ALL)
+  await becomes(said, 'Entries: all ▾')
+  assert.equal(query(), null)
+  assert.equal(await kept(), null)
+
+  // kept for the next visit: the bare address opens as it was left, and says it
+  await tab.click('.wp-entry-row:has-text("mini") .wp-entry-only', { force: true })
+  await becomes(shown, ['Remote plan'])
+  await tab.goto(`${base}/`)
+  await becomes(shown, ['Remote plan'], undefined, 15000)
+  await becomes(query, 'mini')
+  await becomes(said, 'Entries: mini ▾')
+  // an address that names entries wins over what was kept, and doesn't replace it
+  await tab.goto(`${base}/?entries=box`)
+  await becomes(shown, ['Box todo'], undefined, 15000)
+  assert.equal(await kept(), '["mini"]')
+  await tab.goto(`${base}/?entries=box,gh,mini`)
+  await becomes(shown, ALL, undefined, 15000)
+  await becomes(said, 'Entries: all ▾')
+  assert.equal(query(), null)
+  // All, picked: nothing kept any more
+  await tab.click('.wp-entry-menu-button')
+  await tab.click('button[data-wp-entries=all]')
+  await becomes(kept, null)
+  await tab.keyboard.press('Escape')
+
+  // another machine's card: its entry's colour on its edge, `mini:` before its project; a local card plain
+  const card = (title: string) => tab.locator('.wp-board[data-board=state] .wp-board-card', { hasText: title })
+  await becomes(() => card('Remote plan').locator('.wp-board-project').textContent(), 'mini: develop')
+  await becomes(() => card('Local mini').locator('.wp-board-project').textContent(), 'gh › mini')
+  const edge = (title: string) => card(title).evaluate(el => getComputedStyle(el).boxShadow)
+  assert.match(await edge('Remote plan'), /inset/)
+  assert.equal(await edge('Local mini'), 'none')
+
+  // in: another machine's path has its host and a colon first; a local path is never it
+  await tab.goto(`${base}/?in=mini:rg/develop`)
+  await becomes(shown, ['Remote plan'], undefined, 15000)
+  await becomes(() => tab.locator('.wp-board-token[data-wp-token=in]').textContent(), 'in:mini:rg/develop×')
+  await tab.goto(`${base}/?in=mini:`)
+  await becomes(shown, ['Remote plan'], undefined, 15000)
+  await tab.goto(`${base}/?in=mini`)
+  await becomes(shown, [], undefined, 15000)
+  await tab.goto(`${base}/?in=gh/gh/mini`)
+  await becomes(shown, ['Local mini'], undefined, 15000)
+  // typed in the search
+  await tab.goto(`${base}/`)
+  await becomes(shown, ALL, undefined, 15000)
+  await tab.click('.wp-board-search')
+  await tab.keyboard.type('in:mini:rg')
+  await tab.keyboard.press('Enter')
+  await becomes(shown, ['Remote plan'])
+  assert.equal(new URL(tab.url()).searchParams.get('in'), 'mini:rg')
+  assert.deepEqual(errors, [])
+})
