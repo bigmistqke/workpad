@@ -144,6 +144,35 @@ const PHRASING = new Set([
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i
 
 /**
+ * May a link or an image go to `url`? An http(s) or mailto URL, or an address on this server (a
+ * path, an anchor): never `javascript:`, `data:` or another scheme. Read as the browser reads it,
+ * which drops the spaces and control characters around and inside a scheme.
+ */
+export const safeUrl = (url: string): boolean => {
+  const read = url.replace(/[\u0000-\u0020\u007f]/g, '')
+  return !SCHEME.test(read) || /^(https?|mailto):/i.test(read)
+}
+
+/**
+ * Links and images to anything but safeUrl, as their text: a link its words, an image its alt, a
+ * reference whose definition goes elsewhere as written (its definition left out).
+ */
+function safeLinks(node: MdNode) {
+  if (!node.children) return
+  node.children = node.children.flatMap(child => {
+    if (child.type === 'definition' && !safeUrl(String(child.url ?? ''))) return []
+    if (child.type === 'link' && !safeUrl(String(child.url ?? ''))) {
+      safeLinks(child)
+      return child.children ?? []
+    }
+    if (child.type === 'image' && !safeUrl(String(child.url ?? '')))
+      return child.alt ? [{ type: 'text', value: child.alt, position: child.position }] : []
+    safeLinks(child)
+    return [child]
+  })
+}
+
+/**
  * Point relative links and images at what they name on disk: each is resolved from the markdown
  * file's own folder and handed to `linkFor(absolutePath)`, which returns the URL that serves it
  * (or null to leave the link as written).
@@ -976,6 +1005,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
   const parse = (src: string) => {
     const tree = parseMarkdown(String(src ?? ''))
     for (const tag of asText(tree)) problem(rawHtmlProblem(tag))
+    safeLinks(tree)
     if (!message && !chat) anchorHeadings(tree)
     if (!message) endTitles(tree)
     rewriteLinks(tree, file, linkFor)
@@ -1170,7 +1200,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     }
   }
 
-  const tree = typeof source === 'string' ? parse(source) : (asText(source), source)
+  const tree = typeof source === 'string' ? parse(source) : (asText(source), safeLinks(source), source)
   const h1 = tree.children?.find(n => n.type === 'heading' && n.depth === 1)
   const title = h1 ? titleText(h1.children ?? []) || null : null
   if (!message && !chat) survey(tree, false)

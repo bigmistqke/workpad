@@ -398,3 +398,30 @@ test('raw HTML on a page is a problem, naming the block or the markdown to write
   const message = await renderMarkdown('<kbd>x</kbd>', { page: '', file: '', resolve: () => null, message: true })
   assert.deepEqual(message.problems, [])
 })
+
+test('links and images go only to http(s), mailto and addresses on this server: any other shows as its text', async () => {
+  const src = [
+    '[web](https://example.com) [mail](mailto:a@b.c) [here](#top) [page](other.md) [root](/x) [up](../y)',
+    '',
+    '[js](javascript:alert(1)) [tab](java\tscript:alert(2)) [data](data:text/html,<b>x</b>) <javascript:alert(3)> [ref][r]',
+    '',
+    '![shot](shot.png) ![remote](https://example.com/a.png) ![bad](javascript:alert(4)) ![inline](data:image/svg+xml,<svg/>)',
+    '',
+    '[r]: vbscript:alert(5)',
+    '',
+  ].join('\n')
+  for (const opts of [
+    { page: 'p', file: '', resolve: () => null },
+    { page: '', file: '', resolve: () => null, message: true },
+  ]) {
+    const { html } = await renderMarkdown(src, opts)
+    for (const href of ['https://example.com', 'mailto:a@b.c', '#top', 'other.md', '/x', '../y'])
+      assert.ok(html.includes(`href="${href}"`), `${href} is a link`)
+    assert.doesNotMatch(html, /href="[^"]*(script|data):/i, 'no link to script or data')
+    assert.doesNotMatch(html, /src="[^"]*(script|data):/i, 'no image from script or data')
+    assert.match(html, /<img src="shot.png" alt="shot">/)
+    assert.match(html, /<img src="https:\/\/example.com\/a.png" alt="remote">/)
+    assert.match(html, /\bjs\b.*\btab\b.*\bdata\b.*javascript:alert\(3\).*\[ref\]\[r\]/s, 'each shows its text')
+    assert.match(html, /\bbad\b.*\binline\b/, "an image shows its alt")
+  }
+})

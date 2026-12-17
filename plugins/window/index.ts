@@ -13,14 +13,13 @@ interface Node {
   children?: Node[]
 }
 
-/** What it shows on its own: the file of one image or video, its only content. */
+/** What it shows on its own: the file of one image, its only content. */
 export function openOf(children: Node[]): string | null {
   const content = children.filter(n => !(n.type === 'text' && !n.value?.trim()))
   if (content.length !== 1) return null
   const only = content[0]
   if (only.type === 'paragraph') return openOf(only.children ?? [])
   if (only.type === 'image') return only.url ?? null
-  if (only.type === 'html') return /^\s*<(?:video|img|audio)\b[^>]*\bsrc="([^"]+)"/i.exec(only.value ?? '')?.[1] ?? null
   return null
 }
 
