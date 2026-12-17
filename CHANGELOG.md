@@ -11,59 +11,64 @@ What changed for you in each release: as the person reading pages, and as the ag
   `<details>`, `:::form` for a hand-written `<form>`, a markdown image or `::image{src}` for
   `<img>`, a `:::iframe` sketch for `<script>` and `<style>`), or says workpad has no block for it
   (`<kbd>`): then say it in words, or write a `<` meant as text as `\<`. HTML comments show too.
-  A hand-written `<form name>` is no longer one of the page's questions.
+  A hand-written `<form name>` is no longer one of the page's questions. `workpad append` refuses
+  an agent's message with raw HTML in it, with the same advice.
+- If you reach a server by a name other than `localhost`, `127.0.0.1`, `[::1]` or its IP address
+  (a name in `/etc/hosts`, `mac.local`, a proxy's), add that name to the machine config's
+  `origins` (`"origins": ["http://mac.local:4777"]`); until then the server answers it with 421.
+  The machine config's `url` and `$WORKPAD_URL` count already.
 - A pages folder (`.workpad/pages`, or a folder in it) linked in from outside the project no
   longer works: its pages are not served nor watched. Move the folder into the project, or mount
   it there instead of linking it.
+- For plugins: a `<script>` or an `onclick=` in the HTML a block renders no longer runs; put the
+  code in the block's `client` module. Inline scripts in `head` and in a slot's markup still run.
+  A route open without the token (`auth: false`) now refuses a write whose body isn't JSON, or
+  that comes from another site's page; a `raw` route checks its own type.
 
 ### Security
 
-- **Raw HTML runs nowhere:** a page, an agent's chat message and a reader's message show the HTML
-  written in their markdown as text, so a `<script>`, an `onerror=` handler, a `<form>` posting
-  elsewhere or a `<style>` can no longer run on the page. All projects share the server's origin,
-  so a script on one page could reach every project's pages and API. Workpad's own blocks render
-  as before.
-- **Links only where they should go:** a link or an image in a page or a message goes to http(s),
-  mailto or the server's own addresses (a path, an anchor). One to `javascript:`, `data:` or any
-  other scheme shows as its text.
-- **Sketches load from an address of their own:** a `:::iframe` sketch is served at
-  `/_/sandbox/<hash>.html`, sandboxed by its own policy (scripts, popups and forms, no origin), so
-  it can't reach the page, its cookies, the project's token or another project, also when its
-  address is opened on its own. Its scripts run, inline ones too; it still links
-  `@workpad/theme.css`, follows light and dark, and is as tall as what it draws. Its relative
-  addresses resolve from the page's folder, as before.
-- **A Content-Security-Policy on pages:** pages and the overview are sent with
-  `script-src 'self'`, so only scripts the server serves run: none written into a page, no
-  `javascript:` address. Workpad's own inline scripts (the theme set before the first paint, the
-  terminal drawer's state) are allowed by their hash. Also `object-src 'none'`,
-  `base-uri 'none'`, `form-action 'self'` and `frame-ancestors 'self'`: a page is framed only by
-  a page of the same server.
-- **Page names with `..` are refused:** an event or a command naming a page like `../x` is an
-  error (a 400 from the server), and an archived page is never written outside
-  `.workpad/archive/`, so a page name can no longer place a file elsewhere on the machine.
-- **Symlinks don't lead out:** a link in the project to `.workpad/token`, or to a file or folder
-  outside the project, serves nothing under `-/` and isn't listed. Pages come only from inside the
-  project: a pages folder, or a folder in it, that links to elsewhere serves, lists and watches
-  nothing, and a file beside the pages is served only when it really is in the pages folder.
-- **Credentials are never served:** `.env`, `.env.*`, `.npmrc`, `.pypirc`, `.netrc`, `*.pem`,
-  `*.key`, `id_rsa*` and `id_ed25519*` are left out at any depth like `.git`, whatever `files`
-  includes: not served, listed, linked to nor watched.
-- **The token's cookie is `Secure` over https:** behind https (a server at
-  `https://workpad.local`, or a proxy saying so), the browser no longer sends it over plain http.
-- **The terminal's socket is private from the start:** it is made owner-only as it is bound,
-  instead of changed to that just after, when another user could connect for a moment.
 - **Other sites can't write to your pages:** a website open in the same browser could append
   answers and chat messages to a page, which your agents then acted on. A write without the
   project's token is now refused when it comes from another site's page, from another workpad
   server's page, or with a body that isn't JSON. Pages and the command line write as before.
-- **Only its own names:** a server answers only at localhost, 127.0.0.1, `[::1]`, the address it was
-  reached at, and the names of the machine config's `origins` and `url` (or `$WORKPAD_URL`). A site
-  whose name was pointed at your machine is refused. If you reach a server by another name, add it
-  to `origins`.
+- **Nothing written into a page runs there:** a page, an agent's chat message and your own message
+  show raw HTML as text, so a `<script>`, an `onerror=` handler, a `<form>` posting elsewhere or a
+  `<style>` can no longer run on the page. All projects share the server's origin, so a script on
+  one page could reach every project's pages and API. A link or an image goes only to http(s),
+  mailto or the server's own addresses; one to `javascript:`, `data:` or any other scheme shows as
+  its text. Workpad's own blocks render as before.
+- **A Content-Security-Policy on pages:** pages and the overview run only scripts the server
+  serves, and workpad's own inline ones (the theme set before the first paint, the terminal
+  drawer's state) by their hash. No plugins (`<object>`), no `<base>`, forms sent only to the
+  server, and a page is framed only by a page of the same server.
+- **Sketches load from an address of their own:** a `:::iframe` sketch is served at
+  `/_/sandbox/<hash>.html`, sandboxed by its own policy (scripts, popups and forms, no origin), so
+  it can't reach the page, its cookies, the project's token or another project, also when its
+  address is opened on its own. Its scripts run, inline ones too; it still links
+  `@workpad/theme.css`, follows light and dark, is as tall as what it draws, and its relative
+  addresses resolve from the page's folder.
+- **A server answers only its own names:** localhost, 127.0.0.1, `[::1]`, the address it was
+  reached at, and the names in the machine config's `origins` and `url` (or `$WORKPAD_URL`). A
+  site whose name was pointed at your machine is refused, so it can't load pages or the API as if
+  it were the server.
 - **The live channel and the token from this server only:** a page of another workpad server on
   this machine (another port) can no longer open a page's live channel or use the token.
+- **Credentials are never served:** `.env`, `.env.*`, `.npmrc`, `.pypirc`, `.netrc`, `*.pem`,
+  `*.key`, `id_rsa*` and `id_ed25519*` are left out at any depth like `.git`, whatever `files`
+  includes: not served, listed, linked to nor watched.
+- **Nothing outside the project is served:** a symlink in the project to `.workpad/token`, or to a
+  file or folder outside the project, serves nothing under `-/` and isn't listed. Pages come only
+  from inside the project, and a file beside the pages is served only when it really is in the
+  pages folder.
+- **Page names with `..` are refused:** an event or a command naming a page like `../x` is an
+  error (a 400 from the server), and an archived page is never written outside
+  `.workpad/archive/`, so a page name can no longer place a file elsewhere on the machine.
 - **The shared server stops only for you:** a newer workpad taking over sends the token in the
   shared server's state folder; another process on the machine can no longer make it exit.
+- **The terminal's socket is private from the start:** it is made owner-only as it is bound,
+  instead of just after, when another user could connect for a moment.
+- **The token's cookie is `Secure` over https:** behind https (a server at
+  `https://workpad.local`, or a proxy saying so), the browser no longer sends it over plain http.
 - **No more holding huge requests:** a request body over the limit is refused as soon as it passes
   it, not after all of it was read.
 - **The overview's file list keeps to `files`:** a project's files left out by its config's
@@ -76,12 +81,12 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents and plugins
 
-- **A block that draws its own submit buttons gets no Send button besides:** inside a `:::form`, a
-  plugin's block with `<button name="action">` buttons (Admit / Reject / Hold) is the form's way
-  to answer, so the form no longer adds its own Send under it.
 - **Connecting to a workpad server works again on Node 26:** since 0.28.1, any `fetch` before
   `api.connect` (a health check) made the name lookup fail, so it said "no workpad server answers
   … its name has no address", even for 127.0.0.1. A mail bridge on Node 26 failed every round.
+- **A block that draws its own submit buttons gets no Send button besides:** inside a `:::form`, a
+  plugin's block with `<button name="action">` buttons (Admit / Reject / Hold) is the form's way
+  to answer, so the form no longer adds its own Send under it.
 
 ## 0.28.2
 
