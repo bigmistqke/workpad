@@ -29,6 +29,7 @@ import { ROLE, hearing } from './roles.ts'
 import { withImagePaths } from '../plugins/chat/uploads.ts'
 import { MOVED, afterMove, currentId, followMoves, movedTo } from './moves.ts'
 import { CHAT_NEW, DOCUMENT, chatSources } from './chat-new.ts'
+import { checkedPageId } from './paths.ts'
 
 export {
   CHAT_NEW,
@@ -110,7 +111,7 @@ export function appendEvent(
   const event: WpEvent = {
     id: isEventId(input.id) ? input.id : `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
     ts: new Date().toISOString(),
-    page: writtenFor(file, String(input.page ?? '')),
+    page: writtenFor(file, checkedPageId(String(input.page ?? ''))),
     type: String(input.type ?? ''),
     action: input.action ?? null,
     data: input.data ?? {},

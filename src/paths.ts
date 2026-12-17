@@ -12,5 +12,21 @@ export function inside(base: string, rel: string): string | null {
   return within(p, base) ? p : null
 }
 
+/**
+ * Does page id `id` climb out of its folder? A `..` among its parts (by `/`, or `\\` as Windows
+ * reads it). Such an id names no page, and a file made from it (an archive, a page) would land
+ * wherever the `..` lead: refused wherever a page is named (pageId, appendEvent).
+ */
+export const climbs = (id: string) => id.split(/[\\/]/).includes('..')
+
+/** `id`, or an error saying why not when it climbs (`climbs`); `status` 400, for a route. */
+export function checkedPageId(id: string): string {
+  if (climbs(id))
+    throw Object.assign(new Error(`${JSON.stringify(id)} is no page id: a \`..\` in it would leave the pages folder`), {
+      status: 400,
+    })
+  return id
+}
+
 /** A repository file's id: `-/` and its path in the project (`-` for the project's folder). */
 export const isRepoId = (id: string) => id === '-' || id.startsWith('-/')

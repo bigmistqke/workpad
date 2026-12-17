@@ -16,7 +16,7 @@ import path from 'node:path'
 import type { Plugin, WpEvent } from './define.ts'
 import { archivePage } from './archive.ts'
 import { read, readEvents, rewriteWith } from './events.ts'
-import { inside, isRepoId } from './paths.ts'
+import { climbs, inside, isRepoId } from './paths.ts'
 
 /** What of a project this needs: its .workpad folder, its pages and its log. */
 export interface GoneProject {
@@ -43,8 +43,11 @@ export interface GoneRecord {
   events: WpEvent[]
 }
 
-/** Whether `page` is one of the pages folder's (not the overview, a repository file, the server's own). */
-const isPageId = (page: string) => !!page && !isRepoId(page) && !page.startsWith('_/')
+/**
+ * Whether `page` is one of the pages folder's (not the overview, a repository file, the server's
+ * own, nor an id with `..` that a log written by hand or before they were refused may hold).
+ */
+const isPageId = (page: string) => !!page && !isRepoId(page) && !page.startsWith('_/') && !climbs(page)
 
 /** Whether page `page` is there: its file, or a folder of pages by that name. */
 function there(project: GoneProject, page: string) {

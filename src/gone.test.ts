@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createServer } from './server.ts'
 import { readEvents } from './events.ts'
+import { archiveFile } from './archive.ts'
 import type { WpEvent } from './define.ts'
 
 const ev = (id: string, ts: string, page: string, type = 'pick', data: Record<string, unknown> = { x: 'A' }) =>
@@ -258,4 +259,19 @@ test('workpad new under the name of a page archived because it went: the new pag
   fs.appendFileSync(path.join(b.pagesDir, 'plan.md'), '# New plan\n')
   await new Promise(r => setTimeout(r, 400))
   assert.ok(!readEvents(b.eventsFile).some(e => e.type === 'pick'))
+})
+
+test('a page id with `..` in the log is not archived: nothing is written outside .workpad/archive/', async () => {
+  // a log written before ids were checked (or by hand) can hold one; archiving it would place its
+  // file wherever the `..` lead
+  const b = board({}, [
+    ev('a1', '2026-01-01T00:00:00.000Z', '../../escaped'),
+    ev('a2', '2026-01-01T00:00:01.000Z', 'x/../../../escaped'),
+  ])
+  assert.deepEqual(gonePages(b), [])
+  assert.equal(await archiveGone(b, '../../escaped', { plugins: [] }), null)
+  // and the archive's file itself is never placed outside, whoever asks
+  assert.throws(() => archiveFile(b.wp, '../../escaped'), /no page id/)
+  assert.ok(!fs.readdirSync(b.dir).some(f => f.startsWith('escaped')))
+  assert.ok(!fs.readdirSync(path.dirname(b.dir)).some(f => f.startsWith('escaped')))
 })

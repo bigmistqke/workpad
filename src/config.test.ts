@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { findProjectDir, linkedWorktree, noProject, resolveProject } from './config.ts'
+import { findProjectDir, linkedWorktree, noProject, pageId, project as projectAt, resolveProject } from './config.ts'
 
 test('a linked git worktree uses its main checkout’s board, unless its .workpad/ has pages of its own', () => {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-worktree-')))
@@ -84,4 +84,17 @@ test('-C into a linked worktree follows the worktree rule: its main checkout’s
   fs.mkdirSync(wt)
   fs.writeFileSync(path.join(wt, '.git'), `gitdir: ${path.join(main, '.git', 'worktrees', 'wt')}\n`)
   assert.equal(resolveProject({ cwd: tmp, env: {}, flag: 'wt' }).dir, main)
+})
+
+test('pageId refuses a name that climbs out of the pages folder', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-pageid-'))
+  fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
+  try {
+    const proj = projectAt(dir)
+    assert.throws(() => pageId(proj, 'a/../../x'), /\.\./)
+    assert.throws(() => pageId(proj, '../outside.md', dir), /\.\./)
+    assert.equal(pageId(proj, 'design/plan'), 'design/plan')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })

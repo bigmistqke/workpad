@@ -11,6 +11,7 @@
 // Each project runs its own server; nothing is shared between projects.
 import path from 'node:path'
 import fs from 'node:fs'
+import { checkedPageId } from './paths.ts'
 
 /** A project: its folders and files. */
 export interface Project {
@@ -171,8 +172,13 @@ const strip = (p: string) =>
  * - a file inside the pages folder → "<path>" without .md
  * - any other file inside the project folder → "-/<path>" (shown from the repository)
  * - anything else → the name as given, without .md
+ * A name that climbs out of the pages folder (`../x`) is refused (paths.ts, `climbs`).
  */
 export function pageId(proj: Project | null, input: unknown, cwd: string = process.cwd()): string {
+  return checkedPageId(idOf(proj, input, cwd))
+}
+
+function idOf(proj: Project | null, input: unknown, cwd: string): string {
   if (!input) return ''
   const s = String(input)
   const looksLikeFile = path.isAbsolute(s) || s.startsWith('.') || /\.\w+$/.test(s)
