@@ -150,7 +150,7 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   await becomes(chats, [])
   await becomes(said, 'Entries: box, gh ▾')
   assert.equal(query(), 'box,gh')
-  assert.equal(await kept(), '["box","gh"]')
+  await becomes(kept, '["box","gh"]')
   // the view by project as well
   await tab.keyboard.press('Escape')
   await tab.selectOption('select.wp-board-view', 'project')
@@ -176,7 +176,7 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   await becomes(shown, ALL)
   await becomes(said, 'Entries: all ▾')
   assert.equal(query(), null)
-  assert.equal(await kept(), null)
+  await becomes(kept, null)
 
   // kept for the next visit: the bare address opens as it was left, and says it
   await tab.click('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row:has-text("mini") .wp-filter-only', { force: true })
@@ -188,7 +188,7 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   // an address that names entries wins over what was kept, and doesn't replace it
   await tab.goto(`${base}/?entries=box`)
   await becomes(shown, ['Box todo'], undefined, 15000)
-  assert.equal(await kept(), '["mini"]')
+  await becomes(kept, '["mini"]')
   await tab.goto(`${base}/?entries=box,gh,mini`)
   await becomes(shown, ALL, undefined, 15000)
   await becomes(said, 'Entries: all ▾')
@@ -204,12 +204,12 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   await becomes(() => card('Remote plan').locator('.wp-board-project').textContent(), 'mini:develop')
   await becomes(() => card('Local mini').locator('.wp-board-project').textContent(), 'gh › mini')
   // no bar on the card's edge: only its `mini:` takes the entry's colour
-  assert.equal(await card('Remote plan').evaluate(el => getComputedStyle(el).boxShadow), 'none')
+  await becomes(() => card('Remote plan').evaluate(el => getComputedStyle(el).boxShadow), 'none')
   const host = card('Remote plan').locator('.wp-board-host')
-  assert.equal(await host.textContent(), 'mini:')
+  await becomes(() => host.textContent(), 'mini:')
   const colour = (el: Element) => getComputedStyle(el).color
-  assert.notEqual(await host.evaluate(colour), await card('Remote plan').locator('.wp-board-project').evaluate(colour))
-  assert.equal(await card('Local mini').locator('.wp-board-host').count(), 0)
+  await becomes(async () => (await host.evaluate(colour)) !== (await card('Remote plan').locator('.wp-board-project').evaluate(colour)), true, 'mini: in its own colour')
+  await becomes(() => card('Local mini').locator('.wp-board-host').count(), 0)
   // the path a column beside `mini:`: where it folds, it folds under itself
   const [hostBox, pathBox] = await Promise.all([host.boundingBox(), card('Remote plan').locator('.wp-board-path').boundingBox()])
   assert.ok(pathBox!.x > hostBox!.x + hostBox!.width, `the path right of mini: ${JSON.stringify({ hostBox, pathBox })}`)
