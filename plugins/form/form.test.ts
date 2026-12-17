@@ -7,6 +7,8 @@ import { formDetails, renderMarkdown } from '../../src/pages/markdown.ts'
 const blocks = {
   ...(form().blocks as Record<string, any>),
   ...(iframe().blocks as Record<string, any>),
+  // a project's own block drawing its own submit buttons (the processor pad's card)
+  card: { html: () => '<div class="card"><button name="action" value="admit">Admit</button><button name="action" value="reject">Reject</button></div>' },
 }
 const resolve = (name: string) =>
   blocks[name]
@@ -25,6 +27,12 @@ const resolve = (name: string) =>
       } as any)
     : null
 const render = (source: string) => renderMarkdown(source, { page: 'p', file: '', resolve })
+
+test("form: a block that draws its own submit buttons gets no Send button besides", async () => {
+  const { html } = await render(`:::form[Submission]{name=s chat=false}\n::card\n:::\n`)
+  assert.doesNotMatch(html, />Send<\/button>/)
+  assert.match(html, /<button class="wp-primary" name="action" value="admit">Admit<\/button>/, 'the first is the primary one')
+})
 
 test("form: a button written in a sketch is the sketch's text, so the form still has its Send button", async () => {
   const { html } = await render(

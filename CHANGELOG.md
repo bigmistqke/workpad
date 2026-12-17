@@ -38,6 +38,9 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents and plugins
 
+- **A block that draws its own submit buttons gets no Send button besides:** inside a `:::form`, a
+  plugin's block with `<button name="action">` buttons (Admit / Reject / Hold) is the form's way
+  to answer, so the form no longer adds its own Send under it.
 - **Connecting to a workpad server works again on Node 26:** since 0.28.1, any `fetch` before
   `api.connect` (a health check) made the name lookup fail, so it said "no workpad server answers
   … its name has no address", even for 127.0.0.1. A mail bridge on Node 26 failed every round.

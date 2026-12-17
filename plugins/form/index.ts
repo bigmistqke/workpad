@@ -192,6 +192,9 @@ const form: Block = {
     const inputs = inputsOf(c.children as Node[])
     markExplained(c.children as Node[])
     const choices = [...new Set(inputs.filter(i => CHOICES.has(i.name) && i.attrs.name).map(i => i.attrs.name))]
+    // a `:button` of its own, or a block in it that draws its own submit buttons (`name="action"`,
+    // as a project's plugin may): then no Send besides. A sketch's buttons are its text (escaped)
+    const drawsButton = (body: string) => /<button\b[^>]*\bname="action"/.test(body)
     const hasButton = inputs.some(i => i.name === 'button')
     // its chats: those written in it, and its own at its foot unless it placed it (or has none)
     const noChat = !!c.chat || c.attrs.chat === 'false'
@@ -242,7 +245,7 @@ const form: Block = {
             ><span class="wp-window-name">${title}</span><span class="wp-form-marks">${badges && raw(badges)}<span class="wp-window-state wp-form-state"></span></span>
           </summary>
           <div class="wp-window-body wp-form-body">
-            ${raw(body)}${!hasButton && html`<p><button class="wp-primary">Send</button></p>`}
+            ${raw(body)}${!hasButton && !drawsButton(body) && html`<p><button class="wp-primary">Send</button></p>`}
           </div>
         </details>
         ${thread}
