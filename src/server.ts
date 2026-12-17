@@ -109,6 +109,7 @@ const WATCH_BY_FOLDER = process.env.WORKPAD_WATCH
   : process.platform !== 'darwin' && process.platform !== 'win32'
 import { headingIn } from './pages/render.ts'
 import { isWorkpadFile, workpadFile } from './pages/theme.ts'
+import { SANDBOX_PATH, SANDBOX_POLICY, keptDocument } from './pages/sandbox.ts'
 import { createRegistry, follows } from './listeners.ts'
 import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
@@ -1847,6 +1848,20 @@ export function createServer(
       // since a sandboxed frame asks from no origin and sends no cookie
       if (p.startsWith('/_/') && isWorkpadFile(p.slice(3)))
         return send(res, 200, workpadFile(p.slice(3))!, 'text/css; charset=utf-8')
+      // a block's document for a frame (a sketch), sandboxed by its own policy wherever it is opened;
+      // no token, as for a page: the frame's request is the page's, its own requests from no origin
+      const sandboxed = SANDBOX_PATH.exec(p)
+      if (sandboxed) {
+        const doc = keptDocument(sandboxed[1]!)
+        if (doc == null) return send(res, 404, 'This sketch is no longer kept: reload its page.', 'text/plain')
+        res.writeHead(200, {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+          'content-security-policy': SANDBOX_POLICY,
+          'x-content-type-options': 'nosniff',
+        })
+        return void res.end(doc)
+      }
       if (p === '/api/wp/health')
         return sendJson(res, 200, { ok: true, dir: project.dir, pid: process.pid, version: VERSION, base })
       if (auth.handle(req, res, p, q)) return

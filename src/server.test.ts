@@ -1208,3 +1208,16 @@ test('a change made just as the server adds a watch is not lost', async () => {
     )
   }
 })
+
+test("a sketch's document is served at its own address, sandboxed by its own policy, with no token", async () => {
+  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'sketched.md'), '# Sketched\n\n:::iframe\n<script>document.title = "x"</script>\n:::\n')
+  const html = (await (await fetch(`${base}/api/wp/render?page=sketched`)).json()).html as string
+  const src = /<iframe src="(\/_\/sandbox\/[0-9a-f]+\.html)" sandbox="allow-scripts allow-popups allow-forms"/.exec(html)?.[1]
+  assert.ok(src, html)
+  const res = await fetch(`${base}${src}`)
+  assert.equal(res.status, 200)
+  assert.equal(res.headers.get('content-security-policy'), 'sandbox allow-scripts allow-popups allow-forms')
+  assert.match(res.headers.get('content-type')!, /^text\/html/)
+  assert.match(await res.text(), /^<!doctype html><base href="\/"><meta charset="utf-8">\n<script>document.title = "x"<\/script>/)
+  assert.equal((await fetch(`${base}/_/sandbox/${'0'.repeat(32)}.html`)).status, 404, 'one not kept')
+})

@@ -16,6 +16,7 @@ import { anchorsOf, nearest, slugText } from '../anchors.ts'
 import { agentMessagesIn, isQuestionName } from '../status.ts'
 import type { ResolvedBlock } from './blocks.ts'
 import { isWorkpadFile } from './theme.ts'
+import { serveSandboxed } from './sandbox.ts'
 import type { Plugin, TextLink, WpEvent } from '../define.ts'
 
 export { parseMarkdown, titleText, type MdNode }
@@ -745,6 +746,8 @@ export interface RenderOptions {
   linkFor?: LinkFor
   /** BaseContext.workpadUrl: the address of `@workpad/<name>`; without it, `/_/<name>` for a file workpad has */
   workpadUrl?: (name: string) => string | null
+  /** BaseContext.sandboxUrl; without it, the server's (src/pages/sandbox.ts), under no base */
+  sandboxUrl?: (doc: string) => string
   /** the plugins' text links (`#12` → an issue), applied to plain text */
   textLinks?: TextLink[]
   /**
@@ -813,7 +816,7 @@ export interface Island {
  */
 export async function renderMarkdown(
   source: string | MdNode,
-  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat, prefix, workpadUrl, versions }: RenderOptions,
+  { page, file, resolve, code = null, alert = null, linkFor, textLinks = [], message = false, composers, chat, prefix, workpadUrl, sandboxUrl, versions }: RenderOptions,
 ) {
   let nextId = 0
   const islands: Record<string, Island> = {}
@@ -1061,6 +1064,7 @@ plugin "${name}" failed to compose around block "${block.name}": ${(err as Error
     inline,
     fileUrl,
     workpadUrl: (name: string) => (workpadUrl ? workpadUrl(name) : isWorkpadFile(name) ? `/_/${name}` : null),
+    sandboxUrl: (doc: string) => (sandboxUrl ? sandboxUrl(doc) : serveSandboxed(doc, page)),
     anchor,
     chat: inChat,
     problem,

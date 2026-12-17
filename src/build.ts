@@ -12,6 +12,7 @@ import { toPath, type LoadedConfig } from './loader.ts'
 import { PACKAGE_DIR } from './package.ts'
 import { pageSource, within } from './site.ts'
 import { workpadFile } from './pages/theme.ts'
+import { documentId, withBase } from './pages/sandbox.ts'
 
 const ENGINE_DIR = PACKAGE_DIR
 const TYPESCRIPT = /\.m?ts$/i
@@ -129,6 +130,21 @@ export async function build(
     }
     return dest
   }
+  /**
+   * a block's document for a frame (a sketch: BaseContext.sandboxUrl), written once under
+   * _/sandbox/, its relative addresses resolving from the folder of the page it is on (`pageDir`)
+   */
+  function writeSandboxed(doc: string, pageDir: string): string {
+    const dir = path.join(outDir, '_', 'sandbox')
+    const href = path.relative(dir, pageDir).split(path.sep).map(encodeURIComponent).join('/')
+    const full = withBase(doc, href ? `${href}/` : './')
+    const dest = path.join(dir, `${documentId(full)}.html`)
+    if (!fs.existsSync(dest)) {
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(dest, full)
+    }
+    return dest
+  }
   /** a file beside the pages (an image), copied to its place below the site */
   function copyBeside(file: string): string | null {
     if (!within(file, base)) return null
@@ -188,6 +204,7 @@ export async function build(
       asset: assetHere,
       urlFor,
       workpadUrl: (name: string) => relTo(writeWorkpadFile(name)),
+      sandboxUrl: (doc: string) => relTo(writeSandboxed(doc, here)),
       live: false,
       skip,
     }

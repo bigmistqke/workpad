@@ -17,6 +17,7 @@ import { CHAT_ICON, INBOX_ICON, LATE_ICON, QUESTION_ICON, SEARCH_ICON, awaitingL
 import type { BlockGroup, FirstAnchors, IndexPage, Plugin, RemoteState, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
 import { isWorkpadFile } from './theme.ts'
+import { serveSandboxed } from './sandbox.ts'
 import {
   ACTIVE_FOR,
   byLabel,
@@ -840,6 +841,7 @@ export function createAgentMessageRender(
       alert: alert?.name ?? null,
       linkFor: ctx.urlFor,
       workpadUrl: workpadUrlOf(ctx),
+      sandboxUrl: sandboxUrlOf(ctx, where.page),
       textLinks: textLinks(ctx.project.dir),
       composers,
       chat: { name: where.chat, first: where.first, prefix: where.prefix },
@@ -868,6 +870,7 @@ export function createBlocksRender(
       alert: alert?.name ?? null,
       linkFor: ctx.urlFor,
       workpadUrl: workpadUrlOf(ctx),
+      sandboxUrl: sandboxUrlOf(ctx, where.page),
       textLinks: textLinks(ctx.project.dir),
       composers,
       prefix: where.prefix,
@@ -925,6 +928,10 @@ export function createMessageRender(
   }
 }
 
+/** Where a block's document for a frame is (BaseContext.sandboxUrl): the server's, kept under its base, or the build's file. */
+const sandboxUrlOf = (ctx: RenderContext, page: string) => (doc: string) =>
+  ctx.sandboxUrl ? ctx.sandboxUrl(doc, page) : serveSandboxed(doc, page, ctx.base ?? '')
+
 /** Where a page loads `@workpad/<name>` from (BaseContext.workpadUrl): the server's `/_/<name>` under its base, or the build's copy. */
 const workpadUrlOf =
   (ctx: RenderContext) =>
@@ -977,6 +984,7 @@ export function createRender(
       alert: alert?.name ?? null,
       linkFor: ctx.urlFor,
       workpadUrl: workpadUrlOf(ctx),
+      sandboxUrl: sandboxUrlOf(ctx, page),
       textLinks: textLinks(ctx.project.dir),
       // a build leaves out a skipped plugin's composing too: the block as it is
       composers: skip
@@ -1082,6 +1090,7 @@ export function createRender(
           code,
           linkFor: ctx.urlFor,
           workpadUrl: workpadUrlOf(ctx),
+      sandboxUrl: sandboxUrlOf(ctx, page.id),
         })
         const view = html`<h1 class="wp-code-title wp-wide">${page.id.slice(2)}</h1>
           <div class="wp-code wp-wide">${raw(out.html)}</div>`

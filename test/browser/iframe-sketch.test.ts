@@ -1,5 +1,6 @@
 // A sketch: `:::iframe` around HTML, in a frame of its own: the browser's parts work in it (a
-// popover), the sandbox keeps it from the page, it looks like the page when it links
+// popover), the sandbox keeps it from the page (its document, its cookies), also opened on its own,
+// its scripts run under the page's policy, it looks like the page when it links
 // @workpad/theme.css (and is a blank document when it doesn't), on a server of its own and under a
 // shared server's base, and editing it updates the frame. With WORKPAD_SHOTS set, screenshots of it,
 // light and dark, go in that folder.
@@ -32,11 +33,14 @@ ${link}
   <p id="text">${text}</p>
 </div>
 <div id="menu" popover>Mute · Close</div>
-<output id="reach"></output>
+<output id="reach"></output> <output id="cookie"></output> <output id="origin"></output>
 <script>
-  let reach
+  let reach, cookie
   try { reach = 'read ' + parent.document.title } catch (e) { reach = 'blocked' }
+  try { cookie = 'read ' + document.cookie } catch (e) { cookie = 'blocked' }
   document.getElementById('reach').textContent = reach
+  document.getElementById('cookie').textContent = cookie
+  document.getElementById('origin').textContent = origin
 </script>
 :::
 `
@@ -73,18 +77,27 @@ test(
       'Chat dock',
       'in a window, its label the title',
     )
-    await becomes(
-      async () => /href="\/_\/theme\.css"/.test(String(await page.locator('[data-wp-sketch] iframe').getAttribute('srcdoc'))),
-      true,
-    )
+    await becomes(() => frame.locator('link[rel=stylesheet]').getAttribute('href'), '/_/theme.css')
 
-    // the sandbox: no origin of the page's, so its document is out of reach
+    // the sandbox: no origin of the page's, so its document and its cookies are out of reach; its
+    // inline script ran, though the page's own policy runs none
     await until('the sketch tried', async () => (await frame.locator('#reach').textContent()) || null)
     await becomes(frame.locator('#reach'), 'blocked')
+    await becomes(frame.locator('#cookie'), 'blocked')
+    await becomes(frame.locator('#origin'), 'null')
     await becomes(
       () => page.locator('[data-wp-sketch] iframe').getAttribute('sandbox'),
       'allow-scripts allow-popups allow-forms',
     )
+    // opened on its own, at its address: sandboxed all the same, by its own policy
+    const src = await page.locator('[data-wp-sketch] iframe').getAttribute('src')
+    assert.match(String(src), /^\/_\/sandbox\/[0-9a-f]+\.html$/)
+    const alone = await newPage()
+    await alone.goto(new URL(src!, page.url()).href)
+    await until('the sketch alone tried', async () => (await alone.locator('#cookie').textContent()) || null)
+    await becomes(alone.locator('#cookie'), 'blocked')
+    await becomes(alone.locator('#origin'), 'null')
+    await alone.close()
 
     // the browser's own parts: a popover opens from its button
     await frame.locator('#more').click()
@@ -168,11 +181,13 @@ test(
     await page.goto(origin + href)
     await page.frameLocator('[data-wp-sketch] iframe').locator('#text').waitFor()
     await becomes(
-      async () =>
-        new RegExp(`href="${base}/_/theme\\.css"`).test(
-          String(await page.locator('[data-wp-sketch] iframe').getAttribute('srcdoc')),
-        ),
+      () => page.frameLocator('[data-wp-sketch] iframe').locator('link[rel=stylesheet]').getAttribute('href'),
+      `${base}/_/theme.css`,
+    )
+    await becomes(
+      async () => String(await page.locator('[data-wp-sketch] iframe').getAttribute('src')).startsWith(`${base}/_/sandbox/`),
       true,
+      'at an address under the base',
     )
     await until('the theme loads under the base', async () => (await inside(page)).bg === LIGHT || null)
     assert.deepEqual(errors, [])

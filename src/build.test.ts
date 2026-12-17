@@ -173,13 +173,17 @@ test("build: what plugins put in their slots is there, asked with no request; no
   assert.doesNotMatch(guide, /name="gone"/)
 })
 
-test("build: a sketch's @workpad/theme.css is written under _/, linked relative from each page", async () => {
+test("build: a sketch is a file under _/sandbox/, its @workpad/theme.css and its relative addresses resolving from its page", async () => {
   const { dir, server, read } = docsProject()
   const sketch = ':::iframe[A sketch]\n<link rel="stylesheet" href="@workpad/theme.css">\n<p>hi</p>\n:::\n'
   fs.writeFileSync(path.join(dir, 'docs/README.md'), `# Top\n\n${sketch}`)
   fs.writeFileSync(path.join(dir, 'docs/api/forms.md'), `# Deeper\n\n${sketch}`)
   await server.build({ pages: ['docs/README.md', 'docs/api/forms.md'], out: 'site' })
   assert.match(read('site/_/theme.css'), /--bg: light-dark\(/)
-  assert.match(read('site/index.html'), /srcdoc="[^"]*href=&quot;_\/theme\.css&quot;/)
-  assert.match(read('site/api/forms.html'), /srcdoc="[^"]*href=&quot;\.\.\/_\/theme\.css&quot;/)
+  // each page's frame at its sketch's file, the file with the page's folder as its base
+  const top = /<iframe src="(_\/sandbox\/[0-9a-f]+\.html)" sandbox=/.exec(read('site/index.html'))?.[1]
+  const deeper = /<iframe src="\.\.\/(_\/sandbox\/[0-9a-f]+\.html)" sandbox=/.exec(read('site/api/forms.html'))?.[1]
+  assert.ok(top && deeper, 'a frame at a file of its own')
+  assert.match(read(`site/${top}`), /^<!doctype html><base href="\.\.\/\.\.\/">.*href="_\/theme\.css"/s)
+  assert.match(read(`site/${deeper}`), /^<!doctype html><base href="\.\.\/\.\.\/api\/">.*href="\.\.\/_\/theme\.css"/s)
 })

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import iframe, { HEIGHT_SCRIPT, safeSrc, sketchDocument, workpadRefs } from './index.ts'
 import { rootRule, themeCss } from '../../src/pages/theme.ts'
 import { renderMarkdown } from '../../src/pages/markdown.ts'
+import { keptDocument } from '../../src/pages/sandbox.ts'
 
 test('iframe: a src is a web URL or a path, never a script', () => {
   for (const ok of [
@@ -37,8 +38,8 @@ test("iframe: a height written is the frame's; without one it fits what it shows
   // a sketch is composed in a window unless it says compose=""; one that fits says its height
   assert.match(await frame(':::iframe{height=300}\n<p>x</p>\n:::\n'), /data-wp-fit>/)
   assert.match(await frame(':::iframe{height=300 compose=""}\n<p>x</p>\n:::\n'), /style="height: 300px"/)
-  assert.ok(srcdoc((await render(':::iframe\n<p>x</p>\n:::\n')).html).endsWith(`\n${HEIGHT_SCRIPT}`))
-  assert.doesNotMatch(srcdoc((await render(':::iframe{height=300 compose=""}\n<p>x</p>\n:::\n')).html), /<script>/)
+  assert.ok(sketch((await render(':::iframe\n<p>x</p>\n:::\n')).html).endsWith(`\n${HEIGHT_SCRIPT}`))
+  assert.doesNotMatch(sketch((await render(':::iframe{height=300 compose=""}\n<p>x</p>\n:::\n')).html), /<script>/)
 })
 
 // ---- a sketch: `:::iframe` around HTML ----
@@ -63,37 +64,47 @@ const resolve = (name: string) =>
 const render = (source: string, workpadUrl?: (name: string) => string | null) =>
   renderMarkdown(source, { page: 'p', file: '', resolve, workpadUrl })
 
-/** The srcdoc of the first frame, unescaped as the browser reads the attribute. */
-function srcdoc(out: string): string {
-  const m = /<iframe\s+srcdoc="([^"]*)"\s+sandbox="([^"]*)"\s+title="([^"]*)"\s*><\/iframe>/.exec(out)
+/**
+ * The document of the first sketch's frame, as the server serves it at the frame's address, less
+ * the `<base>` put first in it (the page's folder: `/` for page `p`).
+ */
+function sketch(out: string): string {
+  const m = /<iframe src="\/_\/sandbox\/([0-9a-f]+)\.html" sandbox="([^"]*)" title="([^"]*)"><\/iframe>/.exec(out)
   assert.ok(m, `a sketch's frame in ${out}`)
-  return m[1]!
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
+  const doc = keptDocument(m[1]!)
+  assert.ok(doc != null, 'kept, to be served')
+  return doc.replace('<base href="/">', '')
 }
 
-test('iframe: a sketch is the HTML in the container as written, escaped into srcdoc, sandboxed without the origin', async () => {
+test('iframe: a sketch is the HTML in the container as written, at an address of its own, sandboxed without the origin', async () => {
   const body = `<div class="dock" title='a "quoted" & <b>'>\n\n  <p>10:30 &amp; *not markdown*</p>\n\n</div>\n<script>document.title = "x < y"</script>`
   const { html, problems } = await render(`:::iframe[Chat dock]{height=300}\n${body}\n:::\n`)
   assert.deepEqual(problems, [])
-  assert.doesNotMatch(/srcdoc="([^"]*)"/.exec(html)![1]!, /[<>]/, 'nothing in the attribute unescaped')
-  const doc = srcdoc(html)
+  const doc = sketch(html)
   assert.ok(doc.includes(body), 'the HTML exactly as written: not read as markdown')
+  assert.doesNotMatch(html, /srcdoc/, "not in the page, whose policy runs no inline script")
   assert.match(html, /sandbox="allow-scripts allow-popups allow-forms"/)
   assert.doesNotMatch(html, /allow-same-origin/)
   assert.match(html, /title="Chat dock"/)
   assert.match(html, /data-wp-sketch/)
 })
 
+test("iframe: a sketch's relative addresses resolve from its page's folder, as in the page", async () => {
+  const at = async (page: string) => {
+    const { html } = await renderMarkdown(':::iframe{height=300 compose=""}\n<img src="shot.png">\n:::\n', { page, file: '', resolve })
+    return keptDocument(/\/_\/sandbox\/([0-9a-f]+)\.html/.exec(html)![1]!)!
+  }
+  assert.equal(await at('p'), '<!doctype html><base href="/"><meta charset="utf-8">\n<img src="shot.png">')
+  assert.ok((await at('design/a b')).includes('<base href="/design/">'))
+  assert.ok((await at('-/docs/guide.md')).includes('<base href="/-/docs/">'))
+})
+
 test('iframe: a fragment gets a doctype and its charset, and nothing else; a whole document stays as written', async () => {
   // (with a height of its own: one without ends with the script that says its height)
-  const doc = srcdoc((await render(':::iframe{height=300 compose=""}\n<button popovertarget="m">Menu</button>\n:::\n')).html)
+  const doc = sketch((await render(':::iframe{height=300 compose=""}\n<button popovertarget="m">Menu</button>\n:::\n')).html)
   assert.equal(doc, '<!doctype html><meta charset="utf-8">\n<button popovertarget="m">Menu</button>')
   const whole = '<!-- a sketch -->\n<!DOCTYPE html>\n<html lang="en"><head></head><body>x</body></html>'
-  assert.equal(srcdoc((await render(`:::iframe{height=300 compose=""}\n${whole}\n:::\n`)).html), whole)
+  assert.equal(sketch((await render(`:::iframe{height=300 compose=""}\n${whole}\n:::\n`)).html), whole)
   assert.equal(sketchDocument('<html><body>y</body></html>'), '<html><body>y</body></html>')
 })
 
@@ -104,7 +115,7 @@ test("iframe: @workpad/ in an href or src points at workpad's file, the project'
     ['theme.css', 'base.css'].includes(name) ? `/rg/develop/_/${name}` : null,
   )
   assert.deepEqual(problems, [])
-  const doc = srcdoc(html)
+  const doc = sketch(html)
   assert.ok(doc.includes('<link rel="stylesheet" href="/rg/develop/_/theme.css">'), doc)
   assert.ok(
     doc.includes(`<link rel=stylesheet href='/rg/develop/_/base.css?v=1'>`),
@@ -113,7 +124,7 @@ test("iframe: @workpad/ in an href or src points at workpad's file, the project'
   assert.ok(doc.includes('<img alt="x" src="/rg/develop/_/theme.css">'), 'a bare value, quoted')
   // a server of its own: /_/
   assert.ok(
-    srcdoc((await render(`:::iframe\n<link href="@workpad/theme.css">\n:::\n`)).html).includes('href="/_/theme.css"'),
+    sketch((await render(`:::iframe\n<link href="@workpad/theme.css">\n:::\n`)).html).includes('href="/_/theme.css"'),
   )
 })
 
@@ -143,7 +154,7 @@ test('iframe: workpad check flags an @workpad/ file workpad has not, and leaves 
   assert.deepEqual(problems, [
     '`@workpad/theme.cs` in `:::iframe`: workpad has no such file, only `@workpad/theme.css` and `@workpad/base.css`',
   ])
-  assert.ok(srcdoc(html).includes('href="@workpad/theme.cs"'))
+  assert.ok(sketch(html).includes('href="@workpad/theme.cs"'))
 })
 
 test("iframe: theme.css is base.css's variables, light and dark, and the page on html and body", () => {
@@ -172,9 +183,9 @@ test("iframe: theme.css is base.css's variables, light and dark, and the page on
 })
 
 test("iframe: a sketch in a list item loses the item's indent; a line of colons in it needs more colons outside", async () => {
-  const doc = srcdoc((await render('- a\n\n  :::iframe\n  <p>one</p>\n\n  <p>two</p>\n  :::\n')).html)
+  const doc = sketch((await render('- a\n\n  :::iframe\n  <p>one</p>\n\n  <p>two</p>\n  :::\n')).html)
   assert.ok(doc.includes('\n<p>one</p>\n\n<p>two</p>\n'), doc)
-  const four = srcdoc((await render('::::iframe\n<pre>\n:::\n</pre>\n::::\n')).html)
+  const four = sketch((await render('::::iframe\n<pre>\n:::\n</pre>\n::::\n')).html)
   assert.ok(four.includes('<pre>\n:::\n</pre>'), 'a ::: line inside a ::::iframe is its content')
 })
 

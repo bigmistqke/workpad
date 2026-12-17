@@ -4,8 +4,8 @@
 // page can look into (same origin, not sandboxed) says itself, its document's address and what it
 // loaded since (its resource timing), and reloads where it is; one it can't, its `src` and the
 // files in that one's folder and below, and it is pointed at its `src` again. A frame of another
-// origin (a deployed site, a dev server on another port) is left be, and so is a sketch (srcdoc),
-// which its page's own update renders again.
+// origin (a deployed site, a dev server on another port) is left be, and so is a sketch
+// (data-wp-sketch), which its page's own update renders again at a new address.
 //
 // A frame without a `height` (data-wp-fit, index.ts) is as tall as what it shows: a page the page
 // can look into it measures itself, as it changes (a ResizeObserver in the frame's document); a
@@ -98,7 +98,7 @@ const mount: PluginMount = () => {
   // a sketch that loaded before this listened is asked again; a page of this origin is watched
   const measure = (frame: HTMLIFrameElement) => {
     if (!frame.parentElement?.hasAttribute('data-wp-fit')) return
-    if (frame.hasAttribute('srcdoc')) frame.contentWindow?.postMessage(MEASURE_MESSAGE, '*')
+    if (frame.parentElement.hasAttribute('data-wp-sketch')) frame.contentWindow?.postMessage(MEASURE_MESSAGE, '*')
     else watch(frame)
   }
   // each time one loads (load doesn't bubble: caught on the way down)
@@ -118,7 +118,7 @@ const mount: PluginMount = () => {
       if (p) changed.add(p)
     }
     if (!changed.size) return
-    for (const frame of document.querySelectorAll<HTMLIFrameElement>('.wp-iframe-frame > iframe[src]')) {
+    for (const frame of document.querySelectorAll<HTMLIFrameElement>('.wp-iframe-frame:not([data-wp-sketch]) > iframe[src]')) {
       const src = pathOf(frame.getAttribute('src')!)
       if (src != null && shows(frame, src, changed)) reload(frame)
     }

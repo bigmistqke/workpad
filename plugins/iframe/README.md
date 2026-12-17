@@ -71,10 +71,15 @@ its own.
   `:` and indentation are yours. A fragment gets a doctype; a whole
   document (`<!doctype html>`, `<html>`) is used as it is.
 - **It is sandboxed** (`allow-scripts allow-popups allow-forms`, never the
-  page's origin): scripts, popovers, forms and `<dialog>` work, but the
-  sketch can't reach the page, its cookies or workpad's API. Use the
-  browser's own parts (`popover`, `<details>`, `<dialog>`, `:has()`) before
-  a script.
+  page's origin): scripts (inline ones too), popovers, forms and `<dialog>`
+  work, but the sketch can't reach the page, its cookies or workpad's API,
+  nor another project. The frame loads it from an address of its own
+  (`/_/sandbox/…`), sandboxed there too, so opened on its own it is no
+  less boxed in. Its relative addresses (`shot.png`) resolve from the
+  page's folder, as in the page. Use the browser's own parts (`popover`,
+  `<details>`, `<dialog>`, `:has()`) before a script.
+- **The only place HTML runs.** Raw HTML anywhere else on a page, or in a
+  message, shows as the text it is; a sketch is where to write it.
 - **Editing it** updates the frame (it loads again).
 - **A line of only colons** (`:::`) in the HTML ends the container: give
   the container more colons than any such line (`::::iframe` … `::::`). No

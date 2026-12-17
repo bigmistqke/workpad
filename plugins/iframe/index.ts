@@ -5,8 +5,11 @@
 // label, open on its own, fill the browser window.
 //
 // Or a sketch: `:::iframe[label]{height}` around HTML, taken as written (DirectiveContext.source),
-// shown as the frame's `srcdoc`, in a window unless it says otherwise. Sandboxed without the page's
-// origin, so it can't reach the page or its API. Nothing is put in it but, without a `height`, a
+// in a window unless it says otherwise. The frame loads it from an address of its own
+// (BaseContext.sandboxUrl), sandboxed there and here without the page's origin, so it can't reach
+// the page, its cookies or its API. Not as the frame's `srcdoc`: that takes on the page's own
+// policy, which runs no inline script, so a sketch's scripts wouldn't run. Its relative addresses
+// resolve from the page's folder, as in a `srcdoc`. Nothing is put in it but, without a `height`, a
 // script at its end that says its height (HEIGHT_SCRIPT). For the page's look it links
 // `@workpad/theme.css` itself (or `@workpad/base.css`), which this block points at where this page
 // loads them from (BaseContext.workpadUrl: the server's `/_/theme.css` under its base, a build's
@@ -130,12 +133,9 @@ function sketch(ctx: DirectiveContext) {
     ctx.problem(
       `\`@workpad/${name}\` in \`:::iframe\`: workpad has no such file, only \`@workpad/theme.css\` and \`@workpad/base.css\``,
     )
+  const doc = sketchDocument(workpadRefs(ctx.source ?? '', ctx.workpadUrl, missing), fits(ctx))
   return html`<div class="wp-iframe-frame${frameWide(ctx)}" data-wp-sketch${frameSize(ctx)}>
-    <iframe
-      srcdoc="${sketchDocument(workpadRefs(ctx.source ?? '', ctx.workpadUrl, missing), fits(ctx))}"
-      sandbox="${SANDBOX}"
-      title="${title}"
-    ></iframe>
+    <iframe src="${ctx.sandboxUrl(doc)}" sandbox="${SANDBOX}" title="${title}"></iframe>
   </div>`
 }
 
