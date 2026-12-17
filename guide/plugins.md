@@ -91,7 +91,11 @@ line sets or the `x-workpad-token` header, and the server refuses a request
 without it before the route runs. One that any page of the reader's may ask,
 and that runs nothing (the chat's message, a picture pasted into it), says
 `auth: false`. `route({ description, auth }, fn)` sets both; a
-`description` is what `workpad docs` says of the route.
+`description` is what `workpad docs` says of the route. Such a route, asked
+with any method but GET, HEAD and OPTIONS, is refused when a page of another
+origin sends it (its `Origin`, or the browser's `Sec-Fetch-Site`), and when
+its body isn't `application/json` (a `raw` route checks its own type): any
+site open in the reader's browser could send a form there.
 
 `json({ description, auth, body, query, raw }, fn)` makes a route that takes
 and answers JSON. The query's and the body's fields are checked against

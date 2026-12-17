@@ -339,8 +339,9 @@ config only says what the server serves, and so what boxes it may be given
 - **Versions.** The shared server records its version in `server.json` in
   its state folder and says it at `/api/wp/health` and on the overview. `serve`
   from a newer workpad takes it over: it posts its version to
-  `/api/wp/shutdown`, which the server accepts only from a newer version and not
-  from a page (no `Origin`), waits for it to go (else ends its process, for
+  `/api/wp/shutdown`, which the server accepts only from a newer version, not
+  from a page (no `Origin`), and with the token in its state folder
+  (`overview/.workpad/token`, the user's alone), waits for it to go (else ends its process, for
   one from before that route), and listens in its place. A command from a
   newer workpad uses an older server and says to restart it; nothing older
   replaces a newer one. A workpad from before entries knows nothing of the
