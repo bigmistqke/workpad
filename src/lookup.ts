@@ -9,8 +9,11 @@
 // Node's fetch takes its connections from undici's global dispatcher, which this replaces with one
 // of the same kind that looks names up here (`connect.lookup`, given to net.connect and
 // tls.connect: TLS still checks the certificate against the name). Node doesn't export that kind
-// (undici's Agent); it is taken from the dispatcher Node made. The listens' http.get takes `lookup`
-// itself.
+// (undici's Agent); it is taken from the dispatcher Node made. Node 26 keeps that Agent under
+// `undici.globalDispatcher.2` and, under `.1`, a wrapper of it for older undici code, whose
+// constructor takes a dispatcher, not options: there the new Agent goes under `.2` and a new
+// wrapper of it under `.1`, as undici's own setGlobalDispatcher does. The listens' http.get takes
+// `lookup` itself.
 import dns from 'node:dns'
 import dc from 'node:diagnostics_channel'
 import net from 'node:net'
@@ -30,7 +33,31 @@ interface Name {
 const names = new Map<string, Name>()
 
 const GLOBAL_DISPATCHER = Symbol.for('undici.globalDispatcher.1')
+const GLOBAL_DISPATCHER_2 = Symbol.for('undici.globalDispatcher.2')
 let installed = false
+
+type Made = new (arg: object) => object
+
+/**
+ * Put a dispatcher that connects with `connect` in place of the one fetch uses, in `g` (globalThis):
+ * under `.2` and a wrapper of it under `.1` where there is a `.2` (Node 26), else under `.1`.
+ * False when there is none to take the kind from.
+ */
+export function replaceDispatcher(g: Record<symbol, unknown>, connect: object): boolean {
+  const kind = (key: symbol) => (g[key] as { constructor: Made } | undefined)?.constructor
+  const Agent = kind(GLOBAL_DISPATCHER_2)
+  if (Agent) {
+    const agent = new Agent({ connect })
+    const Wrapper = kind(GLOBAL_DISPATCHER)
+    g[GLOBAL_DISPATCHER_2] = agent
+    if (Wrapper) g[GLOBAL_DISPATCHER] = new Wrapper(agent)
+    return true
+  }
+  const Old = kind(GLOBAL_DISPATCHER)
+  if (!Old) return false
+  g[GLOBAL_DISPATCHER] = new Old({ connect })
+  return true
+}
 
 /** fetch's connections, from now on, look names up here; a failed connection forgets its name. */
 function install() {
@@ -38,10 +65,12 @@ function install() {
   installed = true
   // reading the global loads Node's fetch, which makes the global dispatcher
   void Response
-  const g = globalThis as Record<symbol, unknown>
-  const Agent = (g[GLOBAL_DISPATCHER] as { constructor: new (options: object) => unknown } | undefined)?.constructor
-  if (!Agent) return
-  g[GLOBAL_DISPATCHER] = new Agent({ connect: { lookup } })
+  // a Node whose dispatcher can't be replaced looks names up as it does: slower, but it connects
+  try {
+    if (!replaceDispatcher(globalThis as Record<symbol, unknown>, { lookup })) return
+  } catch {
+    return
+  }
   dc.subscribe('undici:client:connectError', message =>
     forget((message as { connectParams: { hostname: string } }).connectParams.hostname),
   )

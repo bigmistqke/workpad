@@ -2,6 +2,14 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## Unreleased
+
+### For agents and plugins
+
+- **Connecting to a workpad server works again on Node 26:** since 0.28.1, any `fetch` before
+  `api.connect` (a health check) made the name lookup fail, so it said "no workpad server answers
+  … its name has no address", even for 127.0.0.1. A mail bridge on Node 26 failed every round.
+
 ## 0.28.2
 
 ### For readers
