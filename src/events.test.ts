@@ -139,7 +139,8 @@ test('handled: acknowledged, or the agent replied after it, in its chat (for a f
   const other = at({ chat: 'elsewhere', text: '?' })
   // a form in a message in the chat `talk`: that chat is its chat
   const inMessage = at({ x: 'Sure' }, 'talk/more')
-  // after them: in the form's chat, in the same chat, in the thread
+  // the agent received them; after that it replies in the form's chat, in the same chat, in the thread
+  for (const e of [form, question, comment, inThread, other, inMessage]) receive(log, e)
   at({ chat: 'pick', text: 'on it' }, 'chat:message', 'cli')
   at({ chat: 'talk', text: 'yes' }, 'chat:message', 'cli')
   at({ chat: `comment-${comment.id}`, text: 'fixed' }, 'chat:message', 'cli')

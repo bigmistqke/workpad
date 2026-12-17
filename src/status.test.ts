@@ -10,6 +10,7 @@ import {
   settleNested,
   settleOf,
   handledIds,
+  RECEIVED,
   heard,
   projectStatus,
   questionState,
@@ -383,9 +384,25 @@ test("handledIds: a chat's birth (chat:new, from the server) is no reply: it han
   assert.deepEqual([...handledIds([answer, birth])], [])
 })
 
+test('handledIds: a reply in a chat handles only the messages its writer received before it', () => {
+  // seen on the mini: the reader wrote a second before the agent's message, which never saw it
+  const reader: WpEvent = { ...event('mxrlf6np-08e1236ad22e', 'chat:message'), data: { chat: 'rex-access', text: "i'm not loving this name 'broker'" } }
+  const by = 'rg:vincent-laptop/sandbox-jobs'
+  const reply: WpEvent = { ...event('mxrlf7ns-4f5e85', 'chat:message', 'cli'), by, data: { chat: 'rex-access', text: 'done' } }
+  const receipt = (id: string, who: Partial<WpEvent>): WpEvent => ({ ...event(id, RECEIVED, 'cli'), ...who, data: { event: reader.id } })
+  assert.equal(handledIds([reader, reply]).has(reader.id), false, 'never received: still handed out')
+  assert.equal(handledIds([reader, receipt('r1', { by }), reply]).has(reader.id), true, 'received by the writer')
+  assert.equal(handledIds([reader, receipt('r1', { by: 'someone-else' }), reply]).has(reader.id), false, 'received by another agent')
+  assert.equal(handledIds([reader, reply, receipt('r1', { by })]).has(reader.id), false, 'received after the reply')
+  assert.equal(handledIds([reader, receipt('r1', { by: 'x', session: 's1' }), { ...reply, by: 'y', session: 's1' }]).has(reader.id), true, 'by its session')
+  // a later message of the writer's, once it has it, handles it
+  assert.equal(handledIds([reader, reply, receipt('r1', { by }), { ...reply, id: 'z2' }]).has(reader.id), true)
+})
+
 test("handledIds: a reply in a form's chat handles the reader's settle and reopen of it", () => {
   const replyIn = (id: string, chat: string): WpEvent => ({ ...event(id, 'chat:message', 'cli'), data: { chat, text: 'ok' } })
-  const done = handledIds([readerSettle('s1'), reopen('o1'), readerSettle('s2', 'other'), replyIn('r1', 'pick')])
+  const got = (id: string): WpEvent => ({ ...event(`got-${id}`, RECEIVED, 'cli'), data: { event: id } })
+  const done = handledIds([readerSettle('s1'), reopen('o1'), readerSettle('s2', 'other'), got('s1'), got('o1'), got('s2'), replyIn('r1', 'pick')])
   assert.deepEqual([...done].sort(), ['o1', 's1'])
 })
 
@@ -676,7 +693,7 @@ test("forAgent: a form's answer lands as an answer, the reader's chat message as
   // the agent's reply in the chat handles the message and ends the wait for a reply; `handled` the answer
   const replied = ev('m2', 'chat:message', '2026-12-07T10:02:00Z', { chat: 'talk', text: 'because' }, 'cli')
   const handled = ev('h1', 'workpad:handled', '2026-12-07T10:03:00Z', { event: 'a1' }, 'cli')
-  assert.deepEqual(status([answer, message, received('a1'), replied, handled]), [])
+  assert.deepEqual(status([answer, message, received('a1'), received('m1'), replied, handled]), [])
 })
 
 test('a form in a chat message is passed over once the reader writes in that chat after it: out of attention and the count, still open', () => {
@@ -781,7 +798,7 @@ test('a quiet chat message (a status line, a tool call) is no news and no reply:
   assert.deepEqual(answersFor(p).map(a => a.id), ['m1'])
   // the reply that follows ends the wait, and is unread as any
   const reply = ev('m3', 'chat:message', '2026-12-07T10:02:00Z', { chat: 'talk', text: 'because' }, 'cli')
-  const after = status([asked, tool, reply])
+  const after = status([asked, tool, ev('r1', 'workpad:received', '2026-12-07T10:01:30Z', { event: 'm1' }, 'cli'), reply])
   assert.deepEqual(after.forAgent, [])
   assert.deepEqual(after.unread.map(e => e.id), ['m3'])
   // a form's answer with a field named quiet is no quiet message

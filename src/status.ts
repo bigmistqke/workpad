@@ -23,6 +23,10 @@
 // naming it), or replied to it, after it:
 // an event of the agent's whose `replyTo` is the answer or the answer's own `replyTo` (a reply in
 // the same thread), or whose `chat` is the answer's chat or, for a form's answer, the form's name.
+// A reply by its chat handles only the answers that same agent (its `by` or its `session`) had
+// received before it: one the reader sent while the agent was writing, which it never saw, is
+// still handed out (a chat message names no message it answers, so the receipt is the only sign
+// of what its writer saw). One the agent read some other way, without a receipt, comes once more.
 // A received answer not handled is handed out again by the next wait on its page.
 // Whether an agent listens is told apart where it helps when something goes wrong: the toast after
 // a submit, and `workpad status` (`unheard`: open, and no wait or watch takes it).
@@ -517,18 +521,30 @@ export const takesUnfollowed = (events: WpEvent[], agent: string): boolean =>
  * The ids of the reader's events the agent handled: acknowledged (`workpad:handled`), or replied
  * to after them (see the top of this file). The log is gone through once: each of the reader's
  * events is filed under what a reply would name (its id, its thread, its chat, its form), and an
- * agent's event takes out all filed under what it names.
+ * agent's event takes out all filed under what it names; by its chat, only those its writer
+ * received before it.
  */
 export function handledIds(events: WpEvent[]): Set<string> {
   const done = new Set<string>()
   const filed = new Map<string, string[]>()
+  // who received each of the reader's events: the `by` and `session` of its receipts
+  const receivers = new Map<string, Set<string | null>>()
   const file = (key: string, id: string) => filed.set(key, [...(filed.get(key) ?? []), id])
-  const take = (key: string) => {
-    for (const id of filed.get(key) ?? []) done.add(id)
-    filed.delete(key)
+  const take = (key: string, seen: (id: string) => boolean = () => true) => {
+    const left = (filed.get(key) ?? []).filter(id => !(seen(id) && done.add(id)))
+    if (left.length) filed.set(key, left)
+    else filed.delete(key)
   }
   for (const e of events) {
     const d = (e.data ?? {}) as Record<string, unknown>
+    if (e.type === RECEIVED && !fromReader(e)) {
+      const id = String(d.event)
+      const who = receivers.get(id) ?? new Set()
+      who.add(e.by ?? null)
+      if (e.session) who.add(e.session)
+      receivers.set(id, who)
+      continue
+    }
     if (e.type === HANDLED) {
       if (!fromReader(e)) done.add(String(d.event))
       continue
@@ -555,7 +571,10 @@ export function handledIds(events: WpEvent[]): Set<string> {
     // a quiet message (a tool call, a status line) answers nothing
     if (isQuiet(e)) continue
     if (d.replyTo) take(`id:${d.replyTo}`)
-    if (typeof d.chat === 'string') take(`chat:${d.chat}`)
+    if (typeof d.chat === 'string') {
+      const me = [e.by ?? null, ...(e.session ? [e.session] : [])]
+      take(`chat:${d.chat}`, id => me.some(m => receivers.get(id)?.has(m)))
+    }
   }
   return done
 }

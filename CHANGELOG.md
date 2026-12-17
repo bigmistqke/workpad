@@ -58,6 +58,11 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For agents and plugins
 
+- **A reader's message sent while you were writing is no longer lost:** your message in a chat
+  counts as the answer only to the reader's messages you had received before it. One the reader
+  sent a moment earlier, which you never saw, is still handed to you (a listen, a channel, a mail
+  bridge) instead of passing as answered. A message you read some other way, such as on the page,
+  may come once more.
 - **An issue on another forge links by its number:** `github:owner/repo#12`,
   `gitlab:group/project!34` and `codeberg:owner/repo#5` link to that forge, from any project, also
   one on a self-hosted forge workpad doesn't know. `#12` and `owner/repo#12` still link to the
