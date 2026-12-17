@@ -113,7 +113,7 @@ import { SANDBOX_PATH, SANDBOX_POLICY, keptDocument } from './pages/sandbox.ts'
 import { createRegistry, follows } from './listeners.ts'
 import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
-import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pluginParts, type Render, type SetUp } from './document.ts'
+import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pagePolicy, pluginParts, type Render, type SetUp } from './document.ts'
 import { inside, isRepoId, labelsOf, pageOf, pageSource, servedSite, within } from './site.ts'
 import { watchGone } from './gone.ts'
 import type {
@@ -557,8 +557,11 @@ export function createServer(
     { token: auth.token, agent: null },
   )
 
-  /** A page as the server serves it: the render with what the plugins add, their failures among its notices. */
-  async function page(req: IncomingMessage, stored: StoredPage, rendered: Render): Promise<string> {
+  /**
+   * A page as the server serves it: the render with what the plugins add, their failures among its
+   * notices; and the Content-Security-Policy it is sent with (pagePolicy).
+   */
+  async function page(req: IncomingMessage, stored: StoredPage, rendered: Render): Promise<{ body: string; policy: string }> {
     const notices = [...rendered.notices]
     const parts = await pluginParts(await pluginHooks(), req, {
       asset,
@@ -568,7 +571,7 @@ export function createServer(
         notices.push(message)
       },
     })
-    return pageDocument(stored, { ...rendered, notices }, parts, {
+    const body = pageDocument(stored, { ...rendered, notices }, parts, {
       live: true,
       base,
       asset,
@@ -577,6 +580,7 @@ export function createServer(
       stamps: stamps(),
       project: project.dir,
     })
+    return { body, policy: pagePolicy(rendered, parts) }
   }
 
   /** The loaded config. Also applies its `files` setting to what is served and watched. */
@@ -1687,6 +1691,15 @@ export function createServer(
   }
   const sendJson = (res: ServerResponse, status: number, data: unknown) =>
     send(res, status, JSON.stringify(data), 'application/json')
+  /** A page, with its policy: scripts only from this server (pagePolicy). */
+  function sendPage(res: ServerResponse, status: number, { body, policy }: { body: string; policy: string }) {
+    res.writeHead(status, {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'content-security-policy': policy,
+    })
+    res.end(body)
+  }
   const sendFile = (res: ServerResponse, file: string) =>
     send(res, 200, fs.readFileSync(file), MIME[path.extname(file).toLowerCase()] || 'application/octet-stream')
 
@@ -1911,9 +1924,9 @@ export function createServer(
         const said = r.notFound.replace(/[\\`*_[\]{}()<>#!:|~&-]/g, '\\$&')
         const md = `# Not found\n\n${said}\n`
         const missing: PageSource = { kind: 'page', id, file: '', mtime: null, source: md, body: md, frontmatter: {} }
-        return send(res, 404, await page(req, missing, await render(missing)))
+        return sendPage(res, 404, await page(req, missing, await render(missing)))
       }
-      return send(res, 200, await page(req, r.page, await render(r.page)))
+      return sendPage(res, 200, await page(req, r.page, await render(r.page)))
     } catch (err) {
       console.error(err)
       send(res, 500, String((err as Error)?.stack || err), 'text/plain')

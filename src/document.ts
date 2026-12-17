@@ -3,6 +3,7 @@
 // starts from. Put together here once, for a page the server serves and for one `workpad build`
 // writes; what differs is told: how a file is addressed, whether the page is live, which plugins
 // are left out, where a failing plugin is said.
+import crypto from 'node:crypto'
 import path from 'node:path'
 import type { IncomingMessage } from 'node:http'
 import { html, raw, type Html } from './html.ts'
@@ -185,6 +186,35 @@ export interface Output {
 
 /** Each plugin's own element in a slot, with what it rendered there. */
 const slotted = (list: Slotted[]) => list.map(x => html`<div data-plugin="${x.name}">${x.html}</div>`)
+
+// an inline script that runs: no `src`, and no type other than a script's (the handoff is JSON, data)
+const INLINE_SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi
+const runs = (attrs: string) =>
+  !/\ssrc\s*=/i.test(attrs) && !/\stype\s*=\s*["']?(?!(?:text\/javascript|module)\b)/i.test(attrs)
+
+/**
+ * The page's Content-Security-Policy, as the server sends it: scripts only from the server itself
+ * (`'self'`: the runtime, the page's and the plugins' modules), and the inline scripts workpad and
+ * its plugins put in the page's frame (the theme set before the first paint, a drawer's state), by
+ * the hash of each; never one in the page's content, which is markdown (raw HTML in it is text, and
+ * a block's HTML is no place for a script). No plugins (`object-src`), no `<base>` to move where
+ * relative addresses go, forms sent only here, and framed only by a page of this server. Styles are
+ * left be: the page and its blocks set `style=` (a hue, a height). A built page has no policy: it
+ * is a file, served by whatever serves the site.
+ */
+export function pagePolicy({ out }: Render, parts: PageParts): string {
+  const frame = [String(out.head ?? ''), ...parts.head, ...Object.values(parts.slots).flat().map(x => x.html)].join('\n')
+  const hashes = [...frame.matchAll(INLINE_SCRIPT)]
+    .filter(m => runs(m[1]!))
+    .map(m => `'sha256-${crypto.createHash('sha256').update(m[2]!).digest('base64')}'`)
+  return [
+    `script-src 'self'${[...new Set(hashes)].map(h => ` ${h}`).join('')}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+  ].join('; ')
+}
 
 /** A page as a document: the render, the plugins' parts, and the handoff for the browser runtime. */
 export function pageDocument(

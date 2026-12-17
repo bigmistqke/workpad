@@ -2,6 +2,7 @@
 // HTTP server on a free port.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
 import { execFileSync } from 'node:child_process'
@@ -1220,4 +1221,18 @@ test("a sketch's document is served at its own address, sandboxed by its own pol
   assert.match(res.headers.get('content-type')!, /^text\/html/)
   assert.match(await res.text(), /^<!doctype html><base href="\/"><meta charset="utf-8">\n<script>document.title = "x"<\/script>/)
   assert.equal((await fetch(`${base}/_/sandbox/${'0'.repeat(32)}.html`)).status, 404, 'one not kept')
+})
+
+test('a page, a missing one and the overview are sent with a policy: scripts only from the server, its theme script by hash', async () => {
+  fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'policed.md'), '# Policed\n\nText.\n')
+  for (const at of ['/policed', '/nothing-here', '/']) {
+    const res = await fetch(`${base}${at}`)
+    const policy = res.headers.get('content-security-policy') ?? ''
+    assert.match(policy, /^script-src 'self' 'sha256-[A-Za-z0-9+/]+=*'/, at)
+    assert.match(policy, /object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'$/, at)
+    const body = await res.text()
+    // every inline script that runs is one the policy names
+    for (const m of body.matchAll(/<script>([\s\S]*?)<\/script>/g))
+      assert.ok(policy.includes(crypto.createHash('sha256').update(m[1]!).digest('base64')), `${at}: ${m[1]!.slice(0, 40)}`)
+  }
 })

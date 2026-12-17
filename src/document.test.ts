@@ -1,7 +1,9 @@
 // A page as the browser gets it, put together without a server: the plugins' parts and the document.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { pageDocument, pluginParts, type SetUp } from './document.ts'
+import crypto from 'node:crypto'
+import { pageDocument, pagePolicy, pluginParts, type SetUp } from './document.ts'
+import { raw } from './html.ts'
 import type { PageSource } from './define.ts'
 
 const hook = (name: string, extra: Partial<SetUp> = {}): SetUp =>
@@ -102,4 +104,31 @@ test("pluginParts: a plugin's slot markup, in its own element in each slot, in p
   )
   assert.match(doc, /<div id="wp-corner" data-wp-slot="corner"><div data-plugin="a"><b>a<\/b><\/div><\/div>/)
   assert.match(doc, /<div data-wp-slot="aside"><\/div>/, 'a slot nobody filled is there, empty')
+})
+
+test("pagePolicy: scripts only from the server, and the inline ones workpad and its plugins put in the page's frame, by hash", () => {
+  const sha = (text: string) => `'sha256-${crypto.createHash('sha256').update(text).digest('base64')}'`
+  const policy = pagePolicy(
+    {
+      page: true,
+      out: {
+        html: '<main><script>alert("the page")</script></main>',
+        head: '<script>theme()</script> <script type="module" src="/x.js"></script>',
+      },
+      notices: [],
+    },
+    {
+      head: [raw('<script type="application/json">{}</script>')],
+      clients: [],
+      handedOut: [],
+      slots: { aside: [], bottom: [{ name: 'drawer', html: raw('<aside></aside><script>\n  drawer()\n</script>') }], overlay: [], corner: [] },
+    },
+  )
+  const directives = Object.fromEntries(policy.split(/;\s*/).map(d => [d.split(' ')[0], d.split(' ').slice(1)]))
+  assert.deepEqual(directives['script-src'], ["'self'", sha('theme()'), sha('\n  drawer()\n')])
+  assert.ok(!policy.includes(sha('alert("the page")')), "nothing of the page's content")
+  assert.deepEqual(directives['object-src'], ["'none'"])
+  assert.deepEqual(directives['base-uri'], ["'none'"])
+  assert.deepEqual(directives['form-action'], ["'self'"])
+  assert.deepEqual(directives['frame-ancestors'], ["'self'"])
 })
