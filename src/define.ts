@@ -1086,6 +1086,12 @@ export interface ToastOptions {
    * accent, or `good` (green), `bad` (red) or `warn` (orange)
    */
   bar?: ToastBar
+  /**
+   * an element of the caller's that a click on the toast unfolds, drawn in the stack directly above
+   * it and going with it (hidden, shown, closed with it): for what has buttons of its own, a list of
+   * rows, which can't go inside the toast, a button itself. It folds by its own `hidden`.
+   */
+  panel?: HTMLElement
 }
 
 /** A toast's second line (ToastOptions.sub). */
@@ -1104,10 +1110,14 @@ export interface ToastBar {
 /** A toast on the screen: change what it says (a count), hide it and show it again, or close it. */
 export interface Toast {
   close(): void
-  /** its text, and its `icon`, `meta`, `sub`, `bar`, `title` and `label` when given (null takes one away) */
+  /**
+   * its text, and its `kind`, `icon`, `meta`, `sub`, `bar`, `title` and `label` when given (null
+   * takes one away)
+   */
   update(
     text: string,
     more?: {
+      kind?: ToastOptions['kind']
       icon?: string | null
       meta?: string | null
       sub?: ToastSub | null

@@ -1,6 +1,7 @@
 // Task lists on a page, planned and moved by `workpad task`, with nothing in the page's text: the
-// corner has a quiet card per task list, live through its states (running, done, failed, stale); an ended one (done or failed) has a ✕ and stays until it is clicked; a stale
-// one is nudged once. A link to a task list (`?dock=task:<id>`) docks its window. And the shared
+// corner has a quiet card for a task list, live through its states (running, done, failed, stale); an
+// ended one (done or failed) has a ✕ and stays until it is clicked; two or more share one card
+// (task-toasts.test.ts); a stale one is nudged once. A link to a task list (`?dock=task:<id>`) docks its window. And the shared
 // server's overview: a running task list is a line on its page's card, which counts as active.
 // With TASK_SHOTS set to a folder, screenshots land there.
 import { test } from 'node:test'
@@ -40,7 +41,7 @@ ${filler}
 `
 
 test(
-  'task: the corner has a card per task list, live through its states, a stale one is nudged once',
+  'task: the corner has a card for a task list, live through its states, a stale one is nudged once',
   { timeout: 90000 },
   async t => {
     const proj = await project({ config: CONFIG, pages: { goldens: PAGE } })
@@ -134,18 +135,24 @@ test(
     await still()
     await becomes(() => card.isVisible(), true, 'there at the page’s end')
     await shot(page, 'corner-running')
+    await becomes(() => card.locator('.wp-toast-dismiss').count(), 0, 'a running card has no ✕')
     await card.click()
     await still()
     await becomes(() => card.isVisible(), true, 'a running one stays after the click')
 
-    // another: none of its steps ticked yet
-    proj.cliWith(as, 'task', 'new', 'goldens', 'build', '--file', write('build.json', timeline('build', 'Stack', 'Images')))
-    proj.cliWith(as, 'task', 'log', 'goldens', 'build', 'building the stack')
-    await cardOf('build').waitFor()
-    await becomes(() => textOf('build'), 'build')
-    await becomes(() => subOf('build'), ['0/2', 'Stack'])
+    // done: the card says so and stays, with its ✕, until that is clicked
+    proj.cliWith(as, 'task', 'done', 'goldens', 'probe', 'all 287 checked')
+    await until('the done card', async () => (await textOf('probe')) === '✓ probe')
+    await becomes(() => subOf('probe'), ['1/5', 'all 5 steps done'])
+    await becomes(() => card.locator('.wp-toast-bar').getAttribute('data-tone'), 'good')
+    await becomes(() => page.locator('#wp-bar [data-toast]').count(), 0, 'not in the bar')
+    await becomes(() => card.locator('.wp-toast-dismiss').count(), 1, 'an ended card has a ✕')
+    await new Promise(r => setTimeout(r, 6000))
+    await becomes(() => card.count(), 1, 'a done card stays past a few seconds')
+    await card.locator('.wp-toast-dismiss').click()
+    await until('the done card dismissed', async () => (await card.count()) === 0)
 
-    // failed: stays until clicked, the step it stopped at with the note
+    // failed: stays until its ✕, the step it stopped at with the note
     proj.cliWith(as, 'task', 'new', 'goldens', 'disk', '--file', write('disk.json', timeline('disk', 'Copy', 'Verify')))
     proj.cliWith(as, 'task', 'failed', 'goldens', 'disk', 'Docker ran out of disk')
     await until('the copy failed', async () =>
@@ -156,7 +163,6 @@ test(
     await shot(page, 'corner-failed')
     // ended, it has a ✕; a click opens its window and the card stays; its ✕ takes it away
     await until('its ✕', () => cardOf('disk').locator('.wp-toast-dismiss').count())
-    await becomes(() => card.locator('.wp-toast-dismiss').count(), 0, 'a running card has no ✕')
     await cardOf('disk').click()
     await page.locator('[id="task-window:disk"][data-wp-docked]:popover-open').waitFor({ state: 'visible' })
     await becomes(() => cardOf('disk').count(), 1, 'the card stays after a click')
@@ -169,22 +175,17 @@ test(
     await becomes(() => page.evaluate(() => location.search), '', 'undocked: out of the address')
     await cardOf('disk').locator('.wp-toast-dismiss').click()
     await until('the failed card dismissed', async () => (await cardOf('disk').count()) === 0)
-
-    // done: the card says so and stays, with its ✕, until that is clicked
-    proj.cliWith(as, 'task', 'done', 'goldens', 'probe', 'all 287 checked')
-    await until('the done card', async () => (await textOf('probe')) === '✓ probe')
-    await becomes(() => subOf('probe'), ['1/5', 'all 5 steps done'])
-    await becomes(() => card.locator('.wp-toast-bar').getAttribute('data-tone'), 'good')
-    await becomes(() => page.locator('#wp-bar [data-toast]').count(), 0, 'not in the bar')
-    await new Promise(r => setTimeout(r, 6000))
-    await becomes(() => card.count(), 1, 'a done card stays past a few seconds')
-    await card.locator('.wp-toast-dismiss').click()
-    await until('the done card dismissed', async () => (await card.count()) === 0)
     await page.reload()
-    await cardOf('build').waitFor()
     await still()
     await becomes(() => card.count(), 0, 'once gone, it stays away')
     await becomes(() => cardOf('disk').count(), 0, 'a failed one dismissed stays away')
+
+    // another: none of its steps ticked yet
+    proj.cliWith(as, 'task', 'new', 'goldens', 'build', '--file', write('build.json', timeline('build', 'Stack', 'Images')))
+    proj.cliWith(as, 'task', 'log', 'goldens', 'build', 'building the stack')
+    await cardOf('build').waitFor()
+    await becomes(() => textOf('build'), 'build')
+    await becomes(() => subOf('build'), ['0/2', 'Stack'])
 
     // stale: the build has had no update for longer than the project's 4 s; its card says so, and
     // the agent that moved it is nudged once
@@ -207,7 +208,8 @@ test(
     await becomes(() => subOf('build'), ['1/2', 'Images'])
     await becomes(async () => !/no update/.test(await metaOf('build')), true)
 
-    // with a plan: its title on the first line, the count and the step it is on under it
+    // with a plan, beside the build: the two share one card (task-toasts.test.ts), whose row for it
+    // has the plan's title and its count
     const plan = path.join(proj.dir, 'plan.json')
     fs.writeFileSync(
       plan,
@@ -215,11 +217,16 @@ test(
     )
     proj.cliWith(as, 'task', 'new', 'goldens', 'faster', '--file', plan)
     proj.cliWith(as, 'task', 'tick', 'goldens', 'faster', 'Baseline', '--reflection', reflection)
-    await cardOf('faster').waitFor()
-    await becomes(() => textOf('faster'), 'Faster tests')
-    await becomes(() => metaOf('faster'), 'just now')
-    await becomes(() => subOf('faster'), ['1/3', 'Setup in-process'])
+    const shared = page.locator('.wp-toasts [data-toast=tasks]')
+    await shared.waitFor()
+    await becomes(shared.locator('.wp-toast-text'), '2 task lists')
+    await becomes(() => cardOf('build').count(), 0, 'no card of its own beside it')
+    await shared.click()
+    const row = page.locator('.wp-task-rows [data-task=faster]')
+    await becomes(row.locator('.wp-task-row-title'), 'Faster tests')
+    await becomes(row.locator('.wp-task-row-count'), '1/3')
     await shot(page, 'corner-plan')
+    assert.deepEqual(errors, [])
     assert.deepEqual(errors, [])
   },
 )

@@ -37,9 +37,6 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   fs.writeFileSync(reflection, REFLECTION)
   proj.cli('task', 'new', 'goldens', 'faster', '--file', plan)
   proj.cli('task', 'log', 'goldens', 'faster', 'starting')
-  fs.writeFileSync(path.join(tmp, 'other.json'), JSON.stringify({ title: 'Other work', steps: ['Only step'] }))
-  proj.cli('task', 'new', 'goldens', 'other', '--file', path.join(tmp, 'other.json'))
-  proj.cli('task', 'log', 'goldens', 'other', 'going')
 
   await page.setViewportSize({ width: 1000, height: 800 })
   await page.goto(proj.url('goldens'))
@@ -103,16 +100,24 @@ test('task window: the toast docks it, a tick updates it, it stays after a reloa
   await page.locator('.wp-toasts [data-toast=task-faster]').click()
   await docked.waitFor({ state: 'visible' })
 
-  // one at a time: another task list's window takes its place
-  await page.locator('.wp-toasts [data-toast=task-other]').click()
+  // one at a time: another task list's window takes its place. With two, they share one card, and
+  // its row of the other docks it (task-toasts.test.ts)
+  fs.writeFileSync(path.join(tmp, 'other.json'), JSON.stringify({ title: 'Other work', steps: ['Only step'] }))
+  proj.cli('task', 'new', 'goldens', 'other', '--file', path.join(tmp, 'other.json'))
+  proj.cli('task', 'log', 'goldens', 'other', 'going')
+  const shared = page.locator('.wp-toasts [data-toast=tasks]')
+  const otherRow = page.locator('.wp-task-rows [data-task=other]')
+  await shared.click()
+  await otherRow.click()
   const other = page.locator('[id="task-window:other"][data-wp-docked]:popover-open')
   await other.waitFor({ state: 'visible' })
   await becomes(other.locator('.wp-window-title'), 'Other work')
   await until('its step', async () => ((await other.locator('.wp-window-body').innerText()).includes('Only step') ? true : null))
   await until('the other one closed', async () => ((await win.count()) === 0 ? true : null))
 
-  // a click on the toast of the docked one again: undocked, and gone
-  await page.locator('.wp-toasts [data-toast=task-other]').click()
+  // a click on the row of the docked one again: undocked, and gone
+  await shared.click()
+  await otherRow.click()
   await until('undocked by its toast', async () =>
     (await page.locator('[id="task-window:other"]').count()) === 0 ? true : null,
   )

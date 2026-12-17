@@ -1,12 +1,17 @@
-// The page's side of task lists (index.ts): a quiet toast per task list of the page, drawn from the
-// log, again as updates come and every few seconds for its times. It is there while the work runs;
-// a done one stays a few seconds, a failed one until the reader clicks it, which is kept per page in
-// localStorage, by the update that ended it. Nothing of it is in the page's text: a link to a
-// task list (`?dock=task:<id>`, the overview's line) opens the page with its window docked. A click on
-// the toast opens the task list's window, docked (window.ts).
-import type { PageHandle, PluginMount, Toast, ToastOptions } from '../../src/define.ts'
+// The page's side of task lists (index.ts): a quiet toast in the corner, drawn from the log, again as
+// updates come and every few seconds for its times. A task list is there while the work runs; an
+// ended one until the reader has seen it (its card's ✕, or opening it from the shared card's list),
+// which is kept per page in localStorage, by the update that ended it. One task list there has a card
+// of its own; two or more share one card, which unfolds to a list of them (a page can have many,
+// and a card each covered the page). Nothing of it is in the page's text: a link to a task list
+// (`?dock=task:<id>`, the overview's line) opens the page with its window docked. A click on a card,
+// or a row of the list, opens the task list's window, docked (window.ts).
+import type { PageHandle, PluginMount, Toast, ToastBar, ToastOptions, ToastSub } from '../../src/define.ts'
 import { STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, thousands, type TaskList } from './state.ts'
 import { barOf, taskWindows } from './window.ts'
+
+/** A task list's name: its plan's title, else its id. */
+const titleOf = (p: TaskList) => p.plan?.title || p.id
 
 /** A time of day, local, `10:42`. */
 const clock = (ms: number) => {
@@ -25,7 +30,7 @@ function toastOf(
   now: number,
   staleAfter: number,
 ): { text: string } & Pick<ToastOptions, 'icon' | 'meta' | 'bar' | 'sub'> {
-  const text = p.plan?.title || p.id
+  const text = titleOf(p)
   const lead = p.n != null && p.total != null ? `${thousands(p.n)}/${thousands(p.total)}` : undefined
   const since = ago(now - Date.parse(p.ts))
   if (p.state === 'done')
@@ -87,13 +92,15 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
   // the task list each toast is of now, read on its click
   const current = new Map<string, TaskList>()
 
-  // the task list whose window is docked: its card marked (style.css), its progress line on the window
+  // the task list whose window is docked: its card, or its row in the shared card's list, marked
+  // (style.css), its progress line on the window
   let docked: string | null = null
   const markDocked = () => {
     for (const id of toasts.keys()) {
       const el = document.querySelector<HTMLElement>(`.wp-toasts [data-toast="task-${CSS.escape(id)}"]`)
       el?.toggleAttribute('data-task-docked', id === docked)
     }
+    if (shared) for (const [id, row] of shared.rows) row.toggleAttribute('data-task-docked', id === docked)
   }
   const windows = taskWindows(api, root, id => {
     docked = id
@@ -122,6 +129,132 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
   // the task lists the toasts were last drawn from: an event of another kind changes nothing of them
   let drawnFrom = ''
 
+  /** Task list `p`'s own card, the corner's when it is the only one there. */
+  function drawCard(p: TaskList, now: number) {
+    let toast = toasts.get(p.id)
+    const ended = p.state !== 'running'
+    // its ✕ comes and goes with its end: drawn anew
+    if (toast && ended !== dismissable.has(p.id)) {
+      toast.close()
+      toasts.delete(p.id)
+      toast = undefined
+    }
+    const { text, icon, meta, bar, sub } = toastOf(p, now, staleAfter)
+    if (!toast) {
+      if (ended) dismissable.add(p.id)
+      else dismissable.delete(p.id)
+      toast = api.toast(text, {
+        kind: 'quiet',
+        ms: 0,
+        name: `task-${p.id}`,
+        order: -3,
+        icon,
+        meta,
+        sub,
+        bar,
+        onClick: () => clicked(p.id),
+        ...(ended ? { onDismiss: () => dismissed(p.id) } : {}),
+      })
+      toasts.set(p.id, toast)
+    } else toast.update(text, { icon: icon ?? null, meta: meta ?? null, sub: sub ?? null, bar: bar ?? null })
+  }
+
+  // Two or more task lists share one card (`data-toast="tasks"`, no task list's id can be that): it
+  // counts them, names the one moved last, and a click unfolds the list of them above it, a row
+  // each, which docks that one's window. Its rows are buttons, so they are the toast's panel, not
+  // inside it (src/client/toast.ts). A failed one not yet opened turns it to the alert colour and
+  // names it; opening an ended one from its row is seeing it, as its own card's ✕ is, so it leaves.
+  let shared: { toast: Toast; panel: HTMLElement; rows: Map<string, HTMLButtonElement> } | null = null
+
+  /** Unfold the shared card's list, or fold it; the card says which (aria-expanded). */
+  function fold(open: boolean) {
+    if (!shared) return
+    shared.panel.hidden = !open
+    document.querySelector('.wp-toasts [data-toast=tasks]')?.setAttribute('aria-expanded', String(open))
+  }
+
+  // a row: that task list's window docked (or undocked, as a card's click), the list folded back
+  function picked(id: string) {
+    fold(false)
+    const p = current.get(id)
+    if (p && p.state !== 'running') remember(p.event)
+    windows.toggle(id)
+    draw()
+  }
+
+  /** A row of the shared card's list: the task list's title, and its count or how it ended. */
+  function rowOf(id: string) {
+    const row = document.createElement('button')
+    row.type = 'button'
+    row.className = 'wp-task-row'
+    row.dataset.task = id
+    row.append(
+      Object.assign(document.createElement('span'), { className: 'wp-task-row-title' }),
+      Object.assign(document.createElement('span'), { className: 'wp-task-row-count' }),
+    )
+    row.addEventListener('click', () => picked(id))
+    return row
+  }
+
+  function drawShared(shown: TaskList[], now: number) {
+    const failed = shown.filter(p => p.state === 'failed')
+    const ended = shown.filter(p => p.state !== 'running').length
+    const running = shown.length - ended
+    const text = `${shown.length} task lists`
+    const meta = [running && `${running} running`, ended && `${ended} ended`].filter(Boolean).join(' · ')
+    // the one moved last; moved in the same millisecond, the later in the log
+    const newest = shown.reduce((a, b) => (Date.parse(b.ts) >= Date.parse(a.ts) ? b : a))
+    const sub: ToastSub = failed.length
+      ? { text: `${failed.map(titleOf).join(', ')} failed`, tone: 'bad' }
+      : { text: `newest: ${titleOf(newest)} · ${ago(now - Date.parse(newest.ts))}` }
+    const kind = failed.length ? 'alert' : 'quiet'
+    const icon = failed.length ? '✗' : null
+    // how far they are together: the steps done of all the steps of those with a count
+    const counted = shown.filter(p => p.total)
+    const total = counted.reduce((sum, p) => sum + p.total!, 0)
+    const done = counted.reduce((sum, p) => sum + (p.state === 'done' ? p.total! : (p.n ?? 0)), 0)
+    const bar: ToastBar = { value: total ? done / total : null, tone: 'accent' }
+    if (!shared) {
+      const panel = document.createElement('div')
+      panel.className = 'wp-task-rows'
+      panel.setAttribute('role', 'group')
+      panel.ariaLabel = 'Task lists'
+      panel.hidden = true
+      const toast = api.toast(text, {
+        kind,
+        ms: 0,
+        name: 'tasks',
+        order: -3,
+        ...(icon ? { icon } : {}),
+        meta,
+        sub,
+        bar,
+        panel,
+        onClick: () => fold(!!shared?.panel.hidden),
+      })
+      shared = { toast, panel, rows: new Map() }
+      fold(false)
+    } else shared.toast.update(text, { kind, icon, meta, sub, bar })
+    // its rows in the task lists' order: each kept, its words changed; a new one made, a gone one removed
+    const { panel, rows } = shared
+    shown.forEach((p, i) => {
+      let row = rows.get(p.id)
+      if (!row) rows.set(p.id, (row = rowOf(p.id)))
+      const title = row.firstElementChild!
+      const count = row.lastElementChild!
+      if (title.textContent !== titleOf(p)) title.textContent = titleOf(p)
+      const said = p.state !== 'running' ? p.state : p.n != null && p.total != null ? `${thousands(p.n)}/${thousands(p.total)}` : ''
+      if (count.textContent !== said) count.textContent = said
+      row.dataset.state = p.state
+      if (panel.children[i] !== row) panel.insertBefore(row, panel.children[i] ?? null)
+    })
+    for (const [id, row] of rows)
+      if (!shown.some(p => p.id === id)) {
+        row.remove()
+        rows.delete(id)
+      }
+  }
+
   function draw() {
     const now = Date.now()
     const list = taskListsOn(api.events(), api.page)
@@ -129,48 +262,25 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
     // done before the page was opened: nothing to say again
     if (first) for (const p of list) if (p.state === 'done') remember(p.event)
     first = false
-    const byId = new Map(list.map(p => [p.id, p]))
-    for (const p of list) {
-      const wanted = p.state === 'running' || !seen.has(p.event)
-      let toast = toasts.get(p.id)
-      if (!wanted) {
-        toast?.close()
-        toasts.delete(p.id)
-        continue
-      }
-      current.set(p.id, p)
-      const ended = p.state !== 'running'
-      // its ✕ comes and goes with its end: drawn anew
-      if (toast && ended !== dismissable.has(p.id)) {
-        toast.close()
-        toasts.delete(p.id)
-        toast = undefined
-      }
-      const { text, icon, meta, bar, sub } = toastOf(p, now, staleAfter)
-      if (!toast) {
-        if (ended) dismissable.add(p.id)
-        else dismissable.delete(p.id)
-        toast = api.toast(text, {
-          kind: 'quiet',
-          ms: 0,
-          name: `task-${p.id}`,
-          order: -3,
-          icon,
-          meta,
-          sub,
-          bar,
-          onClick: () => clicked(p.id),
-          ...(ended ? { onDismiss: () => dismissed(p.id) } : {}),
-        })
-        toasts.set(p.id, toast)
-      } else toast.update(text, { icon: icon ?? null, meta: meta ?? null, sub: sub ?? null, bar: bar ?? null })
-      windows.line(p.id, bar)
-    }
+    // the ones the corner shows: running, or ended and not yet seen
+    const shown = list.filter(p => p.state === 'running' || !seen.has(p.event))
+    current.clear()
+    for (const p of shown) current.set(p.id, p)
+    // one has its own card; two or more share one
+    const own = shown.length === 1 ? shown[0]! : null
     for (const [id, toast] of toasts)
-      if (!byId.has(id)) {
+      if (id !== own?.id) {
         toast.close()
         toasts.delete(id)
+        dismissable.delete(id)
       }
+    if (own) drawCard(own, now)
+    if (shown.length > 1) drawShared(shown, now)
+    else if (shared) {
+      shared.toast.close()
+      shared = null
+    }
+    for (const p of shown) windows.line(p.id, barOf(p))
     markDocked()
   }
 

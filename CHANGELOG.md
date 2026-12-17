@@ -2,6 +2,15 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## Unreleased
+
+### For readers
+
+- **One card for a page's task lists:** with two or more task lists on a page, the corner has one
+  card instead of one each down the left edge. It counts them and how many run or ended, names the
+  one that moved last, and a click unfolds the list of them; a row docks that task list. A failed
+  one turns the card red and names it until you open it. One task list keeps its own card.
+
 ## 0.28.1
 
 ### Updating

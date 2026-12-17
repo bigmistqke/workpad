@@ -48,7 +48,18 @@ Done, it says ✓ and that every step is done; failed, ✗ and the step it
 stopped at with the note. Its bar is a thin line right under its title bar. It is
 there while the work runs; an ended one, done or failed, gets a ✕ and
 stays until the reader clicks it. A click on the card docks its window,
-and again undocks it. `workpad status` lists the running ones, and the
+and again undocks it.
+
+With two or more task lists on the page they share one card instead: it
+counts them (`8 task lists`, `6 running · 2 ended`), names the one that moved
+last and when, and has a bar of all their steps. A click unfolds the list of
+them above it, a row each with its title and its count or how it ended; a row
+docks that task list's window and folds the list back, and the docked one's
+row is marked. A failed one turns the card red and names it, until the
+reader opens it from its row; opening an ended one there is seeing it, as its
+own card's ✕ is, so it leaves. With one left, it has its own card again.
+
+`workpad status` lists the running ones, and the
 shared server's overview shows each page's on its card: a click on that
 line opens the page with its window docked
 (`<page>?dock=task:<id>`).

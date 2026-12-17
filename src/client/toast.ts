@@ -6,7 +6,9 @@
 // with `ms: 0` stays until closed, and changes its text, or hides and shows again, through what
 // toast() returns. A click runs `onClick` (and closes a toast that goes by itself); `onDismiss`
 // adds a ✕ that runs it and closes the toast. A toast stays short: what more there is to say goes in
-// `details`, which a ▸ unfolds under it; unfolded, it doesn't go by itself until folded again. Their look is the core's (server.ts), in the page's
+// `details`, which a ▸ unfolds under it; unfolded, it doesn't go by itself until folded again. What
+// a click unfolds that has buttons of its own (a list of rows) is its `panel`, drawn above it in the
+// stack, as a toast is a button and can't hold buttons. Their look is the core's (server.ts), in the page's
 // theme colours.
 import type { Toast, ToastBar, ToastOptions, ToastSub } from '../define.ts'
 import { CLOSE_ICON } from '../icons.ts'
@@ -102,6 +104,7 @@ export function createToast() {
       bar,
       title,
       label: called,
+      panel,
     }: ToastOptions = {},
   ): Toast {
     const el = document.createElement('button')
@@ -109,6 +112,13 @@ export function createToast() {
     const close = () => {
       clearTimeout(timer)
       el.remove()
+      panel?.remove()
+    }
+    // its panel directly above it in the stack, where it is among the toasts as it is
+    const placePanel = () => {
+      if (!panel) return
+      panel.style.order = String(order)
+      el.before(panel)
     }
     // a timed toast goes after `ms`, but not while the cursor is on it or its details are open; a
     // second after the cursor leaves it, it goes
@@ -246,11 +256,13 @@ export function createToast() {
     // a toast with details stays until it has been unfolded and folded again
     if (!details) arm()
     place().append(el)
+    placePanel()
     return {
       close,
       update: (next, more) => {
         // (a closed toast is out of the document, its icon still in its label)
         words.data = iconEl?.parentNode === label ? ` ${next}` : next
+        if (more?.kind) el.dataset.kind = more.kind
         if (more && 'icon' in more) setIcon(more.icon)
         if (more && 'meta' in more) setMeta(more.meta)
         if (more && 'sub' in more) setSub(more.sub)
@@ -262,10 +274,13 @@ export function createToast() {
       },
       hide: () => {
         el.hidden = true
+        // out of the stack, its own fold (hidden) kept for when it shows again
+        panel?.remove()
       },
       show: () => {
         if (!el.isConnected) place().append(el)
         el.hidden = false
+        placePanel()
       },
     }
   }

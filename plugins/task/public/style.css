@@ -9,6 +9,75 @@
   border-color: color-mix(in srgb, var(--accent) 25%, var(--border));
 }
 
+/* two or more task lists share one card (client.ts); a click unfolds the list of them above it,
+   in the quiet card's look: a row each, its title and its count or how it ended */
+.wp-task-rows {
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 14rem;
+  max-width: min(20rem, calc(100vw - 2 * var(--space-2xl)));
+  max-height: 60vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.12);
+}
+.wp-task-rows[hidden] {
+  display: none;
+}
+.wp-task-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-xl);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: 500 0.8rem / 1.4 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.wp-task-row:last-child {
+  border-bottom: 0;
+}
+.wp-task-row:hover {
+  background: var(--code-bg);
+}
+.wp-task-row-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wp-task-row-count {
+  flex: none;
+  font-size: 0.82em;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.wp-task-row[data-state='failed'] .wp-task-row-count {
+  color: var(--bad);
+}
+/* the row of the task list whose window is docked, as its card would be */
+.wp-task-row[data-task-docked] {
+  color: var(--accent);
+}
+
+/* the shared card turned to the alert colour (a failed one not yet opened): its words, time and bar
+   in the card's own text colour, not the quiet card's muted ones */
+.wp-toast[data-toast='tasks'][data-kind='alert'] :is(.wp-toast-sub, .wp-toast-meta, .wp-toast-lead, .wp-toast-icon) {
+  color: inherit;
+}
+.wp-toast[data-toast='tasks'][data-kind='alert'] .wp-toast-bar span {
+  background: currentColor;
+}
+
 /* the progress line (window.ts `line`), the card's: in the docked window directly under its bar,
    across the window, as thin as a border, which it stands for (below) */
 .wp-task-window > .wp-toast-bar {
