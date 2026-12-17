@@ -112,6 +112,37 @@ export function labelHue(label: string): number {
   return (h >>> 0) % 360
 }
 
+/** How far apart (degrees) two names' hues must be for spreadHues to tell them apart: 12 fit around the wheel. */
+const HUE_GAP = 30
+
+/**
+ * A hue for each of `names`, spread so no two are alike: as a hashmap places keys. Each name hashes
+ * to its own hue (labelHue); one that lands within HUE_GAP of a hue given to a name before it
+ * probes on by the golden angle until it is clear, and past 12 names, where no hue is clear, it
+ * takes the one farthest from all. In order: a name keeps its hue as long as the names before it
+ * stay, so a name added at the end moves none of the others (the machine config's entries, in
+ * their order).
+ */
+export function spreadHues(names: readonly string[]): Map<string, number> {
+  const taken: number[] = []
+  const hues = new Map<string, number>()
+  const distance = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))
+  const nearest = (h: number) => Math.min(360, ...taken.map(t => distance(h, t)))
+  for (const name of names) {
+    if (hues.has(name)) continue
+    let hue = labelHue(name)
+    let best = hue
+    for (let probe = 0; probe < 360 / HUE_GAP && nearest(hue) < HUE_GAP; probe++) {
+      hue = Math.round((hue + 137.508) % 360)
+      if (nearest(hue) > nearest(best)) best = hue
+    }
+    if (nearest(hue) < HUE_GAP) hue = best
+    taken.push(hue)
+    hues.set(name, hue)
+  }
+  return hues
+}
+
 /** A column of the view by label: the pages with that label (`label` null: those with none). */
 export interface LabelColumn<P extends IndexProject = IndexProject> {
   label: string | null

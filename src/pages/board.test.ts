@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { IndexPage, IndexProject } from '../define.ts'
-import { ACTIVE_FOR, byLabel, byProject, byState, entriesOf, labelHue, labelsInUse, withoutPages } from './board.ts'
+import { ACTIVE_FOR, byLabel, byProject, byState, entriesOf, labelHue, labelsInUse, spreadHues, withoutPages } from './board.ts'
 
 const NOW = Date.parse('2026-11-30T16:40:00Z')
 const MIN = 60_000
@@ -175,4 +175,21 @@ test("the overview's entries: in the order their projects come, each counted, an
     { name: 'ci', projects: 0, remote: connecting },
   ])
   assert.deepEqual(entriesOf([of('gh', 'a')]), [{ name: 'gh', projects: 1 }])
+})
+
+test('names whose hues collide are spread apart, the earlier keeping its own', () => {
+  const distance = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b))
+  // gh and mini hash to hues a few degrees apart
+  assert.ok(distance(labelHue('gh'), labelHue('mini')) < 30)
+  const hues = spreadHues(['gh', 'mini'])
+  assert.equal(hues.get('gh'), labelHue('gh'))
+  assert.ok(distance(hues.get('gh')!, hues.get('mini')!) >= 30)
+  // a name far from the others keeps its own hue
+  const many = spreadHues(['gh', 'mini', 'ci', 'jobs', 'work'])
+  const all = [...many.values()]
+  for (let i = 0; i < all.length; i++)
+    for (let j = i + 1; j < all.length; j++) assert.ok(distance(all[i], all[j]) >= 30, `${all[i]} and ${all[j]}`)
+  // adding a name after the others moves none of theirs
+  const more = spreadHues(['gh', 'mini', 'ci', 'jobs', 'work', 'next'])
+  for (const name of ['gh', 'mini', 'ci', 'jobs', 'work']) assert.equal(more.get(name), many.get(name))
 })

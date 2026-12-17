@@ -24,6 +24,7 @@ import {
   byState,
   entriesOf,
   labelHue,
+  spreadHues,
   labelsInUse,
   total,
   withoutPages,
@@ -446,7 +447,8 @@ function documentsOf(
 }
 
 
-type BoardProject = NonNullable<PagesPage['projects']>[number]
+/** A project of the overview's board, with its entry's hue (spreadHues, set by board()). */
+type BoardProject = NonNullable<PagesPage['projects']>[number] & { entryHue?: number }
 
 /**
  * What waits on a page, as solid pills stacked at the top right of its row: one for its open
@@ -534,10 +536,10 @@ function card(c: Card<BoardProject>, withProject: boolean) {
 /**
  * A row of another machine's project (an ssh entry's: it has a `url` of its own) says so: the
  * overview's `in:` tells it from a local path by that, and a card has its entry's colour on its
- * edge, the hue of a label of the entry's name (labelHue).
+ * edge, its entry's hue among the board's (spreadHues: two entries never alike).
  */
-const remoteOf = (p: { url?: string; entry: string }) =>
-  p.url != null ? html` data-wp-remote style="--wp-entry-hue:${String(labelHue(p.entry))}"` : ''
+const remoteOf = (p: { url?: string; entry: string; entryHue?: number }) =>
+  p.url != null ? html` data-wp-remote style="--wp-entry-hue:${String(p.entryHue ?? labelHue(p.entry))}"` : ''
 
 /**
  * A row's right column, as a form's bar has it: its title's badges first (what the page is), then
@@ -623,7 +625,7 @@ function remoteStates(remotes: RemoteState[]) {
  * the row's end an ssh entry's state as its dot in the top bar (remoteStates), a local entry an
  * empty slot as wide. board.ts in the page filters by what is picked and says it on the button.
  */
-function entriesMenu(entries: BoardEntry[]) {
+function entriesMenu(entries: BoardEntry[], hues: Map<string, number>) {
   const count = (e: BoardEntry) =>
     e.remote?.state === 'down' && e.projects === 0 ? 'can’t reach' : e.projects === 1 ? '1 project' : `${e.projects} projects`
   return html`<button type="button" class="wp-entry-menu-button" popovertarget="wp-entry-menu">Entries: <span class="wp-entry-said">all</span> ▾</button>
@@ -635,7 +637,7 @@ function entriesMenu(entries: BoardEntry[]) {
       ${entries.map(
         e =>
           html`<label class="wp-entry-row"${e.remote ? html` data-state="${e.remote.state}"` : ''}
-            ><input type="checkbox" value="${e.name}" checked /><span class="wp-label" style="--wp-label-hue:${String(labelHue(e.name))}">${e.name}</span
+            ><input type="checkbox" value="${e.name}" checked /><span class="wp-label" style="--wp-label-hue:${String(hues.get(e.name) ?? labelHue(e.name))}">${e.name}</span
             ><span class="wp-entry-count">${count(e)}</span
             ><button type="button" class="wp-entry-only" data-wp-only="${e.name}" aria-label="Show only ${e.name}">only</button
             >${e.remote
@@ -647,12 +649,16 @@ function entriesMenu(entries: BoardEntry[]) {
 }
 
 function board(
-  projects: BoardProject[],
+  given: BoardProject[],
   now: number,
   chats: Html | string = '',
   documents: Html | string = '',
   remotes: RemoteState[] = [],
 ) {
+  // each entry a hue of its own, in the config's order (spreadHues): the menu's chips, a remote card's edge
+  const entries = entriesOf(given, remotes)
+  const hues = spreadHues(entries.map(e => e.name))
+  const projects = given.map(p => ({ ...p, entryHue: hues.get(p.entry) }))
   const states = byState(projects, now)
   // of the projects without pages, those with documents to read get a column of their own in the
   // per-project view (a worktree's README and docs), and only the truly empty fold at the end. Which
@@ -698,7 +704,6 @@ function board(
   // no view by label and no filter; with neither, no switch
   const many = projects.length > 1
   const labels = labelsInUse(projects)
-  const entries = entriesOf(projects, remotes)
   // one row: the search, a label that filters shown in it as a token (board.ts draws it); Labels ▾,
   // the browser's popover listing the labels in use, one pressed filters the board; Entries ▾; the switch
   return html`<div class="wp-board-bar">
@@ -721,7 +726,7 @@ function board(
               html`<button type="button" data-wp-filter="${l}" aria-pressed="false" style="--wp-label-hue:${String(labelHue(l))}"><span class="wp-label-dot"></span>${l}</button>`,
           )}
         </div>`}
-      ${entries.length > 1 && entriesMenu(entries)}
+      ${entries.length > 1 && entriesMenu(entries, hues)}
       ${(many || labels.length > 0) &&
       html`<div class="wp-board-switch" role="group" aria-label="Columns">
         <button type="button" data-wp-board="state">State</button
