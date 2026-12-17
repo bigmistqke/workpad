@@ -201,7 +201,7 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
 
   // another machine's card: `mini:` before its project, in its entry's colour; a local card plain
   const card = (title: string) => tab.locator('.wp-board[data-board=state] .wp-board-card', { hasText: title })
-  await becomes(() => card('Remote plan').locator('.wp-board-project').textContent(), 'mini: develop')
+  await becomes(() => card('Remote plan').locator('.wp-board-project').textContent(), 'mini:develop')
   await becomes(() => card('Local mini').locator('.wp-board-project').textContent(), 'gh › mini')
   // no bar on the card's edge: only its `mini:` takes the entry's colour
   assert.equal(await card('Remote plan').evaluate(el => getComputedStyle(el).boxShadow), 'none')
@@ -210,6 +210,9 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   const colour = (el: Element) => getComputedStyle(el).color
   assert.notEqual(await host.evaluate(colour), await card('Remote plan').locator('.wp-board-project').evaluate(colour))
   assert.equal(await card('Local mini').locator('.wp-board-host').count(), 0)
+  // the path a column beside `mini:`: where it folds, it folds under itself
+  const [hostBox, pathBox] = await Promise.all([host.boundingBox(), card('Remote plan').locator('.wp-board-path').boundingBox()])
+  assert.ok(pathBox!.x > hostBox!.x + hostBox!.width, `the path right of mini: ${JSON.stringify({ hostBox, pathBox })}`)
 
   // in: another machine's path has its host and a colon first; a local path is never it
   await tab.goto(`${base}/?in=mini:rg/develop`)

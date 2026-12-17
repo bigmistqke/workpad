@@ -155,7 +155,7 @@ test("with a local entry as well: Entries ▾ lists both, the ssh one's state at
     // a remote card: its entry's hue on it, its project `mini:` and its name; a local card as it was
     const card = (base: string) => new RegExp(`<li class="wp-board-card[^"]*" data-wp-row data-wp-base="${base}"([^>]*)>([\\s\\S]*?)</li>`).exec(page)!
     assert.match(card('/mini/rg/develop')[1]!, new RegExp(`^ data-wp-remote style="--wp-entry-hue:${labelHue('mini')}"`))
-    assert.match(card('/mini/rg/develop')[2]!, /<span class="wp-board-project"><span class="wp-board-host">mini:<\/span> develop<\/span>/)
+    assert.match(card('/mini/rg/develop')[2]!, /<span class="wp-board-project"><span class="wp-board-host">mini:<\/span><span class="wp-board-path">develop<\/span><\/span>/)
     assert.doesNotMatch(card('/box/box/notes')[1]!, /data-wp-remote/)
     assert.match(card('/box/box/notes')[2]!, /<span class="wp-board-project">box › notes<\/span>/)
   } finally {

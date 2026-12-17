@@ -1779,6 +1779,18 @@ form[data-wp-changing] .wp-form-decided-quote {
 .wp-board-host {
   color: light-dark(oklch(40% 0.11 var(--wp-entry-hue)), oklch(78% 0.1 var(--wp-entry-hue)));
 }
+/* its `mini:` a column, its path the next: a path too long for the card folds under itself, not
+   under `mini:` */
+.wp-board-project:has(> .wp-board-host) {
+  display: flex;
+  gap: 0.3em;
+  & > .wp-board-host {
+    flex: none;
+  }
+  & > .wp-board-path {
+    min-width: 0;
+  }
+}
 .wp-board-card[data-wp-unreachable] {
   opacity: var(--wp-step-back);
 }

@@ -542,12 +542,13 @@ const remoteOf = (p: { url?: string; entry: string; entryHue?: number }) =>
 
 /**
  * A project's name on a card: another machine's (`mini: develop`, remote-board.ts) with its `mini:`
- * in its entry's colour, from the row's --wp-entry-hue (remoteOf); a local one as it is.
+ * in its entry's colour, from the row's --wp-entry-hue (remoteOf), and its path beside it in a
+ * column of its own (base.css), so a long path folds under itself; a local one as it is.
  */
 function projectName(p: { url?: string; entry: string; label: string }) {
   const host = `${p.entry}:`
   return p.url != null && p.label.startsWith(host)
-    ? html`<span class="wp-board-host">${host}</span>${p.label.slice(host.length)}`
+    ? html`<span class="wp-board-host">${host}</span><span class="wp-board-path">${p.label.slice(host.length).trimStart()}</span>`
     : p.label
 }
 
