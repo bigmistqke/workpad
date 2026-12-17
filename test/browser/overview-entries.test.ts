@@ -107,9 +107,9 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
     tab.$$eval(selector, els => els.filter(e => (e as HTMLElement).offsetParent !== null).map(e => e.textContent!.trim()).sort())
   const shown = () => visible('.wp-board[data-board=state] .wp-board-card .wp-board-title')
   const chats = () => visible('.wp-board[data-board=state] .wp-convo .wp-convo-last')
-  const said = () => tab.locator('.wp-entry-menu-button').textContent()
+  const said = () => tab.locator('.wp-filter-button[data-wp-filter=entries]').textContent()
   const query = () => new URL(tab.url()).searchParams.get('entries')
-  const boxes = () => tab.$$eval('.wp-entry-menu input[type=checkbox]', bs => bs.map(x => `${(x as HTMLInputElement).value}:${(x as HTMLInputElement).checked}`))
+  const boxes = () => tab.$$eval('.wp-filter-menu[data-wp-filter=entries] input[type=checkbox]', bs => bs.map(x => `${(x as HTMLInputElement).value}:${(x as HTMLInputElement).checked}`))
   const kept = () => tab.evaluate(() => localStorage.getItem('wp-overview-entries'))
   const ALL = ['Box todo', 'Local mini', 'Remote plan']
 
@@ -120,22 +120,22 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   await becomes(said, 'Entries: all ▾')
 
   // the menu: a row an entry, the ssh entry's dot at the end, a local entry's empty slot as wide
-  await tab.click('.wp-entry-menu-button')
-  await becomes(() => tab.locator('.wp-entry-row .wp-label').allTextContents(), ['box', 'gh', 'mini'])
-  await becomes(() => tab.locator('.wp-entry-row .wp-entry-count').allTextContents(), ['1 project', '1 project', '1 project'])
-  await becomes(() => tab.locator('.wp-entry-row').nth(2).getAttribute('data-state'), 'up')
-  const ends = await tab.$$eval('.wp-entry-row > :last-child', els => els.map(e => Math.round(e.getBoundingClientRect().right)))
+  await tab.click('.wp-filter-button[data-wp-filter=entries]')
+  await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row .wp-label').allTextContents(), ['box', 'gh', 'mini'])
+  await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=entries] .wp-filter-count').allTextContents(), ['1 project', '1 project', '1 project'])
+  await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row').nth(2).getAttribute('data-state'), 'up')
+  const ends = await tab.$$eval('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row > :last-child', els => els.map(e => Math.round(e.getBoundingClientRect().right)))
   assert.equal(new Set(ends).size, 1, `the dots line up: ${ends}`)
   // under its button, by anchor positioning
   const [button, menu] = await Promise.all([
-    tab.locator('.wp-entry-menu-button').boundingBox(),
-    tab.locator('.wp-entry-menu').boundingBox(),
+    tab.locator('.wp-filter-button[data-wp-filter=entries]').boundingBox(),
+    tab.locator('.wp-filter-menu[data-wp-filter=entries]').boundingBox(),
   ])
   assert.ok(menu!.y >= button!.y + button!.height && menu!.y < button!.y + button!.height + 12, `under the button: ${JSON.stringify({ button, menu })}`)
   assert.ok(Math.abs(menu!.x - button!.x) < 1, `its left edge at the button's: ${JSON.stringify({ button, menu })}`)
 
   // a box unticked: that entry's pages and chats go, the address and the button say what's left
-  await tab.locator('.wp-entry-row', { hasText: 'mini' }).locator('input').click()
+  await tab.locator('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row', { hasText: 'mini' }).locator('input').click()
   await becomes(shown, ['Box todo', 'Local mini'])
   await becomes(chats, [])
   await becomes(said, 'Entries: box, gh ▾')
@@ -148,28 +148,28 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   await tab.click('button[data-wp-board=state]')
 
   // "only": that entry alone
-  await tab.click('.wp-entry-menu-button')
-  await tab.locator('.wp-entry-row', { hasText: 'gh' }).hover()
-  await tab.locator('.wp-entry-row', { hasText: 'gh' }).locator('.wp-entry-only').click()
+  await tab.click('.wp-filter-button[data-wp-filter=entries]')
+  await tab.locator('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row', { hasText: 'gh' }).hover()
+  await tab.locator('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row', { hasText: 'gh' }).locator('.wp-filter-only').click()
   await becomes(shown, ['Local mini'])
   await becomes(boxes, ['box:false', 'gh:true', 'mini:false'])
   await becomes(said, 'Entries: gh ▾')
   assert.equal(query(), 'gh')
 
   // None: nothing, said so; All: everything, the address bare again
-  await tab.click('button[data-wp-entries=none]')
+  await tab.click('.wp-filter-menu[data-wp-filter=entries] button[data-wp-pick=none]')
   await becomes(shown, [])
   await becomes(said, 'Entries: none ▾')
   assert.equal(query(), '')
   await becomes(() => tab.locator('.wp-board-nomatch').isVisible(), true)
-  await tab.click('button[data-wp-entries=all]')
+  await tab.click('.wp-filter-menu[data-wp-filter=entries] button[data-wp-pick=all]')
   await becomes(shown, ALL)
   await becomes(said, 'Entries: all ▾')
   assert.equal(query(), null)
   assert.equal(await kept(), null)
 
   // kept for the next visit: the bare address opens as it was left, and says it
-  await tab.click('.wp-entry-row:has-text("mini") .wp-entry-only', { force: true })
+  await tab.click('.wp-filter-menu[data-wp-filter=entries] .wp-filter-row:has-text("mini") .wp-filter-only', { force: true })
   await becomes(shown, ['Remote plan'])
   await tab.goto(`${base}/`)
   await becomes(shown, ['Remote plan'], undefined, 15000)
@@ -184,8 +184,8 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   await becomes(said, 'Entries: all ▾')
   assert.equal(query(), null)
   // All, picked: nothing kept any more
-  await tab.click('.wp-entry-menu-button')
-  await tab.click('button[data-wp-entries=all]')
+  await tab.click('.wp-filter-button[data-wp-filter=entries]')
+  await tab.click('.wp-filter-menu[data-wp-filter=entries] button[data-wp-pick=all]')
   await becomes(kept, null)
   await tab.keyboard.press('Escape')
 

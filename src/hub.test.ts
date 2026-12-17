@@ -86,9 +86,9 @@ test('a path above projects, and no project itself, goes to the overview narrowe
     assert.equal(res.headers.get('location'), '/?in=rg', p)
   }
   // the other query parameters stay
-  const labelled = await at('/rg/worktrees/?label=todo')
+  const labelled = await at('/rg/worktrees/?labels=todo')
   assert.equal(labelled.status, 302)
-  assert.equal(labelled.headers.get('location'), '/?in=rg/worktrees&label=todo')
+  assert.equal(labelled.headers.get('location'), '/?in=rg/worktrees&labels=todo')
   // a project's own path is its own: its base without the slash goes to its folder, as before
   const project = await at('/rg/develop')
   assert.equal(project.headers.get('location'), '/rg/develop/')
@@ -114,7 +114,7 @@ test("the overview at /: every project's pages as columns, by state and by proje
     assert.match(index, /src="\/_\/runtime\.js"/)
     assert.match(index, /<title>workpad<\/title>/)
     // one entry: nothing to pick, no Entries ▾
-    assert.doesNotMatch(index, /wp-entry-menu/)
+    assert.doesNotMatch(index, /wp-filter-entries/)
     const board = (view: string) =>
       new RegExp(`<div class="wp-board wp-columns" data-board="${view}" data-wp-items>([\\s\\S]*?)</div>\\s*(<div|<p)`).exec(index)?.[1] ?? ''
     const columns = (html: string) =>

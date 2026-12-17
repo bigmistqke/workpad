@@ -93,12 +93,19 @@ as `http://localhost:4779/rg/develop/_/auth?…`.
   card, each coloured by its name. With any label in use, the switch has *By
   label*: a column per label, the one with most pages first, a page with two
   labels in both, the pages without one in a column of their own at the end.
-  The labels in use sit beside the search; press one to see only its pages
-  in every view, again to see all. Both are in the address
-  (`?columns=label`, `?label=design`). A label is a word with no meaning to
+  *Labels ▾* beside the search is the same menu as *Entries ▾* (below): a
+  row per label in use, its chip, how many pages have it, *only* to see
+  that label alone; *All* and *None* at the top. Pick any set of labels and
+  every view shows the pages with any of them; with all picked (as at
+  first) every page shows, those without a label too, with some, those
+  without a label don't. A click on a label on a card picks that label
+  alone. The button says what's picked (`Labels: all`, `Labels: design,
+  bug`). Both are in the address (`?columns=label`, `?labels=design,bug`),
+  and the labels picked are remembered in the browser as the entries are.
+  Labels and entries filter together. A label is a word with no meaning to
   workpad: a `done` column is yours, and changes nothing that waits.
 - **Entries: pick whose projects you see.** With more than one entry (an
-  ssh entry counts), *Entries ▾* sits beside the labels: a row per entry,
+  ssh entry counts), *Entries ▾* sits beside *Labels ▾*: a row per entry,
   its name as a chip in its colour, how many projects it has, *only* to
   see that entry alone, and an ssh entry's state as a dot at the row's
   end; *All* and *None* at the top. The button says what's picked

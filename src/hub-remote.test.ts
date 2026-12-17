@@ -141,16 +141,16 @@ test("with a local entry as well: Entries ▾ lists both, the ssh one's state at
   hub.rescan()
   try {
     const page = await until(overview, html => html.includes('value="box"') && html.includes('href="/box/box/notes/todo"'))
-    const menu = /<div id="wp-entry-menu"[\s\S]*?<\/label\s*>\s*<\/div>/.exec(page)?.[0] ?? ''
-    assert.match(page, /<button type="button" class="wp-entry-menu-button" popovertarget="wp-entry-menu">Entries: <span class="wp-entry-said">all<\/span> ▾<\/button>/)
-    const rows = [...menu.matchAll(/<label class="wp-entry-row"([^>]*)>([\s\S]*?)<\/label/g)].map(m => [m[1]!.trim(), m[2]!])
-    assert.deepEqual(rows.map(([state, row]) => [state, /value="([^"]+)"/.exec(row!)![1], /class="wp-entry-count">([^<]*)/.exec(row!)![1]]), [
+    const menu = /<div id="wp-filter-entries"[\s\S]*?<\/label\s*>\s*<\/div>/.exec(page)?.[0] ?? ''
+    assert.match(page, /<button type="button" class="wp-filter-button" data-wp-filter="entries" popovertarget="wp-filter-entries">Entries: <span class="wp-filter-said">all<\/span> ▾<\/button>/)
+    const rows = [...menu.matchAll(/<label class="wp-filter-row"([^>]*)>([\s\S]*?)<\/label/g)].map(m => [m[1]!.trim(), m[2]!])
+    assert.deepEqual(rows.map(([state, row]) => [state, /value="([^"]+)"/.exec(row!)![1], /class="wp-filter-count">([^<]*)/.exec(row!)![1]]), [
       ['', 'box', '1 project'],
       ['data-state="up"', 'mini', '1 project'],
     ])
     // the name a label's chip of its colour; a local entry an empty slot where an ssh one has its dot
     assert.match(rows[1]![1]!, new RegExp(`<span class="wp-label" style="--wp-label-hue:${labelHue('mini')}">mini</span`))
-    assert.match(rows[0]![1]!, /wp-entry-nodot/)
+    assert.match(rows[0]![1]!, /wp-filter-nodot/)
     assert.match(rows[1]![1]!, /wp-board-remote-dot/)
     // a remote card: its entry's hue on it, its project `mini:` and its name; a local card as it was
     const card = (base: string) => new RegExp(`<li class="wp-board-card[^"]*" data-wp-row data-wp-base="${base}"([^>]*)>([\\s\\S]*?)</li>`).exec(page)!

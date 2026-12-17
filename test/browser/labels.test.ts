@@ -1,8 +1,9 @@
 // Labels on the overview: a page's frontmatter `labels` as chips on its card, coloured by their
 // names and readable in both themes; a column per label behind the switch (a page with two in both,
-// those without one in their own column); the filter (Labels ▾ beside the search, the label on a
-// token in the search) narrowing every view to one label; the view and the label in the address, and
-// live as a page's labels change.
+// those without one in their own column); the filter (Labels ▾ beside the search, the same menu as
+// Entries ▾: any set of labels, All, None, "only") narrowing every view to the pages with a label
+// picked, the button saying what is; the view and the labels in the address and kept in the
+// browser, and live as a page's labels change.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
@@ -73,8 +74,22 @@ test(
 
     // one project: no view by project, but one by label, since labels are in use
     await becomes(() => tab.locator('.wp-board-switch button').allTextContents(), ['State', 'Label'])
-    // Labels ▾ lists the labels in use, most pages first
-    await becomes(() => tab.locator('.wp-label-menu button').allTextContents(), ['design', 'chat', 'done'])
+    // Labels ▾ lists the labels in use, most pages first, each with its count of pages; the button says all
+    const rows = () => tab.locator('.wp-filter-menu[data-wp-filter=labels] .wp-filter-row .wp-label').allTextContents()
+    const counts = () => tab.locator('.wp-filter-menu[data-wp-filter=labels] .wp-filter-count').allTextContents()
+    const said = () => tab.locator('.wp-filter-button[data-wp-filter=labels]').textContent()
+    const boxes = () =>
+      tab.$$eval('.wp-filter-menu[data-wp-filter=labels] input[type=checkbox]', bs => bs.map(x => `${(x as HTMLInputElement).value}:${(x as HTMLInputElement).checked}`))
+    const kept = () => tab.evaluate(() => localStorage.getItem('wp-overview-labels'))
+    const box = (l: string) => tab.locator('.wp-filter-menu[data-wp-filter=labels] .wp-filter-row', { hasText: l }).locator('input')
+    await becomes(rows, ['design', 'chat', 'done'])
+    await becomes(counts, ['2 pages', '1 page', '1 page'])
+    await becomes(said, 'Labels: all ▾')
+    // a label's chip in the menu its hue, as on the cards
+    await becomes(
+      () => tab.locator('.wp-filter-menu[data-wp-filter=labels] .wp-filter-row .wp-label', { hasText: 'design' }).evaluate(el => getComputedStyle(el).getPropertyValue('--wp-label-hue')),
+      () => tab.locator('.wp-board[data-board=state] .wp-label[data-wp-label=design]').first().evaluate(el => getComputedStyle(el).getPropertyValue('--wp-label-hue')),
+    )
 
     // by label: a column each, a page with two labels in both, those without one last
     const labelColumns = () =>
@@ -100,49 +115,81 @@ test(
     ])
     await becomes(() => tab.locator('.wp-board[data-board=state]').isVisible(), false)
 
-    // the filter: one label pressed, only its pages, in this view and the others; columns left empty go
-    await tab.click('.wp-label-menu-button')
-    await tab.click('button[data-wp-filter=chat]')
-    await becomes(() => tab.getAttribute('button[data-wp-filter=chat]', 'aria-pressed'), 'true')
-    await becomes(() => tab.locator('.wp-board-token').allTextContents(), ['label:chat×'])
-    await becomes(() => new URL(tab.url()).search, '?columns=label&label=chat')
+    // the filter: "only" on chat, only its pages, in this view and the others; columns left empty go
+    await tab.click('.wp-filter-button[data-wp-filter=labels]')
+    await becomes(() => tab.locator('.wp-filter-menu[data-wp-filter=labels]').isVisible(), true)
+    // under its button, by anchor positioning, as Entries ▾'s
+    const [button, menu] = await Promise.all([
+      tab.locator('.wp-filter-button[data-wp-filter=labels]').boundingBox(),
+      tab.locator('.wp-filter-menu[data-wp-filter=labels]').boundingBox(),
+    ])
+    assert.ok(menu!.y >= button!.y + button!.height && menu!.y < button!.y + button!.height + 12, `under the button: ${JSON.stringify({ button, menu })}`)
+    assert.ok(Math.abs(menu!.x - button!.x) < 1, `its left edge at the button's: ${JSON.stringify({ button, menu })}`)
+    const row = (l: string) => tab.locator('.wp-filter-menu[data-wp-filter=labels] .wp-filter-row', { hasText: l })
+    await row('chat').hover()
+    await row('chat').locator('.wp-filter-only').click()
+    await becomes(boxes, ['design:false', 'chat:true', 'done:false'])
+    await becomes(said, 'Labels: chat ▾')
+    await becomes(() => new URL(tab.url()).search, '?columns=label&labels=chat')
+    await becomes(kept, '["chat"]')
+    // no token in the search: the button says the filter
+    await becomes(() => tab.locator('.wp-board-token').count(), 0)
     await becomes(labelColumns, [
       ['design', ['The chat’s height']],
       ['chat', ['The chat’s height']],
+    ])
+    // another label ticked as well: a page with any of them, those without a label still not
+    await box('done').click()
+    await becomes(said, 'Labels: chat, done ▾')
+    await becomes(() => new URL(tab.url()).searchParams.get('labels'), 'chat,done')
+    await becomes(labelColumns, [
+      ['design', ['The chat’s height']],
+      ['chat', ['The chat’s height']],
+      ['done', ['Flex layout']],
     ])
     const stateCards = () =>
       tab.$$eval('.wp-board[data-board=state] .wp-board-card', cards =>
         cards.filter(c => (c as HTMLElement).offsetParent !== null).map(c => c.querySelector('.wp-board-title')!.textContent),
       )
+    await tab.keyboard.press('Escape')
     await tab.click('button[data-wp-board=state]')
-    await becomes(stateCards, ['The chat’s height'])
-    // pressed again: all of them
-    await tab.click('.wp-label-menu-button')
-    await tab.click('button[data-wp-filter=chat]')
-    await becomes(() => tab.getAttribute('button[data-wp-filter=chat]', 'aria-pressed'), 'false')
+    await becomes(async () => (await stateCards()).toSorted(), ['Flex layout', 'The chat’s height'])
+    // None: nothing; All: every page, those without a label too, the address bare, nothing kept
+    await tab.click('.wp-filter-button[data-wp-filter=labels]')
+    await tab.click('.wp-filter-menu[data-wp-filter=labels] button[data-wp-pick=none]')
+    await becomes(said, 'Labels: none ▾')
+    await becomes(stateCards, [])
+    assert.equal(new URL(tab.url()).searchParams.get('labels'), '')
+    await tab.click('.wp-filter-menu[data-wp-filter=labels] button[data-wp-pick=all]')
+    await becomes(said, 'Labels: all ▾')
+    await becomes(async () => (await stateCards()).length, 4)
     await becomes(() => new URL(tab.url()).search, '')
-    await becomes(async () => (await stateCards()).length, 4)
+    await becomes(kept, null)
+    await tab.keyboard.press('Escape')
 
-    // a label on a card: only its pages, and the card's page not opened
+    // a label on a card: that label alone, as its "only", and the card's page not opened
     await tab.locator('.wp-board[data-board=state] .wp-board-card', { hasText: 'The chat’s height' }).locator('.wp-label[data-wp-label=chat]').click()
-    await becomes(() => tab.locator('.wp-board-token').allTextContents(), ['label:chat×'])
-    await becomes(() => new URL(tab.url()).search, '?label=chat')
+    await becomes(said, 'Labels: chat ▾')
+    await becomes(() => new URL(tab.url()).search, '?labels=chat')
     await becomes(stateCards, ['The chat’s height'])
-    await tab.click('button[data-wp-unfilter]')
-    await becomes(async () => (await stateCards()).length, 4)
 
-    // a link or a reload shows what the address says
-    await tab.goto(proj.url('?columns=label&label=done'))
+    // kept for the next visit: the bare address opens as it was left; an address that names labels wins, and doesn't replace it
+    await tab.goto(proj.url(''))
+    await becomes(stateCards, ['The chat’s height'])
+    await becomes(() => new URL(tab.url()).search, '?labels=chat')
+    await tab.goto(proj.url('?columns=label&labels=done'))
     await becomes(labelColumns, [['done', ['Flex layout']]])
-    await becomes(() => tab.getAttribute('button[data-wp-filter=done]', 'aria-pressed'), 'true')
+    await becomes(boxes, ['design:false', 'chat:false', 'done:true'])
+    await becomes(said, 'Labels: done ▾')
+    await becomes(kept, '["chat"]')
 
     // live: a page's labels changed in its file change its chips, its columns and the filter
     proj.page('plain', '---\nlabels: [review]\n---\n# No labels here\n')
-    await becomes(() => tab.locator('.wp-label-menu button').allTextContents(), ['design', 'chat', 'done', 'review'])
-    await becomes(() => tab.getAttribute('button[data-wp-filter=done]', 'aria-pressed'), 'true', 'the filter kept')
-    await becomes(() => tab.locator('.wp-board-token').allTextContents(), ['label:done×'], 'its token kept')
-    await tab.click('.wp-label-menu-button')
-    await tab.click('button[data-wp-filter=done]')
+    await becomes(rows, ['design', 'chat', 'done', 'review'])
+    await becomes(boxes, ['design:false', 'chat:false', 'done:true', 'review:false'], 'the filter kept')
+    await becomes(said, 'Labels: done ▾')
+    await tab.click('.wp-filter-button[data-wp-filter=labels]')
+    await tab.click('.wp-filter-menu[data-wp-filter=labels] button[data-wp-pick=all]')
     await becomes(labelColumns, [
       ['design', ['Pages on a wide screen', 'The chat’s height']],
       ['chat', ['The chat’s height']],
@@ -150,10 +197,8 @@ test(
       ['review', ['No labels here']],
     ])
 
-    // every chip reads at 4.5:1 or more, in the light theme and the dark: those on the cards, and a
-    // label's token in the search
-    await tab.click('button[data-wp-filter=review]')
-    await becomes(() => tab.locator('.wp-board-token').allTextContents(), ['label:review×'])
+    // every chip reads at 4.5:1 or more, in the light theme and the dark: those on the cards, and
+    // those in Labels ▾
     for (const scheme of ['light', 'dark'] as const) {
       await tab.emulateMedia({ colorScheme: scheme })
       await becomes(async () => (await contrasts(tab)).length >= 6, true, `${scheme}: the chips measured`)
@@ -177,6 +222,6 @@ test('labels: a board without any has no view by label and no Labels ▾', { tim
   await tab.goto(proj.url(''))
   await becomes(() => tab.locator('.wp-board-card').count(), 2)
   await becomes(() => tab.locator('.wp-board-switch').count(), 0)
-  await becomes(() => tab.locator('.wp-label-menu-button, .wp-label-menu').count(), 0)
+  await becomes(() => tab.locator('.wp-filter-button[data-wp-filter=labels], .wp-filter-menu[data-wp-filter=labels]').count(), 0)
   await becomes(() => tab.locator('.wp-board[data-board=label]').count(), 0)
 })

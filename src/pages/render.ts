@@ -25,7 +25,6 @@ import {
   entriesOf,
   labelHue,
   spreadHues,
-  labelsInUse,
   total,
   withoutPages,
   type BoardEntry,
@@ -597,8 +596,8 @@ function emptyColumn(projects: BoardProject[]) {
  * (the reader's own kanban: a label is a word, with no meaning to the core); the reader switches
  * between them (board.ts in the page), all are here. Projects without pages are folded at the end
  * of each. The shared server's has every project; a project's own server's has that one, whose
- * cards don't repeat its name. With labels in use, a bar of them filters every view to one; with
- * more than one entry, Entries ▾ picks the entries whose projects it shows.
+ * cards don't repeat its name. With labels in use, Labels ▾ picks the labels whose pages it shows;
+ * with more than one entry, Entries ▾ picks the entries whose projects it shows.
  */
 /**
  * How each ssh entry's board stands, in the overview's top bar: its name, a link to its overview at
@@ -618,34 +617,67 @@ function remoteStates(remotes: RemoteState[]) {
   </span>`
 }
 
+/** A row of a filter's menu: what it picks, its chip's hue, its count, and what ends the row. */
+interface FilterRow {
+  value: string
+  hue: number
+  count: string
+  state?: string
+  end?: Html
+}
+
 /**
- * Entries ▾, with more than one entry on the overview: the browser's popover, placed under its
- * button by CSS anchor positioning (base.css), flipped where there is no room. A row an entry: its
- * checkbox, its name as a label's chip of its name, its count, "only" (that entry alone), and at
- * the row's end an ssh entry's state as its dot in the top bar (remoteStates), a local entry an
- * empty slot as wide. board.ts in the page filters by what is picked and says it on the button.
+ * A filter of the overview's bar, Labels ▾ or Entries ▾: the browser's popover, placed under its
+ * button by CSS anchor positioning (base.css), flipped where there is no room. A header (its name,
+ * All, None), then a row a value: its checkbox, its name as a label's chip of its hue, its count,
+ * "only" (that value alone), and what the row ends with. board.ts in the page filters by what is
+ * picked and says it on the button (`Labels: all`, `Entries: gh, mini`).
+ */
+function filterMenu(kind: 'labels' | 'entries', name: string, aria: string, rows: FilterRow[]) {
+  return html`<button type="button" class="wp-filter-button" data-wp-filter="${kind}" popovertarget="wp-filter-${kind}">${name}: <span class="wp-filter-said">all</span> ▾</button>
+    <div id="wp-filter-${kind}" class="wp-filter-menu" data-wp-filter="${kind}" popover role="group" aria-label="${aria}">
+      <div class="wp-filter-head">
+        <span>${name}</span
+        ><span class="wp-filter-all"><button type="button" data-wp-pick="all">All</button><button type="button" data-wp-pick="none">None</button></span>
+      </div>
+      ${rows.map(
+        r =>
+          html`<label class="wp-filter-row"${r.state ? html` data-state="${r.state}"` : ''}
+            ><input type="checkbox" value="${r.value}" checked /><span class="wp-label" style="--wp-label-hue:${String(r.hue)}">${r.value}</span
+            ><span class="wp-filter-count">${r.count}</span
+            ><button type="button" class="wp-filter-only" data-wp-only="${r.value}" aria-label="Show only ${r.value}">only</button
+            >${r.end ?? ''}</label
+          >`,
+      )}
+    </div>`
+}
+
+/** Labels ▾: a row a label in use, its count of pages; no state at the row's end. */
+function labelsMenu(columns: LabelColumn[]) {
+  const rows = columns.flatMap(c =>
+    c.label == null ? [] : [{ value: c.label, hue: labelHue(c.label), count: pagesCount(c.cards.length) }],
+  )
+  return filterMenu('labels', 'Labels', 'Show only the pages with the labels picked', rows)
+}
+
+/**
+ * Entries ▾, with more than one entry on the overview: a row an entry, its count of projects, and
+ * at the row's end an ssh entry's state as its dot in the top bar (remoteStates), a local entry an
+ * empty slot as wide.
  */
 function entriesMenu(entries: BoardEntry[], hues: Map<string, number>) {
   const count = (e: BoardEntry) =>
     e.remote?.state === 'down' && e.projects === 0 ? 'can’t reach' : e.projects === 1 ? '1 project' : `${e.projects} projects`
-  return html`<button type="button" class="wp-entry-menu-button" popovertarget="wp-entry-menu">Entries: <span class="wp-entry-said">all</span> ▾</button>
-    <div id="wp-entry-menu" class="wp-entry-menu" popover role="group" aria-label="Show only the projects of the entries picked">
-      <div class="wp-entry-menu-head">
-        <span>Entries</span
-        ><span class="wp-entry-menu-all"><button type="button" data-wp-entries="all">All</button><button type="button" data-wp-entries="none">None</button></span>
-      </div>
-      ${entries.map(
-        e =>
-          html`<label class="wp-entry-row"${e.remote ? html` data-state="${e.remote.state}"` : ''}
-            ><input type="checkbox" value="${e.name}" checked /><span class="wp-label" style="--wp-label-hue:${String(hues.get(e.name) ?? labelHue(e.name))}">${e.name}</span
-            ><span class="wp-entry-count">${count(e)}</span
-            ><button type="button" class="wp-entry-only" data-wp-only="${e.name}" aria-label="Show only ${e.name}">only</button
-            >${e.remote
-              ? html`<span class="wp-board-remote-dot" title="${e.remote.error ? `${e.name}: ${e.remote.error}` : `${e.name} · ${REMOTE_SAID[e.remote.state]}`}"></span>`
-              : html`<span class="wp-entry-nodot"></span>`}</label
-          >`,
-      )}
-    </div>`
+  const rows = entries.map(e => ({
+    value: e.name,
+    hue: hues.get(e.name) ?? labelHue(e.name),
+    count: count(e),
+    state: e.remote?.state,
+    end: e.remote
+      ? html`<span class="wp-board-remote-dot" title="${e.remote.error ? `${e.name}: ${e.remote.error}` : `${e.name} · ${REMOTE_SAID[e.remote.state]}`}"></span>`
+      : html`<span class="wp-filter-nodot"></span>`,
+  }))
+  return filterMenu('entries', 'Entries', 'Show only the projects of the entries picked', rows)
 }
 
 function board(
@@ -703,9 +735,10 @@ function board(
   // with one project, its own columns are the state's: no view by project; with no labels in use,
   // no view by label and no filter; with neither, no switch
   const many = projects.length > 1
-  const labels = labelsInUse(projects)
-  // one row: the search, a label that filters shown in it as a token (board.ts draws it); Labels ▾,
-  // the browser's popover listing the labels in use, one pressed filters the board; Entries ▾; the switch
+  const byLabels = byLabel(projects)
+  const labels = byLabels.flatMap(c => (c.label == null ? [] : [c.label]))
+  // one row: the search, a path that narrows shown in it as a token (board.ts draws it); Labels ▾
+  // and Entries ▾, each a menu of what it picks; the switch
   return html`<div class="wp-board-bar">
       <div class="wp-board-search-box">
         ${raw(SEARCH_ICON)}<span class="wp-board-tokens"></span><input
@@ -718,14 +751,7 @@ function board(
           spellcheck="false"
         /><kbd class="wp-board-search-key" aria-hidden="true">/</kbd>
       </div>
-      ${labels.length > 0 &&
-      html`<button type="button" class="wp-label-menu-button" popovertarget="wp-label-menu">Labels ▾</button>
-        <div id="wp-label-menu" class="wp-label-menu" popover role="group" aria-label="Show only the pages with a label">
-          ${labels.map(
-            l =>
-              html`<button type="button" data-wp-filter="${l}" aria-pressed="false" style="--wp-label-hue:${String(labelHue(l))}"><span class="wp-label-dot"></span>${l}</button>`,
-          )}
-        </div>`}
+      ${labels.length > 0 && labelsMenu(byLabels)}
       ${entries.length > 1 && entriesMenu(entries, hues)}
       ${(many || labels.length > 0) &&
       html`<div class="wp-board-switch" role="group" aria-label="Columns">
@@ -747,7 +773,7 @@ function board(
     </div>`}
     ${labels.length > 0 &&
     html`<div class="wp-board wp-columns" data-board="label" data-wp-items>
-      ${byLabel(projects).map(labelColumn)} ${chats} ${documents} ${emptyColumn(empty)}
+      ${byLabels.map(labelColumn)} ${chats} ${documents} ${emptyColumn(empty)}
     </div>`}`
 }
 

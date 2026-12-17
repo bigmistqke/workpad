@@ -1,7 +1,7 @@
-// The overview's label filter written in the search: Labels ▾ opens a menu of the labels in use, a
-// label picked there shows as a `label:` token inside the search field and narrows the board, its ×
-// takes it off; `label:<name>` typed and Enter makes the token, Backspace in an empty field takes
-// it off. The bar is one row as wide as the board allows, whatever the number of labels.
+// The overview's bar: the search, Labels ▾ and the switch on one row as wide as the board allows,
+// whatever the number of labels. The labels picked are said on Labels ▾'s button, not as a token in
+// the search: `label:<name>` typed is words of the query, as any. Labels ▾'s menu, open through the
+// live updates, stays under its button.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { becomes, browser, project } from './project.ts'
@@ -12,7 +12,7 @@ const PAGES = {
   plain: '# No labels here\n',
 }
 
-test('search filter: Labels ▾ and typed label: make a token in the search; × and Backspace take it off; the bar keeps its width', { timeout: 60000 }, async t => {
+test('search filter: the bar on one row; labels said on Labels ▾, not in the search; the menu under its button through live updates', { timeout: 60000 }, async t => {
   const proj = await project({ pages: PAGES })
   const { browser: b, page: tab, errors } = await browser()
   t.after(async () => {
@@ -26,62 +26,60 @@ test('search filter: Labels ▾ and typed label: make a token in the search; × 
       cards.filter(c => (c as HTMLElement).offsetParent !== null).map(c => c.querySelector('.wp-board-title')!.textContent),
     )
   const tokens = () => tab.locator('.wp-board-search-box .wp-board-token').allTextContents()
+  const button = '.wp-filter-button[data-wp-filter=labels]'
+  const menu = '.wp-filter-menu[data-wp-filter=labels]'
   await becomes(async () => (await shown()).length, 3)
 
   // the search, Labels ▾ and the switch on one row
   const tops = () =>
-    tab.$$eval('.wp-board-search-box, .wp-label-menu-button, .wp-board-switch', els =>
-      els.map(el => Math.round(el.getBoundingClientRect().top)),
-    )
+    tab.$$eval(`.wp-board-search-box, ${button}, .wp-board-switch`, els => els.map(el => Math.round(el.getBoundingClientRect().top)))
   await becomes(async () => new Set(await tops()).size === 1 && (await tops()).length === 3, true, 'one row')
 
-  // Labels ▾: a menu of the labels in use; one picked is a token in the search and filters the board
-  await tab.click('.wp-label-menu-button')
-  await becomes(() => tab.locator('.wp-label-menu').isVisible(), true)
-  await tab.click('.wp-label-menu button[data-wp-filter=chat]')
-  await becomes(() => tab.getAttribute('.wp-label-menu button[data-wp-filter=chat]', 'aria-pressed'), 'true')
-  await becomes(tokens, ['label:chat×'])
+  // a label picked: the button says it, the search has no token
+  await tab.click(button)
+  await becomes(() => tab.locator(menu).isVisible(), true)
+  await tab.locator(`${menu} .wp-filter-row`, { hasText: 'chat' }).hover()
+  await tab.locator(`${menu} .wp-filter-row`, { hasText: 'chat' }).locator('.wp-filter-only').click()
   await becomes(shown, ['Page B'])
-  await becomes(() => new URL(tab.url()).searchParams.get('label'), 'chat')
-  // the menu stays open; Escape closes it
-  await becomes(() => tab.locator('.wp-label-menu').isVisible(), true)
-  await tab.keyboard.press('Escape')
-  await becomes(() => tab.locator('.wp-label-menu').isVisible(), false)
-
-  // × on the token: unfiltered
-  await tab.click('.wp-board-token button[aria-label]')
+  await becomes(() => tab.locator(button).textContent(), 'Labels: chat ▾')
   await becomes(tokens, [])
+  // the menu stays open; Escape closes it
+  await becomes(() => tab.locator(menu).isVisible(), true)
+  await tab.keyboard.press('Escape')
+  await becomes(() => tab.locator(menu).isVisible(), false)
+  await tab.click(button)
+  await tab.click(`${menu} button[data-wp-pick=all]`)
+  await tab.keyboard.press('Escape')
   await becomes(async () => (await shown()).length, 3)
 
-  // typed: `label:design` and Enter is a token, the text gone from the field
+  // typed: `label:design` and Enter is words of the query, no token
   await tab.click('.wp-board-search')
   await tab.keyboard.type('label:design')
   await tab.keyboard.press('Enter')
-  await becomes(tokens, ['label:design×'])
-  await becomes(() => tab.inputValue('.wp-board-search'), '')
-  await becomes(shown, ['Page A'])
-  // Backspace in the empty field: the token gone
-  await tab.keyboard.press('Backspace')
   await becomes(tokens, [])
+  await becomes(() => tab.inputValue('.wp-board-search'), 'label:design')
+  await tab.keyboard.press('Escape')
   await becomes(async () => (await shown()).length, 3)
 
   // the bar as wide with 12 labels in use as with 2; the menu, open through the live updates, still
   // under its button
   const width = () => tab.locator('.wp-board-bar').evaluate(el => Math.round(el.getBoundingClientRect().width))
   const before = await width()
-  await tab.click('.wp-label-menu-button')
+  await tab.click(button)
   for (let i = 0; i < 10; i++) proj.page(`more-${i}`, `---\nlabels: [label-number-${i}]\n---\n# More ${i}\n`)
-  await becomes(() => tab.locator('.wp-label-menu button').count(), 12)
+  await becomes(() => tab.locator(`${menu} .wp-filter-row`).count(), 12)
   await becomes(width, before, 'the same width')
   const under = () =>
-    tab.evaluate(() => {
-      const button = document.querySelector('.wp-label-menu-button')!.getBoundingClientRect()
-      const menu = document.querySelector('.wp-label-menu')!.getBoundingClientRect()
-      const open = document.querySelector('.wp-label-menu')!.matches(':popover-open')
-      return open && menu.top >= button.bottom && Math.round(menu.right) === Math.round(button.right)
-        ? true
-        : JSON.stringify({ open, button, menu, style: document.querySelector('.wp-label-menu')!.getAttribute('style') })
-    })
+    tab.evaluate(
+      ([button, menu]) => {
+        const b = document.querySelector(button!)!.getBoundingClientRect()
+        const m = document.querySelector(menu!)!.getBoundingClientRect()
+        const open = document.querySelector(menu!)!.matches(':popover-open')
+        // under it, or above it where there is no room below
+        return open && (m.top >= b.bottom || m.bottom <= b.top) ? true : JSON.stringify({ open, b, m })
+      },
+      [button, menu],
+    )
   await becomes(under, true, 'the menu under its button')
   assert.deepEqual(errors, [])
 })

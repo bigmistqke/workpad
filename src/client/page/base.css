@@ -1741,8 +1741,7 @@ form[data-wp-changing] .wp-form-decided-quote {
     flex: 1 1 auto;
     min-width: 0;
   }
-  & > .wp-label-menu-button,
-  & > .wp-entry-menu-button,
+  & > .wp-filter-button,
   & > .wp-board-switch {
     flex: none;
   }
@@ -1844,14 +1843,14 @@ input.wp-board-search {
 input.wp-board-search::placeholder {
   color: var(--muted);
 }
-/* a label on a card filters by it when clicked (board.ts): positioned, so it lies above the title's
+/* a label on a card picks it alone in Labels ▾ when clicked (board.ts): positioned, so it lies above the title's
    link that covers the card (.wp-board-title::after), as a task's link does */
 .wp-board-labels > .wp-label {
   position: relative;
   cursor: pointer;
 }
-/* a label that filters, in the search: its chip (.wp-label), `label:` dimmer before its name, and
-   a × that takes it off */
+/* a path that narrows, in the search: a chip's shape (.wp-label), `in:` dimmer before the path,
+   and a × that takes it off */
 .wp-label.wp-board-token {
   flex: none;
   display: inline-flex;
@@ -1876,15 +1875,14 @@ input.wp-board-search::placeholder {
     opacity: 1;
   }
 }
-/* the path's token is no label: no hue of its own, plain as the search's frame */
+/* it is no label: no hue of its own, plain as the search's frame */
 .wp-board-token[data-wp-token='in'] {
   color: var(--text);
   background: var(--surface);
   border: var(--hairline) solid var(--border);
 }
 /* Labels ▾ and Entries ▾: framed as the search is, as high as it */
-.wp-label-menu-button,
-.wp-entry-menu-button {
+.wp-filter-button {
   box-sizing: border-box;
   height: var(--wp-filter-height);
   padding: 0 var(--space-xl);
@@ -1895,26 +1893,33 @@ input.wp-board-search::placeholder {
   border-radius: var(--radius-pill);
   cursor: pointer;
 }
-.wp-label-menu-button:hover,
-.wp-label-menu-button:has(+ .wp-label-menu:popover-open),
-.wp-entry-menu-button:hover,
-.wp-entry-menu-button:has(+ .wp-entry-menu:popover-open) {
+.wp-filter-button:hover,
+.wp-filter-button:has(+ .wp-filter-menu:popover-open) {
   border-color: var(--accent);
 }
 /* what is picked, in the accent's colour (board.ts writes it) */
-.wp-entry-said {
+.wp-filter-said {
   color: var(--accent);
 }
-/* Entries ▾'s menu: the browser's popover, under its button by anchor positioning (no script
-   measures it), flipped above it or to its other side where there is no room. A header (All,
-   None), then a row an entry: its checkbox, its name as a label's chip, its count, "only" on hover
-   or focus, and at the end an ssh entry's state dot or an empty slot as wide, so the dots line up */
-.wp-entry-menu-button {
-  anchor-name: --wp-entries;
+/* their menu (render.ts filterMenu): the browser's popover, under its button by anchor positioning
+   (no script measures it), flipped above it or to its other side where there is no room. A header
+   (All, None), then a row a value: its checkbox, its name as a label's chip, its count, "only" on
+   hover or focus, and for an entry at the end its ssh entry's state dot or an empty slot as wide,
+   so the dots line up */
+.wp-filter-button[data-wp-filter='labels'] {
+  anchor-name: --wp-filter-labels;
 }
-.wp-entry-menu {
+.wp-filter-menu[data-wp-filter='labels'] {
+  position-anchor: --wp-filter-labels;
+}
+.wp-filter-button[data-wp-filter='entries'] {
+  anchor-name: --wp-filter-entries;
+}
+.wp-filter-menu[data-wp-filter='entries'] {
+  position-anchor: --wp-filter-entries;
+}
+.wp-filter-menu {
   position: fixed;
-  position-anchor: --wp-entries;
   inset: auto;
   top: anchor(bottom);
   left: anchor(left);
@@ -1933,10 +1938,10 @@ input.wp-board-search::placeholder {
   border-radius: var(--radius);
   box-shadow: var(--shadow-pop);
 }
-.wp-entry-menu:popover-open {
+.wp-filter-menu:popover-open {
   display: flex;
 }
-.wp-entry-menu-head {
+.wp-filter-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1947,12 +1952,12 @@ input.wp-board-search::placeholder {
   font: var(--ui-tiny) / var(--ui-line-height) var(--sans);
   color: var(--muted);
 }
-.wp-entry-menu-all {
+.wp-filter-all {
   display: flex;
   gap: var(--space-xl);
 }
-.wp-entry-menu-head button,
-.wp-entry-only {
+.wp-filter-head button,
+.wp-filter-only {
   padding: 0;
   font: var(--ui-tiny) / var(--ui-line-height) var(--sans);
   color: var(--accent);
@@ -1960,7 +1965,7 @@ input.wp-board-search::placeholder {
   border: 0;
   cursor: pointer;
 }
-.wp-entry-row {
+.wp-filter-row {
   display: flex;
   align-items: center;
   gap: var(--space-lg);
@@ -1978,78 +1983,24 @@ input.wp-board-search::placeholder {
     background: color-mix(in srgb, var(--text) var(--tint-faint), transparent);
   }
 }
-.wp-entry-count {
+.wp-filter-count {
   font-size: var(--ui-tiny);
   color: var(--muted);
 }
-.wp-entry-only {
+.wp-filter-only {
   margin-left: auto;
   padding-left: var(--space-2xl);
   visibility: hidden;
-  .wp-entry-row:hover > &,
-  .wp-entry-row:focus-within > & {
+  .wp-filter-row:hover > &,
+  .wp-filter-row:focus-within > & {
     visibility: visible;
   }
 }
-.wp-entry-row > .wp-board-remote-dot,
-.wp-entry-nodot {
+.wp-filter-row > .wp-board-remote-dot,
+.wp-filter-nodot {
   flex: none;
   width: var(--space-sm);
   height: var(--space-sm);
-}
-/* its menu: the browser's popover (Esc and a click outside close it), under the button (board.ts
-   places it), a label a line: its colour's dot, its name, a ✓ when it filters */
-.wp-label-menu {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  /* its left edge at the button's right (board.ts), its right edge there */
-  translate: -100% 0;
-  box-sizing: border-box;
-  min-width: max-content;
-  max-height: 60vh;
-  overflow-y: auto;
-  padding: var(--space-sm);
-  flex-direction: column;
-  gap: var(--space-2xs);
-  color: var(--text);
-  background: var(--surface);
-  border: var(--hairline) solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-pop);
-}
-.wp-label-menu:popover-open {
-  display: flex;
-}
-.wp-label-menu > button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-xs) var(--space-sm);
-  font: var(--ui-small) / var(--ui-line-height) var(--sans);
-  color: var(--text);
-  text-align: start;
-  background: none;
-  border: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-.wp-label-menu > button:hover,
-.wp-label-menu > button:focus-visible {
-  background: color-mix(in srgb, var(--text) var(--tint-faint), transparent);
-}
-.wp-label-menu > button[aria-pressed='true']::after {
-  content: '✓';
-  margin-left: auto;
-  padding-left: var(--space-xl);
-  color: var(--accent);
-}
-.wp-label-dot {
-  flex: none;
-  width: var(--space-md);
-  height: var(--space-md);
-  border-radius: 50%;
-  background: oklch(70% 0.13 var(--wp-label-hue));
 }
 /* what a search leaves out goes, whatever display its kind has */
 .wp-board [hidden] {

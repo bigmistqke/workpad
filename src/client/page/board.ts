@@ -22,43 +22,45 @@ export function applyBoard(view: View = (document.documentElement.dataset.wpBoar
     b.setAttribute('aria-pressed', String(b.dataset.wpBoard === view))
 }
 
-// ---- search and the label filter ---------------------------------------------------------------
+// ---- search and the filters --------------------------------------------------------------------
 // A query narrows every layout to what matches every word of it: a page by its title, its labels
-// and its project, a file by its title and name, a project by its name (then all of it stays). A
-// label pressed in Labels ▾ narrows them to the pages with that label (nothing else has one); it
-// shows in the search as a token, `label:` and its name, its × taking it off. Typed in the search,
-// `label:<name>` and a space or Enter is the same as pressing it; Backspace in the empty field takes
-// it off. Likewise `in:<path>`, the address's `?in=`: only what is in the projects at that path
-// or under it (by whole folders: `rg/jobs` has `/rg/jobs/x`, not `/rg/jobsx`), as the server sends
-// a reader there from a path that holds projects (src/hub.ts); any path is taken, in use or not.
-// Another machine's path (an ssh entry's) has its entry and a colon before it, as ssh and `-C`
-// write a host's: `in:mini:rg/jobs`, so a local `mini/rg/jobs` is never taken for it. Entries ▾,
-// with more than one entry, narrows them to the projects of the entries picked (see below).
-// Columns left empty go; folds with a match open while it lasts. The query is the address's `?q=`,
-// the label its `?label=`, and they live here, not in what a live update writes again, so they are
-// applied again after each.
+// and its project, a file by its title and name, a project by its name (then all of it stays).
+// `in:<path>` typed in the search (and a space or Enter), the address's `?in=`, narrows them to
+// what is in the projects at that path or under it (by whole folders: `rg/jobs` has `/rg/jobs/x`,
+// not `/rg/jobsx`), as the server sends a reader there from a path that holds projects
+// (src/hub.ts); any path is taken, in use or not. It shows in the search as a token, its × taking
+// it off, as Backspace in the empty field does. Another machine's path (an ssh entry's) has its
+// entry and a colon before it, as ssh and `-C` write a host's: `in:mini:rg/jobs`, so a local
+// `mini/rg/jobs` is never taken for it. Labels ▾ and Entries ▾ narrow them to what they pick (see
+// below), together: a page shows when both its entry and one of its labels are picked. Columns
+// left empty go; folds with a match open while it lasts. The query is the address's `?q=`, and
+// these live here, not in what a live update writes again, so they are applied again after each.
 
 let query = new URLSearchParams(location.search).get('q') ?? ''
-let label = new URLSearchParams(location.search).get('label') ?? ''
 const slashless = (path: string) => path.replace(/^\/+|\/+$/g, '')
 let within = slashless(new URLSearchParams(location.search).get('in') ?? '')
 
-// The entries picked in Entries ▾, null for all of them: the address's `?entries=gh,mini`
-// (`?entries=` for none), and kept in this browser for the next visit, where an address that names
-// entries wins over it. Names no entry has any more are let be: they pick nothing.
-const ENTRIES_KEY = storageKey('wp-overview-entries')
-function keptEntries(): string[] | null {
-  if (viewParam('entries') != null) return viewList('entries')
+// What Labels ▾ and Entries ▾ pick (render.ts filterMenu), null for all of it: the address's
+// `?labels=design,bug`, `?entries=gh,mini` (`?labels=` for none), and kept in this browser for the
+// next visit, where an address that names some wins over it. Names no longer in use are let be:
+// they pick nothing. A page shows when it has any of the labels picked; with all of them picked,
+// those without a label too, with some, not: they have none of them.
+type Filter = 'labels' | 'entries'
+const KEPT: Record<Filter, string> = { labels: storageKey('wp-overview-labels'), entries: storageKey('wp-overview-entries') }
+function kept(filter: Filter): string[] | null {
+  if (viewParam(filter) != null) return viewList(filter)
   try {
-    const kept = JSON.parse(localStorage.getItem(ENTRIES_KEY) ?? 'null') as unknown
+    const kept = JSON.parse(localStorage.getItem(KEPT[filter]) ?? 'null') as unknown
     return Array.isArray(kept) ? kept.filter(x => typeof x === 'string') : null
   } catch {
     return null
   }
 }
-let picked = keptEntries()
-/** Entries ▾'s checkboxes, a box an entry; none with one entry, when nothing is filtered by entry. */
-const entryBoxes = () => [...document.querySelectorAll<HTMLInputElement>('.wp-entry-menu input[type=checkbox]')]
+const picked: Record<Filter, string[] | null> = { labels: kept('labels'), entries: kept('entries') }
+/** A filter's checkboxes, a box a value; none without its menu (no labels in use, one entry), when nothing is filtered by it. */
+const boxesOf = (filter: Filter) => [
+  ...document.querySelectorAll<HTMLInputElement>(`.wp-filter-menu[data-wp-filter="${filter}"] input[type=checkbox]`),
+]
 /** The entry a row is of: the first folder of its base (`/mini/rg/jobs`: `mini`). */
 const entryOf = (el: HTMLElement) => (el.dataset.wpBase ?? '').split('/')[1] ?? ''
 
@@ -72,8 +74,6 @@ export function applySearch() {
   if (input.value !== query && document.activeElement !== input) input.value = query
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const hit = (text: string) => words.every(w => text.includes(w))
-  const labelled = (item: Element) =>
-    !label || [...item.querySelectorAll<HTMLElement>('[data-wp-label]')].some(c => c.dataset.wpLabel === label)
   // a row (or a column) is in a project at `within`'s path or under it; the base it was drawn with
   // says which, and data-wp-remote whether it is another machine's, whose path has its host first
   const host = /^([^/:]+):(.*)$/.exec(within)
@@ -84,24 +84,24 @@ export function applySearch() {
       !within || (base != null && 'wpRemote' in el.dataset === (host != null) && (base === at || base.startsWith(`${at}/`)))
     )
   }
-  // Entries ▾: only the rows of the entries picked, with the menu there
-  const boxes = entryBoxes()
-  const byEntry = boxes.length > 0 && picked != null
-  const ofPicked = (el: HTMLElement) => !byEntry || picked!.includes(entryOf(el))
-  drawEntries(boxes)
-  const narrowed = words.length > 0 || label !== '' || within !== '' || byEntry
-  for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-wp-filter]'))
-    b.setAttribute('aria-pressed', String(b.dataset.wpFilter === label))
+  // Entries ▾: only the rows of the entries picked; Labels ▾: only the pages with a label picked
+  const entryBoxes = boxesOf('entries')
+  const labelBoxes = boxesOf('labels')
+  const byEntry = entryBoxes.length > 0 && picked.entries != null
+  const byLabel = labelBoxes.length > 0 && picked.labels != null
+  const ofPicked = (el: HTMLElement) => !byEntry || picked.entries!.includes(entryOf(el))
+  const labelled = (item: Element) =>
+    !byLabel || [...item.querySelectorAll<HTMLElement>('[data-wp-label]')].some(c => picked.labels!.includes(c.dataset.wpLabel!))
+  drawFilter('entries', entryBoxes)
+  drawFilter('labels', labelBoxes)
+  const narrowed = words.length > 0 || byLabel || within !== '' || byEntry
   drawToken()
-  // open through a live update, which writes its place away
-  const menu = document.querySelector<HTMLElement>('.wp-label-menu:popover-open')
-  if (menu) placeMenu(menu)
   document.documentElement.toggleAttribute('data-wp-searching', narrowed)
   for (const board of document.querySelectorAll<HTMLElement>('.wp-board')) {
     let columns = 0
     for (const col of board.querySelectorAll<HTMLElement>(':scope > .wp-board-column')) {
       const head = (col.querySelector('.wp-board-head, :scope > summary')?.textContent ?? '').toLowerCase()
-      // a column whose title matches keeps all it holds, of what the label lets through
+      // a column whose title matches keeps all it holds, of what the filters let through
       const whole = words.length > 0 && hit(head)
       let shown = 0
       for (const item of col.querySelectorAll<HTMLElement>(ITEMS)) {
@@ -124,8 +124,8 @@ export function applySearch() {
         }
       }
       // a project's files column, its files not listed yet, stays while it is in
-      const unlisted = col.dataset.wpBase != null && inside(col) && ofPicked(col) && label === '' && !words.length
-      col.hidden = narrowed && shown === 0 && (label !== '' || byEntry || !whole) && !unlisted
+      const unlisted = col.dataset.wpBase != null && inside(col) && ofPicked(col) && !byLabel && !words.length
+      col.hidden = narrowed && shown === 0 && (byLabel || byEntry || !whole) && !unlisted
       if (!col.hidden) columns++
     }
     board.dataset.wpMatches = String(columns)
@@ -135,81 +135,50 @@ export function applySearch() {
   if (none) none.hidden = !narrowed || current?.dataset.wpMatches !== '0'
 }
 
-/**
- * What filters, as tokens in the search: the label, and the path (`in:`). Drawn by the browser
- * (data-wp-drawn), so a live update keeps them; the label coloured as its chip, its hue the one the
- * server gave Labels ▾.
- */
+/** The path that narrows (`in:`), as a token in the search. Drawn by the browser (data-wp-drawn), so a live update keeps it. */
 function drawToken() {
   const box = document.querySelector<HTMLElement>('.wp-board-tokens')
   if (!box) return
-  const draw = (kind: 'label' | 'in', value: string, unfilter: string) => {
-    let token = box.querySelector<HTMLElement>(`.wp-board-token[data-wp-token="${kind}"]`)
-    if (!value) return token?.remove()
-    if (!token) {
-      token = document.createElement('span')
-      token.className = 'wp-label wp-board-token'
-      token.dataset.wpToken = kind
-      token.setAttribute('data-wp-drawn', '')
-      token.innerHTML = `<span class="wp-board-token-key">${kind}:</span><span></span><button type="button" data-wp-unfilter${kind === 'in' ? '="in"' : ''}>×</button>`
-      box.append(token)
-    }
-    token.children[1]!.textContent = value
-    token.querySelector('button')!.setAttribute('aria-label', unfilter)
-    return token
+  let token = box.querySelector<HTMLElement>('.wp-board-token[data-wp-token="in"]')
+  if (!within) return token?.remove()
+  if (!token) {
+    token = document.createElement('span')
+    token.className = 'wp-label wp-board-token'
+    token.dataset.wpToken = 'in'
+    token.setAttribute('data-wp-drawn', '')
+    token.innerHTML = `<span class="wp-board-token-key">in:</span><span></span><button type="button" data-wp-unfilter="in">×</button>`
+    box.append(token)
   }
-  const labelToken = draw('label', label, `Show all pages, not only those labelled ${label}`)
-  if (labelToken) {
-    const hue = labelButton(label)?.style.getPropertyValue('--wp-label-hue')
-    if (hue) labelToken.style.setProperty('--wp-label-hue', hue)
-    else labelToken.style.removeProperty('--wp-label-hue')
-  }
-  draw('in', within, `Show all projects, not only those in ${within}`)
+  token.children[1]!.textContent = within
+  token.querySelector('button')!.setAttribute('aria-label', `Show all projects, not only those in ${within}`)
 }
 
-/** Entries ▾ as `picked` says: its boxes, and the button what is picked (all, none, or their names). */
-function drawEntries(boxes: HTMLInputElement[]) {
-  for (const b of boxes) b.checked = picked == null || picked.includes(b.value)
-  const said = document.querySelector('.wp-entry-said')
+/** A filter's menu as `picked` says: its boxes, and the button what is picked (all, none, or their names). */
+function drawFilter(filter: Filter, boxes: HTMLInputElement[]) {
+  const names = picked[filter]
+  for (const b of boxes) b.checked = names == null || names.includes(b.value)
+  const said = document.querySelector(`.wp-filter-button[data-wp-filter="${filter}"] .wp-filter-said`)
   if (!said) return
   const on = boxes.filter(b => b.checked).map(b => b.value)
   said.textContent = on.length === boxes.length ? 'all' : on.length === 0 ? 'none' : on.join(', ')
 }
 
 /**
- * Show the projects of the entries `names` (all of them with null), said in the address's
- * `?entries=`; picked by the reader (`keep`), kept for the next visit too.
+ * Show what has the values `names` picked in `filter` (all of it with null), said in the address
+ * (`?labels=`, `?entries=`); picked by the reader (`keep`), kept for the next visit too.
  */
-function setEntries(names: string[] | null, keep = true) {
-  const all = entryBoxes().map(b => b.value)
-  picked = names == null || all.every(n => names.includes(n)) ? null : all.filter(n => names.includes(n))
-  setView({ entries: picked == null ? null : picked.length ? picked : '' })
+function setPicked(filter: Filter, names: string[] | null, keep = true) {
+  const all = boxesOf(filter).map(b => b.value)
+  const now = names == null || all.every(n => names.includes(n)) ? null : all.filter(n => names.includes(n))
+  picked[filter] = now
+  setView({ [filter]: now == null ? null : now.length ? now : '' })
   if (keep)
     try {
-      if (picked == null) localStorage.removeItem(ENTRIES_KEY)
-      else localStorage.setItem(ENTRIES_KEY, JSON.stringify(picked))
+      if (now == null) localStorage.removeItem(KEPT[filter])
+      else localStorage.setItem(KEPT[filter], JSON.stringify(now))
     } catch {
       /* storage unavailable */
     }
-  applySearch()
-}
-
-/** Labels ▾'s menu under its button, their right edges lined up. */
-function placeMenu(menu: HTMLElement) {
-  const r = document.querySelector('.wp-label-menu-button')!.getBoundingClientRect()
-  const gap = parseFloat(getComputedStyle(menu).getPropertyValue('--space-xs'))
-  menu.style.top = `${r.bottom + gap}px`
-  menu.style.left = `${r.right}px`
-}
-
-/** Labels ▾'s button for `l`, if the label is in use. */
-const labelButton = (l: string) =>
-  [...document.querySelectorAll<HTMLButtonElement>('button[data-wp-filter]')].find(b => b.dataset.wpFilter === l)
-
-/** Show only the pages labelled `l` (all of them with ''), said in the address's `?label=`. */
-function setLabel(l: string) {
-  label = l
-  setView({ label: l || null })
   applySearch()
 }
 
@@ -245,25 +214,19 @@ function trackSearch() {
       setQuery('')
       input.blur()
     } else if ((e.key === 'Enter' || e.key === ' ') && e.target === input) {
-      // `label:<name>` just typed, of a label in use: its token, the words around it kept
+      // `in:<path>` just typed: its token, the words around it kept
       const at = input.selectionStart ?? input.value.length
-      const head = input.value.slice(0, at)
-      const typedIn = /(^|\s)in:(\S+)$/.exec(head)
-      const typed = typedIn ?? /(^|\s)label:(\S+)$/.exec(head)
-      if (!typed || (!typedIn && !labelButton(typed[2]!))) return
+      const typed = /(^|\s)in:(\S+)$/.exec(input.value.slice(0, at))
+      if (!typed) return
       e.preventDefault()
       const from = typed.index + typed[1]!.length
       input.value = input.value.slice(0, from) + input.value.slice(at)
       input.setSelectionRange(from, from)
       query = input.value
       setView({ q: query || null })
-      if (typedIn) setIn(typed[2]!)
-      else setLabel(typed[2]!)
-    } else if (e.key === 'Backspace' && e.target === input && input.value === '' && (label || within)) {
-      // the last token drawn goes first
-      const last = document.querySelector('.wp-board-tokens')?.lastElementChild as HTMLElement | null
-      if (last?.dataset.wpToken === 'in') setIn('')
-      else setLabel('')
+      setIn(typed[2]!)
+    } else if (e.key === 'Backspace' && e.target === input && input.value === '' && within) {
+      setIn('')
     }
   })
   // a click in the search's frame (not on its token's ×): the cursor to the field
@@ -275,46 +238,44 @@ function trackSearch() {
 }
 
 export function trackBoard() {
-  // a label in Labels ▾: pressed, only its pages; pressed again, all of them. The token's ×: all.
+  // the path's token's ×: all projects
   document.addEventListener('click', e => {
-    const chip = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wp-filter]')
-    if (chip) setLabel(chip.dataset.wpFilter === label ? '' : chip.dataset.wpFilter!)
-    const unfilter = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wp-unfilter]')
-    if (unfilter) unfilter.dataset.wpUnfilter === 'in' ? setIn('') : setLabel('')
+    if ((e.target as Element).closest?.('button[data-wp-unfilter]')) setIn('')
   })
-  // a label on a card: only the pages with it, instead of opening the card's page
+  // a label on a card: only the pages with it (as its "only" in Labels ▾), instead of opening the card's page
   document.addEventListener('click', e => {
     const chip = (e.target as Element).closest?.<HTMLElement>('.wp-board-labels [data-wp-label]')
     if (!chip || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     e.preventDefault()
-    setLabel(chip.dataset.wpLabel!)
+    setPicked('labels', [chip.dataset.wpLabel!])
   })
-  // Entries ▾: a box ticked or not; All, None; an entry's "only", that entry alone
+  // Labels ▾ and Entries ▾: a box ticked or not; All, None; a value's "only", that value alone
+  const filterOf = (e: Event) => (e.target as Element).closest?.<HTMLElement>('.wp-filter-menu')?.dataset.wpFilter as Filter | undefined
   document.addEventListener('change', e => {
-    if ((e.target as Element).closest?.('.wp-entry-menu'))
-      setEntries(entryBoxes().filter(b => b.checked).map(b => b.value))
+    const filter = filterOf(e)
+    if (filter)
+      setPicked(
+        filter,
+        boxesOf(filter)
+          .filter(b => b.checked)
+          .map(b => b.value),
+      )
   })
   document.addEventListener('click', e => {
-    const which = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wp-entries]')?.dataset.wpEntries
-    if (which) setEntries(which === 'all' ? null : [])
-    const only = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wp-only]')
+    const filter = filterOf(e)
+    if (!filter) return
+    const which = (e.target as Element).closest<HTMLButtonElement>('button[data-wp-pick]')?.dataset.wpPick
+    if (which) setPicked(filter, which === 'all' ? null : [])
+    const only = (e.target as Element).closest<HTMLButtonElement>('button[data-wp-only]')
     if (only) {
       // not the row's checkbox as well
       e.preventDefault()
-      setEntries([only.dataset.wpOnly!])
+      setPicked(filter, [only.dataset.wpOnly!])
     }
   })
   // what the address names, or was kept from the last visit, into the address, which says how the page is viewed
-  if (picked != null && entryBoxes().length) setEntries(picked, false)
-  // Labels ▾'s menu opens under its button
-  document.addEventListener(
-    'beforetoggle',
-    e => {
-      const menu = e.target as HTMLElement
-      if (menu.matches?.('.wp-label-menu') && (e as ToggleEvent).newState === 'open') placeMenu(menu)
-    },
-    true,
-  )
+  for (const filter of ['labels', 'entries'] as const)
+    if (picked[filter] != null && boxesOf(filter).length) setPicked(filter, picked[filter], false)
   document.addEventListener('click', e => {
     const button = (e.target as Element).closest?.<HTMLButtonElement>('button[data-wp-board]')
     const view = button?.dataset.wpBoard
