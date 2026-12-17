@@ -300,8 +300,8 @@ config only says what the server serves, and so what boxes it may be given
   board's `/api/wp/index` on its overview, read again on its `/api/wp/stream`
   (`src/remote-board.ts`), under `/<entry>/…`. The browser opens those pages at
   the tunnel's port, from that board's own server: nothing is proxied or
-  rewritten here, and that server takes pages from any `http://localhost`
-  origin already. A port of its own was chosen over a path of this server's,
+  rewritten here, and that server answers at `localhost`, a name it is known
+  by, so its pages there are its own origin. A port of its own was chosen over a path of this server's,
   which would have needed the remote to honour a prefix or this one to rewrite
   what comes back.
 - **The command line is the same.** It finds its project as before; when the
@@ -376,8 +376,13 @@ one reads and types.
 Any other file in the project folder is served from the repository at
 `/-/<path>`: markdown files as pages, folders with their entries, other text
 files as code, all rendered like any page; images and other binary files
-are served as they are. `.git` is never served. The whole project folder is
-watched so these views stay live.
+are served as they are. `.git` and credential files (`.env`, `.env.*`,
+`.npmrc`, `.pypirc`, `.netrc`, `*.pem`, `*.key`, `id_rsa*`, `id_ed25519*`)
+are never served, listed or watched, whatever `files` says. Paths are
+checked on their real location: a symlink out of the project, or to
+`.workpad/token`, serves nothing, and pages come only from inside the
+project (a pages folder linked in from elsewhere holds none). The whole
+project folder is watched so these views stay live.
 
 `files: false` in the config turns that off: only `.workpad/` is served and
 watched. It is for a project whose folder is not a repository, such as the
@@ -954,8 +959,9 @@ its own, which took nothing in and could only poll.
 
 An interface that doesn't exist yet was drawn in ASCII, or written to an
 HTML file beside the page and framed with `::iframe{src}`. Now its HTML
-goes in the page: `:::iframe[label]` around it shows it in a frame, as its
-`srcdoc`, in a window unless it says otherwise (`compose=""`).
+goes in the page: `:::iframe[label]` around it shows it in a frame, loaded
+from an address of its own (`/_/sandbox/<hash>.html`, `src/pages/sandbox.ts`),
+in a window unless it says otherwise (`compose=""`).
 
 - **Taken as written.** A container's content is markdown to every other
   block; here it is the lines between the fences (`source` on a
@@ -963,7 +969,10 @@ goes in the page: `:::iframe[label]` around it shows it in a frame, as its
   lines and indentation in HTML mean nothing to markdown.
 - **Sandboxed**, without the page's origin: scripts,
   popovers and forms work; the page, its cookies and its API are out of
-  reach.
+  reach. The document is served with the same sandbox as its own policy, so
+  opened on its own it is no less boxed in, and its inline scripts run there,
+  which the page's policy runs nowhere. Its relative addresses resolve from
+  the page's folder.
 - **The sketch links the page's look itself; nothing of the page is put in it.**
   `<link rel="stylesheet" href="@workpad/theme.css">`: base.css's `:root`
   variables, each a light-dark() pair, and the page's background, colour
@@ -1020,8 +1029,9 @@ Workpad's one interaction primitive, so the core's, on every page
 (`src/client/forms.ts`). It draws nothing; how it looks is the page's
 (`src/client/page/`).
 
-- **Submits.** A `<form name="…">` without an `action` attribute (one with
-  an action submits normally) is a question. Submitting it appends an
+- **Submits.** A `<form name="…">` without an `action` attribute that a block
+  draws (`:::form`, or a plugin's; one with an action submits normally) is a
+  question. Raw HTML in a page is text, so a hand-written one is none. Submitting it appends an
   event: its name as `type`, the button as `action`, the fields as `data`.
   `data-wp-state` says how sending went (sending, sent, failed).
 - **Drafts and the last answer.** What the reader types is kept in
@@ -1066,8 +1076,7 @@ Workpad's one interaction primitive, so the core's, on every page
   not a toast: the toast after a send that nobody listened for went after
   seconds, and said nothing of what came after.
 - **Which forms a page asks** is read from its markdown (`questions`):
-  `:::form{name=…}` blocks and hand-written `<form name>` without an action,
-  parsed, so a form shown as an example in a code block doesn't count.
+  `:::form{name=…}` blocks, parsed, so a form shown as an example in a code block doesn't count.
 
 - **Actions are not questions.** Every named form waits for the reader
   until answered, which is wrong for a button that only has the agent do
@@ -1271,7 +1280,7 @@ A message (a comment, a reply, a chat message) is markdown, rendered by the
 server like a page (`/api/wp/markdown`, `api.markdown` in the browser: batched,
 cached), so code fences are highlighted and text links work as on a page,
 without a second markdown parser in the browser. A message is no page: its
-raw HTML is text and its directives show as written, so a comment can't put
+raw HTML is text, as on a page, and its directives show as written, so a comment can't put
 a form or a script on the page. Until the server answers, it shows as its
 plain text.
 
@@ -1587,7 +1596,13 @@ How the core shows a page. On the server, the markdown engine
 interface above; in the browser, the page module (`src/client/page/`).
 
 1. Turns markdown into HTML: remark (GFM + `remark-directive`), then rehype.
-   Raw HTML passes through, so `<details>` and hand-written forms work.
+   Raw HTML shows as text (on a page and in a message: the projects of a
+   server share its origin, so a script on one page could reach them all);
+   `workpad check` names each raw tag and the block to write instead. A link
+   or image goes only to http(s), mailto or the server's own addresses. HTML
+   meant to run is a sketch (`:::iframe`). Pages are sent with a
+   Content-Security-Policy: scripts only from the server and the frame's own
+   inline ones by their hash (`pagePolicy`, `src/document.ts`).
    Frontmatter is not part of the page: it is YAML, parsed (with `yaml`, as
    other markdown tools read it: nested fields, lists, booleans), for the
    page handle; one that doesn't parse, or isn't fields, is read as none and
@@ -2254,6 +2269,11 @@ module in `dist/` sits at another depth than its source.
 - `$WORKPAD_URL` (else, for the shared server, the machine config's `url`):
   where a server is reached when not at `http://localhost:<port>`, recorded
   in its `server.json` (as `url`, beside `port`) for the command line.
+  With the machine config's `origins`, it names what a server answers
+  besides `localhost`, `127.0.0.1`, `[::1]` and the address it was reached
+  at (`ownHost`, `src/auth.ts`): a request or WebSocket with another Host
+  gets a 421, so a name pointed at this machine (DNS rebinding) never
+  becomes a server's origin.
 - `$WORKPAD_STOP_WITH=<pid>`: a server started with it leaves when that
   process ends. The tests set it to their own process
   (`test/servers.ts`), so a run killed before its cleanup leaves no server

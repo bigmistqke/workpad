@@ -34,10 +34,8 @@ Then give your agent the skill that tells it how to use the workpad
 
 Requires Node 22.18 or later (it runs the TypeScript config itself).
 
-<details>
-<summary>Without npm in the repository, or for every project at once</summary>
-
-Install the command globally instead and run it as `workpad`:
+Without npm in the repository, or for every project at once, install the
+command globally instead and run it as `workpad`:
 
 ```sh
 npm i -g @bigmistqke/workpad
@@ -47,8 +45,6 @@ workpad init
 A project needs no `node_modules` of its own: the server resolves the
 package's imports in `.workpad/config.ts` itself, so a Rust or Go
 repository can have a workpad too.
-
-</details>
 
 ## Quick start
 
@@ -137,10 +133,16 @@ Pages, the event log and the server files are gitignored by default.
 - **Repository files render too.** `/-/README.md` shows that file as a page,
   `/-/src/` lists a folder, and other text files show as highlighted code.
   Relative links between documents work the way they do in the repository.
+  Credential files (`.env`, `*.pem`, `id_rsa`…) are never served, and
+  nothing outside the project is.
 - **Markdown never breaks a page.** A block nobody brings renders its
   content as plain markdown, and one that throws shows an error in place of
   that block only. A config that fails to load leaves pages as their raw
   text, with the error above it.
+- **No HTML runs on a page.** Raw HTML in a page or a chat message shows as
+  the text it is: workpad's blocks are the way to fold, ask or show a
+  picture (`workpad check` names what to write instead). HTML meant to run,
+  such as a sketch of an interface, goes in a `:::iframe`, sandboxed.
 
 ## Guide
 
