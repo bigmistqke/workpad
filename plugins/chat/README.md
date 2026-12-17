@@ -223,8 +223,8 @@ that id, so when several agents talk in one chat the reader sees who said
 what. Each change of author starts a new run with its own header. Your own
 `listen` skips what you append, while other agents listening on the page get
 it. A listen on the
-whole page (no `--type`) hands out chat messages too; one with `--type
-<form name>` does not. So don't add a free-text field
+whole page (no `--type`) hands out chat messages too; one with
+`--type <form name>` does not. So don't add a free-text field
 for questions or remarks to a decision form: its chat is for that, and a
 submit stays a choice.
 

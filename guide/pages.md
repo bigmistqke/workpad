@@ -65,7 +65,7 @@ Not started.
   recorded in the log, so it holds in every browser. An answered form waits
   for an agent to receive it; once one has it, the question is finished and
   its window folds. Its bar has a ✓, the question, and,
-  when there is more to say, "received by <agent>" while the agent is on
+  when there is more to say, "received by \<agent>" while the agent is on
   it or "in the chat" for one settled in its chat; its chevron (or a click
   on it) unfolds it, the question again with your answer picked and still
   decided: pick another option and Change sends it, Keep puts the answer
@@ -102,7 +102,7 @@ Not started.
 - **Where what you sent went.** Beside an answer, a chat message or a
   comment, in a small line: "no one follows this page — it waits until an
   agent listens" (it stays in the log for whoever listens next), "waiting
-  for an agent to receive it", "received by <agent>", "handled". One no
+  for an agent to receive it", "received by \<agent>", "handled". One no
   agent received after 10 minutes says "not received after 10 min" in the
   warning colour, and a pill in the bar at the bottom right goes to each (a clock: "not received"). A send
   the server doesn't answer is tried again a few times (never appended

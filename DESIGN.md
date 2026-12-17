@@ -1065,7 +1065,7 @@ Workpad's one interaction primitive, so the core's, on every page
   `status.ts`, `deliveryOf`): waiting for an agent; "no one follows this
   page — it waits until an agent listens" when no listener on the page
   hears its type (the same rule as `unheard`, so a coordinator's listen on
-  the unfollowed pages counts: it does receive it); "received by <name>"
+  the unfollowed pages counts: it does receive it); "received by \<name>"
   (the server marks each event with who received it first, by the name the
   agent gave itself); handled. One no agent received after ten minutes
   (`NOT_RECEIVED_AFTER`) is late: said in the warning colour, and counted
