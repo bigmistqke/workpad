@@ -13,8 +13,16 @@ import { CHAT_MESSAGE, extraData } from './chat-model.ts'
 /** How long an agent's line about a message's context may be: longer is cut. */
 export const SAY_MAX = 120
 
-const replyIns = new Map<string, (e: WpEvent) => string>()
-const contexts = new Map<string, NonNullable<PluginChats['context']>>()
+// On the process, not the module: a config's plugin may import workpad as the package is built
+// (`dist/`) while the command line runs from source, two copies of this module that must agree
+const shared = ((globalThis as Record<symbol, unknown>)[Symbol.for('workpad.chat-hooks')] ??= {
+  replyIns: new Map(),
+  contexts: new Map(),
+}) as {
+  replyIns: Map<string, (e: WpEvent) => string>
+  contexts: Map<string, NonNullable<PluginChats['context']>>
+}
+const { replyIns, contexts } = shared
 
 /** The plugins as loaded: their `replyIn`s and their chats' `context`. A plugin loaded again replaces its own. */
 export function registerPlugins(plugins: readonly Plugin[]): void {

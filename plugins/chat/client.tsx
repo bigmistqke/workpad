@@ -65,7 +65,7 @@ interface Message {
   text: string
   /** shown at once, but the server hasn't confirmed it yet */
   sending?: boolean
-  /** the agent's message as it is in the log: it shows as a small page (Api.message) */
+  /** the message as it is in the log, when it shows as a small page (Api.message): the agent's, or one with a context */
   event?: WpEvent
   /** status, not prose (`quiet: true`, src/status.ts isQuiet): no answer to the reader's message */
   quiet?: boolean
@@ -127,7 +127,10 @@ function Chat(props: ChatProps) {
         ...(agent && { name: authorName(e), by: e.by }),
         text: m.text,
         sending: m.sending,
-        event: agent ? e : undefined,
+        // as a small page (Api.message): the agent's; the reader's too once the log has it, when its
+        // data holds more than the chat's own fields, for what its chat's plugin draws in it (the
+        // server's chat-hooks.ts, PluginChats.context `show`)
+        event: agent || (!m.sending && Object.keys(m.data).length) ? e : undefined,
         ...(m.quiet && { quiet: true }),
         at: m.at,
       })

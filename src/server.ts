@@ -94,6 +94,8 @@ import {
   type ProjectStatus,
 } from './status.ts'
 import { chatForms, formsIn, headingTitle } from './pages/markdown.ts'
+import { chatContext } from './chat-hooks.ts'
+import { CHAT_MESSAGE } from './chat-model.ts'
 import { projectIndex } from './project-index.ts'
 import { conversationsOf } from './conversations.ts'
 import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
@@ -438,7 +440,7 @@ export function createServer(
     async messages(ids) {
       const { pages } = await config()
       // its unnamed forms are numbered after those of the agent's earlier messages in the chat
-      const out = pages ? await Promise.all(agentMessages(pages, readEvents(project.eventsFile), ids)) : ids.map(() => null)
+      const out = pages ? await Promise.all(withContexts(pages, readEvents(project.eventsFile), ids)) : ids.map(() => null)
       return {
         html: out.map(o => o?.html ?? ''),
         islands: Object.assign({}, ...out.map(o => o?.islands ?? {})),
@@ -1769,13 +1771,16 @@ export function createServer(
   // forgets them all (servedFileChanged, onSourceChange).
   type MessageRender = Awaited<ReturnType<NonNullable<LoadedConfig['pages']>['agentMessage']>>
   type ReaderRender = Awaited<ReturnType<NonNullable<LoadedConfig['pages']>['message']>>
+  type BlocksRender = Awaited<ReturnType<NonNullable<LoadedConfig['pages']>['blocks']>>
   const MESSAGES_KEPT = 5000
   let messagesBy: unknown = null
   const agentRenders = new Map<string, { key: string; got: Promise<MessageRender> }>()
   const readerRenders = new Map<string, Promise<ReaderRender>>()
+  const contextRenders = new Map<string, Promise<BlocksRender>>()
   function forgetMessages() {
     agentRenders.clear()
     readerRenders.clear()
+    contextRenders.clear()
   }
   /** The kept renders, for `pages`: none kept from another config. */
   function messagesOf(pages: NonNullable<LoadedConfig['pages']>) {
@@ -1845,6 +1850,43 @@ export function createServer(
       const got = pages.agentMessage(text, context(), { page: e.page, file, chat, first, prefix: `m${e.id}-` })
       keep(agentRenders, e.id, { key, got }, got)
       return got
+    })
+  }
+
+  /**
+   * The chat messages `ids` as Api.message draws them: the agent's as small pages (agentMessages),
+   * and either side's with what its chat's plugin shows of it (PluginChats.context `show`, chat-hooks.ts)
+   * drawn above its text, inside its bubble (`.wp-chat-context`), its blocks and all. A reader's
+   * message is asked for only when its data holds more than the chat's own fields; it is its markdown,
+   * as Api.markdown renders it, under its context if any. Null for an id that is neither.
+   */
+  function withContexts(pages: NonNullable<LoadedConfig['pages']>, events: WpEvent[], ids: string[]) {
+    const agents = agentMessages(pages, events, ids)
+    const byId = new Map(events.map(e => [e.id, e]))
+    return ids.map(async (id, i) => {
+      const e = byId.get(id)
+      const own = agents[i]
+      if (!e || e.type !== CHAT_MESSAGE || typeof e.data.chat !== 'string') return own
+      const show = chatContext(e, events)?.show
+      const main = own
+        ? await own
+        : e.from !== 'cli'
+          ? { ...(await readerMessage(pages, String(e.data.text ?? ''))), islands: {} }
+          : null
+      if (!main || !show) return main
+      const key = `${e.id}\0${show}`
+      let got = contextRenders.get(key)
+      if (!got) {
+        const file = e.page.startsWith('-/') ? path.join(project.dir, e.page.slice(2)) : path.join(project.pagesDir, `${e.page}.md`)
+        got = pages.blocks(show, context(), { page: e.page, file, prefix: `c${e.id}-` })
+        keep(contextRenders, key, got, got)
+      }
+      const shown = await got
+      return {
+        html: `<div class="wp-chat-context">${shown.html}</div>${main.html}`,
+        islands: { ...shown.islands, ...main.islands },
+        styles: [...new Set([...shown.styles, ...main.styles])],
+      }
     })
   }
 
