@@ -59,7 +59,7 @@ test("where the remote's server is: its URL's host, at the URL's port or the one
 test('a tunnel opens, starts again when its ssh dies, and ends with close()', async () => {
   const port = await freePort()
   const states: TunnelState['state'][] = []
-  const tunnel = openTunnel('mini', { type: 'ssh', ssh: 'mini', port }, { state, env, onState: s => states.push(s.state) })
+  const tunnel = openTunnel('mini', { type: 'ssh', host: 'mini', localPort: port }, { state, env, onState: s => states.push(s.state) })
   await until(() => tunnel.state().state, s => s === 'up')
   assert.ok(await through(port))
   const first = pidOf('mini')!
@@ -79,8 +79,8 @@ test('a tunnel opens, starts again when its ssh dies, and ends with close()', as
 })
 
 test("a tunnel says why it can't open: no server recorded there, or ssh's error", async () => {
-  const none = openTunnel('proj', { type: 'ssh', ssh: 'mini:~/nowhere', port: await freePort() }, { state, env })
-  const off = openTunnel('off', { type: 'ssh', ssh: 'off', port: await freePort() }, { state, env })
+  const none = openTunnel('proj', { type: 'ssh', host: 'mini', path: '~/nowhere', localPort: await freePort() }, { state, env })
+  const off = openTunnel('off', { type: 'ssh', host: 'off', localPort: await freePort() }, { state, env })
   try {
     assert.deepEqual(await until(() => none.state(), s => s.state === 'down'), {
       state: 'down',
@@ -115,7 +115,7 @@ test("a process that exits ends its tunnels' ssh", async () => {
   const port = await freePort()
   const script = `
     import { openTunnel } from ${JSON.stringify(new URL('./tunnel.ts', import.meta.url).href)}
-    const t = openTunnel('exit', { type: 'ssh', ssh: 'mini', port: ${port} }, { state: ${JSON.stringify(state)} })
+    const t = openTunnel('exit', { type: 'ssh', host: 'mini', localPort: ${port} }, { state: ${JSON.stringify(state)} })
     const up = setInterval(() => { if (t.state().state === 'up') process.exit(0) }, 20)
   `
   const child = spawn(process.execPath, ['--input-type=module', '-e', script], { env, stdio: 'ignore' })

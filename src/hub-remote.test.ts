@@ -80,7 +80,7 @@ const state = path.join(machine, 'state')
 fs.mkdirSync(machine)
 const config = (entries: unknown, remotes: unknown = {}) =>
   fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ entries, remotes }))
-config({}, { mini: { type: 'ssh', ssh: 'mini', port } })
+config({}, { mini: { type: 'ssh', host: 'mini', localPort: port } })
 const hub = createHub({ dir: machine, state, home: root, interval: 60_000, env })
 const server = http.createServer((req, res) => void hub.handle(req, res))
 await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
@@ -138,7 +138,7 @@ test('the overview lists them, says the board is up, and links to its pages ther
 test("with a folder of the root as well: Servers ▾ lists the root and the remote, the ssh one's state at its row's end; a remote card's `mini:` in its remote's hue", async () => {
   fs.mkdirSync(path.join(root, 'box/notes/.workpad/pages'), { recursive: true })
   fs.writeFileSync(path.join(root, 'box/notes/.workpad/pages/todo.md'), '# Todo\n')
-  config({ box: { include: ['~/box/*'] } }, { mini: { type: 'ssh', ssh: 'mini', port } })
+  config({ box: { include: ['~/box/*'] } }, { mini: { type: 'ssh', host: 'mini', localPort: port } })
   hub.rescan()
   try {
     const page = await until(overview, html => html.includes('value="root"') && html.includes('href="/box/box/notes/todo"'))
@@ -160,7 +160,7 @@ test("with a folder of the root as well: Servers ▾ lists the root and the remo
     assert.doesNotMatch(card('/box/box/notes')[1]!, /data-wp-remote/)
     assert.match(card('/box/box/notes')[2]!, /<span class="wp-board-project">box › notes<\/span>/)
   } finally {
-    config({}, { mini: { type: 'ssh', ssh: 'mini', port } })
+    config({}, { mini: { type: 'ssh', host: 'mini', localPort: port } })
     hub.rescan()
     await until(index, x => x.length === 1)
   }
@@ -192,7 +192,7 @@ test('an ssh remote taken out of the config ends its tunnel, and the shared serv
   hub.rescan()
   await until(() => alive(pid!), a => !a)
   assert.deepEqual(await index(), [])
-  config({}, { mini: { type: 'ssh', ssh: 'mini', port } })
+  config({}, { mini: { type: 'ssh', host: 'mini', localPort: port } })
   hub.rescan()
   const again = await until(tunnelPid, p => p !== null && alive(p))
   hub.close()

@@ -197,9 +197,11 @@ command on that machine's board, by its own workpad over ssh; a file named with 
 A project needs no config: .workpad/config.ts only says what differs from
 the defaults (markdown with the built-in plugins). Each project runs its own server; its port is in .workpad/server.json.
 A project the machine config's entries include (${machineDir()}/config.json) is served by the one shared
-server instead, under its path (/<entry>/<folder>), with an index of every entry at /. An entry
-{ "ssh": "mini", "port": 4779 } is another machine's board instead: the shared server keeps an ssh
-tunnel to it open at localhost:4779, and its overview lists that board's projects. It is started
+server instead, under its path (/<entry>/<folder>), with an index of every entry at /. A remote
+{ "type": "ssh", "host": "mini", "localPort": 4779 } (the machine config's remotes) is another
+machine's board: the shared server keeps an ssh tunnel to it open at localhost:4779, and its overview
+lists that board's projects; a remote { "type": "local", "path": "<glob of folders>" } lists the
+servers of those folders the same way, with no tunnel. It is started
 outside the agents' sandboxes (\`workpad serve\` outside any project, or a login service), and
 \`serve\` takes an older one over; commands never start it. A wait without a server waits for one.
 A page appends events {id, ts, page, type, action, data} to .workpad/events.ndjson;

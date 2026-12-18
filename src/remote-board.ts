@@ -149,8 +149,8 @@ export function followRemote(
   { state: stateDir, env, onChange }: { state: string; env?: NodeJS.ProcessEnv; onChange: () => void },
 ): RemoteBoard {
   const { host } = sshRemote(entry)
-  const url = `http://localhost:${entry.port}`
-  const reader = readServer(`http://127.0.0.1:${entry.port}`, { up: () => tunnel.state().state === 'up', onChange })
+  const url = `http://localhost:${entry.localPort}`
+  const reader = readServer(`http://127.0.0.1:${entry.localPort}`, { up: () => tunnel.state().state === 'up', onChange })
   const tunnel = openTunnel(name, entry, {
     state: stateDir,
     env,

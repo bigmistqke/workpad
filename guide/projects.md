@@ -44,14 +44,15 @@ An `ssh` remote is another machine's board, reached over ssh:
   "rg": { "include": ["~/rg/develop"] }
 },
 "remotes": {
-  "mini": { "type": "ssh", "ssh": "mini", "port": 4779 }
+  "mini": { "type": "ssh", "host": "mini", "localPort": 4779 }
 }
 ```
 
-`ssh` is the machine as `ssh` takes it (a host of `~/.ssh/config`, or
-`user@host`), and its shared server is the board; `"mini:~/rg/develop"`, as
-`-C` names a folder, is one project's own server there. The shared server keeps an ssh tunnel open from
-`localhost:<port>` (this machine only) to that server, found by reading its
+`host` is the machine as `ssh` takes it (a name of `~/.ssh/config`, or
+`user@host`), and its shared server is the board; add `"path": "~/rg/develop"`
+and it is that one project's own server there. `localPort` is where this machine
+serves it. The shared server keeps an ssh tunnel open from
+`localhost:<localPort>` (this machine only) to that server, found by reading its
 `~/.local/state/workpad/server.json` (or the project's `.workpad/server.json`)
 over ssh, and starts it again when it drops or the machine wakes. That board's
 projects are on the overview under the remote's name, and their

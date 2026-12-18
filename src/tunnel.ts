@@ -168,7 +168,7 @@ export function openTunnel(name: string, entry: SshRemote, { state, onState, env
   const untilUp = async (mine: number) => {
     while (mine === run && !closed) {
       try {
-        const res = await fetch(`http://127.0.0.1:${entry.port}/api/wp/health`, { signal: AbortSignal.timeout(2000) })
+        const res = await fetch(`http://127.0.0.1:${entry.localPort}/api/wp/health`, { signal: AbortSignal.timeout(2000) })
         if (res.ok && mine === run) {
           wait = timer('tunnelRetry', env)
           return set({ state: 'up' })
@@ -192,7 +192,7 @@ export function openTunnel(name: string, entry: SshRemote, { state, onState, env
       return later()
     }
     if (mine !== run || closed) return
-    const forward = `127.0.0.1:${entry.port}:${to.host}:${to.port}`
+    const forward = `127.0.0.1:${entry.localPort}:${to.host}:${to.port}`
     const tunnel = ssh([
       '-N',
       ...BATCH,

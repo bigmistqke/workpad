@@ -15,15 +15,16 @@
  * `-2`, `-3` on a collision. Discovery is a pure function of the config and the disk, so the server
  * runs it again to see projects come and go.
  *
- * Besides its entries, the machine config's `remotes` name other servers this one lists in its
+ * Besides the root's folders, the machine config's `remotes` name other servers this one lists in its
  * overview and points at, without serving them: each says what it is with a `type`.
  *
  *   "remotes": {
- *     "mini": { "type": "ssh", "ssh": "mini", "port": 4779 },
+ *     "mini": { "type": "ssh", "host": "mini", "localPort": 4779 },
+ *     "proj": { "type": "ssh", "host": "mini", "localPort": 4780, "path": "~/rg/develop" },
  *     "dev":  { "type": "local", "path": "~/rg/develop/.claude/worktrees/*" } }
  *
- * `ssh` is another machine's board, over a tunnel kept open at localhost:<port> (tunnel.ts), its
- * `ssh` a machine as ssh takes it or `host:path` (one project's server there). `local` is a glob
+ * `ssh` is another machine's board, over a tunnel kept open at localhost:<localPort> (tunnel.ts), its
+ * `host` a machine as ssh takes it; with a `path` it is that one project's server there. `local` is a glob
  * of folders on this disk: each match with a `.workpad/server.json` whose server answers is listed
  * as that server's own board, its links at its own port, with no tunnel (remote-board.ts). Discovery
  * here leaves remotes out.
@@ -32,7 +33,6 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { DEFAULT_PORT } from './config.ts'
-import { parseRemote, type Remote } from './remote.ts'
 import type { FilesConfig } from './files.ts'
 
 /** An entry of the machine config: this disk's folders, which of them are its projects. */
@@ -51,15 +51,16 @@ export interface IncludeEntry {
 }
 
 /**
- * Another machine's board, over ssh: `ssh` is the machine as `ssh` takes it (a host of
- * ~/.ssh/config, or user@host), its shared server; or `host:path` as -C takes it, the server of
- * that one project. `port` is where this machine reaches it, the tunnel's end at localhost, and so
- * the address its pages have in the browser.
+ * Another machine's board, over ssh: `host` is the machine as `ssh` takes it (a name of
+ * ~/.ssh/config, or user@host), its shared server; with a `path`, the folder there as -C takes it,
+ * the server of that one project. `localPort` is where this machine serves it, the tunnel's local
+ * end at localhost, and so the address its pages have in the browser.
  */
 export interface SshRemote {
   type: 'ssh'
-  ssh: string
-  port: number
+  host: string
+  localPort: number
+  path?: string
 }
 
 /**
@@ -95,9 +96,8 @@ function literalStart(glob: string, home: string): string {
 }
 
 /** Where an ssh remote's board is: the machine, and the project's folder there (null: its shared server). */
-export function sshRemote(entry: SshRemote): { host: string; path: string | null } {
-  const remote: Remote | null = parseRemote(entry.ssh)
-  return remote ?? { host: entry.ssh, path: null }
+export function sshRemote(remote: SshRemote): { host: string; path: string | null } {
+  return { host: remote.host, path: remote.path ?? null }
 }
 
 /** The machine config: the shared server's port, its entries and its remotes. */
@@ -242,10 +242,10 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
       const type = r?.type
       if (type !== 'ssh' && type !== 'local')
         throw new Error(`${file}: remotes.${name}.type must be "ssh" or "local"`)
-      const extra = Object.keys(r).filter(k => !['type', ...(type === 'ssh' ? ['ssh', 'port'] : ['path'])].includes(k))
+      const extra = Object.keys(r).filter(k => !['type', ...(type === 'ssh' ? ['host', 'localPort', 'path'] : ['path'])].includes(k))
       if (extra.length)
         throw new Error(
-          `${file}: remotes.${name}: ${type === 'ssh' ? 'an ssh remote has type, ssh and port only' : 'a local remote has type and path only'}, not ${extra.join(', ')}`,
+          `${file}: remotes.${name}: ${type === 'ssh' ? 'an ssh remote has type, host, localPort and path only' : 'a local remote has type and path only'}, not ${extra.join(', ')}`,
         )
       if (type === 'local') {
         if (typeof r.path !== 'string' || !r.path)
@@ -253,17 +253,18 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
         remotes[name] = { type, path: r.path }
         continue
       }
-      const ssh = r.ssh
-      const remote = typeof ssh === 'string' ? (parseRemote(ssh) ?? { host: ssh }) : null
-      if (!remote || !/^[^\s-][^\s]*$/.test(remote.host))
-        throw new Error(`${file}: remotes.${name}.ssh must be a machine as ssh takes it, or host:path, such as "mini" or "mini:~/rg/develop"`)
-      const at = Number(r.port)
-      if (r.port == null || !(Number.isInteger(at) && at > 0 && at < 65536))
-        throw new Error(`${file}: remotes.${name}.port must be a port number: where this machine reaches ${ssh}, at localhost`)
-      if (at === (port ?? DEFAULT_PORT)) throw new Error(`${file}: remotes.${name}.port ${at} is the shared server's own`)
-      if (ports.has(at)) throw new Error(`${file}: remotes.${name}.port ${at} is remotes.${ports.get(at)}'s too`)
+      const host = r.host
+      if (typeof host !== 'string' || !/^[^\s:-][^\s:]*$/.test(host))
+        throw new Error(`${file}: remotes.${name}.host must be a machine as ssh takes it, such as "mini" or "user@mini" (a folder there is its own key, path)`)
+      if (r.path != null && (typeof r.path !== 'string' || !r.path))
+        throw new Error(`${file}: remotes.${name}.path must be a folder on ${host}, such as "~/rg/develop"`)
+      const at = Number(r.localPort)
+      if (r.localPort == null || !(Number.isInteger(at) && at > 0 && at < 65536))
+        throw new Error(`${file}: remotes.${name}.localPort must be a port number: where this machine serves ${host}, at localhost`)
+      if (at === (port ?? DEFAULT_PORT)) throw new Error(`${file}: remotes.${name}.localPort ${at} is the shared server's own`)
+      if (ports.has(at)) throw new Error(`${file}: remotes.${name}.localPort ${at} is remotes.${ports.get(at)}'s too`)
       ports.set(at, name)
-      remotes[name] = { type, ssh, port: at }
+      remotes[name] = { type, host, localPort: at, ...(r.path != null && { path: r.path }) }
     }
   }
   if (raw.host != null && (typeof raw.host !== 'string' || !raw.host))

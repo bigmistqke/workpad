@@ -207,15 +207,15 @@ test('remotes: ssh and local, checked, and left out of discovery', () => {
     port: 4777,
     entries: { rg: { include: ['~/rg'] } },
     remotes: {
-      mini: { type: 'ssh', ssh: 'mini', port: 4779 },
-      proj: { type: 'ssh', ssh: 'mini:~/rg/develop', port: 4780 },
+      mini: { type: 'ssh', host: 'mini', localPort: 4779 },
+      proj: { type: 'ssh', host: 'mini', localPort: 4780, path: '~/rg/develop' },
       dev: { type: 'local', path: '~/rg/develop/.claude/worktrees/*' },
     },
   })
   const read = readMachineConfig(dir)!
   assert.deepEqual(read.remotes, {
-    mini: { type: 'ssh', ssh: 'mini', port: 4779 },
-    proj: { type: 'ssh', ssh: 'mini:~/rg/develop', port: 4780 },
+    mini: { type: 'ssh', host: 'mini', localPort: 4779 },
+    proj: { type: 'ssh', host: 'mini', localPort: 4780, path: '~/rg/develop' },
     dev: { type: 'local', path: '~/rg/develop/.claude/worktrees/*' },
   })
   assert.deepEqual(sshRemote(read.remotes!.mini as SshRemote), { host: 'mini', path: null })
@@ -223,26 +223,30 @@ test('remotes: ssh and local, checked, and left out of discovery', () => {
   // an include entry stays as it was, and no `remotes` is none
   write({ entries: { rg: { include: ['~/rg/*'] } } })
   assert.deepEqual(readMachineConfig(dir), { entries: { rg: { include: ['~/rg/*'], exclude: [] } } })
-  write({ remotes: { x: { ssh: 'mini', port: 4779 } } })
+  write({ remotes: { x: { host: 'mini', localPort: 4779 } } })
   assert.throws(() => readMachineConfig(dir), /remotes\.x\.type must be "ssh" or "local"/)
   write({ remotes: { x: { type: 'url' } } })
   assert.throws(() => readMachineConfig(dir), /remotes\.x\.type must be "ssh" or "local"/)
   write({ remotes: [] })
   assert.throws(() => readMachineConfig(dir), /remotes must be an object/)
-  write({ remotes: { mini: { type: 'ssh', ssh: 'mini' } } })
-  assert.throws(() => readMachineConfig(dir), /remotes\.mini\.port must be a port number/)
-  write({ port: 4800, remotes: { mini: { type: 'ssh', ssh: 'mini', port: 4800 } } })
-  assert.throws(() => readMachineConfig(dir), /remotes\.mini\.port 4800 is the shared server's own/)
-  write({ remotes: { a: { type: 'ssh', ssh: 'mini', port: 4779 }, b: { type: 'ssh', ssh: 'other', port: 4779 } } })
-  assert.throws(() => readMachineConfig(dir), /remotes\.b\.port 4779 is remotes\.a's too/)
-  write({ remotes: { mini: { type: 'ssh', ssh: '-oProxyCommand=x', port: 4779 } } })
-  assert.throws(() => readMachineConfig(dir), /remotes\.mini\.ssh must be a machine/)
-  write({ remotes: { mini: { type: 'ssh', ssh: 'mini', port: 4779, path: '~/x' } } })
-  assert.throws(() => readMachineConfig(dir), /an ssh remote has type, ssh and port only, not path/)
+  write({ remotes: { mini: { type: 'ssh', host: 'mini' } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.mini\.localPort must be a port number/)
+  write({ port: 4800, remotes: { mini: { type: 'ssh', host: 'mini', localPort: 4800 } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.mini\.localPort 4800 is the shared server's own/)
+  write({ remotes: { a: { type: 'ssh', host: 'mini', localPort: 4779 }, b: { type: 'ssh', host: 'other', localPort: 4779 } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.b\.localPort 4779 is remotes\.a's too/)
+  write({ remotes: { mini: { type: 'ssh', host: '-oProxyCommand=x', localPort: 4779 } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.mini\.host must be a machine/)
+  write({ remotes: { mini: { type: 'ssh', host: 'mini:~/rg/develop', localPort: 4779 } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.mini\.host must be a machine.*path/)
+  write({ remotes: { mini: { type: 'ssh', host: 'mini', localPort: 4779, path: '' } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.mini\.path must be a folder on mini/)
+  write({ remotes: { mini: { type: 'ssh', ssh: 'mini', port: 4779 } } })
+  assert.throws(() => readMachineConfig(dir), /an ssh remote has type, host, localPort and path only, not ssh, port/)
   write({ remotes: { dev: { type: 'local' } } })
   assert.throws(() => readMachineConfig(dir), /remotes\.dev\.path must be a glob of folders/)
-  write({ remotes: { dev: { type: 'local', path: '~/x/*', port: 4779 } } })
-  assert.throws(() => readMachineConfig(dir), /a local remote has type and path only, not port/)
+  write({ remotes: { dev: { type: 'local', path: '~/x/*', localPort: 4779 } } })
+  assert.throws(() => readMachineConfig(dir), /a local remote has type and path only, not localPort/)
   write({ remotes: { api: { type: 'local', path: '~/x/*' } } })
   assert.throws(() => readMachineConfig(dir), /remote name "api"/)
   write({ entries: { rg: { include: [] } }, remotes: { rg: { type: 'local', path: '~/x/*' } } })
@@ -251,7 +255,7 @@ test('remotes: ssh and local, checked, and left out of discovery', () => {
   folder('rg/develop')
   const mixed: MachineConfig = {
     entries: { rg: { include: ['~/rg/develop'] } },
-    remotes: { mini: { type: 'ssh', ssh: 'mini', port: 4779 }, dev: { type: 'local', path: '~/rg/develop/.claude/worktrees/*' } },
+    remotes: { mini: { type: 'ssh', host: 'mini', localPort: 4779 }, dev: { type: 'local', path: '~/rg/develop/.claude/worktrees/*' } },
   }
   assert.deepEqual(
     discover(mixed, { home }).map(p => p.base),
@@ -304,7 +308,7 @@ test('what the shared server reads: ~/.ssh too once a remote is an ssh one, for 
   const env = { WORKPAD_HOME: path.join(home, 'machine'), WORKPAD_STATE: path.join(home, 'state') }
   const local = serverPaths({ entries: { a: { include: ['~/w'] } } }, { home, packageDir: '/pkg', env })
   assert.equal(local.read.includes(path.join(home, '.ssh')), false)
-  const remote = serverPaths({ entries: { a: { include: ['~/w'] } }, remotes: { mini: { type: 'ssh', ssh: 'mini', port: 4779 } } }, { home, packageDir: '/pkg', env })
+  const remote = serverPaths({ entries: { a: { include: ['~/w'] } }, remotes: { mini: { type: 'ssh', host: 'mini', localPort: 4779 } } }, { home, packageDir: '/pkg', env })
   assert.equal(remote.read.includes(path.join(home, '.ssh')), true)
   // a local remote's folders are read, for their servers' records
   const dev = serverPaths({ entries: {}, remotes: { dev: { type: 'local', path: '~/wt/*' } } }, { home, packageDir: '/pkg', env })

@@ -62,7 +62,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 - An ssh item of the machine config (`"mini": { "ssh": "mini", "port": 4779 }` under `entries`)
   is no longer read. Move it to `remotes` with a type:
-  `"remotes": { "mini": { "type": "ssh", "ssh": "mini", "port": 4779 } }`. The root's folders
+  `"remotes": { "mini": { "type": "ssh", "host": "mini", "localPort": 4779 } }` (`ssh` is `host`, `port` is
+  `localPort`, and a folder as `mini:~/rg/develop` is `host` plus `"path": "~/rg/develop"`). The root's folders
   (`entries` with `include`) stay as they are.
 - The overview's *Entries ▾* menu is now *Servers ▾*, and its address and the choice kept in your
   browser (`?entries=`) are `?servers=`; pick again once.

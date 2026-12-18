@@ -144,7 +144,7 @@ export function createHub({
         : followRemote(name, e, { state, env, onChange: () => touch() })
       remotes.set(name, { key: JSON.stringify(e), board })
       console.log(
-        `workpad: ${name} → ${isLocalRemote(e) ? `servers of ${e.path}` : `ssh ${e.ssh}, at http://localhost:${e.port}`}`,
+        `workpad: ${name} → ${isLocalRemote(e) ? `servers of ${e.path}` : `ssh ${e.host}${e.path ? `:${e.path}` : ''}, at http://localhost:${e.localPort}`}`,
       )
       touch()
     }

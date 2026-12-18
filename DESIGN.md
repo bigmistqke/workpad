@@ -300,8 +300,8 @@ config only says what the server serves, and so what boxes it may be given
   remote's state at its end (a local one's: whether any of its servers runs),
   and shows once a remote is listed; a card is of a remote when it has a link of
   its own (`data-wp-remote`), else of the root. A remote can't be named `root`.
-- **Another machine's board, over ssh.** A remote `{ "type": "ssh", "ssh":
-  "mini", "port": 4779 }` (or `"mini:~/rg/develop"`, one project's own server). The
+- **Another machine's board, over ssh.** A remote `{ "type": "ssh", "host":
+  "mini", "localPort": 4779 }` (with `"path": "~/rg/develop"`, one project's own server). The
   shared server keeps `localhost:<port>` forwarded to that board's server
   (`src/tunnel.ts`: its record read over ssh, `ssh -N -L` restarted when it
   ends or the machine wakes, its pid kept in the state folder) and lists that
