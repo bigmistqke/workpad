@@ -34,7 +34,7 @@ import { parseValues } from '../../src/roles.ts'
 import { identity, stopReminder, workpadCommand } from '../../src/agents.ts'
 import { read, receivedBy } from '../../src/events.ts'
 import { channel } from './channel.ts'
-import { doctor } from './doctor.ts'
+import { doctor, START_WITH_CHANNEL } from './doctor.ts'
 import { recordSession, workpadAt } from './session.ts'
 import { channelOf } from '../../src/channel-moves.ts'
 import { spawn } from 'node:child_process'
@@ -94,6 +94,10 @@ export default function claude(): Plugin {
           const dir = claudeDir(ctx)
           installChannel(dir)
           installHooks(dir)
+          // what it cannot know: whether the session it runs in loaded the server just written
+          console.log(
+            `workpad cannot tell whether this session loaded the server it wrote. Start a session with the channel: ${START_WITH_CHANNEL}\nCheck it: workpad claude doctor`,
+          )
         },
       },
       uninstall: {
@@ -383,9 +387,7 @@ function installChannel(dir: string) {
     return console.log(`channel already installed: ${file}`)
   servers.workpad = { command, args }
   writeJson(file, config)
-  console.log(
-    `channel added to ${file}; a session loads it when started with: claude --dangerously-load-development-channels server:workpad`,
-  )
+  console.log(`channel added to ${file}`)
 }
 
 /** Take the channel out of the project's .mcp.json; other servers stay. A file that held only it goes. */

@@ -24,7 +24,10 @@ import type { CommandContext } from '../../src/define.ts'
 import { claudeFolder, claudePid, claudeProcess, real, recordedSession } from './session.ts'
 
 const SERVER = 'workpad'
-const FLAG = '--dangerously-load-development-channels'
+export const FLAG = '--dangerously-load-development-channels'
+
+/** The command that starts a Claude Code session with the channel. */
+export const START_WITH_CHANNEL = `claude ${FLAG} server:${SERVER}`
 
 type Mark = 'ok' | 'fail' | 'skip'
 interface Line {

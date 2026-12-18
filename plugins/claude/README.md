@@ -20,6 +20,10 @@ turn on once when it ends with something left on its pages. `uninstall`
 takes them out again, leaving other servers, hooks and settings as they
 are. What they write runs the project's own copy of workpad when it
 depends on one, so the files can be committed for everyone who works on it.
+`install` says which files it wrote, and ends with what it cannot know: whether
+the session it runs in loaded the server it just wrote. It gives the command
+that starts a session with the channel and the one that checks it,
+`workpad claude doctor`.
 
 ## Setting it up, in order
 
@@ -91,7 +95,7 @@ when started with
 claude --dangerously-load-development-channels server:workpad
 ```
 
-(an alias saves typing it). It works with Claude Code only: the push is
+It works with Claude Code only: the push is
 Claude Code's own extension of MCP. With many projects under one shared
 server, registering it once for your user covers them all:
 `claude mcp add --scope user workpad -- workpad claude channel`.
