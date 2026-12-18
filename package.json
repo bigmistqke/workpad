@@ -158,7 +158,7 @@
     }
   },
   "devDependencies": {
-    "@bigmistqke/codemap": "file:../codemap/packages/codemap",
+    "@bigmistqke/codemap": "^0.1.0",
     "@solidjs/compiler": "^2.0.0-rc.21",
     "@solidjs/web": "^2.0.0-rc.21",
     "@types/node": "^26.6.6",
