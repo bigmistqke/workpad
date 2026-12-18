@@ -34,13 +34,13 @@ import {
   follow,
   handle as handleEvent,
   handledIds,
-  forAgent,
+  
   namesOf,
   subscriptions,
   SUBSCRIBE,
-  chatNew,
-  CHAT_NEW,
-  DOCUMENT,
+  
+  
+  
 } from './events.ts'
 import {
   after,
@@ -61,9 +61,7 @@ import { FormStateError, holdForms, releaseForms, settleForms } from './formstat
 import { MOVED, afterMove, currentId, movedTo } from './moves.ts'
 import { movePage } from './move.ts'
 import { checkRole, rolesOf, ROLE, sameRole } from './roles.ts'
-import type { FormDetail } from './pages/markdown.ts'
-import { html, raw } from './html.ts'
-import { createConfigLoader, fileSignature, pluginDir, toPath, type LoadedConfig } from './loader.ts'
+import { createConfigLoader, pluginDir, toPath, type LoadedConfig } from './loader.ts'
 import { withAssetsDir } from './assets.ts'
 import {
   describeRoutes,
@@ -81,49 +79,48 @@ import { projectServer } from './running.ts'
 import { createAuth, ownHost, sameSite } from './auth.ts'
 import { refuse } from './ws.ts'
 import { upgradeRoute } from './upgrade.ts'
-import { FROM_SOURCE, PACKAGE_DIR, VERSION } from './package.ts'
+import { VERSION } from './package.ts'
 import {
   SCROLL,
-  agentMessagesIn,
-  awaiting,
-  firstAnchors,
-  isAgentMessage,
-  projectStatus,
+  
+  
+  
+  
+  
   refusal,
-  type ProjectStatus,
+  
 } from './status.ts'
-import { chatForms, formsIn, headingTitle } from './pages/markdown.ts'
-import { chatContext, inChatAbout } from './chat-hooks.ts'
 import { projectIndex } from './project-index.ts'
 import { conversationsOf } from './conversations.ts'
-import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
+import { type FileFilter, type FilesConfig } from './files.ts'
 
-import { headingIn } from './pages/render.ts'
 import { isWorkpadFile, workpadFile } from './pages/theme.ts'
 import { SANDBOX_PATH, SANDBOX_POLICY, keptDocument } from './pages/sandbox.ts'
 import { createRegistry, follows } from './listeners.ts'
 import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
 import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pagePolicy, pluginParts, type Render, type SetUp } from './document.ts'
-import { inside, isRepoId, labelsOf, pageOf, pageSource, servedSite, within } from './site.ts'
+import { inside, isRepoId, pageOf, servedSite, within } from './site.ts'
 import type {
-  AttentionItem,
+  
   IndexChat,
   Listener,
   PageSource,
   PageStatus,
-  Rendered,
+  
   StoredPage,
   PagesSource,
   BuildConfig,
   WpEvent,
   PluginContext,
   RouteContext,
-  Change,
+  
   Plugin,
 } from './define.ts'
 import { workpadPlugin, API_LISTS, type ApiList } from './core.ts'
 import { changes, type ServerContext } from './server/context.ts'
+import { createRendering } from './server/rendering.ts'
+import { createMessages } from './server/messages.ts'
 import { createLive } from './server/live.ts'
 import { ENGINE_WATCHED, WATCH_BY_FOLDER, createWatching } from './server/watching.ts'
 
@@ -331,13 +328,7 @@ export function createServer(
     handedOut: async () => [...(await config()).handedOut],
     stamps: () => stamps(),
     docs: () => docs(),
-    markdown: async texts => {
-      const { pages } = await config()
-      const out = await Promise.all(
-        texts.map(t => (pages ? readerMessage(pages, t) : Promise.resolve({ html: String(html`${t}`), styles: [] }))),
-      )
-      return { html: out.map(o => o.html), styles: [...new Set(out.flatMap(o => o.styles))] }
-    },
+    markdown: texts => messages.markdown(texts),
     async page(id) {
       const r = await resolve(id, '/')
       if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a page', 404)
@@ -355,36 +346,8 @@ export function createServer(
       const { out, notices } = await render(page)
       return { ...out, notices, mtime: null, frontmatter: frontmatterOf(page) }
     },
-    async blocks(id, texts) {
-      const { pages } = await config()
-      if (!pages) return { html: texts.map(() => ''), islands: {}, styles: [], problems: texts.map(() => []) }
-      // the page's file, which relative files resolve from: never one outside the project
-      const file = id.startsWith('-/') ? inside(project.dir, id.slice(2)) : inside(project.pagesDir, `${id}.md`, project.dir)
-      if (!file) throw failure(`no page ${id}`, 400)
-      const out = await Promise.all(
-        texts.map(text => {
-          // islands keyed by the text, so the same text asked again mounts the same way
-          const prefix = `b${crypto.createHash('sha1').update(text).digest('hex').slice(0, 10)}-`
-          return pages.blocks(text, context(), { page: id, file, prefix })
-        }),
-      )
-      return {
-        html: out.map(o => o.html),
-        islands: Object.assign({}, ...out.map(o => o.islands)),
-        styles: [...new Set(out.flatMap(o => o.styles))],
-        problems: out.map(o => o.problems),
-      }
-    },
-    async messages(ids) {
-      const { pages } = await config()
-      // its unnamed forms are numbered after those of the agent's earlier messages in the chat
-      const out = pages ? await Promise.all(withContexts(pages, readEvents(project.eventsFile), ids)) : ids.map(() => null)
-      return {
-        html: out.map(o => o?.html ?? ''),
-        islands: Object.assign({}, ...out.map(o => o?.islands ?? {})),
-        styles: [...new Set(out.flatMap(o => o?.styles ?? []))],
-      }
-    },
+    blocks: (id, texts) => rendering.blocks(id, texts),
+    messages: ids => messages.messages(ids),
     async append(body) {
       if (!body.type) throw failure('event type required', 400)
       // the browser sends it again when it heard nothing back: appended once, the same answer twice
@@ -561,227 +524,22 @@ export function createServer(
   const site = servedSite(project, { base, files: () => !!watching.files(), filter: () => watching.filter() })
   const stored = site.page
   const pagesIn = site.pagesIn
-  const urlFor = site.urlFor
 
-  // ---- rendering ---------------------------------------------------------------------------------
-
-  /** A config that failed to load: the page as stored, as text, under the error. */
-  function rawRender(page: StoredPage): Rendered {
-    const list = (items: [string, string][]) =>
-      html`<ul>
-        ${items.map(([href, text]) => html`<li><a href="${href}">${text}</a></li>`)}
-      </ul>`
-    if (page.kind === 'pages') return { html: list(page.pages.map(p => [`${base}/${p.id}`, p.id])) }
-    if (page.kind === 'folder') {
-      return {
-        html: list(
-          page.entries.map(
-            e => [encodeURIComponent(e.name) + (e.dir ? '/' : ''), e.name + (e.dir ? '/' : '')] as [string, string],
-          ),
-        ),
-      }
-    }
-    return { html: html`<pre>${page.source}</pre>` }
-  }
-
-  const context = () => ({
-    project: {
-      name: projectName(),
-      dir: project.dir,
-      files: !!watching.files(),
-      shows: (rel: string) => watching.filter().shows(rel),
-      mayHold: (rel: string) => watching.filter().mayHold(rel),
-    },
-    asset,
-    urlFor,
-    base,
-    ...(entry && { entry: { name: entry, label } }),
+  // ---- rendering (server/rendering.ts) -----------------------------------------------------------
+  const rendering = createRendering(ctx, {
+    entry,
+    label,
+    files: () => watching.files(),
+    filter: () => watching.filter(),
+    asset: ref => asset(ref),
+    site,
+    listenersFor: page => listenersFor(page),
   })
+  const { context, render, questionsOf, snapshot, attention, status, withStatus } = rendering
 
-  /** Render a stored page as markdown, with the plugins' blocks, and anything the reader should be told. */
-  async function render(page: StoredPage): Promise<Render> {
-    const { pages, errors } = await config()
-    const notices = errors.map(e => `config: ${(e as Error).message}`)
-    if (page.kind === 'page' && page.frontmatterError) notices.push(`frontmatter: ${page.frontmatterError}`)
-    let out: Rendered
-    let rendered = !!pages
-    try {
-      out = pages ? await pages.render(page, context()) : rawRender(page)
-    } catch (err) {
-      console.error('render:', err)
-      notices.push(`the page failed to render: ${(err as Error).message}`)
-      out = rawRender(page)
-      rendered = false
-    }
-    // what is wrong on the page (Rendered.problems): told above it, as a config error is
-    for (const p of out.problems ?? []) notices.push(p)
-    // a chat its markdown draws, rendered for the first time: its birth in the log (chat-new.ts), once.
-    // Only a page on disk (`mtime`), not a source rendered before it is written nor the page that
-    // says a page isn't there
-    if (rendered && pages && page.kind === 'page' && page.mtime != null) {
-      try {
-        chatNew(project.eventsFile, page.id, pages.asks(page).chats, DOCUMENT)
-      } catch (err) {
-        console.error('chat:new:', err)
-      }
-    }
-    // HTML built with `html`: from here on it is a string, for the shell and for /api/wp/render's JSON alike
-    const strings = { ...out, html: String(out.html ?? ''), ...(out.head != null ? { head: String(out.head) } : {}) }
-    return { page: rendered, out: strings, notices }
-  }
+  // ---- chat messages, rendered once (server/messages.ts) ------------------------------------------
+  const messages = createMessages(ctx, { context, files: () => watching.files(), filter: () => watching.filter() })
 
-  /**
-   * The project's status (status.ts): the pages, below `only` when given, with their questions, the
-   * log read once, and who listens. What `workpad status`, the hooks, the page lists and the log's
-   * picked-up marks take.
-   */
-  // Each page's questions and title, kept while its file and the config stay as they are: parsing
-  // every page's markdown on each ask was most of what a status cost.
-  const asked = new Map<
-    string,
-    {
-      file: string
-      mtime: number
-      size: number
-      renderer: unknown
-      title: string
-      badges: Promise<string>
-      labels: string[]
-      asks: string[]
-      chats?: string[]
-      details: FormDetail[]
-      versions: string[]
-      born: number
-    }
-  >()
-  function questionsOf(
-    renderer: LoadedConfig['pages'],
-    id: string,
-    file: string,
-  ): {
-    title: string
-    badges: Promise<string>
-    labels: string[]
-    asks: string[]
-    chats?: string[]
-    details: FormDetail[]
-    versions?: string[]
-    mtime?: number
-    born?: number
-  } {
-    let stat: fs.Stats
-    try {
-      stat = fs.statSync(file)
-    } catch {
-      return { title: path.basename(id), badges: Promise.resolve(''), labels: [], asks: [], details: [] }
-    }
-    const kept = asked.get(id)
-    if (
-      kept &&
-      kept.file === file &&
-      kept.mtime === stat.mtimeMs &&
-      kept.size === stat.size &&
-      kept.renderer === renderer
-    )
-      return kept
-    let asks: string[] = []
-    // its chats, the forms in whose agent messages are questions too; unknown (no config, or the
-    // page failed to parse): none
-    let chats: string[] | undefined
-    // what each form asks, for the API
-    let details: FormDetail[] = []
-    // its blocks' versions: what the reader can have seen of it (status.ts)
-    let versions: string[] = []
-    // its labels, from its frontmatter (site.ts labelsOf): the overview's chips and columns
-    let labels: string[] = []
-    try {
-      const source = pageSource(id, file)
-      labels = labelsOf(source.frontmatter)
-      const said = renderer?.asks(source)
-      if (said) ({ questions: asks, chats, forms: details, versions } = said)
-    } catch (err) {
-      console.error('questions:', err)
-    }
-    // the title as text, and its badges as the page draws them (the overview shows them after it)
-    const heading = headingIn(file)
-    const badges = (heading && renderer?.titleBadges(heading, { page: id, file })) || Promise.resolve('')
-    const now = {
-      file,
-      mtime: stat.mtimeMs,
-      size: stat.size,
-      renderer,
-      title: (heading && headingTitle(heading).text) || path.basename(id),
-      badges: badges.catch(err => {
-        console.error('title badges:', err)
-        return ''
-      }),
-      labels,
-      asks,
-      chats,
-      details,
-      versions,
-      // when the page was made: a file system without it says the change before
-      born: stat.birthtimeMs || stat.mtimeMs,
-    }
-    asked.set(id, now)
-    return now
-  }
-
-  async function snapshot(listed: PagesSource['pages'], events = readEvents(project.eventsFile)): Promise<ProjectStatus> {
-    const { pages: renderer, handedOut, forReader, anchors, roles } = await config()
-    // each page's messages, the log gone through once instead of once for every chat of every page
-    const messages = new Map<string, WpEvent[]>()
-    // and the chats a plugin opened on it (a task list's, a comment's thread: chat-new.ts), drawn by
-    // the plugin rather than the page's markdown: theirs are the page's chats as much
-    const opened = new Map<string, Set<string>>()
-    for (const e of events) {
-      if (e.type === CHAT_NEW && typeof e.data?.chat === 'string' && e.data.source !== DOCUMENT) {
-        opened.set(e.page, (opened.get(e.page) ?? new Set()).add(e.data.chat))
-        continue
-      }
-      if (!isAgentMessage(e)) continue
-      const own = messages.get(e.page)
-      if (own) own.push(e)
-      else messages.set(e.page, [e])
-    }
-    const pages = await Promise.all(
-      listed.map(async p => {
-        const { badges, ...said } = questionsOf(renderer, p.id, p.file)
-        const page = { id: p.id, file: p.file, ...said, badges: await badges }
-        // the forms in the agent's messages in the page's chats are its questions too
-        const chats = [...new Set([...(page.chats ?? []), ...(opened.get(p.id) ?? [])])]
-        const askedIn = new Map(
-          chats.flatMap(chat => chatForms(messages.get(p.id) ?? [], p.id, chat).map(f => [f.name, f.message.id] as const)),
-        )
-        const parked = page.details.filter(d => d.parked).map(d => d.name)
-        return { ...page, asks: [...new Set([...page.asks, ...askedIn.keys()])], parked, askedIn }
-      }),
-    )
-    return projectStatus({
-      pages,
-      events,
-      listeners: listenersFor,
-      forAgent: forAgent(handedOut),
-      forReader,
-      anchors,
-      roles,
-    })
-  }
-
-  /**
-   * What waits for the reader on page `id` (PageStatus.attention), and the last of the page's events
-   * it was worked out from (`upTo`): a tab takes off what it did since itself (the runtime).
-   */
-  async function attention(id: string): Promise<{ items: AttentionItem[]; upTo: string | null }> {
-    const events = readEvents(project.eventsFile)
-    const listed = pagesIn(project.pagesDir).filter(p => p.id === id || p.id === `${id}/index`)
-    const p = listed.find(x => x.id === id) ?? listed[0]
-    if (!p) return { items: [], upTo: null }
-    const items = (await snapshot([p], events)).pages[0]?.attention ?? []
-    return { items, upTo: events.findLast(e => e.page === p.id)?.id ?? null }
-  }
-
-  /** Per page, below `only` when given: what `workpad status` and the hooks report (see snapshot). */
   /** The project as its own board shows it: its pages and what waits on each. */
   const ownIndex = async () => ({
     ...(await projectIndex(
@@ -792,24 +550,10 @@ export function createServer(
     // its documents are listed under the board, as under the list it had (render.ts)
     files: false,
   })
-  const status = async (only: string | null): Promise<PageStatus[]> =>
-    (await snapshot(pagesIn(project.pagesDir).filter(p => !only || p.id === only || p.id.startsWith(only + '/')))).pages
-
   /** The status of the pages below `only`, and their chats with messages (src/conversations.ts), from one snapshot. */
   const conversations = async (only: string | null) => {
     const source = await stateSource(only)
     return { statuses: source.statuses, chats: conversationsOf(source) }
-  }
-
-  /** A list of pages, with when each was last answered and how much waits on it, from one status. */
-  async function withStatus(pages: PagesSource['pages']): Promise<PagesSource['pages']> {
-    const s = await snapshot(pages)
-    pages.forEach((p, i) => {
-      p.awaiting = awaiting(s.pages[i]!)
-      p.first = firstAnchors(s.pages[i]!).any
-      p.lastEvent = s.lastAnswered(p.id)
-    })
-    return pages
   }
 
   // ---- the API onto the project's state (state.ts) ----------------------------------------------
@@ -1215,7 +959,7 @@ export function createServer(
       return true
     },
     urlOf: abs => site.urlOf(abs),
-    forgetMessages: () => forgetMessages(),
+    forgetMessages: () => messages.forget(),
   })
   const watching = createWatching(ctx, {
     loader,
@@ -1224,7 +968,7 @@ export function createServer(
     onChange,
     pluginDirs,
     isAsset: file => assets.has(file),
-    forgetMessages: () => forgetMessages(),
+    forgetMessages: () => messages.forget(),
     pageChanged: liveChanges.pageChanged,
     logChanged: liveChanges.logChanged,
     servedFileChanged: liveChanges.servedFileChanged,
@@ -1301,134 +1045,6 @@ export function createServer(
       else if (found.id) found.chats = (await conversations(found.id)).chats
     }
     return { page: found }
-  }
-
-  // ---- chat messages, rendered once ---------------------------------------------------------------
-  // A chat message renders the same as long as what it is rendered from stays: its text, where it is
-  // (its page and chat, and for an agent's, the number its unnamed forms start from), the config
-  // (each load renders anew) and which of the project's files are shown. Each is kept by its event's
-  // id (a reader's by its text, which is all it is rendered from), so a page with a long chat
-  // renders only what is new or edited; a message replaced by another goes once it is seen to be.
-  // What a message's blocks read besides (a file beside the pages, the config's imports) changing
-  // forgets them all (servedFileChanged, onSourceChange).
-  type MessageRender = Awaited<ReturnType<NonNullable<LoadedConfig['pages']>['agentMessage']>>
-  type ReaderRender = Awaited<ReturnType<NonNullable<LoadedConfig['pages']>['message']>>
-  type BlocksRender = Awaited<ReturnType<NonNullable<LoadedConfig['pages']>['blocks']>>
-  const MESSAGES_KEPT = 5000
-  let messagesBy: unknown = null
-  const agentRenders = new Map<string, { key: string; got: Promise<MessageRender> }>()
-  const readerRenders = new Map<string, Promise<ReaderRender>>()
-  const contextRenders = new Map<string, Promise<BlocksRender>>()
-  function forgetMessages() {
-    agentRenders.clear()
-    readerRenders.clear()
-    contextRenders.clear()
-  }
-  /** The kept renders, for `pages`: none kept from another config. */
-  function messagesOf(pages: NonNullable<LoadedConfig['pages']>) {
-    if (pages !== messagesBy) {
-      forgetMessages()
-      messagesBy = pages
-    }
-  }
-  /** Keep `got` under `id`, the oldest let go past the limit; forgotten again if it fails. */
-  function keep<T>(map: Map<string, T>, id: string, value: T, got: Promise<unknown>) {
-    map.delete(id)
-    if (map.size >= MESSAGES_KEPT) map.delete(map.keys().next().value!)
-    map.set(id, value)
-    got.catch(() => {
-      if (map.get(id) === value) map.delete(id)
-    })
-  }
-
-  /** A reader's message (a comment, a chat message) as HTML, rendered once per text. */
-  function readerMessage(pages: NonNullable<LoadedConfig['pages']>, text: string): Promise<ReaderRender> {
-    messagesOf(pages)
-    let got = readerRenders.get(text)
-    if (!got) keep(readerRenders, text, (got = pages.message(text, context())), got)
-    return got
-  }
-
-  /**
-   * The agent's chat messages `ids`, each as a small page (Pages.agentMessage), from the log
-   * `events`; null for an id that is no message of the agent's.
-   */
-  function agentMessages(pages: NonNullable<LoadedConfig['pages']>, events: WpEvent[], ids: string[]) {
-    messagesOf(pages)
-    const byId = new Map(events.map(e => [e.id, e]))
-    // each chat's messages shown, and the number each one's unnamed forms start from: once per chat
-    const chats = new Map<string, { firsts: Map<string, number>; next: number }>()
-    const firstOf = (e: WpEvent) => {
-      const chat = String(e.data.chat)
-      const at = `${e.page}\0${chat}`
-      let numbered = chats.get(at)
-      if (!numbered) {
-        const firsts = new Map<string, number>()
-        let next = 1
-        for (const x of agentMessagesIn(events, e.page, chat)) {
-          firsts.set(x.id, next)
-          next += formsIn(String(x.data.text ?? '')).filter(f => !f.name).length
-        }
-        // the messages another replaced are no longer asked for
-        for (const x of events)
-          if (x.page === e.page && isAgentMessage(x) && x.data.chat === chat && !firsts.has(x.id)) agentRenders.delete(x.id)
-        chats.set(at, (numbered = { firsts, next }))
-      }
-      // a replaced message asked for all the same: numbered after the chat's others
-      return numbered.firsts.get(e.id) ?? numbered.next
-    }
-    return ids.map(id => {
-      const e = byId.get(id)
-      if (!e || !isAgentMessage(e)) return null
-      const chat = String(e.data.chat)
-      const text = String(e.data.text ?? '')
-      const first = firstOf(e)
-      const key = JSON.stringify([text, e.page, chat, first, watching.files(), watching.filter().key])
-      const kept = agentRenders.get(e.id)
-      if (kept?.key === key) return kept.got
-      const file = e.page.startsWith('-/')
-        ? path.join(project.dir, e.page.slice(2))
-        : path.join(project.pagesDir, `${e.page}.md`)
-      const got = pages.agentMessage(text, context(), { page: e.page, file, chat, first, prefix: `m${e.id}-` })
-      keep(agentRenders, e.id, { key, got }, got)
-      return got
-    })
-  }
-
-  /**
-   * The chat messages `ids` as Api.message draws them: the agent's as small pages (agentMessages),
-   * and either side's with what its chat's plugin shows of it (PluginChats.context `show`, chat-hooks.ts)
-   * drawn above its text, inside its bubble (`.wp-chat-context`), its blocks and all. The reader's
-   * are drawn here only in a chat a plugin opened about an event of its own (inChatAbout: a note, a
-   * comment), the opening event included: their markdown, as Api.markdown renders it, under the
-   * context if any. Null for an id that is none of these.
-   */
-  function withContexts(pages: NonNullable<LoadedConfig['pages']>, events: WpEvent[], ids: string[]) {
-    const agents = agentMessages(pages, events, ids)
-    const byId = new Map(events.map(e => [e.id, e]))
-    return ids.map(async (id, i) => {
-      const e = byId.get(id)
-      const own = agents[i]
-      if (!e) return own
-      const reader = !own && e.from !== 'cli' && typeof e.data.text === 'string' && inChatAbout(e, events)
-      if (!own && !reader) return own
-      const show = chatContext(e, events)?.show
-      const main = own ? await own : { ...(await readerMessage(pages, String(e.data.text ?? ''))), islands: {} }
-      if (!main || !show) return main
-      const key = `${e.id}\0${show}`
-      let got = contextRenders.get(key)
-      if (!got) {
-        const file = e.page.startsWith('-/') ? path.join(project.dir, e.page.slice(2)) : path.join(project.pagesDir, `${e.page}.md`)
-        got = pages.blocks(show, context(), { page: e.page, file, prefix: `c${e.id}-` })
-        keep(contextRenders, key, got, got)
-      }
-      const shown = await got
-      return {
-        html: `<div class="wp-chat-context">${shown.html}</div>${main.html}`,
-        islands: { ...shown.islands, ...main.islands },
-        styles: [...new Set([...shown.styles, ...main.styles])],
-      }
-    })
   }
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
