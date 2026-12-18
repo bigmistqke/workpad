@@ -6,6 +6,8 @@
 import type { WpEvent } from './define.ts'
 import { fromReader, isAction, isQuestionName, isQuiet, placeText } from './status.ts'
 import { actionSource, chatForms, formSource } from './pages/markdown.ts'
+import { chatMessages } from './chat-model.ts'
+import { chatContext } from './chat-hooks.ts'
 
 const who = (e: WpEvent) => (fromReader(e) ? 'reader' : 'agent')
 const when = (e: WpEvent) => e.ts.replace('T', ' ').slice(0, 16)
@@ -106,21 +108,16 @@ export function thread(id: string, events: WpEvent[], source: string): string {
     for (const a of answers) out.push(`  ${when(a)}${a.id === id ? ' (this one)' : ''}: ${said(a)}`)
   }
   // the chat, a correction in place of what it replaced, a quiet message (a tool call, a status line) said so
-  const messages = events.filter(e => e.type === 'chat:message' && e.data?.chat === chat)
-  const replaced = new Set(
-    messages
-      .map(m => m.data?.replaces)
-      .filter(Boolean)
-      .map(String),
-  )
-  const shown = messages.filter(m => !replaced.has(m.id))
+  const shown = chatMessages(events, chat).filter(m => !m.opening)
   if (shown.length) {
     out.push('', `chat ${chat}:`)
-    for (const m of shown)
-      out.push(
-        `  ${who(m)} ${when(m)}${isQuiet(m) ? ' (quiet)' : ''}${m.id === id ? ' (this one)' : ''}:`,
-        indent(indent(String(m.data?.text ?? ''))),
-      )
+    for (const { event: m } of shown) {
+      out.push(`  ${who(m)} ${when(m)}${isQuiet(m) ? ' (quiet)' : ''}${m.id === id ? ' (this one)' : ''}:`)
+      // what it is about, as its chat's plugin says (chat-hooks.ts)
+      const about = chatContext(m, events)?.say
+      if (about) out.push(`    about: ${about}`)
+      out.push(indent(indent(String(m.data?.text ?? ''))))
+    }
   }
   return out.join('\n')
 }

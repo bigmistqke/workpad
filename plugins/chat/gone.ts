@@ -5,9 +5,7 @@
 // removed, and `workpad check` names them (index.ts, `check`) until they are back or pruned.
 import type { WpEvent } from '@bigmistqke/workpad'
 import { chatSources, DOCUMENT } from '../../src/chat-new.ts'
-
-/** A message in a chat: the chat block's own event type. */
-const MESSAGE = 'chat:message'
+import { chatsByName } from '../../src/chat-model.ts'
 
 /** The block a chat is drawn by (index.ts): one island of it for each chat the page shows. */
 export const THREAD_BLOCK = 'chat-thread'
@@ -25,22 +23,10 @@ export const GONE_BLOCK = 'chats-gone'
 export function chatsGone(events: readonly WpEvent[], shown: ReadonlySet<string>): Map<string, WpEvent[]> {
   const sources = chatSources(events)
   const chats = new Map<string, WpEvent[]>()
-  for (const e of events) {
-    if (e.type !== MESSAGE || typeof e.data?.chat !== 'string' || shown.has(e.data.chat)) continue
-    if ((sources.get(e.data.chat) ?? DOCUMENT) !== DOCUMENT) continue
-    chats.set(e.data.chat, [...(chats.get(e.data.chat) ?? []), e])
-  }
-  for (const [chat, messages] of chats) {
-    const replaced = new Set(
-      messages
-        .map(m => m.data.replaces)
-        .filter(Boolean)
-        .map(String),
-    )
-    chats.set(
-      chat,
-      messages.filter(m => !replaced.has(m.id)),
-    )
+  for (const [chat, messages] of chatsByName(events)) {
+    if (shown.has(chat) || (sources.get(chat) ?? DOCUMENT) !== DOCUMENT) continue
+    const own = messages.filter(m => !m.opening).map(m => m.event)
+    if (own.length) chats.set(chat, own)
   }
   return chats
 }

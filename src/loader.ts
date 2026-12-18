@@ -14,6 +14,7 @@ import { checkRoles, type Roles } from './roles.ts'
 import type { BuildConfig, Config, EventAnchor, Plugin } from './define.ts'
 import type { Project } from './config.ts'
 import { timer } from './timers.ts'
+import { registerPlugins } from './chat-hooks.ts'
 
 /** A config as loaded: what went wrong is in `errors`. */
 export interface LoadedConfig {
@@ -42,6 +43,11 @@ export interface LoadedConfig {
   roles: Roles
   /** the config as written, checked: what a plugin reads of it (PluginContext.config) */
   config: Config
+  /**
+   * what is not wrong enough to stop the config, but should be fixed: `workpad check` says it once
+   * (handOutWarnings)
+   */
+  warnings: string[]
   errors: unknown[]
 }
 
@@ -141,6 +147,22 @@ function checkPlugin(e: Plugin, where: string | null) {
 }
 
 /**
+ * What a plugin's events get wrong about the reader's messages, one sentence each: an event handed to
+ * an agent (`handOut`) that carries what the reader wrote (it requires `text`, or is `forReader`, a
+ * message) but doesn't say which chat a reply to it goes in (`replyIn`). An agent handed one has no
+ * chat to answer in, and `workpad handled` takes it as an answer. A chat message is the chat's own.
+ */
+export function handOutWarnings(p: Plugin): string[] {
+  return Object.entries(p.events ?? {}).flatMap(([type, spec]) =>
+    type !== 'chat:message' && spec?.handOut && !spec.replyIn && (spec.forReader || spec.requires?.includes('text'))
+      ? [
+          `plugin ${p.name}: event \`${type}\` is handed to agents and carries what the reader wrote, but says no chat to reply in: write it as a \`chat:message\` in the plugin's own chat (api.chat), or give it \`replyIn\``,
+        ]
+      : [],
+  )
+}
+
+/**
  * The config, cached until invalidate() (which loads it afresh). Errors are returned, not thrown:
  * a config that fails to load leaves the project without its plugins, so pages show as raw text,
  * and serves no repository files.
@@ -222,6 +244,8 @@ export function createConfigLoader(
             .map(([type]) => type),
         ),
       )
+    // what speaks to an agent about the reader's messages reads them from here (chat-hooks.ts)
+    registerPlugins(plugins)
     const specs = plugins.flatMap(p => Object.entries(p.events ?? {}))
     const requires = new Map(specs.flatMap(([type, spec]) => (spec?.requires?.length ? [[type, spec.requires] as const] : [])))
     return {
@@ -239,6 +263,7 @@ export function createConfigLoader(
       build: config?.build ?? {},
       roles: checkRoles(config?.roles, configFile),
       config: config ?? {},
+      warnings: plugins.flatMap(handOutWarnings),
     }
   }
 
@@ -266,6 +291,7 @@ export function createConfigLoader(
         build: {},
         roles: new Map(),
         config: {},
+        warnings: [],
         errors: [error],
       }
       ),

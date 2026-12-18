@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import type { AgentAnswer, AgentItem, CommandContext, Hearing, PageStatus, WpEvent } from './define.ts'
+import { contextLine, repliedInChat, replyChat } from './chat-hooks.ts'
 import { CHAT_MESSAGE, answersFor, chatsToReply, formOfChat, isAction, isQuiet, pressText, statusLines, toHandle } from './status.ts'
 import { read, receivedBy } from './events.ts'
 import { turnStart } from './turns.ts'
@@ -101,8 +102,9 @@ export function backlogText(pages: PageStatus[], events: WpEvent[], heard: Pick<
     const of = (list: AgentAnswer[], one: string, many?: string) =>
       list.length ? [`${counted(list.length, one, many)} (${age(now - Date.parse(list[0]!.since))})`] : []
     const chats = before.filter(e => e.type === CHAT_MESSAGE)
-    const comments = before.filter(e => e.type.startsWith('comments:'))
-    const answers = before.filter(e => e.type !== CHAT_MESSAGE && !e.type.startsWith('comments:'))
+    // a plugin's event that wants a reply in a chat (EventSpec.replyIn) is a comment, its chat its thread
+    const comments = before.filter(e => e.type !== CHAT_MESSAGE && repliedInChat(e.type))
+    const answers = before.filter(e => !repliedInChat(e.type))
     const what = [
       ...(p.open.length ? [`${counted(p.open.length, 'unanswered form')}`] : []),
       ...of(chats, 'chat message'),
@@ -206,17 +208,39 @@ export async function stopReminder(
   return { reason, shown }
 }
 
-/** One line per answer, for a message pushed into a session: what the reader did, in words. */
-export function describe(e: WpEvent): string {
+/**
+ * One line per answer, for a message pushed into a session: what the reader did, in words. A chat
+ * message, and the event a plugin's chat opens with, say what they are about as the chat's plugin
+ * says it (contextLine); `log` is the log, or a way to read it, for that.
+ */
+export function describe(e: WpEvent, log?: readonly WpEvent[] | (() => readonly WpEvent[])): string {
   const d = (e.data ?? {}) as Record<string, unknown>
-  if (e.type === CHAT_MESSAGE) return `chat ${d.chat}: "${d.text}"`
+  if (e.type === CHAT_MESSAGE) {
+    const about = contextLine(e, log)
+    return `chat ${d.chat}${about ? `, ${about}` : ''}: "${d.text}"`
+  }
   // a nudge (a stale task list): it says itself what to do
   if (typeof d.nudge === 'string') return d.nudge
   // an action pressed: what to do, on which item (its data), and where
   if (isAction(e)) return pressText(e)
   if (e.type === 'form:settle') return `settled form ${d.form} from its chat${d.message ? `, with their message ${d.message}` : ''}`
   if (e.type === 'form:reopen') return `reopened form ${d.form}`
-  if (e.type === 'comments:new') return `comment on "${d.quote ?? d.at ?? ''}": "${d.text}"`
+  // a plugin's event that wants a reply in a chat (EventSpec.replyIn: a comment): what it says,
+  // what else it holds, and the chat to reply in
+  const chat = replyChat(e)
+  if (chat) {
+    const { text, ...rest } = d
+    // what its chat's plugin says it is about, else what it holds
+    const about = contextLine(e, log)
+    if (about) return `${e.type}, ${about}: "${text ?? ''}", reply in chat ${chat}`
+    const held = Object.entries(rest)
+      .filter(([, v]) => v !== '' && v != null)
+      .map(([k, v]) => {
+        const json = JSON.stringify(v)
+        return `${k}: ${json.length > 60 ? `${json.slice(0, 59)}…` : json}`
+      })
+    return `${e.type}${held.length ? ` (${held.join(', ')})` : ''}: "${text ?? ''}", reply in chat ${chat}`
+  }
   // what was chosen or written; the button only when it is the answer itself (no fields)
   const fields = Object.entries(d).filter(([, v]) => v !== '' && v != null && !(Array.isArray(v) && !v.length))
   const said = fields.map(([k, v]) => (fields.length === 1 ? JSON.stringify(v) : `${k}: ${JSON.stringify(v)}`))
@@ -245,15 +269,43 @@ export const pong = (code: string) =>
   `workpad: pong. Answers on your workpad pages will reach you like this message did, from the moment you confirm, and count as received once they do: no \`workpad listen\` needs to run for them (\`workpad listen --channel --page <page>\` makes a page yours, with what waits there). Run \`workpad agent ping ${code}\` to confirm: it says what was waiting from before.`
 
 /** An answer a channel pushes into its session, in one line: the page, what the reader did, how to see its question. */
-export const answerLine = (e: WpEvent, again = false) =>
-  `${e.page}: ${describe(e)}${again ? ' (received before, not handled yet)' : ''} (id ${e.id}; \`workpad thread ${e.id}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'})`
+export const answerLine = (e: WpEvent, again = false, log?: readonly WpEvent[] | (() => readonly WpEvent[])) =>
+  `${e.page}: ${describe(e, log)}${again ? ' (received before, not handled yet)' : ''} (id ${e.id}; \`workpad thread ${e.id}\` shows it with ${isAction(e) ? 'where it was pressed' : 'its question'})`
 
 /**
  * An answer a channel brings from a page no one follows (`workpad listen --unfollowed --channel`):
  * as answerLine, and under the shared server, the project it is in, where its commands run.
  */
-export const unfollowedLine = (e: WpEvent, again: boolean, from: { project: string; url: string } | null) =>
-  `${answerLine(e, again)}, on a page no one follows${from ? `, in ${from.project} (${from.url}): run its workpad commands there` : ''}`
+export const unfollowedLine = (
+  e: WpEvent,
+  again: boolean,
+  from: { project: string; url: string } | null,
+  log?: readonly WpEvent[] | (() => readonly WpEvent[]),
+) =>
+  `${answerLine(e, again, log)}, on a page no one follows${from ? `, in ${from.project} (${from.url}): run its workpad commands there` : ''}`
+
+/**
+ * The log of `file` as answerLine reads it for a chat message's context: read when asked, and again
+ * only once the file changed (a channel brings many messages from one log).
+ */
+export function logReader(file: string): () => readonly WpEvent[] {
+  let stamp = ''
+  let events: readonly WpEvent[] = []
+  return () => {
+    let now = ''
+    try {
+      const st = fs.statSync(file)
+      now = `${st.size}:${st.mtimeMs}`
+    } catch {
+      return []
+    }
+    if (now !== stamp) {
+      events = read(file).events
+      stamp = now
+    }
+    return events
+  }
+}
 
 /** What to do about answers a channel brought: the same for every agent. */
 export const ANSWERS_NOTE =

@@ -806,7 +806,7 @@ Run \`workpad init\` in the folder that should become one.`)
        * what only the log tells, such as talk left over from a block taken off. One that fails says so.
        */
       const events = readEvents(proj.eventsFile)
-      const { plugins } = await projectConfig(proj)
+      const { plugins, warnings } = await projectConfig(proj)
       const pluginProblems = async (page: CheckedPage): Promise<string[]> =>
         (
           await Promise.all(
@@ -819,7 +819,9 @@ Run \`workpad init\` in the folder that should become one.`)
             }),
           )
         ).flat()
-      const config = new Set<string>()
+      // what is wrong with the config, said once: its errors (from the render's notices) and its
+      // warnings (LoadedConfig.warnings)
+      const config = new Set<string>(warnings.map(w => `config: ${w}`))
       // the errors blocks show in place of what they couldn't draw (a diagram that doesn't parse)
       const blockErrors = (body: string) =>
         [...body.matchAll(/<(\w+) class="wp-error"[^>]*>([\s\S]*?)<\/\1>/g)].map(m => text(m[2]))
@@ -2272,6 +2274,8 @@ token
         const eventId = positionals[0]
         if (!eventId) throw new Error('usage: workpad thread <event id>')
         const proj = needProject()
+        // what the plugins say a chat's messages are about (PluginChats.context)
+        await projectConfig(proj)
         const events = readEvents(proj.eventsFile)
         const event = events.find(e => e.id === eventId)
         if (!event) throw new Error(`no event ${eventId} in ${proj.eventsFile}`)
@@ -2368,6 +2372,8 @@ token
         // the agent acted on these answers: they are handled, and no wait hands them out again
         const proj = needProject()
         if (!positionals.length) throw new Error('usage: workpad handled <event id> [<event id>…]')
+        // the plugins say which of their events want a reply in a chat instead (EventSpec.replyIn)
+        await projectConfig(proj)
         const events = readEvents(proj.eventsFile)
         const handled = handledIds(events)
         const me = await whoAmI(proj)

@@ -2,6 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { WpEvent } from './define.ts'
 import { thread } from './thread.ts'
+import { registerPlugins } from './chat-hooks.ts'
+
+registerPlugins([{ name: 'notes', chats: { context: note => ({ say: `on ${note.data.start}–${note.data.end} s` }) } }])
 
 const ev = (
   id: string,
@@ -80,4 +83,16 @@ test('thread: a quiet message in the chat says so in its header', () => {
   const out = thread('m1', events, PAGE)
   assert.match(out, /agent 2026-11-26 14:21 \(quiet\):\n    Read package\.json/)
   assert.match(out, /agent 2026-11-26 14:22:\n    the node one/)
+})
+
+test("thread: a message's context under its header, as its chat's plugin says", () => {
+  const events = [
+    ev('n', 'notes:new', { text: 'listen here', start: 0.57, end: 0.68 }),
+    ev('b', 'chat:new', { chat: 'note-n', source: 'notes', about: 'n' }),
+    ev('r', 'chat:message', { chat: 'note-n', text: 'and here?' }),
+    ev('x', 'chat:message', { chat: 'loose', text: 'and this' }),
+  ]
+  assert.match(thread('r', events, '# P\n'), /reader 2026-11-26 14:30 \(this one\):\n    about: on 0\.57–0\.68 s\n    and here\?/)
+  // a chat no plugin opened about anything: its text alone
+  assert.match(thread('x', events, '# P\n'), /\(this one\):\n    and this/)
 })

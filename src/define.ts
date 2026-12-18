@@ -184,6 +184,8 @@ export interface Plugin {
    * pages. The first plugin that names a session wins; `--agent` and `WORKPAD_AGENT` come before any.
    */
   session?(): string | null | undefined | Promise<string | null | undefined>
+  /** What it says of the chats it opens itself (Api.chat with `source`: its name). Experimental. */
+  chats?: PluginChats
 }
 
 /** A page as `workpad check` hands it to a plugin's `check`. */
@@ -259,6 +261,50 @@ export interface EventSpec {
    * no message for the reader, since nothing on the page can show it
    */
   requires?: string[]
+  /**
+   * The chat a reply to one of these goes in, for an event of the reader's that wants an answer
+   * but is no chat message itself (a comment, whose thread is the chat `comment-<id>`): its id and
+   * data in, the chat's name out. With it, `workpad handled` refuses the event and says where to
+   * reply instead, `workpad status` and the turn-end reminders wait for that reply, and the line a
+   * channel brings says the chat. Anything else the reader says that wants an answer is best a
+   * `chat:message` in the plugin's own chat (Api.chat), which needs none of this.
+   */
+  replyIn?: (event: WpEvent) => string
+}
+
+/** What a chat's message is about, as the plugin that opened the chat says (PluginChats.context). */
+export interface ChatContext {
+  /** one short line for an agent (cut at 120 characters): `on consonants 0.57–0.68 s (dry)` */
+  say: string
+  /**
+   * markdown, blocks and all, drawn inside the message's bubble above its text, on the page, in the
+   * dock and in the list of chats gone from the page: `:wave-at{start=0.57 end=0.68}`
+   */
+  show?: string
+}
+
+/** The page a chat's message is on, as PluginChats.context gets it. */
+export interface ChatPage {
+  /** its id */
+  id: string
+  /** its events in the log, in order */
+  events: readonly WpEvent[]
+}
+
+/**
+ * What a plugin says of the chats it opens (`chat:new` with `source` its name: Api.chat with
+ * `source`). Experimental: may change in the next release.
+ */
+export interface PluginChats {
+  /**
+   * What a message in one of its chats is about, for a chat born about an event of the plugin's
+   * own (Api.chat with `about`: a note, whose `start` and `end` are its data): `about` is that
+   * event, `message` the message, which is `about` itself for the chat's opening. A chat message is
+   * only its chat and its text; what the plugin knows is in its own event. `say` goes to the agent
+   * with the message (the line a channel brings, `workpad thread`, the archive); `show` is drawn in
+   * the message, above its text. Null, or none: nothing more than its text.
+   */
+  context?(about: WpEvent, message: WpEvent, page: ChatPage): ChatContext | null | undefined
 }
 
 export interface Project {
@@ -1148,6 +1194,81 @@ export interface Reactive<T> {
   on(fn: (value: T) => void): () => void
 }
 
+import type { ChatMessage } from './chat-model.ts'
+export type { ChatMessage }
+
+/** What a chat is, for Api.chat: who opened it, and what about. */
+export interface ChatOptions {
+  /**
+   * the plugin that opens it, by its name: the chat's birth (`chat:new { chat, source }`) is written
+   * once, before its first message (or by `birth()`), so the chat is the plugin's, never gone from
+   * its page (`workpad check`). None: a chat the page's markdown draws, which the server gives its birth
+   */
+  source?: string
+  /**
+   * the id of the plugin's own event of the reader's the chat is about (a comment, a note): it opens
+   * the chat, a reply in the chat handles it, and the plugin's context reads it for every message
+   * (PluginChats.context). What the plugin knows (a note's `start` and `end`) is that event's data:
+   * a chat message is only its chat and its text
+   */
+  about?: string
+}
+
+/** How a plugin's own textarea works as a chat's box (ChatHandle.bindComposer). */
+export interface ComposerOptions {
+  /** what it sends, in place of a message in the chat (a plugin's own event): the event appended */
+  send?: (text: string) => Promise<WpEvent>
+  /** told once the server has it */
+  onSent?(event: WpEvent): void
+  /** told when it never got there: what was typed, which is back in the box */
+  onFailed?(text: string, error: unknown): void
+  /** what the toast says when it never got there; default "Couldn't send the message" */
+  failed?: string
+  /**
+   * what its draft is kept under, per page: the chat's name by default, as the chat block keeps
+   * its box's (`wp-chat-draft:<path>|<chat>`); false keeps none
+   */
+  draft?: string | false
+}
+
+/**
+ * A chat, headless (Api.chat): what a plugin needs to draw a chat of its own, the chat block itself
+ * being one. Its messages and what is unread are the page's events, worked out once for every chat
+ * (src/chat-model.ts). Experimental: may change in the next release.
+ *
+ * Unread works only while each unread message's element is on the page with the id
+ * `message:<id>` (the page's attention anchors it there) and `data-wp-message="<id>"` on an agent's
+ * (read once in view): a skin keeps its messages' elements mounted while hidden (a closed thread),
+ * as the comments' popover does.
+ */
+export interface ChatHandle {
+  name: string
+  /** its messages, as they show (ChatMessage) */
+  messages: Reactive<ChatMessage[]>
+  /** those that wait for the reader (the page's attention), in the chat's order */
+  unread: Reactive<ChatMessage[]>
+  /** where the reader's latest message went, while no answer of an agent's came after it */
+  delivery: Reactive<Delivery | undefined>
+  /**
+   * Append a message `{ chat, text }`, optimistic: it is in `messages` at once, `sending` until the
+   * server has it. Its birth first, when it says its `source` and has none yet. Rejects when it
+   * never got there (it is gone from `messages` again).
+   */
+  send(text: string): Promise<WpEvent>
+  /** write its birth (`chat:new`) now, if it has a `source` and none yet */
+  birth(): Promise<void>
+  /** mark these read; default: every unread one */
+  markRead(ids?: string[]): void
+  /**
+   * Make a plugin's own textarea the chat's box: Enter sends (`send`), Shift+Enter
+   * starts a new line, an input method composing is left alone, the draft is kept (the chat
+   * block's key), pictures pasted or dropped on it go with the message (their thumbnails just
+   * before it), and a message that never got there goes back in the box with a toast. Returns what
+   * unbinds it.
+   */
+  bindComposer(box: HTMLTextAreaElement, options?: ComposerOptions): () => void
+}
+
 /** What the core gives the page and every plugin in the browser. Framework-free: its changing values are Reactive. */
 export interface Api {
   /** this page's id */
@@ -1214,6 +1335,12 @@ export interface Api {
    * content. Cached by text.
    */
   blocks(markdown: string): Promise<string>
+  /**
+   * A chat on this page, headless (ChatHandle): its messages, unread, delivery, sending and a box of
+   * the plugin's own, to draw a chat of its own instead of the chat block. One per name. `source`:
+   * the plugin that opens it (its name), whose chat it then is. Experimental.
+   */
+  chat(name: string, options?: ChatOptions): ChatHandle
   /** the agents waiting for answers on this page right now */
   listeners: Reactive<Listener[]>
   /**

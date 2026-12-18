@@ -15,6 +15,8 @@ import { isQuestionName } from '../../src/status.ts'
 import { item, when } from '../../src/archive.ts'
 import { readUpload, removePictures, storeUpload, uploadedFile, IMAGE_TYPES } from './uploads.ts'
 import { chatsDrawn, chatsGone, goneProblem, GONE_BLOCK, THREAD_BLOCK } from './gone.ts'
+import { chatsByName } from '../../src/chat-model.ts'
+import { chatContext } from '../../src/chat-hooks.ts'
 
 const style = 'style.css'
 
@@ -40,7 +42,20 @@ export interface ChatProps {
    * (`form` is one too): a task list's chat, under its steps (plugins/task, `band="true"`)
    */
   band?: boolean
+  /**
+   * What frames it (`chrome`): `window`, a window of its own with its bar, folding and docking (a
+   * chat on the page); `band`, a band across the window it is in (a form's, a task list's: `band`
+   * says so too); `bare`, its messages and box alone, no bar, no fold, no dock, growing with its
+   * messages: for a chat drawn inside something of a plugin's own (a comment's thread, a note).
+   */
+  chrome?: ChatChrome
+  /** its box (`composer`): `reply`, one line that says Reply, which grows as the reader writes in it */
+  composer?: 'reply'
 }
+
+/** What frames a chat (ChatProps.chrome). */
+export type ChatChrome = 'window' | 'band' | 'bare'
+const CHROMES: readonly string[] = ['window', 'band', 'bare']
 
 /**
  * A chat's `height` as written: `auto`, `stretch`, or a length as every block reads one
@@ -59,7 +74,9 @@ const thread: Block<ChatProps> = {
     choices: ((ctx as DirectiveContext).attrs.choices ?? '').split(' ').filter(Boolean),
     // none written: `auto`, as every chat on the page (heightOf)
     height: (ctx as DirectiveContext).attrs.height || 'auto',
-    band: (ctx as DirectiveContext).attrs.band === 'true',
+    band: (ctx as DirectiveContext).attrs.band === 'true' || (ctx as DirectiveContext).attrs.chrome === 'band',
+    ...chromeOf(ctx as DirectiveContext),
+    ...((ctx as DirectiveContext).attrs.composer === 'reply' && { composer: 'reply' as const }),
   }),
   html: () => '',
   client: 'client.js',
@@ -82,6 +99,15 @@ const gone: Block<{ gone: true }> = {
 
 const quote = (s: string) => s.replace(/"/g, '&quot;')
 
+/** A chat-thread's `chrome` as written: one it knows, else none (and said so). */
+function chromeOf(c: DirectiveContext): { chrome?: ChatChrome } {
+  const written = c.attrs.chrome
+  if (!written) return {}
+  if (CHROMES.includes(written)) return { chrome: written as ChatChrome }
+  c.problem(`\`::chat-thread\` reads \`chrome=${written}\` as nothing: it takes \`window\`, \`band\` or \`bare\``)
+  return {}
+}
+
 /**
  * The chat thread for `chat`, as markup: for the chat block, and for a form's chats, which are the
  * form's (`form`: its name and choices) and get their id (`anchor`: `chat:<name>`, so `#chat:<name>`
@@ -93,19 +119,21 @@ export const chatThread = (
   form?: { form: string; choices: string[]; anchor?: string | null },
   title?: string | null,
   height?: string | null,
+  chrome?: ChatChrome,
 ) =>
   c.markdown(
-    `::${THREAD_BLOCK}{chat="${quote(chat)}"${title ? ` title="${quote(title)}"` : ''}${form ? ` form="${quote(form.form)}" choices="${form.choices.join(' ')}"` : ''}${form?.anchor ? ` anchor="${quote(form.anchor)}"` : ''}${height ? ` height="${quote(height)}"` : ''}}`,
+    `::${THREAD_BLOCK}{chat="${quote(chat)}"${title ? ` title="${quote(title)}"` : ''}${form ? ` form="${quote(form.form)}" choices="${form.choices.join(' ')}"` : ''}${form?.anchor ? ` anchor="${quote(form.anchor)}"` : ''}${height ? ` height="${quote(height)}"` : ''}${chrome ? ` chrome="${chrome}"` : ''}}`,
   )
 
 /**
- * `:::chat{name=…}`: a chat on its own, after whatever the block says above it. In a form, one of
+ * `:::chat{name=…}`: a chat on its own, after whatever the block says above it; `bare`, its
+ * messages and box alone, without the window (ChatProps.chrome). In a form, one of
  * the form's chats: the form named it (`<form>/<name>`, or the form's own, plugins/form) and marked
  * it `wp-form`; it is a band across the form's window, what it says above its bar.
  */
 const chat: Block = {
   style,
-  attrs: ['name', 'height', 'wp-form', 'wp-choices'],
+  attrs: ['name', 'height', 'bare', 'wp-form', 'wp-choices'],
   async html(ctx) {
     const c = ctx as DirectiveContext
     const name = c.attrs.name || c.attrs.id || 'chat'
@@ -128,7 +156,7 @@ const chat: Block = {
     // (base.css, and style.css for its inside)
     const id = c.anchor('chat', name)
     return html`<section class="wp-chat-block" data-chat="${name}" data-wp-fills${id ? html` id="${id}"` : ''}>
-      ${!id ? anchorTaken('chat', name) : ''}${raw(body)}${raw(await chatThread(c, name, undefined, title, height))}
+      ${!id ? anchorTaken('chat', name) : ''}${raw(body)}${raw(await chatThread(c, name, undefined, title, height, c.attrs.bare !== undefined ? 'bare' : undefined))}
     </section>`
   },
 }
@@ -325,31 +353,18 @@ function pruneChat(eventsFile: string, page: string, chat: string, assets: () =>
  * one born about an event of the reader's (`about`: a comment) opening with that event's text, as it does on the page.
  */
 function archiveChats(events: WpEvent[]) {
-  const messages = events.filter(e => e.type === 'chat:message')
-  const replaced = new Set(
-    messages
-      .map(e => e.data.replaces)
-      .filter(Boolean)
-      .map(String),
-  )
-  const byChat = new Map<string, WpEvent[]>()
-  for (const e of events) {
-    if (e.type === 'chat:new' && typeof e.data.about === 'string' && typeof e.data.chat === 'string') {
-      const opening = events.find(o => o.id === e.data.about && o.from !== 'cli' && typeof o.data.text === 'string')
-      if (opening && !byChat.has(e.data.chat)) byChat.set(e.data.chat, [opening])
-      continue
-    }
-    if (e.type !== 'chat:message' || replaced.has(e.id)) continue
-    const chat = String(e.data.chat ?? '')
-    byChat.set(chat, [...(byChat.get(chat) ?? []), e])
-  }
+  const byChat = chatsByName(events)
   if (!byChat.size) return
   return [
     '## Chats',
     ...[...byChat].map(
       ([chat, list]) =>
         `### ${chat}\n\n${list
-          .map(e => item(`${e.from === 'cli' ? 'agent' : 'you'}, ${when(e)}`, String(e.data.text ?? '')))
+          .map(({ event: e }) => {
+            // what it is about, as its chat's plugin says (src/chat-hooks.ts)
+            const about = chatContext(e, events)?.say ?? ''
+            return item(`${e.from === 'cli' ? 'agent' : 'you'}, ${when(e)}${about ? `, ${about}` : ''}`, String(e.data.text ?? ''))
+          })
           .join('\n')}`,
     ),
   ].join('\n\n')

@@ -70,3 +70,16 @@ test('goneProblem: the chat, how many messages, and how to settle it', () => {
   )
   assert.match(goneProblem('q', 'notes', 1), /\(1 message\)/)
 })
+
+test("chatsGone: a plugin's chat drawn only by its client (api.blocks), born with its source, is never gone", () => {
+  // a note's chat: the server's render never sees it, but its birth says the plugin opened it
+  const events = [
+    event('b', 'chat:new', { chat: 'note-mxs7', source: 'wave' }),
+    event('n', 'chat:message', { chat: 'note-mxs7', text: 'listen here', start: 0.57, end: 0.68 }),
+    event('r', 'chat:message', { chat: 'note-mxs7', text: 'heard it' }, 'cli'),
+  ]
+  assert.equal(chatsGone(events, chatsDrawn({ islands: {} })).size, 0)
+  assert.deepEqual(goneProblem('p', 'note-mxs7', 2).includes('note-mxs7'), true)
+  // without its birth, as before: gone
+  assert.deepEqual([...chatsGone(events.slice(1), new Set()).keys()], ['note-mxs7'])
+})

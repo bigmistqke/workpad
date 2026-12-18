@@ -17,6 +17,8 @@ export default function comments(): Plugin {
       'comments:new': {
         handOut: true,
         requires: ['text'],
+        // a reply goes in the thread, a chat of its own (client.ts chatOf)
+        replyIn: e => `comment-${e.id}`,
         description:
           "a comment on a passage or lines of code: `{ quote, before, after, block, at?, text }`; its id is the thread's, whose chat is `comment-<id>`",
       },

@@ -4,11 +4,12 @@
 // or edits the page. Threads stay until the reader closes them. In a code block, the reader can
 // also comment on whole lines: a "+" beside the line, pressed, or dragged over several.
 //
-// A thread is a chat: `comment-<the comment's id>`, drawn by the chat's own block in the thread's
-// popover (`::chat-thread`, through api.blocks, as a task list's window draws its chat), so its
-// messages are a chat's: the agent's small pages, forms and all, named in the chat
-// (`comment-<id>/<form>`). This plugin adds only what a chat has not: the passage, found again and
-// highlighted, its badge in the margin, and the popover. Its events, named after the plugin:
+// A thread is a chat: `comment-<the comment's id>`, its messages read through the chat's handle
+// (api.chat: what its badge counts, what is unread) and drawn bare by the chat's own block in the
+// thread's popover (`::chat-thread{chrome=bare}`, through api.blocks), so its messages are a chat's:
+// the agent's small pages, forms and all, named in the chat (`comment-<id>/<form>`). This plugin
+// adds only what a chat has not: the passage, found again and highlighted, its badge in the margin,
+// and the popover. Its events, named after the plugin:
 //   comments:new      { quote, before, after, block, at?, text }   the event's id is the thread's id
 //   comments:resolve  { replyTo }                             the reader closed the thread
 // and the chat's: its birth, `chat:new { chat, source: "comments", about: <the comment's id> }`
@@ -22,15 +23,12 @@
 // Passages are found again by their quote and the text around it, so they survive edits elsewhere
 // on the page, and highlighted with the CSS Highlight API: the page's own markup is never touched,
 // so updates and new-content marks don't see comments at all.
-import type { Api, PluginMount, PageHandle, WpEvent } from '../../src/define'
+import type { Api, ChatHandle, ChatMessage, PluginMount, PageHandle, WpEvent } from '../../src/define'
 import { html } from '../../src/html.ts'
 import { reveal } from '../../src/client/scroll'
 
 const NEW = 'comments:new',
-  RESOLVE = 'comments:resolve',
-  // the chat's own (plugins/chat): a message, and a chat's birth (src/chat-new.ts)
-  MESSAGE = 'chat:message',
-  BIRTH = 'chat:new'
+  RESOLVE = 'comments:resolve'
 
 /** A thread's chat: `comment-<its id>` (a chat's name has no colon, as a task list's `task-<id>`). */
 const chatOf = (id: string) => `comment-${id}`
@@ -38,8 +36,10 @@ const chatOf = (id: string) => `comment-${id}`
 interface Thread {
   id: string
   comment: WpEvent
-  /** the messages in its chat, in order */
-  replies: WpEvent[]
+  /** its chat (api.chat): born about the comment, which opens it */
+  chat: ChatHandle
+  /** the messages in its chat, in order, the comment first */
+  messages: ChatMessage[]
   range: Range | null
   /** its passage gone: the data it was found by, to place its badge where the passage was */
   index?: ReturnType<typeof textIndex>
@@ -201,20 +201,20 @@ function collect(): Thread[] {
   const events = api.events()
   const resolved = new Set(events.filter(e => e.type === RESOLVE).map(e => String(e.data.replyTo)))
   const index = textIndex()
-  // a message another took the place of (`replaces`, plugins/chat) shows no more
-  const replaced = new Set(events.flatMap(e => (e.type === MESSAGE && e.data.replaces ? [String(e.data.replaces)] : [])))
   return events
     .filter(e => e.type === NEW && !resolved.has(e.id))
-    .map(comment => ({
-      id: comment.id,
-      comment,
-      replies: events.filter(e => e.type === MESSAGE && e.data.chat === chatOf(comment.id) && !replaced.has(e.id)),
-      range: locate(index, comment.data),
-      index,
-    }))
+    .map(comment => {
+      // its chat's messages as the chat has them (src/chat-model.ts: a replaced one left out), worked
+      // out once for every thread
+      const chat = threadChat(comment.id)
+      return { id: comment.id, comment, chat, messages: chat.messages(), range: locate(index, comment.data), index }
+    })
 }
 
-const lastFromAgent = (t: Thread) => t.replies.at(-1)?.from === 'cli'
+/** A thread's chat: born of this plugin, about the comment (src/chat-new.ts), which opens it. */
+const threadChat = (id: string) => api.chat(chatOf(id), { source: 'comments', about: id })
+
+const lastFromAgent = (t: Thread) => t.messages.at(-1)?.from === 'agent'
 
 /** Highlight every open thread's passage, and put its badge in the margin beside it. */
 function draw() {
@@ -235,7 +235,6 @@ function draw() {
     if (!t.range?.getClientRects().length) was.set(t.id, t.index ? whereItWas(t.index, t.comment.data) : null)
   listGone(threads.filter(t => was.has(t.id) && was.get(t.id) == null))
   const column = main.getBoundingClientRect()
-  const unreadIds = new Set(api.attention().map(i => i.id))
   // badges of passages gone from the page, by where they were: a second one at a place goes below
   const detachedAt = new Map<number, number>()
   layer.replaceChildren(
@@ -248,11 +247,12 @@ function draw() {
       badge.id = `comment:${t.id}`
       badge.toggleAttribute('data-agent', lastFromAgent(t))
       // the replies it holds, for the page to find an unread one here (data-wp-holds, see the page)
-      badge.dataset.wpHolds = t.replies.map(r => r.id).join(' ')
-      const unread = t.replies.some(r => unreadIds.has(r.id))
+      badge.dataset.wpHolds = t.messages.flatMap(m => (m.opening ? [] : [m.id])).join(' ')
+      const unread = t.chat.unread().length > 0
       badge.toggleAttribute('data-unread', unread)
       badge.title = unread ? 'the agent replied: unread' : lastFromAgent(t) ? 'the agent replied' : 'comment'
-      badge.textContent = String(1 + t.replies.length)
+      // the comment and its replies (the chat opens with the comment, once its birth says so)
+      badge.textContent = String(t.messages.length + (t.messages[0]?.opening ? 0 : 1))
       const rect = t.range?.getClientRects()[0]
       // a passage that is gone from the page: its badge stays where the passage was (at the top, if
       // nothing of there is left), still open until closed
@@ -317,12 +317,15 @@ function refreshComments() {
 
 // ---- the thread popover ------------------------------------------------------------------------
 
-/** A thread's chat as the chat block draws it: a band across the popover, as a task list's under its steps. */
+/**
+ * A thread's chat as the chat block draws it, bare (its messages and box, no window of its own: the
+ * popover is its frame). Its title names it to the dock's and the outline's lists.
+ */
 const chatBlock = (t: Thread) => {
   const quote = (s: string) => s.replace(/[&"\n]/g, c => (c === '&' ? '&amp;' : c === '"' ? '&quot;' : ' '))
   const said = String(t.comment.data.quote ?? t.comment.data.at ?? '').trim()
   const title = said.length > 60 ? `${said.slice(0, 60)}…` : said || 'Comment'
-  return `::chat-thread{chat="${chatOf(t.id)}" title="${quote(title)}" anchor="chat:${chatOf(t.id)}" band="true"}`
+  return `::chat-thread{chat="${chatOf(t.id)}" title="${quote(title)}" anchor="chat:${chatOf(t.id)}" chrome="bare"}`
 }
 
 /**
@@ -626,10 +629,7 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
     const sent = api.append(NEW, { ...where, text })
     const shown = api.events().findLast(e => e.type === NEW && e.sending && e.data.text === text)
     // its thread's birth: a chat about the comment (it opens with its text, and a reply in it handles it)
-    if (shown)
-      api
-        .append(BIRTH, { chat: chatOf(shown.id), source: 'comments', about: shown.id })
-        .catch(err => console.error('comments:', err))
+    if (shown) threadChat(shown.id).birth().catch(err => console.error('comments:', err))
     composer.querySelector('textarea')!.value = ''
     composer.hidden = true
     pending = null
@@ -670,7 +670,7 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
     const id = openThread
     closePopover()
     // closed, the thread's messages ask nothing of the reader any more
-    api.markRead(threads.find(t => t.id === id)?.replies.map(r => r.id) ?? [])
+    threads.find(t => t.id === id)?.chat.markRead()
     // optimistic: the thread leaves the page at once; should that not get through, it comes back
     const sent = api.append(RESOLVE, { replyTo: id })
     refreshComments()

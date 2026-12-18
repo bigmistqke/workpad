@@ -10,7 +10,26 @@ import type { CommandContext, WpEvent } from './define.ts'
 import { appendEvent, forAgent, handOut, readEvents, receive, SUBSCRIBE } from './events.ts'
 import { hearing, ROLE } from './roles.ts'
 import { projectStatus } from './status.ts'
-import { backlogText, stopReminder, talkedForms } from './agents.ts'
+import { answerLine, backlogText, describe, stopReminder, talkedForms } from './agents.ts'
+import { registerPlugins } from './chat-hooks.ts'
+import commentsPlugin from '../plugins/comments/index.ts'
+
+// as the config loader tells them (src/loader.ts): a comment wants a reply in its thread, and the
+// notes plugin says what a message in one of its chats is about
+registerPlugins([
+  commentsPlugin(),
+  {
+    name: 'notes',
+    events: { 'notes:new': { handOut: true, requires: ['text'], replyIn: e => `note-${e.id}` } },
+    chats: {
+      // every message of a note's chat is about the note: its own event's data
+      context: (note, message) => ({
+        say: `on ${note.data.wave} ${note.data.start}–${note.data.end} s (${note.data.file})`,
+        show: message.id === note.id ? ':wave-at' : undefined,
+      }),
+    },
+  },
+])
 
 const folders: string[] = []
 after(() => {
@@ -211,4 +230,40 @@ test('a quiet message in a form’s chat is no talk about it: the reminder doesn
   const said = { ...quiet, id: 's', data: { chat: 'pick', text: 'Pino it is' } } as WpEvent
   assert.deepEqual(talkedForms([quiet], 'x', ['pick'], () => true), [])
   assert.deepEqual(talkedForms([quiet, said], 'x', ['pick'], () => true), ['pick'])
+})
+
+const at = (id: string, type: string, data: Record<string, unknown>, from?: 'cli'): WpEvent => ({
+  id,
+  ts: '2026-01-01T00:00:00Z',
+  page: 'w',
+  type,
+  action: null,
+  data,
+  ...(from ? { from } : {}),
+})
+
+test("describe: a note and every message of its chat say what the note's plugin says it is about", () => {
+  const note = at('n', 'notes:new', { text: 'listen here', wave: 'consonants', start: 0.57, end: 0.68, file: 'dry' })
+  const born = at('b', 'chat:new', { chat: 'note-n', source: 'notes', about: 'n' })
+  const reply = at('r', 'chat:message', { chat: 'note-n', text: 'and here?' })
+  const log = [note, born, reply]
+  assert.equal(describe(reply, log), 'chat note-n, on consonants 0.57–0.68 s (dry): "and here?"')
+  assert.equal(describe(reply, () => log), 'chat note-n, on consonants 0.57–0.68 s (dry): "and here?"')
+  assert.equal(describe(note, log), 'notes:new, on consonants 0.57–0.68 s (dry): "listen here", reply in chat note-n')
+  assert.match(answerLine(reply, false, log), /^w: chat note-n, on consonants 0\.57–0\.68 s \(dry\): "and here\?" \(id r;/)
+})
+
+test('describe: a chat no plugin opened about an event of its own says only its text', () => {
+  const reply = at('r', 'chat:message', { chat: 'talk', text: 'hi', start: 1 })
+  assert.equal(describe(reply), 'chat talk: "hi"')
+  // born of the page, or of a plugin about nothing: nothing to say
+  assert.equal(describe(reply, [at('b', 'chat:new', { chat: 'talk', source: 'document' }), reply]), 'chat talk: "hi"')
+  // born of another plugin about a note: that plugin is asked, not this one
+  const note = at('n', 'notes:new', { text: 'x', start: 0 })
+  assert.equal(describe(reply, [note, at('b', 'chat:new', { chat: 'talk', source: 'comments', about: 'n' }), reply]), 'chat talk: "hi"')
+})
+
+test("describe: a plugin's event with replyIn says what it holds and the chat to reply in", () => {
+  const comment = { id: 'c1', ts: '', page: 'x', type: 'comments:new', action: null, data: { text: 'typo', quote: 'Plan', block: 2 } } as WpEvent
+  assert.equal(describe(comment), 'comments:new (quote: "Plan", block: 2): "typo", reply in chat comment-c1')
 })

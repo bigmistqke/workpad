@@ -7,6 +7,9 @@ import type { AddressInfo } from 'node:net'
 import { dispatch, findRoute, mountRoutes, type MountedRoute } from './plugins.ts'
 import { failure, json, route, sse } from './routes.ts'
 import type { PluginRoute, RouteContext } from './define.ts'
+import { handOutWarnings } from './loader.ts'
+import commentsPlugin from '../plugins/comments/index.ts'
+import chatPlugin from '../plugins/chat/index.ts'
 
 const ok = (what: string): PluginRoute => () => Response.json({ what })
 
@@ -140,4 +143,23 @@ test('json: the fields checked before it runs, its value answered as JSON, a thr
   assert.equal(locked.status, 403)
   assert.deepEqual(await (await post('/locked', '{"a":"x"}', { 'x-workpad-token': 'secret' })).json(), { ran: true })
   assert.throws(() => json({ body: { a: 'date' as any } }, () => null), /unknown type "date"/)
+})
+
+test("handOutWarnings: a handed-out event that carries the reader's words but names no chat to reply in", () => {
+  const warned = handOutWarnings({
+    name: 'wave',
+    events: {
+      // the reader's note, for an agent and for the reader: no chat to answer in
+      'wave:note': { handOut: true, forReader: true },
+      'wave:said': { handOut: true, requires: ['text'] },
+      'wave:thread': { handOut: true, requires: ['text'], replyIn: e => `note-${e.id}` },
+      // a nudge or a choice is an answer: `workpad handled` takes it
+      'wave:nudge': { handOut: true },
+      'wave:quiet': { requires: ['text'] },
+    },
+  })
+  assert.equal(warned.length, 2)
+  assert.match(warned[0]!, /^plugin wave: event `wave:note` is handed to agents .* give it `replyIn`$/)
+  assert.match(warned[1]!, /`wave:said`/)
+  assert.deepEqual([chatPlugin(), commentsPlugin()].flatMap(handOutWarnings), [], 'the built-in ones say where')
 })
