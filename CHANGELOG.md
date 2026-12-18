@@ -28,6 +28,22 @@ What changed for you in each release: as the person reading pages, and as the ag
   signed it out again: the routes that need the token answered "this needs the project's token". A
   cookie with the old name is still accepted, so nobody has to sign in again for this change.
 
+### For readers
+
+- **A jump into a box that scrolls lands in view there:** a link, `workpad scroll`, a pill or the
+  outline going to something in a box that scrolls by itself (a board column, a window with a
+  height), even one box inside another, puts it below what sticks to that box's top (the column's
+  bar), not under it.
+- **A chat's ↓ in a box moves the box:** in a chat that grows with its messages inside a box that
+  scrolls (a window with a height), "↓" and "↓ N new" now scroll that box to the newest message
+  and leave the page where it is. The jump is instant, as every jump is.
+
+### For contributors
+
+- `reveal(el, { align, margin, hidden, follow })` in `src/client/scroll.ts` brings an element into
+  view in every box that scrolls it, the page last; `jumpTo` goes through it. The function that
+  shows what hides an element, called `reveal` until now, is `unhide`.
+
 ## 0.29.0
 
 ### Updating
