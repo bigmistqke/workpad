@@ -22,12 +22,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import fs from 'node:fs'
-import crypto from 'node:crypto'
-import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
 import type { Project } from './config.ts'
 import type { EventQuery, LiveEvent } from './state.ts'
-import { createConfigLoader, toPath, type LoadedConfig } from './loader.ts'
+import { createConfigLoader, type LoadedConfig } from './loader.ts'
 import { dispatch, findRoute, needsToken } from './plugins.ts'
 import { failure } from './routes.ts'
 import { createAuth, ownHost, sameSite } from './auth.ts'
@@ -39,8 +37,8 @@ import type { FileFilter, FilesConfig } from './files.ts'
 import { isWorkpadFile, workpadFile } from './pages/theme.ts'
 import { SANDBOX_PATH, SANDBOX_POLICY, keptDocument } from './pages/sandbox.ts'
 import { build, type BuildResult } from './build.ts'
-import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pagePolicy, pluginParts, type Render } from './document.ts'
-import { isRepoId, pageOf, servedSite, within } from './site.ts'
+import { RUNTIME, frontmatterOf, pageDocument, pagePolicy, pluginParts, type Render } from './document.ts'
+import { isRepoId, pageOf, servedSite } from './site.ts'
 import type {
   IndexChat,
   Listener,
@@ -57,8 +55,9 @@ import { createMessages } from './server/messages.ts'
 import { createProjectApi } from './server/project-api.ts'
 import { createListening } from './server/listening.ts'
 import { createPlugins } from './server/plugins.ts'
+import { createBrowserFiles } from './server/browser-files.ts'
 import { createLive } from './server/live.ts'
-import { ENGINE_WATCHED, WATCH_BY_FOLDER, createWatching } from './server/watching.ts'
+import { WATCH_BY_FOLDER, createWatching } from './server/watching.ts'
 
 const MIME: Record<string, string> = {
   '.css': 'text/css',
@@ -192,7 +191,7 @@ export function createServer(
   const config = async (): Promise<LoadedConfig> => {
     const c = await loader.config()
     watching.setFiles(filesOption ?? c.files, c.fileFilter, watching.sourceFolders())
-    publicDirs = [...c.publicDirs.values()]
+    browserFiles.setPublicDirs([...c.publicDirs.values()])
     return c
   }
   const ctx: ServerContext = { project, base, projectName, config, tell }
@@ -286,37 +285,12 @@ export function createServer(
     return { body, policy: pagePolicy(rendered, parts) }
   }
 
-  // ---- assets: the browser's files ----------------------------------------------------------------
-  // Served at /_/file/<absolute path>, and only these: the files the core names (its page module and
-  // styles, the project's stylesheet), and what is inside a plugin's public folder (public.ts): its
-  // client modules, styles, images, fonts. Nothing else of a plugin, and nothing beside its public
-  // folder: not its server code, not the project's token, log or config. TypeScript there is
-  // served with its types stripped (Node's own type stripping, as for server code: erasable syntax
-  // only, positions kept). The folders of what is served are watched from then on.
-
-  const assets = new Set<string>()
-  const assetDirs = new Set<string>()
-  const TYPESCRIPT = /\.m?ts$/i
-  const typeScriptModule = (file: string): string => stripTypeScriptTypes(fs.readFileSync(file, 'utf8'))
-  // the plugins' public folders, as the config last loaded them
-  let publicDirs: string[] = []
-  const servable = (file: string) => assets.has(file) || publicDirs.some(dir => within(file, dir) && file !== dir)
-
-  function asset(ref: string | URL): string {
-    const file = toPath(ref)
-    if (!assets.has(file)) {
-      assets.add(file)
-      const dir = path.dirname(file)
-      if (!assetDirs.has(dir)) {
-        assetDirs.add(dir)
-        // .workpad/ itself is watched already (setFiles), and so are the engine's own files
-        if (!within(dir, project.wp) && !ENGINE_WATCHED.some(d => within(dir, d))) {
-          watching.watch(dir, {}, name => watching.onSourceChange(path.join(dir, name)))
-        }
-      }
-    }
-    return `${base}/_/file${file.split(path.sep).map(encodeURIComponent).join('/')}`
-  }
+  // ---- the browser's files (server/browser-files.ts) ---------------------------------------------
+  const browserFiles = createBrowserFiles(ctx, {
+    watch: (dir, options, fn) => watching.watch(dir, options, fn),
+    onSourceChange: file => watching.onSourceChange(file),
+  })
+  const { asset, servable, stamps } = browserFiles
 
   // ---- stored pages: the site (site.ts) --------------------------------------------------------------
   const site = servedSite(project, { base, files: () => !!watching.files(), filter: () => watching.filter() })
@@ -361,48 +335,6 @@ export function createServer(
   })
   const { conversations, readList, stream, nowId, movedAddress, docs } = api
 
-  /**
-   * What the browser runs and how it looks, as two stamps: one over its code (the runtime, the page's
-   * module, the plugins' scripts), one over its stylesheets (the engine's, the plugins', the
-   * project's in .workpad/). A page gets them with its HTML and asks again when its live channel
-   * is back: what changed while it was away (a restart, a background tab whose browser held its
-   * timers), it would otherwise never hear of. Made from the files themselves, not from what was
-   * served since the server started, so a fresh server gives the same stamps for the same files.
-   */
-  function stamps(): { code: string; style: string } {
-    const files: string[] = [RUNTIME]
-    const add = (dir: string, deep: boolean) => {
-      let entries: fs.Dirent[]
-      try {
-        entries = fs.readdirSync(dir, { withFileTypes: true })
-      } catch {
-        return
-      }
-      for (const e of entries) {
-        const full = path.join(dir, e.name)
-        if (e.isDirectory()) {
-          if (deep) add(full, deep)
-        } else files.push(full)
-      }
-    }
-    add(path.dirname(PAGE_CLIENT), false)
-    for (const dir of publicDirs) add(dir, true)
-    for (const f of fs.readdirSync(project.wp).filter(f => f.endsWith('.css'))) files.push(path.join(project.wp, f))
-    const of = (list: string[]) => {
-      const hash = crypto.createHash('sha1')
-      for (const f of [...new Set(list)].toSorted()) {
-        try {
-          const st = fs.statSync(f)
-          hash.update(`${f}\0${st.mtimeMs}\0${st.size}\n`)
-        } catch {
-          /* gone */
-        }
-      }
-      return hash.digest('hex').slice(0, 16)
-    }
-    return { code: of(files.filter(f => !f.endsWith('.css'))), style: of(files.filter(f => f.endsWith('.css'))) }
-  }
-
   // ---- who listens: listeners, channels, the unfollowed pages (server/listening.ts) ---------------
   const listening = createListening(ctx, { onChange, pagesIn })
   const { registry, listenersFor, ping, unfollowed } = listening
@@ -424,7 +356,7 @@ export function createServer(
     goneGrace,
     onChange,
     pluginDirs,
-    isAsset: file => assets.has(file),
+    isAsset: browserFiles.isAsset,
     forgetMessages: () => messages.forget(),
     pageChanged: liveChanges.pageChanged,
     logChanged: liveChanges.logChanged,
@@ -556,9 +488,9 @@ export function createServer(
           return send(res, 404, 'not found', 'text/plain')
         // watched from now on, so a change to it reloads the pages that use it
         asset(file)
-        if (TYPESCRIPT.test(file)) {
+        if (browserFiles.isTypeScript(file)) {
           try {
-            return send(res, 200, typeScriptModule(file), 'text/javascript; charset=utf-8')
+            return send(res, 200, browserFiles.typeScriptModule(file), 'text/javascript; charset=utf-8')
           } catch (err) {
             // syntax only types can't express (an enum, a namespace) or a mistake: the browser says why
             return send(
