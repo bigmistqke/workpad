@@ -2,6 +2,8 @@
 
 ## Working on workpad
 
+To find which file does what, read [CODEMAP.md](CODEMAP.md) instead of the large files. It is generated from the one-line JSDoc header at the top of each source file: give a new file a header, change a file's purpose by editing its header, then run `npm run codemap` (`npm run check` and the unit tests fail when a header is missing or the map is stale).
+
 Workpad is TypeScript. An installed package runs its build from
 `dist/`, because Node won't run TypeScript inside `node_modules`. A clone
 can run from source instead, so a change needs no build:
