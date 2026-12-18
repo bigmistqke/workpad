@@ -30,6 +30,8 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
+- While a window is maximized, the docked chat goes down to the bottom edge, where the page's bar
+  (hidden meanwhile) was, instead of stopping short above nothing.
 - **A jump into a box that scrolls lands in view there:** a link, `workpad scroll`, a pill or the
   outline going to something in a box that scrolls by itself (a board column, a window with a
   height), even one box inside another, puts it below what sticks to that box's top (the column's
