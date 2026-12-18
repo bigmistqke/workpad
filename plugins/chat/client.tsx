@@ -24,6 +24,7 @@ import type { ChatProps } from './index'
 import type { ClientApi, Delivery, Mount, WpEvent } from '@bigmistqke/workpad'
 import { Portal } from '@solidjs/web'
 import { chatsGone, THREAD_BLOCK } from './gone'
+import { chatMessages } from '../../src/chat-model.ts'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
@@ -37,8 +38,6 @@ import { authorHue, authorName } from './authors'
 
 /** A message in a chat: the chat block's own event type. */
 const MESSAGE = 'chat:message'
-/** A chat's birth (src/chat-new.ts): `{ chat, source, about? }`. */
-const BIRTH = 'chat:new'
 
 /** A picture pasted or dropped on a chat, going with the next message (a thumbnail above the box). */
 interface Picture {
@@ -107,43 +106,30 @@ function Chat(props: ChatProps) {
   // of the form (`replyTo` its id): that text shows as theirs, right before the answer.
   const messages = createMemo((): Message[] => {
     const events = wp.events()
-    const own = events.filter(e => e.type === MESSAGE && e.data.chat === props.chat)
-    const replaced = new Set(
-      own
-        .map(e => e.data.replaces)
-        .filter(Boolean)
-        .map(String),
-    )
     const out: Message[] = []
-    // A chat born about an event of the reader's (`chat:new` with `about`: a comment, whose thread
-    // the chat is) opens with that event's text, as the reader's message
-    const about = events.find(e => e.type === BIRTH && e.data.chat === props.chat && typeof e.data.about === 'string')
-    const opening = about && events.find(e => e.id === about.data.about && e.from !== 'cli')
-    if (opening && typeof opening.data.text === 'string')
-      out.push({
-        id: opening.id,
-        from: 'you',
-        text: opening.data.text,
-        sending: !!opening.sending,
-        at: opening.sending ? undefined : new Date(opening.ts),
-      })
-    for (const e of own) {
-      if (replaced.has(e.id)) continue
+    // (src/chat-model.ts: a replaced message left out; a chat born about an event of the reader's,
+    // `chat:new` with `about`, a comment whose thread the chat is, opens with that event's text)
+    for (const m of chatMessages(events, props.chat)) {
+      if (m.opening) {
+        out.push({ id: m.id, from: 'you', text: m.text, sending: m.sending, at: m.at })
+        continue
+      }
+      const e = m.event
       const to =
         props.form && e.data.replyTo ? events.find(x => x.id === e.data.replyTo && x.type === props.form) : undefined
       const asked = to ? written(to, props.choices) : ''
-      if (to && asked && !out.some(m => m.id === to.id))
+      if (to && asked && !out.some(x => x.id === to.id))
         out.push({ id: to.id, from: 'you', text: asked, at: new Date(to.ts), asked: true })
-      const agent = e.from === 'cli'
+      const agent = m.from === 'agent'
       out.push({
-        id: e.id,
+        id: m.id,
         from: agent ? 'agent' : 'you',
         ...(agent && { name: authorName(e), by: e.by }),
-        text: String(e.data.text ?? ''),
-        sending: !!e.sending,
+        text: m.text,
+        sending: m.sending,
         event: agent ? e : undefined,
-        ...(e.data.quiet === true && { quiet: true }),
-        at: e.sending ? undefined : new Date(e.ts),
+        ...(m.quiet && { quiet: true }),
+        at: m.at,
       })
     }
     // Where the reader's messages went, said quietly under the one it is about: their latest, while

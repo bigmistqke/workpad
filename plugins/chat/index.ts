@@ -15,6 +15,7 @@ import { isQuestionName } from '../../src/status.ts'
 import { item, when } from '../../src/archive.ts'
 import { readUpload, removePictures, storeUpload, uploadedFile, IMAGE_TYPES } from './uploads.ts'
 import { chatsDrawn, chatsGone, goneProblem, GONE_BLOCK, THREAD_BLOCK } from './gone.ts'
+import { chatsByName } from '../../src/chat-model.ts'
 
 const style = 'style.css'
 
@@ -325,31 +326,14 @@ function pruneChat(eventsFile: string, page: string, chat: string, assets: () =>
  * one born about an event of the reader's (`about`: a comment) opening with that event's text, as it does on the page.
  */
 function archiveChats(events: WpEvent[]) {
-  const messages = events.filter(e => e.type === 'chat:message')
-  const replaced = new Set(
-    messages
-      .map(e => e.data.replaces)
-      .filter(Boolean)
-      .map(String),
-  )
-  const byChat = new Map<string, WpEvent[]>()
-  for (const e of events) {
-    if (e.type === 'chat:new' && typeof e.data.about === 'string' && typeof e.data.chat === 'string') {
-      const opening = events.find(o => o.id === e.data.about && o.from !== 'cli' && typeof o.data.text === 'string')
-      if (opening && !byChat.has(e.data.chat)) byChat.set(e.data.chat, [opening])
-      continue
-    }
-    if (e.type !== 'chat:message' || replaced.has(e.id)) continue
-    const chat = String(e.data.chat ?? '')
-    byChat.set(chat, [...(byChat.get(chat) ?? []), e])
-  }
+  const byChat = chatsByName(events)
   if (!byChat.size) return
   return [
     '## Chats',
     ...[...byChat].map(
       ([chat, list]) =>
         `### ${chat}\n\n${list
-          .map(e => item(`${e.from === 'cli' ? 'agent' : 'you'}, ${when(e)}`, String(e.data.text ?? '')))
+          .map(({ event: e }) => item(`${e.from === 'cli' ? 'agent' : 'you'}, ${when(e)}`, String(e.data.text ?? '')))
           .join('\n')}`,
     ),
   ].join('\n\n')
