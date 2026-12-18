@@ -155,7 +155,10 @@ already do. A server started outside that sandbox lets an agent reach past
 it, through the config alone. No setting in the project can be the boundary,
 because an agent can change the project.
 
-Each project runs its own server. `workpad show` starts it in the
+A project outside the root runs the shared server's own code with its folder as
+the whole root (`createHub({ solo: project })` in `src/hub.ts`, served at `/`
+with no folder in its address): one server, set up differently, not a second
+shape, so every route exists once. `workpad show` starts it in the
 background when it is not running: it takes its own port, else 4777
 (`$WORKPAD_PORT`), else the next free one, and records it in `server.json`,
 which keeps the port when the server stops. The command line checks that the

@@ -71,6 +71,14 @@ line prints the link (`workpad -C mini:~/rg/develop terminal <page>`); open it
 with its address swapped for the tunnel's, `https://workpad.local/develop/_/auth?…`
 as `http://localhost:4779/develop/_/auth?…`.
 
+A project outside the root runs the same server as the shared one, with its
+folder as the whole root: `workpad serve` and `workpad show` start it on a port
+of its own, the project at `/` with no folder in its address. Every route the
+shared server has answers there too (`/api/wp/index`, `stream`, `listen`, the
+lists), so what reads one reads the other; its health says `"hub": true`, with
+the project's `dir` and `"base": ""`. It has no remotes, no overview of its own
+and no `/api/wp/shutdown`.
+
 A `local` remote is the same for servers on this machine, without the tunnel:
 
 ```json

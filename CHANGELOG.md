@@ -22,7 +22,7 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For readers
 
-- A server that serves one project (`workpad serve` or `workpad show` in a folder, as a worktree runs one) now answers `/api/wp/index` with its pages, task lists and what waits on them, as the shared server does, so a `local` remote lists it on the overview as `dev: <folder>`, its links at its own port. Before, only a shared server could be listed.
+- A server that serves one project (`workpad serve` or `workpad show` in a folder, as a worktree runs one) is now the shared server's own code with that folder as its whole root, at `/`, so it answers every route the shared server does (`/api/wp/index`, `stream`, `listen`, the lists), and a `local` remote lists it on the overview as `dev: <folder>`, its links at its own port. Before, only a shared server could be listed.
 - Lines of facts on a page are parts with a role each, not text joined with a dot: a task card's count is a small chip beside its step, an ETA is a labelled time with an "over" chip once past it, a page's `edited` and `last submit` are labelled, and the overview's footer shows the version, whether it is boxed and the config path as labelled parts. A footer is always one line: the path shortens with an ellipsis, links stay whole.
 - **What the overview lists, the page shows:** an unread message in a task list's chat (it is only
   drawn in the task list's window) now counts in the page's bar and ☰, and a click goes to it with
@@ -83,6 +83,11 @@ What changed for you in each release: as the person reading pages, and as the ag
 
 ### For contributors
 
+- `createHub` has a `solo` option, a project served as the whole root at `/`, and `workpad serve` makes
+  that instead of `createServer`: a server of one project is no second shape, and the router's
+  cross-project routes exist once (the `/api/wp/index` route added by hand to `src/server/http.ts` is
+  gone). Its health says `hub: true` with the project's `dir` and `base: ''`; `probe` in `src/api.ts` takes a
+  hub with a `base` for a project's address. `Hub.ready()` loads the served projects' configs.
 - `reveal(el, { align, margin, hidden, follow })` in `src/client/scroll.ts` brings an element into
   view in every box that scrolls it, the page last; `jumpTo` goes through it. The function that
   shows what hides an element, called `reveal` until now, is `unhide`.

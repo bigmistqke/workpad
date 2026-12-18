@@ -3,6 +3,11 @@
  * under its own path (see entries.ts). A request handler like a project's server, so tests make one
  * for a throwaway machine folder and send it requests; listening and its record are serve.ts.
  *
+ * A project outside the root runs the same server with that one folder as its whole root (`solo`):
+ * no machine config, remotes or overview of its own, the project served at `/` with no folder in
+ * its address, and every route below as the shared server answers it (its health also says `dir`
+ * and `base: ''`). `workpad serve` and `workpad show` start that.
+ *
  *   /                  the overview: every project's pages as columns, by state or by project (pages/board.ts);
  *                      a project of the server's own (overview/ in the machine folder), rendered and
  *                      live like any project's overview
@@ -41,6 +46,7 @@ import type { Duplex } from 'node:stream'
 import { project as projectAt, type Project } from './config.ts'
 import {
   followRoot,
+  ROOT,
   isLocalRemote,
   remotesOf,
   machineConfigFile,
@@ -70,6 +76,10 @@ import { projectIndex } from './project-index.ts'
 export const shutdownTokenFile = (state: string) => path.join(state, 'overview', '.workpad', 'token')
 
 export interface HubOptions {
+  /** serve this one project as the whole root, at `/` (see above); no machine config is read */
+  solo?: Project
+  /** the origins besides localhost a solo server's pages may be at (the shared server's come from its config) */
+  origins?: readonly string[]
   /** the machine folder (its config.json), which the server only reads; default machineDir() */
   dir?: string
   /** the server's own folder, which it writes (the overview's project); default stateDir() */
@@ -100,10 +110,14 @@ export interface Hub {
   projects(): RootProject[]
   /** look for projects coming and going now */
   rescan(): RootProject[]
+  /** the served projects' configs loaded, so a server that listens answers its first request at once */
+  ready(): Promise<void>
   close(): void
 }
 
 export function createHub({
+  solo,
+  origins: soloOrigins = [],
   dir = machineDir(),
   state = stateDir(),
   home,
@@ -117,7 +131,7 @@ export function createHub({
   const remotes = new Map<string, { key: string; board: RemoteBoard }>()
   let closed = false
   // a tunnel a killed server of this state folder left running
-  endLeftovers(state)
+  if (!solo) endLeftovers(state)
   /**
    * Follow the remotes the config names now: an ssh one a tunnel, made again when it changed; a
    * local one its glob's servers, looked at again each time this is called.
@@ -148,7 +162,7 @@ export function createHub({
     }
   }
   // the machine config's origins and its url, as last read: the projects' servers ask for them on each request
-  let origins: readonly string[] = []
+  let origins: readonly string[] = soloOrigins
   const allowed = () => origins
   // the listens over a whole entry (`workpad listen` without a page in one of its projects): each
   // held as a listener on every project of its entry, and what tells its stream the projects
@@ -231,7 +245,8 @@ export function createHub({
       if (!project) continue
       const server = createServer(project, {
         base: p.base,
-        entry: p.entry,
+        // a lone project is no entry of a root: it renders as a server of its own does
+        entry: solo ? undefined : p.entry,
         label: [p.group, p.name].filter(Boolean).join(' › '),
         onChange: () => changed(p.base),
         origins: allowed,
@@ -241,7 +256,7 @@ export function createHub({
       served.set(key, s)
       for (const el of entryListens) if (el.entry === p.entry) hold(s, el)
       for (const ul of unfollowedListens) takeOn(s, ul)
-      console.log(`workpad: ${p.base} → ${p.dir}`)
+      if (!solo) console.log(`workpad: ${p.base} → ${p.dir}`)
     }
     // an entry listen follows its projects coming and going
     for (const el of entryListens) el.tell()
@@ -250,11 +265,12 @@ export function createHub({
 
   // the overview at /: a project of the shared server's own, in the machine folder, whose overview
   // lists every project's pages; rendered and live like any project's, so it looks like one
+  // (a solo server has none: its one project is at /)
   const overviewDir = path.join(state, 'overview')
-  fs.mkdirSync(path.join(overviewDir, '.workpad', 'pages'), { recursive: true })
-  const overview = projectAt(overviewDir)!
-  const shutdownToken = projectToken(overview.wp)
-  const root = createServer(overview, {
+  if (!solo) fs.mkdirSync(path.join(overviewDir, '.workpad', 'pages'), { recursive: true })
+  const overview = solo ? null : projectAt(overviewDir)!
+  const shutdownToken = overview ? projectToken(overview.wp) : ''
+  const root = !overview ? null : createServer(overview, {
     name: 'workpad',
     files: false,
     origins: allowed,
@@ -289,7 +305,7 @@ export function createHub({
       () => {
         touching = undefined
         toldAt = Date.now()
-        root.touch()
+        root?.touch()
         const from = [...changes]
         changes.clear()
         for (const s of served.values()) if (from.some(b => b !== s.base)) s.server.elsewhere()
@@ -302,7 +318,7 @@ export function createHub({
     touch()
   }
 
-  const entries = followRoot(
+  const entries = solo ? null : followRoot(
     () => {
       const config = readMachineConfig(dir)
       // where the config says the server is reached is one of them
@@ -314,6 +330,8 @@ export function createHub({
     sync,
     { interval, home, files: [machineConfigFile(dir)] },
   )
+  // a solo server's one project, at the root of its address
+  if (solo) sync([{ entry: ROOT, group: '', name: solo.name, dir: solo.dir, base: '' }])
 
   /** The project a path is under: the longest base that is the path or a folder above it. */
   const owner = (p: string): Served | null => {
@@ -371,15 +389,15 @@ export function createHub({
       const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')
       const p = decodeURIComponent(url.pathname)
       if (p === '/api/wp/health') {
-        if (url.searchParams.has('rescan')) entries.rescan()
-        // overview: the folder of the project at /, as a page of it knows it (see strayed in client/runtime.ts)
+        if (url.searchParams.has('rescan')) entries?.rescan()
+        // overview: the folder of the project at /, as a page of it knows it (see strayed in client/runtime.ts);
+        // a solo server's `dir` is that project's and its `base` is '' (the address of a project, see probe in api.ts)
         return sendJson(res, 200, {
           ok: true,
           hub: true,
           pid: process.pid,
           version,
-          dir,
-          overview: overview.dir,
+          ...(solo ? { dir: solo.dir, base: '' } : { dir, overview: overview!.dir }),
           projects: list(),
         })
       }
@@ -391,7 +409,7 @@ export function createHub({
           (await index()).filter(x => !entry || x.entry === entry),
         )
       }
-      if (p === '/api/wp/shutdown' && req.method === 'POST') {
+      if (!solo && p === '/api/wp/shutdown' && req.method === 'POST') {
         // only from the command line: a page of a project has an Origin
         if (req.headers.origin) return sendJson(res, 403, { error: 'not from a browser' })
         // and from the user: any process of the machine could ask, and a server's exit loses what it held
@@ -462,7 +480,7 @@ export function createHub({
       return s.server
     }
     // anything else outside the projects is the overview's: /, its page, its files and live channel
-    return root
+    return root!
   }
 
   /** An upgrade (a page's live channel, a plugin route's WebSocket), routed to its project as a request is. */
@@ -566,8 +584,11 @@ export function createHub({
     upgrade,
     projects: list,
     rescan() {
-      entries.rescan()
+      entries?.rescan()
       return list()
+    },
+    async ready() {
+      await Promise.all([...served.values()].map(s => s.server.config()))
     },
     close() {
       if (closed) return
@@ -575,9 +596,9 @@ export function createHub({
       for (const { board } of remotes.values()) board.close()
       remotes.clear()
       clearTimeout(touching)
-      root.close()
+      root?.close()
       for (const c of closers) c()
-      entries.stop()
+      entries?.stop()
       for (const s of served.values()) s.server.close()
       served.clear()
     },

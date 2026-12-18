@@ -228,7 +228,8 @@ export async function probe(url: string): Promise<Target> {
     throw new Error(`no workpad server answers at ${clean}: ${(err as Error).message}`)
   }
   const { origin, pathname } = new URL(clean)
-  if (health.hub) return { origin: `${origin}${pathname === '/' ? '' : pathname}`, base: null }
+  // a server of one project is the router too (hub), and says it is a project's by its `base`
+  if (health.hub && typeof health.base !== 'string') return { origin: `${origin}${pathname === '/' ? '' : pathname}`, base: null }
   const base = typeof health.base === 'string' ? health.base : ''
   // the address up to the project's path is the server's
   const prefix = pathname.replace(/\/+$/, '')

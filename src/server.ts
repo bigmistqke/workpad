@@ -13,7 +13,6 @@
  *   /_/file/<path>   a file a plugin asked to serve (its client, a stylesheet)
  *   /_/auth          sets the project's token as a cookie (see auth.ts)
  *   /api/wp/health  the server's health: which project, its process and version
- *   /api/wp/index   the project's pages and what waits on them, as the shared server's index gives it (a local remote reads it)
  *   /api/<plugin>/…  a plugin's own routes (see PluginRoute in define.ts), WebSockets too
  *   /api/wp/…   the core's own plugin (core.ts): the stored page, its render, events, live
  *                    changes; and the API onto the project's state (state.ts, guide/api.md):

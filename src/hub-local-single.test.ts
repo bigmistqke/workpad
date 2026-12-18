@@ -8,7 +8,6 @@ import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { project as projectAt } from './config.ts'
-import { createServer } from './server.ts'
 import { createHub } from './hub.ts'
 import type { IndexProject } from './define.ts'
 
@@ -32,10 +31,10 @@ async function listen(handle: http.RequestListener): Promise<number> {
 // the project, served on its own as `workpad serve` does, its port recorded in its server.json
 const dir = path.join(root, 'wt', 'solo')
 fs.mkdirSync(path.join(dir, '.workpad', 'pages'), { recursive: true })
-fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'plan.md'), '# The plan\n\n:::form[Ship it?]{name=ship}\n- :radio[Yes]{name=go}\n- :radio[No]{name=go}\n:::\n')
+fs.writeFileSync(path.join(dir, '.workpad', 'pages', 'plan.md'), '# The plan\n\n:::form{name=ship}\n:radio[Yes]{name=go} :radio[No]{name=go}\n:::\n')
 const project = projectAt(dir)!
-const solo = createServer(project)
-await solo.config()
+const solo = createHub({ solo: project })
+await solo.ready()
 const soloPort = await listen((req, res) => void solo.handle(req, res))
 closers.push(() => solo.close())
 fs.writeFileSync(project.serverFile, JSON.stringify({ port: soloPort, pid: process.pid }))
@@ -76,4 +75,27 @@ test('the hub lists it as dev: <folder>, its links at the server\'s own port, wi
   assert.ok(p!.pages[0]!.open.length > 0)
   const html = await (await fetch(`${base}/`)).text()
   assert.ok(html.includes(`href="http://localhost:${soloPort}/plan"`))
+})
+
+test('a server of one project is the router: health says hub, its dir and base, the project is at /', async () => {
+  const health = await (await fetch(`http://127.0.0.1:${soloPort}/api/wp/health`)).json()
+  assert.equal(health.hub, true)
+  assert.equal(health.dir, dir)
+  assert.equal(health.base, '')
+  assert.equal(health.overview, undefined)
+  assert.deepEqual(health.projects.map((x: { base: string }) => x.base), [''])
+  const page = await fetch(`http://127.0.0.1:${soloPort}/plan`)
+  assert.equal(page.status, 200)
+  assert.ok((await page.text()).includes('The plan'))
+  const projects = await (await fetch(`http://127.0.0.1:${soloPort}/api/wp/projects`)).json()
+  assert.equal(projects.length, 1)
+  assert.equal(projects[0].base, '')
+  const forms = await (await fetch(`http://127.0.0.1:${soloPort}/api/wp/forms`)).json()
+  assert.equal(forms.length, 1)
+})
+
+test('it has no shutdown route: only the shared server makes way for a newer one', async () => {
+  const res = await fetch(`http://127.0.0.1:${soloPort}/api/wp/shutdown`, { method: 'POST', body: '{}' })
+  assert.notEqual(res.status, 200)
+  assert.notEqual(res.status, 409)
 })
