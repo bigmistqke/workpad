@@ -21,66 +21,26 @@
 // text.
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
-import fs from 'node:fs'
 import path from 'node:path'
 import type { Project } from './config.ts'
 import type { EventQuery, LiveEvent } from './state.ts'
 import { createConfigLoader, type LoadedConfig } from './loader.ts'
-import { dispatch, findRoute, needsToken } from './plugins.ts'
-import { failure } from './routes.ts'
-import { createAuth, ownHost, sameSite } from './auth.ts'
-import { refuse } from './ws.ts'
-import { upgradeRoute } from './upgrade.ts'
-import { VERSION } from './package.ts'
-import { projectIndex } from './project-index.ts'
+import { createAuth } from './auth.ts'
 import type { FileFilter, FilesConfig } from './files.ts'
-import { isWorkpadFile, workpadFile } from './pages/theme.ts'
-import { SANDBOX_PATH, SANDBOX_POLICY, keptDocument } from './pages/sandbox.ts'
 import { build, type BuildResult } from './build.ts'
-import { RUNTIME, frontmatterOf, pageDocument, pagePolicy, pluginParts, type Render } from './document.ts'
-import { isRepoId, pageOf, servedSite } from './site.ts'
-import type {
-  IndexChat,
-  Listener,
-  PageSource,
-  PageStatus,
-  StoredPage,
-  PagesSource,
-  BuildConfig,
-} from './define.ts'
+import { servedSite } from './site.ts'
+import type { IndexChat, Listener, PageStatus, PagesSource, BuildConfig } from './define.ts'
 import { API_LISTS, type ApiList } from './core.ts'
 import { changes, type ServerContext } from './server/context.ts'
+import { createPlugins } from './server/plugins.ts'
+import { createBrowserFiles } from './server/browser-files.ts'
 import { createRendering } from './server/rendering.ts'
 import { createMessages } from './server/messages.ts'
 import { createProjectApi } from './server/project-api.ts'
 import { createListening } from './server/listening.ts'
-import { createPlugins } from './server/plugins.ts'
-import { createBrowserFiles } from './server/browser-files.ts'
 import { createLive } from './server/live.ts'
 import { WATCH_BY_FOLDER, createWatching } from './server/watching.ts'
-
-const MIME: Record<string, string> = {
-  '.css': 'text/css',
-  '.js': 'text/javascript',
-  '.mjs': 'text/javascript',
-  '.json': 'application/json',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.avif': 'image/avif',
-  '.svg': 'image/svg+xml',
-  '.pdf': 'application/pdf',
-  '.mp4': 'video/mp4',
-  '.webm': 'video/webm',
-  '.woff': 'font/woff',
-  '.woff2': 'font/woff2',
-  '.txt': 'text/plain; charset=utf-8',
-  '.md': 'text/markdown; charset=utf-8',
-  '.csv': 'text/csv; charset=utf-8',
-  '.html': 'text/html; charset=utf-8',
-}
+import { createHttp } from './server/http.ts'
 
 export type { BuildResult }
 
@@ -182,12 +142,19 @@ export function createServer(
     goneGrace,
   }: ServerOptions = {},
 ): WorkpadServer {
+  // Each part is in src/server/, made here in the order the server's state was always set up in; a
+  // part reaches another's through the arrow functions below, called only once all are made.
   const projectName = () => name ?? project.name
   const loader = createConfigLoader(project, { files: filesDefault })
   const auth = createAuth(project.wp, base, origins)
   // what close() stops, besides the watchers (server/watching.ts): the live connections' pings and responses
   const streams = new Set<() => void>()
+  const hold = (end: () => void) => {
+    streams.add(end)
+    return () => void streams.delete(end)
+  }
   const { hear, tell } = changes()
+  /** The loaded config. Also applies its `files` setting to what is served and watched. */
   const config = async (): Promise<LoadedConfig> => {
     const c = await loader.config()
     watching.setFiles(filesOption ?? c.files, c.fileFilter, watching.sourceFolders())
@@ -196,384 +163,129 @@ export function createServer(
   }
   const ctx: ServerContext = { project, base, projectName, config, tell }
 
-  // ---- plugins (server/plugins.ts), and what the core's own plugin asks of the server (core.ts) --
+  // the plugins, and what the core's own plugin asks of the server (Core in core.ts)
   const plugins = createPlugins(ctx, {
     auth,
     hear,
-    follow: (page, options) => followPage(page, options),
+    follow: (page, options) => liveChanges.followPage(page, options),
     core: {
       eventsFile: project.eventsFile,
-      nowId: (id, log) => nowId(id, log),
-      attention: id => attention(id),
-      status: page => status(page),
-      listeners: page => listenersFor(page),
-      read: (what, q) => readList(what, q),
+      nowId: (id, log) => api.nowId(id, log),
+      attention: id => rendering.attention(id),
+      status: page => rendering.status(page),
+      listeners: page => listening.listenersFor(page),
+      read: (what, q) => api.readList(what, q),
       channels: () => listening.channelsOpen(),
       handedOut: async () => [...(await config()).handedOut],
-      stamps: () => stamps(),
-      docs: () => docs(),
+      stamps: () => browserFiles.stamps(),
+      docs: () => api.docs(),
       markdown: texts => messages.markdown(texts),
-      async page(id) {
-        const r = await resolve(id, '/')
-        if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a page', 404)
-        return r.page
-      },
-      async render(id, source) {
-        if (source === undefined) {
-          const r = await resolve(id, '/')
-          if (!('page' in r)) throw failure('notFound' in r ? r.notFound : 'not a page', 404)
-          const { out, notices } = await render(r.page)
-          return { ...out, notices, mtime: r.page.mtime, frontmatter: frontmatterOf(r.page) }
-        }
-        await config()
-        const page = pageOf(id, path.join(project.pagesDir, `${id}.md`), source, null)
-        const { out, notices } = await render(page)
-        return { ...out, notices, mtime: null, frontmatter: frontmatterOf(page) }
-      },
+      page: id => http.pageById(id),
+      render: (id, source) => http.renderById(id, source),
       blocks: (id, texts) => rendering.blocks(id, texts),
       messages: ids => messages.messages(ids),
       append: body => api.append(body),
       scroll: (id, to) => api.scroll(id, to),
       async created(id) {
         const { pages: renderer } = await config()
-        const { title } = questionsOf(renderer, id, path.join(project.pagesDir, `${id}.md`))
+        const { title } = rendering.questionsOf(renderer, id, path.join(project.pagesDir, `${id}.md`))
         tell({ type: 'created', page: id, title })
         return { tabs: liveChanges.tabsNotOn(id) }
       },
-      ping: body => ping(body),
+      ping: body => listening.ping(body),
       forms: (action, body, by) => api.formWrite(action, body, by),
       handled: (body, by) => api.handledWrite(body, by),
       writePage: (body, by) => api.pageWrite(body, by),
       move: (body, by) => api.moveWrite(body, by),
       base,
-      hold(end) {
-        streams.add(end)
-        return () => void streams.delete(end)
-      },
-      stream: (q, send) => stream(q, send),
+      hold,
+      stream: (q, send) => api.stream(q, send),
       // on a page that moved, as the page it is now
-      listen: l => registry.add(l.page ? { ...l, page: nowId(l.page) } : l),
-      unfollowed: (l, onPages) => unfollowed(l, onPages),
+      listen: l => listening.registry.add(l.page ? { ...l, page: api.nowId(l.page) } : l),
+      unfollowed: (l, onPages) => listening.unfollowed(l, onPages),
       channel: (id, session, confirmed, send) => listening.openChannel(id, session, confirmed, send),
     },
   })
-  const { pluginDirs, pluginHooks, routeHooks, routeTable, routeContext, noteSelf } = plugins
 
-  /**
-   * A page as the server serves it: the render with what the plugins add, their failures among its
-   * notices; and the Content-Security-Policy it is sent with (pagePolicy).
-   */
-  async function page(req: IncomingMessage, stored: StoredPage, rendered: Render): Promise<{ body: string; policy: string }> {
-    const notices = [...rendered.notices]
-    const parts = await pluginParts(await pluginHooks(), req, {
-      asset,
-      handedOut: [...(await config()).handedOut],
-      failed: message => {
-        console.error(message)
-        notices.push(message)
-      },
-    })
-    const body = pageDocument(stored, { ...rendered, notices }, parts, {
-      live: true,
-      base,
-      asset,
-      runtime: `${base}/_/runtime.js`,
-      title: projectName(),
-      stamps: stamps(),
-      project: project.dir,
-    })
-    return { body, policy: pagePolicy(rendered, parts) }
-  }
-
-  // ---- the browser's files (server/browser-files.ts) ---------------------------------------------
   const browserFiles = createBrowserFiles(ctx, {
     watch: (dir, options, fn) => watching.watch(dir, options, fn),
     onSourceChange: file => watching.onSourceChange(file),
   })
-  const { asset, servable, stamps } = browserFiles
 
-  // ---- stored pages: the site (site.ts) --------------------------------------------------------------
+  // the stored pages (site.ts)
   const site = servedSite(project, { base, files: () => !!watching.files(), filter: () => watching.filter() })
-  const stored = site.page
-  const pagesIn = site.pagesIn
 
-  // ---- rendering (server/rendering.ts) -----------------------------------------------------------
   const rendering = createRendering(ctx, {
     entry,
     label,
     files: () => watching.files(),
     filter: () => watching.filter(),
-    asset: ref => asset(ref),
+    asset: ref => browserFiles.asset(ref),
     site,
-    listenersFor: page => listenersFor(page),
+    listenersFor: page => listening.listenersFor(page),
   })
-  const { context, render, questionsOf, attention, status, withStatus } = rendering
 
-  // ---- chat messages, rendered once (server/messages.ts) ------------------------------------------
-  const messages = createMessages(ctx, { context, files: () => watching.files(), filter: () => watching.filter() })
-
-  /** The project as its own board shows it: its pages and what waits on each. */
-  const ownIndex = async () => ({
-    ...(await projectIndex(
-      { entry: entry ?? '', group: '', name: projectName(), label: projectName(), dir: project.dir, base },
-      () => conversations(null),
-      project.eventsFile,
-    )),
-    // its documents are listed under the board, as under the list it had (render.ts)
-    files: false,
+  const messages = createMessages(ctx, {
+    context: rendering.context,
+    files: () => watching.files(),
+    filter: () => watching.filter(),
   })
-  // ---- the API onto the project's state (server/project-api.ts) ----------------------------------
+
   const api = createProjectApi(ctx, {
     entry,
     label,
     rendering,
-    pagesIn,
-    listenersFor: page => listenersFor(page),
-    moveListeners: (from, to) => registry.move(from, to),
-    pluginHooks: () => pluginHooks(),
-    tabsOn: id => tabsOn(id),
+    pagesIn: site.pagesIn,
+    listenersFor: page => listening.listenersFor(page),
+    moveListeners: (from, to) => listening.registry.move(from, to),
+    pluginHooks: () => plugins.pluginHooks(),
+    tabsOn: id => liveChanges.tabsOn(id),
   })
-  const { conversations, readList, stream, nowId, movedAddress, docs } = api
 
-  // ---- who listens: listeners, channels, the unfollowed pages (server/listening.ts) ---------------
-  const listening = createListening(ctx, { onChange, pagesIn })
-  const { registry, listenersFor, ping, unfollowed } = listening
-
-  // ---- live changes and file watching (server/live.ts, server/watching.ts) ------------------------
+  const listening = createListening(ctx, { onChange, pagesIn: site.pagesIn })
 
   const liveChanges = createLive(ctx, {
     onChange,
     lookAgain: listening.lookAgain,
     watchPage: id => watching.watchPage(id),
-    nowId,
+    nowId: api.nowId,
     renamed: listening.renamed,
     urlOf: abs => site.urlOf(abs),
     forgetMessages: () => messages.forget(),
   })
+
   const watching = createWatching(ctx, {
     loader,
     watchByFolder,
     goneGrace,
     onChange,
-    pluginDirs,
+    pluginDirs: plugins.pluginDirs,
     isAsset: browserFiles.isAsset,
     forgetMessages: () => messages.forget(),
     pageChanged: liveChanges.pageChanged,
     logChanged: liveChanges.logChanged,
     servedFileChanged: liveChanges.servedFileChanged,
   })
-  const { followPage, tabsOn } = liveChanges
 
-
-  // ---- http --------------------------------------------------------------------------------------
-
-  function send(res: ServerResponse, status: number, body: string | Buffer, type = 'text/html; charset=utf-8') {
-    res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' })
-    res.end(body)
-  }
-  const sendJson = (res: ServerResponse, status: number, data: unknown) =>
-    send(res, status, JSON.stringify(data), 'application/json')
-  /** A page, with its policy: scripts only from this server (pagePolicy). */
-  function sendPage(res: ServerResponse, status: number, { body, policy }: { body: string; policy: string }) {
-    res.writeHead(status, {
-      'content-type': 'text/html; charset=utf-8',
-      'cache-control': 'no-store',
-      'content-security-policy': policy,
-    })
-    res.end(body)
-  }
-  const sendFile = (res: ServerResponse, file: string) =>
-    send(res, 200, fs.readFileSync(file), MIME[path.extname(file).toLowerCase()] || 'application/octet-stream')
-
-  /** What a page id resolves to, or why it does not: the response to send instead. */
-  type Resolved = { page: StoredPage } | { raw: string } | { redirect: string } | { notFound: string }
-
-  async function resolve(id: string, requested: string): Promise<Resolved> {
-    await config()
-    if (!isRepoId(id) && !id.startsWith('_/')) watching.watchPage(id)
-    if (isRepoId(id) && !watching.files())
-      return { notFound: 'This project does not serve its files: its config sets files: false.' }
-    if (id === '_/docs') {
-      // how pages are written, then each plugin's own docs, with their examples rendered live
-      const { pages, plugins } = await docs()
-      const source = [
-        pages ?? '',
-        ...plugins.filter(p => p.docs).map(p => `## Plugin: ${p.name}\n\n${p.docs}`),
-      ].join('\n\n---\n\n')
-      return {
-        page: {
-          kind: 'page',
-          id,
-          file: path.join(project.pagesDir, '_docs.md'),
-          mtime: null,
-          source,
-          body: source,
-          frontmatter: {},
-        },
-      }
-    }
-    const found = stored(id)
-    // a page that moved: its old address leads to it, while no page is there
-    const moved = found ? null : movedAddress(id)
-    if (moved) return { redirect: moved }
-    if (!found)
-      return {
-        notFound: `${isRepoId(id) ? id.slice(2) : id} does not exist${isRepoId(id) ? '' : ' yet. This page loads as soon as it does'}.`,
-      }
-    if ('raw' in found) return found
-    // a folder is served at /dir/, so relative links resolve inside it
-    if ((found.kind === 'folder' || (found.kind === 'pages' && id)) && !requested.endsWith('/'))
-      return { redirect: `${base}/${id}/` }
-    // a list of pages says which await the reader: where their questions stand takes the config
-    if (found.kind === 'pages') {
-      await withStatus(found.pages)
-      if (!found.id && overview) Object.assign(found, await overview())
-      // a project's own overview is a board as well, of its own pages: the same columns by state
-      else if (!found.id && found.pages.length) Object.assign(found, { projects: [await ownIndex()] })
-      // a folder's lists its own chats above its pages
-      else if (found.id) found.chats = (await conversations(found.id)).chats
-    }
-    return { page: found }
-  }
-
-  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    // only for the names it is known by: another site's name pointed at this machine is refused (auth.ts)
-    if (!ownHost(req, origins())) return send(res, 421, `not served as ${req.headers.host}`, 'text/plain')
-    noteSelf(req)
-    try {
-      // a path like //x would otherwise read as a host
-      const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')
-      const p = decodeURIComponent(url.pathname)
-      const q = Object.fromEntries(url.searchParams)
-
-      if (p === '/favicon.ico') {
-        res.writeHead(204)
-        res.end()
-        return
-      }
-      if (p === '/_/runtime.js') return sendFile(res, RUNTIME)
-      // workpad's stylesheets a page's HTML links as @workpad/<name> (a sketch): like pages, no token,
-      // since a sandboxed frame asks from no origin and sends no cookie
-      if (p.startsWith('/_/') && isWorkpadFile(p.slice(3)))
-        return send(res, 200, workpadFile(p.slice(3))!, 'text/css; charset=utf-8')
-      // a block's document for a frame (a sketch), sandboxed by its own policy wherever it is opened;
-      // no token, as for a page: the frame's request is the page's, its own requests from no origin
-      const sandboxed = SANDBOX_PATH.exec(p)
-      if (sandboxed) {
-        const doc = keptDocument(sandboxed[1]!)
-        if (doc == null) return send(res, 404, 'This sketch is no longer kept: reload its page.', 'text/plain')
-        res.writeHead(200, {
-          'content-type': 'text/html; charset=utf-8',
-          'cache-control': 'no-store',
-          'content-security-policy': SANDBOX_POLICY,
-          'x-content-type-options': 'nosniff',
-        })
-        return void res.end(doc)
-      }
-      if (p === '/api/wp/health')
-        return sendJson(res, 200, { ok: true, dir: project.dir, pid: process.pid, version: VERSION, base })
-      if (auth.handle(req, res, p, q)) return
-      if (p.startsWith('/api/')) {
-        const hooks = await routeHooks()
-        if (await dispatch(routeTable(hooks), req, res, url, auth.authorized, hit => routeContext(hooks, hit, req), origins()))
-          return
-        // under a plugin's name, but none of its routes
-        const owner = hooks.find(h => p.startsWith(`/api/${h.name}/`) || p === `/api/${h.name}`)
-        if (owner) return sendJson(res, 404, { error: `plugin ${owner.name} has no route ${req.method} ${p}` })
-      }
-      if (p.startsWith('/_/file/')) {
-        await config()
-        const file = path.resolve(p.slice('/_/file'.length))
-        if (!servable(file) || !fs.existsSync(file) || !fs.statSync(file).isFile())
-          return send(res, 404, 'not found', 'text/plain')
-        // watched from now on, so a change to it reloads the pages that use it
-        asset(file)
-        if (browserFiles.isTypeScript(file)) {
-          try {
-            return send(res, 200, browserFiles.typeScriptModule(file), 'text/javascript; charset=utf-8')
-          } catch (err) {
-            // syntax only types can't express (an enum, a namespace) or a mistake: the browser says why
-            return send(
-              res,
-              200,
-              `throw new SyntaxError(${JSON.stringify(`${path.basename(file)}: ${(err as Error).message}`)})`,
-              'text/javascript; charset=utf-8',
-            )
-          }
-        }
-        return sendFile(res, file)
-      }
-      const path_ = p.replace(/^\/+/, '').replace(/\/+$/, '')
-      // a page is named without .md; a repository path is the file's own
-      const id = isRepoId(path_) ? path_ : path_.replace(/\.md$/, '')
-      const r = await resolve(id, p)
-      if ('redirect' in r) {
-        res.writeHead(302, { location: r.redirect + url.search })
-        res.end()
-        return
-      }
-      if ('raw' in r) return sendFile(res, r.raw)
-      if ('notFound' in r) {
-        // rendered as a page, with the page's styles and the plugins', and live: it becomes the page
-        // once the page is there. The message holds the path from the URL: escaped, so it shows as
-        // written and makes no markup or block
-        const said = r.notFound.replace(/[\\`*_[\]{}()<>#!:|~&-]/g, '\\$&')
-        const md = `# Not found\n\n${said}\n`
-        const missing: PageSource = { kind: 'page', id, file: '', mtime: null, source: md, body: md, frontmatter: {} }
-        return sendPage(res, 404, await page(req, missing, await render(missing)))
-      }
-      return sendPage(res, 200, await page(req, r.page, await render(r.page)))
-    } catch (err) {
-      console.error(err)
-      send(res, 500, String((err as Error)?.stack || err), 'text/plain')
-    }
-  }
-
-  /**
-   * An upgrade to a WebSocket: a plugin's route under /api/<plugin>/ (see upgrade.ts), the core's
-   * live channel (/api/wp/live, live.ts) among them.
-   */
-  function upgrade(req: IncomingMessage, conn: Duplex, head: Buffer) {
-    const url = new URL((req.url ?? '/').replace(/^\/+/, '/'), 'http://localhost')
-    void upgradeToRoute(url, req, conn, head).catch(err => {
-      console.error(err)
-      conn.destroy()
-    })
-  }
-
-  /**
-   * A plugin route's WebSocket: a GET upgrade to a route of the path, checked as its request is (the
-   * token, unless it says auth: false) and, always, for its origin.
-   */
-  async function upgradeToRoute(url: URL, req: IncomingMessage, conn: Duplex, head: Buffer) {
-    if (!ownHost(req, origins())) return refuse(conn, 421, 'Misdirected Request')
-    // no CORS for a WebSocket: any site could open one to localhost, so the origin is checked here
-    if (!sameSite(req, origins())) return refuse(conn, 403, 'Forbidden')
-    const hooks = await routeHooks()
-    const found = findRoute(routeTable(hooks), url.pathname, 'GET')
-    if (!found || 'allow' in found) return refuse(conn, 404, 'Not Found')
-    const { hit } = found
-    if (needsToken(hit.route) && !auth.authorized(req)) return refuse(conn, 403, 'Forbidden')
-    const ctx = routeContext(hooks, hit, req)
-    const socket = await upgradeRoute(
-      `${hit.plugin} ${hit.key}`,
-      request => hit.route(request, ctx),
-      req,
-      conn,
-      head,
-      `http://${req.headers.host ?? 'localhost'}`,
-    )
-    if (!socket) return
-    // the server stopping closes it, as it does the live channel
-    const stop = () => socket.close(1001, 'the server stops')
-    streams.add(stop)
-    socket.onClose(() => streams.delete(stop))
-  }
+  const http = createHttp(ctx, {
+    auth,
+    origins,
+    entry,
+    overview,
+    plugins,
+    browserFiles,
+    rendering,
+    api,
+    site,
+    watchPage: id => watching.watchPage(id),
+    files: () => watching.files(),
+    hold,
+  })
 
   return {
-    handle,
-    upgrade,
-    listeners: () => listenersFor(null),
+    handle: http.handle,
+    upgrade: http.upgrade,
+    listeners: () => listening.listenersFor(null),
     async files() {
       await config()
       return !!watching.files()
@@ -584,15 +296,15 @@ export function createServer(
     },
     touch: () => tell({ type: 'change', page: '' }),
     elsewhere: () => tell({ type: 'elsewhere' }),
-    addListener: l => registry.add(l),
-    onListeners: fn => registry.onChange(fn),
-    unfollowed,
-    status: (page = null) => status(page),
-    conversations: (page = null) => conversations(page),
-    read: readList,
-    stream,
+    addListener: l => listening.registry.add(l),
+    onListeners: fn => listening.registry.onChange(fn),
+    unfollowed: listening.unfollowed,
+    status: (page = null) => rendering.status(page),
+    conversations: (page = null) => api.conversations(page),
+    read: api.readList,
+    stream: api.stream,
     config,
-    build: options => build({ project, config, hooks: pluginHooks, files: () => !!watching.files() }, options),
+    build: options => build({ project, config, hooks: plugins.pluginHooks, files: () => !!watching.files() }, options),
     close() {
       watching.close()
       for (const stop of [...streams]) stop()
