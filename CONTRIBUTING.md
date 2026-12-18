@@ -50,10 +50,13 @@ changes only when you run `npm run build`. Without a global command,
   `WORKPAD_CHROMIUM=shared`: one Chromium for every lane, slower). Each file's output is printed
   whole when it finishes. Name files to run only
   those; options (`--test-name-pattern=…`) go to each file's `node --test`
-- `npm run test:browser:changed`: only the browser tests for what changed
-  against `main` (committed or not): a test file that changed, one named
-  after a changed file or naming it; all of them when `test/browser/project.ts`
-  or the build changed. It prints which and why; `--list` stops there
+- `npm run test:changed`: only the tests for what changed against `main` (committed or not;
+  `--since <ref>` for another commit): the unit tests that import a changed file, directly or
+  through others, then the browser tests for it: a test file that changed, one named after a
+  changed file or naming it. All of them when `package.json` changed, and every browser test
+  when `test/browser/project.ts` or the build did. It prints which and why; `--list` stops
+  there, `--unit` or `--browser` runs only those (`npm run test:browser:changed` is `--browser`).
+  Use it while working; the full suites before a merge
 - `npm run check`: type-check everything
 - `npm run build`: build `dist/`, what the package ships; `node
   dist/bin/workpad.js` runs it as an installed copy would

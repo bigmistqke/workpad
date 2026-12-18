@@ -125,7 +125,8 @@
     "test": "node scripts/test-unit.ts",
     "test:browser": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node scripts/test-browser.ts",
     "bench:morph": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node --test --test-force-exit test/bench/morph-compare.ts",
-    "test:browser:changed": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node scripts/test-changed.ts"
+    "test:changed": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node scripts/test-changed.ts",
+    "test:browser:changed": "NODE_COMPILE_CACHE=\"$PWD/node_modules/.cache/node-compile\" node scripts/test-changed.ts --browser"
   },
   "engines": {
     "node": ">=22.18"
