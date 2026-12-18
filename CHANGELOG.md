@@ -20,6 +20,14 @@ What changed for you in each release: as the person reading pages, and as the ag
   "still unanswered": it is no attention of the reader's, so it doesn't ask the agent either.
   `workpad settle` still names it.
 
+### Security
+
+- The sign-in cookie is named for its project (`wp-token-` and eight characters of a hash of its
+  token), not `wp-token` for every server. A browser keeps one cookie jar for all the ports of
+  `localhost`, so a second server (a branch's own, the shared one) overwrote the first one's token and
+  signed it out again: the routes that need the token answered "this needs the project's token". A
+  cookie with the old name is still accepted, so nobody has to sign in again for this change.
+
 ## 0.29.0
 
 ### Updating

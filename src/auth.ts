@@ -28,7 +28,16 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-const COOKIE = 'wp-token'
+/** The name the cookie had before it was told apart per project: still accepted, no longer set. */
+const LEGACY_COOKIE = 'wp-token'
+
+/**
+ * The project's cookie: named from its token, since a browser keeps one jar for every port of a host
+ * (`localhost`), so servers that set the same name overwrite each other's token (a branch's server
+ * signed out each time its shared one was visited). Another project has another name.
+ */
+export const cookieName = (token: string): string =>
+  `wp-token-${crypto.createHash('sha256').update(token).digest('hex').slice(0, 8)}`
 
 /** The project's token, made on first use. */
 export function projectToken(wp: string): string {
@@ -105,6 +114,7 @@ export function ownHost(req: IncomingMessage, origins: readonly string[] = []): 
  */
 export function createAuth(wp: string, base = '', origins: () => readonly string[] = () => []) {
   const token = projectToken(wp)
+  const COOKIE = cookieName(token)
   const same = (a: unknown, b: string): boolean =>
     typeof a === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b))
   const cookies = (req: IncomingMessage): Record<string, string | undefined> =>
@@ -119,7 +129,7 @@ export function createAuth(wp: string, base = '', origins: () => readonly string
   function authorized(req: IncomingMessage | null): boolean {
     if (!req) return false
     const jar = cookies(req)
-    const has = same(jar[COOKIE], token) || same(req.headers['x-workpad-token'], token)
+    const has = same(jar[COOKIE], token) || same(jar[LEGACY_COOKIE], token) || same(req.headers['x-workpad-token'], token)
     if (!has) return false
     if (!sameSite(req, origins())) return false
     const site = req.headers['sec-fetch-site']

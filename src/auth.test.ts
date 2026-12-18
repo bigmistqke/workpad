@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { createAuth, crossSite, ownHost, sameSite } from './auth.ts'
+import { cookieName, createAuth, crossSite, ownHost, sameSite } from './auth.ts'
 
 const request = (headers: Record<string, string>, localAddress = '127.0.0.1') =>
   ({ method: 'GET', url: '/q', headers: { host: 'localhost:4777', ...headers }, socket: { localAddress } }) as unknown as IncomingMessage
@@ -51,7 +51,7 @@ test('the token is good from a page at an origin the config names, asked each ti
   after(() => fs.rmSync(wp, { recursive: true, force: true }))
   let origins: string[] = []
   const auth = createAuth(wp, '', () => origins)
-  const from = (origin: string) => request({ origin, cookie: `wp-token=${auth.token}`, 'sec-fetch-site': 'same-origin' })
+  const from = (origin: string) => request({ origin, cookie: `${cookieName(auth.token)}=${auth.token}`, 'sec-fetch-site': 'same-origin' })
   assert.equal(auth.authorized(from('http://localhost:4777')), true)
   assert.equal(auth.authorized(from('https://workpad.local')), false)
   origins = ['https://workpad.local']
@@ -72,7 +72,7 @@ test('the cookie is Secure when the page came over https, directly or at an http
       end: () => {},
     } as unknown as ServerResponse
     assert.equal(auth.handle(req, res, '/_/auth', { token: auth.token, to: '/' }), true)
-    assert.match(set, /^wp-token=/)
+    assert.match(set, new RegExp(`^${cookieName(auth.token)}=`))
     return set.split('; ')
   }
   assert.ok(!cookie({ host: 'localhost:4777' }).includes('Secure'), 'over http on localhost it would not be stored')
@@ -80,4 +80,25 @@ test('the cookie is Secure when the page came over https, directly or at an http
   assert.ok(cookie({ host: 'workpad.local' }).includes('Secure'), 'behind https, at the origin the config names')
   assert.ok(cookie({ host: 'proxy.example', 'x-forwarded-proto': 'https' }).includes('Secure'), 'a proxy says it was https')
   assert.ok(!cookie({ host: 'workpad.other' }).includes('Secure'))
+})
+
+test('each project has a cookie of its own name, so servers of one host do not overwrite each other\'s token; the old name still works', () => {
+  const dir = () => {
+    const wp = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-auth-'))
+    after(() => fs.rmSync(wp, { recursive: true, force: true }))
+    return wp
+  }
+  const a = createAuth(dir())
+  const b = createAuth(dir())
+  assert.notEqual(cookieName(a.token), cookieName(b.token))
+  assert.match(cookieName(a.token), /^wp-token-[0-9a-f]{8}$/)
+  const sent = (cookie: string) => request({ cookie, 'sec-fetch-site': 'same-origin' })
+  // both are signed in at once: the jar holds the two names
+  const jar = `${cookieName(a.token)}=${a.token}; ${cookieName(b.token)}=${b.token}`
+  assert.equal(a.authorized(sent(jar)), true)
+  assert.equal(b.authorized(sent(jar)), true)
+  // a token is good only for its own project
+  assert.equal(a.authorized(sent(`${cookieName(b.token)}=${b.token}`)), false)
+  // the name the cookie had before is still taken, so nobody signs in again for this change
+  assert.equal(a.authorized(sent(`wp-token=${a.token}`)), true)
 })
