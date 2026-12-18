@@ -150,8 +150,8 @@ test('decided: unfolded, the answer picked and marked, the rest stepped back; Ch
   await until('folded', async () => (await flag(form, 'data-wp-folded')) || null)
   await page.locator('#wp-bar .wp-bar-menu').click()
   await page.locator('#wp-outline').waitFor({ state: 'visible' })
-  // decided, it needs nothing: among the questions and chats
-  await page.locator('#wp-outline .wp-outline-filter button[data-filter=talk]').click()
+  // decided, it needs nothing: among the forms
+  await page.locator('#wp-outline .wp-outline-filter button[data-filter=forms]').click()
   await page.locator('#wp-outline .wp-outline-line[data-form=logger] .wp-outline-title').first().click()
   await until('unfolded by ☰', async () => !(await flag(form, 'data-wp-folded')) || null)
 

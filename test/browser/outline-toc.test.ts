@@ -1,7 +1,7 @@
 // ☰ is the page's table of contents, numbered as the page is: a line per `##` and `###` (1, 1.1),
 // the headings in the page's serif; under them a line per question and per chat that is not a
 // question's own, starting where the heading's text starts. A question's own chat shows on its
-// line. All | Questions & chats | Needs you at its foot. A heading's line goes to the heading, and
+// line. All · Forms · Chats · Needs You (· Dangling) at its foot. A heading's line goes to the heading, and
 // the section being read is lit, following the scroll while the panel is open.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -17,15 +17,14 @@ const PAGE =
   `## Quiet\n\n${filler(8)}### Sub\n\n${filler(2)}::chat{name=idle}\n\n#### Deep\n\n${filler(8)}` +
   `## End\n\n${filler(30)}`
 
-/** The lines of ☰ as they read: a heading by its number and text, a line by its kind, title and pills. */
+/** The lines of ☰ as they read: a heading by its number and text, a line by its kind and title, `*` while it waits. */
 const lines = (page: Page) =>
   page.$$eval('#wp-outline .wp-outline-line', els =>
     els.map(el => {
       const line = el as HTMLElement
       const title = el.querySelector('.wp-outline-title')!.textContent!.trim()
       if (line.dataset.kind === 'heading') return `${el.querySelector('.wp-outline-no')!.textContent} ${title}`
-      const pills = [...el.querySelectorAll('.wp-count-pill')].map(p => p.textContent!.trim() || 'pill')
-      return `  ${line.dataset.kind} ${title}${pills.length ? ` [${pills.join(' ')}]` : ''}`
+      return `  ${line.dataset.kind} ${title}${line.hasAttribute('data-needs') ? ' *' : ''}`
     }),
   )
 
@@ -56,25 +55,25 @@ const open = async (page: Page) => {
 const show = (page: Page, which: string) =>
   page.locator(`#wp-outline .wp-outline-filter [data-filter=${which}]`).click()
 
-test('numbered headings in the serif; questions and chats under them; three filters', { timeout: 60000 }, async t => {
+test('numbered headings in the serif; questions and chats under them; the filters', { timeout: 60000 }, async t => {
   const { page, errors } = await setUp(t)
   await open(page)
-  await becomes(page.locator('#wp-outline .wp-outline-filter [aria-pressed=true]'), 'Needs you')
+  await becomes(page.locator('#wp-outline .wp-outline-filter [aria-pressed=true]'), 'Needs You')
   await becomes(() => lines(page), [
     '1 Plan',
     // its own chat on the question's line, not a line of its own
-    '  form Which one? [1]',
+    '  form Which one? *',
     '1.1 Details',
-    '  chat notes [1]',
+    '  chat notes *',
   ])
 
   await show(page, 'all')
   const page_chat = 'chat Questions or remarks about this page'
   await becomes(() => lines(page), [
     '1 Plan',
-    '  form Which one? [1]',
+    '  form Which one? *',
     '1.1 Details',
-    '  chat notes [1]',
+    '  chat notes *',
     '2 Quiet',
     '2.1 Sub',
     '  chat idle',
@@ -107,26 +106,14 @@ test('numbered headings in the serif; questions and chats under them; three filt
     'Plan',
   )
 
-  await show(page, 'talk')
-  await becomes(() => lines(page), [
-    '1 Plan',
-    '  form Which one? [1]',
-    '1.1 Details',
-    '  chat notes [1]',
-    '2 Quiet',
-    '2.1 Sub',
-    '  chat idle',
-    `  ${page_chat}`,
-  ])
+  await show(page, 'chats')
+  await becomes(() => lines(page), ['1 Plan', '1.1 Details', '  chat notes *', '2 Quiet', '2.1 Sub', '  chat idle', `  ${page_chat}`])
   // remembered
   await page.keyboard.press('Escape')
   await page.reload()
   await page.locator('form[name=pick] .wp-chat-message').first().waitFor()
   await open(page)
-  await becomes(
-    page.locator('#wp-outline .wp-outline-filter [aria-pressed=true]'),
-    'Questions & chats',
-  )
+  await becomes(page.locator('#wp-outline .wp-outline-filter [aria-pressed=true]'), 'Chats')
   assert.deepEqual(errors, [])
 })
 

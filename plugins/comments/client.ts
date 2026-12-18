@@ -45,7 +45,7 @@ interface Thread {
   /** the messages in its chat, in order, the comment first */
   messages: ChatMessage[]
   range: Range | null
-  /** its passage gone: the data it was found by, to place its badge where the passage was */
+  /** its passage hidden (folded, another tab): the data it was found by, to place its badge where the passage is */
   index?: ReturnType<typeof textIndex>
 }
 
@@ -75,10 +75,11 @@ popover.className = 'wp-thread'
 popover.hidden = true
 const parts = new Map<string, HTMLElement>()
 
-// Comments on text no longer on the page, with nothing of where it was left to place them by: listed
-// after the page's content, each with its quote, its badge beside it. A section of its own, with its
-// heading, in the page's folded place for what is no longer on it (data-wp-frame="gone"), where the
-// core names it in the summary; where the page has no such place, right after the content
+// Comments whose passage is no longer on the page: no badge on the page, listed after the page's
+// content, each with its quote. A section of its own, with its heading, in the page's place for what
+// is no longer on it (data-wp-frame="gone"), which ☰ lists under Dangling and which shows once
+// something in it is gone to; its badge beside its quote while it shows. Where the page has no such
+// place, right after the content
 const gone = document.createElement('section')
 gone.className = 'wp-orphan-comments'
 gone.hidden = true
@@ -163,9 +164,9 @@ function locate(index: ReturnType<typeof textIndex>, data: Record<string, unknow
 }
 
 /**
- * Where a passage that is gone from the page was: right after the text that came before it, else
- * right before the text that came after it (each found again only if long enough to tell apart),
- * else the top of the block it was in. Where on screen, or null when nothing of there is left.
+ * Where a passage on the page that doesn't show (folded) is: right after the text that comes before
+ * it, else right before the text that comes after it (each found again only if long enough to tell
+ * apart), else the top of the block it is in. Where on screen, or null when none of that shows.
  */
 function whereItWas(index: ReturnType<typeof textIndex>, data: Record<string, unknown>): number | null {
   const at = (from: number, to: number, end: boolean) => {
@@ -215,6 +216,9 @@ function collect(): Thread[] {
     })
 }
 
+/** A thread's part in the popover, by its id: what its badge and its quote open (`aria-controls`, which ☰ reads). */
+const partId = (id: string) => `wp-thread-${id}`
+
 /** A thread's chat: born of this plugin, about the comment (src/chat-new.ts), which opens it. */
 const threadChat = (id: string) => api.chat(chatOf(id), { source: 'comments', about: id })
 
@@ -233,22 +237,28 @@ function draw() {
     if (active) highlights.set('wp-comment-active', new HighlightCtor(active))
     else highlights.delete('wp-comment-active')
   }
-  // where each passage gone from the page was, or nowhere left: those go in the list
+  // a passage no longer on the page: in the list after the content; one that doesn't show (folded):
+  // its badge where it is, if any of there shows
+  listGone(threads.filter(t => !t.range))
   const was = new Map<string, number | null>()
   for (const t of threads)
-    if (!t.range?.getClientRects().length) was.set(t.id, t.index ? whereItWas(t.index, t.comment.data) : null)
-  listGone(threads.filter(t => was.has(t.id) && was.get(t.id) == null))
+    if (t.range && !t.range.getClientRects().length) was.set(t.id, t.index ? whereItWas(t.index, t.comment.data) : null)
   const column = main.getBoundingClientRect()
-  // badges of passages gone from the page, by where they were: a second one at a place goes below
+  // badges of passages that don't show, by where they are: a second one at a place goes below
   const detachedAt = new Map<number, number>()
   layer.replaceChildren(
-    ...threads.map(t => {
+    ...threads.flatMap(t => {
+      const rect = t.range?.getClientRects()[0]
+      // its quote in the list after the content, while that shows; else none on the page
+      const row = t.range ? null : gone.querySelector<HTMLElement>(`[data-row="${CSS.escape(t.id)}"]`)
+      if (!rect && (t.range ? was.get(t.id) == null : !row?.checkVisibility())) return []
       const badge = document.createElement('button')
       badge.type = 'button'
       badge.className = 'wp-comment-badge'
       badge.dataset.thread = t.id
       // where its replies show on the page: their anchor in the page's attention (index.ts)
       badge.id = `comment:${t.id}`
+      badge.setAttribute('aria-controls', partId(t.id))
       badge.toggleAttribute('data-agent', lastFromAgent(t))
       // the replies it holds, for the page to find an unread one here (data-wp-holds, see the page)
       badge.dataset.wpHolds = t.messages.flatMap(m => (m.opening ? [] : [m.id])).join(' ')
@@ -257,17 +267,11 @@ function draw() {
       badge.title = unread ? 'the agent replied: unread' : lastFromAgent(t) ? 'the agent replied' : 'comment'
       // the comment and its replies (the chat opens with the comment, once its birth says so)
       badge.textContent = String(t.messages.length + (t.messages[0]?.opening ? 0 : 1))
-      const rect = t.range?.getClientRects()[0]
-      // a passage that is gone from the page: its badge stays where the passage was (at the top, if
-      // nothing of there is left), still open until closed
       let top: number
-      const row = gone.querySelector<HTMLElement>(`[data-row="${CSS.escape(t.id)}"]`)
-      // its row in a folded details: beside that details' summary
-      const beside = row && !row.checkVisibility() ? row.closest('details')?.querySelector(':scope > summary') : row
       if (rect) top = rect.top + scrollY
-      else if (beside) top = beside.getBoundingClientRect().top + scrollY
+      else if (row) top = row.getBoundingClientRect().top + scrollY
       else {
-        const at = Math.round(was.get(t.id) ?? column.top)
+        const at = Math.round(was.get(t.id)!)
         const n = detachedAt.get(at) ?? 0
         detachedAt.set(at, n + 1)
         top = at + n * 30 + scrollY
@@ -276,20 +280,28 @@ function draw() {
       badge.style.top = `${top}px`
       badge.style.left = `${left}px`
       if (!rect) badge.dataset.detached = ''
-      return badge
+      return [badge]
     }),
   )
   if (openThread) placePopover()
 }
 
-/** The list of comments with nowhere on the page left: drawn again only when they change. */
+/** The list of comments whose passage is gone: drawn again only when they change. */
 function listGone(list: Thread[]) {
   const place = root.querySelector('[data-wp-frame="gone"]')
   if (place) {
     if (gone.parentElement !== place) place.append(gone)
   } else if (!gone.isConnected || gone.previousElementSibling !== main) main.after(gone)
   const key = list.map(t => t.id).join(' ')
-  if (key === goneKey) return
+  // the replies each holds, for the page to find an unread one here (data-wp-holds), as a badge does
+  const holds = () => {
+    for (const t of list) {
+      const row = gone.querySelector<HTMLElement>(`[data-row="${CSS.escape(t.id)}"]`)
+      const ids = t.messages.flatMap(m => (m.opening ? [] : [m.id])).join(' ')
+      if (row && row.dataset.wpHolds !== ids) row.dataset.wpHolds = ids
+    }
+  }
+  if (key === goneKey) return holds()
   goneKey = key
   gone.hidden = !list.length
   // built as elements: a quote keeps its whitespace (its style), so none may come from markup
@@ -303,10 +315,12 @@ function listGone(list: Thread[]) {
     const quote = document.createElement('blockquote')
     quote.className = 'wp-thread-quote'
     quote.dataset.row = quote.dataset.thread = t.id
+    quote.setAttribute('aria-controls', partId(t.id))
     quote.textContent = String(t.comment.data.quote ?? '')
     return quote
   })
   gone.replaceChildren(...(list.length ? [title, note, ...quotes] : []))
+  holds()
 }
 
 /** Called after the page re-rendered, and whenever the log changed. */
@@ -349,6 +363,7 @@ function drawParts() {
     if (!part) {
       part = document.createElement('section')
       part.className = 'wp-thread-part'
+      part.id = partId(t.id)
       part.dataset.thread = t.id
       part.hidden = t.id !== openThread
       part.innerHTML = String(
@@ -684,24 +699,33 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
     })
   })
   // The page goes to a thread: to its badge (an unread message no thread drew yet), or to something
-  // in its chat while the thread is closed (an unread message, a question, a link to the chat). What
-  // folds its passage (a closed details, a folded window, another tab) unfolds: the badge and the
-  // thread are over the page, not in the passage, so the passage is told too. Then the thread opens
+  // in its chat while the thread is closed (an unread message, a question, a link to the chat, ☰'s
+  // line). What folds its passage (a closed details, a folded window, another tab) unfolds: the badge
+  // and the thread are over the page, not in the passage, so the passage is told too; a passage that
+  // is gone, its quote in the place after the content, which shows. Then the thread opens
+  let revealing = false
   const opening = (e: Event) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-thread]')?.dataset.thread
     if (!id) return null
     const range = threads.find(t => t.id === id)?.range
     const at = range?.commonAncestorContainer
     const passage = (at instanceof Element ? at : at?.parentElement) as HTMLElement | null | undefined
-    if (passage && !layer.contains(passage) && !popover.contains(passage)) {
-      unhide(passage)
-      for (let d = passage.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true
+    const shows = range ? passage : gone.querySelector<HTMLElement>(`[data-row="${CSS.escape(id)}"]`)
+    if (shows && !layer.contains(shows) && !popover.contains(shows) && !revealing) {
+      revealing = true
+      try {
+        unhide(shows)
+      } finally {
+        revealing = false
+      }
+      for (let d = shows.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true
     }
     if (openThread !== id) openPopover(id)
     else draw()
     return id
   }
   popover.addEventListener('wp-reveal', opening)
+  gone.addEventListener('wp-reveal', opening)
   layer.addEventListener('wp-reveal', e => {
     const id = opening(e)
     // the badges were drawn again: the page goes to the new one

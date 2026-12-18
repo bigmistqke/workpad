@@ -1,6 +1,7 @@
-// A chat whose block is gone from the page (its form rewritten away) is listed after the page's
-// content, in the folded "No longer on this page" (data-wp-frame="gone") with the comment threads
-// whose text is gone, each kind under its own heading; drawn as a chat: what the agent writes in it is unread like any message, and is read
+// A chat whose block is gone from the page (its form rewritten away) is listed under ☰'s Dangling,
+// and kept after the page's content, in "No longer on this page" (data-wp-frame="gone") with the
+// comment threads whose text is gone, each kind under its own heading, which shows only once
+// something in it is gone to; drawn as a chat: what the agent writes in it is unread like any message, and is read
 // there. Its button removes it from the log, as `workpad chat prune` does. The form back, its chat is
 // under it again and the list is empty.
 import { test } from 'node:test'
@@ -32,16 +33,19 @@ test('a chat whose form is gone is listed after the page, unread until read ther
   const place = page.locator('[data-wp-frame="gone"]')
   const listed = page.locator('.wp-chats-gone .wp-chat-gone[data-chat-gone=pick]')
   await listed.waitFor({ state: 'attached' })
-  await place.waitFor({ state: 'visible' })
-  await becomes(() => place.evaluate(d => (d as HTMLDetailsElement).open), false, 'folded')
-  await becomes(() => listed.isVisible(), false, 'folded away')
+  await becomes(() => place.getAttribute('hidden'), 'until-found', 'not on the page')
+  await becomes(() => listed.isVisible(), false)
   await becomes(async () => (await page.locator('.wp-chats-gone-title').textContent())?.trim(), '1 chat')
   await becomes(
     async () => /^No longer on this page\s*1 chat$/.test((await place.locator(':scope > summary').textContent()) ?? ''),
     true,
   )
-  await place.locator(':scope > summary').click()
+  // ☰'s Dangling goes to it: the place shows, unfolded
+  await page.locator('#wp-bar .wp-bar-menu').click()
+  await page.locator('#wp-outline .wp-outline-filter [data-filter=dangling]').click()
+  await page.locator('#wp-outline .wp-outline-line[data-chat=pick] .wp-outline-title').click()
   await listed.waitFor({ state: 'visible' })
+  await becomes(() => place.evaluate(d => (d as HTMLDetailsElement).open), true, 'unfolded')
   await becomes(
     async () => /about pick/.test(await listed.locator('.wp-chat-window[data-chat=pick]').textContent() ?? ''),
     true,
@@ -95,10 +99,9 @@ test('an unread message in a chat whose form is gone is counted, and its remove 
   await becomes(() => pill.getAttribute('aria-label'), 'unread: 1', 'counted though its form is gone')
   await until('a count in the tab title', async () => /^\(/.test(await page.title()) || null)
 
-  // the pill goes to it: in the list after the page, which it unfolds, and lands on the message
+  // the pill goes to it: in the list after the page, which shows, and lands on the message
   const place = page.locator('[data-wp-frame="gone"]')
-  await place.waitFor({ state: 'visible' })
-  await becomes(() => place.evaluate(d => (d as HTMLDetailsElement).open), false, 'folded until gone to')
+  await becomes(() => place.getAttribute('hidden'), 'until-found', 'hidden until gone to')
   await pill.click()
   const listed = page.locator('.wp-chat-gone[data-chat-gone=pick]')
   await listed.waitFor({ state: 'visible' })
@@ -122,7 +125,7 @@ test('an unread message in a chat whose form is gone is counted, and its remove 
   assert.deepEqual(errors, [])
 })
 
-test('a gone chat and a gone comment thread share one folded details: two headings, chats first, both counted', { timeout: 60000 }, async t => {
+test('a gone chat and a gone comment thread share one details: two headings, chats first, both counted; ☰ lists them under Dangling', { timeout: 60000 }, async t => {
   const proj = await project({ pages: { q: '# Q\n\nRewritten: no form here.\n' } })
   const { browser: b, page, errors } = await browser()
   t.after(async () => {
@@ -148,14 +151,15 @@ test('a gone chat and a gone comment thread share one folded details: two headin
       ? true
       : null,
   )
-  await place.waitFor({ state: 'visible' })
   await becomes(() => page.locator('[data-wp-frame="gone"]').count(), 1, 'one details')
-  await becomes(() => place.evaluate(d => (d as HTMLDetailsElement).open), false, 'folded')
-  // ☰ lists the gone chats, and going to one from there unfolds the details
+  await becomes(() => place.isVisible(), false, 'not on the page')
+  // ☰ lists the gone chats and the comment under Dangling, and going to one from there shows the details
   await page.locator('#wp-bar .wp-bar-menu').click()
+  await page.locator('#wp-outline .wp-outline-filter [data-filter=dangling]').click()
   const line = page.locator('#wp-outline .wp-outline-line[data-chat=other]')
   await line.waitFor({ state: 'visible' })
   await becomes(() => page.locator('#wp-outline .wp-outline-line[data-chat=pick]').count(), 1)
+  await becomes(() => page.locator('#wp-outline .wp-outline-line[data-comment][data-dangling]').count(), 1)
   await line.locator('.wp-outline-title').click()
   await until('unfolded', () => place.evaluate(d => (d as HTMLDetailsElement).open || null))
   await page.locator('.wp-chat-gone[data-chat-gone=other]').waitFor({ state: 'visible' })

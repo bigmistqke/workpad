@@ -685,8 +685,8 @@ details:where(:not(.wp-fold))[open] > :last-child {
 }
 
 /* What is no longer on the page, after its content (page/gone.ts): a details on the text's column,
-   folded until opened, shown only while a plugin lists something in it. Its sections in a column,
-   placed by their own `order`; the page's bottom room goes below it */
+   hidden (☰ lists what is in it, under Dangling) until something in it is gone to. Its sections in a
+   column, placed by their own `order`; the page's bottom room goes below it */
 .wp-frame-gone {
   box-sizing: border-box;
   width: calc(100% - 2 * var(--space-2xl) - var(--indent));
@@ -2805,64 +2805,70 @@ a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-t
   font: inherit;
   cursor: pointer;
 }
-.wp-outline-talk:hover .wp-outline-note {
+.wp-outline-talk:hover {
   color: var(--text);
 }
-/* a question's little box, in the number column right before its title: empty while it waits, its
-   row in the text's colour; ticked once decided, the row muted */
-.wp-outline-line > :is(.wp-outline-done, .wp-outline-open) {
+/* a line's icon, in the number column right before its title: a question's box (its row in the
+   text's colour while it waits; ticked once decided, the row muted), a chat's bubble, a comment's
+   bubble with two lines. Muted; in the accent while it needs the reader; dashed when what it was on
+   is gone. A question's own chat: its bubble at the line's end, the same way */
+.wp-outline-line > :is(.wp-outline-done, .wp-outline-open, .wp-outline-icon) {
   grid-column: 1;
   justify-self: end;
   display: inline-flex;
+  color: var(--muted);
 }
-.wp-outline-line > :is(.wp-outline-done, .wp-outline-open) > svg {
-  width: 12px;
-  height: 12px;
+.wp-outline-line > :is(.wp-outline-done, .wp-outline-open, .wp-outline-icon) > svg,
+.wp-outline-talk > svg {
+  width: 14px;
+  height: 14px;
+}
+.wp-outline-line[data-needs] > :is(.wp-outline-done, .wp-outline-open, .wp-outline-icon),
+.wp-outline-talk[data-needs] {
+  color: var(--accent);
+}
+.wp-outline-line[data-dangling] > .wp-outline-icon path:first-child {
+  stroke-dasharray: 2 2;
 }
 .wp-outline-line:has(> .wp-outline-open) {
   color: var(--text);
-}
-/* how many messages a chat holds, all read; a decided question's ✓: muted */
-.wp-outline-note,
-.wp-outline-done {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  color: var(--muted);
-  font-size: var(--ui-tiny);
-  font-variant-numeric: tabular-nums;
 }
 .wp-outline-empty {
   margin: 0;
   padding: var(--space-md) var(--space-xl);
   color: var(--muted);
 }
-/* its foot: All | Questions & chats | Needs you, right-aligned, as the overview's By state | By project */
+/* its foot: All · Forms · Chats · Needs You · Dangling, one padded row across it, no rules between;
+   the one chosen tinted. Needs You's dot while something waits */
 .wp-outline-foot {
   flex: none;
-  display: flex;
-  justify-content: flex-end;
-  padding: var(--space-md) var(--space-xl);
+  padding: var(--space-lg) var(--space-xl);
   border-top: var(--hairline) solid var(--border);
 }
 .wp-outline-filter {
-  display: inline-flex;
-  border: var(--hairline) solid var(--border);
-  border-radius: var(--radius-pill);
-  overflow: hidden;
+  display: flex;
+  gap: var(--space-2xs);
 }
 .wp-outline-filter button {
-  font: inherit;
-  color: var(--muted);
-  background: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
   border: 0;
-  /* square parts: the switch's own outline rounds the ends, a straight rule parts them */
-  border-radius: 0;
-  padding: var(--space-2xs) var(--space-lg);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  white-space: nowrap;
   cursor: pointer;
 }
-.wp-outline-filter button + button {
-  border-left: var(--hairline) solid var(--border);
+.wp-outline-filter button[hidden],
+.wp-outline-dot[hidden],
+.wp-outline-kinds[hidden] {
+  display: none;
 }
 .wp-outline-filter button:hover {
   color: var(--text);
@@ -2870,6 +2876,51 @@ a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-t
 .wp-outline-filter button[aria-pressed='true'] {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) var(--tint-soft), transparent);
+}
+.wp-outline-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+/* Chats' toggles, centred above its lines: one rounded rectangle, a hairline between its two icons
+   (chats, comments); one switched off dimmed */
+.wp-outline-kinds {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: var(--space-lg) var(--space-xl) 0;
+}
+.wp-outline-kinds button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 26px;
+  padding: 0;
+  border: var(--hairline) solid var(--border);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.wp-outline-kinds button:first-child {
+  border-right: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.wp-outline-kinds button + button {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.wp-outline-kinds button:hover > svg {
+  opacity: 1;
+}
+.wp-outline-kinds button[aria-pressed='false'] > svg {
+  opacity: 0.45;
+}
+.wp-outline-kinds svg {
+  width: 15px;
+  height: 15px;
+}
+.wp-outline-kinds:not([hidden]) + .wp-outline-rows {
+  padding-top: var(--space-2xs);
 }
 
 /* a count of what waits, as one soft pill wherever it is shown: the colour at a fifth for its

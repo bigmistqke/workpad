@@ -359,7 +359,7 @@ test('comments on lines of a diff: tinted lines, a drag over two, and where they
   assert.deepEqual(errors, [], 'no console errors')
 })
 
-test('a comment whose passage is gone waits where the passage was, not at the top', { timeout: 60000 }, async t => {
+test('a comment whose passage is gone is not drawn on the page: no badge, listed under Dangling', { timeout: 60000 }, async t => {
   const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
   const before = 'This is the paragraph right before it.'
   const page1 = `# Gone\n\n${filler(30, 'Top')}\n\n${before}\n\nThe passage that will go.\n\n${filler(20, 'End')}\n`
@@ -387,20 +387,21 @@ test('a comment whose passage is gone waits where the passage was, not at the to
   await page.goto(proj.url('g'))
   await until('the attached badge', () => page.$('.wp-comment-badge:not([data-detached])'))
   proj.page('g', page1.replace('The passage that will go.\n\n', ''))
-  await until('the badge, detached', () => page.$('.wp-comment-badge[data-detached]'))
-  const { badge, was } = await page.evaluate(text => {
-    const p = [...document.querySelectorAll('#wp-main p')].find(p => p.textContent === text)!
-    return {
-      badge: parseFloat(document.querySelector<HTMLElement>('.wp-comment-badge')!.style.top),
-      was: p.getBoundingClientRect().top + scrollY,
-    }
-  }, before)
-  assert.ok(Math.abs(badge - was) < 30, `by the paragraph before it (${was}), not at ${badge}`)
+  await until('listed after the content', () => page.$('.wp-orphan-comments:not([hidden]) [data-row]'))
+  // nowhere on the page: no badge where the passage was, nor at the top; the place after the content hidden
+  await becomes(() => page.locator('.wp-comment-badge').count(), 0, 'no badge on the page')
+  await becomes(() => page.locator('[data-wp-frame="gone"]').isVisible(), false)
+  await page.click('#wp-bar .wp-bar-menu')
+  await page.locator('#wp-outline .wp-outline-filter [data-filter=dangling]').click()
+  await becomes(
+    () => page.locator('#wp-outline .wp-outline-line[data-comment][data-dangling] .wp-outline-title').textContent(),
+    '“passage that will go”',
+  )
   assert.deepEqual(errors, [])
 })
 
 test(
-  'a comment with nothing of where it was left is listed after the page, folded, its badge beside its quote',
+  'a comment whose passage is gone opens from ☰ in the place after the page, its badge beside its quote',
   { timeout: 60000 },
   async t => {
     const filler = (n: number, word: string) => Array.from({ length: n }, (_, i) => `${word} ${i}.`).join('\n\n')
@@ -433,31 +434,32 @@ test(
     // the page written anew: the passage, what was around it and its block all gone
     proj.page('r', '# Rewritten\n\nAll new.\n')
     await until('the list', () => page.$('.wp-orphan-comments:not([hidden]) [data-row]'))
-    // in the folded "No longer on this page" after the content, its one heading named in the summary,
-    // the badge beside that summary while it is folded
     const place = page.locator('[data-wp-frame="gone"]')
-    await place.waitFor({ state: 'visible' })
-    const folded = await page.evaluate(() => {
+    await becomes(() => place.getAttribute('hidden'), 'until-found', 'hidden until gone to')
+    await becomes(() => page.locator('.wp-comment-badge').count(), 0, 'no badge on the page')
+    // its one heading named in the summary
+    const summary = await page.evaluate(() => {
       const details = document.querySelector<HTMLDetailsElement>('[data-wp-frame="gone"]')!
-      const summary = details.querySelector(':scope > summary')!
-      const badge = document.querySelector<HTMLElement>('.wp-comment-badge')!
       return {
-        open: details.open,
-        summary: summary.textContent!.trim(),
+        summary: details.querySelector(':scope > summary')!.textContent!.trim(),
         headings: [...details.querySelectorAll('h2, h3')].map(h => h.textContent!.trim()),
-        beside: Math.abs(parseFloat(badge.style.top) - (summary.getBoundingClientRect().top + scrollY)),
       }
     })
-    assert.equal(folded.open, false, 'folded')
-    assert.deepEqual(folded.headings, ['1 comment thread'], 'one heading: no chat is gone')
-    assert.match(folded.summary, /^No longer on this page\s*1 comment thread$/)
-    assert.ok(folded.beside < 2, `its badge beside the summary while folded (${folded.beside}px off)`)
-    await place.locator(':scope > summary').click()
+    assert.deepEqual(summary.headings, ['1 comment thread'], 'one heading: no chat is gone')
+    assert.match(summary.summary, /^No longer on this page\s*1 comment thread$/)
+
+    // ☰'s line goes to it: the place shows, unfolded, the thread open, the badge beside its quote
+    await page.click('#wp-bar .wp-bar-menu')
+    await page.locator('#wp-outline .wp-outline-filter [data-filter=dangling]').click()
+    await page.locator('#wp-outline .wp-outline-line[data-comment][data-dangling] .wp-outline-title').click()
+    await page.waitForSelector('.wp-thread:not(.wp-comment-new):not([hidden])')
+    await becomes(() => place.isVisible(), true, 'the place shows')
+    await becomes(() => place.evaluate(d => (d as HTMLDetailsElement).open), true, 'unfolded')
     await until('the badge beside its quote', () =>
       page.evaluate(() => {
         const row = document.querySelector<HTMLElement>('.wp-orphan-comments [data-row]')!
-        const badge = document.querySelector<HTMLElement>('.wp-comment-badge')!
-        return Math.abs(parseFloat(badge.style.top) - (row.getBoundingClientRect().top + scrollY)) < 2 || null
+        const badge = document.querySelector<HTMLElement>('.wp-comment-badge')
+        return (!!badge && Math.abs(parseFloat(badge.style.top) - (row.getBoundingClientRect().top + scrollY)) < 2) || null
       }),
     )
     const got = await page.evaluate(() => {
@@ -472,9 +474,16 @@ test(
     assert.equal(got.note, 'The text it was on is no longer on this page.')
     assert.equal(got.quote, 'with all of its section')
     assert.ok(got.afterContent, 'after the page’s content')
-    // its quote opens the thread, as its badge does
+    // its quote closes the thread and opens it again, as its badge does
     await page.click('.wp-orphan-comments [data-row]')
-    await page.waitForSelector('.wp-thread:not([hidden])')
+    await page.waitForSelector('.wp-thread:not(.wp-comment-new)', { state: 'hidden' })
+    await page.click('.wp-orphan-comments [data-row]')
+    await page.waitForSelector('.wp-thread:not(.wp-comment-new):not([hidden])')
+    // folded by the reader: off the page again, and its badge with it
+    await page.keyboard.press('Escape')
+    await place.locator(':scope > summary').click()
+    await becomes(() => place.isVisible(), false, 'folded: hidden again')
+    await becomes(() => page.locator('.wp-comment-badge').count(), 0, 'no badge once hidden')
     assert.deepEqual(errors, [])
   },
 )

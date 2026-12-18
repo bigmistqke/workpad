@@ -1,6 +1,6 @@
 // The page's bar at the bottom right: what waits, side by side (open questions, unread), then ☰.
 // ☰ opens the page's table of contents (its numbered headings, their questions, each one's chats,
-// the page's chat last), filtered by All | Questions & chats | Needs you at its foot, remembered. A
+// the page's chat last), filtered by All · Forms · Chats · Needs You at its foot, remembered. A
 // line takes the reader there: the panel closes, the page goes to the question, the chat open in
 // place with what is new marked.
 // Docking is on request, one chat at a time: ↘ lifts a chat into the panel above the bar, its place
@@ -36,16 +36,16 @@ const PAGE =
   `## Chat bars\n\n:::form{name=naming}\n**Name or icon?**\n\n:radio[Name]{name=pick} :radio[Icon]{name=pick}\n:::\n\n${filler(6)}` +
   `## Small fixes\n\n${filler(4)}`
 
-/** The lines of ☰ as they read: a heading by its number and text, a line by its kind, its title and what its end says. */
+/** The lines of ☰ as they read: a heading by its number and text, a line by its kind, its title, its own chat's bubble (`💬`, `*` while unread) and its box. */
 const rows = (page: Page) =>
   page.$$eval('#wp-outline .wp-outline-line', els =>
     els.map(el => {
       const line = el as HTMLElement
       const title = el.querySelector('.wp-outline-title')!.textContent!.trim()
       if (line.dataset.kind === 'heading') return `${el.querySelector('.wp-outline-no')!.textContent} ${title}`
-      const pills = [...el.querySelectorAll('.wp-count-pill')].map(p => p.textContent!.trim() || 'pill')
-      const note = el.querySelector('.wp-outline-note')?.textContent!.trim()
-      return `  ${line.dataset.kind} ${title}${pills.length ? ` [${pills.join(' ')}]` : ''}${note ? ` (${note})` : ''}${el.querySelector('.wp-outline-done') ? ' ✓' : ''}${el.querySelector('.wp-outline-open') ? ' ☐' : ''}`
+      const talk = el.querySelector('.wp-outline-talk')
+      const own = talk ? ` 💬${talk.hasAttribute('data-needs') ? '*' : ''}` : ''
+      return `  ${line.dataset.kind} ${title}${own}${line.hasAttribute('data-needs') ? ' *' : ''}${el.querySelector('.wp-outline-done') ? ' ✓' : ''}${el.querySelector('.wp-outline-open') ? ' ☐' : ''}`
     }),
   )
 
@@ -130,7 +130,7 @@ test(
 )
 
 test(
-  "☰: the contents, Needs you and All, remembered; a question's chat count goes to the chat open in place",
+  "☰: the contents, Needs You and All, remembered; a question's chat bubble goes to the chat open in place",
   { timeout: 60000 },
   async t => {
     const { proj, page, errors } = await setUp(t)
@@ -156,31 +156,31 @@ test(
     await panel.waitFor({ state: 'visible' })
     await becomes(() => rows(page), [
       '1 The strategy',
-      // its own chat's unread on the question's line, not a line of its own
-      '  form Which strategy? [2] ☐',
+      // its own chat on the question's line, not a line of its own: a bubble, unread
+      '  form Which strategy? 💬* * ☐',
       '2 Chat bars',
-      '  form Name or icon? ☐',
-      '  chat Questions or remarks about this page [1]',
+      '  form Name or icon? * ☐',
+      '  chat Questions or remarks about this page *',
     ])
-    await becomes(panel.locator('.wp-outline-filter [aria-pressed=true]'), 'Needs you')
-    // the filter at the foot, right-aligned
+    await becomes(panel.locator('.wp-outline-filter [aria-pressed=true]'), 'Needs You')
+    // the filter across the foot, one padded row
     const foot = await page.evaluate(() => {
       const p = document.getElementById('wp-outline')!.getBoundingClientRect()
       const f = document.querySelector('.wp-outline-filter')!.getBoundingClientRect()
-      return { right: p.right - f.right, bottom: p.bottom - f.bottom }
+      return { left: f.left - p.left, right: p.right - f.right, bottom: p.bottom - f.bottom }
     })
-    assert.ok(foot.right < 30 && foot.bottom < 30, 'bottom right of the panel')
+    assert.ok(foot.left < 30 && foot.right < 30 && foot.bottom < 30, `across the panel's foot (${JSON.stringify(foot)})`)
     await shoot(page, 'outline-needs-you')
 
     await panel.locator('.wp-outline-filter [data-filter=all]').click()
     await becomes(() => rows(page), [
       '1 The strategy',
-      '  form Which strategy? [2] ☐',
+      '  form Which strategy? 💬* * ☐',
       '  form Serif titles? ✓',
       '2 Chat bars',
-      '  form Name or icon? ☐',
+      '  form Name or icon? * ☐',
       '3 Small fixes',
-      '  chat Questions or remarks about this page [1]',
+      '  chat Questions or remarks about this page *',
     ])
     await shoot(page, 'outline-all')
     // remembered
@@ -194,7 +194,7 @@ test(
     await page.mouse.click(300, 300)
     await becomes(() => panel.isHidden(), true, 'a click outside closes it')
 
-    // a question's chat count: the panel closes, the page at the question, its chat open there,
+    // a question's chat bubble: the panel closes, the page at the question, its chat open there,
     // its new marked
     await page.evaluate(() => scrollTo(0, document.body.scrollHeight))
     await menu.click()
