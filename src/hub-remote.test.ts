@@ -129,7 +129,7 @@ test("the other machine's projects are in the index, under the entry, their link
 })
 
 test('the overview lists them, says the board is up, and links to its pages there', async () => {
-  const page = await until(overview, html => html.includes('mini · up'))
+  const page = await until(overview, html => html.includes('mini: up'))
   assert.ok(page.includes(`href="http://localhost:${port}/rg/develop/plan"`))
   assert.ok(page.includes(`data-wp-base="/mini/rg/develop"`))
   assert.ok(page.includes(`href="http://localhost:${port}/"`))
@@ -179,7 +179,7 @@ test("while it can't be reached, the overview keeps its last index, marked, and 
   const [p] = await until(index, x => x[0]?.unreachable?.includes('no workpad server runs on mini') ?? false)
   assert.equal(p!.pages[0]!.title, 'Plan, again')
   const page = await overview()
-  assert.ok(page.includes('mini · can’t reach'))
+  assert.ok(page.includes('mini: can’t reach'))
   assert.match(page, /data-wp-unreachable title="can&#39;t reach it now: no workpad server runs on mini|data-wp-unreachable title="can't reach it now: no workpad server runs on mini/)
   // back: up again, the mark gone
   ssh.record({ port: (remote.address() as AddressInfo).port, pid: 1, version: '0.28.0' })

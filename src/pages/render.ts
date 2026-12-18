@@ -623,7 +623,7 @@ function emptyColumn(projects: BoardProject[]) {
  */
 /**
  * How each ssh remote's board stands, in the overview's top bar: its name, a link to its overview at
- * the tunnel's port, and its state, with ssh's error on hover when it can't be reached. Its
+ * the tunnel's port, and its state as the dot's colour, said on hover (with ssh's error when it can't be reached). Its
  * projects are on the board as any project's, under `/<entry>/…` (`in:mini`).
  */
 const REMOTE_SAID = { connecting: 'connecting', up: 'up', down: 'can’t reach' } as const
@@ -632,8 +632,8 @@ function remoteStates(remotes: RemoteState[]) {
   return html`<span class="wp-board-remotes">
     ${remotes.filter(r => !r.local).map(
       r =>
-        html`<a class="wp-board-remote" href="${r.url}/" data-state="${r.state}" title="${r.error ? `${r.name}: ${r.error}` : `${r.name} at ${r.url}`}"
-          ><span class="wp-board-remote-dot"></span>${r.name} · ${REMOTE_SAID[r.state]}</a
+        html`<a class="wp-board-remote" href="${r.url}/" data-state="${r.state}" title="${r.name}: ${REMOTE_SAID[r.state]}${r.error ? ` (${r.error})` : ` at ${r.url}`}"
+          ><span class="wp-board-remote-dot"></span>${r.name}</a
         >`,
     )}
   </span>`
