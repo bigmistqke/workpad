@@ -1,5 +1,5 @@
 /**
- * Reads a diff fence line by line into what each line is, for showing it to a reader.
+ * Reads a diff fence into lines, for showing it to a reader.
  *
  * What each line of a diff fence is, for showing it to a reader rather than a tool: added, removed,
  * unchanged, a gap between hunks, a file's name, or a header line nobody needs to read (`diff --git`,

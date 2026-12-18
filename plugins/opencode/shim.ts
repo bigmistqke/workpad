@@ -1,5 +1,5 @@
 /**
- * The plugin `workpad opencode install` writes for opencode to load, which runs the project's workpad.
+ * The plugin opencode loads to connect to workpad.
  *
  * The opencode plugin that `workpad opencode install` writes to the project's
  * `.opencode/plugins/workpad.js`. opencode loads it into its own process (under Bun), so it

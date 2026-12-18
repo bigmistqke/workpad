@@ -1,5 +1,5 @@
 /**
- * The dock's buttons, offered on every window that can be docked.
+ * The dock plugin's buttons on windows.
  *
  * The dock's buttons (the browser's side: client.ts), rendered once on every page as window buttons,
  * in the dock's element of the `overlay` slot (index.ts): the page copies each into the bar of every

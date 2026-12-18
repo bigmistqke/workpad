@@ -1,5 +1,5 @@
 /**
- * Lists the built-in plugins every project has before its config's own.
+ * Lists the built-in plugins every project has.
  *
  * The built-in plugins: what every project has, before its config's `plugins` (which add to them,
  * and replace one of the same name: `code({ themes })` for the default `code`). The terminal and the

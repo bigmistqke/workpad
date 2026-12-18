@@ -1,5 +1,5 @@
 /**
- * Runs browser test files from a pool of lanes, the slowest first, so no long file ends the run alone.
+ * Runs browser test files in parallel from a pool.
  *
  * Runs browser test files from a pool of their own, the slowest first, so a long file never starts
  * last and sets the run's length by itself. The files are dealt to WORKPAD_TEST_CONCURRENCY lanes

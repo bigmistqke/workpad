@@ -1,5 +1,5 @@
 /**
- * The terminal drawer in the browser: shows a session in xterm and sends keystrokes and size back.
+ * The terminal drawer in the browser.
  *
  * The terminal drawer at the bottom of every page (for a browser with the project's token; see
  * server.ts). The server writes its markup and sets its open state before the first render, so

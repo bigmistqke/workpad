@@ -1,5 +1,5 @@
 /**
- * Renders a page on the server: markdown, repository files and folders, inside the page's frame.
+ * Renders a page on the server, inside the page's frame.
  *
  * A page on the server: a stored page → the HTML the reader sees. Markdown goes through remark with
  * directives and fences handed to the plugins' blocks (markdown.ts); repository files show as highlighted

@@ -1,5 +1,5 @@
 /**
- * Keeps which port is whose on this machine, so each server takes only its own or a free one.
+ * Keeps which port is whose on this machine.
  *
  * Which port is whose, on this machine. A port belongs to the first server that took it: a project's
  * own server (its owner is the project's .workpad folder) or the shared server (its state folder).

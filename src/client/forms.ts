@@ -1,5 +1,5 @@
 /**
- * Named forms in the browser: workpad's one interaction primitive, a submit appends an event.
+ * Named forms in the browser: workpad's one interaction primitive.
  *
  * Named forms: workpad's one interaction primitive, in the browser. A `<form name>` without an
  * `action` (one with an action submits normally) is a question; submitting it appends an event

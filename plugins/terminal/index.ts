@@ -1,5 +1,5 @@
 /**
- * The terminal plugin: a drawer at the bottom of every page, a session per tab.
+ * The terminal plugin: terminal sessions in a drawer on every page.
  *
  * The terminal drawer, as a workpad plugin: a terminal at the bottom of every page, with tabs, each
  * a session that outlives the browser tab and the page server. In a config:

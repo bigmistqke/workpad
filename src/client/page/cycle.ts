@@ -1,5 +1,5 @@
 /**
- * A pill in the page's bar for one kind of waiting thing, which steps through them on a click.
+ * A pill in the page's bar for one kind of waiting thing.
  *
  * A pill in the page's bar at the bottom right (bar.ts) for one kind of thing that waits (open
  * questions, unread, not received, new): its icon (or, without one, its name) and how many there

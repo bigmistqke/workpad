@@ -1,5 +1,5 @@
 /**
- * The dock in the browser: lifts one window out of the page to the bottom right, where it stays.
+ * The dock in the browser: keeps a window the reader lifted out of the page in view.
  *
  * The dock (index.ts), in the browser: one window the reader lifted out of the page to the bottom
  * right, above the page's bar, where it stays while the page scrolls: to keep talking while reading

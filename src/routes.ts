@@ -1,5 +1,5 @@
 /**
- * Runs plugins' routes: a web Request in, a Response out, with the helpers routes are written with.
+ * Runs plugins' routes, and the helpers routes are written with.
  *
  * Plugins' routes as the server runs them: each a function that takes a web Request and returns a
  * Response, like `fetch` turned around (PluginRoute in define.ts), mounted at /api/<plugin>/… by

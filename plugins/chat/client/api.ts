@@ -1,4 +1,4 @@
-/** Holds the page's client api for the chat's browser modules, set when the first island mounts. */
+/** Holds the page's client api for the chat's browser modules. */
 
 import type { ClientApi } from '@bigmistqke/workpad'
 

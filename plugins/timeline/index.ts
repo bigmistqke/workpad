@@ -1,5 +1,5 @@
 /**
- * The timeline block: steps in order down a line, a dot per step, with room for full sentences.
+ * The timeline block: steps in order down a line.
  *
  * Timeline: steps in order down a line, a dot per step, each with room for full sentences: what was
  * done and what it showed. Its items are its steps (`:::item[Title]`), or the items of a markdown

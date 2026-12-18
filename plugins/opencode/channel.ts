@@ -1,5 +1,5 @@
 /**
- * The channel of an opencode process: follows its sessions and brings the reader's answers into them.
+ * The channel of an opencode process, bringing the reader's answers into its sessions.
  *
  * The channel of an opencode process, `workpad opencode channel`: the plugin opencode loads
  * (shim.ts) starts it, and tells it on its standard input which sessions to follow, one JSON line

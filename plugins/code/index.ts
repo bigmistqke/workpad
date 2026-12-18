@@ -1,4 +1,4 @@
-/** The code plugin: syntax highlighting of code blocks on the server, and the reading view of a diff. */
+/** The code plugin: syntax highlighting of code blocks, and a reading view of diffs. */
 
 import fs from 'node:fs'
 import { definePlugin, type Plugin } from '@bigmistqke/workpad'

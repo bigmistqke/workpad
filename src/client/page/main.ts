@@ -1,5 +1,5 @@
 /**
- * The page in the browser: mounts blocks' islands, patches the page in place, shows what waits.
+ * The page in the browser: mounts blocks' islands and patches the page in place.
  *
  * The page in the browser: mounts blocks' islands, patches the page in place when it changes, and
  * shows what an agent waits for on the page's named forms (the core sends them and marks their

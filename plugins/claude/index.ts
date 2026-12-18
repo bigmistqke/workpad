@@ -1,5 +1,5 @@
 /**
- * The Claude Code plugin: subscribes a session to its pages, pushes answers to it, continues a turn.
+ * The Claude Code plugin: connects a Claude Code session to its workpad pages.
  *
  * Claude Code, as a workpad plugin: an agent session is subscribed to the pages it makes, a
  * channel pushes the reader's answers on them into it (channel.ts), and a turn that ends with

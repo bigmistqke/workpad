@@ -1,5 +1,5 @@
 /**
- * The server of one project as a request handler, made by `createServer(project)`.
+ * The server of one project, as a request handler.
  *
  * The server of one project, as a request handler: `createServer(project)` gives one, and
  * `start` in serve.ts makes it listen on a port. Nothing happens on import, and a server's state

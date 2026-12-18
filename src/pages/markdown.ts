@@ -1,5 +1,5 @@
 /**
- * Markdown → HTML, with directives and fences handed to blocks.
+ * Markdown to HTML, with directives and fences handed to blocks.
  *
  * A block with a component becomes an island:
  *   <div class="wp-island" data-wp-island="3">fallback html</div>

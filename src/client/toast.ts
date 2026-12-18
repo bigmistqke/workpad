@@ -1,5 +1,5 @@
 /**
- * Toasts: short labels at the bottom left that say what is going on and take the reader there.
+ * Toasts: short labels that say what is going on and take the reader there.
  *
  * Toasts (api.toast): short labels, stacked one above the other at the bottom left of the window
  * (fixed, the newest at the bottom, beside a docked window or ☰'s panel when they fit there and

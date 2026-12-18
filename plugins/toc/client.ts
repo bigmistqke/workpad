@@ -1,5 +1,5 @@
 /**
- * The table of contents in the browser: built from the page's headings and kept up to date.
+ * The table of contents plugin's browser side.
  *
  * The table of contents (index.ts): built from the page's ## to ###### headings, again after each
  * update; the section being read is the last heading above the top of the view; a section is

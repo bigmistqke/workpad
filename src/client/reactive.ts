@@ -1,5 +1,5 @@
 /**
- * The api's changing values: a function for what it is now, and `.on` to hear each change.
+ * The api's changing values, readable and observable.
  *
  * The api's changing values (Reactive in define.ts): a function for what it is now, `.on` to hear
  * each change. Whoever owns the value calls `notify()` after it changed.

@@ -1,5 +1,5 @@
 /**
- * A chat's messages scrolling: where they stay, the pill to the newest, the page following them.
+ * How a chat's messages scroll in the browser.
  *
  * A chat's messages scrolling: where they stay, the pill to the newest, the page following a new message.
  */

@@ -1,5 +1,5 @@
 /**
- * The overview's list of chats across pages, a row each, the latest active first.
+ * The overview's list of chats across pages.
  *
  * The overview's chats: the chats with messages across its pages (src/conversations.ts), a column
  * of the board beside its pages, a row each, the latest active first. A row says its page, when its

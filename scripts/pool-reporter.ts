@@ -1,5 +1,5 @@
 /**
- * A node:test reporter that writes one JSON line per test file for the browser pool.
+ * A test reporter for the browser pool.
  *
  * A node:test reporter for scripts/browser-pool.ts, whose node --test runs several test files one
  * after the other in one process (--test-isolation=none). As each file's tests end it writes one

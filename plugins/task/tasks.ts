@@ -1,5 +1,5 @@
 /**
- * A task list's steps in the log: the plan, the ticks, and the list as it is read.
+ * A task list's steps in the log, and the list as it is read.
  *
  * A task list's steps, in the log: its plan is a `task:plan` event on its page, `{ id, title,
  * description, steps }`, the steps as data (PlanData). Each step ticked is a `task:tick` event

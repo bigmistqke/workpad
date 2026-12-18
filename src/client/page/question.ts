@@ -1,5 +1,5 @@
 /**
- * Names the question a form asks in a line, for the outline, cards and the form's chat.
+ * Names the question a form asks, in a line.
  *
  * The question a form asks, as the page names it in a line (☰, a finished question's card) and as a
  * form's own chat names itself (plugins/chat). A module of its own, holding nothing: a plugin's

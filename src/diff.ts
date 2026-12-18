@@ -1,5 +1,5 @@
 /**
- * A unified diff of two texts, for `--dry-run`: what a command would change, without writing it.
+ * A unified diff of two texts, for dry runs.
  */
 
 type Op = { op: ' ' | '-' | '+'; line: string }

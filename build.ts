@@ -1,5 +1,5 @@
 /**
- * Builds the JavaScript the package ships into dist/ (engine, browser runtime, plugin clients).
+ * Builds what the package ships as JavaScript.
  *
  * Builds what the package ships as JavaScript, into dist/:
  *

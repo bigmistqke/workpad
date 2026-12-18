@@ -1,5 +1,5 @@
 /**
- * Finds the projects one shared server serves, from the machine config's include and exclude globs.
+ * Finds the projects one shared server serves, from the machine config.
  *
  * The machine's entries: the projects one shared server serves, found from include and exclude globs
  * in the machine config (`config.json` in the machine folder, see machineDir).

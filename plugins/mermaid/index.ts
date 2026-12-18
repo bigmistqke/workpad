@@ -1,4 +1,4 @@
-/** The mermaid block: renders mermaid diagrams to SVG on the server, following the page's theme. */
+/** The mermaid block: renders diagrams on the server. */
 
 import fs from 'node:fs'
 import { definePlugin, type Plugin } from '@bigmistqke/workpad'

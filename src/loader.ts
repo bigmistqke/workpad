@@ -1,5 +1,5 @@
 /**
- * The project's config: its plugins, its stylesheet and whether it serves the repository's files.
+ * The project's config and what is made of it.
  *
  * Node loads it (see load.ts), so it can be TypeScript and import plugins from the project's own
  * node_modules. What the loader makes of it: the plugins (the built-in ones, then the config's), and

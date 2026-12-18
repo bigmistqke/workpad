@@ -1,5 +1,5 @@
 /**
- * The tabs block: items in one pane, shown one at a time through tabs in the header.
+ * The tabs block: items shown one at a time through tabs.
  *
  * Tabs: one pane, its items as tabs in the header, one showing at a time: an A/B, versions of a
  * design, the parts of an answer. In a window (src/pages/window.ts), so it fills the browser window

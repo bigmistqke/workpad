@@ -1,5 +1,5 @@
 /**
- * Hooks that let Node load a project's TypeScript config and resolve `@bigmistqke/workpad` here.
+ * Hooks that let Node load a project's config and resolve workpad's own imports.
  *
  * Loading a project's config with Node itself: Node runs the TypeScript of `config.ts`, and these
  * hooks do the two things it cannot do alone.

@@ -1,5 +1,5 @@
 /**
- * The window block: content in a frame with a header, a fill-the-browser button and an open button.
+ * The window block: content in a frame with a header.
  *
  * Windows (src/pages/window.ts): a header with a label, a button that fills the browser window, and
  * one that opens what it shows on its own. `:::window[label] … :::` puts any markdown in one (a

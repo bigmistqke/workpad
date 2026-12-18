@@ -1,5 +1,5 @@
 /**
- * The chat plugin: a chat between the reader and the agent, as a block and under every form.
+ * The chat plugin: a conversation between the reader and the agent on a page.
  *
  * :::chat{name=…} — a chat between the reader and the agent, anywhere on a page; and the chat under
  * every form, which the form plugin places with the form's name. See README.md.

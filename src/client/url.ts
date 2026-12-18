@@ -1,5 +1,5 @@
 /**
- * Reads and writes how a page is viewed (docks, folds, sorts) in its address's query.
+ * Reads and writes how a page is viewed in its address's query.
  *
  * How a page is viewed is in its address's query (DESIGN.md): what is docked (`dock`), the windows'
  * folds (`fold`), the overview's sort (`sort`). Read and written here, part by part, so a part this

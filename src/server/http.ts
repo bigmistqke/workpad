@@ -1,5 +1,5 @@
 /**
- * Answers requests over HTTP: pages, the browser's files, the API, plugin routes and upgrades.
+ * Answers requests over HTTP: pages, the browser's files, the API and plugin routes.
  *
  * The server over HTTP: a request answered (a page, the browser's files, the API and the plugins'
  * routes, the token's cookie), what a page id resolves to, the page as served with what the plugins

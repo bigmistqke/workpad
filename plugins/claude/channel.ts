@@ -1,5 +1,5 @@
 /**
- * Workpad as a Claude Code channel: pushes the reader's answers into the session, so it needs no wait.
+ * Workpad as a Claude Code channel, so answers reach the session without a wait.
  *
  * Workpad as a Claude Code channel: an MCP server (stdio) that Claude Code starts with each
  * session, `workpad claude channel`. It pushes the reader's answers on the session's own

@@ -1,5 +1,5 @@
 /**
- * Runs `workpad -C <host>:<path> <command>` on another machine's board over ssh.
+ * Runs a command on another machine's board over ssh.
  *
  * `workpad -C <host>:<path> <command> …` (or WORKPAD_PROJECT=<host>:<path>): the command runs on
  * another machine's board, by that machine's own workpad over ssh. Nothing of the project is looked

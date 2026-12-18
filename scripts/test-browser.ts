@@ -1,5 +1,5 @@
 /**
- * `npm run test:browser`: runs the browser test files, the slowest first and several at a time.
+ * `npm run test:browser`: runs the browser tests.
  *
  * `npm run test:browser`: every browser test file (test/browser/*.test.ts), or the files given,
  * the slowest first and several at a time (scripts/browser-pool.ts). Other arguments, those that

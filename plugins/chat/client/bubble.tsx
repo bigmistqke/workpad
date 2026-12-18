@@ -1,4 +1,4 @@
-/** Draws one chat message: the reader's as markdown, the agent's as a small page. */
+/** Draws one chat message. */
 
 import { createEffect, createMemo, Loading } from 'solid-js'
 import { useWorkpad } from '@bigmistqke/workpad/solid'

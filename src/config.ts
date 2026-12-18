@@ -1,5 +1,5 @@
 /**
- * The project, its files, and page ids: where `.workpad/` is and what lives in it.
+ * The project, its files, and page ids.
  *
  * The project, its files, and page ids.
  *

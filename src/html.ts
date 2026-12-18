@@ -1,5 +1,5 @@
 /**
- * The `html` template tag: HTML from a template literal, escaped by default.
+ * HTML from a template literal, escaped by default.
  *
  * HTML from a template literal, escaped by default:
  *

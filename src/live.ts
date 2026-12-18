@@ -1,5 +1,5 @@
 /**
- * The pages' live channel, GET /api/wp/live: a WebSocket per tab that follows its page.
+ * The pages' live channel: a WebSocket per tab that follows its page.
  *
  * The pages' live channel, GET /api/wp/live, a route of the core's own plugin (core.ts): a
  * WebSocket per tab, each message `{ event, data }`. The tab follows its page (`ctx.follow`), which

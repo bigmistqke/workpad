@@ -1,5 +1,5 @@
 /**
- * The opencode plugin: subscribes a session to its pages and brings the reader's answers into it.
+ * The opencode plugin: connects an opencode session to its workpad pages.
  *
  * opencode, as a workpad plugin: an agent session is subscribed to the pages it makes,
  * the reader's answers on them are brought into it, and a turn that ends with something left on

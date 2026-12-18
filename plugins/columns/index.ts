@@ -1,5 +1,5 @@
 /**
- * The columns block: a row of windows side by side, a column per item, as a kanban board's.
+ * The columns block: windows side by side, a column per item.
  *
  * Columns: a row of windows side by side, a column per item, as a kanban board's: the row scrolls
  * sideways when wider than the page; with a `height`, the row is that box and each column scrolls

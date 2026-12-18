@@ -1,5 +1,5 @@
 /**
- * A drag that carries files over the chat: its overlay, and the drop.
+ * Handles files dragged and dropped onto a chat.
  */
 import { filesOf } from './composer'
 

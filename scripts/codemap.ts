@@ -1,4 +1,4 @@
-/** Generates CODEMAP.md from the one-line JSDoc header at the top of every source file; `--check` fails when a header is missing or the map is stale. */
+/** Generates CODEMAP.md from the one-line header at the top of every source file. */
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'

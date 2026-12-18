@@ -1,5 +1,5 @@
 /**
- * The command line, callable: `run(args, io)` runs one command and returns its exit code.
+ * The command line, callable from code and tests.
  *
  * The command line, callable: `run(args, io)` runs one command as `workpad <args>` would, and
  * returns its exit code. bin/workpad.ts is the process around it; a test calls it in-process for a

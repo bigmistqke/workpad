@@ -1,5 +1,5 @@
 /**
- * The page's table of contents panel, opened from the bar, with its questions and chats.
+ * The page's table of contents panel.
  *
  * ☰ in the page's bar (bar.ts) opens the page's table of contents above it, numbered as the page is
  * (base.css counts the page's own headings): a line per `##` and `###`, its number (2, 2.1) in a

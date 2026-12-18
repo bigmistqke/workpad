@@ -1,5 +1,5 @@
 /**
- * The form block: a named form whose body is markdown with inputs written inline.
+ * The form block: a named form whose body is markdown.
  *
  * :::form{name=…} — a named form whose body is ordinary markdown, with inputs written inline anywhere in
  * it: `:radio[This **week**]{name=when}`, `:checkbox[…]`, `:text[…]`, `:button[Send]` and so on. See

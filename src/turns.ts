@@ -1,5 +1,5 @@
 /**
- * When an agent session's turn last ended, one file per session: `.workpad/turns/<session>`.
+ * When an agent session's turn last ended.
  *
  * A coding agent's harness gives the session what a channel pushes (the pong of `workpad agent
  * ping`, an answer) only once its turn ends, so `workpad agent ping --wait`, run in the background

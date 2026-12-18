@@ -1,5 +1,5 @@
 /**
- * A chat without a screen: its messages, unread ones, and sending, for plugins that draw their own.
+ * A chat without a screen, for plugins that draw their own.
  *
  * A chat, headless (Api.chat): its messages, what of them is unread, where the reader's latest went,
  * and sending, for a plugin that draws a chat of its own, and for the chat block itself

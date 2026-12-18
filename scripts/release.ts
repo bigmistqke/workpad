@@ -1,5 +1,5 @@
 /**
- * `npm run release`: releases the version at the top of CHANGELOG.md to npm and GitHub.
+ * `npm run release`: publishes the release the changelog describes.
  *
  * `npm run release`, after the checks, the unit tests, a build and the browser tests: releases the version at the top of CHANGELOG.md.
  * The changelog leads: its first `## x.y.z` section is the version to release and its notes, so a

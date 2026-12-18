@@ -1,5 +1,5 @@
 /**
- * How many of a chat's messages the reader hasn't read, and the line above the first.
+ * Tracks which of a chat's messages the reader hasn't read.
  */
 import { createEffect, createMemo, createSignal } from 'solid-js'
 import { useWorkpad } from '@bigmistqke/workpad/solid'

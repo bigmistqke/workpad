@@ -1,5 +1,5 @@
 /**
- * The iframe block: another page, a URL or an HTML file, shown in a frame inside this one.
+ * The iframe block: another page or an HTML file shown in a frame inside this one.
  *
  * Another page inside this one: a URL (a dev server, a deployed site) or an HTML file next to the
  * pages (`demo.html` in .workpad/pages/ is served as it is), in a frame that can be made taller

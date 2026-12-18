@@ -1,5 +1,5 @@
 /**
- * Says when a chat's messages were written: a time of day per message and a divider per new day.
+ * Says when a chat's messages were written, as the chat shows it.
  *
  * When a chat's messages were written, as the chat says it: each message its time of day (`09:14`),
  * and a divider where a new day starts, named as short as it can be: Today, Yesterday, the weekday

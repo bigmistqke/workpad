@@ -1,5 +1,5 @@
 /**
- * What the coding agents' plugins share: how an agent runs workpad, and what is left on its pages.
+ * What the coding agents' plugins share.
  *
  * What the plugins of coding agents (claude, opencode) share: how the agent runs workpad,
  * what their channels push into a session (the pong for `workpad agent ping`, an answer in one line),

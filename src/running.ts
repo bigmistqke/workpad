@@ -1,5 +1,5 @@
 /**
- * Finds a project's running server from `.workpad/server.json` and checks it is the right one.
+ * Finds a project's running server and checks it is the right one.
  *
  * Finding a project's running server: where .workpad/server.json says it is (its URL when one is
  * configured, else its port at localhost), checked by asking the server which project it serves (the

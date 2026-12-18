@@ -1,5 +1,5 @@
 /**
- * The product's own waits that a test would otherwise sit through, by name, each at its real length.
+ * The product's own waits that a test can shorten, by name.
  *
  * One environment variable sets them otherwise, as `name=ms` pairs:
  *

@@ -1,5 +1,5 @@
 /**
- * The core's API routes onto the project's state: lists, the log stream, pages and writes.
+ * The core's API routes onto the project's state.
  *
  * The API onto the project's state (state.ts, guide/api.md): the lists it answers with, the stream
  * of its log, the page an id names now, and its writes (a page, a move, a form's state, handled

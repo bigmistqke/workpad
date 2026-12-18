@@ -1,5 +1,5 @@
 /**
- * The dot at the end of the header: is the page live, and does anyone listen for its answers.
+ * The dot in the header that says whether the page is live and heard.
  *
  * The dot at the end of the header: is the page live, and does anyone listen for its answers? Green:
  * the live channel is open and a listen covers the page (one on it or above it, or one on every

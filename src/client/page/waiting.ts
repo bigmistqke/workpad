@@ -1,5 +1,5 @@
 /**
- * Shows what waits for the reader: open questions and unread messages, in the page, title and bar.
+ * Shows what waits for the reader, in the page, title and bar.
  *
  * How the page shows what waits for the reader: open questions and unread agent messages (status.ts).
  * The core marks each named form with where it stands (see `api.forms.on`); the page styles the marks

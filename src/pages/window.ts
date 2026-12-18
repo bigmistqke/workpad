@@ -1,5 +1,5 @@
 /**
- * Draws the window around a block: its header, buttons and fill-the-browser button.
+ * Draws the window around a block.
  *
  * A window around a block: a header with its label (or an address), the buttons other plugins offer
  * on it (`.wp-window-buttons`: src/client/page/window-buttons.ts), a button that opens what it

@@ -1,5 +1,5 @@
 /**
- * The chat block's browser islands: a chat, and the list of chats whose block is gone.
+ * The chat block's browser islands.
  *
  * The chat block's islands (drawn by the modules in client/): a chat, or the list of chats whose block is gone.
  */

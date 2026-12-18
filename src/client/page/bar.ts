@@ -1,5 +1,5 @@
 /**
- * The page's bar at the bottom right: pills for what waits for the reader, and the outline button.
+ * The page's bar at the bottom right of the window.
  *
  * The page's bar, at the bottom right of the window: one floating pill holding what waits for the
  * reader, side by side (open questions, unread, not received, new: cycle.ts, each shown only while

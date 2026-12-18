@@ -1,5 +1,5 @@
 /**
- * The Solid 2 adapter for workpad template clients: `solid` and `useWorkpad`.
+ * The Solid 2 adapter for workpad template clients.
  *
  * Solid 2 adapter for workpad template clients.
  *

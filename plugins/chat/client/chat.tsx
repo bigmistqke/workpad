@@ -1,5 +1,5 @@
 /**
- * Draws a chat: its messages, the box the reader writes in, and the answers an agent can give.
+ * Draws a chat in the browser.
  *
  * A chat (rendered by the chat block, on its own or under a form): the reader writes, the agent
  * answers (`workpad append --type chat:message --data '{"chat":"<name>","text":"…"}'`). A message

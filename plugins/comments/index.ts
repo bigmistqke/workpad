@@ -1,5 +1,5 @@
 /**
- * The comments plugin: the reader comments on a passage and the agent replies in the thread.
+ * The comments plugin: the reader comments on a page's text and the agent replies.
  *
  * Comments, as a workpad plugin: on every page the reader selects a passage and comments on it,
  * and the agent replies in the thread or edits the page. Built in: every project has it.

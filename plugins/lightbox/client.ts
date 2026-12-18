@@ -1,5 +1,5 @@
 /**
- * The lightbox in the browser: opens a clicked picture large and steps through the others.
+ * The lightbox in the browser: opens pictures large.
  *
  * The lightbox in the browser (index.ts): a click on a picture inside a container marked
  * `data-lightbox` opens it large, over the page, with the container's other pictures and videos to

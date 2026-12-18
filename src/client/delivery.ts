@@ -1,5 +1,5 @@
 /**
- * Tells where each of the reader's events for an agent went: received, handled, or late.
+ * Tells where each of the reader's events for an agent went.
  *
  * Where each of the reader's events for an agent went (Api.delivery): a form's answer, a chat
  * message, a comment. One rule for all of them (deliveryOf in status.ts), from the log's marks and

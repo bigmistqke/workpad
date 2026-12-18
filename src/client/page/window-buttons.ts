@@ -1,5 +1,5 @@
 /**
- * Copies window buttons that plugins offer into the bars of the windows they apply to.
+ * Copies the window buttons plugins offer into the windows they apply to.
  *
  * A window's buttons from elsewhere: a plugin that offers an action on other plugins' windows (the
  * dock's ↘, plugins/dock/buttons.ts) renders its button once on the page, as a template:

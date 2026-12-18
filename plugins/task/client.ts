@@ -1,5 +1,5 @@
 /**
- * The page's side of task lists: the toast in the corner, drawn from the log.
+ * The page's side of task lists, drawn from the log.
  *
  * The page's side of task lists (index.ts): a quiet toast in the corner, drawn from the log, again as
  * updates come and every few seconds for its times. A task list is there while the work runs; an

@@ -1,5 +1,5 @@
 /**
- * Tells which agent wrote each message in a chat, so each shows under its own name and colour.
+ * Tells which agent wrote each message in a chat, so each shows as itself.
  *
  * Who wrote an agent's message in a chat. Several agents can talk in one chat, so each shows as
  * itself: under its name, with a colour of its own, and a change of agent starts a new run as a

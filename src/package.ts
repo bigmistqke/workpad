@@ -1,5 +1,5 @@
 /**
- * Finds where this package is on disk, from its root, whether run from source or from dist/.
+ * Finds where this package is on disk, whether run from source or built.
  *
  * Where this package is on disk. Its modules run from source in the repository and from dist/ once
  * built, at different depths, so a path into the package is found from its root, never by counting

@@ -1,5 +1,5 @@
 /**
- * Anchors: what a link's `#…` goes to on a page.
+ * Anchors: what a link's fragment goes to on a page.
  *
  * A heading's id is its slug, as GitHub and GitLab make it (`#open-questions`); a block's is
  * `<type>:<name>` (`#form:logger`, `#chat:notes`, `#tab:intro`), given out while the page renders

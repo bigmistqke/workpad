@@ -1,5 +1,5 @@
 /**
- * Keeps the pictures a reader pastes or drops into a chat, one file per picture, in the chat's folder.
+ * Keeps the pictures a reader pastes or drops into a chat, or an agent names in a message.
  *
  * Images in a chat: a picture the reader pastes or drops into a chat's box, or one an agent names
  * in its message, is kept in the chat's folder for its files, `.workpad/assets/chat/` (the core's

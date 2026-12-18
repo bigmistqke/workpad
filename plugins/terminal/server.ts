@@ -1,5 +1,5 @@
 /**
- * The terminal's routes, forwarded to its host: sessions, keystrokes, size, output and closing.
+ * The terminal's routes, forwarded to its host.
  *
  * What the terminal's routes do, forwarded to its host: the sessions (the drawer's tabs), starting
  * one, its keystrokes and size, following its output, closing it, stopping them all.

@@ -1,5 +1,5 @@
 /**
- * Works out where each task list stands from the log alone, for the server, command line and browser.
+ * Works out where each task list stands from the log alone.
  *
  * Where each task list stands, from the log alone: no Node and no DOM in it, so the server (the
  * nudges), the command line (`workpad task`, `workpad status`), the overview and the page in the

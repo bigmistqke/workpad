@@ -1,5 +1,5 @@
 /**
- * Runs a project's server as a process of its own (`workpad serve`) and records it in `server.json`.
+ * Runs a project's server as a process of its own.
  *
  * Running a project's server as a process of its own (`workpad serve`, which `workpad show`
  * starts in the background): one server per project, on its own port (the first it took: see

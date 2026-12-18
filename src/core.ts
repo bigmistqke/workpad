@@ -1,5 +1,5 @@
 /**
- * The core's own plugin, `wp`: its routes under /api/wp/, written as any plugin's are.
+ * The core's own plugin: its routes, written as any plugin's are.
  *
  * The core's own plugin, `wp`: its routes are at /api/wp/…, written as any plugin's are,
  * (req, ctx) => Response, with what any plugin's route gets (RouteContext). It is loaded apart from

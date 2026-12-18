@@ -1,5 +1,5 @@
 /**
- * Keeps who listens: agents waiting for answers, their channels and pings, and unfollowed pages.
+ * Keeps who listens, and the channels agents hear answers through.
  *
  * Who listens: the agents waiting for answers (/api/wp/listen, listeners.ts), each with the name its
  * agent gave itself; the agents' channels and the pings that confirm them; and the listens held on

@@ -1,5 +1,5 @@
 /**
- * The shared server's overview in the browser: the choice of columns by state, project or label.
+ * The shared server's overview in the browser.
  *
  * The shared server's overview as columns (src/pages/board.ts): every layout is on the page, a
  * column per state, a column per project and a column per label, and the reader's choice (a select) shows one.

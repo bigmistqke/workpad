@@ -1,5 +1,5 @@
 /**
- * The task plugin: how far a long piece of work is, kept as events in the page's log.
+ * The task plugin: how far a long piece of work is, kept in the page's log.
  *
  * Task lists: how far a long piece of work is, an event in the page's log and nothing in its text.
  * The agent doing the work plans it with `workpad task new`, logs it with `workpad task log <page>

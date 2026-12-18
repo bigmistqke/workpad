@@ -1,5 +1,5 @@
 /**
- * A textarea that grows with its text, between a minimum and a maximum number of rows.
+ * A textarea that grows with its text.
  *
  * Inlined from solid-textarea-autosize (MIT, © 2022 bigmistqke), itself a port of
  * react-textarea-autosize, and updated for Solid 2: a ref directive, set up in `onSettled` with its

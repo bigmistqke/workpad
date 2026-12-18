@@ -1,5 +1,5 @@
 /**
- * The project's events, one JSON object per line, in `.workpad/events.ndjson`.
+ * The project's event log: reading, following and appending.
  *
  * An event has a `type`: a submitted form's type is the form's name; a plugin can append events of
  * its own.

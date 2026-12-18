@@ -1,5 +1,5 @@
 /**
- * `npm test`: the unit tests (node --test), the files given or every *.test.ts in src/ and plugins/.
+ * `npm test`: runs the unit tests.
  *
  * A test that fails runs again, up to WORKPAD_TEST_RETRIES times (default 2; 0 turns it off), the
  * passed ones skipped (node's --test-rerun-failures). One that passes on a retry is flaky, not

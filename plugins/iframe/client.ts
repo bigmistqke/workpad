@@ -1,5 +1,5 @@
 /**
- * Reloads frames of files beside the pages in place when they change, and reports what they show.
+ * The iframe block's browser side: keeps frames up to date.
  *
  * A frame of a file beside the pages, live (index.ts): when the server says files there changed
  * (`wp-files`, their addresses), each frame that shows one of them loads again, in place: the page,

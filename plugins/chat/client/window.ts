@@ -1,5 +1,5 @@
 /**
- * The chat's window: how tall it is allowed to be, whether it is docked, what it is called.
+ * The chat's window in the browser.
  */
 import { onSettled } from 'solid-js'
 import type { ChatProps } from '../index'

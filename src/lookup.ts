@@ -1,5 +1,5 @@
 /**
- * Looks a server's name up once per process, so a slow mDNS name is not asked again per connection.
+ * Looks a server's name up once per process.
  *
  * A server's name looked up once per process. Node looks a name up again for every new connection,
  * and a command that runs for long (a channel) makes one every few seconds: for a server reached by

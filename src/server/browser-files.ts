@@ -1,5 +1,5 @@
 /**
- * Serves the browser's files at /_/file/…, and only the ones the core and plugins name.
+ * Serves the browser's files, and only the ones the core and plugins name.
  *
  * The browser's files, served at /_/file/<absolute path>, and only these: the files the core names
  * (its page module and styles, the project's stylesheet), and what is inside a plugin's public folder

@@ -1,5 +1,5 @@
 /**
- * Tabs in the browser: which item shows, the arrow buttons and keys, and kept across page updates.
+ * The tabs block's browser side.
  *
  * Tabs in the browser: which item shows, by its tab, the ‹ › buttons and ← →, and kept across the
  * page's updates (which write the block anew): the block by its place among the page's tabs, the item

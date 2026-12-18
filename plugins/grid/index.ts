@@ -1,4 +1,4 @@
-/** The grid block: a card per item, laid out in columns. */
+/** The grid block: items as cards in columns. */
 
 import fs from 'node:fs'
 import { definePlugin, type Plugin } from '@bigmistqke/workpad'

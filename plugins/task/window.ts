@@ -1,5 +1,5 @@
 /**
- * A task list's window: its plan with its ticks, drawn from the page's events.
+ * A task list's window in the browser.
  *
  * A task list's window (client.ts opens it when its toast is clicked): the task list as it is read,
  * docked. Its plan with its ticks, read from the page's events as everywhere else (tasks.ts

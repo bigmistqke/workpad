@@ -1,5 +1,5 @@
 /**
- * The comments in the browser: select a passage, write a comment, and read the threads on a page.
+ * The comments plugin's browser side: commenting on a passage and reading threads.
  *
  * Comments on a page's text, on every page. The reader selects a passage
  * of the page's content (its <main>, else all of it), a "Comment" button appears next to it,

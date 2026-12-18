@@ -1,5 +1,5 @@
 /**
- * `workpad claude doctor`: checks what the channel needs, with what to do about each failure.
+ * `workpad claude doctor`: checks that the Claude Code channel works and says how to fix it.
  *
  * `workpad claude doctor`: everything the channel needs to push the reader's answers into this
  * session, checked one by one, with what to do about each that fails. Each of these broke a channel

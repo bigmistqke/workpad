@@ -1,5 +1,5 @@
 /**
- * The page's light and dark theme: the reader's choice (kept in localStorage), else the system's.
+ * The page's light and dark theme.
  */
 import type { Theme } from '../../define.ts'
 import { reactive } from '../reactive'

@@ -1,5 +1,5 @@
 /**
- * A chat's birth in the log: `chat:new { chat, source }`, one per chat on a page.
+ * A chat's birth in the log, one per chat on a page.
  *
  * `source` says what draws the chat: `document` for one the page's markdown draws (the server writes
  * it when it first renders the page with the chat, server.ts), else the name of the plugin that

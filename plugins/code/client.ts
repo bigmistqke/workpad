@@ -1,5 +1,5 @@
 /**
- * Measures whether each code block overflows sideways, so its stylesheet picks the scrollbar in advance.
+ * Browser code that sets how code blocks scroll sideways.
  *
  * Whether each code block overflows sideways, measured, so style.css can choose its scrollbar in
  * advance: `data-overflow="true"` gives the code `overflow-x: scroll`, `"false"` `overflow-x: hidden`.

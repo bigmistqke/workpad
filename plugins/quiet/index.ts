@@ -1,4 +1,4 @@
-/** The quiet block: content that the new-content marking leaves alone, such as an echo of an answer. */
+/** The quiet block: content that the new-content marking leaves alone. */
 
 import fs from 'node:fs'
 import { definePlugin, type Plugin } from '@bigmistqke/workpad'

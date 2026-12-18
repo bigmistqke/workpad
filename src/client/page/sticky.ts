@@ -1,5 +1,5 @@
 /**
- * Stacks open details' summaries and window bars at the top while their content is read.
+ * Keeps headers of open sections and windows stacked at the top while read.
  *
  * An open <details>'s summary stays at the top while its content is read, below the page's header,
  * and a window's bar (.wp-window-bar; a fold's, .wp-fold, page/window.ts, is its summary) while any

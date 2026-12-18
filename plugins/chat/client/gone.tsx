@@ -1,4 +1,4 @@
-/** Lists the chats whose block is gone from the page, so their messages can still be read and removed. */
+/** Draws the chats whose block is gone from the page. */
 
 import { createMemo, createSignal, For, onSettled, Show } from 'solid-js'
 import { useWorkpad } from '@bigmistqke/workpad/solid'

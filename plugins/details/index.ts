@@ -1,4 +1,4 @@
-/** The details block: content folded shut under a label, for depth the first view doesn't need. */
+/** The details block: content folded shut under a label. */
 
 import fs from 'node:fs'
 import { definePlugin, type Plugin } from '@bigmistqke/workpad'

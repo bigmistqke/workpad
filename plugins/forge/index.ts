@@ -1,5 +1,5 @@
 /**
- * Turns `#12` and `!34` in a page's text into links to issues and pull requests on a forge.
+ * Links to issues and pull requests on a forge, written in a page's text.
  *
  * Links to a GitHub, GitLab or Forgejo repository's issues and pull/merge requests, as written in a page's
  * text: `#12` is issue 12, `!34` pull or merge request 34, and `owner/repo#12` or

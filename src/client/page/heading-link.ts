@@ -1,5 +1,5 @@
 /**
- * Copies a heading's link when the reader clicks the section number before it.
+ * Copies a heading's link when the reader clicks its section number.
  *
  * A click on a section's number (the `1.2` hanging before one of the page's own headings) copies the
  * heading's link and puts it in the address bar, without scrolling. The number is the heading's

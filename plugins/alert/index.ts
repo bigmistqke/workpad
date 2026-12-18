@@ -1,5 +1,5 @@
 /**
- * The alert block: a highlighted box written as a quote that starts with its type (`> [!WARNING]`).
+ * The alert block: a highlighted box, such as a note or a warning, written as a markdown quote.
  *
  * Alerts: a highlighted box, written as markdown tools already write it, a quote that starts with its
  * type (GitHub's alerts; Obsidian's title after the type):

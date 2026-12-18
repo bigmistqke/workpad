@@ -1,5 +1,5 @@
 /**
- * The table of contents plugin: sections beside the page, with a dot where something waits.
+ * The table of contents plugin: the page's sections beside it.
  *
  * A table of contents beside the page: its sections (## to ###### headings), numbered as the page
  * numbers them, each one's subsections on a rail under it, the one being read marked, a dot where

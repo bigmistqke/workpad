@@ -1,5 +1,5 @@
 /**
- * The dock plugin: a window the reader lifts out of the page and keeps in view while the page scrolls.
+ * The dock plugin: a window the reader lifts out of the page and keeps in view.
  *
  * The dock: a window the reader lifts out of the page to the bottom right, above the page's bar,
  * where it stays while the page scrolls (client.ts). A window says it can be docked

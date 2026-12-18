@@ -1,5 +1,5 @@
 /**
- * Renders messages written in markdown (comments, chat messages) as HTML, through the server.
+ * Renders messages written in markdown as HTML, through the server.
  *
  * Messages written in markdown (comments, chat messages), as HTML: rendered on the server like a
  * page (code fences highlighted, `#12` linked), without raw HTML or directives (api.markdown). The

@@ -1,5 +1,5 @@
 /**
- * The chat's box: what is typed and kept, the pictures, sending, and settling the form it is under.
+ * The chat's input box: what the reader writes and sends.
  *
  * The box's part: what is typed and kept, the pictures, sending, and settling the form a chat is under.
  */

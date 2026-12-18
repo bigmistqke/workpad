@@ -1,5 +1,5 @@
 /**
- * Restores the terminal modes a screen snapshot leaves out, such as how mouse events are encoded.
+ * Restores terminal state that a screen snapshot leaves out.
  *
  * What a screen snapshot leaves out. The host restores a session's screen in a browser from the
  * serialize addon, which writes the screen and most terminal modes back, but not how mouse events

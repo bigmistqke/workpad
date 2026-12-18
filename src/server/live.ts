@@ -1,5 +1,5 @@
 /**
- * Live changes: which tabs show which page, and what changed told to them (ServerContext.tell).
+ * Live changes: which tabs show which page, and telling them what changed.
  *
  * The core's live channel (live.ts) says which page a tab shows with `follow`: the page's folder is
  * watched from then on (watching.ts), and the tabs counted (what `workpad scroll` and `workpad new`

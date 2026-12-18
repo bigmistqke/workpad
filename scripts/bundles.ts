@@ -1,5 +1,5 @@
 /**
- * Builds the browser bundles in dist/ when one is missing or stale, so tests never use an old one.
+ * Builds the browser bundles when missing or stale, for the tests.
  *
  * The browser bundles in dist/ (what build.ts --browser writes: the page, the runtime, each plugin's
  * client and styles) are what the tests' servers send to a browser; the engine itself runs from

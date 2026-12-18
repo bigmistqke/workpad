@@ -1,5 +1,5 @@
 /**
- * `workpad set`: replaces a block of a page by its name, with the commands that add, remove and move one.
+ * Changes the blocks of a page by name, without patching its file.
  *
  * `workpad set`: a block of a page replaced by its name, not by matching its text (`workpad get`
  * prints one the same way; `add`, `remove` and `move` put one in, take one out and move one, so an

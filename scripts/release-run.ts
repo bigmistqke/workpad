@@ -1,5 +1,5 @@
 /**
- * `npm run release`: the checks, build and tests, then the release if all passed.
+ * `npm run release`: runs the checks and tests, then the release.
  *
  * `npm run release`: the checks and the build one after another, then the unit tests and the
  * browser tests side by side (each line of their output says which it is from), and, if all
