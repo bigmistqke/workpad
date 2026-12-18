@@ -6,7 +6,6 @@
  * lists from the same entries, so the two never drift. A plugin's commands have theirs from what
  * they declare (src/plugins.ts, commandHelp).
  */
-import { LOG_MIGRATIONS } from './migrate-log.ts'
 import { FETCH_USAGE } from './fetch.ts'
 
 export interface CommandHelp {
@@ -16,7 +15,7 @@ export interface CommandHelp {
   summary: string
   /**
    * its options and what to know beyond the summary, for its own help; made when asked for where it
-   * names what a heavy module holds (migrate's migrations, read off the markdown they rewrite)
+   * names what a heavy module holds
    */
   details?: string | (() => Promise<string>)
 }
@@ -281,29 +280,6 @@ ticked step off is refused unless --drop-answers.
 
   workpad tick plan '#step:baseline'
   workpad tick plan '#step:baseline' --untick`,
-  },
-  migrate: {
-    usage: '[<folder|file>…] [--write]',
-    summary: "after updating workpad: rewrite pages written in an older syntax in the current one",
-    // the migrations are loaded for this help alone: they import the markdown stack, which no other
-    // command's help needs (DESIGN.md, Load only what's needed)
-    details: async () => {
-      const { MIGRATIONS } = await import('./migrate.ts')
-      return `Without --write, a dry run: each page that would change, and what would. --write rewrites them
-in place. Without paths, this project's pages (.workpad/pages); a folder is searched for .md files.
-Code fences and inline code are left as they are, and a page already in the current syntax doesn't
-change: running it again changes nothing. A dry run that finds pages to change exits 1 (for CI);
-otherwise it exits 0. Without paths it migrates the project's log too (.workpad/events.ndjson): events
-an older workpad wrote, in the shape this one reads, rewritten safely while a server appends; and
-pages whose file was removed by hand with their events left in the log, archived as \`workpad archive\`
-does (a running server does this itself, a minute after the file goes; their events come back if the
-file returns).
-
-${MIGRATIONS.map(m => `  ${m.name.padEnd(20)} ${m.description}`).join('\n')}
-
-The log:
-${LOG_MIGRATIONS.map(m => `  ${m.name.padEnd(20)} ${m.description}`).join('\n')}`
-    },
   },
   mv: {
     usage: '<page|file> <new page>',

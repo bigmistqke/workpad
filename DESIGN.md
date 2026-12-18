@@ -85,8 +85,8 @@ conversation; the page holds overview, detail and decisions.
 - **Clean cuts.** A rename or a changed format (an event type, a config
   key, a protocol, a file layout) changes every reader and writer at once.
   The old form isn't read any more, and there are no shims or aliases; the
-  changelog says what stopped working, and `workpad migrate` rewrites pages
-  where pages are concerned.
+  changelog says what stopped working. Below 1.0 older pages and logs are read
+  as they are; a migration strategy comes later, as one place.
 - **One package.** Everything is `@bigmistqke/workpad`, with subpath
   exports. A new feature is a plugin under `plugins/`, not a package, and a
   plugin knows as little of its domain as it can: a review is diff fences,
@@ -439,8 +439,7 @@ one for everyone; received is per listener, so each identity is handed what
 it hasn't had, and what it had before comes again, marked `again`. The log is
 the only record. The marks were once called taken and picked
 (`workpad:taken`, `workpad:picked`); "acknowledge" read as received
-while it meant handled, so they were renamed, and `workpad migrate --write`
-converts a log with the old names (`src/migrate-log.ts`). A listen
+while it meant handled, so they were renamed. A listen
 on a page returns every matching event not handled, also those from before it
 started, at once, or with none, the first to come; then it says what is left
 on the page: answers to handle, chats whose last message is the reader's,
@@ -869,11 +868,9 @@ overview's line on the page's card. Its steps, when it has them, are in the
 log too, not the page's text: a `task:plan` with their markdown and a
 `task:tick` for each step ticked, folded together when it is read. They were
 a file of their own once (`.workpad/tasks/<id>.md`), whose ticks wrote a
-`:when` the event already has, and which needed a folder to skip; `workpad
-migrate --write` turns such a file into events. It was named
+`:when` the event already has, and which needed a folder to skip. It was named
 progress until "task list" took its place, one concept and one command:
-`workpad progress` and the `progress:*` events went in one cut, and
-`workpad migrate --write` renames the events in a log. It once was a
+`workpad progress` and the `progress:*` events went in one cut. It once was a
 `:progress{id=…}` marker in the page's text as well, a pill the
 browser drew into a placeholder the server wrote. In use it sat badly: a
 pill in mid-sentence, and a placeholder that flashed on every patch until
@@ -881,8 +878,7 @@ the core learnt to leave it alone (`data-wp-drawn`, gone with it). The id
 is a name for the piece of work, needing nothing on the page, and the
 command says nothing when the page doesn't mention it. A link to a
 task list (`<page>#task:<id>`, the overview's line) opens the page and
-lights its toast up; the page stays at its top. `workpad migrate` takes
-old markers out.
+lights its toast up; the page stays at its top.
 
 A block for it, `::tasklist{id=<id>}`, was built for 0.25.0 and taken out
 before release: a task list is the work's running state, not part of what
@@ -1154,8 +1150,7 @@ deliberate `workpad archive` writes no record, and a file later under its id sta
 afresh; so does a page made with `workpad new` under it, which drops the record (keeping
 the archive) before it writes the file, so the server finds nothing to bring back. The
 server's one watch over the pages folder tells it of each change (no watch of its own:
-on Linux each is an inotify watch per folder). A server takes up the pages already gone when it starts; `workpad migrate
---write`, for a board whose server isn't running.
+on Linux each is an inotify watch per folder). A server takes up the pages already gone when it starts.
 
 A move is no exception: it is an event. `workpad mv <from> <to>` moves the
 page's file (only that: a file beside it stays) and appends
@@ -1231,9 +1226,7 @@ state says: no event of its own); a block of the page changed since the
 reader saw it asks to be seen.
 
 One event sets flags, `workpad:flag { ids, flag }`. It replaced
-`workpad:read { ids }`, which was `seen` under another name; `workpad
-migrate --write` rewrites those in a log (`src/migrate-log.ts`, through the
-log's one rewrite, so an event appended meanwhile is never lost).
+`workpad:read { ids }`, which was `seen` under another name.
 
 A block's id is its **version**: its anchor and a short hash of its
 markdown, `form:logger@3f9a01` (`versionsOf` in `src/set.ts`). Its anchor is
@@ -1890,8 +1883,7 @@ interface above; in the browser, the page module (`src/client/page/`).
    is the task window's), scrolled with Alt and the wheel; `stretch` is the
    view under the page's header and above its bar, its messages scrolling
    in it and its box in view. There were two words for these, `expand`
-   and `fill`; they went without an alias, and `workpad migrate` rewrites
-   them, because a third word would have been a third way to say a height.
+   and `fill`; they went without an alias, because a third word would have been a third way to say a height.
 
    None used to be a glimpse, a box of a fixed height, and only the page's
    own chat at its end grew. The reader found the box cut off chats in the
@@ -2136,8 +2128,8 @@ body is such a box too. Room passes down: a window or tabs in a box that
 holds something that takes room takes its part and is a box for what is in
 it (base.css spells the chain out three levels deep, as CSS can't recurse).
 Inside a box the box decides: a block's own `height` gives way, and
-`workpad migrate` drops it; it drops a frame's in tabs without a height
-too, where a frame is as tall as what it shows. A block that takes the room is, there, a flex
+a frame's in tabs without a height
+is as tall as what it shows. A block that takes the room is, there, a flex
 column and a size container named `wp-fill`, so its plugin styles its
 inside with `@container wp-fill (…)` without knowing the box: the name is
 the shared contract, as `data-wp-fills` is.

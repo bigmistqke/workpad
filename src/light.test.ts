@@ -25,7 +25,7 @@ process.on('exit', () => fs.writeFileSync(process.env.WP_LOADED, seen.join('\\n'
 const HEAVY = [
   /\/node_modules\/(unified|remark-|rehype-|micromark|mdast-|hast-|yaml|@xterm)/,
   /\/src\/pages\/(index|render|markdown|parse|blocks)\.ts/,
-  /\/src\/(set|migrate|thread|site|state|server|serve|hub|live|core|build)\.ts/,
+  /\/src\/(set|thread|site|state|server|serve|hub|live|core|build)\.ts/,
 ]
 
 /** The modules `workpad <args>` loads, run in `cwd` with `input` on its standard input. */

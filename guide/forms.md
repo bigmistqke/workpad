@@ -43,9 +43,7 @@ received* (nobody has it yet), *received* (someone has it: a listen printed
 it, `workpad:received` in the log, saying by whom) and *handled* (someone
 is done with it: replied in its chat or thread, or ran `workpad handled
 <id>`, `workpad:handled` in the log; the reader's chat message or comment
-only by a reply, which `workpad handled` asks for instead). A log from 0.10 or older, with
-`workpad:taken` and `workpad:picked`, is converted by `workpad migrate
---write`. A listen prints everything on its page not handled yet,
+only by a reply, which `workpad handled` asks for instead). A listen prints everything on its page not handled yet,
 including what came before it started and what it was handed before (marked
 `"again": true`), so an answer an agent saw and forgot comes back. So an
 agent can ask, do other work, and listen later. Any number listen on a

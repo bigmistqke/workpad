@@ -57,12 +57,10 @@ import { pluginCommands, parseCommandArgs, usage, pluginCommandHelp, asksHelp } 
 import { commandHelp, commandList } from './help.ts'
 import { bodyOf, fetchTarget, parseFetchArgs, printResponse } from './fetch.ts'
 import { archivePage } from './archive.ts'
-import { migrateLog } from './migrate-log.ts'
-import { OLD, machineSteps, oldProjectDir, projectSteps } from './rename.ts'
 import { unifiedDiff } from './diff.ts'
 import { anchorsOf, closest, dockQuery, hashOf, nearest, type Anchor } from './anchors.ts'
-// What reads or rewrites a page's markdown (set.ts, thread.ts, migrate.ts, pages/markdown.ts,
-// plugins/task/migrate.ts) and gone.ts, which reads frontmatter, are imported by the commands that
+// What reads or rewrites a page's markdown (set.ts, thread.ts, pages/markdown.ts)
+// and gone.ts, which reads frontmatter, are imported by the commands that
 // use them, where they run: they load the markdown stack, about half of a command's start, which a
 // hook, a listen or an append never needs (DESIGN.md, Load only what's needed).
 import type { Change, Place } from './set.ts'
@@ -1731,98 +1729,6 @@ token
         }
         if (!found) console.log(`nothing wrong on ${ids.length === 1 ? ids[0] : `${ids.length} pages`}`)
         else exit(1)
-        break
-      }
-      case 'migrate': {
-        const { migrateTasksFiles } = await import('../plugins/task/migrate.ts') // loaded here: see the imports
-        const { migrateGone } = await import('./gone.ts') // loaded here: see the imports
-        const { markdownFiles, migrate } = await import('./migrate.ts') // loaded here: see the imports
-        // a project and machine still under the old name (whiteboard) moved to workpad's names, then
-        // pages in an older syntax rewritten in the current one: a dry run unless --write
-        const old = project ? null : oldProjectDir()
-        const renames = [...(old ? projectSteps(old) : []), ...machineSteps()]
-        for (const step of renames) {
-          console.log(step.what)
-          if (opts.write) step.run()
-        }
-        const pagesOf = (dir: string) => path.join(dir, opts.write ? '.workpad' : OLD, 'pages')
-        const targets = positionals.length
-          ? positionals
-          : [project?.pagesDir ?? (old ? pagesOf(old) : needProject().pagesDir)].filter(t => fs.existsSync(t))
-        const files = targets.flatMap(t => {
-          if (!fs.existsSync(t)) throw new Error(`no such file or folder: ${t}`)
-          return markdownFiles(t)
-        })
-        let changed = 0
-        for (const file of files) {
-          const before = fs.readFileSync(file, 'utf8')
-          const { source, applied } = migrate(before)
-          if (!applied.length) continue
-          changed++
-          if (opts.write) fs.writeFileSync(file, source)
-          const what = applied.map(a => `${a.migration.name}${a.changes > 1 ? ` ×${a.changes}` : ''}`).join(', ')
-          const rel = path.relative(process.cwd(), file)
-          console.log(`${rel.startsWith('..') ? path.resolve(file) : rel}\n  ${what}`)
-        }
-        // and the project's log, its events in the shape this workpad reads (src/migrate-log.ts)
-        const logFile = !positionals.length && project ? project.eventsFile : null
-        const logged = logFile ? migrateLog(logFile, !!opts.write) : []
-        if (logged.length) {
-          const rel = path.relative(process.cwd(), logFile!)
-          const what = logged.map(a => `${a.migration.name} ×${a.changes}`).join(', ')
-          console.log(`${rel.startsWith('..') ? logFile : rel}\n  ${what}`)
-        }
-        // and the tasks files of an older workpad, a task list's plan and ticks as events in the log (plugins/task)
-        const tasks = logFile ? migrateTasksFiles(project!.wp, logFile, !!opts.write) : []
-        for (const t of tasks) {
-          const rel = path.relative(process.cwd(), t.file)
-          const what = t.skipped
-            ? `left as it is: ${t.skipped}`
-            : `a task:plan and ${t.ticks} task:tick${t.ticks === 1 ? '' : 's'} on ${t.page}, then the file removed`
-          console.log(`${rel.startsWith('..') ? t.file : rel}\n  ${what}`)
-        }
-        // and the pages whose file went by hand with their events left in the log: archived as the
-        // server does once they are gone a while, back if their file returns (src/gone.ts)
-        const gone = logFile
-          ? await migrateGone(project!, !!opts.write, async () => (await projectConfig(project!)).plugins)
-          : []
-        for (const g of gone)
-          console.log(
-            `${g.page}\n  its file is gone; ${g.events} event${g.events === 1 ? '' : 's'} ${g.file ? `archived in ${relFile(g.file)}` : 'to archive'}`,
-          )
-        const tasksMoved = tasks.filter(t => !t.skipped).length
-        const pages = (n: number) => `${n} page${n === 1 ? '' : 's'}`
-        const folders = renames.filter(r => !r.what.startsWith(' ')).length
-        const moved = folders ? `${folders} folder${folders === 1 ? '' : 's'}` : ''
-        const tasksFiles = tasksMoved ? `${tasksMoved} tasks file${tasksMoved === 1 ? '' : 's'}` : ''
-        const gonePages = gone.length ? pages(gone.length) : ''
-        if (!changed && !moved && !logged.length && !tasksMoved && !gone.length) console.log(`nothing to migrate: ${pages(files.length)} in the current syntax`)
-        else if (opts.write)
-          console.log(
-            [
-              moved && `moved ${moved} to the new name`,
-              changed && `migrated ${pages(changed)}`,
-              logged.length && 'migrated the log',
-              tasksFiles && `moved ${tasksFiles} into the log`,
-              gonePages && `archived ${gonePages} whose file is gone`,
-            ]
-              .filter(Boolean)
-              .join('; '),
-          )
-        else {
-          const todo = [
-            moved && `${moved} to move to the new name`,
-            changed && `${pages(changed)} to migrate`,
-            logged.length && 'the log to migrate',
-            tasksFiles && `${tasksFiles} to move into the log`,
-            gonePages && `${gonePages} whose file is gone to archive`,
-          ].filter(Boolean)
-          const how = moved
-            ? 'does it'
-            : `rewrites ${changed + (logged.length ? 1 : 0) + tasksMoved + gone.length === 1 ? 'it' : 'them'}`
-          console.log(`${todo.join(' and ')}; workpad migrate --write ${how}`)
-          exit(1)
-        }
         break
       }
       case 'anchors': {

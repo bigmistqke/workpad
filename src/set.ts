@@ -14,7 +14,6 @@
 import { toString } from 'mdast-util-to-string'
 import { htmlTakesVersion, listSteps, pageAsks, parseMarkdown, slug, stepSlug, titleWords, type MdNode } from './pages/markdown.ts'
 import { slugText, hashOf } from './anchors.ts'
-import { edit } from './migrate.ts'
 import { hasAttrs, isWord, matches, parseSelector, SELECTOR_FORMS, type Selector } from './selector.ts'
 import {
   CHAT_MESSAGE,
@@ -28,6 +27,19 @@ import {
   SETTLE,
 } from './status.ts'
 import type { WpEvent } from './define.ts'
+
+interface Edit {
+  from: number
+  to: number
+  text: string
+}
+
+/** `source` with the edits made (they don't overlap). */
+function edit(source: string, edits: Edit[]): string {
+  let out = source
+  for (const e of [...edits].sort((a, b) => b.from - a.from)) out = out.slice(0, e.from) + e.text + out.slice(e.to)
+  return out
+}
 
 /** A block `set` can replace: its anchor, what it is, and where it is in the source. */
 export interface SourceBlock {

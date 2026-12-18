@@ -6,8 +6,6 @@ import path from 'node:path'
 import type { Command, CommandContext, PluginContext, RouteContext, WpEvent } from '../../src/define.ts'
 import { appendEvent, readEvents } from '../../src/events.ts'
 import task from './index.ts'
-import { migrateTasksFiles } from './migrate.ts'
-import { fromTasksFile, planFromMarkdown } from './legacy.ts'
 import { UPDATE } from './state.ts'
 import {
   PLAN,
@@ -72,29 +70,6 @@ const ev = (n: number, data: Record<string, unknown>) =>
 /** A `task:tick` event of task list `x` on page `p`. */
 const tickEvent = (n: number, step: string) =>
   ({ ...ev(n, { step, reflection: REFLECTION }), type: TICK }) as WpEvent
-
-test('tasks: a plan in markdown, stored by an older workpad, is migrated as data: its sub steps flattened', () => {
-  const read = planFromMarkdown
-  assert.deepEqual(read(PLAN_TEXT), PLAN_DATA)
-  // no heading: no title, what is before the timeline its description; a plain item is a step too
-  assert.deepEqual(read('Intro\n\n:::timeline\n- Plain\n- [x] Box :when[2026-12-07 18:40]\n:::\n\nAfter.\n'), {
-    title: '',
-    description: 'Intro',
-    steps: ['Plain', 'Box'],
-  })
-  // no timeline: no steps
-  assert.deepEqual(read('# Only a title\n'), { title: 'Only a title', steps: [] })
-  // a reflection's list is no step
-  assert.deepEqual(
-    read(':::timeline\n- [x] A\n\n  <details><summary>How it went</summary>\n\n  - not a step\n  </details>\n- [ ] B\n:::\n')
-      .steps,
-    ['A', 'B'],
-  )
-  assert.equal(taskOf([ev(1, PLAN_DATA)], 'p', 'x')!.title, 'Faster tests')
-  assert.equal(taskOf([ev(1, { title: '', steps: ['a'] })], 'p', 'x')!.title, null)
-  // a plan in markdown is read only once migrated
-  assert.equal(planOf([ev(1, { text: PLAN_TEXT })], 'p', 'x'), null)
-})
 
 test('tasks: the steps with their ticks; the count is the ticked out of all, the current step the first open', () => {
   const task = taskOf([ev(1, PLAN_DATA), tickEvent(2, 'Baseline')], 'p', 'x')!
@@ -202,39 +177,6 @@ test('tasks: a plan as JSON is {title, description?, steps: string[]}', () => {
   assert.deepEqual(planOf([asData], 'p', 'x')!.plan, { title: 'T', steps: ['a'] })
   assert.deepEqual(planOf([asData, ev(2, PLAN_DATA)], 'p', 'x')!.plan.steps.length, 5)
   assert.equal(taskOf([ev(2, PLAN_DATA), asData], 'p', 'x')!.total, 1)
-})
-
-test('tasks: a tasks file of an older workpad is a plan and a tick for each ticked step', () => {
-  const file = `# Old
-
-:::timeline
-- [x] Tasks :when[2026-12-07 19:58]
-
-  The timeline takes a list.
-
-  <details><summary>How it went</summary>
-
-  **Happened:** merged.
-  **Why different:** a file.
-  **Next:** the rename.
-  </details>
-- [x] Rename
-- [ ] In the log
-
-  Events.
-:::
-`
-  const fallback = new Date('2026-12-08T10:00:00.000Z')
-  const { plan, ticks: made } = fromTasksFile(file, fallback)
-  assert.deepEqual(plan, { title: 'Old', steps: ['Tasks', 'Rename', 'In the log'] })
-  assert.deepEqual(made, [
-    {
-      step: 'Tasks',
-      reflection: '**Happened:** merged.\n**Why different:** a file.\n**Next:** the rename.',
-      ts: new Date('2026-12-07T19:58').toISOString(),
-    },
-    { step: 'Rename', reflection: '', ts: fallback.toISOString() },
-  ])
 })
 
 // ---- the commands ----
@@ -522,71 +464,6 @@ test('task tick: appends a tick, moves the task list, and prints the steps still
     assert.equal(await res.text(), shown.out)
     assert.equal((await get(new Request('http://localhost/api/task/goldens/nope'), {} as RouteContext)).status, 404)
   }
-})
-
-test('migrate: a tasks file becomes a plan and its ticks on the page its task list moved on, and goes', async () => {
-  const p = tempProject()
-  const tasks = path.join(p.wp, 'tasks')
-  fs.mkdirSync(tasks)
-  const folded = PLAN_TEXT.replace(
-    '- [ ] Baseline\n\n  Time the whole suite on main.\n',
-    `- [x] Baseline :when[2026-12-07 18:40]
-
-  Time the whole suite on main.
-
-  <details><summary>How it went</summary>
-
-  ${REFLECTION.replaceAll('\n', '\n  ')}
-
-  </details>
-`,
-  )
-  fs.writeFileSync(path.join(tasks, 'faster.md'), folded)
-  fs.writeFileSync(path.join(tasks, 'lost.md'), PLAN_TEXT)
-  // an update from before every task list had a plan, as such a log has it
-  fs.writeFileSync(
-    p.file,
-    JSON.stringify({
-      id: 'u1',
-      ts: new Date().toISOString(),
-      page: 'goldens',
-      type: 'task:update',
-      action: null,
-      data: { id: 'faster', n: null, total: null, note: 'starting', state: 'running' },
-      from: 'cli',
-    }) + '\n',
-  )
-
-  // listed first, nothing changed
-  const listed = migrateTasksFiles(p.wp, p.file, false)
-  assert.deepEqual(
-    listed.map(t => [t.id, t.page, t.ticks, t.skipped && /^no task list lost moved on any page/.test(t.skipped)]),
-    [
-      ['faster', 'goldens', 1, null],
-      ['lost', null, 0, true],
-    ],
-  )
-  assert.equal(of(p, PLAN).length, 0)
-  assert.ok(fs.existsSync(path.join(tasks, 'faster.md')))
-
-  migrateTasksFiles(p.wp, p.file, true)
-  assert.equal(fs.existsSync(path.join(tasks, 'faster.md')), false)
-  assert.ok(fs.existsSync(path.join(tasks, 'lost.md')), 'one it cannot place stays')
-  const [tick] = of(p, TICK)
-  assert.equal(tick!.ts, new Date('2026-12-07T18:40').toISOString())
-  assert.deepEqual(tick!.data, { id: 'faster', step: 'Baseline', reflection: REFLECTION })
-  assert.deepEqual(of(p, PLAN)[0]!.data, {
-    id: 'faster',
-    title: 'Faster tests',
-    description: 'Make the browser suite faster.',
-    steps: PLAN_STEPS,
-  })
-  const steps = taskOf(readEvents(p.file), 'goldens', 'faster')!
-  assert.deepEqual([steps.n, steps.total], [1, 5])
-  assert.deepEqual(
-    migrateTasksFiles(p.wp, p.file, false).map(t => t.id),
-    ['lost'],
-  )
 })
 
 test('tasks: a log line that sets the ETA has it, the old one too when it moved it', () => {

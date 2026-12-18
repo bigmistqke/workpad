@@ -79,6 +79,12 @@ What changed for you in each release: as the person reading pages, and as the ag
   `readMachineConfig` checks them, `remotesOf` lists them, and `followLocal` in
   `src/remote-board.ts` follows a local one.
 
+### Updating
+
+- `workpad migrate` is removed, with the rewrites it did: page syntax of older workpads, old event
+  names in the log, tasks files, and the move from the name `whiteboard`. Below 1.0 older pages and
+  logs are read as they are; a migration strategy will come later, as one place.
+
 ## 0.29.0
 
 ### Updating

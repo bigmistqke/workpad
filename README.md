@@ -13,13 +13,6 @@ It stays small: markdown files, one server per project, and one way to
 interact (submitting a form). Everything else, from cards and diagrams to a
 terminal at the bottom of the page, is a plugin.
 
-> **Formerly whiteboard.** The package was `@bigmistqke/whiteboard`. To move a
-> project over, install `@bigmistqke/workpad`, stop its server, and run
-> `workpad migrate --write` in it: `.whiteboard/` becomes `.workpad/`, the
-> log's events and the config's imports (`ctx.wb` → `ctx.wp`, `wb-` → `wp-`)
-> take the new names, and the machine's folders move from `whiteboard` to
-> `workpad`. Re-run `workpad claude doctor` for the MCP server and the skill.
-
 ## Install
 
 In the repository you work in:

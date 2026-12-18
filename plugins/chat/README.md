@@ -173,9 +173,6 @@ own markup through `api.blocks('::chat-thread{chat="note-1" chrome="bare"}')`
 writes in it), or builds its own chat on `api.chat(name)` (see
 plugins/README.md).
 
-`expand` and `fill` are gone: they are `height=auto` and `height=stretch`,
-and `workpad migrate --write` rewrites pages that still say them.
-
 A message is a `chat:message` event, `{ "chat": "<name>", "text": "…" }`,
 never an answer: under a form it never makes a choice (only the reader can,
 with a message of yours marked `answer`, below). Answer in the same chat,
@@ -273,10 +270,6 @@ comments plugin's) is such a chat, born about the comment, and drawn in
 the thread's popover. The forms in the agent's messages of a chat a plugin
 opened are questions of the page as those in a chat on it are: waiting for
 the reader, in `workpad status`, settled with `--settles`.
-
-A chat from an older workpad has none until `workpad migrate --write` adds
-it (`source: "document"`, at its first message); until then it goes by its
-block alone, as above.
 
 When you take a question or a chat off a page for good, remove its talk too,
 so it doesn't stay behind in the log:

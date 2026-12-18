@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { project as projectAt } from './config.ts'
-import { archiveGone, goneRecords, gonePages, migrateGone, restoreGone } from './gone.ts'
+import { archiveGone, goneRecords, gonePages, restoreGone } from './gone.ts'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { createServer } from './server.ts'
@@ -116,28 +116,6 @@ test('restoreGone: into an empty log; a page gone twice keeps both times', async
     ['a1', 'a2'],
   )
   assert.deepEqual(archives(b.wp), [])
-})
-
-test('migrateGone: lists the pages gone, and with write archives them, marked as gone', async () => {
-  const b = board({ kept: '# K\n' }, [
-    ev('a1', '2026-01-01T00:00:00.000Z', 'gone'),
-    ev('a2', '2026-01-01T00:00:01.000Z', 'gone'),
-    ev('k1', '2026-01-01T00:00:02.000Z', 'kept'),
-  ])
-  let asked = 0
-  const plugins = async () => (asked++, [])
-  assert.deepEqual(await migrateGone(b, false, plugins), [{ page: 'gone', events: 2, file: null }])
-  assert.equal(asked, 0, 'a dry run loads no config')
-  assert.equal(readEvents(b.eventsFile).length, 3, 'and changes nothing')
-  const done = await migrateGone(b, true, plugins)
-  assert.equal(done.length, 1)
-  assert.equal(done[0]!.events, 2)
-  assert.deepEqual(
-    readEvents(b.eventsFile).map(e => e.id),
-    ['k1'],
-  )
-  assert.deepEqual(goneRecords(b.wp), ['gone'])
-  assert.deepEqual(await migrateGone(b, true, plugins), [], 'run again: nothing to do')
 })
 
 const until = async <T>(what: string, check: () => T, timeout = 5000): Promise<NonNullable<T>> => {

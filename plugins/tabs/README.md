@@ -23,7 +23,7 @@ flex-style: text keeps its size, and pictures, diagrams, sketches and chats
 take what it leaves, each an equal part, a picture shrunk to fit and never
 grown past its own size. A box in it (a window, tabs) takes its part and
 shares it in turn; inside, the box decides, so their own `height`s do
-nothing there (`workpad migrate` drops them).
+nothing there.
 
 A link to an item, `#tab:<its title as a slug>` (`#tab:switch-the-reads`;
 a badge or a `:when` in the title is not in it), or `#tab:<its number>` for an

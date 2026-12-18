@@ -156,20 +156,3 @@ waiting hours on someone (a review, a colleague) says so with
 The times are the plugin's options, in milliseconds, in the config:
 `task({ staleAfter, nudgeEvery, checkEvery })`, imported from
 `@bigmistqke/workpad/task`.
-
-**From an older workpad:** this was once named progress (`workpad
-progress`, `progress:*` events). `workpad migrate --write` renames the
-events in the log. A page may still have `:progress{id=…}` markers in its
-text: `workpad migrate` lists them, and `migrate --write` takes them out.
-Steps were once a file, `.workpad/tasks/<id>.md`, edited by `task new
-<id>` and `task tick <id>`: `workpad migrate` lists each, and `--write`
-turns it into a `task:plan` on the page its task list last moved on and a
-`task:tick` for each ticked step, at its `:when` with its reflection, then
-removes it. A plan was once markdown, a task list in a `:::timeline` with
-a heading and a description above it, stored as a `task:plan` event `{ id,
-text }`: `workpad migrate --write` turns it into the data above, the heading
-its title, the text before the timeline its description, the items of the
-timeline its steps (a sub step becomes a step of its own, after its parent;
-a step's own text, a box and what follows the timeline are left out). A
-task list moved without a plan, before every task list had
-one, stays in the log as it was.

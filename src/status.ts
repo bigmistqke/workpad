@@ -263,8 +263,7 @@ export function deliveryOf(
 /**
  * The type of the event that sets a flag of the reader's on ids: `{ ids, flag }`. The page appends
  * `seen` once the agent's messages, or blocks changed since the reader's last visit, were in view.
- * Only the reader's count. It replaced `workpad:read { ids }` (`workpad migrate --write` rewrites
- * those in a log).
+ * Only the reader's count. It replaced `workpad:read { ids }`.
  */
 export const FLAG = 'workpad:flag'
 

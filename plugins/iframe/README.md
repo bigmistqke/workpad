@@ -97,5 +97,4 @@ Attributes: the label (`[Chat dock]`), `height`, `max-height`, `compose`,
 `wide`; `src` is for `::iframe` on one line. Sized as a page's frame is
 (above): without a `height` it is as tall as the sketch, which says its
 height to the page by a script put at its end (the one thing put in it).
-Leave `height` out unless the sketch is meant to scroll inside; in tabs
-without a `height`, `workpad migrate` takes a frame's away.
+Leave `height` out unless the sketch is meant to scroll inside.

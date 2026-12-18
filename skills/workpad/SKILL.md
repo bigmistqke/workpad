@@ -118,9 +118,7 @@ a message's markdown don't.
    an attribute a block doesn't read, a link to an anchor that isn't there,
    a chat whose form you removed: put it back or prune it) and exits 1. Fix
    it before telling the user the page is ready. Like `new` and `show`, it makes you
-   follow the pages you name: a page you write is a page you follow. After an update that
-   changed the syntax, `workpad migrate` lists the pages written the old
-   way and `workpad migrate --write` rewrites them.
+   follow the pages you name: a page you write is a page you follow.
 5. A page that has done its job, once you've acted on its answers:
    `workpad archive <file>` keeps it in `.workpad/archive/` with what was
    answered on it, out of the overview and `workpad status`. A throwaway

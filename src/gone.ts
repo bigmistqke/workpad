@@ -12,8 +12,7 @@
  * no record, and stays archived whatever file comes later.
  *
  * The server does it (watchGone, for each project it serves: started with the grace from its
- * start, so pages already gone when it starts are taken up too); `workpad migrate --write` does it
- * at once for a board whose server isn't running (migrateGone).
+ * start, so pages already gone when it starts are taken up too).
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -270,30 +269,4 @@ export function watchGone(
       timers.clear()
     },
   }
-}
-
-/**
- * The pages gone with events left in the log (`workpad migrate`), and with `write` each archived
- * at once as watchGone does (`--write`, for a board whose server isn't running). `plugins` is
- * asked only when there is one to archive.
- */
-export async function migrateGone(
-  project: GoneProject,
-  write: boolean,
-  plugins: () => Promise<Plugin[]>,
-): Promise<{ page: string; events: number; file: string | null }[]> {
-  const events = readEvents(project.eventsFile)
-  const pages = gonePages(project, events)
-  if (!pages.length) return []
-  const loaded = write ? await plugins() : []
-  const out: { page: string; events: number; file: string | null }[] = []
-  for (const page of pages) {
-    if (!write) {
-      out.push({ page, events: events.filter(e => e.page === page).length, file: null })
-      continue
-    }
-    const done = await archiveGone(project, page, { plugins: loaded })
-    if (done) out.push({ page, events: done.events, file: done.file })
-  }
-  return out
 }
