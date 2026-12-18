@@ -64,7 +64,6 @@ import { checkRole, rolesOf, ROLE, sameRole } from './roles.ts'
 import type { FormDetail } from './pages/markdown.ts'
 import { html, raw } from './html.ts'
 import { createConfigLoader, fileSignature, pluginDir, toPath, type LoadedConfig } from './loader.ts'
-import { engineChanged } from './load.ts'
 import { withAssetsDir } from './assets.ts'
 import {
   describeRoutes,
@@ -99,15 +98,6 @@ import { projectIndex } from './project-index.ts'
 import { conversationsOf } from './conversations.ts'
 import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
 
-/**
- * Watch a project's files folder by folder (each that can hold something shown, at any depth), not
- * a recursive watch per top-level folder: where a recursive watch costs a watch per folder below
- * it, whatever it holds (Linux's inotify). `$WORKPAD_WATCH`: `folders` or `recursive`, else by
- * platform. See setFiles.
- */
-const WATCH_BY_FOLDER = process.env.WORKPAD_WATCH
-  ? process.env.WORKPAD_WATCH === 'folders'
-  : process.platform !== 'darwin' && process.platform !== 'win32'
 import { headingIn } from './pages/render.ts'
 import { isWorkpadFile, workpadFile } from './pages/theme.ts'
 import { SANDBOX_PATH, SANDBOX_POLICY, keptDocument } from './pages/sandbox.ts'
@@ -116,7 +106,6 @@ import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
 import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pagePolicy, pluginParts, type Render, type SetUp } from './document.ts'
 import { inside, isRepoId, labelsOf, pageOf, pageSource, servedSite, within } from './site.ts'
-import { watchGone } from './gone.ts'
 import type {
   AttentionItem,
   IndexChat,
@@ -134,8 +123,10 @@ import type {
   Plugin,
 } from './define.ts'
 import { workpadPlugin, API_LISTS, type ApiList } from './core.ts'
+import { changes, type ServerContext } from './server/context.ts'
+import { createLive } from './server/live.ts'
+import { ENGINE_WATCHED, WATCH_BY_FOLDER, createWatching } from './server/watching.ts'
 
-const ENGINE_DIR = PACKAGE_DIR
 const MIME: Record<string, string> = {
   '.css': 'text/css',
   '.js': 'text/javascript',
@@ -161,40 +152,7 @@ const MIME: Record<string, string> = {
 /** How many of the browser's latest events the server knows by id, to answer a retried send with the first. */
 const APPENDED_KEPT = 1000
 
-// files in .workpad/ that are the server's own bookkeeping, not content
-const OWN_FILES = new Set(['events.ndjson', 'server.json', 'server.log', 'server.lock', 'token'])
-
 export type { BuildResult }
-
-/**
- * A watch added drops what the others hadn't told yet: on macOS a process's watches share one stream
- * of the system's file events, and adding one starts that stream afresh, so a change made a moment
- * before (a config written just as a page opens) is never told. Each server in this process (one, or
- * the shared server's many) registers here how to catch up: after any watch is added, each looks at
- * what its watches cover against what it last knew, and acts on a difference as if a watch had told
- * it. Twice, as the stream is started afresh a moment after the watch is asked for.
- */
-const catchUps = new Set<() => void>()
-let catchUpTimers: ReturnType<typeof setTimeout>[] = []
-const CATCH_UP_AFTER = [150, 600]
-
-/** fs.watch, and every server of this process catching up shortly after (see catchUps). */
-function addWatch(
-  dir: string,
-  options: fs.WatchOptions,
-  fn: (event: fs.WatchEventType, name: string | Buffer | null) => void,
-): fs.FSWatcher {
-  const w = fs.watch(dir, options, fn)
-  for (const t of catchUpTimers) clearTimeout(t)
-  catchUpTimers = CATCH_UP_AFTER.map(ms => {
-    const t = setTimeout(() => {
-      for (const catchUp of catchUps) catchUp()
-    }, ms)
-    t.unref()
-    return t
-  })
-  return w
-}
 
 /** A project's server: its request handler, and what it knows. */
 export interface WorkpadServer {
@@ -297,35 +255,16 @@ export function createServer(
   const projectName = () => name ?? project.name
   const loader = createConfigLoader(project, { files: filesDefault })
   const auth = createAuth(project.wp, base, origins)
-  // what close() stops: watchers, and the live connections' pings and responses
-  const watchers = new Set<fs.FSWatcher>()
+  // what close() stops, besides the watchers (server/watching.ts): the live connections' pings and responses
   const streams = new Set<() => void>()
-  const watch = (dir: string, options: fs.WatchOptions, fn: (name: string) => void) => {
-    try {
-      const w = addWatch(dir, options, (_evt, name) => {
-        if (name) fn(String(name))
-      })
-      // an error later (the folder gone, the system out of watches) ends this watch, not the server
-      w.on('error', err => {
-        outOfWatches(err)
-        w.close()
-        watchers.delete(w)
-      })
-      watchers.add(w)
-    } catch (err) {
-      outOfWatches(err) /* else gone, or not built */
-    }
+  const { hear, tell } = changes()
+  const config = async (): Promise<LoadedConfig> => {
+    const c = await loader.config()
+    watching.setFiles(filesOption ?? c.files, c.fileFilter, watching.sourceFolders())
+    publicDirs = [...c.publicDirs.values()]
+    return c
   }
-  // the system out of watches or open files (EMFILE, ENOSPC): said once, and what was asked goes unwatched
-  let told = false
-  const outOfWatches = (err: unknown) => {
-    const code = (err as NodeJS.ErrnoException)?.code
-    if (told || (code !== 'EMFILE' && code !== 'ENOSPC')) return
-    told = true
-    console.error(
-      `workpad: ${project.dir}: out of watches (${code}); some of its files won't go live. Narrow the config's files, or raise the limit`,
-    )
-  }
+  const ctx: ServerContext = { project, base, projectName, config, tell }
 
   // ---- plugins --------------------------------------------------------------------------------
   // Behaviour on every page: each one's setup runs once per loaded config.
@@ -470,7 +409,7 @@ export function createServer(
       const { pages: renderer } = await config()
       const { title } = questionsOf(renderer, id, path.join(project.pagesDir, `${id}.md`))
       tell({ type: 'created', page: id, title })
-      return { tabs: [...followers].filter(t => t.dir || (t.page !== id && t.page + '/index' !== id)).length }
+      return { tabs: liveChanges.tabsNotOn(id) }
     },
     ping: body => ping(body),
     forms: (action, body, by) => formWrite(action, body, by),
@@ -586,14 +525,6 @@ export function createServer(
     return { body, policy: pagePolicy(rendered, parts) }
   }
 
-  /** The loaded config. Also applies its `files` setting to what is served and watched. */
-  async function config(): Promise<LoadedConfig> {
-    const c = await loader.config()
-    setFiles(filesOption ?? c.files, c.fileFilter, sourceFolders())
-    publicDirs = [...c.publicDirs.values()]
-    return c
-  }
-
   // ---- assets: the browser's files ----------------------------------------------------------------
   // Served at /_/file/<absolute path>, and only these: the files the core names (its page module and
   // styles, the project's stylesheet), and what is inside a plugin's public folder (public.ts): its
@@ -619,7 +550,7 @@ export function createServer(
         assetDirs.add(dir)
         // .workpad/ itself is watched already (setFiles), and so are the engine's own files
         if (!within(dir, project.wp) && !ENGINE_WATCHED.some(d => within(dir, d))) {
-          watch(dir, {}, name => onSourceChange(path.join(dir, name)))
+          watching.watch(dir, {}, name => watching.onSourceChange(path.join(dir, name)))
         }
       }
     }
@@ -627,7 +558,7 @@ export function createServer(
   }
 
   // ---- stored pages: the site (site.ts) --------------------------------------------------------------
-  const site = servedSite(project, { base, files: () => !!FILES, filter: () => FILTER })
+  const site = servedSite(project, { base, files: () => !!watching.files(), filter: () => watching.filter() })
   const stored = site.page
   const pagesIn = site.pagesIn
   const urlFor = site.urlFor
@@ -657,9 +588,9 @@ export function createServer(
     project: {
       name: projectName(),
       dir: project.dir,
-      files: !!FILES,
-      shows: (rel: string) => FILTER.shows(rel),
-      mayHold: (rel: string) => FILTER.mayHold(rel),
+      files: !!watching.files(),
+      shows: (rel: string) => watching.filter().shows(rel),
+      mayHold: (rel: string) => watching.filter().mayHold(rel),
     },
     asset,
     urlFor,
@@ -1252,42 +1183,7 @@ export function createServer(
     }
   }
 
-  // ---- live changes ------------------------------------------------------------------------------
-  // What the server hears (Change in define.ts) goes to whoever listens (PluginContext.onChange):
-  // the core's live channel (live.ts) tells the tabs, each what is about its page. Which tabs show
-  // which page it says with `follow`: the page's folder is watched from then on, and the tabs
-  // counted (what `workpad scroll` and `workpad new` say they reached).
-
-  const hearing = new Set<(change: Change) => void>()
-  function hear(fn: (change: Change) => void): () => void {
-    // a function of its own: one function heard twice is two
-    const own = (change: Change) => fn(change)
-    hearing.add(own)
-    return () => void hearing.delete(own)
-  }
-  function tell(change: Change) {
-    for (const fn of [...hearing])
-      try {
-        fn(change)
-      } catch (err) {
-        console.error('onChange:', err)
-      }
-  }
-
-  /** A tab showing a page, or (dir) the list of pages under it. */
-  interface Follower {
-    page: string
-    dir: boolean
-  }
-  const followers = new Set<Follower>()
-  function followPage(page: string, { dir = false }: { dir?: boolean } = {}): () => void {
-    const tab: Follower = { page, dir }
-    if (!isRepoId(page) && !page.startsWith('_/')) watchPage(page)
-    followers.add(tab)
-    return () => void followers.delete(tab)
-  }
-  /** How many tabs show page `id` itself (not a list that holds it). */
-  const tabsOn = (id: string) => [...followers].filter(t => !t.dir && (t.page === id || t.page + '/index' === id)).length
+  // ---- live changes and file watching (server/live.ts, server/watching.ts) ------------------------
 
   /**
    * what the browser appended lately, by id: a send it retries is answered with what it got. From
@@ -1307,387 +1203,34 @@ export function createServer(
     onChange?.()
   })
 
-  function pageChanged(id: string) {
-    onChange?.()
-    lookAgain()
-    tell({ type: 'change', page: id })
-  }
-
-  // The log's lines as last read for the tabs: what changed since (lines added, an agent's event
-  // edited in place) is told to the tabs of the pages those events are on (`events`), and to the
-  // others only that something changed elsewhere (`status`).
-  const logLines = () => {
-    let text: string
-    try {
-      text = fs.readFileSync(project.eventsFile, 'utf8')
-    } catch {
-      return []
-    }
-    // a line still being written is told once it is whole
-    return text.slice(0, text.lastIndexOf('\n') + 1).split('\n').slice(0, -1)
-  }
-  let logSeen = logLines()
-  function logChanged() {
-    const log = readEvents(project.eventsFile)
-    // an agent named itself: the pages' lists of who listens say so
-    const now = namesOf(log)
-    if (JSON.stringify([...now]) !== JSON.stringify([...names])) {
+  const liveChanges = createLive(ctx, {
+    onChange,
+    lookAgain,
+    watchPage: id => watching.watchPage(id),
+    nowId,
+    renamed(log) {
+      const now = namesOf(log)
+      if (JSON.stringify([...now]) === JSON.stringify([...names])) return false
       names = now
-      tell({ type: 'listeners' })
-    }
-    const before = logSeen
-    const lines = (logSeen = logLines())
-    // shorter: written anew (events taken out), every tab
-    if (lines.length < before.length) return tell({ type: 'events' })
-    const changed: WpEvent[] = []
-    for (let i = 0; i < lines.length; i++) {
-      if (lines[i] === before[i] || !lines[i]!.trim()) continue
-      try {
-        changed.push(JSON.parse(lines[i]!))
-      } catch {
-        return tell({ type: 'events' })
-      }
-    }
-    if (!changed.length) return
-    const concerned = new Set<string>()
-    for (const e of changed) {
-      // an event of no page (an agent's name, a role): every page may show it
-      if (!e.page) return tell({ type: 'events' })
-      concerned.add(e.page)
-      concerned.add(nowId(e.page, log))
-      // a page that moved: its tabs at the old address hear it too
-      if (e.type === MOVED && typeof e.data?.from === 'string') concerned.add(e.data.from)
-    }
-    tell({ type: 'events', pages: [...concerned] })
-  }
-
-  // A file beside the pages that is no page changed (a framed .html, the .css or .js it loads): the
-  // open pages hear its address, `files` { urls }, and a frame that shows it loads again (the iframe
-  // plugin's client.ts). A burst of writes (an agent's, an editor's save) is told once.
-  const changedFiles = new Set<string>()
-  let filesTimer: ReturnType<typeof setTimeout> | undefined
-  function servedFileChanged(abs: string) {
-    const url = site.urlOf(abs)
-    if (!url) return
-    // a message may show it (an image, a framed page): rendered anew
-    forgetMessages()
-    changedFiles.add(url)
-    clearTimeout(filesTimer)
-    filesTimer = setTimeout(() => {
-      const urls = [...changedFiles]
-      changedFiles.clear()
-      tell({ type: 'files', urls })
-    }, 100)
-  }
-
-  // A page whose file went another way than workpad's (rm, a checkout): its events archived once it
-  // has been gone a while, and back when its file is (gone.ts). Told of the pages folder's changes by
-  // fileChanged, this server's one watch over it. The log's change tells the tabs.
-  const gone = watchGone(project, {
-    grace: goneGrace,
-    plugins: async () => (await config()).plugins,
-    say: line => console.log(`workpad: ${projectName()}: ${line}`),
+      return true
+    },
+    urlOf: abs => site.urlOf(abs),
+    forgetMessages: () => forgetMessages(),
   })
+  const watching = createWatching(ctx, {
+    loader,
+    watchByFolder,
+    goneGrace,
+    onChange,
+    pluginDirs,
+    isAsset: file => assets.has(file),
+    forgetMessages: () => forgetMessages(),
+    pageChanged: liveChanges.pageChanged,
+    logChanged: liveChanges.logChanged,
+    servedFileChanged: liveChanges.servedFileChanged,
+  })
+  const { followPage, tabsOn } = liveChanges
 
-  /** A file in the project changed; `f` is its path relative to the project folder, with / separators. */
-  function fileChanged(f: string) {
-    const abs = path.join(project.dir, f)
-    if (pagesSeen.has(abs)) pagesSeen.set(abs, fileSignature(abs))
-    if (!f.startsWith('.workpad/') && !FILTER.shows(f)) return
-    if (f.startsWith('.workpad/')) {
-      const inner = f.slice('.workpad/'.length)
-      if (inner === 'events.ndjson') {
-        onChange?.()
-        return logChanged()
-      }
-      // the pages folder, a page in it or a folder of pages: made, changed or removed
-      if (inner === 'pages' || inner.startsWith('pages/')) gone.changed(inner.slice('pages/'.length))
-      if (inner.startsWith('pages/')) {
-        if (inner.endsWith('.md')) pageChanged(inner.slice('pages/'.length).replace(/\.md$/, ''))
-        else servedFileChanged(path.join(project.dir, f))
-        return
-      }
-      // what the core and the plugins keep, and the plugins' files (assets.ts); what marks the pages gone (gone.ts)
-      if (
-        OWN_FILES.has(inner) ||
-        inner.startsWith('assets/') ||
-        inner.startsWith('archive/.gone') ||
-        pluginDirs.has(inner.split('/')[0]!)
-      )
-        return
-      // the config, or something it imports
-      return onSourceChange(path.join(project.dir, f))
-    }
-    if (!FILES) return
-    // a repository file; its folder's listing shows it too
-    pageChanged(`-/${f}`)
-    const parent = f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : ''
-    pageChanged(`-${parent ? '/' + parent : ''}`)
-  }
-
-  // With files on, the whole project folder is watched (repository views stay live); with files off,
-  // only .workpad/, so a project in a large folder such as the home folder stays cheap. A folder
-  // that holds nothing shown (node_modules, .git, what the config's `files` leaves out: src/files.ts)
-  // is never watched: an install or a checkout changes thousands of files there that nothing shows.
-  // How, by platform (watchByFolder): on Linux a recursive watch is one inotify watch per folder
-  // below it, node_modules and nested checkouts' dependencies too (10 checkouts: 113,899 watches,
-  // the first request blocked for minutes while they were set up), so each folder that can hold
-  // something shown is watched on its own, at any depth, found without blocking, and one made later
-  // too. On macOS a recursive watch is a single FSEvents stream, cheap however deep, and a watch
-  // per folder would rebuild it at every one added: the project folder is watched without
-  // recursing, each folder in it that can hold something shown recursively, and what is left out
-  // deeper down (a package's own node_modules) is passed over (fileChanged), cheaply.
-  // In .workpad/, by folder, only what the server reads: .workpad/ itself (the config, the log), the
-  // pages folder and every folder below it, and the folders that hold the config's own files (a
-  // local plugin's). Not its archive, its assets nor the plugins' own folders: on Linux, Node's
-  // recursive watch is a watch on every folder and every file below (internal/fs/recursive_watch),
-  // so .workpad/ whole was some 30 watches a project, most on files nothing reads.
-  let FILES: boolean | null = null
-  // which of the project's files are shown (the config's `files`, src/files.ts)
-  let FILTER: FileFilter = fileFilter()
-  // a watcher per folder watched, by its path in the project folder ('' the project folder itself)
-  let projectWatchers = new Map<string, fs.FSWatcher>()
-  // the folders in .workpad/ that hold the config's own files, and those above them (sourceFolders)
-  let SOURCES: string[] = []
-  // counts each setFiles: a walk still finding folders for an earlier one stops
-  let watchRound = 0
-  function setFiles(files: boolean, filter: FileFilter = fileFilter(), sources: string[] = []) {
-    // the config's folders matter only when .workpad/ is watched by folder
-    const sameSources = !watchByFolder || sources.join('\n') === SOURCES.join('\n')
-    if (files === FILES && filter.key === FILTER.key && sameSources) return
-    FILES = files
-    FILTER = filter
-    SOURCES = sources
-    const round = ++watchRound
-    for (const w of projectWatchers.values()) {
-      w.close()
-      watchers.delete(w)
-    }
-    projectWatchers = new Map()
-    const drop = (key: string) => {
-      for (const [k, w] of projectWatchers)
-        if (k === key || k.startsWith(key + '/')) {
-          w.close()
-          watchers.delete(w)
-          projectWatchers.delete(k)
-        }
-    }
-    const add = (key: string, dir: string, recursive: boolean, prefix: string) => {
-      try {
-        const w = addWatch(dir, { recursive }, (evt, filename) => {
-          if (!filename) return
-          const name = filename.toString().replace(/\\/g, '/')
-          fileChanged(prefix + name)
-          // a folder made, removed or made again in a folder watched on its own: watched afresh, if it is there
-          if (!recursive && evt === 'rename') {
-            const child = prefix + name
-            drop(child)
-            watchFolder(child)
-          }
-        })
-        // a folder that goes: its watcher with it
-        w.on('error', err => {
-          outOfWatches(err)
-          drop(key)
-        })
-        projectWatchers.set(key, w)
-        watchers.add(w)
-      } catch (err) {
-        outOfWatches(err) /* else gone meanwhile */
-      }
-    }
-    const isDir = (dir: string) => {
-      try {
-        return fs.statSync(dir).isDirectory()
-      } catch {
-        return false
-      }
-    }
-    // a folder in .workpad/ the server reads: the pages folder and those below it, the config's own
-    const read = (rel: string) => rel === '.workpad/pages' || rel.startsWith('.workpad/pages/') || SOURCES.includes(rel)
-    // a folder in the project folder (`src`, `src/lib` by folder): watched, if it can hold something shown
-    const watchFolder = (rel: string) => {
-      if (round !== watchRound || projectWatchers.has(rel)) return
-      if (rel.startsWith('.workpad/') ? !read(rel) : rel !== '.workpad' && !FILTER.mayHold(rel)) return
-      const top = !rel.includes('/')
-      if (!top && !watchByFolder) return
-      const dir = path.join(project.dir, rel)
-      if (!isDir(dir)) return
-      // recursively, .workpad/ whole too: one FSEvents stream, cheap however deep
-      if (!watchByFolder) return add(rel, dir, true, rel + '/')
-      add(rel, dir, false, rel + '/')
-      void walk(rel)
-    }
-    // the folders in a folder watched on its own, each watched in turn; read off the event loop
-    const walk = async (rel: string) => {
-      let ents: fs.Dirent[]
-      try {
-        ents = await fs.promises.readdir(path.join(project.dir, rel), { withFileTypes: true })
-      } catch {
-        return
-      }
-      for (const ent of ents) if (ent.isDirectory()) watchFolder(rel ? `${rel}/${ent.name}` : ent.name)
-    }
-    if (!files) return watchFolder('.workpad')
-    add('', project.dir, false, '')
-    // the folders in the project folder at once, as it starts; deeper ones as they are found
-    for (const ent of fs.readdirSync(project.dir, { withFileTypes: true })) if (ent.isDirectory()) watchFolder(ent.name)
-  }
-
-  /**
-   * The folders in .workpad/ that hold a file the config was loaded from (a local plugin's), and the
-   * folders between them and .workpad/, as paths in the project folder (`.workpad/my-plugin`). What
-   * the config imports is named by its real path, which may not be the one the project has.
-   */
-  function sourceFolders(): string[] {
-    const out = new Set<string>()
-    let real = project.wp
-    try {
-      real = fs.realpathSync(project.wp)
-    } catch {}
-    for (const file of loader.sources().keys()) {
-      const wp = [project.wp, real].find(d => within(file, d))
-      if (!wp) continue
-      for (let dir = path.dirname(file); dir !== wp && within(dir, wp); dir = path.dirname(dir)) {
-        const rel = ['.workpad', ...path.relative(wp, dir).split(path.sep)].join('/')
-        if (rel !== '.workpad/pages' && !rel.startsWith('.workpad/pages/')) out.add(rel)
-      }
-    }
-    return [...out].toSorted()
-  }
-
-  // A served page's folder is watched on its own too, once the page is served (opened, or followed
-  // over its live channel), besides setFiles' watch of the pages folder: on some file systems (a
-  // container's mount, as OrbStack's) that watch hears nothing of a folder made and written into at
-  // once, so a page there would never go live. A folder not there yet is watched through the nearest
-  // one above it in the pages folder, and itself once it is made, its pages then told they changed
-  // (what was written before its watch began). Twice told is once: the live channel gathers what it tells.
-  const pageFolders = new Map<string, fs.FSWatcher>()
-  // a folder watched → the folders below it that served pages wait for
-  const awaitedIn = new Map<string, Set<string>>()
-  const isFolder = (dir: string) => {
-    try {
-      return fs.statSync(dir).isDirectory()
-    } catch {
-      return false
-    }
-  }
-  /**
-   * Watch the folder of page `id` (and the folder `id` names, when it is one): only where it really
-   * is in the pages folder, in the project (a folder linked in from elsewhere holds no page).
-   */
-  function watchPage(id: string) {
-    const target = inside(project.pagesDir, id, project.dir)
-    if (!target) return
-    // as it is now: the server reads it next
-    if (!pagesSeen.has(`${target}.md`)) pagesSeen.set(`${target}.md`, fileSignature(`${target}.md`))
-    watchPageFolder(target === project.pagesDir ? target : path.dirname(target))
-    if (target !== project.pagesDir && isFolder(target)) watchPageFolder(target)
-  }
-  // What a watch added may have dropped (see catchUps): the config's files, as the loader read them;
-  // each served page's file and each watched page folder's pages, as the server last knew them
-  const pagesSeen = new Map<string, string>()
-  const foldersSeen = new Map<string, Set<string>>()
-  const mdIn = (folder: string) => {
-    try {
-      return new Set(fs.readdirSync(folder).filter(n => n.endsWith('.md')))
-    } catch {
-      return new Set<string>()
-    }
-  }
-  const relPath = (file: string) => path.relative(project.dir, file).split(path.sep).join('/')
-  function catchUp() {
-    for (const [file, read] of loader.sources())
-      if (fileSignature(file) !== read) {
-        // the config reloads once, whatever else it imports changed
-        void onSourceChange(file)
-        break
-      }
-    for (const [file, seen] of pagesSeen) if (fileSignature(file) !== seen) fileChanged(relPath(file))
-    for (const [folder, seen] of foldersSeen) {
-      const now = mdIn(folder)
-      foldersSeen.set(folder, now)
-      for (const name of new Set([...seen, ...now]))
-        if (seen.has(name) !== now.has(name)) fileChanged(relPath(path.join(folder, name)))
-    }
-    // a page with events whose file went before the watch was there: looked for, as a change would
-    gone.changed('.workpad/pages')
-  }
-  catchUps.add(catchUp)
-
-  function watchPageFolder(folder: string, made = false) {
-    let at = folder
-    while (at !== project.pagesDir && within(at, project.pagesDir) && !isFolder(at)) at = path.dirname(at)
-    if (!within(at, project.pagesDir)) return
-    if (at !== folder) {
-      if (!awaitedIn.has(at)) awaitedIn.set(at, new Set())
-      awaitedIn.get(at)!.add(folder)
-    }
-    if (pageFolders.has(at)) return
-    const rel = (name: string) => path.relative(project.dir, path.join(at, name)).split(path.sep).join('/')
-    let w: fs.FSWatcher
-    try {
-      w = addWatch(at, {}, (_evt, name) => {
-        if (name) fileChanged(rel(String(name)))
-        // gone: watched again once a page in it is served
-        if (!isFolder(at)) return drop()
-        // a folder a served page waits for may be there now
-        const awaited = awaitedIn.get(at)
-        if (awaited) {
-          awaitedIn.delete(at)
-          for (const f of awaited) watchPageFolder(f, true)
-        }
-      })
-    } catch {
-      return
-    }
-    const drop = () => {
-      w.close()
-      watchers.delete(w)
-      if (pageFolders.get(at) === w) {
-        pageFolders.delete(at)
-        foldersSeen.delete(at)
-      }
-    }
-    w.on('error', drop)
-    pageFolders.set(at, w)
-    watchers.add(w)
-    foldersSeen.set(at, mdIn(at))
-    // made a moment ago: what was written in it before its watch began
-    if (made)
-      for (const name of fs.readdirSync(at)) if (name.endsWith('.md')) fileChanged(rel(name))
-  }
-
-  // What a plugin or the config is made of changed. A stylesheet reloads in place; a browser module
-  // reloads the pages; anything else loads the config afresh and re-renders open pages.
-  let reloadTimer: ReturnType<typeof setTimeout> | undefined
-  async function onSourceChange(file: string) {
-    if (within(file, project.pagesDir)) return
-    if (path.dirname(file) === project.wp && OWN_FILES.has(path.basename(file))) return
-    if ([...pluginDirs, 'assets'].some(name => within(file, path.join(project.wp, name)))) return
-    forgetMessages()
-    if (file.endsWith('.css')) return tell({ type: 'style' })
-    if (file.endsWith('.md')) return tell({ type: 'change' })
-    if (file === RUNTIME || assets.has(file)) return tell({ type: 'reload' })
-    // a build writes several files at once: load the config once they are all there
-    clearTimeout(reloadTimer)
-    reloadTimer = setTimeout(() => {
-      loader.invalidate()
-      config().then(() => tell({ type: 'change' }))
-    }, 80)
-  }
-
-  // The engine's own files, when it runs from source: what a config loads from it runs from source
-  // too (the plugins), and the browser code from its build (npm run dev). A change to
-  // either reloads what it is made of, like a project's own files.
-  const ENGINE_BUILD = path.join(ENGINE_DIR, 'dist')
-  const ENGINE_WATCHED = !FROM_SOURCE ? [] : [ENGINE_BUILD, ...['plugins'].map(d => path.join(ENGINE_DIR, d))]
-  for (const dir of ENGINE_WATCHED)
-    watch(dir, { recursive: true }, name => {
-      // the plugins' code: loaded afresh with the config this reloads (importOwn loads it once otherwise)
-      if (dir !== ENGINE_BUILD) engineChanged()
-      onSourceChange(path.join(dir, name))
-    })
 
   // ---- http --------------------------------------------------------------------------------------
 
@@ -1714,8 +1257,8 @@ export function createServer(
 
   async function resolve(id: string, requested: string): Promise<Resolved> {
     await config()
-    if (!isRepoId(id) && !id.startsWith('_/')) watchPage(id)
-    if (isRepoId(id) && !FILES)
+    if (!isRepoId(id) && !id.startsWith('_/')) watching.watchPage(id)
+    if (isRepoId(id) && !watching.files())
       return { notFound: 'This project does not serve its files: its config sets files: false.' }
     if (id === '_/docs') {
       // how pages are written, then each plugin's own docs, with their examples rendered live
@@ -1840,7 +1383,7 @@ export function createServer(
       const chat = String(e.data.chat)
       const text = String(e.data.text ?? '')
       const first = firstOf(e)
-      const key = JSON.stringify([text, e.page, chat, first, FILES, FILTER.key])
+      const key = JSON.stringify([text, e.page, chat, first, watching.files(), watching.filter().key])
       const kept = agentRenders.get(e.id)
       if (kept?.key === key) return kept.got
       const file = e.page.startsWith('-/')
@@ -2028,11 +1571,11 @@ export function createServer(
     listeners: () => listenersFor(null),
     async files() {
       await config()
-      return !!FILES
+      return !!watching.files()
     },
     async filter() {
       await config()
-      return FILTER
+      return watching.filter()
     },
     touch: () => tell({ type: 'change', page: '' }),
     elsewhere: () => tell({ type: 'elsewhere' }),
@@ -2044,14 +1587,10 @@ export function createServer(
     read: readList,
     stream,
     config,
-    build: options => build({ project, config, hooks: pluginHooks, files: () => !!FILES }, options),
+    build: options => build({ project, config, hooks: pluginHooks, files: () => !!watching.files() }, options),
     close() {
-      catchUps.delete(catchUp)
-      gone.stop()
-      for (const w of watchers) w.close()
-      watchers.clear()
+      watching.close()
       for (const stop of [...streams]) stop()
-      clearTimeout(reloadTimer)
     },
   }
 }
