@@ -286,7 +286,7 @@ export default function task(options: TaskOptions = {}): Plugin {
             type: 'string?',
             value: 'file|-',
             description:
-              "the after-action reflection: **Happened:** and **Next:**, with **Why different:** between them when the step didn't go as planned; a file, or - for standard input",
+              "the after-action reflection: **Happened:** and **Next:**, with **Why different:** between them when the step didn't go as planned, and **Friction:** when it met a real obstacle (what it was, and what would remove it); a file, or - for standard input",
           },
         },
         async run(ctx) {
