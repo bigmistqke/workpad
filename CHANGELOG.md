@@ -87,6 +87,19 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **A block that draws its own submit buttons gets no Send button besides:** inside a `:::form`, a
   plugin's block with `<button name="action">` buttons (Admit / Reject / Hold) is the form's way
   to answer, so the form no longer adds its own Send under it.
+- **A plugin can draw a chat of its own on workpad's** (experimental): `api.chat(name, { source })`
+  gives its messages, what is unread, where the reader's latest went and sending, and
+  `bindComposer(textarea)` makes the plugin's own box a chat's box (Enter, drafts, pasted pictures,
+  a failed send back in the box). A chat a plugin opens this way is its own: `workpad check` no
+  longer lists it as gone from the page. `::chat{name=x bare}` and
+  `::chat-thread{chat=x chrome=bare}` draw a chat without its window.
+- **Agents see what a plugin's chat message is about:** a plugin says it with `chats.context`
+  (`{ say, show }`): `say` goes with the message to the agent (the channel's line, `workpad
+  thread`, the archive), `show` is drawn in the message's bubble. Without it, the message's other
+  data reaches the agent as `data: {…}` instead of being dropped.
+- **A plugin says where a reply to its event goes:** `replyIn` on an event type names the chat;
+  `workpad check` warns about an event handed to agents with the reader's words and no `replyIn`.
+  The comments plugin now says so itself instead of the core knowing it.
 
 ## 0.28.2
 
