@@ -95,7 +95,7 @@ import {
 } from './status.ts'
 import { chatForms, formsIn, headingTitle } from './pages/markdown.ts'
 import { chatContext } from './chat-hooks.ts'
-import { CHAT_MESSAGE } from './chat-model.ts'
+import { CHAT_MESSAGE, extraData } from './chat-model.ts'
 import { projectIndex } from './project-index.ts'
 import { conversationsOf } from './conversations.ts'
 import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
@@ -1870,7 +1870,7 @@ export function createServer(
       const show = chatContext(e, events)?.show
       const main = own
         ? await own
-        : e.from !== 'cli'
+        : e.from !== 'cli' && Object.keys(extraData(e.data)).length
           ? { ...(await readerMessage(pages, String(e.data.text ?? ''))), islands: {} }
           : null
       if (!main || !show) return main

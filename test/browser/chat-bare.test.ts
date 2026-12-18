@@ -28,12 +28,12 @@ test('a bare chat: no bar, no fold, no dock; it grows with its messages', { time
   await page.goto(proj.url('p'))
   const win = page.locator('.wp-chat-window[data-chat=talk]')
   await win.locator('.wp-chat-message').first().waitFor()
-  assert.equal(await win.getAttribute('data-wp-chrome'), 'bare')
-  assert.equal(await win.evaluate(el => el.tagName), 'SECTION', 'no details: nothing folds it')
-  assert.equal(await win.locator('.wp-window-bar').count(), 0, 'no bar')
-  assert.equal(await win.getAttribute('data-wp-dockable'), null, 'not dockable')
-  assert.equal(await win.locator('[data-wp-dock]').count(), 0, 'no ↘')
-  assert.equal(await win.locator('textarea').count(), 1, 'its box')
+  await becomes(() => win.getAttribute('data-wp-chrome'), 'bare')
+  await becomes(() => win.evaluate(el => el.tagName), 'SECTION', 'no details: nothing folds it')
+  await becomes(() => win.locator('.wp-window-bar').count(), 0, 'no bar')
+  await becomes(() => win.getAttribute('data-wp-dockable'), null, 'not dockable')
+  await becomes(() => win.locator('[data-wp-dock]').count(), 0, 'no ↘')
+  await becomes(() => win.locator('textarea').count(), 1, 'its box')
   // grows: another message makes it taller, nothing scrolls inside it
   const height = () => win.evaluate(el => el.getBoundingClientRect().height)
   const before = await height()
@@ -41,9 +41,9 @@ test('a bare chat: no bar, no fold, no dock; it grows with its messages', { time
   await becomes(() => win.locator('.wp-chat-message').count(), 2)
   await becomes(async () => (await height()) > before, true, 'taller')
   const list = win.locator('.wp-chat-messages')
-  assert.equal(await list.evaluate(el => el.scrollHeight <= el.clientHeight + 1), true, 'nothing hidden in it')
+  await becomes(() => list.evaluate(el => el.scrollHeight <= el.clientHeight + 1), true, 'nothing hidden in it')
   // the page's chat at the foot is still a window: the stock one, unchanged
-  assert.equal(await page.locator('.wp-chat-window[data-chat=page]').evaluate(el => el.tagName), 'DETAILS')
+  await becomes(() => page.locator('.wp-chat-window[data-chat=page]').evaluate(el => el.tagName), 'DETAILS')
   assert.deepEqual(errors, [])
 })
 
@@ -67,7 +67,7 @@ test('a bare chat: unread gets its line and is read in view; #chat: and #message
   )
   assert.equal(readIds(proj).has(waiting.id), false)
   // a link to the chat: it is the bare chat's own id here
-  assert.equal(await win.getAttribute('id'), null, "the block's section has the id: the chat doesn't take it again")
+  await becomes(() => win.getAttribute('id'), null, "the block's section has the id: the chat doesn't take it again")
   await page.goto(proj.url('p') + '#chat:talk')
   await becomes(
     () => page.evaluate(() => {
@@ -107,11 +107,11 @@ test('a bare chat-thread drawn through api.blocks, its box saying Reply; a pictu
   const win = page.locator('#note .wp-chat-window[data-chat="note-1"]')
   const box = win.locator('textarea')
   await box.waitFor()
-  assert.equal(await win.getAttribute('data-wp-chrome'), 'bare')
-  assert.equal(await box.getAttribute('placeholder'), 'Reply')
-  assert.equal(await win.locator('.wp-chat-input > button').first().isVisible(), false, 'no Send until written in')
+  await becomes(() => win.getAttribute('data-wp-chrome'), 'bare')
+  await becomes(() => box.getAttribute('placeholder'), 'Reply')
+  await becomes(() => win.locator('.wp-chat-input > button').first().isVisible(), false, 'no Send until written in')
   // nothing around it has the chat's id: it takes it, for #chat:note-1
-  assert.equal(await win.getAttribute('id'), 'chat:note-1')
+  await becomes(() => win.getAttribute('id'), 'chat:note-1')
   await box.focus()
   await page.evaluate(png => {
     const target = document.querySelector<HTMLTextAreaElement>('#note textarea')!

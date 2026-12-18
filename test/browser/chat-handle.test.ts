@@ -49,8 +49,8 @@ test('send: the message is in the chat at once, its birth written once, its data
     ],
     'one birth, before its messages',
   )
-  assert.deepEqual(
-    await page.evaluate(() => (window as unknown as W).wpApi.chat('note-1').messages().map(m => [m.text, m.sending])),
+  await becomes(
+    () => page.evaluate(() => (window as unknown as W).wpApi.chat('note-1').messages().map(m => [m.text, m.sending])),
     [
       ['listen here', false],
       ['and here', false],
@@ -87,7 +87,7 @@ test('bindComposer: Enter sends, Shift+Enter is a new line; the draft is kept ac
   await box.fill('first line')
   await box.press('Shift+Enter')
   await box.pressSequentially('second')
-  assert.equal(await box.inputValue(), 'first line\nsecond')
+  await becomes(() => box.inputValue(), 'first line\nsecond')
   await page.reload()
   await until('the plugin', () => page.evaluate(() => 'wpApi' in window || null))
   await bind()
@@ -102,7 +102,7 @@ test('bindComposer: Enter sends, Shift+Enter is a new line; the draft is kept ac
   await page.reload()
   await until('the plugin', () => page.evaluate(() => 'wpApi' in window || null))
   await bind()
-  assert.equal(await box.inputValue(), '')
+  await becomes(() => box.inputValue(), '', 'no draft left')
   assert.deepEqual(errors, [])
 })
 
@@ -125,8 +125,8 @@ test('a message that never got there goes back in the box, with a toast', { time
   await box.press('Enter')
   await page.locator('.wp-toast[data-toast=chat-failed]').waitFor()
   await becomes(() => box.inputValue(), 'lost?', 'back in the box')
-  assert.equal(
-    await page.evaluate(() => (window as unknown as W).wpApi.chat('note-1').messages().length),
+  await becomes(
+    () => page.evaluate(() => (window as unknown as W).wpApi.chat('note-1').messages().length),
     0,
     'gone from the chat again',
   )

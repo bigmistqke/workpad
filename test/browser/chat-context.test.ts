@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { browser, project, until } from './project.ts'
+import { becomes, browser, project, until } from './project.ts'
 import { channel, pingpong, pushed } from './channel.ts'
 
 const CONFIG = `import claude from '@bigmistqke/workpad/claude'
@@ -61,19 +61,19 @@ test("a plugin's chat draws what its plugin shows of a message inside the messag
   await page.goto(proj.url('p'))
   const note = page.locator('[id="message:n1"] .wp-chat-bubble')
   await note.locator('.wp-chat-context .note-at').waitFor()
-  assert.equal(await note.locator('.wp-chat-context .note-at').textContent(), '▶ 0.57–0.68 s')
+  await becomes(() => note.locator('.wp-chat-context .note-at').textContent(), '▶ 0.57–0.68 s')
   // above its text, in the same bubble
-  assert.deepEqual(
-    await note.evaluate(el => [...el.children].map(c => c.className || c.tagName.toLowerCase())),
+  await becomes(
+    () => note.evaluate(el => [...el.children].map(c => c.className || c.tagName.toLowerCase())),
     ['wp-chat-context', 'p'],
   )
-  assert.match((await note.textContent())!, /listen here/)
+  await becomes(async () => /listen here/.test((await note.textContent()) ?? ''), true)
   // the agent's reply: no `show` for it
   await page.locator('[id="message:n2"] .wp-chat-bubble[data-md]').waitFor()
-  assert.equal(await page.locator('[id="message:n2"] .wp-chat-context').count(), 0)
+  await becomes(() => page.locator('[id="message:n2"] .wp-chat-context').count(), 0)
   // a chat the page drew: its message's data shows nothing, however it is named
   await page.locator('[id="message:t1"] .wp-chat-bubble >> text=not a note').waitFor()
-  assert.equal(await page.locator('[id="message:t1"] .wp-chat-context').count(), 0)
+  await becomes(() => page.locator('[id="message:t1"] .wp-chat-context').count(), 0)
   assert.deepEqual(errors, [])
 })
 
