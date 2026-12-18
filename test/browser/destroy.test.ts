@@ -137,7 +137,7 @@ test('archive: the page leaves, kept as markdown with its answers, chats and com
   const md = fs.readFileSync(`${proj.dir}/${kept}`, 'utf8')
   assert.ok(md.startsWith(`# Done\n\n${FORM('quick')}`), 'the page as it was')
   for (const part of [
-    '## Answers\n\n### quick\n\n- 2026-11-26 10:14: why: because it ships',
+    '## Answers\n\n### quick\n\n- 2026-11-26 10:14\n\n  - why: because it ships',
     '## Chats\n\n### quick\n\n- you, 2026-11-26 10:14\n\n  Why now?\n- agent, 2026-11-26 10:14\n\n  Because of\n  the release.',
     // a comment's thread is its chat, opening with the comment
     '### comment-k1\n\n- you, 2026-11-26 10:14\n\n  Is it?\n- agent, 2026-11-26 10:14\n\n  Yes.',

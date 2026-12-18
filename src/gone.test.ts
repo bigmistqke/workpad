@@ -59,7 +59,7 @@ test('archiveGone: archived as workpad archive does, without its text when none 
   assert.deepEqual(archives(b.wp), [path.join('design', `plan-${new Date().toISOString().slice(0, 10)}.md`)])
   const text = fs.readFileSync(done.file, 'utf8')
   assert.match(text, /^# design\/plan\n\nIts file was gone/)
-  assert.match(text, /### pick\n\n- .*: x: A/)
+  assert.match(text, /### pick\n\n- [^\n]*\n\n {2}- x: A/)
   assert.deepEqual(
     readEvents(b.eventsFile).map(e => e.id),
     ['b1'],
