@@ -28,7 +28,7 @@ commands answer it too.
 | `workpad root` | print the folder pages go into |
 | `workpad new <name>` | create a page under a name no other page has (`name`, else `name-2`, …), print its path |
 | `workpad show <page\|file> [<anchor>]` | start the project's server if needed (never the shared one), print the page's URL; with an anchor, one that opens the page there; whoever runs it follows the page, and is told so on stderr with what brings its answers |
-| `workpad url <page\|file> [<anchor>] [--full]` | a link to a page or a place on it, from the server's root (`/rg/jobs/x/decisions#form:logger`), so it works however the board is opened; `--full` for the whole URL; checks the anchor |
+| `workpad url <page\|file> [<anchor>] [--full]` | a link to a page or a place on it, from the server's root (`/workpad/decisions#form:logger`), so it works however the board is opened; `--full` for the whole URL; checks the anchor |
 | `workpad settle <page\|file> <form>… \| --all` | settle questions answered elsewhere (a chat, the design moving on): no longer unanswered; an answer opens one again. With one form and `--replace-with <file\|->`, the form on the page is replaced with that markdown (what was decided) in the same step; refused for a form the reader answered, which stays with their answer |
 | `workpad hold <page\|file> <form>… "<reason>"` | hold questions that wait on something else ("waits for !2145"): shown held with the reason, not waiting for the reader, not settled; an answer ends the hold |
 | `workpad release <page\|file> <form>…` | release held questions: they wait for the reader again |

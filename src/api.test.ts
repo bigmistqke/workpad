@@ -325,8 +325,16 @@ test('the client: connect by URL, read, hold and release, answer and handle, the
 
 test('the client: connect to a project folder with no server says so', async () => {
   const lone = makeProject('lone', { a: '# A\n' })
-  await assert.rejects(connect(lone), /no server serves/)
-  await assert.rejects(connect(path.join(root, 'nowhere')), /not in a workpad project/)
+  // a machine folder of its own, with no config: not the reader's
+  const had = process.env.WORKPAD_HOME
+  process.env.WORKPAD_HOME = lone
+  try {
+    await assert.rejects(connect(lone), /no server serves/)
+    await assert.rejects(connect(path.join(root, 'nowhere')), /not in a workpad project/)
+  } finally {
+    if (had === undefined) delete process.env.WORKPAD_HOME
+    else process.env.WORKPAD_HOME = had
+  }
 })
 
 // ---- the shared server: every project at once ----------------------------------------------------
@@ -335,7 +343,7 @@ const a = makeProject('x/a', { plan: PLAN })
 const b = makeProject('x/b', { other: '# Other\n\n:::form{name=ok}\n**OK?**\n:button[Yes]\n:::\n' })
 const machine = path.join(root, 'machine')
 fs.mkdirSync(machine)
-fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ entries: { x: { include: ['~/x/*'] } } }))
+fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ root: { include: ['~/x/*'] } }))
 const hub = createHub({ dir: machine, state: path.join(machine, 'state'), home: root, interval: 60_000 })
 const hubBase = await listen(
   (req, res) => void hub.handle(req, res),
@@ -349,8 +357,8 @@ test('the shared server: the lists across projects, each with its project; write
     entry: string
   }[]
   assert.deepEqual(projects.map(p => [p.dir, p.entry]).toSorted(), [
-    [a, 'x'],
-    [b, 'x'],
+    [a, 'root'],
+    [b, 'root'],
   ])
   const baseOf = (d: string) => projects.find(p => p.dir === d)!.base
 

@@ -10,7 +10,7 @@ import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
 import type { Project } from './config.ts'
-import { machineServerFile, matchesEntries, readMachineConfig } from './entries.ts'
+import { machineServerFile, matchesRoot, readMachineConfig } from './entries.ts'
 import { lookup, lookupOf, serverName } from './lookup.ts'
 import { timer } from './timers.ts'
 
@@ -223,12 +223,12 @@ export const stuck = (origin: string, log: string) =>
   `the server at ${origin} accepts connections but doesn't answer: it is stuck (its event loop blocked, or out of file descriptors). Restart it; ${log} may say why`
 
 /**
- * Is this project one of the machine's entries (see src/entries.ts)? Then the shared server serves
+ * Is this project in the machine's root (see src/entries.ts)? Then the shared server serves
  * it, under its path, and no server of its own runs. A project outside every include runs its own.
  */
 export function isShared(proj: Project): boolean {
   const config = readMachineConfig()
-  return !!config && !!matchesEntries(config, proj.dir)
+  return !!config && !!matchesRoot(config, proj.dir)
 }
 
 /**

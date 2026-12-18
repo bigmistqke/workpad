@@ -372,10 +372,10 @@ answers to handle, chats waiting for your reply, questions still unanswered.
 
 Any number listen on a page, and each hears everything there but its own events: agents can talk
 to each other in the same chats. Without --page it listens on every page (in a project of the
-machine's entries, every page of the entry).
+machine's root, every page of the root).
 
 --unfollowed is for a coordinator, so no page swallows an answer: it listens on every page no live
-session follows (in a project of the machine's entries, in every project of the entry, each line
+session follows (in a project of the machine's root, in every project of the root, each line
 with its \`project\` and \`url\`), and hands out the reader's answers there that no other agent
 received. Following is listening now: a running listen on the page, or a confirmed channel of a
 session it belongs to; a subscriber that is gone, between turns, or whose channel was never
@@ -431,13 +431,13 @@ them and appends nothing (exit 1). Without a server running, one is started to r
   serve: {
     usage: '',
     summary:
-      "run this project's server in the foreground; outside a project or for one of the machine's entries, the shared server",
+      "run this project's server in the foreground; outside a project or for a project of the machine's root, the shared server",
   },
   skill: { usage: '[dir]', summary: 'print where the agent skill is, or link it into a skills folder' },
   paths: {
     usage: '[--write|--read]',
     summary: 'the folders the shared server needs, for a sandbox wrapper to grant',
-    details: `  --write              the entries' folders and the server's state
+    details: `  --write              the root's folders and the server's state
   --read               the machine config and workpad itself`,
   },
   fetch: {

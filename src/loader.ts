@@ -175,7 +175,7 @@ export function handOutWarnings(p: Plugin): string[] {
  */
 /**
  * `files`: which of its own files the project serves when its config doesn't say (a machine config's
- * entry can say it for all of its projects; see EntryConfig).
+ * root can say it for all of its projects; see RootConfig).
  */
 export function createConfigLoader(
   proj: Project,

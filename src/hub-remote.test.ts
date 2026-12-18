@@ -78,8 +78,8 @@ const port = await freePort()
 const machine = path.join(root, 'machine')
 const state = path.join(machine, 'state')
 fs.mkdirSync(machine)
-const config = (entries: unknown, remotes: unknown = {}) =>
-  fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ entries, remotes }))
+const config = (root: unknown, remotes: unknown = {}) =>
+  fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ root, remotes }))
 config({}, { mini: { type: 'ssh', host: 'mini', localPort: port } })
 const hub = createHub({ dir: machine, state, home: root, interval: 60_000, env })
 const server = http.createServer((req, res) => void hub.handle(req, res))
@@ -138,10 +138,10 @@ test('the overview lists them, says the board is up, and links to its pages ther
 test("with a folder of the root as well: Servers ▾ lists the root and the remote, the ssh one's state at its row's end; a remote card's `mini:` in its remote's hue", async () => {
   fs.mkdirSync(path.join(root, 'box/notes/.workpad/pages'), { recursive: true })
   fs.writeFileSync(path.join(root, 'box/notes/.workpad/pages/todo.md'), '# Todo\n')
-  config({ box: { include: ['~/box/*'] } }, { mini: { type: 'ssh', host: 'mini', localPort: port } })
+  config({ include: ['~/box/*'] }, { mini: { type: 'ssh', host: 'mini', localPort: port } })
   hub.rescan()
   try {
-    const page = await until(overview, html => html.includes('value="root"') && html.includes('href="/box/box/notes/todo"'))
+    const page = await until(overview, html => html.includes('value="root"') && html.includes('href="/notes/todo"'))
     const menu = /<div id="wp-filter-servers"[\s\S]*?<\/label\s*>\s*<\/div>/.exec(page)?.[0] ?? ''
     assert.match(page, /<button type="button" class="wp-filter-button" data-wp-filter="servers" popovertarget="wp-filter-servers">Servers: <span class="wp-filter-said">all<\/span> ▾<\/button>/)
     const rows = [...menu.matchAll(/<label class="wp-filter-row"([^>]*)>([\s\S]*?)<\/label/g)].map(m => [m[1]!.trim(), m[2]!])
@@ -157,8 +157,8 @@ test("with a folder of the root as well: Servers ▾ lists the root and the remo
     const card = (base: string) => new RegExp(`<li class="wp-board-card[^"]*" data-wp-row data-wp-base="${base}"([^>]*)>([\\s\\S]*?)</li>`).exec(page)!
     assert.match(card('/mini/rg/develop')[1]!, new RegExp(`^ data-wp-remote style="--wp-entry-hue:${labelHue('mini')}"`))
     assert.match(card('/mini/rg/develop')[2]!, /<span class="wp-board-project"><span class="wp-board-host">mini:<\/span><span class="wp-board-path">develop<\/span><\/span>/)
-    assert.doesNotMatch(card('/box/box/notes')[1]!, /data-wp-remote/)
-    assert.match(card('/box/box/notes')[2]!, /<span class="wp-board-project">box › notes<\/span>/)
+    assert.doesNotMatch(card('/notes')[1]!, /data-wp-remote/)
+    assert.match(card('/notes')[2]!, /<span class="wp-board-project">notes<\/span>/)
   } finally {
     config({}, { mini: { type: 'ssh', host: 'mini', localPort: port } })
     hub.rescan()

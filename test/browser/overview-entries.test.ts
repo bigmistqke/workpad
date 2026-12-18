@@ -58,7 +58,7 @@ test('overview servers: Servers ▾ picks the root and remotes, in the address a
   }
   // a label, so the bar has Labels ▾ as well: its three controls one gap apart
   page('box/notes', 'todo', '---\nlabels: [todo]\n---\n# Box todo\n')
-  // a local folder called `mini`, under the entry gh: `in:gh/gh/mini` is it, `in:mini:…` never is
+  // a local folder called `mini`, in the root, named apart from the remote: `in:mini-2` is it, `in:mini:…` never is
   page('gh/mini', 'local', '# Local mini\n')
 
   const streams = new Set<http.ServerResponse>()
@@ -83,7 +83,7 @@ test('overview servers: Servers ▾ picks the root and remotes, in the address a
   const port = await freePort()
   fs.writeFileSync(
     path.join(machine, 'config.json'),
-    JSON.stringify({ entries: { box: { include: ['~/box/*'] }, gh: { include: ['~/gh/*'] } }, remotes: { mini: { type: 'ssh', host: 'mini', localPort: port } } }),
+    JSON.stringify({ root: { include: ['~/box/*', '~/gh/*'] }, remotes: { mini: { type: 'ssh', host: 'mini', localPort: port } } }),
   )
   const hub = createHub({ dir: machine, state: path.join(machine, 'state'), home: root, interval: 60_000, env: { ...ssh.env, WORKPAD_TIMERS: 'tunnelRetry=50' } })
   const server = http.createServer((req, res) => void hub.handle(req, res))
@@ -228,7 +228,7 @@ test('overview servers: Servers ▾ picks the root and remotes, in the address a
   await becomes(shown, ['Remote plan'], undefined, 15000)
   await tab.goto(`${base}/?in=mini`)
   await becomes(shown, [], undefined, 15000)
-  await tab.goto(`${base}/?in=gh/gh/mini`)
+  await tab.goto(`${base}/?in=mini-2`)
   await becomes(shown, ['Local mini'], undefined, 15000)
   // typed in the search
   await tab.goto(`${base}/`)

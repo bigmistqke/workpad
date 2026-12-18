@@ -1,16 +1,14 @@
 /**
- * The shared server: one per machine, serving every project of the machine config under its own path.
- *
- * The shared server: one per machine, serving every project of the machine config's entries, each
+ * The shared server: one per machine, serving every project of the machine config's root, each
  * under its own path (see entries.ts). A request handler like a project's server, so tests make one
  * for a throwaway machine folder and send it requests; listening and its record are serve.ts.
  *
  *   /                  the overview: every project's pages as columns, by state or by project (pages/board.ts);
  *                      a project of the server's own (overview/ in the machine folder), rendered and
  *                      live like any project's overview
- *   /<entry>/<path>/…  a project, as its own server serves it at / (createServer with a base)
+ *   /<folder>/…        a project, as its own server serves it at / (createServer with a base), by its folder's name
  *   /api/wp/health        { hub: true, pid, version, overview, projects }; `?rescan` looks for projects first
- *   /api/wp/index every project's pages and what is open on them, as JSON (?entry=: one entry's),
+ *   /api/wp/index every project's pages and what is open on them, as JSON (?entry=root: the root's, not the remotes'),
  *                      for a page's menu of what waits elsewhere
  *   /api/wp/shutdown      POST { version }, with the overview's token: a newer workpad takes over; an older one is refused
  *   /api/wp/projects, …/pages, …/forms, …/chats, …/subscriptions, …/agents
@@ -19,11 +17,11 @@
  *   /api/wp/stream every project's log as it grows, as server-sent events, each event with its
  *                      project; projects that appear meanwhile are followed too
  *   /api/wp/listen?entry=<name>[&as=<who>]
- *                      a listen over a whole entry, for as long as the connection is open: held on
+ *                      a listen over the whole root, for as long as the connection is open: held on
  *                      every page of its projects, also those that appear meanwhile; its stream is
- *                      told the entry's projects (listeners.ts). Any number run
+ *                      told the root's projects (listeners.ts). Any number run
  *   /api/wp/listen?unfollowed[&entry=<name>][&agent=<who>]
- *                      a listen on the pages no one follows, across every project (or one entry's):
+ *                      a listen on the pages no one follows, across every project (or the root's):
  *                      held on each, and told them (`event: pages`) as they change (listeners.ts)
  *
  * A project's server is made when the project is found and closed when it goes, so a project
@@ -42,7 +40,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { project as projectAt, type Project } from './config.ts'
 import {
-  followEntries,
+  followRoot,
   isLocalRemote,
   remotesOf,
   machineConfigFile,
@@ -50,7 +48,7 @@ import {
   readMachineConfig,
   serverUrl,
   stateDir,
-  type EntryProject,
+  type RootProject,
   type MachineConfig,
 } from './entries.ts'
 import { followLocal, followRemote, type RemoteBoard } from './remote-board.ts'
@@ -78,7 +76,7 @@ export interface HubOptions {
   state?: string
   /** what `~` means in the globs (tests) */
   home?: string
-  /** how often to look for projects coming and going besides on a change (see followEntries), in ms */
+  /** how often to look for projects coming and going besides on a change (see followRoot), in ms */
   interval?: number
   /** a newer workpad asked this one to make way (POST /api/wp/shutdown) */
   onShutdown?: () => void
@@ -89,7 +87,7 @@ export interface HubOptions {
 }
 
 /** A project the shared server serves: where, and its own server. */
-interface Served extends EntryProject {
+interface Served extends RootProject {
   project: Project
   server: WorkpadServer
 }
@@ -99,9 +97,9 @@ export interface Hub {
   /** an upgrade request (the HTTP server's 'upgrade' event): a page's live channel, or a plugin route's WebSocket */
   upgrade(req: IncomingMessage, conn: Duplex, head: Buffer): void
   /** the projects it serves now */
-  projects(): EntryProject[]
+  projects(): RootProject[]
   /** look for projects coming and going now */
-  rescan(): EntryProject[]
+  rescan(): RootProject[]
   close(): void
 }
 
@@ -214,7 +212,7 @@ export function createHub({
       }
   }
 
-  function sync(projects: EntryProject[]) {
+  function sync(projects: RootProject[]) {
     // projects come and go: the overview lists them
     setImmediate(() => touch())
     // a project whose entry's files changed is made again with it
@@ -304,7 +302,7 @@ export function createHub({
     touch()
   }
 
-  const entries = followEntries(
+  const entries = followRoot(
     () => {
       const config = readMachineConfig(dir)
       // where the config says the server is reached is one of them
@@ -440,25 +438,10 @@ export function createHub({
         res.writeHead(204)
         return void res.end()
       }
-      // the project's overview is at its folder: /rg/develop/
+      // the project's overview is at its folder: /develop/
       const s = owner(p)
       if (s && p === s.base) {
         res.writeHead(302, { location: `${s.base}/${url.search}` })
-        return void res.end()
-      }
-      // a path above projects, with no project of its own (/rg/jobs/): the overview, narrowed to
-      // what is under it (board.ts reads `?in=`)
-      const above = p.replace(/^\/+|\/+$/g, '')
-      if (
-        !s &&
-        above &&
-        req.method === 'GET' &&
-        !/^\/(api|_)(\/|$)/.test(p) &&
-        [...served.values()].some(x => x.base.startsWith(`/${above}/`))
-      ) {
-        const query = new URLSearchParams({ in: above })
-        for (const [k, v] of url.searchParams) if (k !== 'in') query.append(k, v)
-        res.writeHead(302, { location: `/?${query.toString().replace(/%2F/gi, '/')}` })
         return void res.end()
       }
       return route(req, p, url).handle(req, res)

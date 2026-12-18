@@ -224,7 +224,7 @@ test('workpad new under the name of a page archived because it went: the new pag
   await archiveGone(b, 'plan', { source: '# Plan\n', plugins: [] })
   assert.deepEqual(goneRecords(b.wp), ['plan'])
   const cli = fileURLToPath(new URL('../bin/workpad.ts', import.meta.url))
-  const run = spawnSync(process.execPath, [cli, 'new', 'plan'], { cwd: b.dir, encoding: 'utf8', env: { ...process.env } })
+  const run = spawnSync(process.execPath, [cli, 'new', 'plan'], { cwd: b.dir, encoding: 'utf8', env: { ...process.env, WORKPAD_HOME: b.dir } })
   assert.equal(run.status, 0, run.stderr)
   assert.equal(fs.realpathSync(path.resolve(b.dir, run.stdout.trim())), fs.realpathSync(path.join(b.pagesDir, 'plan.md')), 'under its own name')
   assert.deepEqual(goneRecords(b.wp), [], 'its record went: a deliberate archive now')

@@ -11,12 +11,12 @@ import { connect } from '@bigmistqke/workpad/api'
 
 const wp = await connect()   // $WORKPAD_PROJECT's project, else this folder's (its server, or the shared server's path for it), else the shared server
 // or: connect('/path/to/project'), connect('http://localhost:4777'),
-//     connect('https://workpad.local/rg/develop'), connect({ shared: true, agent: 'mini' })
+//     connect('https://workpad.local/develop'), connect({ shared: true, agent: 'mini' })
 
 for (const form of await wp.forms({ state: 'open' }))
   console.log(form.project, form.page, form.question, form.options.map(o => o.label), form.askedAt, form.url)
 
-const merge = await wp.form({ project: '/rg/jobs', page: 'awaiting-you', name: 'merge-2152' })
+const merge = await wp.form({ project: '/jobs', page: 'awaiting-you', name: 'merge-2152' })
 await wp.hold(merge!, 'waits for !2145')     // and later: wp.release(merge!)
 
 for await (const e of wp.live({ kind: ['answer', 'chat'] }))
@@ -24,7 +24,7 @@ for await (const e of wp.live({ kind: ['answer', 'chat'] }))
 ```
 
 Connected to the shared server, the lists cover every project it serves,
-each item with its project's path (`project`: `/rg/develop`; `''` on a
+each item with its project's path (`project`: `/develop`; `''` on a
 project's own server); name one with `project` (its path, folder or name).
 A form as a list gave it is a reference to it (`wp.hold(form, …)`), as is
 `'page#name'` on one project.
@@ -69,7 +69,7 @@ commands: {
 ## Over HTTP
 
 The client is a thin layer on the server's endpoints, which any language
-can call. A project's are at its path (`/rg/develop/api/wp/…` under the
+can call. A project's are at its path (`/develop/api/wp/…` under the
 shared server); the shared server answers the lists and the stream at its
 root for every project. A server answers only at `localhost`,
 `127.0.0.1`, `[::1]`, its own address and the names in the machine

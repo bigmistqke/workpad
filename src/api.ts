@@ -76,7 +76,7 @@ export type {
 export interface ConnectOptions {
   /**
    * A server's address: a project's own (`http://localhost:4777`), the shared server
-   * (`http://localhost:4790`), or a project under it (`https://workpad.local/rg/develop`).
+   * (`http://localhost:4790`), or a project under it (`https://workpad.local/develop`).
    */
   url?: string
   /** a project's folder (or a folder inside it): the server that serves it, its own or the shared one */
@@ -175,7 +175,7 @@ export interface Target {
 }
 
 /**
- * Connect to a workpad server: a URL (`'http://localhost:4777'`, `'https://workpad.local/rg/develop'`),
+ * Connect to a workpad server: a URL (`'http://localhost:4777'`, `'https://workpad.local/develop'`),
  * a project's folder, or options. Without any: the project of `WORKPAD_PROJECT` when set, else of the
  * current folder (its own server, or the shared server's path for it), else the shared server. It
  * asks the server once, to know what it is; a server that doesn't run is an error that says so.

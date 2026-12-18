@@ -44,7 +44,7 @@ test(
     fs.mkdirSync(machine)
     fs.writeFileSync(
       path.join(machine, 'config.json'),
-      JSON.stringify({ entries: { box: { include: ['~/jobs/*', '~/worktrees/*'] } } }),
+      JSON.stringify({ root: { include: ['~/jobs/*', '~/worktrees/*'] } }),
     )
     const hub = createHub({ dir: machine, state: path.join(machine, 'state'), home: root, interval: 60_000 })
     const server = http.createServer((req, res) => void hub.handle(req, res))
@@ -118,7 +118,7 @@ test(
     const badge = '.wp-board-waiting .wp-board-card .wp-count-pill[data-kind=question]'
     await becomes(() => tab.textContent(badge), '1')
     await becomes(() => tab.getAttribute(badge, 'title'), '1 question waiting for you')
-    await becomes(() => tab.getAttribute(badge, 'href'), '/box/jobs/asks/plan#form:pick')
+    await becomes(() => tab.getAttribute(badge, 'href'), '/asks/plan#form:pick')
     await becomes(() => tab.locator('.wp-board-waiting .wp-board-card .wp-count-pill svg').count(), 1)
     // soft: the colour as its text over a tint of it; hovered, a link pill fills (the page's colour as its text)
     const look = () =>
@@ -162,7 +162,7 @@ test(
     await tab.click('.wp-board[data-board=state] .wp-board-quiet .wp-board-card:last-child', {
       position: { x: 250, y: 8 },
     })
-    await tab.waitForURL(u => u.pathname === '/box/jobs/more-6/page')
+    await tab.waitForURL(u => u.pathname === '/more-6/page')
     await tab.goBack()
     await tab.waitForSelector('.wp-board-card')
     // changed in the last three hours, nothing waiting: newest first

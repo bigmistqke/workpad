@@ -154,7 +154,7 @@ test(
     fs.writeFileSync(path.join(pages, 's.md'), SKETCH('Under a base.'))
     const machine = path.join(root, 'machine')
     fs.mkdirSync(machine)
-    fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ entries: { box: { include: ['~/jobs/*'] } } }))
+    fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ root: { include: ['~/jobs/*'] } }))
     const hub = createHub({ dir: machine, state: path.join(machine, 'state'), home: root, interval: 60_000 })
     const server = http.createServer((req, res) => void hub.handle(req, res))
     server.on('upgrade', (req, conn, head) => hub.upgrade(req, conn, head))

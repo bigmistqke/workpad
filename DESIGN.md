@@ -192,10 +192,10 @@ server, for the projects a machine config names.
 
 The machine folder is `$WORKPAD_HOME`, else `$XDG_CONFIG_HOME/workpad`,
 else `~/.config/workpad`. In it, `config.json` names the server's port and
-its entries: a name, with include and exclude globs (`~` is the home folder).
+its root: `include` and `exclude` globs of folders (`~` is the home folder).
 Every folder an include matches, that no exclude matches (nor a folder above
-it) and that has a `.workpad/` folder, is a project of that entry; a
-folder two includes match is the first one's. An entry's `files: false` is the default
+it) and that has a `.workpad/` folder, is a project of the root; a
+folder two includes match is the first one's. The root's `files: false` is the default
 `files` of its projects (`createServer(project, { filesDefault })`), which a
 project's own config overrides: in a large folder, or on a mount whose file
 events cost, its projects watch only `.workpad/`. Finding them is one function of
@@ -207,12 +207,12 @@ config only says what the server serves, and so what boxes it may be given
 (below): the server reads it and never writes it, so nothing that runs in it
 (any project's plugins) can widen its own box for the next start.
 
-- **A path per project.** A project is served at `/<entry>/<path>`: `<path>`
-  is the include's last plain folder and what its wildcards matched
-  (`~/rg/develop/.claude/worktrees/*` gives `worktrees/cmux`), so the path
-  says what kind of checkout it is; `-2`, `-3` when two want the same one.
-  The entry is the first part, so two groups of folders never collide, and the
-  index groups by it. Entry names `api`, `_` and `-` are the server's own.
+- **A path per project.** A project is served at `/<folder>`, the folder's own
+  name (`~/rg/develop/.claude/worktrees/cmux` is `/cmux`), with no group in
+  front. `-2`, `-3` when the name is taken by an earlier folder, by a remote's
+  name or by `api`, `_` or `-` (the server's own): one rule for every clash,
+  rather than an error for some of them, since a folder's name is the disk's to
+  choose and not the config's.
 - **The shared server only routes** (`createHub` in `src/hub.ts`). For each
   project it makes the project's own server (`createServer(project, { base })`)
   and hands it the request without the project's path, so a project's config,
@@ -226,7 +226,7 @@ config only says what the server serves, and so what boxes it may be given
   whose listing can add or remove a project changes: it watches, without
   recursing, the folders an include's wildcards walk through and the
   folders it matches (for `.workpad/`), and the machine config
-  (`entryWatches` in `src/entries.ts`). Looking every 1.5 s instead, with
+  (`rootWatches` in `src/entries.ts`). Looking every 1.5 s instead, with
   180 folders followed on a container's mount, kept the mount busy at
   rest. It also looks every 30 s, for a mount whose watches hear nothing
   and for folders below a `**`, and at once when a command asks for a
@@ -288,14 +288,14 @@ config only says what the server serves, and so what boxes it may be given
   log, so its chats are gone too. A folder's overview lists its own folder's.
 - **What waits elsewhere, by project.** A page's menu of other pages with
   something waiting (`src/client/page/elsewhere.ts`) asks the shared server
-  for its entry (`/api/wp/index?entry=`) as well as its own project, and lists
+  for the root (`/api/wp/index?entry=root`) as well as its own project, and lists
   them under each project's name, its own first; the crumbs name the project
-  as the entry does, under the overview (`workpad / worktrees › cmux / review`).
+  by its folder, under the overview (`workpad / cmux / review`).
 - **Root and remotes.** The *root* is this server and the folders it serves
-  itself (the config's `entries`); a *remote* (the config's `remotes`, each with
+  itself (the config's `root`); a *remote* (the config's `remotes`, each with
   a `type`) is another server it points at, lists and doesn't own. The two were
-  one key, and an ssh item in `entries` is no longer read (below 1.0, no
-  migration): it is a remote now. The overview's *Servers ▾* menu has a row for
+  one key, `entries`. It is gone, and read as an error that names `root` and
+  `remotes` (below 1.0, no migration). The overview's *Servers ▾* menu has a row for
   the root and one for each remote (`serversOf` in `src/pages/board.ts`), with a
   remote's state at its end (a local one's: whether any of its servers runs),
   and shows once a remote is listed; a card is of a remote when it has a link of
@@ -306,7 +306,7 @@ config only says what the server serves, and so what boxes it may be given
   (`src/tunnel.ts`: its record read over ssh, `ssh -N -L` restarted when it
   ends or the machine wakes, its pid kept in the state folder) and lists that
   board's `/api/wp/index` on its overview, read again on its `/api/wp/stream`
-  (`src/remote-board.ts`), under `/<entry>/…`. The browser opens those pages at
+  (`src/remote-board.ts`), under the remote's name. The browser opens those pages at
   the tunnel's port, from that board's own server: nothing is proxied or
   rewritten here, and that server answers at `localhost`, a name it is known
   by, so its pages there are its own origin. A port of its own was chosen over a path of this server's,
@@ -324,31 +324,30 @@ config only says what the server serves, and so what boxes it may be given
   named after the folder under the remote's name (`dev: cmux`, as `mini:
   develop`), with no mark of a branch. A match with no server running is not
   listed, and is when its server starts: the glob is followed as an include is
-  (`entryWatches`), each matched folder's `.workpad/` is watched for a
+  (`rootWatches`), each matched folder's `.workpad/` is watched for a
   `server.json`, and it is looked at every 30 s; a server that stops is
   dropped. No token is involved: pages need none, and what runs code asks
   for it on that server, as for an ssh remote.
 - **The command line is the same.** It finds its project as before; when the
-  project is one of the entries (`matchesEntries`: the globs against its
+  project is in the root (`matchesRoot`: the globs against its
   folder, no disk walk), the shared server is its server, at its path, and
   every command acts on its project there. Events stay in the project's log. A project outside every include runs its own server, as before. A config that is there but can't be read (a sandbox without a grant for it) is an error that says so, not no config: taken for none, a command started a server of the project's own beside the shared one that serves it, and nobody learned why.
-- **A listen without a page covers the whole entry.** `workpad listen`
-  without `--page` in a project of an entry listens on every page of every
-  project of the entry: one agent overseeing the others (the reason for
-  entries) runs one and hears everything. The command reads each project's
+- **A listen without a page covers the whole root.** `workpad listen`
+  without `--page` in a project of the root listens on every page of every
+  project of the root: one agent overseeing the others runs one and hears everything. The command reads each project's
   log, with `project` (the folder) and the page's `url` added to each event,
   so the agent knows where to answer; its received marks go to that
   project's log. The shared server holds it as a listener in the registry of
-  every project of the entry (`/api/wp/listen?entry=`), also ones that appear
+  every project of the root (`/api/wp/listen?entry=root`), also ones that appear
   later, so their pages say who listens; any number run. Its stream is told
-  the entry's projects, also when they come or go. It was once the entry's
-  *fallback*, taking only what no other listener would, one per entry; with
+  the root's projects, also when they come or go. It was once a
+  *fallback*, taking only what no other listener would, one per group; with
   any number of listeners on a page (see Listeners) that rule went.
 - **Commands never start the shared server.** It serves every project of
-  the entries and runs their plugins, so where it runs is a boundary (see
+  the root and runs their plugins, so where it runs is a boundary (see
   One trust domain below), and an agent's command runs inside that agent's
   sandbox: a server it started would be boxed in with it and miss the other
-  folders. So `show` in a project of the entries finds the server or says it
+  folders. So `show` in a project of the root finds the server or says it
   isn't running; only `serve`, run by the person outside any project (in a
   terminal, or as a login service), starts it. A project outside every
   include starts its own with `show`, as before. A `listen` with no server
@@ -2198,7 +2197,7 @@ src/pages/        the markdown engine behind one interface: markdown.ts, render.
 src/client/       the core in the browser: the runtime, named forms
 src/client/page/  the page in the browser: morphing, islands, new-content marks, theme, waiting and folding
 src/loader.ts     the config loader: the plugins, checked, and the pages made from their blocks
-src/entries.ts    the machine config and its entries' projects; src/hub.ts the shared server
+src/entries.ts    the machine config and its root's projects; src/hub.ts the shared server
 plugins/<name>/   the built-in plugins (./plugins), and the opt-in ones: terminal, claude, opencode
 bin/              the `workpad` command
 solid/            ./solid: write block clients as Solid 2 components
@@ -2285,7 +2284,7 @@ module in `dist/` sits at another depth than its source.
 
 - `<repo>/.workpad/`: a project (see Projects).
 - The machine folder (`$WORKPAD_HOME`, else `$XDG_CONFIG_HOME/workpad`,
-  else `~/.config/workpad`): `config.json`, the entries and the shared
+  else `~/.config/workpad`): `config.json`, the root, the remotes and the shared
   server's port, which the server only reads (see Entries).
 - The shared server's state folder (`$WORKPAD_STATE`, else
   `$XDG_STATE_HOME/workpad`, else `~/.local/state/workpad`):

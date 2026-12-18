@@ -10,38 +10,36 @@ machine config gathers them under one server instead:
 // ~/.config/workpad/config.json  ($XDG_CONFIG_HOME/workpad, or $WORKPAD_HOME)
 {
   "port": 4777,
-  "entries": {
-    "rg": {
-      "include": ["~/rg/develop", "~/rg/develop/.claude/worktrees/*", "~/rg/worksite/jobs/*"],
-      "exclude": ["~/rg/worksite/archive/**"]
-    }
+  "root": {
+    "include": ["~/rg/develop", "~/rg/develop/.claude/worktrees/*", "~/rg/worksite/jobs/*"],
+    "exclude": ["~/rg/worksite/archive/**"]
   }
 }
 ```
 
 Every folder an include matches, that no exclude matches and that has a
-`.workpad/` folder, is a project of that entry. It is served at
-`/<entry>/<path>/`, where `<path>` is the include's last plain folder and what
-its wildcards matched: `/rg/develop/`, `/rg/worktrees/cmux/`,
-`/rg/jobs/2026-11-19-solid-port/`. A second folder that would get the same path
-gets `-2`. The server looks for projects again every few seconds, so a new
+`.workpad/` folder, is a project of the root, the folders this server serves
+itself. It is served at `/<folder>/`, the folder's own name: `/develop/`,
+`/cmux/`, `/2026-11-19-solid-port/`. A second folder with the same name gets
+`-2`, then `-3`; so does one named like a remote or like `api`, `_` or `-`,
+which are the server's own. The server looks for projects again every few seconds, so a new
 worktree with a `.workpad/` shows up, and a removed one goes, without a
 restart.
 
-An entry's `files` is the default `files` of each of its projects, with a
+The root's `files` is the default `files` of each of its projects, with a
 config and without: `"files": false` serves none of their own files and
 watches only their `.workpad/`, and `"files": { "include": [...], "exclude":
 [...] }` says which, as in a project's config (below). A project's config
 that sets `files` still has its way. Left out, a project serves its files, as
 without the machine config.
 
-Besides its entries, the machine config's `remotes` name other servers the
+Besides its root, the machine config's `remotes` name other servers the
 overview lists, that this one points at and doesn't serve. Each has a `type`.
 An `ssh` remote is another machine's board, reached over ssh:
 
 ```json
-"entries": {
-  "rg": { "include": ["~/rg/develop"] }
+"root": {
+  "include": ["~/rg/develop"]
 },
 "remotes": {
   "mini": { "type": "ssh", "host": "mini", "localPort": 4779 }
@@ -70,8 +68,8 @@ must let it read `~/.ssh`.
 What needs that board's token (its terminal drawer, starting agents) needs a
 sign-in in this browser, once per project, as on that machine: its command
 line prints the link (`workpad -C mini:~/rg/develop terminal <page>`); open it
-with its address swapped for the tunnel's, `https://workpad.local/rg/develop/_/auth?…`
-as `http://localhost:4779/rg/develop/_/auth?…`.
+with its address swapped for the tunnel's, `https://workpad.local/develop/_/auth?…`
+as `http://localhost:4779/develop/_/auth?…`.
 
 A `local` remote is the same for servers on this machine, without the tunnel:
 
@@ -138,11 +136,10 @@ that server, as always.
   was remembered.
 - **A path narrows the board.** `in:<path>` typed in the search (and
   Enter), or `?in=` in the address, shows only the projects at that path
-  or under it, by whole folders: `in:rg/worksite` for this machine's,
-  `in:mini:rg/jobs` for an ssh remote's. Opening a path above projects
-  (`/rg/worksite/`) goes to the overview narrowed to it.
+  or under it, by whole folders: `in:workpad` for this machine's,
+  `in:mini:rg/jobs` for an ssh remote's.
 - **Every page's menu of what waits elsewhere** (the inbox in its header)
-  lists the other projects of its entry too, under each project's name.
+  lists the other projects of the root too, under each project's name.
 - **Commands work as before,** in the project's folder: `show`, `url`,
   `listen`, `append`, `events`, `status` act on their own project and find the
   shared server. Events stay in each project's own `.workpad/events.ndjson`.

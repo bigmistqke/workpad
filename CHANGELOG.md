@@ -63,8 +63,13 @@ What changed for you in each release: as the person reading pages, and as the ag
 - An ssh item of the machine config (`"mini": { "ssh": "mini", "port": 4779 }` under `entries`)
   is no longer read. Move it to `remotes` with a type:
   `"remotes": { "mini": { "type": "ssh", "host": "mini", "localPort": 4779 } }` (`ssh` is `host`, `port` is
-  `localPort`, and a folder as `mini:~/rg/develop` is `host` plus `"path": "~/rg/develop"`). The root's folders
-  (`entries` with `include`) stay as they are.
+  `localPort`, and a folder as `mini:~/rg/develop` is `host` plus `"path": "~/rg/develop"`).
+- The machine config's `entries` is now `root`: `"root": { "include": [...], "exclude": [...] }` are the folders
+  this server serves itself, with the globs of an entry's `include` and `exclude`. A config that still has
+  `entries` is refused, with a message naming `root` and `remotes`. The group name is gone from addresses:
+  a folder is at `/<folder>/…` by its own name (`/workpad/page`, not `/gh/workpad/page`), with `-2`, `-3` when
+  two folders, a remote or a name the server keeps (`api`, `_`, `-`) have the name; bookmarks of the old
+  addresses need changing.
 - The overview's *Entries ▾* menu is now *Servers ▾*, and its address and the choice kept in your
   browser (`?entries=`) are `?servers=`; pick again once.
 

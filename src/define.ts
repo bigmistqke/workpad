@@ -909,7 +909,7 @@ export interface PagesSource extends StoredBase {
   /** `awaiting`: how many things on the page wait for the reader: open questions, unread messages; `first`: the anchor of the first of them (FirstAnchors.any) */
   pages: { id: string; file: string; mtime: number; lastEvent: string | null; awaiting: number; first: string | null }[]
   /**
-   * The shared server's overview at `/` (see Entries in DESIGN.md): every project of its entries,
+   * The shared server's overview at `/` (see Entries in DESIGN.md): every project of its root and remotes,
    * with its pages, laid out as columns (src/pages/board.ts); `note` is said under them (the
    * server's version).
    */
@@ -951,7 +951,7 @@ export interface RenderContext {
   /** in a build, the plugins and blocks left out: their blocks render as nothing */
   skip?: ReadonlySet<string>
   /**
-   * The path the project is served under: '' for a server of its own, `/rg/develop` under a shared
+   * The path the project is served under: '' for a server of its own, `/develop` under a shared
    * server (see Entries). Every URL the server makes starts with it; `asset` and `urlFor` add it.
    */
   base?: string
@@ -1279,7 +1279,7 @@ export interface Api {
   page: string
   /**
    * A path of the project's server as this page requests it: `url('/api/<plugin>/x')`. Under a shared
-   * server the project is served below a path (`/rg/develop`), so a plugin's client asks through this
+   * server the project is served below a path (`/develop`), so a plugin's client asks through this
    * rather than writing `/api/…` itself.
    */
   url(path: string): string

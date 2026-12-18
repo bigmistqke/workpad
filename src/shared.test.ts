@@ -43,7 +43,7 @@ const health = async (port: number) => {
 }
 
 /**
- * A machine folder with one entry over `root/rg/*`, two projects in it, and one outside. `more`: other
+ * A machine folder with the root over `root/jobs/*`, two projects in it, and one outside. `more`: other
  * fields of its config, from its port (the shared server's).
  */
 async function machine(more: (port: number) => Record<string, unknown> = () => ({})) {
@@ -53,7 +53,7 @@ async function machine(more: (port: number) => Record<string, unknown> = () => (
   fs.mkdirSync(home)
   fs.writeFileSync(
     path.join(home, 'config.json'),
-    JSON.stringify({ port, ...more(port), entries: { rg: { include: [`${root}/jobs/*`] } } }),
+    JSON.stringify({ port, ...more(port), root: { include: [`${root}/jobs/*`] } }),
   )
   const env: NodeJS.ProcessEnv = { ...process.env, WORKPAD_HOME: home, WORKPAD_PORT: String(await freePort()) }
   delete env.CLAUDE_CODE_SESSION_ID
@@ -123,15 +123,15 @@ test('a listen with no server waits for one, starts none, and gets the answer on
   assert.throws(() => m.cli(a, 'show', 'plan'), /the shared server is not running/)
   assert.equal(await health(m.port), null, 'no server started')
   await serve(m)
-  assert.equal(m.cli(a, 'show', 'plan'), `http://localhost:${m.port}/rg/jobs/a/plan`)
+  assert.equal(m.cli(a, 'show', 'plan'), `http://localhost:${m.port}/a/plan`)
   // the wait finds the server and says it listens; then the reader answers
   await until('the wait to listen', async () => {
     const listeners = (await (
-      await fetch(`http://127.0.0.1:${m.port}/rg/jobs/a/api/wp/listeners?page=plan`)
+      await fetch(`http://127.0.0.1:${m.port}/a/api/wp/listeners?page=plan`)
     ).json()) as unknown[]
     return listeners.length > 0
   })
-  await fetch(`http://127.0.0.1:${m.port}/rg/jobs/a/api/wp/events`, {
+  await fetch(`http://127.0.0.1:${m.port}/a/api/wp/events`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x: 'A' } }),
@@ -146,8 +146,8 @@ test('two projects of an entry share one server; one outside the includes runs i
   const b = m.make('jobs/b')
   const outside = m.make('elsewhere/c')
   await serve(m)
-  assert.equal(m.cli(a, 'show', 'plan'), `http://localhost:${m.port}/rg/jobs/a/plan`)
-  assert.equal(m.cli(b, 'show', 'plan'), `http://localhost:${m.port}/rg/jobs/b/plan`)
+  assert.equal(m.cli(a, 'show', 'plan'), `http://localhost:${m.port}/a/plan`)
+  assert.equal(m.cli(b, 'show', 'plan'), `http://localhost:${m.port}/b/plan`)
   assert.ok(!fs.existsSync(path.join(a, '.workpad', 'server.json')), 'no server of its own')
   const own = m.cli(outside, 'show', 'plan')
   assert.match(own, /^http:\/\/localhost:\d+\/plan$/)
@@ -162,9 +162,9 @@ test("with the config's url the shared server records it, and the commands reach
   await serve(m)
   const record = JSON.parse(fs.readFileSync(path.join(m.home, 'state', 'server.json'), 'utf8'))
   assert.equal(record.url, `http://127.0.0.1:${m.port}`)
-  assert.equal(m.cli(a, 'show', 'plan'), `http://127.0.0.1:${m.port}/rg/jobs/a/plan`)
-  assert.equal(m.cli(a, 'url', 'plan', '--full'), `http://127.0.0.1:${m.port}/rg/jobs/a/plan`)
-  assert.equal(m.cli(a, 'url', 'plan'), '/rg/jobs/a/plan')
+  assert.equal(m.cli(a, 'show', 'plan'), `http://127.0.0.1:${m.port}/a/plan`)
+  assert.equal(m.cli(a, 'url', 'plan', '--full'), `http://127.0.0.1:${m.port}/a/plan`)
+  assert.equal(m.cli(a, 'url', 'plan'), '/a/plan')
 })
 
 test("$WORKPAD_URL: a project's own server records it, and its commands print it", async () => {
@@ -185,7 +185,7 @@ function fakeShared(m: Awaited<ReturnType<typeof machine>>, version: string, dir
     http.createServer((req, res) => {
       if (req.url.startsWith('/api/wp/health')) {
         res.setHeader('content-type', 'application/json')
-        return res.end(JSON.stringify({ ok: true, hub: true, pid: process.pid, version, projects: [{ entry: 'rg', dir, base: '/rg/jobs/a' }] }))
+        return res.end(JSON.stringify({ ok: true, hub: true, pid: process.pid, version, projects: [{ entry: 'rg', dir, base: '/a' }] }))
       }
       if (req.url === '/api/wp/shutdown') { res.end('{}'); return process.exit(0) }
       res.end('fake')
@@ -211,7 +211,7 @@ test("a newer workpad's serve takes an older shared server over; its show only u
   await until('the old server', async () => (await health(m.port))?.version === '0.0.1')
   // an agent's command uses it, and says it is older
   const shown = m.runSync(a, 'show', 'plan')
-  assert.equal(shown.stdout.trim(), `http://localhost:${m.port}/rg/jobs/a/plan`)
+  assert.equal(shown.stdout.trim(), `http://localhost:${m.port}/a/plan`)
   assert.match(shown.stderr, /runs 0\.0\.1.*restart it to upgrade/)
   await new Promise(r => setTimeout(r, 500))
   assert.equal(old.exitCode, null, 'still running')
@@ -228,7 +228,7 @@ test('an older workpad never replaces a newer shared server: it uses it', async 
   const a = m.make('jobs/a')
   const newer = fakeShared(m, '999.0.0', a)
   await until('the newer server', async () => (await health(m.port))?.version === '999.0.0')
-  assert.equal(m.cli(a, 'show', 'plan'), `http://localhost:${m.port}/rg/jobs/a/plan`)
+  assert.equal(m.cli(a, 'show', 'plan'), `http://localhost:${m.port}/a/plan`)
   await new Promise(r => setTimeout(r, 500))
   assert.equal(newer.exitCode, null, 'still running')
   assert.equal((await health(m.port))?.version, '999.0.0')
@@ -240,13 +240,13 @@ test('a listen without --page in a project of an entry listens on every page of 
   const b = m.make('jobs/b')
   await serve(m)
   const answer = (job: string, x: string) =>
-    fetch(`http://127.0.0.1:${m.port}/rg/jobs/${job}/api/wp/events`, {
+    fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x } }),
     })
   const listeners = async (job: string) =>
-    (await (await fetch(`http://127.0.0.1:${m.port}/rg/jobs/${job}/api/wp/listeners?page=plan`)).json()) as {
+    (await (await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/listeners?page=plan`)).json()) as {
       agent: string | null
     }[]
   // a's own agent listens on its page; the coordinator listens on everything, from a
@@ -274,7 +274,7 @@ test('a listen without --page in a project of an entry listens on every page of 
   )
   const fromB = lines.find(l => l.data.x === 'B')
   assert.equal(fromB.project, b)
-  assert.equal(fromB.url, `http://localhost:${m.port}/rg/jobs/b/plan`)
+  assert.equal(fromB.url, `http://localhost:${m.port}/b/plan`)
   // received in b's own log, by the coordinator
   await until("the mark in b's log", () =>
     fs.readFileSync(path.join(b, '.workpad', 'events.ndjson'), 'utf8').includes(`"by":"lead"`),
@@ -335,7 +335,7 @@ test('a listen that runs for long hears the events of a plugin added to the conf
   const listen = m.run(a, 'listen', '--page', 'plan')
   await until('the listen to listen', async () => {
     const listeners = (await (
-      await fetch(`http://127.0.0.1:${m.port}/rg/jobs/a/api/wp/listeners?page=plan`)
+      await fetch(`http://127.0.0.1:${m.port}/a/api/wp/listeners?page=plan`)
     ).json()) as unknown[]
     return listeners.length > 0
   })
@@ -351,7 +351,7 @@ test('a listen that runs for long hears the events of a plugin added to the conf
   )
   // the server takes the config's change up in its own time: the note is sent again until it is handed out
   const line = await until('the note to be handed out', async () => {
-    await fetch(`http://127.0.0.1:${m.port}/rg/jobs/a/api/wp/events`, {
+    await fetch(`http://127.0.0.1:${m.port}/a/api/wp/events`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ page: 'plan', type: 'notes:new', data: { text: 'here' } }),
@@ -368,14 +368,14 @@ test('listen --unfollowed takes the pages no session follows, in every project o
   await serve(m)
   const answer = async (job: string, x: string) =>
     (await (
-      await fetch(`http://127.0.0.1:${m.port}/rg/jobs/${job}/api/wp/events`, {
+      await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/events`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ page: 'plan', type: 'pick', action: 'Send', data: { x } }),
       })
     ).json()) as { id: string }
   const listeners = async (job: string) =>
-    (await (await fetch(`http://127.0.0.1:${m.port}/rg/jobs/${job}/api/wp/listeners?page=plan`)).json()) as {
+    (await (await fetch(`http://127.0.0.1:${m.port}/${job}/api/wp/listeners?page=plan`)).json()) as {
       agent: string | null
     }[]
   const receivedBy = (dir: string, id: string) =>
@@ -391,7 +391,7 @@ test('listen --unfollowed takes the pages no session follows, in every project o
   const first = JSON.parse(m.runSync(a, 'listen', '--unfollowed', '--wait', '--agent', 'lead').stdout) // a listen ends its process itself
   assert.equal(first.id, waiting.id)
   assert.equal(first.project, b)
-  assert.equal(first.url, `http://localhost:${m.port}/rg/jobs/b/plan`)
+  assert.equal(first.url, `http://localhost:${m.port}/b/plan`)
   assert.ok(receivedBy(b, waiting.id), "received by the coordinator, in b's own log")
   m.cli(b, 'handled', waiting.id, '--agent', 'lead')
 
@@ -454,7 +454,7 @@ test("a session's channel moves between two projects of the shared server with `
       .filter(msg => msg.params?.meta?.type === 'pong')
       .map(msg => msg.params.content as string)
   const channels = async (rel: string) =>
-    (await (await fetch(`http://127.0.0.1:${m.port}/rg/${rel}/api/wp/channels`)).json()) as { session: string; confirmed: boolean }[]
+    (await (await fetch(`http://127.0.0.1:${m.port}/${rel}/api/wp/channels`)).json()) as { session: string; confirmed: boolean }[]
 
   await until('the channel answers a ping', () => m.runSync(a, 'agent', 'ping').status === 0)
   const code = (await until('the pong', () => pongs()[0])).match(/`workpad agent ping (\w+)`/)![1]!
@@ -465,6 +465,6 @@ test("a session's channel moves between two projects of the shared server with `
   const there = (await until('the pong from b', () => pongs()[1], 20000)).match(/`workpad -C (\S+) agent ping (\w+)`/)!
   assert.equal(there[1], b)
   assert.match(m.runSync(a, '-C', b, 'agent', 'ping', there[2]!).stdout, /^confirmed/)
-  assert.deepEqual(await channels('jobs/b'), [{ session: 's1', confirmed: true }])
-  assert.deepEqual(await channels('jobs/a'), [], 'a no longer has it')
+  assert.deepEqual(await channels('b'), [{ session: 's1', confirmed: true }])
+  assert.deepEqual(await channels('a'), [], 'a no longer has it')
 })

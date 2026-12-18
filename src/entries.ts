@@ -1,18 +1,18 @@
 /**
  * Finds the projects one shared server serves, from the machine config.
  *
- * The machine's entries: the projects one shared server serves, found from include and exclude globs
+ * The machine's root: the projects one shared server serves itself, found from include and exclude globs
  * in the machine config (`config.json` in the machine folder, see machineDir).
  *
  *   { "port": 4777,
- *     "entries": { "rg": {
+ *     "root": {
  *       "include": ["~/rg/develop", "~/rg/develop/.claude/worktrees/*", "~/rg/worksite/jobs/*"],
- *       "exclude": ["~/rg/worksite/archive/**"] } } }
+ *       "exclude": ["~/rg/worksite/archive/**"] } }
  *
  * Every folder an include matches, that no exclude matches and that has a `.workpad/` folder, is
- * a project of that entry. It is served at /<entry>/<path>/: <path> is the include's last literal
- * folder and what its wildcards matched (`develop`, `worktrees/cmux`, `jobs/2026-11-19-x`), with
- * `-2`, `-3` on a collision. Discovery is a pure function of the config and the disk, so the server
+ * a project of the root. It is served at /<folder>/, the folder's own name (`develop`, `cmux`),
+ * with `-2`, `-3` when the name is taken: by an earlier folder, by a remote's name or by a name the
+ * server keeps (api, _, -). Discovery is a pure function of the config and the disk, so the server
  * runs it again to see projects come and go.
  *
  * Besides the root's folders, the machine config's `remotes` name other servers this one lists in its
@@ -35,11 +35,8 @@ import path from 'node:path'
 import { DEFAULT_PORT } from './config.ts'
 import type { FilesConfig } from './files.ts'
 
-/** An entry of the machine config: this disk's folders, which of them are its projects. */
-export type EntryConfig = IncludeEntry
-
-/** An entry of this disk's folders: which of them are its projects. */
-export interface IncludeEntry {
+/** The root of the machine config: this disk's folders, which of them are its projects. */
+export interface RootConfig {
   include: string[]
   exclude?: string[]
   /**
@@ -81,9 +78,6 @@ export const isLocalRemote = (r: RemoteConfig): r is LocalRemote => r.type === '
 /** The remotes of the machine config, in config order. */
 export const remotesOf = (config: MachineConfig): [string, RemoteConfig][] => Object.entries(config.remotes ?? {})
 
-/** The entries of this disk's folders, in config order. */
-const includeEntries = (config: MachineConfig): [string, IncludeEntry][] => Object.entries(config.entries)
-
 /** The globs of the local remotes' folders, in config order. */
 export const localGlobs = (config: MachineConfig): string[] =>
   remotesOf(config).flatMap(([, r]) => (isLocalRemote(r) ? [r.path] : []))
@@ -100,7 +94,7 @@ export function sshRemote(remote: SshRemote): { host: string; path: string | nul
   return { host: remote.host, path: remote.path ?? null }
 }
 
-/** The machine config: the shared server's port, its entries and its remotes. */
+/** The machine config: the shared server's port, its root and its remotes. */
 export interface MachineConfig {
   port?: number
   /** the address the servers listen on (see listenHost) */
@@ -109,22 +103,27 @@ export interface MachineConfig {
   origins?: string[]
   /** where the shared server is reached, when not at http://localhost:<port> (see serverUrl) */
   url?: string
-  entries: Record<string, EntryConfig>
+  /** the folders this server serves itself */
+  root: RootConfig
   /** other servers its overview lists (see RemoteConfig) */
   remotes?: Record<string, RemoteConfig>
 }
 
-/** A project found for an entry: its folder, and the path it is served under (`/rg/develop`). */
-export interface EntryProject {
-  entry: string
-  /** the include's last plain folder: what kind of checkout it is (`develop`, `worktrees`, `jobs`) */
-  group: string
-  /** what its wildcards matched (`cmux`); '' for an include without any */
+/** The name the root goes by wherever servers are told apart: the `entry` of each project it serves. */
+export const ROOT = 'root'
+
+/** A project found for the root: its folder, and the path it is served under (`/develop`). */
+export interface RootProject {
+  /** always ROOT: which server the project is of */
+  entry: typeof ROOT
+  /** '': the root has no groups, a project is addressed by its folder alone */
+  group: ''
+  /** the folder's own name, with `-2`, `-3` when taken (`develop`, `cmux-2`) */
   name: string
   dir: string
-  /** the URL path it is served under, without a trailing slash: /<entry>/<path> */
+  /** the URL path it is served under, without a trailing slash: /<name> */
   base: string
-  /** its entry's `files`, when the entry sets it */
+  /** the root's `files`, when it sets it */
   files?: boolean | FilesConfig
 }
 
@@ -166,7 +165,7 @@ function asOrigin(value: unknown): string | null {
   return origin !== 'null' && /^https?:$/.test(protocol) && value.replace(/\/$/, '') === origin ? origin : null
 }
 
-// a served path's first part is an entry's name: these are the server's own
+// a served path's first part is a project's name: these are the server's own
 const RESERVED = new Set(['api', '_', '-'])
 
 /**
@@ -199,35 +198,36 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
   const port = raw.port == null ? undefined : Number(raw.port)
   if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536))
     throw new Error(`${file}: port must be a port number`)
-  const entries: Record<string, EntryConfig> = {}
+  if (raw.entries != null)
+    throw new Error(
+      `${file}: entries is gone: the folders this server serves itself are root: { "include": [...], "exclude": [...] }, and the servers it lists are remotes`,
+    )
   const checkName = (where: string, name: string) => {
     if (!NAME.test(name) || RESERVED.has(name))
       throw new Error(`${file}: ${where} name ${JSON.stringify(name)}: letters, digits, . _ - only, and not api, _ or -`)
   }
-  for (const [name, e] of Object.entries((raw.entries ?? {}) as Record<string, any>)) {
-    checkName('entry', name)
-    const list = (v: unknown, what: string): string[] => {
-      if (v == null) return []
-      if (!Array.isArray(v) || v.some(x => typeof x !== 'string'))
-        throw new Error(`${file}: entries.${name}.${what} must be a list of globs`)
-      return v
-    }
-    const files = e?.files
-    if (files != null && typeof files !== 'boolean' && (typeof files !== 'object' || Array.isArray(files)))
-      throw new Error(`${file}: entries.${name}.files must be true, false or { "include": [...], "exclude": [...] }`)
-    entries[name] = {
-      include: list(e?.include, 'include'),
-      exclude: list(e?.exclude, 'exclude'),
-      ...(files != null && {
-        files:
-          typeof files === 'boolean'
-            ? files
-            : {
-                ...(files.include != null && { include: list(files.include, 'files.include') }),
-                ...(files.exclude != null && { exclude: list(files.exclude, 'files.exclude') }),
-              },
-      }),
-    }
+  const list = (v: unknown, what: string): string[] => {
+    if (v == null) return []
+    if (!Array.isArray(v) || v.some(x => typeof x !== 'string')) throw new Error(`${file}: root.${what} must be a list of globs`)
+    return v
+  }
+  if (raw.root != null && (typeof raw.root !== 'object' || Array.isArray(raw.root)))
+    throw new Error(`${file}: root must be { "include": [...], "exclude": [...] }`)
+  const files = raw.root?.files
+  if (files != null && typeof files !== 'boolean' && (typeof files !== 'object' || Array.isArray(files)))
+    throw new Error(`${file}: root.files must be true, false or { "include": [...], "exclude": [...] }`)
+  const root: RootConfig = {
+    include: list(raw.root?.include, 'include'),
+    exclude: list(raw.root?.exclude, 'exclude'),
+    ...(files != null && {
+      files:
+        typeof files === 'boolean'
+          ? files
+          : {
+              ...(files.include != null && { include: list(files.include, 'files.include') }),
+              ...(files.exclude != null && { exclude: list(files.exclude, 'files.exclude') }),
+            },
+    }),
   }
   let remotes: Record<string, RemoteConfig> | undefined
   if (raw.remotes != null) {
@@ -238,7 +238,6 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
     for (const [name, r] of Object.entries(raw.remotes as Record<string, any>)) {
       checkName('remote', name)
       if (name === 'root') throw new Error(`${file}: remotes.root: root is the name of this server's own row in the overview`)
-      if (name in entries) throw new Error(`${file}: remotes.${name} is entries.${name}'s name too`)
       const type = r?.type
       if (type !== 'ssh' && type !== 'local')
         throw new Error(`${file}: remotes.${name}.type must be "ssh" or "local"`)
@@ -288,7 +287,7 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
     ...(raw.host != null && { host: raw.host as string }),
     ...(origins && { origins }),
     ...(url && { url }),
-    entries,
+    root,
     ...(remotes && { remotes }),
   }
 }
@@ -337,19 +336,6 @@ const hasWorkpad = (dir: string) => {
   }
 }
 
-/**
- * Where a folder an include matched goes in its entry: its group, the include's last plain folder
- * before the first wildcard (`worktrees`), and its name, what the wildcards matched (`cmux`). An
- * include without wildcards is a group of one, named by the folder (`develop`).
- */
-function placeOf(include: string, dir: string): { group: string; name: string } {
-  const parts = include.split('/')
-  const wild = parts.findIndex(isGlobPart)
-  if (wild < 0) return { group: path.basename(dir), name: '' }
-  const literal = parts.slice(0, wild).join('/')
-  return { group: parts[wild - 1] ?? '', name: path.relative(literal, dir).split(path.sep).join('/') }
-}
-
 /** Is this folder one an exclude glob leaves out (the folder itself, or one it is inside)? */
 const excluded = (dir: string, excludes: string[]) =>
   excludes.some(g => {
@@ -360,58 +346,44 @@ const excluded = (dir: string, excludes: string[]) =>
   })
 
 /**
- * Every project of the machine config's entries, in config order: the folders an include matches,
- * no exclude matches, with a `.workpad/` folder. A folder two includes match is one project, the
- * first include's. `home`: what `~` means (for tests).
+ * Every project of the machine config's root, in config order: the folders an include matches, no
+ * exclude matches, with a `.workpad/` folder. A folder two includes match is one project, the first
+ * include's. Each is at /<folder's name>; a name taken (by a project before it, a remote or a name
+ * the server keeps) gets `-2`, `-3`. `home`: what `~` means (for tests).
  */
-export function discover(config: MachineConfig, { home = os.homedir() }: { home?: string } = {}): EntryProject[] {
-  const out: EntryProject[] = []
+export function discover(config: MachineConfig, { home = os.homedir() }: { home?: string } = {}): RootProject[] {
+  const out: RootProject[] = []
   const seen = new Set<string>()
-  const taken = new Set<string>()
-  for (const [entry, { include, exclude = [], files }] of includeEntries(config)) {
-    const excludes = exclude.map(g => expandHome(g, home))
-    for (const glob of include.map(g => expandHome(g, home))) {
-      const dirs = glob.split('/').some(isGlobPart)
-        ? fs
-            .globSync(glob)
-            .map(d => path.resolve(d))
-            .toSorted()
-        : [glob]
-      for (const dir of dirs) {
-        const posix = dir.split(path.sep).join('/')
-        if (seen.has(dir) || excluded(posix, excludes) || !hasWorkpad(dir)) continue
-        seen.add(dir)
-        const place = placeOf(glob, posix)
-        const wanted = `/${entry}/${[place.group, place.name].filter(Boolean).join('/')}`
-        let base = wanted
-        let n = 1
-        while (taken.has(base)) base = `${wanted}-${++n}`
-        taken.add(base)
-        // a second one wanting the same path is named apart the same way
-        const name = n > 1 ? (place.name ? `${place.name}-${n}` : '') : place.name
-        out.push({
-          entry,
-          group: n > 1 && !place.name ? `${place.group}-${n}` : place.group,
-          name,
-          dir,
-          base,
-          ...(files !== undefined && { files }),
-        })
-      }
+  const taken = new Set<string>([...RESERVED, ...remotesOf(config).map(([name]) => name)])
+  const { include, exclude = [], files } = config.root
+  const excludes = exclude.map(g => expandHome(g, home))
+  for (const glob of include.map(g => expandHome(g, home))) {
+    const dirs = glob.split('/').some(isGlobPart)
+      ? fs
+          .globSync(glob)
+          .map(d => path.resolve(d))
+          .toSorted()
+      : [glob]
+    for (const dir of dirs) {
+      const posix = dir.split(path.sep).join('/')
+      if (seen.has(dir) || excluded(posix, excludes) || !hasWorkpad(dir)) continue
+      seen.add(dir)
+      const wanted = path.basename(dir)
+      let name = wanted
+      for (let n = 2; taken.has(name); n++) name = `${wanted}-${n}`
+      taken.add(name)
+      out.push({ entry: ROOT, group: '', name, dir, base: `/${name}`, ...(files !== undefined && { files }) })
     }
   }
   return out
 }
 
-/** Does any include of the machine config match this folder, no exclude leaving it out? Cheap: no globbing of the disk. */
-export function matchesEntries(config: MachineConfig, dir: string, { home = os.homedir() } = {}): string | null {
+/** Does the root of the machine config include this folder, no exclude leaving it out? Cheap: no globbing of the disk. */
+export function matchesRoot(config: MachineConfig, dir: string, { home = os.homedir() } = {}): typeof ROOT | null {
   const posix = path.resolve(dir).split(path.sep).join('/')
-  for (const [entry, { include, exclude = [] }] of includeEntries(config)) {
-    const excludes = exclude.map(g => expandHome(g, home))
-    if (include.some(g => path.posix.matchesGlob(posix, expandHome(g, home))) && !excluded(posix, excludes))
-      return entry
-  }
-  return null
+  const { include, exclude = [] } = config.root
+  const excludes = exclude.map(g => expandHome(g, home))
+  return include.some(g => path.posix.matchesGlob(posix, expandHome(g, home))) && !excluded(posix, excludes) ? ROOT : null
 }
 
 const isDir = (dir: string) => {
@@ -423,16 +395,16 @@ const isDir = (dir: string) => {
 }
 
 /**
- * The folders whose listing can add or remove a project of the machine config's entries, each with
+ * The folders whose listing can add or remove a project of the machine config's root, each with
  * the names in it that matter (globs, as the include has them there). For `~/rg/<x>/worktrees/<y>`,
  * <x> and <y> each a `*`: the home folder (`rg`), `~/rg` (`*`), each `~/rg/<x>` (`worktrees`), each
  * `~/rg/<x>/worktrees` (`*`);
  * and each folder the include matches (`.workpad`: a folder becomes a project, or stops being one).
  * The first folder an include names that is not there is followed through the nearest one above it
- * that is. Folders below a `**` are not followed: any folder could match it (followEntries' slow look
+ * that is. Folders below a `**` are not followed: any folder could match it (followRoot' slow look
  * finds those). Excluded folders are left out. `home`: what `~` means (for tests).
  */
-export function entryWatches(config: MachineConfig, { home = os.homedir() }: { home?: string } = {}) {
+export function rootWatches(config: MachineConfig, { home = os.homedir() }: { home?: string } = {}) {
   const out = new Map<string, Set<string>>()
   const add = (dir: string, name: string) => {
     if (!out.has(dir)) out.set(dir, new Set())
@@ -440,10 +412,10 @@ export function entryWatches(config: MachineConfig, { home = os.homedir() }: { h
   }
   // a local remote's folders are followed as an include's are: a server starting there is a change to look at
   const followed = [
-    ...includeEntries(config),
-    ...localGlobs(config).map((g): [string, IncludeEntry] => ['', { include: [g] }]),
+    config.root,
+    ...localGlobs(config).map((g): RootConfig => ({ include: [g] })),
   ]
-  for (const [, { include, exclude = [] }] of followed) {
+  for (const { include, exclude = [] } of followed) {
     const excludes = exclude.map(g => expandHome(g, home))
     for (const glob of include.map(g => expandHome(g, home))) {
       const parts = glob.split('/')
@@ -488,21 +460,21 @@ export function entryWatches(config: MachineConfig, { home = os.homedir() }: { h
 }
 
 /**
- * Follow the entries' projects: `onChange` gets the projects each time the set changes. It looks
- * again when a folder whose listing can add or remove one changes (entryWatches: a watch per folder,
+ * Follow the root's projects: `onChange` gets the projects each time the set changes. It looks
+ * again when a folder whose listing can add or remove one changes (rootWatches: a watch per folder,
  * not recursive), or one of `files` (the machine config), a moment after, once for several; and at
  * once when told (`rescan`). And every `interval` ms anyway, for a file system whose watches hear
  * nothing (some containers' mounts) and for what the watches don't follow (below a `**`).
  */
-export function followEntries(
+export function followRoot(
   read: () => MachineConfig | null,
-  onChange: (projects: EntryProject[]) => void,
+  onChange: (projects: RootProject[]) => void,
   { interval = 30_000, home, files = [] }: { interval?: number; home?: string; files?: string[] } = {},
 ) {
   let last = ''
-  let current: EntryProject[] = []
+  let current: RootProject[] = []
   let stopped = false
-  // a watcher per folder followed, and the names in it that matter (see entryWatches)
+  // a watcher per folder followed, and the names in it that matter (see rootWatches)
   const watchers = new Map<string, { watcher: fs.FSWatcher; names: Set<string> }>()
   let soon: ReturnType<typeof setTimeout> | undefined
   const later = () => {
@@ -569,16 +541,16 @@ export function followEntries(
   }
   const rescan = () => {
     if (stopped) return current
-    let projects: EntryProject[] = []
+    let projects: RootProject[] = []
     let config: MachineConfig | null
     try {
       config = read()
       projects = config ? discover(config, { home }) : []
     } catch (err) {
-      console.error(`workpad: entries: ${(err as Error).message}`)
+      console.error(`workpad: root: ${(err as Error).message}`)
       return current
     }
-    const wanted = config ? entryWatches(config, { home }) : new Map<string, Set<string>>()
+    const wanted = config ? rootWatches(config, { home }) : new Map<string, Set<string>>()
     for (const [dir, names] of watchFiles()) wanted.set(dir, new Set([...(wanted.get(dir) ?? []), ...names]))
     follow(wanted)
     const key = JSON.stringify(projects)
@@ -606,26 +578,24 @@ export function followEntries(
 }
 
 /**
- * The folders the entries' projects can be in: each include up to its first wildcard (all of it
+ * The folders the root's projects can be in: each include up to its first wildcard (all of it
  * when it has none), without those inside another. What the shared server must be able to write,
  * whatever folders appear below them later.
  */
-export function entryFolders(config: MachineConfig, { home = os.homedir() }: { home?: string } = {}): string[] {
-  const roots = includeEntries(config).flatMap(([, e]) =>
-    e.include.map(g => {
-      const parts = expandHome(g, home).split('/')
-      const wild = parts.findIndex(isGlobPart)
-      return wild < 0 ? parts.join('/') : parts.slice(0, wild).join('/') || '/'
-    }),
-  )
+export function rootFolders(config: MachineConfig, { home = os.homedir() }: { home?: string } = {}): string[] {
+  const roots = config.root.include.map(g => {
+    const parts = expandHome(g, home).split('/')
+    const wild = parts.findIndex(isGlobPart)
+    return wild < 0 ? parts.join('/') : parts.slice(0, wild).join('/') || '/'
+  })
   const unique = [...new Set(roots)].toSorted()
   return unique.filter(r => !unique.some(o => o !== r && (r.startsWith(o + '/') || o === '/')))
 }
 
 /**
  * What the shared server needs of the disk, for whatever boxes it in (a sandbox wrapper, see
- * `workpad paths`): `write`, the entries' folders and its own state folder; `read`, the machine
- * config and workpad itself, and with an ssh entry `~/.ssh`, where the ssh it runs for the tunnel
+ * `workpad paths`): `write`, the root's folders and its own state folder; `read`, the machine
+ * config and workpad itself, and with an ssh remote `~/.ssh`, where the ssh it runs for the tunnel
  * finds its config, its keys and the hosts it knows.
  */
 export function serverPaths(
@@ -635,5 +605,5 @@ export function serverPaths(
   const ssh = remotesOf(config).some(([, r]) => isSshRemote(r)) ? [path.join(home, '.ssh')] : []
   // a local remote's folders: their `.workpad/server.json` is read to find its server
   const local = [...new Set(localGlobs(config).map(g => literalStart(g, home)))].toSorted()
-  return { write: [...entryFolders(config, { home }), stateDir(env)], read: [machineDir(env), packageDir, ...ssh, ...local] }
+  return { write: [...rootFolders(config, { home }), stateDir(env)], read: [machineDir(env), packageDir, ...ssh, ...local] }
 }

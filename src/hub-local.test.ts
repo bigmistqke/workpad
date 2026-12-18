@@ -93,7 +93,7 @@ const machine = path.join(root, 'machine')
 fs.mkdirSync(machine)
 fs.writeFileSync(
   path.join(machine, 'config.json'),
-  JSON.stringify({ entries: {}, remotes: { dev: { type: 'local', path: '~/wt/*' } } }),
+  JSON.stringify({ remotes: { dev: { type: 'local', path: '~/wt/*' } } }),
 )
 const hub = createHub({ dir: machine, state: path.join(machine, 'state'), home: root, interval: 60_000 })
 const server = http.createServer((req, res) => void hub.handle(req, res))
@@ -171,7 +171,7 @@ test("the remote's row says it is not running when no server is", async () => {
 })
 
 test('a remote taken out of the config is gone from the list', async () => {
-  fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ entries: {} }))
+  fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({}))
   hub.rescan()
   await until(index, x => x.length === 0)
 })

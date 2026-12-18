@@ -78,7 +78,7 @@ import {
   stuck,
   stuckAt,
 } from './running.ts'
-import { machineDir, machineServerFile, matchesEntries, readMachineConfig, serverPaths, stateDir } from './entries.ts'
+import { machineDir, machineServerFile, matchesRoot, readMachineConfig, serverPaths, stateDir } from './entries.ts'
 import { compareVersions, VERSION } from './package.ts'
 import { answersFor, chatsToReply, formOfChat, refusal, replyTo, statusLines, toHandle, waitingOpen, whose } from './status.ts'
 import { holdForms, releaseForms, settleForms } from './formstate.ts'
@@ -196,8 +196,8 @@ command on that machine's board, by its own workpad over ssh; a file named with 
 --text-file goes to it as standard input, and \`show\` and \`url\` print its URLs.
 A project needs no config: .workpad/config.ts only says what differs from
 the defaults (markdown with the built-in plugins). Each project runs its own server; its port is in .workpad/server.json.
-A project the machine config's entries include (${machineDir()}/config.json) is served by the one shared
-server instead, under its path (/<entry>/<folder>), with an index of every entry at /. A remote
+A project the machine config's root includes (${machineDir()}/config.json) is served by the one shared
+server instead, under its path (/<folder>, the folder's own name), with an index of every project at /. A remote
 { "type": "ssh", "host": "mini", "localPort": 4779 } (the machine config's remotes) is another
 machine's board: the shared server keeps an ssh tunnel to it open at localhost:4779, and its overview
 lists that board's projects; a remote { "type": "local", "path": "<glob of folders>" } lists the
@@ -433,7 +433,7 @@ Run \`workpad init\` in the folder that should become one.`)
     /**
      * This project's server, started in the background when it is not running. Under the shared server
      * nothing is started: it is started outside every agent's sandbox (a login service, or `workpad
-     * serve` in a terminal), since it serves every project of the entries and runs their plugins; a
+     * serve` in a terminal), since it serves every project of the root and runs their plugins; a
      * command inside one sandbox would start it boxed in there. Only `show` and a plugin's command that
      * asks for the server get here. @returns the URL it serves the project at
      */
@@ -1294,7 +1294,7 @@ token
         }
         const proj = needProject()
         if (isShared(proj)) {
-          // the shared server, for every entry's projects; it takes over from an older one itself
+          // the shared server, for every project of the root; it takes over from an older one itself
           const { startShared } = await import('../src/serve.ts')
           await startShared()
           break
@@ -2342,7 +2342,7 @@ token
           await channelListen(proj, agent)
           break
         }
-        const entry = !f.page && isShared(proj) ? matchesEntries(readMachineConfig()!, proj.dir) : null
+        const entry = !f.page && isShared(proj) ? matchesRoot(readMachineConfig()!, proj.dir) : null
         if (entry) {
           await entryListen(entry, f, agent, aliases)
           break
@@ -2510,7 +2510,7 @@ token
         if (!config) throw new Error(`no machine config: ${machineDir()}/config.json`)
         const paths = serverPaths(config, { packageDir: PACKAGE_DIR })
         // a sandbox grants only folders that exist: the state folder is workpad's own, so it is made
-        // here; an entry's folder not there yet is left out (a restart grants it once it is)
+        // here; a root folder not there yet is left out (a restart grants it once it is)
         try {
           fs.mkdirSync(stateDir(), { recursive: true })
         } catch {
@@ -2731,7 +2731,7 @@ token
      * holds it on each such page and says which they are as that changes; from each, the reader's
      * answers no other agent received (not the page's own agents' messages, nor what a session took
      * and works on between turns) go to `onEvent`, received by `agent` unless `mark` is false. Under
-     * the shared server the pages of every project of this one's entry, each answer with where it is
+     * the shared server the pages of every project of this one's root, each answer with where it is
      * (`from`). `onFirst`: the pages there were at first handed out what waited on them. Resolves once
      * the server holds it, or after a first try that found none running (it holds it once one runs).
      */
@@ -2749,7 +2749,7 @@ token
     ): Promise<void> {
       const { agent, type, mark, signal, onEvent, onFirst } = options
       const shared = isShared(proj)
-      const entry = shared ? matchesEntries(readMachineConfig()!, proj.dir) : null
+      const entry = shared ? matchesRoot(readMachineConfig()!, proj.dir) : null
       let origin = ''
       const address = (id: string) => id.split('/').map(encodeURIComponent).join('/')
       // what the pages of one list read before they follow: the backlog is handed out with the handOut
@@ -2855,14 +2855,14 @@ token
           'cli',
           me,
         )
-      const entry = isShared(proj) ? matchesEntries(readMachineConfig()!, proj.dir) : null
+      const entry = isShared(proj) ? matchesRoot(readMachineConfig()!, proj.dir) : null
       console.log(
         `the channel brings the answers on the pages no one follows${entry ? `, in every project of ${entry}` : ''}: those waiting there first, then each as it comes; a page drops out while someone else follows it`,
       )
     }
 
     /**
-     * A listen over a whole entry: every page of each of its projects, from each project's own log, each
+     * A listen over the whole root: every page of each of its projects, from each project's own log, each
      * event with the project it is from (`project`, its folder) and its page's `url`. Any number run.
      * Without a shared server running it waits for one, as any listen does. Projects that appear
      * meanwhile are followed too.
@@ -2885,7 +2885,7 @@ token
         )
       let origin = ''
       const page = (id: string) => id.split('/').map(encodeURIComponent).join('/')
-      // a hand-out per project of the entry, as the shared server names them, each event with its
+      // a hand-out per project of the root, as the shared server names them, each event with its
       // project and its page's address
       const update = everyProject((p, signal) => {
         const proj = projectAt(p.dir)
