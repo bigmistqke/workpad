@@ -1,18 +1,22 @@
-// Part of `npm run check`: a browser test reads the page with `becomes` (test/browser/project.ts),
-// not with a one-shot assert (DESIGN.md, Code). Flags, in test/browser/*.test.ts, an assert whose
-// argument awaits a read of the page: `assert.x(await …)` where what is awaited reads it.
-//
-// The rule is lexical, on the source with its strings and comments blanked:
-//   - an assert is `assert.<name>(…)`; an argument of it is flagged when it has an `await` of its
-//     own (not one inside a function the argument passes) and a read after it;
-//   - a read is a call of a method that reads a locator, a frame or the page (READS), any other
-//     call on `page.` or `frame.` that is not an action (ACTIONS), or a call of a helper that reads;
-//   - a helper is a function declared in the test file or exported by a helper module of
-//     test/browser/ (project.ts and the others) that reads and does no action: a helper that clicks,
-//     types, sets a property or calls the server and then returns something is a step of the test,
-//     not a read.
-// It misses what it can't see this way (a read stored in a variable first, a helper's helper in
-// another file); it does not flag what isn't a read of the page.
+/**
+ * Checks that browser tests read the page with `becomes`, not a one-shot assert.
+ *
+ * Part of `npm run check`: a browser test reads the page with `becomes` (test/browser/project.ts),
+ * not with a one-shot assert (DESIGN.md, Code). Flags, in test/browser/*.test.ts, an assert whose
+ * argument awaits a read of the page: `assert.x(await …)` where what is awaited reads it.
+ *
+ * The rule is lexical, on the source with its strings and comments blanked:
+ *   - an assert is `assert.<name>(…)`; an argument of it is flagged when it has an `await` of its
+ *     own (not one inside a function the argument passes) and a read after it;
+ *   - a read is a call of a method that reads a locator, a frame or the page (READS), any other
+ *     call on `page.` or `frame.` that is not an action (ACTIONS), or a call of a helper that reads;
+ *   - a helper is a function declared in the test file or exported by a helper module of
+ *     test/browser/ (project.ts and the others) that reads and does no action: a helper that clicks,
+ *     types, sets a property or calls the server and then returns something is a step of the test,
+ *     not a read.
+ * It misses what it can't see this way (a read stored in a variable first, a helper's helper in
+ * another file); it does not flag what isn't a read of the page.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 

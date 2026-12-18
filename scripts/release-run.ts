@@ -1,9 +1,13 @@
-// `npm run release`: the checks and the build one after another, then the unit tests and the
-// browser tests side by side (each line of their output says which it is from), and, if all
-// passed, scripts/release.ts. A browser test file that fails is tried again on its own, up to three
-// times, and passes if it does then; scratch/flaky.ndjson keeps track of those (browser-pool.ts).
-// All the output also goes to scratch/release/<time>.txt. A failure in
-// any step stops the release before scripts/release.ts runs, and the exit code is then non-zero.
+/**
+ * `npm run release`: the checks, build and tests, then the release if all passed.
+ *
+ * `npm run release`: the checks and the build one after another, then the unit tests and the
+ * browser tests side by side (each line of their output says which it is from), and, if all
+ * passed, scripts/release.ts. A browser test file that fails is tried again on its own, up to three
+ * times, and passes if it does then; scratch/flaky.ndjson keeps track of those (browser-pool.ts).
+ * All the output also goes to scratch/release/<time>.txt. A failure in
+ * any step stops the release before scripts/release.ts runs, and the exit code is then non-zero.
+ */
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'

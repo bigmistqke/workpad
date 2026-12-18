@@ -1,12 +1,16 @@
-// Solid 2 adapter for workpad template clients.
-//
-//   // client.tsx
-//   import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
-//   function Chart(props) { const wp = useWorkpad(); … }
-//   export default solid(Chart)
-//
-// The engine only knows mount(element, props, api); this turns a component into one and exposes
-// the api's events and theme as signals through context.
+/**
+ * The Solid 2 adapter for workpad template clients: `solid` and `useWorkpad`.
+ *
+ * Solid 2 adapter for workpad template clients.
+ *
+ *   // client.tsx
+ *   import { solid, useWorkpad } from '@bigmistqke/workpad/solid'
+ *   function Chart(props) { const wp = useWorkpad(); … }
+ *   export default solid(Chart)
+ *
+ * The engine only knows mount(element, props, api); this turns a component into one and exposes
+ * the api's events and theme as signals through context.
+ */
 import { createContext, createSignal, onSettled, useContext, type Component } from 'solid-js'
 import { render } from '@solidjs/web'
 import type {

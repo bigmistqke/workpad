@@ -1,18 +1,22 @@
-// `npm run test:changed`: the tests that the changes against main can break, and no others: the unit
-// tests, then the browser tests (`--unit` or `--browser`: only those). A change is what `git diff
-// main...HEAD` lists, with what the working tree adds (staged, unstaged and new files; not .claude/);
-// `--since <ref>` compares with another commit than main (`--since HEAD`: what isn't committed).
-//
-// A unit test file runs when it, or a file it imports (directly or through others), changed.
-// A browser test file runs when
-//   - it changed itself, or a helper of test/browser/ it imports did;
-//   - its name has a changed file's base name as one of its dash-separated words (src/listen.ts:
-//     listen.test.ts; plugins/chat/…: chat-dock.test.ts, the plugin's folder name counting too);
-//   - it names a changed file's module path (`src/loader.ts`), or for a plugin its package export
-//     (`@bigmistqke/workpad/chat`).
-// Every test runs when what all of them use changed (package.json, the build, test/browser/project.ts
-// for the browser tests). `--list` prints the choice and runs nothing; other arguments that start
-// with `-` go to node --test (say, --test-name-pattern).
+/**
+ * `npm run test:changed`: runs only the tests the changes against main can break.
+ *
+ * `npm run test:changed`: the tests that the changes against main can break, and no others: the unit
+ * tests, then the browser tests (`--unit` or `--browser`: only those). A change is what `git diff
+ * main...HEAD` lists, with what the working tree adds (staged, unstaged and new files; not .claude/);
+ * `--since <ref>` compares with another commit than main (`--since HEAD`: what isn't committed).
+ *
+ * A unit test file runs when it, or a file it imports (directly or through others), changed.
+ * A browser test file runs when
+ *   - it changed itself, or a helper of test/browser/ it imports did;
+ *   - its name has a changed file's base name as one of its dash-separated words (src/listen.ts:
+ *     listen.test.ts; plugins/chat/…: chat-dock.test.ts, the plugin's folder name counting too);
+ *   - it names a changed file's module path (`src/loader.ts`), or for a plugin its package export
+ *     (`@bigmistqke/workpad/chat`).
+ * Every test runs when what all of them use changed (package.json, the build, test/browser/project.ts
+ * for the browser tests). `--list` prints the choice and runs nothing; other arguments that start
+ * with `-` go to node --test (say, --test-name-pattern).
+ */
 import { execFileSync, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'

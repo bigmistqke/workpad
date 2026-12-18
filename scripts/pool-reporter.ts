@@ -1,8 +1,12 @@
-// A node:test reporter for scripts/browser-pool.ts, whose node --test runs several test files one
-// after the other in one process (--test-isolation=none). As each file's tests end it writes one
-// JSON line for that file: its spec reporter output, how long its tests ran, and its counts. A file
-// ends when a test of another file starts, or the run ends: in one process the files' tests run
-// one file after the other, in the order given.
+/**
+ * A node:test reporter that writes one JSON line per test file for the browser pool.
+ *
+ * A node:test reporter for scripts/browser-pool.ts, whose node --test runs several test files one
+ * after the other in one process (--test-isolation=none). As each file's tests end it writes one
+ * JSON line for that file: its spec reporter output, how long its tests ran, and its counts. A file
+ * ends when a test of another file starts, or the run ends: in one process the files' tests run
+ * one file after the other, in the order given.
+ */
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { spec } from 'node:test/reporters'

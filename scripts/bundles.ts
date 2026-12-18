@@ -1,8 +1,12 @@
-// The browser bundles in dist/ (what build.ts --browser writes: the page, the runtime, each plugin's
-// client and styles) are what the tests' servers send to a browser; the engine itself runs from
-// source in tests. ensureBundles builds them when one is missing or any source is newer than the
-// oldest of them, so a test run never uses a stale bundle and nobody has to remember `npm run build`.
-// Call it before the tests start, never during: a test server watches dist/ and reloads on a write.
+/**
+ * Builds the browser bundles in dist/ when one is missing or stale, so tests never use an old one.
+ *
+ * The browser bundles in dist/ (what build.ts --browser writes: the page, the runtime, each plugin's
+ * client and styles) are what the tests' servers send to a browser; the engine itself runs from
+ * source in tests. ensureBundles builds them when one is missing or any source is newer than the
+ * oldest of them, so a test run never uses a stale bundle and nobody has to remember `npm run build`.
+ * Call it before the tests start, never during: a test server watches dist/ and reloads on a write.
+ */
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'

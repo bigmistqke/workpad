@@ -1,8 +1,11 @@
-// `npm test`: the unit tests (node --test), the files given or every *.test.ts in src/ and plugins/.
-// A test that fails runs again, up to WORKPAD_TEST_RETRIES times (default 2; 0 turns it off), the
-// passed ones skipped (node's --test-rerun-failures). One that passes on a retry is flaky, not
-// failed: listed at the end and appended to scratch/flaky.ndjson. Arguments that start with `-` go
-// to node --test.
+/**
+ * `npm test`: the unit tests (node --test), the files given or every *.test.ts in src/ and plugins/.
+ *
+ * A test that fails runs again, up to WORKPAD_TEST_RETRIES times (default 2; 0 turns it off), the
+ * passed ones skipped (node's --test-rerun-failures). One that passes on a retry is flaky, not
+ * failed: listed at the end and appended to scratch/flaky.ndjson. Arguments that start with `-` go
+ * to node --test.
+ */
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'

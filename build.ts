@@ -1,22 +1,26 @@
-// Builds what the package ships as JavaScript, into dist/:
-//
-//   dist/client/runtime.js         the core in the browser: events, live channel, hand-over to the page
-//   dist/define.js                 the package's entry: defineConfig, definePlugin
-//   dist/src/api.js                ./api, the client library onto a server's state
-//   dist/bin/, dist/src/           the engine: the command line and the server, module for module
-//   dist/src/client/page/main.js   the page in the browser, one module (idiomorph included), and
-//                                  its base.css
-//   dist/plugins/<name>/…          each plugin, module for module, with its readme; in its public/,
-//                                  its browser files: its styles, and its browser code as one module
-//                                  (Solid included for a client.tsx)
-//   dist/plugins/terminal/         also the terminal's host, and its public/style.css with xterm's
-//   dist/solid/index.js            ./solid, for plugins that bundle it themselves
-//
-// Node runs TypeScript of its own, but not inside node_modules, which is where an installed package
-// lives: so everything the package runs is built, the engine included. In this repository everything
-// on the server can run from source instead (bin/workpad.ts, which then loads the `source`
-// exports); only browser code is always built. `node build.ts --watch` rebuilds on change;
-// `node build.ts --browser` builds only the browser code (the tests do, when it changed).
+/**
+ * Builds the JavaScript the package ships into dist/ (engine, browser runtime, plugin clients).
+ *
+ * Builds what the package ships as JavaScript, into dist/:
+ *
+ *   dist/client/runtime.js         the core in the browser: events, live channel, hand-over to the page
+ *   dist/define.js                 the package's entry: defineConfig, definePlugin
+ *   dist/src/api.js                ./api, the client library onto a server's state
+ *   dist/bin/, dist/src/           the engine: the command line and the server, module for module
+ *   dist/src/client/page/main.js   the page in the browser, one module (idiomorph included), and
+ *                                  its base.css
+ *   dist/plugins/<name>/…          each plugin, module for module, with its readme; in its public/,
+ *                                  its browser files: its styles, and its browser code as one module
+ *                                  (Solid included for a client.tsx)
+ *   dist/plugins/terminal/         also the terminal's host, and its public/style.css with xterm's
+ *   dist/solid/index.js            ./solid, for plugins that bundle it themselves
+ *
+ * Node runs TypeScript of its own, but not inside node_modules, which is where an installed package
+ * lives: so everything the package runs is built, the engine included. In this repository everything
+ * on the server can run from source instead (bin/workpad.ts, which then loads the `source`
+ * exports); only browser code is always built. `node build.ts --watch` rebuilds on change;
+ * `node build.ts --browser` builds only the browser code (the tests do, when it changed).
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'

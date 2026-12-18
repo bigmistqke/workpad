@@ -1,27 +1,31 @@
-// Runs browser test files from a pool of their own, the slowest first, so a long file never starts
-// last and sets the run's length by itself. The files are dealt to WORKPAD_TEST_CONCURRENCY lanes
-// up front, each lane's share about as long as the others' by the times earlier runs took (the
-// slowest first, each to the lane with the least so far), and each lane runs its files one after
-// the other in one `node --test --test-isolation=none`: a process per file cost a Node start and a
-// load of Playwright and the engine, its command host's too, about a second of CPU, as much as a
-// small file's tests. The files of a lane share its process's state: test/browser/project.ts's
-// Chromium connection and its command host, which serves each test's project on a port of its
-// own. WORKPAD_TEST_ISOLATION=process runs each file in a process of its own instead, the next
-// file going to the first lane free.
-//
-// Each file's report (scripts/pool-reporter.ts: the spec reporter's output, its time and counts)
-// is printed whole as it ends, so no two files' output interleave; what a lane's tests print
-// themselves (stdout, stderr) comes after its files, under the lane. node --test itself can't
-// do this: it sorts the files it is given by name before it starts them. Each file's time is
-// merged into scratch/test-times.json as it ends, so every full run deals the next. A file the
-// times don't know yet counts as the slowest: it may be slow. Runs that pass node --test options
-// (a --test-name-pattern, say) run part of a file, so they don't record.
-//
-// WORKPAD_TEST_RETRIES=<n> (default 2, the release sets 3; 0 turns it off): a file that failed runs
-// again on its own, one after the other, up to n times; one that passes then is flaky, not failed. A
-// lane whose process exited non-zero while each of its files passed is flaky too, not run again. Each file that failed in the
-// run is written to scratch/flaky.ndjson, with how many tries it took (null: it never passed), to
-// keep track of the tests that fail only under load.
+/**
+ * Runs browser test files from a pool of lanes, the slowest first, so no long file ends the run alone.
+ *
+ * Runs browser test files from a pool of their own, the slowest first, so a long file never starts
+ * last and sets the run's length by itself. The files are dealt to WORKPAD_TEST_CONCURRENCY lanes
+ * up front, each lane's share about as long as the others' by the times earlier runs took (the
+ * slowest first, each to the lane with the least so far), and each lane runs its files one after
+ * the other in one `node --test --test-isolation=none`: a process per file cost a Node start and a
+ * load of Playwright and the engine, its command host's too, about a second of CPU, as much as a
+ * small file's tests. The files of a lane share its process's state: test/browser/project.ts's
+ * Chromium connection and its command host, which serves each test's project on a port of its
+ * own. WORKPAD_TEST_ISOLATION=process runs each file in a process of its own instead, the next
+ * file going to the first lane free.
+ *
+ * Each file's report (scripts/pool-reporter.ts: the spec reporter's output, its time and counts)
+ * is printed whole as it ends, so no two files' output interleave; what a lane's tests print
+ * themselves (stdout, stderr) comes after its files, under the lane. node --test itself can't
+ * do this: it sorts the files it is given by name before it starts them. Each file's time is
+ * merged into scratch/test-times.json as it ends, so every full run deals the next. A file the
+ * times don't know yet counts as the slowest: it may be slow. Runs that pass node --test options
+ * (a --test-name-pattern, say) run part of a file, so they don't record.
+ *
+ * WORKPAD_TEST_RETRIES=<n> (default 2, the release sets 3; 0 turns it off): a file that failed runs
+ * again on its own, one after the other, up to n times; one that passes then is flaky, not failed. A
+ * lane whose process exited non-zero while each of its files passed is flaky too, not run again. Each file that failed in the
+ * run is written to scratch/flaky.ndjson, with how many tries it took (null: it never passed), to
+ * keep track of the tests that fail only under load.
+ */
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'

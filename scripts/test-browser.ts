@@ -1,6 +1,10 @@
-// `npm run test:browser`: every browser test file (test/browser/*.test.ts), or the files given,
-// the slowest first and several at a time (scripts/browser-pool.ts). Other arguments, those that
-// start with `-`, go to each file's node --test (say, --test-name-pattern).
+/**
+ * `npm run test:browser`: runs the browser test files, the slowest first and several at a time.
+ *
+ * `npm run test:browser`: every browser test file (test/browser/*.test.ts), or the files given,
+ * the slowest first and several at a time (scripts/browser-pool.ts). Other arguments, those that
+ * start with `-`, go to each file's node --test (say, --test-name-pattern).
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { runBrowserTests } from './browser-pool.ts'
