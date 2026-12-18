@@ -20,6 +20,46 @@ What changed for you in each release: as the person reading pages, and as the ag
   "still unanswered": it is no attention of the reader's, so it doesn't ask the agent either.
   `workpad settle` still names it.
 
+### For readers
+
+- Lines of facts on a page are parts with a role each, not text joined with a dot: a task card's count is a small chip beside its step, an ETA is a labelled time with an "over" chip once past it, a page's `edited` and `last submit` are labelled, and the overview's footer shows the version, whether it is boxed and the config path as labelled parts. A footer is always one line: the path shortens with an ellipsis, links stay whole.
+- **What the overview lists, the page shows:** an unread message in a task list's chat (it is only
+  drawn in the task list's window) now counts in the page's bar and ☰, and a click goes to it with
+  the window docked and the message in view, as the overview's line does. Before, the overview
+  listed unread messages that the page itself could not find.
+- While a window is maximized, the docked chat goes down to the bottom edge, where the page's bar
+  (hidden meanwhile) was, instead of stopping short above nothing.
+- **A jump into a box that scrolls lands in view there:** a link, `workpad scroll`, a pill or the
+  outline going to something in a box that scrolls by itself (a board column, a window with a
+  height), even one box inside another, puts it below what sticks to that box's top (the column's
+  bar), not under it.
+- **A chat's ↓ in a box moves the box:** in a chat that grows with its messages inside a box that
+  scrolls (a window with a height), "↓" and "↓ N new" now scroll that box to the newest message
+  and leave the page where it is. The jump is instant, as every jump is.
+- **☰'s filter is All · Forms · Chats · Needs You · Dangling:** Forms shows the questions, Chats
+  the chats and comments (two toggles above them hide either kind), Needs You has a dot while
+  something waits. Dangling, there only while something is, lists what is no longer on the page,
+  and only there: not under Needs You, and nothing in it counts as waiting (the bar's unread pill,
+  the tab's title, the overview and `workpad status` leave it out: it is an error for the agent to
+  settle, not something to read).
+- **Comments are in ☰, with their own icon:** a bubble with two lines; a chat keeps the plain
+  bubble. An icon is blue while it waits for you; the lines carry no counts.
+- **What is no longer on the page leaves it:** a chat whose block was removed and a comment whose
+  text is gone are listed under Dangling and show after the page only once you open one; a
+  comment whose text is gone no longer floats on the page.
+- **Servers on this machine in the overview:** a `local` remote in the machine config
+  (`"dev": { "type": "local", "path": "~/rg/develop/.claude/worktrees/*" }`) lists the projects of
+  each matching folder whose server is running, as `dev: <folder>`, with links to that server's own
+  port: its pages are its own, as is how it draws them. A folder whose server isn't running isn't
+  listed, and appears when it starts.
+- **Servers ▾ on the overview:** a row for the root (this server and the folders it serves itself)
+  and one for each remote, with how many pages each lists and a remote's state at the row's end
+  (a local remote's: whether any of its servers runs). It shows as soon as a remote is listed, and
+  picking rows narrows the cards as the Entries menu did.
+- A docked window has no ✕ any more: its ↘ stays in its bar, lit, and pressing it again puts the window back where it is on the page, without moving the page. ↖ still takes you to it on the page.
+- No chat has a Send (or Ask) button any more: Enter sends, Shift+Enter starts a new line. A form's chat keeps its Settle button.
+- A comment's thread docks: a click on its badge puts the thread in the dock, at the bottom right, instead of a popover over the page. One thread at a time (docking another puts the first away), and its passage stays highlighted while it is docked. A new comment's thread docks at once. Resolve (a check and the word), at the top right of its bar, closes it. In the docked thread's bar the chevron is in front of the title, a click on the title folds the thread to its bar and unfolds it again; its badge again, or Esc in the thread, puts it away as its ✕ does.
+
 ### Security
 
 - The sign-in cookie is named for its project (`wp-token-` and eight characters of a hash of its
