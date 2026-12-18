@@ -316,7 +316,8 @@ few seconds, or one that stays with a count), `badge()` for counts in the
 tab title, `jumpTo(el)` to take the reader to a place on the page (as a link does), `blocks(markdown)` for workpad's own blocks inside what it draws
 itself (HTML the server renders as on the page, whose blocks mount once it is
 in the page's content: `::chat{name=…}` gives a thread under each of its own
-notes), the `theme`, and `url(path)`: the address of one of the
+notes), `chat(name, { source })` for a chat headless, to draw one of its
+own (below), the `theme`, and `url(path)`: the address of one of the
 project's server routes as this page requests it (`api.url('/api/votes/count')`).
 Ask for the plugin's routes through it rather than writing `/api/…`: under a
 shared server a project is served below a path (`/rg/develop`). Every value
@@ -352,6 +353,21 @@ the page's styles alone:
   things the reader makes in the browser (a note under each of them). It
   brings drafts, sending, unread marks and the agent's replies as small
   pages; one of the block's own has none of that.
+- **A chat of its own, on workpad's** (experimental): `api.chat(name, {
+  source: '<plugin>' })` is the chat without its window: `messages()`
+  (each with `from`, `text`, `sending`, `quiet`, and the plugin's own
+  fields as `data`), `unread()`, `delivery()` (where the reader's latest
+  went), `send(text, data)` (optimistic; the first writes the chat's birth,
+  so the chat is the plugin's and never "gone" from the page), `markRead()`
+  and `bindComposer(textarea, { data })`, which makes a textarea of the
+  plugin's the chat's box: Enter sends, the draft is kept, pictures pasted
+  go with the message, a message that never got there goes back in the box.
+  In a Solid client, `useWorkpad().chat(name)` gives the same as signals.
+  Keep each message's element on the page while it is hidden, with
+  `id="message:<id>"` (and `data-wp-message="<id>"` on an agent's), or
+  unread can't be read. To draw the messages as a chat does, without its
+  window, put `::chat-thread{chat=<name> chrome=bare}` through
+  `api.blocks()`.
 
 ## Keys and files
 

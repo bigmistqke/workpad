@@ -1192,6 +1192,79 @@ export interface Reactive<T> {
   on(fn: (value: T) => void): () => void
 }
 
+import type { ChatMessage } from './chat-model.ts'
+export type { ChatMessage }
+
+/** What a chat is, for Api.chat: who opened it, and what about. */
+export interface ChatOptions {
+  /**
+   * the plugin that opens it, by its name: the chat's birth (`chat:new { chat, source }`) is written
+   * once, before its first message (or by `birth()`), so the chat is the plugin's, never gone from
+   * its page (`workpad check`), and its messages get the plugin's context (PluginChats.context).
+   * None: a chat the page's markdown draws, which the server gives its birth
+   */
+  source?: string
+  /** the id of an event of the reader's the chat is about (a comment): it opens the chat, and a reply in it handles it */
+  about?: string
+}
+
+/** How a plugin's own textarea works as a chat's box (ChatHandle.bindComposer). */
+export interface ComposerOptions {
+  /** more data for the message it sends, asked as it sends (a note's `start` and `end`) */
+  data?: () => Record<string, unknown>
+  /** what it sends, in place of a message in the chat (a plugin's own event): the event appended */
+  send?: (text: string) => Promise<WpEvent>
+  /** told once the server has it */
+  onSent?(event: WpEvent): void
+  /** told when it never got there: what was typed, which is back in the box */
+  onFailed?(text: string, error: unknown): void
+  /** what the toast says when it never got there; default "Couldn't send the message" */
+  failed?: string
+  /**
+   * what its draft is kept under, per page: the chat's name by default, as the chat block keeps
+   * its box's (`wp-chat-draft:<path>|<chat>`); false keeps none
+   */
+  draft?: string | false
+}
+
+/**
+ * A chat, headless (Api.chat): what a plugin needs to draw a chat of its own, the chat block itself
+ * being one. Its messages and what is unread are the page's events, worked out once for every chat
+ * (src/chat-model.ts). Experimental: may change in the next release.
+ *
+ * Unread works only while each unread message's element is on the page with the id
+ * `message:<id>` (the page's attention anchors it there) and `data-wp-message="<id>"` on an agent's
+ * (read once in view): a skin keeps its messages' elements mounted while hidden (a closed thread),
+ * as the comments' popover does.
+ */
+export interface ChatHandle {
+  name: string
+  /** its messages, as they show (ChatMessage) */
+  messages: Reactive<ChatMessage[]>
+  /** those that wait for the reader (the page's attention), in the chat's order */
+  unread: Reactive<ChatMessage[]>
+  /** where the reader's latest message went, while no answer of an agent's came after it */
+  delivery: Reactive<Delivery | undefined>
+  /**
+   * Append a message `{ chat, text, ...data }`, optimistic: it is in `messages` at once, `sending`
+   * until the server has it. Its birth first, when it says its `source` and has none yet. Rejects
+   * when it never got there (it is gone from `messages` again).
+   */
+  send(text: string, data?: Record<string, unknown>): Promise<WpEvent>
+  /** write its birth (`chat:new`) now, if it has a `source` and none yet */
+  birth(): Promise<void>
+  /** mark these read; default: every unread one */
+  markRead(ids?: string[]): void
+  /**
+   * Make a plugin's own textarea the chat's box: Enter sends (`send`, with `data()`), Shift+Enter
+   * starts a new line, an input method composing is left alone, the draft is kept (the chat
+   * block's key), pictures pasted or dropped on it go with the message (their thumbnails just
+   * before it), and a message that never got there goes back in the box with a toast. Returns what
+   * unbinds it.
+   */
+  bindComposer(box: HTMLTextAreaElement, options?: ComposerOptions): () => void
+}
+
 /** What the core gives the page and every plugin in the browser. Framework-free: its changing values are Reactive. */
 export interface Api {
   /** this page's id */
@@ -1258,6 +1331,12 @@ export interface Api {
    * content. Cached by text.
    */
   blocks(markdown: string): Promise<string>
+  /**
+   * A chat on this page, headless (ChatHandle): its messages, unread, delivery, sending and a box of
+   * the plugin's own, to draw a chat of its own instead of the chat block. One per name. `source`:
+   * the plugin that opens it (its name), whose chat it then is. Experimental.
+   */
+  chat(name: string, options?: ChatOptions): ChatHandle
   /** the agents waiting for answers on this page right now */
   listeners: Reactive<Listener[]>
   /**

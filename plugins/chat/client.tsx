@@ -24,7 +24,7 @@ import type { ChatProps } from './index'
 import type { ClientApi, Delivery, Mount, WpEvent } from '@bigmistqke/workpad'
 import { Portal } from '@solidjs/web'
 import { chatsGone, THREAD_BLOCK } from './gone'
-import { chatMessages } from '../../src/chat-model.ts'
+import { createComposer, filesOf, type Picture } from '../../src/client/chat.ts'
 import { autosize } from './autosize'
 import { clock, dayLabel, dayStarts, fullTime } from './time'
 import { follows } from '../../src/runs.ts'
@@ -36,22 +36,6 @@ import { question } from '../../src/client/page/question.ts'
 const LINE_WAIT = 1500
 import { authorHue, authorName } from './authors'
 
-/** A message in a chat: the chat block's own event type. */
-const MESSAGE = 'chat:message'
-
-/** A picture pasted or dropped on a chat, going with the next message (a thumbnail above the box). */
-interface Picture {
-  id: number
-  /** its file's name, for its title */
-  name: string
-  /** what the thumbnail draws: the reader's own file (an object URL, let go with it), else its address; none for a file that is no picture */
-  preview?: string
-  state: 'uploading' | 'done' | 'failed'
-  /** where the chat keeps it, once uploaded: what the message names */
-  address?: string
-  /** why it can't go, when it failed or was refused */
-  error?: string
-}
 
 interface Message {
   id: string
@@ -99,6 +83,8 @@ const chatTitle = (props: ChatProps) =>
 
 function Chat(props: ChatProps) {
   const wp = useWorkpad()
+  // the chat, headless (Api.chat, src/client/chat.ts): its messages, unread, sending
+  const chat = wp.chat(props.chat)
   // a band across the window it is in, its title a speech bubble: in a form, or a task list's (ChatProps.band)
   const banded = () => !!props.form || !!props.band
   // The chat's messages in order. A message can take the place of an earlier one (`replaces` its
@@ -109,7 +95,7 @@ function Chat(props: ChatProps) {
     const out: Message[] = []
     // (src/chat-model.ts: a replaced message left out; a chat born about an event of the reader's,
     // `chat:new` with `about`, a comment whose thread the chat is, opens with that event's text)
-    for (const m of chatMessages(events, props.chat)) {
+    for (const m of chat.messages()) {
       if (m.opening) {
         out.push({ id: m.id, from: 'you', text: m.text, sending: m.sending, at: m.at })
         continue
@@ -156,118 +142,30 @@ function Chat(props: ChatProps) {
   })
   // the box to write in
   let box!: HTMLTextAreaElement
-  // what the reader is typing, kept until it is sent: a reload, the page's tab sent elsewhere or the
-  // chat drawn again loses nothing; per page and chat, as forms keep theirs (the path tells pages,
-  // and on a shared server projects, apart)
-  const draftKey = `wp-chat-draft:${location.pathname}|${props.chat}`
-  const keep = (text: string) => {
-    try {
-      if (text.trim()) localStorage.setItem(draftKey, text)
-      else localStorage.removeItem(draftKey)
-    } catch {
-      /* storage unavailable */
+  // The box's part (src/client/chat.ts createComposer), the same as a plugin's own box: what the
+  // reader is typing is kept until it is sent (a reload, the page's tab sent elsewhere or the chat
+  // drawn again loses nothing; per page and chat, as forms keep theirs), and pictures pasted or
+  // dropped on the chat each show at once as a thumbnail above the box, drawn from the reader's own
+  // file, and are kept for the chat (POST /api/chat/upload, uploads.ts). A veil with a spinner covers
+  // one until it is there; one refused (not a picture a chat takes, too large) or failed is marked
+  // so, the reason its title. The box holds only text: the message sent is its pictures'
+  // `![](<address>)`, in the order they came, then the text (`post`)
+  const composer = createComposer(clientApi, chat)
+  const [thumbs, setThumbs] = createSignal<Picture[]>(composer.pictures())
+  onSettled(() => {
+    const off = composer.pictures.on(next => setThumbs(next))
+    return () => {
+      off()
+      composer.dispose()
     }
-  }
-  const write = (box: HTMLTextAreaElement, value: string) => {
-    box.value = value
-    // measure again: a value set from code fires no input event
-    box.dispatchEvent(new Event('input'))
-  }
-  // on the element itself: sending empties the box with an input event that doesn't bubble
-  const restore = (el: HTMLTextAreaElement) => {
-    el.addEventListener('input', () => keep(el.value))
-    try {
-      const text = localStorage.getItem(draftKey)
-      if (text && !el.value) {
-        el.value = text
-        queueMicrotask(() => el.dispatchEvent(new Event('input')))
-      }
-    } catch {
-      /* storage unavailable */
-    }
-  }
-  // Pictures pasted or dropped on a chat: each shows at once as a thumbnail above the box, drawn
-  // from the reader's own file, and is kept for the chat (POST /api/chat/upload, uploads.ts). A veil
-  // with a spinner covers it until it is there; one refused (not a picture a chat takes, too large)
-  // or failed is marked so, the reason its title. The box holds only text: the message sent is its
-  // pictures' `![](<address>)`, in the order they came, then the text (`post`).
-  // The list itself is the truth the handlers read at once; the signal draws it (keyed by id, so a
-  // thumbnail is drawn once and only its state changes). The uploaded ones are kept with the draft:
-  // a reload draws them again from the chat's copy
-  const picturesKey = `wp-chat-draft-pictures:${location.pathname}|${props.chat}`
-  let uploads = 0
-  let pictures: Picture[] = (() => {
-    try {
-      const kept = JSON.parse(localStorage.getItem(picturesKey) ?? '[]') as unknown
-      return Array.isArray(kept)
-        ? kept
-            .filter((a): a is string => typeof a === 'string')
-            .map((address): Picture => ({ id: ++uploads, name: 'the picture', preview: address, state: 'done', address }))
-        : []
-    } catch {
-      return []
-    }
-  })()
-  const [thumbs, setThumbs] = createSignal<Picture[]>(pictures)
-  const show = (next: Picture[]) => {
-    pictures = next
-    setThumbs(next)
-    try {
-      const kept = next.flatMap(p => (p.address ? [p.address] : []))
-      if (kept.length) localStorage.setItem(picturesKey, JSON.stringify(kept))
-      else localStorage.removeItem(picturesKey)
-    } catch {
-      /* storage unavailable */
-    }
-  }
-  /** Change the picture `id`, if it is still there. */
-  const change = (id: number, to: Partial<Picture>) => {
-    if (pictures.some(p => p.id === id)) show(pictures.map(p => (p.id === id ? { ...p, ...to } : p)))
-  }
-  /** The reader's own file drawn for a thumbnail is let go with it. */
-  const letGo = (gone: Picture[]) => {
-    for (const p of gone) if (p.preview?.startsWith('blob:')) URL.revokeObjectURL(p.preview)
-  }
-  onSettled(() => () => letGo(pictures))
-  // the uploads under way, by picture: what a send waits for
-  const uploading = new Map<number, Promise<void>>()
-  /** Take a picture out (its ×): it doesn't go, and an upload of it still under way is ignored. */
+  })
+  const restore = (el: HTMLTextAreaElement) => composer.restore(el)
+  /** Take a picture out (its ×): it doesn't go. */
   const remove = (id: number) => {
-    letGo(pictures.filter(p => p.id === id))
-    uploading.delete(id)
-    show(pictures.filter(p => p.id !== id))
+    composer.remove(id)
     box.focus()
   }
-  const attach = (files: File[]) => {
-    const added = files.map(
-      (file): Picture => ({
-        id: ++uploads,
-        name: file.name || 'the picture',
-        // a file that is no picture has nothing to draw: the thumbnail's own background stands
-        preview: file.type.startsWith('image/') ? URL.createObjectURL(file) : undefined,
-        state: 'uploading',
-      }),
-    )
-    show([...pictures, ...added])
-    files.forEach((file, i) => {
-      const { id } = added[i]!
-      const job = fetch(wp.url('/api/chat/upload'), {
-        method: 'POST',
-        headers: { 'content-type': file.type || 'application/octet-stream' },
-        body: file,
-      })
-        .then(async res => {
-          const out = (await res.json().catch(() => ({}))) as { url?: string; error?: string }
-          if (!res.ok || !out.url) throw new Error(out.error ?? `the server answered ${res.status}`)
-          change(id, { state: 'done', address: wp.url(out.url) })
-        })
-        .catch((err: Error) => change(id, { state: 'failed', error: err.message }))
-        .finally(() => uploading.delete(id))
-      uploading.set(id, job)
-    })
-  }
-  /** The files a paste or a drop brings, if any. */
-  const filesOf = (data: DataTransfer | null) => [...(data?.files ?? [])]
+  const attach = (files: File[]) => composer.attach(files)
   // A drag that carries files, over any of the chat (its bar, its messages, its box): the overlay
   // says the chat takes it (`data-wp-chat-drop` on the window, style.css), until the drag leaves or
   // drops. Each child entered and left fires its own pair, so the overlay counts them, not
@@ -311,46 +209,22 @@ function Chat(props: ChatProps) {
 
   /**
    * Send what is in the box, then `after` with the message's id (none when the box was empty).
-   * Optimistic: the message is in the chat at once, grey until the server has it, and the box is
-   * empty, so a second press has nothing to send again.
+   * Optimistic (createComposer): the message is in the chat at once, grey until the server has it,
+   * and the box is empty, so a second press has nothing to send again. The reader's own message
+   * always shows: the messages go to the newest, where they were scrolled up or not
    */
-  const post = async (box: HTMLTextAreaElement, after?: (message: string | undefined) => Promise<unknown>) => {
-    // a picture still uploading goes with it, once it is there; one that failed is left out
-    if (uploading.size) await Promise.allSettled([...uploading.values()])
-    const typed = box.value.trim()
-    // its pictures first, in the order they came, then the text; one dropped meanwhile, still
-    // uploading, waits for the next
-    const sent = pictures.filter(p => p.state !== 'uploading')
-    const text = [...sent.flatMap(p => (p.address ? [`![](${p.address})`] : [])), ...(typed ? [typed] : [])].join('\n')
-    if (!text && !after) return
-    if (text) {
-      write(box, '')
-      show(pictures.filter(p => !sent.includes(p)))
-      letGo(sent)
-      // the reader's own message always shows: the messages go to the newest, where they were scrolled
-      // up or not
-      const toEnd = () => {
-        list.scrollTop = list.scrollHeight
-      }
-      toEnd()
-      requestAnimationFrame(toEnd)
-    }
-    try {
-      const message = text ? (await wp.append(MESSAGE, { chat: props.chat, text })).id : undefined
-      await after?.(message)
-    } catch (err) {
-      console.error(err)
-      // it never got there: back into the box, unless something else was written meanwhile, and
-      // its pictures back above it, first (drawn from the server now)
-      if (text && !box.value.trim()) write(box, typed)
-      if (text) show([...sent.flatMap(p => (p.address ? [{ ...p, preview: p.address }] : [])), ...pictures])
-      wp.toast(after ? "Couldn't settle the question" : "Couldn't send the message", {
-        kind: 'alert',
-        name: 'chat-failed',
-        details: text ? "It's back in the box: send it again." : 'Press it again.',
-      })
-    }
-  }
+  const post = (box: HTMLTextAreaElement, after?: (message: string | undefined) => Promise<unknown>) =>
+    composer.post(box, {
+      after,
+      sending: () => {
+        const toEnd = () => {
+          list.scrollTop = list.scrollHeight
+        }
+        toEnd()
+        requestAnimationFrame(toEnd)
+      },
+      ...(after && { failed: "Couldn't settle the question" }),
+    })
   // Under a form: where it stands, for Settle (while it waits for the reader). A settled one opens
   // again by unfolding it and answering (page/waiting.ts), not from its chat.
   // The reader's settle is handed to the agent like an answer (status.ts, READER_SETTLE); with
@@ -595,10 +469,7 @@ function Chat(props: ChatProps) {
   })
   // how many of its messages the reader hasn't read: in its title bar, and its bubble's badge. What
   // waits for the reader that is a message of this chat, as the log has it, in its order
-  const unreadHere = createMemo(() => {
-    const ids = new Set(wp.attention().map(i => i.id))
-    return ids.size ? wp.events().filter(e => ids.has(e.id) && e.type === MESSAGE && e.data.chat === props.chat) : []
-  })
+  const unreadHere = chat.unread
   const fresh = createMemo(() => unreadHere().length)
   // the first of them: a line above it says where the new messages begin, until they are read
   const firstUnread = createMemo(() => unreadHere()[0]?.id)
@@ -946,9 +817,7 @@ function Gone() {
       return
     }
     // its unread messages are gone with it: none waits for the reader any more
-    const ids = new Set(wp.attention().map(i => i.id))
-    const unread = wp.events().flatMap(e => (ids.has(e.id) && e.type === MESSAGE && e.data.chat === name ? [e.id] : []))
-    if (unread.length) clientApi.markRead(unread)
+    clientApi.chat(name).markRead()
     setRemoved(was => new Set([...was, name]))
   }
   return (

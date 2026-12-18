@@ -9,7 +9,20 @@
 // the api's events and theme as signals through context.
 import { createContext, createSignal, onSettled, useContext, type Component } from 'solid-js'
 import { render } from '@solidjs/web'
-import type { AttentionItem, ClientApi, Delivery, FormStatus, Listener, Mount, Reactive, Theme, WpEvent } from '@bigmistqke/workpad'
+import type {
+  AttentionItem,
+  ChatHandle,
+  ChatMessage,
+  ChatOptions,
+  ClientApi,
+  Delivery,
+  FormStatus,
+  Listener,
+  Mount,
+  Reactive,
+  Theme,
+  WpEvent,
+} from '@bigmistqke/workpad'
 
 export interface Workpad {
   /** this page's id */
@@ -42,6 +55,20 @@ export interface Workpad {
   toast: ClientApi['toast']
   /** a path of the project's server as this page requests it, its base first (see Api.url) */
   url: ClientApi['url']
+  /**
+   * A chat on this page (Api.chat), its changing values as signals: its messages, those unread and
+   * where the reader's latest went. Call it in a component: the signals stop with it.
+   */
+  chat(name: string, options?: ChatOptions): SolidChat
+}
+
+/** A chat's handle (ChatHandle) with its changing values as signals. */
+export interface SolidChat extends Omit<ChatHandle, 'messages' | 'unread' | 'delivery'> {
+  messages(): ChatMessage[]
+  unread(): ChatMessage[]
+  delivery(): Delivery | undefined
+  /** the handle itself, its values Reactive */
+  handle: ChatHandle
 }
 
 const WorkpadContext = createContext<Workpad>()
@@ -83,6 +110,20 @@ export function solid<Props extends object>(Component: Component<Props>): Mount<
         messageNow: api.messageNow,
         toast: api.toast,
         url: api.url,
+        chat(name, options) {
+          const handle = api.chat(name, options)
+          return {
+            name: handle.name,
+            send: handle.send,
+            birth: handle.birth,
+            markRead: handle.markRead,
+            bindComposer: handle.bindComposer,
+            messages: signal(handle.messages),
+            unread: signal(handle.unread),
+            delivery: signal(handle.delivery),
+            handle,
+          }
+        },
       }
       return (
         <WorkpadContext value={value}>

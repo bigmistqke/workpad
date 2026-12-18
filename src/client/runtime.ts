@@ -19,6 +19,7 @@ import {
 } from './read'
 import { FLAG, SCROLL, fromReader, isVersion } from '../status.ts'
 import { blocks, markdown, markdownNow, message, messageNow, rendersDone } from './markdown'
+import { createChats } from './chat.ts'
 import { jumpTo, scrollToAnchor, scrollToTarget } from './scroll'
 import { reactive } from './reactive'
 import { url } from './base.ts'
@@ -336,6 +337,7 @@ const api: Api = {
   message,
   messageNow,
   blocks: text => blocks(page, text),
+  chat: (name, options) => chats(name, options),
   append,
   listeners: listenersValue,
   rendered() {
@@ -370,6 +372,9 @@ const api: Api = {
   ...formsApi,
   delivery: trackDelivery(eventsValue, listenersValue, new Set(handoff.handedOut ?? [])),
 }
+
+// the page's chats, headless (Api.chat, chat.ts): one handle per name
+const chats = createChats(api)
 
 // ---- the page ----------------------------------------------------------------------------------
 
