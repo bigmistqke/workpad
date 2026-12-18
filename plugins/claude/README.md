@@ -177,8 +177,8 @@ not confirmed, to confirm it (`workpad agent ping --wait`); when none can work
 (no `workpad` server in `.mcp.json` or `~/.claude.json`, or the session started
 without the flag, which it reads from the claude process when it can), how to
 get one; and `workpad listen --wait --page …` only for a session that stays
-without a channel (with a confirmed channel, it keeps the listen and drops the
-ping). A flag it cannot read it does not guess: the channel then counts as set
+without a channel (with a confirmed channel, a page it doesn't bring yet is taken
+on with `workpad listen --channel --page …`, which exits at once). A flag it cannot read it does not guess: the channel then counts as set
 up, and the ping settles it. It is the safety
 net for a session started without the channel, and for an answer the agent
 received and then forgot. On a page the session hears only from its

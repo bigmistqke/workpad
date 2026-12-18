@@ -31,6 +31,9 @@ export const identity = (session: string | null): string | null => process.env.W
 /** The one listen for these pages, stopping at the first answer: a --page each. */
 const waitOn = (pages: PageStatus[]) => `workpad listen --wait ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
 
+/** A confirmed channel takes these pages on: a --page each, and it exits at once. */
+const takeOn = (pages: PageStatus[]) => `workpad listen --channel ${pages.map(p => `--page ${relFile(p.file)}`).join(' ')}`
+
 /** For a page nobody listens on: a channel the session has may bring the answers instead. */
 const PING =
   'run `workpad agent ping --wait` in the background if you haven\'t this session (answers may come to you; it ends when you confirmed the pong, or when none came); else'
@@ -45,16 +48,18 @@ export type ChannelState = { kind: 'confirmed' } | { kind: 'possible' } | { kind
 /**
  * What to do about answers nobody listens for, in order, and only what can work in this session: a
  * channel that is possible is confirmed first (and nothing else, `ping --wait` says what then); with
- * none, how to get one, then the listen for a session that stays without; a confirmed channel
- * keeps the listen. `listen` is the sentence that starts it ("run … in the background").
+ * none, how to get one, then the listen for a session that stays without; a confirmed channel takes
+ * the pages on (`take`, `listen --channel`, which exits at once). `listen` is the sentence that
+ * starts the wait ("run … in the background").
  */
-const waitAdvice = (channel: ChannelState | undefined, listen: string): string => {
+const waitAdvice = (channel: ChannelState | undefined, listen: string, take: string): string => {
   if (!channel) return `${PING} ${listen}`
   if (channel.kind === 'possible')
     return "this session's channel is set up but not confirmed: run `workpad agent ping --wait` in the background to confirm it (it ends when you confirmed the pong, or when none came, and says what to do then)"
   if (channel.kind === 'none')
     return `this session has no channel: ${channel.how}; a session that stays without one: ${listen}`
-  return listen
+  // confirmed: its channel brings answers, so a page it doesn't hear yet is taken on, not waited on
+  return take
 }
 
 
@@ -210,7 +215,11 @@ export async function stopReminder(
     .map(p => {
       const todo: string[] = []
       if (toWait.length === 1 && toWait[0] === p)
-        todo.push(waitAdvice(channel, `run \`workpad listen --wait --page ${relFile(p.file)}\` in the background`))
+        todo.push(waitAdvice(
+            channel,
+            `run \`workpad listen --wait --page ${relFile(p.file)}\` in the background`,
+            `its channel doesn't bring this page's answers yet: run \`workpad listen --channel --page ${relFile(p.file)}\` (it exits at once)`,
+          ))
       const { answers, comments } = toHandle(p)
       if (answers.length)
         todo.push(
@@ -224,7 +233,11 @@ export async function stopReminder(
     })
     .concat(
       toWait.length > 1
-        ? [`Before ending your turn, ${waitAdvice(channel, `run one listen for these pages in the background: \`${waitOn(toWait)}\``)}.`]
+        ? [`Before ending your turn, ${waitAdvice(
+            channel,
+            `run one listen for these pages in the background: \`${waitOn(toWait)}\``,
+            `its channel doesn't bring these pages' answers yet: run \`${takeOn(toWait)}\` (it exits at once)`,
+          )}.`]
         : [],
     )
     .concat(

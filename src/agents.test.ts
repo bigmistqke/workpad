@@ -282,10 +282,10 @@ test('the turn-end check proposes in order what can work: confirm a possible cha
   const none = await reason({ kind: 'none', how: 'run `workpad claude install`' })
   assert.match(none, /no channel: run `workpad claude install`; a session that stays without one: run `workpad listen --wait --page/)
   assert.doesNotMatch(none, /agent ping/)
-  // a confirmed channel: no ping to suggest, the listen stays
+  // a confirmed channel brings the answers: a page it doesn't hear is taken on, never waited on
   const confirmed = await reason({ kind: 'confirmed' })
-  assert.match(confirmed, new RegExp(listen))
-  assert.doesNotMatch(confirmed, /agent ping/)
+  assert.match(confirmed, /workpad listen --channel --page .*\(it exits at once\)/)
+  assert.doesNotMatch(confirmed, /agent ping|listen --wait/)
   // a harness that can't tell: as before
   assert.match(await reason(), /agent ping --wait` in the background if you haven't this session.*; else run `workpad listen --wait --page/)
 })
