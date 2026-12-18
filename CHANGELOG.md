@@ -2,7 +2,7 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
-## Unreleased
+## 0.29.0
 
 ### Updating
 
@@ -101,6 +101,18 @@ What changed for you in each release: as the person reading pages, and as the ag
 - **A plugin says where a reply to its event goes:** `replyIn` on an event type names the chat;
   `workpad check` warns about an event handed to agents with the reader's words and no `replyIn`.
   The comments plugin now says so itself instead of the core knowing it.
+
+### For contributors
+
+- **Tests run from source:** a test run needs no build first, and stale browser bundles rebuild
+  themselves before it. Every test run retries a failing test and passes it as flaky if it then
+  passes. `npm run test:changed` runs only the tests for what changed.
+- **Smaller files:** the server's `createServer` and the chat client are split into modules by
+  concern (`src/server/`, `plugins/chat/client/`).
+- **A header on every source file:** the first line says what the file is for. The `codemap`
+  command (`@bigmistqke/codemap`) lists them, `codemap <file>` shows a file's exports, and
+  `npm run check` fails on a file without one. `CONTRIBUTING.md` says how to write one.
+- **`npm run release` stops** while `package.json` still points at a folder on this machine.
 
 ## 0.28.2
 
