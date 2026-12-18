@@ -35,7 +35,19 @@ function npm(script: string, prefix = '', env: Record<string, string> = {}): Pro
   })
 }
 
+/** Dependencies pointing at a folder on this machine: fine in development, never in a release. */
+function localDependencies(): string[] {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+  const all = { ...pkg.dependencies, ...pkg.devDependencies, ...pkg.optionalDependencies, ...pkg.peerDependencies }
+  return Object.entries<string>(all).filter(([, spec]) => /^(file|link):/.test(spec)).map(([name, spec]) => `${name}: ${spec}`)
+}
+
 async function main(): Promise<boolean> {
+  const local = localDependencies()
+  if (local.length) {
+    say(`package.json points at local folders, publish them and use their versions first:\n  ${local.join('\n  ')}`)
+    return false
+  }
   for (const script of ['check', 'build']) if (!(await npm(script))) return false
   const [unit, browser] = await Promise.all([npm('test', '[unit] '), npm('test:browser', '[browser] ', { WORKPAD_TEST_RETRIES: '3' })])
   if (!unit) say('the unit tests failed')
