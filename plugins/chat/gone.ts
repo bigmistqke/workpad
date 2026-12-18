@@ -1,8 +1,12 @@
-// Chats whose block is gone from the page. A chat is found by its name: a form's chat by the form's,
-// a chat block by its own. When the writer removes or renames one, what was said in it stays in the
-// log, and its unread messages still wait for the reader. So the page lists those chats after its
-// content (client.tsx, `::chats-gone`, which every page ends with), where they can be read and
-// removed, and `workpad check` names them (index.ts, `check`) until they are back or pruned.
+/**
+ * Finds the chats whose block is gone from a page, so the page can list them after its content.
+ *
+ * Chats whose block is gone from the page. A chat is found by its name: a form's chat by the form's,
+ * a chat block by its own. When the writer removes or renames one, what was said in it stays in the
+ * log, and its unread messages still wait for the reader. So the page lists those chats after its
+ * content (client.tsx, `::chats-gone`, which every page ends with), where they can be read and
+ * removed, and `workpad check` names them (index.ts, `check`) until they are back or pruned.
+ */
 import type { WpEvent } from '@bigmistqke/workpad'
 import { chatSources, DOCUMENT } from '../../src/chat-new.ts'
 import { chatsByName } from '../../src/chat-model.ts'

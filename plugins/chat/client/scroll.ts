@@ -1,4 +1,8 @@
-// A chat's messages scrolling: where they stay, the pill to the newest, the page following a new message.
+/**
+ * A chat's messages scrolling: where they stay, the pill to the newest, the page following them.
+ *
+ * A chat's messages scrolling: where they stay, the pill to the newest, the page following a new message.
+ */
 import { onSettled } from 'solid-js'
 import { follow } from '../../../src/client/follow.ts'
 

@@ -1,10 +1,14 @@
-// Images in a chat: a picture the reader pastes or drops into a chat's box, or one an agent names
-// in its message, is kept in the chat's folder for its files, `.workpad/assets/chat/` (the core's
-// `assetsDir`), under a name of its own, a uuid: each paste or drop is its own file, the same
-// picture twice two files, so a picture belongs to the one message that names it. The message
-// names it as a markdown image: `![](<its URL>)`. The chat plugin serves them at that URL (`GET
-// /api/chat/upload?file=<name>`), whatever the config's `files` shows of the project. An agent is
-// handed the file's path on disk with the message (`withImagePaths`), so it can read the picture.
+/**
+ * Keeps the pictures a reader pastes or drops into a chat, one file per picture, in the chat's folder.
+ *
+ * Images in a chat: a picture the reader pastes or drops into a chat's box, or one an agent names
+ * in its message, is kept in the chat's folder for its files, `.workpad/assets/chat/` (the core's
+ * `assetsDir`), under a name of its own, a uuid: each paste or drop is its own file, the same
+ * picture twice two files, so a picture belongs to the one message that names it. The message
+ * names it as a markdown image: `![](<its URL>)`. The chat plugin serves them at that URL (`GET
+ * /api/chat/upload?file=<name>`), whatever the config's `files` shows of the project. An agent is
+ * handed the file's path on disk with the message (`withImagePaths`), so it can read the picture.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'

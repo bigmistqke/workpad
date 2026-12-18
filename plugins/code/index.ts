@@ -1,3 +1,5 @@
+/** The code plugin: syntax highlighting of code blocks on the server, and the reading view of a diff. */
+
 import fs from 'node:fs'
 import { definePlugin, type Plugin } from '@bigmistqke/workpad'
 // Syntax highlighting for code blocks, on the server with Shiki: the page gets plain HTML, no script.

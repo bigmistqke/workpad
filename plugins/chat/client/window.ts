@@ -1,4 +1,6 @@
-// The chat's window: how tall it is allowed to be, whether it is docked, what it is called.
+/**
+ * The chat's window: how tall it is allowed to be, whether it is docked, what it is called.
+ */
 import { onSettled } from 'solid-js'
 import type { ChatProps } from '../index'
 import { question } from '../../../src/client/page/question.ts'

@@ -1,11 +1,15 @@
-// Alerts: a highlighted box, written as markdown tools already write it, a quote that starts with its
-// type (GitHub's alerts; Obsidian's title after the type):
-//
-//   > [!WARNING] Heads up
-//   > Solid 2 is a release candidate; APIs can still move.
-//
-// GitHub's five types and Obsidian's success, danger and question. Another type is a quote like any
-// other, as GitHub shows it. The core hands such quotes to this block (Block.alert).
+/**
+ * The alert block: a highlighted box written as a quote that starts with its type (`> [!WARNING]`).
+ *
+ * Alerts: a highlighted box, written as markdown tools already write it, a quote that starts with its
+ * type (GitHub's alerts; Obsidian's title after the type):
+ *
+ *   > [!WARNING] Heads up
+ *   > Solid 2 is a release candidate; APIs can still move.
+ *
+ * GitHub's five types and Obsidian's success, danger and question. Another type is a quote like any
+ * other, as GitHub shows it. The core hands such quotes to this block (Block.alert).
+ */
 import fs from 'node:fs'
 import { definePlugin, html, raw, type DirectiveContext, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'

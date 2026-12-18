@@ -1,10 +1,14 @@
-// Which conversation a Claude Code process is on now. Claude Code puts the id in the environment
-// of what it starts (`CLAUDE_CODE_SESSION_ID`), but an MCP server keeps the environment it was
-// started with: on an interactive resume Claude Code starts its servers with a provisional id and
-// then switches the conversation to the resumed one, so the channel would follow nobody's pages.
-// A hook always gets the current id on its standard input (`session_id`), and it runs under the
-// same claude process as the channel. So each hook records the id under that process, and the
-// channel reads it back every round.
+/**
+ * Finds which conversation a Claude Code process is on now.
+ *
+ * Which conversation a Claude Code process is on now. Claude Code puts the id in the environment
+ * of what it starts (`CLAUDE_CODE_SESSION_ID`), but an MCP server keeps the environment it was
+ * started with: on an interactive resume Claude Code starts its servers with a provisional id and
+ * then switches the conversation to the resumed one, so the channel would follow nobody's pages.
+ * A hook always gets the current id on its standard input (`session_id`), and it runs under the
+ * same claude process as the channel. So each hook records the id under that process, and the
+ * channel reads it back every round.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'

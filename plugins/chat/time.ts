@@ -1,8 +1,12 @@
-// When a chat's messages were written, as the chat says it: each message its time of day (`09:14`),
-// and a divider where a new day starts, named as short as it can be: Today, Yesterday, the weekday
-// within the past week, the date this year, the date with its year before that. In English, as all
-// of workpad's interface is, on a 24-hour clock, in the reader's own time zone; the moment itself is
-// the event's `ts`, stamped by the server.
+/**
+ * Says when a chat's messages were written: a time of day per message and a divider per new day.
+ *
+ * When a chat's messages were written, as the chat says it: each message its time of day (`09:14`),
+ * and a divider where a new day starts, named as short as it can be: Today, Yesterday, the weekday
+ * within the past week, the date this year, the date with its year before that. In English, as all
+ * of workpad's interface is, on a 24-hour clock, in the reader's own time zone; the moment itself is
+ * the event's `ts`, stamped by the server.
+ */
 
 /** The language and clock the chat writes times in: English, 24-hour, whatever the browser's locale. */
 export const LOCALE = 'en-GB'

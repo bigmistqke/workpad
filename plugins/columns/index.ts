@@ -1,7 +1,11 @@
-// Columns: a row of windows side by side, a column per item, as a kanban board's: the row scrolls
-// sideways when wider than the page; with a `height`, the row is that box and each column scrolls
-// itself when taller than it, its bar staying on top. The row and its columns are base.css's
-// .wp-columns, which the overview's board is too, so the two look the same. Rendered on the server; no script.
+/**
+ * The columns block: a row of windows side by side, a column per item, as a kanban board's.
+ *
+ * Columns: a row of windows side by side, a column per item, as a kanban board's: the row scrolls
+ * sideways when wider than the page; with a `height`, the row is that box and each column scrolls
+ * itself when taller than it, its bar staying on top. The row and its columns are base.css's
+ * .wp-columns, which the overview's board is too, so the two look the same. Rendered on the server; no script.
+ */
 import fs from 'node:fs'
 import { cssLength, definePlugin, html, raw, type DirectiveContext, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'

@@ -1,19 +1,23 @@
-// The terminal drawer, as a workpad plugin: a terminal at the bottom of every page, with tabs, each
-// a session that outlives the browser tab and the page server. In a config:
-//
-//   import terminal from '@bigmistqke/workpad/terminal'
-//   export default defineConfig({ plugins: [terminal()] })
-//
-// Every tab is the user's shell; "+" in the drawer opens one. `workpad terminal -- <program>`
-// runs a program in a new tab, in the shell, which takes over when it exits, so a tab ends at a
-// prompt.
-//
-// `workpad terminal` prints the link that gives a browser the project's token; only a browser
-// with it gets the drawer. The host's socket and log are in `.workpad/terminal/`. What the
-// terminal can do is what the server can: it runs with the rights of whoever started the server.
-//
-// The parts are workpad-free: server.ts is a request handler, host.ts the process that runs the
-// sessions, client.ts the drawer in the browser. This file wires them in.
+/**
+ * The terminal plugin: a drawer at the bottom of every page, a session per tab.
+ *
+ * The terminal drawer, as a workpad plugin: a terminal at the bottom of every page, with tabs, each
+ * a session that outlives the browser tab and the page server. In a config:
+ *
+ *   import terminal from '@bigmistqke/workpad/terminal'
+ *   export default defineConfig({ plugins: [terminal()] })
+ *
+ * Every tab is the user's shell; "+" in the drawer opens one. `workpad terminal -- <program>`
+ * runs a program in a new tab, in the shell, which takes over when it exits, so a tab ends at a
+ * prompt.
+ *
+ * `workpad terminal` prints the link that gives a browser the project's token; only a browser
+ * with it gets the drawer. The host's socket and log are in `.workpad/terminal/`. What the
+ * terminal can do is what the server can: it runs with the rights of whoever started the server.
+ *
+ * The parts are workpad-free: server.ts is a request handler, host.ts the process that runs the
+ * sessions, client.ts the drawer in the browser. This file wires them in.
+ */
 import { html, raw } from '../../src/html.ts'
 import { builtinPublic } from '../../src/package.ts'
 import { json } from '../../src/routes.ts'

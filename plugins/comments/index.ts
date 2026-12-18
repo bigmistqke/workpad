@@ -1,9 +1,13 @@
-// Comments, as a workpad plugin: on every page the reader selects a passage and comments on it,
-// and the agent replies in the thread or edits the page. Built in: every project has it.
-//
-// A thread is events on the page (see client.ts): the comment, and a chat of its own,
-// `comment-<id>`, whose messages are the chat plugin's. So the server has nothing to do but serve
-// the browser module and the styles, and tell agents how to answer (`workpad docs`).
+/**
+ * The comments plugin: the reader comments on a passage and the agent replies in the thread.
+ *
+ * Comments, as a workpad plugin: on every page the reader selects a passage and comments on it,
+ * and the agent replies in the thread or edits the page. Built in: every project has it.
+ *
+ * A thread is events on the page (see client.ts): the comment, and a chat of its own,
+ * `comment-<id>`, whose messages are the chat plugin's. So the server has nothing to do but serve
+ * the browser module and the styles, and tell agents how to answer (`workpad docs`).
+ */
 import fs from 'node:fs'
 import { builtinPublic } from '../../src/package.ts'
 import type { Plugin, WpEvent } from '../../src/define.ts'

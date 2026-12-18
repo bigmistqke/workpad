@@ -1,8 +1,12 @@
-// Windows (src/pages/window.ts): a header with a label, a button that fills the browser window, and
-// one that opens what it shows on its own. `:::window[label] … :::` puts any markdown in one (a
-// table, a screenshot with text); any other block is put in one with `compose=window` (this plugin's
-// compose). `::image[label]{src}` and `::video[label]{src}` are one image or video: alone, or in a
-// window with `compose=window`.
+/**
+ * The window block: content in a frame with a header, a fill-the-browser button and an open button.
+ *
+ * Windows (src/pages/window.ts): a header with a label, a button that fills the browser window, and
+ * one that opens what it shows on its own. `:::window[label] … :::` puts any markdown in one (a
+ * table, a screenshot with text); any other block is put in one with `compose=window` (this plugin's
+ * compose). `::image[label]{src}` and `::video[label]{src}` are one image or video: alone, or in a
+ * window with `compose=window`.
+ */
 import fs from 'node:fs'
 import { cssLength, definePlugin, html, raw, windowFrame, type DirectiveContext, type Plugin } from '@bigmistqke/workpad'
 

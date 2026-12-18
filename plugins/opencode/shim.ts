@@ -1,20 +1,24 @@
-// The opencode plugin that `workpad opencode install` writes to the project's
-// `.opencode/plugins/workpad.js`. opencode loads it into its own process (under Bun), so it
-// holds no workpad of its own: it runs the project's workpad, as `command`, and only carries
-// between the two what opencode tells a plugin and what it lets one do:
-// - `shell.env`: each command the agent runs gets its session in `OPENCODE_SESSION_ID`, so
-//   `workpad new` subscribes it to the page; that session is followed from then on;
-// - the channel (`workpad opencode channel`, one for the opencode process): told the sessions
-//   to follow, it says the pong for a `workpad agent ping` in one, and once the agent confirmed it
-//   each answer on its pages; these go into their session as a message once it is idle
-//   (`session.promptAsync`), with the agent and model its reader last used, and the channel marks
-//   the answers received once the message is in. At a turn's end it looks for new pages at once;
-// - `session.idle`, with no answers to bring: `hook stop`; when something is left on its pages,
-//   the session goes on once with what to do about it, and a session already sent on shows the
-//   reader what is open (a toast) instead;
-// - `chat.message`: the agent and model the reader used, and a message of the reader's lets the
-//   session be sent on again.
-// What the plugin sends itself starts with its marker, so it is told apart from the reader's.
+/**
+ * The plugin `workpad opencode install` writes for opencode to load, which runs the project's workpad.
+ *
+ * The opencode plugin that `workpad opencode install` writes to the project's
+ * `.opencode/plugins/workpad.js`. opencode loads it into its own process (under Bun), so it
+ * holds no workpad of its own: it runs the project's workpad, as `command`, and only carries
+ * between the two what opencode tells a plugin and what it lets one do:
+ * - `shell.env`: each command the agent runs gets its session in `OPENCODE_SESSION_ID`, so
+ *   `workpad new` subscribes it to the page; that session is followed from then on;
+ * - the channel (`workpad opencode channel`, one for the opencode process): told the sessions
+ *   to follow, it says the pong for a `workpad agent ping` in one, and once the agent confirmed it
+ *   each answer on its pages; these go into their session as a message once it is idle
+ *   (`session.promptAsync`), with the agent and model its reader last used, and the channel marks
+ *   the answers received once the message is in. At a turn's end it looks for new pages at once;
+ * - `session.idle`, with no answers to bring: `hook stop`; when something is left on its pages,
+ *   the session goes on once with what to do about it, and a session already sent on shows the
+ *   reader what is open (a toast) instead;
+ * - `chat.message`: the agent and model the reader used, and a message of the reader's lets the
+ *   session be sent on again.
+ * What the plugin sends itself starts with its marker, so it is told apart from the reader's.
+ */
 import { ANSWERS_NOTE } from '../../src/agents.ts'
 
 /** The plugin's source, running workpad as `command` (`['npx', '@bigmistqke/workpad']`). */

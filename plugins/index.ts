@@ -1,8 +1,12 @@
-// The built-in plugins: what every project has, before its config's `plugins` (which add to them,
-// and replace one of the same name: `code({ themes })` for the default `code`). The terminal and the
-// Claude Code plugin are not among them: they run code, or are about one agent, so a project adds
-// them itself. The table of contents is, but shows only on a page that asks for it, unless the
-// config replaces it with `toc({ always: true })`.
+/**
+ * Lists the built-in plugins every project has before its config's own.
+ *
+ * The built-in plugins: what every project has, before its config's `plugins` (which add to them,
+ * and replace one of the same name: `code({ themes })` for the default `code`). The terminal and the
+ * Claude Code plugin are not among them: they run code, or are about one agent, so a project adds
+ * them itself. The table of contents is, but shows only on a page that asks for it, unless the
+ * config replaces it with `toc({ always: true })`.
+ */
 import type { Plugin } from '../src/define.ts'
 import alert from './alert/index.ts'
 import chat from './chat/index.ts'

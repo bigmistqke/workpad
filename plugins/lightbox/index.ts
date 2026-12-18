@@ -1,8 +1,12 @@
-// The lightbox: composed around a container (`:::grid{compose=lightbox}`), it makes the pictures in
-// it open large on a click, and ← → step through the container's pictures and videos. The pictures
-// themselves know nothing of it: outside one, a picture is just a picture. It marks the container
-// (its outer element gets `data-lightbox`) rather than wrapping it, so the page lays the container
-// out as before (a wide grid stays wide); the browser module (client.ts) does the rest.
+/**
+ * The lightbox plugin: makes the pictures in a container open large on a click.
+ *
+ * The lightbox: composed around a container (`:::grid{compose=lightbox}`), it makes the pictures in
+ * it open large on a click, and ← → step through the container's pictures and videos. The pictures
+ * themselves know nothing of it: outside one, a picture is just a picture. It marks the container
+ * (its outer element gets `data-lightbox`) rather than wrapping it, so the page lays the container
+ * out as before (a wide grid stays wide); the browser module (client.ts) does the rest.
+ */
 import fs from 'node:fs'
 import { definePlugin, html, raw, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'

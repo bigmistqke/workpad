@@ -1,12 +1,16 @@
-// :action[Investigate]{name=investigate call=c-8812}, and :::action{name=…} around inputs: a button
-// the reader presses to have the agent do something now. Not a question: nothing about it waits for
-// the reader, and the same action can be on a page any number of times (one per item of a list). See
-// README.md.
-//
-// Rendered on the server as plain HTML the core looks after in the browser (src/client/forms.ts,
-// `data-wp-action`): a press appends an event of the action's name, its attributes (or the
-// container's inputs) as its data and where on the page it was pressed as its `at`, and the button
-// says how it went. The inputs inside the container are the form plugin's.
+/**
+ * The action block: a button the reader presses to have the agent do something now.
+ *
+ * :action[Investigate]{name=investigate call=c-8812}, and :::action{name=…} around inputs: a button
+ * the reader presses to have the agent do something now. Not a question: nothing about it waits for
+ * the reader, and the same action can be on a page any number of times (one per item of a list). See
+ * README.md.
+ *
+ * Rendered on the server as plain HTML the core looks after in the browser (src/client/forms.ts,
+ * `data-wp-action`): a press appends an event of the action's name, its attributes (or the
+ * container's inputs) as its data and where on the page it was pressed as its `at`, and the button
+ * says how it went. The inputs inside the container are the form plugin's.
+ */
 import fs from 'node:fs'
 import { definePlugin, html, raw, type Block, type DirectiveContext, type Plugin } from '@bigmistqke/workpad'
 import { isQuestionName } from '../../src/status.ts'

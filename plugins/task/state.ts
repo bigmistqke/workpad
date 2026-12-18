@@ -1,12 +1,16 @@
-// Where each task list stands, from the log alone: no Node and no DOM in it, so the server (the
-// nudges), the command line (`workpad task`, `workpad status`), the overview and the page in the
-// browser all read the same thing.
-//
-// A task list is the latest `task:update` of its page and id: `{ id, n, total, note, state, plan }`.
-// A run starts at the first update after the last that ended one (done or failed), so a task list
-// moved again after it ended runs again. It is stale while it runs and has had no update for
-// STALE_AFTER; then the server appends a `task:stale` nudge for the agent that
-// last moved it, once, and again at most every NUDGE_EVERY while it stays stale.
+/**
+ * Works out where each task list stands from the log alone, for the server, command line and browser.
+ *
+ * Where each task list stands, from the log alone: no Node and no DOM in it, so the server (the
+ * nudges), the command line (`workpad task`, `workpad status`), the overview and the page in the
+ * browser all read the same thing.
+ *
+ * A task list is the latest `task:update` of its page and id: `{ id, n, total, note, state, plan }`.
+ * A run starts at the first update after the last that ended one (done or failed), so a task list
+ * moved again after it ended runs again. It is stale while it runs and has had no update for
+ * STALE_AFTER; then the server appends a `task:stale` nudge for the agent that
+ * last moved it, once, and again at most every NUDGE_EVERY while it stays stale.
+ */
 import type { WpEvent } from '../../src/define.ts'
 
 /**

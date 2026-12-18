@@ -1,10 +1,14 @@
-// Timeline: steps in order down a line, a dot per step, each with room for full sentences: what was
-// done and what it showed. Its items are its steps (`:::item[Title]`), or the items of a markdown
-// list in it (a task list's `[x]` fills a step's dot; each such step's anchor is `#step:<its title's
-// slug>`, which the block commands and `workpad tick` take); headings in a step are its own. A `:when[…]`
-// in a step's label is when it happened, and in any heading too. A timeline inside a step, or a list
-// inside a list's item, is that step's sub steps, drawn a level in (style.css). Rendered on the
-// server; no script.
+/**
+ * The timeline block: steps in order down a line, a dot per step, with room for full sentences.
+ *
+ * Timeline: steps in order down a line, a dot per step, each with room for full sentences: what was
+ * done and what it showed. Its items are its steps (`:::item[Title]`), or the items of a markdown
+ * list in it (a task list's `[x]` fills a step's dot; each such step's anchor is `#step:<its title's
+ * slug>`, which the block commands and `workpad tick` take); headings in a step are its own. A `:when[…]`
+ * in a step's label is when it happened, and in any heading too. A timeline inside a step, or a list
+ * inside a list's item, is that step's sub steps, drawn a level in (style.css). Rendered on the
+ * server; no script.
+ */
 import fs from 'node:fs'
 import { definePlugin, html, raw, type DirectiveContext, type Item, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'

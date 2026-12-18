@@ -1,20 +1,24 @@
-// A frame of a file beside the pages, live (index.ts): when the server says files there changed
-// (`wp-files`, their addresses), each frame that shows one of them loads again, in place: the page,
-// its window and a window filling the browser stay as they are. What a frame shows: a frame the
-// page can look into (same origin, not sandboxed) says itself, its document's address and what it
-// loaded since (its resource timing), and reloads where it is; one it can't, its `src` and the
-// files in that one's folder and below, and it is pointed at its `src` again. A frame of another
-// origin (a deployed site, a dev server on another port) is left be, and so is a sketch
-// (data-wp-sketch), which its page's own update renders again at a new address.
-//
-// A frame without a `height` (data-wp-fit, index.ts) is as tall as what it shows: a page the page
-// can look into it measures itself, as it changes (a ResizeObserver in the frame's document); a
-// sketch, which it can't, says its own height (the script index.ts puts at its end posts it). The
-// height goes on the iframe, marked data-wp-measured so a page update keeps it (page/main.ts). A
-// page of another origin says nothing and stays as it is. A document as tall as its frame (one whose
-// `html` is `height: 100%`) measures what the frame has, so it keeps the height it started with; one
-// whose height grows with its frame's (`height: 120vh`) would grow without end, so a frame stops
-// following one that grows on every measure.
+/**
+ * Reloads frames of files beside the pages in place when they change, and reports what they show.
+ *
+ * A frame of a file beside the pages, live (index.ts): when the server says files there changed
+ * (`wp-files`, their addresses), each frame that shows one of them loads again, in place: the page,
+ * its window and a window filling the browser stay as they are. What a frame shows: a frame the
+ * page can look into (same origin, not sandboxed) says itself, its document's address and what it
+ * loaded since (its resource timing), and reloads where it is; one it can't, its `src` and the
+ * files in that one's folder and below, and it is pointed at its `src` again. A frame of another
+ * origin (a deployed site, a dev server on another port) is left be, and so is a sketch
+ * (data-wp-sketch), which its page's own update renders again at a new address.
+ *
+ * A frame without a `height` (data-wp-fit, index.ts) is as tall as what it shows: a page the page
+ * can look into it measures itself, as it changes (a ResizeObserver in the frame's document); a
+ * sketch, which it can't, says its own height (the script index.ts puts at its end posts it). The
+ * height goes on the iframe, marked data-wp-measured so a page update keeps it (page/main.ts). A
+ * page of another origin says nothing and stays as it is. A document as tall as its frame (one whose
+ * `html` is `height: 100%`) measures what the frame has, so it keeps the height it started with; one
+ * whose height grows with its frame's (`height: 120vh`) would grow without end, so a frame stops
+ * following one that grows on every measure.
+ */
 import type { PluginMount } from '../../src/define'
 import { contentHeight, HEIGHT_MESSAGE, MEASURE_MESSAGE } from './measure'
 

@@ -1,5 +1,9 @@
-// Draft: what is there while a page is written, and not once it is built (`workpad build` leaves
-// it out by default): a note to check something, two versions of a paragraph, a question for later.
+/**
+ * The draft block: notes and alternatives shown while a page is written and left out of a build.
+ *
+ * Draft: what is there while a page is written, and not once it is built (`workpad build` leaves
+ * it out by default): a note to check something, two versions of a paragraph, a question for later.
+ */
 import fs from 'node:fs'
 import { definePlugin, html, raw, type DirectiveContext, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'

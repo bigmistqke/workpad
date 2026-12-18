@@ -1,12 +1,16 @@
-// A textarea that grows with its text, between a minimum and a maximum number of rows. Inlined
-// from solid-textarea-autosize (MIT, © 2022 bigmistqke), itself a port of react-textarea-autosize,
-// and updated for Solid 2: a ref directive, set up in `onSettled` with its cleanup returned.
-//
-//   <textarea ref={autosize({ maxRows: 8 })} />
-//
-// The height is measured on a hidden textarea with the same sizing styles. It is measured again on
-// every input, and whenever the textarea's own box changes (a narrower pane wraps more lines).
-// After changing the value from code, dispatch an `input` event to measure again.
+/**
+ * A textarea that grows with its text, between a minimum and a maximum number of rows.
+ *
+ * Inlined from solid-textarea-autosize (MIT, © 2022 bigmistqke), itself a port of
+ * react-textarea-autosize, and updated for Solid 2: a ref directive, set up in `onSettled` with its
+ * cleanup returned.
+ *
+ *   <textarea ref={autosize({ maxRows: 8 })} />
+ *
+ * The height is measured on a hidden textarea with the same sizing styles. It is measured again on
+ * every input, and whenever the textarea's own box changes (a narrower pane wraps more lines).
+ * After changing the value from code, dispatch an `input` event to measure again.
+ */
 import { onSettled } from 'solid-js'
 
 export interface AutosizeOptions {

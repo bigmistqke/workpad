@@ -1,4 +1,8 @@
-// The box's part: what is typed and kept, the pictures, sending, and settling the form a chat is under.
+/**
+ * The chat's box: what is typed and kept, the pictures, sending, and settling the form it is under.
+ *
+ * The box's part: what is typed and kept, the pictures, sending, and settling the form a chat is under.
+ */
 import { createSignal, onSettled } from 'solid-js'
 import { useWorkpad } from '@bigmistqke/workpad/solid'
 import { createComposer, filesOf, type Picture } from '../../../src/client/chat.ts'

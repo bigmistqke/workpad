@@ -1,10 +1,14 @@
-// :::form{name=…} — a named form whose body is ordinary markdown, with inputs written inline anywhere in
-// it: `:radio[This **week**]{name=when}`, `:checkbox[…]`, `:text[…]`, `:button[Send]` and so on. See
-// README.md.
-//
-// Everything here renders on the server as plain HTML: a `<form name>` the core looks after (it
-// sends a submit as an event, keeps drafts, puts the last answer back and marks where the form
-// stands, which the page shows). The chat under the form is the chat plugin's.
+/**
+ * The form block: a named form whose body is markdown with inputs written inline.
+ *
+ * :::form{name=…} — a named form whose body is ordinary markdown, with inputs written inline anywhere in
+ * it: `:radio[This **week**]{name=when}`, `:checkbox[…]`, `:text[…]`, `:button[Send]` and so on. See
+ * README.md.
+ *
+ * Everything here renders on the server as plain HTML: a `<form name>` the core looks after (it
+ * sends a submit as an event, keeps drafts, puts the last answer back and marks where the form
+ * stands, which the page shows). The chat under the form is the chat plugin's.
+ */
 import fs from 'node:fs'
 import { definePlugin, type Plugin } from '@bigmistqke/workpad'
 import { anchorTaken, html, raw, type Block, type DirectiveContext } from '@bigmistqke/workpad'

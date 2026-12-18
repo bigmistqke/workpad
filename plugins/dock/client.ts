@@ -1,42 +1,46 @@
-// The dock (index.ts), in the browser: one window the reader lifted out of the page to the bottom
-// right, above the page's bar, where it stays while the page scrolls: to keep talking while reading
-// elsewhere. Only on request: the ↘ in a window's bar docks it. Nothing docks by itself: when the
-// agent writes in a chat, its counts go up where it is and in ☰. One window at a time: docking another
-// puts the first back in its place; ✕ in its bar puts it back too, as does ↘ again. Which is docked
-// is in the page's address (`?dock=`), by the window's anchor (`keyOf`).
-//
-// What can be docked is any window that says so (`data-wp-dockable`), as a chat's does
-// (plugins/chat/client.tsx); the dock knows nothing of what is in it. It is named by its
-// `aria-label`, else the title in its bar (`titleOf`). The dock is that window itself, lifted into the browser's top layer: marked `data-wp-docked`, made a manual popover and
-// shown (`showPopover()`), with no copy of it anywhere. It stays where it is in the page's DOM, so its
-// content (a chat's messages, its box, its draft, its unread marks, every link into it) is the
-// window's own, and nothing else has to know it moved. Where it sits and how large it is is CSS (style.css,
-// `[data-wp-docked]:popover-open`). A popover opened after it (☰'s panel) is drawn above it by the
-// browser. As a manual popover, Esc and a click outside leave it docked.
-//
-// The top layer ignores what its ancestors do to its place (a transform, overflow), but not an
-// ancestor that hides what it holds: one with no box (`display: none`, a finished question's form)
-// or whose content is skipped (a folded <details>, a tab hidden until found). So the way from the
-// page to the docked window is marked (`data-wp-dock-path` on each of its ancestors), and where one
-// of those hides it, style.css keeps that way drawn with no box of its own and hides all beside it.
-//
-// In its place on the page stays a slim bar of the dock's (`.wp-dock-place`): what the window's bar
-// names it by (a copy of its name), "in the dock" and how much waits in it (`api.attentionIn`, what
-// of the page's attention list is inside it); a click on it brings the window back. Hidden with the
-// rest where its place is hidden (a finished question has its own bar for a chat,
-// src/client/page/waiting.ts, which reads the window's `data-wp-docked`). The bar's buttons are the dock's window buttons
-// (buttons.ts, copied in by src/client/page/window-buttons.ts): ↘ on every dockable window, ↖ and ✕
-// on the docked one.
-//
-// The rest of the page reaches the dock by commands sent to the window, never by importing this:
-// ☰'s ↘ on a line with a chat and a finished question's ↘ on its bar for a chat send `--dock`; a
-// finished question's chat opened in place sends `--undock`, which puts it back only if it is here.
-// Whether a window is docked they read off it (`data-wp-docked`). The core knows only those
-// names and `--wp-dock-top`: as `data-wp-docked` changes, it shows the window's fold open
-// (page/window.ts) and copies the buttons in (window-buttons.ts).
-//
-// Bundled on its own, as every plugin's browser code is, so it takes from the core only modules that
-// hold nothing; the page's state it reaches through the api and the DOM.
+/**
+ * The dock in the browser: lifts one window out of the page to the bottom right, where it stays.
+ *
+ * The dock (index.ts), in the browser: one window the reader lifted out of the page to the bottom
+ * right, above the page's bar, where it stays while the page scrolls: to keep talking while reading
+ * elsewhere. Only on request: the ↘ in a window's bar docks it. Nothing docks by itself: when the
+ * agent writes in a chat, its counts go up where it is and in ☰. One window at a time: docking another
+ * puts the first back in its place; ✕ in its bar puts it back too, as does ↘ again. Which is docked
+ * is in the page's address (`?dock=`), by the window's anchor (`keyOf`).
+ *
+ * What can be docked is any window that says so (`data-wp-dockable`), as a chat's does
+ * (plugins/chat/client.tsx); the dock knows nothing of what is in it. It is named by its
+ * `aria-label`, else the title in its bar (`titleOf`). The dock is that window itself, lifted into the browser's top layer: marked `data-wp-docked`, made a manual popover and
+ * shown (`showPopover()`), with no copy of it anywhere. It stays where it is in the page's DOM, so its
+ * content (a chat's messages, its box, its draft, its unread marks, every link into it) is the
+ * window's own, and nothing else has to know it moved. Where it sits and how large it is is CSS (style.css,
+ * `[data-wp-docked]:popover-open`). A popover opened after it (☰'s panel) is drawn above it by the
+ * browser. As a manual popover, Esc and a click outside leave it docked.
+ *
+ * The top layer ignores what its ancestors do to its place (a transform, overflow), but not an
+ * ancestor that hides what it holds: one with no box (`display: none`, a finished question's form)
+ * or whose content is skipped (a folded <details>, a tab hidden until found). So the way from the
+ * page to the docked window is marked (`data-wp-dock-path` on each of its ancestors), and where one
+ * of those hides it, style.css keeps that way drawn with no box of its own and hides all beside it.
+ *
+ * In its place on the page stays a slim bar of the dock's (`.wp-dock-place`): what the window's bar
+ * names it by (a copy of its name), "in the dock" and how much waits in it (`api.attentionIn`, what
+ * of the page's attention list is inside it); a click on it brings the window back. Hidden with the
+ * rest where its place is hidden (a finished question has its own bar for a chat,
+ * src/client/page/waiting.ts, which reads the window's `data-wp-docked`). The bar's buttons are the dock's window buttons
+ * (buttons.ts, copied in by src/client/page/window-buttons.ts): ↘ on every dockable window, ↖ and ✕
+ * on the docked one.
+ *
+ * The rest of the page reaches the dock by commands sent to the window, never by importing this:
+ * ☰'s ↘ on a line with a chat and a finished question's ↘ on its bar for a chat send `--dock`; a
+ * finished question's chat opened in place sends `--undock`, which puts it back only if it is here.
+ * Whether a window is docked they read off it (`data-wp-docked`). The core knows only those
+ * names and `--wp-dock-top`: as `data-wp-docked` changes, it shows the window's fold open
+ * (page/window.ts) and copies the buttons in (window-buttons.ts).
+ *
+ * Bundled on its own, as every plugin's browser code is, so it takes from the core only modules that
+ * hold nothing; the page's state it reaches through the api and the DOM.
+ */
 import type { Api, PluginMount } from '../../src/define.ts'
 import { DOCK_ICON } from '../../src/icons.ts'
 import { liftToasts } from '../../src/client/page/lift.ts'

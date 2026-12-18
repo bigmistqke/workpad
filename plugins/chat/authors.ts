@@ -1,7 +1,11 @@
-// Who wrote an agent's message in a chat. Several agents can talk in one chat, so each shows as
-// itself: under its name, with a colour of its own, and a change of agent starts a new run as a
-// change of side does. The log says who (an event's `by`, the agent's session); the server adds
-// the name it gave itself (`byName`, from `workpad agent name`).
+/**
+ * Tells which agent wrote each message in a chat, so each shows under its own name and colour.
+ *
+ * Who wrote an agent's message in a chat. Several agents can talk in one chat, so each shows as
+ * itself: under its name, with a colour of its own, and a change of agent starts a new run as a
+ * change of side does. The log says who (an event's `by`, the agent's session); the server adds
+ * the name it gave itself (`byName`, from `workpad agent name`).
+ */
 import type { WpEvent } from '@bigmistqke/workpad'
 
 /**

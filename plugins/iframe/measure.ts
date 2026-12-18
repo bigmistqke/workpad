@@ -1,6 +1,9 @@
-// How tall a document is: what the frame showing it needs to show all of it. Shared by the page,
-// measuring a frame it can look into (client.ts), and the script a sketch says its height with
-// (index.ts, as this function's source), so the two measure alike.
+/**
+ * How tall a document is: what the frame showing it needs to show all of it.
+ *
+ * Shared by the page, measuring a frame it can look into (client.ts), and the script a sketch says
+ * its height with (index.ts, as this function's source), so the two measure alike.
+ */
 
 /** The message a sketch sends its page: `{ type, height }`. */
 export const HEIGHT_MESSAGE = 'workpad:height'

@@ -1,9 +1,13 @@
-// A task list's steps, in the log: its plan is a `task:plan` event on its page, `{ id, title,
-// description, steps }`, the steps as data (PlanData). Each step ticked is a `task:tick` event
-// `{ id, step, reflection }`, whose time and author are the event's own. The list as it is read is the latest plan with the ticks
-// laid over it (taskOf): a step is ticked when a tick has its title, and its count is the ticked
-// steps out of all of them. `workpad task new` appends a plan, `workpad task tick` a tick (index.ts);
-// the window draws the list from windowOf (window.ts).
+/**
+ * A task list's steps in the log: the plan, the ticks, and the list as it is read.
+ *
+ * A task list's steps, in the log: its plan is a `task:plan` event on its page, `{ id, title,
+ * description, steps }`, the steps as data (PlanData). Each step ticked is a `task:tick` event
+ * `{ id, step, reflection }`, whose time and author are the event's own. The list as it is read is the latest plan with the ticks
+ * laid over it (taskOf): a step is ticked when a tick has its title, and its count is the ticked
+ * steps out of all of them. `workpad task new` appends a plan, `workpad task tick` a tick (index.ts);
+ * the window draws the list from windowOf (window.ts).
+ */
 import type { WpEvent } from '../../src/define.ts'
 
 // the event types, in state.ts

@@ -1,28 +1,32 @@
-// Comments on a page's text, on every page. The reader selects a passage
-// of the page's content (its <main>, else all of it), a "Comment" button appears next to it,
-// and what they write goes into the page's log; the agent replies in its thread (`workpad append`),
-// or edits the page. Threads stay until the reader closes them. In a code block, the reader can
-// also comment on whole lines: a "+" beside the line, pressed, or dragged over several.
-//
-// A thread is a chat: `comment-<the comment's id>`, its messages read through the chat's handle
-// (api.chat: what its badge counts, what is unread) and drawn bare by the chat's own block in the
-// thread's popover (`::chat-thread{chrome=bare}`, through api.blocks), so its messages are a chat's:
-// the agent's small pages, forms and all, named in the chat (`comment-<id>/<form>`). This plugin
-// adds only what a chat has not: the passage, found again and highlighted, its badge in the margin,
-// and the popover. Its events, named after the plugin:
-//   comments:new      { quote, before, after, block, at?, text }   the event's id is the thread's id
-//   comments:resolve  { replyTo }                             the reader closed the thread
-// and the chat's: its birth, `chat:new { chat, source: "comments", about: <the comment's id> }`
-// (the chat opens with the comment's text, and a reply in it handles the comment), and its
-// messages, `chat:message { chat, text }`, from the reader or from the command line.
-//
-// A block can say where its parts are from with `data-wp-at` (a diff's lines: `src/a.ts:12`); a
-// comment records those of the passage as `at` (the first, and the last when it differs), so the
-// agent knows what it is about.
-//
-// Passages are found again by their quote and the text around it, so they survive edits elsewhere
-// on the page, and highlighted with the CSS Highlight API: the page's own markup is never touched,
-// so updates and new-content marks don't see comments at all.
+/**
+ * The comments in the browser: select a passage, write a comment, and read the threads on a page.
+ *
+ * Comments on a page's text, on every page. The reader selects a passage
+ * of the page's content (its <main>, else all of it), a "Comment" button appears next to it,
+ * and what they write goes into the page's log; the agent replies in its thread (`workpad append`),
+ * or edits the page. Threads stay until the reader closes them. In a code block, the reader can
+ * also comment on whole lines: a "+" beside the line, pressed, or dragged over several.
+ *
+ * A thread is a chat: `comment-<the comment's id>`, its messages read through the chat's handle
+ * (api.chat: what its badge counts, what is unread) and drawn bare by the chat's own block in the
+ * thread's popover (`::chat-thread{chrome=bare}`, through api.blocks), so its messages are a chat's:
+ * the agent's small pages, forms and all, named in the chat (`comment-<id>/<form>`). This plugin
+ * adds only what a chat has not: the passage, found again and highlighted, its badge in the margin,
+ * and the popover. Its events, named after the plugin:
+ *   comments:new      { quote, before, after, block, at?, text }   the event's id is the thread's id
+ *   comments:resolve  { replyTo }                             the reader closed the thread
+ * and the chat's: its birth, `chat:new { chat, source: "comments", about: <the comment's id> }`
+ * (the chat opens with the comment's text, and a reply in it handles the comment), and its
+ * messages, `chat:message { chat, text }`, from the reader or from the command line.
+ *
+ * A block can say where its parts are from with `data-wp-at` (a diff's lines: `src/a.ts:12`); a
+ * comment records those of the passage as `at` (the first, and the last when it differs), so the
+ * agent knows what it is about.
+ *
+ * Passages are found again by their quote and the text around it, so they survive edits elsewhere
+ * on the page, and highlighted with the CSS Highlight API: the page's own markup is never touched,
+ * so updates and new-content marks don't see comments at all.
+ */
 import type { Api, ChatHandle, ChatMessage, PluginMount, PageHandle, WpEvent } from '../../src/define'
 import { html } from '../../src/html.ts'
 import { reveal } from '../../src/client/scroll'

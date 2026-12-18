@@ -1,8 +1,12 @@
-// Terminal output in a page: an `ansi` fence holds what a program printed, escape codes and all, and
-// the page shows it as the terminal did. The text goes through a headless terminal (xterm's, the
-// one the terminal plugin keeps its screens in), so what a terminal does with it is what shows:
-// colours (16, 256 and true colour), bold, a progress line `\r` writes over, the cursor moving.
-// Rendered on the server to plain HTML, so nothing runs on the page and a built site has it too.
+/**
+ * The ansi block: shows a program's terminal output, escape codes and all, as the terminal did.
+ *
+ * Terminal output in a page: an `ansi` fence holds what a program printed, escape codes and all, and
+ * the page shows it as the terminal did. The text goes through a headless terminal (xterm's, the
+ * one the terminal plugin keeps its screens in), so what a terminal does with it is what shows:
+ * colours (16, 256 and true colour), bold, a progress line `\r` writes over, the cursor moving.
+ * Rendered on the server to plain HTML, so nothing runs on the page and a built site has it too.
+ */
 import fs from 'node:fs'
 import { definePlugin, html, raw, type FenceContext, type Plugin } from '@bigmistqke/workpad'
 import { builtinPublic } from '../../src/package.ts'

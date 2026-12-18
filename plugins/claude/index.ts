@@ -1,27 +1,31 @@
-// Claude Code, as a workpad plugin: an agent session is subscribed to the pages it makes, a
-// channel pushes the reader's answers on them into it (channel.ts), and a turn that ends with
-// something left on them goes on once. In a config:
-//
-//   import claude from '@bigmistqke/workpad/claude'
-//   export default defineConfig({ plugins: [claude()] })
-//
-// `workpad claude install` sets it up for the project, in one (`uninstall` takes it out again):
-// - the channel: the MCP server in its .mcp.json, which pushes each answer into the session;
-// - two hooks in its .claude/settings.json, each running `workpad claude hook <mode>`, and each
-//   first recording the session for the channel, since a resume leaves it with another id
-//   (session.ts). Then:
-//   - session (a session starts): pings the session's channel, as `workpad agent ping` does, when
-//     the channel is set up and none confirmed yet;
-//   - stop (a turn ends): confirms that ping when its pong is in the session's conversation (its
-//     transcript), as `workpad agent ping <code>` does, saying so in a line; then, when the
-//     session's pages have something left for the agent (a question nobody listens for, an answer
-//     it didn't handle, a chat waiting for its reply), its turn goes on once, told what to do; a
-//     turn a hook already continued ends, and the reader sees what is open.
-//
-// Claude Code gives each conversation an id, in the environment of the commands it runs
-// (`CLAUDE_CODE_SESSION_ID`) and on the standard input of a hook (`session_id`). That id is who the
-// session is on the boards, unless `WORKPAD_AGENT` names it otherwise: `workpad new` subscribes
-// it to the page it makes.
+/**
+ * The Claude Code plugin: subscribes a session to its pages, pushes answers to it, continues a turn.
+ *
+ * Claude Code, as a workpad plugin: an agent session is subscribed to the pages it makes, a
+ * channel pushes the reader's answers on them into it (channel.ts), and a turn that ends with
+ * something left on them goes on once. In a config:
+ *
+ *   import claude from '@bigmistqke/workpad/claude'
+ *   export default defineConfig({ plugins: [claude()] })
+ *
+ * `workpad claude install` sets it up for the project, in one (`uninstall` takes it out again):
+ * - the channel: the MCP server in its .mcp.json, which pushes each answer into the session;
+ * - two hooks in its .claude/settings.json, each running `workpad claude hook <mode>`, and each
+ *   first recording the session for the channel, since a resume leaves it with another id
+ *   (session.ts). Then:
+ *   - session (a session starts): pings the session's channel, as `workpad agent ping` does, when
+ *     the channel is set up and none confirmed yet;
+ *   - stop (a turn ends): confirms that ping when its pong is in the session's conversation (its
+ *     transcript), as `workpad agent ping <code>` does, saying so in a line; then, when the
+ *     session's pages have something left for the agent (a question nobody listens for, an answer
+ *     it didn't handle, a chat waiting for its reply), its turn goes on once, told what to do; a
+ *     turn a hook already continued ends, and the reader sees what is open.
+ *
+ * Claude Code gives each conversation an id, in the environment of the commands it runs
+ * (`CLAUDE_CODE_SESSION_ID`) and on the standard input of a hook (`session_id`). That id is who the
+ * session is on the boards, unless `WORKPAD_AGENT` names it otherwise: `workpad new` subscribes
+ * it to the page it makes.
+ */
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

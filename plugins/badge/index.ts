@@ -1,3 +1,5 @@
+/** The badge block: a small coloured label with an optional dot, written inline. */
+
 import fs from 'node:fs'
 import { definePlugin, type Plugin } from '@bigmistqke/workpad'
 // Static block: no component, so no JavaScript on the page.

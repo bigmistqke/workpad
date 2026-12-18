@@ -1,7 +1,11 @@
-// `workpad migrate` for the tasks files of an older workpad: `.workpad/tasks/<id>.md`, a task list's
-// plan with its ticks written in, becomes what the log holds now (tasks.ts): a `task:plan` event on the
-// page the task list of that id last moved on, and a `task:tick` for each ticked step, at its `:when`
-// time with its reflection. Then the file goes, and the folder with its last one.
+/**
+ * `workpad migrate` for the tasks files of an older workpad: moves them into the log.
+ *
+ * `workpad migrate` for the tasks files of an older workpad: `.workpad/tasks/<id>.md`, a task list's
+ * plan with its ticks written in, becomes what the log holds now (tasks.ts): a `task:plan` event on the
+ * page the task list of that id last moved on, and a `task:tick` for each ticked step, at its `:when`
+ * time with its reflection. Then the file goes, and the folder with its last one.
+ */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'

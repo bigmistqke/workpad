@@ -1,19 +1,23 @@
-// Another page inside this one: a URL (a dev server, a deployed site) or an HTML file next to the
-// pages (`demo.html` in .workpad/pages/ is served as it is), in a frame that can be made taller
-// by dragging its bottom edge; when that file, or one it loads from there, changes, the frame loads
-// again in place (client.ts). With `compose=window`, in a window (src/pages/window.ts): a header with its
-// label, open on its own, fill the browser window.
-//
-// Or a sketch: `:::iframe[label]{height}` around HTML, taken as written (DirectiveContext.source),
-// in a window unless it says otherwise. The frame loads it from an address of its own
-// (BaseContext.sandboxUrl), sandboxed there and here without the page's origin, so it can't reach
-// the page, its cookies or its API. Not as the frame's `srcdoc`: that takes on the page's own
-// policy, which runs no inline script, so a sketch's scripts wouldn't run. Its relative addresses
-// resolve from the page's folder, as in a `srcdoc`. Nothing is put in it but, without a `height`, a
-// script at its end that says its height (HEIGHT_SCRIPT). For the page's look it links
-// `@workpad/theme.css` itself (or `@workpad/base.css`), which this block points at where this page
-// loads them from (BaseContext.workpadUrl: the server's `/_/theme.css` under its base, a build's
-// copy). Light or dark follows the system: a frame doesn't see the page's theme toggle.
+/**
+ * The iframe block: another page, a URL or an HTML file, shown in a frame inside this one.
+ *
+ * Another page inside this one: a URL (a dev server, a deployed site) or an HTML file next to the
+ * pages (`demo.html` in .workpad/pages/ is served as it is), in a frame that can be made taller
+ * by dragging its bottom edge; when that file, or one it loads from there, changes, the frame loads
+ * again in place (client.ts). With `compose=window`, in a window (src/pages/window.ts): a header with its
+ * label, open on its own, fill the browser window.
+ *
+ * Or a sketch: `:::iframe[label]{height}` around HTML, taken as written (DirectiveContext.source),
+ * in a window unless it says otherwise. The frame loads it from an address of its own
+ * (BaseContext.sandboxUrl), sandboxed there and here without the page's origin, so it can't reach
+ * the page, its cookies or its API. Not as the frame's `srcdoc`: that takes on the page's own
+ * policy, which runs no inline script, so a sketch's scripts wouldn't run. Its relative addresses
+ * resolve from the page's folder, as in a `srcdoc`. Nothing is put in it but, without a `height`, a
+ * script at its end that says its height (HEIGHT_SCRIPT). For the page's look it links
+ * `@workpad/theme.css` itself (or `@workpad/base.css`), which this block points at where this page
+ * loads them from (BaseContext.workpadUrl: the server's `/_/theme.css` under its base, a build's
+ * copy). Light or dark follows the system: a frame doesn't see the page's theme toggle.
+ */
 import fs from 'node:fs'
 import { builtinPublic } from '../../src/package.ts'
 import { contentHeight, HEIGHT_MESSAGE, MEASURE_MESSAGE } from './measure.ts'

@@ -1,11 +1,15 @@
-// Links to a GitHub, GitLab or Forgejo repository's issues and pull/merge requests, as written in a page's
-// text: `#12` is issue 12, `!34` pull or merge request 34, and `owner/repo#12` or
-// `group/project!34` the same in another repository on the same host, and `github:owner/repo#12`,
-// `gitlab:group/project!34` or `codeberg:owner/repo#12` one on that forge, whichever forge the
-// project is on (or none). Which repository is read
-// from the project's `origin` remote (https or ssh), so self-hosted GitLab works too; without one,
-// or one whose host's name says none of them, it links nothing (a self-hosted Forgejo's never does). `forge({ repo, host, kind })` in the
-// config says it instead. Links only: nothing is fetched.
+/**
+ * Turns `#12` and `!34` in a page's text into links to issues and pull requests on a forge.
+ *
+ * Links to a GitHub, GitLab or Forgejo repository's issues and pull/merge requests, as written in a page's
+ * text: `#12` is issue 12, `!34` pull or merge request 34, and `owner/repo#12` or
+ * `group/project!34` the same in another repository on the same host, and `github:owner/repo#12`,
+ * `gitlab:group/project!34` or `codeberg:owner/repo#12` one on that forge, whichever forge the
+ * project is on (or none). Which repository is read
+ * from the project's `origin` remote (https or ssh), so self-hosted GitLab works too; without one,
+ * or one whose host's name says none of them, it links nothing (a self-hosted Forgejo's never does). `forge({ repo, host, kind })` in the
+ * config says it instead. Links only: nothing is fetched.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'

@@ -1,4 +1,6 @@
-// What the chat client's modules share: a message as the chat draws it, and a chat's title.
+/**
+ * What the chat client's modules share: a message as the chat draws it, and a chat's title.
+ */
 import type { Delivery, WpEvent } from '@bigmistqke/workpad'
 import type { ChatProps } from '../index'
 

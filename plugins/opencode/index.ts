@@ -1,20 +1,24 @@
-// opencode, as a workpad plugin: an agent session is subscribed to the pages it makes,
-// the reader's answers on them are brought into it, and a turn that ends with something left on
-// them goes on once. In a config:
-//
-//   import opencode from '@bigmistqke/workpad/opencode'
-//   export default defineConfig({ plugins: [opencode()] })
-//
-// `workpad opencode install` writes the plugin opencode loads, `.opencode/plugins/workpad.js`
-// (shim.ts), and `uninstall` removes it. It runs this plugin's commands:
-// - `channel`: one for the opencode process, which answers each session's `workpad agent ping` with a
-//   pong, and once the agent confirmed it says each answer on the session's pages (channel.ts);
-// - `hook stop` (a turn ends): what is left on the session's pages, as JSON, for the plugin to send
-//   the session on once with, or show the reader.
-//
-// The plugin opencode loads puts the session in the environment of each command the agent runs,
-// and of the hooks: `OPENCODE_SESSION_ID`, the session the core records when `workpad new`
-// subscribes it to a page.
+/**
+ * The opencode plugin: subscribes a session to its pages and brings the reader's answers into it.
+ *
+ * opencode, as a workpad plugin: an agent session is subscribed to the pages it makes,
+ * the reader's answers on them are brought into it, and a turn that ends with something left on
+ * them goes on once. In a config:
+ *
+ *   import opencode from '@bigmistqke/workpad/opencode'
+ *   export default defineConfig({ plugins: [opencode()] })
+ *
+ * `workpad opencode install` writes the plugin opencode loads, `.opencode/plugins/workpad.js`
+ * (shim.ts), and `uninstall` removes it. It runs this plugin's commands:
+ * - `channel`: one for the opencode process, which answers each session's `workpad agent ping` with a
+ *   pong, and once the agent confirmed it says each answer on the session's pages (channel.ts);
+ * - `hook stop` (a turn ends): what is left on the session's pages, as JSON, for the plugin to send
+ *   the session on once with, or show the reader.
+ *
+ * The plugin opencode loads puts the session in the environment of each command the agent runs,
+ * and of the hooks: `OPENCODE_SESSION_ID`, the session the core records when `workpad new`
+ * subscribes it to a page.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Plugin } from '../../src/define.ts'

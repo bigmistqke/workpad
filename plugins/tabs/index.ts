@@ -1,10 +1,14 @@
-// Tabs: one pane, its items as tabs in the header, one showing at a time: an A/B, versions of a
-// design, the parts of an answer. In a window (src/pages/window.ts), so it fills the browser window
-// too. The pane is as tall as the item showing, so switching changes its height; with `same-height`
-// the items are laid over each other, the pane as tall as the tallest, for versions of one design
-// flipped in place. Which one shows is the browser's (client.ts), kept across the page's updates.
-// Always tabs: an untitled item's tab is its number, and a row too long for the header scrolls.
-// Marked up as ARIA's tabs (a tablist of tabs, each controlling its tabpanel), as HTML has none.
+/**
+ * The tabs block: items in one pane, shown one at a time through tabs in the header.
+ *
+ * Tabs: one pane, its items as tabs in the header, one showing at a time: an A/B, versions of a
+ * design, the parts of an answer. In a window (src/pages/window.ts), so it fills the browser window
+ * too. The pane is as tall as the item showing, so switching changes its height; with `same-height`
+ * the items are laid over each other, the pane as tall as the tallest, for versions of one design
+ * flipped in place. Which one shows is the browser's (client.ts), kept across the page's updates.
+ * Always tabs: an untitled item's tab is its number, and a row too long for the header scrolls.
+ * Marked up as ARIA's tabs (a tablist of tabs, each controlling its tabpanel), as HTML has none.
+ */
 import fs from 'node:fs'
 import {
   cssLength,

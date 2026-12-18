@@ -1,3 +1,5 @@
+/** The mermaid block: renders mermaid diagrams to SVG on the server, following the page's theme. */
+
 import fs from 'node:fs'
 import { definePlugin, type Plugin } from '@bigmistqke/workpad'
 // Mermaid diagrams rendered to SVG on the server with Pele (https://pele.run): no JavaScript on

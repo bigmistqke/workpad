@@ -1,34 +1,38 @@
-// Workpad as a Claude Code channel: an MCP server (stdio) that Claude Code starts with each
-// session, `workpad claude channel`. It pushes the reader's answers on the session's own
-// pages into the session (`notifications/claude/channel`), so the agent needs no wait. Channels are
-// a research preview: a session loads it only when started with
-//
-//   claude --dangerously-load-development-channels server:workpad
-//
-// and the server registered in `.mcp.json` (`workpad claude install`) or for the user
-// (`claude mcp add --scope user workpad -- workpad claude channel`).
-//
-// Claude Code starts the server without the flag too, and then drops what it sends without a word,
-// so the channel is a channel of the core's (`ctx.channel`): it listens on nothing until the agent
-// ran `workpad agent ping` and confirmed the pong it pushed. From then on its pages are those the
-// session hears (src/roles.ts): every page without a role, else what its role hears, also pages
-// made later; for each it holds a listener at the server, as a `listen` does, and hands out the
-// reader's answers there, as received. A page it hears only through '*' (no role) brings what comes
-// after the session came to hear it, not what earlier sessions left waiting (Hearing.fresh); once
-// the page becomes the session's (it listened on it, showed it), that comes too. A page it no
-// longer hears (its role changed) is let go.
-//
-// It serves the board of the folder it was started in, until `workpad -C <folder> agent ping` asks
-// it to serve that folder's (src/channel-moves.ts: it registers which board it serves, and takes a
-// move request there, every round). Then it lets go of its line and its pages here, and runs the
-// channel of that folder as a relay (`workpad -C <folder> claude channel`), passing on what it
-// pushes, its pong naming the -C to confirm with; `workpad agent ping` in its own folder brings it
-// back. The hooks follow it there (index.ts).
-//
-// The session is the one the hooks last recorded for this claude process (session.ts), else
-// `CLAUDE_CODE_SESSION_ID`, read again every round: a resume switches it after start. Problems (a
-// page another wait holds, a hand-out that failed) go to `.workpad/claude/channel.log`;
-// normal work leaves no trace.
+/**
+ * Workpad as a Claude Code channel: pushes the reader's answers into the session, so it needs no wait.
+ *
+ * Workpad as a Claude Code channel: an MCP server (stdio) that Claude Code starts with each
+ * session, `workpad claude channel`. It pushes the reader's answers on the session's own
+ * pages into the session (`notifications/claude/channel`), so the agent needs no wait. Channels are
+ * a research preview: a session loads it only when started with
+ *
+ *   claude --dangerously-load-development-channels server:workpad
+ *
+ * and the server registered in `.mcp.json` (`workpad claude install`) or for the user
+ * (`claude mcp add --scope user workpad -- workpad claude channel`).
+ *
+ * Claude Code starts the server without the flag too, and then drops what it sends without a word,
+ * so the channel is a channel of the core's (`ctx.channel`): it listens on nothing until the agent
+ * ran `workpad agent ping` and confirmed the pong it pushed. From then on its pages are those the
+ * session hears (src/roles.ts): every page without a role, else what its role hears, also pages
+ * made later; for each it holds a listener at the server, as a `listen` does, and hands out the
+ * reader's answers there, as received. A page it hears only through '*' (no role) brings what comes
+ * after the session came to hear it, not what earlier sessions left waiting (Hearing.fresh); once
+ * the page becomes the session's (it listened on it, showed it), that comes too. A page it no
+ * longer hears (its role changed) is let go.
+ *
+ * It serves the board of the folder it was started in, until `workpad -C <folder> agent ping` asks
+ * it to serve that folder's (src/channel-moves.ts: it registers which board it serves, and takes a
+ * move request there, every round). Then it lets go of its line and its pages here, and runs the
+ * channel of that folder as a relay (`workpad -C <folder> claude channel`), passing on what it
+ * pushes, its pong naming the -C to confirm with; `workpad agent ping` in its own folder brings it
+ * back. The hooks follow it there (index.ts).
+ *
+ * The session is the one the hooks last recorded for this claude process (session.ts), else
+ * `CLAUDE_CODE_SESSION_ID`, read again every round: a resume switches it after start. Problems (a
+ * page another wait holds, a hand-out that failed) go to `.workpad/claude/channel.log`;
+ * normal work leaves no trace.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'

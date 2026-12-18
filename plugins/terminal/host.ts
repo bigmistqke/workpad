@@ -1,41 +1,45 @@
-// The terminal's host: a small process of its own that runs the sessions, so they outlive the page
-// server. The server starts it (detached, like the server itself) the first time a session starts,
-// and talks to it over a Unix socket; a restarted server connects again and finds the sessions as
-// they were.
-//
-//   node terminal/host.ts <project dir> <socket path>
-//
-// Each session is a program in a pseudo-terminal (node-pty), followed by a headless terminal that
-// keeps its screen; the drawer shows them as tabs. A session has an id ('1', '2', …). One JSON
-// object per line, each way. A connection sends one request:
-//
-//   { t: 'list' }                          → { sessions: [{ id, label, running, exited, started }] }
-//   { t: 'start', id?, command?, args, label?, restart }
-//                                          → { session, already? }: in the session `id` (a new one
-//                                            without), unless it runs and restart is false (`already`);
-//                                            without a command, it starts again as it was
-//   { t: 'input', id, d }                  → { ok }
-//   { t: 'resize', id, viewer, cols, rows, active? }
-//                                          → { ok }: the size that fits drawer `viewer`; `active`:
-//                                            the reader is using that drawer now. A session takes
-//                                            the size of its active viewer (see sizes.ts)
-//   { t: 'html', id? }                     → { html }: a screen as HTML rows (the first session's
-//                                            without an id), for a page's first render
-//   { t: 'close', id }                     → { ok }: end the session and drop its tab
-//   { t: 'open', id?, path }               → { shown }: show the page at `path` in the browser tab
-//                                            whose drawer the reader used last, for session `id`
-//                                            or, without one, of all (a `navigate` to its attach)
-//   { t: 'stop' }                          → { ok }, and the host exits
-//   { t: 'attach', id, viewer }            → { t: 'sessions', sessions }, then { t: 'none' } or
-//                                            { t: 'screen', d, cols, rows, active, exited }, and then
-//                                            { t: 'data', d }, { t: 'exit', code },
-//                                            { t: 'size', cols, rows, active }, { t: 'navigate', path } and
-//                                            { t: 'sessions', sessions } for as long as it stays open
-//
-// A session has one size for every drawer showing it: whose, is sizes.ts. Every drawer is told of
-// each change (`size`), and shows the session at that size.
-//
-// It exits on `stop`, and after ten minutes without a program running.
+/**
+ * The terminal's host: a process of its own that runs the sessions so they outlive the page server.
+ *
+ * The terminal's host: a small process of its own that runs the sessions, so they outlive the page
+ * server. The server starts it (detached, like the server itself) the first time a session starts,
+ * and talks to it over a Unix socket; a restarted server connects again and finds the sessions as
+ * they were.
+ *
+ *   node terminal/host.ts <project dir> <socket path>
+ *
+ * Each session is a program in a pseudo-terminal (node-pty), followed by a headless terminal that
+ * keeps its screen; the drawer shows them as tabs. A session has an id ('1', '2', …). One JSON
+ * object per line, each way. A connection sends one request:
+ *
+ *   { t: 'list' }                          → { sessions: [{ id, label, running, exited, started }] }
+ *   { t: 'start', id?, command?, args, label?, restart }
+ *                                          → { session, already? }: in the session `id` (a new one
+ *                                            without), unless it runs and restart is false (`already`);
+ *                                            without a command, it starts again as it was
+ *   { t: 'input', id, d }                  → { ok }
+ *   { t: 'resize', id, viewer, cols, rows, active? }
+ *                                          → { ok }: the size that fits drawer `viewer`; `active`:
+ *                                            the reader is using that drawer now. A session takes
+ *                                            the size of its active viewer (see sizes.ts)
+ *   { t: 'html', id? }                     → { html }: a screen as HTML rows (the first session's
+ *                                            without an id), for a page's first render
+ *   { t: 'close', id }                     → { ok }: end the session and drop its tab
+ *   { t: 'open', id?, path }               → { shown }: show the page at `path` in the browser tab
+ *                                            whose drawer the reader used last, for session `id`
+ *                                            or, without one, of all (a `navigate` to its attach)
+ *   { t: 'stop' }                          → { ok }, and the host exits
+ *   { t: 'attach', id, viewer }            → { t: 'sessions', sessions }, then { t: 'none' } or
+ *                                            { t: 'screen', d, cols, rows, active, exited }, and then
+ *                                            { t: 'data', d }, { t: 'exit', code },
+ *                                            { t: 'size', cols, rows, active }, { t: 'navigate', path } and
+ *                                            { t: 'sessions', sessions } for as long as it stays open
+ *
+ * A session has one size for every drawer showing it: whose, is sizes.ts. Every drawer is told of
+ * each change (`size`), and shows the session at that size.
+ *
+ * It exits on `stop`, and after ten minutes without a program running.
+ */
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'

@@ -1,17 +1,21 @@
-// What the terminal's routes do, forwarded to its host: the sessions (the drawer's tabs), starting
-// one, its keystrokes and size, following its output, closing it, stopping them all.
-//
-// The sessions run in a process of their own (host.js), which this starts the first time a session
-// starts and reaches over a Unix socket. So they outlive the page server: a restarted server
-// connects to the same host and finds them as they were. Each open drawer gets its own connection to
-// the host, which sends it the whole screen of its tab first and then follows the output.
-//
-// A session is the user's shell. A tab started with a program runs it in the shell, and when it
-// exits the shell takes over in the same tab (`$SHELL -c '"$@"; exec "$0" -l' $SHELL <program>`),
-// so leaving the program leaves a prompt, not a dead tab.
-//
-// No workpad in it: give it the folder the session runs in and a folder for its socket and log.
-// It doesn't check who asks; whoever mounts it must (it runs code).
+/**
+ * The terminal's routes, forwarded to its host: sessions, keystrokes, size, output and closing.
+ *
+ * What the terminal's routes do, forwarded to its host: the sessions (the drawer's tabs), starting
+ * one, its keystrokes and size, following its output, closing it, stopping them all.
+ *
+ * The sessions run in a process of their own (host.js), which this starts the first time a session
+ * starts and reaches over a Unix socket. So they outlive the page server: a restarted server
+ * connects to the same host and finds them as they were. Each open drawer gets its own connection to
+ * the host, which sends it the whole screen of its tab first and then follows the output.
+ *
+ * A session is the user's shell. A tab started with a program runs it in the shell, and when it
+ * exits the shell takes over in the same tab (`$SHELL -c '"$@"; exec "$0" -l' $SHELL <program>`),
+ * so leaving the program leaves a prompt, not a dead tab.
+ *
+ * No workpad in it: give it the folder the session runs in and a folder for its socket and log.
+ * It doesn't check who asks; whoever mounts it must (it runs code).
+ */
 import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'

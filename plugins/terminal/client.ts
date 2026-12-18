@@ -1,11 +1,15 @@
-// The terminal drawer at the bottom of every page (for a browser with the project's token; see
-// server.ts). The server writes its markup and sets its open state before the first render, so
-// the browser can morph it from the page before (a view transition across the page load). This module
-// connects it: an xterm that shows the session of the current tab, keystrokes and size sent back,
-// and a tab per session, with "+" for a shell next to them.
-//
-// The sessions live on the server. Each page load connects again and first gets the whole screen of
-// its tab, so switching pages loses nothing.
+/**
+ * The terminal drawer in the browser: shows a session in xterm and sends keystrokes and size back.
+ *
+ * The terminal drawer at the bottom of every page (for a browser with the project's token; see
+ * server.ts). The server writes its markup and sets its open state before the first render, so
+ * the browser can morph it from the page before (a view transition across the page load). This module
+ * connects it: an xterm that shows the session of the current tab, keystrokes and size sent back,
+ * and a tab per session, with "+" for a shell next to them.
+ *
+ * The sessions live on the server. Each page load connects again and first gets the whole screen of
+ * its tab, so switching pages loses nothing.
+ */
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import type { PluginMount } from '../../src/define.ts'

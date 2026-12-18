@@ -1,24 +1,28 @@
-// The channel of an opencode process, `workpad opencode channel`: the plugin opencode loads
-// (shim.ts) starts it, and tells it on its standard input which sessions to follow, one JSON line
-// each (again: look for their new pages now, as at a turn's end):
-//
-//   {"follow":"ses_…"}
-//
-// For each, it is a channel of the core's (`ctx.channel`): `workpad agent ping` in the session makes
-// it say a pong, which the plugin brings into the session; once the agent confirmed it, the
-// channel listens on the session's pages (those it is subscribed to, also later
-// ones), as a `listen` does, and says each answer there. On its standard output, one JSON line each:
-//
-//   {"session":"ses_…","pong":true,"text":"workpad: pong. …"}
-//   {"session":"ses_…","id":"mwv…","page":"plan","type":"q","text":"plan: form q: \"Pears\" (id mwv…; …)"}
-//
-// It hands the answers out without marking them: the plugin brings them in once their session is
-// idle, and then says
-//
-//   {"session":"ses_…","received":["mwv…"]}
-//
-// and the channel marks them received by that session. Problems (a hand-out that failed) go to
-// `.workpad/opencode/channel.log`.
+/**
+ * The channel of an opencode process: follows its sessions and brings the reader's answers into them.
+ *
+ * The channel of an opencode process, `workpad opencode channel`: the plugin opencode loads
+ * (shim.ts) starts it, and tells it on its standard input which sessions to follow, one JSON line
+ * each (again: look for their new pages now, as at a turn's end):
+ *
+ *   {"follow":"ses_…"}
+ *
+ * For each, it is a channel of the core's (`ctx.channel`): `workpad agent ping` in the session makes
+ * it say a pong, which the plugin brings into the session; once the agent confirmed it, the
+ * channel listens on the session's pages (those it is subscribed to, also later
+ * ones), as a `listen` does, and says each answer there. On its standard output, one JSON line each:
+ *
+ *   {"session":"ses_…","pong":true,"text":"workpad: pong. …"}
+ *   {"session":"ses_…","id":"mwv…","page":"plan","type":"q","text":"plan: form q: \"Pears\" (id mwv…; …)"}
+ *
+ * It hands the answers out without marking them: the plugin brings them in once their session is
+ * idle, and then says
+ *
+ *   {"session":"ses_…","received":["mwv…"]}
+ *
+ * and the channel marks them received by that session. Problems (a hand-out that failed) go to
+ * `.workpad/opencode/channel.log`.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'

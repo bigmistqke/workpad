@@ -1,11 +1,15 @@
-// The dock's buttons (the browser's side: client.ts), rendered once on every page as window buttons,
-// in the dock's element of the `overlay` slot (index.ts): the page copies each into the bar of every
-// window its `for` matches, with `commandfor` set to that window's id
-// (src/client/page/window-buttons.ts). A press sends its command to the window; the dock takes it.
-//   ↘ on every window that states it can be docked (`data-wp-dockable`, a chat's: plugins/chat):
-//     `--dock`, into the dock; again, back
-//   ↖ and ✕ on the docked window (`data-wp-docked`), which is the dock: `--undock-to`, back to its
-//     place on the page and there; `--undock`, back
+/**
+ * The dock's buttons, offered on every window that can be docked.
+ *
+ * The dock's buttons (the browser's side: client.ts), rendered once on every page as window buttons,
+ * in the dock's element of the `overlay` slot (index.ts): the page copies each into the bar of every
+ * window its `for` matches, with `commandfor` set to that window's id
+ * (src/client/page/window-buttons.ts). A press sends its command to the window; the dock takes it.
+ *   ↘ on every window that states it can be docked (`data-wp-dockable`, a chat's: plugins/chat):
+ *     `--dock`, into the dock; again, back
+ *   ↖ and ✕ on the docked window (`data-wp-docked`), which is the dock: `--undock-to`, back to its
+ *     place on the page and there; `--undock`, back
+ */
 import { html, raw } from '../../src/html.ts'
 import { CLOSE_ICON, DOCK_ICON } from '../../src/icons.ts'
 

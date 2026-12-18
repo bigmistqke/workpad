@@ -1,23 +1,27 @@
-// A chat (rendered by the chat block, on its own or under a form): the reader writes, the agent
-// answers (`workpad append --type chat:message --data '{"chat":"<name>","text":"…"}'`). A message
-// is a `chat:message` event, never an answer, so talking about a form's choice never makes it. But
-// under a form, an agent's message marked `answer` has a button that answers the form with its
-// text, for an answer the two settled on in the chat that is none of the form's options. Under an
-// open form, Settle beside Ask settles it, by what is in the box if anything.
-//
-// A chat is a window where it is (the page's .wp-window; in a form, a band across the form's window):
-// a title bar with its title, how many of its messages are unread (the badge, only while there are
-// any), and the buttons other plugins offer on it (`.wp-window-buttons`): the dock's ↘, as the chat
-// says it can be docked (`data-wp-dockable`), which lifts the window itself to the bottom right,
-// above the page's bar (plugins/dock), where it stays while the page scrolls. Its title is
-// its label, else its name: in a form, its own name in it (`pick`, not `logger/pick`; the form's own
-// chat, the form's name). The window carries it (`data-title`), so the dock, ☰ and a finished
-// question's bars name it the same. In a form its bar shows a speech bubble instead of the title (the
-// form's bar names the question), its title on hover and to a screen reader. Under the bar, every one
-// of its messages and the box to reply in. Docked (plugins/dock marks it `data-wp-docked`), it is the same
-// window, its messages scrolling in it (style.css); the dock leaves a slim bar of its
-// own in its place. Its chevron, last in the bar, folds it to its bar and unfolds it
-// (src/client/page/window.ts).
+/**
+ * Draws a chat: its messages, the box the reader writes in, and the answers an agent can give.
+ *
+ * A chat (rendered by the chat block, on its own or under a form): the reader writes, the agent
+ * answers (`workpad append --type chat:message --data '{"chat":"<name>","text":"…"}'`). A message
+ * is a `chat:message` event, never an answer, so talking about a form's choice never makes it. But
+ * under a form, an agent's message marked `answer` has a button that answers the form with its
+ * text, for an answer the two settled on in the chat that is none of the form's options. Under an
+ * open form, Settle beside Ask settles it, by what is in the box if anything.
+ *
+ * A chat is a window where it is (the page's .wp-window; in a form, a band across the form's window):
+ * a title bar with its title, how many of its messages are unread (the badge, only while there are
+ * any), and the buttons other plugins offer on it (`.wp-window-buttons`): the dock's ↘, as the chat
+ * says it can be docked (`data-wp-dockable`), which lifts the window itself to the bottom right,
+ * above the page's bar (plugins/dock), where it stays while the page scrolls. Its title is
+ * its label, else its name: in a form, its own name in it (`pick`, not `logger/pick`; the form's own
+ * chat, the form's name). The window carries it (`data-title`), so the dock, ☰ and a finished
+ * question's bars name it the same. In a form its bar shows a speech bubble instead of the title (the
+ * form's bar names the question), its title on hover and to a screen reader. Under the bar, every one
+ * of its messages and the box to reply in. Docked (plugins/dock marks it `data-wp-docked`), it is the same
+ * window, its messages scrolling in it (style.css); the dock leaves a slim bar of its
+ * own in its place. Its chevron, last in the bar, folds it to its bar and unfolds it
+ * (src/client/page/window.ts).
+ */
 import { For, onSettled, Show } from 'solid-js'
 import { useWorkpad } from '@bigmistqke/workpad/solid'
 import type { ChatProps } from '../index'

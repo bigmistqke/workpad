@@ -1,9 +1,13 @@
-// What a screen snapshot leaves out. The host restores a session's screen in a browser from the
-// serialize addon, which writes the screen and most terminal modes back, but not how mouse events
-// are encoded. A full-screen program (Claude Code, an editor) asks for SGR encoding (`?1006`) along
-// with mouse reporting; restored without it, the browser's terminal sends the wheel in the old
-// encoding, the program ignores it, and the page can't scroll until a resize makes the program ask
-// again. So the host follows the encoding itself and adds it to the snapshot.
+/**
+ * Restores the terminal modes a screen snapshot leaves out, such as how mouse events are encoded.
+ *
+ * What a screen snapshot leaves out. The host restores a session's screen in a browser from the
+ * serialize addon, which writes the screen and most terminal modes back, but not how mouse events
+ * are encoded. A full-screen program (Claude Code, an editor) asks for SGR encoding (`?1006`) along
+ * with mouse reporting; restored without it, the browser's terminal sends the wheel in the old
+ * encoding, the program ignores it, and the page can't scroll until a resize makes the program ask
+ * again. So the host follows the encoding itself and adds it to the snapshot.
+ */
 import type { Terminal } from '@xterm/headless'
 
 /** The mouse encodings a program can ask for: UTF-8 (1005), SGR (1006), URXVT (1015). */

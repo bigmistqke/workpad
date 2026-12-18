@@ -1,4 +1,6 @@
-// A chat's messages in order, as the chat draws them.
+/**
+ * A chat's messages in order, as the chat draws them.
+ */
 import { createMemo } from 'solid-js'
 import { useWorkpad } from '@bigmistqke/workpad/solid'
 import type { WpEvent } from '@bigmistqke/workpad'

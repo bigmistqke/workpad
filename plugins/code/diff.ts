@@ -1,11 +1,15 @@
-// What each line of a diff fence is, for showing it to a reader rather than a tool: added, removed,
-// unchanged, a gap between hunks, a file's name, or a header line nobody needs to read (`diff --git`,
-// `index`, `---`, modes), which the block leaves out. A line in a hunk has its number (`n`) and
-// where it is (`at`: `file:line` in the new file; a removed line counts in the old one,
-// `file (old):line`). Reads unified diffs, as `git diff` and `diff -u` print them, and snippets of
-// only +, - and unchanged lines. An agent often writes a hunk's start as a bare `@@`, without the
-// line numbers: that starts a hunk too, whose lines have no numbers, and a `---` line followed by a
-// `+++` line names the file, with or without a `diff --git` above them.
+/**
+ * Reads a diff fence line by line into what each line is, for showing it to a reader.
+ *
+ * What each line of a diff fence is, for showing it to a reader rather than a tool: added, removed,
+ * unchanged, a gap between hunks, a file's name, or a header line nobody needs to read (`diff --git`,
+ * `index`, `---`, modes), which the block leaves out. A line in a hunk has its number (`n`) and
+ * where it is (`at`: `file:line` in the new file; a removed line counts in the old one,
+ * `file (old):line`). Reads unified diffs, as `git diff` and `diff -u` print them, and snippets of
+ * only +, - and unchanged lines. An agent often writes a hunk's start as a bare `@@`, without the
+ * line numbers: that starts a hunk too, whose lines have no numbers, and a `---` line followed by a
+ * `+++` line names the file, with or without a `diff --git` above them.
+ */
 
 export type DiffKind = 'add' | 'del' | 'context' | 'hunk' | 'file' | 'meta'
 

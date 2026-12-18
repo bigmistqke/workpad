@@ -1,17 +1,21 @@
-// Task lists: how far a long piece of work is, an event in the page's log and nothing in its text.
-// The agent doing the work plans it with `workpad task new`, logs it with `workpad task log <page>
-// <id> …` and ends it with `task done` or `task failed`, each of which appends an event and never
-// edits the page (and refuses a task list without a plan); the id is only a name for the work. Its
-// steps are in the log too (tasks.ts): `task new` appends
-// a plan, `task tick` a tick of one of its steps and moves the task list, `task show` prints the plan
-// with its ticks, and `GET /api/task/<page>/<id>` serves that text. It shows where
-// events show: a quiet toast on its page (client.ts), `workpad status`, the overview's line. See
-// README.md; where each one stands is read from the log by state.ts, here, on the command line and in
-// the browser alike.
-//
-// The server watches the log for task lists gone stale (without an update for a while) and nudges the agent that last moved one: a `task:stale` event, handed out like an answer,
-// so a channel pushes it and a `listen --wait` returns with it. A task list past its ETA (`--eta`)
-// is nudged the same way, with a `task:overdue` event.
+/**
+ * The task plugin: how far a long piece of work is, kept as events in the page's log.
+ *
+ * Task lists: how far a long piece of work is, an event in the page's log and nothing in its text.
+ * The agent doing the work plans it with `workpad task new`, logs it with `workpad task log <page>
+ * <id> …` and ends it with `task done` or `task failed`, each of which appends an event and never
+ * edits the page (and refuses a task list without a plan); the id is only a name for the work. Its
+ * steps are in the log too (tasks.ts): `task new` appends
+ * a plan, `task tick` a tick of one of its steps and moves the task list, `task show` prints the plan
+ * with its ticks, and `GET /api/task/<page>/<id>` serves that text. It shows where
+ * events show: a quiet toast on its page (client.ts), `workpad status`, the overview's line. See
+ * README.md; where each one stands is read from the log by state.ts, here, on the command line and in
+ * the browser alike.
+ *
+ * The server watches the log for task lists gone stale (without an update for a while) and nudges the agent that last moved one: a `task:stale` event, handed out like an answer,
+ * so a channel pushes it and a `listen --wait` returns with it. A task list past its ETA (`--eta`)
+ * is nudged the same way, with a `task:overdue` event.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { definePlugin, html, type Command, type CommandContext, type Plugin } from '@bigmistqke/workpad'

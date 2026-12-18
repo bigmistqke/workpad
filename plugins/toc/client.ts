@@ -1,7 +1,11 @@
-// The table of contents (index.ts): built from the page's ## to ###### headings, again after each
-// update; the section being read is the last heading above the top of the view; a section is
-// marked when an open question (data-wp-open) or an unread message (data-wp-message, or the element
-// holding one, data-wp-holds) is in it. A click scrolls to the heading, below the header.
+/**
+ * The table of contents in the browser: built from the page's headings and kept up to date.
+ *
+ * The table of contents (index.ts): built from the page's ## to ###### headings, again after each
+ * update; the section being read is the last heading above the top of the view; a section is
+ * marked when an open question (data-wp-open) or an unread message (data-wp-message, or the element
+ * holding one, data-wp-holds) is in it. A click scrolls to the heading, below the header.
+ */
 import type { Api, PageHandle, PluginMount } from '../../src/define.ts'
 
 const panel = document.createElement('nav')

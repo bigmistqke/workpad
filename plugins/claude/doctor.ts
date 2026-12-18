@@ -1,17 +1,21 @@
-// `workpad claude doctor`: everything the channel needs to push the reader's answers into this
-// session, checked one by one, with what to do about each that fails. Each of these broke a channel
-// without a word once: Claude Code drops a server's messages when the session wasn't started with the
-// channels flag, a session reads .mcp.json from the folder it runs in only, and an Esc on "New MCP
-// server found" disables the server in a settings file `/mcp` then doesn't list at all (in a git
-// worktree without its own settings.local.json, in the main checkout's).
-//
-// The folder Claude Code runs in is not always the pages' project: a wrapper can hand a session in
-// one folder (a git worktree) the pages of another (a job's folder). .mcp.json and the approval are
-// read from Claude's folder (claudeFolder), and both are named when they differ.
-//
-// It reads, and changes nothing: the files, the claude process it runs under (its command line and
-// folder, with ps and lsof), and what the project's server says (never started for it). The
-// channel's command is started once, in Claude's folder, asked to initialize, and stopped.
+/**
+ * `workpad claude doctor`: checks what the channel needs, with what to do about each failure.
+ *
+ * `workpad claude doctor`: everything the channel needs to push the reader's answers into this
+ * session, checked one by one, with what to do about each that fails. Each of these broke a channel
+ * without a word once: Claude Code drops a server's messages when the session wasn't started with the
+ * channels flag, a session reads .mcp.json from the folder it runs in only, and an Esc on "New MCP
+ * server found" disables the server in a settings file `/mcp` then doesn't list at all (in a git
+ * worktree without its own settings.local.json, in the main checkout's).
+ *
+ * The folder Claude Code runs in is not always the pages' project: a wrapper can hand a session in
+ * one folder (a git worktree) the pages of another (a job's folder). .mcp.json and the approval are
+ * read from Claude's folder (claudeFolder), and both are named when they differ.
+ *
+ * It reads, and changes nothing: the files, the claude process it runs under (its command line and
+ * folder, with ps and lsof), and what the project's server says (never started for it). The
+ * channel's command is started once, in Claude's folder, asked to initialize, and stopped.
+ */
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

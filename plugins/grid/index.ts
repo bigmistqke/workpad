@@ -1,3 +1,5 @@
+/** The grid block: a card per item, laid out in columns. */
+
 import fs from 'node:fs'
 import { definePlugin, type Plugin } from '@bigmistqke/workpad'
 // Static block: no component, so no JavaScript on the page.

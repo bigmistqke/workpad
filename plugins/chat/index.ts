@@ -1,9 +1,13 @@
-// :::chat{name=…} — a chat between the reader and the agent, anywhere on a page; and the chat under
-// every form, which the form plugin places with the form's name. See README.md.
-//
-// A message is a `chat:message` event, `{ chat, text }`, from the reader (the page) or the agent
-// (`workpad append`); the chat's name says which chat it belongs to. Messages are never answers:
-// a form's chat is talk about the question, never a choice.
+/**
+ * The chat plugin: a chat between the reader and the agent, as a block and under every form.
+ *
+ * :::chat{name=…} — a chat between the reader and the agent, anywhere on a page; and the chat under
+ * every form, which the form plugin places with the form's name. See README.md.
+ *
+ * A message is a `chat:message` event, `{ chat, text }`, from the reader (the page) or the agent
+ * (`workpad append`); the chat's name says which chat it belongs to. Messages are never answers:
+ * a form's chat is talk about the question, never a choice.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { prune, pruneEvents, read as readEvents } from '@bigmistqke/workpad/log'

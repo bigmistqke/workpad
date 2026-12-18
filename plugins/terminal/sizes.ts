@@ -1,11 +1,15 @@
-// Whose size a session has. A session has one size, and several drawers (browser windows) can show
-// it at once. It takes the size of the drawer the reader used last, its active viewer: the one that
-// last reported being used (opening it, focus, a keystroke), else the first to report a size. The
-// others show it at that size. When the active drawer goes, the session passes to the drawer used
-// most recently of those left: after a moment, since a page switch reconnects the same window under
-// a new viewer, which claims it again.
-//
-// No terminal in here: host.ts applies what these return.
+/**
+ * Decides whose size a session has when several drawers show it at once.
+ *
+ * Whose size a session has. A session has one size, and several drawers (browser windows) can show
+ * it at once. It takes the size of the drawer the reader used last, its active viewer: the one that
+ * last reported being used (opening it, focus, a keystroke), else the first to report a size. The
+ * others show it at that size. When the active drawer goes, the session passes to the drawer used
+ * most recently of those left: after a moment, since a page switch reconnects the same window under
+ * a new viewer, which claims it again.
+ *
+ * No terminal in here: host.ts applies what these return.
+ */
 
 export interface Sizes {
   cols: number

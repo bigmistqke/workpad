@@ -1,7 +1,11 @@
-// The lightbox in the browser (index.ts): a click on a picture inside a container marked
-// `data-lightbox` opens it large, over the page, with the container's other pictures and videos to
-// step through (‹ ›, ← →); Esc or a click beside it closes it. It lives outside the page's content,
-// so the page's updates leave it as it is.
+/**
+ * The lightbox in the browser: opens a clicked picture large and steps through the others.
+ *
+ * The lightbox in the browser (index.ts): a click on a picture inside a container marked
+ * `data-lightbox` opens it large, over the page, with the container's other pictures and videos to
+ * step through (‹ ›, ← →); Esc or a click beside it closes it. It lives outside the page's content,
+ * so the page's updates leave it as it is.
+ */
 import type { PluginMount } from '../../src/define'
 
 const icon = (d: string) =>

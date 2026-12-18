@@ -1,3 +1,5 @@
+/** Holds the page's client api for the chat's browser modules, set when the first island mounts. */
+
 import type { ClientApi } from '@bigmistqke/workpad'
 
 // the page's api as the islands get it: what useWorkpad leaves out (read marks, the page's updates)

@@ -1,22 +1,26 @@
-// A task list's window (client.ts opens it when its toast is clicked): the task list as it is read,
-// docked. Its plan with its ticks, read from the page's events as everywhere else (tasks.ts
-// `windowOf`), drawn from that data as the page draws a timeline: the description, then a step each
-// with its time when ticked, its debrief and its log. What the agent wrote as prose (the description,
-// a reflection, a log line) is rendered as the page renders text (`api.blocks`). Its bar names it by
-// the task list's title (else its id), so its body starts at the description; the dock's buttons go in its bar.
-//
-// It says it can be docked (`data-wp-dockable`) and is docked as it opens (the command `--dock`,
-// plugins/dock), so it is the dock's window with nothing of its own drawn around it. It has no place
-// on the page: it sits in a part of the reading area hidden until found, which the dock keeps drawn
-// for the window it lifts out of it, and it exists only while docked. Once the dock lets it go (its
-// ✕, or another window docked), it is gone, and a click on the toast opens it again. Which one is
-// docked is in the page's address (`?dock=task:<id>`, the dock's), so a link or a reload with it
-// opens it, and the dock docks it.
-//
-// Under its steps it has the task list's chat (`task-<id>`, state.ts chatOf): an ordinary chat of the
-// page (plugins/chat), drawn as a band across the window as a form's chat is, so it links
-// (`#chat:task-<id>`) and counts its unread as any chat, and comes along with the docked window. The
-// card never has it.
+/**
+ * A task list's window: its plan with its ticks, drawn from the page's events.
+ *
+ * A task list's window (client.ts opens it when its toast is clicked): the task list as it is read,
+ * docked. Its plan with its ticks, read from the page's events as everywhere else (tasks.ts
+ * `windowOf`), drawn from that data as the page draws a timeline: the description, then a step each
+ * with its time when ticked, its debrief and its log. What the agent wrote as prose (the description,
+ * a reflection, a log line) is rendered as the page renders text (`api.blocks`). Its bar names it by
+ * the task list's title (else its id), so its body starts at the description; the dock's buttons go in its bar.
+ *
+ * It says it can be docked (`data-wp-dockable`) and is docked as it opens (the command `--dock`,
+ * plugins/dock), so it is the dock's window with nothing of its own drawn around it. It has no place
+ * on the page: it sits in a part of the reading area hidden until found, which the dock keeps drawn
+ * for the window it lifts out of it, and it exists only while docked. Once the dock lets it go (its
+ * ✕, or another window docked), it is gone, and a click on the toast opens it again. Which one is
+ * docked is in the page's address (`?dock=task:<id>`, the dock's), so a link or a reload with it
+ * opens it, and the dock docks it.
+ *
+ * Under its steps it has the task list's chat (`task-<id>`, state.ts chatOf): an ordinary chat of the
+ * page (plugins/chat), drawn as a band across the window as a form's chat is, so it links
+ * (`#chat:task-<id>`) and counts its unread as any chat, and comes along with the docked window. The
+ * card never has it.
+ */
 import { Idiomorph } from 'idiomorph'
 import type { Api, ToastBar } from '../../src/define.ts'
 import { viewParam } from '../../src/client/url.ts'

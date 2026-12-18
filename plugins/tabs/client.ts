@@ -1,16 +1,20 @@
-// Tabs in the browser: which item shows, by its tab, the ‹ › buttons and ← →, and kept across the
-// page's updates (which write the block anew): the block by its place among the page's tabs, the item
-// by its key (an item the agent adds before it doesn't move what you see). What it changes is state,
-// which a block's signature leaves out (src/client/page/fresh.ts): data-wp-* marks, and the tabs'
-// aria-selected and tabindex. Switching tabs is not a change to the page. The pane is as tall as the
-// item showing (style.css), so a switch can change the page's length; where the page is then is the
-// browser's (its scroll anchoring, and the end of a page that got shorter), never moved from here.
-//
-// The items not showing are hidden until found (`hidden="until-found"`): the browser's Find-in-page
-// and a link's #fragment reach what is in them, and the item holding it shows (`beforematch`, which
-// the page's own links and jumps fire too: src/client/scroll.ts). Not with `same-height`, whose items
-// not showing still take their room (style.css): hidden until found, they would take none; there a
-// link or a jump to one shows it by `wp-reveal`, and Find-in-page doesn't reach it.
+/**
+ * Tabs in the browser: which item shows, the arrow buttons and keys, and kept across page updates.
+ *
+ * Tabs in the browser: which item shows, by its tab, the ‹ › buttons and ← →, and kept across the
+ * page's updates (which write the block anew): the block by its place among the page's tabs, the item
+ * by its key (an item the agent adds before it doesn't move what you see). What it changes is state,
+ * which a block's signature leaves out (src/client/page/fresh.ts): data-wp-* marks, and the tabs'
+ * aria-selected and tabindex. Switching tabs is not a change to the page. The pane is as tall as the
+ * item showing (style.css), so a switch can change the page's length; where the page is then is the
+ * browser's (its scroll anchoring, and the end of a page that got shorter), never moved from here.
+ *
+ * The items not showing are hidden until found (`hidden="until-found"`): the browser's Find-in-page
+ * and a link's #fragment reach what is in them, and the item holding it shows (`beforematch`, which
+ * the page's own links and jumps fire too: src/client/scroll.ts). Not with `same-height`, whose items
+ * not showing still take their room (style.css): hidden until found, they would take none; there a
+ * link or a jump to one shows it by `wp-reveal`, and Find-in-page doesn't reach it.
+ */
 import type { Api, PageHandle, PluginMount } from '../../src/define'
 import { setAttr, setUntilFound } from '../../src/client/dom'
 

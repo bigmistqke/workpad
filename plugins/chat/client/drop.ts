@@ -1,4 +1,6 @@
-// A drag that carries files over the chat: its overlay, and the drop.
+/**
+ * A drag that carries files over the chat: its overlay, and the drop.
+ */
 import { filesOf } from './composer'
 
 export function useDrop(win: () => HTMLElement | undefined, focus: () => void, attach: (files: File[]) => void) {

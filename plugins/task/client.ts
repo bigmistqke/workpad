@@ -1,11 +1,15 @@
-// The page's side of task lists (index.ts): a quiet toast in the corner, drawn from the log, again as
-// updates come and every few seconds for its times. A task list is there while the work runs; an
-// ended one until the reader has seen it (its card's ✕, or opening it from the shared card's list),
-// which is kept per page in localStorage, by the update that ended it. Up to SHARED_FROM - 1 task
-// lists there have a card each; from SHARED_FROM on they share one card, which unfolds to a list of
-// them (a page can have many, and a card each covered the page). Nothing of it is in the page's text: a link to a task list
-// (`?dock=task:<id>`, the overview's line) opens the page with its window docked. A click on a card,
-// or a row of the list, opens the task list's window, docked (window.ts).
+/**
+ * The page's side of task lists: the toast in the corner, drawn from the log.
+ *
+ * The page's side of task lists (index.ts): a quiet toast in the corner, drawn from the log, again as
+ * updates come and every few seconds for its times. A task list is there while the work runs; an
+ * ended one until the reader has seen it (its card's ✕, or opening it from the shared card's list),
+ * which is kept per page in localStorage, by the update that ended it. Up to SHARED_FROM - 1 task
+ * lists there have a card each; from SHARED_FROM on they share one card, which unfolds to a list of
+ * them (a page can have many, and a card each covered the page). Nothing of it is in the page's text: a link to a task list
+ * (`?dock=task:<id>`, the overview's line) opens the page with its window docked. A click on a card,
+ * or a row of the list, opens the task list's window, docked (window.ts).
+ */
 import type { PageHandle, PluginMount, Toast, ToastBar, ToastOptions, ToastSub } from '../../src/define.ts'
 import { STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, thousands, type TaskList } from './state.ts'
 import { barOf, taskWindows } from './window.ts'
