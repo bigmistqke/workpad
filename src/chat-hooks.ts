@@ -1,14 +1,15 @@
 // What the plugins say of chats, for the parts of workpad that speak to an agent about the reader's
 // messages: where a reply to an event of theirs goes (EventSpec.replyIn: a comment's thread), and
-// what a message in a chat they opened is about (PluginChats.context: a note's stretch of time).
+// what a message in a chat they opened about an event of theirs is about (PluginChats.context: a
+// note's stretch of time).
 //
 // The config loader tells this module the plugins as it loads them (src/loader.ts), so `describe`,
 // `replyTo`, `workpad thread` and the archive read them without being handed the config. Every
 // process that speaks to an agent loads the config first (the server, the command line's commands,
 // the channels).
 import type { ChatContext, Plugin, PluginChats, WpEvent } from './define.ts'
-import { chatSources } from './chat-new.ts'
-import { CHAT_MESSAGE, extraData } from './chat-model.ts'
+import { CHAT_NEW, DOCUMENT } from './chat-new.ts'
+import { CHAT_MESSAGE } from './chat-model.ts'
 
 /** How long an agent's line about a message's context may be: longer is cut. */
 export const SAY_MAX = 120
@@ -58,20 +59,45 @@ export const repliedInChat = (type: string): boolean => type === CHAT_MESSAGE ||
 const cut = (s: string) => (s.length > SAY_MAX ? `${s.slice(0, SAY_MAX - 1)}…` : s)
 
 /**
+ * The chat an event of the reader's is in: a chat message's own, or the chat born about the event
+ * (its opening: a comment, a note). Null for neither.
+ */
+function chatOf(message: WpEvent, page: readonly WpEvent[]): string | null {
+  if (message.type === CHAT_MESSAGE) return typeof message.data?.chat === 'string' ? message.data.chat : null
+  const birth = page.find(e => e.type === CHAT_NEW && e.data?.about === message.id && typeof e.data.chat === 'string')
+  return birth ? String(birth.data.chat) : null
+}
+
+/**
+ * Whether a message (a chat message, or the event a chat opens with) is in a chat a plugin opened
+ * about an event of its own (`chat:new` with `source` a plugin's and `about`): the messages a plugin's
+ * context may draw something in, which the page asks the server to draw (Api.message).
+ */
+export function inChatAbout(message: WpEvent, events: readonly WpEvent[]): boolean {
+  const page = events.filter(e => e.page === message.page)
+  const chat = chatOf(message, page)
+  const birth = chat ? page.find(e => e.type === CHAT_NEW && e.data?.chat === chat) : undefined
+  return !!birth && typeof birth.data.about === 'string' && !!birth.data.source && birth.data.source !== DOCUMENT
+}
+
+/**
  * What the plugin that opened a message's chat says it is about (PluginChats.context), or null: a
- * chat no plugin opened (`chat:new` source `document`, or none), a plugin without the hook, one that
- * says nothing or fails. Only the chat's own plugin is asked, by its birth on the message's page, so
- * a message can't borrow another plugin's context by naming its fields. `say` cut to SAY_MAX.
+ * chat no plugin opened about an event of its own, a plugin without the hook, one that says nothing
+ * or fails. The chat's birth on the message's page says which plugin and which event (`source`,
+ * `about`): only that plugin is asked, with that event. `message` is a chat message, or the event a
+ * chat opens with. `say` cut to SAY_MAX.
  */
 export function chatContext(message: WpEvent, events: readonly WpEvent[]): ChatContext | null {
-  const chat = message.data?.chat
-  if (message.type !== CHAT_MESSAGE || typeof chat !== 'string') return null
+  if (!contexts.size) return null
   const page = events.filter(e => e.page === message.page)
-  const source = chatSources(page).get(chat)
-  const hook = source ? contexts.get(source) : undefined
-  if (!hook) return null
+  const chat = chatOf(message, page)
+  if (!chat) return null
+  const birth = page.find(e => e.type === CHAT_NEW && e.data?.chat === chat)
+  const hook = birth ? contexts.get(String(birth.data.source ?? '')) : undefined
+  const about = hook && typeof birth!.data.about === 'string' ? page.find(e => e.id === birth!.data.about) : undefined
+  if (!hook || !about) return null
   try {
-    const got = hook(message, { id: message.page, events: page })
+    const got = hook(about, message, { id: message.page, events: page })
     if (!got || typeof got.say !== 'string') return null
     return { say: cut(got.say.replace(/\s+/g, ' ').trim()), ...(typeof got.show === 'string' && got.show ? { show: got.show } : {}) }
   } catch (err) {
@@ -81,16 +107,10 @@ export function chatContext(message: WpEvent, events: readonly WpEvent[]): ChatC
 }
 
 /**
- * What an agent is told a chat message is about, in one short phrase, or '' when it is about
- * nothing more than its text: the context its chat's plugin gives (chatContext), else whatever its
- * data holds besides the chat's own fields, as `data: {…}`, so nothing a plugin put there is lost
- * on the way. `events`: the log (or a way to read it, only when it is needed), for the chat's birth.
+ * What an agent is told a message is about, in one short phrase, or '' (chatContext). `events`: the
+ * log, or a way to read it, read only when a plugin has a context to give.
  */
 export function contextLine(message: WpEvent, events?: readonly WpEvent[] | (() => readonly WpEvent[])): string {
-  if (message.type !== CHAT_MESSAGE) return ''
-  const log = typeof events === 'function' && contexts.size ? events() : typeof events === 'function' ? undefined : events
-  const context = log ? chatContext(message, log) : null
-  if (context?.say) return context.say
-  const extra = extraData(message.data)
-  return Object.keys(extra).length ? cut(`data: ${JSON.stringify(extra)}`) : ''
+  if (!contexts.size || !events) return ''
+  return chatContext(message, typeof events === 'function' ? events() : events)?.say ?? ''
 }

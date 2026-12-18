@@ -4,9 +4,7 @@ import type { WpEvent } from './define.ts'
 import { thread } from './thread.ts'
 import { registerPlugins } from './chat-hooks.ts'
 
-registerPlugins([
-  { name: 'notes', chats: { context: m => (typeof m.data.start === 'number' ? { say: `on ${m.data.start}–${m.data.end} s` } : null) } },
-])
+registerPlugins([{ name: 'notes', chats: { context: note => ({ say: `on ${note.data.start}–${note.data.end} s` }) } }])
 
 const ev = (
   id: string,
@@ -87,13 +85,14 @@ test('thread: a quiet message in the chat says so in its header', () => {
   assert.match(out, /agent 2026-11-26 14:22:\n    the node one/)
 })
 
-test("thread: a message's context under its header, as its chat's plugin says; else its other data", () => {
+test("thread: a message's context under its header, as its chat's plugin says", () => {
   const events = [
-    ev('b', 'chat:new', { chat: 'note-1', source: 'notes' }, 'cli'),
-    ev('n', 'chat:message', { chat: 'note-1', text: 'listen here', start: 0.57, end: 0.68 }),
-    ev('x', 'chat:message', { chat: 'loose', text: 'and this', start: 1, end: 2 }),
+    ev('n', 'notes:new', { text: 'listen here', start: 0.57, end: 0.68 }),
+    ev('b', 'chat:new', { chat: 'note-n', source: 'notes', about: 'n' }),
+    ev('r', 'chat:message', { chat: 'note-n', text: 'and here?' }),
+    ev('x', 'chat:message', { chat: 'loose', text: 'and this' }),
   ]
-  assert.match(thread('n', events, '# P\n'), /reader 2026-11-26 14:30 \(this one\):\n    about: on 0\.57–0\.68 s\n    listen here/)
-  // a chat no plugin opened: its data, so nothing is lost on the way to the agent
-  assert.match(thread('x', events, '# P\n'), /\(this one\):\n    data: \{"start":1,"end":2\}\n    and this/)
+  assert.match(thread('r', events, '# P\n'), /reader 2026-11-26 14:30 \(this one\):\n    about: on 0\.57–0\.68 s\n    and here\?/)
+  // a chat no plugin opened about anything: its text alone
+  assert.match(thread('x', events, '# P\n'), /\(this one\):\n    and this/)
 })

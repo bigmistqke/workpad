@@ -360,9 +360,9 @@ function archiveChats(events: WpEvent[]) {
     ...[...byChat].map(
       ([chat, list]) =>
         `### ${chat}\n\n${list
-          .map(({ event: e, data, opening }) => {
-            // what it is about, as its chat's plugin says (src/chat-hooks.ts), else its other data
-            const about = opening ? '' : (chatContext(e, events)?.say ?? (Object.keys(data).length ? `data: ${JSON.stringify(data)}` : ''))
+          .map(({ event: e }) => {
+            // what it is about, as its chat's plugin says (src/chat-hooks.ts)
+            const about = chatContext(e, events)?.say ?? ''
             return item(`${e.from === 'cli' ? 'agent' : 'you'}, ${when(e)}${about ? `, ${about}` : ''}`, String(e.data.text ?? ''))
           })
           .join('\n')}`,

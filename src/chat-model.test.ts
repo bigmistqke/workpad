@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { WpEvent } from './define.ts'
-import { chatMessages, chatsByName, extraData, unreadIn } from './chat-model.ts'
+import { chatMessages, chatsByName, unreadIn } from './chat-model.ts'
 
 const ev = (id: string, type: string, data: Record<string, unknown>, extra: Partial<WpEvent> = {}): WpEvent => ({
   id,
@@ -50,7 +50,7 @@ test("chatMessages: a chat born about the reader's event opens with it, first", 
       ['m1', 'agent', 'because', false],
     ],
   )
-  assert.deepEqual(got[0]!.data, {}, "the opening's data is its own event's, not the chat's")
+  assert.equal(got[0]!.event.type, 'comments:new', 'the opening is the event itself')
 })
 
 test("chatMessages: an agent's event is no opening; a quiet message is flagged; a sending one has no time", () => {
@@ -68,12 +68,6 @@ test("chatMessages: an agent's event is no opening; a quiet message is flagged; 
       ['s', false, true, true],
     ],
   )
-})
-
-test("chatMessages: a message's own data is kept, the chat's fields left out", () => {
-  const events = [msg('n', 'note-1', 'listen here', { wave: 'consonants', start: 0.57, end: 0.68, quiet: false, replyTo: 'z' })]
-  assert.deepEqual(chatMessages(events, 'note-1')[0]!.data, { wave: 'consonants', start: 0.57, end: 0.68 })
-  assert.deepEqual(extraData({ chat: 'a', text: 'b', answer: true, file: 'dry' }), { file: 'dry' })
 })
 
 test('chatsByName: every chat in one pass, each as chatMessages has it, in the order they came', () => {

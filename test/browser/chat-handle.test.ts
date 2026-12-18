@@ -27,17 +27,17 @@ const setUp = async (t: import('node:test').TestContext) => {
   return { proj, page, errors }
 }
 
-test('send: the message is in the chat at once, its birth written once, its data kept', { timeout: 60000 }, async t => {
+test('send: the message is in the chat at once, its birth written once', { timeout: 60000 }, async t => {
   const { proj, page, errors } = await setUp(t)
   const at = await page.evaluate(() => {
     const chat = (window as unknown as W).wpApi.chat('note-1', { source: 'probe' })
-    const sent = chat.send('listen here', { start: 0.57, end: 0.68 })
+    const sent = chat.send('listen here')
     // before the server answered
-    const now = chat.messages().map(m => ({ text: m.text, sending: m.sending, data: m.data }))
+    const now = chat.messages().map(m => ({ text: m.text, sending: m.sending }))
     ;(window as unknown as { sent: Promise<unknown> }).sent = sent.then(() => chat.send('and here'))
     return now
   })
-  assert.deepEqual(at, [{ text: 'listen here', sending: true, data: { start: 0.57, end: 0.68 } }])
+  assert.deepEqual(at, [{ text: 'listen here', sending: true }])
   await page.evaluate(() => (window as unknown as { sent: Promise<unknown> }).sent)
   const log = proj.events().filter(e => e.page === 'p' && e.type.startsWith('chat:') && e.data.chat === 'note-1')
   assert.deepEqual(
@@ -80,7 +80,7 @@ test('bindComposer: Enter sends, Shift+Enter is a new line; the draft is kept ac
       const box = document.createElement('textarea')
       box.id = 'mine'
       document.querySelector('main')!.append(box)
-      ;(window as unknown as W).wpApi.chat('note-1', { source: 'probe' }).bindComposer(box, { data: () => ({ start: 1 }) })
+      ;(window as unknown as W).wpApi.chat('note-1', { source: 'probe' }).bindComposer(box)
     })
   await bind()
   const box = page.locator('#mine')
@@ -97,7 +97,7 @@ test('bindComposer: Enter sends, Shift+Enter is a new line; the draft is kept ac
   const sent = await until('sent', () =>
     proj.events().find(e => e.type === 'chat:message' && e.data.chat === 'note-1') ?? null,
   )
-  assert.deepEqual(sent.data, { start: 1, chat: 'note-1', text: 'first line\nsecond' })
+  assert.deepEqual(sent.data, { chat: 'note-1', text: 'first line\nsecond' })
   // sent: no draft left for the next load
   await page.reload()
   await until('the plugin', () => page.evaluate(() => 'wpApi' in window || null))

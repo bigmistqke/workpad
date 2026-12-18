@@ -100,10 +100,10 @@ export function createChats(api: Api): (name: string, options?: ChatOptions) => 
         if (has || !source) return Promise.resolve()
         return api.append(CHAT_NEW, { chat: name, source, ...(about ? { about } : {}) }).then(() => {})
       },
-      send(text, data = {}) {
+      send(text) {
         // its birth first, once (src/chat-new.ts): the chat is the plugin's, never gone from its page
         handle.birth().catch(err => console.error(`chat ${name}:`, err))
-        return api.append(CHAT_MESSAGE, { ...data, chat: name, text })
+        return api.append(CHAT_MESSAGE, { chat: name, text })
       },
       markRead(ids) {
         const these = ids ?? unread().map(m => m.id)
@@ -216,7 +216,7 @@ export function createComposer(api: Api, handle: Pick<ChatHandle, 'name' | 'send
   }
   // the uploads under way, by picture: what a send waits for
   const uploading = new Map<number, Promise<void>>()
-  const send = options.send ?? ((text: string) => handle.send(text, options.data?.()))
+  const send = options.send ?? ((text: string) => handle.send(text))
   return {
     pictures,
     attach(files) {

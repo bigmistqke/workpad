@@ -7,19 +7,14 @@
 //   - one can take the place of an earlier one (`replaces` its id): the earlier one is no more;
 //   - a chat born about an event of the reader's (`chat:new` with `about`, src/chat-new.ts: a
 //     comment, whose thread the chat is) opens with that event's text, as the reader's message;
-//   - one marked `quiet: true` is status, not prose (src/status.ts isQuiet);
-//   - whatever else its data holds (a note's `start` and `end`, say) is kept as `data`.
+//   - one marked `quiet: true` is status, not prose (src/status.ts isQuiet).
+// A message is its chat and its text: what a plugin knows about a chat (a note's stretch of time) is
+// in its own event, the one the chat is born about, which the plugin's context reads (chat-hooks.ts).
 import type { AttentionItem, WpEvent } from './define.ts'
 import { CHAT_NEW } from './chat-new.ts'
 
 /** The type of a chat's message: `{ chat, text }`. */
 export const CHAT_MESSAGE = 'chat:message'
-
-/**
- * The fields of a chat message's data that are the chat's own (plugins/chat/README.md): what is
- * not one of them is a plugin's (`ChatMessage.data`).
- */
-export const CHAT_KEYS: ReadonlySet<string> = new Set(['chat', 'text', 'replaces', 'replyTo', 'quiet', 'answer'])
 
 /** One message of a chat, as it shows. */
 export interface ChatMessage {
@@ -30,8 +25,6 @@ export interface ChatMessage {
   /** an agent's: which agent (the event's `by`), when the log says */
   by?: string
   text: string
-  /** what else its data holds, the chat's own fields (CHAT_KEYS) left out: a plugin's (`start`, `end`, `quote`…) */
-  data: Record<string, unknown>
   /** the event in the log */
   event: WpEvent
   /** shown at once, but the server hasn't confirmed it yet */
@@ -44,10 +37,6 @@ export interface ChatMessage {
   opening?: boolean
 }
 
-/** What a message's data holds beyond the chat's own fields (CHAT_KEYS). */
-export const extraData = (data: Record<string, unknown> | undefined): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(data ?? {}).filter(([k]) => !CHAT_KEYS.has(k)))
-
 const fromEvent = (e: WpEvent, opening = false): ChatMessage => {
   const agent = e.from === 'cli'
   return {
@@ -55,7 +44,6 @@ const fromEvent = (e: WpEvent, opening = false): ChatMessage => {
     from: agent ? 'agent' : 'reader',
     ...(agent && e.by ? { by: e.by } : {}),
     text: String(e.data?.text ?? ''),
-    data: opening ? {} : extraData(e.data),
     event: e,
     sending: !!e.sending,
     quiet: !opening && e.data?.quiet === true,

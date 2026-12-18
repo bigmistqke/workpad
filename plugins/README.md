@@ -165,22 +165,26 @@ export default function mount(root, page, api) {
   that is there whether or not the message is drawn (else `message:<id>`).
   `workpad docs` lists them. Anything the reader says that wants an
   answer is best a `chat:message` in the plugin's own chat (`api.chat`,
-  below), with its own fields in its data. A plugin that must keep an event
-  of its own for it (a comment carries the passage it is on) says where a
-  reply goes with `replyIn: e => 'comment-' + e.id`: `workpad handled`
+  below). A chat message is its chat and its text, nothing more: what the
+  plugin knows (the passage a comment is on, a note's stretch of time) is an
+  event of its own, and the chat is born about it (`api.chat(name, { source,
+  about: <its id> })`), opening with its text. That event says where a reply
+  goes with `replyIn: e => 'comment-' + e.id`: `workpad handled`
   refuses it and names that chat, and status and the turn-end reminders
   wait for the reply. `workpad check` warns about a handed-out event that
   carries what the reader wrote (`requires` `text`, or `forReader`) without
   one.
-- **`chats.context(message, page)`** (experimental): what a message in a
-  chat the plugin opened (`api.chat(name, { source: <its name> })`) is
-  about, from its data: `{ say, show? }`. `say`, one short line, goes to
+- **`chats.context(about, message, page)`** (experimental): what a message
+  in a chat the plugin opened about an event of its own (`api.chat(name, {
+  source: <its name>, about: <event id> })`) is about, read from that event
+  (`about`; `message` is the message, `about` itself for the chat's
+  opening): `{ say, show? }`. `say`, one short line, goes to
   the agent with the message (the line a channel brings, `workpad thread`,
   the archive); `show`, markdown with blocks, is drawn inside the message's
   bubble above its text, on the page, docked and in the list of chats gone
   from the page. A note on a stretch of audio returns
-  `{ say: 'on consonants 0.57–0.68 s (dry)', show: ':wave-at{start=0.57 end=0.68}' }`.
-  Without it, an agent sees what else the data holds as `data: {…}`.
+  `{ say: 'on consonants 0.57–0.68 s (dry)', show: ':wave-at{start=0.57 end=0.68}' }`
+  from the note's `start` and `end`.
 - **`style`**: a stylesheet on every page.
 - **`docs`**: markdown for agents: how to write its blocks, what its events
   mean, how to answer.
@@ -354,12 +358,13 @@ the page's styles alone:
   brings drafts, sending, unread marks and the agent's replies as small
   pages; one of the block's own has none of that.
 - **A chat of its own, on workpad's** (experimental): `api.chat(name, {
-  source: '<plugin>' })` is the chat without its window: `messages()`
-  (each with `from`, `text`, `sending`, `quiet`, and the plugin's own
-  fields as `data`), `unread()`, `delivery()` (where the reader's latest
-  went), `send(text, data)` (optimistic; the first writes the chat's birth,
-  so the chat is the plugin's and never "gone" from the page), `markRead()`
-  and `bindComposer(textarea, { data })`, which makes a textarea of the
+  source: '<plugin>', about? })` is the chat without its window:
+  `messages()` (each with `from`, `text`, `sending`, `quiet`; the first is
+  the `about` event when there is one, marked `opening`), `unread()`,
+  `delivery()` (where the reader's latest went), `send(text)` (optimistic;
+  the first writes the chat's birth, so the chat is the plugin's and never
+  "gone" from the page; `birth()` writes it on its own, as a new note
+  does), `markRead()` and `bindComposer(textarea)`, which makes a textarea of the
   plugin's the chat's box: Enter sends, the draft is kept, pictures pasted
   go with the message, a message that never got there goes back in the box.
   In a Solid client, `useWorkpad().chat(name)` gives the same as signals.

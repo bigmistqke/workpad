@@ -98,9 +98,14 @@ function Chat(props: ChatProps) {
     const out: Message[] = []
     // (src/chat-model.ts: a replaced message left out; a chat born about an event of the reader's,
     // `chat:new` with `about`, a comment whose thread the chat is, opens with that event's text)
+    // a chat a plugin opened about an event of its own (a note, a comment): the reader's messages are
+    // drawn by the server too, for what the plugin shows in them (PluginChats.context, chat-hooks.ts)
+    const birth = events.find(e => e.type === 'chat:new' && e.data.chat === props.chat)
+    const about =
+      !!birth && typeof birth.data.about === 'string' && !!birth.data.source && birth.data.source !== 'document'
     for (const m of chat.messages()) {
       if (m.opening) {
-        out.push({ id: m.id, from: 'you', text: m.text, sending: m.sending, at: m.at })
+        out.push({ id: m.id, from: 'you', text: m.text, sending: m.sending, at: m.at, ...(about && !m.sending && { event: m.event }) })
         continue
       }
       const e = m.event
@@ -116,10 +121,9 @@ function Chat(props: ChatProps) {
         ...(agent && { name: authorName(e), by: e.by }),
         text: m.text,
         sending: m.sending,
-        // as a small page (Api.message): the agent's; the reader's too once the log has it, when its
-        // data holds more than the chat's own fields, for what its chat's plugin draws in it (the
-        // server's chat-hooks.ts, PluginChats.context `show`)
-        event: agent || (!m.sending && Object.keys(m.data).length) ? e : undefined,
+        // as a small page (Api.message): the agent's; the reader's too once the log has it, in a chat
+        // a plugin opened about an event of its own
+        event: agent || (about && !m.sending) ? e : undefined,
         ...(m.quiet && { quiet: true }),
         at: m.at,
       })

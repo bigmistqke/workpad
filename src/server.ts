@@ -94,8 +94,7 @@ import {
   type ProjectStatus,
 } from './status.ts'
 import { chatForms, formsIn, headingTitle } from './pages/markdown.ts'
-import { chatContext } from './chat-hooks.ts'
-import { CHAT_MESSAGE, extraData } from './chat-model.ts'
+import { chatContext, inChatAbout } from './chat-hooks.ts'
 import { projectIndex } from './project-index.ts'
 import { conversationsOf } from './conversations.ts'
 import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'
@@ -1856,9 +1855,10 @@ export function createServer(
   /**
    * The chat messages `ids` as Api.message draws them: the agent's as small pages (agentMessages),
    * and either side's with what its chat's plugin shows of it (PluginChats.context `show`, chat-hooks.ts)
-   * drawn above its text, inside its bubble (`.wp-chat-context`), its blocks and all. A reader's
-   * message is asked for only when its data holds more than the chat's own fields; it is its markdown,
-   * as Api.markdown renders it, under its context if any. Null for an id that is neither.
+   * drawn above its text, inside its bubble (`.wp-chat-context`), its blocks and all. The reader's
+   * are drawn here only in a chat a plugin opened about an event of its own (inChatAbout: a note, a
+   * comment), the opening event included: their markdown, as Api.markdown renders it, under the
+   * context if any. Null for an id that is none of these.
    */
   function withContexts(pages: NonNullable<LoadedConfig['pages']>, events: WpEvent[], ids: string[]) {
     const agents = agentMessages(pages, events, ids)
@@ -1866,13 +1866,11 @@ export function createServer(
     return ids.map(async (id, i) => {
       const e = byId.get(id)
       const own = agents[i]
-      if (!e || e.type !== CHAT_MESSAGE || typeof e.data.chat !== 'string') return own
+      if (!e) return own
+      const reader = !own && e.from !== 'cli' && typeof e.data.text === 'string' && inChatAbout(e, events)
+      if (!own && !reader) return own
       const show = chatContext(e, events)?.show
-      const main = own
-        ? await own
-        : e.from !== 'cli' && Object.keys(extraData(e.data)).length
-          ? { ...(await readerMessage(pages, String(e.data.text ?? ''))), islands: {} }
-          : null
+      const main = own ? await own : { ...(await readerMessage(pages, String(e.data.text ?? ''))), islands: {} }
       if (!main || !show) return main
       const key = `${e.id}\0${show}`
       let got = contextRenders.get(key)

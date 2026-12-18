@@ -210,8 +210,8 @@ export async function stopReminder(
 
 /**
  * One line per answer, for a message pushed into a session: what the reader did, in words. A chat
- * message says what it is about (contextLine: its chat's plugin's context, else its other data);
- * `log` is the log, or a way to read it, for that.
+ * message, and the event a plugin's chat opens with, say what they are about as the chat's plugin
+ * says it (contextLine); `log` is the log, or a way to read it, for that.
  */
 export function describe(e: WpEvent, log?: readonly WpEvent[] | (() => readonly WpEvent[])): string {
   const d = (e.data ?? {}) as Record<string, unknown>
@@ -230,6 +230,9 @@ export function describe(e: WpEvent, log?: readonly WpEvent[] | (() => readonly 
   const chat = replyChat(e)
   if (chat) {
     const { text, ...rest } = d
+    // what its chat's plugin says it is about, else what it holds
+    const about = contextLine(e, log)
+    if (about) return `${e.type}, ${about}: "${text ?? ''}", reply in chat ${chat}`
     const held = Object.entries(rest)
       .filter(([, v]) => v !== '' && v != null)
       .map(([k, v]) => {
