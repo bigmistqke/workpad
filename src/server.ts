@@ -26,53 +26,12 @@ import crypto from 'node:crypto'
 import { stripTypeScriptTypes } from 'node:module'
 import path from 'node:path'
 import type { Project } from './config.ts'
-import {
-  appendEvent,
-  isEventId,
-  readEvents,
-  read as readLog,
-  follow,
-  handle as handleEvent,
-  handledIds,
-  
-  namesOf,
-  subscriptions,
-  SUBSCRIBE,
-  
-  
-  
-} from './events.ts'
-import {
-  after,
-  agentsOf,
-  chatsOf,
-  formsOf,
-  live,
-  matchesQuery,
-  pageUrl,
-  pagesOf,
-  subscriptionsOf,
-  type EventQuery,
-  type LiveEvent,
-  type ProjectInfo,
-  type StateSource,
-} from './state.ts'
-import { FormStateError, holdForms, releaseForms, settleForms } from './formstate.ts'
-import { MOVED, afterMove, currentId, movedTo } from './moves.ts'
-import { movePage } from './move.ts'
+import { appendEvent, readEvents, namesOf } from './events.ts'
+import type { EventQuery, LiveEvent } from './state.ts'
 import { checkRole, rolesOf, ROLE, sameRole } from './roles.ts'
 import { createConfigLoader, pluginDir, toPath, type LoadedConfig } from './loader.ts'
 import { withAssetsDir } from './assets.ts'
-import {
-  describeRoutes,
-  dispatch,
-  findRoute,
-  needsToken,
-  pluginCommands,
-  mountRoutes,
-  usage,
-  type MountedRoute,
-} from './plugins.ts'
+import { dispatch, findRoute, needsToken, mountRoutes, type MountedRoute } from './plugins.ts'
 import { client, probe, type Target, type Workpad } from './api.ts'
 import { failure } from './routes.ts'
 import { projectServer } from './running.ts'
@@ -80,47 +39,32 @@ import { createAuth, ownHost, sameSite } from './auth.ts'
 import { refuse } from './ws.ts'
 import { upgradeRoute } from './upgrade.ts'
 import { VERSION } from './package.ts'
-import {
-  SCROLL,
-  
-  
-  
-  
-  
-  refusal,
-  
-} from './status.ts'
 import { projectIndex } from './project-index.ts'
-import { conversationsOf } from './conversations.ts'
-import { type FileFilter, type FilesConfig } from './files.ts'
-
+import type { FileFilter, FilesConfig } from './files.ts'
 import { isWorkpadFile, workpadFile } from './pages/theme.ts'
 import { SANDBOX_PATH, SANDBOX_POLICY, keptDocument } from './pages/sandbox.ts'
 import { createRegistry, follows } from './listeners.ts'
 import { inPublic } from './public.ts'
 import { build, type BuildResult } from './build.ts'
 import { PAGE_CLIENT, RUNTIME, frontmatterOf, pageDocument, pagePolicy, pluginParts, type Render, type SetUp } from './document.ts'
-import { inside, isRepoId, pageOf, servedSite, within } from './site.ts'
+import { isRepoId, pageOf, servedSite, within } from './site.ts'
 import type {
-  
   IndexChat,
   Listener,
   PageSource,
   PageStatus,
-  
   StoredPage,
   PagesSource,
   BuildConfig,
-  WpEvent,
   PluginContext,
   RouteContext,
-  
   Plugin,
 } from './define.ts'
 import { workpadPlugin, API_LISTS, type ApiList } from './core.ts'
 import { changes, type ServerContext } from './server/context.ts'
 import { createRendering } from './server/rendering.ts'
 import { createMessages } from './server/messages.ts'
+import { createProjectApi } from './server/project-api.ts'
 import { createLive } from './server/live.ts'
 import { ENGINE_WATCHED, WATCH_BY_FOLDER, createWatching } from './server/watching.ts'
 
@@ -146,8 +90,6 @@ const MIME: Record<string, string> = {
   '.csv': 'text/csv; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
 }
-/** How many of the browser's latest events the server knows by id, to answer a retried send with the first. */
-const APPENDED_KEPT = 1000
 
 export type { BuildResult }
 
@@ -348,26 +290,8 @@ export function createServer(
     },
     blocks: (id, texts) => rendering.blocks(id, texts),
     messages: ids => messages.messages(ids),
-    async append(body) {
-      if (!body.type) throw failure('event type required', 400)
-      // the browser sends it again when it heard nothing back: appended once, the same answer twice
-      const again = isEventId(body.id) ? appended.get(body.id) : undefined
-      if (again) return again
-      // an event without the data its type requires shows nowhere (a chat message with no text)
-      const refused = refusal(body.type as string, body.data as Record<string, unknown>, (await config()).requires)
-      if (refused) throw failure(refused, 400)
-      const event = appendEvent(project.eventsFile, body as Parameters<typeof appendEvent>[1])
-      appended.set(event.id, event)
-      if (appended.size > APPENDED_KEPT) appended.delete(appended.keys().next().value!)
-      return event
-    },
-    scroll(id, to) {
-      // in the log, so a tab that isn't connected now (a server restarting, a background tab whose
-      // browser holds its timers) still scrolls there once it is back; a page loaded later doesn't
-      // (see the runtime)
-      appendEvent(project.eventsFile, { page: id, type: SCROLL, data: { to } }, 'cli')
-      return { tabs: tabsOn(id) }
-    },
+    append: body => api.append(body),
+    scroll: (id, to) => api.scroll(id, to),
     async created(id) {
       const { pages: renderer } = await config()
       const { title } = questionsOf(renderer, id, path.join(project.pagesDir, `${id}.md`))
@@ -375,10 +299,10 @@ export function createServer(
       return { tabs: liveChanges.tabsNotOn(id) }
     },
     ping: body => ping(body),
-    forms: (action, body, by) => formWrite(action, body, by),
-    handled: (body, by) => handledWrite(body, by),
-    writePage: (body, by) => pageWrite(body, by),
-    move: (body, by) => moveWrite(body, by),
+    forms: (action, body, by) => api.formWrite(action, body, by),
+    handled: (body, by) => api.handledWrite(body, by),
+    writePage: (body, by) => api.pageWrite(body, by),
+    move: (body, by) => api.moveWrite(body, by),
     base,
     hold(end) {
       streams.add(end)
@@ -535,7 +459,7 @@ export function createServer(
     site,
     listenersFor: page => listenersFor(page),
   })
-  const { context, render, questionsOf, snapshot, attention, status, withStatus } = rendering
+  const { context, render, questionsOf, attention, status, withStatus } = rendering
 
   // ---- chat messages, rendered once (server/messages.ts) ------------------------------------------
   const messages = createMessages(ctx, { context, files: () => watching.files(), filter: () => watching.filter() })
@@ -550,202 +474,18 @@ export function createServer(
     // its documents are listed under the board, as under the list it had (render.ts)
     files: false,
   })
-  /** The status of the pages below `only`, and their chats with messages (src/conversations.ts), from one snapshot. */
-  const conversations = async (only: string | null) => {
-    const source = await stateSource(only)
-    return { statuses: source.statuses, chats: conversationsOf(source) }
-  }
-
-  // ---- the API onto the project's state (state.ts) ----------------------------------------------
-
-  /** The pages below `only` (a page and those below it), as listed. */
-  const listed = (only: string | null) =>
-    pagesIn(project.pagesDir).filter(p => !only || p.id === only || p.id.startsWith(only + '/'))
-
-  /** What the API's lists are made from, for the pages below `only`. */
-  async function stateSource(only: string | null): Promise<StateSource> {
-    const pages = listed(only)
-    const statuses = (await snapshot(pages)).pages
-    const { pages: renderer } = await config()
-    const kept = (id: string) => {
-      const p = pages.find(x => x.id === id)
-      return p ? questionsOf(renderer, p.id, p.file) : null
-    }
-    return {
-      base,
-      statuses,
-      events: readEvents(project.eventsFile),
-      details: id => kept(id)?.details ?? [],
-      times: id => {
-        const p = pages.find(x => x.id === id)
-        const born = kept(id)?.born
-        return p ? { born: born ?? p.mtime, modified: p.mtime } : null
-      },
-      listeners: listenersFor(null),
-    }
-  }
-
-  /** This project, as GET /api/wp/projects lists it. */
-  const projectInfo = (): ProjectInfo => ({
-    base,
-    name: projectName(),
-    label: label ?? projectName(),
-    dir: project.dir,
-    entry: entry ?? null,
+  // ---- the API onto the project's state (server/project-api.ts) ----------------------------------
+  const api = createProjectApi(ctx, {
+    entry,
+    label,
+    rendering,
+    pagesIn,
+    listenersFor: page => listenersFor(page),
+    moveListeners: (from, to) => registry.move(from, to),
+    pluginHooks: () => pluginHooks(),
+    tabsOn: id => tabsOn(id),
   })
-
-  const listOf = (q: Record<string, string>, key: string) => (q[key] ? q[key].split(',').filter(Boolean) : [])
-
-  async function readList(what: ApiList, q: Record<string, string>): Promise<unknown[]> {
-    if (what === 'projects') return [projectInfo()]
-    const only = q.page || null
-    if (what === 'subscriptions' || what === 'agents') {
-      const events = readEvents(project.eventsFile)
-      const under = (page: string) => !only || page === '' || page === only || page.startsWith(only + '/') || only.startsWith(page + '/')
-      if (what === 'subscriptions')
-        return subscriptionsOf({ base, events }).filter(x => under(x.page) && (!q.agent || x.agent === q.agent))
-      return agentsOf({ base, events, listeners: listenersFor(null) })
-    }
-    const source = await stateSource(only)
-    if (what === 'pages') return pagesOf(source)
-    if (what === 'chats') return chatsOf(source).filter(c => !q.chat || c.chat === q.chat)
-    const states = listOf(q, 'state')
-    const names = listOf(q, 'name')
-    return formsOf(source).filter(f => (!states.length || states.includes(f.state)) && (!names.length || names.includes(f.name)))
-  }
-
-  function stream(asked: EventQuery, send: (event: LiveEvent) => void): () => void {
-    const { events, end } = readLog(project.eventsFile)
-    // on the page as it is now, and on along with it when it moves while it streams
-    let q = asked.page ? { ...asked, page: nowId(asked.page, events) } : asked
-    if (q.since) for (const e of after(events, q.since)) if (matchesQuery(e, q)) send(live(e, base))
-    return follow(project.eventsFile, end, e => {
-      if (e.type === MOVED && q.page) q = { ...q, page: afterMove(e, q.page) }
-      if (matchesQuery(e, q)) send(live(e, base))
-    })
-  }
-
-  /**
-   * The page an id names now (moves.ts, currentId): the page at `id`, else the page that moved
-   * away from it, wherever it went. A repository file's id and the server's own are as given.
-   */
-  function nowId(id: string, events: WpEvent[] = readEvents(project.eventsFile)): string {
-    if (isRepoId(id) || id.startsWith('_/')) return id
-    return currentId(events, id, x => fs.existsSync(path.join(project.pagesDir, `${x}.md`)))
-  }
-
-  /**
-   * Where the address of a page that moved away points, while no page is there: the page's new
-   * address. Null for any other.
-   */
-  function movedAddress(id: string): string | null {
-    if (isRepoId(id) || id.startsWith('_/')) return null
-    const to = movedTo(readEvents(project.eventsFile), id)
-    if (!to || !fs.existsSync(path.join(project.pagesDir, `${to}.md`))) return null
-    return pageUrl(base, to)
-  }
-
-  // ---- the API's writes (core.ts): each needs the project's token, checked before it runs; `by` is
-  // who writes (the body's `agent`)
-
-  /** POST /api/wp/move: { from, to, agent? } → { from, to, event, follows }. The page's listeners go along. */
-  function moveWrite(body: Record<string, unknown>, by: string | null) {
-    const { from, to } = body
-    if (typeof from !== 'string' || typeof to !== 'string') throw failure('from and to: the page and the id it moves to', 400)
-    let moved: ReturnType<typeof movePage>
-    try {
-      moved = movePage(project, from, to, by)
-    } catch (err) {
-      throw failure((err as Error).message, 409)
-    }
-    registry.move(from, to)
-    return moved
-  }
-
-  /** The names of forms in a body: `forms`, a list of names. */
-  const formsIn_ = (b: Record<string, unknown>): string[] | null =>
-    Array.isArray(b.forms) && b.forms.every(f => typeof f === 'string') ? (b.forms as string[]) : null
-
-  /** POST /api/wp/forms/<hold|release|settle>: { page, forms, reason?, all?, agent? } */
-  async function formWrite(action: 'hold' | 'release' | 'settle', body: Record<string, unknown>, by: string | null) {
-    if (typeof body.page !== 'string') throw failure('page: the page the forms are on', 400)
-    const p = (await status(body.page)).find(x => x.page === body.page)
-    if (!p) throw failure(`no page ${body.page}`, 404)
-    const forms = formsIn_(body)
-    try {
-      if (action === 'settle') {
-        if (!forms && body.all !== true) throw failure('forms: the names to settle, or all: true', 400)
-        const { event, forms: settled, skipped } = settleForms(project.eventsFile, p, forms ?? 'all', by)
-        return { event, forms: settled, skipped }
-      }
-      if (!forms) throw failure('forms: a list of form names', 400)
-      if (action === 'hold') {
-        if (typeof body.reason !== 'string') throw failure('reason: why they are held', 400)
-        return { event: holdForms(project.eventsFile, p, forms, body.reason, by) }
-      }
-      return { event: releaseForms(project.eventsFile, p, forms, by) }
-    } catch (err) {
-      if (err instanceof FormStateError) throw failure(err.message, err.status)
-      throw err
-    }
-  }
-
-  /** POST /api/wp/handled: { ids, agent? } → { handled, already } */
-  function handledWrite(body: Record<string, unknown>, by: string | null) {
-    const ids = body.ids
-    if (!Array.isArray(ids) || !ids.every(i => typeof i === 'string')) throw failure('ids: a list of event ids', 400)
-    const events = readEvents(project.eventsFile)
-    const done = handledIds(events)
-    const missing = ids.filter(id => !events.some(e => e.id === id))
-    if (missing.length) throw failure(`no event ${missing.join(', ')} in the log`, 404)
-    const handled = ids.filter(id => !done.has(id)).map(id => handleEvent(project.eventsFile, events.find(e => e.id === id)!, by))
-    return { handled, already: ids.filter(id => done.has(id)) }
-  }
-
-  /** POST /api/wp/page: { page, markdown, agent? } → { page, file, url, created }. A page made is its writer's (subscribed). */
-  function pageWrite(body: Record<string, unknown>, by: string | null) {
-    const { page: id, markdown } = body
-    if (typeof markdown !== 'string') throw failure('markdown: the page as text', 400)
-    const name = typeof id === 'string' ? id.replace(/\.md$/, '').replace(/^\/+|\/+$/g, '') : ''
-    const file = name && !name.split('/').some(part => !part || part === '.' || part === '..' || part === '-' || part === '_')
-      ? inside(project.pagesDir, `${name}.md`, project.dir)
-      : null
-    if (!file) throw failure('page: a page name like plan or task/plan', 400)
-    const created = !fs.existsSync(file)
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, markdown)
-    if (created && by && !subscriptions(readEvents(project.eventsFile)).some(e => e.page === name && e.by === by))
-      appendEvent(project.eventsFile, { page: name, type: SUBSCRIBE, data: { own: true } }, 'cli', by)
-    return { page: name, file, url: pageUrl(base, name), created }
-  }
-
-  /** How to write pages here, as markdown: the pages' own docs, then each plugin's. */
-  async function docs() {
-    const { pages, errors } = await config()
-    // what each plugin declares: its routes (for an agent that wants to call them) and commands
-    const plugins = await Promise.all(
-      (await pluginHooks()).map(async h => ({
-        name: h.name,
-        error: h.error?.message ?? null,
-        docs: h.plugin.docs ? await h.plugin.docs() : null,
-        // the blocks it brings, and whether any is on the menu: `workpad docs <block>` finds it by them
-        blocks: Object.keys(h.plugin.blocks ?? {}),
-        menu: Object.values(h.plugin.blocks ?? {}).some(b => b?.menu),
-        routes: describeRoutes(h.table),
-        commands: pluginCommands(h.plugin).map(c => ({
-          name: c.name,
-          usage: usage(c.command),
-          description: c.command.description,
-        })),
-        events: Object.entries(h.plugin.events ?? {}).map(([type, spec]) => ({
-          type,
-          handOut: !!spec?.handOut,
-          description: spec?.description ?? '',
-        })),
-      })),
-    )
-    return { errors: errors.map(e => (e as Error).message), pages: pages?.docs(context()) ?? null, plugins }
-  }
+  const { conversations, readList, stream, nowId, movedAddress, docs } = api
 
   /**
    * What the browser runs and how it looks, as two stamps: one over its code (the runtime, the page's
@@ -928,18 +668,6 @@ export function createServer(
   }
 
   // ---- live changes and file watching (server/live.ts, server/watching.ts) ------------------------
-
-  /**
-   * what the browser appended lately, by id: a send it retries is answered with what it got. From
-   * the log at the start, so a retry that comes after a restart (the first try got in, its answer
-   * didn't get out) is no second answer either.
-   */
-  const appended = new Map<string, WpEvent>(
-    readEvents(project.eventsFile)
-      .filter(e => !e.from)
-      .slice(-APPENDED_KEPT)
-      .map(e => [e.id, e]),
-  )
 
   // who listens shows on this project's pages, and, under a shared server, on the others' (onChange)
   registry.onChange(() => {
