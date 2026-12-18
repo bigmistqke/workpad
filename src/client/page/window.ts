@@ -1,25 +1,18 @@
 // A window (src/pages/window.ts: the iframe block, `:::window`, any block that draws one) filling the
 // browser window, and back: its header's button, or Esc. Which one is kept across the page's
-// updates, which can write the block anew: by its place among the page's windows.
+// updates by its place among the page's windows.
 //
-// An open form's window (plugins/form) and a chat's (plugins/chat) fold to their bar. The bar is the
-// summary of a <details> (.wp-fold): a chat's window is one, a form's holds one around its bar and
-// its question, its chat after it. The browser folds what the details holds, opens it for
-// Find-in-page and a link's #fragment into it, and makes the bar a control the keyboard reaches. The
-// chevron in front of the title, or a click on the bar's empty part or its title, folds it and
-// unfolds it; a parked form (marked data-wp-parked by the core) starts folded. The bar's other
-// controls keep their own meaning, and so does a bar that has one already: a docked chat's, which
-// shows whole in the dock (plugins/dock), and a chat opened under a finished question (waiting.ts folds
-// it back). A decided
-// question (marked data-wp-decided) folds its own way, to its card (waiting.ts), and is not folded
-// here; which decided question the reader unfolded is kept here too, with the others (`decidedOpen`).
-// Folding only hides: a folded open form still waits for its answer, and a folded chat still counts
-// its unread messages in its bar. Which are folded is the reader's, kept in the page's address (`?fold=`)
-// by window (`form:<name>`, `chat:<name>`, `decided:<name>`), across reloads and the page's updates: a
-// click on the bar is taken from the browser and kept here, and a fold the browser opened itself
-// (Find-in-page, a #fragment, scroll.ts opening the details around where it goes) is kept as the
-// reader's unfold. Going to a window (☰, the bar's pills, a link) unfolds it and what holds it
-// (`unfoldTo`).
+// An open form's window (plugins/form) and a chat's (plugins/chat) fold to their bar, the summary of
+// a <details> (.wp-fold): the browser folds what it holds and opens it for Find-in-page and a link's
+// #fragment. The chevron, the bar's empty part or its title folds and unfolds it; a parked form
+// (data-wp-parked) starts folded. The bar's other controls keep their meaning, as does a bar with a
+// fold already: a docked chat's (plugins/dock), a chat opened under a finished question (waiting.ts
+// folds it back). A decided question (data-wp-decided) folds to its card (waiting.ts) instead, but
+// which one the reader unfolded is kept here (`decidedOpen`).
+// Folding only hides: a folded open form still waits, a folded chat still counts its unread messages.
+// What is folded is the reader's, kept in the address (`?fold=`) by window (`form:<name>`,
+// `chat:<name>`, `decided:<name>`); a fold the browser opened itself counts as the reader's unfold.
+// Going to a window (☰, the pills, a link) unfolds it and what holds it (`unfoldTo`).
 import type { Api } from '../../define.ts'
 import { setAttr } from '../dom'
 import { setView, viewList } from '../url'

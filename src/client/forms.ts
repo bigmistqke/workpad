@@ -10,17 +10,11 @@
 //   re-renders and reloads;
 // - puts the last answer back into the form, and its button in `data-wp-sent`;
 // - marks where the form stands, from the log and the listeners, with one of these attributes:
-//     data-wp-open      no answer yet, or the agent asks again (a listen asks for it by name after
-//                       its answer was handled)
-//     data-wp-pending   answered, but no agent has received the answer yet
-//     data-wp-received  an agent received the answer, and hasn't handled it yet
-//     data-wp-handled   the agent handled its latest answer; data-wp-outcome quotes it in one line
-//     data-wp-held      an agent put it on hold (`workpad hold`): the attribute is the reason,
-//                       said on the form too (`.wp-form-held`), as it doesn't wait for the reader now
-//     data-wp-settled   answered elsewhere (`workpad settle`); settled by a chat message
-//                       (`workpad append --settles`), it links to it at its top (`.wp-form-settled`)
-//     data-wp-parked    written parked (the form marked `data-parked`) and not answered: an idea
-//                       set aside, which waits for no one
+//     data-wp-open / -pending / -received / -handled / -held / -settled / -parked: the question's
+//     state, as in status.ts. -handled has data-wp-outcome quoting the answer in one line; -held
+//     holds the reason (also on the form: `.wp-form-held`); a form settled by a chat message
+//     (`workpad append --settles`) links to it at its top (`.wp-form-settled`); -parked is written
+//     (`data-parked`) and unanswered: an idea set aside
 // and, for a few seconds after a send went through, `data-wp-just-sent`, to confirm it
 //
 // How that looks is the page's: it styles the attributes, and can follow `api.forms.on`. A form

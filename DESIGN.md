@@ -2239,6 +2239,12 @@ module in `dist/` sits at another depth than its source.
   new ones only for what is new. Rebuilt on every update, an element held by
   a screen reader's place, the focus, the page's place (`place.ts`) or a test
   is a stale one, no longer in the page.
+- **Short comments, short changelog.** A comment is one line where one line
+  says it: what the code can't, such as why, a limit or a name's meaning,
+  not what it does. A longer one earns its length with what a reader would
+  otherwise get wrong, and says each thing once: a state or a rule is
+  defined in one place and pointed to from the others. A `CHANGELOG.md`
+  entry is one line per change, for the people who use workpad.
 - **A browser test reads the page with `becomes`.** After anything happened
   (an action, a command, a message), the page may still be changing: a
   render comes a round trip later, a frame loads again, an element is

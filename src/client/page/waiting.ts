@@ -1,18 +1,17 @@
-// How the page shows what waits for the reader: its open questions and the agent's messages they
-// haven't read (status.ts). The core marks each named form with where it stands (open, pending, received,
-// handled, settled; see `api.forms.on`); the page styles those marks (base.css), folds a finished
-// form's window to its question, its answer and a bar for each of its chats, counts them in the tab title, and puts two pills in the page's bar
-// at the bottom right (cycle.ts, bar.ts), as the overview's rows show them: a box with a tick and how many forms wait for an
-// answer ("open questions"), and a speech bubble and how many messages are unread, each going from
-// one to the next (shift-click: the one before) and saying where the reader is among them ("2/5");
-// the second has a ✕ that puts it away until another message comes. A message is found on the page by its
-// element (`data-wp-message`), or, when it isn't shown, by the element that holds it
-// (`data-wp-holds`: a comment's badge), which is sent `wp-reveal` to show it. The overview's pills and
-// the header's menu link the first one's own anchor (`#form:<name>`, `#message:<id>`), so arriving
-// is any link's (scroll.ts), and nothing takes the focus. Where an
-// answer went is said beside it (api.delivery: forms.ts, the chat, the comments); one no agent
-// received for long (late) is counted in a third pill, a clock in the warning colour ("not
-// received"), which goes to each: an element marked `data-wp-delivery="late"`.
+// How the page shows what waits for the reader: open questions and unread agent messages (status.ts).
+// The core marks each named form with where it stands (see `api.forms.on`); the page styles the marks
+// (base.css), folds a finished form's window to its question, answer and a bar per chat, counts them
+// in the tab title, and puts pills in the page's bar at the bottom right (cycle.ts, bar.ts), as the
+// overview's rows do: a tick and how many forms wait for an answer, and a speech bubble and how many
+// messages are unread. Each steps from one to the next (shift-click: back) and says where the reader
+// is ("2/5"); the second has a ✕ that puts it away until another message comes.
+// A message is found by its element (`data-wp-message`), or, when not shown, by the element holding
+// it (`data-wp-holds`: a comment's badge), which is sent `wp-reveal`. The overview's pills and the
+// header's menu link the first one's anchor (`#form:<name>`, `#message:<id>`), so arriving is any
+// link's (scroll.ts) and nothing takes the focus.
+// Where an answer went is said beside it (api.delivery); one no agent received for long (late) is
+// counted in a third pill, a clock in the warning colour, which goes to each
+// `data-wp-delivery="late"` element.
 import type { Api, FormState, FormStatus, WpEvent } from '../../define.ts'
 import { CHAT_ICON, FOLD_ICON, LATE_ICON, QUESTION_ICON } from '../../icons.ts'
 import { fromReader, isQuestionName, isVersion, settleOf } from '../../status.ts'

@@ -27,18 +27,17 @@ export function applyBoard(view: View = (document.documentElement.dataset.wpBoar
 }
 
 // ---- search and the filters --------------------------------------------------------------------
-// A query narrows every layout to what matches every word of it: a page by its title, its labels
-// and its project, a file by its title and name, a project by its name (then all of it stays).
-// `in:<path>` typed in the search (and a space or Enter), the address's `?in=`, narrows them to
-// what is in the projects at that path or under it (by whole folders: `rg/jobs` has `/rg/jobs/x`,
-// not `/rg/jobsx`), as the server sends a reader there from a path that holds projects
-// (src/hub.ts); any path is taken, in use or not. It shows in the search as a token, its × taking
-// it off, as Backspace in the empty field does. Another machine's path (an ssh entry's) has its
-// entry and a colon before it, as ssh and `-C` write a host's: `in:mini:rg/jobs`, so a local
-// `mini/rg/jobs` is never taken for it. Labels ▾ and Entries ▾ narrow them to what they pick (see
-// below), together: a page shows when both its entry and one of its labels are picked. Columns
-// left empty go; folds with a match open while it lasts. The query is the address's `?q=`, and
-// these live here, not in what a live update writes again, so they are applied again after each.
+// A query narrows every layout to what matches every word of it: a page by its title, labels and
+// project, a file by its title and name, a project by its name (then all of it stays).
+// `in:<path>` (typed in the search, then a space or Enter; the address's `?in=`) narrows to the
+// projects at that path or under it, by whole folders (`rg/jobs` has `/rg/jobs/x`, not `/rg/jobsx`),
+// as the server sends a reader there from a path that holds projects (src/hub.ts); any path is taken.
+// It shows as a token, its × (or Backspace in the empty field) taking it off. Another machine's path
+// has its entry and a colon before it, as ssh and `-C` write a host's (`in:mini:rg/jobs`), so a local
+// `mini/rg/jobs` is never taken for it. Labels ▾ and Entries ▾ narrow together: a page shows when
+// both its entry and one of its labels are picked. Emptied columns go; folds with a match open while
+// it lasts. The query is the address's `?q=`; these live here, not in what a live update writes, so
+// they are applied again after each.
 
 let query = new URLSearchParams(location.search).get('q') ?? ''
 const slashless = (path: string) => path.replace(/^\/+|\/+$/g, '')

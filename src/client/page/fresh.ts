@@ -405,18 +405,16 @@ export function trackInitial(main: HTMLElement, api: Api) {
 }
 
 // ---- items --------------------------------------------------------------------------------------
-// A list is often one block (the overview's pages, a long list on a page, a grid of cards): one item
-// new in it would mark the whole of it. Items are a list's items, and the children of an element the
-// server marks `data-wp-items` (a grid's cards, the overview's columns); they nest: a card is an item,
-// the list in it holds items of its own. Each block and each item is judged by its own content: what
-// it shows outside the items in it (its skeleton). In a block that changed, the items whose own
-// content was not on the page before are what is new, and only they are marked, the outermost: a new
+// A list is often one block (the overview's pages, a long list, a grid of cards): one new item would
+// mark all of it. So items are a list's items and the children of an element the server marks
+// `data-wp-items` (a grid's cards, the overview's columns); they nest. Each block and item is judged
+// by its own content, what it shows outside its items (its skeleton). In a changed block, the items
+// whose own content was not on the page before are new, and only the outermost are marked: a new
 // card, not also each of its items. The block itself is marked when its own content is new and it
-// holds nothing that was there before (a new list; a new grid, which shows nothing itself, has its
-// cards marked), or when none of its items is new and something outside them changed. Content is
-// what the reader sees of it (shown), not what names it nor its times. Items that only moved (sorted again, from one of its lists to another: a
-// card going from one column of the overview to the next) or went are nothing new to show, and
-// neither is an item that holds them: marking it for them marked what the reader had seen.
+// holds nothing from before (a new list; a new grid shows nothing itself, so its cards are marked),
+// or when no item is new and something outside them changed. Content is what the reader sees, not
+// what names it nor its times. Items that only moved (sorted again, to another column) or went are
+// nothing new, and neither is an item holding them: marking it would mark what the reader had seen.
 
 const ITEMS = 'li, [data-wp-items] > *'
 

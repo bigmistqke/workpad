@@ -18,18 +18,16 @@
 //             the reader's REOPEN, or an answer, opens it again
 //
 // An answer (any event of the reader's an agent is handed) is received once a wait or watch printed
-// it, or the agent said it has it (`workpad:received`), so no other one takes it too; it is
-// handled once the agent is done with it: it said so (`workpad handled`, a `workpad:handled`
-// naming it), or replied to it, after it:
-// an event of the agent's whose `replyTo` is the answer or the answer's own `replyTo` (a reply in
-// the same thread), or whose `chat` is the answer's chat or, for a form's answer, the form's name.
-// A reply by its chat handles only the answers that same agent (its `by` or its `session`) had
-// received before it: one the reader sent while the agent was writing, which it never saw, is
-// still handed out (a chat message names no message it answers, so the receipt is the only sign
-// of what its writer saw). One the agent read some other way, without a receipt, comes once more.
-// A received answer not handled is handed out again by the next wait on its page.
-// Whether an agent listens is told apart where it helps when something goes wrong: the toast after
-// a submit, and `workpad status` (`unheard`: open, and no wait or watch takes it).
+// it or the agent said so (`workpad:received`), so no other agent takes it too; it is handled once
+// the agent is done with it: it said so (`workpad handled`, a `workpad:handled`), or replied after
+// it, with an event whose `replyTo` is the answer or the answer's own `replyTo`, or whose `chat` is
+// the answer's chat (for a form's answer, the form's name).
+// A reply by its chat handles only the answers that same agent (its `by` or `session`) had received
+// before it: one the reader sent while the agent wrote is still handed out (a chat message names no
+// message it answers, so the receipt is the only sign of what its writer saw). One read without a
+// receipt comes once more. A received answer not handled is handed out again by the next wait.
+// Whether an agent listens shows where it helps: the toast after a submit, and `workpad status`
+// (`unheard`: open, and no wait or watch takes it).
 //
 // A message is an agent's event of a type a plugin declares `forReader` (a reply in a comment
 // thread, a chat message). It is unread until the reader's `seen` flag names it (a `workpad:flag`
