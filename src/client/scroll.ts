@@ -1,5 +1,5 @@
 /**
- * Scrolls the page to the place an agent showed with `workpad scroll`.
+ * Goes to places on the page (`workpad scroll`, links, jumps), through every box that scrolls them.
  *
  * An agent shows the reader a place on the page (`workpad scroll <page> <where>`): the live
  * channel says where, and the page goes there. `where` is, in this order: a heading whose text it
@@ -10,9 +10,9 @@
  * A link does the same with its hash: `<page>#<id>` opens the page at the element with that id
  * (src/anchors.ts: a heading by its slug, `#form:logger`, `#chat:notes`, `#tab:intro`,
  * `#details:…`, `#message:<id>`; in a slot beside the content, a comment's thread `#comment:<id>`),
- * and what hides it shows it (`reveal`). What a plugin hides is
+ * and what hides it shows it (`unhide`). What a plugin hides is
  * hidden until found (`hidden="until-found"`) where it can be: the browser itself shows it for
- * Find-in-page and a #fragment, and `reveal` the same way, both telling its owner by `beforematch`.
+ * Find-in-page and a #fragment, and `unhide` the same way, both telling its owner by `beforematch`.
  * The rest is told by `wp-reveal`: a closed details (a window folded to its bar is one:
  * page/window.ts), a finished question's chat (page/waiting.ts). What is in the top layer (an open
  * popover: the docked chat, plugins/dock) is drawn whatever hides its place: only what hides it
@@ -20,7 +20,7 @@
  * after the page (a chat's messages) is waited for a moment. Ids starting `wp-` are the page's own and left alone.
  */
 
-import { ofPage, untilFound } from './dom'
+import { ofPage, untilFound } from './dom.ts'
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
 
@@ -125,7 +125,7 @@ export function scrollToTarget(root: ParentNode, where: string): boolean {
  * open popover (the docked chat, plugins/dock), only what is inside it: what hides its place outside
  * doesn't hide it, and stays as it is.
  */
-export function reveal(target: HTMLElement): HTMLElement {
+export function unhide(target: HTMLElement): HTMLElement {
   const top = target.closest<HTMLElement>(':popover-open')
   const hiding: HTMLElement[] = []
   for (let el: HTMLElement | null = target; el && el !== top?.parentElement; el = el.parentElement)
@@ -155,15 +155,16 @@ function toFound(found: HTMLElement | null, again?: () => HTMLElement | null): b
 
 /**
  * The one way to go to a place on the page: a link, `workpad scroll`, the bar's pills, the outline,
- * the page's toasts and the plugins' (`api.jumpTo`). What hides `el` shows it (`reveal`, and a
- * <details> around it opens: a summary's own stays as it is); it is brought to the top of the view (a chat window
- * that fits: to its middle) and lit up a moment. Its start is what is read first: just below the
- * header and the titles of the open details around it, which stick. The browser scrolls it into
- * view first (a box around it that scrolls, a code block's, included); the page is then set below
- * the header. At once, not animated: the reader asked to be there.
+ * the page's toasts and the plugins' (`api.jumpTo`). What hides `el` shows it (`unhide`, and a
+ * <details> around it opens: a summary's own stays as it is); it is brought to the top of the view
+ * in every box around it that scrolls, the page last (`reveal`; a chat window that fits: to its
+ * middle), and lit up a moment. Its start is what is read first: just below what sticks over it (the
+ * header, the titles of the open details around it, a window's bar). In an open popover (the docked
+ * chat) only what scrolls in it moves, the page left still. At once, not animated: the reader asked
+ * to be there.
  */
 export function jumpTo(el: HTMLElement) {
-  const target = reveal(el)
+  const target = unhide(el)
   // in an open popover (the docked chat): the details inside it only
   const lifted = target.closest<HTMLElement>(':popover-open')
   for (
@@ -172,90 +173,242 @@ export function jumpTo(el: HTMLElement) {
     d = d.parentElement?.closest('details')
   )
     d.open = true
-  // in an open popover: it is where it is, above the page; what scrolls in it (a docked chat's
-  // messages) brings the target to its top, the page left still
-  if (lifted) {
-    for (let box = target.parentElement; box && lifted.contains(box); box = box.parentElement)
-      if (box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY)) {
-        box.scrollTop += target.getBoundingClientRect().top - box.getBoundingClientRect().top - 8
-        break
-      }
-    return flash(target)
-  }
-  target.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
-  let offset = (document.querySelector<HTMLElement>('.wp-nav')?.getBoundingClientRect().height ?? 0) + 12
-  // a window's bar (the summary of its fold, page/window.ts) is not such a title
-  for (let d = target.parentElement?.closest('details:not(.wp-fold)'); d; d = d.parentElement?.closest('details:not(.wp-fold)')) {
-    const summary = d.querySelector<HTMLElement>(':scope > summary')
-    if (summary && summary !== target) offset += summary.getBoundingClientRect().height
-  }
-  // where its start is just below the header: never further down than that, so what was asked for
-  // starts in view
-  const atTop = scrollY + target.getBoundingClientRect().top - offset
   // a chat window (or a message in one): its middle in the view's, so the page around it, the
   // context it talks about, shows too. A link to a chat (`#chat:notes`) names the block around its
   // window (a page's chat block, a form's chat island)
-  const win =
-    target.closest<HTMLElement>('.wp-chat-window') ??
-    (target.id.startsWith('chat:') ? target.querySelector<HTMLElement>('.wp-chat-window') : null)
-  let top = atTop
-  if (win) {
-    const bar = win.querySelector<HTMLElement>(':scope > .wp-window-bar')
-    const whole = !win.contains(target) || target === win || !!bar?.contains(target)
-    const room = innerHeight - offset - (document.querySelector<HTMLElement>('#wp-bar')?.getBoundingClientRect().height ?? 0)
-    const box = win.getBoundingClientRect()
-    if (box.height <= room) top = Math.min(atTop, scrollY + box.top - offset - (room - box.height) / 2)
-    // one taller than the view (a chat of height=auto, the page scrolling its messages): a message in
-    // it, its start at the top, below the chat's bar, which sticks there too
-    else if (!whole) top = atTop - (bar?.getBoundingClientRect().height ?? 0)
-    // the chat itself: its end, the newest messages and the box to write in, at the view's bottom,
-    // above the bar
-    else top = scrollY + endOff(win)
-    // and its end kept in view while its messages are still being drawn
-    if (whole) keepEnd(target)
+  const win = lifted
+    ? null
+    : (target.closest<HTMLElement>('.wp-chat-window') ??
+      (target.id.startsWith('chat:') ? target.querySelector<HTMLElement>('.wp-chat-window') : null))
+  if (!win) {
+    reveal(target, { align: 'start', margin: lifted ? 8 : 12 })
+    return flash(target)
   }
-  scrollTo({ top: Math.max(0, top), behavior: 'instant' })
+  const bar = win.querySelector<HTMLElement>(':scope > .wp-window-bar')
+  if (win.contains(target) && target !== win && !bar?.contains(target)) {
+    // a message in it: at the top of what scrolls it (its messages, or the page below the chat's
+    // bar, which sticks), then the window in the middle where it fits
+    reveal(target, { align: 'start', margin: 12 })
+    reveal(win, { align: ({ fits }) => (fits ? 'center' : 'nearest'), margin: 12 })
+    return flash(target)
+  }
+  // the chat itself: in the middle where it fits, else its end, the newest messages and the box to
+  // write in, at the view's bottom, above the bar; and kept so while its messages are still being
+  // drawn (they come after its window, which may be drawn again)
+  const id = target.id
+  reveal(
+    () =>
+      (document.getElementById(id) ?? target).querySelector<HTMLElement>('.wp-chat-window') ??
+      target.closest<HTMLElement>('.wp-chat-window'),
+    { align: ({ fits }) => (fits ? 'center' : 'end'), margin: 12, follow: true },
+  )
   flash(target)
 }
 
-/** How far below the view's bottom (above the bar) a chat's end is. */
-function endOff(win: HTMLElement) {
-  const bar = document.querySelector<HTMLElement>('#wp-bar')?.getBoundingClientRect()
-  const clear = bar && bar.height ? innerHeight - bar.top + 8 : 0
-  return win.getBoundingClientRect().bottom - innerHeight + clear
+/** Where an element lands in the view of a box that scrolls it. */
+export type Align = 'start' | 'center' | 'end' | 'nearest'
+
+/** A stretch of the screen, top to bottom, in px from the top of the view. */
+export interface Span {
+  top: number
+  bottom: number
+}
+
+/** A box that scrolls, as `reveal` walks it: plain, so the walk can be tried without a page. */
+export interface RevealBox {
+  /** Where its view is on the screen. */
+  view(): Span
+  /** How much of its view's top and bottom is covered for the element (what sticks there). */
+  covered(): Span
+  /** Scrolled down by `by` px (up if less than 0); how far it went, for it stops at its ends. */
+  scrollBy(by: number): number
+}
+
+export interface RevealOptions {
+  /** Where it lands in each box's view (default `start`); per box, by whether it fits in what that
+   *  box shows and how deep the box is (0: the innermost that scrolls). */
+  align?: Align | ((box: { fits: boolean; depth: number }) => Align)
+  /** Room kept between it and what covers a box's edge, in px (default 8). */
+  margin?: number
+  /** Boxes that clip without a scrollbar (`overflow: hidden`, which code can scroll: a chat's
+   *  glimpse box) scroll too. */
+  hidden?: boolean
+  /** Kept in place while what is around it still grows or loads: until the reader scrolls (the
+   *  wheel, a touch, a key, a click) or this many ms (`true`: LATE) have gone. */
+  follow?: boolean | number
+}
+
+/** How far a box scrolls to bring `el` where `align` says in `area`, what it shows uncovered. */
+export function alignBy(area: Span, el: Span, align: Align): number {
+  const start = el.top - area.top
+  const end = el.bottom - area.bottom
+  if (align === 'start') return start
+  if (align === 'end') return end
+  if (align === 'center') return (start + end) / 2
+  // nearest: as the browser's scrollIntoView. In it, nothing; over both edges, nothing either; else
+  // to the edge it is over, or the other where it is taller than the view
+  const taller = el.bottom - el.top > area.bottom - area.top
+  if (start >= 0 && end <= 0) return 0
+  if (start < 0 && end > 0) return 0
+  if (start < 0) return taller ? end : start
+  return taller ? start : end
 }
 
 /**
- * A chat gone to whole keeps its end at the view's bottom while it is drawn (its messages come
- * after its window, which may be drawn again): the page keeps the reader's place by what is in the
- * middle of the view (page/place.ts), which here is an older message, and the end would go down
- * with every message drawn above it. For as long as a link waits for what it names, or until the
- * reader scrolls or types.
+ * The walk itself: each box from the element outwards, scrolled to bring it where `align` says in
+ * what the box shows uncovered; the next one out then brings what that box shows of it into its own
+ * view (with what covers the box's edge above and below it, so a sticky head stays with it).
  */
-function keepEnd(block: HTMLElement) {
-  const id = block.id
-  const win = () =>
-    (document.getElementById(id) ?? block).querySelector<HTMLElement>('.wp-chat-window') ??
-    block.closest<HTMLElement>('.wp-chat-window')
-  const align = () => {
-    const w = win()
-    if (!w) return
-    const off = endOff(w)
-    // below the view: up to its bottom; a chat still smaller than the view stays where it was put
-    if (off >= 1) scrollBy({ top: off, behavior: 'instant' })
+export function revealIn(
+  boxes: RevealBox[],
+  el: Span,
+  align: (box: { fits: boolean; depth: number }) => Align,
+  margin = 8,
+) {
+  let span = el
+  boxes.forEach((box, depth) => {
+    const view = box.view()
+    const covered = box.covered()
+    const area = { top: view.top + covered.top + margin, bottom: view.bottom - covered.bottom - margin }
+    const fits = span.bottom - span.top <= area.bottom - area.top
+    const moved = box.scrollBy(alignBy(area, span, align({ fits, depth })))
+    span = {
+      top: Math.max(view.top, span.top - moved - covered.top - margin),
+      bottom: Math.min(view.bottom, span.bottom - moved + covered.bottom + margin),
+    }
+  })
+}
+
+/**
+ * Bring `el` into view in every box around it that scrolls, from the innermost out to the page: a
+ * box scrolls when its `overflow-y` is `auto` or `scroll` (`hidden` too, asked: `options.hidden`)
+ * and it has more than it shows. In each it lands where `align` says, below what sticks to the
+ * box's top (a details' title, a window's bar, the page's header) and above what sticks to its
+ * bottom (the page's bar). A box in the top layer or fixed (an open popover, a modal) is where it
+ * is whatever the page does: the walk ends there, the page left still. At once, never animated.
+ * `el` may be a function, asked again on each pass of `follow`, for one drawn again. Returns what
+ * stops the following.
+ */
+export function reveal(el: HTMLElement | (() => HTMLElement | null), options: RevealOptions = {}): () => void {
+  const find = typeof el === 'function' ? el : () => el
+  const { align = 'start', margin = 8, hidden = false, follow = false } = options
+  const alignFor = typeof align === 'function' ? align : () => align
+  let seen: Element | null = null
+  const watch = follow ? new ResizeObserver(() => pass()) : null
+  const pass = () => {
+    const target = find()
+    if (!target?.isConnected) return
+    const r = target.getBoundingClientRect()
+    revealIn(boxesOf(target, hidden), { top: r.top, bottom: r.bottom }, alignFor, margin)
+    // following: what grows around it is in a box it is in, the page's too, and the box's size
+    // doesn't change with it (it scrolls more): what is next to it and to every box around it
+    if (watch && target !== seen) {
+      seen = target
+      watch.disconnect()
+      for (let a: Element | null = target; a; a = a.parentElement) {
+        watch.observe(a)
+        for (const sibling of a.parentElement?.children ?? []) if (sibling !== a) watch.observe(sibling)
+      }
+    }
   }
-  const seen = new ResizeObserver(align)
-  seen.observe(document.body)
+  pass()
+  if (!watch) return () => {}
   const stop = () => {
-    seen.disconnect()
+    watch.disconnect()
+    clearTimeout(timer)
     for (const type of READER) removeEventListener(type, stop, true)
   }
   for (const type of READER) addEventListener(type, stop, { capture: true, passive: true })
-  setTimeout(stop, LATE)
+  const timer = setTimeout(stop, typeof follow === 'number' ? follow : LATE)
+  return stop
 }
 
-/** What the reader does to move on: the end of a chat gone to is theirs to leave from then on. */
+/** What the reader does to move on: what is followed is theirs to leave from then on. */
 const READER = ['wheel', 'touchmove', 'keydown', 'pointerdown'] as const
+
+/** The boxes that scroll `el`, innermost first, the page last unless a box above it is fixed. */
+function boxesOf(el: HTMLElement, hidden: boolean): RevealBox[] {
+  const boxes: RevealBox[] = []
+  const root = document.documentElement
+  let from: Element = el
+  for (let b = el.parentElement; b && b !== document.body && b !== root; b = b.parentElement) {
+    const style = getComputedStyle(b)
+    const y = style.overflowY
+    if ((y === 'auto' || y === 'scroll' || (hidden && y === 'hidden')) && b.scrollHeight > b.clientHeight) {
+      boxes.push(boxOf(b, el, from))
+      from = b
+    }
+    if (style.position === 'fixed' || b.matches(':popover-open, dialog:modal')) return boxes
+  }
+  const start = from
+  boxes.push({
+    view: () => ({ top: 0, bottom: root.clientHeight }),
+    covered: () => {
+      const c = stuck(start, null)
+      // the page's header, and its bar at the bottom, over the page
+      const nav = document.querySelector<HTMLElement>('.wp-nav')?.getBoundingClientRect()
+      if (nav) c.top = Math.max(c.top, nav.height)
+      const bar = document.querySelector<HTMLElement>('#wp-bar')?.getBoundingClientRect()
+      if (bar?.height) c.bottom = Math.max(c.bottom, root.clientHeight - bar.top)
+      return c
+    },
+    scrollBy: by => {
+      const was = scrollY
+      scrollTo({ top: was + by, behavior: 'instant' })
+      return scrollY - was
+    },
+  })
+  return boxes
+}
+
+/** A box that scrolls `el`, the walk having come to it from `from` (`el`, or the box inside it). */
+function boxOf(box: HTMLElement, el: HTMLElement, from: Element): RevealBox {
+  return {
+    view: () => {
+      const top = box.getBoundingClientRect().top + box.clientTop
+      return { top, bottom: top + box.clientHeight }
+    },
+    covered: () => stuck(from, box),
+    scrollBy: by => {
+      const was = box.scrollTop
+      // and sideways where it scrolls so (a code block): only as far as shows it
+      let left = box.scrollLeft
+      if (box.scrollWidth > box.clientWidth) {
+        const r = el.getBoundingClientRect()
+        const l = box.getBoundingClientRect().left + box.clientLeft
+        left += alignBy({ top: l, bottom: l + box.clientWidth }, { top: r.left, bottom: r.right }, 'nearest')
+      }
+      box.scrollTo({ top: was + by, left, behavior: 'instant' })
+      return box.scrollTop - was
+    },
+  }
+}
+
+/**
+ * What sticks over `from` in the box that scrolls it (`to`; null: the page): the sticky children
+ * of each box around it up to there, those before it at the top (by their `top`), those after it at
+ * the bottom. How far each covers the view's edge: where it sticks and its height.
+ */
+function stuck(from: Element, to: Element | null): Span {
+  const c = { top: 0, bottom: 0 }
+  for (let child = from, a = from.parentElement; a; child = a, a = a.parentElement) {
+    let before = true
+    for (let s = a.firstElementChild; s; s = s.nextElementSibling) {
+      if (s === child) {
+        before = false
+        continue
+      }
+      const style = getComputedStyle(s)
+      if (style.position !== 'sticky') continue
+      const h = s.getBoundingClientRect().height
+      if (!h) continue
+      if (before && style.top !== 'auto') c.top = Math.max(c.top, parseFloat(style.top) + h)
+      if (!before && style.bottom !== 'auto') c.bottom = Math.max(c.bottom, parseFloat(style.bottom) + h)
+    }
+    if (a === to) break
+  }
+  return c
+}
 
 /** Lit up a moment, so the eye finds it. */
 function flash(target: HTMLElement) {

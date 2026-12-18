@@ -29,7 +29,7 @@
  */
 import type { Api, ChatHandle, ChatMessage, PluginMount, PageHandle, WpEvent } from '../../src/define'
 import { html } from '../../src/html.ts'
-import { reveal } from '../../src/client/scroll'
+import { unhide } from '../../src/client/scroll'
 
 const NEW = 'comments:new',
   RESOLVE = 'comments:resolve'
@@ -694,7 +694,7 @@ const mount: PluginMount = (el: HTMLElement, handle: PageHandle, core: Api) => {
     const at = range?.commonAncestorContainer
     const passage = (at instanceof Element ? at : at?.parentElement) as HTMLElement | null | undefined
     if (passage && !layer.contains(passage) && !popover.contains(passage)) {
-      reveal(passage)
+      unhide(passage)
       for (let d = passage.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true
     }
     if (openThread !== id) openPopover(id)
