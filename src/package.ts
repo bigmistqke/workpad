@@ -1,6 +1,10 @@
-// Where this package is on disk. Its modules run from source in the repository and from dist/ once
-// built, at different depths, so a path into the package is found from its root, never by counting
-// folders up from a module.
+/**
+ * Finds where this package is on disk, from its root, whether run from source or from dist/.
+ *
+ * Where this package is on disk. Its modules run from source in the repository and from dist/ once
+ * built, at different depths, so a path into the package is found from its root, never by counting
+ * folders up from a module.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'

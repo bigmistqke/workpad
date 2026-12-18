@@ -1,18 +1,22 @@
-// A page moved (`workpad mv <from> <to>`): its file goes to its new id, and one event says so,
-// `workpad:moved` on the new id with `{ from }`. The log only grows: nothing in it is rewritten.
-// What happened on the page before follows it because the log is read through its moves, in one
-// place (events.ts, `read`): each event is given its page as it is now.
-//
-// The rule, by position in the log:
-//   - an event names its page as it was when it was written; a move from that id later in the log
-//     takes it along to the new id (and a move from there later on, further: a → b → c)
-//   - an event written after the move with the old id belongs to the old id: a page made there
-//     again is a new page, with nothing of the moved one's
-//   - written for an id with no page that a page was moved away from, an event is given the moved
-//     page's id as it is appended (appendEvent): an agent, or a tab, that still knows the old id
-//     reaches the page that moved, not nobody
-// So the meaning of an event never depends on what is on disk when it is read, only on where it
-// stands in the log; and a cycle (a → b, then b → a) is no loop, each move applies once, in order.
+/**
+ * Reads the log through a page's moves, so what happened on a page follows it to its new id.
+ *
+ * A page moved (`workpad mv <from> <to>`): its file goes to its new id, and one event says so,
+ * `workpad:moved` on the new id with `{ from }`. The log only grows: nothing in it is rewritten.
+ * What happened on the page before follows it because the log is read through its moves, in one
+ * place (events.ts, `read`): each event is given its page as it is now.
+ *
+ * The rule, by position in the log:
+ *   - an event names its page as it was when it was written; a move from that id later in the log
+ *     takes it along to the new id (and a move from there later on, further: a → b → c)
+ *   - an event written after the move with the old id belongs to the old id: a page made there
+ *     again is a new page, with nothing of the moved one's
+ *   - written for an id with no page that a page was moved away from, an event is given the moved
+ *     page's id as it is appended (appendEvent): an agent, or a tab, that still knows the old id
+ *     reaches the page that moved, not nobody
+ * So the meaning of an event never depends on what is on disk when it is read, only on where it
+ * stands in the log; and a cycle (a → b, then b → a) is no loop, each move applies once, in order.
+ */
 import type { WpEvent } from './define.ts'
 
 /** The type of the event a move appends: on the page's new id, `{ from }` its old one. */

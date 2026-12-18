@@ -1,12 +1,16 @@
-// What the plugins say of chats, for the parts of workpad that speak to an agent about the reader's
-// messages: where a reply to an event of theirs goes (EventSpec.replyIn: a comment's thread), and
-// what a message in a chat they opened about an event of theirs is about (PluginChats.context: a
-// note's stretch of time).
-//
-// The config loader tells this module the plugins as it loads them (src/loader.ts), so `describe`,
-// `replyTo`, `workpad thread` and the archive read them without being handed the config. Every
-// process that speaks to an agent loads the config first (the server, the command line's commands,
-// the channels).
+/**
+ * What plugins say of chats, for the parts of workpad that tell an agent of the reader's messages.
+ *
+ * What the plugins say of chats, for the parts of workpad that speak to an agent about the reader's
+ * messages: where a reply to an event of theirs goes (EventSpec.replyIn: a comment's thread), and
+ * what a message in a chat they opened about an event of theirs is about (PluginChats.context: a
+ * note's stretch of time).
+ *
+ * The config loader tells this module the plugins as it loads them (src/loader.ts), so `describe`,
+ * `replyTo`, `workpad thread` and the archive read them without being handed the config. Every
+ * process that speaks to an agent loads the config first (the server, the command line's commands,
+ * the channels).
+ */
 import type { ChatContext, Plugin, PluginChats, WpEvent } from './define.ts'
 import { CHAT_NEW, DOCUMENT } from './chat-new.ts'
 import { CHAT_MESSAGE } from './chat-model.ts'

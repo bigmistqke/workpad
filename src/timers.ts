@@ -1,12 +1,15 @@
-// The product's own waits that a test would otherwise sit through, by name, each at its real
-// length. One environment variable sets them otherwise, as `name=ms` pairs:
-//
-//   WORKPAD_TIMERS=channelRound=500,pingPoll=100
-//
-// The browser tests set it, so that what they check happens in a fraction of the time; a test that
-// checks a wait itself sets that one again for its own commands. Each is read where its wait starts,
-// from the environment of the command it runs in: a command run in-process with an environment of
-// its own (run() in cli.ts) gets that one's.
+/**
+ * The product's own waits that a test would otherwise sit through, by name, each at its real length.
+ *
+ * One environment variable sets them otherwise, as `name=ms` pairs:
+ *
+ *   WORKPAD_TIMERS=channelRound=500,pingPoll=100
+ *
+ * The browser tests set it, so that what they check happens in a fraction of the time; a test that
+ * checks a wait itself sets that one again for its own commands. Each is read where its wait starts,
+ * from the environment of the command it runs in: a command run in-process with an environment of
+ * its own (run() in cli.ts) gets that one's.
+ */
 
 /** The waits, and their real lengths in ms. */
 export const TIMERS = {

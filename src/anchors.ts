@@ -1,7 +1,11 @@
-// Anchors: what a link's `#…` goes to on a page. A heading's id is its slug, as GitHub and GitLab
-// make it (`#open-questions`); a block's is `<type>:<name>` (`#form:logger`, `#chat:notes`,
-// `#tab:intro`), given out while the page renders (BaseContext.anchor). A slug never holds a colon,
-// so the two never meet; ids starting `wp-` are the page's own.
+/**
+ * Anchors: what a link's `#…` goes to on a page.
+ *
+ * A heading's id is its slug, as GitHub and GitLab make it (`#open-questions`); a block's is
+ * `<type>:<name>` (`#form:logger`, `#chat:notes`, `#tab:intro`), given out while the page renders
+ * (BaseContext.anchor). A slug never holds a colon, so the two never meet; ids starting `wp-` are
+ * the page's own.
+ */
 import { html, type Html } from './html.ts'
 
 /** Text as a forge makes it an anchor, without numbering repeats: lowercased, punctuation dropped, spaces as hyphens. */

@@ -1,11 +1,13 @@
-// The contract between the core, a project's config and its plugins.
-//
-//   import { defineConfig, definePlugin, html } from '@bigmistqke/workpad'
-//
-// The core stores pages as markdown, renders them, keeps the event log and runs the live channel
-// between them and a browser. Everything else is a plugin: the syntax pages are written in (blocks),
-// behaviour on every page, commands, routes. defineConfig and definePlugin only return their
-// argument; they exist for types.
+/**
+ * The contract between the core, a project's config and its plugins.
+ *
+ *   import { defineConfig, definePlugin, html } from '@bigmistqke/workpad'
+ *
+ * The core stores pages as markdown, renders them, keeps the event log and runs the live channel
+ * between them and a browser. Everything else is a plugin: the syntax pages are written in (blocks),
+ * behaviour on every page, commands, routes. defineConfig and definePlugin only return their
+ * argument; they exist for types.
+ */
 import type { IncomingMessage } from 'node:http'
 import type { Html } from './html.ts'
 import type { Workpad } from './api.ts'

@@ -1,8 +1,12 @@
-// Running a project's server as a process of its own (`workpad serve`, which `workpad show`
-// starts in the background): one server per project, on its own port (the first it took: see
-// ports.ts), else the default, else the next free one that no other project has, recorded in
-// .workpad/server.json so the command line finds it
-// (with $WORKPAD_URL, where it is reached instead of at localhost: see serverUrl in entries.ts).
+/**
+ * Runs a project's server as a process of its own (`workpad serve`) and records it in `server.json`.
+ *
+ * Running a project's server as a process of its own (`workpad serve`, which `workpad show`
+ * starts in the background): one server per project, on its own port (the first it took: see
+ * ports.ts), else the default, else the next free one that no other project has, recorded in
+ * .workpad/server.json so the command line finds it
+ * (with $WORKPAD_URL, where it is reached instead of at localhost: see serverUrl in entries.ts).
+ */
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'

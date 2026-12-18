@@ -1,8 +1,11 @@
-// The command's side of listening (`workpad listen`): holding a listener at a server. A listen
-// registers at its project's server first and only then reads the log, so from its first answer on
-// the server knows it listens. A listen without a page in a project of the machine's entries covers
-// the whole entry: the shared server names its projects (listeners.ts), at once and on every change,
-// and the listen hands out from each project's log.
+/**
+ * The command's side of listening (`workpad listen`): holding a listener at a server.
+ *
+ * A listen registers at its project's server first and only then reads the log, so from its first
+ * answer on the server knows it listens. A listen without a page in a project of the machine's
+ * entries covers the whole entry: the shared server names its projects (listeners.ts), at once and
+ * on every change, and the listen hands out from each project's log.
+ */
 import http from 'node:http'
 import https from 'node:https'
 import type { Followed, Snapshot, Unfollowed } from './listeners.ts'

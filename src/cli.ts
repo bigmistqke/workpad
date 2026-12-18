@@ -1,7 +1,11 @@
-// The command line, callable: `run(args, io)` runs one command as `workpad <args>` would, and
-// returns its exit code. bin/workpad.ts is the process around it; a test calls it in-process for a
-// command that finishes (no wait), its standard input given as `stdin`: no process to start, nor
-// its modules to load again.
+/**
+ * The command line, callable: `run(args, io)` runs one command and returns its exit code.
+ *
+ * The command line, callable: `run(args, io)` runs one command as `workpad <args>` would, and
+ * returns its exit code. bin/workpad.ts is the process around it; a test calls it in-process for a
+ * command that finishes (no wait), its standard input given as `stdin`: no process to start, nor
+ * its modules to load again.
+ */
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

@@ -1,7 +1,11 @@
-// Finding a project's running server: where .workpad/server.json says it is (its URL when one is
-// configured, else its port at localhost), checked by asking the server which project it serves (the
-// port may since have been taken by another project's). The command line uses it to reach the
-// server, and a starting server to see whether one runs already.
+/**
+ * Finds a project's running server from `.workpad/server.json` and checks it is the right one.
+ *
+ * Finding a project's running server: where .workpad/server.json says it is (its URL when one is
+ * configured, else its port at localhost), checked by asking the server which project it serves (the
+ * port may since have been taken by another project's). The command line uses it to reach the
+ * server, and a starting server to see whether one runs already.
+ */
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'

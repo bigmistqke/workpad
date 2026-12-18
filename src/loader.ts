@@ -1,7 +1,10 @@
-// The project's config: its plugins, its stylesheet and whether it serves the repository's files.
-// Node loads it (see load.ts), so it can be TypeScript and import plugins from the project's own
-// node_modules. What the loader makes of it: the plugins (the built-in ones, then the config's), and
-// the pages (how markdown is rendered with their blocks).
+/**
+ * The project's config: its plugins, its stylesheet and whether it serves the repository's files.
+ *
+ * Node loads it (see load.ts), so it can be TypeScript and import plugins from the project's own
+ * node_modules. What the loader makes of it: the plugins (the built-in ones, then the config's), and
+ * the pages (how markdown is rendered with their blocks).
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileFilter, type FileFilter, type FilesConfig } from './files.ts'

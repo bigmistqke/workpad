@@ -1,7 +1,11 @@
-// What a URL given to `workpad fetch` reaches: a relative URL is a plugin's route, its first segment
-// the plugin (`feed/sub?n=5` → /api/feed/sub?n=5), on the project's server, below its base. The core's
-// own routes are those of its plugin `wp` (`wp/forms?state=open` → /api/wp/forms?state=open). Anything
-// else (another site, a path of the server's own) is refused.
+/**
+ * Works out what a URL given to `workpad fetch` reaches: a plugin's route or the core's.
+ *
+ * What a URL given to `workpad fetch` reaches: a relative URL is a plugin's route, its first segment
+ * the plugin (`feed/sub?n=5` → /api/feed/sub?n=5), on the project's server, below its base. The core's
+ * own routes are those of its plugin `wp` (`wp/forms?state=open` → /api/wp/forms?state=open). Anything
+ * else (another site, a path of the server's own) is refused.
+ */
 
 export type Reach =
   /** a plugin's route: `path` below the project's base, `plugin` the plugin's name */

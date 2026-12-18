@@ -1,14 +1,18 @@
-// The server's side of a WebSocket: the page's live channel (/api/wp/live, live.ts), and a plugin route's socket
-// (upgradeWebSocket, see upgrade.ts). Not a server-sent event stream because a browser keeps at most
-// six HTTP/1.1 connections to one origin, and every workpad tab is on the same one (the shared
-// server): six open tabs, each holding its stream, left no connection for a seventh tab to load, nor
-// for a form's answer to be sent. WebSockets don't count towards that limit.
-//
-// Enough of RFC 6455 for that: the handshake, text frames out, and of what comes in, text messages
-// (masked, of any length up to MAX_MESSAGE, in one frame or several), close and ping (answered).
-// Binary messages and pongs are read and dropped: workpad speaks text. A message above MAX_MESSAGE
-// closes the connection with 1009, a frame out of order with 1002. A ping goes out every 25 s, so a
-// connection that went away without closing is found and let go.
+/**
+ * The server's side of a WebSocket: the page's live channel and plugin routes' sockets.
+ *
+ * The server's side of a WebSocket: the page's live channel (/api/wp/live, live.ts), and a plugin route's socket
+ * (upgradeWebSocket, see upgrade.ts). Not a server-sent event stream because a browser keeps at most
+ * six HTTP/1.1 connections to one origin, and every workpad tab is on the same one (the shared
+ * server): six open tabs, each holding its stream, left no connection for a seventh tab to load, nor
+ * for a form's answer to be sent. WebSockets don't count towards that limit.
+ *
+ * Enough of RFC 6455 for that: the handshake, text frames out, and of what comes in, text messages
+ * (masked, of any length up to MAX_MESSAGE, in one frame or several), close and ping (answered).
+ * Binary messages and pongs are read and dropped: workpad speaks text. A message above MAX_MESSAGE
+ * closes the connection with 1009, a frame out of order with 1002. A ping goes out every 25 s, so a
+ * connection that went away without closing is found and let go.
+ */
 import crypto from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'

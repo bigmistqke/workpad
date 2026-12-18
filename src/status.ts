@@ -1,52 +1,56 @@
-// What waits for the reader on a page, and how to say what is open on it: one definition for the
-// server (`workpad status`, the hooks, the header and overview) and the page in the browser
-// alike. No Node in it, so the browser runtime uses the same module.
-//
-// What waits for the reader is their to-do, not whether an agent's process runs: a question they
-// haven't answered, and a message from the agent they haven't read.
-//
-// A question is a named form; its answers are the reader's events of its name. It stands:
-//   open      no answer yet, or the agent asks again: a wait or watch asks for it by name after its
-//             answer was handled
-//   pending   answered, but no agent has received the answer yet
-//   received  an agent has the answer, and hasn't handled it yet
-//   handled   an agent is done with its latest answer
-//   held      an agent put it on hold, with a reason ("waits for !2145"): it doesn't wait for the
-//             reader now, and it isn't settled either: released, it is open again (HOLD, RELEASE);
-//             an answer after all ends the hold, as it does a settle
-//   settled   answered elsewhere: an agent settled it (SETTLE), or the reader did (READER_SETTLE);
-//             the reader's REOPEN, or an answer, opens it again
-//
-// An answer (any event of the reader's an agent is handed) is received once a wait or watch printed
-// it or the agent said so (`workpad:received`), so no other agent takes it too; it is handled once
-// the agent is done with it: it said so (`workpad handled`, a `workpad:handled`), or replied after
-// it, with an event whose `replyTo` is the answer or the answer's own `replyTo`, or whose `chat` is
-// the answer's chat (for a form's answer, the form's name).
-// A reply by its chat handles only the answers that same agent (its `by` or `session`) had received
-// before it: one the reader sent while the agent wrote is still handed out (a chat message names no
-// message it answers, so the receipt is the only sign of what its writer saw). One read without a
-// receipt comes once more. A received answer not handled is handed out again by the next wait.
-// Whether an agent listens shows where it helps: the toast after a submit, and `workpad status`
-// (`unheard`: open, and no wait or watch takes it).
-//
-// A message is an agent's event of a type a plugin declares `forReader` (a reply in a comment
-// thread, a chat message). It is unread until the reader's `seen` flag names it (a `workpad:flag`
-// event), which the page appends once the message has been in view; one the agent replaced
-// (`replaces`) no longer counts, nor one without the data its type requires (a chat message with
-// no chat or no text: nothing shows it), nor one in a chat no longer on the page (its form or block
-// taken off): the page keeps those folded after its content, as a record, not as something to read.
-//
-// What waits for the reader is one list per page (`attentionOf`), built of four things: an id
-// (anything that can be pointed at: an event, a form, a block's version), an anchor (where it shows
-// on the page), a flag (the reader's mark on an id, in the log: `seen`, `answered`) and the item
-// asking for one. An open question asks to be answered (its answer, a settle or a hold is that
-// flag); an agent's message asks to be seen; so does a block of the page changed since the reader
-// last saw it, by its version: its anchor and a hash of its markdown (`form:logger@3f9a`, see
-// src/set.ts versionsOf).
-//
-// What waits for an agent is its mirror, one list per page too (`forAgentOf`): the reader's answers
-// handed to an agent and not handled (unreceived, or unhandled), and the chats whose latest message
-// is the reader's, a message told by the same test as the reader's side (`isMessage`).
+/**
+ * Says what waits for the reader on a page, for the server and the browser alike.
+ *
+ * What waits for the reader on a page, and how to say what is open on it: one definition for the
+ * server (`workpad status`, the hooks, the header and overview) and the page in the browser
+ * alike. No Node in it, so the browser runtime uses the same module.
+ *
+ * What waits for the reader is their to-do, not whether an agent's process runs: a question they
+ * haven't answered, and a message from the agent they haven't read.
+ *
+ * A question is a named form; its answers are the reader's events of its name. It stands:
+ *   open      no answer yet, or the agent asks again: a wait or watch asks for it by name after its
+ *             answer was handled
+ *   pending   answered, but no agent has received the answer yet
+ *   received  an agent has the answer, and hasn't handled it yet
+ *   handled   an agent is done with its latest answer
+ *   held      an agent put it on hold, with a reason ("waits for !2145"): it doesn't wait for the
+ *             reader now, and it isn't settled either: released, it is open again (HOLD, RELEASE);
+ *             an answer after all ends the hold, as it does a settle
+ *   settled   answered elsewhere: an agent settled it (SETTLE), or the reader did (READER_SETTLE);
+ *             the reader's REOPEN, or an answer, opens it again
+ *
+ * An answer (any event of the reader's an agent is handed) is received once a wait or watch printed
+ * it or the agent said so (`workpad:received`), so no other agent takes it too; it is handled once
+ * the agent is done with it: it said so (`workpad handled`, a `workpad:handled`), or replied after
+ * it, with an event whose `replyTo` is the answer or the answer's own `replyTo`, or whose `chat` is
+ * the answer's chat (for a form's answer, the form's name).
+ * A reply by its chat handles only the answers that same agent (its `by` or `session`) had received
+ * before it: one the reader sent while the agent wrote is still handed out (a chat message names no
+ * message it answers, so the receipt is the only sign of what its writer saw). One read without a
+ * receipt comes once more. A received answer not handled is handed out again by the next wait.
+ * Whether an agent listens shows where it helps: the toast after a submit, and `workpad status`
+ * (`unheard`: open, and no wait or watch takes it).
+ *
+ * A message is an agent's event of a type a plugin declares `forReader` (a reply in a comment
+ * thread, a chat message). It is unread until the reader's `seen` flag names it (a `workpad:flag`
+ * event), which the page appends once the message has been in view; one the agent replaced
+ * (`replaces`) no longer counts, nor one without the data its type requires (a chat message with
+ * no chat or no text: nothing shows it), nor one in a chat no longer on the page (its form or block
+ * taken off): the page keeps those folded after its content, as a record, not as something to read.
+ *
+ * What waits for the reader is one list per page (`attentionOf`), built of four things: an id
+ * (anything that can be pointed at: an event, a form, a block's version), an anchor (where it shows
+ * on the page), a flag (the reader's mark on an id, in the log: `seen`, `answered`) and the item
+ * asking for one. An open question asks to be answered (its answer, a settle or a hold is that
+ * flag); an agent's message asks to be seen; so does a block of the page changed since the reader
+ * last saw it, by its version: its anchor and a hash of its markdown (`form:logger@3f9a`, see
+ * src/set.ts versionsOf).
+ *
+ * What waits for an agent is its mirror, one list per page too (`forAgentOf`): the reader's answers
+ * handed to an agent and not handled (unreceived, or unhandled), and the chats whose latest message
+ * is the reader's, a message told by the same test as the reader's side (`isMessage`).
+ */
 import type { ActionPlace, AgentAnswer, AgentItem, AttentionItem, Delivery, EventAnchor, FirstAnchors, FormState, Listener, Marks, PageStatus, WpEvent } from './define.ts'
 import { hearing, type Roles } from './roles.ts'
 import { CHAT_NEW } from './chat-new.ts'

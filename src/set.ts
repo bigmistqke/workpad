@@ -1,12 +1,16 @@
-// `workpad set`: a block of a page replaced by its name, not by matching its text (`workpad get`
-// prints one the same way; `add`, `remove` and `move` put one in, take one out and move one, so an
-// agent changes a page without ever patching its file). The page is
-// parsed (so a form shown as an example in a code fence is never touched), and each block it can
-// replace is found by the anchor a link would use: a heading's slug for its section (up to the next
-// heading of the same or a higher level), `<type>:<name>` for a named block (`form:logger`,
-// `chat:notes`, `details:why`, `item:parser`), `step:<title slug>` for a step of a timeline written
-// as a list (`step:baseline`; `workpad tick` flips its box). Everything outside the block stays as it was, byte
-// for byte.
+/**
+ * `workpad set`: replaces a block of a page by its name, with the commands that add, remove and move one.
+ *
+ * `workpad set`: a block of a page replaced by its name, not by matching its text (`workpad get`
+ * prints one the same way; `add`, `remove` and `move` put one in, take one out and move one, so an
+ * agent changes a page without ever patching its file). The page is
+ * parsed (so a form shown as an example in a code fence is never touched), and each block it can
+ * replace is found by the anchor a link would use: a heading's slug for its section (up to the next
+ * heading of the same or a higher level), `<type>:<name>` for a named block (`form:logger`,
+ * `chat:notes`, `details:why`, `item:parser`), `step:<title slug>` for a step of a timeline written
+ * as a list (`step:baseline`; `workpad tick` flips its box). Everything outside the block stays as it was, byte
+ * for byte.
+ */
 import { toString } from 'mdast-util-to-string'
 import { htmlTakesVersion, listSteps, pageAsks, parseMarkdown, slug, stepSlug, titleWords, type MdNode } from './pages/markdown.ts'
 import { slugText, hashOf } from './anchors.ts'

@@ -1,10 +1,14 @@
-// Plugins' routes and commands: declared, so the core mounts them under the plugin's name,
-// checks the token and the arguments before a plugin's code runs, and lists them in the help
-// and the docs. Two plugins can't collide: everything a plugin declares lives under its name,
-// and names are unique (and can't be a built-in command, nor a path of the core's API).
-//
-//   routes:   { 'GET /status': (req, ctx) => Response }               → GET /api/<plugin>/status
-//   commands: { '': { description, args, options, run }, stop: {…} } → workpad <plugin> [stop]
+/**
+ * Declares plugins' routes and commands, so the core can mount, check and document them.
+ *
+ * Plugins' routes and commands: declared, so the core mounts them under the plugin's name,
+ * checks the token and the arguments before a plugin's code runs, and lists them in the help
+ * and the docs. Two plugins can't collide: everything a plugin declares lives under its name,
+ * and names are unique (and can't be a built-in command, nor a path of the core's API).
+ *
+ *   routes:   { 'GET /status': (req, ctx) => Response }               → GET /api/<plugin>/status
+ *   commands: { '': { description, args, options, run }, stop: {…} } → workpad <plugin> [stop]
+ */
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Command, FieldType, Plugin, PluginRoute, RouteContext } from './define.ts'

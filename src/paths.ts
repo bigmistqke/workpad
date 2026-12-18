@@ -1,6 +1,9 @@
-// Paths in a project: inside a folder or not, and the ids of the repository's own files. Apart from
-// site.ts, which parses frontmatter with the YAML parser, for what needs a path and not a page:
-// `workpad new` asks gone.ts whether a page went (DESIGN.md, Load only what's needed).
+/**
+ * Paths in a project: inside a folder or not, and the ids of the repository's own files.
+ *
+ * Apart from site.ts, which parses frontmatter with the YAML parser, for what needs a path and not a
+ * page: `workpad new` asks gone.ts whether a page went (DESIGN.md, Load only what's needed).
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 

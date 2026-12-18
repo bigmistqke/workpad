@@ -1,10 +1,14 @@
-// Which board an agent's channel serves, and a request to move it to another. A channel serves the
-// board of the folder it was started in (plugins/claude/channel.ts); `workpad -C <folder> agent ping`
-// is how the agent asks for another one. That command talks to the other board's server, which has
-// no line to the channel: so the two meet here, in files of the machine, beside the port claims
-// (ports.ts: a folder a command inside an agent's sandbox can write as well as one outside it).
-// `<agent>.json`: the channel, as it registers itself: its process, and the folder whose board it
-// serves now. `<agent>.move`: the folder an `agent ping` asked it to serve, taken by the channel.
+/**
+ * Which board an agent's channel serves, and a request to move it to another.
+ *
+ * A channel serves the board of the folder it was started in (plugins/claude/channel.ts); `workpad
+ * -C <folder> agent ping` is how the agent asks for another one. That command talks to the other
+ * board's server, which has no line to the channel: so the two meet here, in files of the machine,
+ * beside the port claims (ports.ts: a folder a command inside an agent's sandbox can write as well
+ * as one outside it). `<agent>.json`: the channel, as it registers itself: its process, and the
+ * folder whose board it serves now. `<agent>.move`: the folder an `agent ping` asked it to serve,
+ * taken by the channel.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { portsDir } from './ports.ts'

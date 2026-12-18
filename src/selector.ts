@@ -1,15 +1,18 @@
-// Selectors: how `workpad set`, `get`, `remove` and `anchors` name the blocks of a page. An anchor
-// (`#form:logger`, `#open-questions`) or a bare name names one block; a selector names the blocks of
-// a type, or those whose attributes fit, as CSS's attribute selectors do:
-//
-//   form                    every form (every block of that type: the types `workpad anchors` prints)
-//   form[parked]            presence of an attribute (a flag, or any value)
-//   form[name=logger]       equal;  [a^=v] starts with;  [a$=v] ends with;  [a*=v] contains
-//   form[name^=start-][parked]   several parts: all of them (AND)
-//
-// The attributes are those a block is written with (`:::form{name=logger parked}`); `name` is the
-// anchor's name, so it is there for a block that is named by its label or by its type alone. Nothing
-// more than that: no pseudo-classes, no descendants, no commas.
+/**
+ * Selectors: how `workpad set`, `get`, `remove` and `anchors` name the blocks of a page.
+ *
+ * An anchor (`#form:logger`, `#open-questions`) or a bare name names one block; a selector names the
+ * blocks of a type, or those whose attributes fit, as CSS's attribute selectors do:
+ *
+ *   form                    every form (every block of that type: the types `workpad anchors` prints)
+ *   form[parked]            presence of an attribute (a flag, or any value)
+ *   form[name=logger]       equal;  [a^=v] starts with;  [a$=v] ends with;  [a*=v] contains
+ *   form[name^=start-][parked]   several parts: all of them (AND)
+ *
+ * The attributes are those a block is written with (`:::form{name=logger parked}`); `name` is the
+ * anchor's name, so it is there for a block that is named by its label or by its type alone. Nothing
+ * more than that: no pseudo-classes, no descendants, no commas.
+ */
 
 /** One attribute test: `[name^=start-]`. */
 export interface AttrTest {

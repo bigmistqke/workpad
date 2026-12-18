@@ -1,6 +1,10 @@
-// Moving a page (`workpad mv <from> <to>`, POST /api/wp/move): its file goes to its new id and the log
-// says so, one `workpad:moved` event; what the log holds of the page follows it as it is read
-// (src/moves.ts says how).
+/**
+ * Moves a page (`workpad mv`): its file goes to its new id and the log records it.
+ *
+ * Moving a page (`workpad mv <from> <to>`, POST /api/wp/move): its file goes to its new id and the log
+ * says so, one `workpad:moved` event; what the log holds of the page follows it as it is read
+ * (src/moves.ts says how).
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import type { WpEvent } from './define.ts'

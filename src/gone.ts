@@ -1,16 +1,20 @@
-// A page whose file went some other way than workpad's own (`rm`, a git checkout, an editor) would
-// leave its events in the log for good: the log would hold a page that isn't there, and its name
-// would stay taken. Once its file has been gone a while (the grace: a branch switch takes files
-// away for a moment and brings them back), it is archived as `workpad archive` does it (archive.ts),
-// and its events leave the log. Such an archive is marked as one made for a page that went: a
-// record beside the archives, `.workpad/archive/.gone/<page>.json`, holding its events as the log
-// had them. When a file comes back under that page's id, its events go back into the log, its
-// archive and record go: a long branch switch loses nothing. A deliberate `workpad archive` writes
-// no record, and stays archived whatever file comes later.
-//
-// The server does it (watchGone, for each project it serves: started with the grace from its
-// start, so pages already gone when it starts are taken up too); `workpad migrate --write` does it
-// at once for a board whose server isn't running (migrateGone).
+/**
+ * Archives a page whose file went some other way than workpad's own, after a grace period.
+ *
+ * A page whose file went some other way than workpad's own (`rm`, a git checkout, an editor) would
+ * leave its events in the log for good: the log would hold a page that isn't there, and its name
+ * would stay taken. Once its file has been gone a while (the grace: a branch switch takes files
+ * away for a moment and brings them back), it is archived as `workpad archive` does it (archive.ts),
+ * and its events leave the log. Such an archive is marked as one made for a page that went: a
+ * record beside the archives, `.workpad/archive/.gone/<page>.json`, holding its events as the log
+ * had them. When a file comes back under that page's id, its events go back into the log, its
+ * archive and record go: a long branch switch loses nothing. A deliberate `workpad archive` writes
+ * no record, and stays archived whatever file comes later.
+ *
+ * The server does it (watchGone, for each project it serves: started with the grace from its
+ * start, so pages already gone when it starts are taken up too); `workpad migrate --write` does it
+ * at once for a board whose server isn't running (migrateGone).
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Plugin, WpEvent } from './define.ts'

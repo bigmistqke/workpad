@@ -1,21 +1,25 @@
-// The pages' live channel, GET /api/wp/live, a route of the core's own plugin (core.ts): a
-// WebSocket per tab, each message `{ event, data }`. The tab follows its page (`ctx.follow`), which
-// has the core watch the page's file and count the tab (what `workpad scroll` and `workpad new` say
-// they reached), and hears what the server hears (`ctx.onChange`), filtered by the page it shows:
-//
-// - `change`: its page changed;
-// - `events`: the log grew by an event of its page (or of a page it lists); `status`: by another
-//   page's events only, which changes what waits elsewhere (its inbox), not the page;
-// - `listeners`: an agent started or stopped waiting;
-// - `style`: a stylesheet changed; `reload`: browser code changed;
-// - `files`: files beside the pages that are no pages changed ({ urls }, their addresses);
-// - `created`: a page was made ({ page, title }), told to the tabs on other pages;
-// - `elsewhere`: under a shared server, what waits in another project changed;
-// - `attention`: what waits for the reader on the page, `{ items, upTo }` (PageStatus.attention),
-//   after a change, events or listeners, when it is not what the tab was sent last.
-//
-// A WebSocket and not server-sent events: a browser keeps at most six HTTP/1.1 connections to an
-// origin, and every workpad tab shares one (ws.ts).
+/**
+ * The pages' live channel, GET /api/wp/live: a WebSocket per tab that follows its page.
+ *
+ * The pages' live channel, GET /api/wp/live, a route of the core's own plugin (core.ts): a
+ * WebSocket per tab, each message `{ event, data }`. The tab follows its page (`ctx.follow`), which
+ * has the core watch the page's file and count the tab (what `workpad scroll` and `workpad new` say
+ * they reached), and hears what the server hears (`ctx.onChange`), filtered by the page it shows:
+ *
+ * - `change`: its page changed;
+ * - `events`: the log grew by an event of its page (or of a page it lists); `status`: by another
+ *   page's events only, which changes what waits elsewhere (its inbox), not the page;
+ * - `listeners`: an agent started or stopped waiting;
+ * - `style`: a stylesheet changed; `reload`: browser code changed;
+ * - `files`: files beside the pages that are no pages changed ({ urls }, their addresses);
+ * - `created`: a page was made ({ page, title }), told to the tabs on other pages;
+ * - `elsewhere`: under a shared server, what waits in another project changed;
+ * - `attention`: what waits for the reader on the page, `{ items, upTo }` (PageStatus.attention),
+ *   after a change, events or listeners, when it is not what the tab was sent last.
+ *
+ * A WebSocket and not server-sent events: a browser keeps at most six HTTP/1.1 connections to an
+ * origin, and every workpad tab shares one (ws.ts).
+ */
 import type { AttentionItem, Change, RouteContext } from './define.ts'
 import { upgradeWebSocket } from './upgrade.ts'
 import { isRepoId } from './site.ts'

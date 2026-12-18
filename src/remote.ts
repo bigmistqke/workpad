@@ -1,7 +1,11 @@
-// `workpad -C <host>:<path> <command> …` (or WORKPAD_PROJECT=<host>:<path>): the command runs on
-// another machine's board, by that machine's own workpad over ssh. Nothing of the project is looked
-// up here: the remote's command line does all the work on its own files, and what it prints, reads
-// and exits with passes through.
+/**
+ * Runs `workpad -C <host>:<path> <command>` on another machine's board over ssh.
+ *
+ * `workpad -C <host>:<path> <command> …` (or WORKPAD_PROJECT=<host>:<path>): the command runs on
+ * another machine's board, by that machine's own workpad over ssh. Nothing of the project is looked
+ * up here: the remote's command line does all the work on its own files, and what it prints, reads
+ * and exits with passes through.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'

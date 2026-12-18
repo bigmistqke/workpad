@@ -1,6 +1,10 @@
-// The conversations going on in a project: each chat with messages on its live pages, the latest
-// active first, as the overview lists them above its pages (src/pages/conversations.ts). An
-// archived page left the pages and the log (src/archive.ts), so its chats are in none of it.
+/**
+ * Lists the chats with messages across a project's live pages, the latest active first.
+ *
+ * The conversations going on in a project: each chat with messages on its live pages, the latest
+ * active first, as the overview lists them above its pages (src/pages/conversations.ts). An
+ * archived page left the pages and the log (src/archive.ts), so its chats are in none of it.
+ */
 import type { IndexChat, WpEvent } from './define.ts'
 import { pageUrl, type StateSource } from './state.ts'
 import { CHAT_MESSAGE, agentLabel, formOfChat, namesOf } from './status.ts'

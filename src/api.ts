@@ -1,32 +1,36 @@
-// `@bigmistqke/workpad/api`: a typed way into workpad's state, for a script that builds boards
-// of its own (every form waiting across projects, a kanban) or acts on them (hold a merge's form
-// until another lands). Every call is an HTTP request to a workpad server, so it works from
-// another process, a container or another machine as well as from a project's folder:
-//
-//   import { connect } from '@bigmistqke/workpad/api'
-//
-//   const wp = await connect()                     // this folder's project, else the shared server
-//   for (const form of await wp.forms({ state: 'open' }))
-//     console.log(form.project, form.page, form.question, form.options.map(o => o.label))
-//   await wp.hold({ page: 'awaiting-you', name: 'merge-2152' }, 'waits for !2145')
-//   for await (const e of wp.live({ kind: ['answer', 'chat'] })) console.log(e.project, e.page, e.type, e.data)
-//
-// A command gets the same client as `ctx.wp` (CommandContext), connected to its project.
-//
-// It sits on the server's HTTP API (guide/api.md), which any language can call:
-// the routes of the core's own plugin, `workpad`:
-//   GET  /api/wp/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
-//   GET  /api/wp/status | events | listeners | anchors              per project
-//   GET  /api/wp/stream                                             the log as it grows (server-sent events)
-//   POST /api/wp/forms/hold | release | settle, handled, page       the writes (the project's token)
-// A project's server answers for its project; the shared server answers the lists and the stream
-// for every project it serves, each item with its project's path (`project`), and each project's
-// own routes under that path.
-//
-// The live stream is server-sent events rather than the pages' WebSocket (/api/wp/live): that
-// one tells a page that something changed so it asks again, and checks it is opened from a page of
-// the server's; a script wants the events themselves, over plain HTTP that any proxy passes and fetch
-// reads, resumed after a dropped connection from the last event it had (`since`).
+/**
+ * `@bigmistqke/workpad/api`: a typed way into workpad's state for scripts that read or change boards.
+ *
+ * `@bigmistqke/workpad/api`: a typed way into workpad's state, for a script that builds boards
+ * of its own (every form waiting across projects, a kanban) or acts on them (hold a merge's form
+ * until another lands). Every call is an HTTP request to a workpad server, so it works from
+ * another process, a container or another machine as well as from a project's folder:
+ *
+ *   import { connect } from '@bigmistqke/workpad/api'
+ *
+ *   const wp = await connect()                     // this folder's project, else the shared server
+ *   for (const form of await wp.forms({ state: 'open' }))
+ *     console.log(form.project, form.page, form.question, form.options.map(o => o.label))
+ *   await wp.hold({ page: 'awaiting-you', name: 'merge-2152' }, 'waits for !2145')
+ *   for await (const e of wp.live({ kind: ['answer', 'chat'] })) console.log(e.project, e.page, e.type, e.data)
+ *
+ * A command gets the same client as `ctx.wp` (CommandContext), connected to its project.
+ *
+ * It sits on the server's HTTP API (guide/api.md), which any language can call:
+ * the routes of the core's own plugin, `workpad`:
+ *   GET  /api/wp/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
+ *   GET  /api/wp/status | events | listeners | anchors              per project
+ *   GET  /api/wp/stream                                             the log as it grows (server-sent events)
+ *   POST /api/wp/forms/hold | release | settle, handled, page       the writes (the project's token)
+ * A project's server answers for its project; the shared server answers the lists and the stream
+ * for every project it serves, each item with its project's path (`project`), and each project's
+ * own routes under that path.
+ *
+ * The live stream is server-sent events rather than the pages' WebSocket (/api/wp/live): that
+ * one tells a page that something changed so it asks again, and checks it is opened from a page of
+ * the server's; a script wants the events themselves, over plain HTTP that any proxy passes and fetch
+ * reads, resumed after a dropped connection from the last event it had (`since`).
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { findProjectDir, project as projectAt, resolveProject } from './config.ts'

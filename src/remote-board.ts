@@ -1,9 +1,13 @@
-// Another machine's board on the shared server's overview: an ssh entry (see entries.ts) kept
-// reachable by its tunnel (tunnel.ts), and its projects as that board's own server lists them, its
-// `/api/wp/index` asked through the tunnel, again whenever its `/api/wp/stream` says something
-// happened, and every 30 s for what no event tells (a page written, a project come). Its projects
-// are a group of their own, `/<entry>/…` as the overview narrows to them; their links go to the
-// tunnel's port, where the browser opens that board's pages straight from its server.
+/**
+ * Shows another machine's board on the shared server's overview, reached through its tunnel.
+ *
+ * Another machine's board on the shared server's overview: an ssh entry (see entries.ts) kept
+ * reachable by its tunnel (tunnel.ts), and its projects as that board's own server lists them, its
+ * `/api/wp/index` asked through the tunnel, again whenever its `/api/wp/stream` says something
+ * happened, and every 30 s for what no event tells (a page written, a project come). Its projects
+ * are a group of their own, `/<entry>/…` as the overview narrows to them; their links go to the
+ * tunnel's port, where the browser opens that board's pages straight from its server.
+ */
 import { openTunnel } from './tunnel.ts'
 import { sshRemote, type SshEntry } from './entries.ts'
 import type { IndexProject, RemoteState } from './define.ts'

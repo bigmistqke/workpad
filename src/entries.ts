@@ -1,21 +1,25 @@
-// The machine's entries: the projects one shared server serves, found from include and exclude globs
-// in the machine config (`config.json` in the machine folder, see machineDir).
-//
-//   { "port": 4777,
-//     "entries": { "rg": {
-//       "include": ["~/rg/develop", "~/rg/develop/.claude/worktrees/*", "~/rg/worksite/jobs/*"],
-//       "exclude": ["~/rg/worksite/archive/**"] } } }
-//
-// Every folder an include matches, that no exclude matches and that has a `.workpad/` folder, is
-// a project of that entry. It is served at /<entry>/<path>/: <path> is the include's last literal
-// folder and what its wildcards matched (`develop`, `worktrees/cmux`, `jobs/2026-11-19-x`), with
-// `-2`, `-3` on a collision. Discovery is a pure function of the config and the disk, so the server
-// runs it again to see projects come and go.
-//
-// An entry can be another machine's board instead, reached over ssh: `{ "ssh": "mini", "port": 4779 }`
-// (that machine's shared server) or `{ "ssh": "mini:~/rg/develop", "port": 4780 }` (one project's
-// own server there). The shared server keeps a tunnel to it open at localhost:<port> (tunnel.ts),
-// and its overview lists that board's projects; discovery here leaves such an entry out.
+/**
+ * Finds the projects one shared server serves, from the machine config's include and exclude globs.
+ *
+ * The machine's entries: the projects one shared server serves, found from include and exclude globs
+ * in the machine config (`config.json` in the machine folder, see machineDir).
+ *
+ *   { "port": 4777,
+ *     "entries": { "rg": {
+ *       "include": ["~/rg/develop", "~/rg/develop/.claude/worktrees/*", "~/rg/worksite/jobs/*"],
+ *       "exclude": ["~/rg/worksite/archive/**"] } } }
+ *
+ * Every folder an include matches, that no exclude matches and that has a `.workpad/` folder, is
+ * a project of that entry. It is served at /<entry>/<path>/: <path> is the include's last literal
+ * folder and what its wildcards matched (`develop`, `worktrees/cmux`, `jobs/2026-11-19-x`), with
+ * `-2`, `-3` on a collision. Discovery is a pure function of the config and the disk, so the server
+ * runs it again to see projects come and go.
+ *
+ * An entry can be another machine's board instead, reached over ssh: `{ "ssh": "mini", "port": 4779 }`
+ * (that machine's shared server) or `{ "ssh": "mini:~/rg/develop", "port": 4780 }` (one project's
+ * own server there). The shared server keeps a tunnel to it open at localhost:<port> (tunnel.ts),
+ * and its overview lists that board's projects; discovery here leaves such an entry out.
+ */
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

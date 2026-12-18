@@ -1,12 +1,16 @@
-// Workpad's state as data: the shapes the server's API answers with (GET /api/wp/forms, …/pages,
-// …/chats, …/agents, …/subscriptions, …/stream; see guide/api.md), and how
-// each is made from what the server knows: the pages' status, what their forms ask, the log and who
-// listens. No disk and no HTTP in it: the server reads and hands over, the client library
-// (`@bigmistqke/workpad/api`, src/api.ts) asks over HTTP and gets these.
-//
-// Everything a project's server answers carries `project`: the path the project is served under,
-// '' for a server of its own, `/rg/develop` under the shared server. That is how the shared server's
-// answers across projects say whose each is, and where to send what is asked of it next.
+/**
+ * Workpad's state as data: the shapes the server's API answers with, and how each is made.
+ *
+ * Workpad's state as data: the shapes the server's API answers with (GET /api/wp/forms, …/pages,
+ * …/chats, …/agents, …/subscriptions, …/stream; see guide/api.md), and how
+ * each is made from what the server knows: the pages' status, what their forms ask, the log and who
+ * listens. No disk and no HTTP in it: the server reads and hands over, the client library
+ * (`@bigmistqke/workpad/api`, src/api.ts) asks over HTTP and gets these.
+ *
+ * Everything a project's server answers carries `project`: the path the project is served under,
+ * '' for a server of its own, `/rg/develop` under the shared server. That is how the shared server's
+ * answers across projects say whose each is, and where to send what is asked of it next.
+ */
 import type { FormState, Listener, PageStatus, WpEvent } from './define.ts'
 import type { FormDetail, FormOption } from './pages/markdown.ts'
 import { chatForms, formDetails } from './pages/markdown.ts'

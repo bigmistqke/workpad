@@ -1,11 +1,15 @@
-// Which of a project's own files workpad shows: lists in a folder's page and the overview, serves
-// at `-/<path>`, links to, and watches for changes. The config's `files` says it: `false` none,
-// `true` (the default) all, or `{ include, exclude }`: globs relative to the project folder.
-// node_modules and .git are always left out, at any depth: a repository's tools keep them, and an
-// install or a checkout changes thousands of files there that nothing shows. So are credentials
-// (CREDENTIALS: `.env`, private keys and the like), whatever the config includes: the pages are
-// open to whoever reaches the server, and a secret has no business on one. `exclude` leaves out
-// more; with `include`, only what it names is shown. A glob naming a folder takes in what is in it.
+/**
+ * Decides which of a project's own files workpad shows, serves, links to and watches.
+ *
+ * Which of a project's own files workpad shows: lists in a folder's page and the overview, serves
+ * at `-/<path>`, links to, and watches for changes. The config's `files` says it: `false` none,
+ * `true` (the default) all, or `{ include, exclude }`: globs relative to the project folder.
+ * node_modules and .git are always left out, at any depth: a repository's tools keep them, and an
+ * install or a checkout changes thousands of files there that nothing shows. So are credentials
+ * (CREDENTIALS: `.env`, private keys and the like), whatever the config includes: the pages are
+ * open to whoever reaches the server, and a secret has no business on one. `exclude` leaves out
+ * more; with `include`, only what it names is shown. A glob naming a folder takes in what is in it.
+ */
 import path from 'node:path'
 
 /** The config's `files` as an object: what to show of the project's own files. */

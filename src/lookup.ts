@@ -1,19 +1,23 @@
-// A server's name looked up once per process. Node looks a name up again for every new connection,
-// and a command that runs for long (a channel) makes one every few seconds: for a server reached by
-// an mDNS name (`https://workpad.local`, a server in a container) each is a question to the
-// machine's mDNS responder, which can take seconds to answer. So the name of a server the command
-// line asks for (`serverName`, before its health check) keeps its addresses for as long as the
-// process runs, and is looked up again only after a connection to it failed (refused, unreachable,
-// timed out connecting): the server may have moved. Other names are looked up as Node does.
-//
-// Node's fetch takes its connections from undici's global dispatcher, which this replaces with one
-// of the same kind that looks names up here (`connect.lookup`, given to net.connect and
-// tls.connect: TLS still checks the certificate against the name). Node doesn't export that kind
-// (undici's Agent); it is taken from the dispatcher Node made. Node 26 keeps that Agent under
-// `undici.globalDispatcher.2` and, under `.1`, a wrapper of it for older undici code, whose
-// constructor takes a dispatcher, not options: there the new Agent goes under `.2` and a new
-// wrapper of it under `.1`, as undici's own setGlobalDispatcher does. The listens' http.get takes
-// `lookup` itself.
+/**
+ * Looks a server's name up once per process, so a slow mDNS name is not asked again per connection.
+ *
+ * A server's name looked up once per process. Node looks a name up again for every new connection,
+ * and a command that runs for long (a channel) makes one every few seconds: for a server reached by
+ * an mDNS name (`https://workpad.local`, a server in a container) each is a question to the
+ * machine's mDNS responder, which can take seconds to answer. So the name of a server the command
+ * line asks for (`serverName`, before its health check) keeps its addresses for as long as the
+ * process runs, and is looked up again only after a connection to it failed (refused, unreachable,
+ * timed out connecting): the server may have moved. Other names are looked up as Node does.
+ *
+ * Node's fetch takes its connections from undici's global dispatcher, which this replaces with one
+ * of the same kind that looks names up here (`connect.lookup`, given to net.connect and
+ * tls.connect: TLS still checks the certificate against the name). Node doesn't export that kind
+ * (undici's Agent); it is taken from the dispatcher Node made. Node 26 keeps that Agent under
+ * `undici.globalDispatcher.2` and, under `.1`, a wrapper of it for older undici code, whose
+ * constructor takes a dispatcher, not options: there the new Agent goes under `.2` and a new
+ * wrapper of it under `.1`, as undici's own setGlobalDispatcher does. The listens' http.get takes
+ * `lookup` itself.
+ */
 import dns from 'node:dns'
 import dc from 'node:diagnostics_channel'
 import net from 'node:net'

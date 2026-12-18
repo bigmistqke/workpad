@@ -1,24 +1,28 @@
-// The project's token: what a browser or command needs for anything that runs code, such as an
-// plugin that starts a process. Pages and events don't need it.
-//
-//   /_/auth?token=…&to=/page   sets the token as a cookie in this browser, then goes to `to`
-//
-// The token is made on first use and kept in `.workpad/token`, readable by its owner only. The
-// command line sends it as a header; a browser gets it once through the link above (a command
-// prints it). The cookie is HttpOnly and SameSite=Lax, and a request from another site is refused
-// even with it, so a website open in the same browser can't use it. One kind is let through: opening
-// a page as the tab's document, as a link from another app or a reload of such a tab does. Then the
-// page shows what needs the token (the terminal drawer) to the reader alone: the site that sent them
-// there can't read it, and the page's own requests come from its own origin.
-//
-// The cookie is Lax, not Strict, for that same case: a browser sends no Strict cookie on a
-// navigation from outside, and a reload of that tab doesn't either, so such a tab never had the
-// drawer until a link inside the page was followed.
-//
-// What a page writes without the token (an answer, a chat message: POST /api/wp/events) is refused
-// when another site sends it (crossSite): any tab of the browser could, since a form or a no-cors
-// fetch needs no CORS. And a server answers only the names it is known by (ownHost), so a site
-// whose name points at 127.0.0.1 doesn't become its origin.
+/**
+ * The project's token: what a browser or command needs for anything that runs code.
+ *
+ * The project's token: what a browser or command needs for anything that runs code, such as an
+ * plugin that starts a process. Pages and events don't need it.
+ *
+ *   /_/auth?token=…&to=/page   sets the token as a cookie in this browser, then goes to `to`
+ *
+ * The token is made on first use and kept in `.workpad/token`, readable by its owner only. The
+ * command line sends it as a header; a browser gets it once through the link above (a command
+ * prints it). The cookie is HttpOnly and SameSite=Lax, and a request from another site is refused
+ * even with it, so a website open in the same browser can't use it. One kind is let through: opening
+ * a page as the tab's document, as a link from another app or a reload of such a tab does. Then the
+ * page shows what needs the token (the terminal drawer) to the reader alone: the site that sent them
+ * there can't read it, and the page's own requests come from its own origin.
+ *
+ * The cookie is Lax, not Strict, for that same case: a browser sends no Strict cookie on a
+ * navigation from outside, and a reload of that tab doesn't either, so such a tab never had the
+ * drawer until a link inside the page was followed.
+ *
+ * What a page writes without the token (an answer, a chat message: POST /api/wp/events) is refused
+ * when another site sends it (crossSite): any tab of the browser could, since a form or a no-cors
+ * fetch needs no CORS. And a server answers only the names it is known by (ownHost), so a site
+ * whose name points at 127.0.0.1 doesn't become its origin.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'

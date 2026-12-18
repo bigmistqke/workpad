@@ -1,7 +1,11 @@
-// From the name this tool had before, whiteboard, to workpad: a project's `.whiteboard/` folder
-// becomes `.workpad/`, the log's `whiteboard:*` events `workpad:*`, and its config and plugins
-// import @bigmistqke/workpad and use `ctx.wp` and `wp-` classes; the machine's folders move too.
-// Run once by `workpad migrate` (see bin/workpad.ts); nothing else reads the old names.
+/**
+ * Renames a project from the tool's old name, whiteboard, to workpad, for `workpad migrate`.
+ *
+ * From the name this tool had before, whiteboard, to workpad: a project's `.whiteboard/` folder
+ * becomes `.workpad/`, the log's `whiteboard:*` events `workpad:*`, and its config and plugins
+ * import @bigmistqke/workpad and use `ctx.wp` and `wp-` classes; the machine's folders move too.
+ * Run once by `workpad migrate` (see bin/workpad.ts); nothing else reads the old names.
+ */
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

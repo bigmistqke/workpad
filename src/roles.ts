@@ -1,33 +1,37 @@
-// What an agent hears: the reader's answers on which pages reach it, through its channel, and are
-// its to see to (the turn-end check, the pages' follower lists).
-//
-// The config's `roles` name roles by what they hear:
-//
-//   roles: {
-//     coordinator: { hears: '*' },
-//     worker: { hears: ['jobs/{job}/', 'own'] },
-//   }
-//
-// An entry is `'*'` (every page, also those made later), a page id (`inbox`), a folder ending in `/`
-// (`jobs/42/`: the pages below it), or `'own'` (the pages the agent made, showed or checked). A
-// `{name}` is filled from the values the agent was given (`workpad agent ping --role worker --set
-// job=42`). An agent's role is kept in the log (ROLE), and what it hears is worked out each time it
-// is asked, from the pages there are then: a page made later under `jobs/42/` is heard.
-//
-// Without a role: an agent whose channel is confirmed hears every page (the one-agent-one-workpad
-// case); one whose channel isn't hears the pages it subscribed to (made, showed, checked, listened
-// on). Besides its role, an agent hears what it subscribed to by name (`listen --page`, `listen
-// --channel`); the pages it made, showed or checked only when its role hears `own`.
-//
-// Every page, from the moment it came to hear it: the board outlives sessions, and what earlier
-// ones left waiting (other sessions' chats, old forms) isn't a new session's to take on unasked. A
-// page it hears only through its role's `'*'` (no role, or a role of `'*'`) brings it what comes
-// after it was given the role, at its confirm for no role (Hearing.fresh): its channel pushes
-// nothing from before, and the turn-end check counts only what it was handed there. What was
-// waiting is said once instead, when it confirms (`workpad agent ping`), with how to take a page
-// up: `listen --page`, `listen --channel` (with or without a page), making, showing or checking it,
-// or a role entry naming it (a folder, a page) make the page its own, and then what waits there
-// comes too. Nothing is lost: it stays on the page, in its counts and in `workpad status`.
+/**
+ * Decides which of the reader's answers reach an agent, by the roles in the config.
+ *
+ * What an agent hears: the reader's answers on which pages reach it, through its channel, and are
+ * its to see to (the turn-end check, the pages' follower lists).
+ *
+ * The config's `roles` name roles by what they hear:
+ *
+ *   roles: {
+ *     coordinator: { hears: '*' },
+ *     worker: { hears: ['jobs/{job}/', 'own'] },
+ *   }
+ *
+ * An entry is `'*'` (every page, also those made later), a page id (`inbox`), a folder ending in `/`
+ * (`jobs/42/`: the pages below it), or `'own'` (the pages the agent made, showed or checked). A
+ * `{name}` is filled from the values the agent was given (`workpad agent ping --role worker --set
+ * job=42`). An agent's role is kept in the log (ROLE), and what it hears is worked out each time it
+ * is asked, from the pages there are then: a page made later under `jobs/42/` is heard.
+ *
+ * Without a role: an agent whose channel is confirmed hears every page (the one-agent-one-workpad
+ * case); one whose channel isn't hears the pages it subscribed to (made, showed, checked, listened
+ * on). Besides its role, an agent hears what it subscribed to by name (`listen --page`, `listen
+ * --channel`); the pages it made, showed or checked only when its role hears `own`.
+ *
+ * Every page, from the moment it came to hear it: the board outlives sessions, and what earlier
+ * ones left waiting (other sessions' chats, old forms) isn't a new session's to take on unasked. A
+ * page it hears only through its role's `'*'` (no role, or a role of `'*'`) brings it what comes
+ * after it was given the role, at its confirm for no role (Hearing.fresh): its channel pushes
+ * nothing from before, and the turn-end check counts only what it was handed there. What was
+ * waiting is said once instead, when it confirms (`workpad agent ping`), with how to take a page
+ * up: `listen --page`, `listen --channel` (with or without a page), making, showing or checking it,
+ * or a role entry naming it (a folder, a page) make the page its own, and then what waits there
+ * comes too. Nothing is lost: it stays on the page, in its counts and in `workpad status`.
+ */
 import type { WpEvent } from './define.ts'
 import { subscriptions, UNSUBSCRIBE } from './status.ts'
 

@@ -1,15 +1,19 @@
-// A chat's messages as the log has them, worked out once for everyone who shows or reads a chat: the
-// chat block in the browser (plugins/chat/client.tsx), a plugin's own chat (Api.chat), `workpad
-// thread`, the archive and the list of chats gone from a page (plugins/chat/gone.ts). Pure: no
-// file system and no browser, so the server, the command line and the page's code all use it.
-//
-// A chat's messages are `chat:message { chat, text }` events, in the order the log has them:
-//   - one can take the place of an earlier one (`replaces` its id): the earlier one is no more;
-//   - a chat born about an event of the reader's (`chat:new` with `about`, src/chat-new.ts: a
-//     comment, whose thread the chat is) opens with that event's text, as the reader's message;
-//   - one marked `quiet: true` is status, not prose (src/status.ts isQuiet).
-// A message is its chat and its text: what a plugin knows about a chat (a note's stretch of time) is
-// in its own event, the one the chat is born about, which the plugin's context reads (chat-hooks.ts).
+/**
+ * Works out a chat's messages from the log once, for everyone who shows or reads a chat.
+ *
+ * A chat's messages as the log has them, worked out once for everyone who shows or reads a chat: the
+ * chat block in the browser (plugins/chat/client.tsx), a plugin's own chat (Api.chat), `workpad
+ * thread`, the archive and the list of chats gone from a page (plugins/chat/gone.ts). Pure: no
+ * file system and no browser, so the server, the command line and the page's code all use it.
+ *
+ * A chat's messages are `chat:message { chat, text }` events, in the order the log has them:
+ *   - one can take the place of an earlier one (`replaces` its id): the earlier one is no more;
+ *   - a chat born about an event of the reader's (`chat:new` with `about`, src/chat-new.ts: a
+ *     comment, whose thread the chat is) opens with that event's text, as the reader's message;
+ *   - one marked `quiet: true` is status, not prose (src/status.ts isQuiet).
+ * A message is its chat and its text: what a plugin knows about a chat (a note's stretch of time) is
+ * in its own event, the one the chat is born about, which the plugin's context reads (chat-hooks.ts).
+ */
 import type { AttentionItem, WpEvent } from './define.ts'
 import { CHAT_NEW } from './chat-new.ts'
 

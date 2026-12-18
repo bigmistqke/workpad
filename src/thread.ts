@@ -1,8 +1,12 @@
-// `workpad thread <event id>`: an answer with its question. What an agent is handed (a wait's
-// line, the channel's message) is the answer alone; to act on it, the agent needs what was asked and
-// what was said around it. For a form's answer or a chat message: the page, the form as written
-// under its heading (its options, the chosen ones marked), the answers given to it, and its chat, in
-// order. For an action's press: where it was pressed and the action as written there. Read from the page's markdown and the log, so it needs no server.
+/**
+ * `workpad thread <event id>`: an answer with its question and what was said around it.
+ *
+ * `workpad thread <event id>`: an answer with its question. What an agent is handed (a wait's
+ * line, the channel's message) is the answer alone; to act on it, the agent needs what was asked and
+ * what was said around it. For a form's answer or a chat message: the page, the form as written
+ * under its heading (its options, the chosen ones marked), the answers given to it, and its chat, in
+ * order. For an action's press: where it was pressed and the action as written there. Read from the page's markdown and the log, so it needs no server.
+ */
 import type { WpEvent } from './define.ts'
 import { fromReader, isAction, isQuestionName, isQuiet, placeText } from './status.ts'
 import { actionSource, chatForms, formSource } from './pages/markdown.ts'

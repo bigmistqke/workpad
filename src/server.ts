@@ -1,24 +1,28 @@
-// The server of one project, as a request handler: `createServer(project)` gives one, and
-// `start` in serve.ts makes it listen on a port. Nothing happens on import, and a server's state
-// (listeners, open pages, watchers) lives in it, so tests can make one for a throwaway project and
-// send it requests.
-//
-//   /                the overview: the project's pages
-//   /<page>          a page from .workpad/pages/<page>.md
-//   /-/<path>        a file of the project, from the repository (unless the config sets files: false)
-//   /_/docs          how to write pages here: markdown, and each plugin's docs
-//   /_/file/<path>   a file a plugin asked to serve (its client, a stylesheet)
-//   /_/auth          sets the project's token as a cookie (see auth.ts)
-//   /api/wp/health  the server's health: which project, its process and version
-//   /api/<plugin>/…  a plugin's own routes (see PluginRoute in define.ts), WebSockets too
-//   /api/wp/…   the core's own plugin (core.ts): the stored page, its render, events, live
-//                    changes; and the API onto the project's state (state.ts, guide/api.md):
-//                    its pages, forms, chats, agents, a stream of its events, and what an
-//                    agent writes (a page, a form's state)
-//
-// The core reads pages as they are stored and renders them as markdown, with the blocks the project's
-// plugins bring (pages.ts). When the config fails to load, a page shows as its raw
-// text.
+/**
+ * The server of one project as a request handler, made by `createServer(project)`.
+ *
+ * The server of one project, as a request handler: `createServer(project)` gives one, and
+ * `start` in serve.ts makes it listen on a port. Nothing happens on import, and a server's state
+ * (listeners, open pages, watchers) lives in it, so tests can make one for a throwaway project and
+ * send it requests.
+ *
+ *   /                the overview: the project's pages
+ *   /<page>          a page from .workpad/pages/<page>.md
+ *   /-/<path>        a file of the project, from the repository (unless the config sets files: false)
+ *   /_/docs          how to write pages here: markdown, and each plugin's docs
+ *   /_/file/<path>   a file a plugin asked to serve (its client, a stylesheet)
+ *   /_/auth          sets the project's token as a cookie (see auth.ts)
+ *   /api/wp/health  the server's health: which project, its process and version
+ *   /api/<plugin>/…  a plugin's own routes (see PluginRoute in define.ts), WebSockets too
+ *   /api/wp/…   the core's own plugin (core.ts): the stored page, its render, events, live
+ *                    changes; and the API onto the project's state (state.ts, guide/api.md):
+ *                    its pages, forms, chats, agents, a stream of its events, and what an
+ *                    agent writes (a page, a form's state)
+ *
+ * The core reads pages as they are stored and renders them as markdown, with the blocks the project's
+ * plugins bring (pages.ts). When the config fails to load, a page shows as its raw
+ * text.
+ */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import path from 'node:path'

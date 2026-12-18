@@ -1,5 +1,8 @@
-// Icons the page and the server both draw, as SVG markup. No Node in it: the browser runtime
-// imports it too.
+/**
+ * Icons the page and the server both draw, as SVG markup.
+ *
+ * No Node in it: the browser runtime imports it too.
+ */
 
 /** An inbox: what awaits the reader (the header's menu, the overview). */
 export const INBOX_ICON =

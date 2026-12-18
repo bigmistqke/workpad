@@ -1,7 +1,11 @@
-// Runs of messages, as a chat or a comment thread shows them: messages one after another from the
-// same author, each written within a few minutes of the one before, are one run. Only the first of
-// a run says who wrote it and when; the rest sit close under it. A new author starts a new run, and
-// so does a pause longer than `RUN_GAP`, so the time stays readable.
+/**
+ * Groups messages from the same author into runs, as a chat or a comment thread shows them.
+ *
+ * Runs of messages, as a chat or a comment thread shows them: messages one after another from the
+ * same author, each written within a few minutes of the one before, are one run. Only the first of
+ * a run says who wrote it and when; the rest sit close under it. A new author starts a new run, and
+ * so does a pause longer than `RUN_GAP`, so the time stays readable.
+ */
 
 /** The longest pause within a run: a message written later than this after the one before starts a new run. */
 export const RUN_GAP = 5 * 60_000

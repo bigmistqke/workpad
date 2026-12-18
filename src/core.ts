@@ -1,27 +1,31 @@
-// The core's own plugin, `wp`: its routes are at /api/wp/…, written as any plugin's are,
-// (req, ctx) => Response, with what any plugin's route gets (RouteContext). It is loaded apart from
-// the project's config (server.ts), so a config that fails to load still has it, and the tabs hear
-// the fix.
-//
-// What a route needs of the running server beyond its context (the project's state, its renders,
-// who listens) it asks through `Core`, which the server hands the plugin when it makes it. The
-// routes here say what each answers and check what it is asked; the server keeps the state.
-//
-//   GET  /api/wp/live                      a page's live channel, a WebSocket (live.ts)
-//   GET  /api/wp/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
-//   GET  /api/wp/events                    the log: ?page, type, kind, since; ?cursor for a tab's
-//   GET  /api/wp/status | listeners | attention | channels | stamps | handed-out | docs
-//   POST /api/wp/markdown                  readers' messages as HTML
-//   GET  /api/wp/page | render | anchors   a page as stored, rendered, its anchors (?page=<id>)
-//   POST /api/wp/render                    a source rendered as a page would be: { page, source }
-//   POST /api/wp/blocks | messages         markdown with blocks; the agent's chat messages
-//   POST /api/wp/events | scroll | created | ping   the browser's events, what tabs are told, a ping
-//   POST /api/wp/forms/hold | release | settle, handled, page, move   the writes (the token)
-//   GET  /api/wp/stream | listen | channel  held connections, as server-sent events: the log as
-//                                               it grows, a listener, an agent's channel
-//
-// The writes need the project's token. Every other route is open (`auth: false`): pages, their
-// events and what waits on them are readable without it, as the browser's own events are written.
+/**
+ * The core's own plugin, `wp`: its routes under /api/wp/, written as any plugin's are.
+ *
+ * The core's own plugin, `wp`: its routes are at /api/wp/…, written as any plugin's are,
+ * (req, ctx) => Response, with what any plugin's route gets (RouteContext). It is loaded apart from
+ * the project's config (server.ts), so a config that fails to load still has it, and the tabs hear
+ * the fix.
+ *
+ * What a route needs of the running server beyond its context (the project's state, its renders,
+ * who listens) it asks through `Core`, which the server hands the plugin when it makes it. The
+ * routes here say what each answers and check what it is asked; the server keeps the state.
+ *
+ *   GET  /api/wp/live                      a page's live channel, a WebSocket (live.ts)
+ *   GET  /api/wp/projects | pages | forms | chats | subscriptions | agents   the lists (state.ts)
+ *   GET  /api/wp/events                    the log: ?page, type, kind, since; ?cursor for a tab's
+ *   GET  /api/wp/status | listeners | attention | channels | stamps | handed-out | docs
+ *   POST /api/wp/markdown                  readers' messages as HTML
+ *   GET  /api/wp/page | render | anchors   a page as stored, rendered, its anchors (?page=<id>)
+ *   POST /api/wp/render                    a source rendered as a page would be: { page, source }
+ *   POST /api/wp/blocks | messages         markdown with blocks; the agent's chat messages
+ *   POST /api/wp/events | scroll | created | ping   the browser's events, what tabs are told, a ping
+ *   POST /api/wp/forms/hold | release | settle, handled, page, move   the writes (the token)
+ *   GET  /api/wp/stream | listen | channel  held connections, as server-sent events: the log as
+ *                                               it grows, a listener, an agent's channel
+ *
+ * The writes need the project's token. Every other route is open (`auth: false`): pages, their
+ * events and what waits on them are readable without it, as the browser's own events are written.
+ */
 import type {
   AttentionItem,
   Listener,

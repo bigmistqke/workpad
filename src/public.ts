@@ -1,11 +1,15 @@
-// A plugin's public folder: the one place its browser files are served from (its client modules,
-// stylesheets, images, fonts; TypeScript there is served with its types stripped). The server
-// serves what is inside a plugin's public folder, and nothing else of the plugin: not its server
-// code, not the project's files beside it.
-//
-// A plugin says where (`public`); definePlugin defaults it to `public/` next to the module that
-// calls it; a plugin that is a plain object (one written inline in the config, say) has the
-// project's `.workpad/public/`. Its files (`client`, `style`, a block's) are named within it.
+/**
+ * Serves a plugin's public folder: the one place its browser files come from.
+ *
+ * A plugin's public folder: the one place its browser files are served from (its client modules,
+ * stylesheets, images, fonts; TypeScript there is served with its types stripped). The server
+ * serves what is inside a plugin's public folder, and nothing else of the plugin: not its server
+ * code, not the project's files beside it.
+ *
+ * A plugin says where (`public`); definePlugin defaults it to `public/` next to the module that
+ * calls it; a plugin that is a plain object (one written inline in the config, say) has the
+ * project's `.workpad/public/`. Its files (`client`, `style`, a block's) are named within it.
+ */
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from './define.ts'

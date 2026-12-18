@@ -1,14 +1,18 @@
-// Plugins' routes as the server runs them: each a function that takes a web Request and returns a
-// Response, like `fetch` turned around (PluginRoute in define.ts), mounted at /api/<plugin>/… by
-// plugins.ts. Here: a Node request made a Request, the Response written back as it comes, and the
-// helpers a route is written with: `route` (its description and auth), `json` (fields checked, a
-// value answered as JSON) and `sse`.
-//
-// A Response's body is streamed as it comes, so a route can push: `sse(async send => …)` makes one of
-// server-sent events, each `send(value)` an event whose data is the value as JSON, ended when the
-// route's function returns or the client goes. A page that holds a connection asks for a WebSocket
-// instead, `upgradeWebSocket(req)` (upgrade.ts): an open stream holds one of the browser's six
-// HTTP/1.1 connections to the origin every workpad tab shares, and a WebSocket doesn't.
+/**
+ * Runs plugins' routes: a web Request in, a Response out, with the helpers routes are written with.
+ *
+ * Plugins' routes as the server runs them: each a function that takes a web Request and returns a
+ * Response, like `fetch` turned around (PluginRoute in define.ts), mounted at /api/<plugin>/… by
+ * plugins.ts. Here: a Node request made a Request, the Response written back as it comes, and the
+ * helpers a route is written with: `route` (its description and auth), `json` (fields checked, a
+ * value answered as JSON) and `sse`.
+ *
+ * A Response's body is streamed as it comes, so a route can push: `sse(async send => …)` makes one of
+ * server-sent events, each `send(value)` an event whose data is the value as JSON, ended when the
+ * route's function returns or the client goes. A page that holds a connection asks for a WebSocket
+ * instead, `upgradeWebSocket(req)` (upgrade.ts): an open stream holds one of the browser's six
+ * HTTP/1.1 connections to the origin every workpad tab shares, and a WebSocket doesn't.
+ */
 import { Readable } from 'node:stream'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { FieldType, PluginRoute, RouteContext } from './define.ts'

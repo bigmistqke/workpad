@@ -1,6 +1,10 @@
-// A plugin's files: `.workpad/assets/<name>/`, one folder per plugin under one folder for all of
-// them, beside its own folder for its state (`.workpad/<name>/`, loader.ts pluginDir). The core hands
-// a plugin its folder in every context (`assetsDir`) and knows nothing of what is in it.
+/**
+ * Gives each plugin a folder for its files, `.workpad/assets/<name>/`.
+ *
+ * A plugin's files: `.workpad/assets/<name>/`, one folder per plugin under one folder for all of
+ * them, beside its own folder for its state (`.workpad/<name>/`, loader.ts pluginDir). The core hands
+ * a plugin its folder in every context (`assetsDir`) and knows nothing of what is in it.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 

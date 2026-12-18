@@ -1,7 +1,11 @@
-// Pages rendered once (`workpad build`), as files: each page's HTML with its links relative, and
-// what it loads copied beside it, under its own ids and addresses (a site of its own: the server's is
-// site.ts's servedSite). The page around a render is document.ts's, as for a page the server serves.
-// See BuildConfig.
+/**
+ * `workpad build`: renders pages once into files, a site of their own.
+ *
+ * Pages rendered once (`workpad build`), as files: each page's HTML with its links relative, and
+ * what it loads copied beside it, under its own ids and addresses (a site of its own: the server's is
+ * site.ts's servedSite). The page around a render is document.ts's, as for a page the server serves.
+ * See BuildConfig.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { stripTypeScriptTypes } from 'node:module'

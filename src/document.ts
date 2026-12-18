@@ -1,8 +1,12 @@
-// A page as the browser gets it: the page's render, the plugins' parts (markup for <head> and
-// <body>, their browser modules, notices of those that failed), and the handoff the browser runtime
-// starts from. Put together here once, for a page the server serves and for one `workpad build`
-// writes; what differs is told: how a file is addressed, whether the page is live, which plugins
-// are left out, where a failing plugin is said.
+/**
+ * Puts together a page as the browser gets it: the render, plugins' parts and the handoff.
+ *
+ * A page as the browser gets it: the page's render, the plugins' parts (markup for <head> and
+ * <body>, their browser modules, notices of those that failed), and the handoff the browser runtime
+ * starts from. Put together here once, for a page the server serves and for one `workpad build`
+ * writes; what differs is told: how a file is addressed, whether the page is live, which plugins
+ * are left out, where a failing plugin is said.
+ */
 import crypto from 'node:crypto'
 import path from 'node:path'
 import type { IncomingMessage } from 'node:http'

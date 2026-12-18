@@ -1,8 +1,12 @@
-// What the plugins of coding agents (claude, opencode) share: how the agent runs workpad,
-// what their channels push into a session (the pong for `workpad agent ping`, an answer in one line),
-// and what is left on the session's pages when a turn ends (`stopReminder`): questions nobody
-// listens for, answers no agent received or that it was given and didn't handle, chats where the
-// reader wrote last. The plugin continues the turn once with it.
+/**
+ * What the coding agents' plugins share: how an agent runs workpad, and what is left on its pages.
+ *
+ * What the plugins of coding agents (claude, opencode) share: how the agent runs workpad,
+ * what their channels push into a session (the pong for `workpad agent ping`, an answer in one line),
+ * and what is left on the session's pages when a turn ends (`stopReminder`): questions nobody
+ * listens for, answers no agent received or that it was given and didn't handle, chats where the
+ * reader wrote last. The plugin continues the turn once with it.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'

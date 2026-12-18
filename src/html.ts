@@ -1,15 +1,19 @@
-// HTML from a template literal, escaped by default:
-//
-//   html`<li><a href="/${id}">${title}</a></li>`
-//
-// Every interpolated value is escaped, in text and in attributes alike, unless it is HTML already:
-// what `html` itself returns, or a string passed through `raw()` on purpose (markdown's output, say).
-// An array is joined, so `${items.map(i => html`<li>${i}</li>`)}` needs no `.join('')`; null,
-// undefined and false render as nothing, so `${cond && html`…`}` works when `cond` is a boolean (a
-// count of 0 would render as 0: write `count > 0 && …`).
-//
-// Everything that builds HTML uses it: the core's page shell, the page on the server and in the
-// browser, and plugins (`import { html, raw } from '@bigmistqke/workpad'`).
+/**
+ * The `html` template tag: HTML from a template literal, escaped by default.
+ *
+ * HTML from a template literal, escaped by default:
+ *
+ *   html`<li><a href="/${id}">${title}</a></li>`
+ *
+ * Every interpolated value is escaped, in text and in attributes alike, unless it is HTML already:
+ * what `html` itself returns, or a string passed through `raw()` on purpose (markdown's output, say).
+ * An array is joined, so `${items.map(i => html`<li>${i}</li>`)}` needs no `.join('')`; null,
+ * undefined and false render as nothing, so `${cond && html`…`}` works when `cond` is a boolean (a
+ * count of 0 would render as 0: write `count > 0 && …`).
+ *
+ * Everything that builds HTML uses it: the core's page shell, the page on the server and in the
+ * browser, and plugins (`import { html, raw } from '@bigmistqke/workpad'`).
+ */
 
 /** A piece of HTML that is not escaped again. `String(piece)` is its markup. */
 export class Html {

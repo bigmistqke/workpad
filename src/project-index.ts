@@ -1,7 +1,11 @@
-// A project as the board gives it (src/pages/board.ts): its pages, the latest changed first, with
-// what waits on each and the task lists running on it, and its conversations (src/conversations.ts).
-// The shared server's overview has one per project it serves; a project's own server has its own at
-// `/`, a board of one.
+/**
+ * Builds a project as the board gives it: its pages, what waits on each, and its conversations.
+ *
+ * A project as the board gives it (src/pages/board.ts): its pages, the latest changed first, with
+ * what waits on each and the task lists running on it, and its conversations (src/conversations.ts).
+ * The shared server's overview has one per project it serves; a project's own server has its own at
+ * `/`, a board of one.
+ */
 import fs from 'node:fs'
 import { readEvents } from './events.ts'
 import { answersFor, firstAnchors, waitingOpen } from './status.ts'

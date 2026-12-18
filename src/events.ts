@@ -1,11 +1,15 @@
-// The project's events, one JSON object per line, in `.workpad/events.ndjson`. An event has a
-// `type`: a submitted form's type is the form's name; a plugin can append events of its own.
-//
-// Two layers. The primitives work on the log and nothing else: read it, follow it, append to it,
-// record that an agent received or handled an event. Handing out (`handOut`) is built from them alone: it gives
-// each answer to an agent once, also one given before it started, and never the agent's own. The
-// command line offers both (`events`, `events --follow`, `append`, `handled`; `listen`), and a
-// script can import them (`@bigmistqke/workpad/log`) to use the log in ways of its own.
+/**
+ * The project's events, one JSON object per line, in `.workpad/events.ndjson`.
+ *
+ * An event has a `type`: a submitted form's type is the form's name; a plugin can append events of
+ * its own.
+ *
+ * Two layers. The primitives work on the log and nothing else: read it, follow it, append to it,
+ * record that an agent received or handled an event. Handing out (`handOut`) is built from them alone: it gives
+ * each answer to an agent once, also one given before it started, and never the agent's own. The
+ * command line offers both (`events`, `events --follow`, `append`, `handled`; `listen`), and a
+ * script can import them (`@bigmistqke/workpad/log`) to use the log in ways of its own.
+ */
 import fs from 'node:fs'
 import crypto from 'node:crypto'
 import path from 'node:path'

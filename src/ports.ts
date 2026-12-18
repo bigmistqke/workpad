@@ -1,18 +1,22 @@
-// Which port is whose, on this machine. A port belongs to the first server that took it: a project's
-// own server (its owner is the project's .workpad folder) or the shared server (its state folder).
-// A server starting up takes only a port that is its own or nobody's, also when another's is free
-// at that moment (that server is stopped, or still starting): a tab of that project at that port
-// would otherwise show this one's pages. Without this, two projects swapped ports on every restart:
-// the one whose port was taken fell back to 4777, the other's, and so on.
-//
-// One file per port, `<port>`, holding its owner's folder: created only when absent (O_EXCL), so of
-// two servers starting at the same moment only one gets a port. A claim whose owner's folder is gone
-// for good (a project deleted, a worktree removed) is nobody's: the next server to look takes it.
-// A server that had to leave its port (something else listens there) takes a new one and lets the
-// old one go: from then on the new one is its port.
-//
-// It is a convenience, not a lock: where the folder can't be written, every port counts as free
-// and a server takes the first free one, as it did before.
+/**
+ * Keeps which port is whose on this machine, so each server takes only its own or a free one.
+ *
+ * Which port is whose, on this machine. A port belongs to the first server that took it: a project's
+ * own server (its owner is the project's .workpad folder) or the shared server (its state folder).
+ * A server starting up takes only a port that is its own or nobody's, also when another's is free
+ * at that moment (that server is stopped, or still starting): a tab of that project at that port
+ * would otherwise show this one's pages. Without this, two projects swapped ports on every restart:
+ * the one whose port was taken fell back to 4777, the other's, and so on.
+ *
+ * One file per port, `<port>`, holding its owner's folder: created only when absent (O_EXCL), so of
+ * two servers starting at the same moment only one gets a port. A claim whose owner's folder is gone
+ * for good (a project deleted, a worktree removed) is nobody's: the next server to look takes it.
+ * A server that had to leave its port (something else listens there) takes a new one and lets the
+ * old one go: from then on the new one is its port.
+ *
+ * It is a convenience, not a lock: where the folder can't be written, every port counts as free
+ * and a server takes the first free one, as it did before.
+ */
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

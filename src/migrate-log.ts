@@ -1,9 +1,13 @@
-// `workpad migrate` for the log: events written by an older workpad, rewritten to the shape this one
-// reads, as migrate.ts does for pages. Each migration is one change of an event type's shape, or an
-// event added where an older workpad wrote none; an event it has already done is one it leaves as it
-// is, so running it again changes nothing. The log is rewritten through `rewriteWith` (events.ts):
-// written anew and put in place in one rename, started over when an event was appended meanwhile, so
-// nothing a server appends while it runs is lost.
+/**
+ * `workpad migrate` for the log: rewrites events an older workpad wrote to the shape this one reads.
+ *
+ * `workpad migrate` for the log: events written by an older workpad, rewritten to the shape this one
+ * reads, as migrate.ts does for pages. Each migration is one change of an event type's shape, or an
+ * event added where an older workpad wrote none; an event it has already done is one it leaves as it
+ * is, so running it again changes nothing. The log is rewritten through `rewriteWith` (events.ts):
+ * written anew and put in place in one rename, started over when an event was appended meanwhile, so
+ * nothing a server appends while it runs is lost.
+ */
 import fs from 'node:fs'
 import crypto from 'node:crypto'
 import type { WpEvent } from './define.ts'

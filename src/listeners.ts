@@ -1,9 +1,13 @@
-// Who listens, as a server holds it. Anyone listening for answers (`workpad listen`, a plugin's
-// channel) holds a connection to /api/wp/listen for as long as it runs: that connection is the
-// listener, gone when it is. Any number listen on a page, and each hears every answer there: who
-// they are (`agent`) is for the page and `status` to show. A project's server keeps its listeners in a
-// registry; the shared server adds a `listen` without a page in one of an entry's projects to the
-// registry of each project of the entry.
+/**
+ * Keeps who listens, as a server holds it: each listen's connection is a listener.
+ *
+ * Who listens, as a server holds it. Anyone listening for answers (`workpad listen`, a plugin's
+ * channel) holds a connection to /api/wp/listen for as long as it runs: that connection is the
+ * listener, gone when it is. Any number listen on a page, and each hears every answer there: who
+ * they are (`agent`) is for the page and `status` to show. A project's server keeps its listeners in a
+ * registry; the shared server adds a `listen` without a page in one of an entry's projects to the
+ * registry of each project of the entry.
+ */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Listener } from './define.ts'
 import { covers } from './status.ts'

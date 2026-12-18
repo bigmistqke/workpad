@@ -1,8 +1,11 @@
-// `workpad migrate`: pages written for an older workpad, rewritten to the syntax this one reads.
-// Each migration is one syntax change, applied to the page's parsed markdown (so code fences and
-// inline code, where a page shows syntax as an example, are never touched), and a page it has
-// already done is one it leaves as it is: running it again changes nothing. A release that renames
-// something adds its migration at the end of MIGRATIONS; nothing in a page records which ran.
+/**
+ * `workpad migrate`: pages written for an older workpad, rewritten to the syntax this one reads.
+ *
+ * Each migration is one syntax change, applied to the page's parsed markdown (so code fences and
+ * inline code, where a page shows syntax as an example, are never touched), and a page it has
+ * already done is one it leaves as it is: running it again changes nothing. A release that renames
+ * something adds its migration at the end of MIGRATIONS; nothing in a page records which ran.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseMarkdown, parseAttrs, type MdNode } from './pages/markdown.ts'

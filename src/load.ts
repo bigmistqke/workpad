@@ -1,17 +1,21 @@
-// Loading a project's config with Node itself: Node runs the TypeScript of `config.ts`, and these
-// hooks do the two things it cannot do alone.
-//
-// - `@bigmistqke/workpad` and its parts always mean this engine's own files, so a config works in a
-//   project without node_modules (a Rust repository, a home folder), and it always matches the
-//   server that runs it. Which file a subpath is comes from the package's `exports`, read afresh
-//   on every resolve, so a part added to the package works without restarting the server: its
-//   `source` (the TypeScript) when the engine runs from source, else its build.
-// - Reloading. Node evaluates a module once per URL; the config and every local module it imports
-//   get a version in their URL, and a new version imports them again. Modules in node_modules are
-//   left alone: they don't change while the server runs. The engine's own parts (the built-in
-//   plugins, and what a config imports of the package) are loaded once per process, and again only
-//   when the engine's code changes (engineChanged): a type-stripped import of all the plugins took
-//   a good part of every config load.
+/**
+ * Hooks that let Node load a project's TypeScript config and resolve `@bigmistqke/workpad` here.
+ *
+ * Loading a project's config with Node itself: Node runs the TypeScript of `config.ts`, and these
+ * hooks do the two things it cannot do alone.
+ *
+ * - `@bigmistqke/workpad` and its parts always mean this engine's own files, so a config works in a
+ *   project without node_modules (a Rust repository, a home folder), and it always matches the
+ *   server that runs it. Which file a subpath is comes from the package's `exports`, read afresh
+ *   on every resolve, so a part added to the package works without restarting the server: its
+ *   `source` (the TypeScript) when the engine runs from source, else its build.
+ * - Reloading. Node evaluates a module once per URL; the config and every local module it imports
+ *   get a version in their URL, and a new version imports them again. Modules in node_modules are
+ *   left alone: they don't change while the server runs. The engine's own parts (the built-in
+ *   plugins, and what a config imports of the package) are loaded once per process, and again only
+ *   when the engine's code changes (engineChanged): a type-stripped import of all the plugins took
+ *   a good part of every config load.
+ */
 import fs from 'node:fs'
 import { registerHooks, type ModuleFormat } from 'node:module'
 import path from 'node:path'

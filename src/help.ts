@@ -1,7 +1,11 @@
-// The help of the built-in commands: what each takes and does, for `workpad <command> --help`
-// (which prints it and exits before the command does anything), and the overview `workpad help`
-// lists from the same entries, so the two never drift. A plugin's commands have theirs from what
-// they declare (src/plugins.ts, commandHelp).
+/**
+ * The help text of the built-in commands, for `workpad <command> --help` and `workpad help`.
+ *
+ * The help of the built-in commands: what each takes and does, for `workpad <command> --help`
+ * (which prints it and exits before the command does anything), and the overview `workpad help`
+ * lists from the same entries, so the two never drift. A plugin's commands have theirs from what
+ * they declare (src/plugins.ts, commandHelp).
+ */
 import { LOG_MIGRATIONS } from './migrate-log.ts'
 import { FETCH_USAGE } from './fetch.ts'
 

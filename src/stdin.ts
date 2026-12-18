@@ -1,3 +1,5 @@
+/** Reads all of standard input synchronously, without failing on an empty pipe. */
+
 import fs from 'node:fs'
 
 /**

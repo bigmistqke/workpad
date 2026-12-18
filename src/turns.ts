@@ -1,15 +1,17 @@
-// When an agent session's turn last ended, one file per session: `.workpad/turns/<session>`.
-// A coding agent's harness gives the session what a channel pushes (the pong of `workpad agent
-// ping`, an answer) only once its turn ends, so `workpad agent ping --wait`, run in the background
-// while the agent works on, counts its timeout from the first turn end after its ping, not from the
-// ping. The plugins of coding agents record it:
-// - claude: the SessionStart hook marks the session as one whose turn ends are recorded, and the
-//   Stop hook records each end it lets happen (not one it continues with a reminder);
-// - opencode: its channel marks a session once it follows it, and `hook stop`, which the plugin
-//   opencode loads runs when the session goes idle, records each end.
-// The file holds the time of the last end (ms since the epoch, this machine's clock, as the wait's),
-// or nothing: marked, no end yet. A session without a file (another harness, a hook not installed)
-// has none of this, and the wait counts from its ping.
+/**
+ * When an agent session's turn last ended, one file per session: `.workpad/turns/<session>`.
+ *
+ * A coding agent's harness gives the session what a channel pushes (the pong of `workpad agent
+ * ping`, an answer) only once its turn ends, so `workpad agent ping --wait`, run in the background
+ * while the agent works on, counts its timeout from the first turn end after its ping, not from the
+ * ping. The plugins of coding agents record it: - claude: the SessionStart hook marks the session as
+ * one whose turn ends are recorded, and the Stop hook records each end it lets happen (not one it
+ * continues with a reminder); - opencode: its channel marks a session once it follows it, and `hook
+ * stop`, which the plugin opencode loads runs when the session goes idle, records each end. The file
+ * holds the time of the last end (ms since the epoch, this machine's clock, as the wait's), or
+ * nothing: marked, no end yet. A session without a file (another harness, a hook not installed) has
+ * none of this, and the wait counts from its ping.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 

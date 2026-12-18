@@ -1,14 +1,18 @@
-// The project, its files, and page ids.
-//
-// A project is a folder (usually a repository root) with a `.workpad/` folder in it.
-// Everything workpad keeps lives in that folder:
-//   config.ts      what the project changes from the defaults (optional)
-//   pages/         the pages, served at /<page>
-//   events.ndjson  the events: form submits, chat messages, comments, and what agents received and handled
-//   token          the secret for what runs code (the terminal), made on first use
-//   server.json    the port of this project's server, and its process while it runs
-//   server.log     that server's output
-// Each project runs its own server; nothing is shared between projects.
+/**
+ * The project, its files, and page ids: where `.workpad/` is and what lives in it.
+ *
+ * The project, its files, and page ids.
+ *
+ * A project is a folder (usually a repository root) with a `.workpad/` folder in it.
+ * Everything workpad keeps lives in that folder:
+ *   config.ts      what the project changes from the defaults (optional)
+ *   pages/         the pages, served at /<page>
+ *   events.ndjson  the events: form submits, chat messages, comments, and what agents received and handled
+ *   token          the secret for what runs code (the terminal), made on first use
+ *   server.json    the port of this project's server, and its process while it runs
+ *   server.log     that server's output
+ * Each project runs its own server; nothing is shared between projects.
+ */
 import path from 'node:path'
 import fs from 'node:fs'
 import { checkedPageId } from './paths.ts'

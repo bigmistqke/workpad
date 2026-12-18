@@ -1,16 +1,20 @@
-// An ssh entry's tunnel (see entries.ts): the shared server keeps `localhost:<port>` forwarded to
-// another machine's workpad server, so the browser opens that board's pages there and the overview
-// reads its index through it.
-//
-//   1. read where the remote's server is: its record, over ssh (`~/.local/state/workpad/server.json`
-//      for its shared server, `<folder>/.workpad/server.json` for one project's), as the remote's
-//      own command line finds it;
-//   2. `ssh -N -L 127.0.0.1:<port>:<its host>:<its port> <machine>`, kept running: started again
-//      when it ends (a wait that doubles, to a minute), and at once after the machine slept.
-//
-// The forward listens on 127.0.0.1 only. ssh's processes are this one's children: each is ended on
-// close() and when this process exits, and its pid is kept in the state folder, so one left by a
-// server that was killed is ended at the next start (endLeftovers).
+/**
+ * Keeps an ssh tunnel to another machine's workpad server for the shared server's overview.
+ *
+ * An ssh entry's tunnel (see entries.ts): the shared server keeps `localhost:<port>` forwarded to
+ * another machine's workpad server, so the browser opens that board's pages there and the overview
+ * reads its index through it.
+ *
+ *   1. read where the remote's server is: its record, over ssh (`~/.local/state/workpad/server.json`
+ *      for its shared server, `<folder>/.workpad/server.json` for one project's), as the remote's
+ *      own command line finds it;
+ *   2. `ssh -N -L 127.0.0.1:<port>:<its host>:<its port> <machine>`, kept running: started again
+ *      when it ends (a wait that doubles, to a minute), and at once after the machine slept.
+ *
+ * The forward listens on 127.0.0.1 only. ssh's processes are this one's children: each is ended on
+ * close() and when this process exits, and its pid is kept in the state folder, so one left by a
+ * server that was killed is ended at the next start (endLeftovers).
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'

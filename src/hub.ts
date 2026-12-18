@@ -1,35 +1,39 @@
-// The shared server: one per machine, serving every project of the machine config's entries, each
-// under its own path (see entries.ts). A request handler like a project's server, so tests make one
-// for a throwaway machine folder and send it requests; listening and its record are serve.ts.
-//
-//   /                  the overview: every project's pages as columns, by state or by project (pages/board.ts);
-//                      a project of the server's own (overview/ in the machine folder), rendered and
-//                      live like any project's overview
-//   /<entry>/<path>/…  a project, as its own server serves it at / (createServer with a base)
-//   /api/wp/health        { hub: true, pid, version, overview, projects }; `?rescan` looks for projects first
-//   /api/wp/index every project's pages and what is open on them, as JSON (?entry=: one entry's),
-//                      for a page's menu of what waits elsewhere
-//   /api/wp/shutdown      POST { version }, with the overview's token: a newer workpad takes over; an older one is refused
-//   /api/wp/projects, …/pages, …/forms, …/chats, …/subscriptions, …/agents
-//                      the API's lists (state.ts) across every project, each item with its
-//                      project's path (`project`): every open form of the machine in one ask
-//   /api/wp/stream every project's log as it grows, as server-sent events, each event with its
-//                      project; projects that appear meanwhile are followed too
-//   /api/wp/listen?entry=<name>[&as=<who>]
-//                      a listen over a whole entry, for as long as the connection is open: held on
-//                      every page of its projects, also those that appear meanwhile; its stream is
-//                      told the entry's projects (listeners.ts). Any number run
-//   /api/wp/listen?unfollowed[&entry=<name>][&agent=<who>]
-//                      a listen on the pages no one follows, across every project (or one entry's):
-//                      held on each, and told them (`event: pages`) as they change (listeners.ts)
-//
-// A project's server is made when the project is found and closed when it goes, so a project
-// appears and disappears without a restart. Each keeps its own state, config and log, as it would
-// on a port of its own: the shared server only routes.
-//
-// An ssh entry is another machine's board (remote-board.ts): its tunnel is kept open while the
-// config names it, its projects are on the overview and in /api/wp/index, and their pages are
-// served by that board's own server, at the tunnel's port, not through this one.
+/**
+ * The shared server: one per machine, serving every project of the machine config under its own path.
+ *
+ * The shared server: one per machine, serving every project of the machine config's entries, each
+ * under its own path (see entries.ts). A request handler like a project's server, so tests make one
+ * for a throwaway machine folder and send it requests; listening and its record are serve.ts.
+ *
+ *   /                  the overview: every project's pages as columns, by state or by project (pages/board.ts);
+ *                      a project of the server's own (overview/ in the machine folder), rendered and
+ *                      live like any project's overview
+ *   /<entry>/<path>/…  a project, as its own server serves it at / (createServer with a base)
+ *   /api/wp/health        { hub: true, pid, version, overview, projects }; `?rescan` looks for projects first
+ *   /api/wp/index every project's pages and what is open on them, as JSON (?entry=: one entry's),
+ *                      for a page's menu of what waits elsewhere
+ *   /api/wp/shutdown      POST { version }, with the overview's token: a newer workpad takes over; an older one is refused
+ *   /api/wp/projects, …/pages, …/forms, …/chats, …/subscriptions, …/agents
+ *                      the API's lists (state.ts) across every project, each item with its
+ *                      project's path (`project`): every open form of the machine in one ask
+ *   /api/wp/stream every project's log as it grows, as server-sent events, each event with its
+ *                      project; projects that appear meanwhile are followed too
+ *   /api/wp/listen?entry=<name>[&as=<who>]
+ *                      a listen over a whole entry, for as long as the connection is open: held on
+ *                      every page of its projects, also those that appear meanwhile; its stream is
+ *                      told the entry's projects (listeners.ts). Any number run
+ *   /api/wp/listen?unfollowed[&entry=<name>][&agent=<who>]
+ *                      a listen on the pages no one follows, across every project (or one entry's):
+ *                      held on each, and told them (`event: pages`) as they change (listeners.ts)
+ *
+ * A project's server is made when the project is found and closed when it goes, so a project
+ * appears and disappears without a restart. Each keeps its own state, config and log, as it would
+ * on a port of its own: the shared server only routes.
+ *
+ * An ssh entry is another machine's board (remote-board.ts): its tunnel is kept open while the
+ * config names it, its projects are on the overview and in /api/wp/index, and their pages are
+ * served by that board's own server, at the tunnel's port, not through this one.
+ */
 import { filesFold } from './pages/render.ts'
 import fs from 'node:fs'
 import path from 'node:path'

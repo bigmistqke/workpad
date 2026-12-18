@@ -1,8 +1,12 @@
-// An archived page (`workpad archive`): a page that did its job leaves the live pages, and what
-// was answered on it stays readable without a server. Its file goes to `.workpad/archive/`, as
-// the page's markdown with what happened on it written after: each form's answers with when they
-// came (forms are the core's), then what each plugin makes of its own events there (a chat's
-// messages, the comments: `Plugin.archive`). Then its events leave the log, as `destroy` does.
+/**
+ * Archives a page that did its job, keeping what was answered on it readable without a server.
+ *
+ * An archived page (`workpad archive`): a page that did its job leaves the live pages, and what
+ * was answered on it stays readable without a server. Its file goes to `.workpad/archive/`, as
+ * the page's markdown with what happened on it written after: each form's answers with when they
+ * came (forms are the core's), then what each plugin makes of its own events there (a chat's
+ * messages, the comments: `Plugin.archive`). Then its events leave the log, as `destroy` does.
+ */
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Plugin, WpEvent } from './define.ts'

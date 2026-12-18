@@ -1,29 +1,33 @@
-// A plugin's route that answers with a WebSocket, as Deno's do:
-//
-//   routes: {
-//     'GET /feed'(req) {
-//       const { socket, response } = upgradeWebSocket(req)
-//       socket.onmessage = e => socket.send(`echo ${e.data}`)
-//       return response
-//     },
-//   }
-//
-// How it goes. The server's 'upgrade' event for a path under /api/<plugin>/ (server.ts, once the
-// origin and, unless the route says auth: false, the token are checked) comes to upgradeRoute,
-// which makes a web Request of it and notes the Request in `requests`, with its connection. The route calls upgradeWebSocket(req): a
-// Request not noted there (a plain fetch, `workpad fetch`) is an error, as in Deno; else it makes a
-// socket that isn't connected yet and a Response that stands for the upgrade, noted in
-// `responses`. Node can't make a Response of status 101, so the marker is a plain one: the 101 is
-// the server's to write. When the route returns the marker for its own Request, upgradeRoute does
-// the handshake (ws.ts) and connects the socket: what was sent before is sent then, and `open`
-// fires. Any other Response is written on the connection as an HTTP answer that turns the upgrade
-// down; a route that throws, or returns the marker of another Request, answers 500.
-//
-// The notes are kept on globalThis, not in this module: a config imports `@bigmistqke/workpad`
-// under a URL of its own version (load.ts), and so does every load of the built-in plugins, so their
-// upgradeWebSocket is another copy of this module than the server's, and the two must share them.
-//
-// Text only, as ws.ts is: `send` takes a string, and binary messages from the browser are dropped.
+/**
+ * Lets a plugin's route answer with a WebSocket, as Deno's routes do.
+ *
+ * A plugin's route that answers with a WebSocket, as Deno's do:
+ *
+ *   routes: {
+ *     'GET /feed'(req) {
+ *       const { socket, response } = upgradeWebSocket(req)
+ *       socket.onmessage = e => socket.send(`echo ${e.data}`)
+ *       return response
+ *     },
+ *   }
+ *
+ * How it goes. The server's 'upgrade' event for a path under /api/<plugin>/ (server.ts, once the
+ * origin and, unless the route says auth: false, the token are checked) comes to upgradeRoute,
+ * which makes a web Request of it and notes the Request in `requests`, with its connection. The route calls upgradeWebSocket(req): a
+ * Request not noted there (a plain fetch, `workpad fetch`) is an error, as in Deno; else it makes a
+ * socket that isn't connected yet and a Response that stands for the upgrade, noted in
+ * `responses`. Node can't make a Response of status 101, so the marker is a plain one: the 101 is
+ * the server's to write. When the route returns the marker for its own Request, upgradeRoute does
+ * the handshake (ws.ts) and connects the socket: what was sent before is sent then, and `open`
+ * fires. Any other Response is written on the connection as an HTTP answer that turns the upgrade
+ * down; a route that throws, or returns the marker of another Request, answers 500.
+ *
+ * The notes are kept on globalThis, not in this module: a config imports `@bigmistqke/workpad`
+ * under a URL of its own version (load.ts), and so does every load of the built-in plugins, so their
+ * upgradeWebSocket is another copy of this module than the server's, and the two must share them.
+ *
+ * Text only, as ws.ts is: `send` takes a string, and binary messages from the browser are dropped.
+ */
 import { STATUS_CODES, type IncomingMessage } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { accept, type Socket } from './ws.ts'
