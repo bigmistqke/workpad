@@ -58,6 +58,27 @@ What changed for you in each release: as the person reading pages, and as the ag
   text is gone are listed under Dangling and show after the page only once you open one; a
   comment whose text is gone no longer floats on the page.
 
+### Updating
+
+- An `ssh` entry of the machine config (`"mini": { "ssh": "mini", "port": 4779 }` under `entries`)
+  is no longer read. Move it to `remotes` with a type:
+  `"remotes": { "mini": { "type": "ssh", "ssh": "mini", "port": 4779 } }`. Entries with `include`
+  stay as they are.
+
+### For readers
+
+- **Servers on this machine in the overview:** a `local` remote in the machine config
+  (`"dev": { "type": "local", "path": "~/rg/develop/.claude/worktrees/*" }`) lists the projects of
+  each matching folder whose server is running, as `dev: <folder>`, with links to that server's own
+  port: its pages are its own, as is how it draws them. A folder whose server isn't running isn't
+  listed, and appears when it starts.
+
+### For contributors
+
+- The machine config has `remotes` next to `entries`, each with a `type` (`ssh`, `local`);
+  `readMachineConfig` checks them, `remotesOf` lists them, and `followLocal` in
+  `src/remote-board.ts` follows a local one.
+
 ## 0.29.0
 
 ### Updating

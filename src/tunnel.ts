@@ -1,7 +1,7 @@
 /**
  * Keeps an ssh tunnel to another machine's workpad server for the shared server's overview.
  *
- * An ssh entry's tunnel (see entries.ts): the shared server keeps `localhost:<port>` forwarded to
+ * An ssh remote's tunnel (see entries.ts): the shared server keeps `localhost:<port>` forwarded to
  * another machine's workpad server, so the browser opens that board's pages there and the overview
  * reads its index through it.
  *
@@ -20,7 +20,7 @@ import path from 'node:path'
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { performance } from 'node:perf_hooks'
 import { folderWord } from './remote.ts'
-import { sshRemote, type SshEntry } from './entries.ts'
+import { sshRemote, type SshRemote } from './entries.ts'
 import { timer } from './timers.ts'
 
 /** Where a tunnel stands: being made, open (the remote's server answers through it), or not (ssh's error). */
@@ -108,8 +108,8 @@ const lastLine = (text: string) =>
     .filter(Boolean)
     .at(-1) ?? ''
 
-/** Open an ssh entry's tunnel, named by its entry, and keep it open until close(). */
-export function openTunnel(name: string, entry: SshEntry, { state, onState, env = process.env }: TunnelOptions): Tunnel {
+/** Open an ssh remote's tunnel, named by its remote, and keep it open until close(). */
+export function openTunnel(name: string, entry: SshRemote, { state, onState, env = process.env }: TunnelOptions): Tunnel {
   const remote = sshRemote(entry)
   const recordFile = remote.path === null ? '~/.local/state/workpad/server.json' : `${folderWord(remote.path)}/.workpad/server.json`
   let current: TunnelState = { state: 'connecting' }

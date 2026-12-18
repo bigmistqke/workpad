@@ -17,7 +17,7 @@ import {
   sshRemote,
   type IncludeEntry,
   type MachineConfig,
-  type SshEntry,
+  type SshRemote,
 } from './entries.ts'
 
 const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'wp-entries-')))
@@ -199,32 +199,60 @@ test('the machine config is checked', () => {
   assert.throws(() => readMachineConfig(dir), /list of globs/)
 })
 
-test('an ssh entry: checked, one kind per entry, and left out of discovery', () => {
+test('remotes: ssh and local, checked, and left out of discovery', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wp-machine-'))
   after(() => fs.rmSync(dir, { recursive: true, force: true }))
   const write = (config: unknown) => fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify(config))
-  write({ port: 4777, entries: { mini: { ssh: 'mini', port: 4779 }, rg: { ssh: 'mini:~/rg/develop', port: 4780 } } })
+  write({
+    port: 4777,
+    entries: { rg: { include: ['~/rg'] } },
+    remotes: {
+      mini: { type: 'ssh', ssh: 'mini', port: 4779 },
+      proj: { type: 'ssh', ssh: 'mini:~/rg/develop', port: 4780 },
+      dev: { type: 'local', path: '~/rg/develop/.claude/worktrees/*' },
+    },
+  })
   const read = readMachineConfig(dir)!
-  assert.deepEqual(read.entries, { mini: { ssh: 'mini', port: 4779 }, rg: { ssh: 'mini:~/rg/develop', port: 4780 } })
-  assert.deepEqual(sshRemote(read.entries.mini as SshEntry), { host: 'mini', path: null })
-  assert.deepEqual(sshRemote(read.entries.rg as SshEntry), { host: 'mini', path: '~/rg/develop' })
-  write({ entries: { mini: { ssh: 'mini', include: ['~/x'], port: 4779 } } })
-  assert.throws(() => readMachineConfig(dir), /entries\.mini has include and ssh: an entry has one of include, ssh or url/)
-  write({ entries: { mini: { url: 'https://ci.example' } } })
-  assert.throws(() => readMachineConfig(dir), /entries\.mini\.url: an entry reached over HTTP isn't served yet/)
-  write({ entries: { mini: { ssh: 'mini' } } })
-  assert.throws(() => readMachineConfig(dir), /entries\.mini\.port must be a port number/)
-  write({ port: 4800, entries: { mini: { ssh: 'mini', port: 4800 } } })
-  assert.throws(() => readMachineConfig(dir), /entries\.mini\.port 4800 is the shared server's own/)
-  write({ entries: { a: { ssh: 'mini', port: 4779 }, b: { ssh: 'other', port: 4779 } } })
-  assert.throws(() => readMachineConfig(dir), /entries\.b\.port 4779 is entries\.a's too/)
-  write({ entries: { mini: { ssh: '-oProxyCommand=x', port: 4779 } } })
-  assert.throws(() => readMachineConfig(dir), /entries\.mini\.ssh must be a machine/)
-  write({ entries: { mini: { ssh: 'mini', port: 4779, files: false } } })
-  assert.throws(() => readMachineConfig(dir), /an ssh entry has ssh and port only, not files/)
+  assert.deepEqual(read.remotes, {
+    mini: { type: 'ssh', ssh: 'mini', port: 4779 },
+    proj: { type: 'ssh', ssh: 'mini:~/rg/develop', port: 4780 },
+    dev: { type: 'local', path: '~/rg/develop/.claude/worktrees/*' },
+  })
+  assert.deepEqual(sshRemote(read.remotes!.mini as SshRemote), { host: 'mini', path: null })
+  assert.deepEqual(sshRemote(read.remotes!.proj as SshRemote), { host: 'mini', path: '~/rg/develop' })
+  // an include entry stays as it was, and no `remotes` is none
+  write({ entries: { rg: { include: ['~/rg/*'] } } })
+  assert.deepEqual(readMachineConfig(dir), { entries: { rg: { include: ['~/rg/*'], exclude: [] } } })
+  write({ remotes: { x: { ssh: 'mini', port: 4779 } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.x\.type must be "ssh" or "local"/)
+  write({ remotes: { x: { type: 'url' } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.x\.type must be "ssh" or "local"/)
+  write({ remotes: [] })
+  assert.throws(() => readMachineConfig(dir), /remotes must be an object/)
+  write({ remotes: { mini: { type: 'ssh', ssh: 'mini' } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.mini\.port must be a port number/)
+  write({ port: 4800, remotes: { mini: { type: 'ssh', ssh: 'mini', port: 4800 } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.mini\.port 4800 is the shared server's own/)
+  write({ remotes: { a: { type: 'ssh', ssh: 'mini', port: 4779 }, b: { type: 'ssh', ssh: 'other', port: 4779 } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.b\.port 4779 is remotes\.a's too/)
+  write({ remotes: { mini: { type: 'ssh', ssh: '-oProxyCommand=x', port: 4779 } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.mini\.ssh must be a machine/)
+  write({ remotes: { mini: { type: 'ssh', ssh: 'mini', port: 4779, path: '~/x' } } })
+  assert.throws(() => readMachineConfig(dir), /an ssh remote has type, ssh and port only, not path/)
+  write({ remotes: { dev: { type: 'local' } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.dev\.path must be a glob of folders/)
+  write({ remotes: { dev: { type: 'local', path: '~/x/*', port: 4779 } } })
+  assert.throws(() => readMachineConfig(dir), /a local remote has type and path only, not port/)
+  write({ remotes: { api: { type: 'local', path: '~/x/*' } } })
+  assert.throws(() => readMachineConfig(dir), /remote name "api"/)
+  write({ entries: { rg: { include: [] } }, remotes: { rg: { type: 'local', path: '~/x/*' } } })
+  assert.throws(() => readMachineConfig(dir), /remotes\.rg is entries\.rg's name too/)
 
   folder('rg/develop')
-  const mixed: MachineConfig = { entries: { rg: { include: ['~/rg/develop'] }, mini: { ssh: 'mini', port: 4779 } } }
+  const mixed: MachineConfig = {
+    entries: { rg: { include: ['~/rg/develop'] } },
+    remotes: { mini: { type: 'ssh', ssh: 'mini', port: 4779 }, dev: { type: 'local', path: '~/rg/develop/.claude/worktrees/*' } },
+  }
   assert.deepEqual(
     discover(mixed, { home }).map(p => p.base),
     ['/rg/develop'],
@@ -232,6 +260,8 @@ test('an ssh entry: checked, one kind per entry, and left out of discovery', () 
   assert.equal(matchesEntries(mixed, path.join(home, 'rg/develop'), { home }), 'rg')
   assert.deepEqual(entryFolders(mixed, { home }), [path.join(home, 'rg/develop')])
   assert.ok(![...entryWatches(mixed, { home }).values()].some(names => names.has('mini')))
+  // a local remote's folders are followed, so a server starting there is looked at: its worktrees' `.workpad`
+  assert.ok(entryWatches(mixed, { home }).get(path.join(home, 'rg/develop/.claude/worktrees/cmux'))?.has('.workpad'))
 })
 
 test("an entry's files: checked, and carried to each of its projects; left out, it isn't there", () => {
@@ -270,12 +300,16 @@ test("the entries' folders: each include up to its wildcard, none inside another
   )
 })
 
-test('what the shared server reads: ~/.ssh too once an entry is an ssh one, for the tunnel', () => {
+test('what the shared server reads: ~/.ssh too once a remote is an ssh one, for the tunnel', () => {
   const env = { WORKPAD_HOME: path.join(home, 'machine'), WORKPAD_STATE: path.join(home, 'state') }
   const local = serverPaths({ entries: { a: { include: ['~/w'] } } }, { home, packageDir: '/pkg', env })
   assert.equal(local.read.includes(path.join(home, '.ssh')), false)
-  const remote = serverPaths({ entries: { a: { include: ['~/w'] }, mini: { ssh: 'mini', port: 4779 } } }, { home, packageDir: '/pkg', env })
+  const remote = serverPaths({ entries: { a: { include: ['~/w'] } }, remotes: { mini: { type: 'ssh', ssh: 'mini', port: 4779 } } }, { home, packageDir: '/pkg', env })
   assert.equal(remote.read.includes(path.join(home, '.ssh')), true)
+  // a local remote's folders are read, for their servers' records
+  const dev = serverPaths({ entries: {}, remotes: { dev: { type: 'local', path: '~/wt/*' } } }, { home, packageDir: '/pkg', env })
+  assert.equal(dev.read.includes(path.join(home, 'wt')), true)
+  assert.equal(dev.read.includes(path.join(home, '.ssh')), false)
 })
 
 test('a machine config that is there but cannot be read is an error, not no config', () => {

@@ -291,9 +291,12 @@ config only says what the server serves, and so what boxes it may be given
   for its entry (`/api/wp/index?entry=`) as well as its own project, and lists
   them under each project's name, its own first; the crumbs name the project
   as the entry does, under the overview (`workpad / worktrees › cmux / review`).
-- **Another machine's board, over ssh.** An entry `{ "ssh": "mini", "port":
-  4779 }` (or `"mini:~/rg/develop"`, one project's own server) is told apart
-  from an include entry by its key, and the check refuses one with two. The
+- **Remotes: other servers this one lists.** An entry is folders this server
+  serves; a *remote* (the machine config's `remotes`, each with a `type`) is a
+  server it points at and doesn't own. The two were one word, `entries`, and an
+  ssh item there is no longer read (below 1.0, no migration): it is a remote now.
+- **Another machine's board, over ssh.** A remote `{ "type": "ssh", "ssh":
+  "mini", "port": 4779 }` (or `"mini:~/rg/develop"`, one project's own server). The
   shared server keeps `localhost:<port>` forwarded to that board's server
   (`src/tunnel.ts`: its record read over ssh, `ssh -N -L` restarted when it
   ends or the machine wakes, its pid kept in the state folder) and lists that
@@ -304,6 +307,22 @@ config only says what the server serves, and so what boxes it may be given
   by, so its pages there are its own origin. A port of its own was chosen over a path of this server's,
   which would have needed the remote to honour a prefix or this one to rewrite
   what comes back.
+- **A server on this disk, without the tunnel.** A remote `{ "type": "local",
+  "path": "~/rg/develop/.claude/worktrees/*" }` is the ssh remote minus the
+  tunnel (`followLocal` in `src/remote-board.ts`): each folder the glob
+  matches with a `.workpad/server.json` whose server answers
+  `/api/wp/health` is read as an ssh remote's board is (its `/api/wp/index`,
+  again on its `/api/wp/stream`, every 30 s), and its links go to that
+  server's own port, so the pages and their rendering are that server's own,
+  running that checkout's code (a change to how the overview draws a page
+  shows there, not through this server's older code). Its projects are
+  named after the folder under the remote's name (`dev: cmux`, as `mini:
+  develop`), with no mark of a branch. A match with no server running is not
+  listed, and is when its server starts: the glob is followed as an include is
+  (`entryWatches`), each matched folder's `.workpad/` is watched for a
+  `server.json`, and it is looked at every 30 s; a server that stops is
+  dropped. No token is involved: pages need none, and what runs code asks
+  for it on that server, as for an ssh remote.
 - **The command line is the same.** It finds its project as before; when the
   project is one of the entries (`matchesEntries`: the globs against its
   folder, no disk walk), the shared server is its server, at its path, and

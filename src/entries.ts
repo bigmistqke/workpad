@@ -15,10 +15,18 @@
  * `-2`, `-3` on a collision. Discovery is a pure function of the config and the disk, so the server
  * runs it again to see projects come and go.
  *
- * An entry can be another machine's board instead, reached over ssh: `{ "ssh": "mini", "port": 4779 }`
- * (that machine's shared server) or `{ "ssh": "mini:~/rg/develop", "port": 4780 }` (one project's
- * own server there). The shared server keeps a tunnel to it open at localhost:<port> (tunnel.ts),
- * and its overview lists that board's projects; discovery here leaves such an entry out.
+ * Besides its entries, the machine config's `remotes` name other servers this one lists in its
+ * overview and points at, without serving them: each says what it is with a `type`.
+ *
+ *   "remotes": {
+ *     "mini": { "type": "ssh", "ssh": "mini", "port": 4779 },
+ *     "dev":  { "type": "local", "path": "~/rg/develop/.claude/worktrees/*" } }
+ *
+ * `ssh` is another machine's board, over a tunnel kept open at localhost:<port> (tunnel.ts), its
+ * `ssh` a machine as ssh takes it or `host:path` (one project's server there). `local` is a glob
+ * of folders on this disk: each match with a `.workpad/server.json` whose server answers is listed
+ * as that server's own board, its links at its own port, with no tunnel (remote-board.ts). Discovery
+ * here leaves remotes out.
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -27,11 +35,8 @@ import { DEFAULT_PORT } from './config.ts'
 import { parseRemote, type Remote } from './remote.ts'
 import type { FilesConfig } from './files.ts'
 
-/**
- * One entry of the machine config: where its projects come from, told apart by its key: `include`,
- * folders of this disk; `ssh`, another machine's board.
- */
-export type EntryConfig = IncludeEntry | SshEntry
+/** An entry of the machine config: this disk's folders, which of them are its projects. */
+export type EntryConfig = IncludeEntry
 
 /** An entry of this disk's folders: which of them are its projects. */
 export interface IncludeEntry {
@@ -46,29 +51,56 @@ export interface IncludeEntry {
 }
 
 /**
- * An entry that is another machine's board, over ssh: `ssh` is the machine as `ssh` takes it (a
- * host of ~/.ssh/config, or user@host), its shared server; or `host:path` as -C takes it, the
- * server of that one project. `port` is where this machine reaches it, the tunnel's end at
- * localhost, and so the address its pages have in the browser.
+ * Another machine's board, over ssh: `ssh` is the machine as `ssh` takes it (a host of
+ * ~/.ssh/config, or user@host), its shared server; or `host:path` as -C takes it, the server of
+ * that one project. `port` is where this machine reaches it, the tunnel's end at localhost, and so
+ * the address its pages have in the browser.
  */
-export interface SshEntry {
+export interface SshRemote {
+  type: 'ssh'
   ssh: string
   port: number
 }
 
-export const isSshEntry = (e: EntryConfig): e is SshEntry => 'ssh' in e
+/**
+ * Servers on this disk, found by a glob of folders (`~`, `*` and `**` as the includes have them):
+ * each match with a `.workpad/server.json` whose server answers is listed, its links at its own port.
+ */
+export interface LocalRemote {
+  type: 'local'
+  path: string
+}
+
+/** A server this one lists in its overview and doesn't serve: told apart by its `type`. */
+export type RemoteConfig = SshRemote | LocalRemote
+
+export const isSshRemote = (r: RemoteConfig): r is SshRemote => r.type === 'ssh'
+export const isLocalRemote = (r: RemoteConfig): r is LocalRemote => r.type === 'local'
+
+/** The remotes of the machine config, in config order. */
+export const remotesOf = (config: MachineConfig): [string, RemoteConfig][] => Object.entries(config.remotes ?? {})
 
 /** The entries of this disk's folders, in config order. */
-const includeEntries = (config: MachineConfig): [string, IncludeEntry][] =>
-  Object.entries(config.entries).filter((x): x is [string, IncludeEntry] => !isSshEntry(x[1]))
+const includeEntries = (config: MachineConfig): [string, IncludeEntry][] => Object.entries(config.entries)
 
-/** Where an ssh entry's board is: the machine, and the project's folder there (null: its shared server). */
-export function sshRemote(entry: SshEntry): { host: string; path: string | null } {
+/** The globs of the local remotes' folders, in config order. */
+export const localGlobs = (config: MachineConfig): string[] =>
+  remotesOf(config).flatMap(([, r]) => (isLocalRemote(r) ? [r.path] : []))
+
+/** A glob up to its first wildcard (all of it when it has none). */
+function literalStart(glob: string, home: string): string {
+  const parts = expandHome(glob, home).split('/')
+  const wild = parts.findIndex(isGlobPart)
+  return wild < 0 ? parts.join('/') : parts.slice(0, wild).join('/') || '/'
+}
+
+/** Where an ssh remote's board is: the machine, and the project's folder there (null: its shared server). */
+export function sshRemote(entry: SshRemote): { host: string; path: string | null } {
   const remote: Remote | null = parseRemote(entry.ssh)
   return remote ?? { host: entry.ssh, path: null }
 }
 
-/** The machine config: the shared server's port and its entries. */
+/** The machine config: the shared server's port, its entries and its remotes. */
 export interface MachineConfig {
   port?: number
   /** the address the servers listen on (see listenHost) */
@@ -78,6 +110,8 @@ export interface MachineConfig {
   /** where the shared server is reached, when not at http://localhost:<port> (see serverUrl) */
   url?: string
   entries: Record<string, EntryConfig>
+  /** other servers its overview lists (see RemoteConfig) */
+  remotes?: Record<string, RemoteConfig>
 }
 
 /** A project found for an entry: its folder, and the path it is served under (`/rg/develop`). */
@@ -166,32 +200,12 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
   if (port !== undefined && !(Number.isInteger(port) && port > 0 && port < 65536))
     throw new Error(`${file}: port must be a port number`)
   const entries: Record<string, EntryConfig> = {}
-  // the ports the ssh entries' tunnels take, each the browser's address for one board
-  const ports = new Map<number, string>()
-  for (const [name, e] of Object.entries((raw.entries ?? {}) as Record<string, any>)) {
+  const checkName = (where: string, name: string) => {
     if (!NAME.test(name) || RESERVED.has(name))
-      throw new Error(`${file}: entry name ${JSON.stringify(name)}: letters, digits, . _ - only, and not api, _ or -`)
-    // one kind per entry, told by its key; `url` is the kind to come (a server over HTTP)
-    const kinds = ['include', 'ssh', 'url'].filter(k => e?.[k] != null)
-    if (kinds.length > 1)
-      throw new Error(`${file}: entries.${name} has ${kinds.join(' and ')}: an entry has one of include, ssh or url`)
-    if (kinds[0] === 'url') throw new Error(`${file}: entries.${name}.url: an entry reached over HTTP isn't served yet`)
-    if (kinds[0] === 'ssh') {
-      const ssh = e.ssh
-      const remote = typeof ssh === 'string' ? (parseRemote(ssh) ?? { host: ssh }) : null
-      if (!remote || !/^[^\s-][^\s]*$/.test(remote.host))
-        throw new Error(`${file}: entries.${name}.ssh must be a machine as ssh takes it, or host:path, such as "mini" or "mini:~/rg/develop"`)
-      const extra = Object.keys(e).filter(k => k !== 'ssh' && k !== 'port')
-      if (extra.length) throw new Error(`${file}: entries.${name}: an ssh entry has ssh and port only, not ${extra.join(', ')}`)
-      const at = Number(e.port)
-      if (e.port == null || !(Number.isInteger(at) && at > 0 && at < 65536))
-        throw new Error(`${file}: entries.${name}.port must be a port number: where this machine reaches ${ssh}, at localhost`)
-      if (at === (port ?? DEFAULT_PORT)) throw new Error(`${file}: entries.${name}.port ${at} is the shared server's own`)
-      if (ports.has(at)) throw new Error(`${file}: entries.${name}.port ${at} is entries.${ports.get(at)}'s too`)
-      ports.set(at, name)
-      entries[name] = { ssh, port: at }
-      continue
-    }
+      throw new Error(`${file}: ${where} name ${JSON.stringify(name)}: letters, digits, . _ - only, and not api, _ or -`)
+  }
+  for (const [name, e] of Object.entries((raw.entries ?? {}) as Record<string, any>)) {
+    checkName('entry', name)
     const list = (v: unknown, what: string): string[] => {
       if (v == null) return []
       if (!Array.isArray(v) || v.some(x => typeof x !== 'string'))
@@ -213,6 +227,42 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
                 ...(files.exclude != null && { exclude: list(files.exclude, 'files.exclude') }),
               },
       }),
+    }
+  }
+  let remotes: Record<string, RemoteConfig> | undefined
+  if (raw.remotes != null) {
+    if (typeof raw.remotes !== 'object' || Array.isArray(raw.remotes)) throw new Error(`${file}: remotes must be an object`)
+    remotes = {}
+    // the ports the ssh remotes' tunnels take, each the browser's address for one board
+    const ports = new Map<number, string>()
+    for (const [name, r] of Object.entries(raw.remotes as Record<string, any>)) {
+      checkName('remote', name)
+      if (name in entries) throw new Error(`${file}: remotes.${name} is entries.${name}'s name too`)
+      const type = r?.type
+      if (type !== 'ssh' && type !== 'local')
+        throw new Error(`${file}: remotes.${name}.type must be "ssh" or "local"`)
+      const extra = Object.keys(r).filter(k => !['type', ...(type === 'ssh' ? ['ssh', 'port'] : ['path'])].includes(k))
+      if (extra.length)
+        throw new Error(
+          `${file}: remotes.${name}: ${type === 'ssh' ? 'an ssh remote has type, ssh and port only' : 'a local remote has type and path only'}, not ${extra.join(', ')}`,
+        )
+      if (type === 'local') {
+        if (typeof r.path !== 'string' || !r.path)
+          throw new Error(`${file}: remotes.${name}.path must be a glob of folders, such as "~/rg/develop/.claude/worktrees/*"`)
+        remotes[name] = { type, path: r.path }
+        continue
+      }
+      const ssh = r.ssh
+      const remote = typeof ssh === 'string' ? (parseRemote(ssh) ?? { host: ssh }) : null
+      if (!remote || !/^[^\s-][^\s]*$/.test(remote.host))
+        throw new Error(`${file}: remotes.${name}.ssh must be a machine as ssh takes it, or host:path, such as "mini" or "mini:~/rg/develop"`)
+      const at = Number(r.port)
+      if (r.port == null || !(Number.isInteger(at) && at > 0 && at < 65536))
+        throw new Error(`${file}: remotes.${name}.port must be a port number: where this machine reaches ${ssh}, at localhost`)
+      if (at === (port ?? DEFAULT_PORT)) throw new Error(`${file}: remotes.${name}.port ${at} is the shared server's own`)
+      if (ports.has(at)) throw new Error(`${file}: remotes.${name}.port ${at} is remotes.${ports.get(at)}'s too`)
+      ports.set(at, name)
+      remotes[name] = { type, ssh, port: at }
     }
   }
   if (raw.host != null && (typeof raw.host !== 'string' || !raw.host))
@@ -237,6 +287,7 @@ export function readMachineConfig(dir = machineDir()): MachineConfig | null {
     ...(origins && { origins }),
     ...(url && { url }),
     entries,
+    ...(remotes && { remotes }),
   }
 }
 
@@ -385,7 +436,12 @@ export function entryWatches(config: MachineConfig, { home = os.homedir() }: { h
     if (!out.has(dir)) out.set(dir, new Set())
     out.get(dir)!.add(name)
   }
-  for (const [, { include, exclude = [] }] of includeEntries(config)) {
+  // a local remote's folders are followed as an include's are: a server starting there is a change to look at
+  const followed = [
+    ...includeEntries(config),
+    ...localGlobs(config).map((g): [string, IncludeEntry] => ['', { include: [g] }]),
+  ]
+  for (const [, { include, exclude = [] }] of followed) {
     const excludes = exclude.map(g => expandHome(g, home))
     for (const glob of include.map(g => expandHome(g, home))) {
       const parts = glob.split('/')
@@ -574,6 +630,8 @@ export function serverPaths(
   config: MachineConfig,
   { home = os.homedir(), packageDir, env = process.env }: { home?: string; packageDir: string; env?: NodeJS.ProcessEnv },
 ): { write: string[]; read: string[] } {
-  const ssh = Object.values(config.entries).some(isSshEntry) ? [path.join(home, '.ssh')] : []
-  return { write: [...entryFolders(config, { home }), stateDir(env)], read: [machineDir(env), packageDir, ...ssh] }
+  const ssh = remotesOf(config).some(([, r]) => isSshRemote(r)) ? [path.join(home, '.ssh')] : []
+  // a local remote's folders: their `.workpad/server.json` is read to find its server
+  const local = [...new Set(localGlobs(config).map(g => literalStart(g, home)))].toSorted()
+  return { write: [...entryFolders(config, { home }), stateDir(env)], read: [machineDir(env), packageDir, ...ssh, ...local] }
 }

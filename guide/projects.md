@@ -35,19 +35,22 @@ watches only their `.workpad/`, and `"files": { "include": [...], "exclude":
 that sets `files` still has its way. Left out, a project serves its files, as
 without the machine config.
 
-An entry can be another machine's board instead, reached over ssh:
+Besides its entries, the machine config's `remotes` name other servers the
+overview lists, that this one points at and doesn't serve. Each has a `type`.
+An `ssh` remote is another machine's board, reached over ssh:
 
 ```json
 "entries": {
-  "rg": { "include": ["~/rg/develop"] },
-  "mini": { "ssh": "mini", "port": 4779 }
+  "rg": { "include": ["~/rg/develop"] }
+},
+"remotes": {
+  "mini": { "type": "ssh", "ssh": "mini", "port": 4779 }
 }
 ```
 
 `ssh` is the machine as `ssh` takes it (a host of `~/.ssh/config`, or
 `user@host`), and its shared server is the board; `"mini:~/rg/develop"`, as
-`-C` names a folder, is one project's own server there. An entry has one of
-`include` and `ssh`. The shared server keeps an ssh tunnel open from
+`-C` names a folder, is one project's own server there. The shared server keeps an ssh tunnel open from
 `localhost:<port>` (this machine only) to that server, found by reading its
 `~/.local/state/workpad/server.json` (or the project's `.workpad/server.json`)
 over ssh, and starts it again when it drops or the machine wakes. That board's
@@ -68,6 +71,22 @@ sign-in in this browser, once per project, as on that machine: its command
 line prints the link (`workpad -C mini:~/rg/develop terminal <page>`); open it
 with its address swapped for the tunnel's, `https://workpad.local/rg/develop/_/auth?…`
 as `http://localhost:4779/rg/develop/_/auth?…`.
+
+A `local` remote is the same for servers on this machine, without the tunnel:
+
+```json
+"remotes": {
+  "dev": { "type": "local", "path": "~/rg/develop/.claude/worktrees/*" }
+}
+```
+
+`path` is a glob of folders (`~`, `*` and `**` as the includes have them).
+Each folder it matches that has a `.workpad/server.json` whose server answers
+is listed on the overview as `dev: <folder>`, and its links open its pages at
+its own port, so they are that server's own, running that folder's code. A
+match whose server isn't running is left out, and appears when its server
+starts. There is no sign-in to ask for: what runs code asks for the token on
+that server, as always.
 
 - **`/` is the board of every project,** as a project's own overview is the
   board of its pages, and it looks and updates the same: a column per state

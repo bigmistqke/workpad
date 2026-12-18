@@ -1,21 +1,32 @@
 /**
- * Shows another machine's board on the shared server's overview, reached through its tunnel.
+ * Shows another server's board on the shared server's overview: an ssh remote's through its tunnel, a local one's at its own port.
  *
- * Another machine's board on the shared server's overview: an ssh entry (see entries.ts) kept
+ * Another machine's board on the shared server's overview: an ssh remote (see entries.ts) kept
  * reachable by its tunnel (tunnel.ts), and its projects as that board's own server lists them, its
  * `/api/wp/index` asked through the tunnel, again whenever its `/api/wp/stream` says something
  * happened, and every 30 s for what no event tells (a page written, a project come). Its projects
  * are a group of their own, `/<entry>/…` as the overview narrows to them; their links go to the
  * tunnel's port, where the browser opens that board's pages straight from its server.
+ *
+ * A local remote is the same without the tunnel: each folder its glob matches with a running
+ * server (`.workpad/server.json`, answering `/api/wp/health`) is read the same way, its projects
+ * named after the folder under the remote's name (`dev: <folder>`), their links at that server's
+ * own port. A server not running is not listed, and is when it starts.
  */
 import { openTunnel } from './tunnel.ts'
-import { sshRemote, type SshEntry } from './entries.ts'
+import fs from 'node:fs'
+import path from 'node:path'
+import { expandHome, sshRemote, type LocalRemote, type SshRemote } from './entries.ts'
+import { recordedOrigin } from './running.ts'
 import type { IndexProject, RemoteState } from './define.ts'
 
 export interface RemoteBoard {
-  state(): RemoteState
+  /** how it stands, for the overview's chip; null for a board that has none (a local remote's) */
+  state(): RemoteState | null
   /** its projects as the overview lists them: the last index it gave, marked unreachable while it is */
   projects(): IndexProject[]
+  /** look again for what the config's glob or the disk may have changed (a local remote's servers) */
+  rescan?(): void
   close(): void
 }
 
@@ -37,19 +48,15 @@ export function asRemote(p: IndexProject, name: string, host: string, url: strin
   }
 }
 
-/** Follow the board an ssh entry names; `onChange` when its state or its projects change. */
-export function followRemote(
-  name: string,
-  entry: SshEntry,
-  { state: stateDir, env, onChange }: { state: string; env?: NodeJS.ProcessEnv; onChange: () => void },
-): RemoteBoard {
-  const { host } = sshRemote(entry)
-  const url = `http://localhost:${entry.port}`
-  const at = `http://127.0.0.1:${entry.port}`
+/** Reads one server's index and follows its stream, so `onChange` hears when either moves. */
+function readServer(
+  at: string,
+  { up, onChange }: { up: () => boolean; onChange: () => void },
+) {
   let closed = false
   let index: IndexProject[] = []
   let indexKey = '[]'
-  // why the index couldn't be read, while the tunnel is up
+  // why the index couldn't be read
   let failed: string | null = null
   let stream: AbortController | null = null
   let soon: ReturnType<typeof setTimeout> | undefined
@@ -95,11 +102,11 @@ export function followRemote(
     soon.unref()
   }
 
-  /** Follow its stream while the tunnel is up: each event, its index again. */
+  /** Follow its stream while it is up: each event, its index again. */
   async function follow() {
     stream?.abort()
     const mine = (stream = new AbortController())
-    while (!closed && mine === stream && tunnel.state().state === 'up') {
+    while (!closed && mine === stream && up()) {
       try {
         const res = await fetch(`${at}/api/wp/stream`, { signal: mine.signal })
         if (!res.ok || !res.body) throw new Error(String(res.status))
@@ -112,28 +119,53 @@ export function followRemote(
       await new Promise(r => setTimeout(r, 1000).unref())
     }
   }
+  const look = setInterval(() => {
+    if (up()) void read()
+  }, 30_000)
+  look.unref()
 
+  return {
+    index: () => index,
+    failed: () => failed,
+    read,
+    follow,
+    stop() {
+      stream?.abort()
+      stream = null
+    },
+    close() {
+      closed = true
+      clearTimeout(soon)
+      clearInterval(look)
+      stream?.abort()
+    },
+  }
+}
+
+/** Follow the board an ssh remote names; `onChange` when its state or its projects change. */
+export function followRemote(
+  name: string,
+  entry: SshRemote,
+  { state: stateDir, env, onChange }: { state: string; env?: NodeJS.ProcessEnv; onChange: () => void },
+): RemoteBoard {
+  const { host } = sshRemote(entry)
+  const url = `http://localhost:${entry.port}`
+  const reader = readServer(`http://127.0.0.1:${entry.port}`, { up: () => tunnel.state().state === 'up', onChange })
   const tunnel = openTunnel(name, entry, {
     state: stateDir,
     env,
     onState: s => {
       if (s.state === 'up') {
-        void read()
-        void follow()
-      } else {
-        stream?.abort()
-        stream = null
-      }
+        void reader.read()
+        void reader.follow()
+      } else reader.stop()
       onChange()
     },
   })
-  const look = setInterval(() => {
-    if (tunnel.state().state === 'up') void read()
-  }, 30_000)
-  look.unref()
 
   const state = (): RemoteState => {
     const s = tunnel.state()
+    const failed = reader.failed()
     if (s.state === 'down') return { name, url, state: 'down', error: s.error }
     if (s.state === 'up' && failed) return { name, url, state: 'down', error: failed }
     return { name, url, state: s.state }
@@ -143,17 +175,158 @@ export function followRemote(
     state,
     projects() {
       const now = state()
-      return index.map(p => ({
+      return reader.index().map(p => ({
         ...asRemote(p, name, host, url),
         ...(now.state === 'down' && { unreachable: now.error ?? 'unreachable' }),
       }))
     },
     close() {
-      closed = true
-      clearTimeout(soon)
-      clearInterval(look)
-      stream?.abort()
+      reader.close()
       tunnel.close()
+    },
+  }
+}
+
+/**
+ * A local remote's project as this overview lists it: under the remote's name and its folder
+ * (`/dev/cmux/…`), known as `dev: cmux`, its links at its own server's origin. `several`: the
+ * server lists more than one project, so each keeps its own name after the folder's.
+ */
+export function asLocal(p: IndexProject, name: string, folder: string, origin: string, several: boolean): IndexProject {
+  return {
+    ...p,
+    entry: name,
+    label: `${name}: ${several ? `${folder} › ${p.label}` : folder}`,
+    base: `/${name}/${folder}${p.base}`,
+    url: `${origin}${p.base}/`,
+    pages: p.pages.map(x => ({ ...x, url: origin + x.url })),
+    chats: p.chats.map(c => ({ ...c, url: origin + c.url })),
+  }
+}
+
+/** Does a server answer at this origin? */
+async function answers(origin: string): Promise<boolean> {
+  try {
+    return (await fetch(`${origin}/api/wp/health`, { signal: AbortSignal.timeout(2000) })).ok
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Follow the servers a local remote's glob finds: the folders it matches with a `.workpad/server.json`
+ * whose server answers. `rescan` looks again; it also runs every 30 s and when a server.json
+ * appears or changes in a matched folder.
+ */
+export function followLocal(
+  name: string,
+  remote: LocalRemote,
+  { home, interval = 30_000, onChange }: { home?: string; interval?: number; onChange: () => void },
+): RemoteBoard {
+  interface Found {
+    origin: string
+    reader: ReturnType<typeof readServer>
+  }
+  // by folder
+  const found = new Map<string, Found>()
+  const watchers = new Map<string, fs.FSWatcher>()
+  let closed = false
+  let scanning = false
+  let again = false
+
+  const folders = (): string[] => {
+    const glob = expandHome(remote.path, home)
+    try {
+      const dirs = /[*?[\]{}!]/.test(glob) ? fs.globSync(glob).map(d => path.resolve(d)) : [path.resolve(glob)]
+      return dirs.toSorted().filter(d => fs.existsSync(path.join(d, '.workpad')))
+    } catch {
+      return []
+    }
+  }
+
+  async function scan() {
+    if (scanning) return void (again = true)
+    scanning = true
+    try {
+      const dirs = folders()
+      // a server.json changing in a matched folder is a reason to look again
+      for (const dir of dirs)
+        if (!watchers.has(dir))
+          try {
+            const w = fs.watch(path.join(dir, '.workpad'), (_e, f) => {
+              if (!f || String(f) === 'server.json') setTimeout(() => void scan(), 100).unref()
+            })
+            w.on('error', () => {})
+            watchers.set(dir, w)
+          } catch {}
+      for (const [dir, w] of watchers)
+        if (!dirs.includes(dir)) {
+          w.close()
+          watchers.delete(dir)
+        }
+      let changed = false
+      const alive = new Set<string>()
+      await Promise.all(
+        dirs.map(async dir => {
+          const origin = recordedOrigin(path.join(dir, '.workpad', 'server.json'))
+          if (!origin || !(await answers(origin))) return
+          alive.add(dir)
+          if (found.get(dir)?.origin === origin) return
+          found.get(dir)?.reader.close()
+          const reader = readServer(origin, {
+            up: () => !closed && found.get(dir)?.reader === reader,
+            // a server that can't be read now may be gone: looked for again
+            onChange: () => {
+              onChange()
+              if (reader.failed()) setTimeout(() => void scan(), 500).unref()
+            },
+          })
+          found.set(dir, { origin, reader })
+          changed = true
+          void reader.read()
+          void reader.follow()
+        }),
+      )
+      for (const [dir, f] of found)
+        if (!alive.has(dir)) {
+          f.reader.close()
+          found.delete(dir)
+          changed = true
+        }
+      if (changed && !closed) onChange()
+    } finally {
+      scanning = false
+      if (again && !closed) {
+        again = false
+        void scan()
+      }
+    }
+  }
+  void scan()
+  const timer = setInterval(() => void scan(), interval)
+  timer.unref()
+
+  return {
+    state: () => null,
+    projects() {
+      const taken = new Set<string>()
+      return [...found].toSorted(([a], [b]) => (a < b ? -1 : 1)).flatMap(([dir, f]) => {
+        // two folders with one name are told apart
+        let folder = path.basename(dir)
+        for (let n = 2; taken.has(folder); n++) folder = `${path.basename(dir)}-${n}`
+        taken.add(folder)
+        const index = f.reader.index()
+        return index.map(p => asLocal(p, name, folder, f.origin, index.length > 1))
+      })
+    },
+    rescan: () => void scan(),
+    close() {
+      closed = true
+      clearInterval(timer)
+      for (const w of watchers.values()) w.close()
+      watchers.clear()
+      for (const f of found.values()) f.reader.close()
+      found.clear()
     },
   }
 }

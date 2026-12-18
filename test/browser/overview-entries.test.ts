@@ -83,7 +83,7 @@ test('overview entries: Entries ▾ picks entries, in the address and kept; a re
   const port = await freePort()
   fs.writeFileSync(
     path.join(machine, 'config.json'),
-    JSON.stringify({ entries: { box: { include: ['~/box/*'] }, gh: { include: ['~/gh/*'] }, mini: { ssh: 'mini', port } } }),
+    JSON.stringify({ entries: { box: { include: ['~/box/*'] }, gh: { include: ['~/gh/*'] } }, remotes: { mini: { type: 'ssh', ssh: 'mini', port } } }),
   )
   const hub = createHub({ dir: machine, state: path.join(machine, 'state'), home: root, interval: 60_000, env: { ...ssh.env, WORKPAD_TIMERS: 'tunnelRetry=50' } })
   const server = http.createServer((req, res) => void hub.handle(req, res))

@@ -1,4 +1,4 @@
-// An ssh entry on the shared server: a stand-in ssh on PATH (test/ssh-stand-in.ts) forwards the
+// An ssh remote on the shared server: a stand-in ssh on PATH (test/ssh-stand-in.ts) forwards the
 // tunnel's port to a stand-in for the other machine's server, whose index and stream the test
 // writes. The overview lists that board's projects under the entry, links them to the tunnel's
 // port, says how it stands, and keeps its last index, marked, while it can't be reached.
@@ -78,8 +78,9 @@ const port = await freePort()
 const machine = path.join(root, 'machine')
 const state = path.join(machine, 'state')
 fs.mkdirSync(machine)
-const config = (entries: unknown) => fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ entries }))
-config({ mini: { ssh: 'mini', port } })
+const config = (entries: unknown, remotes: unknown = {}) =>
+  fs.writeFileSync(path.join(machine, 'config.json'), JSON.stringify({ entries, remotes }))
+config({}, { mini: { type: 'ssh', ssh: 'mini', port } })
 const hub = createHub({ dir: machine, state, home: root, interval: 60_000, env })
 const server = http.createServer((req, res) => void hub.handle(req, res))
 await new Promise<void>(r => server.listen(0, '127.0.0.1', r))
@@ -137,7 +138,7 @@ test('the overview lists them, says the board is up, and links to its pages ther
 test("with a local entry as well: Entries ▾ lists both, the ssh one's state at its row's end; a remote card's `mini:` in its entry's hue", async () => {
   fs.mkdirSync(path.join(root, 'box/notes/.workpad/pages'), { recursive: true })
   fs.writeFileSync(path.join(root, 'box/notes/.workpad/pages/todo.md'), '# Todo\n')
-  config({ box: { include: ['~/box/*'] }, mini: { ssh: 'mini', port } })
+  config({ box: { include: ['~/box/*'] } }, { mini: { type: 'ssh', ssh: 'mini', port } })
   hub.rescan()
   try {
     const page = await until(overview, html => html.includes('value="box"') && html.includes('href="/box/box/notes/todo"'))
@@ -159,7 +160,7 @@ test("with a local entry as well: Entries ▾ lists both, the ssh one's state at
     assert.doesNotMatch(card('/box/box/notes')[1]!, /data-wp-remote/)
     assert.match(card('/box/box/notes')[2]!, /<span class="wp-board-project">box › notes<\/span>/)
   } finally {
-    config({ mini: { ssh: 'mini', port } })
+    config({}, { mini: { type: 'ssh', ssh: 'mini', port } })
     hub.rescan()
     await until(index, x => x.length === 1)
   }
@@ -185,13 +186,13 @@ test("while it can't be reached, the overview keeps its last index, marked, and 
   await until(index, x => x.length === 1 && x[0]!.unreachable === undefined)
 })
 
-test('an ssh entry taken out of the config ends its tunnel, and the shared server closing ends the rest', async () => {
+test('an ssh remote taken out of the config ends its tunnel, and the shared server closing ends the rest', async () => {
   const pid = await until(tunnelPid, p => p !== null && alive(p))
   config({})
   hub.rescan()
   await until(() => alive(pid!), a => !a)
   assert.deepEqual(await index(), [])
-  config({ mini: { ssh: 'mini', port } })
+  config({}, { mini: { type: 'ssh', ssh: 'mini', port } })
   hub.rescan()
   const again = await until(tunnelPid, p => p !== null && alive(p))
   hub.close()

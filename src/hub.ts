@@ -30,9 +30,10 @@
  * appears and disappears without a restart. Each keeps its own state, config and log, as it would
  * on a port of its own: the shared server only routes.
  *
- * An ssh entry is another machine's board (remote-board.ts): its tunnel is kept open while the
- * config names it, its projects are on the overview and in /api/wp/index, and their pages are
- * served by that board's own server, at the tunnel's port, not through this one.
+ * A remote of the machine config is another server's board (remote-board.ts): an ssh one's tunnel
+ * is kept open while the config names it, a local one's servers are found by its glob; its projects
+ * are on the overview and in /api/wp/index, and their pages are served by that board's own server,
+ * at the tunnel's port or its own, not through this one.
  */
 import { filesFold } from './pages/render.ts'
 import fs from 'node:fs'
@@ -42,7 +43,8 @@ import type { Duplex } from 'node:stream'
 import { project as projectAt, type Project } from './config.ts'
 import {
   followEntries,
-  isSshEntry,
+  isLocalRemote,
+  remotesOf,
   machineConfigFile,
   machineDir,
   readMachineConfig,
@@ -51,7 +53,7 @@ import {
   type EntryProject,
   type MachineConfig,
 } from './entries.ts'
-import { followRemote, type RemoteBoard } from './remote-board.ts'
+import { followLocal, followRemote, type RemoteBoard } from './remote-board.ts'
 import { endLeftovers } from './tunnel.ts'
 import { ownHost, projectToken } from './auth.ts'
 import crypto from 'node:crypto'
@@ -82,7 +84,7 @@ export interface HubOptions {
   onShutdown?: () => void
   /** the version this server says it is (tests); default the package's */
   version?: string
-  /** the environment the ssh entries' ssh runs in (tests put a stand-in on its PATH) */
+  /** the environment the ssh remotes' ssh runs in (tests put a stand-in on its PATH) */
   env?: NodeJS.ProcessEnv
 }
 
@@ -113,16 +115,17 @@ export function createHub({
   env,
 }: HubOptions = {}): Hub {
   const served = new Map<string, Served>()
-  // the ssh entries' boards, by entry name, each with what it was made for (`ssh` and `port`)
+  // the remotes' boards, by name, each with the config it was made for
   const remotes = new Map<string, { key: string; board: RemoteBoard }>()
   let closed = false
   // a tunnel a killed server of this state folder left running
   endLeftovers(state)
-  /** Follow the ssh entries the config names now: a tunnel each, made again when its entry changed. */
+  /**
+   * Follow the remotes the config names now: an ssh one a tunnel, made again when it changed; a
+   * local one its glob's servers, looked at again each time this is called.
+   */
   function syncRemotes(config: MachineConfig | null) {
-    const wanted = new Map(
-      Object.entries(config?.entries ?? {}).flatMap(([name, e]) => (isSshEntry(e) ? [[name, e] as const] : [])),
-    )
+    const wanted = new Map(config ? remotesOf(config) : [])
     for (const [name, r] of remotes) {
       const e = wanted.get(name)
       if (e && JSON.stringify(e) === r.key) continue
@@ -131,9 +134,18 @@ export function createHub({
       touch()
     }
     for (const [name, e] of wanted) {
-      if (remotes.has(name)) continue
-      remotes.set(name, { key: JSON.stringify(e), board: followRemote(name, e, { state, env, onChange: () => touch() }) })
-      console.log(`workpad: ${name} → ssh ${e.ssh}, at http://localhost:${e.port}`)
+      const had = remotes.get(name)
+      if (had) {
+        had.board.rescan?.()
+        continue
+      }
+      const board = isLocalRemote(e)
+        ? followLocal(name, e, { home, interval, onChange: () => touch() })
+        : followRemote(name, e, { state, env, onChange: () => touch() })
+      remotes.set(name, { key: JSON.stringify(e), board })
+      console.log(
+        `workpad: ${name} → ${isLocalRemote(e) ? `servers of ${e.path}` : `ssh ${e.ssh}, at http://localhost:${e.port}`}`,
+      )
       touch()
     }
   }
@@ -260,7 +272,9 @@ export function createHub({
       const boxed = (process.env.WORKPAD_SANDBOX ?? '').split(':').filter(Boolean)
       return {
         projects,
-        ...(remotes.size > 0 && { remotes: [...remotes.values()].map(r => r.board.state()) }),
+        ...(remotes.size > 0 && {
+          remotes: [...remotes.values()].flatMap(r => r.board.state() ?? []),
+        }),
         note: `workpad ${version} · ${boxed.length ? `boxed: ${boxed.join(', ')}` : 'not boxed'} · ${dir}/config.json`,
       }
     },
