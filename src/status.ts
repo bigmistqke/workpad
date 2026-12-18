@@ -766,7 +766,8 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
       const open = questions.filter(q => q.state === 'open').map(q => q.name)
       const held = states.flatMap(q => (q.state === 'held' && q.hold ? [{ name: q.name, ...q.hold }] : []))
       const unread = unreadMessages(own, forReader)
-      // open, but passed over by the reader's later message in its chat: still the agent's to settle
+      // open, but passed over by the reader's later message in its chat: not the reader's attention,
+      // so not an agent's reminder either (it can still be settled, `open` lists it)
       const passed = open.filter(name => {
         const message = p.askedIn?.get(name)
         return !!message && passedOver(name, message, own)
@@ -783,7 +784,7 @@ export function projectStatus({ pages, events, listeners, forAgent, forReader, r
         open,
         passed,
         held,
-        unheard: open.filter(name => !heard(name, listening)),
+        unheard: open.filter(name => !passed.includes(name) && !heard(name, listening)),
         unread,
         forAgent: forAgentOf(own, { forAgent, forReader, received, handled, anchors }),
         // what an agent last did on the page besides editing it (a message, a question in a chat):
@@ -822,7 +823,7 @@ export function statusLines(p: PageStatus, file: string, { waiting = true } = {}
     lines.push(`waiting for a reply in its thread: the comment${comments.length > 1 ? 's' : ''} ${comments.map(e => e.id).join(', ')}`)
   const chats = chatsToReply(p)
   if (chats.length) lines.push(`waiting for a reply: the chat${chats.length > 1 ? 's' : ''} ${chats.join(', ')}`)
-  const listened = p.open.filter(t => !p.unheard.includes(t))
+  const listened = waitingOpen(p).filter(t => !p.unheard.includes(t))
   if (waiting && listened.length) lines.push(`waiting for the reader: ${listened.join(', ')}`)
   return lines
 }

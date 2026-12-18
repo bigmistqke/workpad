@@ -732,7 +732,7 @@ test("forAgent: a form's answer lands as an answer, the reader's chat message as
   assert.deepEqual(status([answer, message, received('a1'), received('m1'), replied, handled]), [])
 })
 
-test('a form in a chat message is passed over once the reader writes in that chat after it: out of attention and the count, still open', () => {
+test('a form in a chat message is passed over once the reader writes in that chat after it: out of attention, the count and the reminders, still open', () => {
   const ask = { ...event('m1', 'chat:message', 'cli'), data: { chat: 'talk', text: 'Rename it?' } }
   const wrote = (id: string, chat: string): WpEvent => ({ ...event(id, 'chat:message'), data: { chat, text: 'hm' } })
   const status = (events: WpEvent[]) =>
@@ -753,7 +753,11 @@ test('a form in a chat message is passed over once the reader writes in that cha
   ] as const)
     assert.deepEqual(status([...events]).passed, [], why)
   const after = status([ask, wrote('m2', 'talk')])
-  assert.deepEqual(after.open, ['pick', 'talk/rename'], 'workpad status still lists it')
+  assert.deepEqual(after.open, ['pick', 'talk/rename'], 'it is still open: settle can name it')
+  // the agent is not reminded of it either: it is no attention of the reader's, and nobody need listen
+  assert.deepEqual(before.unheard, ['pick', 'talk/rename'])
+  assert.deepEqual(after.unheard, ['pick'])
+  assert.ok(!statusLines(after, 'p.md').join('\n').includes('talk/rename'), 'workpad status does not list it')
   assert.deepEqual([after.passed, awaiting(after)], [['talk/rename'], 1])
   assert.deepEqual(after.attention.map(i => i.id), ['form:pick'])
   assert.equal(passedOver('talk/rename', 'm1', [ask, wrote('m2', 'talk')]), true)

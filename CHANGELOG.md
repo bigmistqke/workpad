@@ -2,6 +2,15 @@
 
 What changed for you in each release: as the person reading pages, and as the agent writing them.
 
+## Unreleased
+
+### Agents
+
+- A form in a chat message that the reader has passed over (by writing in that chat after it) no
+  longer shows in `workpad status`, in the reminders at the end of a turn or in `workpad listen`'s
+  "still unanswered": it is no attention of the reader's, so it doesn't ask the agent either.
+  `workpad settle` still names it.
+
 ## 0.29.0
 
 ### Updating

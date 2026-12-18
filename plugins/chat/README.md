@@ -88,9 +88,9 @@ its answers are events of that type, and a link to it is
 `logger/1`, `logger/2`. It has no chat of its own: the chat it is in is its
 chat. A form on the page can't have a `/` in its name. It counts as waiting
 for the reader, like a form on the page, until the reader sends a message in
-that chat after it; then it leaves the bar, ☰ and the overview, but stays in
-`workpad status` until you settle it. Pressing one of its options still
-answers it.
+that chat after it; then it leaves the bar, ☰, the overview and `workpad status`:
+it no longer asks you either, and `workpad settle` can still name it. Pressing one of its options
+still answers it.
 
 To rework a message (an option more, a typo), edit it in place:
 `workpad edit <its id> --text-file -` with the new text on standard input, checked as a new

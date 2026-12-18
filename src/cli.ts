@@ -82,7 +82,7 @@ import {
 } from './running.ts'
 import { machineDir, machineServerFile, matchesEntries, readMachineConfig, serverPaths, stateDir } from './entries.ts'
 import { compareVersions, VERSION } from './package.ts'
-import { answersFor, chatsToReply, formOfChat, refusal, replyTo, statusLines, toHandle, whose } from './status.ts'
+import { answersFor, chatsToReply, formOfChat, refusal, replyTo, statusLines, toHandle, waitingOpen, whose } from './status.ts'
 import { holdForms, releaseForms, settleForms } from './formstate.ts'
 import { client, probe } from './api.ts'
 import { everyPage, everyProject, holdChannel, listen } from './listen.ts'
@@ -1266,7 +1266,7 @@ token
       ])
       const events = readEvents(proj.eventsFile)
       const names = namesOf(events)
-      const busy = pages.filter(p => answersFor(p, 'unreceived').length || p.open.length)
+      const busy = pages.filter(p => answersFor(p, 'unreceived').length || waitingOpen(p).length)
       // the task lists running on the pages asked about (plugins/task), the latest moved first
       const now = Date.now()
       const runs = runningTasks(events).filter(r => pages.some(p => p.page === r.page))
@@ -1587,7 +1587,7 @@ token
             const r = heard.role(who)
             const mine = pages.filter(p => p.subscribers.includes(who)).map(p => p.page)
             const others = pages
-              .filter(p => !p.subscribers.includes(who) && (p.open.length || answersFor(p, 'unreceived').length))
+              .filter(p => !p.subscribers.includes(who) && (waitingOpen(p).length || answersFor(p, 'unreceived').length))
               .map(p => p.page)
             const what = !r
               ? 'the pages you made, showed, checked or listened on'
@@ -2503,9 +2503,9 @@ token
                   console.error(
                     `workpad: waiting for your reply on ${p.page}: the chat${chats.length > 1 ? 's' : ''} ${chats.join(', ')}`,
                   )
-                if (p.open.length)
+                if (waitingOpen(p).length)
                   console.error(
-                    `workpad: still unanswered on ${p.page}: ${talkedMark(p.open, talkedForms(log, p.page, p.open, counts))} → run ${again} again, in the background, once you've acted on this`,
+                    `workpad: still unanswered on ${p.page}: ${talkedMark(waitingOpen(p), talkedForms(log, p.page, waitingOpen(p), counts))} → run ${again} again, in the background, once you've acted on this`,
                   )
               }
             } catch {

@@ -12,7 +12,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import type { AgentAnswer, AgentItem, CommandContext, Hearing, PageStatus, WpEvent } from './define.ts'
 import { contextLine, repliedInChat, replyChat } from './chat-hooks.ts'
-import { CHAT_MESSAGE, answersFor, chatsToReply, formOfChat, isAction, isQuiet, pressText, statusLines, toHandle } from './status.ts'
+import { CHAT_MESSAGE, answersFor, chatsToReply, formOfChat, isAction, isQuiet, pressText, statusLines, toHandle, waitingOpen } from './status.ts'
 import { read, receivedBy } from './events.ts'
 import { turnStart } from './turns.ts'
 import { isStale, line, running, span } from '../plugins/task/state.ts'
@@ -101,7 +101,8 @@ export function backlogText(pages: PageStatus[], events: WpEvent[], heard: Pick<
   for (const p of pages) {
     if (!heard.fresh(agent, p.page)) continue
     const { before } = waitingFor(p, events, heard, agent, had)
-    if (!before.length && !p.open.length) continue
+    const waiting = waitingOpen(p)
+    if (!before.length && !waiting.length) continue
     const counted = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
     const of = (list: AgentAnswer[], one: string, many?: string) =>
       list.length ? [`${counted(list.length, one, many)} (${age(now - Date.parse(list[0]!.since))})`] : []
@@ -110,7 +111,7 @@ export function backlogText(pages: PageStatus[], events: WpEvent[], heard: Pick<
     const comments = before.filter(e => e.type !== CHAT_MESSAGE && repliedInChat(e.type))
     const answers = before.filter(e => !repliedInChat(e.type))
     const what = [
-      ...(p.open.length ? [`${counted(p.open.length, 'unanswered form')}`] : []),
+      ...(waiting.length ? [`${counted(waiting.length, 'unanswered form')}`] : []),
       ...of(chats, 'chat message'),
       ...of(comments, 'comment'),
       ...of(answers, 'answer'),
@@ -147,7 +148,7 @@ export async function stopReminder(
   // only mark a reminder that is said anyway: a chat that talked is no reason to go on by itself
   const since = turnStart(ctx.project.wp, session)
   const talkedOn = (p: PageStatus) =>
-    since === null ? [] : talkedForms(log, p.page, p.open, e => Date.parse(e.ts) > since)
+    since === null ? [] : talkedForms(log, p.page, waitingOpen(p), e => Date.parse(e.ts) > since)
   // on a page it hears only through '*', what it was handed or came after it came to hear it:
   // not what earlier sessions left waiting there (waitingFor)
   const heard = await ctx.hearing()
