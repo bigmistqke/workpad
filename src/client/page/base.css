@@ -1015,9 +1015,74 @@ main:has(~ .wp-frame-gone:not([hidden])) {
 .wp-index .wp-meta {
   display: block;
 }
+/* labelled parts of a line (src/parts.ts, src/client/parts.ts): each part by its role, a label muted before
+   its value, spaced by a gap and never by a separator; a part that is missing is simply not there. Every
+   part starts at the line's top, so a chip stays level with the first line of the text beside it. */
+.wp-parts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2xs) var(--space-xl);
+  margin: 0;
+  min-width: 0;
+}
+.wp-part {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.wp-part > :is(dt, dd),
+.wp-part-value {
+  margin: 0;
+  min-width: 0;
+}
+.wp-part > dt,
+.wp-part-label {
+  color: var(--muted);
+}
+/* a footer is one line: the parts stay in a row, the one that shrinks (a path) is cut with an
+   ellipsis, the others stay whole */
+.wp-parts[data-line] {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.wp-parts[data-line] > .wp-part:not([data-shrinks]) {
+  flex: none;
+}
+.wp-parts[data-line] > .wp-part[data-shrinks] {
+  flex: 0 1 auto;
+}
+.wp-part[data-shrinks] > :is(dd, .wp-part-value),
+.wp-part[data-shrinks] code {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* a count or a state: small, quiet, in the accent; `warn` for what is past its time */
+.wp-chip {
+  display: inline-block;
+  flex: none;
+  white-space: nowrap;
+  font: 500 var(--ui-tiny) / var(--ui-line-height) var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) var(--tint-soft), transparent);
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-sm);
+}
+.wp-chip[data-tone='warn'] {
+  color: var(--warn-orange, #c2650a);
+  background: color-mix(in srgb, var(--warn-orange, #c2650a) var(--tint-soft), transparent);
+}
 /* a document's path and when it was edited, one under the other */
 .wp-meta > .wp-meta-line {
   display: block;
+}
+/* a page's path and the facts under it: edited, last submit */
+.wp-meta > .wp-parts {
+  margin-top: var(--space-2xs);
 }
 .wp-error {
   color: var(--bad);
@@ -1709,7 +1774,7 @@ form[data-wp-changing] .wp-form-decided-quote {
   flex: 1;
   min-height: 0;
 }
-#wp-main:has(> .wp-board) > p.wp-meta {
+#wp-main:has(> .wp-board) > .wp-meta {
   margin: var(--space-sm) 0 0;
 }
 /* a column of the overview's board: its width, which its bar above follows too */
@@ -2286,6 +2351,19 @@ a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-t
   gap: var(--space-sm);
   min-width: 0;
 }
+/* the count's chip level with the first line of the step beside it */
+.wp-board-task-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.wp-board-task-line > .wp-chip {
+  font-size: 10px;
+  line-height: 1.4;
+  padding: 0 6px;
+  margin-top: 1px;
+}
 .wp-board-task-title,
 .wp-board-task-text {
   min-width: 0;
@@ -2295,6 +2373,7 @@ a.wp-board-task:is(:hover, :focus-visible) :is(.wp-board-task-title, .wp-board-t
 }
 .wp-board-task-bar {
   position: relative;
+  margin: 6px 0;
   flex: none;
   width: 48px;
   height: 4px;

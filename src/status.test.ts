@@ -567,11 +567,11 @@ test('deliveryOf: where an answer went, from its marks, who listens and how long
   assert.equal(said(answer(), [all], at + NOT_RECEIVED_AFTER), 'late: not received after 10 min')
   assert.equal(
     said(answer(), [], at + NOT_RECEIVED_AFTER),
-    'late: not received after 10 min · no one follows this page',
+    'late: not received after 10 min, and no one follows this page',
   )
   assert.equal(
     deliveryOf(answer(), [], at + 60_000, 60_000).text,
-    'not received after 1 min · no one follows this page',
+    'not received after 1 min, and no one follows this page',
   )
   // received late is received
   assert.equal(said(answer({ received: true }), [], at + 2 * NOT_RECEIVED_AFTER), 'received: received')

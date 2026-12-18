@@ -275,7 +275,7 @@ export function deliveryOf(
   if (now - Date.parse(e.ts) >= after)
     return {
       state: 'late',
-      text: `not received after ${Math.round(after / 60_000)} min${nobody ? ' · no one follows this page' : ''}`,
+      text: `not received after ${Math.round(after / 60_000)} min${nobody ? ', and no one follows this page' : ''}`,
       nobody,
     }
   return nobody

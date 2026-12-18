@@ -271,7 +271,7 @@ export function createHub({
       return {
         projects,
         ...(remotes.size > 0 && { remotes: [...remotes.values()].map(r => r.board.state()) }),
-        note: `workpad ${version} · ${boxed.length ? `boxed: ${boxed.join(', ')}` : 'not boxed'} · ${dir}/config.json`,
+        note: { version, boxed, config: `${dir}/config.json` },
       }
     },
   })

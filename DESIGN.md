@@ -54,6 +54,13 @@ conversation; the page holds overview, detail and decisions.
   ask for). A helper is sugar over the primitive (`sse()` writes the bytes
   anyone could), never a protocol of ours. Where nothing fits, say so
   before inventing.
+- **No separator between parts; parts have roles; a footer is one line.**
+  Facts shown together (a count, a time, a path, links, chosen options) are
+  never joined with a middle dot, `|`, `•` or `-`, in the text or drawn by
+  CSS: each is a part with a role (a chip, a labelled value, code, a link)
+  laid out by `parts()` (`src/parts.ts`, `src/client/parts.ts`), a missing
+  part simply absent. A footer stays on one line: the path shortens with an
+  ellipsis, the links stay whole. Terminal text and tooltips are sentences.
 - **No backwards compatibility.** We are workpad's only users, so a change
   never carries code for what was there before it: no fallback for an old
   name, no move of old files at start, no second way to read an old
@@ -1072,7 +1079,7 @@ Workpad's one interaction primitive, so the core's, on every page
   `data-wp-pending` when it is answered but no agent received the answer;
   `data-wp-received` once one did and hasn't handled it; `data-wp-handled`
   once it did; with either of the last two,
-  `data-wp-outcome` quotes the answer in one line (the core marks events
+  `data-wp-outcome` quotes the answer as a JSON list of its parts: the button, each option chosen, what was written (the core marks events
   `received` and `handled` as the log says). The states are
   marked again when the log, the listeners or the page change, and
   `api.forms` gives them to the page and plugins, for drawing more than the

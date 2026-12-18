@@ -144,7 +144,10 @@ test("the overview at /: every project's pages as columns, by state and by proje
         /<details class="wp-board-column wp-board-empty wp-window">\s*<summary class="wp-board-head wp-window-bar">[\s\S]*Without pages[\s\S]*1 project<[\s\S]*bare/,
       )
     // the version, and whether it is boxed
-    assert.match(index, /workpad 1\.2\.0 · not boxed/)
+    assert.match(
+      index,
+      /<div class="wp-part"[^>]*><dt>workpad<\/dt><dd>1\.2\.0<\/dd><\/div><div class="wp-part"[^>]*><dt>boxed<\/dt><dd>no<\/dd><\/div><div class="wp-part" data-shrinks><dt>config<\/dt><dd><code>/,
+    )
     // and it is live: the overview's own channel answers at the root
     const watch = new WebSocket(`${base.replace(/^http/, 'ws')}/api/wp/live?page=&dir`)
     assert.ok(await new Promise(r => ((watch.onopen = () => r(true)), (watch.onerror = () => r(false)))))

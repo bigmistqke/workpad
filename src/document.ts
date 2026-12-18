@@ -153,6 +153,8 @@ const CORNER_STYLE =
   '.wp-toast-meta{color:var(--muted,#696e76);font-weight:400;font-size:.94em;white-space:nowrap;font-variant-numeric:tabular-nums}' +
   // on a coloured toast, in its own colour
   '.wp-toast:not([data-kind=quiet]) .wp-toast-meta{color:inherit;opacity:.8}' +
+  // parts in the time's place (an ETA's label and time, a chip): in a row, level at the top, no separator
+  '.wp-toast-meta .wp-parts{display:inline-flex;flex-wrap:nowrap;align-items:flex-start;gap:6px;margin:0}.wp-toast-meta .wp-part{display:inline-flex;gap:4px}.wp-toast-meta .wp-part-label{color:inherit;opacity:.8}.wp-toast-meta .wp-chip{font-size:10px;padding:0 6px;line-height:1.5}' +
   '.wp-toast-bar{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}.wp-toast-bar::before{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:color-mix(in srgb,var(--muted,#696e76) 22%,transparent)}' +
   '.wp-toast-bar span{position:absolute;inset:auto auto 0 0;height:2px;width:var(--wp-toast-bar,0%);border-radius:inherit;background:var(--accent,#1d5bbf)}.wp-toast-bar[data-tone=good] span{background:var(--ok,#1a7a49)}.wp-toast-bar[data-tone=bad] span{background:var(--bad,#c4352b)}.wp-toast-bar[data-tone=warn] span{background:var(--warn-orange,#c2650a)}' +
   '@keyframes wp-toast-stripe{from{left:-30%}to{left:100%}}.wp-toast-bar[data-indeterminate] span{width:30%;animation:wp-toast-stripe 1.6s ease-in-out infinite}' +

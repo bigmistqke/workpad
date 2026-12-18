@@ -933,7 +933,8 @@ export interface PagesSource extends StoredBase {
   projects?: (IndexProject & { files: boolean })[]
   /** how each ssh entry's board stands (remote-board.ts): its group's state on the overview */
   remotes?: RemoteState[]
-  note?: string
+  /** the server's version, what it is boxed to (none: not boxed) and where its config is: said under the board as labelled parts */
+  note?: { version: string; boxed: string[]; config: string }
   /** a folder's own chats with messages, the latest active first: its overview's conversations */
   chats?: IndexChat[]
 }
@@ -1148,8 +1149,8 @@ export interface ToastOptions {
    * of `text`.
    */
   icon?: string
-  /** a few muted words at the right of its line: a time (`2 min ago`, `just now`) */
-  meta?: string
+  /** a few muted words at the right of its line: a time (`2 min ago`, `just now`), or parts with a role each (an ETA's label and time, a chip) */
+  meta?: string | ToastPart[]
   /**
    * a second line, for a quiet toast: it becomes a small card of two lines, each cut with … on its
    * own. `lead` comes first, small and in its tone (a count: `2/6`), then `text`, muted (the step
@@ -1167,6 +1168,17 @@ export interface ToastOptions {
    * rows, which can't go inside the toast, a button itself. It folds by its own `hidden`.
    */
   panel?: HTMLElement
+}
+
+/**
+ * One part of a toast's meta: its text, a `label` before it when it needs one (`ETA`), or a `chip`
+ * (a count or a state; `tone: 'warn'` past its time). Parts are laid out with no separator.
+ */
+export interface ToastPart {
+  label?: string
+  text: string
+  chip?: boolean
+  tone?: 'warn'
 }
 
 /** A toast's second line (ToastOptions.sub). */
@@ -1194,7 +1206,7 @@ export interface Toast {
     more?: {
       kind?: ToastOptions['kind']
       icon?: string | null
-      meta?: string | null
+      meta?: string | ToastPart[] | null
       sub?: ToastSub | null
       bar?: ToastBar | null
       title?: string | null

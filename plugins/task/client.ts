@@ -10,8 +10,8 @@
  * (`?dock=task:<id>`, the overview's line) opens the page with its window docked. A click on a card,
  * or a row of the list, opens the task list's window, docked (window.ts).
  */
-import type { PageHandle, PluginMount, Toast, ToastBar, ToastOptions, ToastSub } from '../../src/define.ts'
-import { STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, thousands, type TaskList } from './state.ts'
+import type { PageHandle, PluginMount, Toast, ToastBar, ToastOptions, ToastPart, ToastSub } from '../../src/define.ts'
+import { STALE_AFTER, ago, isOverdue, isStale, span, taskListsOn, countText, type TaskList } from './state.ts'
 import { barOf, taskWindows } from './window.ts'
 
 /** From how many task lists on a page they share one card: fewer have a card each. */
@@ -38,7 +38,7 @@ function toastOf(
   staleAfter: number,
 ): { text: string } & Pick<ToastOptions, 'icon' | 'meta' | 'bar' | 'sub'> {
   const text = titleOf(p)
-  const lead = p.n != null && p.total != null ? `${thousands(p.n)}/${thousands(p.total)}` : undefined
+  const lead = countText(p) || undefined
   const since = ago(now - Date.parse(p.ts))
   if (p.state === 'done')
     return {
@@ -59,12 +59,12 @@ function toastOf(
   const stale = isStale(p, now, staleAfter)
   // with an ETA, its time in the corner (past it, how far, that alone in orange); else the time since it moved
   const over = isOverdue(p, now)
-  const eta = p.due != null ? `ETA ${clock(p.due)}` : null
+  const eta: ToastPart[] | null = p.due != null ? [{ label: 'ETA', text: clock(p.due) }] : null
   return {
     text,
     meta: eta
       ? over
-        ? `${eta} · ${span(now - p.due!)} over`
+        ? [...eta, { text: `${span(now - p.due!)} over`, chip: true, tone: 'warn' as const }]
         : eta
       : stale
         ? `no update ${span(now - Date.parse(p.ts))}`
@@ -208,12 +208,14 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
     const ended = shown.filter(p => p.state !== 'running').length
     const running = shown.length - ended
     const text = `${shown.length} task lists`
-    const meta = [running && `${running} running`, ended && `${ended} ended`].filter(Boolean).join(' · ')
+    const meta: ToastPart[] = [running && `${running} running`, ended && `${ended} ended`]
+      .filter(Boolean)
+      .map(text => ({ text: text as string, chip: true }))
     // the one moved last; moved in the same millisecond, the later in the log
     const newest = shown.reduce((a, b) => (Date.parse(b.ts) >= Date.parse(a.ts) ? b : a))
     const sub: ToastSub = failed.length
       ? { text: `${failed.map(titleOf).join(', ')} failed`, tone: 'bad' }
-      : { text: `newest: ${titleOf(newest)} · ${ago(now - Date.parse(newest.ts))}` }
+      : { text: `newest: ${titleOf(newest)}`, lead: ago(now - Date.parse(newest.ts)) }
     const kind = failed.length ? 'alert' : 'quiet'
     const icon = failed.length ? '✗' : null
     // how far they are together: the steps done of all the steps of those with a count
@@ -250,7 +252,7 @@ const mount: PluginMount = (root: HTMLElement, page: PageHandle, api) => {
       const title = row.firstElementChild!
       const count = row.lastElementChild!
       if (title.textContent !== titleOf(p)) title.textContent = titleOf(p)
-      const said = p.state !== 'running' ? p.state : p.n != null && p.total != null ? `${thousands(p.n)}/${thousands(p.total)}` : ''
+      const said = p.state !== 'running' ? p.state : countText(p)
       if (count.textContent !== said) count.textContent = said
       row.dataset.state = p.state
       if (panel.children[i] !== row) panel.insertBefore(row, panel.children[i] ?? null)

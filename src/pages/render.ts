@@ -18,6 +18,7 @@ import { headingBadgeNodes, headingTitle, renderMarkdown, type Island, type MdNo
 import { versionsOf } from '../set.ts'
 import { destinationUrl } from '../destination.ts'
 import { html, raw, type Html } from '../html.ts'
+import { chip, countText, parts } from '../parts.ts'
 import { CHAT_ICON, INBOX_ICON, LATE_ICON, QUESTION_ICON, SEARCH_ICON, awaitingLabel } from '../icons.ts'
 import type { BlockGroup, FirstAnchors, IndexPage, Plugin, RemoteState, RenderContext, Rendered, StoredPage, TextLink } from '../define.ts'
 import type { ResolvedBlock, ResolvedBlocks } from './blocks.ts'
@@ -154,10 +155,12 @@ function pageList(pages: PagesPage['pages'], base: string) {
               >${raw(INBOX_ICON)}${p.awaiting}</a
             >`
           }
-          <span class="wp-meta"
-            ><code>${p.id}</code><span class="wp-meta-line">edited
-            ${time(p.mtime)}${p.lastEvent && html` · last submit ${time(Date.parse(p.lastEvent))}`}</span></span
-          >
+          <div class="wp-meta">
+            <code>${p.id}</code>${parts([
+              { label: 'edited', value: time(p.mtime) },
+              !!p.lastEvent && { label: 'last submit', value: time(Date.parse(p.lastEvent)) },
+            ])}
+          </div>
         </li>`,
     )}
   </ul>`
@@ -499,7 +502,7 @@ function waitingPills(w: Waiting, url: string | null, first?: FirstAnchors) {
  */
 function taskLine(p: NonNullable<IndexPage['tasks']>[number], url: string) {
   const count =
-    p.n != null && p.total != null ? `${p.n.toLocaleString('en-US')} / ${p.total.toLocaleString('en-US')}` : ''
+    p.n != null && p.total != null ? countText(p.n, p.total) : ''
   const width = p.n != null && p.total ? `${Math.round((p.n / p.total) * 1000) / 10}%` : null
   return html`<a
     class="wp-board-task"
@@ -512,7 +515,10 @@ function taskLine(p: NonNullable<IndexPage['tasks']>[number], url: string) {
           ? html`<span class="wp-board-task-bar"><span style="width:${width}"></span></span>`
           : html`<span class="wp-board-task-dot"></span>`
       }<span class="wp-board-task-title">${p.title || p.id}</span></span
-    ><span class="wp-board-task-text">${[count, p.step || p.note].filter(Boolean).join(' · ')}</span></a
+    >${
+      (count || p.step || p.note) &&
+      html`<span class="wp-board-task-line">${count && chip(count)}${(p.step || p.note) && html`<span class="wp-board-task-text">${p.step || p.note}</span>`}</span>`
+    }</a
   >`
 }
 
@@ -1019,10 +1025,14 @@ export function createRender(
       case 'pages': {
         // the overview as a board: the shared server's of every project, a project's own of its pages;
         // under a list of pages (no board), its documents and where it is
-        const footer = html`<p class="wp-meta">
-          <code>${project.dir}</code>${project.files && html` · <a href="${ctx.base ?? ''}/-/">files</a>`} ·
-          <a href="${ctx.base ?? ''}/_/docs">how to write pages</a>
-        </p>`
+        const footer = html`<div class="wp-meta">${parts(
+          [
+            { value: html`<code>${project.dir}</code>`, shrinks: true },
+            project.files && { value: html`<a href="${ctx.base ?? ''}/-/">files</a>` },
+            { value: html`<a href="${ctx.base ?? ''}/_/docs">how to write pages</a>` },
+          ],
+          { line: true },
+        )}</div>`
         if (page.projects) {
           // no heading: the page's top bar names it, and the board starts right under that bar
           const chats = page.projects.flatMap(p =>
@@ -1041,7 +1051,14 @@ export function createRender(
           // stood there are a follow-up, for the header)
           const remotes = page.remotes ?? []
           const view = html`${board(page.projects, Date.now(), conversations(chats), docs, remotes)}
-            ${page.note ? html`<p class="wp-meta">${page.note}</p>` : ''}`
+            ${page.note ? html`<div class="wp-meta">${parts(
+              [
+                { label: 'workpad', value: page.note.version },
+                { label: 'boxed', value: page.note.boxed.length ? page.note.boxed.join(', ') : 'no' },
+                { label: 'config', value: html`<code>${page.note.config.replace(os.homedir(), '~')}</code>`, shrinks: true },
+              ],
+              { line: true },
+            )}</div>` : ''}`
           // how each ssh board stands: in the top bar, not the board's own bar (main.ts redraws it on an update)
           return {
             html: view,
@@ -1074,7 +1091,13 @@ export function createRender(
           <ul class="wp-files">
             ${rel && html`<li><a href="../">../</a></li>`}${rows}
           </ul>
-          <p class="wp-meta">${page.file} · <code>${page.id}</code></p>`
+          <div class="wp-meta">${parts(
+            [
+              { label: 'file', value: html`<code>${page.file}</code>`, shrinks: true },
+              { label: 'id', value: html`<code>${page.id}</code>` },
+            ],
+            { line: true },
+          )}</div>`
         const readme = readmeOf(page)
         if (!readme) return { html: listing, title: rel || project.name, islands: {}, styles: [] }
         // markdown's output is HTML already

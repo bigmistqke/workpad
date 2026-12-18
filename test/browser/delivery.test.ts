@@ -156,7 +156,7 @@ test(
       const s = await status(page)
       return s?.state === 'late' ? s : null
     })
-    assert.equal(late.text, 'not received after 10 min · no one follows this page')
+    assert.equal(late.text, 'not received after 10 min, and no one follows this page')
     assert.equal(late.kind, 'warn')
     const colours = await page.evaluate(() => {
       const probe = document.body.appendChild(document.createElement('i'))

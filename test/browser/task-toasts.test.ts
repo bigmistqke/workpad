@@ -63,8 +63,9 @@ test('task toasts: one card for three or more task lists, unfolding to rows that
   await card.waitFor()
   await becomes(() => page.locator('.wp-toasts [data-toast^=task-]').count(), 0, 'no card of its own each')
   await becomes(card.locator('.wp-toast-text'), '4 task lists')
-  await becomes(card.locator('.wp-toast-meta'), '4 running')
-  await becomes(card.locator('.wp-toast-words'), 'newest: Gamma work · just now')
+  await becomes(() => card.locator('.wp-toast-meta .wp-chip').allTextContents(), ['4 running'])
+  await becomes(card.locator('.wp-toast-words'), 'newest: Gamma work')
+  await becomes(card.locator('.wp-toast-lead'), 'just now')
   await becomes(() => card.getAttribute('data-kind'), 'quiet')
   await becomes(() => card.locator('.wp-toast-bar').count(), 1, 'a progress bar')
 
@@ -77,10 +78,10 @@ test('task toasts: one card for three or more task lists, unfolding to rows that
   await becomes(
     () => rows.locator('.wp-task-row').evaluateAll(els => els.map(el => [el.querySelector('.wp-task-row-title')?.textContent, el.querySelector('.wp-task-row-count')?.textContent])),
     [
-      ['Alpha work', '0/2'],
-      ['Beta work', '0/3'],
-      ['Delta work', '0/2'],
-      ['Gamma work', '0/2'],
+      ['Alpha work', '0 / 2'],
+      ['Beta work', '0 / 3'],
+      ['Delta work', '0 / 2'],
+      ['Gamma work', '0 / 2'],
     ],
   )
   await becomes(
@@ -110,7 +111,7 @@ test('task toasts: one card for three or more task lists, unfolding to rows that
   proj.cli('task', 'failed', 'goldens', 'gamma', 'out of disk')
   await becomes(() => card.getAttribute('data-kind'), 'alert')
   await becomes(card.locator('.wp-toast-words'), 'Gamma work failed')
-  await becomes(card.locator('.wp-toast-meta'), '3 running · 1 ended')
+  await becomes(() => card.locator('.wp-toast-meta .wp-chip').allTextContents(), ['3 running', '1 ended'])
   // the page's own --bad, as a colour
   const bad = () =>
     card.evaluate(el => {
@@ -133,7 +134,7 @@ test('task toasts: one card for three or more task lists, unfolding to rows that
 
   // a done one leaves the colour as it is
   proj.cli('task', 'done', 'goldens', 'alpha', 'all done')
-  await becomes(card.locator('.wp-toast-meta'), '2 running · 1 ended')
+  await becomes(() => card.locator('.wp-toast-meta .wp-chip').allTextContents(), ['2 running', '1 ended'])
   await becomes(() => card.getAttribute('data-kind'), 'quiet')
   await becomes(row('alpha').locator('.wp-task-row-count'), 'done')
 

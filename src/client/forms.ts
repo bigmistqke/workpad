@@ -14,7 +14,7 @@
  * - puts the last answer back into the form, and its button in `data-wp-sent`;
  * - marks where the form stands, from the log and the listeners, with one of these attributes:
  *     data-wp-open / -pending / -received / -handled / -held / -settled / -parked: the question's
- *     state, as in status.ts. -handled has data-wp-outcome quoting the answer in one line; -held
+ *     state, as in status.ts. -handled has data-wp-outcome quoting the answer as a JSON list of its parts; -held
  *     holds the reason (also on the form: `.wp-form-held`); a form settled by a chat message
  *     (`workpad append --settles`) links to it at its top (`.wp-form-settled`); -parked is written
  *     (`data-parked`) and unanswered: an idea set aside
@@ -535,13 +535,18 @@ export function answerParts(
   return { action: action && !['Send', 'Submit'].includes(action) ? action : null, chosen, written }
 }
 
-/** One line quoting an answer: what was chosen, then what was written. */
+/**
+ * An answer quoted as parts, a JSON list of strings: the button (when it wasn't Send), each option
+ * chosen as its own text (never joined to another, so an option that holds any mark stays one), then
+ * what was written, quoted. `["sent"]` when it was nothing but a Send.
+ */
 function outcome(data: Data, action: string | null) {
   const { action: button, chosen, written } = answerParts(data, action)
-  return [
-    [button, ...chosen].filter(Boolean).join(' · ') || 'sent',
+  const said = [button, ...chosen].filter((p): p is string => !!p)
+  return JSON.stringify([
+    ...(said.length || written.length ? said : ['sent']),
     ...written.map(w => `“${w.length > 240 ? w.slice(0, 240) + '…' : w}”`),
-  ].join('\n')
+  ])
 }
 
 let current: FormStatus[] = []

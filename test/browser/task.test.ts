@@ -95,7 +95,7 @@ test(
     await becomes(() => card.getAttribute('data-kind'), 'quiet')
     await becomes(() => textOf('probe'), 'probe')
     await becomes(() => metaOf('probe'), 'just now')
-    await becomes(() => subOf('probe'), ['1/5', 'Captures 3 and 4'])
+    await becomes(() => subOf('probe'), ['1 / 5', 'Captures 3 and 4'])
     await becomes(() => card.evaluate(el => getComputedStyle(el).borderRadius), '8px', 'a card, not a pill')
     // as wide as its lines need, up to 20rem: these short ones leave it narrower
     const width = await card.evaluate(el => el.getBoundingClientRect().width)
@@ -143,7 +143,7 @@ test(
     // done: the card says so and stays, with its ✕, until that is clicked
     proj.cliWith(as, 'task', 'done', 'goldens', 'probe', 'all 287 checked')
     await until('the done card', async () => (await textOf('probe')) === '✓ probe')
-    await becomes(() => subOf('probe'), ['1/5', 'all 5 steps done'])
+    await becomes(() => subOf('probe'), ['1 / 5', 'all 5 steps done'])
     await becomes(() => card.locator('.wp-toast-bar').getAttribute('data-tone'), 'good')
     await becomes(() => page.locator('#wp-bar [data-toast]').count(), 0, 'not in the bar')
     await becomes(() => card.locator('.wp-toast-dismiss').count(), 1, 'an ended card has a ✕')
@@ -158,7 +158,7 @@ test(
     await until('the copy failed', async () =>
       (await cardOf('disk').count()) && (await textOf('disk')) === '✗ disk' ? true : null,
     )
-    await becomes(() => subOf('disk'), ['0/2', 'Copy: Docker ran out of disk'])
+    await becomes(() => subOf('disk'), ['0 / 2', 'Copy: Docker ran out of disk'])
     await becomes(() => cardOf('disk').locator('.wp-toast-bar').getAttribute('data-tone'), 'bad')
     await shot(page, 'corner-failed')
     // ended, it has a ✕; a click opens its window and the card stays; its ✕ takes it away
@@ -185,7 +185,7 @@ test(
     proj.cliWith(as, 'task', 'log', 'goldens', 'build', 'building the stack')
     await cardOf('build').waitFor()
     await becomes(() => textOf('build'), 'build')
-    await becomes(() => subOf('build'), ['0/2', 'Stack'])
+    await becomes(() => subOf('build'), ['0 / 2', 'Stack'])
 
     // stale: the build has had no update for longer than the project's 4 s; its card says so, and
     // the agent that moved it is nudged once
@@ -204,8 +204,8 @@ test(
     assert.match(proj.cliWith(as, 'status'), /running:\n {2}goldens: build 0 \/ 2 · building the stack · .+ \(you\)\n/)
     // moving it (a tick moves it) answers the nudge, and its card moves on
     proj.cliWith(as, 'task', 'tick', 'goldens', 'build', 'Stack', '--reflection', reflection)
-    await until('the build moving again', async () => (await subOf('build'))[0] === '1/2')
-    await becomes(() => subOf('build'), ['1/2', 'Images'])
+    await until('the build moving again', async () => (await subOf('build'))[0] === '1 / 2')
+    await becomes(() => subOf('build'), ['1 / 2', 'Images'])
     await becomes(async () => !/no update/.test(await metaOf('build')), true)
 
     // with a plan, beside the build: a card each (three or more share one, task-toasts.test.ts),
@@ -219,7 +219,7 @@ test(
     proj.cliWith(as, 'task', 'tick', 'goldens', 'faster', 'Baseline', '--reflection', reflection)
     await cardOf('faster').waitFor()
     await becomes(() => textOf('faster'), 'Faster tests')
-    await becomes(async () => (await subOf('faster'))[0], '1/3')
+    await becomes(async () => (await subOf('faster'))[0], '1 / 3')
     await becomes(() => cardOf('build').count(), 1, 'the build keeps its own card beside it')
     await becomes(() => page.locator('.wp-toasts [data-toast=tasks]').count(), 0, 'no shared card for two')
     await shot(page, 'corner-plan')
@@ -247,6 +247,12 @@ test(
     proj.cliWith(as, 'task', 'new', 'goldens', 'eta', '--file', plan)
     const card = page.locator('.wp-toasts [data-toast=task-eta]')
     const meta = card.locator('.wp-toast-meta')
+    // the ETA as parts: its label and time, and a chip once it is past
+    const eta = () => ({
+      label: meta.locator('dt, .wp-part-label').first().textContent({ timeout: 1000 }),
+      time: meta.locator('dd, .wp-part-value').first().textContent({ timeout: 1000 }),
+      chips: meta.locator('.wp-chip').allTextContents(),
+    })
     const colour = (sel: string, prop: 'color' | 'backgroundColor') =>
       card.locator(sel).evaluate((el, p) => getComputedStyle(el)[p as 'color'], prop)
     const clock = (ms: number) => {
@@ -263,9 +269,9 @@ test(
     const logged = Date.now()
     proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'going', '--eta', '30m')
     await until('the ETA in the corner', async () =>
-      [clock(logged + 30 * 60_000), clock(Date.now() + 30 * 60_000)]
-        .map(c => `ETA ${c}`)
-        .includes(await meta.innerText())
+      [clock(logged + 30 * 60_000), clock(Date.now() + 30 * 60_000)].includes(
+        (await meta.locator('dd, .wp-part-value').first().textContent({ timeout: 500 }).catch(() => null)) ?? '',
+      )
         ? true
         : null,
     )
@@ -275,12 +281,14 @@ test(
     // a line without --eta keeps it
     proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'still going')
     await until('the line', async () => ((await card.innerText()).includes('ETA') ? true : null))
-    await becomes(async () => /^ETA \d\d:\d\d$/.test(await meta.innerText()), true)
+    await becomes(async () => /^\d\d:\d\d$/.test((await eta().time) ?? ''), true)
+    await becomes(() => eta().label, 'ETA')
+    await becomes(() => eta().chips, [])
 
     // past it: how far over, the corner and the bar orange
     proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'late', '--eta', '1s')
     await onTheClock(page, 'past its ETA', async () =>
-      /^ETA \d\d:\d\d · \d+ (s|min) over$/.test(await meta.innerText()) ? true : null,
+      (await eta().chips).length === 1 && /^\d+ (s|min) over$/.test((await eta().chips)[0]!) ? true : null,
     )
     await becomes(() => colour('.wp-toast-meta', 'color'), 'rgb(194, 101, 10)')
     // only the ETA turns orange: the bar and the count keep their colours
@@ -290,7 +298,7 @@ test(
 
     // a new ETA takes it back
     proj.cliWith(as, 'task', 'log', 'goldens', 'eta', 'more time', '--eta', '30m')
-    await until('on time again', async () => (/^ETA \d\d:\d\d$/.test(await meta.innerText()) ? true : null))
+    await until('on time again', async () => ((await eta().chips).length === 0 && /^\d\d:\d\d$/.test((await eta().time) ?? '') ? true : null))
     await becomes(() => card.locator('.wp-toast-bar').getAttribute('data-tone'), 'accent')
     assert.deepEqual(errors, [])
   },
@@ -360,10 +368,9 @@ test(
     // two lines each: the bar and the title (the plan's first heading, else the id); under it the
     // count and the step it is on (else the note)
     await becomes(() => card.locator('.wp-board-task-title').allInnerTexts(), ['Probe the captures', 'build'])
-    await becomes(() => card.locator('.wp-board-task-text').allInnerTexts(), [
-      '287 / 1,413 · Capture 3',
-      'building the stack',
-    ])
+    // the count a chip of its own, the step text beside it: no mark between them
+    await becomes(() => card.locator('.wp-board-task-line > .wp-chip').allInnerTexts(), ['287 / 1,413'])
+    await becomes(() => card.locator('.wp-board-task-text').allInnerTexts(), ['Capture 3', 'building the stack'])
     // across the whole row, so a pills column beside the title doesn't cut its note short
     await becomes(
       () =>

@@ -14,8 +14,9 @@
  * stack, as a toast is a button and can't hold buttons. Their look is the core's (server.ts), in the page's
  * theme colours.
  */
-import type { Toast, ToastBar, ToastOptions, ToastSub } from '../define.ts'
+import type { Toast, ToastBar, ToastOptions, ToastPart, ToastSub } from '../define.ts'
 import { CLOSE_ICON } from '../icons.ts'
+import { partsEl } from './parts.ts'
 
 let box: HTMLElement | null = null
 function place() {
@@ -171,10 +172,16 @@ export function createToast() {
     // a quiet toast's time at the right, and its bar under the line (a task list)
     let metaEl: HTMLElement | null = null
     let barEl: HTMLElement | null = null
-    const setMeta = (text: string | null | undefined) => {
-      if (!text) return void metaEl?.remove()
+    const setMeta = (to: string | ToastPart[] | null | undefined) => {
+      if (!to || (Array.isArray(to) && !to.length)) return void metaEl?.remove()
       metaEl ??= Object.assign(document.createElement('span'), { className: 'wp-toast-meta' })
-      metaEl.textContent = text
+      // kept as it is when it says the same, so a redraw every few seconds changes nothing
+      const key = typeof to === 'string' ? to : JSON.stringify(to)
+      if (metaEl.dataset.key !== key) {
+        metaEl.dataset.key = key
+        if (typeof to === 'string') metaEl.textContent = to
+        else metaEl.replaceChildren(partsEl(to))
+      }
       if (!metaEl.isConnected) label.after(metaEl)
     }
     const setBar = (to: ToastBar | null | undefined) => {

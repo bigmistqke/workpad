@@ -21,7 +21,7 @@ export const when = (e: WpEvent) => e.ts.slice(0, 16).replace('T', ' ')
 export const item = (head: string, text = '') =>
   `- ${head}${text.trim() ? `\n\n${text.trim().replace(/^/gm, '  ')}` : ''}`
 
-/** One answer to a form, in a line: its fields as given, and the button when it was another than Send. */
+/** One answer to a form: when it came, then a list of its fields as given, and the button when it was another than Send. */
 function answer(e: WpEvent) {
   // a key with a colon is no field's (field names have none): something workpad or a plugin added
   const own = Object.entries(e.data).filter(([k]) => !k.includes(':'))
@@ -31,10 +31,13 @@ function answer(e: WpEvent) {
       const value = Array.isArray(v) ? v.join(', ') : v === true ? 'yes' : String(v)
       return value.includes('\n') ? null : `${k}: ${value}`
     })
+    .filter((f): f is string => f != null)
   const long = own.filter(([, v]) => typeof v === 'string' && v.includes('\n'))
   const button = e.action && !['Send', 'Submit'].includes(e.action) ? [`(${e.action})`] : []
-  const line = [...fields.filter(Boolean), ...button].join(' · ') || 'sent'
-  return item(`${when(e)}: ${line}`, long.map(([k, v]) => `${k}:\n\n${v}`).join('\n\n'))
+  const lines = [...fields, ...button].map(f => item(f))
+  const longs = long.map(([k, v]) => `${k}:\n\n${v}`)
+  if (!lines.length && !longs.length) return item(`${when(e)}: sent`)
+  return item(when(e), [lines.join('\n'), ...longs].filter(Boolean).join('\n\n'))
 }
 
 /** The forms' answers: the reader's events of a question's type, by form, in the order they came. */

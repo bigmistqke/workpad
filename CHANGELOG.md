@@ -116,6 +116,10 @@ What changed for you in each release: as the person reading pages, and as the ag
   optional `view`, `Api.dangling(anchors)` says which attention anchors the page cannot place, and
   `PageStatus.dangling` lists the chats gone from a page.
 
+### For readers
+
+- Lines of facts on a page are parts with a role each, not text joined with a dot: a task card's count is a small chip beside its step, an ETA is a labelled time with an "over" chip once past it, a page's `edited` and `last submit` are labelled, and the overview's footer shows the version, whether it is boxed and the config path as labelled parts. A footer is always one line: the path shortens with an ellipsis, links stay whole.
+
 ## 0.29.0
 
 ### Updating

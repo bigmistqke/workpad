@@ -12,6 +12,7 @@
  * last moved it, once, and again at most every NUDGE_EVERY while it stays stale.
  */
 import type { WpEvent } from '../../src/define.ts'
+import { countText as said } from '../../src/parts.ts'
 
 /**
  * The event `workpad task log`, `done`, `failed` and `tick` append: `{ id, n, total, note, state,
@@ -239,7 +240,7 @@ export const thousands = (n: number) => n.toLocaleString('en-US')
 
 /** `287 / 1,413`, or '' without a count. */
 export const countText = (p: Pick<TaskList, 'n' | 'total'>) =>
-  p.n != null && p.total != null ? `${thousands(p.n)} / ${thousands(p.total)}` : ''
+  p.n != null && p.total != null ? said(p.n, p.total) : ''
 
 /** A span of time in a few words: `40 s`, `2 min`, `1 h 20 min`. */
 export function span(ms: number): string {
