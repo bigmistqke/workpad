@@ -490,6 +490,10 @@ details.wp-chat-window:not([open]) > .wp-window-bar {
 .wp-chat-bare {
   display: block;
 }
+/* no window around it to keep its messages off the edge: what draws it pads it */
+.wp-chat-bare > .wp-chat-home > .wp-chat {
+  padding: 0;
+}
 .wp-chat-bare > .wp-chat-drop {
   border-radius: var(--radius-sm);
 }

@@ -81,28 +81,19 @@
   gap: var(--space-md);
   padding: var(--space-xl) var(--space-xl) var(--space-md);
 }
-/* its chat (plugins/chat), a band across the thread as a task list's is across its window: its
-   messages scroll in it under the wheel, at most a glimpse's height, its box at its foot */
-.wp-thread-chat .wp-chat-window.wp-window-band {
-  margin: 0;
+/* its chat (plugins/chat), bare: its messages and box, the thread's padding around them. Its
+   messages scroll in it, at most a glimpse's height, its box at its foot */
+.wp-thread-chat {
+  padding: var(--space-md) var(--space-xl) 0;
 }
-.wp-thread .wp-chat-window[data-wp-height]:not([data-wp-docked]) > .wp-chat-home > .wp-chat > .wp-chat-messages {
+.wp-thread-chat .wp-chat-window.wp-chat-bare[data-wp-height] > .wp-chat-home > .wp-chat > .wp-chat-messages {
   max-height: var(--wp-chat-glimpse);
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* as a chat's own box: the chat's padding moved into it, so its scrollbar sits at the thread's edge */
+  /* the thread's padding moved into it, so its scrollbar sits at the thread's edge */
   scrollbar-gutter: stable;
   margin-inline: calc(-1 * var(--space-xl));
   padding-inline: var(--space-xl);
-}
-/* they scroll under the wheel as they are: no hint for Alt + wheel */
-.wp-thread-chat .wp-chat-window > .wp-window-bar::before,
-.wp-thread-chat .wp-chat-window > .wp-window-bar::after {
-  display: none;
-}
-/* no dock button (↘) on it: it is the thread's, which comes and goes with its badge */
-.wp-thread-chat .wp-chat-window > .wp-window-bar [data-wp-dock] {
-  display: none;
 }
 .wp-thread-part > .wp-thread-actions {
   padding: var(--space-md) var(--space-xl) var(--space-xl);
